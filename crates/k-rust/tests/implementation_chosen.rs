@@ -238,8 +238,8 @@ type ModeLeaf = (String, Value, Value, Vec<(String, String)>, BTreeSet<Mark>);
 
 /// `strict`, the leaves of a strict run, are those of `default`, a default run that recorded
 /// [`end_pair`] alone at each, each halted at its count ([`assert_stops_at_end_count`]): the same
-/// states, `indeterminate`, an `open-point` cause at [`VALUE_COUNT`] at `end`, and no reading or
-/// mark.
+/// states, `indeterminate`, an `open-point` cause at [`end_pair`]'s two points as alternatives at
+/// `end` ([`assert_end_pair_cause`]), and no reading or mark.
 #[track_caller]
 fn assert_strict_halts_at_end_counts(default: &[ModeLeaf], strict: &[ModeLeaf], program: &str) {
     assert_eq!(strict.len(), default.len(), "{program}: {strict:?}");
@@ -249,9 +249,7 @@ fn assert_strict_halts_at_end_counts(default: &[ModeLeaf], strict: &[ModeLeaf], 
         assert_eq!(state, expected, "{program}");
         assert_eq!(*default_read, end_pair(), "{program}: {default:?}");
         assert_eq!(reason, "indeterminate", "{program}: {strict:?}");
-        assert_eq!(cause["kind"], "open-point", "{program}: {strict:?}");
-        assert_eq!(cause["parameter"], VALUE_COUNT, "{program}: {strict:?}");
-        assert_eq!(cause["at"], "end", "{program}: {strict:?}");
+        assert_end_pair_cause(cause, &format!("{program}: {strict:?}"));
         assert!(read.is_empty(), "{program}: {strict:?}");
         assert!(marked.is_empty(), "{program}: {strict:?}");
     }
@@ -2232,10 +2230,7 @@ const VALUE_COUNT: &str = "constructor-term-value-count";
 fn end_pair() -> [(String, String); 2] {
     [
         (VALUE_COUNT.to_owned(), "one-value".to_owned()),
-        (
-            "functional-attribute-meaning".to_owned(),
-            "functional-axiom".to_owned(),
-        ),
+        (FUNCTIONAL_MEANING.to_owned(), "functional-axiom".to_owned()),
     ]
 }
 
@@ -2247,17 +2242,39 @@ fn with_end_pair(read: &[(String, String)]) -> Vec<(String, String)> {
     all
 }
 
-/// `leaf`, a strict run's leaf at a final state its rule wrote, halts there at [`VALUE_COUNT`]:
-/// the strict run takes no reading of kk:t400-ctor-functional, so it cannot claim that the state
-/// it reached is one element; the state is kept and the leaf is `indeterminate`, its cause an
-/// `open-point` at `end`, taking no reading (end site C1, ruling a8, 2026-12-02). A default run
-/// reads [`end_pair`] there.
+/// `cause`, a strict run's at an end its rule wrote, is an `open-point` at `end` naming
+/// [`end_pair`]'s two points, [`FUNCTIONAL_MEANING`] and [`VALUE_COUNT`], as alternatives: either
+/// reading sufficing for the count's at most one, the end parts only where both points take
+/// another reading, so the stop rests on the set, and a reading of either one answers it (end site
+/// C1, ruling a8, 2026-12-02; the wire's `pointsKind`, a8 Q61, 2026-12-04). (Moved: the cause
+/// named [`VALUE_COUNT`] alone; cause: cdf057eb9a, the pair's strict stop names the set, whose
+/// re-pins reached direct_answer's `assert_stops_at_end_pair` but not this binary; 6cc142efe4
+/// then wrote the set's kind.)
+#[track_caller]
+fn assert_end_pair_cause(cause: &Value, context: &str) {
+    assert_eq!(cause["kind"], "open-point", "{context}");
+    assert!(cause.get("parameter").is_none(), "{context}");
+    assert_eq!(
+        cause["parameters"],
+        serde_json::json!([FUNCTIONAL_MEANING, VALUE_COUNT]),
+        "{context}"
+    );
+    assert_eq!(cause["pointsKind"], "alternatives", "{context}");
+    assert_eq!(cause["at"], "end", "{context}");
+}
+
+/// The parameter kk:t397-functional-attribute-alone's reading of `functional{}()` is read at.
+const FUNCTIONAL_MEANING: &str = "functional-attribute-meaning";
+
+/// `leaf`, a strict run's leaf at a final state its rule wrote, halts there at its count: the
+/// strict run takes neither reading of [`end_pair`], so it cannot claim that the state it reached
+/// is one element; the state is kept and the leaf is `indeterminate`, its cause an `open-point` at
+/// `end` at the pair ([`assert_end_pair_cause`]), taking no reading (end site C1, ruling a8,
+/// 2026-12-02). A default run reads [`end_pair`] there.
 #[track_caller]
 fn assert_stops_at_end_count(leaf: &Value, context: &str) {
     assert_eq!(leaf["reason"], "indeterminate", "{context}");
-    assert_eq!(leaf["cause"]["kind"], "open-point", "{context}");
-    assert_eq!(leaf["cause"]["parameter"], VALUE_COUNT, "{context}");
-    assert_eq!(leaf["cause"]["at"], "end", "{context}");
+    assert_end_pair_cause(&leaf["cause"], context);
     assert!(readings(leaf).is_empty(), "{context}");
 }
 
@@ -2327,20 +2344,33 @@ fn every_attempt_of_a_sentence_holding_an_open_literal_records_the_reading() {
 /// both modalities, records `overflow-to-infinity` and, at the end its rule wrote, [`end_pair`],
 /// holds `needle` and is unmarked; a strict run stops at the row.
 fn assert_above_range_pick(source: &str, program: &str, needle: &str) {
+    assert_above_range_pick_beside(source, program, needle, &[]);
+}
+
+/// [`assert_above_range_pick`], where the hook applied at the overflowed infinity reads the rows
+/// `beside` too (each a parameter and its reading), recorded beside the pick.
+fn assert_above_range_pick_beside(
+    source: &str,
+    program: &str,
+    needle: &str,
+    beside: &[(&str, &str)],
+) {
     let (kore, initial) = compile(source, program);
+    let mut expected = vec![(
+        "float-literal-above-range".to_owned(),
+        "overflow-to-infinity".to_owned(),
+    )];
+    expected.extend(
+        beside
+            .iter()
+            .map(|(parameter, reading)| ((*parameter).to_owned(), (*reading).to_owned())),
+    );
     for modality in MODALITIES {
         let result = execute(&kore, &initial, modality);
         let context = format!("{program} under {modality:?}: {result:#}");
         assert!(!leaves(&result).is_empty(), "{context}");
         for leaf in leaves(&result) {
-            assert_eq!(
-                readings(leaf),
-                with_end_pair(&[(
-                    "float-literal-above-range".to_owned(),
-                    "overflow-to-infinity".to_owned()
-                )]),
-                "{context}"
-            );
+            assert_eq!(readings(leaf), with_end_pair(&expected), "{context}");
             assert!(printed(leaf).contains(needle), "{context}");
             assert_ne!(leaf["reason"], "indeterminate", "{context}");
             assert!(marks(leaf).is_empty(), "{context}");
@@ -2368,10 +2398,21 @@ fn assert_above_range_pick(source: &str, program: &str, needle: &str) {
 
 /// krust's pick at float-literal-above-range at a run's start: the initial configuration's
 /// `1.0e400 *Float 0.5` is evaluated in the run's reading scope, which takes the pick, gives
-/// +Infinity and records it on every leaf; a strict run stops at the row there.
+/// +Infinity and records it on every leaf; a strict run stops at the row there. `Infinity *Float
+/// 0.5` is kk:t849-float-arith-infinite-operand's point infinite-operand, so the run records its
+/// default `infinity-limit` and its premise float-infinity-token-order's `ends` beside the pick
+/// (re-pinned, FLOATINF: the product was IEEE 754's, resting on no row).
 #[test]
 fn the_start_takes_and_records_krusts_pick_at_an_above_range_literal() {
-    assert_above_range_pick(LITERALS, "id(1.0e400 *Float 0.5)", "Infinity");
+    assert_above_range_pick_beside(
+        LITERALS,
+        "id(1.0e400 *Float 0.5)",
+        "Infinity",
+        &[
+            ("float-arith-infinite-operand", "infinity-limit"),
+            ("float-infinity-token-order", "ends"),
+        ],
+    );
 }
 
 /// Two Float literals of one stored text are one term and read nothing: `fmiss(1.0e400)` matches
@@ -2765,7 +2806,7 @@ fn one_backend_leaves_a_choice_unevaluated_in_every_run() {
                         printed(leaf),
                         leaf["reason"].clone(),
                         leaf.to_string().contains("collection-member-order"),
-                        leaf["cause"]["parameter"].clone(),
+                        leaf["cause"].clone(),
                         readings(leaf),
                         marks(leaf),
                     )
@@ -2789,7 +2830,7 @@ fn one_backend_leaves_a_choice_unevaluated_in_every_run() {
             assert_eq!(state, expected, "{program}");
             assert_eq!(reason, "indeterminate", "{program}: {strict:?}");
             assert!(!member, "{program}: {strict:?}");
-            assert_eq!(stopped, VALUE_COUNT, "{program}: {strict:?}");
+            assert_end_pair_cause(stopped, &format!("{program}: {strict:?}"));
             assert!(read.is_empty(), "{program}: {strict:?}");
             assert!(marked.is_empty(), "{program}: {strict:?}");
         }
@@ -3017,27 +3058,93 @@ fn a_strict_run_of_a_request_holding_an_open_literal_ends_open() {
     assert_strict_open(LITERALS, "mid(256p8)");
 }
 
-/// A rule whose result needs the definedness of `h(1p8)`, which only a ceil equation holding an
-/// out-of-range literal states: a strict run stops at that step, taking no reading, never at a final `b(h(1p8))` resting on
-/// the definedness the residue gives, and a default-mode run takes the residue.
-const LITERAL_CEIL: &str = r#"
+/// A rule whose result needs the definedness of `h(1p8)`, beside `claim`, a ceil sentence of `h`
+/// (or nothing).
+fn literal_ceil(claim: &str) -> String {
+    format!(
+        r#"
 module MAIN
   imports INT
   imports MINT
   imports BOOL
-  syntax MInt{8}
-  syntax MInt{8} ::= h(MInt{8}) [function]
-  syntax Pgm ::= a(MInt{8}) | b(MInt{8})
+  syntax MInt{{8}}
+  syntax MInt{{8}} ::= h(MInt{{8}}) [function]
+  syntax Pgm ::= a(MInt{{8}}) | b(MInt{{8}})
   configuration <k> $PGM:Pgm </k>
   rule a(X) => b(h(X))
-  rule #Ceil(h(X)) => {X ==MInt 256p8 #Equals false} [simplification]
+  {claim}
 endmodule
-"#;
+"#
+    )
+}
 
+/// A ceil sentence K source writes is a `simplification` claim, and at the unhooked `h` it is
+/// withheld in every mode (kk:t217-simp-ens, ruling a8 Q-M3): no sentence of the theory, so no
+/// site reads anything of it, the out-of-range literal `256p8` it holds included. The step to
+/// `b(h(1p8))` reads `h` as without the claim: `h` has no equation, so the step's undefined part is
+/// not shown empty, and kk:t03-applied-rule-blocks decides it. With the claim and without it
+/// alike, every leaf of a strict run stops at rule-blocks-with-undefined-result taking no reading,
+/// never at mint-literal-out-of-range, and a default run takes `applied-blocks` and no `residue`.
+/// (Moved: the claim was read, a strict run stopped at its literal and a default run took
+/// `residue`; cause: 65e48f94df and 8a85744178 (MAINFIX-2, MAINFIX-4), which withhold the claim
+/// and read none of its literals. Re-aimed as the CLI's
+/// `kprove_withholds_a_ceil_claim_holding_an_open_literal_and_reads_no_literal` was, fc445a98e8;
+/// the mechanism of an open literal in a sentence a step reads stays pinned by the strict runs of
+/// `LITERAL_CONDITION` and `LITERALS` here.)
 #[test]
-fn a_strict_run_through_a_ceil_equation_holding_an_open_literal_ends_open() {
-    assert_strict_open(LITERAL_CEIL, "a(1p8)");
-    assert_read(LITERAL_CEIL, "a(1p8)", true);
+fn a_ceil_claim_holding_an_open_literal_is_withheld_and_its_literal_never_read() {
+    for claim in [
+        "rule #Ceil(h(X)) => {X ==MInt 256p8 #Equals false} [simplification]",
+        "",
+    ] {
+        let (kore, initial) = compile(&literal_ceil(claim), "a(1p8)");
+        for modality in MODALITIES {
+            let strict = execute_edited(
+                &kore,
+                &initial,
+                modality,
+                ExecutionStrategy::All,
+                |request| request.reading_mode = ReadingModeArg::Strict,
+            );
+            let context = format!("{claim:?} strict {modality:?}: {strict:#}");
+            assert!(!leaves(&strict).is_empty(), "{context}");
+            for leaf in leaves(&strict) {
+                assert_eq!(leaf["reason"], "indeterminate", "{context}");
+                assert_eq!(leaf["cause"]["kind"], "open-point", "{context}");
+                assert_eq!(
+                    leaf["cause"]["parameter"], "rule-blocks-with-undefined-result",
+                    "{context}"
+                );
+                assert!(readings(leaf).is_empty(), "{context}");
+            }
+            // A default run takes `applied-blocks` at the step: the part where `h(1p8)` has no
+            // value gives no successor (a `trivial` leaf), the rest reaches `b(h(1p8))`, which
+            // also records the end pair. No leaf reads the literal, and none is marked.
+            let default = execute(&kore, &initial, modality);
+            let context = format!("{claim:?} default {modality:?}: {default:#}");
+            let applied = vec![(
+                "rule-blocks-with-undefined-result".to_owned(),
+                "applied-blocks".to_owned(),
+            )];
+            let mut found = leaves(&default)
+                .iter()
+                .map(|leaf| {
+                    assert!(marks(leaf).is_empty(), "{context}");
+                    (leaf["reason"].as_str().unwrap().to_owned(), readings(leaf))
+                })
+                .collect::<Vec<_>>();
+            found.sort();
+            assert_eq!(
+                found,
+                [
+                    ("stuck".to_owned(), with_end_pair(&applied)),
+                    ("trivial".to_owned(), applied.clone()),
+                ],
+                "{context}"
+            );
+            assert!(run_marks(&default).is_empty(), "{context}");
+        }
+    }
 }
 
 /// The backend's own executions, for what the facade does not reach: several initial patterns
@@ -3395,10 +3502,15 @@ endmodule
     /// `a_decided_connective_in_an_equation_condition_is_marked`).
     /// An operand that reaches the read through an anywhere rule (`viaAny(0)`, and `fa()`, whose
     /// equation gives `viaAny(0)`) holds a console effect too, in a discarded `#if` branch and in
-    /// a condition (`pAnyCondIte`). `viaAny` is therefore `impure`, and it is not `total`: the
-    /// definedness of the discarded `viaAny(0)` (`pAnyIte`) depends on an application that is not
-    /// performed, so the run stops there at the unsupported hook, marked and with nothing read;
-    /// `fa()` is declared `total`, so `pAnyFunIte` goes on and reads.
+    /// a condition (`pAnyCondIte`). `viaAny` is therefore `impure`. It is a production with no
+    /// `function` attribute heading an anywhere rule, so its application at a value has exactly
+    /// one value by its declaration (kk:t491-anywhere-production-value#is-value, exactly one by
+    /// kk:t400-ctor-functional#one-value): kompile writes `functional{}()` and its functional
+    /// axiom for it, so the discarded `viaAny(0)` (`pAnyIte`) is defined without performing the
+    /// read its equation reaches, and the run goes on and reads, as `pAnyFunIte` does through the
+    /// `total` `fa()`. (Moved: `pAnyIte` stopped at the unsupported hook, marked and with nothing
+    /// read, its definedness resting on the unperformed read; cause: 93a00a142f, VPROD-B, which
+    /// gives such a head `functional{}()` and its axiom instead of `value-production{}()`.)
     /// The operands compare the read with `==K`, which is defined whatever is read, so that the
     /// discarded `andThenBool` operand's definedness does not rest on a read that is not
     /// performed (that is the unsupported-hook outcome).
@@ -3424,7 +3536,7 @@ endmodule
             ("pFun", effect_order(&["BOOL.and"]), Some("66")),
             ("pWrite", effect_order(&["BOOL.and"]), Some("65")),
             ("pCondIte", effect_order(&["KEQUAL.ite"]), Some("65")),
-            ("pAnyIte", effect_order(&["KEQUAL.ite"]), None),
+            ("pAnyIte", effect_order(&["KEQUAL.ite"]), Some("65")),
             ("pAnyFunIte", effect_order(&["KEQUAL.ite"]), Some("65")),
             ("pAnyCondIte", effect_order(&["KEQUAL.ite"]), Some("65")),
         ];
