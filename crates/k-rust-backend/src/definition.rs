@@ -5200,6 +5200,9 @@ impl BackendDefinition {
                     .mark_cell_collection(cell_collection.instance, Sort::simple(name.clone()));
             }
         }
+        if sort_injection_declarations(ordered) > 1 {
+            sort_graph.mark_several_sort_injections();
+        }
         reject_collection_hook_misfits(ordered, &sorts, &symbols, &sort_graph)?;
         for (greater, lesser) in &overloads {
             if !symbols.contains_key(greater) {
@@ -8904,6 +8907,24 @@ fn t400_scope(
         }
     }
     scope
+}
+
+/// The number of symbol sentences, hooked or not, of `ordered` whose attributes as written carry
+/// `sortInjection{}()`. Each names its own symbol (names are unique in a definition), so this is
+/// the number of symbols the text declares with the attribute; above one, which of them K's
+/// account of subsorts is about is unstated (`SortGraph::several_sort_injections`).
+fn sort_injection_declarations(ordered: &[&kore::Module]) -> usize {
+    ordered
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter(|sentence| {
+            matches!(
+                sentence,
+                kore::Sentence::SymbolDeclaration { attributes, .. }
+                    if attributes.has(KoreAttribute::SortInjection)
+            )
+        })
+        .count()
 }
 
 fn build_sort_graph(
