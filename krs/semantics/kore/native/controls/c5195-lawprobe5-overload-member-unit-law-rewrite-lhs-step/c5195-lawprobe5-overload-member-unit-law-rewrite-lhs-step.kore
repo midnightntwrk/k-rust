@@ -1,0 +1,33 @@
+[]
+module C5195-LAWPROBE5-OVERLOAD-MEMBER-UNIT-LAW-REWRITE-LHS-STEP
+  sort SortS{} []
+  sort SortV{} []
+  sort SortW{} []
+  sort SortP{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lble{}() : SortV{} [constructor{}(), functional{}()]
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  // q, the general production of the overload family, at (S, W)
+  symbol Lblq{}(SortS{}, SortW{}) : SortS{} [constructor{}(), functional{}()]
+  // c, its more specific overload at (S, V), V < W; c carries no unit{}(): its unit law is written below
+  symbol Lblc{}(SortS{}, SortV{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // the subsort pair V < W, written with inj
+  axiom{R} \exists{R} (Val:SortW{}, \equals{SortW{}, R} (Val:SortW{}, inj{SortV{}, SortW{}} (From:SortV{}))) [subsort{SortV{}, SortW{}}()]
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblq{}(K0:SortS{}, K1:SortW{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortV{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // found written apart from every check-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  // the overload axiom
+  axiom{R} \equals{SortS{}, R} (Lblq{}(K0:SortS{}, inj{SortV{}, SortW{}} (K1:SortV{})), Lblc{}(K0:SortS{}, K1:SortV{})) [symbol-overload{}(Lblq{}(), Lblc{}())]
+  // the right unit law of c with e, written with no attribute, the variable on the left side
+  axiom{R} \equals{SortS{}, R} (K:SortS{}, Lblc{}(K:SortS{}, Lble{}())) []
+  // r: check(c(a, e())) => found; its left side's c-term is a's set by the written law
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lblc{}(Lbla{}(), Lble{}())), Lblfound{}()) []
+endmodule []

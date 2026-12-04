@@ -1,0 +1,24 @@
+[]
+module C5203-LAWGUARD2-FREE-VARIABLE-ONE-WAY-REWRITE-LHS-STEP
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblc{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // found written apart from every check-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  // d is c(X) at every X: X is on the right side only
+  axiom{R} \equals{SortS{}, R} (Lbld{}(), Lblc{}(X:SortS{})) []
+  // r: check(c(a)) => found; c(a)'s element is c(b)'s
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lblc{}(Lbla{}())), Lblfound{}()) []
+endmodule []

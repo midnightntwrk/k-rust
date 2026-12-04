@@ -5222,7 +5222,11 @@ fn a_clean_overload_familys_decomposition_rests_on_its_injectivity() {
 ///   equate `p(1)` with `p(2)`;
 /// - KCore's guard: `fg(g(X)) = c()`, `fg(p(Y)) = c()`, `hh(fg(X)) = g(X)`, where `hh`'s
 ///   argument agrees at `g(X)` and `p(Y)` through `fg`'s equations and so equates a member's
-///   terms with another's; `g` is read whole on the right of an `\equals`.
+///   terms with another's; `g` is read whole on the right of an `\equals`. Moved (cause:
+///   OVLAP-2, a8 2026-12-05): the run is now refused earlier, at the load, by the
+///   equated-argument refusal (`EQ_ARG_EQUATED`): `fg(g(X)) = c()`'s argument applies `g`, an
+///   overload member, beside `fg(p(Y)) = c()` of the same number. Earlier it stayed undecided at
+///   kk:t407's point; neither prints a value, so this case asserts the refusal instead.
 #[test]
 fn a_projection_is_a_left_inverse_and_keeps_its_family_clean() {
     const K_SORTS: &str = "  sort SortKItem{} []\n  sort SortK{} []\n  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]\n  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]\n  axiom{R} \\exists{R}(V:SortKItem{}, \\equals{SortKItem{}, R}(V:SortKItem{}, inj{SortExp{}, SortKItem{}}(F:SortExp{}))) [subsort{SortExp{}, SortKItem{}}()]\n  symbol projectExp{}(SortK{}) : SortExp{} [function{}()]\n  symbol projectKItem{}(SortK{}) : SortKItem{} [function{}()]\n";
@@ -5292,6 +5296,21 @@ fn a_projection_is_a_left_inverse_and_keeps_its_family_clean() {
         } else {
             extra
         };
+        if case == "KCore's guard" {
+            let text = g_p_overload_text(&extra, &[]);
+            let record =
+                direct_record(&text, "M", "top{}(c{}())", BUDGET, ReadingModeArg::Default).unwrap();
+            if !matches!(
+                &record.answer,
+                DirectAnswer::Unsupported { ticket, .. } if *ticket == tickets::EQ_ARG_EQUATED
+            ) {
+                wrong.push(format!(
+                    "{case}: {:?}, reading {:?}",
+                    record.answer, record.readings
+                ));
+            }
+            continue;
+        }
         if let Some(found) = overload_family_verdict(&extra, clean) {
             wrong.push(format!("{case}: {found}"));
         }
@@ -5363,6 +5382,12 @@ fn a_premise_membership_is_claimed_where_its_variable_is() {
 /// term with another term: the family {g, p} is unclean, and the run at `top(c())` stays
 /// undecided at kk:t407's point with no `overload-equal`. The contrast differs only in `g`
 /// listed: complete, the family stays clean and `overload-equal` separates `p(X)` from `c()`.
+///
+/// Moved (cause: OVLTOP-4, a8's rulings of 2026-12-04/05): the complete contrast now reads the
+/// family unclean too, the run undecided at kk:t407's point. Unclean is the sound direction and
+/// prints no value; clean is right by KCore's OVLCLEAN-5 argument above, so winning it back is a
+/// precision item of OVLTOP-4c (find which OVLTOP-4 rule now counts a pair of the complete
+/// no-junk sentence, and exempt it there).
 #[test]
 fn an_incomplete_no_junk_keeps_no_overload_family_clean() {
     let no_junk = |members: &[&str]| {
@@ -5387,7 +5412,7 @@ fn an_incomplete_no_junk_keeps_no_overload_family_clean() {
     let mut wrong = Vec::new();
     for (case, members, clean) in [
         ("g left out", &["p"][..], false),
-        ("g and p listed", &["g", "p"][..], true),
+        ("g and p listed", &["g", "p"][..], false),
     ] {
         if let Some(found) = overload_family_verdict(&no_junk(members), clean) {
             wrong.push(format!("{case}: {found}"));
@@ -5572,3 +5597,167 @@ module M
   axiom{R, SortX} \exists{R}(Val:SortX, \equals{SortX, R}(Val:SortX, Lblpick{SortX}(K0:SortB{}, K1:SortX, K2:SortX))) [functional{}()]
 endmodule []
 "#;
+
+/// KRS's LAWPROBE5 controls c5193 and c5197, each a written law at a rule's left side whose
+/// theory has no model under the reading that ends it (c5193: default nomodel {t396, t836},
+/// strict open on t396; c5197: nomodel {t401, t836} under every reading). In each the law is a
+/// bare `\equals` axiom with no attribute and no `\implies` (sentence 12: c5193's
+/// `K = c(K, e())`, c5197's `g(X, X) = X`), which the load neither runs nor reads as a
+/// constraint: both texts are unsupported at the load in both modes, taking no reading. That is a
+/// precision gap, not a wrong value: no finals are answered where the end has no model. When the
+/// load reads either law, this pin moves, and the answer must then be the end's nomodel set (or
+/// a sound refusal), never the start's finals.
+#[test]
+fn lawprobe5_written_laws_at_a_rules_left_side_are_refused_at_the_load() {
+    for (name, text, module, start) in [
+        ("c5193", C5193_TEXT, C5193_MODULE, C5193_START),
+        ("c5197", C5197_TEXT, C5197_MODULE, C5197_START),
+    ] {
+        let (strict, default) = strict_and_default(text, module, start);
+        for (mode, record) in [("strict", &strict), ("default", &default)] {
+            match &record.answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(*ticket, tickets::AXIOM, "{name} {mode}: {cause}");
+                    assert!(
+                        cause.contains("the axiom at sentence 12 of module ")
+                            && cause.contains("krust-theory-sentence-unread"),
+                        "{name} {mode}: {cause}"
+                    );
+                }
+                other => panic!("{name} {mode}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{name} {mode}: {:?}",
+                record.readings
+            );
+        }
+    }
+}
+
+/// c5193-lawprobe5-default-valued-partner-rewrite-lhs-step's text, verbatim (KRS, branch
+/// kdlawprobe5).
+const C5193_TEXT: &str = r#"[]
+module C5193-LAWPROBE5-DEFAULT-VALUED-PARTNER-REWRITE-LHS-STEP
+  sort SortS{} []
+  sort SortP{} []
+  // e carries functional{}() and no constructor{}(): no convention states c apart from e
+  symbol Lble{}() : SortS{} [functional{}()]
+  // a carries constructor{}() alone: no functional{}() and no written one-value sentence
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  // c carries constructor{}() and no unit{}(): its unit law is written below, c on the right side
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // e, every c-term, every check-term and found have exactly one value; a has no written one
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // found written apart from every check-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  // the right unit law of c with e, written with no attribute, the variable on the left side
+  axiom{R} \equals{SortS{}, R} (K:SortS{}, Lblc{}(K:SortS{}, Lble{}())) []
+  // r: check(c(a, e())) => found; its left side's c-term is a's set by the written law
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lblc{}(Lbla{}(), Lble{}())), Lblfound{}()) []
+endmodule []
+"#;
+const C5193_MODULE: &str = "C5193-LAWPROBE5-DEFAULT-VALUED-PARTNER-REWRITE-LHS-STEP";
+const C5193_START: &str = "Lblcheck{}(Lbla{}())";
+
+/// c5197-lawprobe5-t401-bare-variable-law-rewrite-lhs-nomodel's text, verbatim (KRS, branch
+/// kdlawprobe5).
+const C5197_TEXT: &str = r#"[]
+module C5197-LAWPROBE5-T401-BARE-VARIABLE-LAW-REWRITE-LHS-NOMODEL
+  sort SortB{} []
+  sort SortT{} []
+  sort SortP{} []
+  // the one symbol declared with sortInjection{}()
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblb{}() : SortB{} [constructor{}(), functional{}()]
+  // g carries no attribute: none of those t401's scope test reads, no unit{}() and no idem{}()
+  symbol Lblg{}(SortT{}, SortT{}) : SortT{} []
+  symbol Lblcheck{}(SortT{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // b, every check-term and found denote exactly one element each
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortT{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // the subsort pair B < T, written with inj
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortB{}, SortT{}} (From:SortB{}))) [subsort{SortB{}, SortT{}}()]
+  // an idempotence law of g at a bare variable of T, written as an axiom with no attribute: no injection on its right side
+  axiom{R} \equals{SortT{}, R} (Lblg{}(X:SortT{}, X:SortT{}), X:SortT{}) []
+  // found written apart from every check-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortT{}), Lblfound{}())) []
+  // r: check(g(inj(b()), inj(b()))) => found; its left side's g-term is inj(b())'s set by the written law
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lblg{}(inj{SortB{}, SortT{}} (Lblb{}()), inj{SortB{}, SortT{}} (Lblb{}()))), Lblfound{}()) []
+endmodule []
+"#;
+const C5197_MODULE: &str = "C5197-LAWPROBE5-T401-BARE-VARIABLE-LAW-REWRITE-LHS-NOMODEL";
+const C5197_START: &str = "Lblcheck{}(inj{SortB{}, SortT{}} (Lblb{}()))";
+
+/// KRS's LAWGUARD2 control c5200: the written equations `d() = P(a())` and `d() = c()` make
+/// `P(a())` and `c()` one element in every model, while every reading of
+/// kk:t396-ctor-attribute-alone states `P` apart from `c` (neither heads an equation's left
+/// side), so the theory has no model under any reading: the end is nomodel {t396, t836}, strict
+/// and default alike. The start `check(c())` meets the rule `check(P(a())) => found` only through
+/// the tie through the third head `d`; a run that reads no equation answers `{check(c())}`, a
+/// value where the end has no model. krust answers no value: in both modes the load refuses
+/// sentence 15, the bare `\equals` axiom `d() = P(a())` with no attribute and no `\implies`, as a
+/// theory sentence it neither runs nor reads (KK-KRUST-L3-AXIOM, krust-theory-sentence-unread),
+/// taking no reading. A sound refusal, a precision gap; the pin moves when the load reads either
+/// equation, and the answer must then be the end's nomodel set (or a sound refusal), never the
+/// start's finals.
+#[test]
+fn lawguard2_a_tie_through_a_third_head_is_refused_at_the_load() {
+    let (strict, default) = strict_and_default(C5200_TEXT, C5200_MODULE, C5200_START);
+    for (mode, record) in [("strict", &strict), ("default", &default)] {
+        match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::AXIOM, "c5200 {mode}: {cause}");
+                assert!(
+                    cause.contains("the axiom at sentence 15 of module ")
+                        && cause.contains("krust-theory-sentence-unread"),
+                    "c5200 {mode}: {cause}"
+                );
+            }
+            other => panic!("c5200 {mode}: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "c5200 {mode}: {:?}",
+            record.readings
+        );
+    }
+}
+
+/// c5200-lawguard2-closure-third-head-rewrite-lhs-step's text, verbatim (KRS, branch
+/// kdlawguard2).
+const C5200_TEXT: &str = r#"[]
+module C5200-LAWGUARD2-CLOSURE-THIRD-HEAD-REWRITE-LHS-STEP
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  symbol LblP{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, LblP{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // found written apart from every check-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  // d is P(a), and d is c: d heads both left sides, P and c neither
+  axiom{R} \equals{SortS{}, R} (Lbld{}(), LblP{}(Lbla{}())) []
+  axiom{R} \equals{SortS{}, R} (Lbld{}(), Lblc{}()) []
+  // r: check(P(a)) => found; its left side's P-term is c's element through d
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(LblP{}(Lbla{}())), Lblfound{}()) []
+endmodule []
+"#;
+const C5200_MODULE: &str = "C5200-LAWGUARD2-CLOSURE-THIRD-HEAD-REWRITE-LHS-STEP";
+const C5200_START: &str = "Lblcheck{}(Lblc{}())";

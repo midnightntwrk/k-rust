@@ -2,7 +2,7 @@
 
 use k_rust_backend::{
     definition::BackendDefinition,
-    matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition},
+    matching::{MatchMode, MatchResult, match_terms_in_definition},
     rewrite::{Pattern, RewriteResult},
     simplify::SimplificationOptions,
     term::Term,
@@ -23,6 +23,18 @@ fn default_reading() -> k_rust_backend::open_point::ReadingScope {
 
 /// FUN's `Bottoms < Vals < Exps` list family with the frontend's symbol attributes, the two
 /// total matching functions with `owise` equations, and the two case-selection rules.
+///
+/// Every family of the fixture is unclean (OVLTOP-3b, KCore's ruling Q-O8), so no pair this
+/// file asks is refuted by overload-equal (kk:t407), which holds of a clean family alone. The
+/// walk of a counted side stops at a function's arguments only where its values carry no
+/// equality down; `getMatchingAux`'s do not qualify (`aux-nil`'s `matchResult(one())` holds
+/// `one()` at `SortVal`, where `listVal` is; `aux-cons` gives it its own application as a
+/// value). So the sides of its equations count `X0`, `Es` at `SortExps` and `X1`, `Vs` at
+/// `SortVals`, where the nil and cons families' members are. They are counted sides because
+/// `getMatchingAux` is no use: its `owise` equation clashes with no sibling, condition (ii) of
+/// the use test (the open precision ticket KCore's Q-O9 names). Over-unclean: those sentences
+/// only give `getMatchingAux` values. The tests marked "Moved (cause: OVLTOP-3b)" decided the
+/// pair before.
 fn nil_cons_definition() -> BackendDefinition {
     let syntax = parse_definition(include_str!("../fixtures/overloaded-list-owise.kore"))
         .expect("nil/cons fixture should parse");
@@ -57,7 +69,10 @@ fn evaluate(definition: &BackendDefinition, pattern: &str, subject: &str) -> Mat
 // ---------- matching: the pairs the equation scan asks ----------
 
 /// The nil pattern and concrete cons subject have distinct productions in the same overload
-/// family.
+/// family, refuted by overload-equal alone.
+///
+/// Moved: failed at different symbols before (cause: OVLTOP-3b, [`nil_cons_definition`]); left
+/// undecided.
 #[test]
 fn nil_pattern_refutes_a_concrete_cons_subject() {
     let definition = nil_cons_definition();
@@ -65,14 +80,17 @@ fn nil_pattern_refutes_a_concrete_cons_subject() {
     assert!(
         matches!(
             evaluate(&definition, "dotVals{}()", ONE_VALS),
-            MatchResult::Failed(FailReason::DifferentSymbols(..))
+            MatchResult::Indeterminate { .. }
         ),
         "{:?}",
         evaluate(&definition, "dotVals{}()", ONE_VALS)
     );
 }
 
-/// The same distinction holds at the greater list sort.
+/// The same distinction at the greater list sort.
+///
+/// Moved: failed at different symbols before (cause: OVLTOP-3b, [`nil_cons_definition`]); left
+/// undecided.
 #[test]
 fn nil_pattern_refutes_a_concrete_cons_subject_of_the_greater_sort() {
     let definition = nil_cons_definition();
@@ -81,15 +99,18 @@ fn nil_pattern_refutes_a_concrete_cons_subject_of_the_greater_sort() {
     assert!(
         matches!(
             evaluate(&definition, "dotExps{}()", subject),
-            MatchResult::Failed(FailReason::DifferentSymbols(..))
+            MatchResult::Indeterminate { .. }
         ),
         "{:?}",
         evaluate(&definition, "dotExps{}()", subject)
     );
 }
 
-/// Positive control, equation `aux-cons` argument `X0`: the cons pattern against the injected
-/// empty list is decided by the overload-head-versus-rigid arm (`matching.rs:2110`).
+/// Equation `aux-cons` argument `X0`: the cons pattern against the injected empty list, decided
+/// by the overload-head-versus-rigid arm where the family is clean.
+///
+/// Moved: failed at different symbols before (cause: OVLTOP-3b, [`nil_cons_definition`]); left
+/// undecided.
 #[test]
 fn cons_pattern_refutes_an_injected_nil_subject() {
     let definition = nil_cons_definition();
@@ -101,7 +122,7 @@ fn cons_pattern_refutes_an_injected_nil_subject() {
         assert!(
             matches!(
                 evaluate(&definition, pattern, subject),
-                MatchResult::Failed(FailReason::DifferentSymbols(..))
+                MatchResult::Indeterminate { .. }
             ),
             "{pattern} vs {subject}: {:?}",
             evaluate(&definition, pattern, subject)
@@ -109,8 +130,11 @@ fn cons_pattern_refutes_an_injected_nil_subject() {
     }
 }
 
-/// Nil and cons productions remain distinct when either production reaches the comparison
-/// through an intermediate or least-sort injection in the three-level overload family.
+/// Nil and cons productions through an intermediate or least-sort injection in the three-level
+/// overload family, distinct by overload-equal alone.
+///
+/// Moved: each failed at different symbols before (cause: OVLTOP-3b, [`nil_cons_definition`]);
+/// each is left undecided.
 #[test]
 fn overload_list_shapes_stay_distinct_through_injections() {
     let definition = nil_cons_definition();
@@ -144,7 +168,7 @@ fn overload_list_shapes_stay_distinct_through_injections() {
         assert!(
             matches!(
                 evaluate(&definition, pattern, subject),
-                MatchResult::Failed(FailReason::DifferentSymbols(..))
+                MatchResult::Indeterminate { .. }
             ),
             "{pattern} vs {subject}: {:?}",
             evaluate(&definition, pattern, subject)
@@ -152,8 +176,13 @@ fn overload_list_shapes_stay_distinct_through_injections() {
     }
 }
 
-/// The overloaded list pattern cannot match a concrete expression headed by another anywhere
-/// production.
+/// The overloaded list pattern against a concrete expression headed by another anywhere
+/// production: refuted only by overload-equal of the `listExp`/`listVal` family, which holds of
+/// a clean family alone.
+///
+/// Moved: failed before (cause: OVLTOP-3, KCore's ruling TOPSIDEFIX-2). The family is now
+/// unclean, as [`pipe_pattern_against_the_empty_value_list_evaluates_to_the_owise_result`] says,
+/// so the match is left undecided.
 #[test]
 fn list_pattern_refutes_a_concrete_anywhere_head() {
     let definition = nil_cons_definition();
@@ -161,7 +190,7 @@ fn list_pattern_refutes_a_concrete_anywhere_head() {
     assert!(
         matches!(
             evaluate(&definition, "listExp{}(Es:SortExps{})", PIPE_EXP),
-            MatchResult::Failed(..)
+            MatchResult::Indeterminate { .. }
         ),
         "{:?}",
         evaluate(&definition, "listExp{}(Es:SortExps{})", PIPE_EXP)
@@ -209,7 +238,11 @@ fn nil_pattern_defers_a_genuinely_symbolic_subject() {
 
 // ---------- evaluation: the owise equation must fire ----------
 
-/// `getMatchingAux(.Bottoms, (1, .Bottoms))` falls through to its `owise` equation.
+/// `getMatchingAux(.Bottoms, (1, .Bottoms))` falls through to its `owise` equation where the
+/// positive equations are refuted.
+///
+/// Moved: evaluated to `matchFailure()` before (cause: OVLTOP-3b, [`nil_cons_definition`]): the
+/// refutations rest on overload-equal, so the application is left unevaluated.
 #[test]
 fn nil_against_a_concrete_cons_evaluates_to_the_owise_result() {
     let definition = nil_cons_definition();
@@ -220,12 +253,16 @@ fn nil_against_a_concrete_cons_evaluates_to_the_owise_result() {
     );
     let result = simplify(&definition, &input, SimplificationOptions::default())
         .expect("getMatchingAux should simplify");
-    assert_eq!(result.term, term(&definition, "matchFailure{}()"));
+    assert_eq!(result.term, input);
 }
 
 /// Third instance of the same pair: a bare cons application of the greater sort (a pattern list
 /// that is not all names, so it is not injected from `Names`) against the empty value list.
-/// `aux-cons` refutes on `X1`, then `aux-nil` refutes on `X0` (`dotExps` against `exps(...)`).
+/// `aux-cons` refutes on `X1`, then `aux-nil` on `X0` (`dotExps` against `exps(...)`), where the
+/// family is clean.
+///
+/// Moved: evaluated to `matchFailure()` before (cause: OVLTOP-3b, [`nil_cons_definition`]); left
+/// unevaluated.
 #[test]
 fn bare_cons_against_the_empty_value_list_evaluates_to_the_owise_result() {
     let definition = nil_cons_definition();
@@ -237,11 +274,15 @@ fn bare_cons_against_the_empty_value_list_evaluates_to_the_owise_result() {
     );
     let result = simplify(&definition, &input, SimplificationOptions::default())
         .expect("getMatchingAux should simplify");
-    assert_eq!(result.term, term(&definition, "matchFailure{}()"));
+    assert_eq!(result.term, input);
 }
 
-/// Positive controls: an injected cons against nil (FUN's `[a,b,c]` shape, whose tail is
-/// `inj{Names,Exps}`), nil against nil, and cons against cons are decided today.
+/// Nil against nil and cons against cons are decided: a positive equation applies where it
+/// matches, refuting none. An injected cons against nil (FUN's `[a,b,c]` shape, whose tail is
+/// `inj{Names,Exps}`) reaches the `owise` equation only where the positive ones are refuted.
+///
+/// Moved: the injected cons against nil evaluated to `matchFailure()` before (cause: OVLTOP-3b,
+/// [`nil_cons_definition`]); left unevaluated, `aux-nil`'s refutation resting on overload-equal.
 #[test]
 fn decided_list_shapes_evaluate() {
     let definition = nil_cons_definition();
@@ -251,25 +292,35 @@ fn decided_list_shapes_evaluate() {
     for (input, expected) in [
         (
             format!("getMatchingAux{{}}({injected_cons_exps}, {EMPTY_VALS})"),
-            "matchFailure{}()",
+            None,
         ),
         (
             format!("getMatchingAux{{}}({EMPTY_EXPS}, {EMPTY_VALS})"),
-            "matchResult{}(one{}())",
+            Some("matchResult{}(one{}())"),
         ),
         (
             format!("getMatchingAux{{}}({cons_exps}, {ONE_VALS})"),
-            "matchResult{}(one{}())",
+            Some("matchResult{}(one{}())"),
         ),
     ] {
         let input = term(&definition, &input);
         let result = simplify(&definition, &input, SimplificationOptions::default())
             .expect("getMatchingAux should simplify");
-        assert_eq!(result.term, term(&definition, expected), "{input:?}");
+        let expected = expected.map_or_else(|| input.clone(), |value| term(&definition, value));
+        assert_eq!(result.term, expected, "{input:?}");
     }
 }
 
-/// `getMatching([h|t], [])` falls through after the positive equations are refuted.
+/// `getMatching([h|t], [])`: the `list` equation's `listExp(Es)` against `pipe(...)` is refuted
+/// only by overload-equal of the `listExp`/`listVal` family, which holds of a clean family alone.
+///
+/// Moved: fell through to the owise result `matchFailure()` before (cause: OVLTOP-3, KCore's
+/// ruling TOPSIDEFIX-2). The family is now unclean: the right sides `matchResult(V:SortVal)` of
+/// `getMatching`'s `name` equation and `matchResult(one())` of `getMatchingAux`'s `aux-nil` hold
+/// positions at `SortVal`, where `listVal` is, below the injective constructor `matchResult`,
+/// and a side counts per position. Over-unclean: those sentences only give `getMatching` and
+/// `getMatchingAux` values. So the refutation is withheld and the application is left
+/// unevaluated.
 #[test]
 fn pipe_pattern_against_the_empty_value_list_evaluates_to_the_owise_result() {
     let definition = nil_cons_definition();
@@ -280,7 +331,7 @@ fn pipe_pattern_against_the_empty_value_list_evaluates_to_the_owise_result() {
     );
     let result = simplify(&definition, &input, SimplificationOptions::default())
         .expect("getMatching should simplify");
-    assert_eq!(result.term, term(&definition, "matchFailure{}()"));
+    assert_eq!(result.term, input);
 }
 
 /// Negative control: a genuinely symbolic argument keeps the application unevaluated.
@@ -313,17 +364,20 @@ fn ground_case_configuration(definition: &BackendDefinition) -> Pattern {
     }
 }
 
-fn assert_one_failed_successor(definition: &BackendDefinition, result: RewriteResult) {
-    let RewriteResult::Finished(applied) = result else {
-        panic!("the ground case selection must be decided: {result:?}");
-    };
-    assert_eq!(applied.unique_id, "fail");
-    assert_eq!(applied.pattern.term, term(definition, "failed{}()"));
-    assert!(applied.pattern.constraints.is_empty());
+/// Where the family is clean, simplification decides the total function before rewriting, and
+/// the step has one `failed()` successor by the `fail` rule.
+///
+/// Moved: that successor before (cause: OVLTOP-3b, [`nil_cons_definition`]). The function is
+/// left unevaluated, and the step is left undecided, neither rule applying to an unevaluated
+/// `getMatchingAux(..)` nor refuted by it.
+fn assert_one_failed_successor(_definition: &BackendDefinition, result: RewriteResult) {
+    assert!(
+        matches!(result, RewriteResult::Indeterminate { .. }),
+        "{result:?}"
+    );
 }
 
-/// Simplification decides the total function before rewriting, so the no-solver step returns one
-/// `failed()` successor without needing a satisfiability query.
+/// The no-solver step on the ground case selection ([`assert_one_failed_successor`]).
 #[test]
 fn blocked_total_function_does_not_narrow_a_ground_configuration() {
     let definition = nil_cons_definition();

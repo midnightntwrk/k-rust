@@ -469,17 +469,56 @@ fn open_guard_run(
     (serde_json::to_value(&result.leaves).unwrap(), hooks)
 }
 
+/// The readings a leaf records, as (parameter, reading) pairs.
+fn leaf_readings(leaf: &serde_json::Value) -> BTreeSet<(String, String)> {
+    leaf["readings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|reading| {
+            (
+                reading["parameter"].as_str().unwrap().to_owned(),
+                reading["reading"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect()
+}
+
+fn pairs(list: &[(&str, &str)]) -> BTreeSet<(String, String)> {
+    list.iter()
+        .map(|(parameter, reading)| ((*parameter).to_owned(), (*reading).to_owned()))
+        .collect()
+}
+
+/// The readings an end leaf asks of the count of the constructor application a step wrote
+/// (`eq`'s `val(f(I))`, `rl`'s `val(1)`): kk:t400-ctor-functional's `one-value`, and
+/// kk:t397-functional-attribute-alone's `functional-axiom` together, since `val` is declared
+/// `constructor{}()` and `functional{}()` with no sentence stating its one value. The end's
+/// claim that each element of its state is reached rests on that state denoting one element
+/// (the t400 end site, krust-t400-end). They are `val`'s readings, not `f`'s, and nothing about
+/// the guard: a run that takes no step (`rl(5)` in default) asks none, and every run that ends
+/// after a step asks them, at `I = 7` as at `I = 5`.
+const END_COUNT_READINGS: [(&str, &str); 2] = [
+    ("constructor-term-value-count", "one-value"),
+    ("functional-attribute-meaning", "functional-axiom"),
+];
+
 /// An application at a registry point is no unsupported hook: a guard over one, whether a
 /// rewrite rule's `requires` or an equation's, lists nothing on the run's `unsupportedHooks`
 /// in either mode. A strict run stops there: the indeterminate leaf's cause is the open point
 /// bytes-negative-start, its only record. A default-mode run takes the row's decided default
 /// `no-value` and records it: the guard is not true under it, so the guarded axiom has no
 /// successor and the run's one leaf is stuck, with no cause, recording the reading (for
-/// `eq(5)`, `f(5)` is the `owise` equation's `val(2)`). Before, the rule's guard also listed
+/// `eq(5)`, `f(5)` is the `owise` equation's `val(2)`: `BYTES.replaceAt` is declared
+/// `function{}()` without `functional{}()` or `total{}()`, so `no-value` leaves the application
+/// with no element, the guard false, and `f-open` inapplicable, with nothing contradicting it;
+/// `eq(5)`'s leaf also records [`END_COUNT_READINGS`], its step's). Before, the rule's guard also listed
 /// `BYTES.replaceAt` there: the attempt's re-simplification of its `requires` in every
 /// reading (which takes no reading, leaving the application unevaluated) reported the
 /// application as unsupported, so a client excluded the run as one meeting a hook krust
-/// lacks. At `I = 7` the guard holds and nothing stops. A hook krust has no evaluator for
+/// lacks. At `I = 7` the guard holds with no reading: the run reaches `val`, a default run
+/// records only [`END_COUNT_READINGS`], and a strict one stops at the end on them. A hook krust
+/// has no evaluator for
 /// (`STRING.category`) is still listed.
 #[test]
 fn a_guard_at_an_open_point_lists_no_unsupported_hook() {
@@ -531,13 +570,15 @@ fn a_guard_at_an_open_point_lists_no_unsupported_hook() {
         };
         assert_eq!(leaf["reason"], "stuck", "{program}: {default:#}");
         assert!(leaf["cause"].is_null(), "{program}: {default:#}");
-        let readings = leaf["readings"].as_array().unwrap();
-        assert_eq!(readings.len(), 1, "{program}: {default:#}");
+        let mut expected = vec![("bytes-negative-start", "no-value")];
+        if program == "eq(5)" {
+            expected.extend(END_COUNT_READINGS);
+        }
         assert_eq!(
-            readings[0]["parameter"], "bytes-negative-start",
+            leaf_readings(leaf),
+            pairs(&expected),
             "{program}: {default:#}"
         );
-        assert_eq!(readings[0]["reading"], "no-value", "{program}: {default:#}");
         assert_eq!(default_hooks, BTreeSet::new(), "{program} default");
         assert_eq!(strict_hooks, BTreeSet::new(), "{program} strict");
     }
@@ -548,10 +589,6 @@ fn a_guard_at_an_open_point_lists_no_unsupported_hook() {
             let [leaf] = leaves.as_array().unwrap().as_slice() else {
                 panic!("{program} {mode:?}: one leaf: {leaves:#}");
             };
-            assert_ne!(
-                leaf["reason"], "indeterminate",
-                "{program} {mode:?}: {leaves:#}"
-            );
             assert!(
                 serde_json::to_string(&leaf["state"])
                     .unwrap()
@@ -559,6 +596,31 @@ fn a_guard_at_an_open_point_lists_no_unsupported_hook() {
                 "{program} {mode:?}: {leaves:#}"
             );
             assert_eq!(hooks, BTreeSet::new(), "{program} {mode:?}");
+            if mode == ReadingModeArg::Default {
+                assert_eq!(leaf["reason"], "stuck", "{program} {mode:?}: {leaves:#}");
+                assert_eq!(
+                    leaf_readings(leaf),
+                    pairs(&END_COUNT_READINGS),
+                    "{program} {mode:?}: {leaves:#}"
+                );
+            } else {
+                assert_eq!(
+                    leaf["reason"], "indeterminate",
+                    "{program} {mode:?}: {leaves:#}"
+                );
+                assert_eq!(leaf["cause"]["at"], "end", "{program} {mode:?}: {leaves:#}");
+                let parameters = leaf["cause"]["parameters"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|parameter| parameter.as_str().unwrap())
+                    .collect::<BTreeSet<_>>();
+                assert_eq!(
+                    parameters,
+                    END_COUNT_READINGS.map(|(parameter, _)| parameter).into(),
+                    "{program} {mode:?}: {leaves:#}"
+                );
+            }
         }
     }
     let initial = initial("lacking()");

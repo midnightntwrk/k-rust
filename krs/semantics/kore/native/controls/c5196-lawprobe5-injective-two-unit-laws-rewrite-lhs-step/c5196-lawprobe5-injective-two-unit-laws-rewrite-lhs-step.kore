@@ -1,0 +1,24 @@
+[]
+module C5196-LAWPROBE5-INJECTIVE-TWO-UNIT-LAWS-REWRITE-LHS-STEP
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lble{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  // c carries injective{}() alone: no constructor{}(), no unit{}(); its two unit laws are written below
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [injective{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // found written apart from every check-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  // the right and left unit laws of c with e, written with no attribute, the variable on the left side
+  axiom{R} \equals{SortS{}, R} (K:SortS{}, Lblc{}(K:SortS{}, Lble{}())) []
+  axiom{R} \equals{SortS{}, R} (K:SortS{}, Lblc{}(Lble{}(), K:SortS{})) []
+  // r: check(c(a, e())) => found; its left side's c-term is a's set by the right law, the start's by the left one
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lblc{}(Lbla{}(), Lble{}())), Lblfound{}()) []
+endmodule []

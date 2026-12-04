@@ -110,8 +110,8 @@ use k_rust_kore::kore::no_base::{NO_BASE_ENTRY, NoBaseSort, no_base_sort};
 use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::query::{applied_symbols, attribute_string};
 use k_rust_kore::kore::unit_law::{
-    Outside, TopMeetings, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, unit_law_fragment,
-    unit_law_top_meetings, unread_unit_laws,
+    Outside, TopMeetings, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, hooked_unit_laws_unread,
+    unit_law_fragment, unit_law_top_meetings, unread_unit_laws,
 };
 use k_rust_kore::kore::validity::{Condition, PatternTextError, pattern_from_text, read_pattern};
 use k_rust_kore::kore::walk::{clone_node, rebuild};
@@ -288,13 +288,23 @@ pub mod tickets {
     /// KK-NOMODEL-FINITE-APART (krs/semantics/kore/native/TICKETS.toml), which it answers at a
     /// written apart pair at a Bool or MInt sort it does not decide.
     pub const FINITE_APART: &str = "KK-KRUST-L3-FINITE-APART";
+    /// An equation axiom's argument pattern applies a symbol that is no free generator (a
+    /// function, or tied by an equation's left side, a convention law or an overload) beside a
+    /// sibling of the same number (`crate::whole_text`, the `equation-argument-equated` form,
+    /// lanes OVLAP and OVLAP-2): the pattern holds at arguments of other spellings, where the two
+    /// may state two values, and no check decides the overlap, so no answer that presumes a model
+    /// is reported beside it. Of the class [`UNDECIDED`] (an undecided match), named on its own
+    /// so the deciding step (substituting a ground equation such as `a() = c()` into the
+    /// pattern, which wins such answers back) is counted apart (k-rust-a8's OVLAP-2 ruling,
+    /// 2026-12-04). Proposed spelling, for k-rust-a8.
+    pub const EQ_ARG_EQUATED: &str = "KK-KRUST-L3-EQ-ARG-EQUATED";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
     /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 28] = [
+    pub const ALL: [&str; 29] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -323,6 +333,7 @@ pub mod tickets {
         UNREAD_CONVENTION_LAW,
         COLLECTION_UNIT,
         FINITE_APART,
+        EQ_ARG_EQUATED,
     ];
 }
 
@@ -2420,9 +2431,12 @@ fn theory_no_model_under(
     // theory, so the run goes on to the refusal ([`unit_law_run`], and the text's own refusal,
     // `crate::whole_text`'s unit-law-unread form). Both routes read one set, the same-rank union
     // (`kore::unit_law::unit_law_top_meetings`, KCore R3): a meeting resting on a reading is
-    // answered here only where no law's meeting rests on none.
+    // answered here only where no law's meeting rests on none. So is a hooked law beside a
+    // sentence krust reads without it (`kore::unit_law::hooked_unit_laws_unread`, HOOKUNIT): the
+    // text's own refusal stands there.
     if let TopMeetings::ReadingBased(found) = unit_law_top_meetings(definition, module_name)
         && unread_unit_laws(definition, module_name).is_none()
+        && hooked_unit_laws_unread(definition, module_name).is_empty()
         && let Some(record) = unit_law_answer(&found, mode, named, ids.clone())?
     {
         return Ok(Some(record));
@@ -2457,9 +2471,7 @@ fn theory_no_model_under(
             .is_none_or(|asked| asked == reading.reading)
     {
         return no_model_resting_on(
-            std::iter::once(found.entry)
-                .chain(found.ingredient)
-                .collect(),
+            found.entries().collect(),
             found.to_string(),
             [reading],
             (mode, named, ids),

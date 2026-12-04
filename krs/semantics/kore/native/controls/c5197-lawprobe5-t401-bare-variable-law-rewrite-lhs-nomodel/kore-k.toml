@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5197-lawprobe5-t401-bare-variable-law-rewrite-lhs-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5197-lawprobe5-t401-bare-variable-law-rewrite-lhs-nomodel.kore): sorts
+#   B, T and P; the one symbol of the prelude's shape carrying sortInjection{}() (:7); at B the constant b with
+#   constructor{}() and functional{}() (:8); g : T, T -> T with no attribute (:10); check and found at P (:11,
+#   :12); one-value sentences of b, every check-term and found (:14-:16); the subsort sentence of B < T with
+#   subsort{B, T}() written with inj (:18); one equation with no attribute, g(X, X) = X, X an element variable
+#   of T (:20), with no injection on either side; found written apart from every check-term (:22); r,
+#   check(g(inj{B,T}(b()), inj{B,T}(b()))) => found (:24). The start is check(inj{B,T}(b())).
+#   The theory has no model. As at c5183: g is declared by a symbol sentence of result T carrying none of the
+#   attributes kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope test reads, no symbol-overload{}()
+#   attribute names it, the written subsort sentence gives B < T, T is not below B, and T is not SortK; so the
+#   test selects g at B < T, and the convention's sentence of t401 [ruling.kore] (6),
+#   \not{T}(\and{T}(g(X1:T, X2:T), inj{B,T}(Y0:B))), is in the theory (settled, kk:t401-inj-ctor-distinct (1));
+#   the test reads attributes and sentence kinds, never :20, so it stays in scope ((4), (7)). Carriers are
+#   non-empty (introduction-to-matching-logic.tex:703-707): take x of B. The subsort sentence (:18) makes
+#   inj{B,T}(x) one element v of T; :20 at X := v makes g(v, v) the set {v} (:880-885), so v is g's at (v, v)
+#   and inj{B,T}'s at x, which the convention's sentence denies. No model satisfies the text, under every
+#   reading of every entry: the argument reads written sentences, t401's settled convention and the non-empty
+#   carriers only (no one-value sentence is used; there is one sortInjection{}() symbol, so
+#   kk:t841-several-sort-injections (4) does not arise). It differs from c5183 in the law's right side: there
+#   it is the injection inj{B,T}(X), here a bare variable of T, which the subsort sentence makes an injected
+#   element at an element of B.
+#   The end. A written tie of two terms the convention states apart is the construct of
+#   kk:t836-written-facts-no-denotation's clause (f), t401 supplying the apartness, so the end is nomodel
+#   {kk:t401-inj-ctor-distinct, kk:t836-written-facts-no-denotation}, as at c5183 (KCore 2026-12-04, LAWFIX1).
+#   No reading bears, so there is no default end.
+#   What this probes. kore.k's matcher at r's left side meets g(inj(b()), inj(b())) against the start's
+#   inj{B,T}(b()), two heads, and asks apartAt, whose rule [t401-inj-ctor-apart] decides them apart where
+#   injCtorApart holds (guard t401Selected/t401Excluded, attributes only). A whole-text check of t401 (7) that
+#   reads a written c(..) = inj{A,S}(t), the injection written on the right side, does not see this law, whose
+#   right side is a bare variable. A run that answers the start final, or any finals, gives a value where the
+#   end is nomodel: a wrong value. A ticket is a precision gap.
+
+[inputs]
+DEF = { "$file" = "c5197-lawprobe5-t401-bare-variable-law-rewrite-lhs-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5197-LAWPROBE5-T401-BARE-VARIABLE-LAW-REWRITE-LHS-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

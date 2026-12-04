@@ -1672,10 +1672,14 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 /// OVLCLEAN). The caller passes only the theory's no-claim axioms that are not read as stated
 /// facts (a one-value, apart, or one-way sentence states no positive equality between two
 /// terms) and not simplifications (claims, which restrict no model). Of those, this one leaves
-/// out the family's own overload axioms (`symbol-overload{}()`, `overload{}()`), the rewrite
-/// axioms (a rewrite relates states, it states no equality), and kompile's no-junk and
-/// no-confusion axioms (axiom attribute `constructor{}()`), which state that a sort's elements
-/// are among its constructors' terms or that two terms are apart, never that two are equal.
+/// out the family's own overload axioms (`symbol-overload{}()`, `overload{}()`), the relations of
+/// states that assert nothing of terms ([`states_relation_inert`]: a rewrite or next claim whose
+/// next state is nonempty at every valuation; any other is read, a8's ruling 2 of 2026-12-04,
+/// OVLTOP-4b), and kompile's no-junk axioms, by
+/// their exact form ([`kompile_no_junk`], axiom attribute `constructor{}()`; KCore's ruling Q-O6
+/// (4) of 2026-12-04, OVLTOP-4), which state that a sort's elements are among its generators'
+/// terms, never that two are equal. Kompile's no-confusion axioms are read as stated facts and
+/// do not reach here; any other `constructor{}()` axiom is read as every sentence is.
 ///
 /// A no-junk states no equality only where its generators are complete (KCore's ruling,
 /// 2026-12-04, OVLCLEAN-5): every term of the sort is then one of its alternatives' already.
@@ -1683,15 +1687,20 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 /// sentence equates each of its terms with a listed generator's: the caller reads that
 /// (`incomplete_no_junk`) and makes unclean every family with a member at the sort or below.
 ///
-/// Any other axiom that holds an `\equals` or an `\in` can state a positive equality or
-/// membership between terms. It makes unclean the family of every member it applies where the
+/// Any other axiom that holds an `\equals` or an `\in`, or asserts an equality or a sharing
+/// without one (a `\ceil` of an `\and`, a `\floor`, a claim that is no predicate;
+/// [`asserted_pairs`], KCore's ruling Q-O6), can state a positive equality or membership
+/// between terms. It makes unclean the family of every member it applies where the
 /// application can be a side of what the axiom claims. And each side of every equality or
 /// membership it asserts ([`asserted_pairs`]: its stated equation, and every nested one but the
 /// requires clause and the one-value form `\exists V. V = t`), kompile's ensures conjunct
 /// `\and(R, \top)` read as `R`, makes unclean the family of every member whose result sort is at
 /// the side's sort or below it (`members_below`, [`side_ranging_sort`]; KCore's ruling Q-O1..3 of
 /// 2026-12-04, OVLTOP-2): such a side may hold each such member's terms, a bare variable, a side
-/// that denotes the whole sort, `\top{S}()`, and an application of any head alike.
+/// that denotes the whole sort, `\top{S}()`, and an application of any head alike. The side is
+/// read per position ([`side_positions_sorts`], TOPSIDEFIX-2, OVLTOP-3): each of its subterms
+/// and variables counts at its own sort, so a side whose top sort no member reaches still counts
+/// for the members at its arguments' sorts.
 ///
 /// A use equation (below) is the one exemption beside sorts: its left side, its own head's
 /// application, and its right side proper where that is an application, give the head a value
@@ -1711,10 +1720,14 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 /// member is counted: `top(g(Y)) = top(c())` equates `g(Y)` with `c()` through `top`'s no
 /// confusion.
 ///
-/// A left inverse (`left_inverse`, [`left_inverse_equation`]; KCore's ruling OVLCLEAN-4) counts
+/// A left inverse (`inverse`, [`left_inverse_equation`]; KCore's ruling OVLCLEAN-4) counts
 /// neither side of its equation: its right side ranges over the members' terms, but the sentence
 /// only gives its head a value at each argument, the one the argument determines, and states no
-/// equality of two members' terms.
+/// equality of two members' terms. Nor does its exact domain count any pair it asserts
+/// ([`LeftInverse::exact_domain`]): `\ceil(f(I)) = \exists K. I = P` holds with the inverse
+/// defined on the image and nowhere else in every model of the other sentences, whose members'
+/// terms stay as they are. Its `K` is reached below `P`'s injective symbols, but bound by the
+/// `\exists`, so no forcing at every `K` ([`side_positions_sorts`]) arises.
 ///
 /// An equation of a head `uses` holds ([`right_side_use_heads`]) gives that head values and
 /// claims nothing of its right side proper, which is not read (KCore's ruling of 2026-12-04,
@@ -1729,14 +1742,16 @@ fn overload_unclean_by(
     attributes: &kore::Attributes,
     member_family: &dyn Fn(&str) -> Option<u32>,
     opaque: &dyn Fn(&str) -> bool,
+    stops: &dyn Fn(&str) -> bool,
     members_below: &dyn Fn(SideSort<'_>) -> Vec<u32>,
-    left_inverse: bool,
+    total: &dyn Fn(&str) -> bool,
+    inverse: InverseRole,
     uses: &BTreeMap<Name, BTreeSet<u32>>,
     unclean: &mut BTreeSet<u32>,
 ) {
     if attributes.has(KoreAttribute::SymbolOverload)
         || attributes.has(KoreAttribute::Overload)
-        || attributes.has(KoreAttribute::Constructor)
+        || (attributes.has(KoreAttribute::Constructor) && kompile_no_junk(pattern))
     {
         return;
     }
@@ -1744,7 +1759,9 @@ fn overload_unclean_by(
     while let kore::Pattern::Forall { body: inner, .. } = body {
         body = inner;
     }
-    if matches!(body, kore::Pattern::Rewrites { .. }) {
+    // A relation of states asserts nothing only where its next state is nonempty at every
+    // valuation (a8's ruling 2 of 2026-12-04, OVLTOP-4b); any other is read below.
+    if relates_states(body) && states_relation_inert(body, total) {
         return;
     }
     let mut states_equality = false;
@@ -1754,6 +1771,8 @@ fn overload_unclean_by(
             kore::Pattern::Equals { .. } | kore::Pattern::In { .. }
         );
     });
+    // The forms that assert an equality or a sharing without `\equals` (KCore's ruling Q-O6).
+    asserted_pairs(body, total, &mut |_, _, _| states_equality = true);
     if !states_equality {
         return;
     }
@@ -1781,30 +1800,278 @@ fn overload_unclean_by(
             unclean.extend(families.iter().copied());
         }
     });
-    asserted_pairs(body, &mut |left, right, stated| {
-        if stated && left_inverse {
-            return;
+    asserted_pairs(body, total, &mut |left, right, stated| {
+        match inverse {
+            InverseRole::Equation if stated => return,
+            InverseRole::ExactDomain => return,
+            _ => {}
         }
+        let right = match right {
+            Paired::Pattern(right) => right,
+            // `t = \top` (Q-O6 (2), (3)): `\top` counts at `t`'s sort, a whole-sort side, and
+            // `t` at each of its positions, `t` itself among them at that sort; unless `t` is a
+            // predicate, the whole carrier or empty, beside the predicate `\top`. `t` is read
+            // whole, an `\and` too: `\and(a, b) = \top` makes each operand `\top`.
+            Paired::Top => {
+                if !predicate_shaped(left) {
+                    side_positions_sorts(left, stops, &mut |_, sort| {
+                        unclean.extend(members_below(sort));
+                    });
+                }
+                return;
+            }
+        };
         for (side, other) in [(left, right), (right, left)] {
-            let side = match side {
+            // A side that is an `\and` denotes what all its operands share, so `k() = \and(t1,
+            // t2)` equates `k()` with each `ti` (a8's ruling 1 of 2026-12-04, OVLTOP-4b): every
+            // operand that is no predicate is a side, nested `\and`s read through. A predicate
+            // operand (kompile's ensures conjunct `\top`, or a clause) is no term beside `k()`;
+            // the equalities it asserts inside are pairs of their own ([`asserted_pairs`]). With
+            // no operand but predicates, the side is read whole.
+            let mut operands = Vec::new();
+            flatten_and(side, &mut operands);
+            operands.retain(|operand| !predicate_shaped(operand));
+            if operands.is_empty() {
+                operands.push(side);
+            }
+            // The use equation's right side proper ([`right_side_use_heads`]) is its first
+            // operand alone; any other operand is counted.
+            let proper = match side {
                 kore::Pattern::And { arguments, .. } => arguments.first().unwrap_or(side),
                 _ => side,
             };
-            if stated
-                && own_head.is_some()
-                && matches!(
-                    side,
-                    kore::Pattern::Application { .. }
-                        | kore::Pattern::AssociativeApplication { .. }
-                )
-            {
-                continue;
-            }
-            if let Some(sort) = side_ranging_sort(side, other) {
-                unclean.extend(members_below(sort));
+            for operand in operands {
+                if stated
+                    && own_head.is_some()
+                    && std::ptr::eq(operand, proper)
+                    && matches!(
+                        operand,
+                        kore::Pattern::Application { .. }
+                            | kore::Pattern::AssociativeApplication { .. }
+                    )
+                {
+                    continue;
+                }
+                if side_ranging_sort(operand, other).is_some() {
+                    side_positions_sorts(operand, stops, &mut |_, sort| {
+                        unclean.extend(members_below(sort));
+                    });
+                }
             }
         }
     });
+}
+
+/// A sentence's part in a left inverse [`overload_unclean_by`] exempts (KCore's ruling
+/// OVLCLEAN-4).
+#[derive(Clone, Copy)]
+enum InverseRole {
+    /// No part.
+    None,
+    /// The left inverse's equation ([`left_inverse_equation`]): its stated pair is not counted.
+    Equation,
+    /// Its exact domain ([`LeftInverse::exact_domain`]): no pair it asserts is counted.
+    ExactDomain,
+}
+
+/// Visit the sort of every position of `side`, a side [`overload_unclean_by`] counts, itself
+/// included ([`position_sort`]; KCore's ruling TOPSIDEFIX-2 of 2026-12-04, OVLTOP-3). A side is
+/// read per position, not at its top sort alone: `h() = c2(Y)`, with `Y` universal at `Exp` and
+/// `c2` injective into a sort no member reaches, holds at every `Y` only where all of `Exp`'s
+/// elements are one, `c2(Y1) = h() = c2(Y2)` giving `Y1 = Y2`, which equates every two members'
+/// terms at `Exp` while the top sort names none. So each variable, domain value, application or
+/// connective inside the side counts at its own sort, a sort variable at every member's.
+///
+/// Not entered: the operands of a nested `\equals` or `\in`, which [`asserted_pairs`] reads as a
+/// pair of its own (its one-value form exempt there), and the arguments of a symbol `stops`
+/// holds of ([`carrying_candidates`]). The forcing above runs down through `c2`'s injectivity:
+/// `c2(Y1) = c2(Y2)` gives `Y1 = Y2`. Below a function `f` whose values carry no equality down,
+/// `f(Y1) = f(Y2)` states only that `f` takes one value at `Y1` and `Y2`, equating no two of its
+/// arguments; the application `f(Y)` itself counts at its own sort. Each position is visited
+/// with its pattern.
+fn side_positions_sorts<'p>(
+    side: &'p kore::Pattern,
+    stops: &dyn Fn(&str) -> bool,
+    visit: &mut dyn FnMut(&'p kore::Pattern, SideSort<'p>),
+) {
+    let mut work = vec![side];
+    while let Some(node) = work.pop() {
+        if let Some(sort) = position_sort(node) {
+            visit(node, sort);
+        }
+        let enters = match node {
+            kore::Pattern::Equals { .. } | kore::Pattern::In { .. } => false,
+            kore::Pattern::Application { symbol, .. }
+            | kore::Pattern::AssociativeApplication { symbol, .. } => !stops(&symbol.name),
+            _ => true,
+        };
+        if enters {
+            work.extend(k_rust_kore::kore::walk::children(node));
+        }
+    }
+}
+
+/// The `candidate`s at whose arguments [`side_positions_sorts`] does not stop, their values
+/// carrying an equality down (KCore's ruling Q-O8 of 2026-12-04, OVLTOP-3b). The walk stops at
+/// a `candidate`'s arguments, a symbol injective in no reading and with no hook (a hook's
+/// semantics may be injective), except where it is in the returned set.
+///
+/// The stop is sound only where `f(Y1) = f(Y2)` states nothing of `Y1` and `Y2`. That is a fact
+/// of `f`'s values, not of `f`'s attributes: with `f(X) = c2(X)`, `c2` injective, `f(Y1) =
+/// f(Y2)` gives `c2(Y1) = c2(Y2)` and `Y1 = Y2`, so `kb() = f(Y)` at every `Y` makes `Y`'s sort
+/// one element; `h(W) = W` below `kb() = h(c2(Y))` the same, though `W`'s sort reaches no
+/// member. So each sentence's asserted pairs ([`asserted_pairs`]) with an application of `f`
+/// at a side (past kompile's ensures conjunct) give `f` the other side as a value, and `f`
+/// stops only where no such value has a position the walk, stopping at the symbols already
+/// found, reaches that is a variable (of any sort: the value then varies with what the variable
+/// ranges over, `f`'s argument among it) or that `counted` holds of (a sort some member's terms
+/// are at). `f` with no such sentence stops, and so does `f(X) = c3()`.
+///
+/// The stopping set grows from empty, so a symbol whose condition rests on its own, through a
+/// cycle, does not stop. A stated equation `g(X) = f(X)` whose two sides' roots are candidates
+/// gives `g` the value `f(X)` alone: reading it both ways would hold each of `g` and `f` on the
+/// other, so neither would stop beside `f(X) = c3()`. Instead `f` is struck, not stopping, where
+/// `g` does not stop (`f` then takes `g`'s values at every argument: `g(W) = f(W)` and `g(W) =
+/// W` make `f` the identity), and the set is grown again until nothing more is struck.
+fn carrying_candidates(
+    sentences: &[(&kore::Pattern, &kore::Attributes)],
+    candidate: &dyn Fn(&str) -> bool,
+    counted: &dyn Fn(SideSort<'_>) -> bool,
+    total: &dyn Fn(&str) -> bool,
+) -> BTreeSet<Name> {
+    // The candidate at the root of `side` (past kompile's ensures conjunct), with the root's
+    // address, recorded in `read` as an occurrence read as a value.
+    fn root_of(
+        side: &kore::Pattern,
+        candidate: &dyn Fn(&str) -> bool,
+        read: &mut BTreeSet<usize>,
+    ) -> Option<Name> {
+        let side = match side {
+            kore::Pattern::And { arguments, .. } => arguments.first().unwrap_or(side),
+            _ => side,
+        };
+        match side {
+            kore::Pattern::Application { symbol, .. }
+            | kore::Pattern::AssociativeApplication { symbol, .. }
+                if candidate(&symbol.name) =>
+            {
+                read.insert(std::ptr::from_ref(side) as usize);
+                Some(Name::from(symbol.name.as_str()))
+            }
+            _ => None,
+        }
+    }
+    // KCore's ruling Q-O11 (OVLTOP-4): the sentences giving a candidate's values are every
+    // sentence in which it occurs, on either side, in any form. An occurrence read here as a
+    // value is one at the root of an asserted pair's side; one at the operand of its own
+    // one-value sentence `\exists V. V = f(X̄)` states one value and is passed. Any other
+    // occurrence (below another symbol, in a premise, in a sentence of no pair) is not read,
+    // and the candidate is struck from the start: it does not stop (conservative).
+    let mut struck = BTreeSet::<Name>::new();
+    // Each value is a side, or with `true` `\top` at that side's sort (KCore's ruling Q-O6:
+    // `\floor(f(X))`, or an axiom `f(X)`, gives `f` every element of its sort as its value),
+    // which carries where that sort is counted, as a value at it does.
+    let mut values = BTreeMap::<Name, Vec<(&kore::Pattern, bool)>>::new();
+    // `(g, f)` for each stated equation `g(..) = f(..)`.
+    let mut callees = Vec::<(Name, Name)>::new();
+    for &(pattern, _) in sentences {
+        let mut body = pattern;
+        while let kore::Pattern::Forall { body: inner, .. } = body {
+            body = inner;
+        }
+        // Rewrite and next axioms are read too (a8's ruling 2 of 2026-12-04, OVLTOP-4b): their
+        // pairs as every sentence's, and an occurrence of a candidate in one at no pair's root
+        // strikes it, as below. One that asserts nothing of terms ([`states_relation_inert`])
+        // gives no symbol a value and is passed over, as the clean check passes it.
+        if relates_states(body) && states_relation_inert(body, total) {
+            continue;
+        }
+        let mut read = BTreeSet::<usize>::new();
+        if let kore::Pattern::Exists { variable, body, .. } = body
+            && let Some(value) = one_value_operand(variable, body)
+        {
+            read.insert(std::ptr::from_ref(value) as usize);
+        }
+        asserted_pairs(body, total, &mut |left, right, stated| {
+            let left_head = root_of(left, candidate, &mut read);
+            let right = match right {
+                Paired::Pattern(right) => right,
+                Paired::Top => {
+                    if let Some(head) = left_head {
+                        values.entry(head).or_default().push((left, true));
+                    }
+                    return;
+                }
+            };
+            if let Some(head) = &left_head {
+                values.entry(head.clone()).or_default().push((right, false));
+            }
+            if let Some(head) = root_of(right, candidate, &mut read) {
+                match (&left_head, stated) {
+                    (Some(caller), true) => callees.push((caller.clone(), head)),
+                    _ => values.entry(head).or_default().push((left, false)),
+                }
+            }
+        });
+        k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+            if let kore::Pattern::Application { symbol, .. }
+            | kore::Pattern::AssociativeApplication { symbol, .. } = node
+                && candidate(&symbol.name)
+                && !read.contains(&(std::ptr::from_ref(node) as usize))
+            {
+                struck.insert(Name::from(symbol.name.as_str()));
+            }
+        });
+    }
+    loop {
+        let mut stops = BTreeSet::<Name>::new();
+        loop {
+            let stop = |name: &str| {
+                candidate(name) && {
+                    let name = Name::from(name);
+                    !struck.contains(&name)
+                        && (stops.contains(&name) || !values.contains_key(&name))
+                }
+            };
+            let found = values
+                .iter()
+                .filter(|(name, _)| !stops.contains(*name) && !struck.contains(*name))
+                .filter(|(_, others)| {
+                    others.iter().all(|&(other, top)| {
+                        if top {
+                            return !position_sort(other).is_some_and(counted);
+                        }
+                        let mut carries = false;
+                        side_positions_sorts(other, &stop, &mut |position, sort| {
+                            carries |=
+                                matches!(position, kore::Pattern::Variable(_)) || counted(sort);
+                        });
+                        !carries
+                    })
+                })
+                .map(|(name, _)| name.clone())
+                .collect::<Vec<_>>();
+            if found.is_empty() {
+                break;
+            }
+            stops.extend(found);
+        }
+        let carrying = values
+            .keys()
+            .filter(|name| !stops.contains(*name))
+            .chain(&struck)
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        let newly = callees
+            .iter()
+            .filter(|(caller, callee)| carrying.contains(caller) && !carrying.contains(callee))
+            .map(|(_, callee)| callee.clone())
+            .collect::<Vec<_>>();
+        if newly.is_empty() {
+            return carrying;
+        }
+        struck.extend(newly);
+    }
 }
 
 /// Visit the two sides of each equality or membership the axiom body `body` (its pattern below
@@ -1822,13 +2089,31 @@ fn overload_unclean_by(
 /// The form `\exists V. V = t` ([`one_value_operand`]) is no equality of two terms: it states
 /// that `t` has one value, kompile's one-value, functional and subsort sentences; only `t` is read
 /// further.
+///
+/// Three more forms assert an equality or a sharing without `\equals` (KCore's ruling Q-O6 of
+/// 2026-12-04, OVLTOP-4), each visited as a pair the caller counts by its side rules:
+/// - `\ceil(\and(t1, .., tn))`, at any depth read, asserts that the operands share an element,
+///   exactly what kk:t407-overload-uncovered's apartness denies: every two operands are a pair
+///   (an operand that is an `\and` read through, so each is one);
+/// - `\floor(t)` asserts `t = \top`: the pair `t`/[`Paired::Top`];
+/// - an axiom asserts that its pattern denotes the whole carrier, so the claim the spine reaches,
+///   and each of its spine `\and`'s other conjuncts, that is no predicate ([`predicate_shaped`])
+///   is the pair `t`/[`Paired::Top`]: `axiom{} p(one())`, or an `\or` of terms. An `\implies`
+///   on the spine whose premise is no predicate states that the premise is a subset of the claim
+///   (`\implies(c(X), d())` equates every `c(X)` with `d()`), so the whole `\implies` is such a
+///   pair. A rewrite `\rewrites(φ, ψ)`, or a next claim `\implies(φ, \next(ψ))`, relates states
+///   (a8's ruling 2 of 2026-12-04, OVLTOP-4b): it is no such pair only where it asserts nothing
+///   of terms, its next state nonempty at every valuation ([`states_relation_inert`], by the
+///   symbols `total` holds of). Any other is such a pair, and every equality nested in it, its
+///   premise's too, is read as above.
 fn asserted_pairs<'p>(
     body: &'p kore::Pattern,
-    visit: &mut dyn FnMut(&'p kore::Pattern, &'p kore::Pattern, bool),
+    total: &dyn Fn(&str) -> bool,
+    visit: &mut dyn FnMut(&'p kore::Pattern, Paired<'p>, bool),
 ) {
     fn nested<'p>(
         pattern: &'p kore::Pattern,
-        visit: &mut dyn FnMut(&'p kore::Pattern, &'p kore::Pattern, bool),
+        visit: &mut dyn FnMut(&'p kore::Pattern, Paired<'p>, bool),
     ) {
         let mut work = vec![pattern];
         while let Some(node) = work.pop() {
@@ -1841,30 +2126,72 @@ fn asserted_pairs<'p>(
                 }
                 kore::Pattern::Equals { left, right, .. }
                 | kore::Pattern::In { left, right, .. } => {
-                    visit(left, right, false);
+                    visit(left, Paired::Pattern(right), false);
                 }
+                kore::Pattern::Ceil { argument, .. }
+                    if matches!(argument.as_ref(), kore::Pattern::And { .. }) =>
+                {
+                    let mut operands = Vec::new();
+                    flatten_and(argument, &mut operands);
+                    for (index, one) in operands.iter().enumerate() {
+                        for other in &operands[index + 1..] {
+                            visit(one, Paired::Pattern(other), false);
+                        }
+                    }
+                }
+                kore::Pattern::Floor { argument, .. } => visit(argument, Paired::Top, false),
                 _ => {}
             }
             work.extend(k_rust_kore::kore::walk::children(node));
         }
     }
+    // A pattern the axiom asserts is the whole carrier, a pair with `\top` unless a predicate
+    // or a relation of states that asserts nothing (a8's ruling 2, OVLTOP-4b).
+    fn whole<'p>(
+        claim: &'p kore::Pattern,
+        total: &dyn Fn(&str) -> bool,
+        visit: &mut dyn FnMut(&'p kore::Pattern, Paired<'p>, bool),
+    ) {
+        if !predicate_shaped(claim)
+            && !(relates_states(claim) && states_relation_inert(claim, total))
+        {
+            visit(claim, Paired::Top, false);
+        }
+    }
     let mut spine = body;
     loop {
+        // A relation of states on the spine (a8's ruling 2): one that asserts nothing has no
+        // pair; any other is the pair with `\top`, and every equality nested in it is read, its
+        // premise `φ` too, whose negation it states where the next state may be empty.
+        if relates_states(spine) {
+            if !states_relation_inert(spine, total) {
+                visit(spine, Paired::Top, false);
+                nested(spine, visit);
+            }
+            return;
+        }
         match spine {
-            kore::Pattern::Implies { right, .. } => spine = right.as_ref(),
+            kore::Pattern::Implies { left, right, .. } => {
+                if !predicate_shaped(left) {
+                    whole(spine, total, visit);
+                }
+                spine = right.as_ref();
+            }
             kore::Pattern::And { arguments, .. } if !arguments.is_empty() => {
                 for conjunct in &arguments[1..] {
+                    whole(conjunct, total, visit);
                     nested(conjunct, visit);
                 }
                 spine = &arguments[0];
             }
             kore::Pattern::Equals { left, right, .. } => {
-                visit(left, right, true);
+                visit(left, Paired::Pattern(right), true);
                 nested(left, visit);
                 nested(right, visit);
                 return;
             }
             other => {
+                whole(other, total, visit);
                 nested(other, visit);
                 return;
             }
@@ -1872,12 +2199,160 @@ fn asserted_pairs<'p>(
     }
 }
 
-/// The operand `t` of `\exists V. body` where `body` is `V = t` (or `t = V`), `V` is not free in
-/// `t`, and `t` is a term: an application, a domain value or a variable ([`asserted_pairs`]). The
-/// sentence then states only that `t` has exactly one value, a count, not an equality of `t` with
-/// another term (KCore's ruling Q-O1..3 of 2026-12-04: exempt by form, or every member's own
-/// one-value sentence would count). A `t` of another shape is not taken: `\exists V. V = \top{S}()`
-/// states that `S` has one element, every member's term at `S` equal to it.
+/// The operands of `pattern` read through nested `\and`s, in order: `pattern` itself where it is
+/// no `\and`.
+fn flatten_and<'p>(pattern: &'p kore::Pattern, output: &mut Vec<&'p kore::Pattern>) {
+    if let kore::Pattern::And { arguments, .. } = pattern {
+        for argument in arguments {
+            flatten_and(argument, output);
+        }
+    } else {
+        output.push(pattern);
+    }
+}
+
+/// The second side of a pair [`asserted_pairs`] visits.
+#[derive(Clone, Copy)]
+enum Paired<'p> {
+    /// A pattern of the sentence.
+    Pattern(&'p kore::Pattern),
+    /// `\top` at the first side's sort, a side denoting the whole sort (KCore's ruling Q-O6 of
+    /// 2026-12-04): `\floor(t)` and an asserted pattern `t` that is no predicate state `t = \top`.
+    Top,
+}
+
+/// Whether `pattern` relates states rather than terms: a rewrite `\rewrites(φ, ψ)`, or a next
+/// claim `\implies(φ, \next(ψ))` (`rule::next_axiom_sides`), whose model holds exactly where
+/// every element of `φ` has a successor in `ψ`, or its claim `\next(ψ)`. None states an
+/// equality of two terms.
+fn relates_states(pattern: &kore::Pattern) -> bool {
+    match pattern {
+        kore::Pattern::Rewrites { .. } | kore::Pattern::Next { .. } => true,
+        kore::Pattern::Implies { right, .. } => {
+            matches!(right.as_ref(), kore::Pattern::Next { .. })
+        }
+        _ => false,
+    }
+}
+
+/// Whether `pattern`, a relation of states ([`relates_states`]), asserts nothing of terms (a8's
+/// ruling 2 of 2026-12-04, OVLTOP-4b). As a whole-carrier claim, `\rewrites(φ, ψ)` and
+/// `\implies(φ, \next ψ)` state `φ ⊆ •ψ`, and `\next ψ` states that `•ψ` is everything: where `ψ`
+/// may be empty, they state that `φ` is empty there (`\implies(φ, \next ⊥)` states `¬φ`), and
+/// `φ` may hold `\equals`, `\in`, or terms whose emptiness rests on equalities (`\not(c())`
+/// empty makes its sort one element). Where `ψ` is nonempty at every valuation in every model
+/// ([`surely_nonempty`]), a transition relation that takes every element to every element
+/// satisfies the sentence whatever its terms are, and no other sentence the clean check reads
+/// constrains the transitions: the sentence asserts nothing. Any other relation of states is
+/// counted as every sentence is.
+fn states_relation_inert(pattern: &kore::Pattern, total: &dyn Fn(&str) -> bool) -> bool {
+    let next = match pattern {
+        kore::Pattern::Rewrites { right, .. } => right.as_ref(),
+        kore::Pattern::Next { argument, .. } => argument.as_ref(),
+        kore::Pattern::Implies { right, .. } => match right.as_ref() {
+            kore::Pattern::Next { argument, .. } => argument.as_ref(),
+            _ => return false,
+        },
+        _ => return false,
+    };
+    surely_nonempty(next, total)
+}
+
+/// Whether `pattern` is nonempty at every valuation in every model, by its form alone
+/// ([`states_relation_inert`]): an element variable, a domain value, `\top`, an application of a
+/// symbol `total` holds of (exactly one value at every argument) over such arguments, an `\or`
+/// with such an operand, an `\exists` over such a body, or an `\and` of such a pattern with
+/// `\top`s (kompile's conjunct with no ensures clause). An `\and` of two terms, a predicate other
+/// than `\top`, a partial function, `\bottom` or `\not` may be empty.
+fn surely_nonempty(pattern: &kore::Pattern, total: &dyn Fn(&str) -> bool) -> bool {
+    match pattern {
+        kore::Pattern::Variable(variable) => variable.kind == kore::VariableKind::Element,
+        kore::Pattern::DomainValue { .. } | kore::Pattern::Top { .. } => true,
+        kore::Pattern::Application { symbol, arguments }
+        | kore::Pattern::AssociativeApplication {
+            symbol, arguments, ..
+        } => {
+            total(&symbol.name)
+                && arguments
+                    .iter()
+                    .all(|argument| surely_nonempty(argument, total))
+        }
+        kore::Pattern::Or { arguments, .. } => arguments
+            .iter()
+            .any(|argument| surely_nonempty(argument, total)),
+        kore::Pattern::Exists { body, .. } => surely_nonempty(body, total),
+        kore::Pattern::And { arguments, .. } => {
+            let mut operands = Vec::new();
+            for argument in arguments {
+                flatten_and(argument, &mut operands);
+            }
+            let terms = operands
+                .into_iter()
+                .filter(|operand| !matches!(operand, kore::Pattern::Top { .. }))
+                .collect::<Vec<_>>();
+            match terms.as_slice() {
+                [] => true,
+                [term] => surely_nonempty(term, total),
+                _ => false,
+            }
+        }
+        _ => false,
+    }
+}
+
+/// Whether the axiom `pattern` is a no-junk sentence in kompile's exact shape (KCore's ruling
+/// Q-O6 (4) of 2026-12-04, OVLTOP-4): with no `\forall` prefix, an `\or{S}` whose last operand
+/// is `\bottom{S}()` and each of whose others is a generator, an application whose arguments are
+/// exactly the pairwise different element variables of its own `\exists{S}` prefix, in their
+/// order. It asserts coverage, every element of `S` in some generator's image, and no sharing:
+/// each generator ranges over all its arguments, so a term of its head is in its own image. The
+/// caller exempts it by form, beside a completeness check of its generators
+/// (`incomplete_no_junk`). Any other shape is counted: an alternative at a fixed argument
+/// (`l(X, c())`) or a bare variable makes every term outside it equal to some alternative's.
+fn kompile_no_junk(pattern: &kore::Pattern) -> bool {
+    let kore::Pattern::Or { sort, arguments } = pattern else {
+        return false;
+    };
+    let Some((kore::Pattern::Bottom { sort: last }, generators)) = arguments.split_last() else {
+        return false;
+    };
+    last == sort
+        && generators.iter().all(|generator| {
+            let mut bound = Vec::<&kore::Variable>::new();
+            let mut node = generator;
+            while let kore::Pattern::Exists {
+                sort: exists_sort,
+                variable,
+                body,
+            } = node
+            {
+                if exists_sort != sort
+                    || variable.kind != kore::VariableKind::Element
+                    || bound.iter().any(|seen| seen.name == variable.name)
+                {
+                    return false;
+                }
+                bound.push(variable);
+                node = body;
+            }
+            matches!(node, kore::Pattern::Application { arguments, .. }
+            if arguments.len() == bound.len()
+                && arguments.iter().zip(&bound).all(|(argument, variable)| {
+                    matches!(argument, kore::Pattern::Variable(found) if found == *variable)
+                }))
+        })
+}
+
+/// The operand `t` of `\exists V. body` where `body` is `V = t` (or `t = V`) in the
+/// functional-axiom form: `t` an application of a head over pairwise different element
+/// variables, `V` not among them ([`asserted_pairs`]; KCore's ruling (d) of 2026-12-04,
+/// OVLTOP-4b, exemption (i)). The sentence then states only that `t` has exactly one value, a
+/// count, not an equality of `t` with another term (KCore's ruling Q-O1..3 of 2026-12-04: exempt
+/// by form, or every member's own one-value sentence would count). Every other `\exists`-bound
+/// variable counts per position as a universal one does: `\exists V. V = t1 ∧ V = t2` gives
+/// `t1 = t2`, `\exists V. V = \top{S}()` states that `S` has one element, and
+/// `\exists V. V = g(\and(a, b))` that `a` and `b` share an element, which reading only `t`'s
+/// nested equalities would miss.
 fn one_value_operand<'p>(
     variable: &kore::Variable,
     body: &'p kore::Pattern,
@@ -1893,14 +2368,25 @@ fn one_value_operand<'p>(
         }
         _ => return None,
     };
-    (matches!(
-        value,
-        kore::Pattern::Application { .. }
-            | kore::Pattern::AssociativeApplication { .. }
-            | kore::Pattern::DomainValue { .. }
-            | kore::Pattern::Variable(_)
-    ) && !value.free_variables().contains(variable))
-    .then_some(value)
+    let (kore::Pattern::Application { arguments, .. }
+    | kore::Pattern::AssociativeApplication { arguments, .. }) = value
+    else {
+        return None;
+    };
+    let mut seen = Vec::<&kore::Variable>::new();
+    for argument in arguments {
+        let kore::Pattern::Variable(argument) = argument else {
+            return None;
+        };
+        if argument.kind != kore::VariableKind::Element
+            || argument == variable
+            || seen.contains(&argument)
+        {
+            return None;
+        }
+        seen.push(argument);
+    }
+    Some(value)
 }
 
 /// The sort a side of an asserted equality or membership ranges at ([`side_ranging_sort`]): a
@@ -1912,14 +2398,15 @@ enum SideSort<'p> {
 }
 
 /// The sort at which `side`, a side of an equality or membership [`overload_unclean_by`] reads
-/// (past kompile's ensures conjunct; an `\and` denotes a subset of its first operand), may hold
+/// (an operand of an `\and` side, each of which is read: a8's ruling 1, OVLTOP-4b), may hold
 /// a member's term, so that the sentence may equate that term with its other side, `other`
 /// (KCore's ruling Q-O1..3 of 2026-12-04, OVLTOP-2). The caller makes unclean every family with
 /// a member whose result sort is at that sort or below it: where none is, sorts alone exclude
 /// the members' terms from the side.
 ///
-/// An application counts at its result sort by its head and sort alone, its arguments not read:
-/// a constructor head no member shares does not exempt it, since whether its terms share
+/// An application counts at its result sort by its head and sort, and the caller counts each of
+/// its positions at its own sort too ([`side_positions_sorts`]): a constructor head no member
+/// shares does not exempt it, since whether its terms share
 /// elements with a member's is kk:t407-overload-uncovered's question (a member's no confusion
 /// with its sort's other constructors belongs to t407, krs/semantics/kore/texts/
 /// t396-ctor-attribute-alone/entry.toml). `k() = \and(go(Z), \top)` counts both sides at
@@ -1938,14 +2425,30 @@ enum SideSort<'p> {
 /// it, though it names no member; `\not(\bottom)`, `\exists Z. Z`, `\or(d(), Z)`, `\not(c())` and
 /// `\or(d(), \top)` hold members' terms too.
 fn side_ranging_sort<'p>(side: &'p kore::Pattern, other: &kore::Pattern) -> Option<SideSort<'p>> {
-    let sort = match side {
+    if !matches!(
+        side,
+        kore::Pattern::Variable(_)
+            | kore::Pattern::Application { .. }
+            | kore::Pattern::AssociativeApplication { .. }
+    ) && predicate_shaped(side)
+        && predicate_shaped(other)
+    {
+        return None;
+    }
+    position_sort(side)
+}
+
+/// The sort `position`, a subpattern of a counted side ([`side_positions_sorts`]), ranges at: a
+/// variable's, a domain value's or a connective's written sort, or an application's result sort
+/// by its head. `None` only for a string literal, a pattern of no sort.
+fn position_sort(position: &kore::Pattern) -> Option<SideSort<'_>> {
+    let sort = match position {
         kore::Pattern::Variable(variable) => &variable.sort,
         kore::Pattern::Application { symbol, .. }
         | kore::Pattern::AssociativeApplication { symbol, .. } => {
             return Some(SideSort::Applied(symbol));
         }
         kore::Pattern::String(_) => return None,
-        _ if predicate_shaped(side) && predicate_shaped(other) => return None,
         kore::Pattern::DomainValue { sort, .. }
         | kore::Pattern::Top { sort }
         | kore::Pattern::Bottom { sort }
@@ -5977,21 +6480,152 @@ impl BackendDefinition {
                 Some(substitute_sort(&declared.result_sort, &substitution))
             }
         };
-        let members_below = |side: SideSort<'_>| match side_sort(side) {
-            Some(sort) => symbols
+        // The members and their families, read once: [`overload_unclean_by`] asks at every
+        // position of a counted side.
+        let members = symbols
+            .iter()
+            .filter_map(|(name, symbol)| Some((&symbol.result_sort, overloads.family_index(name)?)))
+            .collect::<Vec<_>>();
+        // A sort is member-reached through the closure of the one-way symbols into it (KCore's
+        // ruling Q-O10 of 2026-12-04, OVLTOP-4): where a sentence makes a sort `T` one element,
+        // `c(X1) = c(X2)` for a symbol `c : .., S, .. -> T` injective in some reading makes `S`
+        // one element too, equating the members' terms at `S` or below though no position of the
+        // sentence is at `S`. One way: constructors, injections, hooked symbols (a hook's
+        // semantics may be injective), and every symbol injective in some reading, so every
+        // symbol `opaque` does not hold of. The sort injections are left out here: a licensed
+        // one, `inj{S1,S2}` with `S1` below `S2`, reaches only sorts already below, and an
+        // unlicensed one is followed where the text writes it (`written_injections`, a8's
+        // ruling 3). A sort parameter
+        // of the symbol that is the result sort is read at the sort itself; any other left in an
+        // argument reaches every member.
+        let sort_injections = declared_with(KoreAttribute::SortInjection);
+        let one_way = |name: &Name, symbol: &Symbol| {
+            !sort_injections.contains(name) && (!opaque(name) || symbol.attributes.hook.is_some())
+        };
+        let all_families = || {
+            members
                 .iter()
-                .filter(|(_, symbol)| {
-                    sort_graph
-                        .check_subsort(&symbol.result_sort, &sort)
+                .map(|&(_, family)| family)
+                .collect::<Vec<u32>>()
+        };
+        // Licensed injections need no edge: the closure is already closed down the subsort
+        // order. A reached sort `T` counts every member whose result sort is at `T` or below,
+        // and every one-way symbol whose result sort is at `T` or below, so `inj{S1,S2}` with
+        // `S1` below `S2` (`S2` reached) makes reach only `S1`, whose members and whose symbols'
+        // arguments the closure at `S2` already reaches.
+        //
+        // An instance `inj{A,C}` the text writes with `A` not below `C` is no licensed one, and
+        // nothing above reaches `A` from `C` (a8's ruling 3 of 2026-12-04, OVLTOP-4b): `inj` is
+        // injective (`sortInjection{}()`), so where `C` (or a sort above it) is one element,
+        // `inj{A,C}(a1) = inj{A,C}(a2)` makes `A` one element too. Each such instance written in
+        // a sentence of the theory is an edge from `C` to `A` (conservative: whether the
+        // instance has elements in a model is not asked). A sort parameter left as a variable
+        // at `C` meets every sort, and at `A` reaches every member. Simplifications are not
+        // read: they restrict no model, as for the clean check (kompile's parametric `inj`
+        // composition among them).
+        let mut written_injections = BTreeSet::<(Option<Sort>, Option<Sort>)>::new();
+        for module in ordered {
+            for sentence in &module.sentences {
+                let kore::Sentence::Axiom {
+                    pattern,
+                    attributes,
+                    ..
+                } = sentence
+                else {
+                    continue;
+                };
+                if attributes.has(KoreAttribute::Simplification) {
+                    continue;
+                }
+                k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+                    if let kore::Pattern::Application { symbol, .. } = node
+                        && sort_injections.contains(&Name::from(symbol.name.as_str()))
+                        && let [from, to] = symbol.sort_parameters.as_slice()
+                    {
+                        let (from, to) = (closed_kore_sort(from), closed_kore_sort(to));
+                        if let (Some(from), Some(to)) = (from, to)
+                            && sort_graph.check_subsort(&from, &to).unwrap_or(false)
+                        {
+                            return;
+                        }
+                        written_injections.insert((from, to));
+                    }
+                });
+            }
+        }
+        let reached_cache = std::cell::RefCell::new(BTreeMap::<Sort, Vec<u32>>::new());
+        let reached_families = |sort: Sort| -> Vec<u32> {
+            if let Some(found) = reached_cache.borrow().get(&sort) {
+                return found.clone();
+            }
+            let mut reached = BTreeSet::from([sort]);
+            let mut work = vec![sort];
+            let mut every = false;
+            'closure: while let Some(target) = work.pop() {
+                for (name, symbol) in &symbols {
+                    if !one_way(name, symbol) {
+                        continue;
+                    }
+                    let arguments = if let SortNode::Variable(parameter) = symbol.result_sort.node()
+                    {
+                        let at_target = BTreeMap::from([(parameter.clone(), target)]);
+                        symbol
+                            .argument_sorts
+                            .iter()
+                            .map(|argument| substitute_sort(argument, &at_target))
+                            .collect::<Vec<_>>()
+                    } else if sort_graph
+                        .check_subsort(&symbol.result_sort, &target)
                         .unwrap_or(true)
-                })
-                .filter_map(|(name, _)| overloads.family_index(name))
-                .collect(),
+                    {
+                        symbol.argument_sorts.clone()
+                    } else {
+                        continue;
+                    };
+                    for argument in arguments {
+                        if argument.has_variable() {
+                            every = true;
+                            break 'closure;
+                        }
+                        if reached.insert(argument) {
+                            work.push(argument);
+                        }
+                    }
+                }
+                for (from, to) in &written_injections {
+                    if to.is_some_and(|to| !sort_graph.check_subsort(&to, &target).unwrap_or(true))
+                    {
+                        continue;
+                    }
+                    let Some(from) = from else {
+                        every = true;
+                        break 'closure;
+                    };
+                    if reached.insert(*from) {
+                        work.push(*from);
+                    }
+                }
+            }
+            let families = if every {
+                all_families()
+            } else {
+                members
+                    .iter()
+                    .filter(|(result_sort, _)| {
+                        reached
+                            .iter()
+                            .any(|sort| sort_graph.check_subsort(result_sort, sort).unwrap_or(true))
+                    })
+                    .map(|&(_, family)| family)
+                    .collect()
+            };
+            reached_cache.borrow_mut().insert(sort, families.clone());
+            families
+        };
+        let members_below = |side: SideSort<'_>| match side_sort(side) {
+            Some(sort) => reached_families(sort),
             // A sort variable ranges over every sort, the members' among them.
-            None => symbols
-                .keys()
-                .filter_map(|name| overloads.family_index(name))
-                .collect(),
+            None => all_families(),
         };
         let mut unclean_families = symbols
             .iter()
@@ -6000,10 +6634,19 @@ impl BackendDefinition {
             .collect::<BTreeSet<_>>();
         // The axioms the clean check reads, read once `equated` is complete (which symbols are
         // injective in every reading rests on it), and for each symbol the positions of those
-        // that apply it and are no rewrite axiom (a rewrite relates states and gives no symbol a
-        // value), for [`left_inverse_equation`].
+        // that apply it and are no relation of states asserting nothing (such a rewrite gives no
+        // symbol a value; any other may, a8's ruling 2 of 2026-12-04), for
+        // [`left_inverse_equation`].
         let mut clean_check = Vec::<(&kore::Pattern, &kore::Attributes)>::new();
         let mut applying_sentences = BTreeMap::<Name, Vec<usize>>::new();
+        // The symbols of exactly one value at every argument, whose applications over nonempty
+        // arguments are nonempty: a relation of states whose next state is built of them
+        // asserts nothing ([`states_relation_inert`], a8's ruling 2 of 2026-12-04, OVLTOP-4b).
+        let total = |name: &str| {
+            symbols
+                .get(&Name::from(name))
+                .is_some_and(|symbol| symbol.attributes.exactly_one_value())
+        };
         for module in ordered {
             for (index, sentence) in module.sentences.iter().enumerate() {
                 let position: SentenceKey = (Name::from(module.name.as_str()), index);
@@ -6021,7 +6664,7 @@ impl BackendDefinition {
                     while let kore::Pattern::Forall { body: inner, .. } = body {
                         body = inner;
                     }
-                    if !matches!(body, kore::Pattern::Rewrites { .. }) {
+                    if !(relates_states(body) && states_relation_inert(body, &total)) {
                         let mut applied = BTreeSet::new();
                         k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
                             if let kore::Pattern::Application { symbol, .. }
@@ -6082,7 +6725,6 @@ impl BackendDefinition {
         // with no variable (where the readings part, its [ruling] reason (4)). `kseq` is such a constructor in
         // every kompiled text. An equation that heads the injection or the symbol counts against
         // either.
-        let sort_injections = declared_with(KoreAttribute::SortInjection);
         let injective = |symbol: &kore::Symbol| {
             let name = Name::from(symbol.name.as_str());
             let declared = symbols.get(&name);
@@ -6217,17 +6859,65 @@ impl BackendDefinition {
             &written_apart,
             &member_family,
         );
+        // Where a counted side's walk stops (KCore's ruling Q-O8, OVLTOP-3b): at the arguments
+        // of a symbol injective in no reading (`opaque`: no constructor or injection, no
+        // `injective{}()`, no written one-way sentence; a declared function or an anywhere
+        // production without those), with no hook, whose values carry no equality down. With
+        // no member, no side counts, and the set is not needed.
+        //
+        // KCore's ruling Q-O11 (2026-12-04, OVLTOP-4) closes `opaque` over the conventions: a
+        // symbol carrying `unit{}()` or `idem{}()` does not stop, its law relating its
+        // application to an argument (`f(x, e) = x`, `f(x, x) = x`), which carries an equality
+        // down (`f(Y1, e) = f(Y2, e)` gives `Y1 = Y2`); `assoc{}()` and `comm{}()` keep the
+        // symbol on top and pass. Every other sentence naming the symbol is read by
+        // [`carrying_candidates`].
+        let idem_declared = declared_with(KoreAttribute::Idem);
+        let stop_candidate = |name: &str| {
+            let key = Name::from(name);
+            opaque(name)
+                && !unit_declared.contains(&key)
+                && !idem_declared.contains(&key)
+                && symbols.get(&key).is_some_and(|symbol| {
+                    symbol.attributes.hook.is_none()
+                        && symbol.attributes.algebraic_axioms().keeps_root()
+                })
+        };
+        let carrying = if members.is_empty() {
+            BTreeSet::new()
+        } else {
+            carrying_candidates(
+                &clean_check,
+                &stop_candidate,
+                &|sort| !members_below(sort).is_empty(),
+                &total,
+            )
+        };
+        let stops = |name: &str| stop_candidate(name) && !carrying.contains(&Name::from(name));
+        // Each left inverse whose head no other sentence applies but its exact domain, and those
+        // exact domains: the two state no equality of two members' terms together
+        // ([`LeftInverse::exact_domain`]; KCore's ruling OVLCLEAN-4).
+        let mut left_inverses = BTreeSet::<usize>::new();
+        let mut inverse_domains = BTreeSet::<usize>::new();
+        for (position, &(pattern, _)) in clean_check.iter().enumerate() {
+            let Some(inverse) = left_inverse_equation(pattern, &member_family, &injective) else {
+                continue;
+            };
+            let others = applying_sentences
+                .get(&Name::from(inverse.head))
+                .into_iter()
+                .flatten()
+                .copied()
+                .filter(|other| *other != position)
+                .collect::<Vec<_>>();
+            if others
+                .iter()
+                .all(|&other| inverse.exact_domain(clean_check[other].0))
+            {
+                left_inverses.insert(position);
+                inverse_domains.extend(others);
+            }
+        }
         for (position, &(pattern, attributes)) in clean_check.iter().enumerate() {
-            // A left inverse whose head no other sentence applies but its exact domain.
-            let left_inverse = left_inverse_equation(pattern, &member_family, &injective)
-                .is_some_and(|inverse| {
-                    applying_sentences
-                        .get(&Name::from(inverse.head))
-                        .into_iter()
-                        .flatten()
-                        .filter(|other| **other != position)
-                        .all(|other| inverse.exact_domain(clean_check[*other].0))
-                });
             if attributes.has(KoreAttribute::Constructor)
                 && let Some(sort) = incomplete_no_junk(pattern)
             {
@@ -6238,8 +6928,16 @@ impl BackendDefinition {
                 attributes,
                 &member_family,
                 &opaque,
+                &stops,
                 &members_below,
-                left_inverse,
+                &total,
+                if left_inverses.contains(&position) {
+                    InverseRole::Equation
+                } else if inverse_domains.contains(&position) {
+                    InverseRole::ExactDomain
+                } else {
+                    InverseRole::None
+                },
                 &uses,
                 &mut unclean_families,
             );

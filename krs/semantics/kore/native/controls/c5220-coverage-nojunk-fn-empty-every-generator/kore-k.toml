@@ -1,0 +1,56 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5220-coverage-nojunk-fn-empty-every-generator.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5220-coverage-nojunk-fn-empty-every-generator.kore): sorts D and P; z
+#   and s : D -> D carrying constructor{}(), functional{}() and injective{}() (:6, :7); h of D carrying no
+#   attribute (:9); f : D -> P carrying function{}() alone (:11); go of P carrying no attribute (:13); the
+#   one-value sentences of z, every s-term, h and go (:15-:18); z apart from every s-term and s one way
+#   (:20, :21); D's no-junk sentence \or{D}(z(), \exists X0. s(X0), \bottom{D}()) (:23); f's two equation
+#   axioms, f(X0) = \and(\bottom{P}, \top{P}) where X0 \in z() (:25), and the same where X0 \in s(X) (:27);
+#   the rewrite axiom go => f(h()) (:29). The start is go.
+#   f(h()) denotes nothing, in every model. h() is one element e of D (:17). A disjunction denotes the union
+#   of what its disjuncts denote (introduction-to-matching-logic.tex:732-736; kk:t192-sort-no-constructor
+#   (3), settled), so :23 puts e in z()'s set or in s(x)'s set for some element x of D. An equation axiom
+#   states its right side where its premise holds (kk:t11-eq-applies): where e is z's, :25's premise holds at
+#   X0 = e; where e is s(x)'s, :27's holds at X0 = e, X = x. Each right side is \bottom joined with \top,
+#   which denotes nothing (kk:t128-eq-rhs-bottom), so f(e) is the empty set either way, and f(h()), f
+#   applied at h()'s one element, is empty. Where e were both (were z and s not apart), both equations state
+#   the one empty set and agree. The derivation reads written sentences only: no reading of
+#   kk:t396-ctor-attribute-alone (the no-junk is written; neither z's apartness nor s's one way is used),
+#   of kk:t400-ctor-functional (at-least-one, which may give h two elements, gives f the empty set at each,
+#   each covered by :23), or of kk:t13-fn-no-equation (an equation applies at every element of D) bears.
+#   The text has models (D the naturals, z = 0, s the successor, h = 0, P = {go}, f empty), as
+#   native/controls/c181-tie-empty-beside-empty's has: h is in :23's union, and no sentence puts it apart
+#   from z or s (unlike native/controls/c4382-ctorprem4-nojunk-omits-ctor-nomodel's k).
+#   The step at go. The one rule go => f(h()) has a left side that holds go, and its right side has no value
+#   there: kk:t03-applied-rule-blocks's point, as at c181 and native/controls/c703-rhs-bottom-blocks. The
+#   registry decides it: parameter rule-blocks-with-undefined-result, default applied-blocks (t03's
+#   [default]; k-rust-a8's ruling (A): the no-hypothesis run is the decision). The rule applies and gives go
+#   no successor, so go is no final configuration (kk:t06-final-configuration), and nothing else is reached:
+#   the default end is {}.
+#   The strict end. Under t03's other reading, undefined-rhs-does-not-block, the rule has been tried and
+#   failed, no other rule stands at go, and go is final: the end would be {go}. That route needs t03's
+#   reading alone, and no other entry's reading moves the end (above), so the one route of top rank is
+#   {t03}: the strict end is open on kk:t03-applied-rule-blocks, the default end {} following from the
+#   registry's decided reading (row rule-blocks-with-undefined-result, applied-blocks,
+#   kcore/open-points.toml).
+#   What kore.k answers (measured, COVERAGE: krust 75ce2b3a34 krun of the kcompile of LAWGUARD merged with
+#   main, e11d237784): the off-form ticket KK-EQ-OFF-FORM, no value (FLOW.toml's expectation waiver). :23
+#   is a no-junk sentence at h's sort D that does not list h, so the constructor-premise gate holds it as
+#   bearing on h()'s application (rule [ctorprem4-nojunk-omits-ctor-bears], kore.k section 7; inferred from
+#   the ticket and from c5222, which lacks :23 and answers another ticket; the firing rule is not traced):
+#   kore.k does not decide whether h() is a listed generator's value. A ticket, never a value. The wrong
+#   values this control guards against are {go} (t03 not read) and {f(h())} or any final holding it (the
+#   application kept as a residual, its coverage by :23 and f's equations not read).
+
+[inputs]
+DEF = { "$file" = "c5220-coverage-nojunk-fn-empty-every-generator.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5220-COVERAGE-NOJUNK-FN-EMPTY-EVERY-GENERATOR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

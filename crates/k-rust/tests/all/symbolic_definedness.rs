@@ -1843,16 +1843,19 @@ endmodule
         reason: HaltReasonOutput,
         state: KorePattern,
         diagnostics: Vec<String>,
+        /// The readings the leaf rests on, as `parameter=reading`.
+        readings: Vec<String>,
     }
 
     impl std::fmt::Debug for Leaf {
         fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
             write!(
                 formatter,
-                "depth {} {:?} {:?}: {}",
+                "depth {} {:?} {:?} {:?}: {}",
                 self.depth,
                 self.reason,
                 self.diagnostics,
+                self.readings,
                 Printer::compact().print_pattern(&self.state)
             )
         }
@@ -1882,6 +1885,11 @@ endmodule
                             .unwrap_or_default()
                             .to_owned()
                     })
+                    .collect(),
+                readings: leaf
+                    .readings
+                    .iter()
+                    .map(|reading| format!("{}={}", reading.parameter, reading.reading))
                     .collect(),
             })
             .collect()
@@ -1923,17 +1931,23 @@ endmodule
             return;
         }
         let symbolic = program("Lbls{}(X:SortNat{})", "V:SortNat{}", "W:SortNat{}");
+        // Moved: the leaf kept `\ceil(wrap(s(X)))` with an undefined-initial-instances
+        // diagnostic, wrap a partial value production (cause: 93a00a142f VPROD-B, re-pinned at
+        // the declaration level by 6ee85a9dad): wrap, an anywhere base head, now states its value
+        // by its declaration's functional{}() (kk:t491-anywhere-production-value#is-value), so
+        // wrap(s(X)) is defined and the leaf owes nothing. That rests on readings, and the leaf
+        // records them: kk:t400-ctor-functional's one-value and
+        // kk:t397-functional-attribute-alone's functional-axiom.
         let leaves = execute(&mut backend, &symbolic, false);
         assert!(
-            is_one_stuck_halt(
-                &leaves,
-                Some(
-                    r"\ceil{SortAddress{}, SortGeneratedTopCell{}}(Lblwrap{}(Lbls{}(X:SortNat{})))"
-                )
-            ) && leaves[0]
-                .diagnostics
+            is_one_stuck_halt(&leaves, None)
+                && leaves[0].diagnostics.is_empty()
+                && [
+                    "constructor-term-value-count=one-value",
+                    "functional-attribute-meaning=functional-axiom",
+                ]
                 .iter()
-                .any(|kind| kind == "undefined-initial-instances"),
+                .all(|reading| leaves[0].readings.iter().any(|taken| taken == reading)),
             "wrap(s(X)) assume=false: {leaves:#?}"
         );
         let leaves = execute(&mut backend, &symbolic, true);
@@ -2244,7 +2258,25 @@ fn observation_domain_routes_a_fixed_list_drop_stays_feasible() {
 
 /// The general walk reads the lemma's stated `X %Int 2 = 0` and the strict child's domain; the
 /// step is feasible at `X = 6`.
+///
+/// Moved, a precision loss: at `X = 7` the run was stuck at depth 0, the lemma stating `half(7)`
+/// undefined. The lemma is a `simplification` ceil claim at a head no hook carries, and half's
+/// one equation, guarded by an even argument, does not prove it, so the gate withholds it (cause:
+/// 65e48f94df MAINFIX-2, a8 Q-M1/Q49; CLAIMVAL's validator proves `\ceil(f(..)) = \top` claims
+/// only). Without it no sentence states half(7)'s value or its absence, and the run keeps both
+/// branches: a step at depth 1 under `half(7) = 3` and a stuck leaf at depth 0 under its negation.
 #[test]
 fn observation_domain_routes_a_stated_ceil_condition_stays_feasible() {
-    assert_route("hv", X, &int(6), Some(&int(7)));
+    assert_route("hv", X, &int(6), None);
+    let leaves = execute(&mut routes_backend(), &op("hv", &int(7)), false);
+    let mut depths: Vec<_> = leaves
+        .iter()
+        .map(|leaf| (leaf.depth, leaf.reason))
+        .collect();
+    depths.sort_by_key(|(depth, _)| *depth);
+    assert_eq!(
+        depths,
+        [(0, HaltReasonOutput::Stuck), (1, HaltReasonOutput::Stuck)],
+        "hv(7): {leaves:#?}"
+    );
 }

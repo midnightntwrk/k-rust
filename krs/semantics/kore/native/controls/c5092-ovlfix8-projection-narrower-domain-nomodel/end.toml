@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c5092-ovlfix8-projection-narrower-domain-nomodel
+# (README.md, "Controls"; OVLFIX8 item 1a): the module whose theory is read, the end, and the argument
+# for it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C5092-OVLFIX8-PROJECTION-NARROWER-DOMAIN-NOMODEL"
+argument = '''
+The text: native/controls/c5090-ovlfix8-projection-left-inverse-clean's, with a domain sentence of
+projectExp narrower than its image: \ceil(projectExp(I)) = \exists K. I = kseq(inj{Exp,KItem}(
+inj{Int,Exp}(one())), dotk). The start is top(inj{Int,Exp}(one())).
+The written text alone. At K = p(one()) the projection's premise holds at X0 = kseq(inj{Exp,KItem}(
+p(one())), dotk), so projectExp(X0) is p(one())'s element, defined; by the domain sentence X0 is then
+kseq(inj{Exp,KItem}(inj{Int,Exp}(one())), dotk). kseq is one way by a written sentence, so
+inj{Exp,KItem}(p(one())) and inj{Exp,KItem}(inj{Int,Exp}(one())) are one element, and inj{Exp,KItem}
+is injective at its licensed pair (kk:t399-inj-coherence-convention (1)), so p(one()) is
+inj{Int,Exp}(one())'s element. The text has models (Exp = {e}, every symbol onto the one element of
+its sort, Top free over Exp with fin).
+The point. Under kk:t407-overload-uncovered's reading overload-equal p(x) shares no element with
+inj{Int,Exp}(v): under that reading the text has no model. Under overload-equal-covered-only r applies
+and the end is the finals fin. The policy meet-closed-family picks overload-equal (rows: READINGS.toml
+kk:t407-overload-uncovered#overload-equal; DEFAULTS.toml kk:t407-overload-uncovered,
+overload-uncovered-arguments, meet-closed-family). So the strict end is open on t407, and in default
+mode the theory has no model. Named (KCore's principle): kk:t407-overload-uncovered, whose clause states
+the contradiction, and kk:t399-inj-coherence-convention, an ingredient no named clause admits (the
+injectivity of inj{Exp,KItem}) that suffices with the rest. A narrower domain equates members' terms,
+so the projection is no left inverse here (OVLFIX8 item 1a) and the family is not clean.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+nomodel = ["kk:t399-inj-coherence-convention", "kk:t407-overload-uncovered"]
+defaults = { overload-uncovered-arguments = "overload-equal" }

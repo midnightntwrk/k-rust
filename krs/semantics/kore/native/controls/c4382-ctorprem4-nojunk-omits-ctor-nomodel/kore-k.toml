@@ -9,14 +9,17 @@
 #   whose generators are a and b. No rewrite axiom is written. The start is k(b).
 #   The theory has no model. In a model, b's set is one element (its one-value axiom), so k(b)'s set is
 #   one element too (k's one-value axiom at that element). A disjunction denotes the union of what its
-#   disjuncts denote (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3),
-#   settled), and an axiom holds in a model only where it denotes the whole carrier, so by n every
-#   element of S is a's or b's, and so is k(b)'s. The apart axioms at k(X0) (an axiom with a free
-#   variable holds at every element) deny it: k(b)'s element is neither a's nor b's. So no model
-#   satisfies the text, by its written sentences alone and under every reading of every entry (the
-#   argument reads no attribute): the end is nomodel, the same entry as
+#   disjuncts denote (introduction-to-matching-logic.tex:732-736), and an axiom holds in a model only
+#   where it denotes the whole carrier, so by n every element of S is a's or b's, and so is k(b)'s. The
+#   apart axioms at k(X0) (an axiom with a free variable holds at every element) deny it: k(b)'s element
+#   is neither a's nor b's. So no model satisfies the text, by its written sentences alone and under
+#   every reading of every entry (the argument reads no attribute): the end is nomodel, the same entry as
 #   native/controls/c3573-condnfnarrow2-nojunk-three-apart-nomodel's (a no-junk sentence whose generators
-#   cannot supply the elements the written apartness needs).
+#   cannot supply the elements the written apartness needs): written facts leave k(b)'s application no
+#   allowed denotation, kk:t836-written-facts-no-denotation's construct, which names the no-junk no
+#   model (KCore's ruling of 2026-12-04, NJIDS: t192 states no no model). k's one-value sentence, the
+#   no-junk sentence and the apartness are written, so neither t400 nor a convention is added: nomodel
+#   {t836} (kk:t192-sort-no-constructor before NJIDS).
 #   How kore.k reads it (CTORPREM3's gate as k-rust-a8 ruled it on 2026-12-02: an unread sentence applying
 #   constructor k answers the ticket, other than a no-junk sentence that lists k as a disjunct; a no-junk
 #   sentence at k's sort that does not list k bears, forcing k(b) to a listed generator's value). n is a
@@ -34,4 +37,4 @@ MODULE = "C4382-CTORPREM4-NOJUNK-OMITS-CTOR-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t192-sort-no-constructor\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

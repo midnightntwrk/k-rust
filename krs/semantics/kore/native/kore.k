@@ -137,6 +137,33 @@ module KORE-NATIVE
   rule answerUnsupported(_) => false [owise]
   rule answerReason(<kore> <answer> refused(R) </answer> ... </kore>) => R
   rule answerReason(<kore> <answer> unsupported(T) </answer> ... </kore>) => T
+  // The facts of an end, read by kink-flow's [[end]] `facts` (FLOW.toml, whose comment states the
+  // contract): reported beside the end, never compared, so they decide no class and no verdict.
+  // answerKind names the answer cell's constructor, answerFinalCount the number of finals of a
+  // done(Fs), answerPoint the String an answer names: the ticket of an unsupported(T), the entry of
+  // a refused(Id), an unwritable(S, E) or an undetermined(E). Every unsupported answer carries its
+  // ticket (section 10, TICKETS.toml), so it is "ticket" and none is "unsupported". An open(Ids)
+  // holds a Set of ids, which no rule here takes apart (no rule of kore.k matches a Set pattern,
+  // FLOW.toml [spec]), so its point is "". "stuck" is a cell holding no answer of these forms
+  // (a8's ruling of 2026-12-04, ANSWERFACTS: refused, unwritable and undetermined are kinds).
+  syntax String ::= answerKind(KoreCell)       [function, total, symbol(answerKind)]
+                  | answerPoint(KoreCell)      [function, total, symbol(answerPoint)]
+  syntax Int    ::= answerFinalCount(KoreCell) [function, total, symbol(answerFinalCount)]
+  rule answerKind(<kore> <answer> done(_) </answer> ... </kore>) => "finals"
+  rule answerKind(<kore> <answer> nomodel(_) </answer> ... </kore>) => "nomodel"
+  rule answerKind(<kore> <answer> unsupported(_) </answer> ... </kore>) => "ticket"
+  rule answerKind(<kore> <answer> open(_) </answer> ... </kore>) => "open-point"
+  rule answerKind(<kore> <answer> refused(_) </answer> ... </kore>) => "refused"
+  rule answerKind(<kore> <answer> unwritable(_, _) </answer> ... </kore>) => "unwritable"
+  rule answerKind(<kore> <answer> undetermined(_) </answer> ... </kore>) => "undetermined"
+  rule answerKind(_) => "stuck" [owise]
+  rule answerFinalCount(<kore> <answer> done(Fs) </answer> ... </kore>) => size(Fs)
+  rule answerFinalCount(_) => 0 [owise]
+  rule answerPoint(<kore> <answer> unsupported(T) </answer> ... </kore>) => T
+  rule answerPoint(<kore> <answer> refused(Id) </answer> ... </kore>) => Id
+  rule answerPoint(<kore> <answer> unwritable(_, E) </answer> ... </kore>) => E
+  rule answerPoint(<kore> <answer> undetermined(E) </answer> ... </kore>) => E
+  rule answerPoint(_) => "" [owise]
 
   // The tickets of an unsupported answer.
   //   KK-WAVE0-S2's tickets: a construct a later slice reads, each its own ticket (section 10,
@@ -1892,7 +1919,8 @@ module KORE-NATIVE
   //   symOrderKey, attrOrderKey |-> a List: withSymOrder (symIdsOf, attrIdsOf);
   //   cellsKey |-> a List: judge (cellDecls); gr2Key |-> a List and dvNamedKey |-> a Set:
   //     theoryHeld (gr2Cands, dvNamedOf); mintLitsKey |-> a Set: verdict (mintLitXs);
-  //   subPairsKey |-> a List: convWith; schemaKey(F) |-> a List: schemaAt.
+  //   subPairsKey |-> a List: convWith; schemaKey(F) |-> a List: schemaAt;
+  //   ovlNjKey |-> a List of ovlNj items: ovlEqRecord, through ovlNjPut (section 3b, OVLFIX8).
   // The map starts as .Map (<attrs>, noFacts) and no other rule writes it; no key of one line is a
   // key of another (no KORE name is a KItem constant, an attrIdx(..) or a schemaKey(..)). So no text
   // reaches an entry of another sort than its key's. A reader takes the entry as a KItem,
@@ -2992,7 +3020,7 @@ module KORE-NATIVE
   rule factsOf(.List, Fa) => Fa
   rule factsOf(ListItem(stated(_, P:KorePattern, As)) L, Fa) => factsOf(L, ovlRecord(Fa, P))
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool ovlAxiom(Fa, P, As)   // ovlAxiom reads no simplification either: a claim, no fact
-  rule factsOf(ListItem(stated(_, P:KorePattern, As)) L, Fa) => factsOf(L, ovlEqRecord(ovlFnRecord(factOf(Fa, P), P, As), P))
+  rule factsOf(ListItem(stated(_, P:KorePattern, As)) L, Fa) => factsOf(L, ovlTopRecord(ovlEqRecord(ovlFnRecord(factOf(Fa, P), P, As), P), P, As))
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool ovlAxiom(Fa, P, As)
   // A claim records nothing toward section 3b's clean test either: it is no sentence of the theory
   // (kk:t217-simp-ens), so it narrows no model of the written text (OVLFIX5b, rule
@@ -3005,6 +3033,7 @@ module KORE-NATIVE
                  | ovlPair(KoreSymbolId, KoreSymbolId) [symbol(ovlPair)]   // Q, P: P a more specific overload of Q (section 3b)
                  | ovlMember(KoreSymbolId)             [symbol(ovlMember)] // a symbol of an overload family (section 3b)
                  | ovlInj(KoreSymbolId, KoreSymbolId, KoreSymbolId) [symbol(ovlInj)]   // Q, P, I: Q and P's overload axiom writes the injection I (section 3b, t841)
+                 | ovlLink(KoreSymbolId, KoreSymbolId) [symbol(ovlLink)]   // Q, P: one family by a \top overload axiom's attribute alone, no restriction (section 3b, OVLATTR)
 
   rule factOf(facts(Fu, Di, In, At, Sy),
               \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
@@ -3349,6 +3378,31 @@ module KORE-NATIVE
                   `kore'App`(P:KoreSymbolId, .KoreSorts, _:KorePatterns) ))
     => facts(Fu, Di |Set SetItem(ovlPair(Q, P)) |Set SetItem(ovlMember(Q)) |Set SetItem(ovlMember(P)) |Set ovlInjsWritten(Q, P, As), In, At, Sy)
   rule ovlRecord(Fa, _) => Fa [owise]
+  // A family named by attributes alone (OVLATTR; a8's option (A) of 2026-12-04). An axiom
+  // \top{R}() [symbol-overload{}(Q{}(), P{}())] states nothing: \top denotes every element at every
+  // valuation. Its attribute still names a family, Q and P its members (t407 [ruling.kore] (2): the
+  // members are the arguments of a symbol-overload{}() attribute, whatever its axiom's form), and
+  // coverage is what an axiom's left side writes there, so the \top axiom covers no argument of Q.
+  // Read under the same guards as ovlAxiom's (two non-function heads, ctorSym, of one result sort,
+  // the signatures different; a claim is not read, factsOf), it records ovlMember of each and the
+  // link-only fact ovlLink(Q, P), not ovlPair: no restriction is written, so no rule that reads
+  // the restriction (section 4's, through ovlLinked) takes the pair. The link joins the family
+  // (ovlFamily reads both), so ovlAllRead, ovlFamClosed and ovlFamOpen decide such a family as they
+  // decide one whose overload axioms are written, its meets read on the members' sorts alone. A
+  // member so read is one of ovlBoth's: two members that no overload axiom links are apart by no
+  // fact (rule [t407-family-apart-uncovered]), as at a written family.
+  syntax Facts ::= ovlTopRecord(Facts, KorePattern, List) [function, total, symbol(ovlTopRecord)]   // .., the sentence, its attributes
+                 | ovlTopAttrs(Facts, List)              [function, total, symbol(ovlTopAttrs)]
+  rule ovlTopRecord(Fa, \top { _:KoreSort } ( ), L) => ovlTopAttrs(Fa, L)
+  rule ovlTopRecord(Fa, _, _) => Fa [owise]
+  rule ovlTopAttrs(Fa, .List) => Fa
+  rule ovlTopAttrs(facts(Fu, Di, In, At, Sy), ListItem(`kore'App`(N:KoreSymbolId, _:KoreSorts, `kore'Patterns`(`kore'App`(Q:KoreSymbolId, .KoreSorts, .KorePatterns),
+                     `kore'Patterns`(`kore'App`(P:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns)))) L)
+    => ovlTopAttrs(facts(Fu, Di |Set SetItem(ovlLink(Q, P)) |Set SetItem(ovlMember(Q)) |Set SetItem(ovlMember(P)), In, At, Sy), L)
+    requires N ==K #token("symbol-overload", "KoreId") andBool Q =/=K P
+             andBool ctorSym(Sy, At, Q) andBool ctorSym(Sy, At, P) andBool sameResult(Sy, Q, P)
+             andBool ovlSorts(Sy, P) =/=K ovlSorts(Sy, Q)
+  rule ovlTopAttrs(Fa, ListItem(_) L) => ovlTopAttrs(Fa, L) [owise]
   // The injection symbols the axiom's left side writes, one item each (kk:t841-several-sort-
   // injections [ruling] (2): an application written inj{..}(..) is an application of the symbol
   // declared inj, so the axiom states its fact of that symbol's terms and of no other's). ovlAxiom
@@ -3484,16 +3538,14 @@ module KORE-NATIVE
   //     equal, and the one-way sentence forces nothing new from them.
   // A nested form (an argument that is no variable, a \not over anything but two applications) still
   // counts: \not(\and(P(X), \not(c()))) states that every P-term is c's element.
-  // Kompile's no-junk sentence (njAt) still counts too. Its argument (the family's term model
-  // satisfies it beside overload-equal) holds only where every symbol whose terms that model keeps
-  // apart (every constructor and member of the sort, and each injection into it) is a generator; an
-  // unlisted member's uncovered terms are forced onto the generators' terms. Whether the sort's
-  // members are all listed is a question of the family, which a reader of one sentence does not
-  // know, so the test stays the strict one there (a ticket, no value). This is a known precision
-  // limit, accepted by k-rust-a8 (2026-12-04, OVLFIX6): the term-model argument needs every
-  // constructor, member and injection of the sort among the no-junk sentence's generators, which a
-  // reader of one sentence at a time cannot check, so a kompiled text, which writes that sentence for
-  // every sort, answers the ticket where the family is otherwise clean.
+  // A no-junk sentence \or{S}(..) counts only where its generators are not complete (OVLFIX8 item
+  // 1b, ovlNjCounts below ovlAllClean; KCore's ruling of 2026-12-04 via a8). Its argument (the
+  // family's term model satisfies it beside overload-equal) holds only where every symbol whose terms
+  // that model keeps apart (every constructor and member of the sort, and each injection into it) is
+  // a generator; an unlisted member's uncovered terms are forced onto the generators' terms. Before
+  // OVLFIX8 every such sentence counted through its symbols (k-rust-a8's accepted precision limit of
+  // OVLFIX6), so a kompiled text, which writes it for every sort, answered the ticket where the
+  // family was otherwise clean (native/controls/c5121-ovlfix8-nojunk-complete-members-listed-apart).
   // Rewrite axioms are not read: factsOf sees only the stated sentences (classify, section "axiom
   // kinds"), and a rule equates nothing. Claims are not read (rule [t407-overload-equal-clean-claims],
   // section 3): a claim is no sentence of the theory (kk:t217-simp-ens).
@@ -3522,7 +3574,7 @@ module KORE-NATIVE
   // reader of ovlFamClean reads the one record. equatedBy answers nothing at the apart and one-way
   // forms, which carry no \equals.
   rule ovlEqRecord(facts(Fu, Di, In, At, Sy), P:KorePattern)
-    => facts(Fu |Set ovlEqTag(equatedBy(P)) |Set ovlOccTag(ovlOccurs(P)) |Set ovlVarTag(ovlVarsOf(P)), Di, In, At, Sy)
+    => facts(Fu |Set ovlEqTag(equatedBy(P)) |Set ovlOccTag(ovlNjOccurs(P)) |Set ovlVarTag(ovlPosSorts(Sy, ovlVarsOf(P))), Di, In, ovlNjPut(At, P), Sy)
   rule ovlEqTag(SetItem(equatedSym(F:KoreSymbolId))) => SetItem(ovlOtherEq(F))
   rule ovlEqTag(_) => .Set [owise]
   // The symbols a sentence applies, at every depth of either side (symsList, the split's collector,
@@ -3573,8 +3625,9 @@ module KORE-NATIVE
   // exclusions as for symbols), and a side that is the variable bound by the \exists directly around
   // its \equals, \exists V. V = t (or t = V): that states only that t is one element (the one-value
   // argument above), and kompile writes it for each subsort pair, \exists V:S. V = inj{A,S}(F).
-  // Kompile's no-junk sentence has no variable side (its variables are bound under applications) and
-  // still counts through its symbols.
+  // Kompile's no-junk sentence has no variable side (its variables are bound under applications); it
+  // counts through its symbols where its generators are not complete (OVLFIX8, ovlNjCounts), and
+  // not at all where they are.
   // Alternative (MUTATIONS.toml ovlfix6-clean-variable-side-unread): rule
   // [t407-overload-equal-clean-variable-side] .List, the variable sides not read, as before OVLFIX6.
   syntax EqItem ::= ovlVarAt(KoreSort) [symbol(ovlVarAt)]   // a sentence counted toward ovlFamClean has a variable side of this sort
@@ -3588,13 +3641,13 @@ module KORE-NATIVE
   syntax Set ::= ovlVarTag(List)                             [function, total, symbol(ovlVarTag)]
   syntax KoreSorts ::= ovlResultOf(KItem)                    [function, total, symbol(ovlResultOf)]    // F's entry: its result sort, one item, or none
   syntax Bool ::= ovlVarAbove(Set, List)                     [function, total, symbol(ovlVarAbove)]
-  rule [t407-overload-equal-clean-variable-side]: ovlVarsOf(P:KorePattern) => #if ovlStatesNoEq(P) #then .List #else ovlVarSides(P) #fi
+  rule [t407-overload-equal-clean-variable-side]: ovlVarsOf(P:KorePattern) => #if ovlStatesNoEq(P) #then .List #else ovlLinvSides(P) #fi
   rule ovlVarSides(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) , \equals { S1:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ))
-    => ovlVarSortBut(A, V, S) ovlVarSortBut(B, V, S) ovlWholeSide(A, S1) ovlWholeSide(B, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
+    => ovlVarSortBut(A, V, S) ovlVarSortBut(B, V, S) ovlWholeSideBut(A, B, V, S, S1) ovlWholeSideBut(B, A, V, S, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
   rule ovlVarSides(\equals { S1:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
-    => ovlVarSort(A) ovlVarSort(B) ovlWholeSide(A, S1) ovlWholeSide(B, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
+    => ovlVarSort(A) ovlVarSort(B) ovlSideAt(A, S1) ovlSideAt(B, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
   rule ovlVarSides(\in { S1:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
-    => ovlVarSort(A) ovlVarSort(B) ovlWholeSide(A, S1) ovlWholeSide(B, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
+    => ovlVarSort(A) ovlVarSort(B) ovlSideAt(A, S1) ovlSideAt(B, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
   rule ovlVarSides(P:KorePattern) => ovlVarSidesAll(subPatterns(P)) [owise]
   rule ovlVarSidesAll(.List) => .List
   rule ovlVarSidesAll(ListItem(P:KorePattern) L) => ovlVarSides(P) ovlVarSidesAll(L)
@@ -3608,7 +3661,8 @@ module KORE-NATIVE
   // sides so written; its default end is nomodel, as c4997's). kompile writes its equations' right
   // sides so, and a projection equation project:S(X0) = \and(K:S, \top) is now a variable side at S
   // (OVLFIX7 item 1a's exemption is not read yet): a kompiled family whose sort or a supersort has
-  // one is not clean, a ticket where it was a value.
+  // one is not clean, a ticket where it was a value. Since OVLFIX8 such a side is a left inverse's
+  // where its sentence is one (ovlLinvSides, below ovlAllClean), and counts only where it is not.
   // Alternative (MUTATIONS.toml ovlfix7-and-top-side-unread): rule
   // [t407-overload-equal-clean-variable-side-and-top] requires false, as before OVLFIX7.
   rule [t407-overload-equal-clean-variable-side-and-top]: ovlVarSort(\and { S:KoreSort } ( Ps:KorePatterns )) => ovlVarSort(andTop(\and { S } ( Ps )))
@@ -3629,27 +3683,146 @@ module KORE-NATIVE
   // head: that a constructor or a domain value outside the family is apart from the members is
   // t407's overload-equal itself, the reading the clean test is asked to license. The exemptions (a8's
   // ruling via KCore, 2026-12-04): (1) a side at a sort no member's result sort reaches: ovlVarAbove
-  // reads ovlVarAt(S1) only at a member's result cone; (3) \exists Val. Val = t, by its form
-  // (ovlOneValue, and ovlVarSortBut's bound variable). Not read yet (TOPSIDEFIX-2): an application side
-  // still carries its symbols alone (the collector above, as before), where the ruling's exemption (2)
-  // is a function equation's head application under the refined use test only; so a constructor side
-  // c() outside the family, a whole-sort pattern below an application's argument,
-  // inj{Int,Exp}(\top{Int}()), and a function application's value are not counted. \and{S}(P,
-  // \top{S}()) reads as P (andTop), so kompile's right sides \and(t, \top) stay on that path. Counting a
-  // side that holds no member's term only leaves a ticket where a value was, never a value.
+  // reads ovlVarAt(S1) only at a member's result cone (per position since TOPSIDEFIX-3: no position of
+  // the side at a sort a member reaches); (3) \exists Val. Val = t, by its form
+  // (ovlOneValue, and ovlVarSortBut's bound variable). \and{S}(P, \top{S}()) reads as P (andTop), so
+  // kompile's right sides \and(t, \top) are read as t. Counting a side that holds no member's term only
+  // leaves a ticket where a value was, never a value.
   // Alternative (MUTATIONS.toml topsidefix-whole-side-unread): rule
   // [t407-overload-equal-clean-whole-side] .List, a side no variable and no application read as no
   // variable side, as before TOPSIDEFIX.
+  // TOPSIDEFIX-2 (k-rust-a8's ruling of 2026-12-04 with KCore's Q-O answers): an application side
+  // counts as well, at its operand sort (rule [t407-overload-equal-clean-application-side]). Before it
+  // an application side carried its symbols alone (the collector above), so a side headed by a symbol
+  // that is no member was read member-free by its head. A head says nothing of which elements the side
+  // holds: c2(Y:Exp) holds c2's image of p(i) at the valuation Y = p(i), inj{Int,Exp}(\top{Int}()) every
+  // injected integer, a function's application whatever element its equations give, and the \equals
+  // makes that side one set with the other, which reaches the member's terms wherever a sentence
+  // relates the two (a written one way of c2 does: h() = c2(Y:Exp) beside it makes c2 constant, so Exp
+  // one element, and p(i) inj{Int,Exp}(one())'s; native/controls/c5147-topsidefix2-function-equals-
+  // constructor-application-nomodel, whose default end is nomodel{t407}, where kduseaudit at f077ab0d87
+  // answered the start's finals). That a constructor outside the family is apart from the members is
+  // t407's overload-equal itself, the reading the clean test is asked to license, so exempting a side by
+  // its head consumes that reading without a record (KCore: a constructor head consumes t407). So every
+  // application side counts, whatever its head, nested pairs at every depth (ovlVarSidesAll), under
+  // \not as elsewhere. The ruling's three exemptions, as kore.k reads them:
+  //   (1) a side whose sort no member's result sort reaches: ovlVarAbove reads ovlVarAt(S1) only at a
+  //       member's result cone. Since TOPSIDEFIX-3 it is read per position (below, ovlSideAt): every
+  //       position of the side counts at its sort, so kompile's requires \equals{Bool, R}(cond, \dv true)
+  //       count where a member's result cone holds Bool or the sort of a position in cond;
+  //   (2) a function equation's head application, under the refined use test (an opaque function head,
+  //       every other equation of the head clashing, a constructor-pattern left side binding every right
+  //       side variable, an overlap test closed over the heads reaching a member). kore.k reads no such
+  //       test (the backend's OVLCLEAN-7 is Rust's, crates/k-rust-backend), so here (2) exempts nothing:
+  //       a function equation at a sort a member reaches leaves the family not clean, a ticket where a
+  //       value was. That is the strict side, a precision limit, never a value;
+  //   (3) \exists V. V = t, by its form: the bound V (ovlVarSortBut), and t where it is an application
+  //       whose arguments are distinct element variables other than V (ovlWholeSideBut): t is then one
+  //       element at each valuation, which every model of overload-equal over the family keeps (the
+  //       one-value argument above, ovlOneValue's form with sort arguments allowed, so kompile's subsort
+  //       sentence \exists V:S. V = inj{A,S}(F) is read). Any other t counts: \exists V. V =
+  //       inj{Int,Exp}(\top{Int}()) states Int one element.
+  // Alternative (MUTATIONS.toml topsidefix2-application-side-unread): rule
+  // [t407-overload-equal-clean-application-side] .List, an application side read by its symbols alone,
+  // as before TOPSIDEFIX-2.
   syntax List ::= ovlWholeSide(KorePattern, KoreSort)       [function, total, symbol(ovlWholeSide)]   // a side, the operand sort of its \equals or \in
+                | ovlWholeSideBut(KorePattern, KorePattern, KoreId, KoreSort, KoreSort) [function, total, symbol(ovlWholeSideBut)]   // a side, the other side, the variable \exists binds around them, its sort, the operand sort
+  syntax Bool ::= ovlOneTerm(KorePattern, KoreId)            [function, total, symbol(ovlOneTerm)]   // an application of distinct element variables, none the bound one
   rule ovlWholeSide(`kore'ElemVar`(_:KoreId, _:KoreSort), _:KoreSort) => .List
   rule ovlWholeSide(`kore'SetVar`(_:KoreSetVarId, _:KoreSort), _:KoreSort) => .List
-  rule ovlWholeSide(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns), _:KoreSort) => .List
+  rule [t407-overload-equal-clean-application-side]: ovlWholeSide(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns), S:KoreSort) => ListItem(S)
   rule ovlWholeSide(P:KorePattern, S:KoreSort) => ovlWholeSide(andTop(P), S)
     requires andTop(P) =/=K P
   rule [t407-overload-equal-clean-whole-side]: ovlWholeSide(_:KorePattern, S:KoreSort) => ListItem(S) [owise]
+  rule ovlWholeSideBut(A:KorePattern, B:KorePattern, V:KoreId, S:KoreSort, S1:KoreSort)
+    => #if B ==K `kore'ElemVar`(V, S) andBool ovlOneTerm(A, V) #then .List #else ovlSideAt(A, S1) #fi
+  rule ovlOneTerm(`kore'App`(_:KoreSymbolId, _:KoreSorts, Xs:KorePatterns), V:KoreId) => distinctVars(Xs, SetItem(V))
+  rule ovlOneTerm(_, _) => false [owise]
+  // TOPSIDEFIX-3 (k-rust-a8's ruling of 2026-12-04, KCore's second read concurring): exemption (1) is
+  // read per position. A side constrains what each of its positions denotes, not only its operand:
+  // h() = c2(Y:Exp), c2 a constructor from Exp into a sort T that no member's result sort reaches,
+  // quantifies over every element of Exp through Y, the members' terms among them, whatever sort c2
+  // lands in; with c2's one way written it makes c2 constant on Exp, so Exp one element and p(i)
+  // inj{Int,Exp}(one())'s, which overload-equal contradicts
+  // (native/controls/c5148-topsidefix3-function-equals-unreached-sort-application-nomodel, whose
+  // default end is nomodel{t407}; kdtopside2 at fcdd23b45b answered the start's finals there, the side
+  // exempt by its operand sort T). So a side is exempt by (1) only if no position in it, the operand
+  // itself, a variable or a subterm at any depth, has a sort a member's result sort reaches
+  // (ovlVarAbove's cone, the written subsort pairs' closure upward). ovlSideAt reads the operand at its
+  // \equals's or \in's operand sort (ovlWholeSide) and every position below it (ovlInner): a variable
+  // at its written sort, an application at its declaration's result sort at its sort arguments (resolved
+  // with the symbols where the record is made, ovlPosSorts), \top, \bottom, \dv and every connective at
+  // its sort parameter, a nested \ceil, \floor, \equals or \in at its own sort (its operands are
+  // positions in turn). A position whose sort kore.k does not read (an undeclared head, another number
+  // of sort arguments, a string literal) is counted as reaching every member (ovlAnyPos): the strict
+  // side. The test is syntactic: whether a written sentence carries T back to Exp (a one way, an
+  // injectivity) is not asked, since a semantic exemption is the reading the clean test is asked to
+  // license. Exemption (3), \exists V. V = t with t's head applied to distinct element variables none of
+  // them V (ovlOneTerm, distinctVars from SetItem(V): \exists V. V = p(V) states a fixed point and
+  // counts), exempts its side's positions with it.
+  // A sort variable is reached (rule [t407-overload-equal-clean-sort-variable]): an operand or a
+  // position at a sort with a sort variable in it (axiom{R} .. X:R ..) ranges over every instance, the
+  // members' result sorts and their cones among them, so (1) never exempts it; ovlVarTag records
+  // ovlVarAny, which ovlVarAbove reads at every member's cone. The \equals's or \in's own result sort
+  // (its second sort, R in \equals{S, R}) is no position of a side and is not read.
+  // Counting more only turns a value into a ticket, never a ticket into a value.
+  // Alternative (MUTATIONS.toml topsidefix3-operand-sort-only): rule
+  // [t407-overload-equal-clean-side-positions] ovlWholeSide(A, S1) alone, the operand's sort read and
+  // no position below it, as before TOPSIDEFIX-3.
+  syntax OvlPos ::= ovlAppPos(KoreSymbolId, KoreSorts) [symbol(ovlAppPos)]   // an application's position, its sort read with the symbols
+                  | "ovlAnyPos"                          [symbol(ovlAnyPos)]   // a position whose sort is not read: every member reached
+  syntax EqItem ::= "ovlVarAny"                          [symbol(ovlVarAny)]   // a sentence counted toward ovlFamClean has a position at every sort
+  syntax List ::= ovlSideAt(KorePattern, KoreSort)       [function, total, symbol(ovlSideAt)]     // a side, the operand sort of its \equals or \in
+                | ovlInner(KorePattern)                  [function, total, symbol(ovlInner)]      // the positions strictly below a pattern
+                | ovlInnerAll(List)                      [function, total, symbol(ovlInnerAll)]
+                | ovlPosOf(KorePattern)                  [function, total, symbol(ovlPosOf)]      // a pattern's own position
+                | ovlPosSorts(Map, List)                 [function, total, symbol(ovlPosSorts)]   // the symbols, the positions: each application's sort read
+                | ovlAppSort(KItem, KoreSorts)           [function, total, symbol(ovlAppSort)]    // F's entry, its sort arguments
+                | ovlInstSort(Inst, KoreSort)            [function, total, symbol(ovlInstSort)]
+  rule [t407-overload-equal-clean-side-positions]: ovlSideAt(A:KorePattern, S1:KoreSort) => ovlWholeSide(A, S1) ovlInner(A)
+  rule ovlInner(P:KorePattern) => ovlInnerAll(subPatterns(P))
+  rule ovlInnerAll(.List) => .List
+  rule ovlInnerAll(ListItem(P:KorePattern) L) => ovlPosOf(P) ovlInner(P) ovlInnerAll(L)
+  rule ovlInnerAll(ListItem(_) L) => ListItem(ovlAnyPos) ovlInnerAll(L) [owise]
+  rule ovlPosOf(`kore'ElemVar`(_:KoreId, S:KoreSort)) => ListItem(S)
+  rule ovlPosOf(`kore'SetVar`(_:KoreSetVarId, S:KoreSort)) => ListItem(S)
+  rule ovlPosOf(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns)) => ListItem(ovlAppPos(F, Ss))
+  rule ovlPosOf(\left-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) )) => ListItem(ovlAppPos(F, Ss))
+  rule ovlPosOf(\right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) )) => ListItem(ovlAppPos(F, Ss))
+  rule ovlPosOf(\top { S:KoreSort } ( )) => ListItem(S)
+  rule ovlPosOf(\bottom { S:KoreSort } ( )) => ListItem(S)
+  rule ovlPosOf(\not { S:KoreSort } ( _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\and { S:KoreSort } ( _:KorePatterns )) => ListItem(S)
+  rule ovlPosOf(\or { S:KoreSort } ( _:KorePatterns )) => ListItem(S)
+  rule ovlPosOf(\implies { S:KoreSort } ( _:KorePattern , _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\iff { S:KoreSort } ( _:KorePattern , _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\exists { S:KoreSort } ( _:KoreElemVar , _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\forall { S:KoreSort } ( _:KoreElemVar , _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\ceil { _:KoreSort , S:KoreSort } ( _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\floor { _:KoreSort , S:KoreSort } ( _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\equals { _:KoreSort , S:KoreSort } ( _:KorePattern , _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\in { _:KoreSort , S:KoreSort } ( _:KorePattern , _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\next { S:KoreSort } ( _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\rewrites { S:KoreSort } ( _:KorePattern , _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\dv { S:KoreSort } ( _:KoreString )) => ListItem(S)
+  rule ovlPosOf(_) => ListItem(ovlAnyPos) [owise]
+  rule ovlPosSorts(_, .List) => .List
+  rule ovlPosSorts(Sy, ListItem(ovlAppPos(F:KoreSymbolId, Ss:KoreSorts)) L) => ovlAppSort(Sy:Map [ F ] orDefault F, Ss) ovlPosSorts(Sy, L)
+  rule ovlPosSorts(Sy, ListItem(linvPrem(Ps:List)) L) => linvPremOf(ovlPosSorts(Sy, Ps)) ovlPosSorts(Sy, L)   // LINVPREM, at ovlLinvSides
+  rule ovlPosSorts(Sy, ListItem(X) L) => ListItem(X) ovlPosSorts(Sy, L) [owise]
+  rule ovlAppSort(sym(Vs:KoreSortVars, _:KoreSorts, R:KoreSort, _), Ss:KoreSorts) => ovlInstSort(instOf(Vs, Ss, .Map), R)
+  rule ovlAppSort(ali(Vs:KoreSortVars, _:KoreSorts, R:KoreSort), Ss:KoreSorts) => ovlInstSort(instOf(Vs, Ss, .Map), R)
+  rule ovlAppSort(_, _) => ListItem(ovlAnyPos) [owise]
+  rule ovlInstSort(theta(Th:Map), R:KoreSort) => ListItem(substSort(Th, R))
+  rule ovlInstSort(_, _) => ListItem(ovlAnyPos) [owise]
   rule ovlVarSortBut(P:KorePattern, V:KoreId, S:KoreSort) => #if P ==K `kore'ElemVar`(V, S) #then .List #else ovlVarSort(P) #fi
   rule ovlVarTag(.List) => .Set
   rule ovlVarTag(ListItem(S:KoreSort) L) => SetItem(ovlVarAt(S)) |Set ovlVarTag(L)
+    requires sortVarsOf(S) ==K .Set
+  rule [t407-overload-equal-clean-sort-variable]: ovlVarTag(ListItem(S:KoreSort) L) => SetItem(ovlVarAny) |Set ovlVarTag(L)
+    requires sortVarsOf(S) =/=K .Set
+  rule ovlVarTag(ListItem(ovlAnyPos) L) => SetItem(ovlVarAny) |Set ovlVarTag(L)
+  rule ovlVarTag(ListItem(linvAt(S:KoreSort)) L) => SetItem(ovlVarLinv(S)) |Set ovlVarTag(L)
   rule ovlVarTag(ListItem(_) L) => ovlVarTag(L) [owise]
   // The sorts a member's terms inhabit: its result sort and the cone above it in the written pairs'
   // closure (coneList, section 18, the cone kore.k reads for commonBelow), read where ovlFamClean is
@@ -3659,18 +3832,365 @@ module KORE-NATIVE
   rule ovlResultOf(_) => .KoreSorts [owise]
   rule ovlConeOf(Ps, `kore'Sorts`(R:KoreSort, .KoreSorts)) => ListItem(R) coneList(supersOf(Ps, .Map), supersAt(supersOf(Ps, .Map), R), SetItem(R))
   rule ovlConeOf(_, _) => .List [owise]
-  rule ovlVarAbove(_, .List) => false
-  rule ovlVarAbove(Fu, ListItem(S:KoreSort) L) => ovlVarAt(S) in Fu orBool ovlVarAbove(Fu, L)
+  rule ovlVarAbove(Fu, .List) => ovlVarAny in Fu   // a position at a sort variable reaches every member's cone
+  rule ovlVarAbove(Fu, ListItem(S:KoreSort) L) => ovlVarAt(S) in Fu orBool ovlLinvCounts(Fu, S) orBool ovlVarAbove(Fu, L)
   rule ovlVarAbove(Fu, ListItem(_) L) => ovlVarAbove(Fu, L) [owise]
   rule ovlFamClean(Fa, M:KoreSymbolId) => ovlAllClean(Fa, ovlFamOf(Fa, M))
   rule ovlAllClean(_, .List) => true
   rule ovlAllClean(facts(Fu, Di, In, At, Sy), ListItem(X:KoreSymbolId) L)
     => notBool ovlOtherEq(X) in Fu andBool notBool unitEquates(unitOf(Sy, At, X))
        andBool notBool ovlVarAbove(Fu, ovlResultCone(Sy, At, X))
+       andBool notBool ovlNjCounts(facts(Fu, Di, In, At, Sy), X, listOr(At:Map [ ovlNjKey ] orDefault .List, .List))
        andBool notBool (symHasNamed(At, X, #token("idem", "KoreId")) orBool symHasNamed(At, X, #token("assoc", "KoreId"))
                         orBool symHasNamed(At, X, #token("comm", "KoreId")))
        andBool ovlAllClean(facts(Fu, Di, In, At, Sy), L)
   rule ovlAllClean(_, _) => false [owise]
+  // OVLFIX8 (item 1b; KCore's ruling of 2026-12-04 via a8): a no-junk sentence states no equality
+  // where its generators are complete. A no-junk sentence is an \or{S}(D1, .., Dn) (under a \forall
+  // prefix, nested disjunctions of S flattened by wtFlat, whatever its attributes): every element of
+  // S lies in some Di. Its generators are complete where every constructor and every member of S is
+  // a generator and every sort below S has its injection listed:
+  //   - S is plain: no sort argument, no hook, no domain values (finPlainSort), so S's elements are
+  //     the terms' alone, none a hook's value or a literal no generator lists;
+  //   - every symbol whose declared result is S and that carries constructor{}() or is named by a
+  //     symbol-overload{}() attribute (overloadNamed), an injection aside, is listed: some Di is
+  //     \exists X1 .. \exists Xn. F(X1, .., Xn), its arguments exactly the distinct variables its
+  //     prefix binds (a Di at narrower arguments lists less than all of F's terms, so it lists F not);
+  //   - every written pair B < S has a listed \exists X:A. inj{A,S}(X) with A = B or B < A < S in the
+  //     closed relation (an element of B reaches S through A, kk:t298-inj-triangle-chains).
+  // Then every term of S is already one of the Di's: the family's term model, the members' terms at
+  // uncovered arguments kept apart from one another and from every other generator as overload-equal
+  // states, satisfies the sentence, which narrows no model the pick has and equates no member's term
+  // with any other. It is not counted. Where the generators are not complete the sentence states that
+  // every term of a left-out symbol (or an element of a sort below S no listed injection reaches) is
+  // a listed generator's: an equation of terms that may be members' with other terms. It is counted
+  // then as before OVLFIX8, as every symbol it applies (ovlNjBy, asked only of a member the sentence
+  // applies, so the completeness walk runs only there). A sentence that applies no member is not
+  // counted at its sort here; where its generators leave a member out the whole-text check's count
+  // (wtCountOk, KK-WHOLETEXT-NOJUNK-COUNT) answers a ticket first in the texts measured. Each
+  // sentence is kept in the attribute map under ovlNjKey (the writer list of section 2) and decided
+  // where ovlAllClean asks, once the written pairs, their closure and the overload attributes are in
+  // the facts (convWith).
+  // Alternative (MUTATIONS.toml ovlfix8-nojunk-complete-unread): rule
+  // [t407-overload-equal-clean-nojunk-complete] true, every no-junk sentence read as complete.
+  syntax KItem ::= "ovlNjKey" [symbol(ovlNjKey)]
+                 | ovlNj(KoreSort, KorePatterns, List)     [symbol(ovlNj)]         // a no-junk sentence: S, its disjuncts, the symbols it applies
+                 | ovlNjListed(KoreSymbolId, KoreSorts)    [symbol(ovlNjListed)]   // a generator a disjunct lists: the symbol, its sort arguments
+  syntax Map ::= ovlNjPut(Map, KorePattern)                 [function, total, symbol(ovlNjPut)]
+               | ovlNjPutB(Map, KorePattern, List)          [function, total, symbol(ovlNjPutB)]
+  syntax KorePattern ::= ovlNjBody(KorePattern)             [function, total, symbol(ovlNjBody)]
+  syntax List ::= ovlNjOccurs(KorePattern)                  [function, total, symbol(ovlNjOccurs)]
+                | ovlNjGens(KorePatterns)                   [function, total, symbol(ovlNjGens)]
+                | ovlNjGen(KorePattern, Set)                [function, total, symbol(ovlNjGen)]   // a disjunct, the variables its prefix binds
+  syntax Bool ::= ovlNjShape(KorePattern)                   [function, total, symbol(ovlNjShape)]
+                | ovlNjOr(KorePattern)                      [function, total, symbol(ovlNjOr)]
+                | ovlNjCounts(Facts, KoreSymbolId, List)    [function, total, symbol(ovlNjCounts)]   // the facts, a member, the no-junk sentences
+                | ovlNjBy(Bool, Facts, KoreSort, KorePatterns) [function, total, symbol(ovlNjBy)]   // the sentence applies the member, the facts, S, the disjuncts
+                | ovlNjComplete(Facts, KoreSort, List)      [function, total, symbol(ovlNjComplete)]   // the facts, S, the listed generators
+                | ovlNjCtors(Map, Map, Set, KoreSort, List, List) [function, total, symbol(ovlNjCtors)]   // attributes, symbols, the facts' first Set, S, the listed, the symbols
+                | ovlNjPairs(Map, Set, KoreSort, List, List) [function, total, symbol(ovlNjPairs)]   // attributes, the facts' first Set, S, the listed, the written pairs
+                | ovlNjVia(Map, Set, KoreSort, KoreSort, List) [function, total, symbol(ovlNjVia)]   // .., S, B, the listed
+                | ovlNjIn(KItem, List)                      [function, total, symbol(ovlNjIn)]
+  rule ovlNjBody(\forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => ovlNjBody(P)
+  rule ovlNjBody(P:KorePattern) => wtFlat(P) [owise]
+  rule ovlNjShape(P:KorePattern) => ovlNjOr(ovlNjBody(P))
+  rule ovlNjOr(\or { _:KoreSort } ( _:KorePatterns )) => true
+  rule ovlNjOr(_) => false [owise]
+  rule ovlNjOccurs(P:KorePattern) => #if ovlNjShape(P) #then .List #else ovlOccurs(P) #fi
+  rule ovlNjPut(At, P:KorePattern) => ovlNjPutB(At, ovlNjBody(P), symsList(P))
+  rule ovlNjPutB(At, \or { S:KoreSort } ( Ds:KorePatterns ), Os:List)
+    => At [ ovlNjKey <- listOr(At:Map [ ovlNjKey ] orDefault .List, .List) ListItem(ovlNj(S, Ds, Os)) ]
+  rule ovlNjPutB(At, _, _) => At [owise]
+  rule ovlNjCounts(_, _, .List) => false
+  rule ovlNjCounts(Fa, X:KoreSymbolId, ListItem(ovlNj(S:KoreSort, Ds:KorePatterns, Os:List)) L)
+    => ovlNjBy(ovlNjIn(X, Os), Fa, S, Ds) orBool ovlNjCounts(Fa, X, L)
+  rule ovlNjCounts(Fa, X:KoreSymbolId, ListItem(_) L) => ovlNjCounts(Fa, X, L) [owise]
+  // guard first (WTCOST): the completeness walk only where the sentence applies the member
+  rule ovlNjBy(false, _, _, _) => false
+  rule ovlNjBy(true, Fa, S:KoreSort, Ds:KorePatterns) => notBool ovlNjComplete(Fa, S, ovlNjGens(Ds))
+  rule [t407-overload-equal-clean-nojunk-complete]: ovlNjComplete(facts(Fu, _, _, At, Sy), S:KoreSort, Gs:List)
+    => finPlainSort(At, S) andBool subPairsKey in_keys(At) andBool ovlNjCtors(At, Sy, Fu, S, Gs, symIds(At)) andBool ovlNjPairs(At, Fu, S, Gs, writtenPairs(At))
+  rule ovlNjComplete(_, _, _) => false [owise]
+  rule ovlNjGens(.KorePatterns) => .List
+  rule ovlNjGens(`kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => ovlNjGen(D, .Set) ovlNjGens(Ds)
+  rule ovlNjGen(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, _:KoreSort) , D:KorePattern ), Vs:Set) => ovlNjGen(D, Vs |Set SetItem(V))
+    requires notBool V in Vs
+  rule ovlNjGen(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Xs:KorePatterns), Vs:Set) => ListItem(ovlNjListed(F, Ss))
+    requires distinctVars(Xs, .Set) andBool varNames(Xs) ==K Vs
+  rule ovlNjGen(_, _) => .List [owise]
+  // every constructor and member of S, no injection, listed at no sort argument
+  rule ovlNjCtors(_, _, _, _, _, .List) => true
+  rule ovlNjCtors(At, Sy, Fu, S:KoreSort, Gs:List, ListItem(F:KoreSymbolId) L)
+    => (notBool cycResIs(Sy, F, S) orBool symHas(At, F, #token("sortInjection", "KoreId"))
+        orBool notBool (symHas(At, F, #token("constructor", "KoreId")) orBool overloadNamed(F) in Fu)
+        orBool ovlNjIn(ovlNjListed(F, .KoreSorts), Gs))
+       andBool ovlNjCtors(At, Sy, Fu, S, Gs, L)
+  rule ovlNjCtors(At, Sy, Fu, S:KoreSort, Gs:List, ListItem(_) L) => ovlNjCtors(At, Sy, Fu, S, Gs, L) [owise]
+  // every written pair B < S reached by a listed injection inj{A,S}, A = B or B < A < S
+  rule ovlNjPairs(_, _, _, _, .List) => true
+  rule ovlNjPairs(At, Fu, S:KoreSort, Gs:List, ListItem(subPair(B:KoreSort, T:KoreSort)) L)
+    => (T =/=K S orBool ovlNjVia(At, Fu, S, B, Gs)) andBool ovlNjPairs(At, Fu, S, Gs, L)
+  rule ovlNjPairs(At, Fu, S:KoreSort, Gs:List, ListItem(_) L) => ovlNjPairs(At, Fu, S, Gs, L) [owise]
+  rule ovlNjVia(_, _, _, _, .List) => false
+  rule ovlNjVia(At, Fu, S:KoreSort, B:KoreSort, ListItem(ovlNjListed(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)))) L)
+    => (S2 ==K S andBool symHas(At, I, #token("sortInjection", "KoreId"))
+        andBool (A ==K B orBool (subBelow(B, A) in Fu andBool subBelow(A, S) in Fu)))
+       orBool ovlNjVia(At, Fu, S, B, L)
+  rule ovlNjVia(At, Fu, S:KoreSort, B:KoreSort, ListItem(_) L) => ovlNjVia(At, Fu, S, B, L) [owise]
+  rule ovlNjIn(_, .List) => false
+  rule ovlNjIn(K:KItem, ListItem(K2:KItem) L) => K ==K K2 orBool ovlNjIn(K, L)
+  // OVLFIX8 (item 1a; KCore's and a8's ruling of 2026-12-04): a left inverse states no member
+  // equality. An equation f(A1, .., An) = K (K an element variable, its side read through andTop as
+  // OVLFIX7 reads it; at the top of the sentence or under one \implies) has a bare-variable side at
+  // K's sort, which OVLFIX6 counts as speaking of every element there. It speaks of them only as
+  // values f gives: the sentence states an equality of two members' terms only where two of its
+  // instances, or an instance and another sentence, give f one argument and different right sides.
+  // Two of its own instances cannot where K is determined by f's arguments: K occurs in an argument
+  // Ai, or in the pattern Pi of a premise conjunct Xi \in Pi with Xi the argument variable Ai, and
+  // every occurrence of K there stands only under symbols injective in every model: one with a
+  // written one-way sentence (its \implies(\and(f(X..), f(Y..)), f(\and(X1, Y1), ..)), which holds at
+  // every valuation; kompile writes it for kseq) or an injection at a pair S' strictly below S
+  // (kk:t399-inj-coherence-convention (1), (3), closed transitively as kk:t298-inj-triangle-chains
+  // reads the chains). Then two instances at one argument have their patterns share an element, an
+  // injective symbol's applications share one only where their arguments do, down to K, which is one
+  // element, so they agree on K. A further conjunct of the premise only drops instances. And no other
+  // sentence gives f another value where, of the other sentences applying f, each is one of:
+  //   - f's one-value sentence, or a domain sentence \ceil(f(I)) = D whose D is \top (f defined
+  //     everywhere) or an \or with such an operand: a domain at least the image's. The inverse defined
+  //     on the image, and at the further arguments anywhere, satisfies it;
+  //   - the exact domain \ceil(f(I)) = \exists K. I = P, P the premise's image and K the value
+  //     variable as written (under no premise, or \top): the injective image gives a partial inverse
+  //     in the term model, defined exactly there. Read only where f has no use (below): a use under a
+  //     one-value sentence may force f defined off the image;
+  //   - a use is NOT read yet. KCore's ruling of 2026-12-04 via a8 reads an equation h(B..) = R with
+  //     f in R as a use only where (i) h is an opaque function (injective in no reading, not hooked),
+  //     (ii) every other equation of h clashes with it by apartness the decision states (disjoint
+  //     requires and [owise] do not count), (b) h's arguments are constructor patterns and every
+  //     variable of R occurs in them, and (c) the test is closed over the heads that reach a member
+  //     through function calls; otherwise R is a claim. The reader written first (linvUse, kept
+  //     below, called by nothing) checked none of (i), (b), (c), so it is off: any other sentence
+  //     applying f, a use among them, counts against the inverse (kompile's initKCell's project:S
+  //     application among them: a precision gap, closed forward by a reader of that ruling).
+  // A narrower domain, or any other sentence applying f, counts against the inverse: with the
+  // forward equation at a member's term outside a narrower domain, that term is one in it. Every
+  // condition reads the sentence's meaning, never f's name: a sentence of the shape that fails one
+  // keeps its variable side.
+  // The recording: ovlLinvSides gives the side of the shape linvAt(S), tagged ovlVarLinv(S) (not
+  // ovlVarAt(S)); once the facts are complete (ctxWith), ovlLinvRecord reads each such sentence
+  // against all the stated sentences and adds ovlLinvGood(S) or ovlLinvBad(S). A side at S counts
+  // unless some sentence there is good and none bad (ovlLinvCounts). A reader of facts made without
+  // ovlLinvRecord counts it, the strict side.
+  // Alternative (MUTATIONS.toml ovlfix8-linv-injective-unread): rule
+  // [t407-overload-equal-clean-left-inverse-injective] requires true, every symbol on K's path read
+  // as injective.
+  syntax LinvSide ::= linvAt(KoreSort) [symbol(linvAt)]
+  syntax EqItem ::= ovlVarLinv(KoreSort)  [symbol(ovlVarLinv)]    // a left inverse's variable side at this sort
+                  | ovlLinvGood(KoreSort) [symbol(ovlLinvGood)]   // a sentence there read as a left inverse
+                  | ovlLinvBad(KoreSort)  [symbol(ovlLinvBad)]    // a sentence there of the shape that is none
+  syntax List ::= ovlLinvSides(KorePattern)               [function, total, symbol(ovlLinvSides)]
+                | linvSide(KorePattern)                   [function, total, symbol(linvSide)]
+                | linvAtOf(KorePattern)                   [function, total, symbol(linvAtOf)]
+                | linvPremL(KorePattern)                  [function, total, symbol(linvPremL)]
+                | linvIms(KorePatterns, List)             [function, total, symbol(linvIms)]
+                | linvMemIn(List, KoreId)                 [function, total, symbol(linvMemIn)]
+                | linvMemP(KorePattern, KoreId)           [function, total, symbol(linvMemP)]
+                | linvMemPs(List, KoreId)                 [function, total, symbol(linvMemPs)]
+                | linvMemOr(List, KorePattern)            [function, total, symbol(linvMemOr)]
+  syntax KorePattern ::= linvEqOf(KorePattern)            [function, total, symbol(linvEqOf)]
+  syntax Bool ::= ovlLinvCounts(Set, KoreSort)            [function, total, symbol(ovlLinvCounts)]
+                | linvShape(KorePattern)                  [function, total, symbol(linvShape)]
+                | linvIsVar(KorePattern)                  [function, total, symbol(linvIsVar)]
+                | linvOk(Facts, List, KorePattern)        [function, total, symbol(linvOk)]
+                | linvOkEq(Facts, List, KorePattern, List, KorePattern) [function, total, symbol(linvOkEq)]
+                | linvDet(Facts, List, KorePattern)       [function, total, symbol(linvDet)]       // the image patterns, K
+                | linvHas(KorePattern, KoreId)            [function, total, symbol(linvHas)]
+                | linvHasAll(List, KoreId)                [function, total, symbol(linvHasAll)]
+                | linvInj(Facts, KorePattern, KoreId)     [function, total, symbol(linvInj)]
+                | linvInjAll(Facts, List, KoreId)         [function, total, symbol(linvInjAll)]
+                | linvInjSym(Facts, KoreSymbolId, KoreSorts) [function, total, symbol(linvInjSym)]
+                | linvListHas(List, KoreSymbolId)         [function, total, symbol(linvListHas)]
+                | linvApplies(KorePattern, KoreSymbolId)  [function, total, symbol(linvApplies)]
+                | linvOthers(List, List, KoreSymbolId, KorePattern, List, KorePattern, Set) [function, total, symbol(linvOthers)]   // to read, all, f, the sentence itself, its image (or none), K, the symbols seen
+                | linvOther(List, KoreSymbolId, KorePattern, List, KorePattern, Set) [function, total, symbol(linvOther)]
+                | linvDom(KorePattern, KoreSymbolId, List, KorePattern, Bool) [function, total, symbol(linvDom)]   // a sentence, f, the image, K, whether the exact domain is read
+                | linvDomRhs(KorePattern, KoreId, List, KorePattern, Bool) [function, total, symbol(linvDomRhs)]
+                | linvDomAny(List, KoreId, List, KorePattern, Bool) [function, total, symbol(linvDomAny)]
+                | linvUse(List, KoreSymbolId, KorePattern, KorePattern, Set) [function, total, symbol(linvUse)]   // all, f, the sentence, its equation (premise stripped), the symbols seen
+                | linvUseHead(List, KoreSymbolId, KorePattern, KorePattern, KorePattern, Set) [function, total, symbol(linvUseHead)]
+                | linvAnyUse(List, KoreSymbolId, KorePattern) [function, total, symbol(linvAnyUse)]
+  syntax Facts ::= ovlLinvRecord(List, List, Facts)       [function, total, symbol(ovlLinvRecord)]   // to read, the stated sentences, the facts
+                 | linvPut(Facts, List, Bool)             [function, total, symbol(linvPut)]
+  rule ovlLinvCounts(Fu, S:KoreSort) => ovlVarLinv(S) in Fu andBool notBool (ovlLinvGood(S) in Fu andBool notBool ovlLinvBad(S) in Fu)
+  rule [t407-overload-equal-clean-left-inverse-side]: ovlLinvSides(\implies { _:KoreSort } ( Pr:KorePattern , E:KorePattern )) => linvPremSides(Pr) linvSide(E)
+    requires linvShape(E)
+  // LINVPREM: a left inverse's premise counts with its sentence. TOPSIDEFIX-3 counts every position of
+  // an \in's side at its sort, so the premise X0 \in kseq(inj{Exp,KItem}(K), dotk) of c5090's projection
+  // counted K at Exp and inj's application at KItem, both in g's result cone, and the family read not
+  // clean though the sentence is read good (native/controls/c5090-ovlfix8-projection-left-inverse-clean,
+  // KK-OVL-UNCOVERED where its default end is the start's finals). By meaning the premise asserts nothing
+  // alone: \implies(Pr, E) holds at a valuation where Pr is empty or E holds, so what the sentence states
+  // is the equation at the valuations the premise admits. Where it is read good (linvOk) that is a partial
+  // function: at each element of the image the one K the image determines (injective path), nowhere else.
+  // Every model of the other sentences extends to one of it: they apply f only in its one-value sentence
+  // and domain sentences no narrower than the image (linvOthers; f no member, not overload-named), and
+  // f's interpretation set to the inverse on the image, anything those sentences allow elsewhere, keeps
+  // them, as it keeps every other symbol's interpretation and so every member's term. So the sentence,
+  // premise included, narrows no model and equates no member's term with another, and none of its
+  // positions is counted. Where it is read bad (or kore.k never reads it), every premise position counts,
+  // the strict side. The recording: each premise position at a sort S without a sort variable is tagged
+  // linvAt(S), as the right side's K is (ovlPosSorts reads an application's sort first, linvPremOf), so
+  // ovlLinvRecord records ovlLinvGood(S) or ovlLinvBad(S) for it with the sentence, and ovlLinvCounts
+  // counts S unless some sentence there is good and none bad. No exemption crosses to another sentence:
+  // only a left-inverse-shaped sentence tags ovlVarLinv(S), every such sentence that factsOf collects is
+  // one ovlLinvRecord reads (both leave claims and ovlStatesNoEq's forms out, and both read linvShape of
+  // the equation under one \implies), and it records at every sort it tags, a bad one ovlLinvBad(S),
+  // which outweighs every good record at S; any other sentence's position at S is ovlVarAt(S), which no
+  // record reads. A position at a sort variable, or one whose sort is not read, stays ovlVarAny (rule
+  // [t407-overload-equal-clean-sort-variable]), counted at every member as before. A new ovlLinvBad(S)
+  // comes only from a bad sentence's premise position at S, which counted at S before LINVPREM, so no
+  // family reads less clean than before.
+  // Alternative (MUTATIONS.toml linvprem-premise-counted): rule
+  // [t407-overload-equal-clean-left-inverse-premise] ovlVarSides(Pr), the premise's positions counted
+  // whatever the sentence is read, as before LINVPREM.
+  syntax KItem ::= linvPrem(List) [symbol(linvPrem)]   // a left inverse's premise positions, their application sorts not yet read
+  syntax List ::= linvPremSides(KorePattern)          [function, total, symbol(linvPremSides)]
+                | linvPremOf(List)                    [function, total, symbol(linvPremOf)]
+  rule [t407-overload-equal-clean-left-inverse-premise]: linvPremSides(Pr:KorePattern) => ListItem(linvPrem(ovlVarSides(Pr)))
+  rule linvPremOf(.List) => .List
+  rule linvPremOf(ListItem(S:KoreSort) L) => ListItem(linvAt(S)) linvPremOf(L)
+    requires sortVarsOf(S) ==K .Set
+  rule linvPremOf(ListItem(X) L) => ListItem(X) linvPremOf(L) [owise]
+  rule ovlLinvSides(E:KorePattern) => linvSide(E) requires linvShape(E)
+  rule ovlLinvSides(P:KorePattern) => ovlVarSides(P) [owise]
+  rule linvShape(\equals { _:KoreSort , _:KoreSort } ( `kore'App`(_:KoreSymbolId, .KoreSorts, _:KorePatterns) , B:KorePattern )) => linvIsVar(andTop(B))
+  rule linvShape(_) => false [owise]
+  rule linvIsVar(`kore'ElemVar`(_:KoreId, _:KoreSort)) => true
+  rule linvIsVar(_) => false [owise]
+  rule linvSide(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => linvAtOf(andTop(B)) ovlVarSidesAll(ListItem(A))
+  rule linvSide(_) => .List [owise]
+  rule linvAtOf(`kore'ElemVar`(_:KoreId, S:KoreSort)) => ListItem(linvAt(S))
+  rule linvAtOf(_) => .List [owise]
+  rule linvPremL(\implies { _:KoreSort } ( Pr:KorePattern , _:KorePattern )) => ListItem(Pr)
+  rule linvPremL(_) => .List [owise]
+  rule linvEqOf(\implies { _:KoreSort } ( _:KorePattern , E:KorePattern )) => E
+  rule linvEqOf(E:KorePattern) => E [owise]
+  // After factsOf: each sentence whose variable sides hold a linvAt(S) is read as a left inverse or not.
+  rule ovlLinvRecord(.List, _, Fa) => Fa
+  rule ovlLinvRecord(ListItem(stated(_, P:KorePattern, As)) Ls, St, facts(Fu, Di, In, At, Sy))
+    => ovlLinvRecord(Ls, St, linvPut(facts(Fu, Di, In, At, Sy), ovlPosSorts(Sy, ovlVarsOf(P)), linvOk(facts(Fu, Di, In, At, Sy), St, P)))
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool linvShape(linvEqOf(P)) andBool notBool ovlStatesNoEq(P)
+  rule ovlLinvRecord(ListItem(_) Ls, St, Fa) => ovlLinvRecord(Ls, St, Fa) [owise]
+  rule linvPut(Fa, .List, _) => Fa
+  // |Set, not concatenation: since LINVPREM one sentence records a sort as often as it has positions there
+  rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, true) => linvPut(facts(Fu |Set SetItem(ovlLinvGood(S)), Di, In, At, Sy), L, true)
+  rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, false) => linvPut(facts(Fu |Set SetItem(ovlLinvBad(S)), Di, In, At, Sy), L, false)
+  rule linvPut(Fa, ListItem(_) L, B) => linvPut(Fa, L, B) [owise]
+  rule linvOk(Fa, St, P:KorePattern) => linvOkEq(linvAug(Fa, St), St, P, linvPremL(P), linvEqOf(P))
+  // The closed subsort relation the injection test reads (subBelow, linvInjSym). ovlLinvRecord runs in
+  // ctxWith, before convFacts adds the written pairs' closure to the facts, so ctxWith hands it the
+  // closure of the stated sentences' subsort{A, B}() attributes once, as an item ahead of the stated
+  // sentences (linvClosure; every walk over that List passes over an item that is no stated(..) by
+  // its [owise] rule), and linvOk reads it into the facts it asks, recording nothing of it. Before
+  // OVLFIX8's fix-up the test asked an empty relation: no injection was injective there, and no
+  // projection through inj{S,KItem} was read as a left inverse
+  // (native/controls/c5090-ovlfix8-projection-left-inverse-clean answered KK-OVL-UNCOVERED).
+  syntax KItem ::= linvBelow(Set) [symbol(linvBelow)]
+  syntax List ::= linvClosure(List) [function, total, symbol(linvClosure)]
+  syntax Facts ::= linvAug(Facts, List) [function, total, symbol(linvAug)]
+  rule linvClosure(St) => ListItem(linvBelow(subClosure(supersOf(subPairs(St), .Map), subPairs(St))))
+  rule linvAug(facts(Fu, Di, In, At, Sy), ListItem(linvBelow(B:Set)) _) => facts(Fu |Set B, Di, In, At, Sy)
+  rule linvAug(Fa, _) => Fa [owise]
+  rule linvOkEq(facts(Fu, Di, In, At, Sy), St, P:KorePattern, PrL,
+                \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, .KoreSorts, Args:KorePatterns) , B:KorePattern ))
+    => notBool overloadNamed(F) in Fu
+       andBool linvDet(facts(Fu, Di, In, At, Sy), linvIms(Args, PrL), andTop(B))
+       andBool linvOthers(St, St, F, P, linvImg(Args, PrL), andTop(B), SetItem(F))
+    requires linvIsVar(andTop(B))
+  rule linvOkEq(_, _, _, _, _) => false [owise]
+  // The image an exact domain is compared with: f unary at an argument variable, its memberships' patterns.
+  syntax List ::= linvImg(KorePatterns, List) [function, total, symbol(linvImg)]
+  rule linvImg(`kore'Patterns`(`kore'ElemVar`(X:KoreId, _:KoreSort), .KorePatterns), PrL) => linvMemIn(PrL, X)
+  rule linvImg(_, _) => .List [owise]
+  // The patterns K is read in: each argument, an argument variable Xi by its premise memberships'
+  // patterns where it has some.
+  rule linvIms(.KorePatterns, _) => .List
+  rule linvIms(`kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), Ps:KorePatterns), PrL) => linvMemOr(linvMemIn(PrL, X), `kore'ElemVar`(X, S)) linvIms(Ps, PrL)
+  rule linvIms(`kore'Patterns`(A:KorePattern, Ps:KorePatterns), PrL) => ListItem(A) linvIms(Ps, PrL) [owise]
+  rule linvMemOr(.List, A:KorePattern) => ListItem(A)
+  rule linvMemOr(L, _) => L [owise]
+  rule linvMemIn(ListItem(Pr:KorePattern), X:KoreId) => linvMemP(Pr, X)
+  rule linvMemIn(_, _) => .List [owise]
+  rule linvMemP(\and { _:KoreSort } ( Ps:KorePatterns ), X:KoreId) => linvMemPs(patList(Ps), X)
+  rule linvMemP(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(Y:KoreId, _:KoreSort) , Pat:KorePattern ), X:KoreId) => ListItem(Pat) requires X ==K Y
+  rule linvMemP(_, _) => .List [owise]
+  rule linvMemPs(.List, _) => .List
+  rule linvMemPs(ListItem(P:KorePattern) L, X:KoreId) => linvMemP(P, X) linvMemPs(L, X)
+  rule linvMemPs(ListItem(_) L, X:KoreId) => linvMemPs(L, X) [owise]
+  rule linvDet(Fa, Ims, `kore'ElemVar`(K:KoreId, _:KoreSort)) => linvHasAll(Ims, K) andBool linvInjAll(Fa, Ims, K)
+  rule linvDet(_, _, _) => false [owise]
+  rule linvHas(`kore'ElemVar`(Y:KoreId, _:KoreSort), K:KoreId) => Y ==K K
+  rule linvHas(P:KorePattern, K:KoreId) => linvHasAll(subPatterns(P), K) [owise]
+  rule linvHasAll(.List, _) => false
+  rule linvHasAll(ListItem(P:KorePattern) L, K:KoreId) => linvHas(P, K) orBool linvHasAll(L, K)
+  rule linvHasAll(ListItem(_) L, K:KoreId) => linvHasAll(L, K) [owise]
+  rule linvInj(_, `kore'ElemVar`(_:KoreId, _:KoreSort), _) => true
+  rule [t407-overload-equal-clean-left-inverse-injective]: linvInj(Fa, `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), K:KoreId) => linvInjAll(Fa, patList(Ps), K)
+    requires linvInjSym(Fa, G, Ss)
+  rule linvInj(_, P:KorePattern, K:KoreId) => notBool linvHas(P, K) [owise]
+  rule linvInjAll(_, .List, _) => true
+  rule linvInjAll(Fa, ListItem(P:KorePattern) L, K:KoreId) => linvInj(Fa, P, K) andBool linvInjAll(Fa, L, K)
+  rule linvInjAll(Fa, ListItem(_) L, K:KoreId) => linvInjAll(Fa, L, K) [owise]
+  rule linvInjSym(facts(_, _, In, _, _), G:KoreSymbolId, .KoreSorts) => G in In
+  rule linvInjSym(facts(Fu, _, _, At, Sy), G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)))
+    => injSym(Sy, At, G) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)
+  rule linvInjSym(_, _, _) => false [owise]
+  rule linvListHas(.List, _) => false
+  rule linvListHas(ListItem(X) L, F:KoreSymbolId) => X ==K F orBool linvListHas(L, F)
+  rule linvApplies(Q:KorePattern, F:KoreSymbolId) => linvListHas(symsList(Q), F)
+  // The other sentences applying F (claims are no sentences of the theory).
+  rule linvOthers(.List, _, _, _, _, _, _) => true
+  rule linvOthers(ListItem(stated(_, Q:KorePattern, As)) L, St, F:KoreSymbolId, Self:KorePattern, ImgL, Kp:KorePattern, Seen)
+    => linvOther(St, F, Q, ImgL, Kp, Seen) andBool linvOthers(L, St, F, Self, ImgL, Kp, Seen)
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool Q =/=K Self andBool linvApplies(Q, F)
+  rule linvOthers(ListItem(_) L, St, F:KoreSymbolId, Self, ImgL, Kp, Seen) => linvOthers(L, St, F, Self, ImgL, Kp, Seen) [owise]
+  rule linvOther(St, F:KoreSymbolId, Q:KorePattern, ImgL, Kp:KorePattern, _)
+    => ovlOneValue(Q) orBool linvDom(Q, F, ImgL, Kp, notBool linvAnyUse(St, F, Q))
+  // A domain sentence of F, read under no premise but \top for the exact form (Ex: the exact form is read).
+  rule linvDom(\implies { _:KoreSort } ( \top { _:KoreSort } ( ) , E:KorePattern ), F:KoreSymbolId, ImgL, Kp, Ex) => linvDom(E, F, ImgL, Kp, Ex)
+  rule linvDom(\equals { _:KoreSort , _:KoreSort } ( \ceil { _:KoreSort , _:KoreSort } ( `kore'App`(F2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(I:KoreId, _:KoreSort), .KorePatterns)) ) , D:KorePattern ), F:KoreSymbolId, ImgL, Kp, Ex)
+    => F2 ==K F andBool linvDomRhs(D, I, ImgL, Kp, Ex)
+  rule linvDom(_, _, _, _, _) => false [owise]
+  rule linvDomRhs(\top { _:KoreSort } ( ), _, _, _, _) => true
+  rule linvDomRhs(\or { _:KoreSort } ( Ps:KorePatterns ), I:KoreId, ImgL, Kp, Ex) => linvDomAny(patList(Ps), I, ImgL, Kp, Ex)
+  rule linvDomRhs(\exists { _:KoreSort } ( `kore'ElemVar`(K:KoreId, KS:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(I2:KoreId, _:KoreSort) , Img:KorePattern ) ), I:KoreId, ImgL, Kp, Ex)
+    => Ex andBool I2 ==K I andBool I =/=K K andBool ImgL ==K ListItem(Img) andBool Kp ==K `kore'ElemVar`(K, KS)
+  rule linvDomRhs(_, _, _, _, _) => false [owise]
+  rule linvDomAny(.List, _, _, _, _) => false
+  rule linvDomAny(ListItem(D:KorePattern) L, I:KoreId, ImgL, Kp, Ex) => linvDomRhs(D, I, ImgL, Kp, Ex) orBool linvDomAny(L, I, ImgL, Kp, Ex)
+  rule linvDomAny(ListItem(_) L, I:KoreId, ImgL, Kp, Ex) => linvDomAny(L, I, ImgL, Kp, Ex) [owise]
+  // A use of F: Q's equation h(Bs) = R with F in R alone, and h so applied in turn (no image: h's
+  // exact domain is not read).
+  rule linvUse(St, F:KoreSymbolId, Q:KorePattern, \equals { _:KoreSort , _:KoreSort } ( `kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns) , R:KorePattern ), Seen)
+    => linvUseHead(St, F, Q, `kore'App`(H, Hs, Bs), R, Seen)
+  rule linvUse(_, _, _, _, _) => false [owise]
+  rule linvUseHead(St, F:KoreSymbolId, Q:KorePattern, `kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns), R:KorePattern, Seen)
+    => H =/=K F andBool notBool H in Seen andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F)
+       andBool notBool linvListHas(linvPremSyms(Q), F) andBool linvApplies(R, F)
+       andBool linvOthers(St, St, H, Q, .List, R, Seen SetItem(H))
+  rule linvUseHead(_, _, _, _, _, _) => false [owise]
+  rule linvAnyUse(St, F:KoreSymbolId, Q:KorePattern) => linvAnyUseIn(St, F, Q)
+  syntax List ::= linvPremSyms(KorePattern) [function, total, symbol(linvPremSyms)]
+  rule linvPremSyms(\implies { _:KoreSort } ( Pr:KorePattern , _:KorePattern )) => symsList(Pr)
+  rule linvPremSyms(_) => .List [owise]
+  syntax Bool ::= linvAnyUseIn(List, KoreSymbolId, KorePattern) [function, total, symbol(linvAnyUseIn)]
+  rule linvAnyUseIn(.List, _, _) => false
+  rule linvAnyUseIn(ListItem(stated(_, Q:KorePattern, _)) L, F:KoreSymbolId, D:KorePattern)
+    => (Q =/=K D andBool linvApplies(Q, F) andBool linvIsUseOf(linvEqOf(Q), F, Q)) orBool linvAnyUseIn(L, F, D)
+  rule linvAnyUseIn(ListItem(_) L, F:KoreSymbolId, D) => linvAnyUseIn(L, F, D) [owise]
+  syntax Bool ::= linvIsUseOf(KorePattern, KoreSymbolId, KorePattern) [function, total, symbol(linvIsUseOf)]
+  rule linvIsUseOf(\equals { _:KoreSort , _:KoreSort } ( `kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns) , R:KorePattern ), F:KoreSymbolId, Q:KorePattern)
+    => H =/=K F andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F) andBool notBool linvListHas(linvPremSyms(Q), F) andBool linvApplies(R, F)
+  rule linvIsUseOf(_, _, _) => false [owise]
   // A member against an injection into its sort (OVLFIX2, Finding B; a8's ruling 2026-12-04, fix
   // (2)). t407's reading overload-equal states it: P(x), x covered by no overload more specific than
   // P, shares no element "with inj{S',S}(v) for S' below S and S not below or equal to S'"
@@ -4080,7 +4600,7 @@ module KORE-NATIVE
     => ovlInvDecides(Fa, invHit(Q, I, S1, S2, C, true)) andBool ovlGenOne(P, Q, I, S1, S2)
   rule ovlGenBy(_, _, _) => false [owise]
   rule ovlInvDecides(Fa, invHit(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, _:Int, true))
-    => oneWayWhy(Fa, Q) ==K noWhy andBool oneWayAt(Fa, I, `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts))) ==K noWhy
+    => tiedOneWayWhy(Fa, Q, oneWayWhy(Fa, Q)) ==K noWhy andBool oneWayAt(Fa, I, `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts))) ==K noWhy
   rule ovlInvDecides(_, _) => false [owise]
 
   // OVLSLICE increment 2: overload-equal's distinctness at uncovered arguments, read where the
@@ -4203,9 +4723,10 @@ module KORE-NATIVE
     => ovlMeet(cxFuOf(Fa), ovlSorts(cxSyOf(Fa), A), ovlSorts(cxSyOf(Fa), B)) =/=K noSorts andBool ovlDecidedWith(Fa, A, L)
   rule ovlDecidedWith(_, _, _) => false [owise]
   // A family's members are every argument of a symbol-overload{}() attribute (t407 [ruling.kore]
-  // (2)), whatever its axiom's form; ovlFamily sees only those section 3b's axioms link. So the
-  // test holds only where every symbol an overload attribute names is such a member: a member whose
-  // axiom is not read (a function production, a result-injected right side) leaves the ticket.
+  // (2)), whatever its axiom's form; ovlFamily sees only those section 3b's axioms link (an overload
+  // axiom of ovlAxiom's form, or a \top one, ovlTopRecord). So the test holds only where every
+  // symbol an overload attribute names is such a member: a member whose axiom is not read (a
+  // function production, a result-injected right side) leaves the ticket.
   syntax Bool ::= ovlAllRead(Facts, List) [function, total, symbol(ovlAllRead)]
   rule ovlAllRead(_, .List) => true
   rule ovlAllRead(facts(Fu, Di, In, At, Sy), ListItem(X:KoreSymbolId) L)
@@ -4221,8 +4742,11 @@ module KORE-NATIVE
   rule ovlScan(Fa, _, .List, Todo, Seen, Fam) => ovlFamily(Fa, Todo, Seen, Fam)
   rule ovlScan(Fa, M:KoreSymbolId, ListItem(X:KoreSymbolId) L, Todo, Seen, Fam)
     => ovlScan(Fa, M, L, Todo ListItem(X), Seen SetItem(X), Fam ListItem(X))
-    requires notBool X in Seen andBool (ovlLinked(Fa, M, X) orBool ovlLinked(Fa, X, M))
+    requires notBool X in Seen andBool (ovlLinked(Fa, M, X) orBool ovlLinked(Fa, X, M) orBool ovlLinkOnly(Fa, M, X))
   rule ovlScan(Fa, M:KoreSymbolId, ListItem(_) L, Todo, Seen, Fam) => ovlScan(Fa, M, L, Todo, Seen, Fam) [owise]
+  // A \top overload axiom's link (ovlTopRecord, above), either way round: one family, no restriction.
+  syntax Bool ::= ovlLinkOnly(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(ovlLinkOnly)]
+  rule ovlLinkOnly(facts(_, Di, _, _, _), M:KoreSymbolId, X:KoreSymbolId) => ovlLink(M, X) in Di orBool ovlLink(X, M) in Di
   rule ovlAllMeet(_, _, .List) => true
   rule ovlAllMeet(Fa, Fam, ListItem(A:KoreSymbolId) L) => ovlMeetsWith(Fa, Fam, A, L) andBool ovlAllMeet(Fa, Fam, L)
   rule ovlAllMeet(_, _, _) => false [owise]
@@ -4775,6 +5299,323 @@ module KORE-NATIVE
   rule [t396-members-left-out]: t396Reaches(Fu, F:KoreSymbolId) => notBool overloadNamed(F) in Fu
   rule ctorOneWayAt(Fu, At, F:KoreSymbolId) => t396Reaches(Fu, F) andBool ctorOneWay(Fu, At, F)
   rule ctorApartAt(Fu, At, F:KoreSymbolId, G:KoreSymbolId) => t396Reaches(Fu, F) andBool t396Reaches(Fu, G) andBool ctorApart(Fu, At, F, G)
+  //
+  // ---- apartness tied by a written equation (LAWGUARD; k-rust-a8's ruling of 2026-12-04: an
+  //      interim withhold, its own soundness land)
+  //
+  // The run decides "apart, so no match" or "one way, so the arguments decide" from a fact some
+  // source states: a written sentence, kk:t396-ctor-attribute-alone's apart and one-way facts,
+  // kk:t493-injective-attribute-alone's and kk:t801-injective-function-symbol's one-way facts,
+  // kk:t401-inj-ctor-distinct's convention sentence, kk:t407-overload-uncovered's overload-equal. The
+  // unless-equated defaults withhold their facts at a symbol heading the LEFT side of a no-claim
+  // equation (equatedOf, above); t401's scope test reads attributes only; a written fact and t407's
+  // pick read no equation. A written equation can contradict each of them, and where it does the
+  // text has no model and any value the run answers from the fact is a wrong value
+  // (native/controls/c5183: g(inj(X), Y) = inj(X) beside t401's g apart from inj; c5184: K = c(K, e())
+  // beside t396's c apart from a). Every written axiom holds at every valuation, and an equality
+  // holds exactly where its two sides denote one set (introduction-to-matching-logic.tex:880-885). So
+  // where a stated no-claim equation has a side headed by F and the other side
+  //   - a variable (tiedVar(F)): at each valuation of the variable F's term denotes that element, so
+  //     every element of the sort may be an F-term's: F's apartness from any symbol of the sort, and
+  //     F's one way (c(a, e()) and c(e(), a) both a's element under the two unit-shaped laws), may be
+  //     contradicted;
+  //   - headed by G (tiedPair(F, G)): an F-term and a G-term share an element, so F apart from G may
+  //     be contradicted, and where G is F, F's one way.
+  // LAWGUARD read each equation's own pair; LAWGUARD2 (below) reads the closure of the ties, and a
+  // function's one equation f(X) = c(X) still gives only tiedPair(f, c) and tiedPair(c, f), which no
+  // verdict at c and a third symbol reads (it gives f's terms c's values and narrows no model at c's
+  // facts: in every model of the rest f may be interpreted by its equations, as a function symbol
+  // is), and a written comm-shaped c(X, Y) = c(Y, X) gives tiedPair(c, c), which withholds c's one way
+  // and leaves c's t401 apartness from the injections, which the law cannot contradict. The items are
+  // read from the stated sentences that are no claim (tiedOf, at the context's facts), in pairedBy's forms (an \equals at the top, under an \implies
+  // premise whatever the premise, as the first operand of the body's \and, through a top-level
+  // \forall prefix; each side read up to \and(_, \top)), so an equation under a premise or a \forall
+  // is read too. The attributes' conventions (the unit law, t406 (5)'s laws, the hook conventions) add
+  // no item: they are no stated sentences, and their readers withhold or decide already (equatedSym
+  // through unitEquated and convEquated; NOMODEL's unit-law meetings; t401's scope test leaves out
+  // unit{}() and idem{}()). An overload axiom Q(.., inj(K), ..) = P(..) gives tiedPair(Q, P), whose
+  // verdict is never apart (two members, rule [t407-family-apart-uncovered]).
+  // The guard: a verdict of the run that the facts decide (noWhy) at a tied pair (apartTied) or a tied
+  // symbol of one argument or more (oneWayTied: one way at no argument is no claim) is withheld as
+  // KK-APART-TIED-BY-EQUATION (tiedApartWhy, tiedOneWayWhy); a verdict already undecided passes
+  // through unchanged, so section 5b's splits on the unstated fact stay. It is read at the matcher's
+  // entries (apartAt, section 18, for two heads: written, t396, t407 and t401 alike; oneWayAt, section
+  // 16, at no sort argument; cycFam, section 4's cycle reader, which needs its constructor one way),
+  // and at the readers that take a decided fact as a reason to go on: the function-meet gap (fmApart),
+  // the overload preimage (ovlCaseN, ovlInvDecides), the meet pair of a conditioned end (meetPairOf)
+  // and WHOLEINJ-A's partner test (wieRhsPartners). The whole-text no-model checks (NOMODEL, FINCARRIER,
+  // t833's, GATEREAD2's, the closure's clash) read the facts unguarded: the facts are what the decided
+  // readings state, so a meeting they find is a no model of the text, and they run before any step
+  // (modelOf), so a decided no model takes precedence over this ticket.
+  // LAWGUARD2 (k-rust-a8's ruling of 2026-12-04: the guard reads the CLOSURE of the ties, its own
+  // soundness land after LAWGUARD) reads what the pairwise trigger left out:
+  //   (1) a tie through a third term. A tie is about one element: an equation A = B says that at
+  //       each valuation A and B denote one set, so the element an A-term denotes is a B-term's.
+  //       Two equations join their heads only where they speak of the same element: d = P(a, v)
+  //       and d = c (native/controls/c4983) make P(a, v), d and c one element, since d() is one
+  //       term whatever the equation, so P is tied with c. Through a head with arguments the
+  //       same holds only where the two terms can be one term: f(a) = c and f(b) = d state no
+  //       c = d, since f(a) and f(b) are two terms at different arguments, and an interpretation
+  //       may give them two elements (f a function, interpreted by its equations, as anywhere
+  //       else); but f(X) = c(X) and f(Y) = d(Y) at X := Y := x make c(x) and d(x) f(x)'s one
+  //       element. So the closure joins the sides of two equations (tSame) where they have one head
+  //       and, at each argument, the two arguments may be one element (tMay): one is a variable
+  //       (or a pattern no head decides, conservatively), or both are terms of one head whose
+  //       arguments may be one, or of two heads already joined (forced to share an element by
+  //       the equations read so far), or the same \dv; two \dv literals of one sort, two
+  //       unjoined heads, are not forced to be one element, and the closure does not join there.
+  //       This is the congruence closure of the equations read at the heads, an over-reading
+  //       of the forced equalities (a premise is read as possibly true, so f(X) = c requires P
+  //       and f(X) = d requires Q join c and d whatever P and Q: refinable where the premises
+  //       are disjoint). A function f with one equation ties only f with its right side's head;
+  //       nothing joins c with a third symbol through f unless another side headed by f may be
+  //       the same term (rule [lawguard2-tie-closure], tiedFix).
+  //   (2) an equation of two different variables X = Y of sort S, under any prefix or premise: at
+  //       every valuation X's element is Y's, so the carrier of S has at most one element and
+  //       every two symbols of S, or of a sort below it (injected one to one into S), share it:
+  //       tiedSort(S) (rule [lawguard2-one-element-carrier]), read at every symbol (tiedSortAt,
+  //       conservatively).
+  //   (3) a \dv side: the other side's head F denotes a domain value somewhere (tiedDv(F)), so a
+  //       verdict that F's term is apart from a domain value is withheld (rule [lawguard2-dv-tied]
+  //       at dvMatch). Two \dv literals of one sort stay apart (no item ties two literals).
+  //   (4) a connective side (\or, \and other than \and(_, \top), \not, \exists, \ceil, ..): what
+  //       it denotes is not read, so the other side's head is taken tied with every head of the
+  //       sort, as at a variable side (tiedVar; conservative, refinable per connective).
+  //   (5) one way: an F-side of F with arguments that has a variable which neither the other
+  //       side nor the premise has (d() = c(X), d(X) = c(X, Y)) makes F's terms at two values
+  //       of that variable one element, so F's one way may be contradicted: tiedPair(F, F) (rule
+  //       [lawguard2-one-way-free-var]). Kompiled function equations bind the right side's
+  //       variables in the premise (\in(X0, VarX)), which therefore counts. The closure gives
+  //       tiedPair(F, F) too where one class holds two F-sides whose arguments are not forced
+  //       one (d = c(a), d = c(b)).
+  //   (6) the other readers that decide "apart" (a value, never a no model) from such a fact:
+  //       t332's terms-only verdict (an overload family's constructor Q against inj(n): withheld
+  //       where a tie not made by the overload axioms alone joins Q and the injection, since the
+  //       overload axiom and P's equation are what t332 reads; rule [lawguard2-t332-tied]),
+  //       RANGEMAP's element one way ([t469-element-apart-argument], rule [lawguard2-rm-tied]),
+  //       t401 (2)'s two injections apart (matchOther, rule [lawguard2-inj-inj-tied]) and an
+  //       application against a literal (dvMatch, rule [lawguard2-dv-tied]). lawHeads and
+  //       lawOneWay (ACFIX) stay unguarded: their apart verdict decides a no model (two law-equal
+  //       values apart), and their facts are written ones or t396's default, whose unless-equated
+  //       clause (equatedSym) they already read, so no tie withdraws them (the argument at rule
+  //       lawHeads); ccDeclOk and ccClashPair likewise.
+  // Not read (gaps): one way through a third term in the free-variable form (d() = e(Y), e(Z) =
+  // c(Z)), two \dv literals equated, a premise's disjointness.
+  // The edit of mutation lawguard-tied-sides-dropped (rule [lawguard-tied-sides] gives no item) is
+  // the guard removed; killers c5183 and c5184.
+  syntax EqItem ::= tiedVar(KoreSymbolId)                  [symbol(tiedVar)]
+                  | tiedPair(KoreSymbolId, KoreSymbolId)   [symbol(tiedPair)]
+                  | tiedDv(KoreSymbolId)                   [symbol(tiedDv)]
+                  | tiedSort(KoreSort)                     [symbol(tiedSort)]
+                  | "tiedSortSome"                         [symbol(tiedSortSome)]
+                  | tiedOther(KoreSymbolId, KoreSymbolId)  [symbol(tiedOther)]      // tiedPair by a class with an edge of no overload axiom
+                  | tiedVarOther(KoreSymbolId)             [symbol(tiedVarOther)]   // tiedVar likewise
+  syntax TieSide ::= tside(KorePattern, KorePattern, Set)  [symbol(tside)]   // a side, the other side, the variables of the other side and the premise
+  syntax TieEdge ::= tedge(KorePattern, KorePattern, Set, Bool) [symbol(tedge)]   // .., whether an overload axiom's
+  syntax TieCls ::= tcls(Set, List, Bool, Bool, Bool)      [symbol(tcls)]    // heads, sides, a variable or connective side, a \dv side, an edge of no overload axiom
+  syntax TieStep ::= tmerged(List)                         [symbol(tmerged)]
+                   | "tstable"                             [symbol(tstable)]
+  syntax List ::= tiedBy(KorePattern)                      [function, total, symbol(tiedBy)]      // a stated axiom's body
+                | tiedSides(KorePattern, KorePattern)      [function, total, symbol(tiedSides)]
+                | tiedSide(KorePattern, KorePattern)       [function, total, symbol(tiedSide)]    // a side, the other side
+                | tiedPrem(KorePattern, List)              [function, total, symbol(tiedPrem)]    // a premise, the sides under it
+                | tiedPremAll(Set, List)                   [function, total, symbol(tiedPremAll)]
+  rule tiedBy(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => tiedSides(A, B)
+  rule tiedBy(\implies { _:KoreSort } ( Q:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) )) => tiedPrem(Q, tiedSides(A, B))
+  rule tiedBy(\forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => tiedBy(P)
+  rule tiedBy(\and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) )) => tiedSides(A, B)
+  rule tiedBy(\implies { _:KoreSort } ( Q:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ) ))
+    => tiedPrem(Q, tiedSides(A, B))
+  rule tiedBy(\and { S:KoreSort } ( Ps:KorePatterns )) => tiedBy(closedSen(\and { S } ( Ps )))
+    requires notBool firstIsEquality(Ps) andBool closedSen(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  rule tiedBy(_) => .List [owise]
+  rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) tiedSide(B, A)
+  rule tiedSide(\and { S:KoreSort } ( Ps:KorePatterns ), B:KorePattern) => tiedSide(andTop(\and { S } ( Ps )), B)
+    requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  rule tiedSide(A:KorePattern, B:KorePattern) => ListItem(tside(A, andTop(B), freeVars(B, .Set))) [owise]
+  rule tiedPrem(Q:KorePattern, Ss:List) => tiedPremAll(freeVars(Q, .Set), Ss)
+  rule tiedPremAll(_, .List) => .List
+  rule tiedPremAll(Vs:Set, ListItem(tside(A:KorePattern, B:KorePattern, Ws:Set)) L) => ListItem(tside(A, B, Ws |Set Vs)) tiedPremAll(Vs, L)
+  rule tiedPremAll(Vs:Set, ListItem(_) L) => tiedPremAll(Vs, L) [owise]
+  // The items: the closure's classes (tiedItems) and each equation's own (tiedEdgeItems), read from
+  // the stated sentences that are no claim, an overload axiom's edges marked (symbol-overload{}()).
+  syntax Set ::= tiedOf(List)                              [function, total, symbol(tiedOf)]      // stated
+               | tiedOfBy(List)                            [function, total, symbol(tiedOfBy)]    // the edges
+  syntax List ::= tiedEdgesOf(List)                        [function, total, symbol(tiedEdgesOf)]
+                | tiedEdges(List, Bool)                    [function, total, symbol(tiedEdges)]
+                | tiedSeed(List)                           [function, total, symbol(tiedSeed)]
+                | tiedFix(List)                            [function, total, symbol(tiedFix)]
+                | tiedFixBy(List, TieStep)                 [function, total, symbol(tiedFixBy)]
+  syntax TieStep ::= tiedStep(List, List, List)            [function, total, symbol(tiedStep)]           // classes kept, to visit, all
+                   | tiedStepWith(List, TieCls, List, List, List) [function, total, symbol(tiedStepWith)] // kept, the class, passed, to visit, all
+  syntax TieCls ::= tjoin(TieCls, TieCls)                  [function, total, symbol(tjoin)]
+  rule tiedOf(St) => tiedOfBy(tiedEdgesOf(St))
+  rule tiedOfBy(Es) => tiedItems(tiedFix(tiedSeed(Es))) |Set tiedEdgeItems(Es)
+  rule tiedEdgesOf(.List) => .List
+  rule tiedEdgesOf(ListItem(stated(_, P:KorePattern, As)) L)
+    => tiedEdges(tiedBy(P), hasNamed(As, #token("symbol-overload", "KoreId"))) tiedEdgesOf(L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule tiedEdgesOf(ListItem(_) L) => tiedEdgesOf(L) [owise]
+  rule tiedEdges(.List, _) => .List
+  rule tiedEdges(ListItem(tside(A:KorePattern, B:KorePattern, Ws:Set)) L, O:Bool) => ListItem(tedge(A, B, Ws, O)) tiedEdges(L, O)
+  rule tiedEdges(ListItem(_) L, O:Bool) => tiedEdges(L, O) [owise]
+  rule tiedSeed(.List) => .List
+  rule tiedSeed(ListItem(tedge(A:KorePattern, B:KorePattern, _:Set, O:Bool)) L)
+    => ListItem(tcls(tHeads(A) |Set tHeads(B), ListItem(A) ListItem(B), tAny(A) orBool tAny(B), tIsDv(A) orBool tIsDv(B), notBool O)) tiedSeed(L)
+  rule tiedSeed(ListItem(_) L) => tiedSeed(L) [owise]
+  syntax Set ::= tHeads(KorePattern)                       [function, total, symbol(tHeads)]
+  syntax Bool ::= tAny(KorePattern)                        [function, total, symbol(tAny)]
+                | tIsDv(KorePattern)                       [function, total, symbol(tIsDv)]
+  rule tHeads(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => SetItem(F)
+  rule tHeads(_) => .Set [owise]
+  rule tAny(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => false
+  rule tAny(\dv { _:KoreSort } ( _:KoreString )) => false
+  rule tAny(_:KoreElemVar) => true   // a variable: any element
+  rule tAny(_:KoreSetVar) => true
+  rule [lawguard2-connective-side]: tAny(_) => true [owise]   // a connective (4), read as any element
+  rule tIsDv(\dv { _:KoreSort } ( _:KoreString )) => true
+  rule tIsDv(_) => false [owise]
+  // The closure: merge two classes that hold one element (tLinked), until none does. Each merge
+  // makes one class of two, so it ends; a merge can only widen tMay (tJoined), so the scan restarts.
+  rule tiedFix(L) => tiedFixBy(L, tiedStep(.List, L, L))
+  rule tiedFixBy(_, tmerged(L)) => tiedFix(L)
+  rule tiedFixBy(L, _) => L [owise]
+  rule tiedStep(_, .List, _) => tstable
+  rule tiedStep(Pre, ListItem(C:TieCls) Rest, All) => tiedStepWith(Pre, C, .List, Rest, All)
+  rule tiedStep(Pre, ListItem(_) Rest, All) => tiedStep(Pre, Rest, All) [owise]
+  rule [lawguard2-tie-closure]: tiedStepWith(Pre, C, Mid, ListItem(D:TieCls) Rest, All) => tmerged(Pre Mid ListItem(tjoin(C, D)) Rest)
+    requires tLinked(C, D, All)
+  rule tiedStepWith(Pre, C, Mid, ListItem(D) Rest, All) => tiedStepWith(Pre, C, Mid ListItem(D), Rest, All) [owise]
+  rule tiedStepWith(Pre, C, Mid, .List, All) => tiedStep(Pre ListItem(C), Mid, All)
+  rule tjoin(tcls(H1:Set, S1:List, A1:Bool, D1:Bool, O1:Bool), tcls(H2:Set, S2:List, A2:Bool, D2:Bool, O2:Bool))
+    => tcls(H1 |Set H2, S1 S2, A1 orBool A2, D1 orBool D2, O1 orBool O2)
+  syntax Bool ::= tLinked(TieCls, TieCls, List)            [function, total, symbol(tLinked)]
+                | tLinkAny(List, List, List)               [function, total, symbol(tLinkAny)]
+                | tLinkOne(KorePattern, List, List)        [function, total, symbol(tLinkOne)]
+                | tSame(KorePattern, KorePattern, List)    [function, total, symbol(tSame)]
+                | tArgsMay(KorePatterns, KorePatterns, List) [function, total, symbol(tArgsMay)]
+                | tMay(KorePattern, KorePattern, List)     [function, total, symbol(tMay)]
+                | tJoined(KoreSymbolId, KoreSymbolId, List) [function, total, symbol(tJoined)]
+                | tDvIn(KoreSymbolId, List)                [function, total, symbol(tDvIn)]
+  rule tLinked(tcls(_, S1:List, _, _, _), tcls(_, S2:List, _, _, _), All) => tLinkAny(S1, S2, All)
+  rule tLinkAny(ListItem(A:KorePattern) L, S2, All) => tLinkOne(A, S2, All) orBool tLinkAny(L, S2, All)
+  rule tLinkAny(_, _, _) => false [owise]
+  rule tLinkOne(A:KorePattern, ListItem(B:KorePattern) L, All) => tSame(A, B, All) orBool tLinkOne(A, L, All)
+  rule tLinkOne(_, _, _) => false [owise]
+  // One element: two sides of one head whose arguments may be one, or one \dv literal. Two variable
+  // occurrences in two equations are two universally read variables, no one element.
+  rule tSame(`kore'App`(F:KoreSymbolId, _:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, _:KoreSorts, Bs:KorePatterns), All)
+    => F ==K G andBool tArgsMay(As, Bs, All)
+  rule tSame(\dv { S:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ), _) => S ==K S2 andBool L1 ==K L2
+  rule tSame(_, _, _) => false [owise]
+  rule tArgsMay(`kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns), All)
+    => tMay(A, B, All) andBool tArgsMay(As, Bs, All)
+  rule tArgsMay(_, _, _) => true [owise]
+  rule tMay(`kore'App`(F:KoreSymbolId, _:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, _:KoreSorts, Bs:KorePatterns), All)
+    => #if F ==K G #then tArgsMay(As, Bs, All) #else tJoined(F, G, All) #fi
+  rule tMay(\dv { S:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ), _) => S ==K S2 andBool L1 ==K L2
+  rule tMay(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), \dv { _:KoreSort } ( _:KoreString ), All) => tDvIn(F, All)
+  rule tMay(\dv { _:KoreSort } ( _:KoreString ), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), All) => tDvIn(F, All)
+  rule tMay(_, _, _) => true [owise]
+  rule tJoined(F:KoreSymbolId, G:KoreSymbolId, ListItem(tcls(Hs:Set, _, Any:Bool, _, _)) L)
+    => ((F in Hs andBool (G in Hs orBool Any)) orBool (G in Hs andBool Any)) orBool tJoined(F, G, L)
+  rule tJoined(F:KoreSymbolId, G:KoreSymbolId, ListItem(_) L) => tJoined(F, G, L) [owise]
+  rule tJoined(_, _, .List) => false
+  rule tDvIn(F:KoreSymbolId, ListItem(tcls(Hs:Set, _, Any:Bool, Dv:Bool, _)) L) => (F in Hs andBool (Any orBool Dv)) orBool tDvIn(F, L)
+  rule tDvIn(F:KoreSymbolId, ListItem(_) L) => tDvIn(F, L) [owise]
+  rule tDvIn(_, .List) => false
+  // A class's items: every two heads tied (tiedOther too where an edge is no overload axiom's), each
+  // head tiedVar where a side is a variable or a connective, tiedDv where a side is a \dv, and
+  // tiedPair(F, F) where two F-sides are one element at arguments not forced one.
+  syntax Set ::= tiedItems(List)                           [function, total, symbol(tiedItems)]
+               | tiedItemsIn(List, List)                   [function, total, symbol(tiedItemsIn)]
+               | tPairs(List, List, Bool)                  [function, total, symbol(tPairs)]      // sides to visit, the sides, other
+               | tPairsOf(KoreSymbolId, List, Bool)        [function, total, symbol(tPairsOf)]
+               | tEach(List, Bool, Bool, Bool)             [function, total, symbol(tEach)]       // sides, any, \dv, other
+               | tSelf(List, List)                         [function, total, symbol(tSelf)]
+               | tSelfWith(KorePattern, List, List)        [function, total, symbol(tSelfWith)]
+               | tiedEdgeItems(List)                       [function, total, symbol(tiedEdgeItems)]
+               | tiedEdgeOwn(KorePattern, KorePattern, Set) [function, total, symbol(tiedEdgeOwn)]
+               | tiedTwoVars(KorePattern, KorePattern)     [function, total, symbol(tiedTwoVars)]
+  rule tiedItems(L) => tiedItemsIn(L, L)
+  rule tiedItemsIn(ListItem(tcls(_:Set, Ss:List, Any:Bool, Dv:Bool, O:Bool)) L, All)
+    => tPairs(Ss, Ss, O) |Set tEach(Ss, Any, Dv, O) |Set tSelf(Ss, All) |Set tiedItemsIn(L, All)
+  rule tiedItemsIn(ListItem(_) L, All) => tiedItemsIn(L, All) [owise]
+  rule tiedItemsIn(.List, _) => .Set
+  rule tPairs(ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L, Ss, O) => tPairsOf(F, Ss, O) |Set tPairs(L, Ss, O)
+  rule tPairs(ListItem(_) L, Ss, O) => tPairs(L, Ss, O) [owise]
+  rule tPairs(.List, _, _) => .Set
+  rule tPairsOf(F:KoreSymbolId, ListItem(`kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L, O)
+    => #if F =/=K G #then SetItem(tiedPair(F, G)) |Set #if O #then SetItem(tiedOther(F, G)) #else .Set #fi #else .Set #fi |Set tPairsOf(F, L, O)
+  rule tPairsOf(F:KoreSymbolId, ListItem(_) L, O) => tPairsOf(F, L, O) [owise]
+  rule tPairsOf(_, .List, _) => .Set
+  rule tEach(ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L, Any, Dv, O)
+    => #if Any #then SetItem(tiedVar(F)) #else .Set #fi |Set #if Any andBool O #then SetItem(tiedVarOther(F)) #else .Set #fi
+       |Set #if Dv #then SetItem(tiedDv(F)) #else .Set #fi |Set tEach(L, Any, Dv, O)
+  rule tEach(ListItem(_) L, Any, Dv, O) => tEach(L, Any, Dv, O) [owise]
+  rule tEach(.List, _, _, _) => .Set
+  rule tSelf(ListItem(A:KorePattern) L, All) => tSelfWith(A, L, All) |Set tSelf(L, All)
+  rule tSelf(_, _) => .Set [owise]
+  rule tSelfWith(`kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), ListItem(`kore'App`(G:KoreSymbolId, _:KoreSorts, Bs:KorePatterns)) L, All)
+    => #if F ==K G andBool notBool tArgsMay(As, Bs, All) #then SetItem(tiedPair(F, F)) #else .Set #fi |Set tSelfWith(`kore'App`(F, Fs, As), L, All)
+  rule tSelfWith(A:KorePattern, ListItem(_) L, All) => tSelfWith(A, L, All) [owise]
+  rule tSelfWith(_, .List, _) => .Set
+  // Each equation's own items: its two sides of one head (c(X, Y) = c(Y, X): c's one way), a side's
+  // variable that the other side and the premise lack (5), two different variables (2).
+  rule tiedEdgeItems(ListItem(tedge(A:KorePattern, B:KorePattern, Ws:Set, _)) L) => tiedEdgeOwn(A, B, Ws) |Set tiedTwoVars(A, B) |Set tiedEdgeItems(L)
+  rule tiedEdgeItems(ListItem(_) L) => tiedEdgeItems(L) [owise]
+  rule tiedEdgeItems(.List) => .Set
+  rule tiedEdgeOwn(`kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns), _)
+    => SetItem(tiedPair(F, F))
+    requires F ==K G andBool `kore'App`(F, Fs, As) =/=K `kore'App`(G, Gs, Bs)
+  rule [lawguard2-one-way-free-var]: tiedEdgeOwn(`kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), _, Ws:Set)
+    => SetItem(tiedPair(F, F))
+    requires notBool (freeVars(`kore'App`(F, Fs, As), .Set) <=Set Ws)
+  rule tiedEdgeOwn(_, _, _) => .Set [owise]
+  rule [lawguard2-one-element-carrier]: tiedTwoVars(`kore'ElemVar`(X:KoreId, S:KoreSort), `kore'ElemVar`(Y:KoreId, S2:KoreSort))
+    => SetItem(tiedSort(S)) SetItem(tiedSortSome)
+    requires X =/=K Y andBool S ==K S2
+  rule tiedTwoVars(_, _) => .Set [owise]
+  syntax Bool ::= apartTied(Set, KoreSymbolId, KoreSymbolId)  [function, total, symbol(apartTied)]    // the facts' first Set
+                | oneWayTied(Set, KoreSymbolId)               [function, total, symbol(oneWayTied)]
+                | tiedSortAt(Set, Map, Map, KoreSymbolId)     [function, total, symbol(tiedSortAt)]   // facts, symbols, attributes, F
+  rule apartTied(Fu, F:KoreSymbolId, G:KoreSymbolId)
+    => tiedVar(F) in Fu orBool tiedVar(G) in Fu orBool tiedPair(F, G) in Fu orBool tiedPair(G, F) in Fu
+  rule oneWayTied(Fu, F:KoreSymbolId) => tiedVar(F) in Fu orBool tiedPair(F, F) in Fu
+  // A collapsed carrier (2) is read at every symbol, conservatively: the symbols of S are tied, and
+  // so are those of every sort below S (injected one to one into S) and the injections, and the
+  // facts hold the subsort relation as items that a query at F cannot enumerate from F's sort; a
+  // text with X = Y is rare (refinable: tiedSort(S) names the sort).
+  rule tiedSortAt(Fu, _, _, _) => tiedSortSome in Fu
+  syntax Why ::= tiedApartWhy(Facts, KoreSymbolId, KoreSymbolId, Why)  [function, total, symbol(tiedApartWhy)]
+               | tiedOneWayWhy(Facts, KoreSymbolId, Why)               [function, total, symbol(tiedOneWayWhy)]
+  rule [lawguard-apart-tied]: tiedApartWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId, noWhy) => why(unsupported(ticketApartTied()))
+    requires apartTied(Fu, F, G) orBool tiedSortAt(Fu, Sy, At, F) orBool tiedSortAt(Fu, Sy, At, G)
+  rule tiedApartWhy(_, _, _, W:Why) => W [owise]
+  rule [lawguard-one-way-tied]: tiedOneWayWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId, noWhy) => why(unsupported(ticketApartTied()))
+    requires (oneWayTied(Fu, F) orBool tiedSortAt(Fu, Sy, At, F)) andBool symArity(Sy, F) >Int 0
+  rule tiedOneWayWhy(_, _, W:Why) => W [owise]
+  // The readers of (6): t332's terms-only at Q against an injection, RANGEMAP's element one way,
+  // t401 (2)'s two injections, an application against a literal.
+  syntax Bool ::= t332Tied(Facts, KoreSymbolId, KoreSymbolId)   [function, total, symbol(t332Tied)]   // facts, Q, the injection
+                | rmTied(Facts, KorePattern)                    [function, total, symbol(rmTied)]
+  rule [lawguard2-t332-tied]: t332Tied(facts(Fu, _, _, At, Sy), G:KoreSymbolId, F:KoreSymbolId)
+    => tiedOther(G, F) in Fu orBool tiedOther(F, G) in Fu orBool tiedVarOther(G) in Fu orBool tiedVarOther(F) in Fu
+       orBool tiedSortAt(Fu, Sy, At, G)
+  rule t332Tied(_, _, _) => false [owise]
+  rule [lawguard2-rm-tied]: rmTied(facts(Fu, _, _, At, Sy), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
+    => oneWayTied(Fu, F) orBool tiedSortAt(Fu, Sy, At, F)
+  rule rmTied(_, _) => false [owise]
+  syntax Match ::= injTiedMatch(Facts, KoreSymbolId, Match)   [function, total, symbol(injTiedMatch)]
+                 | dvTiedMatch(Facts, KoreSymbolId, Match)    [function, total, symbol(dvTiedMatch)]
+  rule [lawguard2-inj-inj-tied]: injTiedMatch(facts(Fu, _, _, At, Sy), F:KoreSymbolId, apart) => undecided(unsupported(ticketApartTied()))
+    requires apartTied(Fu, F, F) orBool tiedSortAt(Fu, Sy, At, F)
+  rule injTiedMatch(_, _, M:Match) => M [owise]
+  rule [lawguard2-dv-tied]: dvTiedMatch(facts(Fu, _, _, At, Sy), G:KoreSymbolId, apart) => undecided(unsupported(ticketApartTied()))
+    requires tiedDv(G) in Fu orBool tiedVar(G) in Fu orBool tiedSortAt(Fu, Sy, At, G)
+  rule dvTiedMatch(_, _, M:Match) => M [owise]
+  syntax String ::= ticketApartTied() [function, total, symbol(ticketApartTied)]
+  rule ticketApartTied() => "KK-APART-TIED-BY-EQUATION"
   //
   // ---- no model under the unit law (NOMODEL)
   //
@@ -5850,6 +6691,15 @@ module KORE-NATIVE
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
              andBool notBool (ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)) ==K invOff)
              andBool notBool isInvPre(ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)))
+             andBool notBool t332Tied(Fa, G, F)
+  // The same verdict where a tie other than the overload axioms' joins Q and the injection: withheld
+  // (LAWGUARD2, section 3, rule [lawguard2-t332-tied]).
+  rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns))
+    => undecided(unsupported(ticketApartTied()))
+    requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
+             andBool notBool (ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)) ==K invOff)
+             andBool notBool isInvPre(ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)))
+             andBool t332Tied(Fa, G, F)
   // ovlCase(Fa, L, T): which of the two rules above reads L against T, else invOff. It is total and
   // its value one of the three constructors of InvCase, so the three rules at two heads apart are
   // told apart by two literals and their negations, as written (lane CRITPAIR-CHOICE): invOff (the
@@ -5872,7 +6722,7 @@ module KORE-NATIVE
     requires F ==K I andBool T1 ==K S1 andBool T2 ==K S2 andBool S ==K S1
   rule ovlCaseBy(_, _, _) => invOff [owise]
   rule ovlCaseN(Fa, invHit(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, C:Int, _), dvLitInt(N:Int)) => invPre(I, S1, S2, N /Int C)
-    requires N %Int C ==Int 0 andBool oneWayWhy(Fa, Q) ==K noWhy
+    requires N %Int C ==Int 0 andBool tiedOneWayWhy(Fa, Q, oneWayWhy(Fa, Q)) ==K noWhy
   rule ovlCaseN(Fa, invHit(_, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, C:Int, true), dvLitInt(N:Int)) => invNone
     requires N %Int C =/=Int 0 andBool oneWayAt(Fa, I, `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts))) ==K noWhy
   rule ovlCaseN(_, _, _) => invOff [owise]
@@ -6155,6 +7005,9 @@ module KORE-NATIVE
     => matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))
   rule rmElemArgs(_, _, _) => acc(.Map, false, false, why(unsupported(ticketUnbuilt()))) [owise]   // rmElemPair reads two applications: none reaches it
   rule [t469-element-apart-argument]: rmElemMatch(_, _, acc(_, true, _, _)) => apart
+  // r|->'s one way withheld where a written equation ties r|-> (LAWGUARD2, section 3, rmTied); higher
+  // priority than the rule above, so only an untied element reads it.
+  rule rmElemMatch(Fa, P:KorePattern, acc(_, true, _, _)) => undecided(unsupported(ticketApartTied())) requires rmTied(Fa, P) [priority(40)]
   rule rmElemMatch(Fa, P:KorePattern, A) => argsDone(Fa, P, A) [owise]
   // The whole-text check of kk:t764-array-sort's point (read before any step, wholeNoModel,
   // section 5). The reading maps makes two arrays one element where they have one length and one value at
@@ -6587,9 +7440,13 @@ module KORE-NATIVE
   rule cycArgs(Fa, Y:KorePattern, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), C:Bool) => cycBelow(Fa, Y, P, C) orBool cycArgs(Fa, Y, Ps, C)
   // A member F (T396MEM) is a constructor of the family where its one way is written (F in the
   // one-way Set): the attribute states none of it, a written sentence does; its apartness from the
-  // sort's other constructors is cycSortClean's test, F being one of them.
+  // sort's other constructors is cycSortClean's test, F being one of them. Or where t407's
+  // overload-equal states it (OVLATTR, cycOvlFree below: a member of a closed, clean family).
   rule cycFam(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
-    => (ctorOneWayAt(Fu, At, F) orBool (ctorOneWay(Fu, At, F) andBool F in In)) andBool ctorDecl(Sy:Map [ F ] orDefault F)
+    => (ctorOneWayAt(Fu, At, F) orBool (ctorOneWay(Fu, At, F)
+                                         andBool (F in In orBool cycOvlFree(facts(Fu, Di, In, At, Sy), F, resultIn(Sy:Map [ F ] orDefault F)))))
+       andBool notBool (oneWayTied(Fu, F) orBool tiedSortAt(Fu, Sy, At, F))
+       andBool ctorDecl(Sy:Map [ F ] orDefault F)
        andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), resultIn(Sy:Map [ F ] orDefault F))
        andBool cycUnhooked(At, resultIn(Sy:Map [ F ] orDefault F))
     requires F in_keys(Sy)
@@ -6662,17 +7519,16 @@ module KORE-NATIVE
   //   - every injection into S: no written apart sentence is recorded (factOf's apart form reads
   //     applications at no sort argument, and inj{A,S}(..) has two), so S must have no sort below
   //     it (sortHasBelow, section 18's closure facts).
-  // t407's overload-equal in a family kore.k reads meet-closed (ovlFamClosed) would state both, but
-  // is not read here: it needs the family's overload axioms read (ovlAllRead). A run does reach the
+  // Or t407's overload-equal states them, with G's one way, where kore.k reads G's family closed under
+  // meets and clean (OVLATTR, rule [t407-overload-equal-cycle-member], below; cycWrittenFree's second
+  // disjunct). A run does reach the
   // reader on a text writing both an overload axiom applying G and G's one way (cycWrittenFree's
   // first conjunct): the whole-text ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (rule a8-wholetext-ticket)
   // is no check before the steps; it replaces only a value end, after the run (C4946WHY, 2026-12-04).
   // The reading stays safe: leaving S unclean gives no value here, since the cycle reader decides
   // nothing and section 5b splits on the unstated fact, an end every model satisfies, and on such a
-  // text a value end becomes that ticket anyway. Where kore.k
-  // does not read the family (members named by attributes alone, ovlAllRead false, as at
-  // native/controls/c4923-ovlctrl-member-written-free-acyclic), which pick applies is not known,
-  // and the split stands too.
+  // text a value end becomes that ticket anyway. Where kore.k does not decide the family's pick
+  // (ovlFamClosed false: not closed, closure undecided, or a member not read), the split stands too.
   syntax Bool ::= cycWrittenFree(Set, Set, Set, Map, Map, KoreSymbolId, KoreSort)   [function, total, symbol(cycWrittenFree)]   // Fu, Di, In, At, Sy, G, S
                 | cycWrittenApart(Set, Map, Map, KoreSymbolId, KoreSort, List)      [function, total, symbol(cycWrittenApart)]
                 | cycOthersApart(Set, Set, Map, Map, KoreSymbolId, KoreSort)        [function, total, symbol(cycOthersApart)]   // Fu, Di, At, Sy, G, S
@@ -6704,21 +7560,77 @@ module KORE-NATIVE
   // reads at a member carrying constructor{}(), its one way aside (a member with no constructor{}()
   // is on no cycle's path: cycFam reads only symbols carrying it). Acyclicity at a constructor outside
   // every family needs only the first; asking the second too is sound and may leave S unclean where
-  // the first alone would keep it clean (not ruled). Elsewhere S is not clean, the cycle reader
-  // decides nothing, and section 5b splits on the unstated fact. t407's overload-equal at a family
-  // kore.k reads meet-closed (ovlFamClosed) would state the member apart from the outside
-  // constructors and the injections, but is not read here: in a read family the general member heads
-  // its overload axiom's left side, equated by it with a more specific member, so it is written apart
-  // from that member in no text with a model and leaves S unclean (cycMembersApart; in CYCWRIT2's
-  // probe px-closed, read, closed, no member apart from anything: the conditioned list). A family whose members are
-  // named by attributes alone is not read at all, as at c4927 and native/controls/c4923-ovlctrl-
-  // member-written-free-acyclic.
-  rule [t710-member-generator-apart]: cycMemberOpen(facts(Fu, Di, _, At, Sy), G:KoreSymbolId, S:KoreSort)
+  // the first alone would keep it clean (not ruled). Or t407's overload-equal states both, where
+  // kore.k reads the member's family closed under meets and clean (OVLATTR, rule
+  // [t407-overload-equal-cycle-member], below): there the general member, equated with a more
+  // specific one by the overload axiom at covered arguments, is apart from it at uncovered ones, and
+  // its covered terms are the more specific member's. Elsewhere S is not clean, the cycle reader
+  // decides nothing, and section 5b splits on the unstated fact (c4927: the family by attributes
+  // alone, read since OVLATTR, has no member at L's and R's meet, so it is not closed).
+  rule [t710-member-generator-apart]: cycMemberOpen(facts(Fu, Di, In, At, Sy), G:KoreSymbolId, S:KoreSort)
     => overloadNamed(G) in Fu andBool notBool symHas(At, G, #token("constructor", "KoreId")) andBool ctorSym(Sy, At, G) andBool cycResIs(Sy, G, S)
-       andBool notBool (cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S))
+       andBool notBool ((cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S))
+                        orBool cycOvlFree(facts(Fu, Di, In, At, Sy), G, S))
   rule cycSortClean(ListItem(_) L, Fa:Facts, S:KoreSort) => cycSortClean(L, Fa, S) [owise]
   rule cycWrittenFree(Fu, Di, In, At, Sy, G:KoreSymbolId, S:KoreSort)
-    => G in In andBool cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S)
+    => (G in In andBool cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S))
+       orBool cycOvlFree(facts(Fu, Di, In, At, Sy), G, S)
+  // OVLATTR (a8's option (A), 2026-12-04): a member's freedom as t407's overload-equal states it.
+  // G is a member section 3b reads (ovlMember: of an overload axiom of ovlAxiom's form, or of a \top
+  // one), a non-function head (ctorSym) and no constructor overloading a function (ovlFnHead), of
+  // result S, whose family kore.k reads closed under meets (ovlFamClosed) and clean (ovlFamClean:
+  // KCore's criterion, no member occurring in a sentence but the family's overload axioms and the
+  // forms that force no equality at member terms, the no-junk sentence counted, OVLFIX7's variable
+  // sides). Clean is the "not equated" here: the only sentences reaching a member's terms are the
+  // overload axioms, which equate the general member's covered terms with a more specific member's.
+  // At a closed family the policy meet-closed-family (registry row overload-uncovered-arguments)
+  // picks kk:t407-overload-uncovered#overload-equal, which states, for x covered by no overload more
+  // specific than P and y by none more specific than Q: P(x) and Q(y) share no element unless P is
+  // Q; P(x) shares none with a constructor d of S outside every family in kk:t228-ctor-distinct's
+  // scope, nor with inj{S',S}(v), S' below S; and (T407SELF, KCore 2026-12-04, at f8a0131377)
+  // P(x) and P(y) share no element unless x is y. In a family closed under meets this makes every
+  // member injective at every argument (a covered x gives the term of its most specific covering
+  // member, one by the meet closure, at arguments that member leaves uncovered), and every member's
+  // term at every argument apart from d's terms, from the injections' and from another member's
+  // unless the restriction makes the two one (then both are the most specific member's term, which
+  // the least-term argument below handles as that member's). The clean family leaves the pick a
+  // model (the term model of the family, Q's covered terms identified with the more specific
+  // member's). So under kk:t396-ctor-attribute-alone's constructors-unless-equated (no junk, members
+  // among the generators) and kk:t710-ctor-terms-finite's generated, y = G(.., y, ..) has no
+  // solution: take a least term whose value is y; its head is not d, an injection or another
+  // member at uncovered arguments (apart), a member at covered ones is the more specific member's
+  // term of the same arguments, and G's own term gives a smaller one by G's one way. The cycle reader
+  // reads G free there (cycFam's one way, cycWrittenFree, cycMemberOpen), as it reads a member whose
+  // one way and apartness are written.
+  // Two guards keep the statement to what the pick states. Members of S of another family: the pick
+  // states nothing across families, so every member of result S outside G's family must be written
+  // apart from G (dpair), as cycMembersApart asks. Injections: where the text declares several
+  // symbols carrying sortInjection{}(), which of them the statement's inj{S',S} is is unstated
+  // (kk:t841-several-sort-injections [ruling] (4)), so S must then have no sort below it.
+  // It decides only under the overload-equal pick, the decided default of kk:t407 (DEFAULTS.toml row
+  // overload-uncovered-arguments), with t396's constructors-unless-equated and t710's generated;
+  // under overload-equal-covered-only, distinct or as-written, and under t396's stated-laws-only or
+  // no-confusion and t710's one-step, the end is the strict one's open point, never this verdict
+  // silently (native/controls/c4923-ovlctrl-member-written-free-acyclic and
+  // c4924-ovlctrl-member-unwritten-cycle-conditioned: strict open on t396, t407 and t710, default
+  // {other}).
+  // Alternative (MUTATIONS.toml ovlattr-cycle-member-unread): rule [t407-overload-equal-cycle-member]
+  // false, the member free only by written sentences, as before OVLATTR.
+  syntax Bool ::= cycOvlFree(Facts, KoreSymbolId, KoreSort)                       [function, total, symbol(cycOvlFree)]     // .., G, S
+                | cycOvlOthers(Set, Set, Map, KoreSymbolId, KoreSort, List, List)  [function, total, symbol(cycOvlOthers)]   // Fu, Di, Sy, G, S, G's family, the symbols
+  rule [t407-overload-equal-cycle-member]: cycOvlFree(facts(Fu, Di, In, At, Sy), G:KoreSymbolId, S:KoreSort)
+    => ovlMember(G) in Di andBool ctorSym(Sy, At, G) andBool notBool ovlFnHead(G) in Di andBool cycResIs(Sy, G, S)
+       andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), G) andBool ovlFamClean(facts(Fu, Di, In, At, Sy), G)
+       andBool (notBool sortHasBelow(S) in Fu orBool injSymIn(At, symIds(At)) =/=K severalSyms)
+       andBool cycOvlOthers(Fu, Di, Sy, G, S, ovlFamOf(facts(Fu, Di, In, At, Sy), G), symIds(At))
+  rule cycOvlOthers(_, _, _, _, _, _, .List) => true
+  rule cycOvlOthers(Fu, Di, Sy, G:KoreSymbolId, S:KoreSort, Fam:List, ListItem(H:KoreSymbolId) L)
+    => (cycInFam(H, Fam) orBool notBool (overloadNamed(H) in Fu andBool cycResIs(Sy, H, S)) orBool dpair(G, H) in Di)
+       andBool cycOvlOthers(Fu, Di, Sy, G, S, Fam, L)
+  rule cycOvlOthers(Fu, Di, Sy, G:KoreSymbolId, S:KoreSort, Fam:List, ListItem(_) L) => cycOvlOthers(Fu, Di, Sy, G, S, Fam, L) [owise]
+  syntax Bool ::= cycInFam(KoreSymbolId, List) [function, total, symbol(cycInFam)]   // membership alone, no order read
+  rule cycInFam(_, .List) => false
+  rule cycInFam(H:KoreSymbolId, ListItem(X) L) => H ==K X orBool cycInFam(H, L)
   rule [t710-member-others-apart]: cycOthersApart(Fu, Di, At, Sy, G:KoreSymbolId, S:KoreSort)
     => notBool sortHasBelow(S) in Fu andBool cycMembersApart(Fu, Di, Sy, G, S, symIds(At))
   rule cycMembersApart(_, _, _, _, _, .List) => true
@@ -7138,15 +8050,19 @@ module KORE-NATIVE
   // t192-nojunk-one-collapse), a constructor overload family whose no-confusion and P's one-value
   // sentence are written beside its overload axiom (t836 (f), ovlConfNoModel, section 3b,
   // T197WRITTEN), a written carrier bound (t842, rule t842-carrier-bound-nomodel), and
-  // a written no-junk sentence that empties its sort (t192, rules t192-nojunk-empty and
-  // t192-nojunk-apart-term), a written no-junk sentence of injections only beside a valued term
+  // a written no-junk sentence of \bottom alone at a sort (t840, rule t192-nojunk-empty; NJIDS2), a written
+  // no-junk sentence of nullary generators beside a valued term written apart from each (t836, rule
+  // t192-nojunk-apart-term; KCore's ruling of 2026-12-04, NJIDS), a written no-junk sentence of injections only beside a valued term
   // t401's convention sets apart from each (t401 alone, rule t401-nojunk-inj-apart-term,
   // WTONTO; KCore's ruling of 2026-12-04; t400 beside it where the term's element is t400's under
   // every reading, no written one-value sentence stating it, rule t400-nojunk-inj-apart-unvalued,
   // C5101), a written equation of a valued term t401's convention sets apart from an injection to
   // that injection's term (t401 alone, rule t401-written-eq-inj-apart, WREQINJ, t401 [ruling.kore]
   // (7)), and a total function hooked INT.add at an argument sort of no integer
-  // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model), and a written \next sentence
+  // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model), a written equation of an
+  // element variable to a c-term beside c apart from a valued symbol of its sort (t836, and t396
+  // beside it where t396's default states the apartness, rules lawfix2-written-var-eq-apart and
+  // lawfix2-written-var-eq-default-apart, LAWFIX2), and a written \next sentence
   // into a term written empty beside its left side's written element (t836 (h), rule
   // gateread2-next-into-empty; NEXTEMPTY).
   // A theory has a model or not whatever its start (NOMODEL), so where any check holds the end is
@@ -7216,11 +8132,15 @@ module KORE-NATIVE
          ListItem(wholeIf(ovlConfNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(cbNoModel(Sy, St), cbBoundEntry()))
          ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
+         ListItem(wholeIf(njApartNoModelIn(cxFa(Cx), cxSens(Cx)), njApartEntry()))       // NJIDS: nullary generators against a term written apart from each, t836 (KCore 2026-12-04)
          ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))   // WTONTO: injections only against a term t401's convention sets apart; t401 alone (KCore 2026-12-04)
          ListItem(njInjCtorIds(cxFa(Cx), cxSens(Cx)))                                 // C5101: the same, the term's element t400's under every reading; t400 and t401 (KCore 2026-12-04)
-         ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), njInjApartEntry()))          // WREQINJ: a written c() = inj(t), c valued and t401-selected; t401 alone, (7)
+         ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), njInjApartEntry()))          // WREQINJ: a written c(..) = inj(t), c t401-selected, one side valued; t401 (7)
+         ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), writtenFactsNoDen()))        // WREQINJ: the same, t836 (f) beside t401 at equal rank (KCore 2026-12-04, LAWFIX1)
+         ListItem(wevIds(cxFa(Cx), St))                                               // LAWFIX2: a written V = c(..) beside c apart from a valued d; t836, t396 beside it where t396's default parts them
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
+         ListItem(itePNoModel(cxFa(Cx)))                                              // C623: KEQUAL.ite's written one-value schema at a failing instance, t836 (c)
          ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(wieNm in wclVerdicts(cxFa(Cx), St), convLawEntry()))           // C5006: a convention law of t406 (5) against written sentences
          ListItem(wholeIf(wieNm in wlwVerdicts(cxFa(Cx), St), writtenFactsNoDen()))      // CONVLAW3: a written law's instances against written sentences, t836 (f), (g)
@@ -7291,6 +8211,76 @@ module KORE-NATIVE
     => notBool symHasNamed(At, N, #token("hook", "KoreId"))
        andBool notBool sortHasBelow(`kore'Sort'App`(N, Ss)) in Fu andBool notBool sortHasAbove(`kore'Sort'App`(N, Ss)) in Fu
   rule noIntegerSort(_, _, _) => false [owise]
+  // A symbol hooked KEQUAL.ite with sort parameters, written one value at an instance that fails the
+  // hook's signature test (C623; KCore's ruling on native/controls/c623-keqite-instance-two-params).
+  // F{V1, ..., Vk}(B, X, Y) : X (or the mirror, result Y), B a sort passing BOOL.Bool's sort test, X
+  // and Y two distinct sort variables, declared with hook{}("KEQUAL.ite"). Its instance at X = S1, Y
+  // = B (every other variable B) fails kk:t405-hook-attribute [ruling.kore] (2)'s test per instance
+  // (kk:t454-sort-parametric-hook-signature [ruling.kore] (2): ite's Sort is one sort at all its
+  // positions), where S1 is not B, and that failing tuple of the right arity is
+  // kk:t207-hook-result-sort (7)'s point. Under its decided hook-carries (parameter
+  // hook-at-declared-sort; the row's scope at (7)) the application is the library conditional at the
+  // declared sorts, and where its value is no element of the declared result sort the graph holds no
+  // pair and the application has no value. S1 is taken as noIntegerSort's (above): a sort of the
+  // text's own declarations, no hook and in no subsort pair, so no element of B is one of S1's. At
+  // (false, s, b) (true, at the mirror) the conditional's value is b, no element of S1: F at that
+  // instance has no value there, and every carrier is non-empty, so the argument is there. Where the
+  // text writes F's one-value sentence at that instance (instHeld: at it, or a schema of which it is an
+  // instance, t454 [ruling.kore] (3) and kk:t195-ite-other-sort [ruling.kore]: an axiom is stated of
+  // every instance of the sort variables it binds), the sentence states exactly one element there and
+  // the hook none: no interpretation satisfies both (introduction-to-matching-logic.tex:704-713), and
+  // the theory has no model whatever its start. kk:t836-written-facts-no-denotation's clause (c)
+  // states it (the empty value stated by K's text through the hook), and it alone (KCore's ruling of
+  // 2026-12-04 on c623): kk:t190-eq-ens-total states a no model only where a written equation's
+  // ensures gives the no value beside total{}(), and this check reads no equation (instHeld reads the
+  // inst facts factInst draws from written one-value sentences alone), so a total{}() on F adds no
+  // id here; nor is kk:t465-total-with-function's existence entry (function{}() and total{}() with no
+  // functional{}() and no axiom) reachable, since the check needs F's written one-value sentence. A
+  // one value stated by attributes alone is not read here (t836 (6), the narrowed hook form). Under
+  // t207's rest the failing instance states nothing and a model exists (c623's strict end, open on
+  // t207). The alternative (mutation t207-ite-instance-unread): the failing instance's no value not
+  // read against the written sentence, the run going on to the rules and the start.
+  syntax Set ::= itePNoModel(Facts)                       [function, total, symbol(itePNoModel)]
+               | itePNoModelIn(Facts, List)               [function, total, symbol(itePNoModelIn)]
+               | itePIds(Bool)                            [function, total, symbol(itePIds)]
+  syntax Bool ::= itePFails(Facts, KoreSymbolId)          [function, total, symbol(itePFails)]
+                | itePDecl(Facts, KoreSymbolId, KItem)    [function, total, symbol(itePDecl)]   // facts, F, F's declaration
+                | itePWit(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, List)        [function, total, symbol(itePWit)]        // .., F's variables, the result's, B, the symbols left
+                | itePWitAt(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, KItem)     [function, total, symbol(itePWitAt)]      // .., a symbol's declaration
+                | itePWitSorts(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, KoreSorts) [function, total, symbol(itePWitSorts)] // .., its sorts left
+  syntax KoreSorts ::= itePInst(KoreSortVars, KoreId, KoreSort, KoreSort) [function, total, symbol(itePInst)]   // the variables, the result's, S1, B
+  rule itePNoModel(facts(Fu, Di, In, At, Sy)) => itePNoModelIn(facts(Fu, Di, In, At, Sy), symIds(At))
+  rule itePNoModelIn(_, .List) => .Set
+  rule itePNoModelIn(Fa, ListItem(F:KoreSymbolId) L) => itePIds(itePFails(Fa, F)) |Set itePNoModelIn(Fa, L)
+  rule itePNoModelIn(Fa, ListItem(_) L) => itePNoModelIn(Fa, L) [owise]
+  rule itePFails(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
+    => hookIs(At, F, "KEQUAL.ite") andThenBool itePDecl(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F)
+    requires F in_keys(Sy)
+  rule itePFails(_, _) => false [owise]
+  rule itePDecl(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(Vs:KoreSortVars, `kore'Sorts`(B:KoreSort, `kore'Sorts`(X:KoreId, `kore'Sorts`(Y:KoreId, .KoreSorts))), R:KoreSort, _))
+    => itePWit(facts(Fu, Di, In, At, Sy), F, Vs, X, B, symIds(At))
+    requires R ==K X andBool X =/=K Y andBool sigSort(At, B, "BOOL.Bool")
+  rule itePDecl(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(Vs:KoreSortVars, `kore'Sorts`(B:KoreSort, `kore'Sorts`(X:KoreId, `kore'Sorts`(Y:KoreId, .KoreSorts))), R:KoreSort, _))
+    => itePWit(facts(Fu, Di, In, At, Sy), F, Vs, Y, B, symIds(At))
+    requires R ==K Y andBool X =/=K Y andBool sigSort(At, B, "BOOL.Bool")
+  rule itePDecl(_, _, _) => false [owise]
+  rule itePWit(_, _, _, _, _, .List) => false
+  rule itePWit(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, ListItem(G:KoreSymbolId) L)
+    => itePWitAt(facts(Fu, Di, In, At, Sy), F, Vs, V, B, Sy:Map [ G ] orDefault G) orElseBool itePWit(facts(Fu, Di, In, At, Sy), F, Vs, V, B, L)
+  rule itePWit(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, ListItem(_) L) => itePWit(Fa, F, Vs, V, B, L) [owise]
+  rule itePWitAt(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, sym(_, As:KoreSorts, R:KoreSort, _))
+    => itePWitSorts(Fa, F, Vs, V, B, `kore'Sorts`(R, As))
+  rule itePWitAt(_, _, _, _, _, _) => false [owise]   // an alias
+  rule itePWitSorts(_, _, _, _, _, .KoreSorts) => false
+  rule itePWitSorts(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, `kore'Sorts`(`kore'Sort'App`(N:KoreId, .KoreSorts), Ss:KoreSorts))
+    => (noIntegerSort(Fu, At, `kore'Sort'App`(N, .KoreSorts)) andThenBool instHeld(Fu, At, F, itePInst(Vs, V, `kore'Sort'App`(N, .KoreSorts), B)))
+       orElseBool itePWitSorts(facts(Fu, Di, In, At, Sy), F, Vs, V, B, Ss)
+  rule itePWitSorts(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, `kore'Sorts`(_:KoreSort, Ss:KoreSorts)) => itePWitSorts(Fa, F, Vs, V, B, Ss) [owise]
+  rule itePInst(.KoreSortVars, _, _, _) => .KoreSorts
+  rule itePInst(`kore'SortVars`(W:KoreId, Ws:KoreSortVars), V:KoreId, S1:KoreSort, B:KoreSort)
+    => `kore'Sorts`(#if W ==K V #then S1 #else B #fi, itePInst(Ws, V, S1, B))
+  rule [t207-ite-instance-off-sort-no-value]: itePIds(true) => SetItem(writtenFactsNoDen())
+  rule itePIds(false) => .Set
   // An empty equation beside a written one-value sentence, and two owise equations, decided at the
   // whole text (WHOLE836; k-rust-a8's ruling 1 of 2026-12-04, binding: the whole-text rule holds of
   // each text and every run, not of the path a run takes). Before WHOLE836 the two forms were read
@@ -7745,8 +8735,8 @@ module KORE-NATIVE
     => fmApart(Fa, At, Sy, A, B) orElseBool fmArgsApart(Fa, At, Sy, As, Bs)
   rule fmArgsApart(_, _, _, _, _) => false [owise]
   rule fmApart(Fa, At, Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, .KoreSorts, Bs:KorePatterns))
-    => #if F ==K G #then (oneWayWhy(Fa, F) ==K noWhy andThenBool fmArgsApart(Fa, At, Sy, As, Bs))
-       #else (apartWhy(Fa, F, G) ==K noWhy
+    => #if F ==K G #then (tiedOneWayWhy(Fa, F, oneWayWhy(Fa, F)) ==K noWhy andThenBool fmArgsApart(Fa, At, Sy, As, Bs))
+       #else (tiedApartWhy(Fa, F, G, apartWhy(Fa, F, G)) ==K noWhy
               orElseBool fmMapApart(At, Sy, `kore'App`(F, .KoreSorts, As), `kore'App`(G, .KoreSorts, Bs))) #fi
   rule fmApart(_, At, _, \dv { S:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ))
     => S ==K S2 andBool fmLitApart(litOf(At, S, L1), litOf(At, S2, L2))
@@ -8850,7 +9840,7 @@ module KORE-NATIVE
   rule wieRhsBareA(At, Q:KoreSymbolId) => wieRhsBare(At, Q) [owise]
   rule wieRhsPartners(_, _, _, .List) => true
   rule wieRhsPartners(facts(Fu, Di, In, At, Sy), Q:KoreSymbolId, P:KoreSymbolId, ListItem(G:KoreSymbolId) Gs)
-    => (notBool dpair(Q, G) in Di orBool apartWhy(facts(Fu, Di, In, At, Sy), P, G) ==K noWhy)
+    => (notBool dpair(Q, G) in Di orBool tiedApartWhy(facts(Fu, Di, In, At, Sy), P, G, apartWhy(facts(Fu, Di, In, At, Sy), P, G)) ==K noWhy)
        andBool wieRhsPartners(facts(Fu, Di, In, At, Sy), Q, P, Gs)
   rule wieRhsPartners(Fa, Q:KoreSymbolId, P:KoreSymbolId, ListItem(_) Gs) => wieRhsPartners(Fa, Q, P, Gs) [owise]
   // The points (WHOLEINJ-PREC; k-rust-a8's ruling of 2026-12-04 on NONHOLD6: decide "consistent"
@@ -9409,7 +10399,8 @@ module KORE-NATIVE
   //     where D is the left side's head only: the Ai and R are UNCHANGED terms (wtIn: element
   //     variables, \dv, \bottom, applications of a generator with no sort parameter or of a symbol
   //     whose result at its instance is a ground sort other than S, \or of such terms, \and of
-  //     such terms and \top, at least one not \top), or R is the left side
+  //     such terms, \top and predicates read as premises (wtPredP, NJCOUNT2), at least one such a
+  //     term), or R is the left side
   //     itself (alone, or under \and with \top: the sentence holds of every value); and the premise
   //     Pr is unchanged in truth (wtPrem: its applications as the Ai's; no \not{S} or \top{S}, whose
   //     denotations are S's carrier's; no quantifier over S but the owise form
@@ -9421,9 +10412,10 @@ module KORE-NATIVE
   // each argument x (S's arguments in C) the value D'(x): D(x) where D(x) lies within C; D(x) ∩ C
   // where that is not empty; one element of C where D(x) is not empty but meets C nowhere; the empty
   // set where D(x) is. Every unchanged term denotes in M' what it denotes in M (its symbols are kept
-  // at C, and \top occurs only beside a term that bounds the \and), and each lies within C where
-  // its sort is S; so a premise of the form above has the same truth in M' as in M at every
-  // valuation into C. Then D's equations hold in M': where the premise holds, D(A1, .., An) = R in
+  // at C, and \top and a predicate occur only beside a term that bounds the \and: the argument at
+  // wtPredP below), and each lies within C where its sort is S; so a premise of the form above has
+  // the same truth in M' as in M at every valuation into C. Then D's equations hold in M': where
+  // the premise holds, D(A1, .., An) = R in
   // M, R lies within C, so each D(x) at x among the Ai's elements lies within C and D'(x) = D(x),
   // and both sides denote what they did. D' keeps D's definedness at every x, and a one-element
   // D(x) stays one element (itself, or the chosen one), so D's one-value sentence, total{}() and
@@ -9469,6 +10461,7 @@ module KORE-NATIVE
                 | wtInAll(Map, KoreSort, Set, List)                          [function, total, symbol(wtInAll)]
                 | wtAndIn(Map, KoreSort, Set, List, Bool)                    [function, total, symbol(wtAndIn)]         // .., the conjuncts, one bounding term met
                 | wtTopP(KorePattern)                                        [function, total, symbol(wtTopP)]
+                | wtPredP(KorePattern)                                       [function, total, symbol(wtPredP)]
                 | wtPrem(Map, KoreSort, Set, KorePattern)                    [function, total, symbol(wtPrem)]
                 | wtPremAll(Map, KoreSort, Set, List)                        [function, total, symbol(wtPremAll)]
                 | wtPremOwise(Map, KoreSort, Set, KoreId, KorePattern)       [function, total, symbol(wtPremOwise)]
@@ -9587,12 +10580,36 @@ module KORE-NATIVE
   rule wtInAll(_, _, _, .List) => true
   rule wtInAll(Sy, S:KoreSort, Gs:Set, ListItem(P:KorePattern) L) => wtIn(Sy, S, Gs, P) andBool wtInAll(Sy, S, Gs, L)
   rule wtInAll(_, _, _, ListItem(_) _) => false [owise]
+  // A conjunct of an unchanged \and that is a predicate pattern (NJCOUNT2, 2026-12-04): \equals,
+  // \in, \ceil or \floor, whose truth wtPrem shows unchanged; like \top it bounds nothing. By
+  // meaning: such a pattern denotes, at each valuation, either its sort's whole carrier or the
+  // empty set (kk:t746-definedness-equality-membership), so \and(T, Q), T a bounding term, denotes
+  // T's set where Q holds and the empty set where it does not: within C wherever T lies within C.
+  // The count needs one more thing, that the \and denote in M' what it denotes in M at every
+  // valuation into C: T does (an unchanged term), and Q's truth is the same in M' as in M because
+  // it is read as a premise (wtPrem: its applications kept symbols, no \not{S} or \top{S}, no
+  // quantifier over S but the owise form). Q's own set is not the same (its sort's carrier may be
+  // S's, cut to C), which is why it bounds nothing: an \and of predicates and \top alone denotes the
+  // whole carrier where all hold, S's in M and C in M', and stays refused (no bounding term met).
+  // Where it bears: native/controls/c19-two-open-points, e2's right side \and(c, \equals(a, b)), a
+  // and b generators (FIXFWD2's KK-WHOLETEXT-NOJUNK-COUNT before). c19's end {b} rests on the
+  // registry's readings equation-owise-beside-priority = priority-attribute (kk:t425, least-candidate
+  // at 40) and rule-blocks-with-undefined-result = applied-blocks (kk:t03); the count itself reads
+  // no reading of either. Alternative (MUTATIONS.toml njcount2-and-predicate-refused): a predicate
+  // conjunct is refused, as before NJCOUNT2.
   rule wtAndIn(_, _, _, .List, Seen:Bool) => Seen
   rule wtAndIn(Sy, S:KoreSort, Gs:Set, ListItem(P:KorePattern) L, Seen:Bool)
-    => #if wtTopP(P) #then wtAndIn(Sy, S, Gs, L, Seen) #else wtIn(Sy, S, Gs, P) andBool wtAndIn(Sy, S, Gs, L, true) #fi
+    => #if wtTopP(P) #then wtAndIn(Sy, S, Gs, L, Seen)
+       #else #if wtPredP(P) #then wtPrem(Sy, S, Gs, P) andBool wtAndIn(Sy, S, Gs, L, Seen)
+       #else wtIn(Sy, S, Gs, P) andBool wtAndIn(Sy, S, Gs, L, true) #fi #fi
   rule wtAndIn(_, _, _, ListItem(_) _, _) => false [owise]
   rule wtTopP(\top { _:KoreSort } ( )) => true
   rule wtTopP(_) => false [owise]
+  rule wtPredP(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule wtPredP(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule wtPredP(\ceil { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule wtPredP(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule wtPredP(_) => false [owise]
   // a premise whose truth is unchanged
   rule wtPrem(Sy, S:KoreSort, Gs:Set, `kore'App`(E:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => wtGenSym(Sy, S, Gs, E, Ss) andBool wtPremAll(Sy, S, Gs, patList(Ps))
   rule wtPrem(Sy, S:KoreSort, Gs:Set, \exists { _:KoreSort } ( `kore'ElemVar`(Y:KoreId, T:KoreSort) , Q:KorePattern ))
@@ -9811,7 +10828,24 @@ module KORE-NATIVE
   //       list; domains.md's LIST, MAP and SET), so at restricted arguments it lies within the restricted
   //       carrier and D'(x) = D(x). Where it states none (off a list's range, kk:t356-list-off-range:
   //       no-value, from-back-update, rest), each reading gives no value, the library's, or one the
-  //       interpretation gives; D' is one of those. A declaration off the library signature is left out:
+  //       interpretation gives; D' is one of those. MAP.choice and SET.choice at (Map) : KItem and
+  //       (Set) : KItem (NJCOUNT2, 2026-12-04; cSigOf's places, section 12) are kept under every
+  //       reading of the two entries that speak of them. At a non-empty collection choice is a key
+  //       (member) of it (kk:t206-collection-order-choice (1), domains.md:388-390, 799-801), and
+  //       every reading of kk:t451-collection-member-order (value-order, least-first, greatest-first,
+  //       rest) picks one such member, so at restricted arguments (keys and members in C) D(x) is one
+  //       element of C and D'(x) = D(x). At the empty collection, each reading of t206 (4) allows D':
+  //       empty-no-value (the registry's default) gives no value, and D'(x) = D(x) is empty;
+  //       empty-some-value gives one KItem the text does not name, and rest leaves it the
+  //       interpretation's, so a value in C, the one D' chooses where D(x) meets C nowhere, is one
+  //       those readings allow. A choice applied only by a rewrite axiom (outside the List, (iii))
+  //       passes (ii) with no sentence to read. Where it bears:
+  //       native/controls/c793-resid-dropped-by-map-choice (ch, MAP.choice at KItem, in go's right
+  //       side only), FIXFWD2's KK-WHOLETEXT-NOJUNK-COUNT before; its end rests on
+  //       function-application-without-equation = rest (kk:t13) and rule-blocks-with-undefined-result
+  //       = applied-blocks (kk:t03), the count on no reading of t206 or t451. Alternative
+  //       (MUTATIONS.toml njcount2-choice-dropped): the two names left out, as before NJCOUNT2.
+  //       A declaration off the library signature is left out:
   //       hook-carries there (kk:t207-hook-result-sort (7)) may give an element C lacks, and a sort
   //       parameter (an MInt{W} place) has no instance test here.
   //     - a world hook whose every reading leaves the value unnamed (wtWorldFree, at worldSym's
@@ -9949,6 +10983,7 @@ module KORE-NATIVE
                         orBool H ==String "MAP.updateAll" orBool H ==String "MAP.keys_list" orBool H ==String "MAP.values"
                         orBool H ==String "MAP.lookupOrDefault" orBool H ==String "MAP.remove" orBool H ==String "MAP.update"   // MAPSET7
                         orBool H ==String "SET.difference" orBool H ==String "SET.intersection" orBool H ==String "SET.list2set" orBool H ==String "SET.set2list"
+                        orBool H ==String "MAP.choice" orBool H ==String "SET.choice"
   rule wtWorldFree(H) => worldClass(H) ==K wUnif orBool wtIoHook(H)
   rule wtIoHook(H) => H ==String "IO.open" orBool H ==String "IO.tell" orBool H ==String "IO.getc" orBool H ==String "IO.accept" orBool H ==String "IO.mkstemp"
   rule [njcount-io-form]: wtIoForm(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId) => wtIoDecl(At, S, Gs, D, Sy:Map [ D ] orDefault D)
@@ -10967,8 +12002,10 @@ module KORE-NATIVE
   // intersected with its complement. The axiom is a stated one (a rewrite axiom is a rule, never
   // these forms' meaning), read after the readers of section 15 (a fixpoint at the identity body,
   // \mu{}(@X:S, @X:S), reaches here as \bottom{S}()), and carries no simplification attribute (a
-  // claim, kk:t217-simp-ens, which states nothing of the theory). Any other axiom is read as before,
-  // whether or not it is empty in every model.
+  // claim, kk:t217-simp-ens, which states nothing of the theory). A third form, \or{S}(D1, .., Dn)
+  // whose every disjunct is \bottom{S}(), is decided by its own check (njNoModelIn, rule
+  // t192-nojunk-empty, below) under this entry's id (njEmptyEntry; NJIDS2). Any other axiom is read
+  // as before, whether or not it is empty in every model.
   syntax String ::= emptyAxiomEntry() [function, total, symbol(emptyAxiomEntry)]
   rule emptyAxiomEntry() => "kk:t840-axiom-denotes-empty-set"
   syntax Bool ::= emptyAxiomIn(List)                   [function, total, symbol(emptyAxiomIn)]   // a List of Held
@@ -11372,30 +12409,59 @@ module KORE-NATIVE
   rule cbPick(Ap:Set, C:KoreSymbolId, ListItem(E:KoreSymbolId) L:List) => ListItem(E) cbPick(Ap, C, L)
     requires cbAp(C, E) in Ap:Set
   rule cbPick(Ap:Set, C:KoreSymbolId, ListItem(_) L:List) => cbPick(Ap, C, L) [owise]
-  // A written no-junk sentence that empties its sort (UNSTG1; one of the whole-text checks,
+  // A written no-junk sentence that empties its sort (UNSTG1; two of the whole-text checks,
   // wholeNoModel, read beside the others: where another check holds too, the answer names both, by
   // k-rust-a8's whole-text union ruling of 2026-12-02 06:50, NOMODELSET). An \or{S}(D1, .., Dn) axiom holds
   // in a model only where it denotes all of S's carrier, a disjunction denoting the union of its
-  // disjuncts (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled),
-  // and every carrier is non-empty (t192 (1), settled). Two forms leave no model, read from written
-  // sentences alone, so under every reading of every entry:
-  //   - every disjunct is \bottom{S}() (rule [t192-nojunk-empty]): the sentence denotes the empty set,
-  //     so S's carrier would be empty (c3571);
+  // disjuncts (introduction-to-matching-logic.tex:732-736), and every carrier is non-empty
+  // (introduction-to-matching-logic.tex:704-707). Two forms leave no model, read from written
+  // sentences alone, so under every reading of every entry, each its own check and its own id
+  // (KCore's ruling of 2026-12-04, NJIDS and NJIDS2; t192 rules only its own Empty-sort text and
+  // names neither):
+  //   - every disjunct is \bottom{S}() (rule [t192-nojunk-empty], njNoModelIn), at any number of
+  //     disjuncts, none included (njAllBottom of .KorePatterns): the axiom denotes the union of
+  //     empty sets, the empty set, at every valuation of every model, by the denotations of \or
+  //     (the union of its disjuncts', tex:732-736, at every number of operands,
+  //     kk:t745-propositional-connectives-quantifiers (3)(a)) and of \bottom (the empty set, t745 (2))
+  //     alone, whatever any symbol's interpretation or any other sentence: S's carrier would be
+  //     empty (c3571, c4485). That is the construct of kk:t840-axiom-denotes-empty-set, an axiom
+  //     that denotes the empty set by the connectives alone in every model of the signature (its
+  //     reason (4) names \or{S}() among its forms), and the check keeps t840's scope: a stated axiom
+  //     (no rewrite or equation axiom is an \or of \bottom) with no simplification attribute
+  //     (kk:t217-simp-ens). Its id is t840's alone (njEmptyEntry, emptyAxiomEntry): t745 is t840's
+  //     premise, and the non-empty carrier the model definition's (tex:704-707), not a no model of
+  //     t192's. The constructor{}() attribute the no-junk form carries is read by no convention that
+  //     rewrites the axiom before it enters, so it enters as written. Rule [t840-bottom-axiom]'s
+  //     emptyPattern reads the bare \bottom{S}() only; this check reads the \or of \bottoms.
   //   - every disjunct but \bottom is a nullary application g{}() (no \exists prefix), and a nullary
   //     symbol c of result sort S, no disjunct of the sentence, has a written one-value axiom and a
-  //     written apart sentence against each of those g (rule [t192-nojunk-apart-term]): c's term is
-  //     non-empty (the axiom's at-least part, which every reading of kk:t400-ctor-functional keeps),
-  //     lies within S's carrier, which is the union of the g's terms, and shares no element with any
-  //     of them (the apart sentences), so it is empty (c3573: c apart from a and b, \or{D}(a, b,
-  //     \bottom{D}())). Neither reads a count or the at-most part of a one-value axiom.
+  //     written apart sentence against each of those g (rule [t192-nojunk-apart-term],
+  //     njApartNoModelIn): c's term is non-empty (the axiom's at-least part, which every reading of
+  //     kk:t400-ctor-functional keeps), lies within S's carrier, which is the union of the g's terms,
+  //     and shares no element with any of them (the apart sentences), so it is empty (c3573: c apart
+  //     from a and b, \or{D}(a, b, \bottom{D}())). Written facts leave c's application no allowed
+  //     denotation, the construct of kk:t836-written-facts-no-denotation (its reason (3); (4a'): the
+  //     clauses are instances, not its boundary), which names the no-junk no model (KCore's ruling of
+  //     2026-12-04: the ids are {t836}; t192 rules only its own text and states no no model). Its id
+  //     is t836's alone (njApartEntry): the one-value sentence is written (C in Fu: only a written
+  //     one-value sentence puts a bare symbol there, section 3), so t400's shared at-least-one fact
+  //     supplies nothing; the apartness is written (dpair in Di: only a written apart sentence puts
+  //     one there, section 3), so no convention (t396, t401) supplies it; the no-junk sentence is
+  //     written.
+  //   Neither reads a count or the at-most part of a one-value axiom.
   // Such a sentence leaves the text no model whatever the run applies (k-rust-a8's CTORPREM3 ruling:
-  // a no-junk sentence's effect is whole-text), so the check stands with the other whole-text no-model
-  // checks, before the tickets, and its id is kk:t192-sort-no-constructor (njEmptyEntry), the entry
-  // whose settled clauses state it.
+  // a no-junk sentence's effect is whole-text), so the checks stand with the other whole-text no-model
+  // checks, before the tickets. Alternatives (MUTATIONS.toml): njids-apart-term-t192-taken, the
+  // second form named by t192, as before NJIDS; njids2-empty-t192-taken, the first form named by
+  // t192, as before NJIDS2.
   syntax String ::= njEmptyEntry() [function, total, symbol(njEmptyEntry)]
-  rule njEmptyEntry() => "kk:t192-sort-no-constructor"
+                  | njApartEntry() [function, total, symbol(njApartEntry)]
+  rule njEmptyEntry() => emptyAxiomEntry()
+  rule njApartEntry() => writtenFactsNoDen()
   syntax Bool ::= njNoModelIn(Facts, List)                    [function, total, symbol(njNoModelIn)]
                 | njEmptyAt(Facts, KorePattern)               [function, total, symbol(njEmptyAt)]
+                | njApartNoModelIn(Facts, List)               [function, total, symbol(njApartNoModelIn)]
+                | njApartAt(Facts, KorePattern)               [function, total, symbol(njApartAt)]
                 | njAllBottom(KorePatterns)                   [function, total, symbol(njAllBottom)]
                 | njApartTermIn(Facts, KoreSort, List, List)  [function, total, symbol(njApartTermIn)]
                 | njApartTerm(Facts, KoreSort, KoreSymbolId, List) [function, total, symbol(njApartTerm)]
@@ -11408,10 +12474,15 @@ module KORE-NATIVE
   rule njNoModelIn(Fa, ListItem(_) L) => njNoModelIn(Fa, L) [owise]
   rule [t192-nojunk-empty]: njEmptyAt(_, \or { _:KoreSort } ( Ds:KorePatterns )) => true
     requires njAllBottom(Ds)
-  rule [t192-nojunk-apart-term]: njEmptyAt(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
+  rule njEmptyAt(_, _) => false [owise]
+  rule njApartNoModelIn(_, .List) => false
+  rule njApartNoModelIn(Fa, ListItem(stated(_, P:KorePattern, As)) L) => njApartAt(Fa, P) orElseBool njApartNoModelIn(Fa, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule njApartNoModelIn(Fa, ListItem(_) L) => njApartNoModelIn(Fa, L) [owise]
+  rule [t192-nojunk-apart-term]: njApartAt(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
     => njApartTermIn(facts(Fu, Di, In, At, Sy), S, njNullaryGens(Ds), symIds(At))
     requires notBool njAllBottom(Ds) andBool notBool njNotNullary() in listSet(njNullaryGens(Ds))
-  rule njEmptyAt(_, _) => false [owise]
+  rule njApartAt(_, _) => false [owise]
   rule njAllBottom(.KorePatterns) => true
   rule njAllBottom(`kore'Patterns`(\bottom { _:KoreSort } ( ), Ds:KorePatterns)) => njAllBottom(Ds)
   rule njAllBottom(_) => false [owise]
@@ -11571,13 +12642,16 @@ module KORE-NATIVE
   // contradicting the convention's leaves the convention in the theory and the text no model ((7):
   // the scope test reads no written axiom, and its second bullet names the \implies form among those
   // stating what the bare shape states). Only written sentences and t401's settled convention are
-  // read, so the check holds under every reading (Strict included), and the id is t401's alone
-  // (njInjApartEntry, as at c5080): (7) states the contradiction, the other ingredients are written.
-  // Not read here, and answering as before: a c with no written one-value sentence (its element
-  // t400's, which would name t400 beside t401 as at C5101), a c whose element only the equation
-  // gives through a valued t, and a c with arguments. Control
+  // read, so the check holds under every reading (Strict included). The ids are t401's (njInjApartEntry:
+  // (7) states the contradiction) and t836's (writtenFactsNoDen: its clause (f), two applications a
+  // written sentence makes one set, apart by an entry's settled convention, (6f) narrowed as (4a'),
+  // c's element given by its written one-value sentence), at equal rank, so both are named (KCore,
+  // 2026-12-04, LAWFIX1; its earlier "t401 alone" predates t836's naming).
+  // Not read here: a c with no written one-value sentence (its element t400's, which would name
+  // t400 beside t401 as at C5101; not read below either), and a c with arguments, which the rule
+  // t401-written-eq-inj-apart-arg below reads where the injection's side is valued. Control
   // native/controls/c5110-port2-c-equals-inj-apart-nomodel (c5080's text, its no-junk sentence
-  // replaced by kompile's c() = inj{A,T}(a1())): nomodel of t401 alone. Without the rule no check
+  // replaced by kompile's c() = inj{A,T}(a1())): nomodel of t401 and t836. Without the rule no check
   // sets the equation beside the convention's sentence and the run answers {done}. Alternative
   // (MUTATIONS.toml t401-written-eq-inj-apart-dropped): the check never holds.
   syntax Bool ::= weqInjNoModelIn(Facts, List)                                [function, total, symbol(weqInjNoModelIn)]   // the facts, the stated List
@@ -11589,6 +12663,7 @@ module KORE-NATIVE
   rule weqInjNoModelIn(Fa, ListItem(_) L) => weqInjNoModelIn(Fa, L) [owise]
   rule weqInjAx(Fa, \equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ))
     => weqInjEq(Fa, andTop(X), andTop(Y)) orBool weqInjEq(Fa, andTop(Y), andTop(X))
+       orBool weqArgEq(Fa, andTop(X), andTop(Y)) orBool weqArgEq(Fa, andTop(Y), andTop(X))
   rule weqInjAx(Fa, \implies { _:KoreSort } ( P:KorePattern , Q:KorePattern )) => weqInjAx(Fa, eqBody(Q))
     requires wieTop(andTop(P)) andBool isEquality(eqBody(Q))
   rule weqInjAx(_, _) => false [owise]
@@ -11597,6 +12672,117 @@ module KORE-NATIVE
     => C in Fu andBool injCtorApart(facts(Fu, Di, In, At, Sy), I, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts)), C, .KoreSorts)
        andBool njInjOne(injSymIn(At, symIds(At)))
   rule weqInjEq(_, _, _) => false [owise]
+  // A written equation of an element variable to a c-term, beside c apart from a valued symbol of
+  // its sort (LAWFIX2; native/controls/c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step).
+  // Let a written axiom (no simplification{}()) state V = c(t1, .., tn), V an element variable of S,
+  // either side first, in WREQINJ's forms (the bare \equals{S, R}, its body \and(\equals, \top)
+  // (eqBody), or \implies{R}(P, Q) with P \top{R}() or a conjunction of \top's), each side read
+  // through \and(_, \top) (andTop), c applied at no sort argument. The axiom holds at every
+  // valuation, and an equality holds exactly where its two sides denote one set
+  // (introduction-to-matching-logic.tex:880-885), so at V := x, x any element of S, the c-term
+  // denotes {x}; an application at sets is the union of its applications at their elements
+  // (tex:704-715), so x is in c(y1, .., yn) for some elements yi: every element of S is a c-term's,
+  // whatever the ti are. Let d be another symbol of c's result sort (unitOfSort) with a written
+  // one-value sentence (D in Fu), so d's term has an element at some argument (carriers are not
+  // empty; every reading of kk:t400-ctor-functional keeps the sentence's at-least part). Where c and
+  // d are apart, that element is both a c-term's and a d-term's, which the apart fact denies: no
+  // model, whatever the start. This is the unit law's meeting (a) (unitClashIn, section 3) with the
+  // law written as an axiom in place of unit{}()'s.
+  // The apart fact is read from the two sources the matcher's apartStated reads (section 3), under
+  // its overload guards (no two family members, no ovlFnHead): a written apart sentence (dpair), and
+  // kk:t396-ctor-attribute-alone's default constructors-unless-equated (ctorApartAt). The default's
+  // criterion marks c only where c heads the LEFT side of a no-claim equation (t396's statement: the
+  // side is the text's convention; equatedOf, section 3). V heads nothing, so V = c(..) leaves c's
+  // apart fact standing, and the matcher reads it at c; c(..) = V marks c, withholds the fact, and
+  // this check then reads no meeting at c (c's equation equates it, so the swapped text keeps the
+  // default's model). So this check is where the default's apart fact is set beside the written
+  // equation that contradicts it; the criterion itself is the reading's and is not changed here.
+  // The ids, by rank (KCore's RANK rule): where some d meets c through a written apart sentence the
+  // no model needs no reading, and kk:t836-written-facts-no-denotation alone names it (clause (f):
+  // written facts make c(..) at V := d's element and d's term one set and share no element; rule
+  // lawfix2-written-var-eq-apart); else, where some d meets c through the default, t396 supplies the
+  // apartness and t836 the construct, and both are named (rule lawfix2-written-var-eq-default-apart;
+  // KCore, 2026-12-04, at c5184: default nomodel {t396, t836}, as at
+  // native/controls/c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel). In strict mode the end is
+  // open on t396 (stated-laws-only keeps a model); kore.k answers the default end.
+  // An equation c(..) = f(..) with f a function symbol has no variable side and is not read: it
+  // gives c's terms f's values and narrows no model to c's terms covering S.
+  // Not read here, answering as before: a d whose value only a default gives (t400's one value at a
+  // selected d, t397's functional{}(); which entries name that no model is not ruled), a variable
+  // side under a premise other than \top's or under a \forall prefix, t407's overload-equal apartness
+  // (ovlOutsideApart), and c one way by the default beside both unit-shaped laws written so (meeting
+  // (b), (c), (d)'s analogues). Alternatives (MUTATIONS.toml lawfix2-written-var-eq-default-apart-dropped,
+  // lawfix2-written-var-eq-apart-dropped): the rule's check never holds.
+  syntax Set  ::= wevIds(Facts, List)                                      [function, total, symbol(wevIds)]        // the facts, the stated List
+                | wevIdsBy(Bool, Bool)                                     [function, total, symbol(wevIdsBy)]      // a written apart meeting, a default one
+  syntax Bool ::= wevIn(Facts, List, Bool)                                 [function, total, symbol(wevIn)]         // the facts, the stated List, the source: written (true) or t396's default (false)
+                | wevAx(Facts, KorePattern, Bool)                          [function, total, symbol(wevAx)]
+                | wevEq(Facts, KorePattern, KorePattern, Bool)             [function, total, symbol(wevEq)]         // .., the variable's side, c's side, ..
+                | wevMeet(Facts, KoreSymbolId, List, Bool)                 [function, total, symbol(wevMeet)]       // .., c, the symbols of c's result sort, ..
+                | wevApart(Set, Set, Map, KoreSymbolId, KoreSymbolId, Bool) [function, total, symbol(wevApart)]     // one value, apart pairs, attributes, c, d, ..
+  rule wevIds(Fa, St:List) => wevIdsBy(wevIn(Fa, St, true), wevIn(Fa, St, false))
+  rule [lawfix2-written-var-eq-apart]: wevIdsBy(true, _) => SetItem(writtenFactsNoDen())
+  rule [lawfix2-written-var-eq-default-apart]: wevIdsBy(false, true) => SetItem(ctorAlone()) SetItem(writtenFactsNoDen())
+  rule wevIdsBy(false, false) => .Set
+  rule wevIn(_, .List, _) => false
+  rule wevIn(Fa, ListItem(stated(_, P:KorePattern, As)) L, W:Bool) => wevAx(Fa, eqBody(P), W) orElseBool wevIn(Fa, L, W)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule wevIn(Fa, ListItem(_) L, W:Bool) => wevIn(Fa, L, W) [owise]
+  rule wevAx(Fa, \equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), W:Bool)
+    => wevEq(Fa, andTop(X), andTop(Y), W) orBool wevEq(Fa, andTop(Y), andTop(X), W)
+  rule wevAx(Fa, \implies { _:KoreSort } ( P:KorePattern , Q:KorePattern ), W:Bool) => wevAx(Fa, eqBody(Q), W)
+    requires wieTop(andTop(P)) andBool isEquality(eqBody(Q))
+  rule wevAx(_, _, _) => false [owise]
+  rule wevEq(facts(Fu, Di, In, At, Sy), `kore'ElemVar`(_:KoreId, _:KoreSort), `kore'App`(C:KoreSymbolId, .KoreSorts, _:KorePatterns), W:Bool)
+    => wevMeet(facts(Fu, Di, In, At, Sy), C, unitOfSort(Sy, C, symIds(At)), W)
+  rule wevEq(_, _, _, _) => false [owise]
+  rule wevMeet(_, _, .List, _) => false
+  rule wevMeet(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, ListItem(D:KoreSymbolId) L, W:Bool)
+    => (D =/=K C andBool D in Fu andBool wevApart(Fu, Di, At, C, D, W)) orElseBool wevMeet(facts(Fu, Di, In, At, Sy), C, L, W)
+  rule wevMeet(Fa, C:KoreSymbolId, ListItem(_) L, W:Bool) => wevMeet(Fa, C, L, W) [owise]
+  rule wevApart(Fu, Di, At, C:KoreSymbolId, D:KoreSymbolId, W:Bool)
+    => notBool ovlBoth(Di, C, D) andBool notBool ovlFnHead(C) in Di andBool notBool ovlFnHead(D) in Di
+       andBool #if W #then dpair(C, D) in Di #else ctorApartAt(Fu, At, C, D) #fi
+  // The same equation at a term of c at any arguments, its element given by the injection's side
+  // (LAWFIX1; kk:t401-inj-ctor-distinct [ruling.kore] (7)'s own example, g(inj{B,T}(X), Y) =
+  // inj{B,T}(X)). Let a written axiom of the forms above state c(P1, .., Pn) = inj{A, S}(t), n >= 1
+  // (a nullary c is the rule above's alone, so each rule has its own killer), either
+  // side first, with c selected by t401's scope test at A < S (injCtorApart, as above), the text
+  // declaring one sortInjection{}() symbol (njInjOne), inj{A, S}'s one-value sentence written
+  // (inst(inj, A, S) in Fu: the subsort axiom, \exists Val. Val = inj{A, S}(From), as kompile writes
+  // it), and t either an element variable of A or a nullary symbol with a written one-value
+  // sentence (weqArgValued). Take any valuation (carriers are non-empty,
+  // introduction-to-matching-logic.tex:703-707): t denotes an element y of A, and the one-value
+  // sentence makes inj{A, S}(y) one element e (tex:960-964). The equation holds at that valuation,
+  // so c(P1, .., Pn) denotes {e} (tex:880-885). An application at sets is the union of its
+  // applications at their elements (tex:704-715), so e is c's at some elements x1, .., xn of the
+  // Pi's sets, and \and{S}(c(x1, .., xn), inj{A, S}(y)) holds e, which the convention's sentence
+  // \not{S}(\and{S}(c(X1, .., Xn), inj{A, S}(Y0:A))) ((6), settled) denies. Nothing of the Pi is
+  // read: the argument holds whatever they denote, so the unit shape g(inj(X), Y) = inj(X) and the
+  // idempotency shape g(inj(X), inj(X)) = inj(X) are both read. Only written sentences and t401's settled convention are read, so the
+  // check holds under every reading (Strict included). The ids are the nullary rule's: t836's clause
+  // (f) (two applications a written sentence makes one set, apart by t401's settled convention, one
+  // of them given an element by a written one-value sentence, here inj's) and t401, at equal rank
+  // (KCore, 2026-12-04, LAWFIX1). Not read, and answering as before: a right side that is a
+  // variable of S (g(X, X) = X at X:S, which at X := an injected element is the same contradiction:
+  // left for a check of its own), t a term of another form, and a pair A < S whose inj{A, S} has no
+  // written one-value sentence (its element coherence's, kk:t399-inj-coherence-convention, under
+  // which t836's naming is not ruled). Control
+  // native/controls/c5183-lawprobe4-written-unit-shape-inj-rewrite-lhs-nomodel: nomodel of t401 and
+  // t836; without the rule the matcher's [t401-inj-ctor-apart] decides r's left side apart from the
+  // start and the run answers the start's finals, a value where the end is no model. Alternative
+  // (MUTATIONS.toml t401-written-eq-inj-apart-arg-dropped): the check never holds.
+  syntax Bool ::= weqArgEq(Facts, KorePattern, KorePattern)                   [function, total, symbol(weqArgEq)]          // .., c's side, the injection's side
+                | weqArgValued(Set, KoreSort, KorePattern)                    [function, total, symbol(weqArgValued)]      // Fu, A, t
+  rule [t401-written-eq-inj-apart-arg]: weqArgEq(facts(Fu, Di, In, At, Sy), `kore'App`(C:KoreSymbolId, .KoreSorts, `kore'Patterns`(_:KorePattern, _:KorePatterns)),
+                                                 `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(T:KorePattern, .KorePatterns)))
+    => inst(I, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts))) in Fu andBool weqArgValued(Fu, A, T)
+       andBool injCtorApart(facts(Fu, Di, In, At, Sy), I, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts)), C, .KoreSorts)
+       andBool njInjOne(injSymIn(At, symIds(At)))
+  rule weqArgEq(_, _, _) => false [owise]
+  rule weqArgValued(_, A:KoreSort, `kore'ElemVar`(_:KoreId, B:KoreSort)) => B ==K A
+  rule weqArgValued(Fu, _, `kore'App`(D:KoreSymbolId, .KoreSorts, .KorePatterns)) => D in Fu
+  rule weqArgValued(_, _, _) => false [owise]
 
   // Forced equalities (FORCEDEQ; k-rust-a8's ruling G1b of 2026-12-02: ground congruence closure over
   // read equalities is sound in every model and in scope, and so is the finite-carrier pigeonhole,
@@ -11644,15 +12830,18 @@ module KORE-NATIVE
   //   are listed in.
   //   Consistency (fcConsistent): where the closure makes two terms one that the matcher, without
   //   it, finds apart, the text has no model under the facts kore.k reads; nothing is recorded then,
-  //   and the run goes on as before (the split gate's ticket), never to a value.
+  //   and the run goes on as before (the split gate's ticket), never to a value. The matcher reads
+  //   the facts without LAWGUARD's tie items, and a verdict that is no evidence of a model (an open
+  //   point, a construct not read) records nothing either (LAWGUARD3, rule [fc-consistent-decided]).
   // Not read: equalities under a premise or with variables, terms holding a hooked symbol or a \dv,
   // a no-junk sentence of two generators or more, t842's class (ii), an apartness not written.
   syntax DPair ::= forcedEq(KorePattern, KorePattern) [symbol(forcedEq)]
   syntax FcPair ::= fcPair(KorePattern, KorePattern)  [symbol(fcPair)]
   syntax Facts ::= forcedRecord(Facts, List)                    [function, total, symbol(forcedRecord)]   // the facts, the stated sentences
-                 | forcedWith(Facts, List)                      [function, total, symbol(forcedWith)]     // .., the seeds
-                 | forcedTerms(Facts, List, Set)                [function, total, symbol(forcedTerms)]    // .., the terms, the seeds as pairs
+                 | forcedWith(Facts, List, List)                [function, total, symbol(forcedWith)]     // .., the stated sentences, the seeds
+                 | forcedTerms(Facts, Facts, List, Set)         [function, total, symbol(forcedTerms)]    // .., the facts untied, the terms, the seeds as pairs
                  | forcedPut(Bool, Facts, Set)                  [function, total, symbol(forcedPut)]
+                 | fcUntied(Facts, List)                        [function, total, symbol(fcUntied)]       // the facts without LAWGUARD's tie items
   syntax List ::= fcSeeds(Facts, List)                          [function, total, symbol(fcSeeds)]
                 | fcWritten(Facts, List)                        [function, total, symbol(fcWritten)]
                 | fcBounds(Map, List, List)                     [function, total, symbol(fcBounds)]       // the symbols, all stated, those to scan
@@ -11680,12 +12869,16 @@ module KORE-NATIVE
                 | fcTrans(KorePattern, KorePattern, List, Set)  [function, total, symbol(fcTrans)]
                 | fcCong(KorePattern, KorePattern, Set)         [function, total, symbol(fcCong)]
                 | fcArgs(KorePatterns, KorePatterns, Set)       [function, total, symbol(fcArgs)]
-                | fcConsistent(Facts, List, List, Set)          [function, total, symbol(fcConsistent)]   // .., the terms, those left, the pairs
-                | fcConsistentA(Facts, KorePattern, List, Set)  [function, total, symbol(fcConsistentA)]
-  rule forcedRecord(Fa, St) => forcedWith(Fa, fcSeeds(Fa, St))
-  rule forcedWith(Fa, .List) => Fa
-  rule forcedWith(Fa, Seeds:List) => forcedTerms(Fa, fcTerms(Seeds, .List), fcSeedSet(Seeds)) [owise]
-  rule forcedTerms(Fa, U:List, R0:Set) => forcedPut(fcConsistent(Fa, U, U, fcClose(U, R0)), Fa, fcClose(U, R0))
+                | fcConsistent(Facts, Facts, List, List, Set)   [function, total, symbol(fcConsistent)]   // the facts, untied, the terms, those left, the pairs
+                | fcConsistentA(Facts, Facts, KorePattern, List, Set) [function, total, symbol(fcConsistentA)]
+                | fcNoClash(Match)                              [function, total, symbol(fcNoClash)]
+                | fcFactOnly(Answer)                            [function, total, symbol(fcFactOnly)]
+  rule forcedRecord(Fa, St) => forcedWith(Fa, St, fcSeeds(Fa, St))
+  rule forcedWith(Fa, _, .List) => Fa
+  rule forcedWith(Fa, St, Seeds:List) => forcedTerms(Fa, fcUntied(Fa, St), fcTerms(Seeds, .List), fcSeedSet(Seeds)) [owise]
+  rule forcedTerms(Fa, Fv, U:List, R0:Set) => forcedPut(fcConsistent(Fa, Fv, U, U, fcClose(U, R0)), Fa, fcClose(U, R0))
+  rule fcUntied(facts(Fu, Di, In, At, Sy), St) => facts(Fu -Set tiedOf(St), Di, In, At, Sy)
+  rule fcUntied(Fa, _) => Fa [owise]
   rule forcedPut(true, facts(Fu, Di, In, At, Sy), R:Set) => facts(Fu, Di |Set R, In, At, Sy)
   rule forcedPut(_, Fa, _) => Fa [owise]
   rule fcSeeds(Fa, St) => fcWritten(Fa, St) fcBounds(cxSyOf(Fa), St, St) fcNj(Fa, St)
@@ -11784,14 +12977,43 @@ module KORE-NATIVE
   rule fcArgs(`kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns), R:Set)
     => (A ==K B orBool forcedEq(A, B) in R) andBool fcArgs(As, Bs, R)
   rule fcArgs(_, _, _) => false [owise]
-  // consistency: no pair of the closure is apart by the matcher without it
-  rule fcConsistent(_, _, .List, _) => true
-  rule fcConsistent(Fa, U:List, ListItem(A:KorePattern) As:List, R:Set) => fcConsistentA(Fa, A, U, R) andThenBool fcConsistent(Fa, U, As, R)
-  rule fcConsistent(Fa, U:List, ListItem(_) As:List, R:Set) => fcConsistent(Fa, U, As, R) [owise]
-  rule fcConsistentA(_, _, .List, _) => true
-  rule fcConsistentA(Fa, A:KorePattern, ListItem(B:KorePattern) Bs:List, R:Set)
-    => (notBool (forcedEq(A, B) in R) orBool match(Fa, A, B) =/=K apart) andBool fcConsistentA(Fa, A, Bs, R)
-  rule fcConsistentA(Fa, A:KorePattern, ListItem(_) Bs:List, R:Set) => fcConsistentA(Fa, A, Bs, R) [owise]
+  // consistency: no pair of the closure is apart by the matcher without it, nor met by a verdict that
+  // is no evidence of a model (LAWGUARD3, rule [fc-consistent-decided]).
+  // The question fcConsistent answers is whether the facts kore.k reads leave the text a model in
+  // which the closure's pairs are one set; a recorded pair is then a fact forcedeq-meet decides a
+  // match by, so a value. A text with no model has no value as its end (its end is a no model), so
+  // a record is right only where the verdict at the pair shows no clash. Two verdicts do not:
+  //   (1) a verdict LAWGUARD's guard withholds (section 3, tiedApartWhy and the readers of (6)). The
+  //       guard withholds a DECIDED apart beside an equation that ties the pair, because the equation
+  //       may contradict it: then the text has no model, never a model. At this site every pair is
+  //       one the written equalities make one set, so the guard is met by construction (the seeds'
+  //       own equations, or LAWGUARD2's closure through a third term, as at native/controls/c5200:
+  //       d() = P(a()) and d() = c() beside t396's decided P apart from c). So the test reads the
+  //       facts without the tie items (fcUntied: Fu less tiedOf(St), the very items ctxWith put in):
+  //       the matcher's verdict as the facts decide it, and a decided apart is no record, as before
+  //       LAWGUARD. The guard's own reason (an equation may contradict a decided fact) is no reason
+  //       to record here; it is the reason not to. Reading the untied facts can only add apart
+  //       verdicts (the guard turns noWhy into a ticket, never the reverse), so it records less.
+  //   (2) an undecided verdict whose ticket names no missing fact: a reading point open (openAt:
+  //       one reading decides apart, and under it the text has no model) or a construct not read
+  //       (no evidence either way). A verdict undecided only because a fact is unstated or the
+  //       value unnamed (factTicket: ticketUnstated, ticketSilent) states no clash: no reading
+  //       decides the two apart, so the closure may hold in a model; those record, as before.
+  // Where nothing is recorded the run goes on to the split gate's ticket, never to a value
+  // (support removal only). The mutation fc-consistent-decided-dropped reads the guarded facts and
+  // counts every verdict but apart as consistent (the rule before LAWGUARD3); killer c5200.
+  rule fcConsistent(_, _, _, .List, _) => true
+  rule fcConsistent(Fa, Fv, U:List, ListItem(A:KorePattern) As:List, R:Set) => fcConsistentA(Fa, Fv, A, U, R) andThenBool fcConsistent(Fa, Fv, U, As, R)
+  rule fcConsistent(Fa, Fv, U:List, ListItem(_) As:List, R:Set) => fcConsistent(Fa, Fv, U, As, R) [owise]
+  rule fcConsistentA(_, _, _, .List, _) => true
+  rule [fc-consistent-decided]: fcConsistentA(Fa, Fv, A:KorePattern, ListItem(B:KorePattern) Bs:List, R:Set)
+    => (notBool (forcedEq(A, B) in R) orBool fcNoClash(match(Fv, A, B))) andBool fcConsistentA(Fa, Fv, A, Bs, R)
+  rule fcConsistentA(Fa, Fv, A:KorePattern, ListItem(_) Bs:List, R:Set) => fcConsistentA(Fa, Fv, A, Bs, R) [owise]
+  rule fcNoClash(apart) => false
+  rule fcNoClash(undecided(W:Answer)) => fcFactOnly(W)
+  rule fcNoClash(_) => true [owise]
+  rule fcFactOnly(unsupported(T:String)) => factTicket(T)
+  rule fcFactOnly(_) => false [owise]
   rule <k> finOpenBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketFinCarrier()) </answer>
   rule <k> finOpenBy(false, Cx, S:KoreSort, P:KorePattern) => finApartBy(finApartOpen(cxFa(Cx)), Cx, S, P) </k>
@@ -14518,7 +15740,7 @@ module KORE-NATIVE
                     | meetSorts(CondSort, CondSort, KorePattern, KorePattern)                  [function, total, symbol(meetSorts)]
   rule [t423-meet-pair-below]: meetPairOf(Fa, `kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns))
     => meetWhole(Fa, `kore'App`(F, Fs, As), `kore'App`(G, Gs, Bs), meetArgs(Fa, As, Bs, pairNone))
-    requires F ==K G andBool Fs ==K Gs andBool oneWayWhy(Fa, F) ==K noWhy
+    requires F ==K G andBool Fs ==K Gs andBool tiedOneWayWhy(Fa, F, oneWayWhy(Fa, F)) ==K noWhy   // LAWGUARD's guard (section 3)
   rule [t423-meet-pair-heads]: meetPairOf(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns))
     => meetSorts(stateSort(Sy, `kore'App`(F, Fs, As)), stateSort(Sy, `kore'App`(G, Gs, Bs)), `kore'App`(F, Fs, As), `kore'App`(G, Gs, Bs))
     requires F =/=K G andBool apartAt(facts(Fu, Di, In, At, Sy), G, Gs, F, Fs) ==K why(unsupported(ticketUnstated()))
@@ -16105,7 +17327,7 @@ module KORE-NATIVE
   rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, Sy, At, .Map))
   rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, hlKeep(ccKeep(hbKeep(plKeep(Ex, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy))
   rule ctxWith(St, At, Sy, Ex, Eq, E)
-    => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, factsOf(St, facts(equatedOf(St, Sy, At) |Set unmentionedOf(symIds(At), mentionedOf(St) |Set attrMentionedOf(Sy, At, symIds(At))) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy)), Ex, Eq))
+    => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, ovlLinvRecord(St, linvClosure(St) St, factsOf(St, facts(equatedOf(St, Sy, At) |Set tiedOf(St) |Set unmentionedOf(symIds(At), mentionedOf(St) |Set attrMentionedOf(Sy, At, symIds(At))) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy))), Ex, Eq))
   // The forced equalities (FORCEDEQ, section 5, "forced equalities") are recorded in the facts the context holds, once
   // the facts are complete; ovlInvSens reads the facts as before.
   // GATEREAD2's sentences (gr2Sens, section 6) are read beside them, out of the unread part of cxSens.
@@ -17194,6 +18416,22 @@ module KORE-NATIVE
   rule lawApartArgs(Fa, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
     => lawMin(lawApart(Fa, A, B), lawApartArgs(Fa, As, Bs))
   rule lawApartArgs(_, _, _) => 0 [owise]
+  // Not under LAWGUARD's tie guard (section 3), by the sources of the facts read here. lawHeads reads
+  // (level 1) dpair(F, G) in Di and lawOneWay F in In: factOf (section 3) records them from a stated
+  // apart sentence \not(\and(F(..), G(..))) and a stated one-way sentence, which hold at every
+  // valuation, so no equation withdraws them; a tie beside them leaves the text no model, and the
+  // no model decided here is right. They read (level 2) ctorApartAt and ctorOneWayAt, the facts of
+  // kk:t396-ctor-attribute-alone's decided default constructors-unless-equated (rules [t396-apart],
+  // [t396-one-way]), whose unless-equated clause is the one that a tie could withdraw: by the
+  // reading's own words a fact is withdrawn at a symbol heading the LEFT side of a no-claim equation
+  // (or under the unit law's and t406 (5)'s conventions), which is equatedSym (equatedOf,
+  // [t493-unless-equated-equation]), and both rules already require notBool equatedSym. Any other
+  // tie (a right side, a third term of the closure, a variable or connective side) is no equation
+  // the reading counts, so the default still states the fact and the no model is the default's
+  // (as at native/controls/c5184, default end nomodel{t396}). No other reading's fact is read here:
+  // lawOneWay reads no injective{}() one way (t493's injectivity-unless-equated, injectiveOneWay)
+  // and no t801 one way, and stated-laws-only is a mutant reading (t396-stated-laws-only-taken), not
+  // a decided one. Were a reading with a wider clause decided, its ties would have to guard here.
   rule lawHeads(facts(Fu, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId)
     => #if ovlBoth(Di, F, G) orBool ovlFnHead(F) in Di orBool ovlFnHead(G) in Di #then 0
        #else #if dpair(F, G) in Di orBool dpair(G, F) in Di #then 1
@@ -20902,10 +22140,12 @@ module KORE-NATIVE
   rule dvMatch(facts(_, _, _, At, _), \dv { S1:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ))
     => dvMatchBy(L1 ==K L2, litOf(At, S1, L1), litOf(At, S2, L2))
     requires S1 ==K S2
+  // An apart verdict at a head a written equation ties to a domain value is withheld (dvTiedMatch,
+  // LAWGUARD2, section 3).
   rule dvMatch(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Ps:KorePatterns), \dv { S:KoreSort } ( L:KoreString ))
-    => unnClassMatch(headHVal(facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps)), litOf(At, S, L))
+    => dvTiedMatch(facts(Fu, Di, In, At, Sy), G, unnClassMatch(headHVal(facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps)), litOf(At, S, L)))
   rule dvMatch(facts(Fu, Di, In, At, Sy), \dv { S:KoreSort } ( L:KoreString ), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Ps:KorePatterns))
-    => unnClassMatch(headHVal(facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps)), litOf(At, S, L))
+    => dvTiedMatch(facts(Fu, Di, In, At, Sy), G, unnClassMatch(headHVal(facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps)), litOf(At, S, L)))
   rule dvMatch(_, _, _) => undecided(unsupported(ticketDvMatch())) [owise]
   // An unnamed value against a literal, read by the data the value can be (lane UNNAMEDDATA; the
   // work ticket KK-UNNAMED-DATA, k-rust-a8's ruling of 2026-11-29 on KDUNNAMED's weaker ends). An
@@ -33144,7 +34384,7 @@ module KORE-NATIVE
                | oneValueAt(Facts, KoreSymbolId, KoreSorts)                 [function, total, symbol(oneValueAt)]
                | headValueAt(Facts, KoreSymbolId, KoreSorts, KorePatterns)  [function, total, symbol(headValueAt)]
                | someAt(KoreSorts, Bool, Facts, KoreSymbolId, KorePatterns) [function, total, symbol(someAt)]
-  rule oneWayAt(Fa, F:KoreSymbolId, .KoreSorts) => oneWayWhy(Fa, F)
+  rule oneWayAt(Fa, F:KoreSymbolId, .KoreSorts) => tiedOneWayWhy(Fa, F, oneWayWhy(Fa, F))   // withheld where a written equation ties F (LAWGUARD, section 3)
   rule oneWayAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
     requires injLink(Fa, F, `kore'Sorts`(S, Ss))
   rule oneWayAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => injUnread(Fa, F)
@@ -33208,7 +34448,7 @@ module KORE-NATIVE
     requires A =/=K D andBool injLink(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injLink(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts)))
   rule matchOther(Fa, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(P:KorePattern, .KorePatterns)),
                       `kore'App`(F, `kore'Sorts`(D:KoreSort, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(V:KorePattern, .KorePatterns)))
-    => injInjAt(Fa, injInjApart(Fa, F, A, D, S) orBool injCtorLower(Fa, F, A, P, D, V, S))
+    => injTiedMatch(Fa, F, injInjAt(Fa, injInjApart(Fa, F, A, D, S) orBool injCtorLower(Fa, F, A, P, D, V, S)))   // withheld where tied (LAWGUARD2, section 3)
     requires A =/=K D andBool notBool (injLink(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injLink(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts))))
   rule matchOther(Fa, P:KorePattern, T:KorePattern) => dvMatch(Fa, P, T) [owise]
   // Two injections into one sort, neither link of a chain above: kk:t401-inj-ctor-distinct (2), read
@@ -34249,9 +35489,10 @@ module KORE-NATIVE
                 | t401Selected(Map, Map, Set, KoreSymbolId, KoreSort) [function, total, symbol(t401Selected)]   // symbols, attributes, facts, c, S
                 | t401Decl(KItem, KoreSort)                         [function, total, symbol(t401Decl)]
                 | t401Excluded(Map, Set, KoreSymbolId)                [function, total, symbol(t401Excluded)]
+  // The verdict is withheld where a written equation ties the pair (tiedApartWhy, section 3, LAWGUARD).
   rule apartAt(Fa, F:KoreSymbolId, Fs:KoreSorts, G:KoreSymbolId, Gs:KoreSorts)
-    => apartInjBy(Fa, F, G, injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs)
-                            orBool injOvlApart(Fa, F, Fs, G, Gs) orBool injOvlApart(Fa, G, Gs, F, Fs))
+    => tiedApartWhy(Fa, F, G, apartInjBy(Fa, F, G, injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs)
+                                                   orBool injOvlApart(Fa, F, Fs, G, Gs) orBool injOvlApart(Fa, G, Gs, F, Fs)))
   rule apartInjBy(Fa, F:KoreSymbolId, G:KoreSymbolId, false) => apartWhy(Fa, F, G)
   rule apartInjBy(Fa, F:KoreSymbolId, G:KoreSymbolId, true)
     => apartInjSym(Fa, F, G, injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))))

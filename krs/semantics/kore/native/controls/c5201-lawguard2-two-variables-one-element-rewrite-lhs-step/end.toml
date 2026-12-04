@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c5201-lawguard2-two-variables-one-element-rewrite-lhs-step
+# (README.md, "Controls"; LAWGUARD2, k-rust-a8's ruling of 2026-12-04 on the closure of the ties, item 2:
+# an axiom X = Y of two variables, the matcher's apart verdict of t396's default in a carrier of one element).
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5201-LAWGUARD2-TWO-VARIABLES-ONE-ELEMENT-REWRITE-LHS-STEP"
+argument = '''
+The text (a bare :N is a line of c5201-lawguard2-two-variables-one-element-rewrite-lhs-step.kore):
+sorts S and P; at S the constants a and b, each with constructor{}() and functional{}() (:5, :6); at P
+check : S -> P and the constant found, likewise (:7, :8); one-value sentences of each symbol
+(:10-:13); found written apart from every check-term (:15); the axiom X:S = Y:S with no attribute
+(:17); one rewrite axiom r, check(a()) => found (:19). The start is check(b()).
+The written equation holds at every valuation (introduction-to-matching-logic.tex:880-885): any two
+elements of S are one, so S has at most one element, and a() and b(), one element each, denote it.
+Every reading of kk:t396-ctor-attribute-alone states a apart from b: no sentence heads an equation
+with a or b (the default constructors-unless-equated withholds nothing), no sentence equates an a-term
+or a b-term (stated-laws-only: the equation's sides are variables, no constructor's term, so it speaks
+of no pair of symbols), and no-confusion and constructors-for-sort state it whatever sentences stand.
+So under every reading the theory has no model, whatever the start.
+The ids, by KCore's RANK rule (the union over the inclusion-minimal reading sets of the routes to the
+end). Every route needs a reading of t396, the supplier of the apart fact, and every reading states it;
+no route reaches an end with no reading. The fact and the written equation are a written tie of apart
+values, which kk:t836-written-facts-no-denotation (f) names. So the ids are {t396, t836} under every
+reading: the end is nomodel{t396, t836}, the strict end and the default end alike.
+What this probes. kore.k's matcher at r's left side meets a() against the start's b() and asks apartAt,
+which rule [t396-apart] decides apart (noWhy); LAWGUARD reads no item from two variable sides.
+LAWGUARD2's rule [lawguard2-one-element-carrier] records the carrier of one element, so the verdict is
+withheld and kore.k answers KK-APART-TIED-BY-EQUATION, a precision gap (FLOW.toml waiver). Without it
+the start is final: the start's finals {check(b())}, a value where the end is no model.
+'''
+
+[[end]]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]
