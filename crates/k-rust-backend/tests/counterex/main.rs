@@ -17,7 +17,7 @@ use std::path::PathBuf;
 use engine::{Answer, OverloadPick, Reading, Text, Theory, Verdict};
 use k_rust_kore::kore::{
     ast::Pattern,
-    parser::{parse_definition, parse_pattern},
+    parser::{parse_definition, parse_pattern, parse_sentence},
 };
 
 /// Every carrier has at most this many elements. The harness of the overload controls needs
@@ -140,7 +140,81 @@ fn values_reached_before_the_fixes_are_falsified_under_covered_only() {
             ),
             "{dir}"
         );
+        // The right value under covered-only, fin, gets no counterexample: the falsifier stays
+        // quiet where the answer holds in every model.
+        let right = finals(&["fin{}()"]);
+        assert!(
+            !falsify(dir, &text, &start, &right, COVERED_ONLY).is_model(),
+            "{dir}"
+        );
     }
+}
+
+/// A meet-closed family whose general member takes a sort of its own (Int and Key below Arg), so
+/// that no member maps a sort into itself and overload-equal has finite models: the encoding of
+/// that pick gets positive evidence here, which the overload controls cannot give.
+const FINITE_FAMILY: &str = r#"[]
+module FINITE-FAMILY
+  sort SortInt{} []
+  sort SortKey{} []
+  sort SortArg{} []
+  sort SortExp{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol one{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol key{}() : SortKey{} [constructor{}(), functional{}()]
+  symbol c{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol done{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol g{}(SortArg{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol p{}(SortInt{}) : SortExp{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(V:SortArg{}, \equals{SortArg{}, R}(V:SortArg{}, inj{SortInt{}, SortArg{}}(F:SortInt{}))) [subsort{SortInt{}, SortArg{}}()]
+  axiom{R} \exists{R}(V:SortArg{}, \equals{SortArg{}, R}(V:SortArg{}, inj{SortKey{}, SortArg{}}(F:SortKey{}))) [subsort{SortKey{}, SortArg{}}()]
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortArg{}}(X:SortInt{})), p{}(X:SortInt{})) [symbol-overload{}(g{}(), p{}())]
+  axiom{} \not{SortExp{}}(\and{SortExp{}}(c{}(), done{}())) []
+  sort SortTop{} []
+  symbol top{}(SortExp{}) : SortTop{} [constructor{}(), functional{}()]
+  symbol fin{}() : SortTop{} [constructor{}(), functional{}()]
+  axiom{} \rewrites{SortTop{}}(top{}(p{}(X:SortInt{})), fin{}()) []
+endmodule []
+"#;
+
+/// The family text, with `equation` added to its module when given.
+fn finite_family(equation: Option<&str>) -> (Text, Pattern) {
+    let mut definition = parse_definition(FINITE_FAMILY).expect("text parses");
+    if let Some(equation) = equation {
+        definition.modules[0]
+            .sentences
+            .push(parse_sentence(equation).expect("equation parses"));
+    }
+    let text = Text::load(&definition, "FINITE-FAMILY").expect("text in scope");
+    (text, parse_pattern("top{}(c{}())").expect("start parses"))
+}
+
+#[test]
+#[ignore = "research harness"]
+fn overload_equal_on_a_family_with_finite_models() {
+    let start_final = finals(&["top{}(c{}())"]);
+    let fin = finals(&["fin{}()"]);
+    // Clean: overload-equal has a model, and in every model p(one) is apart from c, so the start
+    // is its one final; the encoding of the pick enforces that (no model where the rule applies).
+    let (clean, start) = finite_family(None);
+    let label = "finite family, clean";
+    assert!(falsify(label, &clean, &start, &Answer::NoModel, DEFAULT).is_model());
+    assert!(!falsify(label, &clean, &start, &start_final, DEFAULT).is_model());
+    // The contrast differing only in the pick: under covered-only p(one) may be c.
+    assert!(falsify(label, &clean, &start, &start_final, COVERED_ONLY).is_model());
+    // Equated: g(Y) = c() makes every g-term c's element, against overload-equal's apartness of
+    // g's uncovered terms from c: no model, the cause being the equation (the clean text above
+    // has one). Under covered-only the start's finals are falsified and fin is not.
+    let (equated, start) = finite_family(Some(
+        r"axiom{R} \equals{SortExp{}, R}(g{}(Y:SortArg{}), c{}()) []",
+    ));
+    let label = "finite family, equated";
+    assert!(matches!(
+        falsify(label, &equated, &start, &Answer::NoModel, DEFAULT),
+        Verdict::NoModelUpTo(_)
+    ));
+    assert!(falsify(label, &equated, &start, &start_final, COVERED_ONLY).is_model());
+    assert!(!falsify(label, &equated, &start, &fin, COVERED_ONLY).is_model());
 }
 
 #[test]
