@@ -4825,17 +4825,21 @@ fn overload_family_verdict(extra: &str, clean: bool) -> Option<String> {
 /// (`overload-equal` separates `p(X)` from `c()`, the start the final).
 #[test]
 fn a_premise_membership_is_claimed_where_its_variable_is() {
-    let text = |attributes: &str| {
+    const FI_ONE_WAY: &str = "  axiom{} \\implies{SortExp{}}(\\and{SortExp{}}(fi{}(X0:SortExp{}), fi{}(Y0:SortExp{})), fi{}(\\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]\n";
+    let text = |attributes: &str, one_way: &str| {
         format!(
-            "  symbol fi{{}}(SortExp{{}}) : SortExp{{}} [{attributes}]\n  axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\and{{R}}(\\in{{SortExp{{}}, R}}(X0:SortExp{{}}, p{{}}(Y:SortInt{{}})), \\top{{R}}())), \\equals{{SortExp{{}}, R}}(fi{{}}(X0:SortExp{{}}), \\and{{SortExp{{}}}}(c{{}}(), \\top{{SortExp{{}}}}()))) []\n"
+            "  symbol fi{{}}(SortExp{{}}) : SortExp{{}} [{attributes}]\n{one_way}  axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\and{{R}}(\\in{{SortExp{{}}, R}}(X0:SortExp{{}}, p{{}}(Y:SortInt{{}})), \\top{{R}}())), \\equals{{SortExp{{}}, R}}(fi{{}}(X0:SortExp{{}}), \\and{{SortExp{{}}}}(c{{}}(), \\top{{SortExp{{}}}}()))) []\n"
         )
     };
     let mut wrong = Vec::new();
-    for (case, attributes, clean) in [
-        ("an injective fi", "function{}(), injective{}()", false),
-        ("an opaque fi", "function{}()", true),
+    for (case, attributes, one_way, clean) in [
+        ("an injective fi", "function{}(), injective{}()", "", false),
+        // Injective in every model by a written sentence (form F3), with no attribute declaring
+        // it (OVLCLEAN-5 item 3): no more opaque than a declared `injective{}()`.
+        ("fi stated one way", "function{}()", FI_ONE_WAY, false),
+        ("an opaque fi", "function{}()", "", true),
     ] {
-        if let Some(found) = overload_family_verdict(&text(attributes), clean) {
+        if let Some(found) = overload_family_verdict(&text(attributes, one_way), clean) {
             wrong.push(format!("{case}: {found}"));
         }
     }

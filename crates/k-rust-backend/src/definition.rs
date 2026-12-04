@@ -1690,7 +1690,7 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 /// except a membership `X \in P` where the claim reaches `X`, which there claims of `P`'s term;
 /// and the arguments of a symbol `opaque` holds of, one injective in no reading: neither a
 /// constructor, an injection or a member, nor declaring `injective{}()` (a declared function,
-/// an anywhere production without it). `f(g(Y)) = t` gives `f` a value at `g(Y)`; where `f` is
+/// an anywhere production without it), nor stated one way by a written sentence (form F3). `f(g(Y)) = t` gives `f` a value at `g(Y)`; where `f` is
 /// injective in no reading, no equation of `f`'s terms, nor two of them together, equates its
 /// arguments with anything (equalities pass up a congruence, never down; two equations of `f`
 /// at one argument equate their sides, which are read). Below a symbol that may be injective a
@@ -5398,8 +5398,12 @@ impl BackendDefinition {
             overloads.family_index(&name).is_none()
                 && symbols.get(&name).is_some_and(|symbol| {
                     let attributes = &symbol.attributes;
-                    // `declares_constructor` holds of a `sortInjection{}()` declaration too.
-                    !attributes.declares_constructor() && !attributes.declares_injective()
+                    // `declares_constructor` holds of a `sortInjection{}()` declaration too. A
+                    // symbol a written sentence states one way (form F3) is injective in every
+                    // model.
+                    !attributes.declares_constructor()
+                        && !attributes.declares_injective()
+                        && !attributes.stated_facts().one_way()
                 })
         };
         let members_below = |sort: &kore::Sort| match closed_kore_sort(sort) {
