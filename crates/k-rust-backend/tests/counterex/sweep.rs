@@ -11,12 +11,14 @@
 //!   the same;
 //! - the strict block's `open = [ids]`: each id the engine has a field for is varied on the
 //!   `[default_end]` (role `open`), positive evidence where a variation falsifies the default end;
-//! - the two settled switches (attribute laws, injection conventions) are varied too (role
-//!   `switch`), reported apart: they are no registry row.
+//! - settled conventions (kk:t100/t406's laws, kk:t401/t399's injection conventions) are no
+//!   readings and are never varied (KCore's ruling 7, 2026-12-05);
+//! - a point is varied only where it can bear on the text ([`Text::bears`]).
 //!
 //! A registry row (open-points.toml `name`) or a block reading of an entry the engine has no field
-//! for is recorded, not guessed: a decided default of such a row is the engine's fixed treatment of
-//! it; a block reading other than its row's decided default is NOT CHECKABLE.
+//! for is recorded, not guessed: a decided default (or a pick of a decided policy) of such a row is
+//! the engine's fixed treatment of it; any other value, in `defaults` or `readings`, is NOT
+//! CHECKABLE (unmapped-reading).
 //!
 //! Run (an `#[ignore]`d research harness; its output is `$ENDCHECK_OUT`, default
 //! target/endcheck-sweep.tsv):
@@ -39,8 +41,9 @@ use std::{
 };
 
 use super::engine::{
-    Answer, CtorMeaning, DvOutside, FunctionalMeaning, HooklessToken, InjectiveMeaning,
-    OverloadPick, Reading, TermsFinite, Text, Theory, ValueCount, Verdict,
+    Answer, CtorMeaning, DvOutside, FunctionalMeaning, HooklessToken, InjectiveFunction,
+    InjectiveMeaning, OverloadPick, OwiseBeside, PriorityForm, Reading, RuleBlocks, TermsFinite,
+    Text, Theory, TotalMeaning, TwoPriorities, ValueCount, Verdict,
 };
 use k_rust_kore::kore::{
     ast::Pattern,
@@ -65,9 +68,16 @@ enum Point {
     Finite,
     Token,
     DvOutside,
+    Blocks,
+    Total,
+    InjectiveFunction,
+    PriorityForm,
+    TwoPriorities,
+    OwiseRule,
+    OwiseEq,
 }
 
-const POINTS: [Point; 8] = [
+const POINTS: [Point; 15] = [
     Point::Overload,
     Point::Ctor,
     Point::ValueCount,
@@ -76,6 +86,13 @@ const POINTS: [Point; 8] = [
     Point::Finite,
     Point::Token,
     Point::DvOutside,
+    Point::Blocks,
+    Point::Total,
+    Point::InjectiveFunction,
+    Point::PriorityForm,
+    Point::TwoPriorities,
+    Point::OwiseRule,
+    Point::OwiseEq,
 ];
 
 impl Point {
@@ -91,6 +108,13 @@ impl Point {
             "kk:t710-ctor-terms-finite" => Point::Finite,
             "kk:t440-hookless-token-dv" => Point::Token,
             "kk:t815-dv-outside-domain" => Point::DvOutside,
+            "kk:t03-applied-rule-blocks" => Point::Blocks,
+            "kk:t464-total-attribute-alone" => Point::Total,
+            "kk:t801-injective-function-symbol" => Point::InjectiveFunction,
+            "kk:t409-priority-not-numeral" => Point::PriorityForm,
+            "kk:t410-two-priority-attributes" => Point::TwoPriorities,
+            "kk:t424-rewrite-owise-beside-another-priority" => Point::OwiseRule,
+            "kk:t425-eq-owise-beside-another-priority" => Point::OwiseEq,
             _ => return None,
         })
     }
@@ -105,13 +129,25 @@ impl Point {
             Point::Finite => "t710",
             Point::Token => "t440",
             Point::DvOutside => "t815",
+            Point::Blocks => "t03",
+            Point::Total => "t464",
+            Point::InjectiveFunction => "t801",
+            Point::PriorityForm => "t409",
+            Point::TwoPriorities => "t410",
+            Point::OwiseRule => "t424",
+            Point::OwiseEq => "t425",
         }
     }
 
-    /// The entry's readings the engine encodes (t407's distinct and as-written are not).
+    /// The entry's readings the engine encodes (t407's distinct and as-written are not, nor t801's
+    /// rest), and a decided policy's own name where the engine computes the policy.
     fn names(self) -> &'static [&'static str] {
         match self {
-            Point::Overload => &["overload-equal", "overload-equal-covered-only"],
+            Point::Overload => &[
+                "meet-closed-family",
+                "overload-equal",
+                "overload-equal-covered-only",
+            ],
             Point::Ctor => &[
                 "stated-laws-only",
                 "no-confusion",
@@ -134,16 +170,33 @@ impl Point {
                 "unconstrained",
             ],
             Point::DvOutside => &["no-sentence", "not-valid"],
+            Point::Blocks => &["applied-blocks", "undefined-rhs-does-not-block"],
+            Point::Total => &["at-least-one", "states-nothing"],
+            Point::InjectiveFunction => &[
+                "injectivity-unless-equated",
+                "injective-word",
+                "injective-gloss",
+                "unique-output",
+            ],
+            Point::PriorityForm => &[
+                "nonnegative-numeral-else-unstated",
+                "as-integer",
+                "unread-is-50",
+                "unstated",
+            ],
+            Point::TwoPriorities => &["priority-smaller", "priority-larger"],
+            Point::OwiseRule | Point::OwiseEq => {
+                &["least-candidate", "priority-attribute", "priority-owise"]
+            }
         }
     }
 
-    /// Sets the field to the named reading; false where the engine has no value for it. At
-    /// t407 the policy's own name (meet-closed-family) is the engine's decided value.
+    /// Sets the field to the named reading; false where the engine has no value for it. A
+    /// decided policy's own name sets the field the engine computes the policy at.
     fn apply(self, r: &mut Reading, name: &str) -> bool {
         match (self, name) {
-            (Point::Overload, "overload-equal" | "meet-closed-family") => {
-                r.overload = OverloadPick::OverloadEqual
-            }
+            (Point::Overload, "meet-closed-family") => r.overload = OverloadPick::MeetClosedFamily,
+            (Point::Overload, "overload-equal") => r.overload = OverloadPick::OverloadEqual,
             (Point::Overload, "overload-equal-covered-only") => {
                 r.overload = OverloadPick::CoveredOnly
             }
@@ -179,6 +232,47 @@ impl Point {
             (Point::Token, "unconstrained") => r.token = HooklessToken::Unconstrained,
             (Point::DvOutside, "no-sentence") => r.dv_outside = DvOutside::NoSentence,
             (Point::DvOutside, "not-valid") => r.dv_outside = DvOutside::NotValid,
+            (Point::Blocks, "applied-blocks") => r.blocks = RuleBlocks::AppliedBlocks,
+            (Point::Blocks, "undefined-rhs-does-not-block") => {
+                r.blocks = RuleBlocks::UndefinedRhsDoesNotBlock
+            }
+            (Point::Total, "at-least-one") => r.total = TotalMeaning::AtLeastOne,
+            (Point::Total, "states-nothing") => r.total = TotalMeaning::StatesNothing,
+            (Point::InjectiveFunction, "injectivity-unless-equated") => {
+                r.injective_function = InjectiveFunction::InjectivityUnlessEquated
+            }
+            (Point::InjectiveFunction, "injective-word") => {
+                r.injective_function = InjectiveFunction::InjectiveWord
+            }
+            (Point::InjectiveFunction, "injective-gloss") => {
+                r.injective_function = InjectiveFunction::InjectiveGloss
+            }
+            (Point::InjectiveFunction, "unique-output") => {
+                r.injective_function = InjectiveFunction::UniqueOutput
+            }
+            (Point::PriorityForm, "nonnegative-numeral-else-unstated") => {
+                r.priority_form = PriorityForm::Policy
+            }
+            (Point::PriorityForm, "as-integer") => r.priority_form = PriorityForm::AsInteger,
+            (Point::PriorityForm, "unread-is-50") => r.priority_form = PriorityForm::UnreadIs50,
+            (Point::PriorityForm, "unstated") => r.priority_form = PriorityForm::Unstated,
+            (Point::TwoPriorities, "priority-smaller") => {
+                r.two_priorities = TwoPriorities::Smaller
+            }
+            (Point::TwoPriorities, "priority-larger") => r.two_priorities = TwoPriorities::Larger,
+            (Point::OwiseRule | Point::OwiseEq, n) => {
+                let v = match n {
+                    "least-candidate" => OwiseBeside::Least,
+                    "priority-attribute" => OwiseBeside::Attribute,
+                    "priority-owise" => OwiseBeside::Owise,
+                    _ => return false,
+                };
+                if self == Point::OwiseRule {
+                    r.owise_rule = v
+                } else {
+                    r.owise_eq = v
+                }
+            }
             _ => return false,
         }
         true
@@ -199,7 +293,9 @@ impl Point {
 
 /// KCore's registry: row name to (entry, decided default or policy name).
 struct Registry {
-    rows: BTreeMap<String, (String, Option<String>)>,
+    /// Row name to (entry, decided default or policy, the decided values: the default, or the
+    /// policy's name and its picks).
+    rows: BTreeMap<String, (String, Option<String>, Vec<String>)>,
     /// Entry (with `/point` where the row has one) to the decided default.
     defaults: BTreeMap<String, String>,
 }
@@ -227,7 +323,11 @@ impl Registry {
             if let Some(d) = &default {
                 defaults.insert(key, d.clone());
             }
-            rows.insert(s("name").expect("name"), (entry, default));
+            let mut decided_values: Vec<String> = default.iter().cloned().collect();
+            if decided {
+                decided_values.extend(p.get("picks").map(strings).unwrap_or_default());
+            }
+            rows.insert(s("name").expect("name"), (entry, default, decided_values));
         }
         Registry { rows, defaults }
     }
@@ -302,7 +402,7 @@ fn assignment(
         let point = registry
             .rows
             .get(name)
-            .and_then(|(entry, _)| Point::of_entry(entry));
+            .and_then(|(entry, _, _)| Point::of_entry(entry));
         match point {
             Some(p) if p.apply(&mut r, value) => {
                 fixed.insert(p);
@@ -317,7 +417,22 @@ fn assignment(
                     unmapped,
                 );
             }
-            None => unmapped.push(format!("{name}={value}")),
+            // A row the engine has no field for: its decided value is the engine's fixed
+            // treatment; another value is a reading the engine does not encode.
+            None if registry
+                .rows
+                .get(name)
+                .is_some_and(|(_, _, decided)| decided.iter().any(|d| d == value)) =>
+            {
+                unmapped.push(format!("{name}={value}"))
+            }
+            None => {
+                return (
+                    Err(format!("unmapped-reading: {name} = {value}")),
+                    fixed,
+                    unmapped,
+                );
+            }
         }
     }
     for id in readings {
@@ -333,7 +448,7 @@ fn assignment(
                 unmapped.push(id.clone())
             }
             None => {
-                return (Err(format!("reading not encoded: {id}")), fixed, unmapped);
+                return (Err(format!("unmapped-reading: {id}")), fixed, unmapped);
             }
         }
     }
@@ -495,7 +610,7 @@ fn check(
         Err(e) => {
             let finals_form = matches!(answer, Answer::Finals(f) if !f.is_empty())
                 && Theory::new(text, reading, BOUND, &[start]).is_ok();
-            let why = if finals_form {
+            let why = if finals_form && !e.contains("NOT CHECKABLE") {
                 format!("finals-form: {e}")
             } else {
                 e
@@ -508,7 +623,11 @@ fn check(
         Err(e) => {
             return (
                 "NOT CHECKABLE",
-                format!("finals-form: {e}"),
+                if e.contains("NOT CHECKABLE") {
+                    e
+                } else {
+                    format!("finals-form: {e}")
+                },
                 None,
                 t0.elapsed().as_millis(),
                 0,
@@ -536,7 +655,17 @@ fn check(
 
 /// The NOT CHECKABLE reason category of an engine or load message.
 fn category(msg: &str) -> String {
-    let c = if msg.starts_with("finals-form") {
+    let c = if msg.contains("rewrite-form") {
+        "rewrite-form"
+    } else if msg.contains("t409:") {
+        "t409 open number"
+    } else if msg.contains("t03 undefined-rhs") {
+        "t03 App' open"
+    } else if msg.contains("t12:") {
+        "t12 sibling sorts"
+    } else if msg.starts_with("unmapped-reading") {
+        "unmapped-reading"
+    } else if msg.starts_with("finals-form") {
         "finals-form"
     } else if msg.starts_with("parse") {
         "parse error"
@@ -703,6 +832,9 @@ fn run_task(dir: &str, phase: u8, registry: &Registry) -> TaskResult {
                 .filter(|(_, q)| *q == Some(p))
                 .map(|(id, _)| id)
                 .collect();
+            if open.is_empty() && !loaded.text.bears(p.tag()) {
+                continue;
+            }
             let (role, point) = if let Some(id) = open.first() {
                 ("open", (*id).clone())
             } else if d.fixed.contains(&p) {
@@ -714,25 +846,6 @@ fn run_task(dir: &str, phase: u8, registry: &Registry) -> TaskResult {
                 let r = check(&loaded.text, &loaded.start, &answer, v);
                 push(role, point.clone(), Some(v), r);
             }
-        }
-        for (point, v) in [
-            (
-                "t100/t406",
-                Reading {
-                    attribute_laws: false,
-                    ..base
-                },
-            ),
-            (
-                "t401/t399",
-                Reading {
-                    injection_conventions: false,
-                    ..base
-                },
-            ),
-        ] {
-            let r = check(&loaded.text, &loaded.start, &answer, v);
-            push("switch", point.into(), Some(v), r);
         }
     }
     out.ms = t0.elapsed().as_millis();
@@ -1017,7 +1130,7 @@ fn summary(
     let mut groups: BTreeMap<(&str, String), Vec<&Row>> = BTreeMap::new();
     for r in rows
         .iter()
-        .filter(|r| r.verdict == "FALSIFIED" && matches!(r.role, "base" | "must-hold" | "switch"))
+        .filter(|r| r.verdict == "FALSIFIED" && matches!(r.role, "base" | "must-hold"))
     {
         groups
             .entry((r.role, r.assignment.clone()))
@@ -1025,7 +1138,7 @@ fn summary(
             .push(r);
     }
     p(format!(
-        "FALSIFIED on decided/default ends (base, must-hold; switch apart), by assignment; models of all in {}:",
+        "FALSIFIED on decided/default ends (base, must-hold), by assignment; models of all in {}:",
         models_path.display()
     ));
     for ((role, assignment), rs) in &groups {
@@ -1049,9 +1162,22 @@ fn summary(
             }
         }
     }
-    // Open evidence.
+    // Open evidence, of controls whose base no row falsifies (a falsified base makes every
+    // variation's verdict about another end than the recorded one).
+    let base_falsified: BTreeSet<&str> = rows
+        .iter()
+        .filter(|r| r.role == "base" && r.verdict == "FALSIFIED")
+        .map(|r| r.control.as_str())
+        .collect();
+    p(format!(
+        "open evidence leaves out {} controls whose base is FALSIFIED",
+        base_falsified.len()
+    ));
     let mut open: BTreeMap<(String, String, String), Vec<&Row>> = BTreeMap::new();
-    for r in rows.iter().filter(|r| r.role == "open") {
+    for r in rows
+        .iter()
+        .filter(|r| r.role == "open" && !base_falsified.contains(r.control.as_str()))
+    {
         open.entry((r.control.clone(), r.end.clone(), r.point.clone()))
             .or_default()
             .push(r);
@@ -1075,7 +1201,10 @@ fn summary(
             .or_default()
             .push(control.clone());
     }
-    for r in results.iter().filter(|r| r.phase == 1) {
+    for r in results
+        .iter()
+        .filter(|r| r.phase == 1 && !base_falsified.contains(r.dir.as_str()))
+    {
         for (id, why) in &r.open_notes {
             let why: &str = match why.as_str() {
                 "unmapped" => "unmapped",
