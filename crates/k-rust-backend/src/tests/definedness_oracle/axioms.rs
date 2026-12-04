@@ -136,6 +136,10 @@ pub(super) struct AxiomTally {
     pub(super) generalizations: usize,
     /// Instances over values asked for a token.
     pub(super) valued_instances: usize,
+    /// The readings, as `parameter/reading`, that the default-mode scope of a definition holding
+    /// a map sort of the text's own recorded while the harness judged it ([`check_definition`]);
+    /// empty for every other definition, which is judged in no scope.
+    pub(super) readings: BTreeSet<String>,
     pub(super) failures: Vec<String>,
     /// The index of the equation whose instance showed this one definition to have no model
     /// (`language::equation_index`), when it has one.
@@ -160,6 +164,7 @@ impl AxiomTally {
         self.reordered += other.reordered;
         self.generalizations += other.generalizations;
         self.valued_instances += other.valued_instances;
+        self.readings.extend(other.readings);
         self.failures.extend(other.failures);
     }
 
@@ -1768,7 +1773,23 @@ pub(super) fn check_definition(label: &str, definition: &Definition, rng: &mut R
                 .iter()
                 .map(|equation| equation.valuations.clone())
                 .collect::<Vec<_>>();
+            // At `MvMap`, a map sort of the text's own, K's text does not state the MAP hooks
+            // (kk:t207-hook-result-sort (7)): their values rest on hook-at-declared-sort's
+            // default `hook-carries`, which only a default-mode run takes. Such a definition is
+            // judged in a default-mode scope, whose readings the tally keeps, so that its
+            // instances are decided as a default run decides them and the reading they rest on
+            // is shown; every other definition is judged in no scope, as before.
+            let scope = definition.own_map.then(|| {
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default)
+            });
             let mut tally = check_axioms(label, &loaded, Some(&reordered), &constructed, rng);
+            if let Some(scope) = scope {
+                tally.readings = scope
+                    .readings()
+                    .iter()
+                    .map(|reading| format!("{}/{}", reading.parameter, reading.reading))
+                    .collect();
+            }
             // A definition with a `total` symbol undefined on defined arguments is outside the
             // contract (P2) whether or not the backend's evaluation reaches the violation: the
             // oracle's evaluator judges it, as for the probes, and no claim of the backend

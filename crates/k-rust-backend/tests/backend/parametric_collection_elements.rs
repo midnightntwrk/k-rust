@@ -168,6 +168,63 @@ fn list_hooks_compute_over_a_closed_parametric_element_sort() {
     assert_same_value(&definition, &format!("wordsSize{{}}({list})"), &int(2));
 }
 
+/// The collections here are of the text's own sorts, whose elements are not at `KItem` (kind
+/// `Other`): K's text does not state their hooks, whose values rest on `hook-carries` at
+/// hook-at-declared-sort (kk:t207-hook-result-sort (7)). The tests in this file simplify outside
+/// every reading scope, where there is no strict run, and the point is read as a default-mode
+/// run reads it (a8's ruling (3), 2026-12-04): the value is decided. A default-mode run decides
+/// the same value and records `hook-carries`; a strict run stops at the point.
+#[test]
+fn hooks_over_the_texts_own_collection_sorts_rest_on_hook_carries() {
+    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
+    let definition = definition();
+    let size = internal_term(&definition, &format!("wordsSize{{}}({})", words(&[A, B])));
+    let two = simplified(&definition, &int(2));
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let value = unstopped::simplify(&definition, &size, SimplificationOptions::default())
+            .expect("a default-mode run decides the size")
+            .term;
+        assert_eq!(value, two);
+        let readings = scope
+            .readings()
+            .iter()
+            .map(|reading| (reading.parameter, reading.reading))
+            .collect::<Vec<_>>();
+        assert!(
+            readings.contains(&("hook-at-declared-sort", "hook-carries")),
+            "{readings:?}"
+        );
+    }
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    let result = unstopped::simplify(&definition, &size, SimplificationOptions::default());
+    assert!(
+        result
+            .as_ref()
+            .map_or(true, |simplification| simplification.term != two),
+        "{result:?}"
+    );
+    assert_eq!(
+        scope.opened(),
+        Some(OpenPoint::HOOK_AT_DECLARED_SORT.into())
+    );
+    drop(scope);
+    // The contrast, which differs in the sort's kind: `LIST.make` into the library's List sort
+    // (elements at `KItem`), where the hook is stated, is decided by a strict run, which stops
+    // nowhere.
+    let make = internal_term(&definition, &format!("makeList{{}}({}, {A})", int(1)));
+    let one_item = simplified(
+        &definition,
+        &format!("listItem{{}}(inj{{SortMInt{{Sort64{{}}}}, SortKItem{{}}}}({A}))"),
+    );
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    let made = unstopped::simplify(&definition, &make, SimplificationOptions::default())
+        .expect("a strict run decides LIST.make at the library's List sort")
+        .term;
+    assert_eq!(made, one_item);
+    assert_eq!(scope.opened(), None);
+}
+
 /// The set hooks build a set over `MInt{64}` from a list and decide membership in it; a repeated
 /// element is held once.
 #[test]
