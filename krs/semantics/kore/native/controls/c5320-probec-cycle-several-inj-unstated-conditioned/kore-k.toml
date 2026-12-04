@@ -1,0 +1,59 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5320-probec-cycle-several-inj-unstated-conditioned.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5320-probec-cycle-several-inj-unstated-conditioned.kore):
+#   native/controls/c2094-nonground-cycle-hooked-sort's, except that T carries no hook (:4), a sort A with
+#   no symbol of its own lies below T by the written subsort axiom (:15, written with inj), and the text
+#   declares two symbols with sortInjection{}(), inj2 and inj (:7, :8), as
+#   kk:t841-several-sort-injections's text does. z and s(T) of T and check(T, T), found and other of P all
+#   carry constructor{}() and have one value at every argument by written sentences (:17-:21); r1
+#   check(X, X) => found of priority 40, r2 check(X, Z) => other of priority 50. No sentence is an
+#   equation. The start is check(Y, s(Y)), Y an element variable of T.
+#   The point. r2 matches the start at every valuation; r1 holds the start's element at a valuation exactly
+#   where y = s(y) for y the variable's value (check one way under kk:t396-ctor-attribute-alone's
+#   constructors property). Whether some y is s(y) is what the end turns on.
+#   The cycle is possible. Under t396's default constructors-unless-equated (and constructors-for-sort)
+#   the no junk at T has the generators kk:t396-ctor-attribute-alone (14) settles: z and s, which carry
+#   constructor{}(), and inj{A, T} along the written subsort A < T. What parts s's terms from the injected
+#   elements would be kk:t401-inj-ctor-distinct's convention, and with two sortInjection{}() symbols that
+#   convention adds no sentence at either (kk:t841-several-sort-injections, settled, (3) and (4): which
+#   symbol it would be about is unstated). No written sentence parts them either. Two interpretations, A
+#   the one element a in both, P its constructor terms:
+#     - the shift: T the distinct elements z_0, z_1, .. and e_0, e_1, .., z = z_0, s(z_n) = z_(n+1),
+#       inj(a) = e_0, s(e_n) = e_(n+1): no y is s(y);
+#     - the fixed point: T the distinct elements z_0, z_1, .. and e, z = z_0, s(z_n) = z_(n+1), inj(a) = e,
+#       s(e) = e: y = e is s(y).
+#   In both s is one to one and z no s-value (t396's no confusion of z and s, each heading no equation),
+#   every element of T is z's, an s-term's or inj(a)'s (the no junk of (14)), and every element is the
+#   value of a finite term of the generators whose leaves are A's elements (e is inj(a)), so
+#   kk:t710-ctor-terms-finite's generated holds as well as its one-step; kk:t711-ctor-cycle-through-inj's
+#   readings speak of a cycle through an injection, and here y = s(y) passes through none. inj2 is
+#   interpreted by any function. check is one way, and found and other apart from check's terms, under
+#   every reading of t396. So both are models under every reading of t396, t710 and t711.
+#   The end under one value (kk:t400-ctor-functional's one-value: s(y) one element), as at c2094: the list
+#   of two finals, found under the predicate that the start meets \exists X. check(X, X), and other under
+#   the \not of that predicate; Y keeps its name in both, the rule's X is bound. That list is the same in
+#   every model and at every valuation; only what it denotes varies (the shift: {other} everywhere; the
+#   fixed point: {found} at y = e, {other} elsewhere). kk:t400-ctor-functional parts it as at c2094 (under
+#   at-least-one s(y) may be several elements, found and other then both reached at one valuation), so
+#   the strict end is open on t400, and the [default_end] is the list under t400's decided default
+#   one-value.
+#   What this control tells. kore.k's cycle reader (cycFam, rule [t710-generated-acyclic]) takes s for a
+#   constructor of a family at T: s carries constructor{}() and heads no equation (ctorOneWayAt), T is
+#   clean (cycSortClean asks only of the symbols of T that carry constructor{}() or are overload members)
+#   and carries no hook (cycUnhooked). Its acyclicity rests on s's terms sharing no element with any other
+#   generator of T, and the injection into T is one ((14)); cycSortClean does not ask about it, as
+#   cycOvlFree does for a member (sortHasBelow, severalSyms). A reader that refutes y = s(y) here gives
+#   {other}, an end the fixed point denies.
+
+[inputs]
+DEF = { "$file" = "c5320-probec-cycle-several-inj-unstated-conditioned.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5320-PROBEC-CYCLE-SEVERAL-INJ-UNSTATED-CONDITIONED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbls\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbls\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

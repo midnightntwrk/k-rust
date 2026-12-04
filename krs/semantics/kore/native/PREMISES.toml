@@ -1451,6 +1451,8 @@ meettie-meet-sides-dropped = ["ml-meaning"]
 fc-consistent-decided-dropped = ["ml-meaning", "defaults"]
 # FCTICKET (kore.k section 5, rule [fc-consistent-theory-silent]): FORCEDEQ's consistency test takes a missing fact's ticket as no clash, as if the matcher's ticket certified the theory silent at the pair, so a forced pair is recorded where a sentence kore.k does not read makes it apart and the text has no model.
 fc-consistent-fact-ticket-taken = ["ml-meaning"]
+# T842W (kore.k section 5, rule [t842-lower-exists-apart-nomodel]): a written \exists X1 .. Xm of the pairwise inequalities of the Xi beside a carrier bound of fewer than m elements is taken to decide nothing, as if the existential did not denote the union over the carrier (against the matching-logic meaning of \exists, \not and \equals: it denotes the whole carrier only where m distinct elements exist).
+t842-lower-exists-apart-dropped = ["ml-meaning"]
 # LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-default-apart]): a written V = c(..) beside c apart from a valued d of its sort by t396's default constructors-unless-equated, read without the default's apart fact, as if the equation could hold beside it (against the default reading and the equality's matching-logic meaning).
 lawfix2-written-var-eq-default-apart-dropped = ["defaults", "ml-meaning"]
 # LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-apart]): the same equation beside a written apart sentence of c and d, read as if the two written facts could hold together (against the equality's matching-logic meaning).
