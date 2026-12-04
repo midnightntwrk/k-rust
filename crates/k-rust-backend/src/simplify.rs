@@ -2193,6 +2193,13 @@ impl<'p> Conjunction<'p> {
     /// Conjunct `index`, taken out of the assumptions of its own simplification, and its value
     /// where it is kept without one: `\top` where the known predicates state its subject
     /// defined, itself where it is `settled`'s atom alone beside the known predicates.
+    ///
+    /// A conjunct that is one of the known predicates is `\top` (it takes no slot, and the facts
+    /// hold it syntactically, [`PredicateAssumptions::truth`]), also where it mentions a variable a
+    /// rule's match left open ([`MatchOpenScope`]), as a `requires` conjunct that restates a match
+    /// condition does. That is sound: under the match condition the conjunct is equivalent to
+    /// `\top`, and the binding it would give stays with the match condition, which the re-entry
+    /// (`rewrite::apply::requires`) reads together with the simplified `requires`.
     #[inline(never)]
     fn kept(
         &mut self,

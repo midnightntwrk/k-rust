@@ -2598,6 +2598,69 @@ fn linear_constraint(
     Some((form, relation, shows))
 }
 
+/// The one value of an element variable of `open` that `conjunct`, an equality between integer
+/// terms, admits, and that variable: `conjunct` compares `left` and `right` with relation `=`
+/// ([`integer_comparison`]), and `left - right` is the linear form `c · X + k` ([`linear`])
+/// with `X` the variable of `open`, `c` either `1` or `-1`, and no other atom, so `X = -c · k`.
+///
+/// The equivalence of `conjunct` and `X = -c · k` rests on the integer hooks alone
+/// (kk:t405-hook-attribute (A), the value K's text states for each hooked operation, and (D), Int
+/// the integers): `+Int`, `-Int` and `*Int` by a literal are total and exact on the unbounded
+/// integers, so the form
+/// denotes `left - right` wherever its atoms are defined, and its one atom `X`, an element
+/// variable, denotes exactly one integer in every valuation. `left` and `right` are then one
+/// integer each, so the ML `\equals` of them, and an `Int` comparison required true or false or
+/// the `\not` of one (two-valued on single integers), hold exactly where they are equal, which is
+/// `c · X + k = 0`,
+/// whose one solution for `c = ±1` is `-c · k`. Nothing is read beyond those hooks, so the value
+/// is the unique model value and records no reading.
+///
+/// `None` otherwise, leaving `conjunct` as it is: a relation other than `=`; an atom other than
+/// `X` that mentions a variable of `open` (a second open variable, or `X` under an operation the
+/// form does not read, which is not linear in it); a coefficient other than `±1` (dividing by it
+/// would need its divisibility as a side condition); a variable of a sort whose domain is not
+/// the integers; an atom mentioned whose coefficients cancel (`X -Int X`), where the form no
+/// longer states the definedness of what it mentions; and any atom besides `X`, whose value
+/// would be a term over that atom, built with a symbol of the definition this function does not
+/// choose.
+pub(crate) fn solved_unit_linear_equality(
+    definition: &BackendDefinition,
+    conjunct: &Predicate,
+    open: &BTreeSet<crate::term::Variable>,
+) -> Option<(crate::term::Variable, Term)> {
+    let (left, right, relation, _) = integer_comparison(definition, conjunct)?;
+    if !matches!(relation, Relation::Equal) {
+        return None;
+    }
+    let form = linear(definition, &left).add(linear(definition, &right), -1);
+    let [(atom, coefficient)] = form.atoms.iter().collect::<Vec<_>>()[..] else {
+        return None;
+    };
+    if form.mentioned.len() != 1 {
+        return None;
+    }
+    let TermKind::Variable(variable) = atom.kind() else {
+        return None;
+    };
+    if variable.kind != crate::term::VariableKind::Element
+        || !open.contains(variable)
+        || definition.domain_kind(&variable.sort) != Some(DomainKind::Int)
+    {
+        return None;
+    }
+    let value = if *coefficient == BigInt::from(1) {
+        -form.constant
+    } else if *coefficient == BigInt::from(-1) {
+        form.constant
+    } else {
+        return None;
+    };
+    let value = definition
+        .domain_value(variable.sort.clone(), value.to_string())
+        .ok()?;
+    Some((variable.clone(), value))
+}
+
 /// The two integer terms `left` and `right` a conjunct compares, as [`linear_constraint`] reads
 /// it, with the relation `left - right <relation> 0` it states and whether the conjunct holding
 /// shows their atoms defined.

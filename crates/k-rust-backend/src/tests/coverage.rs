@@ -57,7 +57,7 @@ fn rule(label: &str, lhs: &str, rhs: &str, requires: &str, ensures: &str, attrs:
     let condition = |condition: &str| {
         if condition.is_empty() {
             r"\top{SortS{}}()".to_owned()
-        } else if condition.starts_with(r"\equals") {
+        } else if condition.starts_with(r"\equals") || condition.starts_with(r"\and") {
             condition.to_owned()
         } else {
             format!(r"\equals{{SortBool{{}}, SortS{{}}}}({condition}, {TRUE})")
@@ -1769,6 +1769,16 @@ fn an_entry_completed_by_its_condition_is_marked_reentered() {
 /// rule's conditions: the match leaves `A` to the condition under the match condition
 /// `plus(A, 1) = 3`.
 fn run_completed_by_condition(requires: &str) -> (BackendDefinition, ExecutionResult) {
+    run_completed_by_condition_from(&format!("plus{{}}({A}, {})", int(1)), requires)
+}
+
+/// The run of `re(<argument>) => done(A) requires <requires>` from `re(3)`, recording the rule's
+/// conditions: the match leaves the variables of `argument` to the condition under the match
+/// condition `<argument> = 3`.
+fn run_completed_by_condition_from(
+    argument: &str,
+    requires: &str,
+) -> (BackendDefinition, ExecutionResult) {
     let source = format!(
         r#"[]
         module MAIN
@@ -1776,6 +1786,8 @@ fn run_completed_by_condition(requires: &str) -> (BackendDefinition, ExecutionRe
             hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
             hooked-symbol plus{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}}
                 [function{{}}(), total{{}}(), hook{{}}("INT.add"), smt-hook{{}}("+")]
+            hooked-symbol minus{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}}
+                [function{{}}(), total{{}}(), hook{{}}("INT.sub"), smt-hook{{}}("-")]
             hooked-symbol eqInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
                 [function{{}}(), total{{}}(), hook{{}}("INT.eq"), smt-hook{{}}("=")]
             sort SortS{{}} []
@@ -1785,7 +1797,7 @@ fn run_completed_by_condition(requires: &str) -> (BackendDefinition, ExecutionRe
         endmodule []"#,
         rule = rule(
             "reent",
-            &format!("re{{}}(plus{{}}({A}, {}))", int(1)),
+            &format!("re{{}}({argument})"),
             &format!("done{{}}({A})"),
             requires,
             "",
@@ -1813,7 +1825,7 @@ fn run_completed_by_condition(requires: &str) -> (BackendDefinition, ExecutionRe
 /// be applied though it applies. Contrasts:
 /// `an_entry_completed_by_its_condition_is_marked_reentered` (`plus(A, B)`, where the condition is
 /// not implied and the attempt re-enters the same way), and
-/// `a_kept_condition_that_binds_no_variable_leaves_the_step_undecided`.
+/// `a_linear_condition_with_the_open_variable_at_unit_coefficient_completes_the_match`.
 #[test]
 fn an_implied_condition_over_a_variable_the_match_left_open_completes_the_match() {
     let requires_forms = [
@@ -1856,46 +1868,142 @@ fn an_implied_condition_over_a_variable_the_match_left_open_completes_the_match(
     }
 }
 
-/// `\equals(A +Int 0, 2)`, implied by the match condition `plus(A, 1) = 3`, is kept as well
-/// (`simplify::MatchOpenScope`), but it simplifies to no binding of `A`: the attempt cannot
-/// complete the match, and the step is left undecided at that condition, naming it. The term
-/// is not reported as a final state (`Stuck`), and no successor is claimed: whether the rule
-/// applies is what is undecided. Contrast
-/// `an_implied_condition_over_a_variable_the_match_left_open_completes_the_match`, where the kept
-/// condition binds `A`.
-#[test]
-fn a_kept_condition_that_binds_no_variable_leaves_the_step_undecided() {
-    let (definition, result) = run_completed_by_condition(&format!(
-        r"\equals{{SortInt{{}}, SortS{{}}}}(plus{{}}({A}, {}), {})",
-        int(0),
-        int(2)
-    ));
+/// The leaf `done(2)`, without constraints, and the rule's condition records of a run that
+/// completes the match from its condition.
+fn assert_completed_at_two(
+    label: &str,
+    definition: &BackendDefinition,
+    result: &ExecutionResult,
+) -> Vec<(usize, Option<Verdict>)> {
     let [leaf] = result.leaves.as_slice() else {
-        panic!("{:?}", result.leaves)
+        panic!("{label}: {:?}", result.leaves)
     };
     assert_eq!(
         leaf.pattern.term,
-        term(&definition, &format!("re{{}}({})", int(3)))
+        term(definition, &format!("done{{}}({})", int(2))),
+        "{label}: {:?}",
+        leaf.halt_reason
+    );
+    assert_eq!(
+        leaf.pattern.constraints,
+        Vec::new(),
+        "{label}: {:?}",
+        leaf.pattern
+    );
+    let [rule] = conditions(result) else {
+        panic!("{label}: {:?}", conditions(result))
+    };
+    rule.records
+        .iter()
+        .map(|record| (record.bindings.len(), record.verdict))
+        .collect()
+}
+
+/// The step from `re(3)` is left undecided at the rule's condition, naming it, which mentions
+/// `A`: the term is not reported as a final state (`Stuck`), and no successor is claimed.
+fn assert_undecided_at_condition(
+    label: &str,
+    definition: &BackendDefinition,
+    result: &ExecutionResult,
+) {
+    let [leaf] = result.leaves.as_slice() else {
+        panic!("{label}: {:?}", result.leaves)
+    };
+    assert_eq!(
+        leaf.pattern.term,
+        term(definition, &format!("re{{}}({})", int(3))),
+        "{label}"
     );
     let HaltReason::Indeterminate(IndeterminateReason::Requires {
         rule_id,
         predicates,
     }) = &leaf.halt_reason
     else {
-        panic!("{:?}", leaf.halt_reason)
+        panic!("{label}: {:?}", leaf.halt_reason)
     };
-    assert_eq!(rule_id, "reent");
-    let [Predicate::Equals(left, right)] = predicates.as_slice() else {
-        panic!("{predicates:?}")
+    assert_eq!(rule_id, "reent", "{label}");
+    let [Predicate::Equals(left, _)] = predicates.as_slice() else {
+        panic!("{label}: {predicates:?}")
     };
     assert!(
         left.attributes()
             .variables
             .iter()
             .any(|variable| variable.name.ends_with('A')),
-        "{predicates:?}"
+        "{label}: {predicates:?}"
     );
-    assert_eq!(*right, term(&definition, &int(2)), "{predicates:?}");
+}
+
+/// `\equals(A +Int 0, 2)` and `\equals(5 -Int A, 3)`, implied by the match condition
+/// `plus(A, 1) = 3`, are kept (`simplify::MatchOpenScope`), and each is a linear integer equality
+/// whose one atom is `A`, the variable the match left open, at coefficient `1` and `-1`: by the
+/// integer hooks alone it holds exactly where `A` is `2`
+/// (`confluence::conditions::solved_unit_linear_equality`). The attempt re-enters with `A = 2`,
+/// as it does for `\equals(A, 2)`, and the step ends at `done(2)`. Contrast
+/// `a_condition_that_fixes_no_unit_value_of_the_open_variable_leaves_the_step_undecided`.
+#[test]
+fn a_linear_condition_with_the_open_variable_at_unit_coefficient_completes_the_match() {
+    let requires_forms = [
+        format!(
+            r"\equals{{SortInt{{}}, SortS{{}}}}(plus{{}}({A}, {}), {})",
+            int(0),
+            int(2)
+        ),
+        format!(
+            r"\equals{{SortInt{{}}, SortS{{}}}}(minus{{}}({}, {A}), {})",
+            int(5),
+            int(3)
+        ),
+    ];
+    for requires in requires_forms {
+        let (definition, result) = run_completed_by_condition(&requires);
+        let verdicts = assert_completed_at_two(&requires, &definition, &result);
+        assert_eq!(
+            verdicts,
+            [(0, Some(Verdict::Reentered)), (1, Some(Verdict::Held))],
+            "{requires}"
+        );
+    }
+}
+
+/// A linear condition that does not fix the open variable at a unit coefficient binds nothing,
+/// and the step is left undecided at it: `\equals(A +Int A, 4)` has `A` at coefficient `2`
+/// (solving it would divide, which needs a divisibility condition), and
+/// `\equals(A +Int B, 2)` beside the match condition `plus(plus(A, B), 1) = 3` has two variables
+/// the match left open. The causes are the coefficient and the second open variable: the contrast
+/// `\equals(A +Int 0, 2)` (coefficient `1`,
+/// `a_linear_condition_with_the_open_variable_at_unit_coefficient_completes_the_match`) completes
+/// the match, and so does `\equals(A +Int B, 2)` beside `\equals(B, 0)`: the sum is simplified
+/// under the sibling's equality to `A +Int 0 = 2`, where `A` is alone open, and the attempt
+/// re-enters once with both `B = 0` and `A = 2`.
+#[test]
+fn a_condition_that_fixes_no_unit_value_of_the_open_variable_leaves_the_step_undecided() {
+    let doubled = format!(
+        r"\equals{{SortInt{{}}, SortS{{}}}}(plus{{}}({A}, {A}), {})",
+        int(4)
+    );
+    let (definition, result) = run_completed_by_condition(&doubled);
+    assert_undecided_at_condition(&doubled, &definition, &result);
+
+    let two_open = format!("plus{{}}(plus{{}}({A}, B:SortInt{{}}), {})", int(1));
+    let summed = format!(
+        r"\equals{{SortInt{{}}, SortS{{}}}}(plus{{}}({A}, B:SortInt{{}}), {})",
+        int(2)
+    );
+    let (definition, result) = run_completed_by_condition_from(&two_open, &summed);
+    assert_undecided_at_condition(&summed, &definition, &result);
+
+    let with_b = format!(
+        r"\and{{SortS{{}}}}({summed}, \equals{{SortInt{{}}, SortS{{}}}}(B:SortInt{{}}, {}))",
+        int(0)
+    );
+    let (definition, result) = run_completed_by_condition_from(&two_open, &with_b);
+    let verdicts = assert_completed_at_two(&with_b, &definition, &result);
+    assert_eq!(
+        verdicts,
+        [(0, Some(Verdict::Reentered)), (2, Some(Verdict::Held))],
+        "{with_b}"
+    );
 }
 
 /// FZ-G7 review S2 (the reviewer's probe): with a step timeout 1.6 times the unrecorded step's

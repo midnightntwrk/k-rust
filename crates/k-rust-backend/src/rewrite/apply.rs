@@ -2505,7 +2505,9 @@ fn condition_verdict(guard: Option<GuardHandle>, decided: Decided) {
 /// P11: `requires` under the substitution, simplified under the path plus the match
 /// conditions (the `match_knowledge` returned with it); `False` ends the attempt; for a
 /// one-state subject ([`RuleContext::one_state`]), bindings of still-unbound `lhs` variables
-/// found in the conditions re-enter the attempt once with them composed in.
+/// found in the conditions (an `\equals(X, v)` atom, or a `requires` conjunct linear in one of
+/// them at coefficient `±1`, [`solve_open_linear_equalities`]) re-enter the attempt once with
+/// them composed in.
 fn requires(
     context: RuleContext<'_>,
     fresh_counter: &mut FreshCounter,
@@ -2544,7 +2546,7 @@ fn requires(
         .cloned()
         .collect::<BTreeSet<_>>();
     let simplified = {
-        let _open = crate::simplify::MatchOpenScope::enter(open);
+        let _open = crate::simplify::MatchOpenScope::enter(open.clone());
         simplify_rule_condition(
             context.definition,
             rule.requires.instantiate(substitution),
@@ -2584,13 +2586,14 @@ fn requires(
         let mut conditions = match_conditions.to_vec();
         extend_unique(&mut conditions, requires.iter().cloned());
         let (bindings, _) = extract_substitution(&conditions, context.definition.sort_graph());
-        let bindings = bindings
+        let mut bindings = bindings
             .into_iter()
             .filter(|(variable, _)| {
                 rule.lhs.attributes().variables.contains(variable)
                     && !substitution.contains_key(variable)
             })
             .collect::<Substitution>();
+        solve_open_linear_equalities(context.definition, &requires, &open, &mut bindings);
         if !bindings.is_empty() {
             condition_verdict(guard, Decided::Reentered);
             #[expect(
@@ -2609,6 +2612,45 @@ fn requires(
         }
     }
     Ok((requires, match_knowledge, guard))
+}
+
+/// Add to `bindings` the value of each variable of `open` (those the match left unbound) still
+/// without one that a conjunct of the simplified `requires` determines as a linear integer
+/// equality with that variable at coefficient `±1` and nothing else open or symbolic in it
+/// (`confluence::conditions::solved_unit_linear_equality`): `A +Int 0 = 2` and `5 -Int A = 3`
+/// each bind `A` to `2`. The conjunct is equivalent to the binding by the integer hooks alone,
+/// so the binding is the unique value of the variable where the `requires` holds, and the
+/// re-entry under it keeps every model of the step. It is a binding as an `\equals(X, v)` atom is:
+/// the conjunct stays among the re-entered conditions, the binding substituted into it, so the
+/// re-entered attempt still decides it. The first conjunct to determine a variable binds it;
+/// another that disagrees is refuted under that binding when the attempt re-enters.
+///
+/// Only the `requires` is read, not the match conditions, though a match condition such as
+/// `A +Int 1 = 3` is of the same shape: the bindings a `requires` gives the match are what this
+/// completes, and a match condition's own value is left to the match.
+fn solve_open_linear_equalities(
+    definition: &BackendDefinition,
+    requires: &[Predicate],
+    open: &BTreeSet<Variable>,
+    bindings: &mut Substitution,
+) {
+    fn conjuncts<'p>(predicate: &'p Predicate, into: &mut Vec<&'p Predicate>) {
+        match predicate {
+            Predicate::And(inner) => inner.iter().for_each(|inner| conjuncts(inner, into)),
+            predicate => into.push(predicate),
+        }
+    }
+    let mut flat = Vec::new();
+    requires
+        .iter()
+        .for_each(|predicate| conjuncts(predicate, &mut flat));
+    for conjunct in flat {
+        if let Some((variable, value)) =
+            crate::confluence::conditions::solved_unit_linear_equality(definition, conjunct, open)
+        {
+            bindings.entry(variable).or_insert(value);
+        }
+    }
 }
 
 /// Whether the rule's `requires`, instantiated by `substitution`, whose simplification under
