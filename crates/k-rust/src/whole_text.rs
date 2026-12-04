@@ -6530,7 +6530,8 @@ impl Probe<'_> {
         })?;
         // Each valuation where `value` has a shared value, with that value's parts and each
         // argument's apart value and whether it is under an injection.
-        let mut probed: Vec<(Substitution, Vec<Term>, Vec<Option<(Term, bool)>>)> = Vec::new();
+        type Probed = (Substitution, Vec<Term>, Vec<Option<(Term, bool)>>);
+        let mut probed: Vec<Probed> = Vec::new();
         for index in 0..count {
             let mut rest = index;
             let valuation: Substitution = variables
