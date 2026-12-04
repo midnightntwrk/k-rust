@@ -737,25 +737,31 @@ fn an_equation_indexed_at_a_bare_variable_keeps_no_claim_on_the_heads_its_sort_h
 /// takes `Int` and `Mv` ([`Definition::with_own_map`]): K's text does not state the MAP hooks
 /// there (kk:t207-hook-result-sort (7); kk:t405-hook-attribute [ruling.kore] (2) states them at
 /// the library's sort, element at `KItem, KItem`). Their values rest on hook-at-declared-sort's
-/// default `hook-carries`. A default run should take that reading and record it, and a strict run
-/// should stop there.
+/// default `hook-carries`: a default run takes that reading and records it, and a strict run
+/// stops there ([`OWN_MAP_HOOKS`]).
 ///
-/// Today the backend decides both at `MvMap` with nothing recorded, in both modes: that is
-/// over-claiming, and [`OWN_MAP_HOOKS_TODAY`] states it in one place. The library Map is the
-/// contrast. It is the same terms at the sort where K's text states the hooks, decided with
-/// nothing recorded in both modes, rightly.
+/// The library Map is the contrast. It is the same terms at the sort where K's text states the
+/// hooks, decided with nothing recorded and no stop in both modes.
 #[test]
-fn the_map_hooks_at_a_map_sort_of_the_texts_own_are_decided_unrecorded() {
-    use crate::open_point::{ReadingMode, ReadingScope};
+fn the_map_hooks_at_a_map_sort_of_the_texts_own_rest_on_hook_carries() {
+    use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
     use crate::term::{CollectionSortKind, TermKind};
     use language::{app, cons, int, kitem, map_item, pattern_kore};
-    /// What a run in each mode gives at `MvMap` today: decided, with the readings recorded.
-    /// Rests on kk:t207 (hook-carries); unrecorded today (backend lane OTHERHOOKS). Once the
-    /// hooks ask the point, Default is `(true, &["hook-at-declared-sort/hook-carries"])` and
-    /// Strict `(false, &[])`.
-    const OWN_MAP_HOOKS_TODAY: [(ReadingMode, bool, &[&str]); 2] = [
-        (ReadingMode::Default, true, &[]),
-        (ReadingMode::Strict, true, &[]),
+    /// What a run in each mode gives at `MvMap`: decided, the readings recorded, and the point
+    /// it stopped at. Rests on kk:t207 (hook-carries).
+    const OWN_MAP_HOOKS: [(ReadingMode, bool, &[&str], Option<OpenPoint>); 2] = [
+        (
+            ReadingMode::Default,
+            true,
+            &["hook-at-declared-sort/hook-carries"],
+            None,
+        ),
+        (
+            ReadingMode::Strict,
+            false,
+            &[],
+            Some(OpenPoint::HOOK_AT_DECLARED_SORT),
+        ),
     ];
     on_large_stack(|| {
         let definition = Definition::new(&["A"])
@@ -818,11 +824,11 @@ fn the_map_hooks_at_a_map_sort_of_the_texts_own_are_decided_unrecorded() {
         ];
         for (at_own_sort, pattern, value) in cases {
             let term = term(pattern);
-            for (mode, decided_today, recorded_today) in OWN_MAP_HOOKS_TODAY {
-                let (decided, recorded) = if at_own_sort {
-                    (decided_today, recorded_today.to_vec())
+            for (mode, decided_at_own, recorded_at_own, stopped_at_own) in OWN_MAP_HOOKS {
+                let (decided, recorded, stopped) = if at_own_sort {
+                    (decided_at_own, recorded_at_own.to_vec(), stopped_at_own)
                 } else {
-                    (true, Vec::new())
+                    (true, Vec::new(), None)
                 };
                 let scope = ReadingScope::enter(mode);
                 let result = crate::simplify::simplify(
@@ -838,16 +844,20 @@ fn the_map_hooks_at_a_map_sort_of_the_texts_own_are_decided_unrecorded() {
                     .iter()
                     .map(|reading| format!("{}/{}", reading.parameter, reading.reading))
                     .collect::<Vec<_>>();
+                let opened = scope.opened().and_then(|points| points.single());
                 let shown = axioms::show(&term);
-                let Ok(Ok(result)) = result else {
-                    panic!("{shown} in {mode:?}: the simplification stopped or failed");
-                };
-                let is_value = result.constraints().is_empty()
-                    && result.undefined_term.is_none()
-                    && axioms::show(&result.term) == value;
+                // A stop decides nothing; whether it is one at the point is `opened`.
+                let is_value = matches!(&result, Ok(Ok(result))
+                    if result.constraints().is_empty()
+                        && result.undefined_term.is_none()
+                        && axioms::show(&result.term) == value);
                 assert_eq!(
-                    (is_value, readings),
-                    (decided, recorded.iter().map(|r| (*r).to_owned()).collect()),
+                    (is_value, readings, opened),
+                    (
+                        decided,
+                        recorded.iter().map(|r| (*r).to_owned()).collect(),
+                        stopped
+                    ),
                     "{shown} in {mode:?}"
                 );
             }
