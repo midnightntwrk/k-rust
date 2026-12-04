@@ -64,7 +64,10 @@
 //!   Where equations' argument patterns, or rewrite rules' left sides, cover every generator at
 //!   one argument position, the sentence decides what a symbol at `D` that no evaluation computes
 //!   gives there, which the run, matching as written, does not read: refused
-//!   ([`UndecidedForm::NoJunkCoverage`], lane NJCOV).
+//!   ([`UndecidedForm::NoJunkCoverage`], lane NJCOV). A sentence at a sort declared
+//!   `hasDomainValues{}()` with no sort hook that lists no domain value makes each of the sort's
+//!   domain values a generator's element, which nothing states apart from them: refused
+//!   ([`UndecidedForm::NoJunkDomainValues`], AUDIT396-2).
 //!
 //! Every sentence of the text is judged, and one the checks cannot read is not judged
 //! consistent: so the fourth form, **a ceil axiom no check reads** (k-rust-a8's rulings Q-M6 and
@@ -464,6 +467,16 @@ pub enum UndecidedForm {
     /// registry's `constructors-unless-equated`; a strict run that names no reading of the point
     /// stops open there ([`constructor_open_sentence`]).
     NoJunkUnfree,
+    /// A written no-junk sentence at a sort declared `hasDomainValues{}()` with no sort hook,
+    /// whose generators are applications only, no domain value among them
+    /// ([`no_junk_domain_value_sentences`]; AUDIT396-2, a8's ruling G2 of 2026-12-05). The sort's
+    /// domain values are elements of it (kk:t396-ctor-attribute-alone (14): what each denotes is
+    /// kk:t440-hookless-token-dv's point), so the sentence holds only where each is some listed
+    /// generator's element. Nothing makes a constructor apart from a domain value (t396 (13)), so
+    /// a domain value may be a generator's term, and with a recursive generator the text may have a
+    /// model; neither the model nor its absence is decided. Refused in both modes, never answered
+    /// `nomodel`.
+    NoJunkDomainValues,
     /// An equation (a function's or an `anywhere` one) at a symbol whose existence sentence is
     /// written, `\exists Val. Val = f(V1, .., Vk)`, that may give an application of it no value:
     /// its right side may be undefined, or its `ensures` false, at an instance where it applies
@@ -817,6 +830,7 @@ impl UndecidedForm {
             | Self::EquationArgumentEquated
             | Self::WrittenNoValueResidue
             | Self::WrittenNoValueUnread
+            | Self::NoJunkDomainValues
             | Self::NoJunkCoverage => true,
             // Where t493's unique-output is a generator's only ground, the default has no bound:
             // only a strict run, or one naming unique-output, opens it ([`strict_open_sentence`]).
@@ -885,6 +899,7 @@ impl UndecidedForm {
             | Self::NoJunkInjectionUnlisted
             | Self::NoJunkBound(_)
             | Self::NoJunkUnfree => crate::direct_answer::tickets::NOJUNK_COUNT,
+            Self::NoJunkDomainValues => crate::direct_answer::tickets::NOJUNK_DOMAIN_VALUES,
             // Found only where decided false ([`Self::NoJunkInjectionApart`]): no refusal names
             // it; the ticket of its family is the no-junk count's.
             Self::NoJunkInjectionApart => crate::direct_answer::tickets::NOJUNK_COUNT,
@@ -969,6 +984,7 @@ impl UndecidedForm {
             Self::NoJunkInjectionUnlisted => "nojunk-injection-unlisted",
             Self::NoJunkBound(_) => "nojunk-bound",
             Self::NoJunkUnfree => "nojunk-unfree",
+            Self::NoJunkDomainValues => "nojunk-domain-values",
             Self::ExistenceNoValue => "existence-no-value",
             Self::CeilAxiomRefuted => "ceil-axiom-refuted",
             Self::UnitLaw => "unit-law",
@@ -1402,6 +1418,12 @@ pub fn read_sentences_from(
         no_junk_bound_sentences(&errata_declarations, loaded, &modules, &declarations, start);
     sentences.undecided.extend(bounds);
     sentences.run_met = run_met;
+    // A written no-junk sentence at a hookless sort with domain values (AUDIT396-2, G2): last,
+    // so a text with another refusing sentence names that one as before.
+    sentences.undecided.extend(no_junk_domain_value_sentences(
+        &errata_declarations,
+        &modules,
+    ));
     // The forms found only where decided false, some naming an ingredient's entry.
     sentences
         .decided_false
@@ -4527,6 +4549,85 @@ fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
         }
     }
     (bottom && !heads.is_empty()).then_some((sort, heads))
+}
+
+/// The written no-junk sentences at a sort declared `hasDomainValues{}()` with no sort hook
+/// ([`UndecidedForm::NoJunkDomainValues`]), each found and not decided: axioms of the theory
+/// carrying `constructor{}()`, no erratum's ruling leaving them out, of [`no_junk_heads`]'s form,
+/// whose operands are applications only, so no domain value is listed.
+///
+/// Why it bears on the model. The sort has domain values, each an element of it
+/// (kk:t396-ctor-attribute-alone (14); what each denotes is kk:t440-hookless-token-dv's point),
+/// and the sentence holds only where every element of the sort is a listed generator's
+/// (introduction-to-matching-logic.tex:732-741). No sentence states a constructor apart from a
+/// domain value (t396 (13)), so the domain values may be generators' terms: with a recursive
+/// generator there may be a model, with a lone constant the sort is one element. krust makes
+/// neither count, so the sentence is not decided, and is never answered `nomodel` (k-rust-a8's
+/// ruling G2, AUDIT396-2, 2026-12-05). The same sentence at a sort without `hasDomainValues{}()`
+/// is read as before. A hooked sort's domain values are kk:t405-hook-attribute D's, read
+/// elsewhere.
+fn no_junk_domain_value_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+) -> Vec<UndecidedSentence> {
+    // The sorts declared with domain values and no sort hook.
+    let valued: BTreeSet<&str> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SortDeclaration {
+                hooked,
+                name,
+                attributes,
+                ..
+            } if !*hooked
+                && attribute_string(attributes, "hook").is_none()
+                && has_attribute(attributes, "hasDomainValues") =>
+            {
+                Some(name.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    if valued.is_empty() {
+        return Vec::new();
+    }
+    let mut found = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if !has_attribute(attributes, "constructor")
+                || errata::matching_in(errata_declarations, sentence).is_some()
+            {
+                continue;
+            }
+            let Some((sort @ Sort::Application { name, .. }, _)) = no_junk_heads(pattern) else {
+                continue;
+            };
+            if !valued.contains(name.as_str()) {
+                continue;
+            }
+            found.push(UndecidedSentence {
+                form: UndecidedForm::NoJunkDomainValues,
+                sentence: format!(
+                    "the no-junk axiom {} of the module {}, at the sort {sort} declared \
+                     hasDomainValues{{}}() with no sort hook, which lists no domain value though \
+                     the sort's domain values are its elements and none is stated apart from a \
+                     generator's term",
+                    Printer::compact().print_pattern(pattern),
+                    module.name
+                ),
+            });
+        }
+    }
+    found
 }
 
 /// The no-junk sentences that confine their sort finitely beside a symbol at that sort, or at a

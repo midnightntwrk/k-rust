@@ -307,13 +307,21 @@ pub mod tickets {
     /// pattern, which wins such answers back) is counted apart (k-rust-a8's OVLAP-2 ruling,
     /// 2026-12-04). Proposed spelling, for k-rust-a8.
     pub const EQ_ARG_EQUATED: &str = "KK-KRUST-L3-EQ-ARG-EQUATED";
+    /// The text writes a no-junk sentence at a sort declared `hasDomainValues{}()` with no sort
+    /// hook, listing no domain value (`crate::whole_text`, the `nojunk-domain-values` form): the
+    /// sort's domain values are elements of it, each of which the sentence makes some listed
+    /// generator's, and nothing states a constructor apart from a domain value
+    /// (kk:t396-ctor-attribute-alone (13), (14)). Whether the text has a model krust does not
+    /// decide, so no answer that presumes one, and no `nomodel`, is reported beside it
+    /// (k-rust-a8's ruling G2, AUDIT396-2, 2026-12-05). Proposed spelling, for k-rust-a8.
+    pub const NOJUNK_DOMAIN_VALUES: &str = "KK-KRUST-L3-NOJUNK-DOMAIN-VALUES";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
     /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 30] = [
+    pub const ALL: [&str; 31] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -344,6 +352,7 @@ pub mod tickets {
         FINITE_APART,
         NOJUNK_COVERAGE,
         EQ_ARG_EQUATED,
+        NOJUNK_DOMAIN_VALUES,
     ];
 }
 

@@ -1420,6 +1420,56 @@ endmodule []
     );
 }
 
+/// AUDIT396-2, a8's ruling G2: a written no-junk sentence `\or(a(), \bottom)` at a sort E declared
+/// `hasDomainValues{}()` with no sort hook lists no domain value, though E's domain values are its
+/// elements and none is stated apart from a constructor's term (kk:t396-ctor-attribute-alone (13),
+/// (14)): whether the text has a model is not decided, so every run refuses in both modes, naming
+/// the form's own ticket, and none answers `nomodel`. Contrast: the same text without
+/// `hasDomainValues{}()` answers its final d as before.
+#[test]
+fn a_no_junk_sentence_at_a_hookless_sort_with_domain_values_refuses() {
+    let module = "AUDIT396-TWO-DV";
+    let text = |attributes: &str| {
+        (
+            format!(
+                r#"[]
+module {module}
+  sort SortE{{}} [{attributes}]
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortE{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbld{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{}} \or{{SortE{{}}}} (Lbla{{}}(), \bottom{{SortE{{}}}}()) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lbld{{}}()) []
+endmodule []
+"#
+            ),
+            "Lblgo{}()".to_owned(),
+            module.to_owned(),
+        )
+    };
+    let valued = text("hasDomainValues{}()");
+    refuses_inputs(
+        "hasDomainValues",
+        &valued,
+        UndecidedForm::NoJunkDomainValues,
+        tickets::NOJUNK_DOMAIN_VALUES,
+    );
+    assert!(tickets::ALL.contains(&tickets::NOJUNK_DOMAIN_VALUES));
+    let plain = text("");
+    assert!(
+        !found_forms(&plain).contains(&UndecidedForm::NoJunkDomainValues),
+        "{:?}",
+        found(&plain.0, &plain.2)
+    );
+    match record(&plain, ReadingModeArg::Default).answer {
+        DirectAnswer::Finals(finals) => {
+            assert!(format!("{finals:?}").contains("Lbld"), "{finals:?}");
+        }
+        other => panic!("plain: {other:?}"),
+    }
+}
+
 /// NJONE-3 (3): two generators a and b of D's no-junk sentence forced equal by a written
 /// equality, beside f(a()) = 1 and f(b()) = 2 and the run go => box(f(a())). f at the one element
 /// a() and b() denote is 1 and 2, which the domain tells apart: no model (kk:t836's clause (a), two
