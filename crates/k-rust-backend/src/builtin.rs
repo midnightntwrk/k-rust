@@ -2761,20 +2761,33 @@ fn undescribed_value(hook: &str, _arguments: &[Term]) -> Option<Term> {
     }
 }
 
-/// Whether the operation `hook` names is defined only at arguments that are builtin values at
-/// `position` (from 0), by the operation's own description, whatever sort the symbol carrying
-/// the hook declares there: every argument of an `INT` operation is an integer and every
-/// argument of a `BOOL` operation a Boolean (domains.md), and `KEQUAL.ite`'s condition is a
-/// Boolean. An element no builtin domain holds is then no argument of the operation, which gives
-/// it no value there. Narrower than [`reads_builtin_values`], which defers name-misreads and so
-/// may take in an operand the operation reads as any term: here a hook outside this list is
-/// never said to give no value.
+/// Whether the operation `hook` names, at `arity` arguments, is defined only at arguments that
+/// are builtin values at `position` (from 0), by the operation's own description, whatever sort
+/// the symbol carrying the hook declares there: every argument of an `INT` operation is an
+/// integer and every argument of a `BOOL` operation a Boolean (domains.md), and `KEQUAL.ite`'s
+/// condition is a Boolean. An element no builtin domain holds is then no argument of the
+/// operation, which gives it no value there. Narrower than [`reads_builtin_values`], which defers
+/// name-misreads and so may take in an operand the operation reads as any term: here a hook
+/// outside this list is never said to give no value, nor is a name the dispatch does not
+/// evaluate at `arity` builtin values (an operation it does not know, or knows at another
+/// arity), which has no description at that arity to be silent by.
 #[must_use]
-pub fn defined_only_at_builtin_values(hook: &str, position: usize) -> bool {
-    match HookName::parse(hook).map(HookName::kind) {
-        Some(HookNamespace::Int | HookNamespace::Bool) => true,
-        _ => hook == "KEQUAL.ite" && position == 0,
-    }
+pub fn defined_only_at_builtin_values(hook: &str, arity: usize, position: usize) -> bool {
+    let arguments: Vec<Term> = match HookName::parse(hook).map(HookName::kind) {
+        Some(HookNamespace::Int) => (0..arity).map(|_| Term::int(BigInt::from(1))).collect(),
+        Some(HookNamespace::Bool) => (0..arity).map(|_| Term::bool(true)).collect(),
+        _ if hook == "KEQUAL.ite" && position == 0 && arity == 3 => vec![
+            Term::bool(true),
+            Term::int(BigInt::from(1)),
+            Term::int(BigInt::from(2)),
+        ],
+        _ => return false,
+    };
+    position < arity
+        && matches!(
+            std::panic::catch_unwind(|| evaluate_hook(hook, &arguments)),
+            Ok(Ok(Ok(BuiltinResult::Value(_) | BuiltinResult::Bottom(_))))
+        )
 }
 
 /// Whether `hook` reads its arguments as builtin values, which its evaluator recognises by their

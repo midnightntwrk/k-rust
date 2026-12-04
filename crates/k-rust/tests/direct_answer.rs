@@ -5005,8 +5005,9 @@ endmodule []
 ///
 /// The ends are KCore's (KRS's correction of c623's end.toml, which still states the finals
 /// `c(2)` of the run alone, has not landed): under the default, `nomodel` of
-/// kk:t190-eq-ens-total (the written one-value sentence) and kk:t836-written-facts-no-denotation,
-/// recording `hook-carries`; strict, open on kk:t207-hook-result-sort. Under `rest` a model
+/// kk:t836-written-facts-no-denotation alone (the written one-value sentence; `pick` has no
+/// equation, so kk:t190-eq-ens-total, an equation's ensures-false against `total`, does not
+/// bear), recording `hook-carries`; strict, open on kk:t207-hook-result-sort. Under `rest` a model
 /// exists and the end is `{c(2)}`. When the end.toml correction lands, read these from it as the
 /// c4462 pin does. The contrast declares `pick` with one sort parameter at `(B, X, X) : X`, at
 /// whose every instance both branches are of the result sort: the run ends at `c(2)`.
@@ -5014,10 +5015,7 @@ endmodule []
 fn an_ite_whose_branch_lies_outside_its_result_sort_at_an_instance_answers_no_model() {
     assert_hook_silence_ends(
         "c623-keqite-instance-two-params",
-        &[
-            "kk:t190-eq-ens-total",
-            "kk:t836-written-facts-no-denotation",
-        ],
+        &["kk:t836-written-facts-no-denotation"],
     );
     assert_hook_valued_ends(ITE_AT_ONE_PARAMETER, "M", &[r#"Lblc{}(\dv{SortN{}}("2"))"#]);
 }

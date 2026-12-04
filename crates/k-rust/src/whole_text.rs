@@ -4291,8 +4291,9 @@ pub struct HookSilence {
     pub symbol: String,
     /// Its hook.
     pub hook: String,
-    /// The entries whose statements deny the model: the one-value fact's and
-    /// kk:t836-written-facts-no-denotation's (its clause (c)).
+    /// The entries whose statements each deny the model: kk:t836-written-facts-no-denotation's
+    /// (its clause (c)), and kk:t465-total-with-function's where the one-value fact is
+    /// `function{}()` with `total{}()`.
     pub entries: BTreeSet<&'static str>,
     /// Where the hook's operation gives the symbol no value.
     pub silence: String,
@@ -4337,19 +4338,20 @@ impl fmt::Display for HookSilence {
 /// kk:t454-sort-parametric-hook-signature [ruling.kore] (2)), so it is t207 (7)'s point: under its
 /// other reading, `rest`, the hook states nothing there and the symbol keeps its models. The
 /// one-value fact is the symbol's written one-value sentence covering every instance
-/// (kk:t190-eq-ens-total), or else, at a symbol with no sort parameter, `function{}()` together
-/// with `total{}()` ([`TOTAL_FUNCTION_ENTRY`]); `total{}()` alone or `functional{}()` is not read
-/// (their meanings are kk:t464's and kk:t397's points).
+/// (kk:t836-written-facts-no-denotation alone), or else, at a symbol with no sort parameter and
+/// no `functional{}()`, `function{}()` together with `total{}()` ([`TOTAL_FUNCTION_ENTRY`] and
+/// t836); `total{}()` alone or `functional{}()` with no written sentence is not read (their
+/// meanings are kk:t464's and kk:t397's points).
 #[must_use]
 pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence> {
     let modules = closure(definition, module);
     let errata_declarations = errata::Declarations::indexed(definition);
     let theory = theory_axioms(&errata_declarations, &modules);
     let sorts = WrittenSorts::of(&modules);
-    modules
+    let mut found = modules
         .iter()
         .flat_map(|module| &module.sentences)
-        .find_map(|sentence| {
+        .filter_map(|sentence| {
             let Sentence::SymbolDeclaration {
                 symbol,
                 argument_sorts,
@@ -4361,27 +4363,38 @@ pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence
                 return None;
             };
             let hook = attribute_string(attributes, "hook")?;
-            let (entry, one_value) = one_value_fact(&theory, symbol, attributes)?;
             let silence = argument_outside_domain(hook, argument_sorts, &sorts).or_else(|| {
                 branch_outside_result(hook, symbol, argument_sorts, result_sort, &sorts)
             })?;
+            let (entries, one_value) = one_value_fact(&theory, symbol, attributes)?;
             Some(HookSilence {
                 symbol: symbol.name.clone(),
                 hook: hook.to_owned(),
-                entries: BTreeSet::from([entry, WRITTEN_FACTS_ENTRY]),
+                entries,
                 silence,
                 one_value,
             })
-        })
+        });
+    // Every entry whose statement denies the model at some found symbol names the no model, so
+    // the first symbol's account carries the union of all the found symbols' entries.
+    let mut first = found.next()?;
+    for other in found {
+        first.entries.extend(other.entries);
+    }
+    Some(first)
 }
 
-/// The entry and the fact that give `symbol`, declared with `attributes`, exactly one value at
-/// every argument of every instance ([`hook_silence`]), where one does.
+/// The entries that each, by itself, state the no model beside a silence of `symbol`'s hook, and
+/// the fact that gives `symbol`, declared with `attributes`, exactly one value at every argument
+/// of every instance ([`hook_silence`]), where one does: a written one-value sentence covering
+/// every instance is kk:t836-written-facts-no-denotation's (c) alone; `function{}()` with
+/// `total{}()` at a symbol with no sort parameter, no written one-value sentence and no
+/// `functional{}()` is [`TOTAL_FUNCTION_ENTRY`]'s and, by t836 (c)'s existence basis (e), t836's.
 fn one_value_fact(
     theory: &[&Pattern],
     symbol: &Symbol,
     attributes: &Attributes,
-) -> Option<(&'static str, String)> {
+) -> Option<(BTreeSet<&'static str>, String)> {
     let every_instance = |parameters: &[Sort]| {
         let mut seen = BTreeSet::new();
         parameters
@@ -4392,7 +4405,10 @@ fn one_value_fact(
         existence_head(axiom)
             .is_some_and(|head| head.name == symbol.name && every_instance(&head.sort_parameters))
     }) {
-        return Some((EXISTENCE_ENTRY, "its written one-value sentence".to_owned()));
+        return Some((
+            BTreeSet::from([WRITTEN_FACTS_ENTRY]),
+            "its written one-value sentence".to_owned(),
+        ));
     }
     let bare = |key: &str| {
         attributes.0.iter().any(|attribute| {
@@ -4400,12 +4416,13 @@ fn one_value_fact(
                 if symbol.name == key && arguments.is_empty())
         })
     };
-    (symbol.sort_parameters.is_empty() && bare("function") && bare("total")).then(|| {
-        (
-            TOTAL_FUNCTION_ENTRY,
-            "function{}() together with total{}()".to_owned(),
-        )
-    })
+    (symbol.sort_parameters.is_empty() && bare("function") && bare("total") && !bare("functional"))
+        .then(|| {
+            (
+                BTreeSet::from([TOTAL_FUNCTION_ENTRY, WRITTEN_FACTS_ENTRY]),
+                "function{}() together with total{}()".to_owned(),
+            )
+        })
 }
 
 /// The text's written sorts as [`hook_silence`] reads them: each declared sort with no sort
@@ -4500,8 +4517,12 @@ fn argument_outside_domain(
         .enumerate()
         .find_map(|(position, sort)| {
             let sort = nullary_sort(sort)?;
-            (k_rust_backend::builtin::defined_only_at_builtin_values(hook, position)
-                && sorts.unhooked_alone(sort))
+            (sorts.unhooked_alone(sort)
+                && k_rust_backend::builtin::defined_only_at_builtin_values(
+                    hook,
+                    argument_sorts.len(),
+                    position,
+                ))
             .then(|| {
                 format!(
                     "at any argument whose argument {} is an element of {sort}, which carries no \
