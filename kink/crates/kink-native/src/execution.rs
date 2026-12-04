@@ -632,6 +632,12 @@ pub struct RunCoverage {
     /// rewrite rules, by `UNIQUE_ID`, that some path committed to as consecutive steps, each in
     /// step order (k-rust `coverage.windows`); `None` when the run did not ask.
     pub windows: Option<Vec<Vec<String>>>,
+    /// The equation edges of the run (k-rust `coverage.equationEdges`): each pair `(parent,
+    /// child)` of equations, by `UNIQUE_ID`, where the run reported `child` applied while it
+    /// evaluated the `requires` or the right-hand side of an instance of `parent`, each once.
+    /// Every run that collects coverage reports them, whatever its depth; empty where it holds
+    /// none. Defined by the reports the run made, so it can miss an edge and never invents one.
+    pub equation_edges: BTreeSet<(String, String)>,
 }
 
 impl RunCoverage {
@@ -652,6 +658,11 @@ impl RunCoverage {
             bindings: output.bindings,
             depth: depth.unwrap_or(NonZeroUsize::MIN),
             windows: depth.and(output.windows),
+            equation_edges: output
+                .equation_edges
+                .into_iter()
+                .map(|edge| (edge.parent, edge.child))
+                .collect(),
         }
     }
 }

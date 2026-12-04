@@ -372,6 +372,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod equations;
 mod evidence;
 mod invariants;
 mod paths;
@@ -461,12 +462,13 @@ pub const NEEDLESS_COVERED: &str = "covered";
 pub const NEEDLESS_NOT_OBLIGATION: &str = "not-an-obligation";
 
 /// The families of the document, in target order.
-pub const FAMILIES: [&str; 6] = [
+pub const FAMILIES: [&str; 7] = [
     "rules",
     "requirements",
     "syntax",
     "rule_windows",
     "syntax_paths",
+    "equation_windows",
     "flips",
 ];
 
@@ -575,9 +577,13 @@ pub fn settle_lock(
     } else if options.depth.is_some_and(|asked| {
         let section = &manifest.coverage;
         asked != section.depth
-            || [DeepKind::RuleWindows, DeepKind::SyntaxPaths]
-                .into_iter()
-                .any(|kind| section.depth_of(kind, None) != asked)
+            || [
+                DeepKind::RuleWindows,
+                DeepKind::SyntaxPaths,
+                DeepKind::EquationWindows,
+            ]
+            .into_iter()
+            .any(|kind| section.depth_of(kind, None) != asked)
     }) {
         Some("depth")
     } else {
@@ -671,10 +677,6 @@ pub fn coverage_front(
     };
     let derived = scoped.as_ref().map_or(front.derived, Derived::Flips);
     let flips = scoped.as_ref().filter(|_| tier_two);
-    if let Some(refusal) = equation_windows_refusal(&manifest.coverage) {
-        record.refusal = Some(refusal);
-        return (refused(&record), false);
-    }
     // Above depth 1, each deep family's universe, from the definition alone and counted, never
     // enumerated, so no universe is too large to measure; its `max_obligations` bounds what the
     // family lists, not what it counts.
@@ -689,19 +691,17 @@ pub fn coverage_front(
     };
     let (window_depth, window_max, window_family) = deep(DeepKind::RuleWindows);
     let (path_depth, path_max, path_family) = deep(DeepKind::SyntaxPaths);
+    let equation_depth = section.computed_depth_of(DeepKind::EquationWindows, options.depth);
+    let equation_max = section.max_obligations_of(DeepKind::EquationWindows).get();
+    let equation_family = section.family(DeepKind::EquationWindows);
     let universe = (window_depth > 1).then(|| {
         windows::Universe::of(&spec, &scope, window_depth, |at, sentence| {
-            // A label as written and as the compile qualifies it with its module.
-            let label = sentence.attributes().string(AttributeKey::Label);
-            let labels = label
-                .into_iter()
-                .chain(label.and_then(|label| {
-                    label
-                        .strip_prefix(at.module.as_str())
-                        .and_then(|rest| rest.strip_prefix('.'))
-                }))
-                .collect::<Vec<_>>();
-            window_family.selects(&at.module, None, &labels)
+            window_family.selects(&at.module, None, &labels_of(at, sentence))
+        })
+    });
+    let equation_universe = (equation_depth.get() > 1).then(|| {
+        equations::Universe::of(&spec, &scope, |at, sentence| {
+            equation_family.selects(&at.module, None, &labels_of(at, sentence))
         })
     });
     let path_universe = (path_depth > 1).then(|| {
@@ -732,6 +732,14 @@ pub fn coverage_front(
                 .as_ref()
                 .and_then(|universe| universe.as_ref().ok())
                 .map(paths::Universe::roots),
+        ),
+        (
+            "equation_windows",
+            equation_family,
+            equation_universe
+                .as_ref()
+                .and_then(|universe| universe.as_ref().ok())
+                .map(equations::Universe::roots),
         ),
     ] {
         if roots == Some(0) && !family.scope.is_empty() {
@@ -804,10 +812,14 @@ pub fn coverage_front(
         .argued
         .iter()
         .flat_map(|waiver| std::iter::once(&waiver.item).chain(&waiver.cites))
-        .filter(|id| id.starts_with("window:") || id.starts_with("path:"))
+        .filter(|id| {
+            id.starts_with("window:")
+                || id.starts_with("path:")
+                || id.starts_with(equations::PREFIX)
+        })
         .cloned()
         .collect::<Vec<_>>();
-    let deep_on = universe.is_some() || path_universe.is_some();
+    let deep_on = universe.is_some() || path_universe.is_some() || equation_universe.is_some();
     let names = (deep_on && !section.argued.is_empty()).then(|| {
         let mut probe = front.annotated(document.clone());
         derive(&mut probe, front.spelling);
@@ -903,6 +915,48 @@ pub fn coverage_front(
                 )
             }
             Err(reason) => windows::unread(window_depth, reason),
+        };
+    }
+    // The equation windows read the rules as the front end annotated them: which equations
+    // fired.
+    if let Some(universe) = &equation_universe {
+        document["families"]["equation_windows"] = match universe {
+            Ok(universe) => {
+                let named = names.as_ref().map_or_else(BTreeSet::new, |(rules, _)| {
+                    named_ids
+                        .iter()
+                        .filter_map(|id| universe.resolve(id, rules))
+                        .collect()
+                });
+                let mut parts = windows::Parts::default();
+                if let Some((rules, _)) = &names {
+                    for waiver in &section.argued {
+                        let id = &waiver.item;
+                        if let Some(name) = id.strip_prefix("rule:") {
+                            parts.rules.extend(
+                                rules
+                                    .iter()
+                                    .filter(|(_, named)| named.as_str() == name)
+                                    .map(|(at, _)| (id.clone(), at.clone())),
+                            );
+                        } else if let Some(window) = universe.resolve(id, rules) {
+                            parts.windows.push((id.clone(), window));
+                        }
+                    }
+                }
+                equations::family(
+                    universe,
+                    &update.rows,
+                    &manifest.programs,
+                    document["families"]["rules"]["items"]
+                        .as_array()
+                        .map_or(&[][..], Vec::as_slice),
+                    &named,
+                    &parts,
+                    equation_max,
+                )
+            }
+            Err(reason) => equations::unread(reason),
         };
     }
     // The ids the obligation waivers name are the derived document's: derived once for every
@@ -1238,28 +1292,24 @@ fn run_flips(
     (family, searched.ok)
 }
 
-/// The refusal of `[coverage.equation_windows]`, or `None` where the manifest has no such
-/// section. An equation window would be a sequence of equations one evaluation applies in turn;
-/// k-rust records the rewrite steps' windows only, not which equations an evaluation applied in
-/// what order, so no record could cover one, and a family that counted them would list every one
-/// open whatever the corpus does. The section is decoded, so that a corpus can state it, and
-/// refused here with that reason before any program runs.
-fn equation_windows_refusal(
-    section: &crate::manifest::CoverageSection,
-) -> Option<AdmissionRefusal> {
-    section.equation_windows.as_ref().map(|_| AdmissionRefusal {
-        stage: "coverage".into(),
-        reason: "equation-windows-unavailable".into(),
-        detail: "[coverage.equation_windows]: equation windows need k-rust's equation-application \
-                 recording, not yet available; remove the section, or measure the rewrite steps' \
-                 windows with [coverage.rule_windows]"
-            .into(),
-    })
+/// The spellings of a rule's label a deep family's `label:` scope reads: as written, and without
+/// the `<module>.` the compile puts before it; none where it has no label.
+fn labels_of<'s>(at: &SentenceRef, sentence: &'s Sentence) -> Vec<&'s str> {
+    let label = sentence.attributes().string(AttributeKey::Label);
+    label
+        .into_iter()
+        .chain(label.and_then(|label| {
+            label
+                .strip_prefix(at.module.as_str())
+                .and_then(|rest| rest.strip_prefix('.'))
+        }))
+        .collect()
 }
 
 /// The names a derived coverage document gives its rules by sentence and its productions by
 /// symbol, as a deep item's id spells them (`window:<rule>,...`, `path:<production>/...`): a
-/// rule's id without `rule:`, a production's without `syntax:`.
+/// rule's id without `rule:`, a production's without `syntax:` (an equation window's equations
+/// are named as rules: `equation-window:<equation>,<equation>`).
 fn deep_names(document: &Value) -> (BTreeMap<SentenceRef, String>, BTreeMap<String, String>) {
     let items = |family: &str| {
         document["families"][family]["items"]
@@ -1337,16 +1387,23 @@ fn settings(manifest: &FlowManifest, asked: Option<NonZeroU64>, flips: bool) -> 
     // Each deep family's own depth, bound and scope, where the manifest sets one apart: without
     // a `[coverage.<family>]` section every deep family is computed at `depth` under
     // `max_obligations`, which say it already.
-    if section.rule_windows.declared || section.syntax_paths.declared {
+    // The equation windows are computed at most at depth 2, so a greater `depth` does not say
+    // theirs: the families are stated then too.
+    let kinds = [
+        ("rule_windows", DeepKind::RuleWindows),
+        ("syntax_paths", DeepKind::SyntaxPaths),
+        ("equation_windows", DeepKind::EquationWindows),
+    ];
+    if kinds.iter().any(|(_, kind)| {
+        section.family(*kind).declared
+            || section.computed_depth_of(*kind, asked) != section.depth_of(*kind, asked)
+    }) {
         let mut families = Map::new();
-        for (name, kind) in [
-            ("rule_windows", DeepKind::RuleWindows),
-            ("syntax_paths", DeepKind::SyntaxPaths),
-        ] {
+        for (name, kind) in kinds {
             families.insert(
                 name.into(),
                 section.family(kind).value(
-                    section.depth_of(kind, asked),
+                    section.computed_depth_of(kind, asked),
                     section.max_obligations_of(kind),
                 ),
             );
@@ -1380,6 +1437,7 @@ fn stale_waivers(
         "syntax",
         "rule_windows",
         "syntax_paths",
+        "equation_windows",
     ] {
         for item in probe["families"][family]["items"]
             .as_array()
@@ -1439,6 +1497,7 @@ fn citation_failures(probe: &Value, manifest: &FlowManifest, derived: Derived<'_
         "syntax",
         "rule_windows",
         "syntax_paths",
+        "equation_windows",
     ] {
         for item in probe["families"][family]["items"]
             .as_array()
@@ -1579,8 +1638,8 @@ fn invariant_refusal(probe: &Value, manifest: &FlowManifest) -> Option<Admission
 ///   `invariant`, `no-coverage-signal`), and a requirement of one;
 /// - a unique-cause requirement (`mcdc`), whose obligation is a pair of runs showing one operand's
 ///   independent effect, not a valuation at one left-hand side;
-/// - a syntax item, a rule window or a syntax path (its family: `syntax`, `rule_windows`,
-///   `syntax_paths`), none of which is one left-hand side with a valuation;
+/// - a syntax item, a rule window, a syntax path or an equation window (its family: `syntax`,
+///   `rule_windows`, `syntax_paths`, `equation_windows`), none of which is one left-hand side with a valuation;
 /// - a flip (`flip`), which changes the definition, of whose runs an invariant of the baseline
 ///   says nothing. A listed id no tier-1 family has is a flip's ([`stale_waivers`]).
 fn unsupported_kind(probe: &Value, id: &str) -> Option<&'static str> {
@@ -1614,7 +1673,12 @@ fn unsupported_kind(probe: &Value, id: &str) -> Option<&'static str> {
             None => Some("requirements"),
         };
     }
-    for family in ["syntax", "rule_windows", "syntax_paths"] {
+    for family in [
+        "syntax",
+        "rule_windows",
+        "syntax_paths",
+        "equation_windows",
+    ] {
         if find(family, id).is_some() {
             return Some(family);
         }
@@ -3031,7 +3095,11 @@ fn truncate(
     }
     let droppable = items
         .iter()
-        .filter(|item| item["kind"] == windows::WINDOW || item["kind"] == PATH)
+        .filter(|item| {
+            item["kind"] == windows::WINDOW
+                || item["kind"] == PATH
+                || item["kind"] == equations::EQUATION_WINDOW
+        })
         .filter_map(|item| item["id"].as_str())
         .map(str::to_owned)
         .collect::<BTreeSet<_>>();
@@ -4389,12 +4457,28 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
         families["syntax_paths"] = Value::Null;
         None
     };
+    // The equation windows family, where the document built it (depth above 1); `null`
+    // otherwise.
+    let equation_derived = if families["equation_windows"].is_object() {
+        Some(equations::derive(
+            &mut families["equation_windows"],
+            &rule_items_now,
+            &waived_entries,
+            &named,
+        ))
+    } else {
+        families["equation_windows"] = Value::Null;
+        None
+    };
     targets.extend(requirement_targets);
     targets.extend(syntax_targets);
     if let Some(derived) = &window_derived {
         targets.extend(derived.targets.iter().cloned());
     }
     if let Some(derived) = &path_derived {
+        targets.extend(derived.targets.iter().cloned());
+    }
+    if let Some(derived) = &equation_derived {
         targets.extend(derived.targets.iter().cloned());
     }
     let rule_names = document["families"]["rules"]["items"]
@@ -4446,7 +4530,11 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
     // A deep family's waived items over its whole universe, where every part a waiver names
     // stands (`waived_parts`): the count does not depend on what the listing holds.
     let mut exact = BTreeMap::<&str, usize>::new();
-    for (family, open_key) in [("rule_windows", windows::OPEN), ("syntax_paths", UNREACHED)] {
+    for (family, open_key) in [
+        ("rule_windows", windows::OPEN),
+        ("syntax_paths", UNREACHED),
+        ("equation_windows", equations::OPEN),
+    ] {
         if let Some(waived) = exact_waived(&document["families"][family], &waived_entries) {
             let value = &mut document["families"][family];
             let total = value["obligations"]
@@ -4510,6 +4598,15 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
             ),
         );
     }
+    if let Some(derived) = &equation_derived {
+        per.insert(
+            "equation_windows".into(),
+            derived.counts.map_or_else(
+                || json!({"obligations": null, "covered": null, "waived": 0, "open": null}),
+                |(covered, obligations)| per_family("equation_windows", covered, obligations),
+            ),
+        );
+    }
     let family = &document["families"]["flips"];
     if family["run"] == true {
         per.insert(
@@ -4532,7 +4629,10 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
     let unlisted = window_derived
         .as_ref()
         .map_or(0, |derived| derived.unlisted)
-        + path_derived.as_ref().map_or(0, |derived| derived.unlisted);
+        + path_derived.as_ref().map_or(0, |derived| derived.unlisted)
+        + equation_derived
+            .as_ref()
+            .map_or(0, |derived| derived.unlisted);
     summary["open"] = json!(targets.len() + unlisted);
     summary["per_family"] = Value::Object(per);
     summary["lapsed_waivers"] = json!(applied.lapsed);
@@ -4548,12 +4648,13 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
 }
 
 /// The families whose items an obligation waiver can name, in target order.
-pub(crate) const WAIVABLE: [&str; 6] = [
+pub(crate) const WAIVABLE: [&str; 7] = [
     "rules",
     "requirements",
     "syntax",
     "rule_windows",
     "syntax_paths",
+    "equation_windows",
     "flips",
 ];
 
@@ -4932,7 +5033,7 @@ fn waive(document: &mut Value, failed: &BTreeMap<String, (&'static str, String)>
                     }
                 }
                 "requirements" => less(counts, status.as_str().unwrap_or("open")),
-                "rule_windows" => less(counts, windows::OPEN),
+                "rule_windows" | "equation_windows" => less(counts, windows::OPEN),
                 _ => less(counts, "unreached"),
             }
         }
@@ -5594,8 +5695,27 @@ pub fn text(document: &Value) -> Result<String, String> {
             out.push_str(&format!("syntax_paths: warning: {warning}\n"));
         }
     }
+    let equations = &families["equation_windows"];
+    if let Some(reason) = equations["reason"].as_str() {
+        out.push_str(&format!("equation_windows: not read: {reason}\n"));
+    } else if equations.is_object() {
+        out.push_str(&format!(
+            "equation_windows: {} of {} covered ({}){}; {} on the frontier; may-call graph of {} \
+             equations, {} edges\n",
+            equations["covered"],
+            equations["obligations"],
+            percent(&equations["measure"]),
+            waived_note(equations),
+            equations["counts"]["frontier"],
+            equations["nodes"],
+            equations["edges"],
+        ));
+        if let Some(warning) = equations["warning"].as_str() {
+            out.push_str(&format!("equation_windows: warning: {warning}\n"));
+        }
+    }
     // A depth-dependent family is computed above depth 1 only.
-    for family in ["syntax", "rule_windows", "syntax_paths"] {
+    for family in ["syntax", "rule_windows", "syntax_paths", "equation_windows"] {
         if families[family].is_null() {
             // A deep family's own depth where the manifest sets it apart, else the shorthand.
             let depth = document["settings"]["families"][family]["depth"]
@@ -5826,13 +5946,16 @@ fn tier_one_ids(
         "syntax",
         "rule_windows",
         "syntax_paths",
+        "equation_windows",
     ]
     .into_iter()
-    // The rule windows and the syntax paths only where the document built them (depth above 1),
-    // so that a rendering of depth 1 is what it was.
+    // The deep families only where the document built them (depth above 1), so that a
+    // rendering of depth 1 is what it was.
     .filter(|family| {
-        !matches!(*family, "rule_windows" | "syntax_paths")
-            || document["families"][family].is_object()
+        !matches!(
+            *family,
+            "rule_windows" | "syntax_paths" | "equation_windows"
+        ) || document["families"][family].is_object()
     })
     .map(|family| {
         let ids = document["families"][family]["items"]
@@ -6673,29 +6796,31 @@ mod tests {
         assert!(saturated, "{counts}");
     }
 
-    /// `[coverage.equation_windows]` is refused by `coverage` with its reason, before any
-    /// program runs; without the section nothing is refused.
+    /// `[coverage] depth = 2`, the shorthand, computes the equation windows family with the
+    /// others, and the settings state it apart where a greater depth is capped at 2.
     #[test]
-    fn equation_windows_are_refused_with_their_reason() {
-        let manifest = FlowManifest::decode(
-            "[spec]\nentry = \"m.k\"\nmain_module = \"M\"\n[[program]]\nid = \"p\"\ntext = \"a\"\n\
-             [coverage.equation_windows]\ndepth = 2\nscope = [\"label:t407-*\"]\n",
-            Path::new("FLOW.toml"),
-        )
-        .unwrap();
-        let refusal = equation_windows_refusal(&manifest.coverage).unwrap();
+    fn the_shorthand_computes_the_equation_windows() {
+        let manifest = |coverage: &str| {
+            FlowManifest::decode(
+                &format!(
+                    "[spec]\nentry = \"m.k\"\nmain_module = \"M\"\n[[program]]\nid = \"p\"\n\
+                     text = \"a\"\n{coverage}"
+                ),
+                Path::new("FLOW.toml"),
+            )
+            .unwrap()
+        };
+        let two = manifest("[coverage]\ndepth = 2\n");
         assert_eq!(
-            (refusal.stage.as_str(), refusal.reason.as_str()),
-            ("coverage", "equation-windows-unavailable")
+            two.coverage
+                .computed_depth_of(DeepKind::EquationWindows, None)
+                .get(),
+            2
         );
-        assert!(
-            refusal.detail.contains(
-                "equation windows need k-rust's equation-application recording, not yet \
-                 available"
-            ),
-            "{}",
-            refusal.detail
-        );
-        assert!(equation_windows_refusal(&crate::manifest::CoverageSection::default()).is_none());
+        assert!(settings(&two, None, false)["families"].is_null());
+        let three = manifest("[coverage]\ndepth = 3\n");
+        let families = &settings(&three, None, false)["families"];
+        assert_eq!(families["equation_windows"]["depth"], 2);
+        assert_eq!(families["rule_windows"]["depth"], 3);
     }
 }
