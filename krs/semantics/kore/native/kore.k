@@ -7593,6 +7593,7 @@ module KORE-NATIVE
          ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), njInjApartEntry()))          // WREQINJ: a written c() = inj(t), c valued and t401-selected; t401 alone, (7)
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
+         ListItem(itePNoModel(cxFa(Cx)))                                              // C623: KEQUAL.ite's written one-value schema at a failing instance, t836 (c)
          ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(wieNm in wclVerdicts(cxFa(Cx), St), convLawEntry()))           // C5006: a convention law of t406 (5) against written sentences
          ListItem(wholeIf(wieNm in wlwVerdicts(cxFa(Cx), St), writtenFactsNoDen()))      // CONVLAW3: a written law's instances against written sentences, t836 (f), (g)
@@ -7663,6 +7664,76 @@ module KORE-NATIVE
     => notBool symHasNamed(At, N, #token("hook", "KoreId"))
        andBool notBool sortHasBelow(`kore'Sort'App`(N, Ss)) in Fu andBool notBool sortHasAbove(`kore'Sort'App`(N, Ss)) in Fu
   rule noIntegerSort(_, _, _) => false [owise]
+  // A symbol hooked KEQUAL.ite with sort parameters, written one value at an instance that fails the
+  // hook's signature test (C623; KCore's ruling on native/controls/c623-keqite-instance-two-params).
+  // F{V1, ..., Vk}(B, X, Y) : X (or the mirror, result Y), B a sort passing BOOL.Bool's sort test, X
+  // and Y two distinct sort variables, declared with hook{}("KEQUAL.ite"). Its instance at X = S1, Y
+  // = B (every other variable B) fails kk:t405-hook-attribute [ruling.kore] (2)'s test per instance
+  // (kk:t454-sort-parametric-hook-signature [ruling.kore] (2): ite's Sort is one sort at all its
+  // positions), where S1 is not B, and that failing tuple of the right arity is
+  // kk:t207-hook-result-sort (7)'s point. Under its decided hook-carries (parameter
+  // hook-at-declared-sort; the row's scope at (7)) the application is the library conditional at the
+  // declared sorts, and where its value is no element of the declared result sort the graph holds no
+  // pair and the application has no value. S1 is taken as noIntegerSort's (above): a sort of the
+  // text's own declarations, no hook and in no subsort pair, so no element of B is one of S1's. At
+  // (false, s, b) (true, at the mirror) the conditional's value is b, no element of S1: F at that
+  // instance has no value there, and every carrier is non-empty, so the argument is there. Where the
+  // text writes F's one-value sentence at that instance (instHeld: at it, or a schema of which it is an
+  // instance, t454 [ruling.kore] (3) and kk:t195-ite-other-sort [ruling.kore]: an axiom is stated of
+  // every instance of the sort variables it binds), the sentence states exactly one element there and
+  // the hook none: no interpretation satisfies both (introduction-to-matching-logic.tex:704-713), and
+  // the theory has no model whatever its start. kk:t836-written-facts-no-denotation's clause (c)
+  // states it (the empty value stated by K's text through the hook), and it alone (KCore's ruling of
+  // 2026-12-04 on c623): kk:t190-eq-ens-total states a no model only where a written equation's
+  // ensures gives the no value beside total{}(), and this check reads no equation (instHeld reads the
+  // inst facts factInst draws from written one-value sentences alone), so a total{}() on F adds no
+  // id here; nor is kk:t465-total-with-function's existence entry (function{}() and total{}() with no
+  // functional{}() and no axiom) reachable, since the check needs F's written one-value sentence. A
+  // one value stated by attributes alone is not read here (t836 (6), the narrowed hook form). Under
+  // t207's rest the failing instance states nothing and a model exists (c623's strict end, open on
+  // t207). The alternative (mutation t207-ite-instance-unread): the failing instance's no value not
+  // read against the written sentence, the run going on to the rules and the start.
+  syntax Set ::= itePNoModel(Facts)                       [function, total, symbol(itePNoModel)]
+               | itePNoModelIn(Facts, List)               [function, total, symbol(itePNoModelIn)]
+               | itePIds(Bool)                            [function, total, symbol(itePIds)]
+  syntax Bool ::= itePFails(Facts, KoreSymbolId)          [function, total, symbol(itePFails)]
+                | itePDecl(Facts, KoreSymbolId, KItem)    [function, total, symbol(itePDecl)]   // facts, F, F's declaration
+                | itePWit(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, List)        [function, total, symbol(itePWit)]        // .., F's variables, the result's, B, the symbols left
+                | itePWitAt(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, KItem)     [function, total, symbol(itePWitAt)]      // .., a symbol's declaration
+                | itePWitSorts(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, KoreSorts) [function, total, symbol(itePWitSorts)] // .., its sorts left
+  syntax KoreSorts ::= itePInst(KoreSortVars, KoreId, KoreSort, KoreSort) [function, total, symbol(itePInst)]   // the variables, the result's, S1, B
+  rule itePNoModel(facts(Fu, Di, In, At, Sy)) => itePNoModelIn(facts(Fu, Di, In, At, Sy), symIds(At))
+  rule itePNoModelIn(_, .List) => .Set
+  rule itePNoModelIn(Fa, ListItem(F:KoreSymbolId) L) => itePIds(itePFails(Fa, F)) |Set itePNoModelIn(Fa, L)
+  rule itePNoModelIn(Fa, ListItem(_) L) => itePNoModelIn(Fa, L) [owise]
+  rule itePFails(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
+    => hookIs(At, F, "KEQUAL.ite") andThenBool itePDecl(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F)
+    requires F in_keys(Sy)
+  rule itePFails(_, _) => false [owise]
+  rule itePDecl(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(Vs:KoreSortVars, `kore'Sorts`(B:KoreSort, `kore'Sorts`(X:KoreId, `kore'Sorts`(Y:KoreId, .KoreSorts))), R:KoreSort, _))
+    => itePWit(facts(Fu, Di, In, At, Sy), F, Vs, X, B, symIds(At))
+    requires R ==K X andBool X =/=K Y andBool sigSort(At, B, "BOOL.Bool")
+  rule itePDecl(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(Vs:KoreSortVars, `kore'Sorts`(B:KoreSort, `kore'Sorts`(X:KoreId, `kore'Sorts`(Y:KoreId, .KoreSorts))), R:KoreSort, _))
+    => itePWit(facts(Fu, Di, In, At, Sy), F, Vs, Y, B, symIds(At))
+    requires R ==K Y andBool X =/=K Y andBool sigSort(At, B, "BOOL.Bool")
+  rule itePDecl(_, _, _) => false [owise]
+  rule itePWit(_, _, _, _, _, .List) => false
+  rule itePWit(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, ListItem(G:KoreSymbolId) L)
+    => itePWitAt(facts(Fu, Di, In, At, Sy), F, Vs, V, B, Sy:Map [ G ] orDefault G) orElseBool itePWit(facts(Fu, Di, In, At, Sy), F, Vs, V, B, L)
+  rule itePWit(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, ListItem(_) L) => itePWit(Fa, F, Vs, V, B, L) [owise]
+  rule itePWitAt(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, sym(_, As:KoreSorts, R:KoreSort, _))
+    => itePWitSorts(Fa, F, Vs, V, B, `kore'Sorts`(R, As))
+  rule itePWitAt(_, _, _, _, _, _) => false [owise]   // an alias
+  rule itePWitSorts(_, _, _, _, _, .KoreSorts) => false
+  rule itePWitSorts(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, `kore'Sorts`(`kore'Sort'App`(N:KoreId, .KoreSorts), Ss:KoreSorts))
+    => (noIntegerSort(Fu, At, `kore'Sort'App`(N, .KoreSorts)) andThenBool instHeld(Fu, At, F, itePInst(Vs, V, `kore'Sort'App`(N, .KoreSorts), B)))
+       orElseBool itePWitSorts(facts(Fu, Di, In, At, Sy), F, Vs, V, B, Ss)
+  rule itePWitSorts(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, `kore'Sorts`(_:KoreSort, Ss:KoreSorts)) => itePWitSorts(Fa, F, Vs, V, B, Ss) [owise]
+  rule itePInst(.KoreSortVars, _, _, _) => .KoreSorts
+  rule itePInst(`kore'SortVars`(W:KoreId, Ws:KoreSortVars), V:KoreId, S1:KoreSort, B:KoreSort)
+    => `kore'Sorts`(#if W ==K V #then S1 #else B #fi, itePInst(Ws, V, S1, B))
+  rule [t207-ite-instance-off-sort-no-value]: itePIds(true) => SetItem(writtenFactsNoDen())
+  rule itePIds(false) => .Set
   // An empty equation beside a written one-value sentence, and two owise equations, decided at the
   // whole text (WHOLE836; k-rust-a8's ruling 1 of 2026-12-04, binding: the whole-text rule holds of
   // each text and every run, not of the path a run takes). Before WHOLE836 the two forms were read
