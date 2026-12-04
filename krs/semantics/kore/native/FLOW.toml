@@ -2202,7 +2202,7 @@ program = "native/controls/c4901-covctrl-t407-family-apart-uncovered/kore-k.toml
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
 cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
-reason = "KK-OVL-UNCOVERED (rule [t407-family-apart-uncovered]): c640's family Q, L, R, r = L(X, Y) => c, the start R(inj(v), v); L and R are linked by no overload axiom, so the match asks apartWhy at two members and the rule answers the ticket. By the two written overload axioms R(inj(v), v) = Q(inj(v), inj(v)) = L(v, inj(v)), so r applies and the default end (overload-equal-covered-only, the family not meet-closed) is {c}; closed forward by a reading of two unlinked members' meet through the general member's overload axioms"
+reason = "KK-OVL-UNCOVERED (rule [t407-family-apart-uncovered]): c640's family Q, L, R, r = L(X, Y) => c, the start R(inj(v), v); L and R are linked by no overload axiom, so the match asks apartWhy at two members and the rule answers the ticket. By the two written overload axioms R(inj(v), v) = Q(inj(v), inj(v)) = L(v, inj(v)), so r applies in every model; whether c is some L-term is unstated (no reading of t396 states a member's no confusion, t396 [ruling.kore] (4); overload-equal-covered-only, the family not meet-closed, states none), so the default end is c cut by every L-term, conditioned (KDC4901, 2026-12-05; it was {c}, resting on no stated fact). A ticket, no value; closed forward by a reading of two unlinked members' meet through the general member's overload axioms, then section 5b's split on c against L"
 
 [[waiver]]
 check = "expectation"
@@ -2662,6 +2662,7 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 [[implementation]]
 name = "reference-k-direct"
 command = ["bun", "adapters/reference-k-direct.mts"]
+serve = ["bun", "adapters/reference-k-direct.mts", "--serve"]
 given = "inputs"
 time_ms = 300000
 memory_mb = 2048
@@ -2718,6 +2719,7 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 [[implementation]]
 name = "krust-direct"
 command = ["bash", "adapters/krust-direct-capped.sh", "default", "100"]
+serve = ["bash", "adapters/krust-direct-capped.sh", "--serve", "default", "100"]
 memory_mb = 1024
 given = "inputs"
 identity = { files = ["adapters/krust-direct-capped.sh", "adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"], env = ["KRUST_DIRECT_BINDING"] }
@@ -2790,6 +2792,7 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 [[implementation]]
 name = "llvm-direct"
 command = ["bun", "adapters/llvm-direct.mts"]
+serve = ["bun", "adapters/llvm-direct.mts", "--serve"]
 given = "inputs"
 time_ms = 600000
 memory_mb = 2048
@@ -3540,6 +3543,30 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
 reason = "KK-WHOLETEXT-NOJUNK-COUNT (NJDIAG, measured on the kcompile of 5bd0972c23, krust 75ce2b3a34): constructors a and f(S, S) of a plain S, each valued by a written sentence, beside the written no-junk sentence \\or{S}(a, \\exists X. f(X, X)), start a. The disjunct \\exists X. f(X, X) denotes f's diagonal only, so it lists no generator (njGenOf, rule njdiag-nojunk-whole-distinct: a head is listed whole only at pairwise distinct bound variables); f is then another symbol of result S and S's no-junk sentence is not consistent by form. The end nomodel{t396, t836} stands (f(a, f(a, a))'s element is a's or some f(z, z)'s, and t396, every reading, states f one way and apart from a), reached once a model check decides it. Before NJDIAG (PROBEC3, KK-NOJUNK-DIAGONAL-GENERATOR) njGens listed f whole and the run answered {a}, a wrong value; mutation njdiag-nojunk-whole-distinct-dropped restores that"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5413-parprobe-no-base-var-result-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t710-ctor-terms-finite"
+ticket = "KK-NOBASE-VAR-RESULT-UNREAD"
+reason = "WRONG VALUE (default end); PARPROBE: a plain S whose one constructor without sort parameters s takes S, beside the sort-parametric constructor h{Q}(Q) : Q, start go. h is a generator at its instance at S (KCore's ruling of 2026-12-05, edge (b)), h{S}(S) : S, which takes S: S has no base, so under t396's default no junk and t710's generated the default end is nomodel{t710} (strict open on t396, t710). finAllTake gives false at any constructor whose declared result is a sort variable without instantiating it (finFamVarFree likewise), and the run answers {go}. Closed forward by KK-NOBASE-VAR-RESULT-UNREAD"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5415-parprobe-nojunk-sort-arg-instance-valued-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-NOJUNK-READS"
+reason = "precision; PARPROBE, measured: a and h{Q}(Q) : S constructors, n = \\or{S}(a, \\exists X:A. h{A}(X)), and a written one-value sentence of h at the instance B, start a. h{B}'s element is a's or some h{A}(x)'s, against t396's apartness of distinct constructors of S (every reading): nomodel{t396, t836}. The whole-text count passes (njGenOf lists h at every instance, KK-NOJUNK-SORT-ARG-INSTANCE), but h{B}'s one-value sentence is a sentence at S that the reads test does not take, so the run stops at the ticket, never the value {a}. Closed forward by a model check that decides the no model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5416-parprobe-nojunk-sort-arg-instance-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-NOJUNK-SORT-ARG-INSTANCE"
+reason = "WRONG VALUE; PARPROBE: a and h{Q}(Q) : S constructors of a plain S beside the written no-junk sentence \\or{S}(a, \\exists X:A. h{A}(X)), which lists h at the instance A only; no sentence names h{B}, start a. h{B}(q)'s element (t396 (5), every reading) is a's or some h{A}(x)'s, and t396 (every reading) parts h{B} from a and from h{A}, distinct constructors of S (KCore's ruling of 2026-12-05, edge (b)): no model, nomodel{t396, t836}. njGenOf lists h by its id whatever the disjunct's sort arguments, so the count passes, no other sentence at S is unread, and the run answers {a}. Closed forward by KK-NOJUNK-SORT-ARG-INSTANCE"
 
 [[waiver]]
 check = "expectation"
