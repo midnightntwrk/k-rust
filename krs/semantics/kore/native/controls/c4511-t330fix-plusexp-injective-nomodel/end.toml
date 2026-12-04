@@ -36,13 +36,23 @@ The theory has no model:
   against kk:t405-hook-attribute [ruling.kore] (3).
 Those are kk:t836-written-facts-no-denotation's clause (g) (a written injectivity, written sentences
 stating plusExp(a) and plusExp(b) one set at a and b apart, and a written one-value sentence giving
-that set an element), whose ruling (reason (6g)) names this control as (g)'s chain instance; t399
-and t405 supply the clause's premises (the apartness and the values), as at clause (c)'s precedent,
-and the entry that states the no model is t836 (as at native/controls/c4543-wholeinj-plusexp-
-injective-unreached-nomodel, this text at another start). So the run ends at no model before any
-step: nomodel(kk:t836-written-facts-no-denotation). (Re-ended from nomodel(kk:t399-inj-coherence-
-convention, kk:t405-hook-attribute) at WHOLEINJ-BC, when kore.k first answered t836's id here: the
-whole-text probe, kore.k section 5, rule [wholeinj-ovl-probe], form C.)
+that set an element), whose ruling (reason (6g)) names this control as (g)'s chain instance. So the
+run ends at no model before any step.
+The ids, by rank (t836's naming line, KCore with k-rust-a8, 2026-12-05: an entry whose convention adds
+a sentence the no model uses, an apartness or an injectivity, kk:t399-inj-coherence-convention and
+kk:t405-hook-attribute where it states two domain values apart among them, is named beside t836). The
+route needs no reading: every entry it uses is settled, so it is the one top rank. It takes the
+apartness of plusExp's arguments from two such entries: inj{Int, Exp}'s one-to-one along the written
+subsort is t399's convention, and 1 and 2 two different elements is t405's statement of two domain
+values apart. Neither is written: the text writes no apart sentence of inj-terms or of integers, and
+without either the arguments may meet and the injectivity (:17) states nothing against the collision.
+So both are named beside t836: nomodel {kk:t399-inj-coherence-convention, kk:t405-hook-attribute,
+kk:t836-written-facts-no-denotation}, in both modes. (Re-ended from {t399, t405} to {t836} at
+WHOLEINJ-BC, when kore.k first answered t836's id here, and back to the three at the naming line.)
+What kore.k answers. The whole-text probe (kore.k section 5, rule [wholeinj-ovl-probe], form C)
+decides this no model before any step and names t836 alone (its List item wbcNoModel, writtenFactsNoDen):
+a decided no model whose id set is a strict subset of the end's, a precision difference, never a value
+(FLOW.toml's expectation waiver, ticket KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED).
 The witness valuation. Clause (g)'s witness above is the pair of valuations (K0, K1) = (1, 2) and
 (K0, K1) = (2, 1) of :19: plusInt's value 3 at both, so the one element inj(3) in plusExp(inj(1),
 inj(2)) and in plusExp(inj(2), inj(1)), whose arguments are apart at the first place (and the second)
@@ -70,4 +80,4 @@ No open point bears.
 '''
 
 [[end]]
-nomodel = ["kk:t836-written-facts-no-denotation"]
+nomodel = ["kk:t399-inj-coherence-convention", "kk:t405-hook-attribute", "kk:t836-written-facts-no-denotation"]

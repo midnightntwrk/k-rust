@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5203-lawguard2-free-variable-one-way-rewrite-lhs-step.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5203-lawguard2-free-variable-one-way-rewrite-lhs-step.kore): sorts S
+#   and P; at S the constants a, b and d and c : S -> S, each with constructor{}() and functional{}()
+#   (:5-:8); at P check : S -> P and the constant found, likewise (:9, :10); one-value sentences of each
+#   symbol (:12-:17); found written apart from every check-term (:19); the equation with no attribute
+#   d() = c(X:S) (:21); one rewrite axiom r, check(c(a())) => found (:23). The start is check(c(b())).
+#   The written equation holds at every valuation (introduction-to-matching-logic.tex:880-885): at X := a's
+#   element and at X := b's, c(a())'s and c(b())'s sets are both d()'s, one element.
+#   Every reading of kk:t396-ctor-attribute-alone states a apart from b and c one way: the default
+#   constructors-unless-equated withholds the facts at d only (the left side's head); stated-laws-only
+#   speaks of the pair (d, c) alone, which bears on c's one way only where the other head is c; no-confusion
+#   and constructors-for-sort state them whatever sentences stand. c one way and a apart from b make
+#   c(a()) and c(b()) apart, which the equation denies: under every reading the theory has no model,
+#   whatever the start.
+#   The ids, by KCore's RANK rule (the union over the inclusion-minimal reading sets of the routes to the
+#   end). Every route needs a reading of t396, the supplier of the one-way and apart facts, and every
+#   reading states them; no route reaches an end with no reading. The facts and the written equation are a
+#   written tie of apart values, which kk:t836-written-facts-no-denotation (f) names. So the ids are
+#   {t396, t836} under every reading: the end is nomodel{t396, t836}, the strict end and the default end
+#   alike.
+#   What this probes. kore.k's matcher at r's left side meets c(a()) against the start's c(b()): one head,
+#   so it asks oneWayAt at c, which the default decides (noWhy), and then a() against b(), apart. LAWGUARD's
+#   items are tiedPair(d, c) and tiedPair(c, d), which leave c's one way. LAWGUARD2's rule
+#   [lawguard2-one-way-free-var] gives tiedPair(c, c), so the one way is withheld and kore.k answers
+#   KK-APART-TIED-BY-EQUATION, a precision gap (FLOW.toml waiver). Without it the start is final: the
+#   start's finals {check(c(b()))}, a value where the end is no model.
+
+[inputs]
+DEF = { "$file" = "c5203-lawguard2-free-variable-one-way-rewrite-lhs-step.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5203-LAWGUARD2-FREE-VARIABLE-ONE-WAY-REWRITE-LHS-STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

@@ -27,24 +27,30 @@ injection along its written subsort relation one-to-one). So dblExp's injectivit
 applied to \and(inj(1), inj(2)), the empty set, which is empty. Those are clause (g)'s sentences: a
 written injectivity, written sentences (the overload axiom with dblInt's equation applying) that state
 dblExp(a) and dblExp(b) to be one set, a and b apart by settled entries (t399, t405), and a written
-one-value sentence giving that set an element. t399 and t405 supply the clause's premises (the
-apartness and the values) as at native/controls/c4543-wholeinj-plusexp-injective-unreached-nomodel,
-and the entry that states the no model is t836. Every written axiom holds at every valuation whether
+one-value sentence giving that set an element. Every written axiom holds at every valuation whether
 or not the run reaches it (k-rust-a8's ruling 2 of 2026-12-04), and a theory with no model has no
 final configuration in any model (kk:t340-hook-eq-values [ruling] (6)), so the end is no model
-whatever the start: nomodel(kk:t836-written-facts-no-denotation).
+whatever the start.
+The ids, by rank, as at native/controls/c4511-t330fix-plusexp-injective-nomodel (t836's naming line,
+KCore with k-rust-a8, 2026-12-05): the route needs no reading, so it is the one top rank, and it takes
+the apartness of dblExp's arguments from kk:t399-inj-coherence-convention's one-to-one inj and
+kk:t405-hook-attribute's two domain values apart, neither written (the text writes no apart sentence),
+so both are named beside t836: nomodel {kk:t399-inj-coherence-convention, kk:t405-hook-attribute,
+kk:t836-written-facts-no-denotation}, in both modes.
 What kore.k answers. The whole-text check (kore.k section 5) reads the overload axiom as a written
 equality with variables a side of which applies dblExp, whose injectivity is written (case (iv)).
 The class rule [wholeinj-ovl-consistent] (T332OVL2) does not take it, since dblInt's factor is 0.
 Since WHOLEINJ-BC (rule [wholeinj-ovl-probe], form C) the check probes the sentence at K0 in {0, 1, 2}
 (0 being also the text's one literal) through dblInt's equation and INT.mul in the rest's context:
 all three give inj(0), the arguments inj(0) and inj(1) are apart (t405, t399), and dblExp's
-injectivity is written, so kore.k answers this end, nomodel(kk:t836-written-facts-no-denotation),
-before any step (before WHOLEINJ-BC, the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED).
+injectivity is written, so kore.k answers nomodel(kk:t836-written-facts-no-denotation) before any
+step (before WHOLEINJ-BC, the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED): t836 alone, a strict subset of
+this end's ids, a precision difference, never a value (FLOW.toml's expectation waiver, ticket
+KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED).
 What this control kills. Dropped, the nonzero test (mutation wholeinj-ovl-zero-taken) takes the
 sentence as consistent at c = 0: the class's mark keeps it from the probe, it adds no verdict, and the
 run's value done({inj(5)}) stands against this no model.
 '''
 
 [[end]]
-nomodel = ["kk:t836-written-facts-no-denotation"]
+nomodel = ["kk:t399-inj-coherence-convention", "kk:t405-hook-attribute", "kk:t836-written-facts-no-denotation"]
