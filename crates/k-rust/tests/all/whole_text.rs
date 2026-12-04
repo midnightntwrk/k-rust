@@ -9181,14 +9181,17 @@ fn refuses_at_coverage(context: &str, inputs: &(String, String, String)) {
 ///   t396; a refusal in both modes is sound, e1 2026-12-05).
 ///
 /// The default run answered the final f(h()), matching f's patterns against h() as written; now
-/// each refuses in both modes at the coverage ([`UndecidedForm::NoJunkCoverage`]), and without
-/// the refusal the run still gives that final, which the refusal withholds.
+/// c5220 and c5223 refuse in both modes at the coverage ([`UndecidedForm::NoJunkCoverage`]), and
+/// without the refusal the run still gives that final, which the refusal withholds. c5222's
+/// coverage rests on t396's default reading ([`UndecidedForm::NoJunkCoverageByConstructors`],
+/// NJCOV-2 (2)): its default run refuses at the coverage recording the reading, and its strict
+/// run, naming no reading of constructor-attribute-meaning, stops open there (moved from the
+/// coverage's refusal in Strict: that refusal took the reading's no junk silently).
 #[test]
 fn the_coverage_controls_refuse_where_the_no_junk_empties_the_application() {
     for name in [
         "c5220-coverage-nojunk-fn-empty-every-generator",
         "c5223-coverage-nojunk-fn-empty-at-function-arg",
-        "c5222-coverage-ctor-attr-nojunk-fn-empty",
     ] {
         let inputs = control(name);
         refuses_inputs(
@@ -9198,6 +9201,28 @@ fn the_coverage_controls_refuse_where_the_no_junk_empties_the_application() {
             tickets::NOJUNK_COVERAGE,
         );
         refuses_at_coverage(name, &inputs);
+    }
+    let name = "c5222-coverage-ctor-attr-nojunk-fn-empty";
+    let inputs = control(name);
+    assert!(
+        found_forms(&inputs).contains(&UndecidedForm::NoJunkCoverageByConstructors),
+        "{name}: {:?}",
+        found(&inputs.0, &inputs.2)
+    );
+    for (mode, ticket) in [
+        (ReadingModeArg::Default, tickets::NOJUNK_COVERAGE),
+        (ReadingModeArg::Strict, tickets::STRICT_STOP),
+    ] {
+        match record(&inputs, mode).answer {
+            DirectAnswer::Unsupported {
+                ticket: given,
+                cause,
+            } => {
+                assert_eq!(given, ticket, "{name} in {mode:?}: {cause}");
+                assert!(cause.contains("nojunk-coverage-constructors"), "{cause}");
+            }
+            other => panic!("{name} in {mode:?}: {other:?}"),
+        }
     }
 }
 
@@ -9434,6 +9459,207 @@ fn a_cover_under_conditions_that_are_exhaustive_together_refuses() {
         "Lblgo{}()",
     );
     refuses_at_coverage("f at z() requires c() and owise, and at s(X)", &inputs);
+}
+
+/// NJCOV-2 (1)'s text (k-rust-a8, 2026-12-05): D = z | s(D) written, so infinite (no no-junk
+/// bound bears on D), a and b constructors of E, h : E -> D a function with the one equation
+/// h(a()) = z() and a one-value sentence, f : D -> P with f(z()) = \bottom and f(s(X)) = \bottom,
+/// and the rules `rules`.
+fn met_coverage_text(module: &str, rules: &[&str]) -> (String, String, String) {
+    let definition = format!(
+        r"[]
+module {module}
+  sort SortD{{}} []
+  sort SortE{{}} []
+  sort SortP{{}} []
+  symbol Lblz{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbls{{}}(SortD{{}}) : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbla{{}}() : SortE{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblb{{}}() : SortE{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblh{{}}(SortE{{}}) : SortD{{}} [function{{}}()]
+  symbol Lblf{{}}(SortD{{}}) : SortP{{}} [function{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lblother{{}}() : SortP{{}} []
+  symbol Lbldone{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}(K0:SortE{{}}))) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblother{{}}())) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortE{{}}, R}} (X0:SortE{{}}, Lbla{{}}()), \top{{R}} ())), \equals{{SortD{{}}, R}} (Lblh{{}}(X0:SortE{{}}), \and{{SortD{{}}}} (Lblz{{}}(), \top{{SortD{{}}}} ()))) []
+{COVERAGE_NO_JUNK}
+{COVERAGE_F_AT_Z}
+{COVERAGE_F_AT_S}
+{}
+endmodule []
+",
+        rules.join("\n")
+    );
+    (definition, "Lblgo{}()".to_owned(), module.to_owned())
+}
+
+/// NJCOV-2 (1), the run-time coverage (k-rust-a8, 2026-12-05): h has an equation, so the static
+/// form does not count it, and h(b()) is an application the run leaves unevaluated (h's one
+/// equation is at a()). The run reaches f(h(b())): the no junk makes h(b()) z's or some s-term's
+/// element, at each of which f is `\bottom`, so f(h(b())) is empty and the final the run gives
+/// without the refusal is the wrong value. Found once the run met it, refused in both modes by
+/// the written no-junk sentence (a reading-free refusal, named before t396's). The contrast: the
+/// run never meets it (f(h(b())) is only the right side of a rule for `other`, which the run from
+/// go never reaches), so the watch finds nothing and the run's final stands.
+#[test]
+fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
+    let met = met_coverage_text(
+        "NJCOV2-MET",
+        &[r"  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblf{}(Lblh{}(Lblb{}()))) []"],
+    );
+    let forms = found_forms(&met);
+    assert!(
+        !forms.contains(&UndecidedForm::NoJunkCoverage)
+            && !forms.contains(&UndecidedForm::NoJunkCoverageByConstructors),
+        "before the run: {:?}",
+        found(&met.0, &met.2)
+    );
+    let parsed = parse_definition(&met.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &met.2).unwrap();
+    let watches = read_sentences(&parsed, &met.2, &loaded).coverage_met;
+    assert!(
+        watches.iter().any(|watch| {
+            watch.form == UndecidedForm::NoJunkCoverage && watch.symbols.contains("Lblh")
+        }),
+        "{watches:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let (definition, start, module) = &met;
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap()
+                .answer;
+        assert!(
+            matches!(&unrefused, DirectAnswer::Finals(finals) if finals.len() == 1),
+            "f(h(b())) without the refusal in {mode:?}: {unrefused:?}"
+        );
+        match record(&met, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains("nojunk-coverage)")
+                        && cause.contains("Lblh, whose application the run reached unevaluated")
+                        && cause.contains("the argument 0 of Lblf"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("f(h(b())) in {mode:?}: {other:?}"),
+        }
+    }
+    let unmet = met_coverage_text(
+        "NJCOV2-UNMET",
+        &[
+            r"  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lbldone{}()) []",
+            r"  axiom{} \rewrites{SortP{}} (Lblother{}(), Lblf{}(Lblh{}(Lblb{}()))) []",
+        ],
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let answer = record(&unmet, mode).answer;
+        assert!(
+            matches!(&answer, DirectAnswer::Finals(finals) if finals.len() == 1),
+            "unmet in {mode:?}: {answer:?}"
+        );
+    }
+}
+
+/// NJCOV-2 (2), both confinements (k-rust-a8, 2026-12-05): the written no-junk sentence of D lists
+/// a, b and g, g a function with no equation, so f's equations at a() and b() do not cover it;
+/// but under kk:t396-ctor-attribute-alone's default reading constructors-unless-equated D's
+/// elements are its constructors' too, a's and b's alone, which they cover. f(g()) is then
+/// empty, and the final f(g()) is the wrong value. Found by t396's route: a default run refuses
+/// recording that reading, a strict run naming no reading of constructor-attribute-meaning stops
+/// open there, and a run naming the reading refuses. The contrast: g a constructor, so neither
+/// confinement is covered, the form is not found, and the run's answer stands.
+#[test]
+fn a_coverage_of_t396s_confinement_beside_a_weaker_written_one_refuses_by_that_reading() {
+    let text = |module: &str, g_attributes: &str| {
+        let definition = format!(
+            r"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblb{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblg{{}}() : SortD{{}} [{g_attributes}]
+  symbol Lblf{{}}(SortD{{}}) : SortP{{}} [function{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), Lblb{{}}(), Lblg{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lbla{{}}()), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (\bottom{{SortP{{}}}} (), \top{{SortP{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lblb{{}}()), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (\bottom{{SortP{{}}}} (), \top{{SortP{{}}}} ()))) []
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblf{{}}(Lblg{{}}())) []
+endmodule []
+"
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    let function = text("NJCOV2-BOTH", "function{}()");
+    let forms = found(&function.0, &function.2);
+    assert!(
+        forms.iter().any(|found| {
+            found.form == UndecidedForm::NoJunkCoverageByConstructors
+                && found.sentence.contains("kk:t396-ctor-attribute-alone")
+                && found.sentence.contains("beside Lblg")
+        }) && !forms
+            .iter()
+            .any(|found| found.form == UndecidedForm::NoJunkCoverage),
+        "{forms:?}"
+    );
+    let constructor_reading = k_rust::direct_answer::reading_id(
+        "constructor-attribute-meaning",
+        "constructors-unless-equated",
+    )
+    .unwrap();
+    let default = record(&function, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::NOJUNK_COVERAGE, "Default: {cause}");
+            assert!(cause.contains("nojunk-coverage-constructors"), "{cause}");
+        }
+        other => panic!("Default: {other:?}"),
+    }
+    assert!(
+        default.readings.contains(&constructor_reading),
+        "{:?}",
+        default.readings
+    );
+    match record(&function, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "Strict: {cause}");
+            assert!(
+                cause.contains("constructor-attribute-meaning")
+                    && cause.contains("nojunk-coverage-constructors"),
+                "{cause}"
+            );
+        }
+        other => panic!("Strict: {other:?}"),
+    }
+    let constructor = text(
+        "NJCOV2-BOTH-CTOR",
+        "constructor{}(), functional{}(), injective{}()",
+    );
+    let forms = found_forms(&constructor);
+    assert!(
+        !forms.contains(&UndecidedForm::NoJunkCoverage)
+            && !forms.contains(&UndecidedForm::NoJunkCoverageByConstructors),
+        "{:?}",
+        found(&constructor.0, &constructor.2)
+    );
+    let (definition, start, module) = &constructor;
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap()
+                .answer;
+        assert_eq!(
+            summary(&record(&constructor, mode).answer),
+            summary(&unrefused),
+            "g a constructor in {mode:?}"
+        );
+    }
 }
 
 /// c5184's shape (native control c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step)

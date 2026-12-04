@@ -686,8 +686,17 @@ pub enum UndecidedForm {
     /// written, against the application neither matched nor refuted, and answers as if it could
     /// be junk: a final the equations empty, or one a rule steps from (KCore's ruling of
     /// 2026-12-05: a wrong value, no reading yields it). Refused in both modes. Last in form
-    /// order, so a text with another refusing sentence names that one as before.
+    /// order, so a text with another refusing sentence names that one as before. Here the no junk
+    /// is a written no-junk sentence, a sentence of the theory under every reading.
     NoJunkCoverage,
+    /// [`Self::NoJunkCoverage`] where the no junk is the one kk:t396-ctor-attribute-alone's
+    /// default reading constructors-unless-equated states at `D` by its `constructor{}()` symbols
+    /// that head no equation axiom, whether or not a no-junk sentence is written at `D` (both
+    /// confinements hold under the default, and t396's may be stronger than a written one that
+    /// lists a function symbol; k-rust-a8, NJCOV-2 (2)). It rests on that reading: a default run
+    /// refuses recording it, a strict run naming no reading of the point stops open there, and a
+    /// run naming another reading refuses as well (refusing is sound; precision only).
+    NoJunkCoverageByConstructors,
 }
 
 /// A sentence read as written that a written assoc or comm law may contradict at another
@@ -817,7 +826,8 @@ impl UndecidedForm {
             | Self::EquationArgumentEquated
             | Self::WrittenNoValueResidue
             | Self::WrittenNoValueUnread
-            | Self::NoJunkCoverage => true,
+            | Self::NoJunkCoverage
+            | Self::NoJunkCoverageByConstructors => true,
             // Where t493's unique-output is a generator's only ground, the default has no bound:
             // only a strict run, or one naming unique-output, opens it ([`strict_open_sentence`]).
             Self::NoJunkBound(readings) => !readings.unique_output_only,
@@ -932,7 +942,9 @@ impl UndecidedForm {
             Self::WrittenNoValueResidue | Self::WrittenNoValueUnread => {
                 crate::direct_answer::tickets::UNDECIDED
             }
-            Self::NoJunkCoverage => crate::direct_answer::tickets::NOJUNK_COVERAGE,
+            Self::NoJunkCoverage | Self::NoJunkCoverageByConstructors => {
+                crate::direct_answer::tickets::NOJUNK_COVERAGE
+            }
         }
     }
 
@@ -988,6 +1000,7 @@ impl UndecidedForm {
             Self::WrittenNoValueResidue => "written-no-value-residue",
             Self::WrittenNoValueUnread => "written-no-value-unread",
             Self::NoJunkCoverage => "nojunk-coverage",
+            Self::NoJunkCoverageByConstructors => "nojunk-coverage-constructors",
         }
     }
 }
@@ -1009,12 +1022,17 @@ impl fmt::Display for UndecidedSentence {
 /// whose form refuses ([`UndecidedForm::refuses`]) and whose refusal rests on no reading
 /// ([`UndecidedForm::value_count_readings`]), else the first whose form refuses. A refusal
 /// resting on no reading is the same in both modes, so a strict run that meets one refuses as a
-/// default run does, whatever readings another sentence's count rests on (NJONE-2).
+/// default run does, whatever readings another sentence's count rests on (NJONE-2). A coverage
+/// whose no junk is t396's default reading's ([`UndecidedForm::NoJunkCoverageByConstructors`])
+/// rests on that reading likewise.
 #[must_use]
 pub fn refusing_sentence(found: &[UndecidedSentence]) -> Option<&UndecidedSentence> {
     let refusing = || found.iter().filter(|found| found.form.refuses());
     refusing()
-        .find(|found| found.form.value_count_readings().is_none())
+        .find(|found| {
+            found.form.value_count_readings().is_none()
+                && found.form != UndecidedForm::NoJunkCoverageByConstructors
+        })
         .or_else(|| refusing().next())
 }
 
@@ -1113,6 +1131,105 @@ pub struct TextSentences {
     /// ([`no_junk_bound_sentences`]'s demand route, (2)): found by [`Self::met_by`] once the run
     /// is done, never before.
     pub run_met: Vec<RunMet>,
+    /// The no-junk coverages that bear on a symbol the run may compute only where the run meets
+    /// an application of it it left unevaluated at a covered position ([`CoverageWatch`]): found
+    /// by [`Self::coverage_met_in`] once the run is done, never before.
+    pub coverage_met: Vec<CoverageWatch>,
+}
+
+/// A no-junk coverage ([`UndecidedForm::NoJunkCoverage`],
+/// [`UndecidedForm::NoJunkCoverageByConstructors`]) at symbols of the confined sort `D` that the
+/// run may compute: a function with equation axioms, a hooked symbol, or one rewritten or expanded
+/// at its application (k-rust-a8, NJCOV-2 (1)). Found lazily, by the demand route of NJONE-9 (2)
+/// ([`RunMet`]): where a state the run reached (its end, or a leaf) holds an application of such a
+/// symbol at a position the patterns cover, the run left it unevaluated there, and matched the
+/// covering patterns against it as written, neither matching nor refuting a generator's form; the
+/// no junk makes it one, so the answer is given as if it could be junk, the same wrong value the
+/// static form refuses ([`no_junk_coverage_sentences`]). Where the run computes every such
+/// application, or never reaches one at a covered position, nothing is found.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CoverageWatch {
+    /// The form found: the confinement's ground.
+    pub form: UndecidedForm,
+    /// What states the no junk.
+    pub confinement: String,
+    /// The covered positions: the patterns' kind, the path from the covering pattern's head
+    /// down (each step a symbol and the argument taken), and the symbols the patterns write at
+    /// the position, matched as written there.
+    pub covers: Vec<(&'static str, Vec<(Symbol, usize)>, BTreeSet<String>)>,
+    /// The symbols at `D` watched, by their KORE names.
+    pub symbols: BTreeSet<String>,
+}
+
+impl CoverageWatch {
+    /// The sentence found where one of `states` holds an application of a watched symbol at a
+    /// covered position not written with that symbol; `None` elsewhere. The connectives of a
+    /// state (its constraints' `\equals`, `\and`, ..) are passed through, so an application under
+    /// one is read at the position of the nearest application above it: more is met, never less.
+    #[must_use]
+    pub fn met_in<'p>(
+        &self,
+        states: impl IntoIterator<Item = &'p Pattern>,
+    ) -> Option<UndecidedSentence> {
+        // The work: a node with the step that reaches it, or the end of a step's subtree.
+        let mut work: Vec<Option<(&Pattern, Option<(&Symbol, usize)>)>> = states
+            .into_iter()
+            .map(|state| Some((state, None)))
+            .collect();
+        let mut chain: Vec<(&Symbol, usize)> = Vec::new();
+        while let Some(item) = work.pop() {
+            let Some((node, step)) = item else {
+                chain.pop();
+                continue;
+            };
+            if let Some(step) = step {
+                chain.push(step);
+                work.push(None);
+            }
+            let Pattern::Application { symbol, arguments } = node else {
+                work.extend(
+                    k_rust_kore::kore::walk::children(node).map(|child| Some((child, None))),
+                );
+                continue;
+            };
+            if self.symbols.contains(&symbol.name) {
+                let at = self.covers.iter().find(|(_, path, written)| {
+                    !written.contains(&symbol.name)
+                        && chain.len() >= path.len()
+                        && chain[chain.len() - path.len()..].iter().zip(path).all(
+                            |((context, position), (covered, at))| {
+                                *context == covered && position == at
+                            },
+                        )
+                });
+                if let Some((cover, path, _)) = at {
+                    let position = path
+                        .iter()
+                        .rev()
+                        .map(|(context, position)| {
+                            format!("the argument {position} of {}", context.name)
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" within ");
+                    return Some(UndecidedSentence {
+                        form: self.form,
+                        sentence: format!(
+                            "{}, beside {}, whose application the run reached unevaluated at \
+                             {position}, where {cover} cover every generator",
+                            self.confinement, symbol.name
+                        ),
+                    });
+                }
+            }
+            work.extend(
+                arguments
+                    .iter()
+                    .enumerate()
+                    .map(|(position, argument)| Some((argument, Some((symbol, position))))),
+            );
+        }
+        None
+    }
 }
 
 /// A no-junk bound that bears on `symbol` only where the run meets one of its applications
@@ -1188,6 +1305,24 @@ impl TextSentences {
             .iter()
             .filter(|watched| met(&watched.symbol))
             .map(|watched| watched.found.clone())
+            .collect();
+        if !found.is_empty() {
+            self.undecided.extend(found);
+            sort_found(&mut self.undecided);
+            self.undecided.dedup();
+        }
+        self
+    }
+
+    /// These sentences once the run reached `states`: each coverage the run meets
+    /// ([`Self::coverage_met`], [`CoverageWatch::met_in`]) is found, in form order, beside those
+    /// found before the run.
+    #[must_use]
+    pub fn coverage_met_in(mut self, states: &[&Pattern]) -> Self {
+        let found: Vec<UndecidedSentence> = self
+            .coverage_met
+            .iter()
+            .filter_map(|watch| watch.met_in(states.iter().copied()))
             .collect();
         if !found.is_empty() {
             self.undecided.extend(found);
@@ -1326,6 +1461,9 @@ pub fn read_sentences_from(
             .collect(),
         ..TextSentences::default()
     };
+    let (coverage, coverage_met) =
+        no_junk_coverage_sentences(&errata_declarations, &modules, &declarations);
+    sentences.coverage_met = coverage_met;
     for (found, verdict) in hook_sentences(loaded, &declarations)
         .into_iter()
         .chain(algebraic_sentences(
@@ -1358,11 +1496,7 @@ pub fn read_sentences_from(
         .chain(unit_law_unread(definition, module))
         .chain(hooked_unit_law_unread(definition, module))
         .chain(equated_argument_sentences(&errata_declarations, &modules))
-        .chain(no_junk_coverage_sentences(
-            &errata_declarations,
-            &modules,
-            &declarations,
-        ))
+        .chain(coverage)
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -7217,9 +7351,10 @@ fn equated_argument_sentences(
     found
 }
 
-/// What states a no junk ([`no_junk_coverage_sentences`]): its description, its sort, and its
-/// generators, each a name with its sort parameters.
-type Confinement<'m> = (String, &'m Sort, Vec<(&'m str, &'m [Sort])>);
+/// What states a no junk ([`no_junk_coverage_sentences`]): its description, its sort, its
+/// generators, each a name with its sort parameters, and the form a coverage it grounds is found
+/// in.
+type Confinement<'m> = (String, &'m Sort, Vec<(&'m str, &'m [Sort])>, UndecidedForm);
 
 /// The patterns that may cover every generator of a no-junk sort at one position
 /// ([`no_junk_coverage_sentences`]), in the order a found sentence names them.
@@ -7368,8 +7503,8 @@ impl Cover {
 /// generators with their sort parameters); or, written or not, the no junk
 /// kk:t396-ctor-attribute-alone's default reading constructors-unless-equated states at `D`: every
 /// element built by a symbol at `D` carrying `constructor{}()` and heading no equation axiom, those
-/// symbols its generators (c5222, KCore 2026-12-05: there the run's final is the same wrong value,
-/// and a refusal in both modes is sound), at a sort whose no-junk sentence is not written. The
+/// symbols its generators (c5222, KCore 2026-12-05: there the run's final is the same wrong value),
+/// whether or not a no-junk sentence is written at `D`. The
 /// symbol `h` is declared at `D` with no sort parameter, is no generator, not hooked, no anywhere,
 /// alias or macro symbol (each rewritten or expanded at its application), no symbol heading a
 /// pattern of the cover (matched as written there), and is no function symbol, or
@@ -7392,15 +7527,21 @@ impl Cover {
 /// a rule steps from (KCore, 2026-12-05, lane NJCOV: no reading of the run's points yields
 /// it). krust does not decide the union, so every answer that presumes a model refuses, in both
 /// modes, whatever the run applies: an application of `h` may reach the covered position by any
-/// rule's right side or substitution, or by the start. The application of a function symbol
-/// with equations that the run leaves unevaluated at the covered position is the same hazard,
-/// which this static form does not see (it would count nearly every kompiled function at a
-/// no-junk sort).
+/// rule's right side or substitution, or by the start. The application of a symbol the run may
+/// compute (a function with equations, a hooked symbol, one rewritten or expanded at its
+/// application) that the run leaves unevaluated at the covered position is the same hazard, which
+/// this static form does not count (it would count nearly every kompiled function at a no-junk
+/// sort): each such symbol is returned in a [`CoverageWatch`] per confinement, found only where
+/// the run meets it there (k-rust-a8, NJCOV-2 (1)).
+///
+/// Both confinements are read at every sort: a written no-junk sentence's
+/// ([`UndecidedForm::NoJunkCoverage`]) and t396's default reading's
+/// ([`UndecidedForm::NoJunkCoverageByConstructors`]), the latter resting on that reading.
 fn no_junk_coverage_sentences(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
-) -> Vec<Found> {
+) -> (Vec<Found>, Vec<CoverageWatch>) {
     let equations = equation_axioms(errata_declarations, modules);
     let mut heads: BTreeMap<(Cover, CoverPath<'_>), BTreeSet<&Symbol>> = BTreeMap::new();
     for equation in equations.values().flatten() {
@@ -7501,21 +7642,24 @@ fn no_junk_coverage_sentences(
                         )
                     })
                     .collect(),
+                UndecidedForm::NoJunkCoverage,
             ));
         }
     }
     // Then the no junk kk:t396-ctor-attribute-alone's default reading constructors-unless-equated
     // states at every sort: every element is built by a symbol of the sort that carries
-    // `constructor{}()` and heads no equation axiom (KCore's rel53; c5222). Not at a sort whose
-    // no-junk sentence is written: that sentence lists the sort's generators, injections among
-    // them, which carry no `constructor{}()` (kompile writes one at every sort it confines).
-    let written: Vec<&Sort> = confinements.iter().map(|(_, sort, _)| *sort).collect();
+    // `constructor{}()` and heads no equation axiom (KCore's rel53; c5222). At a sort whose
+    // no-junk sentence is written too: under the default both confinements hold, and this one
+    // may be the stronger, where the written sentence also lists a function symbol (k-rust-a8,
+    // NJCOV-2 (2)). Its generators here are fewer than the set KCore settled for the reading
+    // (every `constructor{}()` symbol, equation-heading ones included, the injections along the
+    // written subsorts, and the domain values): a cover of fewer generators is found more often,
+    // and this form only refuses, never decides (NJCOV-2 (3)).
     let mut attributed: Vec<(&Sort, Vec<&str>)> = Vec::new();
     for (&name, declared) in declarations {
         if !has_attribute(declared.attributes, "constructor")
             || declared.parametric
             || equations.contains_key(name)
-            || written.contains(&declared.result_sort)
         {
             continue;
         }
@@ -7536,6 +7680,7 @@ fn no_junk_coverage_sentences(
             ),
             sort,
             names.into_iter().map(|name| (name, &[][..])).collect(),
+            UndecidedForm::NoJunkCoverageByConstructors,
         ));
     }
     // Every position a covering pattern passes through or ends at.
@@ -7544,7 +7689,8 @@ fn no_junk_coverage_sentences(
         .flat_map(|(cover, path)| (1..=path.len()).map(move |end| (*cover, &path[..end])))
         .collect();
     let mut found = Vec::new();
-    for (confinement, sort, generators) in &confinements {
+    let mut watches = Vec::new();
+    for (confinement, sort, generators, form) in &confinements {
         let covers: Vec<_> = paths
             .iter()
             .filter(|(cover, path)| covers_every_form(&heads, *cover, path, generators))
@@ -7552,16 +7698,22 @@ fn no_junk_coverage_sentences(
         if covers.is_empty() {
             continue;
         }
+        // The symbols at `D` the run may compute, watched where it meets them ([`CoverageWatch`]).
+        let mut watched = BTreeSet::new();
         for (&name, declared) in declarations {
             if declared.result_sort != *sort
                 || declared.parametric
-                || declared.hooked
                 || generators.iter().any(|(generator, _)| *generator == name)
+            {
+                continue;
+            }
+            if declared.hooked
                 || ["anywhere", "alias", "alias'Kywd'", "macro", "macro-rec"]
                     .iter()
                     .any(|key| has_attribute(declared.attributes, key))
                 || (has_attribute(declared.attributes, "function") && equations.contains_key(name))
             {
+                watched.insert(name.to_owned());
                 continue;
             }
             // A cover where a pattern is headed by the symbol itself is matched as written at its
@@ -7581,7 +7733,7 @@ fn no_junk_coverage_sentences(
                 .join(" within ");
             found.push((
                 UndecidedSentence {
-                    form: UndecidedForm::NoJunkCoverage,
+                    form: *form,
                     sentence: format!(
                         "{confinement}, beside {name}, whose application no equation computes, \
                          where {} cover every generator at {position}",
@@ -7591,8 +7743,29 @@ fn no_junk_coverage_sentences(
                 None,
             ));
         }
+        if !watched.is_empty() {
+            watches.push(CoverageWatch {
+                form: *form,
+                confinement: confinement.clone(),
+                covers: covers
+                    .iter()
+                    .map(|(cover, path)| {
+                        (
+                            cover.name(),
+                            path.iter()
+                                .map(|(context, position)| ((*context).clone(), *position))
+                                .collect(),
+                            written_at(&heads, *cover, path)
+                                .map(|head| head.name.clone())
+                                .collect(),
+                        )
+                    })
+                    .collect(),
+                symbols: watched,
+            });
+        }
     }
-    found
+    (found, watches)
 }
 
 /// The tie class of the theory of `modules`: the symbols whose applications an equation or a
