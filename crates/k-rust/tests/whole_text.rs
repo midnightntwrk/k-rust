@@ -970,22 +970,25 @@ fn an_overload_axiom_beside_written_no_confusion_and_one_value_answers_no_model(
 /// own, in both modes.
 #[test]
 fn an_overload_axiom_missing_one_of_the_three_written_sentences_keeps_the_run() {
+    type Drop = fn(&Pattern) -> bool;
+    fn applies(pattern: &Pattern, head: &str) -> bool {
+        matches!(pattern, Pattern::Application { symbol, .. } if symbol.name == head)
+    }
     let name = "c4514-t330fix2-t197-written-noconf-nomodel";
-    let applies = |pattern: &Pattern, head: &str| matches!(pattern, Pattern::Application { symbol, .. } if symbol.name == head);
-    let one_value = |pattern: &Pattern| {
+    let one_value: Drop = |pattern| {
         matches!(pattern, Pattern::Exists { body, .. }
             if matches!(body.as_ref(), Pattern::Equals { right, .. } if applies(right, "Lblp")))
     };
-    let no_confusion = |pattern: &Pattern| {
+    let no_confusion: Drop = |pattern| {
         matches!(pattern, Pattern::Not { argument, .. }
             if matches!(argument.as_ref(), Pattern::And { arguments, .. }
                 if arguments.iter().any(|argument| applies(argument, "Lblp"))))
     };
-    let overload = |pattern: &Pattern| matches!(pattern, Pattern::Equals { .. });
-    let drops: [(&str, &dyn Fn(&Pattern) -> bool); 3] = [
-        ("p's one-value sentence", &one_value),
-        ("the no-confusion of q and p", &no_confusion),
-        ("the overload axiom", &overload),
+    let overload: Drop = |pattern| matches!(pattern, Pattern::Equals { .. });
+    let drops: [(&str, Drop); 3] = [
+        ("p's one-value sentence", one_value),
+        ("the no-confusion of q and p", no_confusion),
+        ("the overload axiom", overload),
     ];
     for (dropped, drop) in drops {
         let context = format!("{name} without {dropped}");
