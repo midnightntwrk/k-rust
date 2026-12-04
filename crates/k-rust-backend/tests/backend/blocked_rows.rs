@@ -1113,6 +1113,12 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         r"\and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, X:SortExp{}), \top{R}()))";
     const DONE_TOP: &str = r"\and{SortExp{}}(done{}(), \top{SortExp{}}())";
     const BOTTOM: &str = r"\bottom{SortExp{}}()";
+    const BOTTOM_B: &str = r"\bottom{SortB{}}()";
+    // `X0` bound below the constructor `go`, and `fz`'s domain sentence, its domain the whole
+    // sort (a8's ruling 1 of 2026-12-05, OVLTOP-4d).
+    const GO_BINDS: &str = r"\and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, go{}(X:SortExp{})), \top{R}()))";
+    const FZ_DOMAIN: &str = r"  axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortB{}, R}(fz{}(I:SortExp{})), \top{R}())) []
+";
     // A rewrite at `Away` naming `fo` in its left side, with the right side `right`.
     let fo_rewrite = |right: &str| {
         format!(
@@ -1286,6 +1292,27 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
                     r"\or{SortB{}}(tb{}(), fb{}())",
                     NON_EXECUTABLE
                 )
+            ),
+        ),
+        // a8's answer (b): `fz(X0) = \bottom` under `X0 \in go(X)`, `fz` of at most one value
+        // (`function{}()`): an empty right side is a value `fz` may have, so the premise is
+        // exempt and `X0 \in go(X)` is not read. Contrast: "domain beside an empty value".
+        (
+            "binding under a symbol beside an empty value",
+            format!(
+                "{PREMISED_HEADS}{}",
+                premised("fz", "X0:SortExp{}", GO_BINDS, BOTTOM_B, NON_EXECUTABLE)
+            ),
+        ),
+        // a8's ruling 1 of 2026-12-05 (OVLTOP-4d): the domain sentence `\ceil(fz(I)) = \top`,
+        // wider than every premise region, stands beside `fz`'s equation in condition (1); with
+        // it `fz` has a value everywhere, and `tb()` is exactly one element: exempt, clean. Its
+        // contrast: "domain beside an empty value".
+        (
+            "domain beside one value",
+            format!(
+                "{PREMISED_HEADS}{FZ_DOMAIN}{}",
+                premised("fz", "X0:SortExp{}", GO_BINDS, "tb{}()", NON_EXECUTABLE)
             ),
         ),
         // OVLTOP-4c (a8's item 1 (c)): a next state built of `k`, whose one value a written
@@ -1514,6 +1541,18 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
                 )
             ),
         ),
+        // a8's ruling 1 of 2026-12-05 (OVLTOP-4d): beside the domain sentence `\ceil(fz(I)) =
+        // \top`, `fz` has a value at every argument, so `fz(X0) = \bottom` under `X0 \in go(X)`
+        // is false wherever the premise holds and states `X0 \notin go(X)`: the premise is read,
+        // `X0` the whole sort `Exp`. Contrasts: "domain beside one value", "binding under a
+        // symbol beside an empty value" (no domain sentence).
+        (
+            "domain beside an empty value",
+            format!(
+                "{PREMISED_HEADS}{FZ_DOMAIN}{}",
+                premised("fz", "X0:SortExp{}", GO_BINDS, BOTTOM_B, NON_EXECUTABLE)
+            ),
+        ),
         // `k() = \bottom` where `Z \= c()`, `k` of one value: the claim is false, so the
         // sentence states `Z = c()` at every `Z`. Was clean: a wrong value.
         (
@@ -1684,7 +1723,9 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         // with it and the default match records it (a8's ruling (ii) of 2026-12-05). Moved:
         // recorded no `one-value` before (cause OVLTOP-4d (b): `fz`, of at most one value by
         // `function{}()`, now asks at most one element of its right side).
-        let expected: &[_] = if name.starts_with("requires clause beside an") {
+        let expected: &[_] = if name.starts_with("requires clause beside an")
+            || *name == "domain beside one value"
+        {
             &[ONE_VALUE, FUNCTIONAL_AXIOM, OVERLOAD_EQUAL]
         } else {
             &[FUNCTIONAL_AXIOM, OVERLOAD_EQUAL]

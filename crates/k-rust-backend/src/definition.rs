@@ -3445,8 +3445,19 @@ struct UseHeads {
 /// `ranked` ([`UseHeads::ranked`]) is such where:
 /// - (1) every sentence naming `f` (`naming`, every axiom but a relation of states asserting
 ///   nothing, a8's ruling (i)) is one of `f`'s own equations, its left side's root the only
-///   occurrence of `f`, or `f`'s one-value form `\exists V. V = f(X̄)` ([`one_value_form_head`]).
-///   So nothing but those equations speaks of `f`'s values, and `ranked` gives that every two of
+///   occurrence of `f`, or `f`'s one-value form `\exists V. V = f(X̄)` ([`one_value_form_head`]),
+///   or at most one domain sentence `\ceil(f(Ī)) = D` ([`DomainSentence`]; a8's ruling 1 of
+///   2026-12-05, OVLTOP-4d, KCore's Q-O) whose `D` is exact or wider than every equation's
+///   premise region ([`DomainSentence::covers`]). Such a sentence states only where `f` has a
+///   value: a model gives `f` its equations' values on their regions and any one value on the
+///   rest of `D`. With it `f` has a value throughout `D`, so `(2)` asks exactly one element of
+///   every right side (an empty one would contradict the domain and force `\not P`), and it is
+///   whitelisted only beside a head of at most one value (`function{}()`'s convention), or
+///   where `D` is `\top`: beside a head of one value everywhere, a proper `D` would state of
+///   every argument outside it that it is none, which is a claim of the arguments' terms. A
+///   narrower `D` counts (its "no value there" can meet an equation giving one, kk:t836), as do
+///   two domain sentences (together they equate their `D`s).
+///   So nothing but those sentences speaks of `f`'s values, and `ranked` gives that every two of
 ///   them are separated, by a clash or by different numbers under kk:t12-eq-priority-owise's
 ///   restriction (KCore's binding whitelist (d)), so no two of them speak of one argument;
 /// - each equation's arguments are nonempty at every valuation ([`surely_nonempty`]), so that
@@ -3481,9 +3492,37 @@ fn premise_exempt_heads<'a>(
                     .then_some(crate::term::OneValue::AtMost)
             }
         });
+        // A domain sentence of `f` (a8's ruling 1 of 2026-12-05, OVLTOP-4d): at most one, and
+        // with one every equation's right side must denote exactly one element.
+        let sentences = naming.get(head).map(Vec::as_slice).unwrap_or_default();
+        let domains = sentences
+            .iter()
+            .filter_map(|sentence| domain_sentence(sentence, head))
+            .collect::<Vec<_>>();
+        let count = match domains.as_slice() {
+            [] => count,
+            [domain] => match count {
+                Some(crate::term::OneValue::AtMost) => Some(crate::term::OneValue::Exactly),
+                Some(crate::term::OneValue::Exactly) if domain.constraints.is_empty() => count,
+                _ => continue 'heads,
+            },
+            _ => continue 'heads,
+        };
         let mut rests = WrittenSelectedCount::default();
-        for &sentence in naming.get(head).into_iter().flatten() {
+        for &sentence in sentences {
             if one_value_form_head(sentence) == Some(&**head) {
+                continue;
+            }
+            if let [domain] = domains.as_slice()
+                && domain_sentence(sentence, head).is_some()
+            {
+                if !sentences.iter().all(|equation| {
+                    domain_sentence(equation, head).is_some()
+                        || one_value_form_head(equation) == Some(&**head)
+                        || domain.covers(equation, attributes)
+                }) {
+                    continue 'heads;
+                }
                 continue;
             }
             let Some((
@@ -3523,6 +3562,197 @@ fn premise_exempt_heads<'a>(
         heads.insert(head.clone(), rests);
     }
     heads
+}
+
+/// A domain sentence of a head `f` ([`domain_sentence`]): `\ceil(f(I1, …, In)) = D`, under no
+/// premise, `I1`, …, `In` distinct element variables, where `D` is `\top` or `\exists K̄. \and(Ij =
+/// sj, …)`, each `sj` built of the `K̄` alone (each at most once over all of them), domain
+/// values, and applications of symbols of at most one value. It states only where `f` has a
+/// value, `D`, and equates no member term.
+struct DomainSentence<'p> {
+    /// Each argument position `D` constrains, with the pattern `sj` the argument is there.
+    constraints: Vec<(usize, &'p kore::Pattern)>,
+    /// The `K̄`.
+    bound: Vec<&'p kore::Variable>,
+}
+
+impl DomainSentence<'_> {
+    /// Whether `D` holds wherever the premise of `equation`, an equation of the head, holds: its
+    /// domain is exact or wider than the equation's premise region (a8's ruling 1 of 2026-12-05,
+    /// OVLTOP-4d). Read by form, position by position: at a position `D` constrains to `sj`, the
+    /// equation's argument is an element variable `X` with a premise membership `X \in t`, or is
+    /// itself `t`, and `t` is an instance of `sj` at the `K̄` alone ([`domain_instance`]). Then
+    /// `X \in sj[ū/K̄]`, which is the union of `sj[k̄/K̄]` over the elements `k̄` of `ū`, each
+    /// of at most one element (its symbols' count), so `X = sj[k̄/K̄]` for some `k̄`: `D` holds
+    /// at `X`. The `K̄` occur once each, so the positions' witnesses are independent. A
+    /// requires clause only narrows the region. A narrower `D` (a pattern of `sj` more
+    /// specific than `t`, as `I = kseq(inj(c()), dotk)` beside `X0 \in kseq(inj(K), dotk)`)
+    /// is no such instance, and the sentence counts: its "no value there" can meet an
+    /// equation giving one (kk:t836).
+    fn covers<'a>(
+        &self,
+        equation: &kore::Pattern,
+        attributes: &dyn Fn(&str) -> Option<&'a SymbolAttributes>,
+    ) -> bool {
+        let Some((kore::Pattern::Application { arguments, .. }, _)) = stated_equation(equation)
+        else {
+            return false;
+        };
+        let mut body = equation;
+        while let kore::Pattern::Forall { body: inner, .. } = body {
+            body = inner;
+        }
+        let mut memberships = Vec::new();
+        if let kore::Pattern::Implies { left, .. } = body {
+            premise_memberships(left, &mut memberships);
+        }
+        self.constraints.iter().all(|&(position, pattern)| {
+            let Some(argument) = arguments.get(position) else {
+                return false;
+            };
+            let instance =
+                |target: &kore::Pattern| domain_instance(pattern, target, &self.bound, attributes);
+            match argument {
+                kore::Pattern::Variable(variable) => memberships
+                    .iter()
+                    .any(|&(member, target)| member == variable && instance(target)),
+                _ => instance(argument),
+            }
+        })
+    }
+}
+
+/// `sentence` read as a domain sentence of `head` ([`DomainSentence`]), its `\forall` prefix and
+/// a `\top` premise read through. `head` occurs once in it.
+fn domain_sentence<'p>(sentence: &'p kore::Pattern, head: &str) -> Option<DomainSentence<'p>> {
+    let mut body = sentence;
+    while let kore::Pattern::Forall { body: inner, .. } = body {
+        body = inner;
+    }
+    if let kore::Pattern::Implies { left, right, .. } = body
+        && matches!(left.as_ref(), kore::Pattern::Top { .. })
+    {
+        body = right;
+    }
+    let kore::Pattern::Equals { left, right, .. } = body else {
+        return None;
+    };
+    let kore::Pattern::Ceil { argument, .. } = left.as_ref() else {
+        return None;
+    };
+    let kore::Pattern::Application { symbol, arguments } = argument.as_ref() else {
+        return None;
+    };
+    if symbol.name.as_str() != head {
+        return None;
+    }
+    let mut inputs = Vec::new();
+    for argument in arguments {
+        match argument {
+            kore::Pattern::Variable(variable)
+                if variable.kind == kore::VariableKind::Element && !inputs.contains(&variable) =>
+            {
+                inputs.push(variable);
+            }
+            _ => return None,
+        }
+    }
+    let mut occurrences = 0usize;
+    k_rust_kore::kore::walk::for_each_post_order(sentence, |node| {
+        if let kore::Pattern::Application { symbol, .. }
+        | kore::Pattern::AssociativeApplication { symbol, .. } = node
+            && symbol.name.as_str() == head
+        {
+            occurrences += 1;
+        }
+    });
+    if occurrences != 1 {
+        return None;
+    }
+    let mut domain = right.as_ref();
+    let mut bound = Vec::new();
+    while let kore::Pattern::Exists { variable, body, .. } = domain {
+        if variable.kind != kore::VariableKind::Element || bound.contains(&&**variable) {
+            return None;
+        }
+        bound.push(&**variable);
+        domain = body;
+    }
+    let mut constraints = Vec::new();
+    if !(bound.is_empty() && matches!(domain, kore::Pattern::Top { .. })) {
+        let mut operands = Vec::new();
+        flatten_and(domain, &mut operands);
+        for operand in operands {
+            let kore::Pattern::Equals { left, right, .. } = operand else {
+                return None;
+            };
+            let (input, pattern) = match (left.as_ref(), right.as_ref()) {
+                (kore::Pattern::Variable(input), pattern) if inputs.contains(&input) => {
+                    (input, pattern)
+                }
+                (pattern, kore::Pattern::Variable(input)) if inputs.contains(&input) => {
+                    (input, pattern)
+                }
+                _ => return None,
+            };
+            let position = inputs.iter().position(|other| *other == input)?;
+            if constraints.iter().any(|&(other, _)| other == position) {
+                return None;
+            }
+            constraints.push((position, pattern));
+        }
+    }
+    // The `K̄` alone, each at most once over all the constraints: no input `Ij` and no free
+    // variable, which would range over every element and narrow `D`.
+    let mut seen = Vec::<kore::Variable>::new();
+    for &(_, pattern) in &constraints {
+        let mut free = false;
+        k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+            if let kore::Pattern::Variable(variable) = node {
+                if bound.iter().any(|other| *other == variable) && !seen.contains(variable) {
+                    seen.push(variable.clone());
+                } else {
+                    free = true;
+                }
+            }
+        });
+        if free {
+            return None;
+        }
+    }
+    Some(DomainSentence { constraints, bound })
+}
+
+/// Whether `target` is an instance of `pattern` at the variables `bound` alone, each bound
+/// variable standing for any pattern of its sort: `pattern` is a bound variable, or a domain
+/// value equal to `target`, or an application of a symbol of at most one value
+/// ([`SymbolAttributes::at_most_one_value`]) to patterns that are, argument by argument, of
+/// which `target` is the application of the same symbol. Nothing else is read.
+fn domain_instance<'a>(
+    pattern: &kore::Pattern,
+    target: &kore::Pattern,
+    bound: &[&kore::Variable],
+    attributes: &dyn Fn(&str) -> Option<&'a SymbolAttributes>,
+) -> bool {
+    match (pattern, target) {
+        (kore::Pattern::Variable(variable), _) => bound.contains(&variable),
+        (kore::Pattern::DomainValue { .. }, _) => pattern == target,
+        (
+            kore::Pattern::Application { symbol, arguments },
+            kore::Pattern::Application {
+                symbol: other,
+                arguments: instances,
+            },
+        ) => {
+            symbol == other
+                && attributes(&symbol.name).is_some_and(SymbolAttributes::at_most_one_value)
+                && arguments.len() == instances.len()
+                && arguments.iter().zip(instances).all(|(argument, instance)| {
+                    domain_instance(argument, instance, bound, attributes)
+                })
+        }
+        _ => false,
+    }
 }
 
 /// Whether the premise of an `\implies` on an axiom's spine beside `claim` is exempt (KCore's
