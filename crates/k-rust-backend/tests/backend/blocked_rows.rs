@@ -2363,8 +2363,6 @@ fn simple_index_list_write_text(ids_over_bots: bool) -> BackendDefinition {
 /// injections' sorts already settle it.)
 #[test]
 fn an_overloaded_index_list_sharing_a_lower_sort_leaves_simples_element_write_unknown() {
-    use k_rust_backend::matching::{MissingFact, UndecidedReason};
-    use k_rust_backend::term::head::UnvaluedHead;
     const PATTERN: &str = "look{}(X:SortNum{})";
     let subject = |ids_over_bots: bool| {
         format!(
@@ -2397,23 +2395,39 @@ fn an_overloaded_index_list_sharing_a_lower_sort_leaves_simples_element_write_un
     // `look`: undecided in every scope, taking no reading and opening no point, as the ruling
     // on LOOKUPREAD's first leaf states (before, the default scope took overload-equal and the
     // strict one opened the family's row).
-    let unstated = |result: &MatchResult| {
-        matches!(
-            result,
-            MatchResult::Undecided(UndecidedReason::UnstatedFact(MissingFact::Apartness {
-                head,
-                ground: UnvaluedHead::UnstatedAnywhereApartness,
-                constructor,
-            })) if &**head == "get" && &**constructor == "look"
-        )
-    };
+    // Re-recorded (OVLCLEAN, k-rust-a8's criterion of 2026-12-04, its move toward undecided
+    // accepted as sound): the family of `_,_` is not clean here, since `get` heads the array-split
+    // equation and the member `vals` occurs under it there, where `get` (declaring
+    // `injective{}()`) may be injective. So whether the index list is a `vals` list is no longer
+    // read through the family's steps: in every scope the matcher leaves the one pair as its
+    // remainder, and a scope opens overload-uncovered-arguments taking no reading, in both modes
+    // (before, it was undecided on the unstated apartness of `get` and `look`, opening no
+    // point). Still never a match and never a failure.
+    // TODO: `get` heads the array-split equation, so kk:t493's default (unless-equated) states
+    // nothing of its injectivity. Under that default the family is clean, and the pair could
+    // later be decided with kk:t493 recorded.
     let unscoped = matching(&shared, &leaf);
-    assert!(unstated(&unscoped), "{}", kind(&unscoped));
+    assert!(
+        matches!(&unscoped, MatchResult::Indeterminate { remainder, .. } if remainder.len() == 1),
+        "{}",
+        kind(&unscoped)
+    );
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
         let scope = ReadingScope::enter(mode);
         let result = matching(&shared, &leaf);
-        assert!(unstated(&result), "{mode:?}: {}", kind(&result));
-        assert_eq!((scope.readings(), scope.opened()), (Vec::new(), None));
+        assert!(
+            matches!(&result, MatchResult::Indeterminate { remainder, .. } if remainder.len() == 1),
+            "{mode:?}: {}",
+            kind(&result)
+        );
+        assert_eq!(
+            (scope.readings(), scope.opened()),
+            (
+                Vec::new(),
+                Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into())
+            ),
+            "{mode:?}"
+        );
     }
 
     let apart = simple_index_list_text(false);
@@ -2477,15 +2491,23 @@ fn an_overloaded_index_list_sharing_a_lower_sort_leaves_simples_element_write_un
         let initial = format!("lv{{}}({})", subject(ids_over_bots));
         let start = internal_term(&stepping, &initial);
         let default = run(&stepping, &initial, ReadingMode::Default);
+        // Re-recorded (OVLCLEAN, with the scoped matches above): the unclean family's point is
+        // asked in the state's simplification, before the lookup rule is tried, and opened with
+        // no reading of kk:t407; the run stops at its start there (before, it reached the lookup
+        // rule and was left on the unstated apartness of `get` and `look`). The default run
+        // still records the covered arguments' reading, a different point.
+        let open_in_simplification = |leaf: &ExecutionLeaf| {
+            leaf.pattern.term == start
+                && matches!(
+                    &leaf.halt_reason,
+                    HaltReason::Simplification(
+                        k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
+                    ) if *points == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
+                )
+        };
         let unknown = matches!(
             default.as_slice(),
-            [leaf] if leaf.pattern.term == start
-                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
-                    IndeterminateReason::UnstatedFact {
-                        rule_id,
-                        fact: MissingFact::Apartness { head, constructor, .. },
-                    }) if rule_id == "lookup" && &**head == "get" && &**constructor == "look")
-                // Re-recorded (OVERREC-4C): the written `_,_` steps read no overload row.
+            [leaf] if open_in_simplification(leaf)
                 && !leaf.readings().contains(&OVERLOAD_EQUAL)
                 && !leaf.readings().contains(&crate::support::CONGRUENCE_APART)
         );
@@ -2515,15 +2537,12 @@ fn an_overloaded_index_list_sharing_a_lower_sort_leaves_simples_element_write_un
         // Re-recorded (OVERREC-4C): with the shared sort the strict run no longer stops at its
         // start on the family's row; it reaches the lookup rule and is left on the unstated
         // apartness, taking nothing.
+        // Re-recorded again (OVLCLEAN): the strict run stops at its start in the state's
+        // simplification on overload-uncovered-arguments, as the default run does, taking
+        // nothing.
         let unstated_at_rule = matches!(
             strict.as_slice(),
-            [leaf] if leaf.pattern.term == start
-                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
-                    IndeterminateReason::UnstatedFact {
-                        rule_id,
-                        fact: MissingFact::Apartness { head, constructor, .. },
-                    }) if rule_id == "lookup" && &**head == "get" && &**constructor == "look")
-                && leaf.readings().is_empty()
+            [leaf] if open_in_simplification(leaf) && leaf.readings().is_empty()
         );
         assert!(
             if ids_over_bots {
@@ -8494,23 +8513,41 @@ fn simple_split_heating_text(
 ///   every root class is unbounded and no form is compared, so the run stops at its start too.
 #[test]
 fn a_one_item_index_is_apart_from_the_split_index_through_the_overload_steps() {
+    use k_rust_backend::matching::MissingFact;
     const INITIAL: &str = r#"lv{}(look{}(\dv{SortNum{}}("5")))"#;
-    let point = OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS;
     for overloads_written in [true, false] {
         let decided = simple_split_heating_text(ONE_ITEM_LOOKUP_INDEX, "", overloads_written);
         let start = internal_term(&decided, INITIAL);
-        let end = internal_term(&decided, r#"loc{}(\dv{SortNum{}}("5"))"#);
+        // Re-recorded (OVLCLEAN, k-rust-a8's criterion of 2026-12-04, its move toward undecided
+        // accepted as sound): the family of `_,_` is not clean here, since `get` (declaring
+        // `injective{}()`) heads the array-split equation and the member `vals` occurs under it
+        // there. So no reading separates the two index lists, the split may step the form, and a
+        // default run stops at its start on the unstated apartness of `get` and `look` at the
+        // heating rule, recording no `overload-equal` (before, stuck at `loc(5)` under
+        // `congruence-apart` and `overload-equal`).
+        // TODO: `get` heads the array-split equation, so kk:t493's default (unless-equated)
+        // states nothing of its injectivity. Under that default the family is clean, and the
+        // run could later be decided with kk:t493 recorded.
         let default = run(&decided, INITIAL, ReadingMode::Default);
         assert!(
             matches!(
                 default.as_slice(),
-                [leaf] if leaf.pattern.term == end
-                    && matches!(leaf.halt_reason, HaltReason::Stuck)
-                    && leaf.readings().contains(&crate::support::CONGRUENCE_APART)
-                    && leaf.readings().contains(&OVERLOAD_EQUAL)
+                [leaf] if leaf.pattern.term == start
+                    && matches!(
+                        &leaf.halt_reason,
+                        HaltReason::Indeterminate(IndeterminateReason::UnstatedFact {
+                            rule_id,
+                            fact: MissingFact::Apartness { head, constructor, .. },
+                            ..
+                        }) if rule_id == "heat" && &**head == "get" && &**constructor == "look"
+                    )
+                    && !leaf.readings().contains(&OVERLOAD_EQUAL)
             ),
             "overloads written: {overloads_written}\n{default:#?}"
         );
+        // Re-recorded with the default run (OVLCLEAN): a strict run is left at its start on the
+        // same unstated apartness at the heating rule, taking nothing (before, it stopped there
+        // on overload-uncovered-arguments).
         let strict = run(&decided, INITIAL, ReadingMode::Strict);
         assert!(
             matches!(
@@ -8518,8 +8555,11 @@ fn a_one_item_index_is_apart_from_the_split_index_through_the_overload_steps() {
                 [leaf] if leaf.pattern.term == start
                     && matches!(
                         &leaf.halt_reason,
-                        HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points, .. })
-                            if rule_id == "heat" && *points == point
+                        HaltReason::Indeterminate(IndeterminateReason::UnstatedFact {
+                            rule_id,
+                            fact: MissingFact::Apartness { head, constructor, .. },
+                            ..
+                        }) if rule_id == "heat" && &**head == "get" && &**constructor == "look"
                     )
                     && leaf.readings().is_empty()
             ),
