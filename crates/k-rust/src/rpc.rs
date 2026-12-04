@@ -683,23 +683,39 @@ impl RpcService {
     /// selected, to a request whose answer presumes a model: "no model" by the sentences of the
     /// theory's own krust decides false of every model, and the refusal at the first it does not
     /// decide whose form refuses (`Backend::text_sentences`), read the first time such a request
-    /// runs over the definition and kept for the session.
+    /// runs over the definition and kept for the session, answered in the request's reading mode
+    /// `mode` (`TextAnswer::in_mode`): a strict request stops where the text's answer rests on a
+    /// reading it does not take. The protocol names no readings, so none is granted. The kept
+    /// answer is the mode-free one, since each request names its own mode.
+    ///
+    /// A gap against krun and kore-exec, which read the start with the text
+    /// (`text_sentences_from`): the request's state is not read here, so a symbol only it applies
+    /// counts toward a no-junk bound only where the run's leaves still hold it
+    /// (`execution::met_in`), and never as t396's "the start" applier (`constructor_open`). A
+    /// per-request read would defeat this cache; how to key it is open (STRICTROUTES hand-back).
     fn text_answer(
         &mut self,
         module: Option<&str>,
         definition: &Arc<BackendDefinition>,
+        mode: k_rust::k_rust_backend::open_point::ReadingMode,
     ) -> Result<k_rust::backend::execution::TextAnswer, RpcFault> {
         let address = Arc::as_ptr(definition).addr();
-        if let Some(found) = self.text_answers.get(&address) {
-            return Ok(found.clone());
-        }
-        let found = k_rust::backend::execution::TextAnswer::of(
-            self.backend
-                .text_sentences(module)
-                .map_err(|error| RpcFault::runtime(error.to_string(), None))?,
-        );
-        self.text_answers.insert(address, found.clone());
-        Ok(found)
+        let found = match self.text_answers.get(&address) {
+            Some(found) => found.clone(),
+            None => {
+                let found = k_rust::backend::execution::TextAnswer::of(
+                    self.backend
+                        .text_sentences(module)
+                        .map_err(|error| RpcFault::runtime(error.to_string(), None))?,
+                );
+                self.text_answers.insert(address, found.clone());
+                found
+            }
+        };
+        Ok(found.in_mode(
+            mode,
+            &k_rust::k_rust_backend::open_point::NamedReadings::default(),
+        ))
     }
 
     /// Handle one complete JSON-RPC message. Notifications intentionally produce no response.
@@ -886,7 +902,7 @@ impl RpcService {
         };
         let _booster_only = booster_only;
         let selected = self.ensure_module(module.as_deref())?;
-        let text = self.text_answer(module.as_deref(), &selected)?;
+        let text = self.text_answer(module.as_deref(), &selected, reading_mode.into())?;
         let syntax = state.0;
         // The run validates and internalizes the state with its builtin collections associated
         // and is sized for that form; a fault locates its pattern in the state as received.
@@ -1456,9 +1472,12 @@ impl RpcService {
         )?;
         // A `Sat` answer claims a model of the text in which the predicate holds: the text's
         // "no model" or its refusal withholds it (`execution::TextAnswer`), with the runtime
-        // error `execute` gives them. `Unsat` and `Unknown` presume no model.
+        // error `execute` gives them. `Unsat` and `Unknown` presume no model. `get-model` names
+        // no reading mode of its own, so it is answered in the server's: a server started with
+        // `--strict-readings` answers it strictly, as every request.
         if answer.get("satisfiable").and_then(Value::as_str) == Some("Sat") {
-            self.text_answer(params.module.as_deref(), &selected)?
+            let mode = self.request_reading_mode(None);
+            self.text_answer(params.module.as_deref(), &selected, mode)?
                 .presuming_a_model()
                 .map_err(|withheld| RpcFault::runtime(withheld.to_string(), None))?;
         }
@@ -1520,7 +1539,7 @@ impl RpcService {
         // implication holds in every model, vacuously where there is none, and an indeterminate
         // one claims nothing.
         if invalid {
-            self.text_answer(params.module.as_deref(), &selected)?
+            self.text_answer(params.module.as_deref(), &selected, mode)?
                 .presuming_a_model()
                 .map_err(|withheld| RpcFault::runtime(withheld.to_string(), None))?;
         }
@@ -4473,6 +4492,93 @@ endmodule []
             predicate,
         );
         assert_eq!(contrast["result"]["satisfiable"], "Sat", "{contrast:#}");
+    }
+
+    /// whole_text's NJONE-SEVEN-UNFREE text (NJONE-7, KCore's t396 bullet): D = z | s(D) | e, e
+    /// a function generator tied to s(z), so D's generators are not all free and h, applied by
+    /// go => r(h()), is not determined. A default request answers under t396's
+    /// constructors-unless-equated; a strict one takes no reading of
+    /// constructor-attribute-meaning and stops open there (`TextAnswer::in_mode`, STRICTROUTES).
+    const UNFREE_TEXT: &str = r#"[]
+module NJONE-SEVEN-UNFREE
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lblz{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbls{}(SortD{}) : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblh{}() : SortD{} [function{}(), functional{}()]
+  symbol Lble{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortD{}) : SortP{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblh{}())) [functional{}()]
+  axiom{} \or{SortD{}} (Lblz{}(), \exists{SortD{}} (X:SortD{}, Lbls{}(X:SortD{})), Lble{}(), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lble{}(), \and{SortD{}} (Lbls{}(Lblz{}()), \top{SortD{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblr{}(Lblh{}())) []
+endmodule []
+"#;
+
+    /// `execute`, `implies` (an invalid verdict: go is not r(z)) and `get-model` (`Sat` of
+    /// go = go) answer [`UNFREE_TEXT`] in the request's reading mode, the server's floor
+    /// included: in default mode with their answer, strictly with the runtime error of the
+    /// strict stop at constructor-attribute-meaning. Before, each answered a strict request as
+    /// a default one.
+    #[test]
+    fn the_text_answers_in_the_request_s_reading_mode() {
+        let service = |mode: k_rust::backend::ReadingModeArg| {
+            RpcService::with_backend(
+                Backend::new(
+                    UNFREE_TEXT,
+                    "NJONE-SEVEN-UNFREE".to_owned(),
+                    BackendOptions::DEFAULT,
+                )
+                .unwrap(),
+            )
+            .with_reading_mode(mode)
+        };
+        let pattern = |text: &str| encode_kore(&parse_pattern(text).unwrap()).unwrap();
+        let strict_stop = |response: &Value, method: &str| {
+            assert!(response.get("result").is_none(), "{method}: {response:#}");
+            assert_eq!(response["error"]["code"], -32002, "{method}: {response:#}");
+            let error = response["error"]["data"]["error"].as_str().unwrap();
+            assert!(
+                error.contains("open-point halt open(constructor-attribute-meaning)"),
+                "{method}: {error}"
+            );
+        };
+        let default = k_rust::backend::ReadingModeArg::Default;
+        let execute = |mode: &str| json!({ "state": pattern("Lblgo{}()"), "reading-mode": mode });
+        let answered = request(&mut service(default), 1, "execute", execute("default"));
+        assert!(answered["result"]["state"].is_object(), "{answered:#}");
+        strict_stop(
+            &request(&mut service(default), 1, "execute", execute("strict")),
+            "execute",
+        );
+        let implies = |mode: &str| {
+            json!({
+                "antecedent": pattern("Lblgo{}()"),
+                "consequent": pattern("Lblr{}(Lblz{}())"),
+                "reading-mode": mode,
+            })
+        };
+        let answered = request(&mut service(default), 1, "implies", implies("default"));
+        assert_eq!(answered["result"]["status"], "invalid", "{answered:#}");
+        strict_stop(
+            &request(&mut service(default), 1, "implies", implies("strict")),
+            "implies",
+        );
+        let model = json!({
+            "state": pattern(r"\equals{SortP{}, SortP{}}(Lblgo{}(), Lblgo{}())"),
+        });
+        let answered = request(&mut service(default), 1, "get-model", model.clone());
+        assert_eq!(answered["result"]["satisfiable"], "Sat", "{answered:#}");
+        strict_stop(
+            &request(
+                &mut service(k_rust::backend::ReadingModeArg::Strict),
+                1,
+                "get-model",
+                model,
+            ),
+            "get-model",
+        );
     }
 
     #[test]
