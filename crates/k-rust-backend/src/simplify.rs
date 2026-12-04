@@ -2048,7 +2048,8 @@ impl<'p> Conjunction<'p> {
         })
     }
 
-    /// Whether `result`, a conjunct's simplified value, is built of integer comparisons alone
+    /// Whether `result`, a conjunct as written or its simplified value, is built of integer
+    /// comparisons alone
     /// and the known predicates imply it by the integer readers
     /// ([`crate::confluence::conditions::implied_by_integers`]), so that it holds on every
     /// instance this conjunction is simplified over and is `\top` here.
