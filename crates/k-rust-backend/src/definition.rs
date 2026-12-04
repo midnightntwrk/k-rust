@@ -1680,7 +1680,8 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 ///
 /// Two places claim nothing of a member's term, and an application there is not counted
 /// ([`claimed_applications`]): the premise of an `\implies` on the axiom's spine (the argument
-/// memberships and requires clause of kompile's equation), which only conditions the claim;
+/// memberships and requires clause of kompile's equation), which only conditions the claim,
+/// except a membership `X \in P` where the claim reaches `X`, which there claims of `P`'s term;
 /// and the arguments of a symbol `opaque` holds of, one injective in no reading: neither a
 /// constructor, an injection or a member, nor declaring `injective{}()` (a declared function,
 /// an anywhere production without it). `f(g(Y)) = t` gives `f` a value at `g(Y)`; where `f` is
@@ -1784,24 +1785,6 @@ fn left_inverse_equation<'p>(
             _ => None,
         }
     }
-    fn memberships<'p>(
-        premise: &'p kore::Pattern,
-        found: &mut Vec<(&'p kore::Variable, &'p kore::Pattern)>,
-    ) {
-        match premise {
-            kore::Pattern::And { arguments, .. } => {
-                for argument in arguments {
-                    memberships(argument, found);
-                }
-            }
-            kore::Pattern::In { left, right, .. } => {
-                if let Some(variable) = element(left) {
-                    found.push((variable, right));
-                }
-            }
-            _ => {}
-        }
-    }
     fn determined<'p>(
         pattern: &'p kore::Pattern,
         injective: &dyn Fn(&kore::Symbol) -> bool,
@@ -1851,7 +1834,7 @@ fn left_inverse_equation<'p>(
     loop {
         match body {
             kore::Pattern::Implies { left, right, .. } => {
-                memberships(left, &mut premises);
+                premise_memberships(left, &mut premises);
                 body = right.as_ref();
             }
             kore::Pattern::And { arguments, .. } if !arguments.is_empty() => body = &arguments[0],
@@ -1952,6 +1935,29 @@ impl LeftInverse<'_> {
     }
 }
 
+/// The memberships `X \in P` of `premise`, an `\implies`'s premise read as a conjunction, whose
+/// left side `X` is an element variable: each as `(X, P)`.
+fn premise_memberships<'p>(
+    premise: &'p kore::Pattern,
+    found: &mut Vec<(&'p kore::Variable, &'p kore::Pattern)>,
+) {
+    match premise {
+        kore::Pattern::And { arguments, .. } => {
+            for argument in arguments {
+                premise_memberships(argument, found);
+            }
+        }
+        kore::Pattern::In { left, right, .. } => {
+            if let kore::Pattern::Variable(variable) = left.as_ref()
+                && variable.kind == kore::VariableKind::Element
+            {
+                found.push((variable, right));
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Visit the name of every symbol `body` (an axiom's pattern below its `\forall` prefix) applies
 /// where the application can be a side of what the axiom claims ([`overload_unclean_by`]): along
 /// the spine [`stated_equation`] reads, the premise of an `\implies` is passed over, every
@@ -1959,42 +1965,80 @@ impl LeftInverse<'_> {
 /// are read whole; off that spine, everything is read. Reading a pattern whole visits each
 /// application but descends into no argument of a symbol `opaque` holds of: one injective in
 /// no reading, below which an equality of the application states none of its arguments.
+///
+/// A premise's membership `X \in P` ([`premise_memberships`]) is not passed over where the whole
+/// read reaches `X`: `X` is one element, `P`'s, so the claim at `X` is the claim at `P`, and `P`
+/// is read whole there too (and so on through the variables `P`'s own read reaches). Below a
+/// symbol injective in some reading, `X0 \in p(Y) -> f(X0) = c()` is `f(p(Y)) = c()`, which with
+/// `f` injective equates `p(Y)` with `c()` (and `p(1)` with `p(2)`); below an opaque one `X` is
+/// never reached.
 fn claimed_applications(
     body: &kore::Pattern,
     opaque: &dyn Fn(&str) -> bool,
     visit: &mut dyn FnMut(&str),
 ) {
-    let whole = |pattern: &kore::Pattern, visit: &mut dyn FnMut(&str)| {
+    fn whole<'p>(
+        pattern: &'p kore::Pattern,
+        bound: &[(&'p kore::Variable, &'p kore::Pattern)],
+        read: &mut BTreeSet<&'p kore::Variable>,
+        opaque: &dyn Fn(&str) -> bool,
+        visit: &mut dyn FnMut(&str),
+    ) {
         let mut work = vec![pattern];
         while let Some(node) = work.pop() {
-            if let kore::Pattern::Application { symbol, .. }
-            | kore::Pattern::AssociativeApplication { symbol, .. } = node
-            {
-                visit(symbol.name.as_str());
-                if opaque(symbol.name.as_str()) {
-                    continue;
+            match node {
+                kore::Pattern::Application { symbol, .. }
+                | kore::Pattern::AssociativeApplication { symbol, .. } => {
+                    visit(symbol.name.as_str());
+                    if opaque(symbol.name.as_str()) {
+                        continue;
+                    }
                 }
+                kore::Pattern::Variable(variable) if read.insert(variable) => {
+                    work.extend(
+                        bound
+                            .iter()
+                            .filter(|(member, _)| *member == variable)
+                            .map(|(_, membership)| *membership),
+                    );
+                }
+                _ => {}
             }
             work.extend(k_rust_kore::kore::walk::children(node));
         }
-    };
+    }
+    let mut bound = Vec::new();
+    let mut spine = body;
+    loop {
+        match spine {
+            kore::Pattern::Implies { left, right, .. } => {
+                premise_memberships(left, &mut bound);
+                spine = right.as_ref();
+            }
+            kore::Pattern::And { arguments, .. } if !arguments.is_empty() => {
+                spine = &arguments[0];
+            }
+            _ => break,
+        }
+    }
+    let mut read = BTreeSet::new();
     let mut body = body;
     loop {
         match body {
             kore::Pattern::Implies { right, .. } => body = right.as_ref(),
             kore::Pattern::And { arguments, .. } if !arguments.is_empty() => {
                 for conjunct in &arguments[1..] {
-                    whole(conjunct, visit);
+                    whole(conjunct, &bound, &mut read, opaque, visit);
                 }
                 body = &arguments[0];
             }
             kore::Pattern::Equals { left, right, .. } => {
-                whole(right, visit);
-                whole(left, visit);
+                whole(right, &bound, &mut read, opaque, visit);
+                whole(left, &bound, &mut read, opaque, visit);
                 return;
             }
             other => {
-                whole(other, visit);
+                whole(other, &bound, &mut read, opaque, visit);
                 return;
             }
         }

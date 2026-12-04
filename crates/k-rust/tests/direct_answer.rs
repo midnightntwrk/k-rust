@@ -4720,7 +4720,6 @@ fn a_clean_overload_familys_decomposition_rests_on_its_injectivity() {
 ///   terms with another's; `g` is read whole on the right of an `\equals`.
 #[test]
 fn a_projection_is_a_left_inverse_and_keeps_its_family_clean() {
-    const T407_OVERLOAD_EQUAL: &str = "kk:t407-overload-uncovered#overload-equal";
     const K_SORTS: &str = "  sort SortKItem{} []\n  sort SortK{} []\n  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]\n  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]\n  axiom{R} \\exists{R}(V:SortKItem{}, \\equals{SortKItem{}, R}(V:SortKItem{}, inj{SortExp{}, SortKItem{}}(F:SortExp{}))) [subsort{SortExp{}, SortKItem{}}()]\n  symbol projectExp{}(SortK{}) : SortExp{} [function{}()]\n  symbol projectKItem{}(SortK{}) : SortKItem{} [function{}()]\n";
     let projection = |sort: &str, premise: &str| {
         format!(
@@ -4767,7 +4766,6 @@ fn a_projection_is_a_left_inverse_and_keeps_its_family_clean() {
   axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, p{}(Y:SortInt{})), \top{R}())), \equals{SortExp{}, R}(fg{}(X0:SortExp{}), \and{SortExp{}}(c{}(), \top{SortExp{}}()))) []
   axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, fg{}(X:SortExp{})), \top{R}())), \equals{SortExp{}, R}(hh{}(X0:SortExp{}), \and{SortExp{}}(g{}(X:SortExp{}), \top{SortExp{}}()))) []
 ";
-    let start = "top{}(c{}())";
     let mut wrong = Vec::new();
     for (case, extra, clean) in [
         ("project:Exp", exp, true),
@@ -4789,21 +4787,56 @@ fn a_projection_is_a_left_inverse_and_keeps_its_family_clean() {
         } else {
             extra
         };
-        let text = g_p_overload_text(&extra, &[]);
-        let record = direct_record(&text, "M", start, BUDGET, ReadingModeArg::Default).unwrap();
-        let separated = matches!(&record.answer, DirectAnswer::Finals(finals) if printed(finals) == [compact(start)])
-            && record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL);
-        let undecided_at_t407 = matches!(
-            &record.answer,
-            DirectAnswer::Unsupported { ticket, cause }
-                if *ticket == tickets::STRICT_STOP
-                    && cause.contains("strict stop at the parameter overload-uncovered-arguments)")
-        ) && !record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL);
-        if !(if clean { separated } else { undecided_at_t407 }) {
-            wrong.push(format!(
-                "{case}: {:?}, reading {:?}",
-                record.answer, record.readings
-            ));
+        if let Some(found) = overload_family_verdict(&extra, clean) {
+            wrong.push(format!("{case}: {found}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Run [`g_p_overload_text`] with `extra` at `top(c())` in a default run and check the family
+/// {g, p} is clean as `clean` says: clean, kk:t407's `overload-equal` separates `p(X)` from `c()`
+/// and the start is the final; unclean, the run stays undecided at kk:t407's point with no
+/// `overload-equal` recorded. `None` where it is so, the record otherwise.
+fn overload_family_verdict(extra: &str, clean: bool) -> Option<String> {
+    const T407_OVERLOAD_EQUAL: &str = "kk:t407-overload-uncovered#overload-equal";
+    let start = "top{}(c{}())";
+    let text = g_p_overload_text(extra, &[]);
+    let record = direct_record(&text, "M", start, BUDGET, ReadingModeArg::Default).unwrap();
+    let separated = matches!(&record.answer, DirectAnswer::Finals(finals) if printed(finals) == [compact(start)])
+        && record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL);
+    let undecided_at_t407 = matches!(
+        &record.answer,
+        DirectAnswer::Unsupported { ticket, cause }
+            if *ticket == tickets::STRICT_STOP
+                && cause.contains("strict stop at the parameter overload-uncovered-arguments)")
+    ) && !record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL);
+    (!(if clean { separated } else { undecided_at_t407 }))
+        .then(|| format!("{:?}, reading {:?}", record.answer, record.readings))
+}
+
+/// A premise membership is read where the claim reaches its variable (OVLCLEAN-5):
+/// `\implies(X0 \in p(Y), fi(X0) = c())` is `fi(p(Y)) = c()`. With `fi` declared
+/// `injective{}()`, two instances at `Y = 1` and `Y = 2` give `fi(p(1)) = fi(p(2))`, so
+/// `p(1) = p(2)`: the sentence equates two members' terms, and the family {g, p} is unclean, the
+/// run undecided at kk:t407's point with no `overload-equal`. The contrast differs only in `fi`'s
+/// attributes: a function with no `injective{}()` is injective in no reading, its equation gives
+/// it a value at `p(Y)` and equates no argument of it with anything, and the family stays clean
+/// (`overload-equal` separates `p(X)` from `c()`, the start the final).
+#[test]
+fn a_premise_membership_is_claimed_where_its_variable_is() {
+    let text = |attributes: &str| {
+        format!(
+            "  symbol fi{{}}(SortExp{{}}) : SortExp{{}} [{attributes}]\n  axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\and{{R}}(\\in{{SortExp{{}}, R}}(X0:SortExp{{}}, p{{}}(Y:SortInt{{}})), \\top{{R}}())), \\equals{{SortExp{{}}, R}}(fi{{}}(X0:SortExp{{}}), \\and{{SortExp{{}}}}(c{{}}(), \\top{{SortExp{{}}}}()))) []\n"
+        )
+    };
+    let mut wrong = Vec::new();
+    for (case, attributes, clean) in [
+        ("an injective fi", "function{}(), injective{}()", false),
+        ("an opaque fi", "function{}()", true),
+    ] {
+        if let Some(found) = overload_family_verdict(&text(attributes), clean) {
+            wrong.push(format!("{case}: {found}"));
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
