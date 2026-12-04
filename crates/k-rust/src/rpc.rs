@@ -688,9 +688,11 @@ impl RpcService {
     /// reading it does not take. The protocol names no readings, so none is granted. The kept
     /// answer is the mode-free one, since each request names its own mode.
     ///
-    /// The start is not read (`Backend::text_sentences`, not `text_sentences_from`): a symbol
-    /// only the request's state applies counts toward a no-junk bound only where the run's leaves
-    /// still hold it (`execution::met_in`).
+    /// A gap against krun and kore-exec, which read the start with the text
+    /// (`text_sentences_from`): the request's state is not read here, so a symbol only it applies
+    /// counts toward a no-junk bound only where the run's leaves still hold it
+    /// (`execution::met_in`), and never as t396's "the start" applier (`constructor_open`). A
+    /// per-request read would defeat this cache; how to key it is open (STRICTROUTES hand-back).
     fn text_answer(
         &mut self,
         module: Option<&str>,
