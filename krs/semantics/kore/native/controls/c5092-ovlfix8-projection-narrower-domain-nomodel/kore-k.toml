@@ -21,15 +21,7 @@
 #   overload-uncovered-arguments, meet-closed-family). So the strict end is open on t407, and in default
 #   mode the theory has no model. Named (KCore's principle): kk:t407-overload-uncovered, whose clause states
 #   the contradiction, and kk:t399-inj-coherence-convention, an ingredient no named clause admits (the
-#   injectivity of inj{Exp,KItem}) that suffices with the rest. The same no model is
-#   kk:t836-written-facts-no-denotation's clause (f) (KCore, 2026-12-05): written sentences with t399's
-#   injectivity make two applications one set, p(one()) and inj{Int,Exp}(one()), t407's overload-equal
-#   makes them share no element (the apartness t836 (6f) admits, narrowed as (4a'), on an unsettled
-#   entry's point), and a written one-value sentence (p's) gives one of them an element. Both routes need
-#   the one reading overload-equal and t399's settled convention, so both are of the top rank, and the
-#   default end names the three entries (t836's naming line: an entry whose convention or reading
-#   supplies an injectivity or an apartness is named beside t836, in the default end where it is
-#   unsettled, its reading recorded among the defaults). A narrower domain equates members' terms,
+#   injectivity of inj{Exp,KItem}) that suffices with the rest. A narrower domain equates members' terms,
 #   so the projection is no left inverse here (OVLFIX8 item 1a) and the family is not clean.
 
 [inputs]
@@ -39,4 +31,4 @@ MODULE = "C5092-OVLFIX8-PROJECTION-NARROWER-DOMAIN-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t399-inj-coherence-convention\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t399-inj-coherence-convention\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\"))))" } }]
