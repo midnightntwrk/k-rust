@@ -1414,6 +1414,10 @@ pub type WatchFound = std::rc::Rc<std::cell::RefCell<Option<(usize, UndecidedSen
 /// patterns) is recorded and ends its path; every state after it ends its path too, since the
 /// run is refused whatever else it reaches. A state applying no watched symbol is passed by its
 /// symbols alone, before anything is externalized.
+///
+/// Known gaps (NJCOV-3): the watch sees a state only once its normalization settled it, so an
+/// application at a covered position that arises and is consumed inside one normalization is
+/// never seen; and the kore-rpc wire route (`backend::wire`, its searches) sets no watch.
 #[must_use]
 pub fn state_watch(
     watches: Vec<CoverageWatch>,

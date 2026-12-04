@@ -9962,20 +9962,33 @@ fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
     // the coverage is met, and it ends at that stop, with or without the whole-text step (was:
     // the coverage's refusal in both modes). A strict stop states no value; the default run's
     // refusal is as pinned.
-    for strict in [
-        unrefused(ReadingModeArg::Strict),
-        record(&met, ReadingModeArg::Strict).answer,
-    ] {
-        assert!(
-            matches!(
-                &strict,
-                DirectAnswer::Unsupported { ticket, cause }
-                    if *ticket == tickets::STRICT_STOP
-                        && cause.contains("functional-attribute-meaning")
-                        && cause.contains("constructor-term-value-count")
-            ),
-            "f(h(b())) in Strict: {strict:?}"
-        );
+    //
+    // Moved (NJCOV-3b, the watch at every visited state): the state out(f(h(b()))) is visited,
+    // and the watch finds the coverage there before the strict stop is answered, so with the
+    // whole-text step the strict run refuses at the coverage (was that stop). Without the
+    // whole-text step it ends at the stop, as above. Neither states a value.
+    let strict = unrefused(ReadingModeArg::Strict);
+    assert!(
+        matches!(
+            &strict,
+            DirectAnswer::Unsupported { ticket, cause }
+                if *ticket == tickets::STRICT_STOP
+                    && cause.contains("functional-attribute-meaning")
+                    && cause.contains("constructor-term-value-count")
+        ),
+        "f(h(b())) without the refusal in Strict: {strict:?}"
+    );
+    match record(&met, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "Strict: {cause}");
+            assert!(
+                cause.contains("nojunk-coverage)")
+                    && cause.contains("Lblh, whose application the run reached unevaluated")
+                    && cause.contains("the argument 0 of Lblf"),
+                "Strict: {cause}"
+            );
+        }
+        other => panic!("f(h(b())) in Strict: {other:?}"),
     }
     let unmet = met_coverage_text(
         "NJCOV2-UNMET",
@@ -10012,7 +10025,13 @@ fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
 /// and a step that would fire on that generator does not fire on it, so the run may take a
 /// branch no model takes; the state holding it ends its path and the text refuses at the
 /// coverage in both modes, naming the position the intermediate state held it at. Without the
-/// refusal the run answers fin().
+/// refusal a default run answers fin().
+///
+/// Re-pinned (NJCOV-3b, after the merge of NJCOV-2d): without the refusal a strict run stops open
+/// at functional-attribute-meaning and constructor-term-value-count together at its first step,
+/// as at `a_coverage_the_run_meets_at_a_function_with_equations_refuses`: out(f(h(b()))) is
+/// claimed reached only by reading both points (was: the final fin()). With the watch that state
+/// is visited and refused at the coverage before the stop is answered. Neither states a value.
 #[test]
 fn a_coverage_the_run_meets_at_an_intermediate_state_refuses() {
     let mid = met_coverage_text(
@@ -10022,16 +10041,29 @@ fn a_coverage_the_run_meets_at_an_intermediate_state_refuses() {
             r"  axiom{} \rewrites{SortQ{}} (Lblout{}(X:SortP{}), Lblfin{}()) []",
         ],
     );
+    let (definition, start, module) = &mid;
+    let unrefused = |mode| {
+        direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+            .unwrap()
+            .answer
+    };
+    let default = unrefused(ReadingModeArg::Default);
+    assert!(
+        matches!(&default, DirectAnswer::Finals(finals) if finals.len() == 1),
+        "fin() without the refusal in Default: {default:?}"
+    );
+    let strict = unrefused(ReadingModeArg::Strict);
+    assert!(
+        matches!(
+            &strict,
+            DirectAnswer::Unsupported { ticket, cause }
+                if *ticket == tickets::STRICT_STOP
+                    && cause.contains("functional-attribute-meaning")
+                    && cause.contains("constructor-term-value-count")
+        ),
+        "fin() without the refusal in Strict: {strict:?}"
+    );
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-        let (definition, start, module) = &mid;
-        let unrefused =
-            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
-                .unwrap()
-                .answer;
-        assert!(
-            matches!(&unrefused, DirectAnswer::Finals(finals) if finals.len() == 1),
-            "fin() without the refusal in {mode:?}: {unrefused:?}"
-        );
         match record(&mid, mode).answer {
             DirectAnswer::Unsupported { ticket, cause } => {
                 assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "{mode:?}: {cause}");
