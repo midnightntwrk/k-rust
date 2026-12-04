@@ -14,8 +14,7 @@
 //! over `testdata/k`, and the operators are the two those registries fed:
 //! `counter-plus-one-site` and `coupled-memory-representation`.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use k_rust::definition::sentence_mut;
 use k_rust::kast::{Sort, Term};

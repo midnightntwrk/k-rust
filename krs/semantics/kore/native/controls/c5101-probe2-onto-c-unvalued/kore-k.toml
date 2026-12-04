@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5101-probe2-onto-c-unvalued.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5080-soundprobe-onto-one-inj-apart's without c's one-value sentence. So:
+#   sorts A and T, the one symbol inj of the prelude's shape carrying sortInjection{}(), a1 of A and c of
+#   T, neither carrying an attribute, a1 stated to denote one element and no sentence naming c, the
+#   subsort sentence of A < T with the attribute subsort{A, T}() written with inj, and the no-junk
+#   sentence of T as kompile writes one, \or{T}(\exists V:A. inj{A,T}(V), \bottom{T}()) [constructor{}()].
+#   A run sort S with go and done, each functional{}() with its one-value sentence, and one rewrite axiom
+#   go => done. The start is go.
+#   The convention. As at c5080: c is declared by a symbol sentence of result T carrying none of the
+#   attributes kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope test reads, is named by no
+#   symbol-overload{}() attribute, and the written subsort sentence gives A < T with T not below A; one
+#   symbol carries sortInjection{}(), so kk:t841-several-sort-injections (4) does not arise. So
+#   \not{T}(\and{T}(c, inj{A,T}(Y0:A))) is in the theory (t401 [ruling.kore] (6), settled).
+#   c's element. No written sentence states one. c passes kk:t400-ctor-functional [ruling.kore] (3)'s
+#   reader's test (a symbol sentence of result T, not SortK, with none of function{}(), sortInjection{}(),
+#   anywhere{}(), macro{}(), macro-rec{}(), alias{}(), alias-rec{}()), and under each of that entry's
+#   readings c has at least one element: one-value states \exists Val. Val = c(), at-least-one states
+#   \ceil{T}(c()) ([ruling.kore] (4); the at-least part is reason (2)'s, which both readings share). So
+#   c's element does not rest on a default: every reading of t400 gives it.
+#   The theory has no model. Every carrier is non-empty and the no-junk sentence holds only where it
+#   denotes T's whole carrier, so every element of T is inj{A,T}(a) for some a of A; c has an element by
+#   t400, and it is in inj's image, which t401's sentence denies. The contradiction is t401 [ruling.kore]
+#   (7)'s case, a written sentence contradicting the convention's; c's element, the other ingredient, is
+#   admitted by no clause of t401 and is t400's under every reading. So the end is
+#   nomodel(kk:t400-ctor-functional, kk:t401-inj-ctor-distinct), strict: no reading of any entry gives the
+#   text a model (t397 does not enter, c carrying no functional{}(); t396 does not, c carrying no
+#   constructor{}()). Were t400's id to be left out because the entry is unsettled, the end would be
+#   nomodel(kk:t401-inj-ctor-distinct) alone; either way it is no value.
+#   What this control tells. WTONTO's [t401-nojunk-inj-apart-term] reads c's element from a written
+#   one-value sentence at c5080. Here there is none, and c's element is t400's. A reader that lets c
+#   through the whole-text no-junk count (wtOnto: every sentence applying c is its one-value sentence,
+#   here vacuously) answers {done}, a value where the end is no model.
+
+[inputs]
+DEF = { "$file" = "c5101-probe2-onto-c-unvalued.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5101-PROBE2-ONTO-C-UNVALUED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t400-ctor-functional\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\"))))" } }]

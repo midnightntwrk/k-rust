@@ -308,7 +308,7 @@ fn symlink_cannot_hide_a_below_floor_path() {
 }
 #[test]
 fn admission_has_no_status_type() {
-    assert!(!include_str!("../src/admission.rs").contains("MutantStatus"));
+    assert!(!include_str!("../../src/admission.rs").contains("MutantStatus"));
 }
 
 #[test]

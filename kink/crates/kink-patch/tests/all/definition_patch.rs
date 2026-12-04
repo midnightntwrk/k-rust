@@ -1,5 +1,4 @@
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use k_rust::definition::{AttributeKey, Definition, Sentence, sentence_mut};
 use k_rust::kast::{Sort, Term};

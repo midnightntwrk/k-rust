@@ -7,8 +7,9 @@
 //! decided point is: a default-mode run takes `false` and records the reading, a strict run stops
 //! there, and work in no scope leaves the application unevaluated as a defined value. The NaN
 //! `--Float` gives of a NaN is the rest row float-nan-sign-after-negation, read at `--Float`:
-//! a NaN no sentence names, the application left unevaluated in default mode. Every other sign
-//! is determined and evaluated in every mode.
+//! a NaN no sentence names, the application left unevaluated in default mode; so is the NaN a
+//! zero divisor gives (`0.0 /Float 0.0`). Every other sign is determined and evaluated in every
+//! mode.
 
 use k_rust_backend::{
     definition::BackendDefinition,
@@ -218,8 +219,8 @@ fn every_other_sign_is_evaluated_in_every_mode() {
     }
 }
 
-/// `0.0 /Float 0.0`, the format's NaN (float-zero-divisor's per-case pick
-/// `nan-and-negative-zero` at a zero dividend).
+/// `0.0 /Float 0.0`, a NaN of binary64 no datum of which is named (float-zero-divisor's per-case
+/// pick `nan-and-negative-zero` at a zero dividend).
 const ZERO_OVER_ZERO: &str = r#"divFloat{}(\dv{SortFloat{}}("0.0"), \dv{SortFloat{}}("0.0"))"#;
 
 /// `--Float` of the NaN token `nan`.
@@ -244,20 +245,22 @@ fn taken(scope: &ReadingScope) -> Vec<(&'static str, &'static str)> {
 }
 
 /// float-nan-literal-identity's `one-positive-nan`: the one NaN every NaN literal of a format
-/// names has a positive sign, and `0.0 /Float 0.0` gives that NaN. In a default-mode
-/// scope `signFloat` of each is `false`, the decided default, taken and recorded at the
-/// application, in either evaluation mode; the quotient also records its own point,
-/// float-zero-divisor.
+/// names has a positive sign. In a default-mode scope `signFloat` of each literal is `false`,
+/// the decided default, taken and recorded at the application, in either evaluation mode.
+///
+/// `0.0 /Float 0.0` is no literal: float-zero-divisor's `nan-and-negative-zero` says a zero
+/// divisor gives NaN and names no datum, so the quotient stays (a NaN of binary64), its own point
+/// recorded, and `signFloat` of it reads no literal's sign: unevaluated, float-nan-literal-identity
+/// not read (KCore's ruling 2026-12-04, a NaN an operation's row gives leaves its sign unnamed).
+/// The contrast differs only in the NaN being a written literal. Moved: `signFloat(0.0 /Float
+/// 0.0)` was `false`, the quotient written as the token `NaN` (a wrong value).
 #[test]
-fn a_literal_nan_and_the_nan_of_zero_over_zero_are_positive() {
+fn a_literal_nan_is_positive_and_the_nan_of_zero_over_zero_has_no_named_sign() {
     let definition = definition();
     let identity = ("float-nan-literal-identity", "one-positive-nan");
-    let cases = NANS.iter().map(|nan| (sign(nan), vec![identity])).chain([(
-        format!("signFloat{{}}({ZERO_OVER_ZERO})"),
-        vec![identity, ("float-zero-divisor", "nan-and-negative-zero")],
-    )]);
-    for (source, readings) in cases {
-        for mode in [EvaluationMode::Execution, EvaluationMode::Proof] {
+    for mode in [EvaluationMode::Execution, EvaluationMode::Proof] {
+        for nan in NANS {
+            let source = sign(nan);
             let scope = ReadingScope::enter(ReadingMode::Default);
             let (term, _) = with_evaluation(mode, || simplified(&definition, &source));
             assert_eq!(
@@ -265,8 +268,21 @@ fn a_literal_nan_and_the_nan_of_zero_over_zero_are_positive() {
                 internal_term(&definition, &boolean(false)),
                 "{mode:?} {source}"
             );
-            assert_eq!(taken(&scope), readings, "{mode:?} {source}");
+            assert_eq!(taken(&scope), vec![identity], "{mode:?} {source}");
         }
+        let source = format!("signFloat{{}}({ZERO_OVER_ZERO})");
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let (term, _) = with_evaluation(mode, || simplified(&definition, &source));
+        assert_eq!(
+            term,
+            internal_term(&definition, &source),
+            "{mode:?} {source}"
+        );
+        assert_eq!(
+            taken(&scope),
+            vec![("float-zero-divisor", "nan-and-negative-zero")],
+            "{mode:?} {source}"
+        );
     }
 }
 

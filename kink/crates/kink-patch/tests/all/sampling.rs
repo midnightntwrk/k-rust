@@ -1,7 +1,6 @@
 //! Population identities and deterministic sampling before candidate folding.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use k_rust::{builtin, kast::Sort, outer::ResolvedSource};
 use kink_patch::{

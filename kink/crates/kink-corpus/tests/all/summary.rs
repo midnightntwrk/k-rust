@@ -149,7 +149,7 @@ fn assert_safe_json(path: &Path, forbidden: &[&str]) {
 
 #[test]
 fn summary_never_constructs_a_mutant_status() {
-    let source = include_str!("../src/summary.rs");
+    let source = include_str!("../../src/summary.rs");
     assert!(!source.contains("MutantStatus::"));
 }
 

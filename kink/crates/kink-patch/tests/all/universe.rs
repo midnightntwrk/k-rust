@@ -1,7 +1,6 @@
 //! The declared written-rule universe and its exhaustive selector predicates.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use k_rust::builtin;
 use k_rust::definition::sentence_mut;

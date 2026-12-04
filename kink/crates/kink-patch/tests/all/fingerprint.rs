@@ -1,7 +1,6 @@
 //! Sentence versions and original-relative patch pins.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use k_rust::definition::{AttributeKey, Attributes, Sentence};
 use k_rust::kast::{Sort, Term};

@@ -9,8 +9,7 @@
 //! contract that a typing error implies compilation fails is false at 501f18b9 (the LUB fixtures
 //! below, from review L2-2-review-1).
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use k_rust::builtin;
 use k_rust::definition::{ResolvedDefinition, Sentence};

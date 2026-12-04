@@ -619,6 +619,20 @@ A kink-tier test whose expected outcome comes from a deterministic bound (a work
 A test whose purpose is the time limit gives the run it expects to time out no other bound.
 A wall time is asserted only as a lower bound or compared in the serial `wall-clock` group.
 
+### One test binary per crate
+
+A kink crate's integration tests are modules of one test binary, `all`: `tests/all.rs` declares `#[path = "all/NAME.rs"] mod NAME;` for each test file `tests/all/NAME.rs`, and the support modules the files share once (the files reach them as `crate::support`).
+The `#[path]` is needed because a crate root's plain `mod NAME;` resolves beside the root, to `tests/NAME.rs`, which cargo would also build as a binary of its own.
+Cargo's autodiscovery stays on (no `autotests = false`, no `[[test]]` list), so cargo finds `tests/all.rs` as the binary `all`, and the files under `tests/all/` are its modules, not binaries.
+A new test is a module under `tests/all/`, not a new top-level `tests/*.rs`: each top-level file is a binary of its own, which links the crate, k-rust and Z3 again, and with one binary, building kink-patch's tests after an edit of its library took 5.6 CPU-seconds instead of 26, and kink-corpus's 8.3 instead of 27 (user and system time, 2026-12-04).
+A file stays a top-level binary only when it needs a process of its own:
+it sets a `#[global_allocator]`;
+it uses process-wide state that would race or leak when tests share a process (`std::env::set_var` or `remove_var`, `set_current_dir`, `setrlimit`, signal handlers, `process::exit`, a global `OnceLock` or static that a test sets or whose counters it asserts on, a fixed shared path written without a scratch directory per test);
+it is `harness = false` or has `required-features`;
+or it needs a crate-root attribute (`#![...]`) that no item attribute replaces (a file-level `#![cfg(...)]` is no such attribute: it becomes `#[cfg(...)]` on the file's `mod` line).
+Each such file is a row `NAME = "reason"` of `[separate-tests.CRATE]` in `kink/.config/kink-tiers.toml`, and `kink-tier.py lint` fails, for a crate that has an `all` binary, on a top-level test binary that is not a row there, and on a row whose binary is gone.
+Under nextest a test of the merged binary is `CRATE::all FILE::NAME`, so a filter names it `package(CRATE) & binary(all) & test(...)` with the module prefix (every crate's binary is `all`, so the package is never left out), and `cargo test -p CRATE --test all FILTER` runs a part of it.
+
 ### Input sets: the kink tests a change outside kink owes
 
 A change outside kink that kink reads owes the kink tests that read it, not the kink gate. The input sets of `[inputs]` in `kink/.config/kink-tiers.toml` name them: each set has trigger paths and nextest terms over light or kink-tier tests.

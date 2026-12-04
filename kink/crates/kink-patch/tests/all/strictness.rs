@@ -5,8 +5,7 @@
 //! production-level `result`, a context alias and a definition whose freezers have no argument
 //! fail closed (every symbol counts as redefined, so INT's hooked equations refuse the mutant).
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use k_rust::definition::{AttributeKey, Sentence};
 use kink_patch::{Baseline, ClaimSupport, Edit, Patch, SentenceRef};

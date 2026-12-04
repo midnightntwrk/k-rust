@@ -6,8 +6,7 @@
 //! fixtures and checks the catalogue label pins on the fixtures that pin them; the heavy tier
 //! sweeps every definition, with the load census and the label absent from every fixture.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use k_rust::builtin;
 use k_rust::definition::{AttributeKey, Sentence};

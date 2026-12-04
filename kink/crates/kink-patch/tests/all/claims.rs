@@ -1,10 +1,8 @@
 //! The support relation of trusted claims over `testdata/k/claims.k`.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
-#[path = "../../../testdata/k/passage.rs"]
-mod passage;
+use crate::passage;
 
 use k_rust::definition::{AttributeKey, Sentence};
 use k_rust::kast::{Sort, Term};

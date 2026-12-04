@@ -717,7 +717,7 @@ mod kink_tier {
     /// would), one with no build (every store written before CACHE-ID-fix-1) and one with other or
     /// no run options are refused by resume and by summary, with every semantics-identity component
     /// equal; resume also refuses an admission record of another build, and summary reads one as
-    /// missing. tests/runner.rs runs the same with two real builds. Re-pin L1-2-land: the entry
+    /// missing. tests/all/runner.rs runs the same with two real builds. Re-pin L1-2-land: the entry
     /// records every run option (kink-campaign `RunOptions::value`), the one-sided rule's `one_sided`
     /// included, so an entry made with the rule on, and one written before the rule was recorded
     /// (`{result_modality, work}` only), are refused too.
