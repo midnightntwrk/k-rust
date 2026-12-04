@@ -3080,3 +3080,18 @@ reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbl
 cites = "kk:t401-inj-ctor-distinct"
 ticket = "KK-LAWPROBE5-v"
 reason = "a wrong value: kore.k answers the start's finals {check(inj{B,T}(b()))} where the end is nomodel{kk:t401-inj-ctor-distinct, kk:t836-written-facts-no-denotation} under every reading (Strict included). LAWPROBE5 (v): c5183's shape with the law g(X, X) = X, X an element variable of T, no injection on either side, g : T, T -> T with no attribute, B < T written with inj, the rewrite axiom check(g(inj(b()), inj(b()))) => found, the start check(inj(b())). t401's scope test reads attributes only, so it selects g, and the convention's sentence \\not(\\and(g(X1, X2), inj{B,T}(Y0))) meets the law at X := inj(x), x of B: no model. Decided by rule [t401-inj-ctor-apart] (section 18, apartAt), as at c5183: the matcher meets r's left side's g(inj(b()), inj(b())) against the start's inj{B,T}(b()), injCtorApart holds (guard t401Selected/t401Excluded, attributes only), the heads are apart, check is one way, and the start is final. No whole-text check sets the convention's sentence beside a law whose right side is a bare variable (WREQINJ reads a nullary c() = inj(t); LAWFIX1's rule reads an injection written on the right side). Closed forward by a whole-text check of t401 (7) that also reads a written equation of a selected symbol's term with a bare variable of the result sort, where that sort has an injection into it"
+
+# TOPSIDEFIX-3 at OVLFIX8's projection (measured at the merged head 8a93fa6c46, krust 75ce2b3a34 krun of its
+# kcompile, nice 19, desktop; the answer cell printed by the binding): c5090's projection premise
+# X0 \in kseq(inj{Exp,KItem}(K), dotk) holds K:Exp at a position, and TOPSIDEFIX-3 reads every position of an
+# \in's side, so the premise counts toward g's family at Exp beside the left inverse's right side, which
+# OVLFIX8 exempts. A precision loss, a ticket where c5090's default end is a value, never a value: counting
+# more only turns a value into a ticket. Closed forward by reading a left-inverse sentence's premise positions
+# with its right side (the sentence as a whole narrows no model, c5090's argument), not by dropping positions.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5090-ovlfix8-projection-left-inverse-clean/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; TOPSIDEFIX-3 reads each position of an \\in's side, and the projection's premise X0 \\in kseq(inj{Exp,KItem}(K), dotk) holds K at Exp, a sort g's family reaches, so ovlAllClean counts it and the family is not clean: t407's undecided ticket KK-OVL-UNCOVERED, no value, where the default end is the start's finals (c5090's end). The premise's K is the left inverse's K, determined by projectExp's argument (OVLFIX8 item 1a), so the sentence narrows no model. Closed forward by reading a left-inverse sentence's premise positions together with its right side (ovlLinvSides), recorded good or bad with it"
