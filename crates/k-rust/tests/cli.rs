@@ -17800,7 +17800,10 @@ endmodule
 /// them. An inexact root is correctly rounded under roundTiesToEven, `Int2Float` of 0 is `+0`,
 /// and `floorFloat` is IEEE 754's roundToIntegralTowardNegative, a zero result keeping the
 /// argument's sign (`docs/amendments.md`, AM-4 to AM-6), so those claims hold in every model the
-/// amended text admits: sqrt(2) rounds to `1.4142135623730951`, and the floor of 0.5 is `+0.0`.
+/// amended text admits: sqrt(2) rounds to `1.4142135623730951`. Moved: `fl-half` was proven, the
+/// floor of 0.5 `+0.0` by AM-6, and is undecided now (cause: kk:t247-float-round-integral (4)
+/// states the value 0 and names neither zero, so whether `floorFloat(0.5)` is the zero `0.0`
+/// names is unstated; `fl-some` stays proven).
 /// `i2f-inexact` and `i2f-some` are proven by the recorded reading
 /// `float-inexact-conversion=nearest-even`, the registry's default: 2^24 + 1 is a tie to the
 /// even 2^24. Moved: they were proven with no reading recorded, by AM-4 (cause: `Int2Float` now
@@ -17818,6 +17821,15 @@ endmodule
 /// function not declared `total`, is kk:t468-rand-uuid-results's point, row
 /// `random-and-uuid-results`, decided `rest`, recorded, the application kept, so the claim's
 /// `NaN` is one value among those the definition admits).
+///
+/// `rtf-inexact` stays proven, now by the recorded reading
+/// `float-root-inexact-rounding=nearest-even` (kk:t843-float-root-inexact), the registry's
+/// default, not by AM-4 (superseded there): sqrt(2) is no datum, and the datum nearest it is
+/// `1.4142135623730951`. `rtf-exact` and `rtf-odd-negative` are proven with the root a datum,
+/// reading nothing (kk:t522-float-root (4)). `rtf-negative` and `rtf-degree-zero` stay
+/// undecided, now because rootFloat is given no value there (kk:t819-float-root-off-domain (4),
+/// (6)), not because rootn's NaN was a chosen value: a silence no row reads, withheld with nothing
+/// recorded (a8's ruling, 2026-12-04; t468's row is not read there).
 #[test]
 fn kprove_proves_no_claim_that_depends_on_an_open_value() {
     let source = format!(
@@ -17884,6 +17896,7 @@ endmodule
         "rtf-degree-zero",
         "rtf-nan",
         "ecdsa-some",
+        "fl-half",
     ] {
         assert_undecided(&verdicts, claim, &output);
     }
@@ -17902,7 +17915,6 @@ endmodule
         "i2f-inexact",
         "i2f-zero",
         "rtf-inexact",
-        "fl-half",
         "rtf-odd-negative",
         "rtf-odd-zero",
         "kec-some",
@@ -17922,10 +17934,12 @@ endmodule
         "disproved",
         "{output}"
     );
-    // `random-and-uuid-results=rest`: the cause of `rtf-nan`'s verdict.
+    // `random-and-uuid-results=rest`: the cause of `rtf-nan`'s verdict;
+    // `float-root-inexact-rounding=nearest-even`: the ground of `rtf-inexact`'s.
     for reading in [
         "base2string-letter-case=lowercase",
         "float-inexact-conversion=nearest-even",
+        "float-root-inexact-rounding=nearest-even",
         "random-and-uuid-results=rest",
     ] {
         assert!(
