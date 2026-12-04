@@ -18,13 +18,17 @@
 #   pointwise, introduction-to-matching-logic.tex:728-730): c(a, b) and c(b, a) are one set, so k applied
 #   to it is one set, k(c(a, b)) = k(c(b, a)), which is e by :16. So w is in d and in e, against :17. k's
 #   one way (:14) is not used.
-#   Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: the
-#   written sentences alone have a model (the ground terms over a, b, c, k, with d read as k(c(a, b)) and e
-#   as k(c(b, a)): c(a, b) and c(b, a) are different terms, k is one way on terms, :17 holds). t406's
-#   convention law is an ingredient no named clause admits, and with the rest of the text it suffices, so
-#   the end names t406 alone. Only the at-least part of d's one-value sentence is used, so both readings
+#   Which entries the no model names. The construct is kk:t836-written-facts-no-denotation's clause (f):
+#   two applications, d and e, made one set beside a written sentence that makes them share no element
+#   (:17), d given an element by its written one-value sentence (:12). (f)'s "written sentences" cover a
+#   sentence added by a convention the naming line names (a law), KCore's ruling of 2026-12-05: here the one
+#   set comes of the written equalities :15 and :16 and t406's commutativity law below k. The written
+#   sentences alone have a model (the ground terms over a, b, c, k, with d read as k(c(a, b)) and e as
+#   k(c(b, a)): c(a, b) and c(b, a) are different terms, k is one way on terms, :17 holds), so t406 is
+#   needed beside t836. t406 is settled. Only the at-least part of d's one-value sentence is used, so both readings
 #   of kk:t400-ctor-functional keep it; the other points reaching the text (kk:t396-ctor-attribute-alone
-#   at the constants, kk:t397-functional-attribute-alone) only add sentences. The end is nomodel {t406}.
+#   at the constants, kk:t397-functional-attribute-alone) only add sentences. The end is nomodel
+#   {t406, t836}.
 
 [inputs]
 DEF = { "$file" = "c5043-convprobe-comm-below-inj-head-eqs-nomodel.kore" }
@@ -33,4 +37,4 @@ MODULE = "C5043-CONVPROBE-COMM-BELOW-INJ-HEAD-EQS-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

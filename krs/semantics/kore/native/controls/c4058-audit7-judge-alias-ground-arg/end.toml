@@ -28,11 +28,20 @@ axiom, so plus(x, .E) shares no element with x, while it is x's element: a contr
 .E's count (if .E denotes nothing, plus(x, .E) denotes nothing and the law makes x empty, against x's
 one-value axiom). By t100 (3)'s principle, ruled in its (4) for a written sentence of another form
 than its errata that states the law's negation, the theory has no model, and no start has an end in
-one: the end is nomodel(kk:t100-ctor-unit). No unsettled entry bears: the contradiction uses x's
-written one-value axiom alone, not kk:t400-ctor-functional's count of any term, and no symbol carries
-constructor{}(), injective{}() or functional{}().
-kore.k computes it by section 3's no-model check (unitNoModel, unitClash's case (a)'s apartValued):
-the expanded axiom is the apart fact dpair(plus, x), and x's term has a value.
+one. No unsettled entry bears: the contradiction uses x's written one-value axiom alone, not
+kk:t400-ctor-functional's count of any term, and no symbol carries constructor{}(), injective{}() or
+functional{}().
+Which entries the end names. The construct is kk:t836-written-facts-no-denotation's clause (f): two
+applications, plus(x, .E) and x, made one set beside a written sentence that makes them share no
+element (the axiom, read through al), x given an element by its written one-value axiom. (f)'s
+"written sentences" cover a sentence added by a convention the naming line names (a law), KCore's
+ruling of 2026-12-05: here t100's unit law makes them one set. Without the law the written sentences
+have a model (plus-terms fresh elements apart from x), so t100 is needed beside t836: the end is
+nomodel {t100, t836}.
+kore.k decides the no model by section 3's no-model check (unitNoModel, unitClash's case (a)'s
+apartValued: the expanded axiom is the apart fact dpair(plus, x), and x's term has a value) and names
+t100 alone, short of this end's ids (a precision waiver in native/FLOW.toml, ticket
+KK-NOMODEL-CONVENTION-T836-UNNAMED).
 Expanded before the errata are found (judge-expand-before-errata), the axiom would read \not(\and(
 plus(X0, X1), x())): x() is an application at no arguments, so it is of (a)'s form, an erratum, and
 would be left out. That theory has a model (every sentence left holds where plus(t, .E) =
@@ -42,4 +51,4 @@ no model against a final.
 '''
 
 [[end]]
-nomodel = ["kk:t100-ctor-unit"]
+nomodel = ["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]

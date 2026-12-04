@@ -22,9 +22,16 @@
 #   apart from d by the axiom, so plus(d, .E) shares no element with d, while it is d's element (if .E
 #   denotes nothing, plus(d, .E) denotes nothing and the law makes d empty, against its one value). By
 #   t100 (3)'s principle, ruled in its (4) for a written sentence of another form than its errata that
-#   states the law's negation, the theory has no model: the [default_end] is nomodel(kk:t100-ctor-unit).
-#   kore.k computes it by section 3's no-model check (unitClash's apartValued: dpair(plus, d), d valued by
-#   rule t397-functional-attribute-meaning).
+#   states the law's negation, the theory has no model under the default.
+#   Which entries the default end names. The construct is kk:t836-written-facts-no-denotation's clause
+#   (f), as at c4058-audit7-judge-alias-ground-arg: plus(d, .E) and d made one set beside the written
+#   sentence that makes them share no element. (f)'s "written sentences" cover a sentence added by a
+#   convention the naming line names (a law), KCore's ruling of 2026-12-05: here t100's unit law. d's
+#   element rests on functional{}() alone, t397's point, a value count, recorded among the defaults and
+#   not named, with the strict end open on it (t836 (6f), "Narrowed"). So the [default_end] is nomodel
+#   {t100, t836}. kore.k decides it by section 3's no-model check (unitClash's apartValued: dpair(plus,
+#   d), d valued by rule t397-functional-attribute-meaning) and names t100 alone, short of this end's ids
+#   (a precision waiver in native/FLOW.toml, ticket KK-NOMODEL-CONVENTION-T836-UNNAMED).
 #   Why the strict end is open. Under t397's reading stated-laws-only the attribute adds nothing, d's
 #   value count is unstated, and the theory has a model where d denotes nothing (plus(t, .E) = plus(.E, t)
 #   = t, the apart axiom then empty of content): go steps to done, final by the apart axiom of go and
@@ -38,4 +45,4 @@ MODULE = "C4059-AUDIT7-T397-FUNCTIONAL-UNIT-APART"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

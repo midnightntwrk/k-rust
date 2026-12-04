@@ -18,15 +18,18 @@
 #   introduction-to-matching-logic.tex:728-730), so c(d, d) = {u}, and likewise c(g, g) = {v}. The
 #   commutativity law holds at every valuation, so at the patterns a and b: c(a, b) = c(b, a), hence
 #   k(c(a, b)) = k(c(b, a)). By :15 and :16, {u} = k(c(a, b)) = k(c(b, a)) = {v}, against :17.
-#   Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: the
+#   Which entries the no model names. The construct is kk:t836-written-facts-no-denotation's clause (f):
+#   two applications, d and g, made one set beside a written sentence that makes them share no element
+#   (:17), d given an element by its written one-value sentence (:12). (f)'s "written sentences" cover a
+#   sentence added by a convention the naming line names (a law), KCore's ruling of 2026-12-05: here the one
+#   set comes of the written equalities :15 and :16 and t406's idempotency and commutativity laws. The
 #   written sentences alone have a model (the ground terms over a, b, d, g, c, k with the two written
 #   equalities oriented right to left, k(c(a, b)) to c(d, d) and k(c(b, a)) to c(g, g), a terminating
 #   system with no overlap, so its normal forms are a model; d and g are different normal forms and :17
-#   holds). t406's convention laws are the ingredients no named clause admits, and with the rest of the
-#   text they suffice, so the end names t406 alone. The one-value sentences are written and hold at every
+#   holds), so t406 is needed beside t836. t406 is settled. The one-value sentences are written and hold at every
 #   valuation (k-rust-a8's ruling 3 of 2026-12-03); a reading of any point reaching the text
 #   (kk:t396-ctor-attribute-alone at the constants, kk:t400-ctor-functional,
-#   kk:t397-functional-attribute-alone) only adds sentences. The end is nomodel {t406}.
+#   kk:t397-functional-attribute-alone) only adds sentences. The end is nomodel {t406, t836}.
 
 [inputs]
 DEF = { "$file" = "c5044-convprobe-comm-below-head-idem-nomodel.kore" }
@@ -35,4 +38,4 @@ MODULE = "C5044-CONVPROBE-COMM-BELOW-HEAD-IDEM-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

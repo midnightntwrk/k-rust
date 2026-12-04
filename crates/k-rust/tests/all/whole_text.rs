@@ -9483,3 +9483,302 @@ module P1
   axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbld{}()))) []
 endmodule []
 "#;
+
+/// The text of the module NO-VALUE: sorts S and T, a run go => done, a constant `a` of T written
+/// one value, a constructor `c : T -> T` carrying `constructor{}()` alone (its one-value sentence
+/// written where `c_valued` holds), a function `f : -> T` carrying `function{}()` alone, with no
+/// sentence of its value, and the sentence `sentence`.
+fn no_value_text(c_valued: bool, sentence: &str) -> (String, String, String) {
+    no_value_text_of("constructor{}()", c_valued, sentence)
+}
+
+/// [`no_value_text`] with `c` carrying the attributes `c_attributes`.
+fn no_value_text_of(
+    c_attributes: &str,
+    c_valued: bool,
+    sentence: &str,
+) -> (String, String, String) {
+    let c_one_value = if c_valued {
+        r"  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}(K0:SortT{}))) []
+"
+    } else {
+        ""
+    };
+    let definition = format!(
+        r"[]
+module NO-VALUE
+  sort SortS{{}} []
+  sort SortT{{}} []
+  symbol Lblgo{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbldone{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbla{{}}() : SortT{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblc{{}}(SortT{{}}) : SortT{{}} [{c_attributes}]
+  symbol Lblf{{}}() : SortT{{}} [function{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblgo{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbldone{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lbla{{}}())) []
+{c_one_value}{sentence}
+  axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lbldone{{}}()) []
+endmodule []
+"
+    );
+    (definition, "Lblgo{}()".to_owned(), "NO-VALUE".to_owned())
+}
+
+/// A written sentence giving `c`'s term at `argument` no value, `\not(\ceil(c(..)))`, carrying
+/// `constructor{}()`, with which the load passes a `\not` (a bare `\equals`, a `\forall` and an
+/// unmarked `\not` it refuses as theory sentences it does not read, before any answer).
+fn not_ceil(argument: &str) -> String {
+    format!(
+        r"  axiom{{R}} \not{{R}} (\ceil{{SortT{{}}, R}} (Lblc{{}}({argument}))) [constructor{{}}()]"
+    )
+}
+
+/// The sentence `c(X) = \bottom`, a bare `\equals` with no attribute.
+const C_EQUALS_BOTTOM: &str =
+    r"  axiom{R} \equals{SortT{}, R} (Lblc{}(X:SortT{}), \bottom{SortT{}} ()) []";
+
+/// The spellings of a written sentence giving `c`'s term no value that the load passes, each
+/// with what it is.
+fn no_value_spellings() -> [(&'static str, String); 2] {
+    [
+        ("not(ceil(c(X)))", not_ceil("X:SortT{}")),
+        ("not(ceil(c(a)))", not_ceil("Lbla{}()")),
+    ]
+}
+
+/// The bare `\equals` spelling is refused at load, as a theory sentence the load does not read:
+/// no answer is given beside it, so it needs no whole-text decision.
+#[test]
+fn a_bare_equality_giving_a_constructor_term_no_value_is_refused_at_load() {
+    for c_valued in [true, false] {
+        let (definition, _, module) = no_value_text(c_valued, C_EQUALS_BOTTOM);
+        let parsed = parse_definition(&definition).unwrap();
+        assert!(
+            BackendDefinition::internalize(&parsed, &module).is_err(),
+            "c valued {c_valued}"
+        );
+    }
+}
+
+/// A written sentence that is no claim and gives a constructor's term no value, at an element
+/// variable or at the constant a, written one value (a8's ruling 2 of 2026-12-05, OVLTOP-4d).
+/// Every carrier is non-empty, the argument has an element, and c's term there has at least one:
+/// by c's written one-value sentence, or, with none written, by kk:t400-ctor-functional, whose
+/// reader's test selects c (no `function{}()`, result sort no `SortK`) and both of whose
+/// readings state that at-least part. The sentence states the term empty: no model
+/// (kk:t836-written-facts-no-denotation's construct, its (4a')), `nomodel {t836}` where c's
+/// one-value sentence is written and `nomodel {t400, t836}` where t400 gives the element, in both
+/// modes, recording no reading. The cause: without the whole-text step the run gives its finals
+/// {done}.
+#[test]
+fn a_written_sentence_giving_a_constructor_term_no_value_answers_no_model() {
+    for (spelling, sentence) in no_value_spellings() {
+        for (c_valued, entries) in [
+            (true, BTreeSet::from([T836.to_owned()])),
+            (
+                false,
+                BTreeSet::from(["kk:t400-ctor-functional".to_owned(), T836.to_owned()]),
+            ),
+        ] {
+            let context = format!("{spelling}, c valued {c_valued}");
+            let inputs = no_value_text(c_valued, &sentence);
+            answers_no_model(&context, &inputs, UndecidedForm::WrittenNoValue, &entries);
+            for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+                let record = record(&inputs, mode);
+                assert!(
+                    record.readings.is_empty() && record.picks.is_empty(),
+                    "{context} in {mode:?}: {record:?}"
+                );
+            }
+        }
+    }
+}
+
+/// The contrasts, each differing from a case above only in the cause: c applied to f(), a
+/// function with no sentence of its value, which may denote nothing, so c's term there may be
+/// empty and the sentence holds in a model where f() is; or c declared `function{}()` with no
+/// sentence of its value, which t400's test does not select, so c's term may be empty
+/// everywhere. No sentence of the form is found, and the default run's finals stand.
+#[test]
+fn a_written_sentence_giving_a_term_not_surely_nonempty_no_value_keeps_the_run() {
+    for (spelling, c_attributes, c_valued, argument) in [
+        ("not(ceil(c(f())))", "constructor{}()", true, "Lblf{}()"),
+        ("not(ceil(c(f())))", "constructor{}()", false, "Lblf{}()"),
+        (
+            "not(ceil(c(X))), c a function",
+            "function{}()",
+            false,
+            "X:SortT{}",
+        ),
+    ] {
+        let context = format!("{spelling}, c valued {c_valued}");
+        let inputs = no_value_text_of(c_attributes, c_valued, &not_ceil(argument));
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(
+            sentences
+                .decided_false
+                .iter()
+                .all(|found| found.form != UndecidedForm::WrittenNoValue)
+                && sentences
+                    .undecided
+                    .iter()
+                    .all(|found| found.form != UndecidedForm::WrittenNoValue),
+            "{context}: {sentences:?}"
+        );
+        let answer = record(&inputs, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{context}: {answer:?}"
+        );
+    }
+}
+
+/// A `SortK` constant `dotk` carrying `constructor{}()` alone, as kompile declares `dotk`, and
+/// the sentence giving its term no value: t400's reader's test does not select a symbol of
+/// result `SortK`.
+const DOTK_NO_VALUE: &str = r"  sort SortK{} []
+  symbol Lbldotk{}() : SortK{} [constructor{}()]
+  axiom{R} \not{R} (\ceil{SortK{}, R} (Lbldotk{}())) [constructor{}()]";
+
+/// a8's ruling 1 of 2026-12-05 (OVLTOP-4d): a written sentence giving a term no value where an
+/// element of the term would rest on a `constructor{}()` symbol t400's reader's test does not
+/// select, with no written one-value sentence, is refused in both modes
+/// (`written-no-value-residue`, KK-KRUST-L3-UNDECIDED), not decided `nomodel`: that symbol's
+/// at-least part is kk:t396-ctor-attribute-alone's (5), which yields to the written sentence
+/// under that entry's `stated-laws-only` (its (7)). The cases: a `dotk`-like constant at
+/// `SortK`; `c` carrying `anywhere{}()` beside `constructor{}()`, its argument X or the constant
+/// a; and `c` selected, applied to the `dotk`-like constant (a residue symbol in an argument).
+/// The cause: without the refusal the run gives its finals {done}.
+#[test]
+fn a_written_sentence_giving_a_residue_constructor_term_no_value_is_refused() {
+    let anywhere = "constructor{}(), anywhere{}()";
+    let dotk_argument = r"  sort SortK{} []
+  symbol Lbldotk{}() : SortK{} [constructor{}()]
+  symbol Lblk{}(SortK{}) : SortT{} [constructor{}()]
+  axiom{R} \not{R} (\ceil{SortT{}, R} (Lblk{}(Lbldotk{}()))) [constructor{}()]";
+    for (context, inputs) in [
+        ("dotk at SortK", no_value_text(false, DOTK_NO_VALUE)),
+        (
+            "anywhere c at X",
+            no_value_text_of(anywhere, false, &not_ceil("X:SortT{}")),
+        ),
+        (
+            "anywhere c at a",
+            no_value_text_of(anywhere, false, &not_ceil("Lbla{}()")),
+        ),
+        ("k(dotk), k selected", no_value_text(false, dotk_argument)),
+    ] {
+        refuses_inputs(
+            context,
+            &inputs,
+            UndecidedForm::WrittenNoValueResidue,
+            tickets::UNDECIDED,
+        );
+    }
+}
+
+/// a8's ruling 3 of 2026-12-05 (OVLTOP-4d): the spellings of a sentence giving a term no value
+/// that the written-no-value form does not read, at `c` carrying no attribute (t400's reader's
+/// test selects it) or `constructor{}()`, no one-value sentence of it written, the axiom
+/// unmarked or carrying `constructor{}()`. Each is refused at load, or loads and is refused at
+/// the whole text in both modes (`written-no-value-unread`, KK-KRUST-L3-UNDECIDED), or loads
+/// and is read: never do the run's finals {done} stand beside it. The table prints which.
+#[test]
+fn a_no_value_sentence_in_an_unread_spelling_never_keeps_the_run() {
+    #[derive(Debug)]
+    enum Outcome {
+        LoadRefuses,
+        Unread,
+        Read,
+    }
+    let in_a = r"\in{SortT{}, R} (X:SortT{}, Lbla{}())";
+    let kompiled_premise =
+        r"\and{R} (\top{R} (), \and{R} (\in{SortT{}, R} (X0:SortT{}, Lbla{}()), \top{R} ()))";
+    let shapes = [
+        (
+            r"\implies(\in, c(X) = \bottom)",
+            format!(
+                r"\implies{{R}} ({in_a}, \equals{{SortT{{}}, R}} (Lblc{{}}(X:SortT{{}}), \bottom{{SortT{{}}}} ()))"
+            ),
+        ),
+        (
+            r"\implies(\in, \bottom = c(X))",
+            format!(
+                r"\implies{{R}} ({in_a}, \equals{{SortT{{}}, R}} (\bottom{{SortT{{}}}} (), Lblc{{}}(X:SortT{{}})))"
+            ),
+        ),
+        (
+            r"\implies(\top, c(X) = \bottom)",
+            r"\implies{R} (\top{R} (), \equals{SortT{}, R} (Lblc{}(X:SortT{}), \bottom{SortT{}} ()))"
+                .to_owned(),
+        ),
+        (
+            r"kompiled equation, c(X0) = \and(\bottom, \top)",
+            format!(
+                r"\implies{{R}} ({kompiled_premise}, \equals{{SortT{{}}, R}} (Lblc{{}}(X0:SortT{{}}), \and{{SortT{{}}}} (\bottom{{SortT{{}}}} (), \top{{SortT{{}}}} ())))"
+            ),
+        ),
+        (
+            r"\implies(\in, \not(\ceil(c(X))))",
+            format!(
+                r"\implies{{R}} ({in_a}, \not{{R}} (\ceil{{SortT{{}}, R}} (Lblc{{}}(X:SortT{{}}))))"
+            ),
+        ),
+        (
+            r"\forall X. \bottom = c(X)",
+            r"\forall{R} (X:SortT{}, \equals{SortT{}, R} (\bottom{SortT{}} (), Lblc{}(X:SortT{})))"
+                .to_owned(),
+        ),
+        (
+            r"\ceil(c(X)) = \bottom",
+            r"\equals{SortT{}, R} (\ceil{SortT{}, SortT{}} (Lblc{}(X:SortT{})), \bottom{SortT{}} ())"
+                .to_owned(),
+        ),
+        (
+            r"\and(\not(\ceil(c(X))), \top)",
+            r"\and{R} (\not{R} (\ceil{SortT{}, R} (Lblc{}(X:SortT{}))), \top{R} ())".to_owned(),
+        ),
+    ];
+    let mut table = Vec::new();
+    for c_attributes in ["", "constructor{}()"] {
+        for (shape, body) in &shapes {
+            for marked in ["", "constructor{}()"] {
+                let context = format!("{shape}, c [{c_attributes}], axiom [{marked}]");
+                let inputs = no_value_text_of(
+                    c_attributes,
+                    false,
+                    &format!("  axiom{{R}} {body} [{marked}]"),
+                );
+                let parsed = parse_definition(&inputs.0).unwrap();
+                let Ok(loaded) = BackendDefinition::internalize(&parsed, &inputs.2) else {
+                    table.push((context, Outcome::LoadRefuses));
+                    continue;
+                };
+                let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+                let outcome = if sentences
+                    .undecided
+                    .iter()
+                    .any(|found| found.form == UndecidedForm::WrittenNoValueUnread)
+                {
+                    Outcome::Unread
+                } else {
+                    Outcome::Read
+                };
+                for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+                    let answer = record(&inputs, mode).answer;
+                    assert!(
+                        !matches!(answer, DirectAnswer::Finals(_)),
+                        "{context} ({outcome:?}) in {mode:?}: {answer:?}"
+                    );
+                }
+                table.push((context, outcome));
+            }
+        }
+    }
+    for (context, outcome) in &table {
+        eprintln!("{outcome:?}\t{context}");
+    }
+}
