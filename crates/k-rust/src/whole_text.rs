@@ -1188,7 +1188,9 @@ impl CoverageWatch {
             }
             let Pattern::Application { symbol, arguments } = node else {
                 work.extend(
-                    k_rust_kore::kore::walk::children(node).map(|child| Some((child, None))),
+                    k_rust_kore::kore::walk::children(node)
+                        .into_iter()
+                        .map(|child| Some((child, None))),
                 );
                 continue;
             };
