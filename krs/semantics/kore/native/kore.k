@@ -6221,7 +6221,7 @@ module KORE-NATIVE
   // probe px-closed, read, closed, no member apart from anything: the conditioned list). A family whose members are
   // named by attributes alone is not read at all, as at c4927 and native/controls/c4923-ovlctrl-
   // member-written-free-acyclic.
-  rule [t710-member-generator-apart]: cycMemberOpen(facts(Fu, Di, In, At, Sy), G:KoreSymbolId, S:KoreSort)
+  rule [t710-member-generator-apart]: cycMemberOpen(facts(Fu, Di, _, At, Sy), G:KoreSymbolId, S:KoreSort)
     => overloadNamed(G) in Fu andBool notBool symHas(At, G, #token("constructor", "KoreId")) andBool ctorSym(Sy, At, G) andBool cycResIs(Sy, G, S)
        andBool notBool (cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S))
   rule cycSortClean(ListItem(_) L, Fa:Facts, S:KoreSort) => cycSortClean(L, Fa, S) [owise]
