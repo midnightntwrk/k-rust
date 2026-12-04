@@ -2604,49 +2604,51 @@ ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
 reason = "precision-only: logFloat(Infinity) is Infinity by the row, so c4751-floatsup7-log-infinity-rest's end is {d}; taken, the application is one Float none names and the run gives {d} too, meeting the end; kore.k's own answer there is the conditioned final under the expectation waiver, so no value of the mutant is a kill by meaning at this control; once kore.k reads the row, a control that inspects the value (isNaN or isInfinite of the application) is its killer"
 
 
-# FLOATINF (2026-12-04; KCore's ruling relayed by a8: + - * / at an infinite operand are unruled by
-# kk:t143-float-special-operands and kk:t837-float-arith-nan-operand (6), (7), the value withheld and nothing
-# recorded, at two formats as well, kk:t145-float-arith-two-formats not consumed). c5130-c5134 end in the
-# unnamed application under t03's applied-blocks. kore.k answers the infinity ticket (fArith's owise,
-# fArithNan(false, ..) => hTicket(tLess(..)); no decided row reads arithmetic at a token Infinity): a
-# ticket, no value, so no wrong value; a precision gap. `reaches` by krust 75ce2b3a34 krun of kore.k at main
+# FLOATINF (2026-12-04), re-recorded T849ENDS: + - * / at an infinite operand are
+# kk:t849-float-arith-infinite-operand's point infinite-operand, decided infinity-limit (registry
+# float-arith-infinite-operand) under kk:t144-float-comparisons's ends (float-infinity-token-order); at
+# two formats kk:t145-float-arith-two-formats's some-value keeps that answer, its format unnamed.
+# c5130-c5133 end in {c(Infinity)} of binary64, c5134 in the unnamed application, an infinity of a
+# format the text does not name. kore.k answers the infinity ticket (fArith's owise,
+# fArithNan(false, ..) => hTicket(tLess(..)); no rule of kore.k reads t849's rows): a ticket, no value,
+# so no wrong value; a precision gap. `reaches` by krust 75ce2b3a34 krun of kore.k at main
 # e0b03cf6f4's kcompile (nice 19, desktop), the answer cell printed by the binding (answer.ts's reader).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5130-floatinf-add-infinity-withheld/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
-cites = "kk:t143-float-special-operands"
+cites = "kk:t849-float-arith-infinite-operand"
 ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
-reason = "precision; Infinity +Float 1.0: no sentence names a value at an infinite operand and none writes its absence, and no default picks one (t143; t837 (6), (7)), so the default end is the unnamed application c(op(Infinity, 1.0)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise; no decided row reads +Float at a token Infinity): a ticket, no value. Closed forward by a rule that leaves +Float at an infinite operand to the declaration's reading (function, not total: one Float or none per interpretation, hDeclSilent), as FLOATSUP7 did for expFloat at an infinity (c4750)"
+reason = "precision: the default end decides Infinity (t849 infinity-limit, t144 ends); Infinity +Float 1.0 is t849's point infinite-operand, so the default end is c(Infinity) of binary64. kore.k answers the infinity ticket (fArith's owise; no rule of kore.k reads row float-arith-infinite-operand at +Float): a ticket, no value. Closed forward by a rule of kore.k that computes the row (the limit, the infinity of the operands' format and sign) at a token Infinity"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5131-floatinf-sub-infinity-withheld/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
-cites = "kk:t143-float-special-operands"
+cites = "kk:t849-float-arith-infinite-operand"
 ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
-reason = "precision; Infinity -Float 1.0: no sentence names a value at an infinite operand and none writes its absence, and no default picks one (t143; t837 (6), (7)), so the default end is the unnamed application c(op(Infinity, 1.0)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise; no decided row reads -Float at a token Infinity): a ticket, no value. Closed forward by a rule that leaves -Float at an infinite operand to the declaration's reading (function, not total: one Float or none per interpretation, hDeclSilent), as FLOATSUP7 did for expFloat at an infinity (c4750)"
+reason = "precision: the default end decides Infinity (t849 infinity-limit, t144 ends); Infinity -Float 1.0 is t849's point infinite-operand, so the default end is c(Infinity) of binary64. kore.k answers the infinity ticket (fArith's owise; no rule of kore.k reads row float-arith-infinite-operand at -Float): a ticket, no value. Closed forward by a rule of kore.k that computes the row (the limit, the infinity of the operands' format and sign) at a token Infinity"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5132-floatinf-mul-infinity-withheld/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
-cites = "kk:t143-float-special-operands"
+cites = "kk:t849-float-arith-infinite-operand"
 ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
-reason = "precision; Infinity *Float 2.0: no sentence names a value at an infinite operand and none writes its absence, and no default picks one (t143; t837 (6), (7)), so the default end is the unnamed application c(op(Infinity, 2.0)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise; no decided row reads *Float at a token Infinity): a ticket, no value. Closed forward by a rule that leaves *Float at an infinite operand to the declaration's reading (function, not total: one Float or none per interpretation, hDeclSilent), as FLOATSUP7 did for expFloat at an infinity (c4750)"
+reason = "precision: the default end decides Infinity (t849 infinity-limit, t144 ends); Infinity *Float 2.0 is t849's point infinite-operand, so the default end is c(Infinity) of binary64. kore.k answers the infinity ticket (fArith's owise; no rule of kore.k reads row float-arith-infinite-operand at *Float): a ticket, no value. Closed forward by a rule of kore.k that computes the row (the limit, the infinity of the operands' format and sign) at a token Infinity"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5133-floatinf-div-infinity-withheld/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
-cites = "kk:t143-float-special-operands"
+cites = "kk:t849-float-arith-infinite-operand"
 ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
-reason = "precision; Infinity /Float 2.0, a nonzero divisor (not t143's point zero-divisor): no sentence names a value at an infinite operand and none writes its absence, and no default picks one (t143; t837 (6), (7)), so the default end is the unnamed application c(op(Infinity, 2.0)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise; no decided row reads /Float at a token Infinity): a ticket, no value. Closed forward by a rule that leaves /Float at an infinite operand to the declaration's reading (function, not total: one Float or none per interpretation, hDeclSilent), as FLOATSUP7 did for expFloat at an infinity (c4750)"
+reason = "precision: the default end decides Infinity (t849 infinity-limit, t144 ends); Infinity /Float 2.0, a nonzero divisor (not t143's zero-divisor), is t849's point infinite-operand, so the default end is c(Infinity) of binary64. kore.k answers the infinity ticket (fArith's owise; no rule of kore.k reads row float-arith-infinite-operand at /Float): a ticket, no value. Closed forward by a rule of kore.k that computes the row (the limit, the infinity of the operands' format and sign) at a token Infinity"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5134-floatinf-add-infinity-two-formats-withheld/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
-cites = "kk:t145-float-arith-two-formats"
+cites = "kk:t849-float-arith-infinite-operand"
 ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
-reason = "precision; Infinity +Float 1.0f, two formats: t145 decides only a result's format, and the one-format answer (c5130's) is withheld, so two formats create no value and t145 is not consumed; the default end is the unnamed application c(op(Infinity, 1.0f)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise, the lesser ticket of the two operands; t145-mixed-formats-some-value is not reached, the token being no held number): a ticket, no value. Closed forward with c5130's rule, at two formats as at one"
+reason = "precision: the default end decides Infinity (t849 infinity-limit, t144 ends), an infinity of a format the text does not name (t145 some-value); Infinity +Float 1.0f, two formats: t145 keeps the one-format answer, its format unnamed, so the default end is the unnamed application c(op(Infinity, 1.0f)). kore.k answers the infinity ticket (fArith's owise, the lesser ticket of the two operands; t145-mixed-formats-some-value is not reached, the token being no held number): a ticket, no value. Closed forward with c5130's rule, at two formats under t145-mixed-formats-some-value"
