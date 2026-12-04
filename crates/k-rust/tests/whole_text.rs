@@ -3153,43 +3153,74 @@ fn a_ceil_claim_or_an_unconditional_ceil_axiom_gives_no_ceil_ticket() {
     }
 }
 
-/// A theory with a list sort whose role symbols carry their roles' hooks, its keys `keys`, and a
-/// constant `Lblb{}()` of another sort, at which no rewrite axiom applies.
-fn list_sort_keys_text(keys: &str) -> String {
-    format!(
+/// A theory with a list sort whose element and concatenation symbols carry their roles' hooks,
+/// its unit symbol `dotLI` hooked `LIST.unit` where `unit_hooked`, its keys `keys`, and a
+/// constant `Lblb{}()` of another sort, at which no rewrite axiom applies; with its start and
+/// module, as [`record`] takes them.
+fn list_sort_keys_inputs(keys: &str, unit_hooked: bool) -> (String, String, String) {
+    let unit = if unit_hooked {
+        r#"hooked-symbol dotLI{}() : SortLI{} [function{}(), total{}(), hook{}("LIST.unit")]"#
+    } else {
+        "symbol dotLI{}() : SortLI{} [function{}(), total{}()]"
+    };
+    let text = format!(
         r#"[]
 module M
   hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
   sort SortS{{}} []
   hooked-sort SortLI{{}} [hook{{}}("LIST.List"), {keys}]
-  hooked-symbol dotLI{{}}() : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.unit")]
+  {unit}
   hooked-symbol liItem{{}}(SortInt{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.element")]
   hooked-symbol liConcat{{}}(SortLI{{}}, SortLI{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.concat")]
   symbol Lblb{{}}() : SortS{{}} [constructor{{}}()]
 endmodule []
 "#
-    )
+    );
+    (text, "Lblb{}()".to_owned(), "M".to_owned())
 }
 
-/// A list sort declared with no `unit{}()` key is a valid text that loads, its unit taken by the
-/// hook (kk:t794-collection-sort-keys), and the library answer names
-/// `KK-KRUST-L3-COLLECTION-UNIT` in both modes (k-rust-a8's ruling A(i), 2026-12-04), read from
-/// the loaded declarations, not from the start, which holds no list. The cause: the same run
-/// without the whole-text step gives its finals, and the text with the key written answers its
-/// finals; the two texts differ in the key alone. The finding is no sentence: none of the
-/// refusing forms is found in either text.
+const LIST_KEYS_WITHOUT_UNIT: &str = "element{}(liItem{}()), concat{}(liConcat{}())";
+
+/// A list sort declared with no `unit{}()` key, its unit symbol hooked `LIST.unit`, is a valid
+/// text that means what it means with the key written: the key states nothing and the unit is
+/// the symbol hooked with the unit hook (kk:t794-collection-sort-keys [ruling] and its (3)). So
+/// the load takes that symbol as the unit, nothing is found, and the library answer gives its
+/// finals in both modes, as the text with the key written does (k-rust-a8's ruling CLIREDS-9,
+/// 2026-12-04, lifting A(i)'s ticket there).
 #[test]
-fn a_collection_sort_without_a_unit_key_answers_its_ticket() {
-    let without = (
-        list_sort_keys_text("element{}(liItem{}()), concat{}(liConcat{}())"),
-        "Lblb{}()".to_owned(),
-        "M".to_owned(),
+fn a_collection_sort_without_a_unit_key_runs_with_its_unit_by_the_hook() {
+    let without = list_sort_keys_inputs(LIST_KEYS_WITHOUT_UNIT, true);
+    let with_key = list_sort_keys_inputs(
+        "unit{}(dotLI{}()), element{}(liItem{}()), concat{}(liConcat{}())",
+        true,
     );
-    let with_key = (
-        list_sort_keys_text("unit{}(dotLI{}()), element{}(liItem{}()), concat{}(liConcat{}())"),
-        "Lblb{}()".to_owned(),
-        "M".to_owned(),
-    );
+    let parsed = parse_definition(&without.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, "M").unwrap();
+    let sentences = read_sentences(&parsed, "M", &loaded);
+    assert!(sentences.unit_key_absent.is_empty(), "{sentences:?}");
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        for inputs in [&without, &with_key] {
+            assert_eq!(
+                summary(&record(inputs, mode).answer),
+                "finals (1)",
+                "{mode:?}"
+            );
+        }
+    }
+}
+
+/// The residue: a list sort declared with no `unit{}()` key and no symbol at it hooked
+/// `LIST.unit` has no one symbol to build its unit with. The text is valid and loads, and the
+/// library answer names `KK-KRUST-L3-COLLECTION-UNIT` in both modes, read from the loaded
+/// declarations and symbols, not from the start, which holds no list (k-rust-a8's rulings A(i)
+/// and CLIREDS-9, 2026-12-04). The cause: the same run without the whole-text step gives its
+/// finals, and the text of
+/// [`a_collection_sort_without_a_unit_key_runs_with_its_unit_by_the_hook`], which differs in the
+/// unit symbol's hook alone, gives its finals. The finding is no sentence: none of the refusing
+/// forms is found.
+#[test]
+fn a_collection_sort_without_a_unit_answers_its_ticket() {
+    let without = list_sort_keys_inputs(LIST_KEYS_WITHOUT_UNIT, false);
     let parsed = parse_definition(&without.0).unwrap();
     let loaded = BackendDefinition::internalize(&parsed, "M").unwrap();
     let sentences = read_sentences(&parsed, "M", &loaded);
@@ -3200,8 +3231,8 @@ fn a_collection_sort_without_a_unit_key_answers_its_ticket() {
             .map(ToString::to_string)
             .collect::<Vec<_>>(),
         [
-            "the collection sort SortLI names its element and concatenation and no unit{}() (its \
-          unit by the hook is dotLI)"
+            "the collection sort SortLI names its element and concatenation and no unit{}(), and \
+             no symbol at it is hooked LIST.unit"
         ]
     );
     assert!(
@@ -3216,11 +3247,6 @@ fn a_collection_sort_without_a_unit_key_answers_its_ticket() {
         assert_eq!(
             summary(&record(&without, mode).answer),
             format!("unsupported({})", tickets::COLLECTION_UNIT),
-            "{mode:?}"
-        );
-        assert_eq!(
-            summary(&record(&with_key, mode).answer),
-            "finals (1)",
             "{mode:?}"
         );
     }
@@ -3254,13 +3280,22 @@ fn summary(answer: &DirectAnswer) -> String {
 /// with `attributes`; the axioms `extra`; and the rewrite `a => b`, which applies no `c`. The start
 /// is `a`, whose run gives the final `b` wherever the text has a model.
 fn convention_inputs(attributes: &str, extra: &str) -> (String, String, String) {
+    convention_inputs_with("constructor{}(), functional{}()", attributes, extra)
+}
+
+/// [`convention_inputs`] with `a` and `b` declared with `value_attributes`.
+fn convention_inputs_with(
+    value_attributes: &str,
+    attributes: &str,
+    extra: &str,
+) -> (String, String, String) {
     (
         format!(
             r"[]
 module CONVENTION
   sort SortS{{}} []
-  symbol a{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
-  symbol b{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol a{{}}() : SortS{{}} [{value_attributes}]
+  symbol b{{}}() : SortS{{}} [{value_attributes}]
   symbol c{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [{attributes}]
   axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, a{{}}())) []
   axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, b{{}}())) []
@@ -3340,8 +3375,10 @@ fn a_convention_law_no_axiom_states_answers_its_ticket() {
             );
         }
     }
-    // The written law, at a symbol no `constructor{}()` marks: no form, and the run's final
-    // stands. (At a constructor the written law is `constructor-law-unread`'s, below.)
+    // The written law, at a symbol no `constructor{}()` marks and beside no no-confusion
+    // sentence it meets: no form, and the run's final stands. (At a constructor the written law
+    // is `constructor-law-unread`'s, and beside such sentences `written-law-meets-no-confusion`'s,
+    // below.)
     let written = convention_inputs("functional{}(), comm{}()", WRITTEN_COMM);
     assert!(convention_forms(&written).is_empty());
     let refused: Vec<UndecidedSentence> = found(&written.0, &written.2)
@@ -3414,7 +3451,8 @@ fn a_convention_law_meeting_written_injectivity_is_refused_never_answered() {
 /// whole-text step the default run answers the final `b`. So the answer refuses in both modes,
 /// naming the law (a8, 2026-12-04: the lift lands only with the whole-text form). The cause: the
 /// same texts with `c` no constructor find no such form (the law at a symbol no `constructor{}()`
-/// marks is not this form, a gap named in the lane's hand-back).
+/// marks is not this form; beside the no-model facts it is `written-law-meets-no-confusion`'s,
+/// [`a_written_law_meeting_written_no_confusion_answers_its_ticket`]).
 #[test]
 fn a_written_law_at_a_constructor_answers_its_ticket() {
     let form = UndecidedForm::ConstructorLawUnread(ConventionLaw::Comm);
@@ -3461,5 +3499,189 @@ fn a_written_law_at_a_constructor_answers_its_ticket() {
                 "{context}"
             );
         }
+    }
+}
+
+/// `c`'s written assoc law, in kompile's form (kk:t406-ctor-algebraic-attribute kore.txt:37).
+const WRITTEN_ASSOC: &str = r"  axiom{R} \equals{SortS{}, R}(c{}(c{}(K1:SortS{}, K2:SortS{}), K3:SortS{}), c{}(K1:SortS{}, c{}(K2:SortS{}, K3:SortS{}))) [assoc{}()]";
+
+/// `c`'s written idem law, in kompile's form (kk:t406-ctor-algebraic-attribute kore.txt:40).
+const WRITTEN_IDEM: &str =
+    r"  axiom{R} \equals{SortS{}, R}(c{}(K:SortS{}, K:SortS{}), K:SortS{}) [idem{}()]";
+
+/// `c` one element at every argument (F1), as kompile writes it for a functional production.
+const C_ONE_VALUE: &str = r"  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, c{}(X1:SortS{}, X2:SortS{}))) []";
+
+/// `c` one way (F3), which kompile writes for no symbol whose assoc, comm or idem law it writes
+/// (kk:t406-ctor-algebraic-attribute [ruling.kore] (2)).
+const C_ONE_WAY: &str = r"  axiom{} \implies{SortS{}}(\and{SortS{}}(c{}(X1:SortS{}, X2:SortS{}), c{}(Y1:SortS{}, Y2:SortS{})), c{}(\and{SortS{}}(X1:SortS{}, Y1:SortS{}), \and{SortS{}}(X2:SortS{}, Y2:SortS{}))) []";
+
+/// `a` and `b` apart (F2), as kompile writes it for two constructors of one sort.
+const A_B_APART: &str = r"  axiom{} \not{SortS{}}(\and{SortS{}}(a{}(), b{}())) []";
+
+/// `c` apart from `a` (F2), which kompile writes for no symbol whose law it writes.
+const C_A_APART: &str =
+    r"  axiom{} \not{SortS{}}(\and{SortS{}}(c{}(X1:SortS{}, X2:SortS{}), a{}())) []";
+
+/// The law forms (`convention-law-unread`, `constructor-law-unread`,
+/// `written-law-meets-no-confusion`) of the text's sentences.
+fn law_forms(inputs: &(String, String, String)) -> Vec<UndecidedSentence> {
+    found(&inputs.0, &inputs.2)
+        .into_iter()
+        .filter(|found| {
+            matches!(
+                found.form,
+                UndecidedForm::ConventionLawUnread(_)
+                    | UndecidedForm::ConstructorLawUnread(_)
+                    | UndecidedForm::WrittenLawMeetsNoConfusion(_)
+            )
+        })
+        .collect()
+}
+
+/// For each written law at `c`, no constructor: the law, the declaration's attributes kompile
+/// writes beside it (kk:t406-ctor-algebraic-attribute [ruling.kore] (1): `functional{}()`, and
+/// `idem{}()` for idem), the sentences kompile writes beside it (`c`'s and `a`'s and `b`'s one
+/// value, `a` and `b` apart), the no-confusion sentence it never writes that meets the law, and
+/// the meeting the form's sentence names.
+fn written_law_cases() -> [(
+    ConventionLaw,
+    &'static str,
+    String,
+    &'static str,
+    &'static str,
+); 3] {
+    let meeting = "c written one way and a and b written apart, each written one value";
+    [
+        (
+            ConventionLaw::Comm,
+            "functional{}()",
+            format!("{WRITTEN_COMM}\n{C_ONE_VALUE}\n{A_B_APART}"),
+            C_ONE_WAY,
+            meeting,
+        ),
+        (
+            ConventionLaw::Assoc,
+            "functional{}()",
+            format!("{WRITTEN_ASSOC}\n{C_ONE_VALUE}\n{A_B_APART}"),
+            C_ONE_WAY,
+            meeting,
+        ),
+        (
+            ConventionLaw::Idem,
+            "functional{}(), idem{}()",
+            format!("{WRITTEN_IDEM}\n{C_ONE_VALUE}\n{A_B_APART}"),
+            C_A_APART,
+            "c written apart from a, written one value",
+        ),
+    ]
+}
+
+/// A written law at a symbol no `constructor{}()` marks, beside written no-confusion sentences it
+/// meets (`written-law-meets-no-confusion`, lane T406CONV-3, a8 2026-12-04). `c` is one element
+/// at every argument and `a`, `b` are one element each and written apart: with `c` written one
+/// way, the comm law gives `c(a, b) = c(b, a)`, one element in `c(a ∧ b, b ∧ a)`, empty; the
+/// assoc law gives `c(a, b) = a` and `c(a, b) = b`; with `c` written apart from `a`, the idem law
+/// puts `a`'s element `c(a, a)` in `c`'s image. No model, and no check meets the law with those
+/// sentences, so every answer that presumes one refuses in both modes, naming the law and the
+/// meeting; the cause: without the whole-text step the run answers the final `b`, which no model
+/// supports (on main before this form, `Finals([b])`).
+#[test]
+fn a_written_law_meeting_written_no_confusion_answers_its_ticket() {
+    for law in ConventionLaw::ALL {
+        let form = UndecidedForm::WrittenLawMeetsNoConfusion(law);
+        assert!(form.refuses(), "{law:?}");
+        assert_eq!(form.ticket(), tickets::UNREAD_CONVENTION_LAW, "{law:?}");
+        assert_eq!(form.name(), "written-law-meets-no-confusion", "{law:?}");
+    }
+    for (law, attributes, kompiled, meets, meeting) in written_law_cases() {
+        let key = law.key();
+        // With the declaration's attribute (or, for idem, without it): the law stays written,
+        // so `convention-law-unread` is not found either way.
+        let other = if law == ConventionLaw::Idem {
+            "functional{}()".to_owned()
+        } else {
+            format!("functional{{}}(), {key}{{}}()")
+        };
+        for attributes in [attributes.to_owned(), other] {
+            let inputs = convention_inputs(&attributes, &format!("{kompiled}\n{meets}"));
+            let context = format!("{key} at [{attributes}]");
+            let form = UndecidedForm::WrittenLawMeetsNoConfusion(law);
+            refuses_inputs(&context, &inputs, form, tickets::UNREAD_CONVENTION_LAW);
+            assert_eq!(
+                law_forms(&inputs),
+                [UndecidedSentence {
+                    form,
+                    sentence: format!("the written {key} law of c, met by no check with {meeting}"),
+                }],
+                "{context}"
+            );
+        }
+    }
+}
+
+/// The contrasts of [`a_written_law_meeting_written_no_confusion_answers_its_ticket`], each a
+/// text with a model, which differs from a refused one in the cause alone.
+///
+/// - What kompile writes for a production with assoc, comm or idem (kk:t406-ctor-algebraic-
+///   attribute [ruling.kore] (1)-(2): no `constructor{}()`, no no-confusion sentence of the
+///   symbol), beside two constructors written apart: no form, no refusing sentence, and the run's
+///   final stands. Kompile writes no no-confusion sentence of such a symbol, so the form never
+///   holds of a kompiled production. Adding the one sentence kompile never writes (`c` one way,
+///   or `c` apart from `a`) finds the form.
+/// - `c` one way with no pair written apart: models exist (one element, every symbol denoting
+///   it), so no form, and the final stands; with the pair written apart the form is found. `a`
+///   and `b` carry no `constructor{}()` here, so no reading of that attribute holds them apart
+///   either.
+#[test]
+fn a_written_law_without_the_no_confusion_it_meets_is_no_form() {
+    for (law, attributes, kompiled, meets, _) in written_law_cases() {
+        let key = law.key();
+        let inputs = convention_inputs(attributes, &kompiled);
+        assert!(law_forms(&inputs).is_empty(), "{key}");
+        let refused: Vec<UndecidedSentence> = found(&inputs.0, &inputs.2)
+            .into_iter()
+            .filter(|found| found.form.refuses())
+            .collect();
+        assert!(refused.is_empty(), "{key}: {refused:?}");
+        let answer = record(&inputs, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{key}: {answer:?}"
+        );
+        let met = convention_inputs(attributes, &format!("{kompiled}\n{meets}"));
+        assert!(
+            law_forms(&met)
+                .iter()
+                .any(|found| found.form == UndecidedForm::WrittenLawMeetsNoConfusion(law)),
+            "{key}"
+        );
+    }
+    for (law, written) in [
+        (ConventionLaw::Comm, WRITTEN_COMM),
+        (ConventionLaw::Assoc, WRITTEN_ASSOC),
+    ] {
+        let key = law.key();
+        let alone = format!("{written}\n{C_ONE_VALUE}\n{C_ONE_WAY}");
+        let inputs = convention_inputs_with("functional{}()", "functional{}()", &alone);
+        assert!(law_forms(&inputs).is_empty(), "{key}");
+        let answer = record(&inputs, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{key}: {answer:?}"
+        );
+        let apart = convention_inputs_with(
+            "functional{}()",
+            "functional{}()",
+            &format!("{alone}\n{A_B_APART}"),
+        );
+        assert_eq!(
+            law_forms(&apart)
+                .into_iter()
+                .map(|found| found.form)
+                .collect::<Vec<_>>(),
+            [UndecidedForm::WrittenLawMeetsNoConfusion(law)],
+            "{key}"
+        );
     }
 }

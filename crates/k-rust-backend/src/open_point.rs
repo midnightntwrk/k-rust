@@ -32,7 +32,9 @@
 //!
 //! A run stops so at an undecided parameter in strict and default mode. The mode is the innermost
 //! open [`ReadingScope`] on the thread; with none open a step stops so too, so that no step runs
-//! on a reading no one records.
+//! on a reading no one records. One point reads otherwise there: hook-at-declared-sort, at a
+//! collection hook of a sort of kind `Other`, is read as a default-mode run reads it, in a scope
+//! opened for it (`builtin::outside_every_scope_as_default`, a8's ruling (3), 2026-12-04).
 
 use std::{cell::RefCell, collections::BTreeSet, marker::PhantomData};
 

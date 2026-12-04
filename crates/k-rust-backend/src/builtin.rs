@@ -4199,6 +4199,138 @@ fn at_open_point(
     at_open_points(point, &readings, at, outcome)
 }
 
+/// The argument a `LIST`, `SET` or `MAP` hook applied to `arguments`, its result built in
+/// `result`, names where it is at a signature at which K's text does not state the hook: a
+/// collection argument of a sort of kind `Other`, else the first argument where the declared
+/// result sort is of that kind ([`crate::term::CollectionSortKind`]; kk:t207-hook-result-sort
+/// (6), (7)). `None` where every collection sort of the signature is the library's or a cell
+/// collection's, where kk:t405-hook-attribute [ruling.kore] (2) and (5) state the hook.
+///
+/// Not read, so `None`, at two kinds of application:
+/// - a collection's unit, element and concatenation: an application of those is the
+///   collection term that writes it, whose existence is asked where its definedness is read
+///   (`term::element_open_point`), and a concatenation's shared map key or set element is
+///   answered where it is found ([`repeat_at_declared_sort`], `SetSortKind::repeat_open_point`);
+/// - a member or a listing of a collection that stores two items or more
+///   ([`member_order_site`]): an execution leaves it unevaluated (`member_order`), defined
+///   only where the collection is by its own construction ([`arguments_defined`]), and at a
+///   sort of kind `Other` a collection of two items or more is defined only under
+///   `hook-carries` (its concatenation's point, `CollectionSortKind::concat_open_point`), which
+///   that definedness takes, records or stops at in the run's mode. Outside an execution the
+///   member or listing the evaluator gives is krust's own (kk:t451-collection-member-order).
+pub(super) fn undeclared_hook_site<'t>(
+    hook: &str,
+    arguments: &'t [Term],
+    result: &ResultCollection<'_>,
+) -> Option<&'t Term> {
+    use crate::term::CollectionSortKind;
+    if matches!(
+        hook,
+        "LIST.unit"
+            | "LIST.element"
+            | "LIST.concat"
+            | "SET.unit"
+            | "SET.element"
+            | "SET.concat"
+            | "MAP.unit"
+            | "MAP.element"
+            | "MAP.concat"
+    ) || member_order_site(hook, arguments)
+    {
+        return None;
+    }
+    let other = |kind: CollectionSortKind| matches!(kind, CollectionSortKind::Other { .. });
+    let kind = |argument: &Term| match argument.kind() {
+        TermKind::Map { definition, .. } => Some(definition.map_kind),
+        TermKind::Set { definition, .. } | TermKind::List { definition, .. } => {
+            Some(definition.set_kind)
+        }
+        _ => None,
+    };
+    arguments
+        .iter()
+        .find(|argument| kind(argument).is_some_and(other))
+        .or_else(|| {
+            result
+                .declared_kind()
+                .is_some_and(other)
+                .then(|| arguments.first())
+                .flatten()
+        })
+}
+
+/// A collection hook's `computed` answer at a signature at which K's text does not state the
+/// hook, `at` naming the site ([`undeclared_hook_site`]). No sentence speaks of the hooked
+/// symbol there, and its value is the open point hook-at-declared-sort
+/// (kk:t207-hook-result-sort (7), and (6) at a List cell collection's sort): under
+/// `hook-carries`, and `dedup`, which is `hook-carries`' at (6) and (7), the symbol is the
+/// library operation at its declared sorts, whose value at these arguments is the one computed
+/// ([ruling.kore] (2): the library operation's graph at the declared sorts); under `rest` it is
+/// an element of the declared sort the interpretation chooses, or none, of which krust computes
+/// nothing. So a decided answer, a value or `\bottom`, is answered at the point as every point
+/// is ([`at_open_point`]): a default-mode run takes `hook-carries` and records it, a strict run
+/// stops there, and a withholding scope leaves the application unevaluated. Work in no scope at
+/// all reads as a default-mode run ([`outside_every_scope_as_default`]). An answer that decides
+/// nothing, the application left unevaluated, holds under every reading and is given as it is:
+/// no step depends on the point there.
+pub(super) fn carried_to_declared_sort(
+    at: &Term,
+    computed: BuiltinResult,
+) -> HookResult<BuiltinResult> {
+    if !matches!(computed, BuiltinResult::Value(_) | BuiltinResult::Bottom(_)) {
+        return Ok(computed);
+    }
+    let point = crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT;
+    outside_every_scope_as_default(|| {
+        let reading = crate::open_point::chosen_reading(point, false);
+        at_open_point(point, &[reading], at, || match reading? {
+            crate::open_point::HOOK_CARRIES | crate::open_point::DEDUP => {
+                Some(Stated::Answer(computed))
+            }
+            _ => None,
+        })
+    })
+}
+
+/// `work` at the point hook-at-declared-sort, read as a default-mode run reads it where no
+/// reading scope is open on the thread, and in the scope that is open elsewhere.
+///
+/// Outside every scope there is no run, so no strict one: the work is no strict answer, and
+/// a8's ruling (3) on kk:t207-hook-result-sort (2026-12-04) gives it the default treatment,
+/// `hook-carries` taken and recorded, not a point withheld. The scope opened for it records the
+/// reading, notes it as a fact of the path where a collection of the path's facts is under way
+/// (`crate::path_facts`), and counts the point as answered, so that no cache serves the value
+/// to work in a scope that reads otherwise. A withholding scope
+/// ([`crate::open_point::ReadingScope::withholding`]) is left as it is: its work must hold in
+/// every reading (the load, a strict run's state match), and it withholds.
+fn outside_every_scope_as_default<T>(work: impl FnOnce() -> T) -> T {
+    use crate::open_point::{ReadingMode, ReadingScope, scope_key};
+    let _scope = scope_key()
+        .is_none()
+        .then(|| ReadingScope::enter(ReadingMode::Default));
+    work()
+}
+
+/// A map argument `at` of a sort of kind `Other` that binds a key twice: its value is a
+/// concatenation of maps with a key in common, which K's text does not state at that sort
+/// (kk:t207-hook-result-sort (7)). Under `hook-carries`, and `dedup` (`hook-carries`' at (7)),
+/// it is the library's concatenation, which has none there (kk:t36-map-concat), so the argument
+/// is `\bottom`, and the application with it; under `rest` krust computes nothing. Answered as
+/// a repeated set element is (`set::evaluate`): the argument has no value under the reading, so
+/// a `total` declaration of the hook excludes nothing ([`answered_at_open_point`]).
+pub(super) fn repeat_at_declared_sort(at: &Term) -> HookResult<BuiltinResult> {
+    let point = crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT;
+    outside_every_scope_as_default(|| {
+        let reading = crate::open_point::chosen_reading(point, false);
+        answered_at_open_point(point, &[(point, reading)], at, || match reading? {
+            crate::open_point::HOOK_CARRIES | crate::open_point::DEDUP => {
+                Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated)))
+            }
+            _ => None,
+        })
+    })
+}
+
 /// Whether an existence basis of its declaration gives the hook application under evaluation on
 /// this thread exactly one value at defined arguments, at an instance no sentence describes
 /// (a8's ruling, 2026-12-02, existence bases (a)-(e)). The declaration's bases, read from the
