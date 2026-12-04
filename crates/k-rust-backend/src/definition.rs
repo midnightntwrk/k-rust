@@ -100,7 +100,7 @@ use crate::{
         AlgebraicAxioms, AnywhereRoots, CollectionMetadata, CollectionSymbols, DomainKind,
         FunctionType, HeadRole, ListDefinition, MapDefinition, Name, SetSortKind, Sort, SortNode,
         Sorts, StatedSymbolFacts, Symbol, SymbolAttributes, SymbolDeclaration, SymbolType, Term,
-        TermKind, Variable, VariableKind,
+        TermKind, Variable, VariableKind, WrittenSelectedCount,
         domain::{TextRejection, validate_text},
         names::{HookName, variable_name_problems},
         sort_name,
@@ -1709,9 +1709,12 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 ///
 /// Two places claim nothing of a member's term, and an application there is not counted
 /// ([`claimed_applications`]): the premise of an `\implies` on the axiom's spine (the argument
-/// memberships and requires clause of kompile's equation), which only conditions the claim
-/// where the claim is not empty at every valuation ([`surely_empty`]; a8's item 3, OVLTOP-4c),
-/// except a membership `X \in P` where the claim reaches `X`, which there claims of `P`'s term;
+/// memberships and requires clause of kompile's equation), only where `premise_exempt` holds of
+/// its claim (KCore's rule of 2026-12-05, OVLTOP-4d: a model can make the claim true wherever
+/// the premise holds, so it conditions the claim and asserts nothing; `Some` with the readings
+/// that rests on, carried into `clean_rests` for the families only that premise would make
+/// unclean), except a membership `X \in P` where the claim reaches `X`, which there claims of
+/// `P`'s term;
 /// and the arguments of a symbol `opaque` holds of, one injective in no reading: neither a
 /// constructor, an injection or a member, nor declaring `injective{}()` (a declared function,
 /// an anywhere production without it), nor stated one way by a written sentence (form F3). `f(g(Y)) = t` gives `f` a value at `g(Y)`; where `f` is
@@ -1748,7 +1751,9 @@ fn overload_unclean_by(
     inert: Inertness<'_>,
     inverse: InverseRole,
     uses: &BTreeMap<Name, BTreeSet<u32>>,
+    premise_exempt: &dyn Fn(&kore::Pattern) -> Option<WrittenSelectedCount>,
     unclean: &mut BTreeSet<u32>,
+    clean_rests: &mut BTreeMap<u32, WrittenSelectedCount>,
 ) {
     if attributes.has(KoreAttribute::SymbolOverload)
         || attributes.has(KoreAttribute::Overload)
@@ -1766,6 +1771,63 @@ fn overload_unclean_by(
     if relates_states(body) && states_relation_inert(body, inert) {
         return;
     }
+    // A premise is exempt where `premise_exempt` holds of its claim, perhaps resting on readings
+    // of the claim's one value: those exemptions are taken, and the families only the
+    // premises they exempt would make unclean are clean on those readings (a8's ruling (ii) of
+    // 2026-12-05, OVLTOP-4d), recorded in `clean_rests`.
+    let rests = std::cell::Cell::new(WrittenSelectedCount::default());
+    let exempt = |claim: &kore::Pattern| {
+        premise_exempt(claim)
+            .inspect(|found| rests.set(rests.get().or(*found)))
+            .is_some()
+    };
+    let mut counted = BTreeSet::new();
+    let read = |premises: Premises<'_>, counted: &mut BTreeSet<u32>| {
+        overload_unclean_in(
+            pattern,
+            body,
+            member_family,
+            opaque,
+            stops,
+            members_below,
+            inert,
+            inverse,
+            uses,
+            premises,
+            counted,
+        );
+    };
+    read(Premises::ReadUnlessExempt(&exempt), &mut counted);
+    let rests = rests.get();
+    if rests != WrittenSelectedCount::default() {
+        let firm =
+            |claim: &kore::Pattern| premise_exempt(claim) == Some(WrittenSelectedCount::default());
+        let mut without = BTreeSet::new();
+        read(Premises::ReadUnlessExempt(&firm), &mut without);
+        for family in without.difference(&counted) {
+            let entry = clean_rests.entry(*family).or_default();
+            *entry = entry.or(rests);
+        }
+    }
+    unclean.extend(counted);
+}
+
+/// [`overload_unclean_by`]'s count of the families `pattern`, whose body below its `\forall`
+/// prefix is `body`, keeps from being clean, each premise on the spine read as `premises` says.
+#[allow(clippy::too_many_arguments)]
+fn overload_unclean_in(
+    pattern: &kore::Pattern,
+    body: &kore::Pattern,
+    member_family: &dyn Fn(&str) -> Option<u32>,
+    opaque: &dyn Fn(&str) -> bool,
+    stops: &dyn Fn(&str) -> bool,
+    members_below: &dyn Fn(SideSort<'_>) -> Vec<u32>,
+    inert: Inertness<'_>,
+    inverse: InverseRole,
+    uses: &BTreeMap<Name, BTreeSet<u32>>,
+    premises: Premises<'_>,
+    unclean: &mut BTreeSet<u32>,
+) {
     let mut states_equality = false;
     k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
         states_equality |= matches!(
@@ -1774,7 +1836,7 @@ fn overload_unclean_by(
         );
     });
     // The forms that assert an equality or a sharing without `\equals` (KCore's ruling Q-O6).
-    asserted_pairs(body, inert, &mut |_, _, _| states_equality = true);
+    asserted_pairs(body, inert, premises, &mut |_, _, _| states_equality = true);
     if !states_equality {
         return;
     }
@@ -1787,11 +1849,11 @@ fn overload_unclean_by(
         _ => None,
     };
     let skip_right = own_head.is_some();
-    claimed_applications(body, opaque, skip_right, &mut |symbol| {
+    claimed_applications(body, opaque, skip_right, premises, &mut |symbol| {
         unclean.extend(member_family(symbol));
     });
     let mut own_roots = 0usize;
-    claimed_applications(body, &|_| false, skip_right, &mut |symbol| {
+    claimed_applications(body, &|_| false, skip_right, premises, &mut |symbol| {
         if Some(symbol) == own_head {
             own_roots += 1;
             if own_roots == 1 {
@@ -1802,7 +1864,7 @@ fn overload_unclean_by(
             unclean.extend(families.iter().copied());
         }
     });
-    asserted_pairs(body, inert, &mut |left, right, stated| {
+    asserted_pairs(body, inert, premises, &mut |left, right, stated| {
         match inverse {
             InverseRole::Equation if stated => return,
             InverseRole::ExactDomain => return,
@@ -1994,27 +2056,32 @@ fn carrying_candidates(
         {
             read.insert(std::ptr::from_ref(value) as usize);
         }
-        asserted_pairs(body, inert, &mut |left, right, stated| {
-            let left_head = root_of(left, candidate, &mut read);
-            let right = match right {
-                Paired::Pattern(right) => right,
-                Paired::Top => {
-                    if let Some(head) = left_head {
-                        values.entry(head).or_default().push((left, true));
+        asserted_pairs(
+            body,
+            inert,
+            Premises::ExemptUnlessEmpty,
+            &mut |left, right, stated| {
+                let left_head = root_of(left, candidate, &mut read);
+                let right = match right {
+                    Paired::Pattern(right) => right,
+                    Paired::Top => {
+                        if let Some(head) = left_head {
+                            values.entry(head).or_default().push((left, true));
+                        }
+                        return;
                     }
-                    return;
+                };
+                if let Some(head) = &left_head {
+                    values.entry(head.clone()).or_default().push((right, false));
                 }
-            };
-            if let Some(head) = &left_head {
-                values.entry(head.clone()).or_default().push((right, false));
-            }
-            if let Some(head) = root_of(right, candidate, &mut read) {
-                match (&left_head, stated) {
-                    (Some(caller), true) => callees.push((caller.clone(), head)),
-                    _ => values.entry(head).or_default().push((left, false)),
+                if let Some(head) = root_of(right, candidate, &mut read) {
+                    match (&left_head, stated) {
+                        (Some(caller), true) => callees.push((caller.clone(), head)),
+                        _ => values.entry(head).or_default().push((left, false)),
+                    }
                 }
-            }
-        });
+            },
+        );
         k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
             if let kore::Pattern::Application { symbol, .. }
             | kore::Pattern::AssociativeApplication { symbol, .. } = node
@@ -2080,10 +2147,10 @@ fn carrying_candidates(
 /// the `\forall` prefix) asserts, the stated equation ([`stated_equation`]) marked `true`
 /// (KCore's ruling Q-O1..3 of 2026-12-04, OVLTOP-2: every `\equals` and `\in` the theory asserts
 /// is read). Along the spine [`stated_equation`] reads, the premise of an `\implies` is passed
-/// over: a requires clause, and the arguments' memberships kompile writes there, condition the
-/// claim and assert nothing; but not beside a claim empty at every valuation ([`surely_empty`],
-/// a8's item 3 of 2026-12-05), where the sentence asserts the premise false and it is read as
-/// below. Everything else is read at any depth: the conjuncts of a spine
+/// over only where `premises` exempts it beside its claim ([`Premises`]): a requires clause, and
+/// the arguments' memberships kompile writes there, condition a claim nothing forces false and
+/// assert nothing; beside any other claim the sentence asserts the premise false wherever the
+/// claim is, and the premise is read as below. Everything else is read at any depth: the conjuncts of a spine
 /// `\and` but the first (kompile's ensures clause), and both sides of each `\equals` or `\in`
 /// reached, under `\not` too (reading one there as asserted is over-unclean, the sound
 /// direction). A nested `\equals` inside a predicate side holds wherever its context does:
@@ -2116,14 +2183,26 @@ fn carrying_candidates(
 fn asserted_pairs<'p>(
     body: &'p kore::Pattern,
     inert: Inertness<'_>,
+    premises: Premises<'_>,
     visit: &mut dyn FnMut(&'p kore::Pattern, Paired<'p>, bool),
 ) {
     fn nested<'p>(
         pattern: &'p kore::Pattern,
         visit: &mut dyn FnMut(&'p kore::Pattern, Paired<'p>, bool),
     ) {
+        nested_except(pattern, &BTreeSet::new(), visit);
+    }
+    /// [`nested`], passing over the nodes `skipped` lists by address, and all below them.
+    fn nested_except<'p>(
+        pattern: &'p kore::Pattern,
+        skipped: &BTreeSet<usize>,
+        visit: &mut dyn FnMut(&'p kore::Pattern, Paired<'p>, bool),
+    ) {
         let mut work = vec![pattern];
         while let Some(node) = work.pop() {
+            if skipped.contains(&(std::ptr::from_ref(node) as usize)) {
+                continue;
+            }
             match node {
                 kore::Pattern::Exists { variable, body, .. } => {
                     if let Some(value) = one_value_operand(variable, body) {
@@ -2175,6 +2254,8 @@ fn asserted_pairs<'p>(
         }
     }
     let mut spine = body;
+    // The variables the premises read so far bind ([`variable_bindings`]).
+    let mut bound = BTreeSet::new();
     loop {
         // A relation of states on the spine (a8's ruling 2): one that asserts nothing has no
         // pair; any other is the pair with `\top`, and every equality nested in it is read, its
@@ -2191,14 +2272,17 @@ fn asserted_pairs<'p>(
                 if !predicate_shaped(left) {
                     whole(spine, inert, visit);
                 }
-                // The premise conditions the claim only where the claim can hold (a8's item 3
-                // of 2026-12-05, OVLTOP-4c): a requires clause is exempt because a model can
-                // make its claim, an equation giving a head a value, true at every valuation.
-                // A claim empty at every valuation ([`surely_empty`]) makes the sentence
-                // `\not φ`: `\implies(\not(Z = c()), \bottom)` asserts `Z = c()` at every `Z`.
-                // There the premise is read as everything off the spine is.
-                if surely_empty(right) {
-                    nested(left, visit);
+                // The premise conditions the claim only where nothing forces the claim false
+                // ([`Premises`]): `\implies(φ, ψ)` states `φ ⊆ ψ`, so wherever `ψ` can be empty
+                // it states `\not φ` there, and the premise is read as everything off the spine
+                // is: `\implies(\not(Z = c()), \bottom)` asserts `Z = c()` at every `Z`.
+                if premises.read(right) {
+                    let bindings = if surely_empty(right) {
+                        BTreeSet::new()
+                    } else {
+                        variable_bindings(left, &mut bound)
+                    };
+                    nested_except(left, &bindings, visit);
                 }
                 spine = right.as_ref();
             }
@@ -2220,6 +2304,31 @@ fn asserted_pairs<'p>(
                 nested(other, visit);
                 return;
             }
+        }
+    }
+}
+
+/// How [`asserted_pairs`] and [`claimed_applications`] read the premise `φ` of an `\implies` on
+/// an axiom's spine, by its claim `ψ`. The sentence states `φ ⊆ ψ`: wherever `ψ` is empty it
+/// states `\not φ`, and `φ`'s equalities are asserted there.
+#[derive(Clone, Copy)]
+enum Premises<'a> {
+    /// Passed over unless the claim is empty at every valuation ([`surely_empty`]; a8's item 3
+    /// of 2026-12-05, OVLTOP-4c): what [`carrying_candidates`] reads, where a candidate named in
+    /// a premise passed over is struck, which is the conservative side there.
+    ExemptUnlessEmpty,
+    /// Read unless the closure holds of the claim, which it does only where a model can make the
+    /// claim true wherever the premise holds, whatever the premise's terms are (KCore's rule of
+    /// 2026-12-05, OVLTOP-4d, [`overload_unclean_by`]).
+    ReadUnlessExempt(&'a dyn Fn(&kore::Pattern) -> bool),
+}
+
+impl Premises<'_> {
+    /// Whether the premise beside `claim` is read.
+    fn read(self, claim: &kore::Pattern) -> bool {
+        match self {
+            Self::ExemptUnlessEmpty => surely_empty(claim),
+            Self::ReadUnlessExempt(exempt) => !exempt(claim),
         }
     }
 }
@@ -2261,6 +2370,42 @@ fn flatten_and<'p>(pattern: &'p kore::Pattern, output: &mut Vec<&'p kore::Patter
     } else {
         output.push(pattern);
     }
+}
+
+/// The addresses of the conjuncts of `premise` (the premise of an `\implies` on an axiom's
+/// spine) that only bind a variable: a membership `V \in W` of two distinct element variables, the
+/// first such of `V` among the premise's conjuncts. Below the axiom's `\forall` prefix both are
+/// universally quantified, and `V \in W` holds exactly where `V = W`, so
+/// `∀V W. (V \in W ∧ R) → Q` states what `∀W. (R → Q)[W/V]` states: the membership asserts
+/// nothing of its own, whatever `Q` is, and `R` and `Q` are read as they stand, a renaming of a
+/// variable by another of its sort changing no pair they assert (where it makes two sides one,
+/// reading them apart is over-unclean, the sound direction). A second membership of `V`, `V \in
+/// W2`, is `W \in W2` after the first is taken, and is read. Kompile writes such a binding for
+/// each variable argument of a function's equation (`X0 \in VarX`); read as a pair it is two
+/// variables at the argument's sort, whole-sort sides (OVLTOP-4d, a lane's addition: no ruling
+/// names it, it follows from what the sentence states).
+/// `bound` holds the variables an earlier premise of the same spine bound
+/// (`\implies(P1, \implies(P2, Q))` is `\implies(P1 ∧ P2, Q)`), and gains this premise's.
+fn variable_bindings<'p>(
+    premise: &'p kore::Pattern,
+    bound: &mut BTreeSet<&'p kore::Variable>,
+) -> BTreeSet<usize> {
+    let mut conjuncts = Vec::new();
+    flatten_and(premise, &mut conjuncts);
+    let mut bindings = BTreeSet::new();
+    for conjunct in conjuncts {
+        if let kore::Pattern::In { left, right, .. } = conjunct
+            && let (kore::Pattern::Variable(variable), kore::Pattern::Variable(value)) =
+                (left.as_ref(), right.as_ref())
+            && variable.kind == kore::VariableKind::Element
+            && value.kind == kore::VariableKind::Element
+            && variable != value
+            && bound.insert(variable)
+        {
+            bindings.insert(std::ptr::from_ref(conjunct) as usize);
+        }
+    }
+    bindings
 }
 
 /// The second side of a pair [`asserted_pairs`] visits.
@@ -2876,7 +3021,8 @@ fn premise_memberships<'p>(
 
 /// Visit the name of every symbol `body` (an axiom's pattern below its `\forall` prefix) applies
 /// where the application can be a side of what the axiom claims ([`overload_unclean_by`]): along
-/// the spine [`stated_equation`] reads, the premise of an `\implies` is passed over, every
+/// the spine [`stated_equation`] reads, the premise of an `\implies` is passed over where
+/// `premises` exempts it beside its claim ([`Premises`]) and read whole elsewhere, every
 /// conjunct of an `\and` but the first is read whole, and both sides of the `\equals` reached
 /// are read whole; off that spine, everything is read. Reading a pattern whole visits each
 /// application but descends into no argument of a symbol `opaque` holds of: one injective in
@@ -2896,6 +3042,7 @@ fn claimed_applications(
     body: &kore::Pattern,
     opaque: &dyn Fn(&str) -> bool,
     skip_right: bool,
+    premises: Premises<'_>,
     visit: &mut dyn FnMut(&str),
 ) {
     fn whole<'p>(
@@ -2946,10 +3093,10 @@ fn claimed_applications(
     let mut body = body;
     loop {
         match body {
-            // A premise beside a claim empty at every valuation is asserted false, and read
-            // whole (a8's item 3 of 2026-12-05, [`asserted_pairs`]).
+            // A premise `premises` does not exempt beside its claim is asserted false wherever
+            // the claim is empty, and read whole ([`Premises`], [`asserted_pairs`]).
             kore::Pattern::Implies { left, right, .. } => {
-                if surely_empty(right) {
+                if premises.read(right) {
                     whole(left, &bound, &mut read, opaque, visit);
                 }
                 body = right.as_ref();
@@ -3012,19 +3159,67 @@ fn claimed_applications(
 /// a head, every family the head's right sides reach is read as that sentence reaches it
 /// ([`overload_unclean_by`]): `f() = d()`, `f() = c()` with `d() = p(one())` equates `p(one())`
 /// with `c()` through `d`.
+///
+/// Beside these, [`UseHeads::ranked`] lists the heads that pass the same test where two
+/// equations of different numbers count as separated too (KCore's binding whitelist (d),
+/// 2026-12-05, OVLTOP-4d): what [`premise_exempt_heads`]' condition (1) reads. The priority
+/// restriction of equations (kk:t12-eq-priority-owise [ruling.kore]) enters each equation axiom
+/// of a number `p` into the theory under the premise `P ∧ ¬A_p`, `A_p` the disjunction of the
+/// premises and argument matches of its siblings of smaller numbers, so two equation axioms of
+/// different numbers never both apply at one argument: the larger's restricted premise fails
+/// wherever the smaller applies. Its key is the written form, so an equation is ranked only where
+/// its pattern below the `\forall` prefix is an equation axiom of its head as the convention
+/// keys it (`\implies(P, \equals(f(T̄), Q))`, the application of `f` the first operand) and its
+/// marks state one number, no reading choosing it (no two numbers, kk:t410 or kk:t425; no
+/// `as-integer` pick, kk:t409; not `non-executable{}()`, kk:t214-eq-nonexec-owise's open point).
+/// Equations of one number are separated only where they clash, as above: a requires clause
+/// whose premises are disjoint is not decided here, which is sound and imprecise.
 fn right_side_use_heads(
     sentences: &[(&kore::Pattern, &kore::Attributes)],
     eligible: &dyn Fn(&str) -> bool,
     injective: &dyn Fn(&kore::Symbol) -> bool,
     written_apart: &dyn Fn(&str, &str) -> bool,
     member_family: &dyn Fn(&str) -> Option<u32>,
-) -> BTreeMap<Name, BTreeSet<u32>> {
+) -> UseHeads {
     /// An equation of an eligible head: its arguments, read through the premise's memberships,
-    /// whether its instances equate no two terms, and its right side proper.
+    /// whether its instances equate no two terms, its right side proper, and its number where
+    /// the priority restriction of equations ranks it.
     struct Equation<'p> {
         arguments: Vec<&'p kore::Pattern>,
         one_instance: bool,
         right: &'p kore::Pattern,
+        number: Option<u64>,
+    }
+    /// The one number the priority restriction of equations gives the axiom `pattern` with
+    /// `attributes`, where it is an equation axiom of its head by the written form and its marks
+    /// state one number on no reading.
+    fn restricted_number(pattern: &kore::Pattern, attributes: &kore::Attributes) -> Option<u64> {
+        let mut body = pattern;
+        while let kore::Pattern::Forall { body: inner, .. } = body {
+            body = inner;
+        }
+        let kore::Pattern::Implies { right, .. } = body else {
+            return None;
+        };
+        let kore::Pattern::Equals { left, .. } = right.as_ref() else {
+            return None;
+        };
+        if !matches!(left.as_ref(), kore::Pattern::Application { .. }) {
+            return None;
+        }
+        let read = crate::rule::RuleAttributes::parse(attributes).ok()?;
+        if read.simplification
+            || !read.executable
+            || read.numbers.as_integer
+            || read.numbers.several().is_some()
+        {
+            return None;
+        }
+        let candidates = read.numbers.candidates();
+        match (candidates.first(), candidates.len()) {
+            (Some(number), 1) => Some(*number),
+            _ => None,
+        }
     }
     fn constructor_pattern<'p>(
         pattern: &'p kore::Pattern,
@@ -3159,9 +3354,10 @@ fn right_side_use_heads(
             arguments,
             one_instance,
             right,
+            number: restricted_number(pattern, attributes),
         });
     }
-    let qualified =
+    let passing = |ranked: bool| {
         groups
             .iter()
             .filter(|(name, _)| !disqualified.contains(*name))
@@ -3169,15 +3365,26 @@ fn right_side_use_heads(
                 equations.iter().all(|equation| equation.one_instance)
                     && equations.iter().enumerate().all(|(index, first)| {
                         equations[index + 1..].iter().all(|second| {
-                            first.arguments.len() == second.arguments.len()
-                                && first.arguments.iter().zip(&second.arguments).any(
-                                    |(left, right)| clash(left, right, injective, written_apart),
-                                )
+                            let by_number = ranked
+                                && matches!(
+                                    (first.number, second.number),
+                                    (Some(one), Some(other)) if one != other
+                                );
+                            by_number
+                                || (first.arguments.len() == second.arguments.len()
+                                    && first.arguments.iter().zip(&second.arguments).any(
+                                        |(left, right)| {
+                                            clash(left, right, injective, written_apart)
+                                        },
+                                    ))
                         })
                     })
             })
             .map(|(name, _)| name.clone())
-            .collect::<BTreeSet<_>>();
+            .collect::<BTreeSet<_>>()
+    };
+    let qualified = passing(false);
+    let ranked = passing(true);
     let mut reach = BTreeMap::<Name, BTreeSet<u32>>::new();
     let mut through = BTreeMap::<Name, BTreeSet<Name>>::new();
     for name in &qualified {
@@ -3213,8 +3420,211 @@ fn right_side_use_heads(
             }
         }
         if !grown {
-            return reach;
+            return UseHeads { reach, ranked };
         }
+    }
+}
+
+/// What [`right_side_use_heads`] finds.
+struct UseHeads {
+    /// The heads whose equations' right sides are uses, each with the overload families its
+    /// right sides reach.
+    reach: BTreeMap<Name, BTreeSet<u32>>,
+    /// The heads that pass the use test where equations of different numbers count as
+    /// separated (kk:t12-eq-priority-owise's restriction): a superset of `reach`'s keys.
+    ranked: BTreeSet<Name>,
+}
+
+/// The heads beside whose equations a premise on the spine is exempt (KCore's rule of
+/// 2026-12-05, OVLTOP-4d, condition (1) and (2)), each with the readings of kk:t400 its
+/// equations' right sides' one value rests on. `\implies(P, f(args) = t)` states `P ⊆ (f(args) =
+/// t)`: it asserts nothing of `P`'s terms exactly where a model of the other sentences can give
+/// `f` the value `t` wherever `P` holds, keeping every other term as it is. A head `f` of
+/// `ranked` ([`UseHeads::ranked`]) is such where:
+/// - (1) every sentence naming `f` (`naming`, every axiom but a relation of states asserting
+///   nothing, a8's ruling (i)) is one of `f`'s own equations, its left side's root the only
+///   occurrence of `f`, or `f`'s one-value form `\exists V. V = f(X̄)` ([`one_value_form_head`]).
+///   So nothing but those equations speaks of `f`'s values, and `ranked` gives that every two of
+///   them are separated, by a clash or by different numbers under kk:t12-eq-priority-owise's
+///   restriction (KCore's binding whitelist (d)), so no two of them speak of one argument;
+/// - each equation's arguments are nonempty at every valuation ([`surely_nonempty`]), so that
+///   `f(args)` is one application wherever the premise holds;
+/// - (2) where a fact gives `f` one value at every argument (a total function, a written
+///   one-value sentence, or `functional{}()`, whose one value alone is kk:t397's reading), each
+///   equation's right side proper (kompile's `\top` conjuncts dropped) denotes exactly one
+///   element at every valuation by its form ([`one_element_by_form`]): `f(args) = t` with `t`
+///   empty or several elements contradicts that fact, so it is false and would force `\not P`.
+///   With no such fact, any `t` (KCore's rule: "with no one-value fact on f, any t"). Where
+///   `f`'s fact is `functional{}()` alone, its other reading gives it none, so the exemption
+///   holds in both and rests only on what `t`'s one element rests on.
+fn premise_exempt_heads<'a>(
+    ranked: &BTreeSet<Name>,
+    naming: &BTreeMap<Name, Vec<&kore::Pattern>>,
+    total: &dyn Fn(&str) -> bool,
+    attributes: &dyn Fn(&str) -> Option<&'a SymbolAttributes>,
+) -> BTreeMap<Name, WrittenSelectedCount> {
+    let mut heads = BTreeMap::new();
+    'heads: for head in ranked {
+        let one_value = attributes(head).is_some_and(|symbol| {
+            symbol.exactly_one_value() || symbol.one_value_rests_on_functional_axiom()
+        });
+        let mut rests = WrittenSelectedCount::default();
+        for &sentence in naming.get(head).into_iter().flatten() {
+            if one_value_form_head(sentence) == Some(&**head) {
+                continue;
+            }
+            let Some((
+                kore::Pattern::Application {
+                    symbol, arguments, ..
+                },
+                right,
+            )) = stated_equation(sentence)
+            else {
+                continue 'heads;
+            };
+            let mut occurrences = 0usize;
+            k_rust_kore::kore::walk::for_each_post_order(sentence, |node| {
+                if let kore::Pattern::Application { symbol, .. }
+                | kore::Pattern::AssociativeApplication { symbol, .. } = node
+                    && symbol.name.as_str() == &**head
+                {
+                    occurrences += 1;
+                }
+            });
+            if symbol.name.as_str() != &**head
+                || occurrences != 1
+                || !arguments
+                    .iter()
+                    .all(|argument| surely_nonempty(argument, total))
+            {
+                continue 'heads;
+            }
+            if !one_value {
+                continue;
+            }
+            let Some(found) = one_element_by_form(right, attributes) else {
+                continue 'heads;
+            };
+            rests = rests.or(found);
+        }
+        heads.insert(head.clone(), rests);
+    }
+    heads
+}
+
+/// Whether the premise of an `\implies` on an axiom's spine beside `claim` is exempt (KCore's
+/// rule of 2026-12-05, OVLTOP-4d), and on which readings: `claim` (through further `\implies`
+/// conclusions, `\implies(P1, \implies(P2, Q))` being `\implies(P1 ∧ P2, Q)`) is `\top`, or an
+/// `\and` of `\top`s, which nothing can make false (a8's ruling (iii)); or an equation
+/// `f(args) = t` of a head of `heads` ([`premise_exempt_heads`]) beside `\top`s alone. Any other
+/// claim (`\bottom`, a predicate that can be false, `\not`, `\in`, an `\equals` headed by
+/// another symbol, a relation of states) can be empty where the premise holds, and the
+/// premise is read.
+fn premise_exempt_claim(
+    claim: &kore::Pattern,
+    heads: &BTreeMap<Name, WrittenSelectedCount>,
+) -> Option<WrittenSelectedCount> {
+    let mut claim = claim;
+    while let kore::Pattern::Implies { right, .. } = claim
+        && !relates_states(claim)
+    {
+        claim = right;
+    }
+    let mut operands = Vec::new();
+    flatten_and(claim, &mut operands);
+    let mut equation = None;
+    for operand in operands {
+        match operand {
+            kore::Pattern::Top { .. } => {}
+            kore::Pattern::Equals { left, .. } if equation.is_none() => {
+                equation = Some(left.as_ref());
+            }
+            _ => return None,
+        }
+    }
+    let Some(left) = equation else {
+        return Some(WrittenSelectedCount::default());
+    };
+    let kore::Pattern::Application { symbol, .. } = left else {
+        return None;
+    };
+    heads.get(&Name::from(symbol.name.as_str())).copied()
+}
+
+/// The head `f` of `pattern` where it is `f`'s one-value form `\exists V. V = f(X̄)` below its
+/// `\forall` prefix ([`one_value_operand`]), which states only that `f` has one value.
+fn one_value_form_head(pattern: &kore::Pattern) -> Option<&str> {
+    let mut body = pattern;
+    while let kore::Pattern::Forall { body: inner, .. } = body {
+        body = inner;
+    }
+    let kore::Pattern::Exists { variable, body, .. } = body else {
+        return None;
+    };
+    match one_value_operand(variable, body)? {
+        kore::Pattern::Application { symbol, .. }
+        | kore::Pattern::AssociativeApplication { symbol, .. } => Some(symbol.name.as_str()),
+        _ => None,
+    }
+}
+
+/// Whether `pattern` denotes exactly one element at every valuation in every model by its form,
+/// and the readings of kk:t400 that rests on (`None` where it does not): an element variable, a
+/// domain value, an application over such arguments of a symbol whose attributes state at least
+/// one value under every reading ([`SymbolAttributes::exactly_one_value`]: a constructor, a total
+/// function, a written one-value sentence; not a partial function or a hooked partial one) and
+/// at most one ([`SymbolAttributes::at_most_one_value`]), the latter resting on kk:t400's
+/// reading at a constructor where it does
+/// ([`SymbolAttributes::one_value_rests_on_constructor_reading`]), and both on kk:t397's
+/// `functional-axiom` at a symbol written `functional{}()` alone; or an `\and` of one such
+/// pattern with `\top`s. Not `\or`, `\top` at a sort, `\exists`, or any other connective.
+fn one_element_by_form<'a>(
+    pattern: &kore::Pattern,
+    attributes: &dyn Fn(&str) -> Option<&'a SymbolAttributes>,
+) -> Option<WrittenSelectedCount> {
+    match pattern {
+        kore::Pattern::Variable(variable) => {
+            (variable.kind == kore::VariableKind::Element).then(WrittenSelectedCount::default)
+        }
+        kore::Pattern::DomainValue { .. } => Some(WrittenSelectedCount::default()),
+        kore::Pattern::Application { symbol, arguments }
+        | kore::Pattern::AssociativeApplication {
+            symbol, arguments, ..
+        } => {
+            let symbol = attributes(&symbol.name)?;
+            let stated = symbol.exactly_one_value() && symbol.at_most_one_value();
+            // `functional{}()` alone: the one value is kk:t397's `functional-axiom`.
+            let functional = symbol.one_value_rests_on_functional_axiom();
+            if !(stated || functional) {
+                return None;
+            }
+            let mut rests = if symbol.one_value_rests_on_constructor_reading() {
+                let (reading, pair) = symbol.value_count_ask();
+                WrittenSelectedCount::of_reading(reading, pair)
+            } else {
+                WrittenSelectedCount::default()
+            };
+            if !stated {
+                rests = rests.or(WrittenSelectedCount::of_reading(
+                    Some(crate::open_point::ValueCountReading::FunctionalAxiom),
+                    false,
+                ));
+            }
+            for argument in arguments {
+                rests = rests.or(one_element_by_form(argument, attributes)?);
+            }
+            Some(rests)
+        }
+        kore::Pattern::And { .. } => {
+            let mut operands = Vec::new();
+            flatten_and(pattern, &mut operands);
+            operands.retain(|operand| !matches!(operand, kore::Pattern::Top { .. }));
+            match operands.as_slice() {
+                [operand] => one_element_by_form(operand, attributes),
+                _ => None,
+            }
+        }
+        _ => None,
     }
 }
 
@@ -6844,10 +7254,36 @@ impl BackendDefinition {
             total: &total,
             negative_transition,
         };
+        let mut naming_sentences = BTreeMap::<Name, Vec<&kore::Pattern>>::new();
         for module in ordered {
             for (index, sentence) in module.sentences.iter().enumerate() {
                 let position: SentenceKey = (Name::from(module.name.as_str()), index);
-                if left_out.contains(&position) || stated_sentences.contains(&position) {
+                if left_out.contains(&position) {
+                    continue;
+                }
+                // Every axiom naming a symbol, a fact or a `simplification{}()` one too, but a
+                // relation of states asserting nothing (a8's ruling (i) of 2026-12-05,
+                // OVLTOP-4d): what [`premise_exempt_heads`] reads.
+                if let kore::Sentence::Axiom { pattern, .. } = sentence {
+                    let mut body = &**pattern;
+                    while let kore::Pattern::Forall { body: inner, .. } = body {
+                        body = inner;
+                    }
+                    if !(relates_states(body) && states_relation_inert(body, inert)) {
+                        let mut named = BTreeSet::new();
+                        k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+                            if let kore::Pattern::Application { symbol, .. }
+                            | kore::Pattern::AssociativeApplication { symbol, .. } = node
+                            {
+                                named.insert(Name::from(symbol.name.as_str()));
+                            }
+                        });
+                        for name in named {
+                            naming_sentences.entry(name).or_default().push(&**pattern);
+                        }
+                    }
+                }
+                if stated_sentences.contains(&position) {
                     continue;
                 }
                 if let kore::Sentence::Axiom {
@@ -7049,13 +7485,25 @@ impl BackendDefinition {
                 .get(&Name::from(left))
                 .is_some_and(|symbol| symbol.attributes.stated_facts().apart_from(right))
         };
-        let uses = right_side_use_heads(
+        let UseHeads {
+            reach: uses,
+            ranked,
+        } = right_side_use_heads(
             &clean_check,
             &eligible,
             &injective,
             &written_apart,
             &member_family,
         );
+        // The heads beside whose equations a spine premise is exempt (KCore's rule of
+        // 2026-12-05, OVLTOP-4d), with the readings their right sides' one value rests on.
+        let exempt_heads = premise_exempt_heads(&ranked, &naming_sentences, &total, &|name| {
+            symbols
+                .get(&Name::from(name))
+                .map(|symbol| &symbol.attributes)
+        });
+        let premise_exempt = |claim: &kore::Pattern| premise_exempt_claim(claim, &exempt_heads);
+        let mut clean_rests = BTreeMap::<u32, WrittenSelectedCount>::new();
         // Where a counted side's walk stops (KCore's ruling Q-O8, OVLTOP-3b): at the arguments
         // of a symbol injective in no reading (`opaque`: no constructor or injection, no
         // `injective{}()`, no written one-way sentence; a declared function or an anywhere
@@ -7136,7 +7584,9 @@ impl BackendDefinition {
                     InverseRole::None
                 },
                 &uses,
+                &premise_exempt,
                 &mut unclean_families,
+                &mut clean_rests,
             );
         }
         // Before the anywhere equations' roots are read, which key a clean family's
@@ -7145,7 +7595,12 @@ impl BackendDefinition {
             if let Some(family) = overloads.family_index(name)
                 && !unclean_families.contains(&family)
             {
-                Arc::make_mut(symbol).attributes.overload_family_clean = true;
+                let attributes = &mut Arc::make_mut(symbol).attributes;
+                attributes.overload_family_clean = true;
+                // The readings the verdict rests on (a8's ruling (ii) of 2026-12-05,
+                // OVLTOP-4d), asked only where it is used.
+                attributes.overload_family_clean_rests =
+                    clean_rests.get(&family).copied().unwrap_or_default();
             }
         }
         let anywhere_roots =
