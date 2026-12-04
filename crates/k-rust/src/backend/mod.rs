@@ -4625,20 +4625,29 @@ impl Backend {
     }
 
     /// Simplify the request's pattern, as [`Self::simplify_kore`] does with
-    /// [`Admission::Unverified`], and write the simplified pattern as KORE JSON text, inside the
+    /// [`Admission::Unverified`], and write the answer as a [`SimplifyOutput`] in JSON text: the
+    /// simplified pattern as KORE JSON, `state`, beside the readings it rests on, inside the
     /// operation, on the stack it runs on.
     ///
     /// Cancellation and the other stops: [Bounding an operation](crate::backend#bounding-an-operation).
     pub fn simplify_json(&mut self, request: PatternRequest) -> Result<String, BackendError> {
-        self.simplify_with(request, |pattern| {
-            serialize_wire(&encode_pattern(&pattern)?)
+        self.simplify_with(request, |simplified| {
+            serialize_wire(&SimplifyOutput {
+                state: encode_pattern(&simplified.value)?,
+                picks: picks_output(simplified.readings.iter().copied()),
+                readings: simplified
+                    .readings
+                    .into_iter()
+                    .map(ReadingOutput::from)
+                    .collect(),
+            })
         })
     }
 
     fn simplify_with<T>(
         &mut self,
         request: PatternRequest,
-        finish: impl FnOnce(KorePattern) -> Result<T, BackendError>,
+        finish: impl FnOnce(simplification::Simplified<KorePattern>) -> Result<T, BackendError>,
     ) -> Result<T, BackendError> {
         validate_backend_schema_version(request.schema_version)?;
         let mut syntax = request.state;
@@ -6894,16 +6903,21 @@ mod tests {
         };
         same_json!(prove_kore, prove_json, proof());
         // The simplification route's pattern form takes the request's pattern and module, and
-        // its pattern serializes as the KORE JSON the text form writes.
+        // its pattern serializes as the KORE JSON the text form writes, beside its readings
+        // (none here).
+        let simplified = backend()
+            .simplify_kore(None, &kore("a{}()"), Admission::Unverified)
+            .unwrap();
+        assert_eq!(simplified.readings, Vec::new());
         assert_eq!(
             backend()
                 .simplify_json(PatternRequest::new(kore("a{}()")))
                 .unwrap(),
-            serde_json::to_string(
-                &backend()
-                    .simplify_kore(None, &kore("a{}()"), Admission::Unverified)
-                    .unwrap()
-            )
+            serde_json::to_string(&SimplifyOutput {
+                state: simplified.value,
+                readings: Vec::new(),
+                picks: Vec::new(),
+            })
             .unwrap(),
             "simplify_json"
         );
@@ -9343,6 +9357,21 @@ endmodule
         format!(r#"{{"format":"KORE","version":1,"term":{term}}}"#)
     }
 
+    /// The simplified state of a `simplify_json` answer ([`SimplifyOutput`]), as KORE JSON text,
+    /// where the simplification rested on no reading. The state is captured as raw text, with no
+    /// recursion limit, so a deep state is read whatever its depth.
+    fn simplified_state(output: &str) -> String {
+        let output: SimplifyOutput<Box<serde_json::value::RawValue>> =
+            serde_json::from_str(output).unwrap();
+        assert!(
+            output.readings.is_empty() && output.picks.is_empty(),
+            "the simplification rests on no reading: {:?} {:?}",
+            output.readings,
+            output.picks
+        );
+        output.state.get().to_owned()
+    }
+
     /// Whether two KORE JSON texts denote the same pattern, compared without printing them.
     fn same_kore(left: &str, right: &str) -> bool {
         k_rust_kore::kore::json::from_str(left).unwrap()
@@ -9613,7 +9642,10 @@ endmodule
                 let simplified = backend
                     .simplify_json(request)
                     .unwrap_or_else(|error| panic!("{name}: {error}"));
-                assert!(same_kore(&simplified, &envelope(expected)), "{name}");
+                assert!(
+                    same_kore(&simplified_state(&simplified), &envelope(expected)),
+                    "{name}"
+                );
             }
         });
     }
@@ -9671,7 +9703,7 @@ endmodule
             match backend.simplify_json(request) {
                 Ok(simplified) => assert!(
                     same_kore(
-                        &simplified,
+                        &simplified_state(&simplified),
                         &format!(
                             r#"{{"format":"KORE","version":1,"term":{{"tag":"DV","sort":{{"tag":"SortApp","name":"SortInt","args":[]}},"value":"{levels}"}}}}"#
                         )

@@ -10,7 +10,7 @@
 use k_rust_backend::{
     definition::{BackendDefinition, DefinitionError},
     matching::{MatchMode, MatchResult, UndecidedReason, match_terms_in_definition},
-    open_point::{OpenPoint, OpenPoints, ReadingMode, ReadingScope},
+    open_point::{OpenPoint, OpenPoints, ReadingMode, ReadingScope, read_outside_scopes},
     rewrite::{ExecutionOptions, HaltReason, Pattern, execute},
     rule::{AxiomError, Predicate},
     simplify::SimplificationOptions,
@@ -185,6 +185,20 @@ fn decide(definition: &BackendDefinition, subject: &str) -> (Predicate, bool) {
     (decided, evaluated)
 }
 
+/// [`decide`] in no reading scope, for a caller that gives the readings work there took with
+/// its answer (`open_point::read_outside_scopes`), and those readings.
+fn decide_collected(
+    definition: &BackendDefinition,
+    subject: &str,
+) -> (Predicate, bool, Vec<(&'static str, &'static str)>) {
+    let ((decided, evaluated), readings) = read_outside_scopes(|| decide(definition, subject));
+    let readings = readings
+        .iter()
+        .map(|reading| (reading.parameter, reading.reading))
+        .collect();
+    (decided, evaluated, readings)
+}
+
 fn defined(definition: &BackendDefinition, subject: &str) -> Predicate {
     Predicate::Defined(internal_term(definition, subject))
 }
@@ -330,26 +344,36 @@ fn a_hook_on_a_ground_collection_decides_a_deferred_atom() {
     // argument that is not ground and constructor-like gives the hook nothing to read: a map
     // with a rest, and a map whose value `loopi()` only its equation could reduce, leave the
     // atom open, and `loopi()` is not evaluated.
+    //
+    // The map's sort is the text's own, keyed at `Int` (kind `Other`): `MAP.lookup` there rests
+    // on `hook-carries` at hook-at-declared-sort (kk:t207-hook-result-sort (7)). Outside every
+    // reading scope there is no strict run, and where the caller gives the readings the work
+    // took with its answer the point is read as a default-mode run reads it (a8's ruling (3),
+    // 2026-12-04): decided, `hook-carries` recorded. A caller that collects no readings would
+    // show the decision without its condition (a8 Q-C3), so there the point is withheld and the
+    // atom stays as it is (a8's ruling (b)); the two differ only in the collection.
+    let hook_carries = ("hook-at-declared-sort", "hook-carries");
     let definition = definition();
     let map = r#"mapConcat{}(mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("10")), mapItem{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("30")))"#;
-    let (decided, evaluated) = decide(
-        &definition,
-        &format!(r#"lookup{{}}({map}, \dv{{SortInt{{}}}}("3"))"#),
-    );
+    let bound = format!(r#"lookup{{}}({map}, \dv{{SortInt{{}}}}("3"))"#);
+    let (decided, evaluated, readings) = decide_collected(&definition, &bound);
     assert_eq!(decided, Predicate::True);
     assert!(!evaluated);
-    let (decided, evaluated) = decide(
+    assert!(readings.contains(&hook_carries), "{readings:?}");
+    let (decided, evaluated, readings) = decide_collected(
         &definition,
         &format!(r#"lookup{{}}({map}, \dv{{SortInt{{}}}}("2"))"#),
     );
     assert_eq!(decided, Predicate::False);
     assert!(!evaluated);
-    // The map's sort is the text's own, keyed at `Int` (kind `Other`): `MAP.lookup` there rests
-    // on `hook-carries` at hook-at-declared-sort (kk:t207-hook-result-sort (7)). Outside every
-    // reading scope (above) there is no strict run, and the point is read as a default-mode run
-    // reads it (a8's ruling (3), 2026-12-04); a default-mode run decides the same and records
-    // the reading, and a strict run stops there.
-    let bound = format!(r#"lookup{{}}({map}, \dv{{SortInt{{}}}}("3"))"#);
+    assert!(readings.contains(&hook_carries), "{readings:?}");
+    let (decided, _) = decide(&definition, &bound);
+    assert_eq!(decided, defined(&definition, &bound));
+    // No cache serves either answer to the other: collected again, it is decided and recorded.
+    let (decided, _, readings) = decide_collected(&definition, &bound);
+    assert_eq!(decided, Predicate::True);
+    assert!(readings.contains(&hook_carries), "{readings:?}");
+    // A default-mode run decides the same and records the reading, and a strict run stops there.
     let (decided, readings, opened) = decide_in(&definition, &bound, ReadingMode::Default);
     assert_eq!((decided, opened), (Some(Predicate::True), None));
     assert!(
@@ -359,7 +383,7 @@ fn a_hook_on_a_ground_collection_decides_a_deferred_atom() {
     let (_, _, opened) = decide_in(&definition, &bound, ReadingMode::Strict);
     assert_eq!(opened, Some(OpenPoint::HOOK_AT_DECLARED_SORT.into()));
     // The key is folded first: `1 +Int 2` is `3`.
-    let (decided, evaluated) = decide(
+    let (decided, evaluated, readings) = decide_collected(
         &definition,
         &format!(
             r#"lookup{{}}({map}, plus{{}}(\dv{{SortInt{{}}}}("1"), \dv{{SortInt{{}}}}("2")))"#
@@ -367,6 +391,7 @@ fn a_hook_on_a_ground_collection_decides_a_deferred_atom() {
     );
     assert_eq!(decided, Predicate::True);
     assert!(!evaluated);
+    assert!(readings.contains(&hook_carries), "{readings:?}");
     for subject in [
         r#"lookup{}(mapConcat{}(mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("10")), M:SortMap{}), \dv{SortInt{}}("3"))"#.to_owned(),
         format!(r#"lookup{{}}(mapItem{{}}(\dv{{SortInt{{}}}}("1"), {LOOPI}), \dv{{SortInt{{}}}}("1"))"#),

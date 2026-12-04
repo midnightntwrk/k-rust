@@ -368,7 +368,7 @@ test('runs the complete persistent native backend API', () => {
   assert.equal(backend.capabilities.smt, true)
   const execution = backend.execute({ state: a, maxDepth: 2 })
   assert.equal(printKore(execution.leaves[0].state), 'c{}()')
-  assert.equal(printKore(backend.simplify({ state: a })), 'a{}()')
+  assert.equal(printKore(backend.simplify({ state: a }).state), 'a{}()')
   const implication = backend.implies({ antecedent: c, consequent: c })
   assert.equal(implication.schemaVersion, 2)
   assert.equal(implication.status, 'valid')
@@ -522,7 +522,7 @@ test('compileBackend compiles and creates a native session', () => {
   })
   assert.equal(backend.capabilities.execution, true)
   assert.equal(backend.capabilities.smt, true)
-  assert.equal(printKore(backend.simplify({ state: parseKore('Lbla{}()').kore })), 'Lblb{}()')
+  assert.equal(printKore(backend.simplify({ state: parseKore('Lbla{}()').kore }).state), 'Lblb{}()')
 })
 
 const readFixture = name =>

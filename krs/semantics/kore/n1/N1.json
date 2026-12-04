@@ -51,17 +51,17 @@
   "rowsNotRuledByGroup": {},
   "rowsExercisedOnly": 0,
   "rowsWithNoTie": 0,
-  "entries": 502,
+  "entries": 503,
   "entryClasses": {
    "case kompiled": 71,
    "text kompiled": 135,
    "text rejected": 31,
-   "text declaration": 209,
+   "text declaration": 210,
    "text kore-text": 49,
    "text no-row": 7
   },
   "entriesRuling": 252,
-  "entriesWithNoRow": 44,
+  "entriesWithNoRow": 45,
   "claims": {
    "hook": 419,
    "grammar": 54,
@@ -473,6 +473,10 @@
    },
    {
     "id": "t834-json2string-object-non-entry",
+    "class": "declaration"
+   },
+   {
+    "id": "t843-float-root-inexact",
     "class": "declaration"
    },
    {
@@ -1669,6 +1673,7 @@
   {"id":"t840-axiom-denotes-empty-set","kind":"text","class":"kore-text","sentences":4,"kinds":["Axiom","Sort","Symbol"],"tags":["And","App","Bottom","Not","SortApp"],"attributeTags":[],"attributeKeys":[],"hooksDeclared":[],"hooksApplied":[],"structure":["definition","module"],"validity":null,"claims":{"grammar":["\\bottom"]},"rules":["g-pattern-bottom"],"exercises":["g-pattern-application","g-pattern-bottom","g-pattern-not","g-pattern-and","g-sort-application","g-sentence-sort","g-sentence-symbol","g-sentence-axiom","g-definition","g-module"]},
   {"id":"t841-several-sort-injections","kind":"text","class":"kore-text","sentences":20,"kinds":["Axiom","Sort","Symbol"],"tags":["And","App","EVar","Equals","Exists","Not","Rewrites","SortApp","SortVar"],"attributeTags":["App","SortApp"],"attributeKeys":["anywhere","constructor","functional","injective","sortInjection","subsort","symbol-overload"],"hooksDeclared":[],"hooksApplied":[],"structure":["attributes","definition","module"],"validity":null,"claims":{"attribute":["sortInjection"]},"rules":["a:sortInjection"],"exercises":["g-pattern-element-variable","g-pattern-application","g-pattern-not","g-pattern-and","g-pattern-exists","g-pattern-equals","g-pattern-rewrites","g-sort-variable","g-sort-application","g-sentence-sort","g-sentence-symbol","g-sentence-axiom","g-attributes","g-definition","g-module","a:anywhere","a:constructor","a:functional","a:injective","a:sortInjection","a:subsort","a:symbol-overload"]},
   {"id":"t842-carrier-bound-nomodel","kind":"text","class":"kore-text","sentences":36,"kinds":["Axiom","HookedSort","HookedSymbol","Sort","Symbol"],"tags":["And","App","EVar","Equals","Exists","Forall","Not","Or","Rewrites","SortApp","SortVar"],"attributeTags":["App","String"],"attributeKeys":["cell","concat","constructor","element","function","functional","hook","sortInjection","unit"],"hooksDeclared":["LIST.List","LIST.concat","LIST.element","LIST.unit"],"hooksApplied":[],"structure":["attributes","definition","module"],"validity":null,"rules":[],"exercises":["g-pattern-element-variable","g-pattern-application","g-pattern-not","g-pattern-and","g-pattern-or","g-pattern-exists","g-pattern-forall","g-pattern-equals","g-pattern-rewrites","g-sort-variable","g-sort-application","g-sentence-sort","g-sentence-hooked-sort","g-sentence-symbol","g-sentence-hooked-symbol","g-sentence-axiom","g-attributes","g-definition","g-module","a:cell","a:concat","a:constructor","a:element","a:function","a:functional","a:hook","a:sortInjection","a:unit","h:LIST.List","h:LIST.concat","h:LIST.element","h:LIST.unit","d:SortList"]},
+  {"id":"t843-float-root-inexact","kind":"text","class":"declaration","rules":[],"exercises":[]},
   {"id":"t90-float-literal-forms","kind":"text","class":"kompiled","sentences":99,"separated":true,"kinds":["Axiom","Sort","Symbol"],"tags":["And","App","Bottom","Ceil","DV","EVar","Equals","Exists","Implies","In","Not","Or","Rewrites","SVar","SortApp","SortVar","Top"],"attributeTags":["App","SortApp","String"],"attributeKeys":["UNIQUE'Unds'ID","constructor","function","functional","injective","org'Stop'kframework'Stop'attributes'Stop'Location","org'Stop'kframework'Stop'attributes'Stop'Source","owise","simplification","subsort","symbol'Kywd'","topCellInitializer","total"],"hooksDeclared":[],"hooksApplied":[],"rules":[],"exercises":["g-pattern-element-variable","g-pattern-set-variable","g-pattern-application","g-pattern-top","g-pattern-bottom","g-pattern-not","g-pattern-and","g-pattern-or","g-pattern-implies","g-pattern-exists","g-pattern-ceil","g-pattern-equals","g-pattern-in","g-pattern-rewrites","g-pattern-dv","g-sort-variable","g-sort-application","g-sentence-sort","g-sentence-symbol","g-sentence-axiom","g-attributes","a:UNIQUE'Unds'ID","a:constructor","a:function","a:functional","a:injective","a:org'Stop'kframework'Stop'attributes'Stop'Location","a:org'Stop'kframework'Stop'attributes'Stop'Source","a:owise","a:simplification","a:subsort","a:symbol'Kywd'","a:topCellInitializer","a:total"]},
   {"id":"t91-set-variable-lemmas","kind":"text","class":"kompiled","sentences":35,"separated":true,"kinds":["Axiom","Symbol"],"tags":["And","App","Bottom","Ceil","DV","EVar","Equals","Exists","Implies","Or","Rewrites","SVar","SortApp","SortVar","Top"],"attributeTags":["App","String"],"attributeKeys":["UNIQUE'Unds'ID","constructor","functional","injective","org'Stop'kframework'Stop'attributes'Stop'Location","org'Stop'kframework'Stop'attributes'Stop'Source","simplification","topCellInitializer"],"hooksDeclared":[],"hooksApplied":["INT.tmod"],"claims":{"grammar":["<set-variable>"]},"rules":["g-pattern-set-variable"],"exercises":["g-pattern-element-variable","g-pattern-set-variable","g-pattern-application","g-pattern-top","g-pattern-bottom","g-pattern-and","g-pattern-or","g-pattern-implies","g-pattern-exists","g-pattern-ceil","g-pattern-equals","g-pattern-rewrites","g-pattern-dv","g-sort-variable","g-sort-application","g-sentence-symbol","g-sentence-axiom","g-attributes","a:UNIQUE'Unds'ID","a:constructor","a:functional","a:injective","a:org'Stop'kframework'Stop'attributes'Stop'Location","a:org'Stop'kframework'Stop'attributes'Stop'Source","a:simplification","a:topCellInitializer","h:INT.tmod"]},
   {"id":"t92-rule-ensures-axiom","kind":"text","class":"kompiled","sentences":48,"separated":true,"kinds":["Axiom","Sort","Symbol"],"tags":["And","App","Bottom","Ceil","DV","EVar","Equals","Exists","Implies","In","Not","Or","Rewrites","SVar","SortApp","SortVar","Top"],"attributeTags":["App","SortApp","String"],"attributeKeys":["UNIQUE'Unds'ID","constructor","function","functional","injective","org'Stop'kframework'Stop'attributes'Stop'Location","org'Stop'kframework'Stop'attributes'Stop'Source","owise","simplification","subsort","topCellInitializer","total"],"hooksDeclared":[],"hooksApplied":["INT.ge","INT.gt","INT.sub"],"rules":[],"exercises":["g-pattern-element-variable","g-pattern-set-variable","g-pattern-application","g-pattern-top","g-pattern-bottom","g-pattern-not","g-pattern-and","g-pattern-or","g-pattern-implies","g-pattern-exists","g-pattern-ceil","g-pattern-equals","g-pattern-in","g-pattern-rewrites","g-pattern-dv","g-sort-variable","g-sort-application","g-sentence-sort","g-sentence-symbol","g-sentence-axiom","g-attributes","a:UNIQUE'Unds'ID","a:constructor","a:function","a:functional","a:injective","a:org'Stop'kframework'Stop'attributes'Stop'Location","a:org'Stop'kframework'Stop'attributes'Stop'Source","a:owise","a:simplification","a:subsort","a:topCellInitializer","a:total","h:INT.ge","h:INT.gt","h:INT.sub"]},

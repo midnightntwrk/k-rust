@@ -834,7 +834,8 @@ pub enum HookOutcome<'a> {
 ///   carries no count. `choice(M)` of a ground range map that binds two or more keys is likewise
 ///   some key `M` binds, which the text does not select (rangemap-choice-which-key, decided
 ///   `rest`), and k-rust's is the least (`rangemap::chooses_among_several_keys`); an execution
-///   answers it at the evaluator, recording krust's pick `least-first`, and notes no mark.
+///   takes the row's `rest` at the evaluator, leaving the application unevaluated and defined,
+///   and notes no mark.
 ///
 ///   Both are the open point collection-member-order (kk:t451-collection-member-order,
 ///   kk:t206-collection-order-choice (3) and (5)): an execution leaves them unevaluated before
@@ -4295,7 +4296,8 @@ pub(super) fn undeclared_hook_site<'t>(
 /// nothing. So a decided answer, a value or `\bottom`, is answered at the point as every point
 /// is ([`at_open_point`]): a default-mode run takes `hook-carries` and records it, a strict run
 /// stops there, and a withholding scope leaves the application unevaluated. Work in no scope at
-/// all reads as a default-mode run ([`outside_every_scope_as_default`]). An answer that decides
+/// all reads as a default-mode run where its route collects the readings, and withholds
+/// elsewhere ([`outside_every_scope_as_default`]). An answer that decides
 /// nothing, the application left unevaluated, holds under every reading and is given as it is:
 /// no step depends on the point there.
 pub(super) fn carried_to_declared_sort(
@@ -4322,18 +4324,27 @@ pub(super) fn carried_to_declared_sort(
 ///
 /// Outside every scope there is no run, so no strict one: the work is no strict answer, and
 /// a8's ruling (3) on kk:t207-hook-result-sort (2026-12-04) gives it the default treatment,
-/// `hook-carries` taken and recorded, not a point withheld. The scope opened for it records the
-/// reading, notes it as a fact of the path where a collection of the path's facts is under way
-/// (`crate::path_facts`), and counts the point as answered, so that no cache serves the value
-/// to work in a scope that reads otherwise. A withholding scope
+/// `hook-carries` taken and recorded, not a point withheld, where the route the work serves
+/// gives the readings with its answer ([`crate::open_point::read_outside_scopes`]). The scope
+/// opened for it records the reading into that collection, notes it as a fact of the path where
+/// a collection of the path's facts is under way (`crate::path_facts`), and counts the point as
+/// answered, so that no cache serves the value to work in a scope that reads otherwise. Where
+/// no route collects the readings, a decision would show a value without the reading it rests
+/// on (a8 Q-C3), so the work runs in no scope and withholds (a8's ruling (b), 2026-12-04):
+/// withholding is never a wrong value. A withholding scope
 /// ([`crate::open_point::ReadingScope::withholding`]) is left as it is: its work must hold in
 /// every reading (the load, a strict run's state match), and it withholds.
 fn outside_every_scope_as_default<T>(work: impl FnOnce() -> T) -> T {
-    use crate::open_point::{ReadingMode, ReadingScope, scope_key};
-    let _scope = scope_key()
-        .is_none()
-        .then(|| ReadingScope::enter(ReadingMode::Default));
-    work()
+    use crate::open_point::{
+        ReadingMode, ReadingScope, collect_outside_scopes, outside_scopes_collected, scope_key,
+    };
+    if scope_key().is_some() || !outside_scopes_collected() {
+        return work();
+    }
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    let value = work();
+    collect_outside_scopes(scope.readings());
+    value
 }
 
 /// A map argument `at` of a sort of kind `Other` that binds a key twice: its value is a

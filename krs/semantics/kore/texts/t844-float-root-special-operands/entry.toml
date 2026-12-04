@@ -1,0 +1,137 @@
+id = "t844-float-root-special-operands"
+kind = "text"
+family = "float"
+subject = "rootFloat(Float, Int) (FLOAT.root, function and not total) at a NaN or an infinite operand, which kk:t522-float-root (6) and kk:t819-float-root-off-domain (9) leave unruled. A NaN and an index N >= 1 (point nan-operand): here rootFloat(NaN, 2), rootFloat(NaN, 3), rootFloat(NaNf, 3) and sqrtFloat(NaN). Infinity and N >= 1, or -Infinity and an odd N >= 1 (point infinite-operand): here rootFloat(Infinity, 2), rootFloat(Infinity, 3), rootFloat(-Infinity, 3), rootFloat(Infinityf, 2) and sqrtFloat(Infinity). And, recorded as silences with no reading, -Infinity at an even N >= 1, here rootFloat(-Infinity, 2) and sqrtFloat(-Infinity), and an index N <= 0 at these operands, here rootFloat(NaN, 0), rootFloat(Infinity, 0) and rootFloat(-Infinity, -2). sqrtFloat(F) is rootFloat(F, 2) by domains.md:1671."
+rests_on = ["kk:t140-float-ieee-references", "kk:t522-float-root", "kk:t819-float-root-off-domain", "kk:t147-float-defined-ops", "kk:t143-float-special-operands", "kk:t144-float-comparisons", "kk:t837-float-arith-nan-operand", "kk:t809-float-rem-special-operands", "kk:t174-chr-off-range", "kk:t405-hook-attribute", "kk:t468-rand-uuid-results"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1607 (K 7.1.337)", quote = "syntax Float ::= rootFloat(Float, Int)        [function, hook(FLOAT.root)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+hook = ["FLOAT.root"]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+What is stated, under every reading.
+(1) The sentence and the declaration are kk:t522-float-root (1)'s. "Compute the Nth integer root `rootFloat` of a float." (1577) is read there as the Nth root, N the Int argument (its (2)). The hook is FLOAT.root, function and not total (1607): at most one value at each argument (manual:540-544), and no sentence asks for one at every argument. kk:t522-float-root (3) and kk:t819-float-root-off-domain (3) and (5) state the root at finite operands. Both leave an infinite or NaN operand unruled (kk:t522-float-root (6), kk:t819-float-root-off-domain (9)), and this entry takes those arguments. sqrtFloat(F) is rootFloat(F, 2) at every Float, by the equation 1671 (kk:t147-float-defined-ops (2)). So sqrtFloat(NaN), sqrtFloat(Infinity) and sqrtFloat(-Infinity) are the points rootFloat(NaN, 2), rootFloat(Infinity, 2) and rootFloat(-Infinity, 2), under every reading below.
+(2) The operands, and the silence. A Float value can be Not-a-Number (1541): a NaN compares unequal to every value, itself included (1636-1638), and the token NaN with an optional suffix writes one of each format (1497). A Float value can also be infinite (1541), and the tokens Infinity and -Infinity with an optional suffix write such values (1496). Which value each token names is kk:t144-float-comparisons's point. Under its reading ends, Infinity names the value above every other value of its format and -Infinity the value below every other; under its rest, each names a value that the interpretation gives. The root the sentence names is a real number, said of a real value: the one real r > 0 with r^N equal to a positive value (kk:t522-float-root (3)), and the one real r at a negative value and an odd N (kk:t819-float-root-off-domain (3)). A NaN is no number (1541). An end of the order is no real value, and no sentence states arithmetic at an end of the order, as no sentence states the negation or the absolute value of an infinity (kk:t143-float-special-operands). So no sentence names rootFloat's value at a NaN or an infinite operand. The section's generic naming of IEEE 754 brings in no value (kk:t140-float-ieee-references, settled), so the standard's rootn is no sentence of K's text. Nor does any sentence write that rootFloat has no value there: FLOAT writes no #False at these operands, where INT writes that division by zero is #False (1233-1234). So at every argument of this entry the text states neither a value nor its absence.
+Where the readings part: the value at a NaN operand and N >= 1 (point nan-operand, (4)); and the value at Infinity and N >= 1, and at -Infinity and an odd N >= 1 (point infinite-operand, (5)).
+(3) An index N <= 0, at a NaN or an infinite operand: rootFloat(NaN, 0), rootFloat(Infinity, 0), rootFloat(-Infinity, -2). kk:t819-float-root-off-domain (6) finds that "the Nth root" is said of an index N >= 1 and that no root is named at N <= 0. That argument needs nothing of the operand, so it holds at a NaN or an infinity as it holds at a finite operand. There the text states neither a value nor that there is none. This is the silence of kk:t819-float-root-off-domain (6), recorded the same way, with no reading. The index is taken first: at N <= 0 the words name no operation at all, so what such an operation gives at a NaN or an infinity is not asked.
+(4) nan-operand: rootFloat(NaN, N) at N >= 1, at every format. As kk:t837-float-arith-nan-operand (2) finds of +Float, -Float, *Float, /Float and ^Float, the sentence names an operation of numbers, and a NaN is not a number (1541). Yet the operand is "a float" (1577), and a NaN is a Float value (1541, 1497). No sentence says that the operand must be a number, and none says that the operation gives a value at every Float. So two readings each have a ground of their own in those sentences, the two of kk:t837-float-arith-nan-operand (3):
+  - nan-no-value. Read with the root as a root of numbers, a NaN operand is outside what the sentence describes. The prelude's note on the functions that are not total says that such a function is "not defined" at an input outside its domain (14-15), which reads as no value (kk:t174-chr-off-range (3), settled), and rootFloat is not total. So rootFloat has no value at a NaN operand.
+  - nan-propagates. Read with the operand as the sentence names it, a float, a NaN operand is inside: FLOAT keeps a NaN among its values (1541, 1497), and the format is represented like an IEEE754 floating-point type (1481-1490), in which the NaN data are the values that no number is. Read so, the root of a value that is no number is a value that is no number: a NaN of the operand's format. The reading leaves open which NaN datum, since no sentence tells two NaN data apart by value (1636-1638).
+  N = 1 is no point apart. The first root of each number is that number itself (kk:t522-float-root (3): the first root of 5.0 is 5.0), so the sense of the word gives back the operand, a NaN. That is nan-propagates's value, not a third reading. nan-no-value gives no value at N = 1 as at every N, because its ground needs nothing of N.
+(5) infinite-operand: rootFloat(Infinity, N) at N >= 1, and rootFloat(-Infinity, N) at an odd N >= 1, at every format. Under kk:t144-float-comparisons's reading ends, the operand is an end of the order, and no sentence states its root ((2)). The readings:
+  - infinity-limit. The root carries an end of the order to the end of the same sign. For N >= 1 the map from a positive real x to its Nth root is strictly increasing and unbounded: the root exceeds any value M at every x above M^N. At an odd N the map is strictly increasing on all the reals and unbounded below as well: the root is below any value -M at every x below -(M^N). So as the operand rises through the values toward the top of the order, the root rises past every value; and at an odd N, as the operand falls toward the bottom, the root falls past every value. The reading takes the root at an end as that limit, the infinity of the operand's sign and format: rootFloat(Infinity, N) is Infinity, and rootFloat(-Infinity, N) at an odd N is -Infinity. This is the limit reasoning that kk:t809-float-rem-special-operands's reading infinite-divisor-dividend applies to %Float at an infinite divisor, and that kk:t143-float-special-operands's reading signed-limits applies to /Float at a zero divisor. Its own choice is to extend an operation stated of reals to the ends of the order by continuity, which no sentence states.
+  - unnamed-or-none. What the text alone gives there. Where the prose states no value, the application stands as kk:t405-hook-attribute (14) places one of a symbol whose hook no sentence describes: only the declaration's other attributes constrain it. rootFloat is function and not total, so the application has at most one value. Whether it has one is the point kk:t468-rand-uuid-results rules of a hooked symbol that is not total and has no stated value. The reading takes it in the sense of that entry's reading rest: in each interpretation, no value or one Float, the same at every occurrence at one pair of arguments, which the text does not name.
+  Under kk:t144-float-comparisons's reading rest, the token's value is each interpretation's, and the point does not arise as stated (as kk:t809-float-rem-special-operands (5)).
+(6) -Infinity at an even N >= 1: rootFloat(-Infinity, 2), rootFloat(-Infinity, 4) and sqrtFloat(-Infinity). Under kk:t144-float-comparisons's reading ends, -Infinity is below every value, 0 included. infinity-limit's argument does not reach it. At an even N no real below 0 has a real Nth root (kk:t819-float-root-off-domain (4)), so near the bottom of the order the root has no values whose limit could be taken. What remains is what remains at rootFloat(-4.0, 2): a root asked for outside its domain, on which the sentence says nothing, of a function that is not total. kk:t819-float-root-off-domain (4) records that silence with no reading. Nothing at -Infinity tells its candidates apart from those at a negative finite operand with an even N, so this entry records it the same way: the text states neither a value nor its absence, with no reading.
+(7) Which point an application is. An index N <= 0 comes first, at every operand ((3)). Next, where the operand is a NaN, the point is nan-operand. At an infinite operand, the point is infinite-operand where the operand is Infinity, or -Infinity with N odd, and (6)'s silence where it is -Infinity with N even. sqrtFloat at each operand is rootFloat at N = 2 by 1671, under every reading.
+(8) Consistency. This entry is the non-finite half of the arguments that kk:t522-float-root (6) and kk:t819-float-root-off-domain (9) leave unruled. It is written apart, so that neither entry's ruling changes. Its readings add no statement to the text: they are what a reader takes where no value is stated, as kk:t837-float-arith-nan-operand's are at the five operations and kk:t809-float-rem-special-operands's are at %Float.
+(9) Not ruled here. The finite arguments, which are kk:t522-float-root's and kk:t819-float-root-off-domain's. Which NaN datum a result is, and its sign as signFloat observes it. A KORE text: the entry has no [ruling.kore].
+(10) Coverage. Read: domains.md 1461-1676 (FLOAT whole), 14-17 and 1233-1234.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1577 (K 7.1.337)"
+quote = "* Compute the Nth integer root `rootFloat` of a float."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1607 (K 7.1.337)"
+quote = "  syntax Float ::= rootFloat(Float, Int)        [function, hook(FLOAT.root)]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1671 (K 7.1.337)"
+quote = "  rule sqrtFloat(F:Float) => rootFloat(F, 2)"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1541 (K 7.1.337)"
+quote = "You can check whether a `Float` value is infinite or Not-a-Number."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1496-1497 (K 7.1.337)"
+quote = 'syntax Float ::= r"[\\+\\-]?Infinity([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)] syntax Float ::= r"NaN([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1631-1638 (K 7.1.337)"
+quote = "Compute whether a float is less than or equasl to, less than, greater than or equal to, greater than, equal, or unequal to another float. Note that `X ==Float Y` and `X ==K Y` might yield different values. The latter should be used in cases where you want to compare whether two values of sort `Float` contain the same term. The former should be used when you want to implement the `==` operator of a programming language. In particular, `NaN =/=Float NaN` is true, because `NaN` compares unequal to all values, including itself, in IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = "The value of a floating-point literal is computed as follows: First the mantissa is read as a rational number. Then it is multiplied by 10 to the power of the exponent, which is interpreted as an integer, and defaults to zero if it is not present. Finally, it is rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type, with the number of bits of precision and exponent specified by the suffix. A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d` or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of `pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and `M` bits of exponent. The number of bits of precision is assumed to include any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8` is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE `binary64` format."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1233-1234 (K 7.1.337)"
+quote = "* Compute the quotient `/Int` or modulus `%Int` of two integers using t-division, which rounds towards zero. Division by zero is `#False`."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when this happens, interpreters generated by the K LLVM backend may crash."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[default]]
+parameter = "float-root-nan-operand"
+point = "nan-operand"
+reading = "nan-propagates"
+decided_by = "KCore"
+reason = '''A NaN is Not-a-Number (domains.md:1541) and compares unequal to every value, itself included (1636-1638): it is the value a Float takes where there is no number. So rootFloat at a NaN operand has no number to take the root of, and a value that is no number carries that on to where isNaN can test it. The registry reads a NaN so at these neighbours: +Float, -Float, *Float, /Float and ^Float (row float-arith-nan-operand), %Float (row float-rem-nan-operand), absFloat and --Float (rows float-abs-nan, float-neg-nan). nan-no-value would make rootFloat and sqrtFloat stop at a NaN where those carry it, and a K user implementing a language's square or cube root with them expects the NaN back. N = 1 is no point apart: the first root of a value is that value, here a NaN (kk:t844-float-root-special-operands (4)). sqrtFloat(NaN) is rootFloat(NaN, 2) (domains.md:1671), so it is a NaN too. An index N <= 0 is taken first and stays a silence (kk:t844-float-root-special-operands (3)). LLVM, read from source and not measured, gives a NaN (MPFR's rule for a NaN input; kk:t844-float-root-special-operands [[note]] llvm), as evidence only.'''
+
+[[default]]
+parameter = "float-root-infinite-operand"
+point = "infinite-operand"
+reading = "infinity-limit"
+decided_by = "KCore"
+reason = '''Under row float-infinity-token-order, Infinity is the end beyond every finite value and -Infinity the end below every one. The Nth root at N >= 1 is strictly increasing and unbounded on the positive reals, and at an odd N strictly increasing and unbounded below on all the reals (kk:t844-float-root-special-operands (5)): the real root exceeds every real M at every real above M^N, so its limit toward the top end is that end, and at an odd N its limit toward the bottom end is the bottom end. infinity-limit extends the root to the ends of the order by that continuity, which no sentence states: rootFloat(Infinity, N) is Infinity of the operand's format, and rootFloat(-Infinity, N) at an odd N is -Infinity. The roots of the finite data stay finite under row float-root-inexact-rounding (the square root of the largest binary64 datum is about 1.3e154), so the default rests on the real function's limit, not on the values of nearby data. It is the same extension rows float-zero-divisor and float-rem-infinite-divisor make at /Float and %Float, where an operation stated of reals meets an end of the order or a zero divisor and the real function's limit names the value, so FLOAT treats the ends of its order one way at the operations those rows decide. unnamed-or-none would leave sqrtFloat(Infinity) nothing or one Float no sentence names, where the real function's limit names one. A K user implementing a language's square root expects the root of +Infinity to be +Infinity. The default holds under kk:t144-float-comparisons's reading ends; under its rest the point does not arise as stated. -Infinity at an even N, where no real near that end has a real root, stays a silence (kk:t844-float-root-special-operands (6)), and so does an index N <= 0 (kk:t844-float-root-special-operands (3)). LLVM, read from source and not measured, gives the limit (MPFR's rule for a point in the closure of the domain; kk:t844-float-root-special-operands [[note]] llvm), as evidence only.'''
+
+[[reading]]
+name = "nan-propagates"
+points = ["nan-operand"]
+statement = "Of nan-operand only. At a NaN operand and an index N >= 1, rootFloat gives a NaN of the operand's format: the root, an operation of numbers, at a value that is no number (domains.md:1541) gives a value that is no number. sqrtFloat(NaN) is rootFloat(NaN, 2) (domains.md:1671). Which NaN datum is not said."
+answer = "rootFloat(NaN, 2), rootFloat(NaN, 3) and sqrtFloat(NaN) are each a NaN of binary64, and rootFloat(NaNf, 3) a NaN of binary32; which NaN datum is not named."
+consequence = "A NaN operand propagates through rootFloat and sqrtFloat: isNaN holds of the result, which compares unequal to every value, itself included (domains.md:1636-1638)."
+value = { "nan-operand" = "some" }
+
+[[reading]]
+name = "nan-no-value"
+points = ["nan-operand"]
+statement = "Of nan-operand only. At a NaN operand and an index N >= 1, rootFloat has no value: the sentence describes a root of numbers, a NaN is not one (domains.md:1541), and a function that is not total is not defined at an input outside what its sentence describes (domains.md:14-15; kk:t174-chr-off-range (3)). sqrtFloat(NaN) is rootFloat(NaN, 2) (domains.md:1671)."
+answer = "rootFloat(NaN, 2), rootFloat(NaN, 3), rootFloat(NaNf, 3) and sqrtFloat(NaN) denote nothing."
+consequence = "A rule whose right side holds such an application has no successor there."
+value = { "nan-operand" = "none" }
+
+[[reading]]
+name = "infinity-limit"
+points = ["infinite-operand"]
+statement = "Of infinite-operand only, under kk:t144-float-comparisons's reading ends. The root at an end of the order is the limit of the root as the operand approaches that end: rootFloat(Infinity, N) at N >= 1 is Infinity of the operand's format, the Nth root being strictly increasing and unbounded on the positive reals; rootFloat(-Infinity, N) at an odd N >= 1 is -Infinity of the operand's format, the Nth root at an odd N being strictly increasing and unbounded below on the reals. sqrtFloat(Infinity) is rootFloat(Infinity, 2) (domains.md:1671). The reading extends an operation stated of reals to the ends of the order by continuity, which no sentence states."
+answer = "rootFloat(Infinity, 2), rootFloat(Infinity, 3) and sqrtFloat(Infinity) are Infinity; rootFloat(-Infinity, 3) is -Infinity; rootFloat(Infinityf, 2) is Infinityf."
+consequence = "rootFloat and sqrtFloat carry an infinite operand to an infinity of its sign where a real root exists at every real near it, so isInfinite holds of the result."
+value = { "infinite-operand" = "some" }
+
+[[reading]]
+name = "unnamed-or-none"
+points = ["infinite-operand"]
+statement = "Of infinite-operand only. What the text alone gives at a hook whose prose states no value there, rootFloat being function and not total (kk:t405-hook-attribute (14); kk:t468-rand-uuid-results's point, in the sense of its reading rest). In each interpretation an application of rootFloat at Infinity and an index N >= 1, or at -Infinity and an odd N >= 1, has no value or one Float, the same at every occurrence at one pair of arguments, which the text does not name; sqrtFloat(Infinity) is the same as rootFloat(Infinity, 2) (domains.md:1671). The text holds of it only what holds under every interpretation."
+answer = "rootFloat(Infinity, 2), rootFloat(Infinity, 3), rootFloat(-Infinity, 3), rootFloat(Infinityf, 2) and sqrtFloat(Infinity) are, per interpretation, nothing or one Float, the same at every occurrence; the text names no value."
+consequence = "A consumer may not compute rootFloat at an infinite operand from the text; a value it computes there is one interpretation's, not the text's."
+value = { "infinite-operand" = "some-or-none" }
+
+[[note]]
+implementation = "llvm"
+text = "Read from source, not measured. In K 7.1.337's checkout, llvm-backend/src/main/native/llvm-backend/runtime/arithmetic/float.cpp:434-445, hook_FLOAT_root calls mpfr_rootn_ui at the operand's format, rounding MPFR_RNDN (mpfr_root where MPFR's major version is below 4, float.cpp:7-9). An index that does not fit an unsigned long, every N < 0 among them, raises KLLVM_HOOK_INVALID_ARGUMENT (float.cpp:435-437). The MPFR manual of the pin mpfr-manual-4.2.2 (specs/SPECS.toml) states that a NaN input gives NaN (mpfr.info 698-699); that a point outside the domain but in its closure in the extended reals, where the function extends by continuity, gives the limit (671-674); and of mpfr_rootn_ui, \"For N = 0, set ROP to NaN. For N odd (resp. even) and OP negative (including −Inf), set ROP to a negative number (resp. NaN).\" (1627-1630). So that implementation takes nan-propagates at nan-operand and infinity-limit at infinite-operand, and gives a NaN at -Infinity with an even N and at N = 0, and an error at N < 0. Evidence only: the standard's rootn is no sentence of K's text (kk:t140-float-ieee-references)."
+
+[[note]]
+implementation = "haskell"
+text = "The Haskell backend has no FLOAT builtin (haskell-backend kore/src/Kore/Builtin/ holds no Float module), so it gives no evidence at any point of this entry."

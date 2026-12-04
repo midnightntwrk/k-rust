@@ -120,6 +120,7 @@ use k_rust_backend::coverage::Connective;
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::diagnostic::{self, BackendDiagnostic};
 use k_rust_backend::evaluation::{EvaluationMode, with_evaluation};
+use k_rust_backend::open_point::ReadingScope;
 use k_rust_backend::rule::{Predicate, RewriteRule};
 use k_rust_backend::simplify::{
     self, ConditionIndeterminacy, SimplificationOptions, simplify_and_decide_predicate_with_solver,
@@ -906,8 +907,11 @@ fn decide_on_the_proof_route(
     // The simplification asks the solver itself (its residual's decision, and the conditions of
     // the equations it applies) and reports an `Unknown` it keeps the subject of only as an
     // `UndecidedPredicate` or `UndecidedCondition` diagnostic, each counted here. The diagnostics
-    // still reach the caller's collector (`diagnostic::collect` forwards them).
+    // still reach the caller's collector (`diagnostic::collect` forwards them). The route
+    // promises no implementation-chosen value, and a default reading is one, so it reads in a
+    // withholding scope: a point it meets is left undecided (a8's ruling (a), 2026-12-04).
     let (simplified, diagnostics) = diagnostic::collect(|| {
+        let _withholding = ReadingScope::withholding();
         simplify_and_decide_predicate_with_solver(
             definition,
             question,
@@ -1201,8 +1205,13 @@ fn internalized(definition: &BackendDefinition, pattern: &KorePattern) -> Result
 }
 
 /// `term` evaluated in `definition` on the proof route, with no condition left.
+///
+/// The route promises no implementation-chosen value, and a default reading is one, so the
+/// evaluation reads in a withholding scope: a point it meets is left undecided, and the term
+/// unevaluated there (a8's ruling (a), 2026-12-04).
 fn simplified(definition: &BackendDefinition, term: &Term) -> Result<Term, String> {
     let (result, _) = diagnostic::collect(|| {
+        let _withholding = ReadingScope::withholding();
         simplify::simplify(definition, term, SimplificationOptions::default())
     });
     match result {

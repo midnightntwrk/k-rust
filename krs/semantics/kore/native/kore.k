@@ -3489,7 +3489,11 @@ module KORE-NATIVE
   // apart (every constructor and member of the sort, and each injection into it) is a generator; an
   // unlisted member's uncovered terms are forced onto the generators' terms. Whether the sort's
   // members are all listed is a question of the family, which a reader of one sentence does not
-  // know, so the test stays the strict one there (a ticket, no value).
+  // know, so the test stays the strict one there (a ticket, no value). This is a known precision
+  // limit, accepted by k-rust-a8 (2026-12-04, OVLFIX6): the term-model argument needs every
+  // constructor, member and injection of the sort among the no-junk sentence's generators, which a
+  // reader of one sentence at a time cannot check, so a kompiled text, which writes that sentence for
+  // every sort, answers the ticket where the family is otherwise clean.
   // Rewrite axioms are not read: factsOf sees only the stated sentences (classify, section "axiom
   // kinds"), and a rule equates nothing. Claims are not read (rule [t407-overload-equal-clean-claims],
   // section 3): a claim is no sentence of the theory (kk:t217-simp-ens).
@@ -3517,7 +3521,8 @@ module KORE-NATIVE
   // section 3b's form (claims are not read, rule [t407-overload-equal-clean-claims]), once, so every
   // reader of ovlFamClean reads the one record. equatedBy answers nothing at the apart and one-way
   // forms, which carry no \equals.
-  rule ovlEqRecord(facts(Fu, Di, In, At, Sy), P:KorePattern) => facts(Fu |Set ovlEqTag(equatedBy(P)) |Set ovlOccTag(ovlOccurs(P)), Di, In, At, Sy)
+  rule ovlEqRecord(facts(Fu, Di, In, At, Sy), P:KorePattern)
+    => facts(Fu |Set ovlEqTag(equatedBy(P)) |Set ovlOccTag(ovlOccurs(P)) |Set ovlVarTag(ovlVarsOf(P)), Di, In, At, Sy)
   rule ovlEqTag(SetItem(equatedSym(F:KoreSymbolId))) => SetItem(ovlOtherEq(F))
   rule ovlEqTag(_) => .Set [owise]
   // The symbols a sentence applies, at every depth of either side (symsList, the split's collector,
@@ -3548,10 +3553,75 @@ module KORE-NATIVE
                      \equals { _:KoreSort , _:KoreSort } ( `kore'App`(_:KoreSymbolId, .KoreSorts, Xs:KorePatterns) , `kore'ElemVar`(V, S) ) ))
     => distinctVars(Xs, SetItem(V))
   rule ovlOneValue(_) => false [owise]
+  // OVLFIX6: a sentence reaches member terms through a variable as well as through a member symbol.
+  // The collector above records the symbols a sentence applies, so a sentence with a bare-variable
+  // side and no member written in it slipped through: X:Exp = Y:Exp (or X:Exp = c()) holds at every
+  // valuation, so it speaks of every element of Exp, the members' terms among them, and makes each
+  // member's term one with another term no overload axiom gives (t396 (4) reads a variable side the
+  // same way: one equated with a variable speaks of every constructor of the sort). With
+  // g(inj(X)) = p(X), Int below Exp, and X:Exp = Y:Exp written, p(i) is inj{Int,Exp}(one())'s element
+  // in every model, while overload-equal states p's terms apart from every injection into Exp, so
+  // under the default pick the text has no model
+  // (native/controls/c4997-ovlfix6-variable-side-equated-nomodel; main at 1d04e55f83 answered the
+  // start's finals there, rule [t407-overload-equal-injection] reading the family clean).
+  // So every variable operand (element or set variable) of an \equals or \in, at any depth and either
+  // polarity, is recorded by its sort (ovlVarAt), and ovlAllClean counts it as an occurrence of every
+  // member whose result sort is that sort or below it in the closed relation (ovlVarAbove): a member's
+  // terms inhabit its result sort and every supersort. Reading a negative position (an \implies
+  // premise, under \not) too is the strict side: counting more only leaves a ticket where the family
+  // would have been read clean, never a value. Not counted: the forms of ovlStatesNoEq (the same
+  // exclusions as for symbols), and a side that is the variable bound by the \exists directly around
+  // its \equals, \exists V. V = t (or t = V): that states only that t is one element (the one-value
+  // argument above), and kompile writes it for each subsort pair, \exists V:S. V = inj{A,S}(F).
+  // Kompile's no-junk sentence has no variable side (its variables are bound under applications) and
+  // still counts through its symbols.
+  // Alternative (MUTATIONS.toml ovlfix6-clean-variable-side-unread): rule
+  // [t407-overload-equal-clean-variable-side] .List, the variable sides not read, as before OVLFIX6.
+  syntax EqItem ::= ovlVarAt(KoreSort) [symbol(ovlVarAt)]   // a sentence counted toward ovlFamClean has a variable side of this sort
+  syntax List ::= ovlVarsOf(KorePattern)                     [function, total, symbol(ovlVarsOf)]
+                | ovlVarSides(KorePattern)                   [function, total, symbol(ovlVarSides)]
+                | ovlVarSidesAll(List)                       [function, total, symbol(ovlVarSidesAll)]
+                | ovlVarSort(KorePattern)                    [function, total, symbol(ovlVarSort)]
+                | ovlVarSortBut(KorePattern, KoreId, KoreSort) [function, total, symbol(ovlVarSortBut)]   // a side, the variable \exists binds around it
+                | ovlResultCone(Map, Map, KoreSymbolId)      [function, total, symbol(ovlResultCone)]   // symbols, attributes, a member: its result sort and every sort above it
+                | ovlConeOf(List, KoreSorts)                 [function, total, symbol(ovlConeOf)]       // the written pairs, the result sort (one item) or none
+  syntax Set ::= ovlVarTag(List)                             [function, total, symbol(ovlVarTag)]
+  syntax KoreSorts ::= ovlResultOf(KItem)                    [function, total, symbol(ovlResultOf)]    // F's entry: its result sort, one item, or none
+  syntax Bool ::= ovlVarAbove(Set, List)                     [function, total, symbol(ovlVarAbove)]
+  rule [t407-overload-equal-clean-variable-side]: ovlVarsOf(P:KorePattern) => #if ovlStatesNoEq(P) #then .List #else ovlVarSides(P) #fi
+  rule ovlVarSides(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ))
+    => ovlVarSortBut(A, V, S) ovlVarSortBut(B, V, S) ovlVarSidesAll(ListItem(A) ListItem(B))
+  rule ovlVarSides(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
+    => ovlVarSort(A) ovlVarSort(B) ovlVarSidesAll(ListItem(A) ListItem(B))
+  rule ovlVarSides(\in { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
+    => ovlVarSort(A) ovlVarSort(B) ovlVarSidesAll(ListItem(A) ListItem(B))
+  rule ovlVarSides(P:KorePattern) => ovlVarSidesAll(subPatterns(P)) [owise]
+  rule ovlVarSidesAll(.List) => .List
+  rule ovlVarSidesAll(ListItem(P:KorePattern) L) => ovlVarSides(P) ovlVarSidesAll(L)
+  rule ovlVarSidesAll(ListItem(_) L) => ovlVarSidesAll(L) [owise]
+  rule ovlVarSort(`kore'ElemVar`(_:KoreId, S:KoreSort)) => ListItem(S)
+  rule ovlVarSort(`kore'SetVar`(_:KoreSetVarId, S:KoreSort)) => ListItem(S)
+  rule ovlVarSort(_) => .List [owise]
+  rule ovlVarSortBut(P:KorePattern, V:KoreId, S:KoreSort) => #if P ==K `kore'ElemVar`(V, S) #then .List #else ovlVarSort(P) #fi
+  rule ovlVarTag(.List) => .Set
+  rule ovlVarTag(ListItem(S:KoreSort) L) => SetItem(ovlVarAt(S)) |Set ovlVarTag(L)
+  rule ovlVarTag(ListItem(_) L) => ovlVarTag(L) [owise]
+  // The sorts a member's terms inhabit: its result sort and the cone above it in the written pairs'
+  // closure (coneList, section 18, the cone kore.k reads for commonBelow), read where ovlFamClean is
+  // asked, after the pairs are recorded (writtenPairs).
+  rule ovlResultCone(Sy, At, X:KoreSymbolId) => ovlConeOf(writtenPairs(At), ovlResultOf(Sy:Map [ X ] orDefault X))
+  rule ovlResultOf(sym(_, _, R:KoreSort, _)) => `kore'Sorts`(R, .KoreSorts)
+  rule ovlResultOf(_) => .KoreSorts [owise]
+  rule ovlConeOf(Ps, `kore'Sorts`(R:KoreSort, .KoreSorts)) => ListItem(R) coneList(supersOf(Ps, .Map), supersAt(supersOf(Ps, .Map), R), SetItem(R))
+  rule ovlConeOf(_, _) => .List [owise]
+  rule ovlVarAbove(_, .List) => false
+  rule ovlVarAbove(Fu, ListItem(S:KoreSort) L) => ovlVarAt(S) in Fu orBool ovlVarAbove(Fu, L)
+  rule ovlVarAbove(Fu, ListItem(_) L) => ovlVarAbove(Fu, L) [owise]
   rule ovlFamClean(Fa, M:KoreSymbolId) => ovlAllClean(Fa, ovlFamOf(Fa, M))
   rule ovlAllClean(_, .List) => true
   rule ovlAllClean(facts(Fu, Di, In, At, Sy), ListItem(X:KoreSymbolId) L)
     => notBool ovlOtherEq(X) in Fu andBool notBool unitEquates(unitOf(Sy, At, X))
+       andBool notBool ovlVarAbove(Fu, ovlResultCone(Sy, At, X))
        andBool notBool (symHasNamed(At, X, #token("idem", "KoreId")) orBool symHasNamed(At, X, #token("assoc", "KoreId"))
                         orBool symHasNamed(At, X, #token("comm", "KoreId")))
        andBool ovlAllClean(facts(Fu, Di, In, At, Sy), L)
@@ -6462,11 +6532,13 @@ module KORE-NATIVE
   //     applications at no sort argument, and inj{A,S}(..) has two), so S must have no sort below
   //     it (sortHasBelow, section 18's closure facts).
   // t407's overload-equal in a family kore.k reads meet-closed (ovlFamClosed) would state both, but
-  // is not read here: it needs the family's overload axioms read (ovlAllRead), and a text writing
-  // both an overload axiom applying G and G's one way (cycWrittenFree's first conjunct) answers
-  // KK-WHOLETEXT-INJ-EQ-UNDECIDED at the whole text before any step (rule a8-wholetext-ticket), so
-  // no run reaches the reader with it. Leaving S unclean gives no value: the cycle reader decides
-  // nothing and section 5b splits on the unstated fact, an end every model satisfies. Where kore.k
+  // is not read here: it needs the family's overload axioms read (ovlAllRead). A run does reach the
+  // reader on a text writing both an overload axiom applying G and G's one way (cycWrittenFree's
+  // first conjunct): the whole-text ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (rule a8-wholetext-ticket)
+  // is no check before the steps; it replaces only a value end, after the run (C4946WHY, 2026-12-04).
+  // The reading stays safe: leaving S unclean gives no value here, since the cycle reader decides
+  // nothing and section 5b splits on the unstated fact, an end every model satisfies, and on such a
+  // text a value end becomes that ticket anyway. Where kore.k
   // does not read the family (members named by attributes alone, ovlAllRead false, as at
   // native/controls/c4923-ovlctrl-member-written-free-acyclic), which pick applies is not known,
   // and the split stands too.
@@ -27173,8 +27245,20 @@ module KORE-NATIVE
   //     holds k, ch(M) is k in no interpretation, so apart ([t716-choice-unbound-key-apart]); where one
   //     does, k is ch(M) in some interpretations and not in others (M binds a second key), so the
   //     verdict rests on which key is chosen ([t716-choice-bound-key-open]: undecided, silentAnswer, as
-  //     at an unnamed value; section 5b writes the end conditioned on it). Against a value that is no
-  //     Int (rmKey's rkNonInt, kk:t806's test) it is apart ([t716-choice-non-int-apart]).
+  //     at an unnamed value; section 5b writes the end conditioned on it).
+  //   - Against a value that is no Int (rmKey's rkNonInt, kk:t806's test), inj{S,T}(\dv{S}(L)) with
+  //     one sortInjection{}() symbol: under choice-key ch(M) is an Int key, so apart (lane CHOICENONINT,
+  //     2026-12-04). Under t469's choice-range (and its rest, "a range or a key") ch(M) is one of M's
+  //     ranges, inj{R,T}(G(A, B)), R the result sort of M's range constructor G. Where no sort lies at
+  //     or below both R and S, the injections share no element (kk:t401-inj-ctor-distinct (2), the
+  //     matcher's injInjApart), so apart under every reading ([t716-choice-non-int-apart]). Elsewhere,
+  //     as at Range < S with S hooked STRING.String, coherence (kk:t399) makes the range
+  //     inj{S,T}(inj{R,S}(G(A, B))), and no sentence parts inj{R,S}'s value at a range from \dv{S}(L):
+  //     under choice-range the two meet in some models. There the apart reads choice-key
+  //     ([t716-choice-non-int-key-apart], a label of DEFAULTS.toml's row rangemap-choice-key-or-range;
+  //     mutant t469-choice-key-or-range-choice-range-taken-non-int, killer
+  //     native/controls/c5010-choicenonint-t716-range-below-string). t716's readings do not bear on it:
+  //     each gives a key M binds, an Int, under choice-key.
   //   - Against ch(M2), M2 a second such map (t716's readings part here, at how the choices at two
   //     maps relate): where no key is bound by both, apart under every reading
   //     ([t716-choice-maps-apart]); where M1 and M2 are one range map (each binds every key the other
@@ -27195,7 +27279,8 @@ module KORE-NATIVE
   // (rmStand; a hook a sentence applies answers its ticket before any such term stands), so it is not
   // evaluated again. The key side is read by rmKey with the same facts (rmFactsCx).
   syntax RmChSide ::= rmChApp(List) [symbol(rmChApp)]   // ch(M) at M of these entries, two or more keys
-                    | rmChKey(RKey) [symbol(rmChKey)]   // a key: rk(I), or rkNonInt
+                    | rmChKey(RKey) [symbol(rmChKey)]   // a key: rk(I)
+                    | rmChNonInt(KorePattern) [symbol(rmChNonInt)]   // a value rmKey reads as rkNonInt, as written
                     | "rmChOther"   [symbol(rmChOther)]
   syntax RmChSame ::= "rmChSame" [symbol(rmChSame)] | "rmChDiffer" [symbol(rmChDiffer)] | rmChUnknown(Answer) [symbol(rmChUnknown)]
   syntax RmChHit ::= rmChUpTo(Int) [symbol(rmChUpTo)] | "rmChNoHit" [symbol(rmChNoHit)]
@@ -27208,10 +27293,11 @@ module KORE-NATIVE
                 | rmChCoversAll(List, List)                            [function, total, symbol(rmChCoversAll)]
                 | rmChCovers(Int, Int, List)                           [function, total, symbol(rmChCovers)]
                 | rmChCoversFrom(RmChHit, Int, List)                   [function, total, symbol(rmChCoversFrom)]
+                | rmChRangeApart(Facts, List, KorePattern)             [function, total, symbol(rmChRangeApart)]
   syntax RmChSide ::= rmChSide(Facts, KorePattern)                     [function, total, symbol(rmChSide)]
                     | rmChSideBy(Bool, Facts, KorePattern)             [function, total, symbol(rmChSideBy)]
                     | rmChAppOf(Dec)                                   [function, total, symbol(rmChAppOf)]
-                    | rmChKeyOf(RKey)                                  [function, total, symbol(rmChKeyOf)]
+                    | rmChKeyOf(RKey, KorePattern)                     [function, total, symbol(rmChKeyOf)]
   syntax Match ::= rmChMatch(Facts, RmChSide, RmChSide)                [function, total, symbol(rmChMatch)]
                  | rmChMaps(Bool, Bool, RmChSame)                      [function, total, symbol(rmChMaps)]
   syntax RmChSame ::= rmChSameMap(Facts, List, List)                   [function, total, symbol(rmChSameMap)]
@@ -27225,21 +27311,25 @@ module KORE-NATIVE
   rule rmChBoth(true, Fa, P:KorePattern, T:KorePattern) => rmChPairOf(rmChSide(Fa, P), rmChSide(Fa, T))
   rule rmChPairOf(rmChApp(_), rmChKey(_)) => true
   rule rmChPairOf(rmChKey(_), rmChApp(_)) => true
+  rule rmChPairOf(rmChApp(_), rmChNonInt(_)) => true
+  rule rmChPairOf(rmChNonInt(_), rmChApp(_)) => true
   rule rmChPairOf(rmChApp(_), rmChApp(_)) => true
   rule rmChPairOf(_, _) => false [owise]
   rule rmChSide(Fa, P:KorePattern) => rmChSideBy(rmChHead(Fa, P), Fa, P)
   rule rmChSideBy(true, Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(M:KorePattern, .KorePatterns))) => rmChAppOf(rmShown(noWhy, Fa, M))
-  rule rmChSideBy(false, Fa, P:KorePattern) => rmChKeyOf(rmKey(rmFactsCx(Fa), P))
+  rule rmChSideBy(false, Fa, P:KorePattern) => rmChKeyOf(rmKey(rmFactsCx(Fa), P), P)
   rule rmChSideBy(_, _, _) => rmChOther [owise]   // rmChHead holds of a one-argument application only: none reaches it
   rule rmChAppOf(decItems(L)) => rmChApp(L) requires rmKeyCount(L) >Int 1
   rule rmChAppOf(_) => rmChOther [owise]
-  rule rmChKeyOf(rk(I)) => rmChKey(rk(I))
-  rule rmChKeyOf(rkNonInt) => rmChKey(rkNonInt)
-  rule rmChKeyOf(_) => rmChOther [owise]
+  rule rmChKeyOf(rk(I), _) => rmChKey(rk(I))
+  rule rmChKeyOf(rkNonInt, P:KorePattern) => rmChNonInt(P)
+  rule rmChKeyOf(_, _) => rmChOther [owise]
   rule rmChMatch(Fa, rmChKey(K:RKey), rmChApp(L)) => rmChMatch(Fa, rmChApp(L), rmChKey(K))
+  rule rmChMatch(Fa, rmChNonInt(P:KorePattern), rmChApp(L)) => rmChMatch(Fa, rmChApp(L), rmChNonInt(P))
   rule [t716-choice-unbound-key-apart]: rmChMatch(_, rmChApp(L), rmChKey(rk(I))) => apart requires notBool rmChHolds(L, I)
   rule [t716-choice-bound-key-open]: rmChMatch(_, rmChApp(L), rmChKey(rk(I))) => undecided(silentAnswer()) requires rmChHolds(L, I)
-  rule [t716-choice-non-int-apart]: rmChMatch(_, rmChApp(_), rmChKey(rkNonInt)) => apart
+  rule [t716-choice-non-int-apart]: rmChMatch(Fa, rmChApp(L), rmChNonInt(P:KorePattern)) => apart requires rmChRangeApart(Fa, L, P)
+  rule [t716-choice-non-int-key-apart]: rmChMatch(Fa, rmChApp(L), rmChNonInt(P:KorePattern)) => apart requires notBool rmChRangeApart(Fa, L, P)
   rule rmChMatch(Fa, rmChApp(L1), rmChApp(L2)) => rmChMaps(rmMeetAny(L1, L2), rmChSameKeys(L1, L2), rmChSameMap(Fa, L1, L2))
   rule rmChMatch(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]   // rmChPair admits the three pairs above: none reaches it
   rule [t716-choice-maps-apart]: rmChMaps(false, _, _) => apart
@@ -27272,6 +27362,16 @@ module KORE-NATIVE
   rule rmChCovers(A, B, L) => rmChCoversFrom(rmChHolder(A, L), B, L) requires A <Int B
   rule rmChCoversFrom(rmChUpTo(D), B, L) => rmChCovers(D, B, L)
   rule rmChCoversFrom(rmChNoHit, _, _) => false
+  // A value no Int, inj{S,T}(..), is apart from every range of M under the injection from its
+  // constructor's result sort R where injInjApart holds at R and S into T (kk:t401-inj-ctor-distinct
+  // (2): both pairs of the closed written relation, R not S, no sort at or below both), read at each
+  // entry's constructor. Anything else is false, and the apart is then choice-key's.
+  rule rmChRangeApart(_, .List, _) => true
+  rule rmChRangeApart(facts(Fu, Di, In, At, Sy), ListItem(ri(_, _, _, _, _, G:KoreSymbolId)) L,
+                      `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, `kore'Sorts`(T:KoreSort, .KoreSorts)), Ps:KorePatterns))
+    => injInjApart(facts(Fu, Di, In, At, Sy), F, resultAt(Sy, G), S, T)
+       andBool rmChRangeApart(facts(Fu, Di, In, At, Sy), L, `kore'App`(F, `kore'Sorts`(S, `kore'Sorts`(T, .KoreSorts)), Ps))
+  rule rmChRangeApart(_, _, _) => false [owise]
 
   // ================================================================ 12 (e). BUFFER (lane BUFFER)
   //

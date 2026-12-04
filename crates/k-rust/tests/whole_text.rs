@@ -931,6 +931,93 @@ fn a_no_junk_sentence_listing_every_symbol_leaves_the_finals() {
     finals_stand("c3570-condnfnarrow-cell-nojunk-apart-splits");
 }
 
+/// The controls of an overload family whose three written sentences have no common model
+/// (kk:t836-written-facts-no-denotation (f)): the overload axiom `g(.., inj(K), ..) = s(K0, ..)`,
+/// a bare `\equals` with no premise; `s`'s one-value sentence; and the no-confusion of `g` and
+/// `s` at every argument. At any valuation `s(..)` is one element, `g(..)` is the same set, and
+/// `g(..)` shares no element with `s(..)`: no model, under every reading, in both modes, and the
+/// answer records no reading. c4134-c4136 add a second injection `inj2`, which `g`'s argument
+/// does not need: `g` applied to a set is the union of its applications, all apart from `s`'s.
+/// c641 writes the same three; its run alone gave `{c}` by default and stopped in strict mode.
+#[test]
+fn an_overload_axiom_beside_written_no_confusion_and_one_value_answers_no_model() {
+    for name in [
+        "c4514-t330fix2-t197-written-noconf-nomodel",
+        "c380-ovl-covered-lower",
+        "c381-ovl-uncovered-ticket",
+        "c641-ovl-covered-down",
+        "c4134-keysorder5-two-injections-overload",
+        "c4135-keysorder6-inj2-term-inj-rule",
+        "c4136-keysorder6-ovldown-inj2",
+    ] {
+        control_answers_no_model(name, UndecidedForm::WrittenEqualityApart);
+        let inputs = control(name);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = record(&inputs, mode);
+            assert!(
+                record.readings.is_empty() && record.picks.is_empty(),
+                "{name} in {mode:?}: {record:?}"
+            );
+        }
+    }
+}
+
+/// The contrasts: c4514's text with one of the three sentences left out. Without p's one-value
+/// sentence nothing written gives p(v) an element (its element would rest on functional{}()
+/// alone, kk:t397-functional-attribute-alone: c4537's text); without the no-confusion nothing
+/// written keeps q's terms apart from p's; without the overload axiom nothing written makes
+/// them one set. In each the sentence is not decided false, and the answer is today's, the run's
+/// own, in both modes.
+#[test]
+fn an_overload_axiom_missing_one_of_the_three_written_sentences_keeps_the_run() {
+    type Drop = fn(&Pattern) -> bool;
+    fn applies(pattern: &Pattern, head: &str) -> bool {
+        matches!(pattern, Pattern::Application { symbol, .. } if symbol.name == head)
+    }
+    let name = "c4514-t330fix2-t197-written-noconf-nomodel";
+    let one_value: Drop = |pattern| {
+        matches!(pattern, Pattern::Exists { body, .. }
+            if matches!(body.as_ref(), Pattern::Equals { right, .. } if applies(right, "Lblp")))
+    };
+    let no_confusion: Drop = |pattern| {
+        matches!(pattern, Pattern::Not { argument, .. }
+            if matches!(argument.as_ref(), Pattern::And { arguments, .. }
+                if arguments.iter().any(|argument| applies(argument, "Lblp"))))
+    };
+    let overload: Drop = |pattern| matches!(pattern, Pattern::Equals { .. });
+    let drops: [(&str, Drop); 3] = [
+        ("p's one-value sentence", one_value),
+        ("the no-confusion of q and p", no_confusion),
+        ("the overload axiom", overload),
+    ];
+    for (dropped, drop) in drops {
+        let context = format!("{name} without {dropped}");
+        let inputs = edited(name, |definition| remove_axioms(definition, 1, drop));
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(
+            sentences
+                .decided_false
+                .iter()
+                .all(|found| found.form != UndecidedForm::WrittenEqualityApart),
+            "{context}: {sentences:?}"
+        );
+        let (definition, start, module) = &inputs;
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let answer = record(&inputs, mode).answer;
+            assert!(
+                !matches!(answer, DirectAnswer::NoModel { .. }),
+                "{context} in {mode:?}: {answer:?}"
+            );
+            let unrefused =
+                direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                    .unwrap();
+            assert_eq!(answer, unrefused.answer, "{context} in {mode:?}");
+        }
+    }
+}
+
 /// The control's inputs with c3573's sentences at its sort `D` added to its module: three
 /// constants of `D`, each denoting one element, pairwise apart, beside a no-junk sentence of two
 /// of them. That sentence is decided false (kk:t192-sort-no-constructor, c3573's end), and `D`

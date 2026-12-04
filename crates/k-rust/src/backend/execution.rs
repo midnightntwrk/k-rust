@@ -2765,12 +2765,26 @@ fn run_backend_in_execution(
     } else {
         None
     };
-    let exit_code = exit_code_of(
+    let (exit_code, exit_readings) = exit_code_of(
         backend,
         solver,
         &finals,
         options.max_simplification_iterations,
+        options.reading_mode,
+        &options.named_readings,
     )?;
+    // The readings the exit code rests on are the run's: recorded, and warned of, as the run's
+    // own are.
+    let exit_readings = exit_readings
+        .into_iter()
+        .map(BackendDiagnostic::ParameterReading)
+        .collect::<Vec<_>>();
+    // Readings are taken only by an evaluation over a final state, whose sort a reading's
+    // report does not read.
+    if let Some(leaf) = finals.first() {
+        let sort = leaf.pattern.term.sort();
+        report_diagnostics(backend, &exit_readings, &sort, 0, &mut run_wide);
+    }
     if initial_is_bottom {
         eprintln!("{INITIAL_BOTTOM_WARNING}");
     } else if finals.is_empty()
@@ -2966,8 +2980,40 @@ fn search_incomplete_disposition(incomplete: &IncompleteSearch) -> IncompleteDis
     }
 }
 
-/// Match `Kore.Exec.getExitCode` over the merged, non-bottom final configurations.
+/// Match `Kore.Exec.getExitCode` over the merged, non-bottom final configurations, with the
+/// readings of open parameters the evaluation took.
+///
+/// The exit code is part of the run's answer, so its evaluation reads the registry's open
+/// parameters as the run's steps do, in a scope of the run's mode `mode` under its named
+/// readings `named` (the run's own scope has closed), as the `--pattern` match of the final
+/// states does: a default run takes a parameter's default reading, which the caller records
+/// beside the run's other readings, so that the exit code and the recorded readings agree; a
+/// strict run takes none, and an exit code that depends on one is no answer of the run, so the
+/// run fails naming the point (a8's ruling (a) on route 4, 2026-12-04).
 fn exit_code_of(
+    backend: &BackendDefinition,
+    solver: &dyn SmtSolver,
+    finals: &[&ExecutionLeaf],
+    max_iterations: usize,
+    mode: k_rust_backend::open_point::ReadingMode,
+    named: &k_rust_backend::open_point::NamedReadings,
+) -> Result<(u8, Vec<k_rust_backend::open_point::ParameterReading>), Box<dyn Error>> {
+    if backend.symbols().get("LblgetExitCode").is_none() {
+        return Ok((0, Vec::new()));
+    }
+    let scope = k_rust_backend::open_point::ReadingScope::enter_named(mode, named.clone());
+    let code = exit_code_in_scope(backend, solver, finals, max_iterations)?;
+    if let Some(point) = scope.opened() {
+        return Err(io::Error::other(format!(
+            "the exit code of the final states stopped at an evaluation depending on {point}, taking no reading of it"
+        ))
+        .into());
+    }
+    Ok((code, scope.readings()))
+}
+
+/// [`exit_code_of`]'s evaluation, in the scope it opens.
+fn exit_code_in_scope(
     backend: &BackendDefinition,
     solver: &dyn SmtSolver,
     finals: &[&ExecutionLeaf],
