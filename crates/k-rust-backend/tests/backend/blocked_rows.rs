@@ -1071,6 +1071,16 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
 "
         )
     };
+    // OVLTOP-4c (a8's item 3): `\implies(\not(Z = c()), claim)` on the spine, written
+    // `constructor{}()`, which the load needs to read an `\implies` axiom with no equation claim.
+    let premise_implies = |claim: &str| {
+        format!(
+            r"  axiom{{}} \implies{{SortExp{{}}}}(
+      \not{{SortExp{{}}}}(\equals{{SortExp{{}}, SortExp{{}}}}(Z:SortExp{{}}, c{{}}())),
+      {claim}) [constructor{{}}()]
+"
+        )
+    };
     const DONE_TOP: &str = r"\and{SortExp{}}(done{}(), \top{SortExp{}}())";
     const BOTTOM: &str = r"\bottom{SortExp{}}()";
     // A rewrite at `Away` naming `fo` in its left side, with the right side `right`.
@@ -1185,6 +1195,9 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
                 r"\exists{SortExp{}}(V:SortExp{}, \equals{SortExp{}, SortExp{}}(V:SortExp{}, done{}()))",
             ),
         ),
+        // OVLTOP-4c (a8's item 3): a premise beside a claim that can hold conditions it and
+        // asserts nothing. Contrast: "implies bottom".
+        ("implies top", premise_implies(r"\top{SortExp{}}()")),
     ];
     let unclean = [
         ("variable", equation("Z:SortExp{}", "")),
@@ -1335,6 +1348,11 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
             "away opaque argument over an and",
             away_free(FO, r"fo{}(\and{SortExp{}}(Z:SortExp{}, done{}()))"),
         ),
+        // OVLTOP-4c (a8's item 3): `\implies(\not(Z = c()), \bottom)` is `Z = c()` at every
+        // `Z`: the premise is exempt as a requires clause only beside a claim that can hold.
+        // Was clean (every spine premise was passed over): a wrong value. Contrast: "implies
+        // top" (clean).
+        ("implies bottom", premise_implies(r"\bottom{SortExp{}}()")),
         // OVLTOP-4 (Q-O6 (2)): `\floor(k())` asserts `k() = \top`, `Exp` one element. Was
         // clean: a wrong value.
         (

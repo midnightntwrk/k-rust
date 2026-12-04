@@ -1709,7 +1709,8 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 ///
 /// Two places claim nothing of a member's term, and an application there is not counted
 /// ([`claimed_applications`]): the premise of an `\implies` on the axiom's spine (the argument
-/// memberships and requires clause of kompile's equation), which only conditions the claim,
+/// memberships and requires clause of kompile's equation), which only conditions the claim
+/// where the claim is not empty at every valuation ([`surely_empty`]; a8's item 3, OVLTOP-4c),
 /// except a membership `X \in P` where the claim reaches `X`, which there claims of `P`'s term;
 /// and the arguments of a symbol `opaque` holds of, one injective in no reading: neither a
 /// constructor, an injection or a member, nor declaring `injective{}()` (a declared function,
@@ -2079,7 +2080,9 @@ fn carrying_candidates(
 /// (KCore's ruling Q-O1..3 of 2026-12-04, OVLTOP-2: every `\equals` and `\in` the theory asserts
 /// is read). Along the spine [`stated_equation`] reads, the premise of an `\implies` is passed
 /// over: a requires clause, and the arguments' memberships kompile writes there, condition the
-/// claim and assert nothing. Everything else is read at any depth: the conjuncts of a spine
+/// claim and assert nothing; but not beside a claim empty at every valuation ([`surely_empty`],
+/// a8's item 3 of 2026-12-05), where the sentence asserts the premise false and it is read as
+/// below. Everything else is read at any depth: the conjuncts of a spine
 /// `\and` but the first (kompile's ensures clause), and both sides of each `\equals` or `\in`
 /// reached, under `\not` too (reading one there as asserted is over-unclean, the sound
 /// direction). A nested `\equals` inside a predicate side holds wherever its context does:
@@ -2186,6 +2189,15 @@ fn asserted_pairs<'p>(
                 if !predicate_shaped(left) {
                     whole(spine, total, visit);
                 }
+                // The premise conditions the claim only where the claim can hold (a8's item 3
+                // of 2026-12-05, OVLTOP-4c): a requires clause is exempt because a model can
+                // make its claim, an equation giving a head a value, true at every valuation.
+                // A claim empty at every valuation ([`surely_empty`]) makes the sentence
+                // `\not φ`: `\implies(\not(Z = c()), \bottom)` asserts `Z = c()` at every `Z`.
+                // There the premise is read as everything off the spine is.
+                if surely_empty(right) {
+                    nested(left, visit);
+                }
                 spine = right.as_ref();
             }
             kore::Pattern::And { arguments, .. } if !arguments.is_empty() => {
@@ -2207,6 +2219,33 @@ fn asserted_pairs<'p>(
                 return;
             }
         }
+    }
+}
+
+/// Whether `pattern` is empty at every valuation in every model by its form alone (a8's item 3
+/// of 2026-12-05, OVLTOP-4c): `\bottom`, `\not \top`, an `\and` with such an operand, an `\or`
+/// whose every operand is one, a quantifier, `\ceil` or `\floor` over such a body, or an
+/// application with such an argument (an application over an empty argument is empty, whatever
+/// its head). An `\implies` whose claim is one states the negation of its premise.
+fn surely_empty(pattern: &kore::Pattern) -> bool {
+    match pattern {
+        kore::Pattern::Bottom { .. } => true,
+        kore::Pattern::Not { argument, .. } => {
+            matches!(argument.as_ref(), kore::Pattern::Top { .. })
+        }
+        kore::Pattern::And { arguments, .. }
+        | kore::Pattern::Application { arguments, .. }
+        | kore::Pattern::AssociativeApplication { arguments, .. } => {
+            arguments.iter().any(surely_empty)
+        }
+        kore::Pattern::Or { arguments, .. } => arguments.iter().all(surely_empty),
+        kore::Pattern::Exists { body, .. } | kore::Pattern::Forall { body, .. } => {
+            surely_empty(body)
+        }
+        kore::Pattern::Ceil { argument, .. } | kore::Pattern::Floor { argument, .. } => {
+            surely_empty(argument)
+        }
+        _ => false,
     }
 }
 
@@ -2801,7 +2840,14 @@ fn claimed_applications(
     let mut body = body;
     loop {
         match body {
-            kore::Pattern::Implies { right, .. } => body = right.as_ref(),
+            // A premise beside a claim empty at every valuation is asserted false, and read
+            // whole (a8's item 3 of 2026-12-05, [`asserted_pairs`]).
+            kore::Pattern::Implies { left, right, .. } => {
+                if surely_empty(right) {
+                    whole(left, &bound, &mut read, opaque, visit);
+                }
+                body = right.as_ref();
+            }
             kore::Pattern::And { arguments, .. } if !arguments.is_empty() => {
                 for conjunct in &arguments[1..] {
                     whole(conjunct, &bound, &mut read, opaque, visit);
