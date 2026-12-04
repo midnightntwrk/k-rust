@@ -70,6 +70,20 @@ source = "manual"
 locator = "docs/user_manual.md:540-544 (K 7.1.337)"
 quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
 
+[[default]]
+parameter = "float-round-nan-operand"
+point = "nan-operand"
+reading = "nan-propagates"
+decided_by = "KCore"
+reason = '''A NaN is Not-a-Number (domains.md:1541) and compares unequal to every value, itself included (1636-1638): it is the value a Float takes where there is no number. roundFloat moves a value into a specified format (1579-1582), and wherever it has a value that value is of the format specified (1580-1582; kk:t726-float-precision-exponent-bits). At a NaN operand there is no number to round, and a value that is no number, moved into a format, carries that on to where isNaN can test it: a NaN of the target format. The registry reads a NaN so at every neighbour: +Float, -Float, *Float, /Float and ^Float (row float-arith-nan-operand), %Float (row float-rem-nan-operand), absFloat and --Float (rows float-abs-nan, float-neg-nan) and rootFloat (row float-root-nan-operand). nan-no-value would make roundFloat stop at a NaN where those carry it, and a K user implementing a language's conversion between float formats with it, a NaN double cast to float, expects a NaN back. So roundFloat(NaN, P, E) at positive fields is a NaN of the format (P, E), whatever the operand's own format; which NaN datum is not named. A field that is not positive is taken first, row float-format-nonpositive-field's (kk:t847-float-round-special-operands (6)). LLVM, read from source and not measured, gives a NaN (mpfr_set under MPFR's rule for a NaN input; kk:t847-float-round-special-operands [[note]] llvm), as evidence only.'''
+
+[[default]]
+parameter = "float-round-infinite-operand"
+point = "infinite-operand"
+reading = "infinity-kept"
+decided_by = "KCore"
+reason = '''Under row float-infinity-token-order, Infinity is the end above every other value of its format and -Infinity the end below every other, and every format of positive fields has an infinity of each sign (domains.md:1541, 1496: the tokens take every suffix). roundFloat moves a value into a specified format (1579-1582). Rounding matters only where the operand is no value of the target format (row float-inexact-conversion), and a datum the target format holds at the operand's place keeps that place there, as row float-round-zero-sign reads a zero with its sign. An infinity's place is the end of the order on its side, above (below) every finite value, and the target format's infinity of that sign holds that place. So roundFloat(Infinity, P, E) is the positive infinity of (P, E) and roundFloat(-Infinity, P, E) its negative infinity, and no rounding arises. unnamed-or-none reads the rounding as of the operand's real value, which an infinity lacks, and would leave a format change of an infinity nothing or one Float no sentence names, although the order the registry gives the ends places it; it would make roundFloat change a datum the target format holds, which row float-round-zero-sign refuses at a zero. A K user implementing a language's conversion between float formats expects an infinite double cast to float to stay infinite. The default holds under kk:t144-float-comparisons's reading ends, and Default records row float-infinity-token-order with it; under its rest the point does not arise as stated. A field that is not positive is taken first (row float-format-nonpositive-field). LLVM, read from source and not measured, keeps the infinity (mpfr_set; kk:t847-float-round-special-operands [[note]] llvm), as evidence only.'''
+
 [[reading]]
 name = "nan-propagates"
 points = ["nan-operand"]
