@@ -1,7 +1,7 @@
 # K9 answer-interface fixtures
 
 What kink reads in the native kore.k's committed `kink-implementation/6` answers, written as the bytes a Lean leg targets (KCore's K9).
-The test is `kink/crates/kink-flow/tests/answers_k9.rs`, in the kink tier (`kink_tier`, `#[ignore = "kink"]`).
+The test is `kink/crates/kink-flow/tests/all/answers_k9.rs`, in the kink tier (`kink_tier`, `#[ignore = "kink"]`).
 
 ## What is here
 
@@ -61,7 +61,7 @@ So a lock re-recorded without a recut fails.
 After kore.k's records are made again (or a case is added), cut the goldens again with one command from the repository root:
 
 ```sh
-KINK_K9_RECUT=1 KRUST_GATE_Z3=system with-z3-static-5.3.3 cargo test -p kink-flow --test answers_k9 -- --ignored
+KINK_K9_RECUT=1 KRUST_GATE_Z3=system with-z3-static-5.3.3 cargo test -p kink-flow --test all -- --ignored answers_k9::
 ```
 
 The recut is the test itself: under `KINK_K9_RECUT=1` it runs every check above and writes `cut.json` and the goldens instead of comparing them, so the bytes written are exactly the bytes the test later checks.
