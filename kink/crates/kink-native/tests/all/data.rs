@@ -913,6 +913,15 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// selection's inline closure (no `requires`, no unbound right-side variable, a predicate right
 /// side) is replaced by `may_state_defined`, which now reads the same three clauses in the same
 /// order through `ceil_equation_unread`. The same ceil equations are offered; no meaning moves.
+/// Then, over main 13f45dfbbe: `ground_defined`, by ENSURESNC-2 (`26c3cfc682`), whose only change
+/// in the pinned span (the `impl BackendDefinition` block from `ground_defined` on) is
+/// `ground_total_refutations`, which kink does not call: its body moved into
+/// `total_refutations_in_scope(term, false)`, run inside `reading_free` as before (now around the
+/// fact collection rather than inside it, which reads no reading), and its filter still drops the
+/// answer at any fact but a ground contradicted claim (a parameter reading, which the withholding
+/// scope never takes, among them); the new `total_refutations_by_default` beside it is a default-mode
+/// run's, which kink does not call either. `ground_defined`, `ground_defined_in_scope` and the walk
+/// are byte-identical, so kink concludes the same; re-pinned.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../../crates/k-rust-backend/src/data_term.rs");
