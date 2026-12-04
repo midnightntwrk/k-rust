@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c5003-krustport-written-idem-meets-apart-nomodel
+# (README.md, "Controls"; KRUSTPORT, from krust's T406CONV-3): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5003-KRUSTPORT-WRITTEN-IDEM-MEETS-APART-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5003-krustport-written-idem-meets-apart-nomodel.kore): one sort S;
+constants a and b with constructor{}() and functional{}() (:4, :5); c : S, S -> S with functional{}()
+and idem{}(), no constructor{}() (:6); one-value sentences of a, b and every c-term (:7, :8, :10);
+c's idempotency written in kompile's form (kk:t406-ctor-algebraic-attribute kore.txt:40),
+c(K, K) = K (:9); a and b written apart (:11); c written apart from a, no element both a c(X1, X2) and
+a's (:12); a => b (:13). The start is a. This is krust's
+a_written_law_meeting_written_no_confusion_answers_its_ticket, its idem case
+(crates/k-rust/tests/whole_text.rs: idem's meeting sentence is C_A_APART, not C_ONE_WAY).
+The theory has no model, from the written sentences alone. a has an element u (:7, its at-least
+part). By :9 at K = u, c(u, u) is u's set, so u is in c(u, u) and in a, which :12 denies. Written
+value facts that demand a subset no subset is: kk:t836-written-facts-no-denotation's construct.
+(kk:t406-ctor-algebraic-attribute [ruling.kore] (5) adds, for idem{}(), the conditional law, which
+beside :9 adds nothing.)
+No reading of any point gives it a model: the derivation uses a's at-least part alone, so both
+readings of kk:t400-ctor-functional keep it; :9 and :12 are written axioms holding at every valuation
+(k-rust-a8's ruling 3 of 2026-12-03), and every other point reaching the text can only add sentences.
+The end is nomodel {t836}.
+What krust answered before T406CONV-3: Finals([b]), a value no model supports.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]
