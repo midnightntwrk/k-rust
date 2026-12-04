@@ -7689,7 +7689,10 @@ module KORE-NATIVE
   // C5101), a written equation of a valued term t401's convention sets apart from an injection to
   // that injection's term (t401 alone, rule t401-written-eq-inj-apart, WREQINJ, t401 [ruling.kore]
   // (7)), and a total function hooked INT.add at an argument sort of no integer
-  // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model), and a written \next sentence
+  // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model), a written equation of an
+  // element variable to a c-term beside c apart from a valued symbol of its sort (t836, and t396
+  // beside it where t396's default states the apartness, rules lawfix2-written-var-eq-apart and
+  // lawfix2-written-var-eq-default-apart, LAWFIX2), and a written \next sentence
   // into a term written empty beside its left side's written element (t836 (h), rule
   // gateread2-next-into-empty; NEXTEMPTY).
   // A theory has a model or not whatever its start (NOMODEL), so where any check holds the end is
@@ -7762,7 +7765,9 @@ module KORE-NATIVE
          ListItem(wholeIf(njApartNoModelIn(cxFa(Cx), cxSens(Cx)), njApartEntry()))       // NJIDS: nullary generators against a term written apart from each, t836 (KCore 2026-12-04)
          ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))   // WTONTO: injections only against a term t401's convention sets apart; t401 alone (KCore 2026-12-04)
          ListItem(njInjCtorIds(cxFa(Cx), cxSens(Cx)))                                 // C5101: the same, the term's element t400's under every reading; t400 and t401 (KCore 2026-12-04)
-         ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), njInjApartEntry()))          // WREQINJ: a written c() = inj(t), c valued and t401-selected; t401 alone, (7)
+         ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), njInjApartEntry()))          // WREQINJ: a written c(..) = inj(t), c t401-selected, one side valued; t401 (7)
+         ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), writtenFactsNoDen()))        // WREQINJ: the same, t836 (f) beside t401 at equal rank (KCore 2026-12-04, LAWFIX1)
+         ListItem(wevIds(cxFa(Cx), St))                                               // LAWFIX2: a written V = c(..) beside c apart from a valued d; t836, t396 beside it where t396's default parts them
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
          ListItem(itePNoModel(cxFa(Cx)))                                              // C623: KEQUAL.ite's written one-value schema at a failing instance, t836 (c)
@@ -12267,13 +12272,16 @@ module KORE-NATIVE
   // contradicting the convention's leaves the convention in the theory and the text no model ((7):
   // the scope test reads no written axiom, and its second bullet names the \implies form among those
   // stating what the bare shape states). Only written sentences and t401's settled convention are
-  // read, so the check holds under every reading (Strict included), and the id is t401's alone
-  // (njInjApartEntry, as at c5080): (7) states the contradiction, the other ingredients are written.
-  // Not read here, and answering as before: a c with no written one-value sentence (its element
-  // t400's, which would name t400 beside t401 as at C5101), a c whose element only the equation
-  // gives through a valued t, and a c with arguments. Control
+  // read, so the check holds under every reading (Strict included). The ids are t401's (njInjApartEntry:
+  // (7) states the contradiction) and t836's (writtenFactsNoDen: its clause (f), two applications a
+  // written sentence makes one set, apart by an entry's settled convention, (6f) narrowed as (4a'),
+  // c's element given by its written one-value sentence), at equal rank, so both are named (KCore,
+  // 2026-12-04, LAWFIX1; its earlier "t401 alone" predates t836's naming).
+  // Not read here: a c with no written one-value sentence (its element t400's, which would name
+  // t400 beside t401 as at C5101; not read below either), and a c with arguments, which the rule
+  // t401-written-eq-inj-apart-arg below reads where the injection's side is valued. Control
   // native/controls/c5110-port2-c-equals-inj-apart-nomodel (c5080's text, its no-junk sentence
-  // replaced by kompile's c() = inj{A,T}(a1())): nomodel of t401 alone. Without the rule no check
+  // replaced by kompile's c() = inj{A,T}(a1())): nomodel of t401 and t836. Without the rule no check
   // sets the equation beside the convention's sentence and the run answers {done}. Alternative
   // (MUTATIONS.toml t401-written-eq-inj-apart-dropped): the check never holds.
   syntax Bool ::= weqInjNoModelIn(Facts, List)                                [function, total, symbol(weqInjNoModelIn)]   // the facts, the stated List
@@ -12285,6 +12293,7 @@ module KORE-NATIVE
   rule weqInjNoModelIn(Fa, ListItem(_) L) => weqInjNoModelIn(Fa, L) [owise]
   rule weqInjAx(Fa, \equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ))
     => weqInjEq(Fa, andTop(X), andTop(Y)) orBool weqInjEq(Fa, andTop(Y), andTop(X))
+       orBool weqArgEq(Fa, andTop(X), andTop(Y)) orBool weqArgEq(Fa, andTop(Y), andTop(X))
   rule weqInjAx(Fa, \implies { _:KoreSort } ( P:KorePattern , Q:KorePattern )) => weqInjAx(Fa, eqBody(Q))
     requires wieTop(andTop(P)) andBool isEquality(eqBody(Q))
   rule weqInjAx(_, _) => false [owise]
@@ -12293,6 +12302,117 @@ module KORE-NATIVE
     => C in Fu andBool injCtorApart(facts(Fu, Di, In, At, Sy), I, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts)), C, .KoreSorts)
        andBool njInjOne(injSymIn(At, symIds(At)))
   rule weqInjEq(_, _, _) => false [owise]
+  // A written equation of an element variable to a c-term, beside c apart from a valued symbol of
+  // its sort (LAWFIX2; native/controls/c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step).
+  // Let a written axiom (no simplification{}()) state V = c(t1, .., tn), V an element variable of S,
+  // either side first, in WREQINJ's forms (the bare \equals{S, R}, its body \and(\equals, \top)
+  // (eqBody), or \implies{R}(P, Q) with P \top{R}() or a conjunction of \top's), each side read
+  // through \and(_, \top) (andTop), c applied at no sort argument. The axiom holds at every
+  // valuation, and an equality holds exactly where its two sides denote one set
+  // (introduction-to-matching-logic.tex:880-885), so at V := x, x any element of S, the c-term
+  // denotes {x}; an application at sets is the union of its applications at their elements
+  // (tex:704-715), so x is in c(y1, .., yn) for some elements yi: every element of S is a c-term's,
+  // whatever the ti are. Let d be another symbol of c's result sort (unitOfSort) with a written
+  // one-value sentence (D in Fu), so d's term has an element at some argument (carriers are not
+  // empty; every reading of kk:t400-ctor-functional keeps the sentence's at-least part). Where c and
+  // d are apart, that element is both a c-term's and a d-term's, which the apart fact denies: no
+  // model, whatever the start. This is the unit law's meeting (a) (unitClashIn, section 3) with the
+  // law written as an axiom in place of unit{}()'s.
+  // The apart fact is read from the two sources the matcher's apartStated reads (section 3), under
+  // its overload guards (no two family members, no ovlFnHead): a written apart sentence (dpair), and
+  // kk:t396-ctor-attribute-alone's default constructors-unless-equated (ctorApartAt). The default's
+  // criterion marks c only where c heads the LEFT side of a no-claim equation (t396's statement: the
+  // side is the text's convention; equatedOf, section 3). V heads nothing, so V = c(..) leaves c's
+  // apart fact standing, and the matcher reads it at c; c(..) = V marks c, withholds the fact, and
+  // this check then reads no meeting at c (c's equation equates it, so the swapped text keeps the
+  // default's model). So this check is where the default's apart fact is set beside the written
+  // equation that contradicts it; the criterion itself is the reading's and is not changed here.
+  // The ids, by rank (KCore's RANK rule): where some d meets c through a written apart sentence the
+  // no model needs no reading, and kk:t836-written-facts-no-denotation alone names it (clause (f):
+  // written facts make c(..) at V := d's element and d's term one set and share no element; rule
+  // lawfix2-written-var-eq-apart); else, where some d meets c through the default, t396 supplies the
+  // apartness and t836 the construct, and both are named (rule lawfix2-written-var-eq-default-apart;
+  // KCore, 2026-12-04, at c5184: default nomodel {t396, t836}, as at
+  // native/controls/c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel). In strict mode the end is
+  // open on t396 (stated-laws-only keeps a model); kore.k answers the default end.
+  // An equation c(..) = f(..) with f a function symbol has no variable side and is not read: it
+  // gives c's terms f's values and narrows no model to c's terms covering S.
+  // Not read here, answering as before: a d whose value only a default gives (t400's one value at a
+  // selected d, t397's functional{}(); which entries name that no model is not ruled), a variable
+  // side under a premise other than \top's or under a \forall prefix, t407's overload-equal apartness
+  // (ovlOutsideApart), and c one way by the default beside both unit-shaped laws written so (meeting
+  // (b), (c), (d)'s analogues). Alternatives (MUTATIONS.toml lawfix2-written-var-eq-default-apart-dropped,
+  // lawfix2-written-var-eq-apart-dropped): the rule's check never holds.
+  syntax Set  ::= wevIds(Facts, List)                                      [function, total, symbol(wevIds)]        // the facts, the stated List
+                | wevIdsBy(Bool, Bool)                                     [function, total, symbol(wevIdsBy)]      // a written apart meeting, a default one
+  syntax Bool ::= wevIn(Facts, List, Bool)                                 [function, total, symbol(wevIn)]         // the facts, the stated List, the source: written (true) or t396's default (false)
+                | wevAx(Facts, KorePattern, Bool)                          [function, total, symbol(wevAx)]
+                | wevEq(Facts, KorePattern, KorePattern, Bool)             [function, total, symbol(wevEq)]         // .., the variable's side, c's side, ..
+                | wevMeet(Facts, KoreSymbolId, List, Bool)                 [function, total, symbol(wevMeet)]       // .., c, the symbols of c's result sort, ..
+                | wevApart(Set, Set, Map, KoreSymbolId, KoreSymbolId, Bool) [function, total, symbol(wevApart)]     // one value, apart pairs, attributes, c, d, ..
+  rule wevIds(Fa, St:List) => wevIdsBy(wevIn(Fa, St, true), wevIn(Fa, St, false))
+  rule [lawfix2-written-var-eq-apart]: wevIdsBy(true, _) => SetItem(writtenFactsNoDen())
+  rule [lawfix2-written-var-eq-default-apart]: wevIdsBy(false, true) => SetItem(ctorAlone()) SetItem(writtenFactsNoDen())
+  rule wevIdsBy(false, false) => .Set
+  rule wevIn(_, .List, _) => false
+  rule wevIn(Fa, ListItem(stated(_, P:KorePattern, As)) L, W:Bool) => wevAx(Fa, eqBody(P), W) orElseBool wevIn(Fa, L, W)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule wevIn(Fa, ListItem(_) L, W:Bool) => wevIn(Fa, L, W) [owise]
+  rule wevAx(Fa, \equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), W:Bool)
+    => wevEq(Fa, andTop(X), andTop(Y), W) orBool wevEq(Fa, andTop(Y), andTop(X), W)
+  rule wevAx(Fa, \implies { _:KoreSort } ( P:KorePattern , Q:KorePattern ), W:Bool) => wevAx(Fa, eqBody(Q), W)
+    requires wieTop(andTop(P)) andBool isEquality(eqBody(Q))
+  rule wevAx(_, _, _) => false [owise]
+  rule wevEq(facts(Fu, Di, In, At, Sy), `kore'ElemVar`(_:KoreId, _:KoreSort), `kore'App`(C:KoreSymbolId, .KoreSorts, _:KorePatterns), W:Bool)
+    => wevMeet(facts(Fu, Di, In, At, Sy), C, unitOfSort(Sy, C, symIds(At)), W)
+  rule wevEq(_, _, _, _) => false [owise]
+  rule wevMeet(_, _, .List, _) => false
+  rule wevMeet(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, ListItem(D:KoreSymbolId) L, W:Bool)
+    => (D =/=K C andBool D in Fu andBool wevApart(Fu, Di, At, C, D, W)) orElseBool wevMeet(facts(Fu, Di, In, At, Sy), C, L, W)
+  rule wevMeet(Fa, C:KoreSymbolId, ListItem(_) L, W:Bool) => wevMeet(Fa, C, L, W) [owise]
+  rule wevApart(Fu, Di, At, C:KoreSymbolId, D:KoreSymbolId, W:Bool)
+    => notBool ovlBoth(Di, C, D) andBool notBool ovlFnHead(C) in Di andBool notBool ovlFnHead(D) in Di
+       andBool #if W #then dpair(C, D) in Di #else ctorApartAt(Fu, At, C, D) #fi
+  // The same equation at a term of c at any arguments, its element given by the injection's side
+  // (LAWFIX1; kk:t401-inj-ctor-distinct [ruling.kore] (7)'s own example, g(inj{B,T}(X), Y) =
+  // inj{B,T}(X)). Let a written axiom of the forms above state c(P1, .., Pn) = inj{A, S}(t), n >= 1
+  // (a nullary c is the rule above's alone, so each rule has its own killer), either
+  // side first, with c selected by t401's scope test at A < S (injCtorApart, as above), the text
+  // declaring one sortInjection{}() symbol (njInjOne), inj{A, S}'s one-value sentence written
+  // (inst(inj, A, S) in Fu: the subsort axiom, \exists Val. Val = inj{A, S}(From), as kompile writes
+  // it), and t either an element variable of A or a nullary symbol with a written one-value
+  // sentence (weqArgValued). Take any valuation (carriers are non-empty,
+  // introduction-to-matching-logic.tex:703-707): t denotes an element y of A, and the one-value
+  // sentence makes inj{A, S}(y) one element e (tex:960-964). The equation holds at that valuation,
+  // so c(P1, .., Pn) denotes {e} (tex:880-885). An application at sets is the union of its
+  // applications at their elements (tex:704-715), so e is c's at some elements x1, .., xn of the
+  // Pi's sets, and \and{S}(c(x1, .., xn), inj{A, S}(y)) holds e, which the convention's sentence
+  // \not{S}(\and{S}(c(X1, .., Xn), inj{A, S}(Y0:A))) ((6), settled) denies. Nothing of the Pi is
+  // read: the argument holds whatever they denote, so the unit shape g(inj(X), Y) = inj(X) and the
+  // idempotency shape g(inj(X), inj(X)) = inj(X) are both read. Only written sentences and t401's settled convention are read, so the
+  // check holds under every reading (Strict included). The ids are the nullary rule's: t836's clause
+  // (f) (two applications a written sentence makes one set, apart by t401's settled convention, one
+  // of them given an element by a written one-value sentence, here inj's) and t401, at equal rank
+  // (KCore, 2026-12-04, LAWFIX1). Not read, and answering as before: a right side that is a
+  // variable of S (g(X, X) = X at X:S, which at X := an injected element is the same contradiction:
+  // left for a check of its own), t a term of another form, and a pair A < S whose inj{A, S} has no
+  // written one-value sentence (its element coherence's, kk:t399-inj-coherence-convention, under
+  // which t836's naming is not ruled). Control
+  // native/controls/c5183-lawprobe4-written-unit-shape-inj-rewrite-lhs-nomodel: nomodel of t401 and
+  // t836; without the rule the matcher's [t401-inj-ctor-apart] decides r's left side apart from the
+  // start and the run answers the start's finals, a value where the end is no model. Alternative
+  // (MUTATIONS.toml t401-written-eq-inj-apart-arg-dropped): the check never holds.
+  syntax Bool ::= weqArgEq(Facts, KorePattern, KorePattern)                   [function, total, symbol(weqArgEq)]          // .., c's side, the injection's side
+                | weqArgValued(Set, KoreSort, KorePattern)                    [function, total, symbol(weqArgValued)]      // Fu, A, t
+  rule [t401-written-eq-inj-apart-arg]: weqArgEq(facts(Fu, Di, In, At, Sy), `kore'App`(C:KoreSymbolId, .KoreSorts, `kore'Patterns`(_:KorePattern, _:KorePatterns)),
+                                                 `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(T:KorePattern, .KorePatterns)))
+    => inst(I, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts))) in Fu andBool weqArgValued(Fu, A, T)
+       andBool injCtorApart(facts(Fu, Di, In, At, Sy), I, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts)), C, .KoreSorts)
+       andBool njInjOne(injSymIn(At, symIds(At)))
+  rule weqArgEq(_, _, _) => false [owise]
+  rule weqArgValued(_, A:KoreSort, `kore'ElemVar`(_:KoreId, B:KoreSort)) => B ==K A
+  rule weqArgValued(Fu, _, `kore'App`(D:KoreSymbolId, .KoreSorts, .KorePatterns)) => D in Fu
+  rule weqArgValued(_, _, _) => false [owise]
 
   // Forced equalities (FORCEDEQ; k-rust-a8's ruling G1b of 2026-12-02: ground congruence closure over
   // read equalities is sound in every model and in scope, and so is the finite-carrier pigeonhole,

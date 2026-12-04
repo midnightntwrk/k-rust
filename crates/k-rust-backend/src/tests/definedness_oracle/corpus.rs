@@ -2,8 +2,9 @@
 //!
 //! - **V10.** The FUN-shaped list family (`tests/fixtures/overloaded-list-owise.kore`: FUN's
 //!   `Bottoms < Vals < Exps` overloads and its `getMatching` equations): the check reports no
-//!   non-joined pair, and a `Vals` value gets an instance-normal token, a certificate and a
-//!   `\ceil` discharge.
+//!   non-joined pair, and a `Vals` value gets an instance-normal token and a `\ceil` discharge
+//!   and is left as it is by simplification. Its certificate is withheld: the family is unclean
+//!   (moved, OVLTOP-3; see the test).
 //! - **V11.** Precondition P6 on the prelude: every executable equation rooted at a hooked symbol
 //!   in FUN's prelude (`tests/fixtures/fun-prelude-hooked-equations.kore`, the hooked symbols'
 //!   equations of FUN's `definition.kore` with the symbols they mention, source locations
@@ -72,9 +73,15 @@ fn the_fun_list_family_is_accepted_and_its_values_keep_their_claims() {
         .expect("no stop is armed")
         .expect("the value simplifies");
     assert_eq!(simplified.term, subject);
+    // Moved (cause: OVLTOP-3, KCore TOPSIDEFIX-2/Q-O8; precision ticket Q-O13): the
+    // certificate is withheld, as the family is unclean (the `\ceil` below still discharges:
+    // the value's definedness rests on no distinctness). A counted side is read per position,
+    // and getMatchingAux's and getMatching's equations are no use, each `[owise]` sibling
+    // clashing with no other (ii): their sides count `E`, `Es`, `V`, `Vs` below the injective
+    // `exps`, `vals`, `listExp`, `listVal` and `matchResult`. Earlier: certified.
     assert!(
-        certified_ground_normal_form(&simplified.term),
-        "{value} gets no certificate"
+        !certified_ground_normal_form(&simplified.term),
+        "{value} gets a certificate"
     );
     let ceil = format!(r"\ceil{{SortVals{{}}, SortVals{{}}}}({value})");
     let syntax = parse_pattern(&ceil).expect("the query parses");

@@ -1,0 +1,56 @@
+# The end the native kore.k must give the control c5193-lawprobe5-default-valued-partner-rewrite-lhs-step
+# (README.md, "Controls"; LAWPROBE5 (i): c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step's
+# shape, the partner a valued only by a convention, no written one-value sentence of a): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5193-LAWPROBE5-DEFAULT-VALUED-PARTNER-REWRITE-LHS-STEP"
+argument = '''
+The text (a bare :N is a line of c5193-lawprobe5-default-valued-partner-rewrite-lhs-step.kore):
+c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step's, with two changes. a carries
+constructor{}() alone (:8): no functional{}() and no written one-value sentence, so a's term is valued only
+by a convention. e carries functional{}() and no constructor{}() (:6), so no reading of
+kk:t396-ctor-attribute-alone states c apart from e; e keeps its written one-value sentence (:14). The rest
+is c5184's: c : S, S -> S with constructor{}() and functional{}() (:10), check and found at P (:11, :12),
+one-value sentences of e, every c-term, every check-term and found (:14-:17), found written apart from
+every check-term (:19), the right unit law written with no attribute, the variable on the left side,
+K = c(K, e()) (:21), and r, check(c(a, e())) => found (:23). The start is check(a).
+a's value. a is a constant carrying constructor{}(). Both readings of kk:t400-ctor-functional give a
+constructor term at arguments that have values at least one value (one-value: exactly one; at-least-one:
+at least one), and a has no arguments, so under every reading a's term has an element u; every reading of
+t396 also states that at-least-one value. So no route below needs a reading of t400 to value a (and
+kk:t397-functional-attribute-alone does not bear: a carries no functional{}()). e has an element z (:14).
+The written law. :21 at K := u makes c(u, z) the set {u} (introduction-to-matching-logic.tex:880-885).
+Under the default constructors-unless-equated (kk:t396-ctor-attribute-alone's DEFAULTS.toml row,
+constructor-attribute-meaning): as at c5184, :21's left side is the variable K, which heads nothing, and no
+other equation is written, so the reading states c and a apart, the only two constructors of S. c(u, z) and
+u share no element, and :21 makes them one set {u}: no model, whatever the start. The apartness that meets
+the tie is c against a alone (e is no constructor): the partner whose value a convention gives.
+Under stated-laws-only: :21 equates a c-term with a variable, so c is apart from no constructor of S. A
+model: S = {u, z}, a = {u}, e = {z}, c(x, z) = {x}, c(z, u) = c(u, u) = {u}; P = {check(u), check(z), q},
+check injective, found = {q}; every written sentence, the no junk (u is a's, z is c(z, z)'s) and a's value
+hold. The start steps to found as at c5184: finals {found}. Under no-confusion and constructors-for-sort,
+as under the default: no model.
+The strict end. Readings of t396 give different ends (no model; {found}), so the strict end is
+open("kk:t396-ctor-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears").
+The default end, by rank. The no-model route needs t396's default reading, e's written one-value sentence
+and a's at-least-one value, which every reading of t400 and t396 gives; no route reaches an end with no
+reading, since t396 bears on every route. The one top-rank route is the default's, which reaches no model:
+the written law makes c(u, z) and u one set and the default states them apart, the construct of
+kk:t836-written-facts-no-denotation's clause (f), t396's default supplying the apartness. So the default end
+is nomodel {kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}, as at c5184 (KCore,
+2026-12-04, LAWFIX2), t396's reading recorded among the defaults.
+What this probes. As at c5184, kore.k's matcher at r's left side meets c(a(), e()) against the start's
+a(), two heads, and asks apartWhy, whose rule [t396-apart] decides them apart where neither symbol is
+equatedSym (c is equated only from the right side). What differs from c5184: a's value is no written
+sentence, and the apartness meeting the tie is c's with a only, so a whole-text check that reads a
+partner's value from written one-value sentences alone, or that meets the law with the unit e's
+apartness, does not see this text. A run that answers the start final gives a value where the default end
+is nomodel: a wrong value. A ticket or a conditioned list is a precision gap.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone"]
+
+[default_end]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }

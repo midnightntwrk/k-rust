@@ -86,29 +86,35 @@ fn an_irreducible_overload_application_over_data_is_data() {
         &heads,
         &format!("vals{{}}(one{{}}(), {EMPTY_VALS})")
     ));
-    // Nested: `[fun, .Exps]` as an `Exp`, inside a constructor. That no overload equation of
-    // `exps` reaches it separates `listExp(..)` from `inj{Val, Exp}(V)` at arguments no lesser
-    // production covers, overload-equal of overload-uncovered-arguments (kk:t407, a family closed
-    // under meets): a default-mode scope, as a run's judgement of its ends, takes and records it;
-    // outside every scope it is withheld and the term is not judged data.
+    // Nested: `[fun, .Exps]` as an `Exp`, inside a constructor. Separating `listExp(..)` from
+    // `inj{Val, Exp}(V)` at arguments no lesser production covers is overload-equal of
+    // overload-uncovered-arguments (kk:t407), which holds of a clean family alone; outside every
+    // scope it is withheld and the term is not judged data.
+    //
+    // Moved: data in a default-mode scope before, recording overload-equal (cause: OVLTOP-3,
+    // KCore's ruling TOPSIDEFIX-2). The `listExp`/`listVal` family is now unclean: the right
+    // sides `matchResult(V:SortVal)` of `getMatching`'s `name` equation and `matchResult(one())`
+    // of `getMatchingAux`'s `aux-nil` hold positions at `SortVal`, where `listVal` is, below the
+    // injective constructor `matchResult`, and a side counts per position. Over-unclean: those
+    // sentences only give `getMatching` and `getMatchingAux` values. So the scope withholds too.
+    //
+    // Moved again (cause: OVLTOP-3b, KCore's ruling Q-O8): the scope recorded overload-equal
+    // beside `functional-axiom` (kk:t397), the `exps`/`vals` family, then clean, judged on the
+    // way. Now that family is unclean too, and the scope records `functional-axiom` alone: the
+    // walk of a counted side stops at a function's arguments only where its values carry no
+    // equality down, and `getMatchingAux`'s do not qualify (`aux-nil`'s `matchResult(one())`
+    // holds `one()` at `SortVal`; `aux-cons` gives it its own application as a value), so the
+    // sides of its equations count `X0`, `Es` at `SortExps` and `X1`, `Vs` at `SortVals`. They
+    // are counted sides because `getMatchingAux` is no use: its `owise` equation clashes with no
+    // sibling, condition (ii) (the open precision ticket of Q-O9). Over-unclean: those sentences
+    // only give `getMatchingAux` values.
     let nested = format!("exps{{}}(listExp{{}}({FUN_EXPS}), {EMPTY_EXPS})");
     assert!(!data(&definition, &heads, &nested));
     let scope = k_rust_backend::open_point::ReadingScope::enter(
         k_rust_backend::open_point::ReadingMode::Default,
     );
-    assert!(data(&definition, &heads, &nested));
-    // The judgement also uses the one value of a symbol that has it from `functional{}()` alone,
-    // so the scope records kk:t397's `functional-axiom` beside it.
-    assert_eq!(
-        scope.readings(),
-        [
-            crate::support::FUNCTIONAL_AXIOM,
-            k_rust_backend::open_point::ParameterReading {
-                parameter: "overload-uncovered-arguments",
-                reading: "overload-equal",
-            }
-        ]
-    );
+    assert!(!data(&definition, &heads, &nested));
+    assert_eq!(scope.readings(), [crate::support::FUNCTIONAL_AXIOM]);
     drop(scope);
     // The constructor-like terms stay data whatever the heads.
     assert!(data(&definition, &DataHeads::default(), EMPTY_EXPS));
