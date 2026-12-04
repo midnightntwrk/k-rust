@@ -3853,6 +3853,7 @@ fn incomplete_cause(
                     SearchFailureOutput::OpenPoint {
                         parameter,
                         parameters,
+                        points_kind,
                         ..
                     },
                 ..
@@ -3862,13 +3863,17 @@ fn incomplete_cause(
                     SearchFailureOutput::OpenPoint {
                         parameter,
                         parameters,
+                        points_kind,
                         ..
                     },
                 ..
             } => format!(
                 "a step depending on {}, taking no reading of it (open-point)",
-                k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref())
-                    .join(", ")
+                kink_native::execution::open_point_names(
+                    parameter.as_ref(),
+                    parameters.as_ref(),
+                    *points_kind,
+                )
             ),
             I::Indeterminate { .. } => "a step k-rust could not decide (indeterminate)".to_owned(),
             I::Simplification {
