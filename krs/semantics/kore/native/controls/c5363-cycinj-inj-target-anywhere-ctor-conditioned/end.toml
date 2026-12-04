@@ -1,0 +1,56 @@
+# The end the native kore.k must give the control c5363-cycinj-inj-target-anywhere-ctor-conditioned
+# (README.md, "Controls"; CYCINJ): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5363-CYCINJ-INJ-TARGET-ANYWHERE-CTOR-CONDITIONED"
+argument = '''
+The text (a bare :N is a line of c5363-cycinj-inj-target-anywhere-ctor-conditioned.kore):
+native/controls/c2091-nonground-t711-occurs-inj's, with a constant b of B (:9) carrying anywhere{}()
+beside constructor{}(). z and c(B) of A, b of B, and check(A, A), found and other of P carry
+constructor{}() and have one value at every argument by written sentences (:16-:21); A < B by the
+written subsort axiom (:14), the text's one sortInjection{}() symbol inj (:6); r1 check(X, X) => found
+of priority 40, r2 check(X, Z) => other of priority 50. No sentence is an equation. The start is
+check(Y, c(inj{A,B}(Y))), Y an element variable of A.
+The point, as at c2091: r2 matches the start at every valuation, r1 exactly where y = c(inj(y)).
+The cycle is possible. Under t396's default constructors-unless-equated the no junk at A has the
+generators z and c, and at B (kk:t396-ctor-attribute-alone (14)) b and inj{A, B}. t396 states z apart
+from c, c one way, and b nothing but its own no confusion (b is B's one constructor{}() symbol, of no
+argument). kk:t401-inj-ctor-distinct's convention parts an injection's elements from the terms of a
+constructor its scope test selects, and that test leaves out a production with an anywhere rule
+(t401 [ruling.kore] (4); kore.k's t401Excluded, ctorExcluded's anywhere{}()), so nothing states b
+apart from inj(v); nor does a written sentence. Two interpretations, P by its constructor terms in
+both:
+  - the fixed point: A the distinct elements z_0, z_1, .. and e, B their injections inj(x), z = z_0,
+    b = inj(e), c(inj(z_n)) = z_(n+1), c(inj(e)) = e: y = e is c(inj(y));
+  - the shift: A the distinct elements z_0, z_1, .., B their injections, b = inj(z_0),
+    c(inj(z_n)) = z_(n+1): no y is c(inj(y)).
+In both c is one to one and z no c-value (t396's facts), every element of A is z's or a c-term's and
+every element of B an injected one, b's among them (the no junk of (14)), and every element is the
+value of a finite term of the generators: e is c(b()), of height two, and z_n is c(inj(..c(inj(z))..)).
+So kk:t710-ctor-terms-finite's generated holds, and kk:t711-ctor-cycle-through-inj's
+injection-inclusion (inj(v) is v taken as an element of B) holds too: the construction of e passes
+through b, not through the injection, and nothing parts the two. So both are models under every
+reading of t396, t710 and t711.
+The end under one value (kk:t400-ctor-functional's one-value: c(inj(y)) one element), as at c2094: the
+list of two finals, found under the predicate that the start meets \exists X. check(X, X), and other
+under the \not of that predicate; Y keeps its name in both, the rule's X is bound. That list is the
+same in every model and at every valuation; only what it denotes varies (the fixed point: {found} at
+y = e, {other} elsewhere; the shift: {other} everywhere). kk:t400-ctor-functional parts it as at c2094
+(under at-least-one c(inj(y)) may be several elements), so the strict end is open on t400, and the
+[default_end] is the list under t400's decided default one-value.
+What this control tells. Before CYCINJ kore.k's cycle reader read the injection on the path (cycInj,
+rule [t711-injection-inclusion]) asking only that B be clean (cycSortClean: b heads no equation) and
+carry no hook, and refuted y = c(inj(y)): {other}, an end the fixed point denies. Since CYCINJ
+(rule [t711-injection-parted]) every constructor{}() symbol of B must be one t401's scope test
+selects, and b is not.
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = [
+  '''\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortA{}, Lblc{}(inj{SortA{}, SortB{}}(Y:SortA{}))), \exists{SortP{}}(VarAlpha0:SortA{}, Lblcheck{}(VarAlpha0:SortA{}, VarAlpha0:SortA{})))))''',
+  '''\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortA{}, Lblc{}(inj{SortA{}, SortB{}}(Y:SortA{}))), \exists{SortP{}}(VarAlpha0:SortA{}, Lblcheck{}(VarAlpha0:SortA{}, VarAlpha0:SortA{}))))))''',
+]
