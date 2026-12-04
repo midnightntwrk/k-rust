@@ -1797,6 +1797,52 @@ fn an_infinite_no_junk_sort_beside_a_rewrite_to_an_empty_application_answers_no_
     }
 }
 
+/// NJONE-5 (1): a simplification is a claim, no sentence of the theory (kk:t217-simp-ens), so it
+/// equates nothing and applies nothing toward a no-junk bound. D's no-junk sentence lists the
+/// constructor a; h at D is no generator, applied only by q(h()) = go() (q a function). Marked
+/// `simplification{}()` nothing is found and go => d answers; unmarked, the equation applies h at
+/// an argument that is no free generators' term, and h is found.
+#[test]
+fn a_simplification_applies_nothing_toward_a_no_junk_bound() {
+    let module = "NJONE-FIVE-SIMPLIFICATION";
+    let inputs = |attributes: &str| {
+        let definition = format!(
+            r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblh{{}}() : SortD{{}} []
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbld{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblq{{}}(SortD{{}}) : SortP{{}} [function{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
+  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lblh{{}}()), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblq{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (Lblgo{{}}(), \top{{SortP{{}}}} ()))) [{attributes}]
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lbld{{}}()) []
+endmodule []
+"#
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    let claim = inputs("simplification{}()");
+    assert!(
+        no_junk_bounds(&claim).is_empty(),
+        "{:?}",
+        no_junk_bounds(&claim)
+    );
+    let answer = record(&claim, ReadingModeArg::Default).answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
+    let sentence = inputs("");
+    let bounds = no_junk_bounds(&sentence);
+    assert!(
+        bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblh ")),
+        "{bounds:?}"
+    );
+}
+
 /// NJONE-4 (KCore, t493): where the bounding generator declares `injective{}()` within
 /// kk:t493-injective-attribute-alone's scope ((9): no `function{}()`), that entry's
 /// `unique-output` states its one value too, so a strict run's open set names

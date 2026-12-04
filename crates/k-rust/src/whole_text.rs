@@ -4395,10 +4395,24 @@ fn no_junk_bound_sentences(
         .collect();
     // The symbols an axiom of the theory applies, other than its own one-value sentence and the
     // head of an equation defining it at free generators' terms (NJONE-4 (C)); rewrite axioms
-    // included.
+    // included. A simplification is a claim, no sentence of the theory: it equates nothing, so it
+    // applies nothing toward the bound (kk:t217-simp-ens, NJONE-5 (1)).
     let free = free_generators(errata_declarations, modules, declarations);
-    let applied: BTreeSet<&str> = theory_axioms(errata_declarations, modules)
-        .into_iter()
+    let applied: BTreeSet<&str> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } if !has_attribute(attributes, "simplification")
+                && errata::matching_in(errata_declarations, sentence).is_none() =>
+            {
+                Some(pattern.as_ref())
+            }
+            _ => None,
+        })
         .flat_map(|axiom| {
             let own = existence_head(axiom).map(|head| head.name.as_str());
             counted_applications(axiom, &free)
