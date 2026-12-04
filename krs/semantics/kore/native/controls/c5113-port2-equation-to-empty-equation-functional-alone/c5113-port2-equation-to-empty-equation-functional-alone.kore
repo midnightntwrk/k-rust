@@ -1,0 +1,15 @@
+[]
+module C5113-PORT2-EQUATION-TO-EMPTY-EQUATION-FUNCTIONAL-ALONE
+  // SortInt is Int's domain by its sort hook
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  sort SortS{} []
+  symbol Lblk{}(SortInt{}) : SortS{} []
+  // h is a function and carries no other attribute
+  symbol Lblh{}(SortInt{}) : SortInt{} [function{}()]
+  // g carries functional{}() beside function{}(), and no sentence of the text states its one value
+  symbol Lblg{}(SortInt{}) : SortInt{} [function{}(), functional{}()]
+  // g(X) = h(X): g's one equation, with no mark
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortInt{}, R} (X0:SortInt{}, VarX:SortInt{}), \top{R} ())), \equals{SortInt{}, R} (Lblg{}(X0:SortInt{}), \and{SortInt{}} (Lblh{}(VarX:SortInt{}), \top{SortInt{}} ()))) []
+  // h(X) denotes nothing: h's one equation, with no mark
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortInt{}, R} (X0:SortInt{}, VarX:SortInt{}), \top{R} ())), \equals{SortInt{}, R} (Lblh{}(X0:SortInt{}), \and{SortInt{}} (\bottom{SortInt{}} (), \top{SortInt{}} ()))) []
+endmodule []
