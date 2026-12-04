@@ -2656,7 +2656,7 @@ pub(crate) fn solved_unit_linear_equality(
         return None;
     };
     let value = definition
-        .domain_value(variable.sort.clone(), value.to_string())
+        .domain_value(variable.sort, value.to_string())
         .ok()?;
     Some((variable.clone(), value))
 }
