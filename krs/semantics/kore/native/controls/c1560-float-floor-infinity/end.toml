@@ -12,16 +12,21 @@ one rewrite axiom go => c(floor(Infinity), floor(-Infinityf)), each literal a \d
 The tokens. Infinity is a token of binary64 and -Infinityf one of binary32 (domains.md:1496, the
 suffix naming the format, 1484-1490). Under both of kk:t144-float-comparisons's readings each names
 one value of its format in each interpretation, and the registry decides ends (parameter
-float-infinity-token-order); so each \dv is one element (rule t144-infinity-token-one-value).
+float-infinity-token-order); so each \dv is one element (rule t144-infinity-token-one-value). Which
+value each names is t144's point, and the floor point below rests on it: float-floor-infinity's
+signed-limits reason argues from -Infinity being the end below every other value (floor is never above
+its operand, and only the bottom end is not above -Infinity), which is t144's ends reading. Under
+t144's rest the token's value is the interpretation's and signed-limits names nothing (KCore,
+2026-12-04, as at kk:t809-float-rem-infinity (5) and (6)).
 floor at a token. kk:t143-float-special-operands's point floor-infinity: the next lowest integer
 (1583-1584) supplies no datum at an infinity, and totality (1610) requires a value without selecting
 one, so the text states none. Its readings part: signed-limits gives the operand itself,
 nan-and-negative-zero a NaN, rest one value an interpretation gives; c is a constructor, go's rule
 has no requires, and c-terms are no left side, so the one successor is final
-(kk:t06-final-configuration), and the c-term differs between the readings. The strict end is t143's
-open point, open("kk:t143-float-special-operands") (../SCHEMA.md 2.3, `open`).
-In default mode the registry decides the point signed-limits (parameter float-floor-infinity,
-measured): an infinite operand of floorFloat gives itself. So floor(Infinity) is the token Infinity of
+(kk:t06-final-configuration), and the c-term differs between the readings. The strict end is open on
+t143's point and on t144's, on which signed-limits rests (../SCHEMA.md 2.3, `open`).
+In default mode the registry decides t144's point ends (parameter float-infinity-token-order) and
+t143's point signed-limits (parameter float-floor-infinity, measured): an infinite operand of floorFloat gives itself. So floor(Infinity) is the token Infinity of
 binary64 and floor(-Infinityf) the token -Infinity of binary32, the operand as written in its one
 spelling, each one element as a token is, and the end is {c(Infinityp53x11, -Infinityp24x8)}, the
 [default_end] below.
@@ -33,8 +38,8 @@ formats tell a reader that drops either from the operand it gives back.
 '''
 
 [[end]]
-open = "kk:t143-float-special-operands"
+open = ["kk:t143-float-special-operands", "kk:t144-float-comparisons"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("Infinityp53x11"), \dv{SortF{}}("-Infinityp24x8"))']
-defaults = { float-floor-infinity = "signed-limits" }
+defaults = { float-floor-infinity = "signed-limits", float-infinity-token-order = "ends" }
