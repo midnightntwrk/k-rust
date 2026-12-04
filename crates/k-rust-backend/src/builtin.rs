@@ -1193,7 +1193,7 @@ pub fn open_applications(
 ///
 /// The backend's own hooks are read from their rows of [`HOST_HOOK_DOMAINS`] of
 /// [`HookDomain::Every`], at the sorts their entries name ([`host_hook_row`]): the Float
-/// comparisons, `findString` and `Bytes2String`. A row of a conditional domain is not read here:
+/// comparisons, `==Int` and `=/=Int`, `findString` and `Bytes2String`. A row of a conditional domain is not read here:
 /// its condition is stated where the application's `\ceil` is
 /// (`definedness::apply_ceil_equation`). `Bytes2String` gives a string
 /// for every byte sequence: one `Bytes` argument, a `String` result. `domains.md` declares the
@@ -1544,6 +1544,16 @@ pub const HOST_HOOK_DOMAINS: &[HookDomainRow] = {
     const FLOAT_COMPARISONS: &str = "kk:t144-float-comparisons (1)-(4), under both readings: \
         each comparison of two floats is a Bool, whichever value an Infinity token names";
     const INT_DIVISION: &str = "kk:t31-int-division: a value at every divisor but 0, none at 0";
+    // No catalogue entry is given to the Int comparisons alone: their values are what
+    // kk:t405-hook-attribute (A) gives a production hooked INT.eq or INT.ne at the library's
+    // signature, the comparison domains.md:1322-1333 states ("whether two integers are ...
+    // equal, or unequal"), a Bool at every two integers; (D) makes Int the integers, so no
+    // argument lies outside what that sentence covers. Only these two are listed: they are the
+    // comparisons a negated condition reads as an equality
+    // (`confluence::conditions::solved_unit_linear_equality`); the order comparisons are as total
+    // by the same sentence and are not listed yet.
+    const INT_EQUALITY: &str = "kk:t405-hook-attribute (A), (D) with domains.md:1322-1333: \
+        whether two integers are equal or unequal, a Bool at every two integers";
     // kk:t181-pad-at-least is unsettled, but its readings part only on how many bytes the
     // padding adds: its [ruling] reason states, outside the readings, no value at a negative
     // length or at a value outside [0..255] (a stated #False), and every reading gives a padding
@@ -1608,6 +1618,20 @@ pub const HOST_HOOK_DOMAINS: &[HookDomainRow] = {
             entry: "kk:t172-find-out-of-range, kk:t184-find-negative-index, \
                 kk:t185-find-empty-needle (2), and kk:t245-rfind-direction (4) under both \
                 readings: findString speaks at every index",
+        },
+        HookDomainRow {
+            hook: "INT.eq",
+            parameters: &[Int, Int],
+            result: Bool,
+            domain: HookDomain::Every,
+            entry: INT_EQUALITY,
+        },
+        HookDomainRow {
+            hook: "INT.ne",
+            parameters: &[Int, Int],
+            result: Bool,
+            domain: HookDomain::Every,
+            entry: INT_EQUALITY,
         },
         HookDomainRow {
             hook: "INT.tdiv",
@@ -11307,8 +11331,13 @@ mod tests {
                 &["SortString", "SortString", "SortInt"],
                 "SortInt",
             ),
+            ("INT.eq", &["SortInt", "SortInt"], "SortBool"),
+            ("INT.ne", &["SortInt", "SortInt"], "SortBool"),
             ("FLOAT.eq", &["SortFloat", "SortInt"], "SortBool"),
             ("STRING.find", &["SortString", "SortString"], "SortInt"),
+            ("INT.ne", &["SortInt", "SortInt"], "SortInt"),
+            // An order comparison, as total by its sentence, has no row yet.
+            ("INT.lt", &["SortInt", "SortInt"], "SortBool"),
             // A row of a conditional domain: not defined on every argument.
             ("INT.tdiv", &["SortInt", "SortInt"], "SortInt"),
             // Partial entries, a served namespace's name no entry gives, a host hook not listed.
@@ -11344,6 +11373,7 @@ mod tests {
             "STRING.find" => {
                 arguments == ["SortString", "SortString", "SortInt"] && result == "SortInt"
             }
+            "INT.eq" | "INT.ne" => arguments == ["SortInt", "SortInt"] && result == "SortBool",
             _ => false,
         };
         let host = |hook: &str| {
@@ -11429,7 +11459,8 @@ mod tests {
             }
         }
         // 16 before the host rows grew; 22 with the Float comparisons (kk:t144) and `findString`
-        // (kk:t172, t184, t185, t245 (4)) of `HOST_HOOK_DOMAINS`.
-        assert_eq!(defined_by_default, 22);
+        // (kk:t172, t184, t185, t245 (4)) of `HOST_HOOK_DOMAINS`; 24 with `==Int` and `=/=Int`
+        // (kk:t405 (A), (D)).
+        assert_eq!(defined_by_default, 24);
     }
 }

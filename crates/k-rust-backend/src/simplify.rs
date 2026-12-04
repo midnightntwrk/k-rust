@@ -13445,8 +13445,13 @@ fn equation_instance(
         .map_err(|failure| SimplificationError::from(failure).into())
 }
 
+/// Decide the `requires` of the equation instance `instance` of `rule` at `term`, and the attempt
+/// its verdict gives ([`equation_attempt_of_verdict`]). Always inlined: a recursion through an
+/// equation's `requires` passes through here once per level, and a frame of its own would hold
+/// little but the arguments of the decision, copied again from its caller's
+/// (`tests::recursion_stack`).
 #[allow(clippy::too_many_arguments)]
-#[inline]
+#[inline(always)]
 fn apply_prepared_equation_instance(
     definition: &BackendDefinition,
     rule: &RewriteRule,
@@ -13478,6 +13483,38 @@ fn apply_prepared_equation_instance(
         active_conditions,
         solver,
     )?;
+    equation_attempt_of_verdict(
+        definition,
+        rule,
+        term,
+        owed,
+        verdict,
+        known_predicates,
+        options,
+        active_conditions,
+        solver,
+    )
+}
+
+/// The rest of [`apply_prepared_equation_instance`] once the instance's `requires` is decided to
+/// `verdict`: the verdict as the counts the instance owes (`owed`) and the readings its `requires`
+/// rests on answer it, then the attempt it gives. Out of line, as [`equation_instance_result`] is:
+/// a recursion through an equation's `requires` passes through `apply_prepared_equation_instance`
+/// once per level, and each verdict this work carries would otherwise take its own slot of every
+/// frame of it (`tests::recursion_stack`).
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn equation_attempt_of_verdict(
+    definition: &BackendDefinition,
+    rule: &RewriteRule,
+    term: &Term,
+    owed: crate::matching::OwedCounts,
+    verdict: EquationCondition,
+    known_predicates: &[Predicate],
+    options: SimplificationOptions,
+    active_conditions: &ActiveConditions,
+    solver: &dyn SmtSolver,
+) -> SimplifyResult<EquationAttempt<Box<Simplification>, MatchFailed>> {
     let verdict = owed_counts_verdict(owed, term, verdict)?;
     let matched = match requires_reading_verdict(rule, term, verdict)? {
         EquationCondition::Satisfied(matched) => matched,
