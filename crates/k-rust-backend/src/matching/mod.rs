@@ -3050,7 +3050,10 @@ impl<'a> Matcher<'a> {
     /// least productions past [`crate::open_point::separates_overload_family`]
     /// (`HeadClash::least_members`), each of which separates the pair only where the row's
     /// reading gives it (recording it, or under strict naming the point and deferring), so the
-    /// refutation already rests on that row: the
+    /// refutation already rests on that row; or before the row, by a written no-confusion
+    /// sentence of the two members (`HeadClash::stated_symbols`) or through their written lifts
+    /// (`HeadClash::written_lifts`), which rest on no reading at all. Either way the leaf asks
+    /// nothing more: the
     /// family's own sentences govern the production's value at uncovered arguments (at covered
     /// ones its overload equation evaluates it first, kk:t197-overload-ctor), and neither
     /// kk:t396 nor [`crate::term::head::UnvaluedHead`] is asked. A member of a family no row
