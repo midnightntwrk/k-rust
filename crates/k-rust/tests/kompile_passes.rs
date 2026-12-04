@@ -4597,8 +4597,9 @@ module MAIN
 /// (`NaN -Float 1.0`, moved from cli.rs's `FOLDED_HOOK_CASES`). And `maxFloat` and `minFloat` at
 /// a NaN or an infinity, at one format and two: no catalogue entry states min or max there
 /// (kk:t523-float-max-min (5), kk:t814-float-max-min-zero (7), kk:t821-float-max-min-formats
-/// (7)), so the declaration reading, kk:t468-rand-uuid-results's point, which only a run reads
-/// (a8's ruling C, 2026-12-02; `maxFloat(-1.0, NaN)` moved from cli.rs's `FOLDED_HOOK_CASES`,
+/// (7)), so a silence of the described hooks, withheld with nothing read (KCore's ruling
+/// 2026-12-04; before, the declaration reading, kk:t468-rand-uuid-results's point, a8's ruling C,
+/// 2026-12-02; `maxFloat(-1.0, NaN)` moved from cli.rs's `FOLDED_HOOK_CASES`,
 /// where it was folded to `-1.0`).
 /// Execution does not compute them either outside a run, so a fold evaluated in the execution
 /// mode, which would write k-rust's choices, fails here.

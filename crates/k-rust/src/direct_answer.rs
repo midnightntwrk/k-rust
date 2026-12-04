@@ -264,13 +264,22 @@ pub mod tickets {
     /// unit with (k-rust-a8's rulings A(i) and CLIREDS-9, 2026-12-04). Proposed spelling, for
     /// k-rust-a8.
     pub const COLLECTION_UNIT: &str = "KK-KRUST-L3-COLLECTION-UNIT";
+    /// The text writes constants of no argument at a sort hooked `BOOL.Bool`, each one element
+    /// by a written sentence, written apart from one another (`crate::whole_text`, the
+    /// `finite-carrier-apart` form), where krust does not establish that the sort's two values
+    /// (kk:t405-hook-attribute D) can be shared among them: two of them merged by a written
+    /// equality and written apart, or a sentence of one of them that the check does not read.
+    /// Whether the text has a model krust does not decide, so no answer that presumes one is
+    /// reported beside it (k-rust-a8's ruling, lane FINCARRIER). An odd cycle of apart pairs is
+    /// decided instead: no model. Proposed spelling, for k-rust-a8.
+    pub const FINITE_CARRIER_APART: &str = "KK-KRUST-L3-FINITE-CARRIER-APART";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
     /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 27] = [
+    pub const ALL: [&str; 28] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -298,6 +307,7 @@ pub mod tickets {
         UNREAD_CEIL_AXIOM,
         UNREAD_CONVENTION_LAW,
         COLLECTION_UNIT,
+        FINITE_CARRIER_APART,
     ];
 }
 

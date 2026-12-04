@@ -937,6 +937,130 @@ fn a_no_junk_sentence_listing_every_symbol_leaves_the_finals() {
     finals_stand("c3570-condnfnarrow-cell-nojunk-apart-splits");
 }
 
+/// The text of the control c5080-soundprobe-onto-one-inj-apart (written inline until the control
+/// lands on main), with the no-junk sentence's operands `generators` and `c`'s attributes
+/// `c_attributes`, and the sentences `extra` added: sorts A < T by a written subsort sentence, the
+/// one `sortInjection{}()` symbol `inj`, `a1` of A and `c` of T each written one value, T's no-junk
+/// sentence, and a run go => done.
+fn onto_one_injection(
+    generators: &str,
+    c_attributes: &str,
+    extra: &str,
+) -> (String, String, String) {
+    let module = "C5080-SOUNDPROBE-ONTO-ONE-INJ-APART";
+    let definition = format!(
+        r"[]
+module {module}
+  sort SortS{{}} []
+  sort SortA{{}} []
+  sort SortT{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  symbol Lblgo{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbldone{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbla1{{}}() : SortA{{}} []
+  symbol Lblc{{}}() : SortT{{}} [{c_attributes}]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblgo{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbldone{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortA{{}}, \equals{{SortA{{}}, R}} (Val:SortA{{}}, Lbla1{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lblc{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, inj{{SortA{{}}, SortT{{}}}} (From:SortA{{}}))) [subsort{{SortA{{}}, SortT{{}}}}()]
+  axiom{{}} \or{{SortT{{}}}} ({generators}) [constructor{{}}()]
+{extra}
+  axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lbldone{{}}()) []
+endmodule []
+"
+    );
+    (definition, "Lblgo{}()".to_owned(), module.to_owned())
+}
+
+/// c5080's no-junk operands: T is inj{A,T}'s image.
+const ONTO_INJECTION: &str =
+    r"\exists{SortT{}} (V:SortA{}, inj{SortA{}, SortT{}} (V:SortA{})), \bottom{SortT{}}()";
+
+/// c5080: T's no-junk sentence makes every element of T inj{A,T}'s, and c, written one value and
+/// carrying none of the attributes kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope test reads,
+/// is apart from inj{A,T}'s image by the convention's sentence ((6)): its element is the
+/// injection's and not, so the text has no model by t401's (7), in both modes, recording no
+/// reading (t401 is settled). The cause: without the whole-text step the run gives its finals.
+#[test]
+fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_apart_from_it_answers_no_model() {
+    let inputs = onto_one_injection(ONTO_INJECTION, "", "");
+    answers_no_model(
+        "c5080",
+        &inputs,
+        UndecidedForm::NoJunkInjectionApart,
+        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned()]),
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert!(
+            record.readings.is_empty() && record.picks.is_empty(),
+            "c5080 in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// A second generator b of T, one value, beside inj{A,T}: c's element is b's or the injection's.
+const ONTO_B_AND_INJECTION: &str = r"Lblb{}(), \exists{SortT{}} (V:SortA{}, inj{SortA{}, SortT{}} (V:SortA{})), \bottom{SortT{}}()";
+
+/// b's declaration and one-value sentence.
+const B_DECLARED: &str = r"  symbol Lblb{}() : SortT{} []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblb{}())) []";
+
+/// c5080 with a second generator b that the text writes apart from c: c is apart from b by the
+/// written sentence and from inj{A,T}'s image by t401's convention, so the text has no model by
+/// t401's (7) as before, in both modes. The contrast, differing only in the cause: without the
+/// written apartness of c and b, c's element may be b's, and nothing is decided false.
+#[test]
+fn a_no_junk_sentence_onto_an_injection_and_a_symbol_written_apart_answers_no_model() {
+    let apart = format!(
+        "{B_DECLARED}\n  axiom{{}} \\not{{SortT{{}}}} (\\and{{SortT{{}}}} (Lblc{{}}(), Lblb{{}}())) []"
+    );
+    answers_no_model(
+        "c5080 with b written apart",
+        &onto_one_injection(ONTO_B_AND_INJECTION, "", &apart),
+        UndecidedForm::NoJunkInjectionApart,
+        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned()]),
+    );
+    let inputs = onto_one_injection(ONTO_B_AND_INJECTION, "", B_DECLARED);
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences.decided_false.is_empty(),
+        "c5080 with b not written apart: {sentences:?}"
+    );
+}
+
+/// The contrasts, each differing from c5080 only in the cause: the no-junk sentence also lists c,
+/// so c's element is c's own generator's; or c is declared `function{}()`, which takes it out of
+/// t401's scope test, so its element may be inj{A,T}'s. Either has a model, and the run's finals
+/// stand.
+#[test]
+fn a_no_junk_sentence_onto_an_injection_without_the_conventions_apartness_keeps_the_run() {
+    let listed = format!(r"Lblc{{}}(), {ONTO_INJECTION}");
+    for (context, inputs) in [
+        ("c5080 listing c", onto_one_injection(&listed, "", "")),
+        (
+            "c5080 with c a function",
+            onto_one_injection(ONTO_INJECTION, r"function{}()", ""),
+        ),
+    ] {
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(
+            sentences.decided_false.is_empty(),
+            "{context}: {sentences:?}"
+        );
+        let answer = record(&inputs, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{context}: {answer:?}"
+        );
+    }
+}
+
 /// The controls of an overload family whose three written sentences have no common model
 /// (kk:t836-written-facts-no-denotation (f)): the overload axiom `g(.., inj(K), ..) = s(K0, ..)`,
 /// a bare `\equals` with no premise; `s`'s one-value sentence; and the no-confusion of `g` and
@@ -4177,4 +4301,164 @@ fn an_equation_tie_with_one_empty_side_has_no_model() {
         "c180-tie-empty-beside-value",
         UndecidedForm::EquationTieApart,
     );
+}
+
+/// The control of five constants at a sort hooked `BOOL.Bool`, each written one element, written
+/// apart around a cycle a, b, c, d, e, a.
+const APART_CYCLE: &str = "c2251-finfollow-apart-cycle-bool";
+
+/// Whether `pattern` is `\not(\and(x(), y()))` of the constants `one` and `other`, in either
+/// order.
+fn constants_apart(pattern: &Pattern, one: &str, other: &str) -> bool {
+    let Pattern::Not { argument, .. } = pattern else {
+        return false;
+    };
+    let Pattern::And { arguments, .. } = argument.as_ref() else {
+        return false;
+    };
+    let names: Vec<&str> = arguments
+        .iter()
+        .filter_map(|argument| match argument {
+            Pattern::Application { symbol, .. } => Some(symbol.name.as_str()),
+            _ => None,
+        })
+        .collect();
+    names == [one, other] || names == [other, one]
+}
+
+/// Whether `pattern` is the one-value sentence of the constant `name`.
+fn one_value_of(pattern: &Pattern, name: &str) -> bool {
+    let Pattern::Exists { body, .. } = pattern else {
+        return false;
+    };
+    matches!(body.as_ref(), Pattern::Equals { right, .. }
+        if matches!(right.as_ref(), Pattern::Application { symbol, .. } if symbol.name == name))
+}
+
+/// Adds the written axiom `text` to the only module of `definition`.
+fn add_axiom(definition: &mut Definition, text: &str) {
+    let [module] = definition.modules.as_mut_slice() else {
+        panic!("one module");
+    };
+    module.sentences.push(Sentence::Axiom {
+        parameters: vec!["R".to_owned()],
+        pattern: Box::new(parse_pattern(text).unwrap()),
+        attributes: Attributes::default(),
+    });
+}
+
+/// c2251 with the cycle cut to four: e's one-value sentence and its two apart sentences dropped,
+/// d written apart from a; then the `extra` written axioms.
+fn even_cycle(extra: &[&str]) -> (String, String, String) {
+    edited(APART_CYCLE, |definition| {
+        remove_axioms(definition, 3, |pattern| {
+            one_value_of(pattern, "Lble")
+                || constants_apart(pattern, "Lbld", "Lble")
+                || constants_apart(pattern, "Lble", "Lbla")
+        });
+        add_axiom(
+            definition,
+            r"\not{SortB{}}(\and{SortB{}}(Lbld{}(), Lbla{}()))",
+        );
+        for text in extra {
+            add_axiom(definition, text);
+        }
+    })
+}
+
+/// The inputs hold no sentence of the finite-carrier form, and give finals with no reading in
+/// both modes.
+fn carrier_finals_stand(context: &str, inputs: &(String, String, String)) {
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences.decided_false.is_empty()
+            && !sentences
+                .undecided
+                .iter()
+                .any(|found| found.form == UndecidedForm::FiniteCarrierApart),
+        "{context}: {sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(inputs, mode);
+        assert!(
+            matches!(&record.answer, DirectAnswer::Finals(finals) if !finals.is_empty())
+                && record.readings.is_empty(),
+            "{context} in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// c2251: a sort hooked `BOOL.Bool` is exactly true and false (kk:t405-hook-attribute D), and
+/// five constants each written one element and written apart around a cycle of five need a value
+/// that changes at each of five steps and ends where it started: no model, in both modes, with
+/// no reading (end.toml's set, t405 alone). Before, both modes answered go's finals. The cause:
+/// the same constants apart around a cycle of four, two-coloured, keep their run; so does that
+/// cycle with an unconditional equation axiom `a() = c()`, a merge of two constants on one side,
+/// which the colouring meets. (A bare `\equals` axiom is no sentence the load runs.)
+#[test]
+fn an_odd_cycle_of_apart_constants_at_bool_has_no_model() {
+    control_answers_no_model(APART_CYCLE, UndecidedForm::FiniteCarrierApart);
+    carrier_finals_stand("the cycle of four", &even_cycle(&[]));
+    carrier_finals_stand(
+        "a = c on the cycle of four",
+        &even_cycle(&[
+            r"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(Lblc{}(), \top{SortB{}}())))",
+        ]),
+    );
+}
+
+/// The literals are vertices, each its value: on the cycle of four, a written true and c written
+/// false put the two values on one side of an even path, a cycle of three with the literals'
+/// own apartness, so the text has no model (t405 D: two values, distinct, and no other). The
+/// cause: c written true too keeps the run.
+#[test]
+fn constants_written_at_bool_literals_are_coloured_by_them() {
+    let entries = BTreeSet::from(["kk:t405-hook-attribute".to_owned()]);
+    answers_no_model(
+        "a true, c false",
+        &even_cycle(&[
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(\dv{SortB{}}("true"), \top{SortB{}}())))"#,
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lblc{}(), \and{SortB{}}(\dv{SortB{}}("false"), \top{SortB{}}())))"#,
+        ]),
+        UndecidedForm::FiniteCarrierApart,
+        &entries,
+    );
+    carrier_finals_stand(
+        "a and c true",
+        &even_cycle(&[
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(\dv{SortB{}}("true"), \top{SortB{}}())))"#,
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lblc{}(), \and{SortB{}}(\dv{SortB{}}("true"), \top{SortB{}}())))"#,
+        ]),
+    );
+}
+
+/// Where krust does not establish a colouring meets the written sentences, every answer that
+/// presumes a model refuses with the form's ticket, in both modes, never the run's finals
+/// (k-rust-a8's ruling, lane FINCARRIER): a and b written equal and written apart, which no
+/// entry of the carrier names; and a written apart from e, which no written sentence makes one
+/// element, a sentence the check does not read. The cause ([`refuses_inputs`]): the run without
+/// the refusal gives its finals.
+#[test]
+fn an_apart_graph_at_bool_not_decided_refuses_with_its_ticket() {
+    assert!(tickets::ALL.contains(&tickets::FINITE_CARRIER_APART));
+    assert!(UndecidedForm::FiniteCarrierApart.refuses());
+    for (context, extra) in [
+        (
+            "a = b",
+            r"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(Lblb{}(), \top{SortB{}}())))",
+        ),
+        (
+            "a apart from e",
+            r"\not{SortB{}}(\and{SortB{}}(Lbla{}(), Lble{}()))",
+        ),
+    ] {
+        refuses_inputs(
+            context,
+            &even_cycle(&[extra]),
+            UndecidedForm::FiniteCarrierApart,
+            tickets::FINITE_CARRIER_APART,
+        );
+    }
 }
