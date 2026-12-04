@@ -145,6 +145,12 @@ pub(super) struct RpcService {
     /// model ran over, read once per definition (`backend::execution::TextAnswer`,
     /// [`Self::text_answer`]).
     text_answers: BTreeMap<usize, k_rust::backend::execution::TextAnswer>,
+    /// What the theory of each definition (by address) answers in each reading mode before any
+    /// request's own work, read once per definition and mode ([`Self::theory_answer`]).
+    theory_answers: std::collections::HashMap<
+        (usize, k_rust::k_rust_backend::open_point::ReadingMode),
+        Option<k_rust::direct_answer::DirectRecord>,
+    >,
     /// The floor of the reading mode of an `execute` request: the server's `--strict-readings`
     /// makes every request strict, whatever its `reading-mode` names.
     reading_mode: k_rust::backend::ReadingModeArg,
@@ -652,6 +658,7 @@ impl RpcService {
             backend,
             warned: BTreeSet::new(),
             text_answers: BTreeMap::new(),
+            theory_answers: std::collections::HashMap::new(),
             reading_mode: k_rust::backend::ReadingModeArg::Default,
         }
     }
@@ -686,23 +693,33 @@ impl RpcService {
     /// runs over the definition and kept for the session, answered in the request's reading mode
     /// `mode` (`TextAnswer::in_mode`): a strict request stops where the text's answer rests on a
     /// reading it does not take. The protocol names no readings, so none is granted. The kept
-    /// answer is the mode-free one, since each request names its own mode.
+    /// answer is the mode-free one, since each request names its own mode. The readings the
+    /// answer takes in default mode are listed on it (`TextAnswer::readings`), for the response.
     ///
-    /// A gap against krun and kore-exec, which read the start with the text
-    /// (`text_sentences_from`): the request's state is not read here, so a symbol only it applies
-    /// counts toward a no-junk bound only where the run's leaves still hold it
-    /// (`execution::met_in`), and never as t396's "the start" applier (`constructor_open`). A
-    /// per-request read would defeat this cache; how to key it is open (STRICTROUTES hand-back).
+    /// A request that runs from a state, `start` (`execute`), has the text read with it, as
+    /// krun and kore-exec read their start (`Backend::text_sentences_from`): the start states
+    /// that its pattern denotes the run's first state, so a symbol it applies is applied as an
+    /// axiom applies it, toward a no-junk bound before the run and as t396's applier
+    /// (`whole_text::read_sentences_from`). That answer depends on the state, so it is read for
+    /// each such request and not kept (a8, RPCSTART ruling 1: a cache keyed by the symbols the
+    /// start applies is a later performance step). A request with no start (`implies`,
+    /// `get-model`) reads the text alone, kept per definition.
     fn text_answer(
         &mut self,
         module: Option<&str>,
         definition: &Arc<BackendDefinition>,
         mode: k_rust::k_rust_backend::open_point::ReadingMode,
+        start: Option<&KorePattern>,
     ) -> Result<k_rust::backend::execution::TextAnswer, RpcFault> {
         let address = Arc::as_ptr(definition).addr();
-        let found = match self.text_answers.get(&address) {
-            Some(found) => found.clone(),
-            None => {
+        let found = match (start, self.text_answers.get(&address)) {
+            (Some(start), _) => k_rust::backend::execution::TextAnswer::of(
+                self.backend
+                    .text_sentences_from(module, Some(start))
+                    .map_err(|error| RpcFault::runtime(error.to_string(), None))?,
+            ),
+            (None, Some(found)) => found.clone(),
+            (None, None) => {
                 let found = k_rust::backend::execution::TextAnswer::of(
                     self.backend
                         .text_sentences(module)
@@ -716,6 +733,78 @@ impl RpcService {
             mode,
             &k_rust::k_rust_backend::open_point::NamedReadings::default(),
         ))
+    }
+
+    /// What the theory of `definition` (the definition of `module` [`Self::ensure_module`]
+    /// selected) answers in the request's reading mode `mode` before any work of the request's
+    /// own (`Backend::theory_no_model`), read once per definition and mode. The protocol names
+    /// no readings, so none is granted.
+    fn theory_answer(
+        &mut self,
+        module: Option<&str>,
+        definition: &Arc<BackendDefinition>,
+        mode: k_rust::k_rust_backend::open_point::ReadingMode,
+    ) -> Result<Option<k_rust::direct_answer::DirectRecord>, RpcFault> {
+        let key = (Arc::as_ptr(definition).addr(), mode);
+        if let Some(found) = self.theory_answers.get(&key) {
+            return Ok(found.clone());
+        }
+        let found = self
+            .backend
+            .theory_no_model(
+                module,
+                mode,
+                &k_rust::k_rust_backend::open_point::NamedReadings::default(),
+            )
+            .map_err(|error| RpcFault::runtime(error.to_string(), None))?;
+        self.theory_answers.insert(key, found.clone());
+        Ok(found)
+    }
+
+    /// The answer of a request over `definition` in the reading mode `mode` by the theory, before
+    /// the request's own work and whatever that work would answer, as `krun`'s run answers it
+    /// (`execution::TextAnswer::over_theory`): where the theory's no model rests on a reading
+    /// ([`Self::theory_answer`]) every claim holds vacuously and no model exists, so an
+    /// `execute` state, an `invalid` implication or a `Sat` model there is a wrong value, and a
+    /// `valid` implication or an `Unsat` predicate loses the record of the readings that no model
+    /// rests on (k-rust-a8, THEORYROUTES, 2026-12-05). The protocol has no answer that says "no
+    /// model", so the response is the runtime error a text's no model has in `execute`, and a
+    /// strict request's is the stop's. `text` is the text's answer in `mode` as the request reads
+    /// it (`execute`'s with its start, [`Self::text_answer`]); `None` for a request with no
+    /// start, whose text is then read alone, and only where it is needed.
+    ///
+    /// Where `decided_false` holds, a sentence of the text's own decided false of every model
+    /// answers "no model" first, whatever the theory answers and whatever the request's work
+    /// would answer (`TextAnswer::decided_no_model`): `implies` answers it so over a `valid`
+    /// verdict, which holds vacuously there (k-rust-a8, THEORYROUTES-2 ruling 1, 2026-12-05).
+    /// `get-model` does not: its `Unsat` is the right and complete answer where the no model
+    /// rests on no reading (ruling 2), and `execute` answers that no model after its run,
+    /// joining the run's own records (`execution::withheld`).
+    fn over_theory(
+        &mut self,
+        module: Option<&str>,
+        definition: &Arc<BackendDefinition>,
+        mode: k_rust::k_rust_backend::open_point::ReadingMode,
+        (text, decided_false): (Option<&k_rust::backend::execution::TextAnswer>, bool),
+    ) -> Result<(), RpcFault> {
+        let theory = self.theory_answer(module, definition, mode)?;
+        if theory.is_none() && !decided_false {
+            return Ok(());
+        }
+        let read;
+        let text = match text {
+            Some(text) => text,
+            None => {
+                read = self.text_answer(module, definition, mode, None)?;
+                &read
+            }
+        };
+        if decided_false {
+            text.decided_no_model()
+                .map_err(|answer| RpcFault::runtime(answer.to_string(), None))?;
+        }
+        text.over_theory(theory)
+            .map_err(|answer| RpcFault::runtime(answer.to_string(), None))
     }
 
     /// Handle one complete JSON-RPC message. Notifications intentionally produce no response.
@@ -902,8 +991,23 @@ impl RpcService {
         };
         let _booster_only = booster_only;
         let selected = self.ensure_module(module.as_deref())?;
-        let text = self.text_answer(module.as_deref(), &selected, reading_mode.into())?;
         let syntax = state.0;
+        // The text read with the request's state as the run's start, as received.
+        let text = self.text_answer(
+            module.as_deref(),
+            &selected,
+            reading_mode.into(),
+            Some(&syntax),
+        )?;
+        // The theory's no model that rests on a reading answers before the run, whatever the
+        // state holds ([`Self::over_theory`]); a sentence of the text decided false stands over
+        // it, read from this request's text, its start included.
+        self.over_theory(
+            module.as_deref(),
+            &selected,
+            reading_mode.into(),
+            (Some(&text), false),
+        )?;
         // The run validates and internalizes the state with its builtin collections associated
         // and is sized for that form; a fault locates its pattern in the state as received.
         let associated = selected.associated_collections(&syntax);
@@ -1201,8 +1305,16 @@ impl RpcService {
                 }
                 // k-rust extension: the readings of open parameters the run's steps took in
                 // default mode, each `{parameter, reading}`, and krust's picks among them, each
-                // `{row, pick}`; each absent when none.
-                for (key, value) in readings_members(&leaf.readings()) {
+                // `{row, pick}`; each absent when none. The readings the text's answer took
+                // (`TextAnswer::readings`) are listed after the run's: the state is reported as
+                // one of a model, which rests on them as on the run's own.
+                let mut readings = leaf.readings();
+                for reading in &text.readings {
+                    if !readings.contains(reading) {
+                        readings.push(*reading);
+                    }
+                }
+                for (key, value) in readings_members(&readings) {
                     output.insert(key.into(), value.into());
                 }
                 output.insert(
@@ -1306,7 +1418,20 @@ fn read_request_answer(
     literals: &[std::sync::Arc<str>],
     work: impl FnOnce() -> Result<RpcValue, RpcFault>,
 ) -> Result<RpcValue, RpcFault> {
-    match k_rust_backend::open_point::read_request(mode, definition, literals, work) {
+    request_answer_output(
+        k_rust_backend::open_point::read_request(mode, definition, literals, work),
+        &[],
+    )
+}
+
+/// The output of `answer`, a request's answer as [`read_request_answer`] reads it, the readings
+/// `also` listed after the work's own where it answered (the text's, `TextAnswer::readings`,
+/// where its answer presumed a model).
+fn request_answer_output(
+    answer: k_rust_backend::open_point::RequestAnswer<Result<RpcValue, RpcFault>>,
+    also: &[k_rust_backend::open_point::ParameterReading],
+) -> Result<RpcValue, RpcFault> {
+    match answer {
         k_rust_backend::open_point::RequestAnswer::Open(points) => {
             let (key, value) = OpenPointNames::of(points).member("open-point", "open-points");
             Ok(RpcValue::object(
@@ -1315,8 +1440,16 @@ fn read_request_answer(
                     .map(|(key, value)| (key, RpcValue::from(value))),
             ))
         }
-        k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {
+        k_rust_backend::open_point::RequestAnswer::Answered {
+            value,
+            mut readings,
+        } => {
             let mut value = value?;
+            for reading in also {
+                if !readings.contains(reading) {
+                    readings.push(*reading);
+                }
+            }
             for (key, member) in readings_members(&readings) {
                 match &mut value {
                     RpcValue::Object(object) => {
@@ -1437,6 +1570,13 @@ impl RpcService {
         let _booster_only = params.booster_only;
         let _haskell_logging = params.haskell_logging;
         let selected = self.ensure_module(params.module.as_deref())?;
+        // `get-model` names no reading mode of its own, so it is answered in the server's: a
+        // server started with `--strict-readings` answers it strictly, as every request. The
+        // theory's no model that rests on a reading answers before the search, whatever its
+        // answer would be ([`Self::over_theory`]); a sentence decided false does not, so `Unsat`
+        // stands over it (k-rust-a8, THEORYROUTES-2 ruling 2).
+        let mode = self.request_reading_mode(None);
+        self.over_theory(params.module.as_deref(), &selected, mode, (None, false))?;
         let syntax = params.state.0;
         // Internalized with its builtin collections associated, the form the stack is sized
         // for; a fault locates its pattern in the state as received.
@@ -1472,14 +1612,21 @@ impl RpcService {
         )?;
         // A `Sat` answer claims a model of the text in which the predicate holds: the text's
         // "no model" or its refusal withholds it (`execution::TextAnswer`), with the runtime
-        // error `execute` gives them. `Unsat` and `Unknown` presume no model. `get-model` names
-        // no reading mode of its own, so it is answered in the server's: a server started with
-        // `--strict-readings` answers it strictly, as every request.
+        // error `execute` gives them. `Unsat` and `Unknown` presume no model, and stand over a
+        // sentence decided false: the protocol's `Unsat` is the right and complete answer where
+        // the no model rests on no reading (k-rust-a8, THEORYROUTES-2 ruling 2, 2026-12-05).
+        // The model rests on the readings the text's answer took (`readings`, as `execute` lists
+        // them; absent when none).
+        let mut answer = answer;
         if answer.get("satisfiable").and_then(Value::as_str) == Some("Sat") {
-            let mode = self.request_reading_mode(None);
-            self.text_answer(params.module.as_deref(), &selected, mode)?
-                .presuming_a_model()
+            let text = self.text_answer(params.module.as_deref(), &selected, mode, None)?;
+            text.presuming_a_model()
                 .map_err(|withheld| RpcFault::runtime(withheld.to_string(), None))?;
+            if let Value::Object(object) = &mut answer {
+                for (key, member) in readings_members(&text.readings) {
+                    object.insert(key.into(), member);
+                }
+            }
         }
         Ok(answer)
     }
@@ -1492,6 +1639,10 @@ impl RpcService {
         let _haskell_logging = params.haskell_logging;
         let mode = self.request_reading_mode(params.reading_mode);
         let selected = self.ensure_module(params.module.as_deref())?;
+        // A sentence of the text's own decided false, then the theory's no model that rests on a
+        // reading, answer before the check, whatever its verdict would be
+        // ([`Self::over_theory`]).
+        self.over_theory(params.module.as_deref(), &selected, mode, (None, true))?;
         let antecedent = params.antecedent.0;
         let consequent = params.consequent.0;
         // The backend's passes (the request's validation, admission and internalization) read
@@ -1519,31 +1670,39 @@ impl RpcService {
                     &[&associated_antecedent, &associated_consequent],
                     &literal_sort_variables,
                 );
-                read_request_answer(mode, definition, &literals, || {
-                    implies_admitted(
-                        &antecedent,
-                        &consequent,
-                        &associated_antecedent,
-                        &associated_consequent,
-                        definition,
-                        solver,
-                        &mut invalid,
-                    )
-                    .map(RpcValue::from)
-                })
+                Ok::<_, RpcFault>(k_rust_backend::open_point::read_request(
+                    mode,
+                    definition,
+                    &literals,
+                    || {
+                        implies_admitted(
+                            &antecedent,
+                            &consequent,
+                            &associated_antecedent,
+                            &associated_consequent,
+                            definition,
+                            solver,
+                            &mut invalid,
+                        )
+                        .map(RpcValue::from)
+                    },
+                ))
             },
         )?;
         // An `invalid` verdict claims an instance of the antecedent outside the consequent in a
-        // model of the text: the text's "no model" or its refusal withholds it
-        // (`execution::TextAnswer`), with the runtime error `execute` gives them. A valid
-        // implication holds in every model, vacuously where there is none, and an indeterminate
-        // one claims nothing.
+        // model of the text: the text's refusal withholds it (`execution::TextAnswer`), with the
+        // runtime error `execute` gives it (a sentence decided false has answered above), and
+        // otherwise the countermodel rests on the readings the text's answer took, listed with
+        // the request's own. A valid implication holds in every model, vacuously where there is
+        // none, and an indeterminate one claims nothing: both stand over the refusal.
+        let mut text_readings = Vec::new();
         if invalid {
-            self.text_answer(params.module.as_deref(), &selected, mode)?
-                .presuming_a_model()
+            let text = self.text_answer(params.module.as_deref(), &selected, mode, None)?;
+            text.presuming_a_model()
                 .map_err(|withheld| RpcFault::runtime(withheld.to_string(), None))?;
+            text_readings = text.readings;
         }
-        Ok(answer)
+        request_answer_output(answer, &text_readings)
     }
 }
 
@@ -4548,6 +4707,8 @@ endmodule []
         let execute = |mode: &str| json!({ "state": pattern("Lblgo{}()"), "reading-mode": mode });
         let answered = request(&mut service(default), 1, "execute", execute("default"));
         assert!(answered["result"]["state"].is_object(), "{answered:#}");
+        // Each default answer lists t396's reading its text's answer took (RPCSTART ruling 2).
+        takes_t396(&answered, "execute");
         strict_stop(
             &request(&mut service(default), 1, "execute", execute("strict")),
             "execute",
@@ -4561,6 +4722,7 @@ endmodule []
         };
         let answered = request(&mut service(default), 1, "implies", implies("default"));
         assert_eq!(answered["result"]["status"], "invalid", "{answered:#}");
+        takes_t396(&answered, "implies");
         strict_stop(
             &request(&mut service(default), 1, "implies", implies("strict")),
             "implies",
@@ -4570,6 +4732,7 @@ endmodule []
         });
         let answered = request(&mut service(default), 1, "get-model", model.clone());
         assert_eq!(answered["result"]["satisfiable"], "Sat", "{answered:#}");
+        takes_t396(&answered, "get-model");
         strict_stop(
             &request(
                 &mut service(k_rust::backend::ReadingModeArg::Strict),
@@ -4579,6 +4742,250 @@ endmodule []
             ),
             "get-model",
         );
+    }
+
+    /// A class of `function{}()`, `functional{}()` constants written equal and apart: the theory
+    /// has no model by kk:t397-functional-attribute-alone's `functional-axiom` reading
+    /// (`direct_answer::theory_no_model`), the default of functional-attribute-meaning, which is
+    /// the form `cli`'s `kore_exec_answers_a_no_model_that_rests_on_a_reading` pins on
+    /// `kore-exec`. Without `apart`, the apart sentence, it is the control, which has a model.
+    fn theory_class_text(apart: bool) -> String {
+        format!(
+            "[]\nmodule APART-CLASS\n  sort SortS{{}} []\n  sort SortP{{}} []\n  \
+             symbol Lbla{{}}() : SortS{{}} [function{{}}(), functional{{}}()]\n  \
+             symbol Lblb{{}}() : SortS{{}} [function{{}}(), functional{{}}()]\n  \
+             symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]\n  \
+             symbol Lbldone{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]\n  \
+             axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\top{{R}}()), \
+             \\equals{{SortS{{}}, R}}(Lbla{{}}(), \\and{{SortS{{}}}}(Lblb{{}}(), \\top{{SortS{{}}}}()))) []\n\
+             {}endmodule []\n",
+            if apart {
+                "  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lbla{}(), Lblb{}())) []\n"
+            } else {
+                ""
+            }
+        )
+    }
+
+    /// THEORYROUTES (k-rust-a8, 2026-12-05): every request answers the theory's no model that
+    /// rests on a reading before its own work, whatever that work would answer
+    /// (`RpcService::over_theory`). Over [`theory_class_text`], a default `execute`, an
+    /// `implies` whose verdict would be `valid`, and a `get-model` whose answer would be `Sat` or
+    /// `Unsat` each give the runtime error of "no model", naming kk:t836 and the reading
+    /// `functional-axiom` it rests on: an `Unsat` there would drop the no model and its
+    /// readings, as no `Unsat` response lists the readings a no model rests on (THEORYROUTES-2
+    /// ruling 2); a strict request (or any request to a strict server)
+    /// stops at functional-attribute-meaning. The control without the apart sentence answers
+    /// all four. A no model resting on no reading (c1840's hook sentence, decided false) answers
+    /// an `invalid` and a `valid` implication and a `Sat` model "no model" by the text's
+    /// sentences (ruling 1), and an `Unsat` predicate stands, the right and complete answer
+    /// where the no model rests on no reading (ruling 2).
+    #[test]
+    fn every_request_answers_the_theory_s_no_model_resting_on_a_reading() {
+        let service = |text: &str, mode: k_rust::backend::ReadingModeArg| {
+            RpcService::with_backend(
+                Backend::new(text, "APART-CLASS".to_owned(), BackendOptions::DEFAULT).unwrap(),
+            )
+            .with_reading_mode(mode)
+        };
+        let pattern = |text: &str| encode_kore(&parse_pattern(text).unwrap()).unwrap();
+        let requests = |mode: &str| {
+            [
+                (
+                    "execute",
+                    json!({ "state": pattern("Lblgo{}()"), "reading-mode": mode }),
+                ),
+                (
+                    "implies",
+                    json!({
+                        "antecedent": pattern("Lblgo{}()"),
+                        "consequent": pattern("Lblgo{}()"),
+                        "reading-mode": mode,
+                    }),
+                ),
+                (
+                    "get-model",
+                    json!({
+                        "state": pattern(r"\equals{SortP{}, SortP{}}(Lblgo{}(), Lblgo{}())"),
+                    }),
+                ),
+                (
+                    "get-model",
+                    json!({
+                        "state": pattern(r"\equals{SortP{}, SortP{}}(Lblgo{}(), Lbldone{}())"),
+                    }),
+                ),
+            ]
+        };
+        let default = k_rust::backend::ReadingModeArg::Default;
+        let strict = k_rust::backend::ReadingModeArg::Strict;
+        let error = |response: &Value, context: &str| -> String {
+            assert!(response.get("result").is_none(), "{context}: {response:#}");
+            assert_eq!(response["error"]["code"], -32002, "{context}: {response:#}");
+            response["error"]["data"]["error"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let apart = theory_class_text(true);
+        for (method, params) in requests("default") {
+            let response = request(&mut service(&apart, default), 1, method, params);
+            let error = error(&response, method);
+            assert!(
+                error.starts_with("no model: ")
+                    && error.contains("kk:t836-written-facts-no-denotation")
+                    && error.contains("kk:t397-functional-attribute-alone#functional-axiom"),
+                "{method}: {error}"
+            );
+        }
+        for (method, params) in requests("strict") {
+            // `get-model` names no mode: the strict server's answers it strictly.
+            let response = request(&mut service(&apart, strict), 1, method, params);
+            let error = error(&response, method);
+            assert!(
+                error.contains("a strict run stops at the open point functional-attribute-meaning")
+                    && !error.starts_with("no model"),
+                "{method}, strict: {error}"
+            );
+        }
+        let control = theory_class_text(false);
+        let [execute, implies, model, unsat] = requests("default")
+            .map(|(method, params)| request(&mut service(&control, default), 1, method, params));
+        assert!(execute["result"]["state"].is_object(), "{execute:#}");
+        assert_eq!(implies["result"]["status"], "valid", "{implies:#}");
+        assert_eq!(model["result"]["satisfiable"], "Sat", "{model:#}");
+        assert_eq!(unsat["result"]["satisfiable"], "Unsat", "{unsat:#}");
+
+        let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../krs/semantics/kore/native/controls/c1840-hookeqb-t340-bool-eq-false");
+        let decided =
+            std::fs::read_to_string(directory.join("c1840-hookeqb-t340-bool-eq-false.kore"))
+                .unwrap();
+        let mut service = RpcService::with_backend(
+            Backend::new(
+                &decided,
+                "C1840-HOOKEQB-T340-BOOL-EQ-FALSE".to_owned(),
+                BackendOptions::DEFAULT,
+            )
+            .unwrap(),
+        );
+        // An `invalid` and a `valid` implication (ruling 1) and a `Sat` model answer "no model";
+        // an `Unsat` predicate stands (ruling 2).
+        for (method, params) in [
+            (
+                "implies",
+                json!({
+                    "antecedent": pattern("Lblgo{}()"),
+                    "consequent": pattern(r#"Lblc{}(\dv{SortB{}}("true"))"#),
+                }),
+            ),
+            (
+                "implies",
+                json!({
+                    "antecedent": pattern("Lblgo{}()"),
+                    "consequent": pattern("Lblgo{}()"),
+                }),
+            ),
+            (
+                "get-model",
+                json!({
+                    "state": pattern(r"\equals{SortS{}, SortS{}}(Lblgo{}(), Lblgo{}())"),
+                }),
+            ),
+        ] {
+            let response = request(&mut service, 1, method, params);
+            let error = error(&response, &format!("c1840 {method}"));
+            assert!(
+                error.starts_with("no model: ")
+                    && error.contains("no model (kk:t340-hook-eq-values)"),
+                "{method}: {error}"
+            );
+        }
+        let unsat = request(
+            &mut service,
+            1,
+            "get-model",
+            json!({
+                "state": pattern(
+                    r#"\equals{SortS{}, SortS{}}(Lblgo{}(), Lblc{}(\dv{SortB{}}("true")))"#
+                ),
+            }),
+        );
+        assert_eq!(unsat["result"]["satisfiable"], "Unsat", "{unsat:#}");
+    }
+
+    /// The response `answered` lists, under `readings`, t396's constructors-unless-equated, the
+    /// reading a default request's text answer takes at a no-junk sentence whose generators are
+    /// not all free (`TextAnswer::readings`).
+    fn takes_t396(answered: &Value, method: &str) {
+        let t396 = json!({
+            "parameter": "constructor-attribute-meaning",
+            "reading": "constructors-unless-equated",
+        });
+        let listed = answered["result"]["readings"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{method}: no readings: {answered:#}"));
+        assert!(listed.contains(&t396), "{method}: {answered:#}");
+    }
+
+    /// [`UNFREE_TEXT`] with no sentence applying h (the rewrite is go => r(z)): only a start
+    /// that applies h makes it t396's applier (`whole_text::read_sentences_from`, NJONE-7, KCore
+    /// B "in the start").
+    const UNFREE_START_TEXT: &str = r#"[]
+module NJONE-SEVEN-UNFREE-START
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lblz{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbls{}(SortD{}) : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblh{}() : SortD{} [function{}(), functional{}()]
+  symbol Lble{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortD{}) : SortP{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblh{}())) [functional{}()]
+  axiom{} \or{SortD{}} (Lblz{}(), \exists{SortD{}} (X:SortD{}, Lbls{}(X:SortD{})), Lble{}(), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lble{}(), \and{SortD{}} (Lbls{}(Lblz{}()), \top{SortD{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblr{}(Lblz{}())) []
+endmodule []
+"#;
+
+    /// RPCSTART (a8 ruling 1): `execute` reads the text with the request's state as the run's
+    /// start, as krun reads its start. From r(h()), whose h no sentence applies, a default request
+    /// answers the state and lists t396's reading the text's answer took (ruling 2); a strict one
+    /// stops open at constructor-attribute-meaning, as `krun --strict-readings` does. The
+    /// contrast: from go, which applies no h, a strict request answers, so the start is what
+    /// found h. Before, the text was read without the state and a strict request answered from
+    /// r(h()) too.
+    #[test]
+    fn execute_reads_the_text_with_the_request_s_start() {
+        let mut service = RpcService::with_backend(
+            Backend::new(
+                UNFREE_START_TEXT,
+                "NJONE-SEVEN-UNFREE-START".to_owned(),
+                BackendOptions::DEFAULT,
+            )
+            .unwrap(),
+        );
+        let execute = |state: &str, mode: &str| {
+            json!({
+                "state": encode_kore(&parse_pattern(state).unwrap()).unwrap(),
+                "reading-mode": mode,
+            })
+        };
+        let started = "Lblr{}(Lblh{}())";
+        let answered = request(&mut service, 1, "execute", execute(started, "default"));
+        assert!(answered["result"]["state"].is_object(), "{answered:#}");
+        takes_t396(&answered, "execute");
+        let stopped = request(&mut service, 2, "execute", execute(started, "strict"));
+        assert!(stopped.get("result").is_none(), "{stopped:#}");
+        assert_eq!(stopped["error"]["code"], -32002, "{stopped:#}");
+        let error = stopped["error"]["data"]["error"].as_str().unwrap();
+        assert!(
+            error.contains("open-point halt open(constructor-attribute-meaning)"),
+            "{error}"
+        );
+        let contrast = request(&mut service, 3, "execute", execute("Lblgo{}()", "strict"));
+        assert!(contrast["result"]["state"].is_object(), "{contrast:#}");
+        assert!(contrast["result"].get("readings").is_none(), "{contrast:#}");
     }
 
     #[test]
@@ -4878,6 +5285,7 @@ endmodule
                   sort SortK{} []
                   symbol inj{From, To}(From) : To [sortInjection{}()]
                   symbol wrap{}(SortK{}) : SortK{} [constructor{}()]
+                  symbol dotk{}() : SortK{} [constructor{}()]
                 endmodule []"#,
             )
             .unwrap(),

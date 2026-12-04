@@ -296,6 +296,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { doneAnswer, FinalUnread, type FinalsBinding, type KoreKDefinition } from "./finals-answer.mts";
 import { Calls, callsOf, Lines, requestText, Stopped } from "./calls.mts";
+import { serve, SERVE_FLAG, type Row } from "./serve.mts";
 import type { KoreConstructorMarked, KoreSymbolLeft } from "../../../../../crates/k-rust-napi/typescript/index.ts";
 import {
   DEPTH, fail, Failure, guardUsed, limits, LiveBackend, memoryHalt, scrubLog, tools, Unavailable,
@@ -915,6 +916,17 @@ function readRequest(stdin: string): { inputs: Map<string, string>; calls: { mis
   return { inputs, calls };
 }
 
+// krust's kcompile of kore.k opened by the binding: the one thing a process shares between the rows
+// it answers (serve.mts). The opened definition is a function of its directory (its parser and
+// its other parts are built on first use and never change), and every row asks it only to read a
+// final at KorePattern (finals-answer.mts, parseProgram); an open that throws is not kept, so the
+// next row opens again, as a one-shot run does.
+let opened: { binding: object; krust: string; koreK: KoreKDefinition } | undefined;
+function openKoreK(binding: { openRunnableDefinitionNative(directory: string): KoreKDefinition }, krust: string): KoreKDefinition {
+  if (opened?.binding !== binding || opened.krust !== krust) opened = { binding, krust, koreK: binding.openRunnableDefinitionNative(krust) };
+  return opened.koreK;
+}
+
 async function respond(stdin: string, lines: Lines): Promise<Answer> {
   const { inputs, calls } = readRequest(stdin);
   const defText = inputs.get("DEF")!;
@@ -968,7 +980,7 @@ async function respond(stdin: string, lines: Lines): Promise<Answer> {
   try {
     answer = await runLeg({
       binding, object, module: inputs.get("MODULE")!, pgm: inputs.get("PGM")!, backend,
-      koreK: () => binding.openRunnableDefinitionNative(process.env.KORE_K_KRUST_DEFINITION!),
+      koreK: () => openKoreK(binding, process.env.KORE_K_KRUST_DEFINITION!),
       premise: (p) => (premise = p), form, formRefused, spelling: (s) => (spelling = s),
     });
     return answer;
@@ -995,22 +1007,39 @@ async function respond(stdin: string, lines: Lines): Promise<Answer> {
   }
 }
 
-// The request is read from stdin by one line reader for the whole run: under memoized calls kink
-// answers each call on the same stdin (calls.mts). Where kink stops the run (Stopped), the backends
-// are closed and the adapter exits with no answer, which kink does not read.
-if (import.meta.main) {
-  const lines = new Lines();
+// One row: the request line kink writes, then, under memoized calls, the conversation on `lines`;
+// what the run prints after its call lines and exits with. A throw that is neither a Failure nor a
+// stop of kink's is a defect, and is not caught. Where kink stops the run (Stopped), the backends
+// are closed and the run gives no answer, which kink does not read.
+export async function answerRow(request: string, lines: Lines): Promise<Row> {
   try {
-    process.stdout.write(JSON.stringify(await respond(await requestText(lines), lines)) + "\n");
+    return { status: 0, stdout: JSON.stringify(await respond(request, lines)) + "\n", stderr: "" };
   } catch (e) {
-    if (e instanceof Stopped) {
-      process.stderr.write(`reference-k-direct: stopped: ${e.message}\n`);
-    } else {
-      if (!(e instanceof Failure)) throw e;
-      process.stderr.write(`reference-k-direct: ${e.message}\n`);
-      process.exitCode = e.code;
+    if (e instanceof Stopped) return { status: 0, stdout: "", stderr: `reference-k-direct: stopped: ${e.message}\n` };
+    if (!(e instanceof Failure)) throw e;
+    return { status: e.code, stdout: "", stderr: `reference-k-direct: ${e.message}\n` };
+  }
+}
+
+// The request is read from stdin by one line reader for the whole run: under memoized calls kink
+// answers each call on the same stdin (calls.mts). `--serve` (serve.mts): many rows, each one stdin
+// line and its conversation, answered as a one-shot run answers it.
+if (import.meta.main) {
+  if (process.argv[2] === SERVE_FLAG) {
+    const warm = () => {
+      const binding = createRequire(import.meta.url)(path.resolve(process.env.KORE_K_BINDING!)) as Binding;
+      openKoreK(binding, process.env.KORE_K_KRUST_DEFINITION!);
+    };
+    await serve("reference-k-direct", warm, answerRow);
+  } else {
+    const lines = new Lines();
+    try {
+      const row = await answerRow(await requestText(lines), lines);
+      process.stdout.write(row.stdout);
+      process.stderr.write(row.stderr);
+      if (row.status !== 0) process.exitCode = row.status;
+    } finally {
+      lines.close();
     }
-  } finally {
-    lines.close();
   }
 }

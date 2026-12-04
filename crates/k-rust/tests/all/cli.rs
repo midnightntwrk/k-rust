@@ -22591,8 +22591,9 @@ fn krun_answers_no_model_where_a_hook_contradicts_a_total_declaration() {
 /// contradicts the attribute on that input (KK-81 probe): the two axioms hold together in no
 /// model there, so `krun`'s answer is no model (`NO_MODEL_EXIT`, no final state printed, the
 /// error naming each claim), and its warning names the symbol by its K label, the equation and
-/// its position. `kprove` keeps its outcomes (a failed claim on the undefined step's `Trivial`
-/// leaf, and a symbolic claim still proven, since the attribute is trusted).
+/// its position. `kprove` answers the text's no model before any proof (THEORYROUTES-2 ruling
+/// 1; it printed a failed claim on the undefined step's `Trivial` leaf, and a symbolic claim
+/// still proven, since the attribute is trusted).
 /// A partial function, or an argument that is bottom before the equation fires, names nothing
 /// and the run prints its final state; a nested total application names the innermost equation,
 /// and a total function whose equation calls a partial one names its own.
@@ -22704,38 +22705,19 @@ fn a_contradicted_total_attribute_is_named_and_krun_answers_no_model() {
         .output()
         .unwrap();
     let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(!output.status.success(), "{stdout}");
-    // The report of one claim: its verdict line and the lines that follow up to the next claim.
-    let report = |claim: &str| {
-        let prefix = format!("claim CTOT-SPEC.{claim}: ");
-        let start = stdout
-            .find(&prefix)
-            .unwrap_or_else(|| panic!("no {claim} verdict in {stdout}"));
-        let rest = &stdout[start + prefix.len()..];
-        rest[..rest.find("\nclaim ").unwrap_or(rest.len())].to_owned()
-    };
-    assert!(report("sym").starts_with("proven"), "{stdout}");
-    for claim in ["gnd", "div"] {
-        let report = report(claim);
-        assert!(
-            report.starts_with("failed")
-                && report.contains("trivial at depth 1")
-                && report.contains("attribute of")
-                && report.contains("is contradicted on this input"),
-            "{claim}: {report}"
-        );
-    }
-    assert!(report("gnd").contains("CTOT.tadd-eq"), "{stdout}");
-    assert!(report("div").contains("CTOT.tdiv-eq"), "{stdout}");
-    for claim in ["psym", "pgnd", "pdiv"] {
-        let report = report(claim);
-        assert!(
-            report.starts_with("failed")
-                && report.contains("trivial at depth 1")
-                && !report.contains("attribute of"),
-            "{claim}: {report}"
-        );
-    }
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    // The text has no model by `tdiv-eq` at `tDiv(0)` (existence-no-value, as krun answers
+    // above), decided under every reading, so kprove answers "no model" before any proof, with
+    // status 3 and no claim line. Moved (THEORYROUTES-2 ruling 1, k-rust-a8, 2026-12-05): each
+    // claim printed its verdict (`sym` proven, the others failed, `gnd` and `div` naming the
+    // contradicted total attribute), which hold or fail in no model; the no model is the
+    // information.
+    assert_eq!(output.status.code(), Some(3), "{stdout}\n{stderr}");
+    assert!(!stdout.contains("claim "), "{stdout}\n{stderr}");
+    assert!(
+        stderr.contains("no model: ") && stderr.contains("(existence-no-value), false "),
+        "{stdout}\n{stderr}"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -33041,33 +33023,56 @@ fn reference_proof_corpus_trivial_proof_verdicts() {
 fn kore_exec_search_final_keeps_symbolic_anywhere_remainder_constrained() {
     // wrap(s(z)) denotes wrap(z), so X = z gives the symbolic state a successor.
     // A final remainder may contain wrap(s(X)) only under a constraint excluding that instance.
+    //
+    // The text writes no no-junk sentence at SortW, so kk:t396-ctor-attribute-alone's default no
+    // junk confines SortW to its constructor done's element; wrap, anywhere{}() and no
+    // constructor{}(), is no generator of it (a8's ruling (B), AUDIT396-2 G1), and krust does
+    // not decide which element of SortW each functional wrap(n) is: every start refuses with
+    // NOJUNK-COUNT (AUDIT396-5, re-pinned; a refusal gained, no value). With the unused
+    // constructor more : SortW -> SortW, SortW is infinite under the default and the remainder
+    // pin stands as before.
     let (root, definition) = fixture();
+    for more in [
+        "",
+        "  symbol more{}(SortW{}) : SortW{} [constructor{}(), functional{}(), injective{}()]\n",
+    ] {
+        kore_exec_search_final_anywhere_remainder(&root, &definition, more);
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// [`kore_exec_search_final_keeps_symbolic_anywhere_remainder_constrained`]'s text with the
+/// declarations `more` written after wrap's, run from each start.
+#[cfg(feature = "z3-inference")]
+fn kore_exec_search_final_anywhere_remainder(root: &Path, definition: &Path, more: &str) {
     fs::write(
-        &definition,
-        r#"[]
+        definition,
+        format!(
+            r#"[]
 module MAIN
-  sort SortNat{} []
-  sort SortW{} []
-  symbol z{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]
-  symbol s{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
-  symbol done{}() : SortW{} [constructor{}(), functional{}(), injective{}()]
-  symbol wrap{}(SortNat{}) : SortW{} [anywhere{}(), functional{}(), injective{}()]
-  axiom{R} \implies{R}(
-    \and{R}(
-      \top{R}(),
-      \and{R}(\in{SortNat{}, R}(X0:SortNat{}, s{}(z{}())), \top{R}())
+  sort SortNat{{}} []
+  sort SortW{{}} []
+  symbol z{{}}() : SortNat{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol s{{}}(SortNat{{}}) : SortNat{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol done{{}}() : SortW{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol wrap{{}}(SortNat{{}}) : SortW{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+{more}  axiom{{R}} \implies{{R}}(
+    \and{{R}}(
+      \top{{R}}(),
+      \and{{R}}(\in{{SortNat{{}}, R}}(X0:SortNat{{}}, s{{}}(z{{}}())), \top{{R}}())
     ),
-    \equals{SortW{}, R}(
-      wrap{}(X0:SortNat{}),
-      \and{SortW{}}(wrap{}(z{}()), \top{SortW{}}())
+    \equals{{SortW{{}}, R}}(
+      wrap{{}}(X0:SortNat{{}}),
+      \and{{SortW{{}}}}(wrap{{}}(z{{}}()), \top{{SortW{{}}}}())
     )
-  ) [label{}("collapse"), anywhere{}()]
-  axiom{} \rewrites{SortW{}}(
-    \and{SortW{}}(wrap{}(z{}()), \top{SortW{}}()),
-    done{}()
-  ) [label{}("finish")]
+  ) [label{{}}("collapse"), anywhere{{}}()]
+  axiom{{}} \rewrites{{SortW{{}}}}(
+    \and{{SortW{{}}}}(wrap{{}}(z{{}}()), \top{{SortW{{}}}}()),
+    done{{}}()
+  ) [label{{}}("finish")]
 endmodule []
-"#,
+"#
+        ),
     )
     .unwrap();
     let initial = root.join("initial.kore");
@@ -33078,17 +33083,31 @@ endmodule []
     ] {
         fs::write(&initial, state).unwrap();
         let output = watchdog::output(watchdog::Request::KoreExec {
-            definition: &definition,
+            definition,
             module: "MAIN",
             pattern: &initial,
             search_final: true,
         });
+        if more.is_empty() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert_eq!(output.status.code(), Some(6), "{state}: {output:?}");
+            assert!(output.stdout.is_empty(), "{state}: {output:?}");
+            assert!(
+                stderr.contains("(KK-KRUST-L3-NOJUNK-COUNT)")
+                    && stderr.contains(
+                        "kk:t396-ctor-attribute-alone's default no junk at SortW{}, whose \
+                         generators done confine"
+                    )
+                    && stderr.contains("beside wrap at SortW{}, no generator"),
+                "{state}: {stderr}"
+            );
+            continue;
+        }
         assert!(output.status.success(), "{state}: {output:?}");
         let final_states = String::from_utf8(output.stdout).unwrap();
         assert!(final_states.contains("done{}()"), "{state}: {final_states}");
         assert!(final_states.contains("\\not{"), "{state}: {final_states}");
     }
-    fs::remove_dir_all(root).unwrap();
 }
 
 /// Run `krust krun` on `source`, written as the definition of a fresh fixture, with `arguments`
@@ -34942,7 +34961,7 @@ fn kore_exec_answers_no_model_at_a_unit_law_that_rests_on_no_reading() {
             &[
                 "the text states a sentence of its own that is false of every model",
                 "(unit-law), false where it meets ",
-                "no model (kk:t100-ctor-unit)",
+                "no model (kk:t100-ctor-unit, with kk:t836-written-facts-no-denotation)",
             ],
             &format!("c106, search {search}"),
         );
@@ -35086,8 +35105,10 @@ fn kore_exec_refuses_a_hooked_unit_law_beside_a_sentence_read_without_it() {
 /// `kore-exec`, run or search, refuses (exit 6, `unit-law-unread` naming `c`), where it printed
 /// `c(x, e())`'s finals before. Two laws each with its own meeting resting on no reading (`c`
 /// written one way beside `y`, apart from `e`, valued by kk:t400's existence; `d` written one way
-/// beside `z`, written one value and apart from `e2`) answer no model naming both laws and the
-/// union of their entries.
+/// beside `z`, written one value and apart from `e2`) answer no model by `d`'s alone, naming
+/// t100: `c`'s meeting records t400, which supplies only `y`'s value count and is not named (t836
+/// naming line, 2026-12-05), so it ranks below `d`'s reading-free one and adds nothing (KCore R3;
+/// before, both laws and t400 were named).
 #[test]
 fn kore_exec_reads_every_unit_law_by_its_own_meeting() {
     let (root, _) = fixture();
@@ -35138,15 +35159,19 @@ fn kore_exec_reads_every_unit_law_by_its_own_meeting() {
                 && stderr.contains("Lblc with Lble"),
             "unread, search {search}: {stdout}{stderr}"
         );
+        let both = kore_exec_files(&both_definition, "M", &both_start, search);
         assert_no_model(
-            &kore_exec_files(&both_definition, "M", &both_start, search),
+            &both,
             &[
-                "the unit law of Lblc with Lble",
                 "the unit law of Lbld with Lble2",
-                "kk:t100-ctor-unit",
-                "kk:t400-ctor-functional",
+                "kk:t100-ctor-unit, with kk:t836-written-facts-no-denotation",
             ],
             &format!("both, search {search}"),
+        );
+        assert!(
+            !both.2.contains("kk:t400-ctor-functional") && !both.2.contains("Lblc with Lble"),
+            "both, search {search}: {}",
+            both.2
         );
     }
 }
@@ -35158,8 +35183,7 @@ fn kore_exec_reads_every_unit_law_by_its_own_meeting() {
 /// written one way and declared `function{}()`, beside `z1` and `z2` written one value and apart,
 /// so its own meeting (c) reads `e2` one element by kk:t400's `one-value` alone, a reading, which
 /// ranks below `c`'s. So the no model names `c`'s law and kk:t100-ctor-unit, and neither `d`'s law
-/// nor kk:t400-ctor-functional. The case where `d`'s meeting rests on no reading and names t400
-/// ([`kore_exec_reads_every_unit_law_by_its_own_meeting`]'s `both`) answers the union of both.
+/// nor kk:t400-ctor-functional.
 #[test]
 fn kore_exec_names_the_top_rank_of_unit_law_meetings() {
     let (root, _) = fixture();
@@ -35199,7 +35223,10 @@ fn kore_exec_names_the_top_rank_of_unit_law_meetings() {
         let context = format!("ranked, search {search}");
         assert_no_model(
             &answer,
-            &["the unit law of Lblc with Lble", "kk:t100-ctor-unit"],
+            &[
+                "the unit law of Lblc with Lble",
+                "kk:t100-ctor-unit, with kk:t836-written-facts-no-denotation",
+            ],
             &context,
         );
         assert!(
@@ -35218,9 +35245,13 @@ fn kore_exec_names_the_top_rank_of_unit_law_meetings() {
 /// the start's finals, a wrong value. Each of the three forms the code reaches:
 /// - a unit law's meeting (c) whose `e` is one element by kk:t400-ctor-functional's `one-value`
 ///   alone (`direct_answer`'s `a_no_model_that_rests_on_t400s_one_value_records_it`):
-///   `nomodel{t100, t400}` recording one-value; strict, open at constructor-term-value-count;
+///   `nomodel{t100, t836}` recording one-value, t400 recorded and not named (t836 naming line,
+///   2026-12-05; t836 named as the meeting's construct, a8's OVLTOP-4d ruling 2 (b)); strict,
+///   open at constructor-term-value-count;
 /// - a hook with no value at its declared sorts beside a one-value fact (c4462):
-///   `nomodel{t465, t836}` recording hook-carries; strict, open at hook-at-declared-sort;
+///   `nomodel{t465}` recording hook-carries (t465 states the no model where `function{}()` with
+///   `total{}()` meets a no value, a8's OVLTOP-4d ruling 2 (ii)); strict, open at
+///   hook-at-declared-sort;
 /// - a class written equal and apart of `function{}()`, `functional{}()` constants:
 ///   `nomodel{t836}` recording functional-axiom; strict, open at functional-attribute-meaning;
 /// - a sort whose generators build no finite term (c2198): `nomodel{t710}` recording generated;
@@ -35292,7 +35323,7 @@ fn kore_exec_answers_a_no_model_that_rests_on_a_reading() {
             "M",
             unit_law_start.clone(),
             &[
-                "kk:t100-ctor-unit, kk:t400-ctor-functional",
+                "nomodel(kk:t100-ctor-unit, kk:t836-written-facts-no-denotation)",
                 "kk:t400-ctor-functional#one-value",
             ],
             "constructor-term-value-count=one-value",
@@ -35304,7 +35335,7 @@ fn kore_exec_answers_a_no_model_that_rests_on_a_reading() {
             "C4462-SINGLESB3-T465-HOOK-NO-VALUE-UNAPPLIED",
             c4462.join("start.kore"),
             &[
-                "kk:t465-total-with-function, kk:t836-written-facts-no-denotation",
+                "nomodel(kk:t465-total-with-function)",
                 "kk:t207-hook-result-sort#hook-carries",
             ],
             "hook-at-declared-sort=hook-carries",
@@ -35368,6 +35399,192 @@ fn kore_exec_answers_a_no_model_that_rests_on_a_reading() {
             "unmet, search {search}: {stdout}{stderr}"
         );
     }
+}
+
+/// THEORYROUTES (k-rust-a8, 2026-12-05): `kore-implies`, `kore-get-model` and `kprove` answer
+/// the theory's no model that rests on a reading (`k_rust::direct_answer::theory_no_model`)
+/// before their own work, whatever their verdict would be, as `kore-exec` does
+/// ([`kore_exec_answers_a_no_model_that_rests_on_a_reading`]'s written class): under no model
+/// an `invalid` implication, a `Sat` model or a disproof is a wrong value, and a `valid`
+/// implication, an `Unsat` predicate or a proof loses the record of the reading. The text is a
+/// class of `function{}()`, `functional{}()` constants written equal and apart, no model by
+/// kk:t397's `functional-axiom`, with two claims, `begin => end` (proved over the control) and
+/// `begin => done` (disproved). A default request answers no model (exit 3) naming kk:t836 and
+/// the reading, recording it where the command has a readings report (`kore-get-model` has
+/// none); a strict one stops at functional-attribute-meaning (exit 1), recording nothing;
+/// `kore-get-model` takes no mode and answers in default mode. The control without the apart
+/// sentence answers every verdict: valid, invalid, Sat, proved and disproved.
+#[test]
+fn every_route_answers_the_theory_s_no_model_resting_on_a_reading() {
+    let (root, _) = fixture();
+    let text = |apart: bool| {
+        format!(
+            r#"[]
+module APART-CLASS
+  sort SortS{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortS{{}} [function{{}}(), functional{{}}()]
+  symbol Lblb{{}}() : SortS{{}} [function{{}}(), functional{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbldone{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblbegin{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblend{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  alias weakAlwaysFinally{{S}}(S) : S
+    where weakAlwaysFinally{{S}}(@X:S) := @X:S []
+  axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()), \equals{{SortS{{}}, R}}(Lbla{{}}(), \and{{SortS{{}}}}(Lblb{{}}(), \top{{SortS{{}}}}()))) []
+{}  axiom{{}} \rewrites{{SortP{{}}}} (Lblbegin{{}}(), Lblend{{}}()) []
+  claim{{}} \implies{{SortP{{}}}}(
+    \and{{SortP{{}}}}(Lblbegin{{}}(), \top{{SortP{{}}}}()),
+    weakAlwaysFinally{{SortP{{}}}}(Lblend{{}}())
+  ) [label{{}}("begin-end")]
+  claim{{}} \implies{{SortP{{}}}}(
+    \and{{SortP{{}}}}(Lblbegin{{}}(), \top{{SortP{{}}}}()),
+    weakAlwaysFinally{{SortP{{}}}}(Lbldone{{}}())
+  ) [label{{}}("begin-done")]
+endmodule []
+"#,
+            if apart {
+                "  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lbla{}(), Lblb{}())) []\n"
+            } else {
+                ""
+            }
+        )
+    };
+    let write = |name: &str, contents: &str| {
+        let path = root.join(name);
+        fs::write(&path, contents).unwrap();
+        path
+    };
+    let apart = write("apart.kore", &text(true));
+    let control = write("control.kore", &text(false));
+    let go = write("go.kore", "Lblgo{}()");
+    let done = write("done.kore", "Lbldone{}()");
+    let same = write(
+        "same.kore",
+        r"\equals{SortP{}, SortP{}}(Lblgo{}(), Lblgo{}())",
+    );
+    let other = write(
+        "other.kore",
+        r"\equals{SortP{}, SortP{}}(Lblgo{}(), Lbldone{}())",
+    );
+    let report = root.join("readings.json");
+    let module = "APART-CLASS";
+    // Each request: its name, its arguments over `definition`, and whether it has a readings
+    // report.
+    let requests = |definition: &Path| -> Vec<(&'static str, Vec<std::ffi::OsString>, bool)> {
+        let implies = |consequent: &Path| -> Vec<std::ffi::OsString> {
+            vec![
+                "kore-implies".into(),
+                definition.into(),
+                "--module".into(),
+                module.into(),
+                "--antecedent".into(),
+                go.clone().into(),
+                "--consequent".into(),
+                consequent.into(),
+                "--report-readings".into(),
+                report.clone().into(),
+            ]
+        };
+        let model = |predicate: &Path| -> Vec<std::ffi::OsString> {
+            vec![
+                "kore-get-model".into(),
+                definition.into(),
+                "--module".into(),
+                module.into(),
+                "--pattern".into(),
+                predicate.into(),
+            ]
+        };
+        vec![
+            ("implies valid", implies(&go), true),
+            ("implies invalid", implies(&done), true),
+            ("get-model sat", model(&same), false),
+            ("get-model unsat", model(&other), false),
+            (
+                "kprove",
+                vec![
+                    "kprove".into(),
+                    "--compiled-definition".into(),
+                    definition.into(),
+                    "--main-module".into(),
+                    module.into(),
+                    "--report-readings".into(),
+                    report.clone().into(),
+                ],
+                true,
+            ),
+        ]
+    };
+    let run = |args: &[std::ffi::OsString]| {
+        let _ = fs::remove_file(&report);
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .env_remove("KRUST_READING_MODE")
+            .env_remove("KRUST_REPORT_READINGS")
+            .args(args)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        (
+            output.status.code(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let recorded = || {
+        fs::read_to_string(&report)
+            .map(|text| readings_of_report(&text))
+            .unwrap_or_default()
+            .iter()
+            .any(|row| row == "functional-attribute-meaning=functional-axiom")
+    };
+    for (name, mut args, reports) in requests(&apart) {
+        assert_no_model(
+            &run(&args),
+            &[
+                "kk:t836-written-facts-no-denotation",
+                "kk:t397-functional-attribute-alone#functional-axiom",
+            ],
+            name,
+        );
+        assert_eq!(recorded(), reports, "{name}: the readings report");
+        if name.starts_with("get-model") {
+            continue;
+        }
+        args.push("--strict-readings".into());
+        let (status, stdout, stderr) = run(&args);
+        assert_eq!(status, Some(1), "{name}, strict: {stdout}{stderr}");
+        assert!(
+            stdout.is_empty()
+                && stderr
+                    .contains("a strict run stops at the open point functional-attribute-meaning")
+                && !stderr.contains("error: no model"),
+            "{name}, strict: {stdout}{stderr}"
+        );
+        assert!(!recorded(), "{name}, strict: the readings report");
+    }
+    let answers: Vec<_> = requests(&control)
+        .into_iter()
+        .map(|(name, args, _)| (name, run(&args)))
+        .collect();
+    for ((name, (status, stdout, stderr)), (expected_status, expected)) in answers.iter().zip([
+        (Some(0), "\"valid\""),
+        (Some(0), "\"invalid\""),
+        (Some(0), "\"Sat\""),
+        (Some(0), "\"Unsat\""),
+        (Some(1), "claim begin-done: disproved"),
+    ]) {
+        assert!(
+            *status == expected_status && stdout.contains(expected) && !stderr.contains("no model"),
+            "control {name}: {status:?} {stdout}{stderr}"
+        );
+    }
+    assert!(
+        answers[4].1.1.contains("claim begin-end: proven"),
+        "control kprove: {:?}",
+        answers[4].1
+    );
+    fs::remove_dir_all(root).unwrap();
 }
 
 /// The answers of [`kore_exec_answers_the_text_over_a_load_conflict`], by `kprove` (the text as
@@ -35612,9 +35829,12 @@ fn whole_text_claims(
 /// each a model of the text: over c1840's text, whose hook sentence is decided false of every
 /// model (kk:t340-hook-eq-values), `kore-implies` and `kore-get-model` answer no model; over
 /// [`UNDECIDED_HOOK_TEXT`], which differs only in the sentence not being decided, they refuse at
-/// the text. A valid implication holds in every model, vacuously where there is none, and a
-/// simplification states an equality of every model, so both stand over either text. The
-/// contrast c1841, whose sentence is true of the hook, answers `invalid` and `Sat`.
+/// the text. A valid implication holds in every model, vacuously where there is none, so it
+/// stands over the refusal; over c1840 it answers no model too, the information the vacuous
+/// verdict drops (k-rust-a8, THEORYROUTES-2 ruling 1; it stood before that ruling). A
+/// simplification states an equality of every model, so it stands over either text
+/// (`kore-simplify` reads no answer of the text). The contrast c1841, whose sentence is true of
+/// the hook, answers `invalid` and `Sat`.
 #[test]
 fn kore_implies_and_get_model_answer_the_text_s_no_model_or_refusal() {
     let (root, undecided, _) = undecided_hook_files();
@@ -35627,7 +35847,13 @@ fn kore_implies_and_get_model_answer_the_text_s_no_model_or_refusal() {
         "C1840-HOOKEQB-T340-BOOL-EQ-FALSE",
         one_item,
     );
-    for (output, context) in [(&invalid, "c1840 invalid"), (&sat, "c1840 sat")] {
+    // The valid implication answers no model too (k-rust-a8, THEORYROUTES-2 ruling 1,
+    // 2026-12-05): it holds vacuously, and the no model is the information.
+    for (output, context) in [
+        (&invalid, "c1840 invalid"),
+        (&valid, "c1840 valid"),
+        (&sat, "c1840 sat"),
+    ] {
         assert_no_model(
             output,
             &[
@@ -35637,10 +35863,13 @@ fn kore_implies_and_get_model_answer_the_text_s_no_model_or_refusal() {
             context,
         );
     }
-    for (output, context) in [(&valid, "c1840 valid"), (&simplified, "c1840 simplify")] {
-        assert_eq!(output.0, Some(0), "{context}: {}{}", output.1, output.2);
-    }
-    assert!(valid.1.contains("\"valid\""), "{}", valid.1);
+    assert_eq!(
+        simplified.0,
+        Some(0),
+        "c1840 simplify: {}{}",
+        simplified.1,
+        simplified.2
+    );
     let [invalid, valid, sat, simplified] =
         whole_text_claims(&root, &undecided, "UNDECIDED", one_item);
     for (output, context) in [(&invalid, "h(B) invalid"), (&sat, "h(B) sat")] {
@@ -35799,10 +36028,11 @@ fn krun_answers_the_whole_text_no_model_before_its_refusal() {
 
 /// A disproved claim claims a counterexample, an instance reaching a state outside its
 /// destination in a model of the text. Beside `[or-own]` false of the hook (decided false of
-/// every model, kk:t340-hook-eq-values) `kprove` answers the claim that `go(1)` reaches `no` no
-/// model, its leaves unprinted, and exits with the no-model status; beside `[or-own]` undecided
-/// it refuses that claim at the text, with the refusal's status. The claim that `go(1)` reaches
-/// `yes` is proven over both: it holds in every model, vacuously where there is none. The
+/// every model, kk:t340-hook-eq-values) `kprove` answers no model before any proof, naming no
+/// claim, and exits with the no-model status (THEORYROUTES-2; before it, the proof of `reaches-yes`
+/// stood and only the disproof answered no model); beside `[or-own]` undecided it refuses the
+/// claim that `go(1)` reaches `no` at the text, with the refusal's status, and the claim that
+/// `go(1)` reaches `yes` is proven: it holds in every model, vacuously where there is none. The
 /// contrast, `[or-own]` true of the hook, differs only in the sentence: the claim is disproved.
 /// `tDiv` is defined everywhere ([`WHOLETEXT_NEVER_ZERO`]), so the sentence alone decides.
 #[test]
@@ -35825,6 +36055,9 @@ fn kprove_answers_a_disproof_the_text_s_no_model_or_refusal() {
             .map(|(_, verdict)| verdict.to_owned())
             .unwrap_or_else(|| panic!("no claim {label} in {stdout}"))
     };
+    // Beside a sentence decided false the run answers no model before any proof, naming no
+    // claim (k-rust-a8, THEORYROUTES-2 rulings 1 and 3, 2026-12-05): the proof of `reaches-yes`
+    // held vacuously, and the no model is the information.
     let (status, stdout, stderr) = run("B");
     assert_eq!(
         status,
@@ -35832,15 +36065,14 @@ fn kprove_answers_a_disproof_the_text_s_no_model_or_refusal() {
         "{stdout}{stderr}"
     );
     assert!(
-        claim(&stdout, "reaches-yes").starts_with("proven"),
+        !stdout.lines().any(|line| line.starts_with("claim ")),
         "{stdout}"
     );
-    let answer = claim(&stdout, "reaches-no");
     assert!(
-        answer.starts_with("no model: the text states a sentence of its own")
-            && answer.contains("KK-KRUST-L3-NO-MODEL")
-            && answer.contains("no model (kk:t340-hook-eq-values)"),
-        "{stdout}"
+        stderr.contains("error: no model: the text states a sentence of its own")
+            && stderr.contains("KK-KRUST-L3-NO-MODEL")
+            && stderr.contains("no model (kk:t340-hook-eq-values)"),
+        "{stderr}"
     );
     assert!(!stdout.contains("Lblno'Unds'WHOLETEXT"), "{stdout}");
     let (status, stdout, stderr) = run("h(B)");

@@ -22,11 +22,14 @@
 //! - existence: a symbol kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3))
 //!   has a value at every argument under both of that entry's readings (`one-value` and
 //!   `at-least-one` share the lower bound), so it rests on no reading. It is an ingredient no
-//!   written sentence states, though: where a meeting uses such an element, the no model names
-//!   kk:t400-ctor-functional beside kk:t100-ctor-unit ([`UnitNoModel::ingredient`]; KCore's
-//!   ruling of 2026-12-04: t400 is named exactly where the derivation uses an element only its
-//!   shared at-least-one value supplies). The law supplies some elements itself (every element
-//!   `a` is in `c(a, e())`, so `e()` is not empty), and those name no entry.
+//!   written sentence states, though: where a meeting uses such an element, the no model rests
+//!   on kk:t400-ctor-functional ([`UnitNoModel::ingredient`]; KCore's ruling of 2026-12-04), an
+//!   entry that supplies only a value count, which a reader records and does not name (t836's
+//!   naming line, 2026-12-05). The law supplies some elements itself (every element `a` is in
+//!   `c(a, e())`, so `e()` is not empty), and those rest on no entry.
+//!
+//! Every meeting is kk:t836-written-facts-no-denotation's construct, a tie of apart values, so
+//! its no model names that entry beside kk:t100-ctor-unit ([`UnitNoModel::construct`]).
 //!
 //! `total{}()`, `injective{}()` and `functional{}()` are not read, and neither is t400's
 //! at-most-one value, which is a reading's alone: the check is weaker for it, never stronger.
@@ -60,6 +63,10 @@ use super::stated_facts::{StatedFact, StatedFacts, passed_silence, stated_fact, 
 
 /// The entry that rules the unit law, the id of a no model it gives.
 pub const UNIT_LAW_ENTRY: &str = "kk:t100-ctor-unit";
+
+/// The entry whose construct a unit law's meeting is, a tie of apart values
+/// ([`UnitNoModel::construct`]), named beside [`UNIT_LAW_ENTRY`].
+pub const TIE_ENTRY: &str = "kk:t836-written-facts-no-denotation";
 
 /// The entry whose reader's test gives a symbol it selects an element at every argument under
 /// both of its readings ([ruling.kore] (3), (4)), named beside [`UNIT_LAW_ENTRY`] where a meeting
@@ -143,10 +150,11 @@ impl<'a> UnitNoModel<'a> {
         !self.constructor_facts && !self.one_value_reading
     }
 
-    /// The entry named beside [`UNIT_LAW_ENTRY`] in the no model's set: kk:t400-ctor-functional
-    /// where the meeting uses an element only its existence gives
-    /// ([`UnitNoModel::value_count_element`]), else none: the law, the written sentences and the
-    /// non-empty carrier give every ingredient.
+    /// The entry that supplies an ingredient of the no model beside the law and the written
+    /// sentences: kk:t400-ctor-functional where the meeting uses an element only its existence
+    /// gives ([`UnitNoModel::value_count_element`]), else none: the law, the written sentences and
+    /// the non-empty carrier give every ingredient. It supplies only a value count, so a reader
+    /// records it and does not name it (t836's naming line, 2026-12-05).
     #[must_use]
     pub const fn ingredient(&self) -> Option<&'static str> {
         if self.value_count_element {
@@ -154,6 +162,22 @@ impl<'a> UnitNoModel<'a> {
         } else {
             None
         }
+    }
+
+    /// The entries named beside [`UNIT_LAW_ENTRY`] for the construct the meeting is
+    /// ([`TIE_ENTRY`]): each of [`NoModelCase`]'s four meetings is a tie of apart values. The law
+    /// makes an element of one application an element of another (`c(a, e())` is `a`, so
+    /// `other`'s element is a `c`-term's in (a); in (b), (c) and (d) the law with `c` one way
+    /// makes two values one), beside a sentence that makes the two share no element: a written
+    /// apartness, or `constructor{}()`'s where [`UnitNoModel::constructor_facts`] holds. That is
+    /// kk:t836-written-facts-no-denotation's construct, its clauses (f) and (g), whose "written
+    /// sentences" cover a sentence a convention the naming line names adds (a law; KCore's ruling
+    /// of 2026-12-05, k-rust-a8's OVLTOP-4d ruling 2 (b)): without the law the written sentences
+    /// have a model, so t100 is named beside t836. A parametric variant's no model
+    /// ([`variant_no_model`]) is no such meeting and names its own entry alone.
+    #[must_use]
+    pub const fn construct(&self) -> &'static [&'static str] {
+        &[TIE_ENTRY]
     }
 
     /// The facts the law meets, as the end of this no model's rendering words them.
