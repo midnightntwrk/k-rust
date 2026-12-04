@@ -50,9 +50,9 @@
 //!   program), so acceptance reads it as a rejection; compare and checks read it as several
 //!   ends, as a run with ends they tell apart (`several-ends`).
 //!
-//! An end's `facts` ([`EndReport`]) are evaluated where it holds, as its reason is, and a fact
-//! that does not evaluate makes the class `undecided` as a reason that does not evaluate does;
-//! a fact's value decides nothing.
+//! An end's `facts` ([`EndReport`]) are evaluated where it holds, as its reason is, but decide
+//! nothing: a fact that does not evaluate is reported as `{"undecided": why}` and the class
+//! stands, since a fact is reported and never compared.
 //!
 //! The ends a command reads are the slot's: each cell the slot leaves out is `\top` of its sort.
 //! Each such placeholder becomes a fresh variable of its sort before the functions are applied,
@@ -160,11 +160,17 @@ pub struct EndReport {
     /// The facts of the end that holds, by name ([`fact_document`]), for a `finished` end (the
     /// one `declared_by` names) or a `refused` one; `None` where the class is another, or the
     /// end declares no fact.
-    pub facts: Option<serde_json::Map<String, Value>>,
+    pub facts: Option<Facts>,
     /// For a `several-ends` end, each refusal's reason document ([`string_document`]) and
     /// facts, in the order of `declared_ends`; empty for any other class.
-    pub several: Vec<(Option<Value>, Option<serde_json::Map<String, Value>>)>,
+    pub several: Vec<(Option<Value>, Option<Facts>)>,
 }
+
+/// An end's facts by name, each its document ([`fact_document`]).
+pub type Facts = serde_json::Map<String, Value>;
+
+/// An end's declared class with the report beside it, as [`KEnds::reported`] gives them.
+pub type ReportedEnd = (DeclaredEnd, EndReport);
 
 impl EndReport {
     /// Adds the report to `summary`, an end summary [`DeclaredEnd::annotate`] has annotated with
@@ -631,23 +637,11 @@ impl KEnds {
         let Some(end_held) = held.first() else {
             return (DeclaredEnd::None, none, kept);
         };
-        // The undecided class of an end that holds whose fact `name` does not evaluate.
-        let fact_undecided = |item: &str, name: &str, why: &str| {
-            DeclaredEnd::Undecided(format!(
-                "the declared end `{item}` holds, and the evaluation of its fact `{name}` \
-                 {why}{cells}"
-            ))
-        };
         if end_held.class == EndClass::Finished {
             // Every end that holds is finished: the class is `finished` whichever holds, and no
             // verdict reads which, so the item named is the first (module documentation), and
             // the facts reported are its.
-            let facts = match self.facts(&end, end_held, &mut kept) {
-                Ok(facts) => facts,
-                Err((name, why)) => {
-                    return (fact_undecided(&end_held.item, &name, &why), none, kept);
-                }
-            };
+            let facts = self.facts(&end, end_held);
             return (
                 DeclaredEnd::Finished {
                     item: end_held.item.clone(),
@@ -664,10 +658,7 @@ impl KEnds {
         let mut refusals = Vec::with_capacity(held.len());
         for declared in &held {
             let item = declared.item.clone();
-            let facts = match self.facts(&end, declared, &mut kept) {
-                Ok(facts) => facts,
-                Err((name, why)) => return (fact_undecided(&item, &name, &why), none, kept),
-            };
+            let facts = self.facts(&end, declared);
             let Some(reason) = &declared.reason else {
                 refusals.push((item, None, None, facts));
                 continue;
@@ -737,31 +728,25 @@ impl KEnds {
     }
 
     /// The facts of `declared`, an end that holds at `end`, by name ([`fact_document`]); `None`
-    /// where it declares none. A fact is evaluated as a reason is ([`Self::reason_term`]), and,
-    /// as of a reason, one that does not evaluate is no value the definition gives there:
-    /// `Err` names it and says why, and the end's class is undecided (README, "Declared ends of
-    /// a K flow"). `kept` is cleared where an evaluation may not be kept.
-    #[allow(clippy::type_complexity)]
-    fn facts(
-        &self,
-        end: &Pattern,
-        declared: &Resolved,
-        kept: &mut bool,
-    ) -> Result<Option<serde_json::Map<String, Value>>, (String, String)> {
+    /// where it declares none. A fact is evaluated as a reason is ([`Self::reason_term`]), but
+    /// unlike a reason it decides nothing: a refusal compares by its reason, while a fact is
+    /// reported and never compared, so one that does not evaluate is reported as
+    /// `{"undecided": why}` and leaves the end's class as it is (README, "Declared ends of a K
+    /// flow"). Nothing stores a fact, so its evaluation does not bear on whether the class may be
+    /// kept.
+    fn facts(&self, end: &Pattern, declared: &Resolved) -> Option<serde_json::Map<String, Value>> {
         if declared.facts.is_empty() {
-            return Ok(None);
+            return None;
         }
         let mut facts = serde_json::Map::new();
         for (name, function) in &declared.facts {
-            let answer = self.reason_term(end, function);
-            *kept &= answer.kept;
-            let value = answer.value.map_err(|why| (name.clone(), why))?;
-            facts.insert(
-                name.clone(),
-                fact_document(&self.definition, &value, || self.printed(&value)),
-            );
+            let document = match self.reason_term(end, function).value {
+                Ok(value) => fact_document(&self.definition, &value, || self.printed(&value)),
+                Err(why) => serde_json::json!({ "undecided": why }),
+            };
+            facts.insert(name.clone(), document);
         }
-        Ok(Some(facts))
+        Some(facts)
     }
 
     /// Whether `function`, a declared end's, holds at `end`.

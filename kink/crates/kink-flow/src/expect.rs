@@ -599,7 +599,7 @@ pub(crate) fn incomplete_end<'c>(
 /// names it, and it says which ends are incomplete.
 pub(crate) fn with_declared(
     renderer: &Renderer,
-    classes: &dyn Fn(&[Pattern]) -> Option<Vec<(DeclaredEnd, crate::declared_ends::EndReport)>>,
+    classes: &dyn Fn(&[Pattern]) -> Option<Vec<crate::declared_ends::ReportedEnd>>,
     own: Option<&crate::declared_ends::KEnds>,
     program: &Program,
     row: &mut Value,
