@@ -5592,9 +5592,11 @@ mod tests {
     }
 
     /// The definition of `an_smt_lemma_over_a_partial_operand_states_its_domain_or_is_left_out`:
-    /// the lemma `f-zero` over `X divInt 2`, whose domain a ceil equation states, and the lemmas
-    /// `g-zero` over `half(X)`, with no ceil equation, and `h-zero` over `X sdiv 2`, whose ceil
-    /// equation's condition `nz(2)` has no SMT reading.
+    /// the lemma `f-zero` over `X divInt 2`, whose domain a ceil equation states; `h-zero` over
+    /// `X sdiv 2`, whose written ceil claim `nz(J)` no row decides, so it is withheld (kk:t217,
+    /// a8 Q51) and INT.tdiv's row states the domain, `2 =/= 0`; and the lemmas `g-zero` over
+    /// `half(X)`, with no ceil equation, and `k-zero` over `X pdiv 2`, unhooked (no row exists),
+    /// whose ceil equation's condition `nz(2)` has no SMT reading.
     fn partial_operand_lemma_definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
@@ -5644,6 +5646,20 @@ mod tests {
                     \equals{SortInt{}, R}(h{}(X:SortInt{}),
                         \and{SortInt{}}(\dv{SortInt{}}("0"), \top{SortInt{}}())))
                     [simplification{}(), smt-lemma{}(), label{}("h-zero")]
+                symbol pdiv{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), smt-hook{}("div")]
+                symbol k{}(SortInt{}) : SortInt{} [function{}(), total{}(), smtlib{}("k")]
+                axiom{Q} \implies{Q}(\top{Q}(), \equals{Q, Q}(
+                    \ceil{SortInt{}, Q}(pdiv{}(I:SortInt{}, J:SortInt{})),
+                    \and{Q}(\equals{SortBool{}, Q}(nz{}(J:SortInt{}), \dv{SortBool{}}("true")),
+                      \top{Q}()))) [simplification{}()]
+                axiom{R} \implies{R}(
+                    \equals{SortBool{}, R}(
+                        gtInt{}(pdiv{}(X:SortInt{}, \dv{SortInt{}}("2")), \dv{SortInt{}}("0")),
+                        \dv{SortBool{}}("true")),
+                    \equals{SortInt{}, R}(k{}(X:SortInt{}),
+                        \and{SortInt{}}(\dv{SortInt{}}("0"), \top{SortInt{}}())))
+                    [simplification{}(), smt-lemma{}(), label{}("k-zero")]
             endmodule []"#,
         )
         .expect("definition should parse");
@@ -5671,9 +5687,11 @@ mod tests {
 
     /// GAP K21: the report of the lemmas a prelude leaves out (`dropped_smt_lemmas`) is the
     /// prelude's own list, with the innermost operand whose domain no closed formula states and
-    /// why: `half(X)`'s domain is an opaque `\ceil` (no ceil equation states it), and `X sdiv 2`'s
-    /// ceil condition `nz(2)` has no SMT reading. Building the prelude counts them (`smt.lemmas_left_out`);
-    /// reporting them counts nothing.
+    /// why: `half(X)`'s domain is an opaque `\ceil` (no ceil equation states it), and `X pdiv 2`'s
+    /// ceil condition `nz(2)` has no SMT reading (`pdiv` is unhooked: no row states its domain).
+    /// `X sdiv 2`, the same ceil equation at INT.tdiv, is not left out: the claim is withheld
+    /// and the row states `2 =/= 0` (a8 Q51). Building the prelude counts them
+    /// (`smt.lemmas_left_out`); reporting them counts nothing.
     #[test]
     fn a_left_out_lemma_is_reported_with_its_operand_and_reason() {
         use crate::smt::{LeftOutReason, dropped_smt_lemmas};
@@ -5733,8 +5751,8 @@ mod tests {
                     LeftOutReason::OpaqueAtom
                 ),
                 (
-                    "h-zero".to_owned(),
-                    "sdiv(X, 2)".to_owned(),
+                    "k-zero".to_owned(),
+                    "pdiv(X, 2)".to_owned(),
                     LeftOutReason::AbstractedTerm
                 ),
             ]
@@ -5760,9 +5778,13 @@ mod tests {
     /// domain is an opaque `\ceil` (`half`, no ceil equation), a name of one query's
     /// translation, is left out, and the solver still starts. Before, either lemma made the
     /// prelude fail (`SmtLemmaSurplusPredicates`), and with it every query of the definition.
-    /// So is `h(X) = 0 requires X sdiv 2 >Int 0`, whose domain plan, from the ceil equation
-    /// `\ceil(I sdiv J) = nz(J)`, holds `nz(2)`, a term of no SMT reading that only one
-    /// translation can name: before, it failed the prelude (`SmtLemmaSurplusMappings`).
+    /// So is `k(X) = 0 requires X pdiv 2 >Int 0`, whose domain plan, from the ceil equation
+    /// `\ceil(I pdiv J) = nz(J)` at the unhooked `pdiv`, holds `nz(2)`, a term of no SMT reading
+    /// that only one translation can name: before, it failed the prelude
+    /// (`SmtLemmaSurplusMappings`). The cause contrast `h(X) = 0 requires X sdiv 2 >Int 0`
+    /// differs in the hook: at INT.tdiv the claim `nz(J)` is withheld, no row deciding its
+    /// condition (kk:t217, a8 Q51), and the row states the domain, `2 =/= 0`, so the lemma is
+    /// stated and decides `h(4) = 0`.
     #[test]
     fn an_smt_lemma_over_a_partial_operand_states_its_domain_or_is_left_out() {
         let definition = partial_operand_lemma_definition();
@@ -5784,7 +5806,7 @@ mod tests {
         };
         let mut dropped = prelude.dropped_lemmas().to_vec();
         dropped.sort();
-        let mut expected = vec![id("g-zero"), id("h-zero")];
+        let mut expected = vec![id("g-zero"), id("k-zero")];
         expected.sort();
         assert_eq!(dropped, expected);
         let solver = Z3Solver::new(&definition).expect("Z3 should start");
@@ -5802,7 +5824,9 @@ mod tests {
             (at("f", "4"), Validity::Valid),
             (at("f", "1"), Validity::Contingent),
             (at("g", "4"), Validity::Contingent),
-            (at("h", "4"), Validity::Contingent),
+            (at("h", "4"), Validity::Valid),
+            (at("h", "1"), Validity::Contingent),
+            (at("k", "4"), Validity::Contingent),
         ] {
             assert_eq!(
                 solver.check_predicates(&[], &Substitution::new(), std::slice::from_ref(&checked)),
