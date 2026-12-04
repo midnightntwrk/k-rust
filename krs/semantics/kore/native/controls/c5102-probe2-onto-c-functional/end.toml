@@ -26,21 +26,18 @@ element of T in its one disjunct's set, which binds V, so the second form, which
 does not reach it and the first needs no count. c is an application of T apart from that disjunct by
 t401's settled convention, which (6i)'s narrowing admits as the apartness, and c has an element (t400's
 at-least part, under every reading): a subset no subset is. No at-most part is used.
-The ids, by role, as at c5101 (T400UNNAME; k-rust-a8's ruling with KCore's naming line, 2026-12-05):
-t401's convention supplies the apartness, so t401 is named beside t836; t400 supplies c's element, a
-value count, so it is recorded, not named: the strict end is open on kk:t400-ctor-functional (the
-entry unsettled) and the default end, under its default one-value (row
-constructor-term-value-count), is nomodel(kk:t401-inj-ctor-distinct,
-kk:t836-written-facts-no-denotation). The open strict end is that ruling's form for an unsettled
-value-count supplier, not a difference between t400's readings, both of which give c's element. t397
-is neither named nor recorded: its point does not bear (above). (Before T400UNNAME the end named
-{t400, t401, t836} in both modes.)
+The ids, by role, as at c5101 (T400UNNAME, KCore's ruling confirmed and relayed by k-rust-a8,
+2026-12-05): an entry that supplies a count of values is recorded where the count the route uses
+differs between its readings; a count every reading gives is neither named nor recorded. t401's
+convention supplies the apartness, so t401 is named beside t836. t400 supplies c's element, and the
+route uses only its at-least part, which both of its readings give, so t400 is neither named nor
+recorded. t397 bears neither end, so it too is neither named nor recorded: its point does not bear
+(above), the route using no value count of functional{}(). The strict end decides it:
+nomodel(kk:t401-inj-ctor-distinct, kk:t836-written-facts-no-denotation), the end in both modes, with
+no default end beside it. (Before T400UNNAME the end named {t400, t401, t836} in both modes; from
+T400UNNAME to CATFLIP the strict end was open on t400 and the default end recorded its one-value.)
 What this control tells: as c5101, with the attribute functional{}() that kore.k's t397 rules read.
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional"]
-
-[default_end]
 nomodel = ["kk:t401-inj-ctor-distinct", "kk:t836-written-facts-no-denotation"]
-defaults = { constructor-term-value-count = "one-value" }

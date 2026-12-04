@@ -312,6 +312,12 @@ impl NativeBackend {
         {
             return Ok(found.clone());
         }
+        // The binding's `textAnswer` takes no reading mode, no named readings and no start, so
+        // this is the default answer of the text's own sentences (`TextAnswer::of`), before
+        // `TextAnswer::in_mode`: a host answering a strict request must not take it as the
+        // strict answer (strict stops, t493's and t396's open points), nor as the answer of a
+        // run (the start's symbols and the bounds the run meets, `execution::met_in`). Carrying
+        // them is an API change the binding's hosts (kink, KRS) have not asked for yet.
         let answer = TextAnswer::of(
             backend
                 .text_sentences(module_name.as_deref())
