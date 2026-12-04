@@ -1833,18 +1833,33 @@ pub(super) fn hooked_equations(definition: Definition) -> (Definition, Vec<Pat>)
 /// whose values range over `KItem`, the same equation would equate `inj{Int, KItem}(3)` (the
 /// value of `0 |-> 3`) with `inj{Mv, KItem}(mv(2))`, which no model does
 /// (kk:t401-inj-ctor-distinct (2)). Over `MvMap` the definition has a model, `Mv` with the one
-/// element `mv0` (every `mv(I)` is `mv0`; `mv` is no constructor). The harness does not show
-/// that model: with `mv` tainted it compares no instance (8 seeds: 0 compared, none shown to have
-/// no model), and the oracle's engine judges no collection.
+/// element `mv0` (every `mv(I)` is `mv0`; `mv` is no constructor).
+///
+/// Every right-hand side holds `mv(2)`, so an instance is compared only where `mv(2)` is a
+/// claimed value. That takes two things: `mv` rigid (`Definition::with_rigid_heads`; a plain
+/// head's normal forms are claimed by no sentence, kk:t490-anywhere-symbol-attribute), and `mv`
+/// left untainted by the load. Where the load withdraws `mv`, as it must, no instance is
+/// compared. The constructed valuation `M := 0 |-> mv(1)` gives the instance that contradicts a
+/// kept claim on a rigid `mv` (`0 |-> mv(1)` against `0 |-> mv(2)`), whatever the draw. The
+/// `requires` and the right-hand side are `MAP.in_keys` and `MAP.update` at `MvMap`, where K's
+/// text does not state the MAP hooks: their values rest on the reading `hook-carries` of
+/// hook-at-declared-sort (kk:t207-hook-result-sort (7)), which the backend leaves unrecorded
+/// today (`mod.rs`' `the_map_hooks_at_a_map_sort_of_the_texts_own_are_decided_unrecorded`).
 pub(super) fn variable_indexed_head(definition: Definition) -> (Definition, Vec<Pat>) {
-    let definition = definition.with_own_map().conditional(
-        app("mvmConcat", vec![var("VarM", "MvMap"), cons("mvmUnit")]),
-        app(
-            "mvmUpdate",
-            vec![var("VarM", "MvMap"), int(0), app("mv", vec![int(2)])],
-        ),
-        Some(app("mvmInKeys", vec![int(0), var("VarM", "MvMap")])),
-    );
+    let definition = definition
+        .with_own_map()
+        .conditional(
+            app("mvmConcat", vec![var("VarM", "MvMap"), cons("mvmUnit")]),
+            app(
+                "mvmUpdate",
+                vec![var("VarM", "MvMap"), int(0), app("mv", vec![int(2)])],
+            ),
+            Some(app("mvmInKeys", vec![int(0), var("VarM", "MvMap")])),
+        )
+        .valuation(&[(
+            "VarM",
+            app("mvmItem", vec![int(0), app("mv", vec![int(1)])]),
+        )]);
     (definition, Vec::new())
 }
 
