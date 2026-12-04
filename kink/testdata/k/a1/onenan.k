@@ -20,6 +20,12 @@
 // every quotient by a zero (point zero-divisor, class `outside-domain`) are marked, so the
 // baseline was refused (`implementation-chosen-value`). The two NaNs, and the mutant's infinity,
 // are the elements they were, in every model, and the kill stands as before.
+// Since k-rust FLOATROWS-4 (`d15e88a970`) and FLOATINF (`395ad750f9`) the two NaNs are the points
+// zero-times-infinity and indeterminate of kk:t849-float-arith-infinite-operand, whose
+// `indeterminate-nan` gives a NaN of the format and leaves which datum open. k-rust names neither,
+// so `==K` of them is undecided, the baseline's end is no compared value, and the baseline is
+// refused: no kill rests on one NaN per format here any more (kink-campaign
+// `two_computed_nans_whose_data_k_rust_does_not_name_kill_nothing`).
 module ONENAN-SYNTAX
   imports INT-SYNTAX
   syntax Prog ::= go(Int) [symbol(go)] | done(Int) [symbol(done)]
