@@ -1212,9 +1212,14 @@ fn the_data_judgement_kink_reads_is_pinned() {
                 "ceil_term_walk",
                 "70e84d8f96acf3b89be87fa1ea0bbee5484f2466c7506620ab5c74c4d25d32d8"
             ),
+            // ACNOMODEL-2 (529a569e04): a Map or Set key pair not shown apart, one key applying an
+            // unhooked symbol with an algebraic law, now stops the walk (DeferredOutcome::
+            // algebraic_pair) where it stated the pair's disequality, which holds in no model of
+            // the law (kk:t35, kk:t36; KCore c5162). A stop discharges nothing, so kink's walk
+            // concludes less, never more: the pin is re-recorded.
             (
                 "ceil_term_node",
-                "46f3546aedd4fbe2c8f96ec39e77fa5afca71aa816e7b324debb736acf9ac398"
+                "f60e389cadb8fd6588b91a85ea70692738633f5483ce575520abae3d4e3934fa"
             ),
             (
                 "apply_ceil_equation",
