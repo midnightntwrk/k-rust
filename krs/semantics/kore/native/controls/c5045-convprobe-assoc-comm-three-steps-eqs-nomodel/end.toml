@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c5045-convprobe-assoc-comm-three-steps-eqs-nomodel
+# (README.md, "Controls"; CONVPROBE P2): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5045-CONVPROBE-ASSOC-COMM-THREE-STEPS-EQS-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5045-convprobe-assoc-comm-three-steps-eqs-nomodel.kore): one sort S;
+constants a, b, e, p and q with constructor{}() and functional{}() (:4-:8); c : S, S -> S with
+assoc{}() and comm{}() and no other attribute (:9); one-value sentences of a, b, e, p and q (:10-:14);
+c(c(a, b), e) = p (:15) and c(b, c(e, a)) = q (:16) written; p and q written apart (:17); a => b
+(:18). No law is written, and c has no written no-confusion sentence. The start is a. The two written
+c-terms are three law steps apart, each at the term's head: an instance at a written term gives a new
+term, and a second instance must apply to that new term.
+What the attributes state. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): conventions keyed on
+the attributes alone, at a declaration c : S, S -> S, add c(c(K1, K2), K3) = c(K1, c(K2, K3)) and
+c(K1, K2) = c(K2, K1) as sentences of the theory, whatever axioms the text writes.
+The theory has no model. Both laws hold at every valuation, so at any patterns put for the K's
+(application is extended pointwise, introduction-to-matching-logic.tex:728-730). So c(c(a, b), e) =
+c(a, c(b, e)) (assoc), = c(c(b, e), a) (comm), = c(b, c(e, a)) (assoc). p has an element w (:13, its
+at-least part); by :15 and that chain w is in c(b, c(e, a)), which is q by :16. So w is in p and in q,
+against :17.
+Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: the
+written sentences alone have a model (the ground terms over a, b, e, c, with p read as c(c(a, b), e)
+and q as c(b, c(e, a)), different terms, so :17 holds). t406's convention laws are the ingredients no
+named clause admits, and with the rest of the text they suffice, so the end names t406 alone. Only the
+at-least part of p's one-value sentence is used, so both readings of kk:t400-ctor-functional keep it;
+the other points reaching the text only add sentences. The end is nomodel {t406}.
+'''
+
+[[end]]
+nomodel = ["kk:t406-ctor-algebraic-attribute"]
