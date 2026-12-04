@@ -49,6 +49,11 @@ pub enum Sentence {
     Rule,
     /// A function, simplification or ceil equation.
     Equation,
+    /// A ceil equation that is a withheld claim (`definedness::ceil_claim_gate`): it carries
+    /// `simplification` and no decider proves it at its head, so no site applies it and nothing
+    /// of it is read, its literals included (kk:t217-simp-ens). What it holds is named all the
+    /// same, but no run attempts it, so no run takes a reading of it.
+    WithheldCeilClaim,
 }
 
 /// One ill-formed use, with the sentence that holds it.
@@ -78,16 +83,22 @@ pub fn ill_formed_uses(definition: &BackendDefinition) -> Vec<IllFormedUse<'_>> 
     {
         add(Sentence::Rule, &rule.attributes, rule_uses(rule));
     }
-    for theory in [
-        definition.function_theory(),
-        definition.simplification_theory(),
-        definition.ceil_theory(),
+    for (theory, ceil) in [
+        (definition.function_theory(), false),
+        (definition.simplification_theory(), false),
+        (definition.ceil_theory(), true),
     ] {
         for rule in theory
             .values()
             .flat_map(|priorities| priorities.values().flatten())
         {
-            add(Sentence::Equation, &rule.attributes, rule_uses(rule));
+            let sentence =
+                if ceil && crate::definedness::ceil_claim_gate(definition, rule).withheld() {
+                    Sentence::WithheldCeilClaim
+                } else {
+                    Sentence::Equation
+                };
+            add(sentence, &rule.attributes, rule_uses(rule));
         }
     }
     for rule in definition

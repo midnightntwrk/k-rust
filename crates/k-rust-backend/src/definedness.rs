@@ -63,6 +63,8 @@ use crate::{
     },
 };
 
+mod claim_validation;
+
 pub(crate) fn rule_is_defined(definition: &BackendDefinition, rule: &RewriteRule) -> bool {
     if rule.computed_attributes.undefined_symbols.is_empty() {
         return true;
@@ -1024,8 +1026,18 @@ impl BackendDefinition {
                         TermKind::Application { symbol, .. } if symbol.attributes.hook.is_some()
                     )
                 });
-                if !hooked {
+                // A claim at a head no hook carries that its head's equations prove
+                // (`CeilClaimGate::Validated`) rests on those equations, axioms of the text; the
+                // site that applied it asked what its induction rests on there.
+                if !hooked
+                    && !ceil.iter().all(|rule| {
+                        matches!(ceil_claim_gate(self, rule), CeilClaimGate::Validated(_))
+                    })
+                {
                     return Some(ValueNotShown::UnhookedCeilEquation(id.clone()));
+                }
+                if !hooked {
+                    continue;
                 }
                 if ceil.iter().any(|rule| rule.attributes.simplification)
                     && self.ceil_claim_row(id).is_none()
@@ -1422,6 +1434,23 @@ impl BackendDefinition {
         scope: &crate::term::Variables,
         facts: &[Predicate],
     ) -> Option<(Vec<EquationCase>, bool)> {
+        self.equation_cases_covered(application, scope, facts)
+            .map(|(cases, cover)| (cases, cover.attribute_no_junk()))
+    }
+
+    /// [`Self::equation_cases`], with how the cases cover every instance ([`CaseCover`]). Beside
+    /// the covers that function names, the cases cover every instance where, at a variable of
+    /// the case of a library list sort, one case binds it to the empty list and one to a list of
+    /// one fresh element followed by a fresh list ([`list_narrowing`], [`list_shapes_cover`]):
+    /// every list is the empty one or an element followed by a list, which rests on the list
+    /// sort's values being the finite sequences of its elements (kk:t405-hook-attribute (D),
+    /// kk:t34-collection-values), and on no reading.
+    fn equation_cases_covered(
+        &self,
+        application: &Term,
+        scope: &crate::term::Variables,
+        facts: &[Predicate],
+    ) -> Option<(Vec<EquationCase>, CaseCover)> {
         let TermKind::Application {
             symbol, arguments, ..
         } = application.kind()
@@ -1451,6 +1480,7 @@ impl BackendDefinition {
         // binds them otherwise.
         let mut guards: Vec<Vec<Predicate>> = Vec::new();
         let mut narrowed: Vec<(Variable, crate::definition::ConstructorHead)> = Vec::new();
+        let mut listed: Vec<(Variable, ListShape)> = Vec::new();
         let mut narrowed_elsewhere = false;
         for rules in groups.values() {
             let rules: Vec<Arc<RewriteRule>> = rules
@@ -1535,6 +1565,11 @@ impl BackendDefinition {
                                 constructor_narrowing(&unified.substitution, scope)
                         {
                             narrowed.push((variable, constructor));
+                        } else if !matches
+                            && implied
+                            && let Some(shape) = list_narrowing(&unified.substitution, scope)
+                        {
+                            listed.push(shape);
                         } else if !matches {
                             narrowed_elsewhere = true;
                         }
@@ -1553,13 +1588,19 @@ impl BackendDefinition {
             higher.extend(rules);
         }
         if covered || self.guards_cover(facts, &guards) {
-            return Some((cases, false));
+            return Some((cases, CaseCover::Applies));
         }
         if narrowed_elsewhere {
             return None;
         }
+        if narrowed.is_empty() {
+            return list_shapes_cover(&listed).then_some((cases, CaseCover::ListShapes));
+        }
+        if !listed.is_empty() {
+            return None;
+        }
         let attribute_no_junk = self.constructors_cover(&narrowed)?;
-        Some((cases, attribute_no_junk))
+        Some((cases, CaseCover::Constructors { attribute_no_junk }))
     }
 
     /// Whether the `requires` of the equations whose left sides match an application outright
@@ -2307,6 +2348,101 @@ fn constructor_narrowing(
             },
         )
     })
+}
+
+/// How the cases of [`BackendDefinition::equation_cases_covered`] cover every instance.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum CaseCover {
+    /// An equation applies at every instance: a catch-all one, one that matches the application
+    /// with an implied `requires`, or guards over hooked sorts whose disjunction the facts imply.
+    Applies,
+    /// One case per constructor of a variable's sort ([`BackendDefinition::constructors_cover`]),
+    /// with whether that rests on the attribute `constructor{}()` alone.
+    Constructors { attribute_no_junk: bool },
+    /// The empty list and one element followed by a list, at a variable of a library list sort
+    /// ([`list_shapes_cover`]).
+    ListShapes,
+}
+
+impl CaseCover {
+    /// Whether the cover rests on the one-step no junk `constructor{}()` states
+    /// (kk:t396-ctor-attribute-alone).
+    fn attribute_no_junk(self) -> bool {
+        matches!(
+            self,
+            Self::Constructors {
+                attribute_no_junk: true
+            }
+        )
+    }
+}
+
+/// The shape a case's unifier binds a list variable of the case to ([`list_narrowing`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ListShape {
+    /// The empty list.
+    Empty,
+    /// One element followed by a list, both fresh variables.
+    Item,
+}
+
+/// The one binding a case's unifier `substitution` makes of a variable of the case (`scope`),
+/// where it binds exactly one, the variable is of a sort hooked `LIST.List`, and it is bound to
+/// the empty list or to a list of one head element followed by a rest, the head and the rest
+/// distinct element variables, none of the case's and none bound by the unifier: the variable
+/// and the shape. `None` otherwise ([`list_shapes_cover`]).
+fn list_narrowing(
+    substitution: &crate::substitution::Substitution,
+    scope: &crate::term::Variables,
+) -> Option<(Variable, ListShape)> {
+    let mut bound = substitution
+        .iter()
+        .filter(|(variable, _)| scope.contains(variable));
+    let (Some((variable, value)), None) = (bound.next(), bound.next()) else {
+        return None;
+    };
+    let TermKind::List {
+        definition: list,
+        heads,
+        rest,
+    } = value.kind()
+    else {
+        return None;
+    };
+    if variable.kind != VariableKind::Element
+        || !matches!(variable.sort.node(), SortNode::Application { name, .. } if *name == list.list_sort)
+    {
+        return None;
+    }
+    let fresh = |term: &Term| {
+        matches!(term.kind(), TermKind::Variable(fresh)
+            if fresh.kind == VariableKind::Element
+                && !scope.contains(fresh)
+                && !substitution.contains_key(fresh))
+    };
+    match (heads.len(), heads.first(), rest) {
+        (0, _, None) => Some((variable.clone(), ListShape::Empty)),
+        (1, Some(head), Some((rest, tails)))
+            if tails.is_empty() && fresh(head) && fresh(rest) && head != rest =>
+        {
+            Some((variable.clone(), ListShape::Item))
+        }
+        _ => None,
+    }
+}
+
+/// Whether the list narrowings `listed` ([`list_narrowing`]) bind one variable to the empty list
+/// and to one element followed by a list. They then cover every instance: the values of a
+/// library list sort are the finite sequences of its elements (kk:t405-hook-attribute (D),
+/// kk:t34-collection-values), and every finite sequence is empty or an element followed by a
+/// finite sequence, its first element and the rest. That rests on no reading.
+fn list_shapes_cover(listed: &[(Variable, ListShape)]) -> bool {
+    let Some((variable, _)) = listed.first() else {
+        return false;
+    };
+    listed.iter().all(|(other, _)| other == variable)
+        && listed.iter().any(|(_, shape)| *shape == ListShape::Empty)
+        && listed.iter().any(|(_, shape)| *shape == ListShape::Item)
 }
 
 /// `term[from := to]` at every occurrence of `from` reached through application arguments.
@@ -4573,16 +4709,36 @@ pub(crate) enum CeilClaimGate {
     /// A claim at a hooked head that this row of `builtin::HOST_HOOK_DOMAINS` decides true
     /// ([`ceil_equation_row`]): applying it gives the row's condition, and rests on the row.
     DecidedBy(&'static crate::builtin::HookDomainRow),
+    /// A claim at a head no hook carries, `\ceil(f(X1, ..., Xn)) = \top`, that the head's own
+    /// equations prove (`claim_validation::validated`): applying it rests on those equations,
+    /// axioms of the text, and on what the proof's cover and induction rest on, which the site
+    /// that applies it asks in its scope ([`Self::withheld_in_scope`]).
+    Validated(claim_validation::Proof),
     /// A claim no existing decider proves: at a hooked head one no row decides, at a head no hook
-    /// carries every claim ([`ceil_claim_gate`]). No sentence of the theory, so it is not
-    /// applied, and the definedness stays what the axioms and the rows state.
+    /// carries one its equations are not shown to prove ([`ceil_claim_gate`]). No sentence of
+    /// the theory, so it is not applied, and the definedness stays what the axioms and the rows
+    /// state.
     Withheld,
 }
 
 impl CeilClaimGate {
-    /// Whether the site does not apply the equation.
+    /// Whether no site applies the equation in any scope. A site that only inspects the ceil
+    /// theory asks this; a site that applies the equation asks [`Self::withheld_in_scope`].
     pub(crate) fn withheld(self) -> bool {
         matches!(self, Self::Withheld)
+    }
+
+    /// Whether the site that would apply the equation now leaves it unapplied: where it is
+    /// [`Self::withheld`], and where it is [`Self::Validated`] by a proof whose readings the
+    /// work's scope does not take, asked here together (`claim_validation::Proof::read`: a
+    /// default-mode run records them, a strict run stops once at them, work no run answers
+    /// withholds). Asked once per application, where the equation is applied, and nowhere else.
+    pub(crate) fn withheld_in_scope(self) -> bool {
+        match self {
+            Self::Withheld => true,
+            Self::Validated(proof) => !proof.read(),
+            Self::Axiom | Self::OpenPointReading | Self::DecidedBy(_) => false,
+        }
     }
 }
 
@@ -4597,20 +4753,20 @@ impl CeilClaimGate {
 /// is its concatenation symbol where it has a rest or several items, its element symbol at one
 /// item, its unit at none.
 ///
-/// A claim at a head no hook carries passes only where an existing decider proves it (ruling a8
-/// Q49, Q-M1), and none does: no row speaks of such a head, and the simplification deciders
-/// ([`BackendDefinition::simplification_proved`]) read term and predicate simplifications, not
-/// ceil equations. The claim states which arguments the head's equations give a value at, a
-/// lemma about their models: `\ceil(len(X)) = \top` for a recursive `len` holds only where its
-/// equations cover every integer and its recursion ends, which needs an induction no decider
-/// makes (the walk's unfolding stops at a recursive head, [`unfolding_loop`]). So every such
-/// claim is withheld, and the sites read the head's equations and axioms as without it.
+/// A claim at a head no hook carries passes only where a validator proves it (ruling a8 Q49,
+/// Q-M1, Q-M3): no row speaks of such a head. The claim states which arguments the head's
+/// equations give a value at, a lemma about their models: `\ceil(len(L)) = \top` for a `len`
+/// recursive over a list holds because its equations cover every list and its recursion ends,
+/// an induction over the list's length. `claim_validation::validated` makes that proof, from
+/// the head's equations alone and with no claim, this one included; where it does not, the claim
+/// is withheld, and the sites read the head's equations and axioms as without it.
 pub(crate) fn ceil_claim_gate(definition: &BackendDefinition, rule: &RewriteRule) -> CeilClaimGate {
     if !rule.attributes.simplification {
         return CeilClaimGate::Axiom;
     }
     if !written_head_hooked(definition, &rule.lhs) {
-        return CeilClaimGate::Withheld;
+        return claim_validation::validated(definition, rule)
+            .map_or(CeilClaimGate::Withheld, CeilClaimGate::Validated);
     }
     if crate::builtin::builtin_power_ceil_equation(rule).is_some() {
         return CeilClaimGate::OpenPointReading;
@@ -5333,8 +5489,9 @@ fn value_production_ceil_equations(
         // A withheld ceil claim ([`ceil_claim_gate`]: a claim at an unhooked head, or at a
         // hooked head no row decides) is no sentence of the theory: it is not offered. It is set
         // aside before anything of it is read, so a literal it holds opens no point and takes no
-        // reading (kk:t217-simp-ens).
-        if ceil_claim_gate(definition, rule).withheld() {
+        // reading (kk:t217-simp-ens). A validated claim is offered as an axiom is, where the
+        // scope takes what its induction rests on ([`CeilClaimGate::withheld_in_scope`]).
+        if ceil_claim_gate(definition, rule).withheld_in_scope() {
             continue;
         }
         // A ceil equation holding an out-of-range machine-integer literal is taken with the
@@ -5544,8 +5701,9 @@ fn ceil_theory_instance(
             // hooked head no row decides) is no sentence of the theory: not used, and the walk
             // reads the rows as without it (`exact_hook_domain`). It is set aside before
             // anything of it is read, so a literal it holds takes no reading
-            // (kk:t217-simp-ens).
-            if ceil_claim_gate(definition, rule).withheld() {
+            // (kk:t217-simp-ens). A validated claim is used as an axiom is, where the scope
+            // takes what its induction rests on ([`CeilClaimGate::withheld_in_scope`]).
+            if ceil_claim_gate(definition, rule).withheld_in_scope() {
                 continue;
             }
             // A ceil equation holding an out-of-range machine-integer literal is used with the
@@ -10640,6 +10798,218 @@ mod tests {
         owed("h9-eq");
         assert!(default.readings().is_empty());
         drop(default);
+    }
+
+    /// The validator of ceil claims at heads no hook carries (`claim_validation`), one accepting
+    /// and one rejecting pin per obligation, each claim `\ceil(sN(X)) = \top` over `SortCD`, built
+    /// from `c` and `d(_)` with its no junk written, or over `SortAB`, whose no junk is the
+    /// attribute's alone. `f` is partial, defined at `1` and `2`; `g(c) = 1`, `g(d(Y)) = 2`.
+    ///
+    /// - Cover: `s1(c) = 1`, `s1(d(Y)) = s1(Y)` is validated; `s2`, without the `d` case, is
+    ///   withheld. `sab`, `s1`'s twin over `SortAB`, is validated with its cover resting on the
+    ///   attribute `constructor{}()` alone, kk:t396's `constructors-unless-equated` (ruling a8
+    ///   Q-CV3): a default-mode scope records it beside `generated`, and a strict one stops once,
+    ///   at both points together.
+    /// - Shrink: `s1`'s call is at `Y`, a proper subterm the case binds under `d`, an induction
+    ///   on finite constructor terms, which rests on kk:t710-ctor-terms-finite's `generated` and
+    ///   on no constructor's no confusion. The gate carries that (`Proof::generated`) and asks it
+    ///   where the claim is applied (`CeilClaimGate::withheld_in_scope`): a default-mode scope
+    ///   applies it and records `generated` alone, a strict one stops at the point, work no run
+    ///   answers withholds it. `s3(d(Y)) = s3(d(Y))` does not shrink, and is withheld.
+    /// - Other partial calls: `s5(d(Y)) = f(g(Y))` is validated, the call of `f` shown by a split
+    ///   over `g`'s equations, with no recursion and so no reading: applied in every scope.
+    ///   `s4(d(Y)) = f(s4(Y))` is withheld: `f` at `s4(Y)`'s unknown value is not shown.
+    /// - Self-discharge: no claim is used in its own proof. `s6(X) = s6(X)`'s claim would
+    ///   discharge the call its walk leaves; it is withheld, its call at the same argument. `s1`'s
+    ///   walk leaves its call to the induction, not to its claim.
+    #[test]
+    fn a_ceil_claim_at_an_unhooked_head_is_validated_by_each_obligation() {
+        use crate::open_point::{
+            CONSTRUCTOR_TERMS_GENERATED, CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode,
+            ReadingScope,
+        };
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let claim = |head: &str, sort: &str| {
+            format!(
+                r#"axiom{{R, Q0}} \implies{{R}}(\top{{R}}(), \equals{{Q0, R}}(
+                    \ceil{{SortInt{{}}, Q0}}({head}{{}}(X:{sort}{{}})), \top{{Q0}}()))
+                    [UNIQUE'Unds'ID{{}}("{head}-ceil"), simplification{{}}()]"#
+            )
+        };
+        let mut extra = vec![
+            r#"sort SortAB{} []
+                symbol a{}() : SortAB{} [constructor{}(), functional{}(), injective{}()]
+                symbol b{}(SortAB{}) : SortAB{} [constructor{}(), functional{}(), injective{}()]
+                sort SortCD{} []
+                symbol c{}() : SortCD{} [constructor{}(), functional{}(), injective{}()]
+                symbol d{}(SortCD{}) : SortCD{} [constructor{}(), functional{}(), injective{}()]
+                axiom{} \or{SortCD{}}(c{}(), \or{SortCD{}}(
+                    \exists{SortCD{}}(Y:SortCD{}, d{}(Y:SortCD{})), \bottom{SortCD{}}()))
+                    [constructor{}()]
+                symbol f{}(SortInt{}) : SortInt{} [function{}()]
+                symbol g{}(SortCD{}) : SortInt{} [function{}()]"#
+                .to_owned(),
+        ];
+        for d in ["1", "2"] {
+            extra.push(int_case(
+                "f",
+                &int(d),
+                r"\top{R}()",
+                &int("0"),
+                &format!("f-{d}"),
+                "",
+            ));
+        }
+        for (case, pattern, value) in [("c", "c{}()", "1"), ("d", "d{}(Y:SortCD{})", "2")] {
+            extra.push(sorted_case(
+                "g",
+                "SortCD",
+                "SortInt",
+                pattern,
+                r"\top{R}()",
+                &int(value),
+                &format!("g-{case}"),
+            ));
+        }
+        let one = int("1");
+        let one = one.as_str();
+        let functions: [(&str, &str, &[(&str, &str, &str)]); 7] = [
+            (
+                "s1",
+                "SortCD",
+                &[
+                    ("c", "c{}()", one),
+                    ("d", "d{}(Y:SortCD{})", "s1{}(Y:SortCD{})"),
+                ],
+            ),
+            ("s2", "SortCD", &[("c", "c{}()", one)]),
+            (
+                "s3",
+                "SortCD",
+                &[
+                    ("c", "c{}()", one),
+                    ("d", "d{}(Y:SortCD{})", "s3{}(d{}(Y:SortCD{}))"),
+                ],
+            ),
+            (
+                "s4",
+                "SortCD",
+                &[
+                    ("c", "c{}()", one),
+                    ("d", "d{}(Y:SortCD{})", "f{}(s4{}(Y:SortCD{}))"),
+                ],
+            ),
+            (
+                "s5",
+                "SortCD",
+                &[
+                    ("c", "c{}()", one),
+                    ("d", "d{}(Y:SortCD{})", "f{}(g{}(Y:SortCD{}))"),
+                ],
+            ),
+            ("s6", "SortCD", &[("x", "X:SortCD{}", "s6{}(X0:SortCD{})")]),
+            (
+                "sab",
+                "SortAB",
+                &[
+                    ("a", "a{}()", one),
+                    ("b", "b{}(Y:SortAB{})", "sab{}(Y:SortAB{})"),
+                ],
+            ),
+        ];
+        for (head, sort, cases) in functions {
+            extra.push(format!(
+                "symbol {head}{{}}({sort}{{}}) : SortInt{{}} [function{{}}()]"
+            ));
+            for (case, pattern, rhs) in cases {
+                extra.push(sorted_case(
+                    head,
+                    sort,
+                    "SortInt",
+                    pattern,
+                    r"\top{R}()",
+                    rhs,
+                    &format!("{head}-{case}"),
+                ));
+            }
+            extra.push(claim(head, sort));
+        }
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the claims' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the claims' text loads");
+        let gate = |head: &str| {
+            ceil_claim_gate(
+                &definition,
+                &ceil_claim(&definition, &format!("{head}-ceil")),
+            )
+        };
+
+        // Cover, shrink and self-discharge accepted: an induction on finite constructor terms.
+        let CeilClaimGate::Validated(proof) = gate("s1") else {
+            panic!("{:?}", gate("s1"));
+        };
+        assert!(proof.generated && !proof.no_junk_attribute, "{proof:?}");
+        // Asked where it is applied: withheld outside a run, applied and recorded in a
+        // default-mode run, a stop in a strict one.
+        assert!(gate("s1").withheld_in_scope());
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert!(!gate("s1").withheld_in_scope());
+        assert_eq!(default.readings(), [CONSTRUCTOR_TERMS_GENERATED]);
+        drop(default);
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert!(gate("s1").withheld_in_scope());
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::CONSTRUCTOR_TERMS_FINITE.into())
+        );
+        drop(strict);
+
+        // Other partial calls accepted, with no recursion: no reading, applied in every scope.
+        let CeilClaimGate::Validated(proof) = gate("s5") else {
+            panic!("{:?}", gate("s5"));
+        };
+        assert!(!proof.generated && !proof.no_junk_attribute, "{proof:?}");
+        assert!(!gate("s5").withheld_in_scope());
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            assert!(!gate("s5").withheld_in_scope(), "{mode:?}");
+            assert!(scope.readings().is_empty(), "{mode:?}");
+            assert_eq!(scope.opened(), None, "{mode:?}");
+        }
+
+        // The attribute's cover accepted with kk:t396's reading, asked with t710's together:
+        // both recorded in a default-mode run, one joint stop in a strict one.
+        let CeilClaimGate::Validated(proof) = gate("sab") else {
+            panic!("{:?}", gate("sab"));
+        };
+        assert!(proof.generated && proof.no_junk_attribute, "{proof:?}");
+        assert!(gate("sab").withheld_in_scope());
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert!(!gate("sab").withheld_in_scope());
+        let mut readings = default.readings();
+        readings.sort();
+        let mut both = vec![CONSTRUCTORS_UNLESS_EQUATED, CONSTRUCTOR_TERMS_GENERATED];
+        both.sort();
+        assert_eq!(readings, both);
+        drop(default);
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert!(gate("sab").withheld_in_scope());
+        assert_eq!(
+            strict.opened(),
+            crate::open_point::OpenPoints::joint([
+                OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+                OpenPoint::CONSTRUCTOR_TERMS_FINITE,
+            ])
+        );
+        assert!(strict.readings().is_empty());
+        drop(strict);
+
+        // Each rejection, by its cause: no `d` case (s2), a call that does not shrink (s3), a
+        // partial call not shown (s4), a call its own claim would discharge (s6).
+        for head in ["s2", "s3", "s4", "s6"] {
+            assert!(gate(head).withheld(), "{head}: {:?}", gate(head));
+        }
     }
 
     /// Guards over hooked sorts cover by their Boolean structure (`guard_cases_cover`): each

@@ -155,6 +155,13 @@ kind = "accepts"
 [run]
 determinacy = true
 
+# Coverage depth (KINK-COVERAGE-REQUEST step 1, a8 2026-12-04): depth 2 sets syntax paths, rule
+# windows and equation windows (capped at 2) to 2. No family is refused since COVFAM; counts over the
+# old caps are warnings. Cached records hold no windows, so depth 2 is collected with base10's
+# baselines, not from the cache.
+[coverage]
+depth = 2
+
 [[program]]
 cases = "texts/*/kore-k.toml"
 
@@ -677,6 +684,16 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ-BC's form C negative): c4895's text with sqInt(I) = I *Int I and no literal; the text has no model by t836 (g) at K0 = 1 and K0 = -1 (both inj(1)), its end nomodel(kk:t836-written-facts-no-denotation). The probe reads K0 in {0, 1, 2}, where sqInt gives 0, 1 and 4, so it finds no collision and keeps the ticket, no value (done({inj(5)}) where a miss is taken as consistent, mutation wholeinj-ovl-miss-silent, its killer); closed forward by a probe that reaches -1, or an argument about INT.mul's values in general"
 
+# WHOLEINJ-FU (k-rust-a8's review of WHOLEINJ-BC): form B's negative at a value the probe reaches. `reaches` by
+# krust 75ce2b3a34 krun of kdwholeinjovl 166c3db3cb's kore.k (desk-kc), read by answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4975-wholeinjfu-capn-inf-unapart-ticket/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ-BC's form B negative, reached): c1811's text without capGas's apart sentence from inf; the text has a model (end.toml's) and the end is the value {inf}. The run evaluates capN(z) to inf; the whole-text probe sees the same value in the rest at K0 = z, but capGas is not written apart from inf (one valuation, so no collision), so it answers no no model and the sentence keeps (iv)'s ticket, which takes the place of the value end. A ticket, no value; the mutation wholeinj-ovl-apart-ignored, taking inf as apart, answers nomodel(kk:t836-written-facts-no-denotation) here against the value end (its killer, where c4970's run stops first)"
+
 # NONHOLD6 (k-rust-a8's ruling of 2026-12-04 on e5's base8 NONHOLD-f316e0ad46): six controls whose
 # value ends were measured by meaning before WHOLEINJ (2026-11-29/30) and which WHOLEINJ's whole-text
 # check (and, for c10, the no-junk check's read) left undecided, so kore.k answered the form's
@@ -769,6 +786,28 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "c4136's twin: sumEE and c written apart (:26) beside the overload axiom (:29), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end (t423's conditioned list) becomes the ticket; closed forward"
+
+# WHOLEINJ-AE form E's negative (measured at 5afd5ee667; the gate's ticket, not INJ-EQ's, so it does not yet kill wholeinj-ae-alone-dropped):
+# the overload axiom's no-confusion is on L only, but a sentence reaches Q's covered terms through a
+# binder, so rule [wholeinj-ovl-rhs-noconf]'s shared condition fails and the axiom stays (iv)'s.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4931-wholeinjae-rhs-noconf-binder-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-OFF-FORM"
+reason = "measured (WHOLEINJ-AE, 5afd5ee667 desk-kc, answer.ts --expect): CTORPREM3's gate answers KK-EQ-OFF-FORM first, :22 being a sentence no reader takes; behind it the overload axiom Q(inj(K0), K1) = L(K0, K1) beside L's written no-confusion (:17, :18) and a sentence reaching Q's covered terms through a binder (:22, exists Y. z in Q(inj(v), Y)): form E's shared condition (wieRhsAlone) fails, the axiom stays open ((iv)) and the run's value becomes the ticket, never a value; the end nomodel (t836 (f): :22, :20 and :18 with z's one-value sentence) is reached once a check reads :22's membership under its binder; closed forward"
+
+# WHOLEINJ-AE2 form E's attribute guard (measured at 6a283c99d2's desk-kc, answer.ts --expect): Q carries
+# unit{}(e()), so rule [wholeinj-ovl-rhs-noconf] does not take the overload axiom (wieRhsBare), and the
+# run stops at a fact no sentence or reading states, before any end.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4932-wholeinjae2-rhs-noconf-unit-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "measured (WHOLEINJ-AE2, 6a283c99d2 desk-kc): the start Q(inj(v), e) is inj(v) by the unit law of Q's unit{}(e()) (t100 (2)) and L(v, e) by the overload axiom (:22); kore.k answers KK-WAVE0-L3-UNSTATED, a missing fact, never a value; the default end nomodel (t407's overload-equal holds L's terms apart from inj{SortV{}, SortT{}}'s) is reached once the no-model check reads the unit law against t407's clause at the injection; closed forward"
 
 # The mutants those twins killed (MUTATIONS.toml's T197WRITTEN notes): t197-distinct-taken and
 # t197-as-written-taken (c4531), t841-strip-any-injection-taken and t841-several-injections-ticket-taken
@@ -1974,7 +2013,10 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # memory_mb is 2048, about twice the peak kink measured over 36 fill jobs of this leg and
 # llvm-direct (whole process trees, kore-rpc and clang included: mostly 120-250 MB, peak 787 MB,
 # 2026-11-29). It only admits a run under `compare --jobs` and is in no key, so changing it re-keys
-# nothing; the adapter's own guard scope (MemoryMax 16 GiB) still caps an outlier.
+# nothing; the adapter's own guard scope (MemoryMax 16 GiB) still caps an outlier. calls.memory_mb,
+# the same 2048 on the same measurement, is one record conversation's peak, the adapter with every
+# backend it starts; KFILL-2's `--jobs auto` admits call jobs against free memory by it, and a leg
+# that declares none records one call at a time (a8, 2026-12-04).
 [[implementation]]
 name = "reference-k-direct"
 command = ["bun", "adapters/reference-k-direct.mts"]
@@ -1983,7 +2025,7 @@ time_ms = 300000
 memory_mb = 2048
 identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"] }
 answers = "answers-l2/"
-calls = { identity = { files = ["adapters/reference-k-direct-run.mts", "reference-k.pin"] } }
+calls = { memory_mb = 2048, identity = { files = ["adapters/reference-k-direct-run.mts", "reference-k.pin"] } }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # L3, krust run directly (adapters/krust-direct.mts): a case's own KORE text read, checked and run
@@ -2111,7 +2153,7 @@ time_ms = 600000
 memory_mb = 2048
 identity = { files = ["adapters/llvm-direct.mts", "adapters/finals-answer.mts", "llvm-direct.pin", "kore-syntax.k"] }
 answers = "answers-llvm/"
-calls = { identity = { files = ["adapters/llvm-direct-run.mts", "llvm-direct.pin"] } }
+calls = { memory_mb = 2048, identity = { files = ["adapters/llvm-direct-run.mts", "llvm-direct.pin"] } }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # KCore (../tools/kcore.mts, KCORE the oracle binary) answers under its own reading IDs: a refusal

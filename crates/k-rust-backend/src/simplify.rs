@@ -5619,8 +5619,10 @@ fn apply_ceil_theory(
             // A withheld ceil claim (`definedness::ceil_claim_gate`: a claim at an unhooked head,
             // or at a hooked head no row decides) is no sentence of the theory: it does not apply,
             // and the rows below are read as without it. It is set aside before anything of it is
-            // read, so a literal it holds opens no point (kk:t217-simp-ens).
-            if crate::definedness::ceil_claim_gate(definition, rule).withheld() {
+            // read, so a literal it holds opens no point (kk:t217-simp-ens). A validated claim
+            // applies as an axiom does, where the scope takes what its induction rests on
+            // (`CeilClaimGate::withheld_in_scope`).
+            if crate::definedness::ceil_claim_gate(definition, rule).withheld_in_scope() {
                 return Ok(EquationAttempt::NotApplicable(()));
             }
             // A ceil equation holding an out-of-range machine-integer literal
