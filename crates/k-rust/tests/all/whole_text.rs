@@ -11045,7 +11045,8 @@ fn a_no_value_sentence_in_an_unread_spelling_never_keeps_the_run() {
 /// - a default run naming no reading answers, recording `distinct-elements`;
 /// - a strict run naming none stops open at `hookless-token-literal` (not passed over);
 /// - a run naming `distinct-texts` answers under it; one naming `unconstrained` or
-///   `every-string-one-element` refuses (`KK-KRUST-L3-EQ-NON-LEFT-LINEAR`), in either mode;
+///   `every-string-one-element` refuses (`KK-KRUST-L3-EQ-NON-LEFT-LINEAR`, or not taken where
+///   krust has no path for that reading), in either mode;
 /// - the whole-text answer of the other routes (`TextAnswer::in_mode`) reads it the same way.
 ///
 /// Contrast: `1` and `2` at the hooked `SortInt{}` separate under every reading (t405 (D)), so
@@ -11106,21 +11107,27 @@ fn hookless_non_left_linear_rests_on_t440() {
         ("every-string-one-element", true),
     ] {
         for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-            let record = direct_record_under(
-                &hookless,
-                "M",
-                start,
-                BUDGET,
-                mode,
-                &[format!("{T440}#{reading}")],
-            )
-            .unwrap();
+            // The fixture's constructors carry `functional{}()`, so a strict run also stops at
+            // t397 and t400, whatever t440 says; the run names those too, which keeps this
+            // about t440.
+            let mut named = vec![format!("{T440}#{reading}")];
+            if matches!(mode, ReadingModeArg::Strict) {
+                named.push("kk:t397-functional-attribute-alone#functional-axiom".to_owned());
+                named.push("kk:t400-ctor-functional#one-value".to_owned());
+            }
+            let record = direct_record_under(&hookless, "M", start, BUDGET, mode, &named).unwrap();
             if refuses {
+                // Refused at the equation, or the reading not taken at all (krust has no path
+                // that reads t440 so: `CouldNotApply`), which answers nothing either.
                 assert!(
                     matches!(
                         &record.answer,
                         DirectAnswer::Unsupported { ticket, .. }
                             if *ticket == tickets::EQ_NON_LEFT_LINEAR
+                    ) || matches!(
+                        &record.answer,
+                        DirectAnswer::CouldNotApply { cause, .. }
+                            if cause.contains("hookless-token-literal")
                     ),
                     "{reading} {mode:?}: {record:?}"
                 );
@@ -11158,7 +11165,16 @@ fn hookless_non_left_linear_rests_on_t440() {
         r#"\dv{SortInt{}}("2")"#,
     );
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-        let record = direct_record(&hooked, "M", start, BUDGET, mode).unwrap();
+        // As above: a strict run names t397 and t400, which the fixture's constructors need.
+        let named: Vec<String> = if matches!(mode, ReadingModeArg::Strict) {
+            vec![
+                "kk:t397-functional-attribute-alone#functional-axiom".to_owned(),
+                "kk:t400-ctor-functional#one-value".to_owned(),
+            ]
+        } else {
+            Vec::new()
+        };
+        let record = direct_record_under(&hooked, "M", start, BUDGET, mode, &named).unwrap();
         assert!(
             answers(&record) && !record.readings.iter().any(|id| id.starts_with(T440)),
             "hooked {mode:?}: {record:?}"
