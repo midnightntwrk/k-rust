@@ -2505,9 +2505,9 @@ fn condition_verdict(guard: Option<GuardHandle>, decided: Decided) {
 /// P11: `requires` under the substitution, simplified under the path plus the match
 /// conditions (the `match_knowledge` returned with it); `False` ends the attempt; for a
 /// one-state subject ([`RuleContext::one_state`]), bindings of still-unbound `lhs` variables
-/// found in the conditions (an `\equals(X, v)` atom, or a `requires` conjunct linear in one of
-/// them at coefficient `±1`, [`solve_open_linear_equalities`]) re-enter the attempt once with
-/// them composed in.
+/// found in the conditions (an `\equals(X, v)` atom, or a match condition or `requires` conjunct
+/// linear in one of them at coefficient `±1`, [`solve_open_linear_equalities`]) re-enter the
+/// attempt once with them composed in.
 fn requires(
     context: RuleContext<'_>,
     fresh_counter: &mut FreshCounter,
@@ -2535,8 +2535,9 @@ fn requires(
     // The instance satisfies `requires` only where its terms are defined; state that before the
     // simplifier or a solver can answer for instances where they are not.
     let mark = crate::open_point::stops();
-    // A variable the match left unbound is the `requires`' to bind (the re-entry below): an atom
-    // over it completes the match, and is not discharged as implied by the match conditions.
+    // A variable the match left unbound is the conditions' to bind (the re-entry below): an atom
+    // of the `requires` over it completes the match, and is not discharged as implied by the
+    // match conditions; a match condition that fixes its one unit value completes it too.
     let open = rule
         .lhs
         .attributes()
@@ -2593,7 +2594,7 @@ fn requires(
                     && !substitution.contains_key(variable)
             })
             .collect::<Substitution>();
-        solve_open_linear_equalities(context.definition, &requires, &open, &mut bindings);
+        solve_open_linear_equalities(context.definition, &conditions, &open, &mut bindings);
         if !bindings.is_empty() {
             condition_verdict(guard, Decided::Reentered);
             #[expect(
@@ -2615,22 +2616,27 @@ fn requires(
 }
 
 /// Add to `bindings` the value of each variable of `open` (those the match left unbound) still
-/// without one that a conjunct of the simplified `requires` determines as a linear integer
-/// equality with that variable at coefficient `±1` and nothing else open or symbolic in it
+/// without one that a conjunct of `conditions` (the match conditions, then the simplified
+/// `requires`) determines as a linear integer equality with that variable at coefficient `±1`
+/// and nothing else open or symbolic in it
 /// (`confluence::conditions::solved_unit_linear_equality`): `A +Int 0 = 2` and `5 -Int A = 3`
 /// each bind `A` to `2`. The conjunct is equivalent to the binding by the integer hooks alone,
-/// so the binding is the unique value of the variable where the `requires` holds, and the
+/// so the binding is the unique value of the variable where the conditions hold, and the
 /// re-entry under it keeps every model of the step. It is a binding as an `\equals(X, v)` atom is:
 /// the conjunct stays among the re-entered conditions, the binding substituted into it, so the
 /// re-entered attempt still decides it. The first conjunct to determine a variable binds it;
 /// another that disagrees is refuted under that binding when the attempt re-enters.
 ///
-/// Only the `requires` is read, not the match conditions, though a match condition such as
-/// `A +Int 1 = 3` is of the same shape: the bindings a `requires` gives the match are what this
-/// completes, and a match condition's own value is left to the match.
+/// A match condition is read as a `requires` conjunct is: the pair `plus(A, 1) = 3` that the
+/// match of `re(plus(A, 1))` against `re(3)` leaves is the ML equality under which the rule's
+/// instance is the subject, and it holds exactly where `A` is `2`. That value is the one
+/// instance of the left side at the subject, not a sufficient instance among others, so binding
+/// it completes the match and decides nothing the match did not. A pair that fixes no unit value
+/// (`plus(A, A) = 4`, or two variables left open) binds nothing and stays the match's undecided
+/// pair (`instantiate`).
 fn solve_open_linear_equalities(
     definition: &BackendDefinition,
-    requires: &[Predicate],
+    conditions: &[Predicate],
     open: &BTreeSet<Variable>,
     bindings: &mut Substitution,
 ) {
@@ -2641,7 +2647,7 @@ fn solve_open_linear_equalities(
         }
     }
     let mut flat = Vec::new();
-    requires
+    conditions
         .iter()
         .for_each(|predicate| conjuncts(predicate, &mut flat));
     for conjunct in flat {
@@ -2896,8 +2902,10 @@ fn instantiate(
             // The configuration is one state, so wherever the rule applies that state fixes
             // every left-hand-side variable. One the match left unbound sits under a part of
             // the left side whose subject the matcher did not decide (an application no
-            // equation evaluates, say), which the recovery kept as a condition for a `requires`
-            // to complete. None did: whether the rule applies is undecided at those pairs, and
+            // equation evaluates, say), which the recovery kept as a condition for a `requires`,
+            // or the condition itself where it fixes one unit value (`requires`'
+            // `solve_open_linear_equalities`), to complete. None did: whether the rule applies is
+            // undecided at those pairs, and
             // the attempt says so by naming them, as any other undecided match does. Only the
             // match's own conditions name pairs: an equality of the `requires` holding such a
             // variable is no part of the subject, and leaves the outcome `Instantiation`.

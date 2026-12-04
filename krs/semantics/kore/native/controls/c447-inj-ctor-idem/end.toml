@@ -32,26 +32,31 @@ What idem{}() states. The text writes no idempotency axiom. What the attribute a
 ruled by kk:t406-ctor-algebraic-attribute [ruling.kore] (5) (KCore, landed on main at fcee6e5202): a
 convention keyed on the attribute alone, at c : T, T -> T, adds the conditional law
 \ceil(c(K, K)) -> c(K, K) = K (as assoc{}() and comm{}() would add c(c(K1, K2), K3) =
-c(K1, c(K2, K3)) and c(K1, K2) = c(K2, K1)). The end does not turn on it: where that law holds,
-c(d, d) is non-empty, so its \ceil holds and c(d, d) = d; c(d, d)'s element is then d's, apart from
-L, and the list above would denote it by its first final and nothing by its second, which is the end of
-those models too. So no reading of the attribute parts the end.
-t400's point bears (as at c14-t14-silent). Under at-least-one the at-most part of d's one-value
-axiom is set aside, so d may be two elements; take two models alike in every symbol's
-interpretation in which c(d, d) holds an element of L and d = {1, 2}, that element stepping to 1
-alone in one and to 2 alone in the other. Both satisfy every kept sentence, 1 and 2 are apart from L,
-so the finals differ while every pattern without \next, \rewrites or \mu denotes one set in both:
-t423 (7)'s pair, no end of (5)'s kind. So the strict end is open on kk:t400-ctor-functional, and its
-default gives the [default_end] below. kore.k answered KK-WAVE0-L3-UNSTATED there until UNSTG4,
-under a FLOW.toml expectation waiver; since then it answers this end (rule t423-condnf-inj-head).
+c(K1, c(K2, K3)) and c(K1, K2) = c(K2, K1)). Under t400's one-value c(d, d) has a value, so its
+\ceil holds and the law gives c(d, d) = d; c(d, d)'s element is then d's, apart from L, and the list
+above denotes it by its first final and nothing by its second, which is the end of those models.
+t400's point does not part the end (k-rust-a8's ruling of 2026-12-04, CONVLAW, by t406 [ruling.kore]
+(5) and kk:t400-ctor-functional). Under at-least-one the at-most part of d's one-value axiom is set
+aside, so d may be two elements, say d = {1, 2}, and c's terms have at least one element at every
+argument: c(1, 1) and c(2, 2) have values, so (5)'s law gives c(1, 1) = 1 and c(2, 2) = 2. Both are
+in c(d, d), and both are d's, apart from L, so d lies within c(d, d) cut by L. Whichever d-element
+an element of c(d, d) meeting L steps to (r's successor is d's), it is already in c(d, d) cut by L,
+and final there (no rule applies outside L). So in every model of either reading the finals are
+c(d, d) cut by L: the first final denotes them, and the second, within d, adds nothing. So the strict
+end is the list, with no point open. (Before CONVLAW the argument took a pair of models, an element of
+c(d, d) in L stepping to 1 in one and to 2 in the other, as t423 (7)'s pair; under (5) both 1 and 2
+are final in both, so the finals agree.)
+The default route. kore.k reaches the list by section 5b's split at the injection's left side (rule
+t423-condnf-inj-head), whose argument reads c's one-value fact alone: the state c(d, d) is at most one
+element, so in each model it meets L or shares no element with it. No apart or one-way fact of c is
+asked (c carries no constructor{}() or injective{}(), and the second final is d, apart from L by
+t401's convention), so the split does not rest on c's freeness, and the list is right in every model,
+(5)'s law included. kore.k answered KK-WAVE0-L3-UNSTATED there until UNSTG4, under a FLOW.toml
+expectation waiver; since then it answers this end.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
 finals = [
   '''\and{SortT{}}(Lblc{}(Lbld{}(), Lbld{}()), \not{SortT{}}(inj{SortS{}, SortT{}}(Lbla{}())))''',
   '''\and{SortT{}}(Lbld{}(), \ceil{SortT{}, SortT{}}(\and{SortT{}}(Lblc{}(Lbld{}(), Lbld{}()), inj{SortS{}, SortT{}}(Lbla{}()))))''',
 ]
-defaults = { constructor-term-value-count = "one-value" }
