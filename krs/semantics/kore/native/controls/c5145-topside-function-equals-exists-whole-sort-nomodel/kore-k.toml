@@ -30,8 +30,8 @@
 #   X is bound under the \exists and stands as no \equals or \in operand, so ovlVarSides recorded no
 #   variable side, the collector recorded h alone, and the family read clean.
 #   What kore.k reaches since TOPSIDEFIX (kink-flow 0e2b4add35's baseline run, KRUST_GATE_Z3=system):
-#   unsupported(KK-OVL-UNCOVERED) (FLOW.toml's waiver), as at c5144: the side \exists X:Exp. X is not
-#   recognised member-free, so rule [t407-overload-equal-clean-whole-side] counts it as a variable side at
+#   unsupported(KK-OVL-UNCOVERED) (FLOW.toml's waiver), as at c5144: the side \exists X:Exp. X is no
+#   variable and no application, so rule [t407-overload-equal-clean-whole-side] counts it as a variable side at
 #   Exp and the family is not clean: a ticket, no value.
 
 [inputs]

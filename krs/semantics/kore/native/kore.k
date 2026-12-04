@@ -3623,37 +3623,30 @@ module KORE-NATIVE
   // under overload-equal the text has no model (native/controls/c5144-topside-function-equals-top-whole-
   // sort-nomodel and c5145, h() = \exists X. X; main at 9daf0b4e40 answered the start's finals there,
   // the family read clean). A list of whole-sort forms misses the rest of these, so the test is the other
-  // way round: every side of an \equals or \in (the operand sort S1 its own first sort) that is no
-  // variable (ovlVarSort's), no application and no domain value (the symbol collector's, as before) and
-  // not recognised member-free counts as a variable side at S1. Member-free (ovlSideFree): \bottom, which
-  // denotes nothing; an \and with an operand that is an application, a domain value or member-free, since
-  // the \and denotes a part of that operand; an \or all of whose operands are. \and{S}(P, \top{S}())
-  // reads as P (andTop), so kompile's right sides \and(t, \top) stay t. Counting a side that holds no
-  // member's term only leaves a ticket where a value was, never a value. Not read yet (TOPSIDEFIX-2): an
-  // application side carries its symbols alone, so a whole-sort pattern below an application's argument,
-  // inj{Int,Exp}(\top{Int}()), or a function application's value is not counted.
+  // way round: every side of an \equals or \in, at any depth (ovlVarSidesAll), counts as a variable side
+  // at its operand sort S1 (the \equals's or \in's first sort), a domain value and \bottom included,
+  // unless an exemption reads it. Whether a side holds a member's term is not read from the side's own
+  // head: that a constructor or a domain value outside the family is apart from the members is
+  // t407's overload-equal itself, the reading the clean test is asked to license. The exemptions (a8's
+  // ruling via KCore, 2026-12-04): (1) a side at a sort no member's result sort reaches: ovlVarAbove
+  // reads ovlVarAt(S1) only at a member's result cone; (3) \exists Val. Val = t, by its form
+  // (ovlOneValue, and ovlVarSortBut's bound variable). Not read yet (TOPSIDEFIX-2): an application side
+  // still carries its symbols alone (the collector above, as before), where the ruling's exemption (2)
+  // is a function equation's head application under the refined use test only; so a constructor side
+  // c() outside the family, a whole-sort pattern below an application's argument,
+  // inj{Int,Exp}(\top{Int}()), and a function application's value are not counted. \and{S}(P,
+  // \top{S}()) reads as P (andTop), so kompile's right sides \and(t, \top) stay on that path. Counting a
+  // side that holds no member's term only leaves a ticket where a value was, never a value.
   // Alternative (MUTATIONS.toml topsidefix-whole-side-unread): rule
-  // [t407-overload-equal-clean-whole-side] .List, a side no variable read as no variable side, as before
-  // TOPSIDEFIX.
+  // [t407-overload-equal-clean-whole-side] .List, a side no variable and no application read as no
+  // variable side, as before TOPSIDEFIX.
   syntax List ::= ovlWholeSide(KorePattern, KoreSort)       [function, total, symbol(ovlWholeSide)]   // a side, the operand sort of its \equals or \in
-  syntax Bool ::= ovlSideFree(KorePattern)                  [function, total, symbol(ovlSideFree)]
-                | ovlSidesFreeAny(KorePatterns)             [function, total, symbol(ovlSidesFreeAny)]
-                | ovlSidesFreeAll(KorePatterns)             [function, total, symbol(ovlSidesFreeAll)]
   rule ovlWholeSide(`kore'ElemVar`(_:KoreId, _:KoreSort), _:KoreSort) => .List
   rule ovlWholeSide(`kore'SetVar`(_:KoreSetVarId, _:KoreSort), _:KoreSort) => .List
+  rule ovlWholeSide(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns), _:KoreSort) => .List
   rule ovlWholeSide(P:KorePattern, S:KoreSort) => ovlWholeSide(andTop(P), S)
     requires andTop(P) =/=K P
-  rule [t407-overload-equal-clean-whole-side]: ovlWholeSide(P:KorePattern, S:KoreSort) => #if ovlSideFree(P) #then .List #else ListItem(S) #fi [owise]
-  rule ovlSideFree(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => true
-  rule ovlSideFree(\dv { _:KoreSort } ( _:KoreString )) => true
-  rule ovlSideFree(\bottom { _:KoreSort } ( )) => true
-  rule ovlSideFree(\and { _:KoreSort } ( Ps:KorePatterns )) => ovlSidesFreeAny(Ps)
-  rule ovlSideFree(\or { _:KoreSort } ( Ps:KorePatterns )) => ovlSidesFreeAll(Ps)
-  rule ovlSideFree(_) => false [owise]
-  rule ovlSidesFreeAny(.KorePatterns) => false
-  rule ovlSidesFreeAny(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => ovlSideFree(P) orBool ovlSidesFreeAny(Ps)
-  rule ovlSidesFreeAll(.KorePatterns) => true
-  rule ovlSidesFreeAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => ovlSideFree(P) andBool ovlSidesFreeAll(Ps)
+  rule [t407-overload-equal-clean-whole-side]: ovlWholeSide(_:KorePattern, S:KoreSort) => ListItem(S) [owise]
   rule ovlVarSortBut(P:KorePattern, V:KoreId, S:KoreSort) => #if P ==K `kore'ElemVar`(V, S) #then .List #else ovlVarSort(P) #fi
   rule ovlVarTag(.List) => .Set
   rule ovlVarTag(ListItem(S:KoreSort) L) => SetItem(ovlVarAt(S)) |Set ovlVarTag(L)
