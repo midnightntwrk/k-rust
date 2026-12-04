@@ -6471,17 +6471,13 @@ mod tests {
         let default = ReadingMode::Default;
         // Moved: rangemap-choice-which-key's `least-first` was a pick here, and is none since
         // a8's ruling of 2026-12-04 (T716REST); it is among the no-picks below.
-        for pick in [reading("float-to-int-non-finite", UNSPECIFIED)] {
-            let ParameterReading { parameter, reading } = pick;
-            assert!(
-                is_recorded_krust_pick(default, parameter, reading),
-                "{pick:?}"
-            );
-            assert!(
-                !is_recorded_krust_pick(ReadingMode::Strict, parameter, reading),
-                "{pick:?}"
-            );
-        }
+        let (parameter, pick) = ("float-to-int-non-finite", UNSPECIFIED);
+        assert!(is_recorded_krust_pick(default, parameter, pick));
+        assert!(!is_recorded_krust_pick(
+            ReadingMode::Strict,
+            parameter,
+            pick
+        ));
         for decided in [
             reading("int-pow-negative", NO_VALUE),
             reading("replaceat-empty-off-range", DESCRIPTION),
