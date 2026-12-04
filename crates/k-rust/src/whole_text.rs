@@ -106,6 +106,11 @@
 //! ([`UndecidedForm::EquationArgumentEquated`], lanes OVLAP and OVLAP-2): the pattern holds at
 //! arguments of other spellings, where the two may overlap at two values
 //! (kk:t836-written-facts-no-denotation (a)), and no check decides it.
+//! So does an equation that is not left-linear, its argument patterns repeating a variable,
+//! beside a sibling of its number that a syntactic unification of their argument patterns
+//! neither separates nor shows to state one term where they meet
+//! ([`UndecidedForm::EquationNonLeftLinear`], lanes KLOPREF and KLOPREF-2): where they meet they
+//! may state two values (t836 (a)), and a unifier such as `X = g(X)` is not decided.
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -113,6 +118,12 @@
 //! routes whose answer presumes a model (a run's or a search's finals, an implication's
 //! countermodel, a predicate's model, a claim's counterexample) answer "no model" by such a
 //! sentence before they refuse at one not decided (`backend::execution::TextAnswer`).
+//!
+//! Where a form below "names t400" beside its entry, an element only kk:t400-ctor-functional's
+//! reader's test gives is an ingredient of the no model: since t836's naming line (KCore with
+//! k-rust-a8, 2026-12-05; a8's OVLTOP-4d ruling 2) that entry, supplying only a value count, is
+//! recorded and not named ([`FalseSentence::value_count_recorded`]): the default end names the
+//! other entries and records t400's `one-value`, and the strict end is open on t400.
 //!
 //! - A hook's own equation whose pair with the hook's written meaning reaches two values the
 //!   backend proves different at an instance where both equations surely apply (entry
@@ -173,9 +184,10 @@
 //!   kk:t401-inj-ctor-distinct's convention holds apart from an injection, its one-value sentence
 //!   written, with an element of that injection (entry kk:t401-inj-ctor-distinct, its (7)): the
 //!   element is the injection's and not ([`equated_injection_sentences`],
-//!   [`UndecidedForm::EquatedInjectionApart`]). As above, a symbol kk:t400-ctor-functional's
-//!   reader's test selects has its element with no written sentence, and the answer names t400
-//!   beside t401.
+//!   [`UndecidedForm::EquatedInjectionApart`]). The no model is also t836's construct, its
+//!   clause (f), so t836 is named beside t401 (c5110's end; a8's OVLTOP-4d ruling 2 (b)). As
+//!   above, a symbol kk:t400-ctor-functional's reader's test selects has its element with no
+//!   written sentence, t400 recorded and not named.
 //! - Two equation axioms of one function symbol, of one number with no equation axiom of the
 //!   symbol of a smaller one, that both apply at one argument by written memberships and state
 //!   there two values written one element each and written apart (entry
@@ -269,6 +281,10 @@ const EXISTENCE_ENTRY: &str = "kk:t190-eq-ens-total";
 /// sentence that makes them share no element and a written one-value sentence of one of them,
 /// leave the text no model by (its clause (f), settled, form no-model).
 const WRITTEN_FACTS_ENTRY: &str = "kk:t836-written-facts-no-denotation";
+
+/// The entries named beside a convention's entry where its no model is
+/// [`WRITTEN_FACTS_ENTRY`]'s construct, a tie of apart values ([`FalseSentence::apartness`]).
+const TIE_OF_APART_VALUES: &[&str] = &[WRITTEN_FACTS_ENTRY];
 
 /// The open point a cell Set collection's idempotency sentence rests on
 /// ([`UndecidedForm::CellSetIdempotence`]): two instances in common at a Set collection.
@@ -685,9 +701,48 @@ pub enum UndecidedForm {
     /// equations state a value or a covering rule applies; the run matches the patterns as
     /// written, against the application neither matched nor refuted, and answers as if it could
     /// be junk: a final the equations empty, or one a rule steps from (KCore's ruling of
-    /// 2026-12-05: a wrong value, no reading yields it). Refused in both modes. Last in form
-    /// order, so a text with another refusing sentence names that one as before.
+    /// 2026-12-05: a wrong value, no reading yields it). Refused in both modes, before
+    /// [`Self::EquationNonLeftLinear`] in form order.
     NoJunkCoverage,
+    /// An equation axiom of a symbol `f`, no simplification, that is not left-linear: its
+    /// argument patterns (its head's arguments, and the patterns its memberships `\in(Xi, Pi)`
+    /// put an argument in) repeat an element variable, beside another equation axiom of `f` of
+    /// the same number (kk:t12-eq-priority-owise [ruling.kore]'s key; or a number not read) that
+    /// it is neither separated from nor shown to agree with ([`non_left_linear_sentences`], lanes
+    /// KLOPREF and KLOPREF-2).
+    ///
+    /// The axiom applies where the arguments at the repeated variable's positions are one
+    /// element. Its sibling applies where its own patterns hold. The two meet at an argument
+    /// tuple where both hold, and there each states its value, two values of one application
+    /// where they differ: the text has no model (kk:t836-written-facts-no-denotation, its clause
+    /// (a)). Whether they meet turns on the unification the repetition asks for: Klop's
+    /// `f(X, X) = a()` beside `f(X, g(X)) = b()` meet exactly where some element `u` is
+    /// `g(u)`, which a written `k() = g(k())` gives, and then `a = b` against their written
+    /// apartness. The run matches a repeated variable by the spellings of its arguments, so it
+    /// does not decide the meeting.
+    ///
+    /// k-rust-a8's ruling of 2026-12-05 (KLOPREF-2): the two argument patterns are unified
+    /// syntactically over the free constructors, named apart ([`Separators::unify`]).
+    /// - Separated, they never both apply: two different free constructors at one position
+    ///   (kk:t396-ctor-attribute-alone (4)), a hooked collection's unit against a collection
+    ///   holding an item (kk:t34-collection-values), or two injections from sorts with no
+    ///   common lower sort where the text declares one sort injection (kk:t401-inj-ctor-distinct
+    ///   (2), kk:t841-several-sort-injections (4)), an injection `inj{A, S}` against a free
+    ///   constructor of `S`, not `anywhere{}()`, where the text declares one sort injection
+    ///   (kk:t401-inj-ctor-distinct (1)), or two domain values of one builtin-hooked sort of
+    ///   different canonical texts (kk:t405-hook-attribute (D)). Not found.
+    /// - Unified, they meet exactly at the unifier's instances (two domain values of one
+    ///   canonical text, `1.0` and `1.00`, are one value and meet): where the two right sides are
+    ///   one term there, they state one value wherever both apply, and it is not found;
+    ///   otherwise found.
+    /// - Failing by the occurs check alone (`X = g(X)`), or at a pair no rule above decides (a
+    ///   tied generator, a function, an injection outside that scope, a constructor against a
+    ///   domain value, a domain value whose canonical text is not read): the meeting is
+    ///   undecided, found.
+    ///
+    /// Refused in both modes. Last in form order, so a text with another refusing sentence names
+    /// that one as before.
+    EquationNonLeftLinear,
 }
 
 /// A sentence read as written that a written assoc or comm law may contradict at another
@@ -817,7 +872,8 @@ impl UndecidedForm {
             | Self::EquationArgumentEquated
             | Self::WrittenNoValueResidue
             | Self::WrittenNoValueUnread
-            | Self::NoJunkCoverage => true,
+            | Self::NoJunkCoverage
+            | Self::EquationNonLeftLinear => true,
             // Where t493's unique-output is a generator's only ground, the default has no bound:
             // only a strict run, or one naming unique-output, opens it ([`strict_open_sentence`]).
             Self::NoJunkBound(readings) => !readings.unique_output_only,
@@ -933,6 +989,9 @@ impl UndecidedForm {
                 crate::direct_answer::tickets::UNDECIDED
             }
             Self::NoJunkCoverage => crate::direct_answer::tickets::NOJUNK_COVERAGE,
+            // The meeting of a non-left-linear pattern with its sibling's, which turns on a
+            // unifier krust does not solve, named on its own so that step is counted apart.
+            Self::EquationNonLeftLinear => crate::direct_answer::tickets::EQ_NON_LEFT_LINEAR,
         }
     }
 
@@ -988,6 +1047,7 @@ impl UndecidedForm {
             Self::WrittenNoValueResidue => "written-no-value-residue",
             Self::WrittenNoValueUnread => "written-no-value-unread",
             Self::NoJunkCoverage => "nojunk-coverage",
+            Self::EquationNonLeftLinear => "equation-non-left-linear",
         }
     }
 }
@@ -1051,9 +1111,15 @@ pub struct FalseSentence {
     pub form: UndecidedForm,
     pub entry: &'static str,
     /// An entry whose convention states an ingredient of the no model that no clause of
-    /// `entry`'s admits, named beside `entry` in the answer's set (ruling a8 NOMODELSET (ii)):
-    /// kk:t400-ctor-functional where a symbol's element is its reader's rather than a written
-    /// sentence's. `None` where `entry`'s ruling and the written sentences give every ingredient.
+    /// `entry`'s admits (ruling a8 NOMODELSET (ii)): kk:t400-ctor-functional where a symbol's
+    /// element is its reader's rather than a written sentence's, kk:t465-total-with-function or
+    /// kk:t405-hook-attribute where theirs. `None` where `entry`'s ruling and the written
+    /// sentences give every ingredient. Named beside `entry` in the answer's set, but for
+    /// kk:t400-ctor-functional, an entry that supplies only a value count: it is recorded, not
+    /// named (t836's naming line, KCore with k-rust-a8, 2026-12-05; a8's OVLTOP-4d ruling 2 of
+    /// 2026-12-05): a default run records its default `one-value` beside the no model, and a
+    /// strict run naming no reading of its point stops open there
+    /// ([`Self::value_count_recorded`]; `direct_answer::whole_text_record`).
     pub ingredient: Option<&'static str>,
     /// The entries whose conventions state the apartness this sentence's witness uses, beyond
     /// the form's own ([`UndecidedForm::convention`]), each named beside `entry` (t836's naming
@@ -1061,7 +1127,11 @@ pub struct FalseSentence {
     /// uses is named): for [`UndecidedForm::WrittenInjectivityShared`],
     /// kk:t405-hook-attribute where the witness's two arguments are two domain values of a
     /// hooked sort, and kk:t399-inj-coherence-convention where they are such values under an
-    /// injection. Empty where the written sentences and `entry`'s ruling give every apartness.
+    /// injection. Where `entry` is a convention's (a law's or an apartness's) and the no model is
+    /// kk:t836-written-facts-no-denotation's construct, a tie of apart values, that entry too
+    /// ([`TIE_OF_APART_VALUES`]): [`UndecidedForm::UnitLaw`] at kk:t100-ctor-unit and
+    /// [`UndecidedForm::EquatedInjectionApart`] (a8's OVLTOP-4d ruling 2 (b), KCore's ruling of
+    /// 2026-12-05). Empty where the written sentences and `entry`'s ruling give every apartness.
     pub apartness: &'static [&'static str],
     pub sentence: String,
     pub witness: String,
@@ -1088,12 +1158,25 @@ impl FalseSentence {
     /// The entries the answer names for this sentence: `entry`, then the entry whose convention
     /// supplies its no junk or apartness ([`UndecidedForm::convention`]), then those that supply
     /// its witness's apartness ([`Self::apartness`]), then its ingredient's
-    /// ([`Self::ingredient`]), each where there is one.
+    /// ([`Self::ingredient`]), each where there is one and is named: kk:t400-ctor-functional, a
+    /// value count's supplier, is recorded and not named ([`Self::value_count_recorded`]).
     pub fn entries(&self) -> impl Iterator<Item = &'static str> {
         std::iter::once(self.entry)
             .chain(self.form.convention())
             .chain(self.apartness.iter().copied())
-            .chain(self.ingredient)
+            .chain(self.ingredient.filter(|_| !self.value_count_recorded()))
+    }
+
+    /// Whether this sentence's no model uses an element only kk:t400-ctor-functional's reader's
+    /// test gives ([`Self::ingredient`]): its at-least part, which both of that entry's readings
+    /// state, so the no model holds under each. The entry supplies only that value count, so it
+    /// is recorded, not named (t836's naming line, 2026-12-05): the default end records its
+    /// decided default `one-value` (registry row constructor-term-value-count), and the strict
+    /// end is open on it, the entry being unsettled; a run that names a reading of the point
+    /// takes the no model under it (the controls c5101-c5103's ends, T400UNNAME).
+    #[must_use]
+    pub fn value_count_recorded(&self) -> bool {
+        self.ingredient == Some(VALUE_COUNT_ENTRY)
     }
 }
 
@@ -1175,6 +1258,18 @@ impl TextSentences {
         self.decided_false
             .iter()
             .flat_map(FalseSentence::entries)
+            .collect()
+    }
+
+    /// These sentences without those whose no model records kk:t400-ctor-functional's value
+    /// count ([`FalseSentence::value_count_recorded`]): what a strict run naming no reading of
+    /// constructor-term-value-count takes, its end being open on that entry at those.
+    #[must_use]
+    pub fn without_value_count(&self) -> Vec<FalseSentence> {
+        self.decided_false
+            .iter()
+            .filter(|sentence| !sentence.value_count_recorded())
+            .cloned()
             .collect()
     }
 
@@ -1359,6 +1454,12 @@ pub fn read_sentences_from(
         .chain(hooked_unit_law_unread(definition, module))
         .chain(equated_argument_sentences(&errata_declarations, &modules))
         .chain(no_junk_coverage_sentences(
+            &errata_declarations,
+            &modules,
+            &declarations,
+        ))
+        .chain(non_left_linear_sentences(
+            definition,
             &errata_declarations,
             &modules,
             &declarations,
@@ -2170,11 +2271,15 @@ const HOOK_VARIABLES: usize = 6;
 /// readings, that the theory has no model ((3)). Where it reads nothing else, every fact it
 /// reads holds under every reading, so the text has no model under every reading, whichever
 /// program a run is given: a whole-text fact, as the other forms decided false are. The law is
-/// the sentence, the meeting its witness, and kk:t100-ctor-unit the entry. Where the meeting uses
-/// an element only kk:t400's existence gives, a symbol its reader's test selects with no written
-/// one-value sentence, that entry is named beside it (`UnitNoModel::ingredient`; KCore's ruling of
-/// 2026-12-04): the at-least part both readings share, an ingredient no written sentence states.
-/// The elements the law supplies itself (`e()` not empty, `c(a, e())` an element) name none.
+/// the sentence, the meeting its witness, and kk:t100-ctor-unit the entry. The meeting is a tie of
+/// apart values, kk:t836-written-facts-no-denotation's construct with the law among its sentences,
+/// so t836 is named beside t100 (`UnitNoModel::construct`; KCore's ruling of 2026-12-05, a8's
+/// OVLTOP-4d ruling 2 (b)). Where the meeting uses an element only kk:t400's existence gives, a
+/// symbol its reader's test selects with no written one-value sentence, that entry is its
+/// ingredient (`UnitNoModel::ingredient`; KCore's ruling of 2026-12-04): the at-least part both
+/// readings share, a value count, recorded and not named
+/// ([`FalseSentence::value_count_recorded`]). The elements the law supplies itself (`e()` not
+/// empty, `c(a, e())` an element) rest on no entry.
 ///
 /// Law by law (`unit_law::unit_law_top_meetings`): each law whose own meeting rests on no reading
 /// is a sentence decided false, so where several are, the no model names the union of their
@@ -2205,7 +2310,9 @@ fn unit_law_sentences(definition: &Definition, module: &str) -> Vec<FalseSentenc
                 form: UndecidedForm::UnitLaw,
                 entry: unit_law::UNIT_LAW_ENTRY,
                 ingredient,
-                apartness: &[],
+                // The meeting is t836's construct, a tie of apart values, the law among its
+                // sentences (KCore's ruling of 2026-12-05; a8's OVLTOP-4d ruling 2 (b)).
+                apartness: found.construct(),
                 sentence: format!("the unit law of {symbol} with {unit}"),
                 witness: format!(
                     "where it meets {}{}",
@@ -6513,7 +6620,11 @@ fn equated_injection_sentences(
                 form: UndecidedForm::EquatedInjectionApart,
                 entry: INJECTION_APART_ENTRY,
                 ingredient,
-                apartness: &[],
+                // A written equation makes c's and the injection's applications one set, t401's
+                // convention makes them share no element, one of them has an element: t836's
+                // construct (its clause (f)), named beside t401 (c5110's end; a8's OVLTOP-4d
+                // ruling 2 (b)).
+                apartness: TIE_OF_APART_VALUES,
                 sentence: format!(
                     "the equation {} of the module {}",
                     Printer::compact().print_pattern(equation.pattern),
@@ -7595,6 +7706,695 @@ fn no_junk_coverage_sentences(
     found
 }
 
+/// The equation axioms that are not left-linear beside a sibling of the same number they are not
+/// separated from ([`UndecidedForm::EquationNonLeftLinear`]), one sentence per axiom, naming the
+/// first such sibling; none decided false.
+///
+/// The axioms are [`equation_axioms`]' (no simplification, no erratum), and the sibling is
+/// [`equated_argument_sentences`]' (the same number, or a number not read: of different numbers
+/// the greater is restricted to where the smaller does not apply, kk:t12-eq-priority-owise
+/// [ruling.kore], so the two never both state a value). An axiom's pattern at the position of an
+/// argument is the right side of each membership `\in(Xi, Pi)` among the conjuncts (`\and`,
+/// nested) of its premise that binds that argument, a variable `Xi`, where kompile writes one, and
+/// the argument itself otherwise. The axiom is not left-linear where an element variable occurs
+/// twice among its patterns at all positions: kompile's `f(X0, X1)` with `\in(X0, X)` and
+/// `\in(X1, X)`, or a written `f(X, X)`. A requires is no pattern and repeats nothing.
+///
+/// The axiom and each such sibling are unified syntactically over the free constructors, named
+/// apart ([`Separators::meeting`], k-rust-a8's ruling of 2026-12-05, KLOPREF-2). The first
+/// sibling that is neither separated from it nor shown to state its value wherever both apply
+/// is named: a sibling met where the two state one term (`B xorBool B = false` beside
+/// `false xorBool B = B`, which meet at `B = false` and state `false` there) is no such sibling.
+/// A unification that fails by the occurs check alone (Klop's `X = g(X)`) is undecided: a text
+/// may give such an element (`k() = g(k())`), so it refuses until a check decides that unifier
+/// unsolvable in every model.
+fn non_left_linear_sentences<'m>(
+    definition: &Definition,
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+    declarations: &BTreeMap<&'m str, Declared<'m>>,
+) -> Vec<Found> {
+    let axioms = equation_axioms(errata_declarations, modules);
+    let separators = Separators::of(definition, errata_declarations, modules, declarations);
+    // The patterns at each argument position.
+    let positions = |equation: &EquationAxiom<'m>| -> Vec<Vec<&'m Pattern>> {
+        let mut memberships: Vec<(&Pattern, &Pattern)> = Vec::new();
+        let mut conjuncts = vec![equation.premise];
+        while let Some(conjunct) = conjuncts.pop() {
+            match conjunct {
+                Pattern::And { arguments, .. } => conjuncts.extend(arguments),
+                Pattern::In { left, right, .. } => {
+                    memberships.push((left.as_ref(), right.as_ref()));
+                }
+                _ => {}
+            }
+        }
+        equation
+            .arguments
+            .iter()
+            .map(|argument| {
+                let bound: Vec<&Pattern> = match argument {
+                    Pattern::Variable(variable) => memberships
+                        .iter()
+                        .filter(|(left, _)| {
+                            matches!(left, Pattern::Variable(member) if member == variable)
+                        })
+                        .map(|(_, right)| *right)
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                if bound.is_empty() {
+                    vec![argument]
+                } else {
+                    bound
+                }
+            })
+            .collect()
+    };
+    let mut found = Vec::new();
+    for (symbol, equations) in &axioms {
+        let patterns: Vec<Vec<Vec<&Pattern>>> = equations.iter().map(positions).collect();
+        for (index, equation) in equations.iter().enumerate() {
+            let mut occurrences: BTreeMap<String, usize> = BTreeMap::new();
+            for pattern in patterns[index].iter().flatten() {
+                k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+                    if let Pattern::Variable(variable) = node
+                        && variable.kind == k_rust_kore::kore::ast::VariableKind::Element
+                    {
+                        *occurrences.entry(variable.name.clone()).or_default() += 1;
+                    }
+                });
+            }
+            let Some(repeated) = occurrences
+                .into_iter()
+                .find(|(_, count)| *count > 1)
+                .map(|(name, _)| name)
+            else {
+                continue;
+            };
+            let number = equation.number();
+            let Some((sibling, why)) = equations
+                .iter()
+                .enumerate()
+                .filter(|(other, sibling)| {
+                    *other != index
+                        && match (number, sibling.number()) {
+                            (Some(one), Some(other)) => one == other,
+                            _ => true,
+                        }
+                })
+                .find_map(|(_, sibling)| {
+                    separators
+                        .meeting(equation, sibling)
+                        .map(|why| (sibling, why))
+                })
+            else {
+                continue;
+            };
+            let print = |equation: &EquationAxiom<'_>| {
+                format!(
+                    "{} of the module {}",
+                    Printer::compact().print_pattern(equation.pattern),
+                    equation.module
+                )
+            };
+            found.push((
+                UndecidedSentence {
+                    form: UndecidedForm::EquationNonLeftLinear,
+                    sentence: format!(
+                        "the equation axiom {} of {symbol}, whose argument patterns repeat the \
+                         variable {repeated} (not left-linear), beside {} of the same number: \
+                         {why}",
+                        print(equation),
+                        print(sibling)
+                    ),
+                },
+                None,
+            ));
+        }
+    }
+    found
+}
+
+/// What separates two equation axioms' argument patterns at every valuation, under no reading,
+/// for [`non_left_linear_sentences`]' unification (k-rust-a8's ruling of 2026-12-05, KLOPREF-2).
+struct Separators<'m> {
+    /// The free generators ([`free_generators`]), each instance apart; with
+    /// [`Self::constructors`], the free constructors ([`Self::free_constructor`]).
+    free: Free<'m>,
+    /// The symbols declared `constructor{}()`, each with its result sort.
+    constructors: BTreeMap<&'m str, &'m Sort>,
+    /// The symbols declared `anywhere{}()`, whose terms an anywhere rule may rewrite: outside
+    /// kk:t401-inj-ctor-distinct's scope ([`Self::injection_apart`]).
+    anywhere: BTreeSet<&'m str>,
+    /// The unit, element and concatenation symbols of the collection sorts kk:t34-collection-values
+    /// states (a sort passing [`library_collection_sort`]'s test) or kk:t405-hook-attribute
+    /// [ruling.kore] (5) states (a SET or MAP cell collection's sort, [`cell_collection_sort`]),
+    /// by their hooks at that sort: each with its part and its sort.
+    collections: BTreeMap<&'m str, (CollectionPart, &'m str)>,
+    /// The one symbol declared `sortInjection{}()`, where the text declares exactly one: with two
+    /// or more, which of them kk:t399-inj-coherence-convention's and kk:t401-inj-ctor-distinct's
+    /// conventions are about is unstated (kk:t841-several-sort-injections (4)).
+    injection: Option<&'m str>,
+    /// The written sorts and subsort pairs, at whose relation those conventions hold
+    /// (kk:t401-inj-ctor-distinct [ruling] (4)).
+    sorts: WrittenSorts<'m>,
+}
+
+/// A nullary sort by its KORE name, for [`k_rust_domain`]'s readers of domain values
+/// ([`Separators::domain_values_one`]).
+struct NullarySort<'a>(&'a str);
+
+impl k_rust_domain::DomainSort for NullarySort<'_> {
+    fn as_application(&self) -> Option<(&str, &[Self])> {
+        Some((self.0, &[]))
+    }
+}
+
+/// A hooked collection symbol's part ([`Separators::collections`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CollectionPart {
+    Unit,
+    Element,
+    Concatenation,
+}
+
+/// One side's pattern in a unification of two equation axioms' argument patterns: the side (0
+/// for the axiom, 1 for its sibling) names its variables apart from the other's.
+type Sided<'p> = (u8, &'p Pattern);
+
+/// The unifier [`Separators::unify`] reached, a binding of each side's element variables, read
+/// through ([`Unifier::resolve`]).
+struct Unifier<'p> {
+    bindings: BTreeMap<(u8, &'p Variable), Sided<'p>>,
+}
+
+/// How a unification of two equation axioms' argument patterns ends ([`Separators::unify`]).
+enum Unified<'p> {
+    /// No valuation of either side's variables makes them meet, in any model.
+    Separated,
+    /// Whether they meet is not decided: the first step that left it open.
+    Undecided(String),
+    /// They meet exactly at the instances of this unifier.
+    Unifier(Unifier<'p>),
+}
+
+impl<'m> Separators<'m> {
+    fn of(
+        definition: &Definition,
+        errata_declarations: &errata::Declarations<'_>,
+        modules: &[&'m Module],
+        declarations: &BTreeMap<&'m str, Declared<'m>>,
+    ) -> Self {
+        let free = free_generators(errata_declarations, modules, declarations);
+        let constructors = declarations
+            .iter()
+            .filter(|(_, declared)| has_attribute(declared.attributes, "constructor"))
+            .map(|(name, declared)| (*name, declared.result_sort))
+            .collect();
+        let anywhere = declarations
+            .iter()
+            .filter(|(_, declared)| has_attribute(declared.attributes, "anywhere"))
+            .map(|(name, _)| *name)
+            .collect();
+        let sorts = WrittenSorts::of(modules);
+        let mut collections = BTreeMap::new();
+        for (name, declared) in declarations {
+            let Some((domain, part)) =
+                attribute_string(declared.attributes, "hook").and_then(|hook| hook.split_once('.'))
+            else {
+                continue;
+            };
+            let (part, sort_hook) = match (domain, part) {
+                ("MAP", _) => (part, "MAP.Map"),
+                ("SET", _) => (part, "SET.Set"),
+                ("LIST", _) => (part, "LIST.List"),
+                _ => continue,
+            };
+            let part = match part {
+                "unit" => CollectionPart::Unit,
+                "element" => CollectionPart::Element,
+                "concat" => CollectionPart::Concatenation,
+                _ => continue,
+            };
+            let Some(sort) = nullary_sort(declared.result_sort) else {
+                continue;
+            };
+            if sorts.declared.get(sort).copied().flatten() == Some(sort_hook)
+                && (library_collection_sort(definition, sort).is_some()
+                    || cell_collection_sort(definition, sort))
+            {
+                collections.insert(*name, (part, sort));
+            }
+        }
+        let injections: Vec<&str> = declarations
+            .iter()
+            .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
+            .map(|(name, _)| *name)
+            .collect();
+        Separators {
+            free,
+            constructors,
+            anywhere,
+            collections,
+            injection: match injections.as_slice() {
+                [one] => Some(*one),
+                _ => None,
+            },
+            sorts,
+        }
+    }
+
+    /// Why `equation` and `sibling`, two equation axioms of one symbol, are not decided to state
+    /// one value wherever both apply; `None` where they are.
+    ///
+    /// Their argument patterns are unified syntactically ([`Self::unify`]): each side's head
+    /// arguments position by position, and each membership `\in(L, P)` among the conjuncts
+    /// (`\and`, nested) of either premise as `L = P`. A requires is no such equation and is left
+    /// out, which only widens where the two are taken to meet. Separated, they never both apply.
+    /// Unified, they meet exactly at the unifier's instances, and there the two right sides
+    /// (without a `\and(.., \top)`) must be one term under the unifier: then they state one
+    /// value wherever both apply. Anything else, a meeting undecided or a critical pair whose
+    /// two sides are not one term, is returned.
+    fn meeting(&self, equation: &EquationAxiom<'_>, sibling: &EquationAxiom<'_>) -> Option<String> {
+        if equation.arguments.len() != sibling.arguments.len() {
+            return Some("its arguments are not as many as the sibling's".to_owned());
+        }
+        let mut pairs: Vec<(Sided<'_>, Sided<'_>)> = equation
+            .arguments
+            .iter()
+            .zip(sibling.arguments)
+            .map(|(one, other)| ((0, one), (1, other)))
+            .collect();
+        for (side, axiom) in [(0, equation), (1, sibling)] {
+            let mut conjuncts = vec![axiom.premise];
+            while let Some(conjunct) = conjuncts.pop() {
+                match conjunct {
+                    Pattern::And { arguments, .. } => conjuncts.extend(arguments),
+                    Pattern::In { left, right, .. } => {
+                        pairs.push(((side, left.as_ref()), (side, right.as_ref())));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        match self.unify(pairs) {
+            Unified::Separated => None,
+            Unified::Undecided(why) => Some(format!(
+                "whether the two meet is not decided, their argument patterns unifying syntactically \
+                 only up to {why}"
+            )),
+            Unified::Unifier(unifier) => {
+                let (one, other) = (without_top(equation.value), without_top(sibling.value));
+                (!unifier.same((0, one), (1, other))).then(|| {
+                    format!(
+                        "the two meet at their argument patterns' unifier, where their right sides \
+                         {} and {} are not one term, so not decided one value",
+                        Printer::compact().print_pattern(one),
+                        Printer::compact().print_pattern(other)
+                    )
+                })
+            }
+        }
+    }
+
+    /// The syntactic unification of `pairs` over the free constructors (Martelli and
+    /// Montanari's steps, each an equivalence in every model):
+    /// - a variable is bound to the other side, unless it occurs in it (the occurs check);
+    /// - two applications of one free constructor at the same sort parameters give their
+    ///   arguments' pairs (injective, kk:t396-ctor-attribute-alone (4)), and so does one
+    ///   injection at sort parameters `A < S` in the written subsort relation where the text
+    ///   declares one sort injection: the written pairs closed under transitivity, with the one
+    ///   `sortInjection{}()` symbol (kk:t399-inj-coherence-convention [ruling.kore] (4)), along
+    ///   which each injection is one element for each element and one-to-one (its (3), (5));
+    /// - `\and(P, Q)` against `T` gives `P` against `T` and `Q` against `T`, and `\top` meets
+    ///   everything;
+    /// - two patterns that are one term under the bindings so far meet, and so do two domain
+    ///   values of one canonical text ([`Self::domain_values_one`]): they are one value.
+    ///
+    /// Separated where some pair is two applications that share no element in any model:
+    /// - two different free constructors (kk:t396-ctor-attribute-alone (4));
+    /// - a hooked collection's unit against its element, or against a concatenation one of
+    ///   whose operands (through concatenations) is its element: the unit is the collection of
+    ///   nothing, and a concatenation holding an item has that item or, where its items overlap,
+    ///   no value (kk:t34-collection-values [ruling.kore] (2)(c), kk:t35-set-concat-overlap; at a
+    ///   cell collection kk:t405-hook-attribute [ruling.kore] (5));
+    /// - two injections into one sort `S` from sorts `A` and `B` with no common lower sort in the
+    ///   written subsort relation, `A < S` and `B < S` both in it, where the text declares one
+    ///   sort injection (kk:t401-inj-ctor-distinct [ruling] (2) and (4), held at that relation:
+    ///   the written pairs closed under transitivity, kk:t399-inj-coherence-convention
+    ///   [ruling.kore] (4), so contractsec's `inj{Int, Expr}` is in scope by `Int < Value <
+    ///   Expr`; kk:t841-several-sort-injections (4));
+    /// - an injection `inj{A, S}` against a constructor of `S` that kk:t401-inj-ctor-distinct's
+    ///   scope selects (its [ruling] (1), k-rust-a8's ruling of 2026-12-05;
+    ///   [`Self::injection_apart`]);
+    /// - two domain values of one builtin-hooked sort whose canonical texts differ: two values
+    ///   (kk:t405-hook-attribute (D), k-rust-a8's ruling of 2026-12-05;
+    ///   [`Self::domain_values_one`]).
+    ///
+    /// Every other pair leaves the unification undecided: an occurs check's failure (`X = g(X)`
+    /// holds at an element some text gives, `k() = g(k())`), and a clash or a meeting at a tied
+    /// generator, a function, an injection outside that scope, a domain value not read as above
+    /// (a constructor against one included, kk:t396-ctor-attribute-alone (13)) or a connective,
+    /// none of which separates or is injective by a sentence every model holds. Such a pair is
+    /// set aside and the rest go on, which only widens the solutions: a separation found later
+    /// still holds, and is returned first.
+    fn unify<'p>(&self, mut pending: Vec<(Sided<'p>, Sided<'p>)>) -> Unified<'p> {
+        let mut unifier = Unifier {
+            bindings: BTreeMap::new(),
+        };
+        let mut undecided: Option<String> = None;
+        let mut leave = |why: String| {
+            undecided.get_or_insert(why);
+        };
+        while let Some((one, other)) = pending.pop() {
+            let (one, other) = (unifier.resolve(one), unifier.resolve(other));
+            if unifier.same(one, other) {
+                continue;
+            }
+            match (one.1, other.1) {
+                (Pattern::Top { .. }, _) | (_, Pattern::Top { .. }) => {}
+                (Pattern::And { arguments, .. }, _) => {
+                    pending.extend(arguments.iter().map(|argument| ((one.0, argument), other)));
+                }
+                (_, Pattern::And { arguments, .. }) => {
+                    pending.extend(arguments.iter().map(|argument| (one, (other.0, argument))));
+                }
+                (Pattern::Variable(variable), _) | (_, Pattern::Variable(variable))
+                    if variable.kind == VariableKind::Element =>
+                {
+                    let (bound, value) = if matches!(one.1, Pattern::Variable(variable) if variable.kind == VariableKind::Element)
+                    {
+                        (one, other)
+                    } else {
+                        (other, one)
+                    };
+                    let Pattern::Variable(variable) = bound.1 else {
+                        unreachable!("the bound side is an element variable")
+                    };
+                    if unifier.occurs((bound.0, variable), value) {
+                        leave(format!(
+                            "the occurs check: {} against {}, which holds it",
+                            variable.name,
+                            Printer::compact().print_pattern(value.1)
+                        ));
+                    } else {
+                        unifier.bindings.insert((bound.0, variable), value);
+                    }
+                }
+                (
+                    Pattern::Application {
+                        symbol: left,
+                        arguments: left_arguments,
+                    },
+                    Pattern::Application {
+                        symbol: right,
+                        arguments: right_arguments,
+                    },
+                ) => {
+                    if self.free_constructor(left) && self.free_constructor(right) {
+                        if left.name != right.name {
+                            return Unified::Separated;
+                        }
+                        if left == right && left_arguments.len() == right_arguments.len() {
+                            pending.extend(
+                                left_arguments
+                                    .iter()
+                                    .zip(right_arguments)
+                                    .map(|(l, r)| ((one.0, l), (other.0, r))),
+                            );
+                            continue;
+                        }
+                    } else if self.collection_apart(&unifier, one, other) {
+                        return Unified::Separated;
+                    } else if self
+                        .injection
+                        .is_some_and(|injection| left.name == injection && right.name == injection)
+                        && let (
+                            [left_from, left_into],
+                            [right_from, right_into],
+                            [left_argument],
+                            [right_argument],
+                        ) = (
+                            left.sort_parameters.as_slice(),
+                            right.sort_parameters.as_slice(),
+                            left_arguments.as_slice(),
+                            right_arguments.as_slice(),
+                        )
+                        && let (Some(a), Some(b), Some(s), Some(t)) = (
+                            nullary_sort(left_from),
+                            nullary_sort(right_from),
+                            nullary_sort(left_into),
+                            nullary_sort(right_into),
+                        )
+                        && s == t
+                        && self.sorts.below(a, s)
+                        && self.sorts.below(b, s)
+                    {
+                        if a == b {
+                            pending.push(((one.0, left_argument), (other.0, right_argument)));
+                            continue;
+                        }
+                        if !self.common_lower_sort(a, b) {
+                            return Unified::Separated;
+                        }
+                    } else if self.injection_apart(left, right) || self.injection_apart(right, left)
+                    {
+                        return Unified::Separated;
+                    }
+                    leave(format!(
+                        "{} against {}",
+                        Printer::compact().print_pattern(one.1),
+                        Printer::compact().print_pattern(other.1)
+                    ));
+                }
+                (
+                    Pattern::DomainValue {
+                        sort: left_sort,
+                        value: left_value,
+                    },
+                    Pattern::DomainValue {
+                        sort: right_sort,
+                        value: right_value,
+                    },
+                ) => match self.domain_values_one(
+                    (left_sort, left_value.as_bytes()),
+                    (right_sort, right_value.as_bytes()),
+                ) {
+                    Some(true) => {}
+                    Some(false) => return Unified::Separated,
+                    None => leave(format!(
+                        "{} against {}",
+                        Printer::compact().print_pattern(one.1),
+                        Printer::compact().print_pattern(other.1)
+                    )),
+                },
+                _ => leave(format!(
+                    "{} against {}",
+                    Printer::compact().print_pattern(one.1),
+                    Printer::compact().print_pattern(other.1)
+                )),
+            }
+        }
+        match undecided {
+            Some(why) => Unified::Undecided(why),
+            None => Unified::Unifier(unifier),
+        }
+    }
+
+    /// Whether `one` and `other` share no element as a hooked collection's unit against a
+    /// non-empty collection of its sort ([`Self::unify`]).
+    fn collection_apart(&self, unifier: &Unifier<'_>, one: Sided<'_>, other: Sided<'_>) -> bool {
+        let part = |pattern: Sided<'_>| match unifier.resolve(pattern).1 {
+            Pattern::Application { symbol, .. } => self.collections.get(symbol.name.as_str()),
+            _ => None,
+        };
+        let non_empty = |pattern: Sided<'_>, sort: &str| -> bool {
+            let mut pending = vec![pattern];
+            while let Some(pattern) = pending.pop() {
+                let pattern = unifier.resolve(pattern);
+                let Pattern::Application { symbol, arguments } = pattern.1 else {
+                    continue;
+                };
+                match self.collections.get(symbol.name.as_str()) {
+                    Some((CollectionPart::Element, at)) if *at == sort => return true,
+                    Some((CollectionPart::Concatenation, at)) if *at == sort => {
+                        pending.extend(arguments.iter().map(|argument| (pattern.0, argument)));
+                    }
+                    _ => {}
+                }
+            }
+            false
+        };
+        [(one, other), (other, one)].into_iter().any(|(unit, collection)| {
+            matches!(part(unit), Some((CollectionPart::Unit, sort)) if non_empty(collection, sort))
+        })
+    }
+
+    /// Whether the instance `symbol` is a free constructor: a free generator ([`Free::contains`],
+    /// untied at that instance) declared `constructor{}()`. Two of different names share no
+    /// element, and one is injective, by kk:t396-ctor-attribute-alone (4) under every reading: no
+    /// sentence equates their terms.
+    fn free_constructor(&self, symbol: &Symbol) -> bool {
+        self.constructors.contains_key(symbol.name.as_str()) && self.free.contains(symbol)
+    }
+
+    /// Whether `injection` and `constructor`, the heads of two applications, share no element as
+    /// an injection `inj{A, S}` and a constructor of `S` (kk:t401-inj-ctor-distinct [ruling] (1),
+    /// k-rust-a8's ruling of 2026-12-05): the text declares one sort injection (else
+    /// kk:t841-several-sort-injections (4)), `A < S` in the written subsort relation closed under
+    /// transitivity (kk:t399-inj-coherence-convention [ruling.kore] (4)), and the constructor is
+    /// one t401's scope selects: a free constructor at that instance ([`Self::free_constructor`]:
+    /// no function, untied by an idem or unit law), not `anywhere{}()`, whose declared result
+    /// sort is `S`.
+    fn injection_apart(&self, injection: &Symbol, constructor: &Symbol) -> bool {
+        if self.injection.is_some_and(|name| injection.name == name)
+            && let [from, into] = injection.sort_parameters.as_slice()
+            && let (Some(from), Some(into)) = (nullary_sort(from), nullary_sort(into))
+        {
+            self.sorts.below(from, into)
+                && self.free_constructor(constructor)
+                && !self.anywhere.contains(constructor.name.as_str())
+                && self
+                    .constructors
+                    .get(constructor.name.as_str())
+                    .and_then(|sort| nullary_sort(sort))
+                    == Some(into)
+        } else {
+            false
+        }
+    }
+
+    /// Whether two domain values are one value, by their canonical texts
+    /// (kk:t405-hook-attribute (D)): `Some(true)` where they are, `Some(false)` where they are
+    /// two values, which share no element; `None` where that is not read here. Read only at one
+    /// nullary sort hooked by a builtin domain (`INT.Int`, `BOOL.Bool`, `STRING.String`,
+    /// `BYTES.Bytes`, `FLOAT.Float`) and for texts that are values of it
+    /// ([`k_rust_domain::validate_text`]); a hookless token sort's values are
+    /// kk:t440-hookless-token-dv's open point. The canonical text ([`k_rust_domain::canonical_text`])
+    /// is one text per value: `07` and `7` one integer, `1.0`, `1.00` and `1.0p53x11` one Float,
+    /// every `NaN` of a format one, `0.0` and `-0.0` two; a string literal's escapes are read at
+    /// parse, so `"\x41"` and `"A"` have one payload.
+    fn domain_values_one(
+        &self,
+        (left_sort, left): (&Sort, &[u8]),
+        (right_sort, right): (&Sort, &[u8]),
+    ) -> Option<bool> {
+        if left_sort != right_sort {
+            return None;
+        }
+        let name = nullary_sort(left_sort)?;
+        let sort = NullarySort(name);
+        let hook = self.sorts.declared.get(name).copied().flatten()?;
+        let kind = k_rust_domain::DomainKind::of_declared_sort(&sort, false, Some(hook))?;
+        if !matches!(
+            kind,
+            k_rust_domain::DomainKind::Int
+                | k_rust_domain::DomainKind::Bool
+                | k_rust_domain::DomainKind::String
+                | k_rust_domain::DomainKind::Bytes
+                | k_rust_domain::DomainKind::Float
+        ) {
+            return None;
+        }
+        let canonical = |value: &[u8]| -> Option<Vec<u8>> {
+            k_rust_domain::validate_text(kind, &sort, value).ok()?;
+            Some(
+                k_rust_domain::canonical_text(kind, &sort, value)
+                    .map_or_else(|| value.to_vec(), String::into_bytes),
+            )
+        };
+        Some(canonical(left)? == canonical(right)?)
+    }
+
+    /// Whether some written sort is below or equal to both `one` and `other` in the written
+    /// subsort relation.
+    fn common_lower_sort(&self, one: &str, other: &str) -> bool {
+        let at_or_below = |lower: &str, sort: &str| lower == sort || self.sorts.below(lower, sort);
+        self.sorts
+            .declared
+            .keys()
+            .copied()
+            .chain([one, other])
+            .any(|lower| at_or_below(lower, one) && at_or_below(lower, other))
+    }
+}
+
+impl<'p> Unifier<'p> {
+    /// `pattern` with its element variable's binding read through, repeatedly.
+    fn resolve(&self, mut pattern: Sided<'p>) -> Sided<'p> {
+        while let (side, Pattern::Variable(variable)) = pattern
+            && let Some(bound) = self.bindings.get(&(side, variable))
+        {
+            pattern = *bound;
+        }
+        pattern
+    }
+
+    /// Whether `variable` occurs in `pattern` under the bindings.
+    fn occurs(&self, variable: (u8, &Variable), pattern: Sided<'p>) -> bool {
+        let mut pending = vec![pattern];
+        while let Some(pattern) = pending.pop() {
+            let (side, pattern) = self.resolve(pattern);
+            match pattern {
+                Pattern::Variable(other) => {
+                    if (side, other) == variable {
+                        return true;
+                    }
+                }
+                Pattern::Application { arguments, .. }
+                | Pattern::AssociativeApplication { arguments, .. }
+                | Pattern::And { arguments, .. }
+                | Pattern::Or { arguments, .. } => {
+                    pending.extend(arguments.iter().map(|argument| (side, argument)));
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+
+    /// Whether `one` and `other` are one term under the bindings: one variable of one side, or
+    /// one symbol at the same sort parameters applied to such terms, or one domain value.
+    fn same(&self, one: Sided<'p>, other: Sided<'p>) -> bool {
+        let mut pending = vec![(one, other)];
+        while let Some((one, other)) = pending.pop() {
+            let (one, other) = (self.resolve(one), self.resolve(other));
+            match (one.1, other.1) {
+                (Pattern::Variable(left), Pattern::Variable(right)) => {
+                    if (one.0, left) != (other.0, right) {
+                        return false;
+                    }
+                }
+                (
+                    Pattern::Application {
+                        symbol: left,
+                        arguments: left_arguments,
+                    },
+                    Pattern::Application {
+                        symbol: right,
+                        arguments: right_arguments,
+                    },
+                ) if left == right && left_arguments.len() == right_arguments.len() => {
+                    pending.extend(
+                        left_arguments
+                            .iter()
+                            .zip(right_arguments)
+                            .map(|(l, r)| ((one.0, l), (other.0, r))),
+                    );
+                }
+                (Pattern::DomainValue { .. }, Pattern::DomainValue { .. }) => {
+                    if one.1 != other.1 {
+                        return false;
+                    }
+                }
+                _ => return false,
+            }
+        }
+        true
+    }
+}
+
 /// The tie class of the theory of `modules`: the symbols whose applications an equation or a
 /// convention law may make one set with a term of another spelling, so that no pattern applying
 /// them is decided by its spelling alone. It is the tied generators ([`tied_generators`],
@@ -8463,8 +9263,8 @@ pub struct HookSilence {
     /// Its hook.
     pub hook: String,
     /// The entries whose statements each deny the model: kk:t836-written-facts-no-denotation's
-    /// (its clause (c)), and kk:t465-total-with-function's where the one-value fact is
-    /// `function{}()` with `total{}()`.
+    /// (its clause (c)) where the one-value fact is a written sentence, and
+    /// kk:t465-total-with-function's alone where it is `function{}()` with `total{}()`.
     pub entries: BTreeSet<&'static str>,
     /// Where the hook's operation gives the symbol no value.
     pub silence: String,
@@ -8486,8 +9286,8 @@ impl fmt::Display for HookSilence {
 /// The first hooked symbol of the theory of `module` in `definition` whose hook gives it no value
 /// at some argument under the reading `hook-carries` of hook-at-declared-sort, while a fact of
 /// the text gives it exactly one value at every argument: under that reading the text has no
-/// model (kk:t207-hook-result-sort (7); the fact's entry and kk:t836-written-facts-no-denotation
-/// (c)). `None` where none is found.
+/// model (kk:t207-hook-result-sort (7); the fact's entry, [`HookSilence::entries`]). `None` where
+/// none is found.
 ///
 /// Under `hook-carries` a hooked symbol is its hook's operation at its declared sorts: its value
 /// at an argument is the operation's value there where that is an element of its result sort,
@@ -8510,7 +9310,7 @@ impl fmt::Display for HookSilence {
 /// other reading, `rest`, the hook states nothing there and the symbol keeps its models. The
 /// one-value fact is the symbol's written one-value sentence covering every instance
 /// (kk:t836-written-facts-no-denotation alone), or else, at a symbol with no sort parameter,
-/// `function{}()` together with `total{}()` ([`TOTAL_FUNCTION_ENTRY`] and t836), whether or not
+/// `function{}()` together with `total{}()` ([`TOTAL_FUNCTION_ENTRY`] alone), whether or not
 /// `functional{}()` is declared too; `total{}()` alone or `functional{}()` with no written
 /// sentence and no `function{}()` beside `total{}()` is not read (their meanings are kk:t464's
 /// and kk:t397's points).
@@ -8561,7 +9361,8 @@ pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence
 /// of every instance ([`hook_silence`]), where one does: a written one-value sentence covering
 /// every instance is kk:t836-written-facts-no-denotation's (c) alone; `function{}()` with
 /// `total{}()` at a symbol with no sort parameter and no written one-value sentence is
-/// [`TOTAL_FUNCTION_ENTRY`]'s and, by t836 (c)'s existence basis (e), t836's.
+/// [`TOTAL_FUNCTION_ENTRY`]'s alone: that entry states the no model where the two attributes meet
+/// a no value, so t836 is not named there (k-rust-a8's OVLTOP-4d ruling 2 (ii), 2026-12-05).
 ///
 /// That holds with `functional{}()` declared too (KCore, 2026-12-04, lane FINCARRIER-4, Q-F3):
 /// function's at-most part (kk:t244-eq-many-valued-no-functional) and total's at-least part
@@ -8596,7 +9397,7 @@ fn one_value_fact(
     };
     (symbol.sort_parameters.is_empty() && bare("function") && bare("total")).then(|| {
         (
-            BTreeSet::from([TOTAL_FUNCTION_ENTRY, WRITTEN_FACTS_ENTRY]),
+            BTreeSet::from([TOTAL_FUNCTION_ENTRY]),
             "function{}() together with total{}()".to_owned(),
         )
     })

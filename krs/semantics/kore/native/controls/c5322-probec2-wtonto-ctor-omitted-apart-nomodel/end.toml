@@ -26,14 +26,16 @@ kk:t836-written-facts-no-denotation's (written facts leave an application no all
 no-junk no model is t836's, KCore's ruling of 2026-12-04, NJIDS), as at
 native/controls/c5300-meettie-in-via-d-default-apart-nomodel and at rule
 lawfix2-written-var-eq-default-apart. So the end is nomodel{t396, t836}, strict and default alike.
-What this probes (PROBEC2). The whole-text no-junk count (wtCountOk, WTCOUNT) lets d through as no
-over-count by rule [wt-nojunk-count-onto]: d has no sort parameter and no hook, and the only sentence
-that applies it is its one-value sentence. wtOnto's argument rebuilds d's interpretation within the
-listed generators' carrier (D'(x) one element of C where D(x) meets C nowhere), which keeps d's
-written sentences but not t396's apart fact of the constructors a and d: the rebuilt d is a. kore.k's
-whole-text no-model checks read only written apartness at a no-junk sentence (njApartNoModelIn's
-dpair, rule [t192-nojunk-apart-term]), so none holds, n is found consistent by form, and the run
-answers the start's finals {a} at a text with no model.
+What this probes (PROBEC2, decided by WTONTO2). The whole-text no-junk count (wtCountOk, WTCOUNT) lets
+d through as no over-count by rule [wt-nojunk-count-onto]: d has no sort parameter and no hook, and the
+only sentence that applies it is its one-value sentence. wtOnto's argument rebuilds d's interpretation
+within the listed generators' carrier (D'(x) one element of C where D(x) meets C nowhere), which keeps
+d's written sentences but not t396's apart fact of the constructors a and d: the rebuilt d is a. The
+whole-text check rule [wtonto2-nojunk-default-apart-term] (kore.k section 5b, WTONTO2) reads t396's
+default apart fact beside the no-junk sentence, as rule [t192-nojunk-apart-term] reads a written one,
+and decides the no model before the count is read. Without it (mutation
+wtonto2-nojunk-default-apart-term-dropped) the run answered the start's finals {a} (PROBEC2, measured),
+a value at a text with no model.
 '''
 
 [[end]]
