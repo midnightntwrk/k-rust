@@ -1391,8 +1391,10 @@ const ONTO_INJECTION: &str =
 /// c5080: T's no-junk sentence makes every element of T inj{A,T}'s, and c, written one value and
 /// carrying none of the attributes kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope test reads,
 /// is apart from inj{A,T}'s image by the convention's sentence ((6)): its element is the
-/// injection's and not, so the text has no model by t401's (7), in both modes, recording no
-/// reading (t401 is settled). The cause: without the whole-text step the run gives its finals.
+/// injection's and not, so the text has no model by t401's (7) and kk:t836-written-facts-no-
+/// denotation's clause (i), the membership alone, in both modes, recording no reading (t401 is
+/// settled): `nomodel {t401, t836}`, end.toml's (t836 (6i) names t401 beside t836). The cause:
+/// without the whole-text step the run gives its finals.
 #[test]
 fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_apart_from_it_answers_no_model() {
     let name = "c5080-soundprobe-onto-one-inj-apart";
@@ -1509,8 +1511,9 @@ const B_DECLARED: &str = r"  symbol Lblb{}() : SortT{} []
 
 /// c5080 with a second generator b that the text writes apart from c: c is apart from b by the
 /// written sentence and from inj{A,T}'s image by t401's convention, so the text has no model by
-/// t401's (7) as before, in both modes. The contrast, differing only in the cause: without the
-/// written apartness of c and b, c's element may be b's, and nothing is decided false.
+/// t401's (7) and t836's clause (i) as before, `nomodel {t401, t836}`, in both modes. The
+/// contrast, differing only in the cause: without the written apartness of c and b, c's element
+/// may be b's, and nothing is decided false.
 #[test]
 fn a_no_junk_sentence_onto_an_injection_and_a_symbol_written_apart_answers_no_model() {
     let apart = format!(
@@ -1520,7 +1523,7 @@ fn a_no_junk_sentence_onto_an_injection_and_a_symbol_written_apart_answers_no_mo
         "c5080 with b written apart",
         &onto_one_injection(ONTO_B_AND_INJECTION, "", &apart),
         UndecidedForm::NoJunkInjectionApart,
-        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned()]),
+        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned(), T836.to_owned()]),
     );
     let inputs = onto_one_injection(ONTO_B_AND_INJECTION, "", B_DECLARED);
     let parsed = parse_definition(&inputs.0).unwrap();
@@ -1581,15 +1584,18 @@ fn onto_one_injection_unvalued(c_attributes: &str, extra: &str) -> (String, Stri
     )
 }
 
-/// The given texts answer `nomodel` of t400 and t401 in both modes, recording no reading: the
-/// contradiction is t401's (7), and c's element, stated by no written sentence, is
-/// kk:t400-ctor-functional's under each of its readings ([ruling.kore] (2), (4): `one-value` and
-/// `at-least-one` share the at-least part), so it rests on no reading and the entry is named as a
-/// convention ingredient no clause of t401 admits.
+/// The given texts answer `nomodel` of t400 and t401, and of the entries `beside`, in both modes,
+/// recording no reading: the contradiction is t401's (7), and c's element, stated by no written
+/// sentence, is kk:t400-ctor-functional's under each of its readings ([ruling.kore] (2), (4):
+/// `one-value` and `at-least-one` share the at-least part), so it rests on no reading and the
+/// entry is named as a convention ingredient no clause of t401 admits.
 fn answers_no_model_of_count_and_injection(
     cases: &[(&str, (String, String, String))],
     form: UndecidedForm,
+    beside: &[&str],
 ) {
+    let mut entries = count_and_injection_entries();
+    entries.extend(beside.iter().map(|entry| (*entry).to_owned()));
     for (context, inputs) in cases {
         for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
             let record = record(inputs, mode);
@@ -1600,7 +1606,7 @@ fn answers_no_model_of_count_and_injection(
                 "{context} in {mode:?}: {record:?}"
             );
         }
-        answers_no_model(context, inputs, form, &count_and_injection_entries());
+        answers_no_model(context, inputs, form, &entries);
     }
 }
 
@@ -1608,8 +1614,10 @@ fn answers_no_model_of_count_and_injection(
 /// `total{}()` alone): c5080 with no written sentence stating c's element. kk:t400-ctor-functional
 /// [ruling.kore] (3)'s reader's test selects c in each (it reads neither attribute), and both of
 /// its readings give c an element; t401's convention holds c apart from inj{A,T}'s image, onto
-/// which the no-junk sentence puts every element of T. No model: `nomodel{t400, t401}`, in both
-/// modes, recording nothing. The cause: without the whole-text step the run gives finals {done}.
+/// which the no-junk sentence puts every element of T. No model: `nomodel{t400, t401, t836}`
+/// (t836's clause (i), the membership alone, t401 named beside it as the entry supplying the
+/// apartness, t836 (6i); the controls' end.toml), in both modes, recording nothing. The cause:
+/// without the whole-text step the run gives finals {done}.
 #[test]
 fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_the_count_reader_values_answers_no_model() {
     answers_no_model_of_count_and_injection(
@@ -1619,6 +1627,7 @@ fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_the_count_reader_values_
             ("c5103", onto_one_injection_unvalued(r"total{}()", "")),
         ],
         UndecidedForm::NoJunkInjectionApart,
+        &[T836],
     );
 }
 
@@ -1673,6 +1682,7 @@ fn an_equation_of_a_symbol_the_count_reader_values_to_an_injected_element_answer
             one_injection_text_of(EQUATED_MODULE, "", false, C_EQUALS_INJECTED),
         )],
         UndecidedForm::EquatedInjectionApart,
+        &[],
     );
 }
 
@@ -7082,3 +7092,143 @@ endmodule []
         other => panic!("strict: {other:?}"),
     }
 }
+
+/// OVLAP's P1 ([`OVERLAP_P1`]): `a`, a function constant, equated with the constructor `b` by
+/// `a() = b()`, and `f`'s two equations of one number at `\in(X0, a())` (value 1) and
+/// `\in(X0, b())` (value 2). The equation makes the two memberships one, so both equations apply
+/// at `b()` and state two values: no model under every reading (kk:t836-written-facts-no-denotation
+/// (a)). The run matched `a()` as written: against `b()` neither matched nor refuted, so the
+/// second equation applied alone and `go` answered `box(2)` in default mode (a wrong value), and
+/// a strict run stopped at functional-attribute-meaning, which misstates what the answer rests
+/// on. Now the text refuses in both modes at the equated argument (k-rust-a8's ruling of
+/// 2026-12-04: interim refusal is right); without the refusal the run still gives its final,
+/// which is what the refusal withholds.
+#[test]
+fn an_equation_overlap_through_an_equated_argument_refuses() {
+    let inputs = (
+        OVERLAP_P1.to_owned(),
+        "Lblgo{}()".to_owned(),
+        "P1".to_owned(),
+    );
+    refuses_inputs(
+        "P1",
+        &inputs,
+        UndecidedForm::EquationArgumentEquated,
+        tickets::UNDECIDED,
+    );
+    let found = found(&inputs.0, &inputs.2);
+    assert_eq!(
+        found.iter().map(|found| found.form).collect::<Vec<_>>(),
+        [UndecidedForm::EquationArgumentEquated],
+        "{found:?}"
+    );
+    assert!(found[0].sentence.contains("applies Lbla"), "{found:?}");
+}
+
+/// Contrasts of [`an_equation_overlap_through_an_equated_argument_refuses`]: `a` a free
+/// constructor with no equation ([`OVERLAP_FREE_A`]), whose pattern the run decides against
+/// `b()`, finds no sentence of the form and answers `box(1)` in default mode. With `a() = c()`,
+/// `c` written apart from `b` ([`OVERLAP_A_IS_C`]), the two memberships are apart, so no overlap;
+/// but the run matches `a()` as written against `c()` and leaves `f(c())` unevaluated
+/// (`box(f(c()))`), and no check decides the membership by `a`'s equation, so the text refuses
+/// as P1 does (interim: deciding it by the equation would answer `box(1)`).
+#[test]
+fn an_equation_overlap_contrasts_through_a_free_or_equated_argument() {
+    let free = (
+        OVERLAP_FREE_A.to_owned(),
+        "Lblgo{}()".to_owned(),
+        "P1".to_owned(),
+    );
+    assert!(found(&free.0, &free.2).is_empty());
+    match record(&free, ReadingModeArg::Default).answer {
+        DirectAnswer::Finals(finals) => assert_eq!(
+            finals,
+            [parse_pattern(r#"Lblbox{}(\dv{SortInt{}}("1"))"#).unwrap()]
+        ),
+        other => panic!("free a: {other:?}"),
+    }
+    let equated = (
+        OVERLAP_A_IS_C.to_owned(),
+        "Lblgo{}()".to_owned(),
+        "P1".to_owned(),
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&equated, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::UNDECIDED, "a = c in {mode:?}: {cause}");
+                assert!(
+                    cause.contains("equation-argument-equated"),
+                    "a = c in {mode:?}: {cause}"
+                );
+            }
+            other => panic!("a = c in {mode:?}: {other:?}"),
+        }
+    }
+}
+
+/// [`OVERLAP_P1`] with `a` a free constructor with a written one-value sentence and no
+/// equation.
+const OVERLAP_FREE_A: &str = r#"[]
+module P1
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblbox{}(SortInt{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortD{}) : SortInt{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []
+  axiom{} \not{SortD{}} (\and{SortD{}} (Lbla{}(), Lblb{}())) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbla{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("1"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblb{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("2"), \top{SortInt{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbla{}()))) []
+endmodule []
+"#;
+
+/// [`OVERLAP_P1`] with `a() = c()`, `c` a constructor with a written one-value sentence written
+/// apart from `b`, listed in the no-junk sentence.
+const OVERLAP_A_IS_C: &str = r#"[]
+module P1
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblb{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblbox{}(SortInt{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortD{}) : SortInt{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblc{}())) []
+  axiom{} \not{SortD{}} (\and{SortD{}} (Lblb{}(), Lblc{}())) []
+  axiom{} \or{SortD{}} (Lbla{}(), Lblb{}(), Lblc{}(), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbla{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("1"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblb{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("2"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lbla{}(), \and{SortD{}} (Lblc{}(), \top{SortD{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbla{}()))) []
+endmodule []
+"#;
+
+/// OVLAP's probe P1, verbatim.
+const OVERLAP_P1: &str = r#"[]
+module P1
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblb{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblbox{}(SortInt{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortD{}) : SortInt{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []
+  axiom{} \or{SortD{}} (Lbla{}(), Lblb{}(), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbla{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("1"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblb{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("2"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lbla{}(), \and{SortD{}} (Lblb{}(), \top{SortD{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbla{}()))) []
+endmodule []
+"#;

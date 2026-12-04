@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5185-lawfix1-written-unit-shape-idem-attr-rewrite-lhs-step.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5185-lawfix1-written-unit-shape-idem-attr-rewrite-lhs-step.kore): sorts
+#   B, T and P; the one symbol inj of the prelude's shape carrying sortInjection{}() (:7); at B the constant b
+#   with constructor{}() and functional{}() (:8); at T the constant d with functional{}() alone (:10), so no
+#   symbol of T carries constructor{}(); g : T, T -> T with idem{}() alone (:12); at P check : T -> P and the
+#   constant found, each with constructor{}() and functional{}() (:13, :14); one-value sentences of b, d, every
+#   check-term and found (:16-:19); the subsort sentence of B < T with the attribute subsort{B, T}() written
+#   with inj (:21); one equation with no attribute, g(inj{B,T}(X), Y) = inj{B,T}(X), X of B and Y of T element
+#   variables (:23); found written apart from every check-term (:25); one rewrite axiom r,
+#   check(g(inj{B,T}(b()), d())) => found (:27). The start is check(inj{B,T}(b())).
+#   No convention sets g apart from inj. kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope test leaves out a
+#   symbol whose attributes hold idem{}(), so (6) adds no sentence \not(\and(g(..), inj{B,T}(..))): the
+#   equation (:23) contradicts nothing of t401, unlike at c5183 ((7) is about symbols the test selects).
+#   d is selected (no attribute (4) reads), so (6) sets d apart from inj{B,T}'s image; nothing equates them.
+#   kk:t396-ctor-attribute-alone's readings state patterns only at the symbols that carry constructor{}()
+#   (its (2)): at B, b's no junk, no confusion and injectivity; at P, check's and found's; at T none, since no
+#   symbol of T carries the attribute, so no reading confines T's carrier. kk:t406-ctor-algebraic-attribute's
+#   idem{}() adds at most the law g(X, X) = X.
+#   The theory has a model under every reading. Take B = {b0}, T = {e, d0} with inj{B,T}(b0) = e and d's
+#   element d0 apart from e, g(u, v) = {u} for all u, v of T, P the free terms check(u) for u of T and found.
+#   Then :23 holds (g(e, v) = {e} = inj{B,T}(b0)), the idempotency law holds (g(u, u) = {u}), every one-value
+#   sentence holds, t401's sentence at d (d0 is not e) holds, t396's patterns at B and P hold under every
+#   reading, and :25 holds; so does t400's value at g and d under each of its readings (one element each).
+#   The end. In every model :23 at X := b's element and Y := d's element makes g(inj{B,T}(b()), d()) the set
+#   inj{B,T}(b()) denotes (introduction-to-matching-logic.tex:880-885), so r's left side
+#   check(g(inj{B,T}(b()), d())) and the start denote one set, and the start steps by r to found
+#   (kk:t02-step-successors [ruling.kore] (2), (3)), its only successor (no other rewrite axiom). found is
+#   final (no rewrite axiom applies to it, its element in no check-term by :25; kk:t06-final-configuration).
+#   No entry bears on that under any of its readings: finals {found}, under Strict too.
+#   What this control tells. LAWFIX1's whole-text check (rule [t401-written-eq-inj-apart-arg], section 5b)
+#   reads the equation only at a symbol t401's scope test selects (injCtorApart), so it must not hold here:
+#   nomodel would be a wrong answer, there being a model. The matcher's [t401-inj-ctor-apart] must not decide
+#   g apart from inj either (t401Excluded reads idem{}()), so the start is not final: an answer of the start's
+#   finals is a wrong value. A ticket or a conditioned list true in every model is a precision gap.
+
+[inputs]
+DEF = { "$file" = "c5185-lawfix1-written-unit-shape-idem-attr-rewrite-lhs-step.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5185-LAWFIX1-WRITTEN-UNIT-SHAPE-IDEM-ATTR-REWRITE-LHS-STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
