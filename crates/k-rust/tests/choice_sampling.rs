@@ -83,7 +83,7 @@ module MAIN
 endmodule
 "#;
 
-/// `tests/implementation_chosen.rs`'s `FRESH`: `mk` binds two `!` names (class
+/// `tests/all/implementation_chosen.rs`'s `FRESH`: `mk` binds two `!` names (class
 /// `fresh-association`), `one` and `again` one each.
 const FRESH: &str = r#"
 module MAIN

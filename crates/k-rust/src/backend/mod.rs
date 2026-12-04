@@ -83,7 +83,7 @@
 //!    reads it, so a definition loaded or cached inside a cancelled request (a module first used
 //!    by a cancelled request, or one an internalizing constructor returns inside a cancelled
 //!    scope) equals one loaded outside any token's scope
-//!    (`crates/k-rust/tests/load_cancellation.rs`). Both are bounded by a budget of polls
+//!    (`crates/k-rust/tests/all/load_cancellation.rs`). Both are bounded by a budget of polls
 //!    instead, so a load ends however its definition's conditions evaluate
 //!    (`docs/backend-port.md`, the critical-pair check).
 //! 7. The work budget of an execution ([`ExecuteRequest::max_work`]) is not a cancellation and

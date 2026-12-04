@@ -16,7 +16,7 @@
 //!
 //! The host-independent pass driver applies 34 named stages and preserves two checked-definition checkpoints.
 //! Complexity: O(sum of the named stage work).
-//! `tests/phase_timings.rs` pins stage names and `tests/provenance_manifest.rs` pins the transformation source; `KompileSentencesTransformed` measures output volume.
+//! `tests/all/phase_timings.rs` pins stage names and `tests/all/provenance_manifest.rs` pins the transformation source; `KompileSentencesTransformed` measures output volume.
 //!
 //! Host-independent orchestration of the ordered K frontend compilation pipeline.
 
