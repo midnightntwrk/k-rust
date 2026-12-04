@@ -284,13 +284,15 @@ fn integral(format: Format, bits: u64, direction: Ordering) -> u64 {
     round_scaled(format, negative, &magnitude, 0)
 }
 
-/// `rootFloat(x, 2)`: the Nth root of degree 2, which is IEEE 754 rootn(x, 2) and differs from
-/// squareRoot only at -0, whose even root is +0.
+/// `rootFloat(x, 2)`: the Nth root of degree 2. At a zero, the zero itself: row
+/// float-root-zero-sign's default `operand-sign` (kk:t819-float-root-off-domain (5)), so
+/// `rootFloat(-0.0, 2)` is -0.0. Moved: the model gave IEEE 754 rootn's +0 there (cause:
+/// FLOATROOT).
 fn square_root(format: Format, bits: u64) -> u64 {
     match classify(format, bits) {
         Exact::Nan | Exact::Infinite(true) => format.nan(),
         Exact::Infinite(false) => bits,
-        Exact::Finite(_, n, _) if n.is_zero() => 0,
+        Exact::Finite(_, n, _) if n.is_zero() => bits,
         Exact::Finite(true, ..) => format.nan(),
         Exact::Finite(false, mut n, mut e) => {
             if e.rem_euclid(2) == 1 {
