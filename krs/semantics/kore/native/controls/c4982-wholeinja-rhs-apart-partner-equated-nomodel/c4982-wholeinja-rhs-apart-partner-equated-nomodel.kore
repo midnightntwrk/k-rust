@@ -1,0 +1,31 @@
+[]
+module C4982-WHOLEINJA-RHS-APART-PARTNER-EQUATED-NOMODEL
+  sort SortE{} []
+  sort SortV{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortE{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortE{} [constructor{}(), functional{}()]
+  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]
+  symbol Lblw{}() : SortV{} [constructor{}(), functional{}()]
+  // sumEE, the general production of the overload family: c4531's, without injective{}()
+  symbol LblsumEE{}(SortE{}, SortE{}) : SortE{} [anywhere{}(), functional{}()]
+  // sumEI, its more specific overload, at (SortE, SortV)
+  symbol LblsumEI{}(SortE{}, SortV{}) : SortE{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, inj{SortV{}, SortE{}} (From:SortV{}))) [subsort{SortV{}, SortE{}}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}())) []
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblw{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblsumEE{}(K0:SortE{}, K1:SortE{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblsumEI{}(K0:SortE{}, K1:SortV{}))) [functional{}()]
+  axiom{} \not{SortE{}} (\and{SortE{}} (Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortV{}} (\and{SortV{}} (Lblv{}(), Lblw{}())) []
+  // no confusion of sumEE and c (unary in sumEE)
+  axiom{} \not{SortE{}} (\and{SortE{}} (LblsumEE{}(X0:SortE{}, X1:SortE{}), Lblc{}())) [constructor{}()]
+  // sumEI(a, v) is c
+  axiom{R} \equals{SortE{}, R} (LblsumEI{}(Lbla{}(), Lblv{}()), Lblc{}()) []
+  // the overload axiom
+  axiom{R} \equals{SortE{}, R} (LblsumEE{}(K0:SortE{}, inj{SortV{}, SortE{}} (K1:SortV{})), LblsumEI{}(K0:SortE{}, K1:SortV{})) [symbol-overload{}(LblsumEE{}(), LblsumEI{}())]
+  // s: v => w, applying neither sumEE nor sumEI
+  axiom{} \rewrites{SortV{}} (Lblv{}(), Lblw{}()) []
+endmodule []

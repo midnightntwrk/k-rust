@@ -2243,62 +2243,98 @@ fn krun_at_kitem_matches_krun_at_the_concrete_sort() {
     fs::remove_dir_all(root).unwrap();
 }
 
-/// A list whose element symbol takes the closed instance `MInt{64}` compiles to a definition
-/// that `krun` loads and runs: the list hooks build, measure and index it, and a rule matches an
-/// element of it, giving the count and the words the program put in.
-#[test]
-fn krun_runs_a_list_of_machine_words() {
-    let (root, definition) = fixture();
-    fs::write(
-        &definition,
+/// A list of machine words, its sort hooked `LIST.List`, at an element symbol of argument sort
+/// `{element}` and a `get` of result sort `{got}`; `done` holds the count, the word `get` gives
+/// and the word a rule matched out of the list.
+fn machine_word_list(element: &str, got: &str) -> String {
+    format!(
         r#"
 module MAIN
   imports MINT
   imports INT
-  syntax MInt{64}
+  syntax MInt{{64}}
   syntax WL [hook(LIST.List)]
   syntax WL ::= WL WL [left, function, total, hook(LIST.concat), symbol(_WL_), assoc, unit(.WL), element(wItem)]
   syntax WL ::= ".WL" [function, total, hook(LIST.unit), symbol(.WL)]
-  syntax WL ::= wItem(MInt{64}) [function, total, hook(LIST.element), symbol(wItem)]
-  syntax MInt{64} ::= WL "[" Int "]" [function, hook(LIST.get), symbol(wGet)]
+  syntax WL ::= wItem({element}) [function, total, hook(LIST.element), symbol(wItem)]
+  syntax {got} ::= WL "[" Int "]" [function, hook(LIST.get), symbol(wGet)]
   syntax Int ::= wSize(WL) [function, total, hook(LIST.size), symbol(wSize)]
-  syntax MInt{64} ::= first(WL) [function, symbol(first)]
-  rule first(wItem(W) _:WL) => W
+  syntax MInt{{64}} ::= first(WL) [function, symbol(first)]
+  rule first(wItem(W:MInt{{64}}) _:WL) => W
   syntax Pgm ::= "go"
-  syntax KItem ::= done(Int, MInt{64}, MInt{64}) [symbol(done)]
+  syntax KItem ::= done(Int, {got}, MInt{{64}}) [symbol(done)]
   configuration <k> $PGM:Pgm </k>
   rule go => done(wSize(wItem(3p64) wItem(5p64)), (wItem(3p64) wItem(5p64))[1], first(wItem(7p64) wItem(9p64)))
 endmodule
-"#,
+"#
     )
-    .unwrap();
-    let compiled = root.join("compiled");
-    kcompile_for_krun(&definition, &["--main-module", "MAIN"], &compiled);
-    let program = root.join("go.main");
-    fs::write(&program, "go").unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-        .args(["krun", "--definition"])
-        .arg(&compiled)
-        .arg(&program)
-        .args(["--sort", "Pgm"])
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
+}
 
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let stdout = String::from_utf8(output.stdout).unwrap();
+/// A list of machine words runs where its element symbol is at `KItem`, the element sort K's
+/// text gives `LIST.List` (domains.md:205-207): the list hooks build, measure and index it, and
+/// a rule matches an element of it, giving the count and the words the program put in. Where
+/// the element symbol takes the closed instance `MInt{64}` itself, the definition still compiles
+/// and loads, but its `unit(.WL)` attribute writes the unit sentence `_WL_(K, .WL) = K` at a
+/// concatenation hooked `LIST.concat` at a sort that is no collection sort at which K's text
+/// states the hook (kk:t405-hook-attribute [ruling.kore] (2): the element symbol's argument
+/// sort is not `SortKItem{}`), so it is no sentence of kk:t34-collection-values (2)(b) and is
+/// a sentence of the theory like any other (kk:t398-hooked-algebraic-attribute (1)) that krust
+/// does not decide: `krun` answers the undecided text (`UNDECIDED_TEXT_EXIT`) naming it, form
+/// hook-algebraic. The two texts differ in the element sort alone, and in the sorts that follow
+/// from it: `get`'s result and `done`'s second argument. (Moved: the `MInt{64}`
+/// element list ran and printed `done(2, 5p64, 7p64)`; the whole-text check now refuses at the
+/// unit sentence, and the run moved to the `KItem` element list.)
+#[test]
+fn krun_runs_a_list_of_machine_words() {
+    let run = |source: &str| {
+        let (root, definition) = fixture();
+        fs::write(&definition, source).unwrap();
+        let compiled = root.join("compiled");
+        kcompile_for_krun(&definition, &["--main-module", "MAIN"], &compiled);
+        let program = root.join("go.main");
+        fs::write(&program, "go").unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(["krun", "--definition"])
+            .arg(&compiled)
+            .arg(&program)
+            .args(["--sort", "Pgm"])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        fs::remove_dir_all(root).unwrap();
+        (
+            output.status.code(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+
+    let (status, stdout, stderr) = run(&machine_word_list("KItem", "KItem"));
+    assert_eq!(status, Some(0), "{stdout}{stderr}");
     let compact: String = stdout.split_whitespace().collect();
     assert!(
         compact.contains(
-            r#"Lbldone{}(\dv{SortInt{}}("2"),\dv{SortMInt{Sort64{}}}("5p64"),\dv{SortMInt{Sort64{}}}("7p64"))"#
+            r#"Lbldone{}(\dv{SortInt{}}("2"),inj{SortMInt{Sort64{}},SortKItem{}}(\dv{SortMInt{Sort64{}}}("5p64")),\dv{SortMInt{Sort64{}}}("7p64"))"#
         ),
         "{stdout}"
     );
-    fs::remove_dir_all(root).unwrap();
+
+    let (status, stdout, stderr) = run(&machine_word_list("MInt{64}", "MInt{64}"));
+    assert_eq!(
+        status,
+        Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+        "{stdout}{stderr}"
+    );
+    assert!(
+        stdout.is_empty()
+            && stderr.lines().any(|line| {
+                line.starts_with("error: undecided text: ")
+                    && line.contains(k_rust::direct_answer::tickets::COLLECTION_SENTENCE)
+                    && line.contains("Lbl'Unds'WL'Unds'{}(K:SortWL{}, Lbl'Stop'WL{}())")
+                    && line.ends_with("(hook-algebraic)")
+            }),
+        "{stderr}"
+    );
 }
 
 /// Rules that tell the element `255p8` of `MInt{8}` apart from every other element.
@@ -17675,12 +17711,18 @@ endmodule
 /// float-arith-mixed-formats, a Float of a format no text names, and computes no binary64
 /// quotient. Where a rule condition reads it, the reading states no more: t145's some-value text
 /// is "1.0f +Float 1.0 is a Float of some format; which, and its value, are not stated", so the
-/// quotient's sign is not stated either, and `pick(1.0f, 2.0)` ends, with `krun` and with
-/// `krun --search-final`, in the three final states each valuation of the unnamed quotient
-/// gives: `true` where the comparison is `true`, `false` where it is defined and not `true`,
-/// and `pick` itself where it is undefined; each condition names the quotient as written, and
-/// the run records some-value. (Moved: the execution rounded the quotient to binary64, class
-/// float-destination, which now names `minFloat` and `maxFloat` only, and reached `true` alone.)
+/// quotient's sign is not stated either. The quotient is defined (some-value gives it a value, of
+/// an unnamed format), and a comparison of two floats is a Bool at every pair, whatever their
+/// formats (kk:t144-float-comparisons (1)-(4), under both readings; the host hook-domain row of
+/// `FLOAT.gt`), so `Q >Float 0.0` is defined at every valuation of the quotient. So
+/// `pick(1.0f, 2.0)` ends, with `krun` and with `krun --search-final`, in the two final states
+/// each valuation gives: `true` where the comparison is `true`, and `false` where it is not;
+/// each condition names the quotient as written, and the run records some-value. (Moved: the
+/// execution rounded the quotient to binary64, class float-destination, which now names
+/// `minFloat` and `maxFloat` only, and reached `true` alone. Moved again: the comparison's
+/// definedness was not known, so the `false` state also stated `\ceil(Q >Float 0.0)` and a
+/// third state, `pick` under `\not(\ceil(...))`, was kept; the hook-domain row (HOOKDOMAIN)
+/// shows the `\ceil` holds, so that third state is empty and the second's `\ceil` is implied.)
 #[test]
 fn krun_leaves_float_arithmetic_over_two_formats_unevaluated() {
     let source = MIXED_FLOAT_FORMATS;
@@ -17717,11 +17759,10 @@ fn krun_leaves_float_arithmetic_over_two_formats_unevaluated() {
             "{extra:?}: {output}\n{}",
             String::from_utf8_lossy(&run.stderr)
         );
-        // One final state each: `true` under `\equals(true, Q >Float 0e+00p53x11)`, `false`
-        // under `\ceil(Q >Float 0e+00p53x11)` and `\not(\equals(true, ...))`, and `pick` under
-        // `\not(\ceil(...))`, Q the quotient as written in every condition (`true` occurs three
-        // times: the result and both conditions that compare against it). The search's `true`
-        // state also states `\ceil(Q >Float 0e+00p53x11)`, which the execution's leaves implied.
+        // One final state each: `true` under `\equals(true, Q >Float 0e+00p53x11)` and `false`
+        // under `\not(\equals(true, ...))`, Q the quotient as written in both conditions (`true`
+        // occurs three times: the result and both conditions that compare against it). No state
+        // is `pick` and none states a `\ceil`: the comparison is defined at every valuation.
         let count = |needle: &str| output.matches(needle).count();
         let counts = [
             count(r#"\dv{SortBool{}}("true")"#),
@@ -17731,13 +17772,9 @@ fn krun_leaves_float_arithmetic_over_two_formats_unevaluated() {
             count(r#"\ceil{SortBool{}, SortGeneratedTopCell{}}("#),
             count(r#"\not{SortGeneratedTopCell{}}("#),
         ];
-        let expected = if extra.is_empty() {
-            [3, 1, 1, 4, 2, 2]
-        } else {
-            [3, 1, 1, 5, 3, 2]
-        };
         assert_eq!(
-            counts, expected,
+            counts,
+            [3, 1, 0, 2, 0, 1],
             "{extra:?} (true, false, pick, quotient, ceil, not): {output}"
         );
         assert!(
@@ -17749,6 +17786,37 @@ fn krun_leaves_float_arithmetic_over_two_formats_unevaluated() {
             "{extra:?}: {readings:?}"
         );
     }
+    // The contrast, which differs only in what the conditions apply to the quotient: `opq`, a
+    // partial function of the definition with no equation, whose definedness at the quotient
+    // nothing states. There the `false` state keeps `\ceil(opq(Q))` beside `\not(\equals(true,
+    // opq(Q)))`, and the third state, `pick` under `\not(\ceil(opq(Q)))`, is kept: so the
+    // comparison's definedness, not the quotient's, is what empties that state above.
+    let opaque = r#"
+module MIXED
+  imports DOMAINS
+  imports FLOAT
+  syntax Pgm ::= pick(Float, Float)
+  syntax Bool ::= opq(Float) [function]
+  configuration <k> $PGM:Pgm </k>
+  rule pick(X, Y) => true requires opq(X /Float Y)
+  rule pick(X, Y) => false requires notBool opq(X /Float Y)
+endmodule
+"#;
+    let output = krun_sorted_program(opaque, "MIXED", "Pgm", "pick(1.0f, 2.0)", &[]);
+    let count = |needle: &str| output.matches(needle).count();
+    let counts = [
+        count(r#"\dv{SortBool{}}("true")"#),
+        count(r#"\dv{SortBool{}}("false")"#),
+        count("Lblpick'LParUndsCommUndsRParUnds'MIXED'Unds'Pgm'Unds'Float'Unds'Float{}("),
+        count(quotient),
+        count(r#"\ceil{SortBool{}, SortGeneratedTopCell{}}("#),
+        count(r#"\not{SortGeneratedTopCell{}}("#),
+    ];
+    assert_eq!(
+        counts,
+        [3, 1, 1, 4, 2, 2],
+        "opq (true, false, pick, quotient, ceil, not): {output}"
+    );
 }
 
 /// The definition does not fix the format of a Float operation's result over a binary32 and a
@@ -20903,28 +20971,50 @@ fn set_concatenation_is_nilpotent_in_krun_and_kprove() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// Partial functions and rules that build collections: none of the text's own sentences is false
+/// of every model, so each run answers on its own.
 const REPEATED_COLLECTION: &str = r#"
 module RCOL
   imports DOMAINS
   configuration <k> $PGM:Pgm </k> <s> .Set </s> <m> .Map </m>
-  syntax Pgm ::= "tset" | "tsetok" | "tmapsame" | "tmapdiff" | "tmapok" | "pmapsame"
-               | "rmapsame" | "done" | tsetS(Int) | dupS(Int)
+  syntax Pgm ::= "pset" | "psetok" | "pmapsame" | "pmapok" | "rmapsame" | "done"
+               | psetS(Int) | dupS(Int)
+  syntax Set ::= pAdd(Set, Int) [function]
+               | pDup(Int) [function]
+  rule pAdd(S, I) => S SetItem(I)
+  rule pDup(I) => SetItem(I) SetItem(I)
+  syntax Map ::= pPut(Map, Int, Int) [function]
+  rule pPut(M, K, V) => M (K |-> V)
+  rule <k> pset => done </k> <s> _ => pAdd(SetItem(1), 1) </s>
+  rule <k> psetok => done </k> <s> _ => pAdd(SetItem(1), 2) </s>
+  rule <k> pmapsame => done </k> <m> _ => pPut(1 |-> 2, 1, 2) </m>
+  rule <k> pmapok => done </k> <m> _ => pPut(1 |-> 2, 2, 2) </m>
+  rule <k> rmapsame => done </k> <m> _ => (1 |-> 2) (1 |-> 2) </m>
+  rule <k> psetS(I) => done </k> <s> _ => pAdd(SetItem(1), I) </s>
+  rule <k> dupS(I) => done </k> <s> _ => pDup(I) </s>
+endmodule
+"#;
+
+/// `total` functions whose equations build a repeated element or key: `tDup(I)` is
+/// `SetItem(I) SetItem(I)`, `\bottom` at every `I`, while `total` states it has a value at every
+/// `I`; `tAdd(SetItem(1), 1)` and `tPut(1 |-> 2, 1, _)` likewise. The text's own sentences are
+/// false of every model.
+const REPEATED_COLLECTION_TOTAL: &str = r#"
+module RCOLT
+  imports DOMAINS
+  configuration <k> $PGM:Pgm </k> <s> .Set </s> <m> .Map </m>
+  syntax Pgm ::= "tset" | "tsetok" | "tmapsame" | "tmapdiff" | "tmapok" | "done" | dupS(Int)
   syntax Set ::= tAdd(Set, Int) [function, total]
                | tDup(Int) [function, total]
   rule tAdd(S, I) => S SetItem(I)
   rule tDup(I) => SetItem(I) SetItem(I)
   syntax Map ::= tPut(Map, Int, Int) [function, total]
-               | pPut(Map, Int, Int) [function]
   rule tPut(M, K, V) => M (K |-> V)
-  rule pPut(M, K, V) => M (K |-> V)
   rule <k> tset => done </k> <s> _ => tAdd(SetItem(1), 1) </s>
   rule <k> tsetok => done </k> <s> _ => tAdd(SetItem(1), 2) </s>
   rule <k> tmapsame => done </k> <m> _ => tPut(1 |-> 2, 1, 2) </m>
   rule <k> tmapdiff => done </k> <m> _ => tPut(1 |-> 2, 1, 3) </m>
   rule <k> tmapok => done </k> <m> _ => tPut(1 |-> 2, 2, 2) </m>
-  rule <k> pmapsame => done </k> <m> _ => pPut(1 |-> 2, 1, 2) </m>
-  rule <k> rmapsame => done </k> <m> _ => (1 |-> 2) (1 |-> 2) </m>
-  rule <k> tsetS(I) => done </k> <s> _ => tAdd(SetItem(1), I) </s>
   rule <k> dupS(I) => done </k> <s> _ => tDup(I) </s>
 endmodule
 "#;
@@ -20933,8 +21023,8 @@ const REPEATED_COLLECTION_SPEC: &str = r#"
 requires "definition.k"
 module RCOL-SPEC
   imports RCOL
-  claim [gnd]: <k> tsetS(1) => done </k> <s> _ => ?_ </s> <m> _ </m>
-  claim [gndok]: <k> tsetS(2) => done </k> <s> _ => ?_ </s> <m> _ </m>
+  claim [gnd]: <k> psetS(1) => done </k> <s> _ => ?_ </s> <m> _ </m>
+  claim [gndok]: <k> psetS(2) => done </k> <s> _ => ?_ </s> <m> _ </m>
   claim [dup]: <k> dupS(_I) => done </k> <s> _ => ?_ </s> <m> _ </m>
 endmodule
 "#;
@@ -20942,12 +21032,16 @@ endmodule
 /// A set that holds an element twice and a map that binds a key twice, with the same value or
 /// not, are `\bottom` where they are built: a rule's right-hand side, or the result of a function
 /// equation, `total` or not, as a builtin's undefined result is. Where a partial function's
-/// equation or a rule's right-hand side builds it, `krun` ends in an undefined step; where the
-/// equation of a `total` function does, at a ground input (`tset`, `tmapsame`, `tmapdiff`), the
-/// declaration and the equation are two axioms no model holds together there, so `krun` answers
-/// no model (`NO_MODEL_EXIT`, no final state printed). `kprove` fails the claim, on a ground
-/// repeat and on a symbolic one (`I` and `I`); disjoint collections are unchanged.
-/// Moved: the `total` programs printed the undefined step's `\bottom` final and exited 0.
+/// equation or a rule's right-hand side builds it (`pset`, `pmapsame`, `rmapsame`), `krun` ends
+/// in an undefined step, and `kprove` fails the claim, on a ground repeat and on a symbolic one
+/// (`I` and `I`); disjoint collections are unchanged (`psetok`, `pmapok`, `gndok`). Where the
+/// equation of a `total` function builds it, the declaration and the equation are two axioms no
+/// model holds together: `tDup`'s equation is `\bottom` at every `I`, so the whole text has no
+/// model, and every run on it answers no model (`NO_MODEL_EXIT`, no final state printed), the
+/// disjoint `tsetok` and `tmapok` too; the same disjoint programs over partial functions run.
+/// (Moved: the partial and the disjoint programs shared the text of the `total` functions and
+/// were pinned to run there, exit 0; a text with no model gives no run an answer, so they moved
+/// to a text of their own and the `total` text pins no model at every program.)
 #[test]
 fn a_repeated_set_element_or_map_key_is_bottom_where_it_is_built() {
     let (root, definition) = fixture();
@@ -20958,10 +21052,18 @@ fn a_repeated_set_element_or_map_key_is_bottom_where_it_is_built() {
         &["--main-module", "RCOL", "--syntax-module", "RCOL"],
         &compiled,
     );
-    let run_with_status = |program: &str| {
+    let total_definition = root.join("total.k");
+    fs::write(&total_definition, REPEATED_COLLECTION_TOTAL).unwrap();
+    let total_compiled = root.join("total-compiled");
+    kcompile_for_krun(
+        &total_definition,
+        &["--main-module", "RCOLT", "--syntax-module", "RCOLT"],
+        &total_compiled,
+    );
+    let run_on = |compiled: &Path, program: &str| {
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args(["krun", "--definition"])
-            .arg(&compiled)
+            .arg(compiled)
             .args(["-s", "Pgm", "--io", "off", "-e", program])
             .stdin(Stdio::null())
             .output()
@@ -20973,12 +21075,14 @@ fn a_repeated_set_element_or_map_key_is_bottom_where_it_is_built() {
         )
     };
     let run = |program: &str| {
-        let (status, stdout, stderr) = run_with_status(program);
+        let (status, stdout, stderr) = run_on(&compiled, program);
         assert_eq!(status, Some(0), "{program}: {stdout}{stderr}");
         (stdout, stderr)
     };
-    for program in ["tset", "tmapsame", "tmapdiff"] {
-        let (status, stdout, stderr) = run_with_status(program);
+    for program in [
+        "tset", "tsetok", "tmapsame", "tmapdiff", "tmapok", "dupS(0)",
+    ] {
+        let (status, stdout, stderr) = run_on(&total_compiled, program);
         assert_eq!(
             status,
             Some(i32::from(k_rust::backend::execution::NO_MODEL_EXIT)),
@@ -20993,7 +21097,7 @@ fn a_repeated_set_element_or_map_key_is_bottom_where_it_is_built() {
             "{program}: {stdout}{stderr}"
         );
     }
-    for program in ["pmapsame", "rmapsame"] {
+    for program in ["pset", "pmapsame", "rmapsame"] {
         let (stdout, stderr) = run(program);
         assert!(
             stderr.contains("execution ended with no successor at depth 1")
@@ -21007,14 +21111,14 @@ fn a_repeated_set_element_or_map_key_is_bottom_where_it_is_built() {
     }
     let int =
         |value: u32| format!("inj{{SortInt{{}}, SortKItem{{}}}}(\\dv{{SortInt{{}}}}(\"{value}\"))");
-    let (stdout, stderr) = run("tsetok");
+    let (stdout, stderr) = run("psetok");
     assert!(!stderr.contains("no successor"), "{stderr}");
     assert!(
         stdout.contains(&format!("LblSetItem{{}}({})", int(1)))
             && stdout.contains(&format!("LblSetItem{{}}({})", int(2))),
         "{stdout}"
     );
-    let (stdout, stderr) = run("tmapok");
+    let (stdout, stderr) = run("pmapok");
     assert!(!stderr.contains("no successor"), "{stderr}");
     assert!(
         stdout.contains(&int(1)) && stdout.contains(&int(2)) && !stdout.contains("\\bottom"),
@@ -22243,8 +22347,9 @@ const CEIL_CDIV_CONDITIONAL: &str =
 /// only unconditional ceil equations, so the axiom is never read, and an answer beside it would
 /// claim it judged consistent. `krun ce(5)`, with or without `--search`, prints no final and
 /// answers the undecided text with status 6 (`UNDECIDED_TEXT_EXIT`), naming the ticket, the form
-/// and the axiom (by its unique id, as the whole-text forms name an equation, and its head); the
-/// text still loads. The cause contrast: the same compiled text with the
+/// (`ceil-axiom-unread`, its reason the `requires`) and the axiom (by its unique id, as the
+/// whole-text forms name an equation, its label and its head; k-rust-a8's ruling CONDAXTICKET-2
+/// (2), (3)); the text still loads. The cause contrast: the same compiled text with the
 /// attribute kept (a claim, which the gate handles) prints `rc(2)` with status 0. The
 /// unconditional axiom of the test above answers no such ticket at `ce(5)`.
 #[test]
@@ -22273,7 +22378,7 @@ fn krun_answers_the_ticket_of_a_conditional_ceil_axiom_written_in_kore() {
                 && stderr.contains(k_rust::direct_answer::tickets::UNREAD_CEIL_AXIOM)
                 && stderr.contains("the ceil axiom ")
                 && stderr.contains(
-                    " at LblcDiv'LParUndsRParUnds'NOMODEL'Unds'Int'Unds'Int, whose requires no check reads (ceil-axiom-conditional)"
+                    " labelled NOMODEL.ceil-cdiv at LblcDiv'LParUndsRParUnds'NOMODEL'Unds'Int'Unds'Int, whose requires no check reads (ceil-axiom-unread)"
                 ),
             "{context}: {stderr}"
         );

@@ -27,14 +27,27 @@ each adds a no-confusion of sumEE and sumEI beside the overload axiom (:29) and 
 one-value sentence (:23), and those have no model. Under overload-equal, the conditioned end above. So the strict end is open on both points,
 as c4135's was before T197WRITTEN, and the default end is the conditioned list under their decided
 readings (overload-equal; meet-closed-family's pick overload-equal).
+t493's point (WHOLEINJ-A2, k-rust-a8's ruling of 2026-12-04). sumEE carries injective{}() and heads
+the overload axiom's left side. Under kk:t493-injective-attribute-alone's default
+injectivity-unless-equated the attribute states sumEE one way only where sumEE heads the left side of
+no equation of the theory, so here it states nothing beyond the written sentences: sumEE's only
+written no-confusion is its apart sentence from c, unary in sumEE, and kore.k's whole-text check
+decides the overload axiom consistent (rules [wholeinj-ovl-rhs-apart] and
+[wholeinj-ovl-rhs-apart-injective]) by the construction c4980-wholeinja-rhs-apart-covered-value's end
+gives. Under t493's other readings the attribute states sumEE one way at every pair of tuples: the
+construction's re-valued sumEE(k0, inj(k1)) = sumEI(k0, k1) must then share no element with sumEE's
+values at uncovered tuples, which nothing written or read gives, so whether the text has a model is
+undecided there. The default end below rests on the three decided defaults together, and the strict
+end is open on t493 jointly with t197 and t407. Until WHOLEINJ-A2 the run answered the ticket
+KK-WHOLETEXT-INJ-EQ-UNDECIDED here under a FLOW.toml waiver.
 '''
 
 [[end]]
-open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 finals = [
   '''\and{SortE{}}(LblsumEE{}(Lbla{}(), inj2{SortV{}, SortE{}}(Lblv{}())), \not{SortE{}}(\exists{SortE{}}(X:SortE{}, \exists{SortE{}}(Y:SortV{}, LblsumEE{}(X:SortE{}, inj{SortV{}, SortE{}}(Y:SortV{}))))))''',
   '''\and{SortE{}}(Lblc{}(), \ceil{SortE{}, SortE{}}(\and{SortE{}}(LblsumEE{}(Lbla{}(), inj2{SortV{}, SortE{}}(Lblv{}())), \exists{SortE{}}(X:SortE{}, \exists{SortE{}}(Y:SortV{}, LblsumEE{}(X:SortE{}, inj{SortV{}, SortE{}}(Y:SortV{})))))))''',
 ]
-defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal", injective-attribute-meaning = "injectivity-unless-equated" }

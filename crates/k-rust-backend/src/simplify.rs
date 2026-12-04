@@ -16166,15 +16166,16 @@ mod tests {
     /// it is apart reading nothing too. The contrast is the cause: where a key is apart from
     /// the other map's only by the no confusion of `cell`, a constructor carrying `unit{}()`,
     /// which the default `constructors-unless-equated` does not state (t396 (11), ruling a8),
-    /// the equation stays open in every scope, after the default records that reading; a
-    /// strict run stops there.
+    /// the equation stays open in every scope, recording nothing and stopping nowhere: an
+    /// undecided answer asks no reading (k-rust-a8's ruling Q-O4 of 2026-12-04,
+    /// `Term::constructor_like_terms_separate`). Before the ruling the default recorded that
+    /// reading and a strict run stopped there.
     ///
     /// The maps are the library's Map, their element at `(KItem, KItem)` (kk:t405-hook-attribute
     /// [ruling.kore] (2)), keys and values injected into `KItem`: K's text states their binding
     /// and concatenation (kk:t36-map-concat), so what is read is the keys' apartness alone.
     #[test]
     fn map_key_sets_are_apart_reading_nothing_only_where_their_keys_are() {
-        use crate::open_point::CONSTRUCTORS_UNLESS_EQUATED;
         use crate::rewrite::Truth;
         let definition = BackendDefinition::internalize(
             &parse_definition(
@@ -16246,11 +16247,7 @@ mod tests {
                 &map(&[("pA{}()", "pA{}()"), ("cell{}(pB{}(), pB{}())", "pB{}()")]),
                 &map(&[("pA{}()", "pA{}()"), ("pB{}()", "pB{}()")])
             ),
-            (
-                Truth::Unknown,
-                true,
-                (Truth::Unknown, vec![CONSTRUCTORS_UNLESS_EQUATED])
-            )
+            (Truth::Unknown, false, (Truth::Unknown, Vec::new()))
         );
     }
 

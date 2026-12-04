@@ -70,8 +70,12 @@ use k_rust_kore::kore::parser::parse_pattern;
 use super::{
     Rng,
     checks::{backend, deadline},
-    language::Definition,
+    language::{Definition, Pat, equation_index, pattern_kore},
 };
+
+/// The constructed valuations of a definition's equations ([`super::language::Equation::valuations`]),
+/// by equation index.
+pub(super) type Constructed = [Vec<Vec<(String, Pat)>>];
 use crate::{
     builtin::{BuiltinResult, UnsupportedHookReason, evaluate_in_definition},
     definition::BackendDefinition,
@@ -1044,6 +1048,7 @@ fn instances(
     label: &str,
     backend: &BackendDefinition,
     values: &BTreeMap<Sort, Vec<Term>>,
+    constructed: &Constructed,
     rng: &mut Rng,
     tally: &mut AxiomTally,
 ) -> Run {
@@ -1083,7 +1088,10 @@ fn instances(
             continue;
         }
         tally.equations += 1;
-        for mut valuation in valuations(&sampled, rng) {
+        // The constructed valuations come after the drawn ones and draw nothing.
+        let mut all = valuations(&sampled, rng);
+        all.extend(constructed_valuations(backend, rule, &sampled, constructed));
+        for mut valuation in all {
             if STOPPED.get() {
                 break;
             }
@@ -1220,6 +1228,54 @@ fn instances(
         }
     }
     run
+}
+
+/// The constructed valuations of `rule`'s equation in the backend's terms: each binds the
+/// variables of `sampled` (the left-hand side's, aliases aside) to the values its bindings give
+/// them by name. A binding that names no variable, a variable no binding names, and a value the
+/// backend does not internalize are a template's error, not a finding, and panic.
+fn constructed_valuations(
+    backend: &BackendDefinition,
+    rule: &RewriteRule,
+    sampled: &[(Variable, Vec<Term>)],
+    constructed: &Constructed,
+) -> Vec<Substitution> {
+    let Some(given) =
+        equation_index(rule.attributes.label.as_deref()).and_then(|index| constructed.get(index))
+    else {
+        return Vec::new();
+    };
+    given
+        .iter()
+        .map(|bindings| {
+            assert_eq!(
+                bindings.len(),
+                sampled.len(),
+                "a constructed valuation of {} binds each of its variables",
+                rule_name(rule)
+            );
+            sampled
+                .iter()
+                .map(|(variable, _)| {
+                    // The load renames an equation's variables apart with a prefix of its own.
+                    let name: &str = variable.name.as_ref();
+                    let bare = name.rsplit('#').next().unwrap_or(name);
+                    let (_, value) = bindings
+                        .iter()
+                        .find(|(given, _)| given == bare)
+                        .unwrap_or_else(|| {
+                            panic!("no constructed value for {name} of {}", rule_name(rule))
+                        });
+                    let pattern =
+                        parse_pattern(&pattern_kore(value)).expect("a constructed value parses");
+                    let term = backend
+                        .internalize_term(&pattern, &[])
+                        .expect("a constructed value internalizes");
+                    (variable.clone(), term)
+                })
+                .collect()
+        })
+        .collect()
 }
 
 fn rule_name(rule: &RewriteRule) -> String {
@@ -1461,11 +1517,12 @@ fn valued_instance_tokens(
     }
 }
 
-/// Runs the harness on one loaded definition.
+/// Runs the harness on one loaded definition, with the constructed valuations of its equations.
 pub(super) fn check_axioms(
     label: &str,
     backend: &BackendDefinition,
     reordered: Option<&BackendDefinition>,
+    constructed: &Constructed,
     rng: &mut Rng,
 ) -> AxiomTally {
     let mut tally = AxiomTally {
@@ -1474,7 +1531,7 @@ pub(super) fn check_axioms(
     };
     CONTRADICTED_TOTAL.set(false);
     STOPPED.set(false);
-    check_claims(label, backend, reordered, rng, &mut tally);
+    check_claims(label, backend, reordered, constructed, rng, &mut tally);
     // A definition with an evaluation that does not end within the bounds is outside the
     // contract (precondition P0, stated and not checked): its claims get no guarantee, and the
     // harness stops at the first such evaluation.
@@ -1639,11 +1696,12 @@ fn check_claims(
     label: &str,
     backend: &BackendDefinition,
     reordered: Option<&BackendDefinition>,
+    constructed: &Constructed,
     rng: &mut Rng,
     tally: &mut AxiomTally,
 ) {
     let values = values(backend, rng);
-    let run = instances(label, backend, &values, rng, tally);
+    let run = instances(label, backend, &values, constructed, rng, tally);
     if STOPPED.get() {
         return;
     }
@@ -1686,7 +1744,12 @@ pub(super) fn check_definition(label: &str, definition: &Definition, rng: &mut R
     reversed.equations.reverse();
     match (backend(definition), backend(&reversed)) {
         (Ok(loaded), Ok(reordered)) => {
-            let mut tally = check_axioms(label, &loaded, Some(&reordered), rng);
+            let constructed = definition
+                .equations
+                .iter()
+                .map(|equation| equation.valuations.clone())
+                .collect::<Vec<_>>();
+            let mut tally = check_axioms(label, &loaded, Some(&reordered), &constructed, rng);
             // A definition with a `total` symbol undefined on defined arguments is outside the
             // contract (P2) whether or not the backend's evaluation reaches the violation: the
             // oracle's evaluator judges it, as for the probes, and no claim of the backend

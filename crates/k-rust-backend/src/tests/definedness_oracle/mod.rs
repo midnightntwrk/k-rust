@@ -596,7 +596,7 @@ fn run_axioms(cases: u64, seed: u64) -> axioms::AxiomTally {
     }
     for (label, loaded) in corpus::fixtures() {
         let mut rng = Rng(seed);
-        total.add(axioms::check_axioms(label, &loaded, None, &mut rng));
+        total.add(axioms::check_axioms(label, &loaded, None, &[], &mut rng));
     }
     total
 }
