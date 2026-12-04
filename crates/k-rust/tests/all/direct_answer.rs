@@ -6252,18 +6252,18 @@ fn krsprobe_controls_and_tieprobe_meets_give_no_value() {
     }
 }
 
-/// KRSPROBE: a wrong value krust gives in a form of TIEPROBE probe B's text the load takes
-/// (ignored until fixed; FREEGEN's whitelist is the fix's place). Klop's shape,
-/// native/controls/c5276-tieprobe-klop-nonlinear-tie-rewrite-nomodel, with `k() = g(k())`
-/// written as kompile's equation of the function k. The end is
+/// KRSPROBE: Klop's shape, native/controls/c5276-tieprobe-klop-nonlinear-tie-rewrite-nomodel,
+/// with `k() = g(k())` written as kompile's equation of the function k. The end is
 /// nomodel{kk:t836-written-facts-no-denotation} (c5276's end.toml: at k's element u both of f's
 /// equations apply at (u, u), so a's set is b's, which the written apartness denies). krust
-/// answers the start's finals check(b()) in either mode. By reading (not measured):
-/// `tied_generators` leaves g free, its one occurrence off the whitelist being the right side of
-/// k's equation, whose other side is a function's term, so e2's argument pattern `g(VarX)` beside
-/// its sibling e1 gives no `EquationArgumentEquated` sentence.
+/// answered the start's finals check(b()) in either mode, a wrong value: `tied_generators` leaves
+/// g free (its one occurrence is the right side of k's equation, whose other side is a
+/// function's term), so no `EquationArgumentEquated` sentence was found. Now f's first equation,
+/// whose argument patterns repeat `VarX` (not left-linear), beside its sibling of one number that
+/// no free constructor's head separates from it, is refused in both modes
+/// (`equation-non-left-linear`, KLOPREF, k-rust-a8's ruling of 2026-12-05): whether the two meet
+/// turns on the unifier `X = g(X)`, which krust does not solve.
 #[test]
-#[ignore = "KRSPROBE wrong value, open: Klop's shape ties g only under the whitelist (FREEGEN)"]
 fn krsprobe_klop_in_equation_form_gives_no_value() {
     let klop = r"[]
 module M
@@ -6293,11 +6293,20 @@ endmodule []
 ";
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = direct_record(klop, "M", "Lblcheck{}(Lblb{}())", BUDGET, mode).unwrap();
-        assert!(
-            !matches!(record.answer, DirectAnswer::Finals(_)),
-            "Klop {mode:?}: {:?}",
-            record.answer
-        );
+        match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(
+                    *ticket,
+                    tickets::EQ_NON_LEFT_LINEAR,
+                    "Klop {mode:?}: {cause}"
+                );
+                assert!(
+                    cause.contains("(equation-non-left-linear)"),
+                    "Klop {mode:?}: {cause}"
+                );
+            }
+            other => panic!("Klop {mode:?}: {other:?}"),
+        }
     }
 }
 
