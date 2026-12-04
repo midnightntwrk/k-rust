@@ -1200,7 +1200,9 @@ fn cell_map_heating_rejects_rigid_heads_and_allows_a_lower_priority_rule() {
 /// With the rigid `heat`, the literal `heat(expA, expB)` selects its thread, and the other
 /// thread's injected integer is refuted. Re-expected for the fixture's plain `heat` under the
 /// never-rigid ruling (`kk:t490`): the injected integer is not refuted against
-/// `heat(HOLE, K1)`, so the step stays open at the heating rule.
+/// `heat(HOLE, K1)`, so the step stays open at the heating rule. The rigid selection is
+/// re-recorded in a default-mode step taking `hook-carries` (a8 Q74 (2)): the fixture's map is
+/// of a sort of its own.
 #[test]
 fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
     let state = |definition: &BackendDefinition| {
@@ -1222,7 +1224,20 @@ fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
 
     let definition = rigid_cell_map_coverage_definition();
     let (subject, other) = state(&definition);
-    let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+    // The fixture's thread map is a Map sort of the text's own (no `cell{}()` symbol makes it a
+    // cell collection, kk:t405-hook-attribute [ruling.kore] (5)): the value of the selected
+    // entry beside the other one rests on the reading `hook-carries` of hook-at-declared-sort
+    // (kk:t207-hook-result-sort (6), (7)). Work taking no reading leaves the step undecided; a
+    // default-mode step takes that reading, records it, and selects the entry (a8 Q74 (2)).
+    assert!(
+        matches!(
+            rewrite_step(&definition, &subject, &mut FreshCounter::default()),
+            RewriteResult::Indeterminate { .. }
+        ),
+        "the selection rests on hook-carries"
+    );
+    let result =
+        taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
     let RewriteResult::Finished(applied) = result else {
         panic!("the literal heating head should select exactly one cell: {result:?}");
     };
