@@ -8821,7 +8821,9 @@ fn a_non_left_linear_clash_at_a_function_fires() {
     );
     let found = found_of_form(&inputs, UndecidedForm::EquationNonLeftLinear);
     assert!(
-        found.len() == 1 && found[0].contains("only up to") && found[0].contains("Lblk{}()"),
+        found.len() == 1
+            && (found[0].contains("only up to Lblk{}() against Lblc{}()")
+                || found[0].contains("only up to Lblc{}() against Lblk{}()")),
         "{found:?}"
     );
 }
@@ -8918,11 +8920,29 @@ fn injections_from_sorts_with_no_common_lower_sort_separate_a_non_left_linear_eq
         )
     };
     let apart = inputs("");
-    assert!(
-        found_of_form(&apart, UndecidedForm::EquationNonLeftLinear).is_empty(),
-        "{:?}",
-        found(&apart.0, &apart.2)
+    // The same with `SortA{} < SortS{}` written only as the chain `SortA{} < SortC{} < SortS{}`:
+    // the relation is the written pairs closed under transitivity
+    // (kk:t399-inj-coherence-convention [ruling.kore] (4)), so the convention holds there too.
+    let chain = (
+        apart.0.replace(
+            r"axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, inj{SortA{}, SortS{}} (From:SortA{}))) [subsort{SortA{}, SortS{}}()]",
+            r"axiom{R} \exists{R} (Val:SortC{}, \equals{SortC{}, R} (Val:SortC{}, inj{SortA{}, SortC{}} (From:SortA{}))) [subsort{SortA{}, SortC{}}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, inj{SortC{}, SortS{}} (From:SortC{}))) [subsort{SortC{}, SortS{}}()]",
+        ),
+        apart.1.clone(),
+        apart.2.clone(),
     );
+    assert!(
+        chain.0.contains("subsort{SortA{}, SortC{}}")
+            && !chain.0.contains("subsort{SortA{}, SortS{}}")
+    );
+    for (name, inputs) in [("direct pairs", &apart), ("a chain", &chain)] {
+        assert!(
+            found_of_form(inputs, UndecidedForm::EquationNonLeftLinear).is_empty(),
+            "{name}: {:?}",
+            found(&inputs.0, &inputs.2)
+        );
+    }
     for (name, extra) in [
         (
             "common lower sort",
@@ -8960,7 +8980,9 @@ fn injections_from_sorts_with_no_common_lower_sort_separate_a_non_left_linear_eq
 /// OPEN (KLOPREF-2, for k-rust-a8): one sentence remains, contractsec's `lev(inj{Id}(X), X |->
 /// L M)` beside `lev(witness(), _)`: an injection against a constructor of `Expr`, which
 /// kk:t401-inj-ctor-distinct [ruling] (1) states apart, but the ruling's (a)-(c) do not list
-/// (its guard: an injection not covered by (c) separates nothing), so it is undecided.
+/// (its guard: an injection not covered by (c) separates nothing), so it is undecided. Its other
+/// remaining siblings (`read(_)`, `disclose(E)`, `E1 + E2`, `E1 < E2`, by contractsec.k) are of
+/// that one class; `lev(_:Int, _)` and `lev(_:Bool, _)` separate by (c).
 #[test]
 #[ignore = "KLOPREF-2 open: contractsec's inj{Id,Expr} against the constructor witness() (t401 (1))"]
 fn kompiled_fixtures_hold_no_non_left_linear_sentence() {

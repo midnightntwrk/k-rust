@@ -6490,9 +6490,10 @@ impl<'m> Separators<'m> {
     /// - a variable is bound to the other side, unless it occurs in it (the occurs check);
     /// - two applications of one free constructor at the same sort parameters give their
     ///   arguments' pairs (injective, kk:t396-ctor-attribute-alone (4)), and so does one
-    ///   injection at sort parameters `A < S` in the written subsort relation (a chain of written
-    ///   pairs) where the text declares one sort injection (one element for each element,
-    ///   one-to-one: kk:t399-inj-coherence-convention [ruling] (3));
+    ///   injection at sort parameters `A < S` in the written subsort relation where the text
+    ///   declares one sort injection: the written pairs closed under transitivity, with the one
+    ///   `sortInjection{}()` symbol (kk:t399-inj-coherence-convention [ruling.kore] (4)), along
+    ///   which each injection is one element for each element and one-to-one (its (3), (5));
     /// - `\and(P, Q)` against `T` gives `P` against `T` and `Q` against `T`, and `\top` meets
     ///   everything;
     /// - two patterns that are one term under the bindings so far meet.
@@ -6505,10 +6506,11 @@ impl<'m> Separators<'m> {
     ///   no value (kk:t34-collection-values [ruling.kore] (2)(c), kk:t35-set-concat-overlap; at a
     ///   cell collection kk:t405-hook-attribute [ruling.kore] (5));
     /// - two injections into one sort `S` from sorts `A` and `B` with no common lower sort in the
-    ///   written subsort relation, `A < S` and `B < S` both in it (each a chain of written pairs:
-    ///   contractsec's `inj{Int, Expr}` rests on `Int < Value < Expr`), where the text declares
-    ///   one sort injection (kk:t401-inj-ctor-distinct [ruling] (2) and (4);
-    ///   kk:t841-several-sort-injections (4)).
+    ///   written subsort relation, `A < S` and `B < S` both in it, where the text declares one
+    ///   sort injection (kk:t401-inj-ctor-distinct [ruling] (2) and (4), held at that relation:
+    ///   the written pairs closed under transitivity, kk:t399-inj-coherence-convention
+    ///   [ruling.kore] (4), so contractsec's `inj{Int, Expr}` is in scope by `Int < Value <
+    ///   Expr`; kk:t841-several-sort-injections (4)).
     ///
     /// Every other pair leaves the unification undecided: an occurs check's failure (`X = g(X)`
     /// holds at an element some text gives, `k() = g(k())`), and a clash or a meeting at a tied
