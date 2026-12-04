@@ -434,23 +434,35 @@ fn chr_of_a_surrogate_takes_the_default_scalar_values_only() {
     let states = text(&result).join("\n");
     assert!(
         states.contains("Lblsurrogate'Unds'HOOK-BOUNDARIES-SYNTAX'Unds'Pgm{}()")
-            && !states.contains("LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(")
+            && !states
+                .contains("LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(")
             && !states.contains("\\bottom"),
         "{states}"
     );
     assert!(
-        result.leaves.iter().all(|leaf| leaf.readings.iter().any(|taken| {
-            taken.parameter == "string-surrogate-code-points"
-                && taken.reading == "scalar-values-only"
-        })),
+        result
+            .leaves
+            .iter()
+            .all(|leaf| leaf.readings.iter().any(|taken| {
+                taken.parameter == "string-surrogate-code-points"
+                    && taken.reading == "scalar-values-only"
+            })),
         "{:?}",
-        result.leaves.iter().map(|leaf| &leaf.readings).collect::<Vec<_>>()
+        result
+            .leaves
+            .iter()
+            .map(|leaf| &leaf.readings)
+            .collect::<Vec<_>>()
     );
     // The reading is the row's default, no pick of krust's (`picks` is empty).
     assert!(
         result.leaves.iter().all(|leaf| leaf.picks.is_empty()),
         "{:?}",
-        result.leaves.iter().map(|leaf| &leaf.picks).collect::<Vec<_>>()
+        result
+            .leaves
+            .iter()
+            .map(|leaf| &leaf.picks)
+            .collect::<Vec<_>>()
     );
 }
 
@@ -2569,6 +2581,7 @@ fn backend_simplify_stays_a_proof_route_inside_an_execution_scope() {
         backend
             .simplify_kore(None, &listing, Admission::Unverified)
             .unwrap()
+            .value
     });
     assert!(simplified.to_string().contains("Lblkeys"), "{simplified}");
     let executed = text(&execute(&compiled, "ORDREQ", None));

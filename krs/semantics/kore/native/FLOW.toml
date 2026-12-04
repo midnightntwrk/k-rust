@@ -2124,6 +2124,16 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c5001's text with c declared constructor{}() (no comm{}()); by meaning no model from the written sentences, end nomodel(t836). The check leaves the law with variables open: a ticket, no value. Closed forward as c5001"
 
+# OVLFIX6 (a8, 2026-12-04): main 1d04e55f83 (kore.k 29753d3ddf's) answered the start's finals here; measured
+# at 8d50678c24 (krust 75ce2b3a34 desk-kc, answer.ts --expect).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4997-ovlfix6-variable-side-equated-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "KK-WAVE0-L3-UNSTATED (rule [t407-overload-equal-clean-variable-side]; OVLFIX6): the meet-closed family g(Exp), p(Int) with g(inj(X)) = p(X) and a written X:Exp = Y:Exp, r = top(p(X)) => fin, the start top(inj{Int,Exp}(one())). The written sentence's variable sides at Exp count as an occurrence of every member at Exp, so the family is not clean, rule [t407-overload-equal-injection] does not read p apart from the injection, and apartWhy answers the unstated fact; section 5b does not split on it here. By meaning Exp has one element, so p(i) is the start's subject in every model of the written text, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. The injection pair at a closed, unclean family answers the unstated fact, not KK-OVL-UNCOVERED as the outside pair does (ovlOutsideUndecided); where 5b splits on it the end would be a conditioned value against the pick, a follow-up. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,

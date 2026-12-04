@@ -624,9 +624,12 @@ fn range_map_element_at_an_empty_range_has_no_value() {
 /// kk:t469-rangemap-element-choice-writings (4): `choice(.RangeMap)` has no value under
 /// rangemap-choice-empty's `empty-no-value`; at a map binding two or more keys `choice-key`
 /// gives a bound key the text does not select (kk:t716-rangemap-choice-which-key, decided
-/// `rest`): a strict run stops at rangemap-choice-which-key, and a default-mode run takes
-/// krust's pick `least-first`, the least key, recorded beside `choice-key`, the same key at
-/// every writing of the map (one range of two keys, two ranges concatenated in either order).
+/// `rest`): a strict run stops at rangemap-choice-which-key, and a default-mode run takes the
+/// decided `rest`, recorded beside `choice-key`: the application stays unevaluated, one key the
+/// map binds that no sentence names, at every writing of the map (one range of two keys, two
+/// ranges concatenated in either order). Moved: the default-mode run took krust's pick
+/// `least-first` and ended at the least key, 0, a value models of `rest` that choose another
+/// key falsify (cause: a8's ruling of 2026-12-04, T716REST).
 #[test]
 fn range_map_choice_reads_its_rows() {
     assert_reads(
@@ -641,16 +644,16 @@ fn range_map_choice_reads_its_rows() {
     let high = range_element(10, 11, 2);
     // Every reading gives the application a value (a key `M` binds), so the step applies in
     // both modes; a strict run stops when it simplifies the step's result.
-    for (map, least) in [
-        (range_element(0, 2, 1), 0),
-        (range_concat(&low, &high), 0),
-        (range_concat(&high, &low), 0),
+    for map in [
+        range_element(0, 2, 1),
+        range_concat(&low, &high),
+        range_concat(&high, &low),
     ] {
         let application = format!("rangeChoice{{}}({map})");
         let definition = definition(&go("go{}()", "doneK", &application));
         let end = format!(
             "{:?}",
-            internal_term(&definition, &format!("doneK{{}}({})", item(least)))
+            internal_term(&definition, &format!("doneK{{}}({application})"))
         );
         assert_eq!(
             leaves(&execution(&definition, "go{}()", ReadingMode::Default)),
@@ -664,7 +667,7 @@ fn range_map_choice_reads_its_rows() {
                         OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE.parameter_name(),
                         "choice-key"
                     ),
-                    (point.parameter_name(), "least-first"),
+                    (point.parameter_name(), "rest"),
                 ],
                 None
             )],
@@ -4803,9 +4806,15 @@ fn float(text: &str) -> String {
 /// `\bottom` there. So at every site where krust picks its own value, a default-mode run
 /// records the pick by its own name, never as `rest`, and every leaf of either mode (default,
 /// strict) that records `rest` at one of these rows still holds the hooked application, in its
-/// term or in its constraints (the definedness split of a partial one). The rows decided `rest`
-/// where krust picks its own value are float-to-int-non-finite (`unspecified`) and
-/// rangemap-choice-which-key (`least-first`).
+/// term or in its constraints (the definedness split of a partial one). The row decided `rest`
+/// where krust picks its own value is float-to-int-non-finite (`unspecified`).
+///
+/// Moved: rangemap-choice-which-key (`least-first`) is no pick row: a default-mode run takes its
+/// `rest` as the decided default it is and keeps `choice(M)` unevaluated, which this test checks
+/// at every leaf of either mode there (cause: a8's ruling of 2026-12-04, T716REST: the least key
+/// is a value models of `rest` falsify). This run is no `EvaluationMode::Execution`, where the
+/// application is withheld before the row is read (class `item`), so it records no `rest`;
+/// `range_map_choice_reads_its_rows` pins the execution's record.
 ///
 /// Moved: float-nan-sign-after-negation (`sign-kept`, `--Float` of a NaN) left the sites: a
 /// default-mode run records its `rest` and keeps the application, a NaN no sentence names
@@ -4825,21 +4834,24 @@ fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluate
     [function{}(), total{}(), hook{}("FLOAT.float2int")]
 "#;
     const ROWS: [&str; 2] = ["float-to-int-non-finite", "rangemap-choice-which-key"];
+    // Each site's `picks`: whether a default-mode run takes krust's own pick there.
     let sites = [
         (
             "doneI",
             "totalFloat2Int",
             format!("totalFloat2Int{{}}({})", float("NaN")),
             LOCAL,
+            true,
         ),
         (
             "doneK",
             "rangeChoice",
             format!("rangeChoice{{}}({})", range_element(0, 2, 1)),
             "",
+            false,
         ),
     ];
-    for (wrap, hooked, application, declarations) in sites {
+    for (wrap, hooked, application, declarations, picks) in sites {
         let definition = definition(&format!(
             "{SCALARS}\n{declarations}\n{}",
             go("go{}()", wrap, &application)
@@ -4855,13 +4867,15 @@ fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluate
                         ROWS.contains(&reading.parameter) && reading.reading == "rest"
                     })
                     .count();
-                if mode == ReadingMode::Default {
+                if mode == ReadingMode::Default && picks {
                     assert_eq!(
                         rest, 0,
                         "{application}: a default-mode pick recorded as rest"
                     );
                 }
-                if rest == 0 {
+                // At a row with no pick no leaf of either mode computes a value: the
+                // application stays, whether or not this run records `rest` there.
+                if rest == 0 && picks {
                     continue;
                 }
                 let mut holds = false;
@@ -4874,7 +4888,8 @@ fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluate
                 }
                 assert!(
                     holds,
-                    "{application} {mode:?}: rest recorded, the application gone: {leaf:#?}"
+                    "{application} {mode:?}: rest recorded or no pick, the application gone: \
+                     {leaf:#?}"
                 );
             }
         }

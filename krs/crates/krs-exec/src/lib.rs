@@ -3825,7 +3825,9 @@ impl Semantics {
                 } else {
                     None
                 };
-                Ok(Ok((simplified, short)))
+                // TODO(readings): the readings the simplification took outside every scope
+                // (`Simplified::readings`) have no place in an end's value yet; not shown.
+                Ok(Ok((simplified.value, short)))
             }
             Err(_) if spent.is_some() => Ok(Err((
                 format!(
@@ -4256,7 +4258,9 @@ impl Semantics {
                 held,
                 Admission::Unverified,
             )?;
-            return Ok(console::exit_value(&simplified));
+            // TODO(readings): the exit code's readings (`Simplified::readings`) are not yet
+            // recorded with the run's; krun's exit code reads in the run's scope instead.
+            return Ok(console::exit_value(&simplified.value));
         }
         let Some(request) = console::exit_code_request(state.kore()) else {
             return Ok(None);
@@ -4264,7 +4268,8 @@ impl Semantics {
         let simplified = self
             .backend
             .simplify_kore(None, &request, Admission::Unverified)?;
-        Ok(console::exit_value(&simplified))
+        // TODO(readings): as above.
+        Ok(console::exit_value(&simplified.value))
     }
 
     /// Return the set of reachable states that match the search mode, as `krun --search` does.

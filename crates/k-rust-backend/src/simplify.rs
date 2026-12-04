@@ -541,6 +541,12 @@ pub fn simplify(
     simplify_with_solver(definition, term, &[], options, &NoSolver)
 }
 
+/// Simplify `term` under `known_predicates` with `solver`.
+///
+/// The readings of open parameters the work took outside every reading scope are the result's
+/// [`Simplification::readings`] (`open_point::read_outside_scopes`): a point that work in no
+/// scope answers as a default-mode run does is answered here, and its reading given with the
+/// answer. Inside a scope the work reads and records there, and the field is empty.
 pub fn simplify_with_solver(
     definition: &BackendDefinition,
     term: &Term,
@@ -548,8 +554,14 @@ pub fn simplify_with_solver(
     options: SimplificationOptions,
     solver: &dyn SmtSolver,
 ) -> Stoppable<Result<Simplification, SimplificationError>> {
-    simplify_with_optional_execution(definition, term, known_predicates, options, solver, None)
-        .layered()
+    let (result, readings) = crate::open_point::read_outside_scopes(|| {
+        simplify_with_optional_execution(definition, term, known_predicates, options, solver, None)
+            .layered()
+    });
+    Ok(result?.map(|mut simplification| {
+        simplification.set_readings(readings);
+        simplification
+    }))
 }
 
 /// `term` with each of its maximal ground subterms that lacks the evaluated mark, and that a
