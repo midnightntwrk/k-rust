@@ -6465,3 +6465,153 @@ fn ensures_against_constructors_through_functions_takes_the_reading() {
         ["kk:t396-ctor-attribute-alone#constructors-unless-equated"]
     );
 }
+
+/// KDIFF28's controls: those where kore.k's end was `nomodel` and krust answered a value at
+/// base11 (e5's KDIFF-a9f8eb9fb8: the kind-difference group, c380's reading-difference group,
+/// c180 and c5103).
+const KDIFF28_CONTROLS: &[&str] = &[
+    "c1616-kdt493ctl-t330-plusexp-overload",
+    "c171-nomodel-t396-unit-near-miss",
+    "c173-nomodel-unit-c-unvalued",
+    "c1810-kdoverload-t330-capgas-overload",
+    "c1811-kdoverload-t330-capn-not-redefined",
+    "c1812-kdoverload-t330-capgas-uncovered",
+    "c2198-finfollow-no-base-plain-sort",
+    "c2251-finfollow-apart-cycle-bool",
+    "c4180-nomodelset2-t836-tie-nonexec-axiom",
+    "c4257-h2none6-t36-map-concat-shared-written-one-value",
+    "c4462-singlesb3-t465-hook-no-value-unapplied",
+    "c4464-singlesb2-t836-c-functional-attribute",
+    "c4465-singlesb2-t210-owise-empty-tie",
+    "c4511-t330fix-plusexp-injective-nomodel",
+    "c4543-wholeinj-plusexp-injective-unreached-nomodel",
+    "c4831-whole836-owise-unapplied-nomodel",
+    "c4850-fnmeet-ctor-values-unapplied-nomodel",
+    "c4882-njnest-cycle-no-joint-base",
+    "c4895-t332ovl-zero-factor-unapplied-nomodel",
+    "c5001-krustport-written-comm-meets-noconf-nomodel",
+    "c5003-krustport-written-idem-meets-apart-nomodel",
+    "c5042-convlaw3-written-idem-unvalued-t836-only",
+    "c5080-soundprobe-onto-one-inj-apart",
+    "c5101-probe2-onto-c-unvalued",
+    "c5102-probe2-onto-c-functional",
+    "c5105-probe2-no-base-mutual",
+    "c5110-port2-c-equals-inj-apart-nomodel",
+    "c623-keqite-instance-two-params",
+    "c380-ovl-covered-lower",
+    "c381-ovl-uncovered-ticket",
+    "c4134-keysorder5-two-injections-overload",
+    "c4135-keysorder6-inj2-term-inj-rule",
+    "c4136-keysorder6-ovldown-inj2",
+    "c4514-t330fix2-t197-written-noconf-nomodel",
+    "c641-ovl-covered-down",
+    "c180-tie-empty-beside-value",
+    "c5103-probe2-onto-c-total",
+];
+
+/// The end end.toml states for `control` in `mode`, as one line: the `[[end]]`'s keys where it
+/// is decided (or in strict mode), else `[default_end]`'s in default mode. Finals are counted,
+/// never read.
+fn kdiff28_end(control: &str, mode: ReadingModeArg) -> String {
+    let end: toml::Table =
+        fs::read_to_string(catalogue().join(format!("native/controls/{control}/end.toml")))
+            .unwrap()
+            .parse()
+            .unwrap();
+    let describe = |table: &toml::Value| {
+        let mut parts = Vec::new();
+        for (key, value) in table.as_table().unwrap() {
+            match (key.as_str(), value) {
+                ("finals", toml::Value::Array(finals)) => {
+                    parts.push(format!("finals({})", finals.len()))
+                }
+                ("defaults" | "argument", _) => {}
+                (key, value) => parts.push(format!("{key}={value}")),
+            }
+        }
+        parts.join(" ")
+    };
+    let decided = &end["end"].as_array().unwrap()[0];
+    let open = decided.get("open").is_some();
+    match (mode, open, end.get("default_end")) {
+        (ReadingModeArg::Default, true, Some(default)) => {
+            format!("[default_end] {}", describe(default))
+        }
+        _ => format!("[[end]] {}", describe(decided)),
+    }
+}
+
+/// KDIFF28's measurement (not a pin): for each control of [`KDIFF28_CONTROLS`] and each mode,
+/// krust's direct answer kind, the readings it records, and end.toml's end in that mode. A row
+/// marked `WRONG-VALUE` answers finals where the end is `nomodel`. Run with
+/// `-- --ignored --nocapture kdiff28_measure`.
+#[test]
+#[ignore = "measurement for KDIFF28; prints, asserts nothing"]
+fn kdiff28_measure() {
+    let short = |cause: &str| {
+        cause
+            .chars()
+            .take(240)
+            .collect::<String>()
+            .replace('\n', " ")
+    };
+    let mut wrong = [0usize; 2];
+    for control in KDIFF28_CONTROLS {
+        let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
+        let (text, start, module) = case_inputs(&document);
+        for (index, mode) in [ReadingModeArg::Default, ReadingModeArg::Strict]
+            .into_iter()
+            .enumerate()
+        {
+            let end = kdiff28_end(control, mode);
+            let (kind, readings) = match direct_record(&text, &module, &start, BUDGET, mode) {
+                Err(failure) => (format!("FAILURE {}", short(&failure.0)), Vec::new()),
+                Ok(record) => {
+                    let kind = match &record.answer {
+                        DirectAnswer::Finals(finals) => format!("finals({})", finals.len()),
+                        DirectAnswer::NoModel { entries, cause } => {
+                            format!("nomodel {entries:?} [{}]", short(cause))
+                        }
+                        DirectAnswer::Unsupported { ticket, cause } => {
+                            let stop = if *ticket == tickets::STRICT_STOP {
+                                "strict-stop "
+                            } else {
+                                ""
+                            };
+                            format!("{stop}unsupported {ticket} [{}]", short(cause))
+                        }
+                        DirectAnswer::Refused { entry, cause } => {
+                            format!("refused {entry} [{}]", short(cause))
+                        }
+                        DirectAnswer::Exhausted { cause } => {
+                            format!("exhausted [{}]", short(cause))
+                        }
+                        DirectAnswer::CouldNotApply { points, cause } => {
+                            format!("could-not-apply {points:?} [{}]", short(cause))
+                        }
+                        DirectAnswer::Unwritable { entry, cause, .. } => {
+                            format!("unwritable {entry} [{}]", short(cause))
+                        }
+                        DirectAnswer::Undetermined { entry, cause } => {
+                            format!("undetermined {entry} [{}]", short(cause))
+                        }
+                    };
+                    (kind, record.readings)
+                }
+            };
+            let flag = if kind.starts_with("finals") && end.contains("nomodel=") {
+                wrong[index] += 1;
+                "WRONG-VALUE "
+            } else {
+                ""
+            };
+            println!(
+                "KDIFF28 {flag}{control} {mode:?}: krust {kind}; readings {readings:?}; end {end}"
+            );
+        }
+    }
+    println!(
+        "KDIFF28 wrong values: Default {}, Strict {}",
+        wrong[0], wrong[1]
+    );
+}

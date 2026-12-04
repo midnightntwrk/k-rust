@@ -53,23 +53,26 @@ valid and its theory has no model. The end names the entry that states the no mo
 2.3, the nomodel row; k-rust-a8's ruling of 2026-12-01, NOMODELSET): kk:t465-total-with-function
 states that a fact giving its symbol no value at some argument leaves the text no model ([ruling]
 statement; reason (5)), and hook-carries' graph is such a fact at every element of L{N}.
-kk:t836-written-facts-no-denotation states it too. Its clause (c), no value beside a one-value fact,
-takes the empty value from an equation that applies or from K's text through a hook that reaches the
-symbol (here hook-carries' graph at every element of L{N}), and its one-value fact covers existence
-basis (e), function{}() together with total{}() (k-rust-a8's ruling of 2026-12-02 08:30, SINGLESB3
-(1)): t465 reads those attributes as stating existence, and function{}() adds at most one, so the
-one-value fact is stated by t465's reading, just as t397's reading states it for basis (d). Both
-entries' statements deny the text a model, so by NOMODELSET (and AUDIT13: every entry whose statement
-denies the model) the id set is their union. (Before that ruling this argument read (c) as asking a
-written one-value sentence, t836's reason (6), "Narrowed (the hook form)", and named t465 alone.) Nor
-is it c173-nomodel-unit-c-unvalued's case, which names kk:t710-ctor-terms-finite because no settled
-entry states its clash, only the definition of a model. The [default_end]: the no model of the ids
-kk:t465-total-with-function and kk:t836-written-facts-no-denotation.
+kk:t836-written-facts-no-denotation is not named (NAMEPREC; k-rust-a8, 2026-12-05, citing KCore's
+ruling). Its clause (c), no value beside a one-value fact, takes a written one-value sentence or the
+one value kk:t397-functional-attribute-alone's functional-axiom states, and leaves this case to t465:
+"a one value that function{}() beside total{}() states (kk:t465-total-with-function) is no written
+sentence, and (c) does not reach a no value beside it; where such a text has no model, the no model
+is the entry's that states the one value" (t836 reason (6), "Narrowed (the hook form)"; its reason
+also lists this case, c35, among those it does not rule). So t465 states this no model and is named
+alone. The hook's no value is t207's hook-carries reading, recorded: the strict end is open on t207
+and hook-carries is among the default end's defaults. (From SINGLESB3, k-rust-a8's ruling of
+2026-12-02 08:30, to NAMEPREC this argument read (c)'s one-value fact as covering existence basis
+(e), function{}() together with total{}(), and named t836 beside t465; t836's carve-out replaces
+that reading. Before SINGLESB3 it named t465 alone, as now.) Nor is it
+c173-nomodel-unit-c-unvalued's case, which names kk:t710-ctor-terms-finite because no settled entry
+states its clash, only the definition of a model. The [default_end]: the no model of the id
+kk:t465-total-with-function.
 What kore.k answers. Since SINGLESB3 the clash is one of the whole-text checks, read before the
 rules and the start (wholeNoModel, rule t465-hook-no-value-no-model: a symbol hooked INT.add with
 function{}() and total{}() and no sort parameter, whose argument sort L{N} carries no hook and lies in
-no subsort pair; the check gives t465's id and t836's), so the answer is the [default_end],
-nomodel({kk:t465-total-with-function, kk:t836-written-facts-no-denotation}), before
+no subsort pair; since NAMEPREC the check gives t465's id alone), so the answer is the [default_end],
+nomodel({kk:t465-total-with-function}), before
 the gate's walk would meet plus at the failing signature or the \dv at a sort with sort parameters.
 The \dv bears on none of it: the no model holds whatever it denotes, under t815's no-sentence. (Before
 SINGLESB3 the gate's walk kept the lesser of KK-WAVE0-S2-ADD-SIG and KK-WAVE0-S2-DV by String order,
@@ -82,5 +85,5 @@ value-unapplied is the clash with no application of plus, c4463 its near miss wi
 open = ["kk:t207-hook-result-sort", "kk:t815-dv-outside-domain"]
 
 [default_end]
-nomodel = ["kk:t465-total-with-function", "kk:t836-written-facts-no-denotation"]
+nomodel = ["kk:t465-total-with-function"]
 defaults = { hook-at-declared-sort = "hook-carries", dv-outside-domain = "no-sentence" }
