@@ -22,14 +22,18 @@
 #   k(b) is not k(a)'s element, so it is final and the end is the conditioned list of k(b) cut by k(a)
 #   beside c under \ceil(\and(k(a), k(b))). So d1 = d2 decides the fact although it applies none of k,
 #   a and b and is written at D, a sort of none of their terms.
-#   What this control kills. Since FORCEDEQ kore.k derives the argument above: the three written
-#   ground equalities d1 = d2, p(d1) = k(a) and p(d2) = k(b) are read as one set each (rule
-#   [forcedeq-written]), the congruence closure carries d1 = d2 through p to p(d1) = p(d2) and so to
-#   k(a) = k(b) (rule [forcedeq-congruence]), and rule [forcedeq-meet] takes k(b), which has one value
-#   (k's and b's one-value axioms), as k(a)'s element at the match; no split is asked and the answer
-#   is {c}. The mutations forcedeq-written-dropped, forcedeq-congruence-dropped and
-#   forcedeq-meet-dropped each move this control back to the ticket below (support removals, retired by
-#   construction). Before FORCEDEQ kore.k read p's equalities (equalitiesOf, each an equality of p) and,
+#   What this control kills. From FORCEDEQ to FCTICKET kore.k derived the argument above by its forced
+#   equalities: the three written ground equalities d1 = d2, p(d1) = k(a) and p(d2) = k(b) were read
+#   as one set each (rule [forcedeq-written]), the congruence closure carried d1 = d2 through p to
+#   p(d1) = p(d2) and so to k(a) = k(b) (rule [forcedeq-congruence]), and rule [forcedeq-meet] took
+#   k(b), which has one value (k's and b's one-value axioms), as k(a)'s element at the match. Since
+#   FCTICKET (k-rust-a8's ruling of 2026-12-05) FORCEDEQ's consistency test counts no undecided verdict
+#   as no clash (rule [fc-consistent-theory-silent]), and kore.k answers {c}, the end, all the same
+#   (measured: krust krun of the kcompile of FCTICKET's kore.k, answer.ts --expect) by a decision other
+#   than a forced record (not traced). The mutations forcedeq-written-dropped,
+#   forcedeq-congruence-dropped and forcedeq-meet-dropped (support removals, retired by construction)
+#   leave {c} here: forcedeq-congruence-dropped measured so at MUTFIX6, the others by the rules, not
+#   run. Before FORCEDEQ kore.k read p's equalities (equalitiesOf, each an equality of p) and,
 #   since READCTOR, d1 = d2 as an equality of d1 (rule [t12-ctor-equation-read]), used only for the
 #   value of d1's application; it derived nothing from d1 = d2 together with p's equalities, so its
 #   split gate counted d1 = d2 among the sentences it does not read (rule
