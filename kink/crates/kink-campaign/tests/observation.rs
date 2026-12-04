@@ -1014,10 +1014,10 @@ fn a_baseline_log_that_is_rewritten_refuses_the_campaign() {
 
 /// From `<phase> f(h(0)) </phase>` and `<out> ListItem(h(0)) </out>` the baseline runs as from a
 /// count of 0 with the log's first item 1: eight steps hold 1, 2 and 4, read where the path ends.
-/// h's step 1 becomes 20: the mutant's initial configuration holds `f(20)`, which `f`'s `#Ceil`
-/// lemma shows to have no instance, so k-rust refutes the configuration's own definedness facts
-/// and gives one `Vacuous` leaf, whose state is the configuration with no `\bottom` added and its
-/// log's item 20. The probe is told that the path ended there and reads 20 against the baseline's
+/// h's step 1 becomes 20: the mutant's initial configuration holds `f(20)`, which `fundef` equates
+/// with `20 /Int 0`, a division by zero that has no instance, so k-rust refutes the
+/// configuration's own definedness facts and gives one `Vacuous` leaf, whose state is the
+/// configuration with no `\bottom` added and its log's item 20. The probe is told that the path ended there and reads 20 against the baseline's
 /// 1, but no model of the mutant has an instance of that state, so no path of it reads that log.
 /// The mutant has no start (the runner's `no_start`):
 /// an end undefined after 0 steps, which closes the log by UNDEF at 0.
@@ -1769,13 +1769,14 @@ mod several_paths {
     /// `observation`, "Elements, and how a channel ends"). The class `finished` reads `<n>` after
     /// each finish.
     ///
-    /// From 20 the baseline's lemma refutes the definedness of `f(20)`, so its one path is an
-    /// undefined step at `build`, whose configuration before the step is final (kink
+    /// From 20 the baseline's `f(20)` is `20 /Int 0` by `fundef`, which has no value, so its one
+    /// path is an undefined step at `build`, whose configuration before the step is final (kink
     /// R1-UNDEF-REVERT), so its channel is closed by END with no element (kink27 R1-UNDEF closed it
     /// by UNDEF).
-    /// - The lemma is deleted (A2: the request goes on past that undecided difference, to no
-    ///   decision): the definedness of `f(20)` is open, so the mutant's `build` splits
-    ///   into a successor under `⌈f(20)⌉` and an undefined step for the instances where it fails.
+    /// - `fundef` is deleted (A2: the request goes on past that undecided difference, to no
+    ///   decision): no equation speaks of `f(20)`, so its definedness is open, and the mutant's
+    ///   `build` splits into a successor under `⌈f(20)⌉` and an undefined step for the instances
+    ///   where it fails.
     ///   `clear` replaces `f(20)` by 0, so the successor's path holds a ground term of free
     ///   constructors and domain values from there on, and its finish reads 20 where the
     ///   baseline's channel is closed. But that path rests on `f(20)` having a value, and in a
@@ -1809,7 +1810,7 @@ mod several_paths {
             };
             let open = run(
                 &discarding,
-                &deleted(validator.baseline(), "DISCARD.fceil"),
+                &deleted(validator.baseline(), "DISCARD.fundef"),
                 options(),
             );
             let Some(Observation::Recorded(record)) = &open.baseline[0].notes.observation else {
