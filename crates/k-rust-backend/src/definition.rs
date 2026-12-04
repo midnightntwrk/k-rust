@@ -10610,6 +10610,13 @@ const T401_EXCLUDED: [KoreAttribute; 9] = [
 ];
 
 /// [`t401_scope`]'s test with the attributes `excluded` in place of [`T401_EXCLUDED`].
+///
+/// Nothing where the text declares several `sortInjection{}()` symbols
+/// (`SortGraph::several_sort_injections`): which of them kk:t401-inj-ctor-distinct's convention
+/// is about is unstated, with no reading (kk:t841-several-sort-injections [ruling] (4)), so the
+/// convention adds no sentence there and holds no symbol apart from any injection. Every reader
+/// of the scope only parts terms by it, so an empty scope parts nothing and withholds where it
+/// would have parted.
 fn t401_scope_excluding(
     ordered: &[&kore::Module],
     left_out: &BTreeSet<(Name, usize)>,
@@ -10617,6 +10624,9 @@ fn t401_scope_excluding(
     sort_graph: &SortGraph,
     excluded: &[KoreAttribute],
 ) -> BTreeMap<Name, BTreeSet<Sort>> {
+    if sort_graph.several_sort_injections() {
+        return BTreeMap::new();
+    }
     let mut overloaded = BTreeSet::new();
     for module in ordered {
         for (index, sentence) in module.sentences.iter().enumerate() {

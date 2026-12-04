@@ -2228,6 +2228,42 @@ misunderstanding = "kk:t710-ctor-terms-finite's acyclicity at a constructor c of
   replace = '''  rule [t710-member-generator-apart]: cycMemberOpen(_:Facts, _:KoreSymbolId, _:KoreSort)
     => false'''
 
+# CYCINJ (2026-12-05): rule [t710-injections-parted] (kore.k section 4, cycFam's guard) gives true.
+[[mutation]]
+id = "cycinj-ctor-injections-unparted"
+misunderstanding = "kk:t710-ctor-terms-finite's acyclicity is read at a constructor c of a sort S with a sort below it as if c's terms were apart from every injected element inj{A,S}(v) whatever the text states (kore.k before CYCINJ, PROBEC's finding). Against kk:t396-ctor-attribute-alone (14), whose generator set at S holds the injections along the written subsort relation, and t710's reason (1): a least y with y = c(.., y, ..) is the value of a finite term whose head is c or another generator, and only a stated fact apart from c excludes the latter. kk:t401-inj-ctor-distinct (1) states it only for a constructor its scope test selects and only where the text declares one sortInjection{}() symbol (kk:t841-several-sort-injections [ruling] (4)). The edit makes rule [t710-injections-parted] give true, so cycFam reads c free of the injections as before. Expected killers by value: native/controls/c5320-probec-cycle-several-inj-unstated-conditioned (two sortInjection{}() symbols) and c5321-probec-cycle-anywhere-ctor-inj-conditioned (s carrying anywhere{}(), outside t401's scope), start check(Y, s(Y)) under r1 check(X, X) => found of priority 40 and r2 check(X, Z) => other: under the edit the cycle reader decides y = s(y) has no solution and the run ends {other} against the end's conditioned list (a model with s(inj(a)) = inj(a) keeps every written sentence, the no junk and generated)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t710-injections-parted]: cycInjParted(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, S:KoreSort)
+    => notBool sortHasBelow(S) in Fu
+       orBool (t401Selected(Sy, At, Fu, F, S) andBool notBool subBelow(S, S) in Fu andBool cycOneInj(injSymIn(At, symIds(At))))
+       orBool cycOvlFree(facts(Fu, Di, In, At, Sy), F, S)'''
+  replace = '''  rule [t710-injections-parted]: cycInjParted(_:Facts, _:KoreSymbolId, _:KoreSort)
+    => true'''
+
+# CYCINJ (2026-12-05): rule [t711-injection-parted] (kore.k section 4, cycInj's guard) gives true.
+[[mutation]]
+id = "cycinj-inj-target-unparted"
+misunderstanding = "kk:t711-ctor-cycle-through-inj's injection-inclusion is read at an injection inj{A,B} on a cycle's path as if the injected element inj{A,B}(w) had no term headed by another generator of B whatever the text states (kore.k before CYCINJ). Against kk:t396-ctor-attribute-alone (14), whose generator set at B holds B's constructor{}() symbols beside the injections, and t710's reason (1): the least-term argument needs the path's element at B to be the value of a term headed by the injection, and only a stated fact excludes another generator's term there; kk:t401-inj-ctor-distinct (1) states it only for a constructor its scope test selects, with one sortInjection{}() symbol. The edit makes rule [t711-injection-parted] give true, so cycInj reads the injection as before. Expected killer by value: native/controls/c5363-cycinj-inj-target-anywhere-ctor-conditioned (c2091's text with a constant b of B carrying anywhere{}(), the start check(Y, c(inj(Y)))): under the edit the cycle reader decides y = c(inj(y)) has no solution and the run ends {other} against the end's conditioned list (a model with b = inj(e) and c(inj(e)) = e, e = c(b()) a finite term, keeps every written sentence, the no junk and generated)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t711-injection-parted]: cycInjFree(facts(Fu, Di, In, At, Sy), B:KoreSort)
+    => cycOneInj(injSymIn(At, symIds(At))) andBool notBool subBelow(B, B) in Fu
+       andBool cycCtorsSelected(facts(Fu, Di, In, At, Sy), B, symIds(At))'''
+  replace = '''  rule [t711-injection-parted]: cycInjFree(_:Facts, _:KoreSort)
+    => true'''
+
+# CYCINJ (2026-12-05, KCore's ruling on PROBEC's note (a)): rule [t396-domain-values-generators] reads the hook alone.
+[[mutation]]
+id = "cycinj-token-dv-uncounted"
+misunderstanding = "kk:t396-ctor-attribute-alone (14)'s generator set is keyed on a sort hook alone, so a sort declared with hasDomainValues{}() and no hook is read as having no domain values among its generators, and the cycle reader refutes y = c(.., y, ..) there (kore.k before CYCINJ). Against KCore's ruling of 2026-12-05 on PROBEC's note (a): the set is keyed on the sort having domain values (hasDomainValues{}() or a sort hook); a \\dv is a finite term (a leaf) under every reading of kk:t440-hookless-token-dv, and nothing makes a constructor's terms apart from the domain values (t396 (13)'s point holds at a hookless token sort). The edit makes rule [t396-domain-values-generators] read hook{}() alone. Expected killers by value: native/controls/c5360-cycinj-cycle-token-sort-conditioned (c2094's text at a sort with hasDomainValues{}() and no hook) and c5361-cycinj-token-sort-one-ctor-conditioned (c2252's), start check(Y, s(Y)): under the edit the cycle reader decides y = s(y) has no solution and the run ends {other} against the end's conditioned list (s the identity at the domain values keeps every written sentence, the no junk and generated)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t396-domain-values-generators]: cycUnhooked(At, `kore'Sort'App`(N:KoreId, _:KoreSorts))
+    => notBool (symHasNamed(At, N, #token("hook", "KoreId")) orBool symHasNamed(At, N, #token("hasDomainValues", "KoreId")))'''
+  replace = '''  rule [t396-domain-values-generators]: cycUnhooked(At, `kore'Sort'App`(N:KoreId, _:KoreSorts))
+    => notBool symHasNamed(At, N, #token("hook", "KoreId"))'''
+
 # OVLATTR (a8's option (A), 2026-12-04): rule [t407-overload-equal-cycle-member] (kore.k section 4b, cycOvlFree) gives false.
 [[mutation]]
 id = "ovlattr-cycle-member-unread"
@@ -9021,6 +9057,14 @@ misunderstanding = "C5101: the rule t400-nojunk-inj-apart-unvalued is removed: a
     => false andBool njInjCtorIn(facts(Fu, Di, In, At, Sy), S, Ds, symIds(At))'''
 
 [[mutation]]
+id = "wtonto2-nojunk-default-apart-term-dropped"
+misunderstanding = "WTONTO2: the rule wtonto2-nojunk-default-apart-term answers no id set: a written no-junk sentence \\or{S}(g1, .., gn, \\bottom{S}()) of nullary generators, beside a nullary symbol c of result S that it does not list, with a written one-value sentence, apart from each listed g by a written apart sentence or by kk:t396-ctor-attribute-alone's default constructors-unless-equated (both carry constructor{}(), neither heads the left side of a no-claim equation), and from at least one by the default alone, is not read as leaving the text no model, as if c's element could be a listed g's. By meaning the no-junk sentence makes S's carrier the union of the g's elements (a written sentence: a disjunction denotes the union of its disjuncts), c's one-value sentence gives c's term an element (its at-least part, kept by every reading of kk:t400-ctor-functional), and the apart facts put that element in no g's set: no model, named by t396 (the supplier of an apart fact every route needs, KCore's RANK rule) and kk:t836-written-facts-no-denotation (the construct, NJIDS), as at rule lawfix2-written-var-eq-default-apart. Removed, the whole-text count's wtOnto (rule wt-nojunk-count-onto) lets c through as defined onto the generators, reading the gate's List, where t396's convention sentence is not, and the run answers the start's finals. Expected killer native/controls/c5322-probec2-wtonto-ctor-omitted-apart-nomodel: under the rule nomodel(kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation), its end; removed, done({a}) (PROBEC2's measured answer), a value where the end is no model. Measured once (WTONTO2, 2026-12-05; kink-flow 0e2b4add35 run --only wtonto2-nojunk-default-apart-term-dropped --full --program c5322, at kdwtonto 4747ce80f3, KRUST_GATE_Z3=system, nice 19): killed 1, survived 0 under the answer projection; c5322's expectation holds."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [wtonto2-nojunk-default-apart-term]: njDefIdsBy(false, true) => SetItem(ctorAlone()) SetItem(writtenFactsNoDen())'''
+  replace = '''  rule [wtonto2-nojunk-default-apart-term]: njDefIdsBy(false, true) => .Set'''
+
+[[mutation]]
 id = "nameprec-value-count-named"
 misunderstanding = "NAMEPREC: the no model of rule t400-nojunk-inj-apart-unvalued (a written no-junk sentence of injections only beside a symbol c with no written one-value sentence, t401's settled convention keeping c apart from the injections' image) is named by kk:t400-ctor-functional, which supplies only c's element, a value count, beside kk:t401-inj-ctor-distinct, and t836's clause (i) is not named, as before NAMEPREC. By meaning the no model is the same; the naming line by role (k-rust-a8 with KCore, 2026-12-05; kk:t836-written-facts-no-denotation's statement) names the entry supplying the apartness (t401) and t836 (i), whose first form, the membership alone, states this no model at a closed no-junk sentence, and does not name t400, a value-count supplier: an entry that supplies a count of values is recorded where the count the route uses differs between its readings; a count every reading gives is neither named nor recorded (CATFLIP, KCore's ruling confirmed, relayed by k-rust-a8, 2026-12-05), and the route uses only t400's at-least part, which both readings give, so t400 is not recorded either. Expected killer native/controls/c5101-probe2-onto-c-unvalued: under the change nomodel(kk:t401-inj-ctor-distinct, kk:t836-written-facts-no-denotation), its end; mutated nomodel(kk:t400-ctor-functional, kk:t401-inj-ctor-distinct), a different decided id set (the NOMODELSET id rule). c5102 and c5103 tell it too."
   [[mutation.edit]]
@@ -9265,3 +9309,11 @@ misunderstanding = "SETAUDIT (kore.k section 5b, rule [t423-condnf-final]): a fi
   file = "kore.k"
   find = '''        => explore(Cx, Rs, Sg, Q, Seen, Fs |Set SetItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St))) ... </k>'''
   replace = '''        => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St))) ... </k>'''
+
+[[mutation]]
+id = "njdiag-nojunk-whole-distinct-dropped"
+misunderstanding = "NJDIAG (kore.k section 5b, rule [njdiag-nojunk-whole-distinct]): a written no-junk disjunct \\exists X1 .. Xn. f(Y1, .., Yk) is read as listing f whole wherever each Yi is a variable its \\exists binds, as if a repeated variable still ranged over every tuple. Against the matching-logic meaning of \\exists (introduction-to-matching-logic.tex:704-715: the union over the carrier of its body's denotation at each valuation): \\exists X. f(X, X) denotes f's diagonal {f(x, x)} only, so f(x, y) at x, y apart need be no element of the sentence's union, and the over-count tests (njNoOther, wtNoOther) pass a sentence that confines f's image to its diagonal. The edit drops the distinctness conjunct (notBool V in Ns), leaving the bound-variable test, as before NJDIAG. Killer: native/controls/c5326-probec3-nojunk-diagonal-generator-nomodel (constructors a and f(S, S) of a plain S, each valued, beside \\or{S}(a, \\exists X. f(X, X)); t396 states f one way and apart from a, so f(a, f(a, a)) lies in neither disjunct: end nomodel {t396, t836}): kore.k answers a ticket there (f another symbol at S), the mutant the value {a} PROBEC3 measured before the fix. RESULT, NJDIAG (2026-12-05): killed by c5326 (kink-flow 0e2b4add35 run --only njdiag-nojunk-whole-distinct-dropped --full --program c5326, at kdnjdiag 6c12976c0a, KRUST_GATE_Z3=system, nice 19): head unsupported(\"KK-WHOLETEXT-NOJUNK-COUNT\") under FLOW.toml's expectation waiver, mutant done(SetItem(Lbla{}())), a value end {a} against c5326's end nomodel {t396, t836}: a kill by value against the end, not the ticket. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => `kore'ElemVar`(V, T) in B andBool notBool V in Ns andBool njWhole(Xs, B, Ns |Set SetItem(V))'''
+  replace = '''    => `kore'ElemVar`(V, T) in B andBool njWhole(Xs, B, Ns |Set SetItem(V))'''

@@ -1,0 +1,46 @@
+# The end the native kore.k must give the control c5362-cycinj-cycle-one-inj-t401-acyclic (README.md,
+# "Controls"; CYCINJ): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5362-CYCINJ-CYCLE-ONE-INJ-T401-ACYCLIC"
+argument = '''
+The text (a bare :N is a line of c5362-cycinj-cycle-one-inj-t401-acyclic.kore):
+native/controls/c5320-probec-cycle-several-inj-unstated-conditioned's with one sortInjection{}()
+symbol, inj (:7), and s carrying constructor{}() alone (:9). z and s(T) of T and check(T, T), found and
+other of P carry constructor{}() and have one value at every argument by written sentences
+(:16-:20); A < T by the written subsort axiom (:14); r1 check(X, X) => found of priority 40, r2
+check(X, Z) => other of priority 50. No sentence is an equation. The start is check(Y, s(Y)), Y an
+element variable of T.
+The strict end is c2090's (native/controls/c2090-nonground-t710-occurs): r1 holds the start's element
+exactly where y = s(y), which kk:t710-ctor-terms-finite's one-step and kk:t396-ctor-attribute-alone's
+readings other than its constructors property leave possible, and kk:t400-ctor-functional parts it at
+one-step; so it is open on the three.
+The default end. Under t396's constructors-unless-equated the no junk at T has the generators
+kk:t396-ctor-attribute-alone (14) settles: z and s, which carry constructor{}() and head no equation,
+and inj{A, T} along the written subsort A < T; T has no domain values (no hook, no
+hasDomainValues{}()). t396 states s one way and z apart from s. kk:t401-inj-ctor-distinct (1), settled,
+states z's and s's terms apart from inj{A, T}(v): the text declares exactly one sortInjection{}()
+symbol (kk:t841-several-sort-injections [ruling] (4) leaves the convention in place there), A is
+strictly below T, and z and s are in (1)'s scope (each carries constructor{}(), of result T, with no
+anywhere{}(), function, macro, alias, idem or unit attribute, and is no overload member). Under
+t710's generated every element of T is the value of a finite term of the generators. Were some y
+s(y), take a least such term t for y: t is not z (z apart from s), not inj(a) (apart from s by
+t401), so t = s(t') with y = s(t'), and s(y) = y = s(t''s value) gives t''s value y by s's one way,
+t' a smaller term for y. So no y is s(y) (t710's consequence; kk:t711-ctor-cycle-through-inj does not
+apply, the cycle passing through no injection). r1 applies at no valuation, r2 does, and every element
+of the start steps to other alone; other is apart from check's terms and final
+(kk:t06-final-configuration). As at c2090, at generated t400 does not part this, so the
+[default_end] is {other}.
+What this control tells. CYCINJ keeps the cycle reader (cycFam, rule [t710-generated-acyclic]) at a
+constructor of a sort with a sort below it only where t401 parts the constructor from the injections
+(rule [t710-injections-parted]). This is that case: a guard that asked no sort below T at all would
+give c2094's conditioned list here, true but weaker than the default end; one that did not ask t401's
+condition would give {other} at c5320 and c5321 too.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional", "kk:t710-ctor-terms-finite"]
+
+[default_end]
+finals = ['Lblother{}()']
+defaults = { constructor-terms-finite = "generated", constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value" }
