@@ -71,6 +71,8 @@ for (const [name, text, moduleName, entries] of [
     ]) {
       assert.ok(answer.message.includes(part), `${part} not in ${answer.message}`)
     }
+    // A decided no model holds under every reading, so it takes none.
+    assert.deepEqual(answer.readings, [])
     // Read once per module definition: the same answer again, by name as by default.
     assert.deepEqual(backend.textAnswer(moduleName), answer)
   })
@@ -81,7 +83,7 @@ for (const [name, text, moduleName] of [
   ['ens contrast', ENS('requires X >Int 0'), 'ENS'],
 ] as const) {
   test(`textAnswer: ${name} answers none`, () => {
-    assert.deepEqual(backendOf(text, moduleName).textAnswer(), { kind: 'none' })
+    assert.deepEqual(backendOf(text, moduleName).textAnswer(), { kind: 'none', readings: [] })
   })
 }
 
@@ -119,11 +121,12 @@ test('textAnswer: an undecided hooked assoc sentence is refused, as krun answers
   )
   assert.ok(answer.message.includes('KK-KRUST-L3-COLLECTION-SENTENCE'), answer.message)
   assert.ok(answer.message.endsWith(' (hook-algebraic)'), answer.message)
+  assert.deepEqual(answer.readings, [])
   assert.deepEqual(backend.textAnswer('XORC'), answer)
 })
 
 test('textAnswer: a hooked assoc sentence true of its hook answers none', () => {
-  assert.deepEqual(backendOf(XORC('INT.add'), 'XORC').textAnswer(), { kind: 'none' })
+  assert.deepEqual(backendOf(XORC('INT.add'), 'XORC').textAnswer(), { kind: 'none', readings: [] })
 })
 
 // A class of `function{}()`, `functional{}()` constants written equal and apart, as KORE: no model
@@ -160,17 +163,51 @@ test("textAnswer: the theory's no model resting on a reading, by mode", () => {
   if (strict.kind !== 'stopped') return
   assert.equal(strict.exit, 1)
   assert.equal(strict.ticket, 'KK-KRUST-E2-OPEN-SET')
+  assert.deepEqual(strict.readings, [])
   assert.ok(
     strict.message.includes('a strict run stops at the open point functional-attribute-meaning'),
     strict.message,
   )
   const control = createBackend({ definitionKore: APART_CLASS(false), moduleName: 'APART-CLASS' })
   for (const readingMode of ['default', 'strict'] as const) {
-    assert.deepEqual(control.textAnswer(undefined, { readingMode }), { kind: 'none' })
+    assert.deepEqual(control.textAnswer(undefined, { readingMode }), { kind: 'none', readings: [] })
   }
 })
 
 test('textAnswer: a module the backend cannot select throws', () => {
   const backend = backendOf(DIVZ('1'), 'DIVZ')
   assert.throws(() => backend.textAnswer('NO-SUCH-MODULE'))
+})
+
+// whole_text's NJONE-SEVEN-UNFREE text (NJONE-7, KCore's t396 bullet; the RPC server's and
+// crates/k-rust-napi/tests/text_answer.rs's pin), given to the binding as written: D = z | s(D) | e,
+// e a function generator tied to s(z), so D's generators are not all free, and h, applied by
+// go => r(h()), is not determined. The default answer is `none` resting on t396's
+// constructors-unless-equated, which `readings` lists (a8 RPCSTART ruling 3); with go => r(z()),
+// which applies no h, it takes none.
+const UNFREE = (right: string) => String.raw`[]
+module NJONE-SEVEN-UNFREE
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lblz{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbls{}(SortD{}) : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblh{}() : SortD{} [function{}(), functional{}()]
+  symbol Lble{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortD{}) : SortP{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblh{}())) [functional{}()]
+  axiom{} \or{SortD{}} (Lblz{}(), \exists{SortD{}} (X:SortD{}, Lbls{}(X:SortD{})), Lble{}(), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lble{}(), \and{SortD{}} (Lbls{}(Lblz{}()), \top{SortD{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), ${right}) []
+endmodule []
+`
+
+test("textAnswer: a default answer resting on t396's no confusion lists its reading", () => {
+  const answerOf = (right: string) =>
+    createBackend({ definitionKore: UNFREE(right), moduleName: 'NJONE-SEVEN-UNFREE' }).textAnswer()
+  assert.deepEqual(answerOf('Lblr{}(Lblh{}())'), {
+    kind: 'none',
+    readings: ['kk:t396-ctor-attribute-alone#constructors-unless-equated'],
+  })
+  assert.deepEqual(answerOf('Lblr{}(Lblz{}())'), { kind: 'none', readings: [] })
 })

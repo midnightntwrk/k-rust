@@ -41,7 +41,8 @@ fn document(text: &str, module: &str, mode: ReadingMode) -> Value {
 /// mode the document is `noModel` naming kk:t836 and recording the reading it rests on in
 /// `readings`, with no sentence of the text's own; in strict mode it is `stopped` at
 /// functional-attribute-meaning with the strict stop's ticket and `krun`'s status 1, not no
-/// model. The control without the apart sentence answers `none` in both modes.
+/// model, taking no reading. The control without the apart sentence answers `none` in both
+/// modes, taking no reading.
 #[test]
 fn text_answer_reads_the_theory_s_no_model_resting_on_a_reading() {
     let apart = apart_class(true);
@@ -76,6 +77,7 @@ fn text_answer_reads_the_theory_s_no_model_resting_on_a_reading() {
         k_rust::direct_answer::tickets::STRICT_STOP,
         "{strict:#}"
     );
+    assert_eq!(strict["readings"], serde_json::json!([]), "{strict:#}");
     let message = strict["message"].as_str().unwrap();
     assert!(
         message.contains("a strict run stops at the open point functional-attribute-meaning")
@@ -87,7 +89,7 @@ fn text_answer_reads_the_theory_s_no_model_resting_on_a_reading() {
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
         assert_eq!(
             document(&control, "APART-CLASS", mode),
-            serde_json::json!({ "kind": "none" }),
+            serde_json::json!({ "kind": "none", "readings": [] }),
             "{mode:?}"
         );
     }
@@ -125,4 +127,61 @@ fn text_answer_s_decided_no_model_records_no_reading() {
             "{mode:?}: {answer:#}"
         );
     }
+}
+
+/// whole_text's NJONE-SEVEN-UNFREE text (NJONE-7, KCore's t396 bullet), as the RPC server's pin
+/// holds it, its rewrite go => r(`right`): D = z | s(D) | e, e a function generator tied to
+/// s(z), so D's generators are not all free, and h, where the rewrite applies it, is not
+/// determined.
+fn unfree_text(right: &str) -> String {
+    format!(
+        r#"[]
+module NJONE-SEVEN-UNFREE
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lblz{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbls{{}}(SortD{{}}) : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblh{{}}() : SortD{{}} [function{{}}(), functional{{}}()]
+  symbol Lble{{}}() : SortD{{}} [function{{}}(), functional{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblr{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) [functional{{}}()]
+  axiom{{}} \or{{SortD{{}}}} (Lblz{{}}(), \exists{{SortD{{}}}} (X:SortD{{}}, Lbls{{}}(X:SortD{{}})), Lble{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \top{{R}} ()), \equals{{SortD{{}}, R}} (Lble{{}}(), \and{{SortD{{}}}} (Lbls{{}}(Lblz{{}}()), \top{{SortD{{}}}} ()))) []
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), {right}) []
+endmodule []
+"#
+    )
+}
+
+/// a8 RPCSTART ruling 3: `textAnswer`'s document lists, beside its kind, the readings its default
+/// answer took as full reading ids: where go => r(h()) applies h, `none`, resting on t396's
+/// constructors-unless-equated; where go => r(z()) applies no h, `none`, taking none. A strict
+/// request takes no reading: from go => r(h()) it stops open at constructor-attribute-meaning
+/// (NJONE-7), listing none.
+#[test]
+fn the_text_answer_lists_the_readings_its_default_answer_took() {
+    let answer_of =
+        |right: &str, mode: ReadingMode| document(&unfree_text(right), "NJONE-SEVEN-UNFREE", mode);
+    let t396 = k_rust::direct_answer::reading_id(
+        "constructor-attribute-meaning",
+        "constructors-unless-equated",
+    )
+    .expect("a registry reading");
+    assert_eq!(
+        answer_of("Lblr{}(Lblh{}())", ReadingMode::Default),
+        serde_json::json!({ "kind": "none", "readings": [t396] })
+    );
+    assert_eq!(
+        answer_of("Lblr{}(Lblz{}())", ReadingMode::Default),
+        serde_json::json!({ "kind": "none", "readings": [] })
+    );
+    let strict = answer_of("Lblr{}(Lblh{}())", ReadingMode::Strict);
+    assert_eq!(strict["kind"], "refused", "{strict:#}");
+    assert_eq!(strict["readings"], serde_json::json!([]), "{strict:#}");
+    let message = strict["message"].as_str().unwrap();
+    assert!(
+        message.contains("constructor-attribute-meaning"),
+        "{message}"
+    );
 }

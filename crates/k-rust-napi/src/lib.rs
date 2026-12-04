@@ -334,10 +334,10 @@ impl NativeBackend {
             return Ok(found.clone());
         }
         // The binding's `textAnswer` takes no named readings and no start, so this is the
-        // answer of the text's own sentences and its theory in `mode`, naming no reading: a host
-        // must not take it as the answer of a run (the start's symbols and the bounds the run
-        // meets, `execution::met_in`). Carrying them is an API change the binding's hosts (kink,
-        // KRS) have not asked for yet.
+        // answer of the text's own sentences and its theory in `mode`, naming no reading, with
+        // the readings it took (a8 RPCSTART ruling 3): a host must not take it as the answer of
+        // a run (the start's symbols and the bounds the run meets, `execution::met_in`).
+        // Carrying them is an API change the binding's hosts (kink, KRS) have not asked for yet.
         let found = serialize_native(
             &text_answer::of_backend(&backend, module_name.as_deref(), mode).map_err(napi_error)?,
         )?;

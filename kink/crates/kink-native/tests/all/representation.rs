@@ -1046,9 +1046,11 @@ fn the_passages_the_bytes_end_codec_rests_on_are_pinned() {
                 "Every reader keeps that form",
                 "9be8848ccab0a47ca40b76f007097ea2284acd186a5363b5b1a82d44e6ce0d9d",
             ),
+            // 08ce1f1a -> d6b1ce43 at k-rust 7cb1502dd1 (BUILDSPEED-1): only its link to
+            // `term_to_kore.rs` moves to the merged test binary (`tests/all/`); no claim changes.
             strings(
                 "The form is chosen by the sort's KORE name",
-                "08ce1f1a4e95d5407df3cc5ec43a77b8dbe6d55063b09f75ee9a14c86c4c3980",
+                "d6b1ce4361540dd5f5b553f8bcb5062e90fe4f4b3e0a9e685be37ebd538b03cd",
             ),
             // e317ce56 -> 9475749a at RAWCTL (krust-raw-literal): one sentence appended, that a
             // literal its KORE text wrote raw prints raw again; what the writers write for an

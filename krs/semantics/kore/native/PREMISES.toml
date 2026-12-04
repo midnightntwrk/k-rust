@@ -285,6 +285,9 @@ t396-members-left-out-dropped = ["defaults"]
 t407-outside-meet-test-dropped = ["defaults"]
 t710-member-others-apart-dropped = ["defaults"]
 t710-member-generator-apart-dropped = ["defaults"]
+cycinj-ctor-injections-unparted = ["defaults"]
+cycinj-inj-target-unparted = ["defaults"]
+cycinj-token-dv-uncounted = ["defaults"]
 t801-injective-word-taken = ["defaults"]
 t801-injective-gloss-taken = ["defaults"]
 t801-unique-output-taken = ["defaults"]
@@ -1421,6 +1424,10 @@ convprobe-unread-instances-consistent = ["conventions", "ml-meaning"]
 t401-nojunk-inj-apart-term-dropped = ["conventions", "ml-meaning"]
 # C5101 (kore.k section 5b, rule [t400-nojunk-inj-apart-unvalued]): the same no-junk sentence beside a symbol c with no written one-value sentence, which kk:t400-ctor-functional [ruling.kore] (3)'s test selects, read as if c's term could be empty; against t401 [ruling.kore] (6)-(7)'s convention sentence, the no-junk sentence's matching-logic meaning, and t400's at-least-one value, which both its readings state ([ruling.kore] (4); no READINGS.toml row, DEFAULTS.toml's t400 row one-value not read), so every reading ends in no model.
 t400-nojunk-inj-apart-unvalued-dropped = ["conventions", "ml-meaning", "ends"]
+# NAMEPREC (kore.k, wholeNoModel's C5101 lines): the same no model named by t400, a value-count supplier, beside t401, and not by t836 (i), against the naming line by role (t836's statement, KCore with k-rust-a8 2026-12-05) and the no-junk sentence's matching-logic meaning, which (6i)'s first form reads.
+nameprec-value-count-named = ["ml-meaning"]
+# WTONTO2 (kore.k section 5b, rule [wtonto2-nojunk-default-apart-term]): a written no-junk sentence of nullary generators beside a valued nullary c it does not list, apart from each generator by a written sentence or t396's default constructors-unless-equated, read without the default's apart fact, as if c's element could be a generator's (against the default reading and the no-junk sentence's matching-logic meaning).
+wtonto2-nojunk-default-apart-term-dropped = ["defaults", "ml-meaning"]
 # ACFIX (kore.k section 7, rule [acfix-law-at-lhs]): an equation's left side applying a symbol t406 (5)'s convention adds a law at is matched against the term written alone, as if the law's law-equal terms of the arguments were other elements.
 acfix-law-at-lhs-unread = ["conventions", "ml-meaning"]
 # WREQINJ (kore.k section 5b, rule [t401-written-eq-inj-apart]): a written c() = inj{A,T}(t), c valued by its written one-value sentence and t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
@@ -1449,10 +1456,20 @@ meettie-meet-sides-dropped = ["ml-meaning"]
 fc-consistent-decided-dropped = ["ml-meaning", "defaults"]
 # FCTICKET (kore.k section 5, rule [fc-consistent-theory-silent]): FORCEDEQ's consistency test takes a missing fact's ticket as no clash, as if the matcher's ticket certified the theory silent at the pair, so a forced pair is recorded where a sentence kore.k does not read makes it apart and the text has no model.
 fc-consistent-fact-ticket-taken = ["ml-meaning"]
+# T842W (kore.k section 5, rule [t842-lower-exists-apart-nomodel]): a written \exists X1 .. Xm of the pairwise inequalities of the Xi beside a carrier bound of fewer than m elements is taken to decide nothing, as if the existential did not denote the union over the carrier (against the matching-logic meaning of \exists, \not and \equals: it denotes the whole carrier only where m distinct elements exist).
+t842-lower-exists-apart-dropped = ["ml-meaning"]
 # LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-default-apart]): a written V = c(..) beside c apart from a valued d of its sort by t396's default constructors-unless-equated, read without the default's apart fact, as if the equation could hold beside it (against the default reading and the equality's matching-logic meaning).
 lawfix2-written-var-eq-default-apart-dropped = ["defaults", "ml-meaning"]
 # LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-apart]): the same equation beside a written apart sentence of c and d, read as if the two written facts could hold together (against the equality's matching-logic meaning).
 lawfix2-written-var-eq-apart-dropped = ["ml-meaning"]
+# SETAUDIT (kore.k section 3b, linvUseHead): Seen SetItem(H) built whatever H is, as if a Set concatenation of overlapping operands had a value (kk:t35-set-concat-overlap) or a conjunction of no value had one where another conjunct is false.
+setaudit-linv-use-seen-built = ["ml-meaning"]
+# SETAUDIT (kore.k section 5b, rules [t423-condnf-split], [t14-condreq-split], [t423-eq-premise-split], [t03-rhs-undefined-split]): a split's states added to the states seen by Set concatenation, as if each were apart from every state seen (kk:t35-set-concat-overlap).
+setaudit-cond-split-seen-concat = ["ml-meaning"]
+# SETAUDIT (kore.k section 5b, rule [t423-condnf-final]): a final under conditions added to the finals by Set concatenation, as if it were apart from every final reached (kk:t35-set-concat-overlap).
+setaudit-condnf-final-concat = ["ml-meaning"]
+# NJDIAG (kore.k section 5b, rule [njdiag-nojunk-whole-distinct]): a no-junk disjunct \exists X. f(X, X) read as listing f whole, as if \exists of a repeated variable ranged over every argument tuple (against \exists's matching-logic meaning: f's diagonal only).
+njdiag-nojunk-whole-distinct-dropped = ["ml-meaning"]
 
 
 # LAWFIX1 (kore.k section 5b, rule [t401-written-eq-inj-apart-arg]): a written c(P1, .., Pn) = inj{A,T}(t), t valued, inj{A,T}'s one-value sentence written and c t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
