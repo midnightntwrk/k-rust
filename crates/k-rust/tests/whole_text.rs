@@ -1236,8 +1236,11 @@ fn a_no_junk_sentence_beside_an_unlisted_injection_withholds_in_both_modes() {
 /// the strict run stops open at their two points. Never the final d, which the run alone gives
 /// (the wrong value lane NJONE fixed).
 ///
-/// The contrasts: without the no-junk sentence the text has a model, nothing is found and d
-/// stands; c4580's world hook at List is applied by no sentence, so nothing is found either.
+/// The contrasts: without the no-junk sentence the text has a model and d is its end, but p's
+/// argument patterns apply the list concatenation, a function named by its assoc law, beside a
+/// sibling of their number, so the text refuses there (`equation-argument-equated`, OVLAP-2:
+/// function roots and law-named symbols in an argument refuse for now; before it, d stood);
+/// c4580's world hook at List is applied by no sentence, so nothing is found and d stands.
 #[test]
 fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes() {
     let recorded: BTreeSet<String> = [
@@ -1301,10 +1304,16 @@ fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes
             .into_iter()
             .filter(|found| found.form.refuses())
             .collect();
-        assert!(refused.is_empty(), "{name} without no-junk: {refused:?}");
+        assert!(
+            !refused.is_empty()
+                && refused
+                    .iter()
+                    .all(|found| found.form == UndecidedForm::EquationArgumentEquated),
+            "{name} without no-junk: {refused:?}"
+        );
         let answer = record(&without_no_junk, ReadingModeArg::Default).answer;
         assert!(
-            matches!(answer, DirectAnswer::Finals(_)),
+            matches!(&answer, DirectAnswer::Unsupported { ticket, .. } if *ticket == tickets::UNDECIDED),
             "{name} without no-junk: {answer:?}"
         );
     }
@@ -7102,7 +7111,8 @@ endmodule []
 /// a strict run stopped at functional-attribute-meaning, which misstates what the answer rests
 /// on. Now the text refuses in both modes at the equated argument (k-rust-a8's ruling of
 /// 2026-12-04: interim refusal is right); without the refusal the run still gives its final,
-/// which is what the refusal withholds.
+/// which is what the refusal withholds. `b`, heading only the right side of `a() = b()`, is not
+/// tied (OVLAP-2's right-side clause is withheld pending k-rust-a8), so one equation is found.
 #[test]
 fn an_equation_overlap_through_an_equated_argument_refuses() {
     let inputs = (
@@ -7246,11 +7256,13 @@ endmodule []
 ///   equations apply there and state two values: no model under every reading (t836 (a)).
 ///
 /// The run matches `\in(X0, a())` against `a()` as written and leaves `\in(X0, b())` against
-/// `a()` neither matched nor refuted, so the first equation applied alone: `box(1)` in default
-/// mode for both texts (kore-exec run and search give the same), a WRONG VALUE for the no-junk
-/// one; a strict run stopped at functional-attribute-meaning, which misstates what the no-junk
-/// text's answer rests on. No sentence of the whole-text step is found. This pins the answers as
-/// they stand before the fix.
+/// `a()` neither matched nor refuted, so the first equation applied alone: before OVLAP-2,
+/// `box(1)` in default mode for both texts (kore-exec run and search gave the same), a WRONG
+/// VALUE for the no-junk one; a strict run stopped at functional-attribute-meaning, which
+/// misstates what the no-junk text's answer rests on. Now `a`, a function, is no free generator,
+/// and both texts refuse in both modes at the argument (k-rust-a8's OVLAP-2 ruling of
+/// 2026-12-04: refusing at function roots is right for now); the first text's `box(1)` is lost
+/// until the overlap is decided.
 #[test]
 fn an_equation_overlap_through_a_function_root_argument() {
     for (name, text) in [
@@ -7258,24 +7270,126 @@ fn an_equation_overlap_through_a_function_root_argument() {
         ("function root, no-junk", OVERLAP_FUNCTION_ROOT_NO_JUNK),
     ] {
         let inputs = (text.to_owned(), "Lblgo{}()".to_owned(), "P1".to_owned());
-        assert!(found(&inputs.0, &inputs.2).is_empty(), "{name}");
-        match record(&inputs, ReadingModeArg::Default).answer {
-            DirectAnswer::Finals(finals) => assert_eq!(
-                finals,
-                [parse_pattern(r#"Lblbox{}(\dv{SortInt{}}("1"))"#).unwrap()],
-                "{name}"
+        refuses_inputs(
+            name,
+            &inputs,
+            UndecidedForm::EquationArgumentEquated,
+            tickets::UNDECIDED,
+        );
+        let found = found(&inputs.0, &inputs.2);
+        assert_eq!(
+            found.iter().map(|found| found.form).collect::<Vec<_>>(),
+            [UndecidedForm::EquationArgumentEquated],
+            "{name}: {found:?}"
+        );
+        assert!(
+            found[0].sentence.contains("applies Lbla"),
+            "{name}: {found:?}"
+        );
+    }
+}
+
+/// The tie closure triggers the refusal ([`UndecidedForm::EquationArgumentEquated`], OVLAP-2),
+/// not only a symbol heading an equation of its own:
+/// - [`OVERLAP_COMM_ARGUMENT`]: `f`'s argument `\in(X0, p(b(), c()))` with `p` declared
+///   `comm{}()`, beside `\in(X0, p(c(), b()))`: the law makes the two one set. Found; the text
+///   refuses first at its unread comm law (`KK-KRUST-L3-UNREAD-CONVENTION-LAW`): this form is
+///   last in form order, so another refusing sentence names its own.
+/// - [`OVERLAP_RIGHT_SIDE_TIE`]: `c` a constructor that heads only the RIGHT side of an equation
+///   (`x() = c()`), in `f`'s argument `\in(X0, c())` beside `\in(X0, b())`. The brief (OVLAP-2)
+///   asks this to refuse; the right-side clause is withheld pending k-rust-a8 ([`tie_class`]'s
+///   comment: with it every kompiled text refuses through the prelude's `append`), so it is not
+///   found and answers `box(1)` in default mode, the value its sentences state: `c` is written
+///   apart from `b`, so only the first equation applies at `c()`, whatever `x()` is.
+#[test]
+fn an_equation_overlap_through_a_tied_argument_refuses() {
+    let right = (
+        OVERLAP_RIGHT_SIDE_TIE.to_owned(),
+        "Lblgo{}()".to_owned(),
+        "P1".to_owned(),
+    );
+    assert!(
+        found_of_form(&right, UndecidedForm::EquationArgumentEquated).is_empty(),
+        "right-side tie"
+    );
+    match record(&right, ReadingModeArg::Default).answer {
+        DirectAnswer::Finals(finals) => assert_eq!(
+            finals,
+            [parse_pattern(r#"Lblbox{}(\dv{SortInt{}}("1"))"#).unwrap()]
+        ),
+        other => panic!("right-side tie: {other:?}"),
+    }
+    let comm = (
+        OVERLAP_COMM_ARGUMENT.to_owned(),
+        "Lblgo{}()".to_owned(),
+        "P1".to_owned(),
+    );
+    let found = found_of_form(&comm, UndecidedForm::EquationArgumentEquated);
+    assert!(
+        found.len() == 2
+            && found
+                .iter()
+                .all(|sentence| sentence.contains("applies Lblp")),
+        "{found:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&comm, mode).answer {
+            DirectAnswer::Unsupported { ticket, .. } => assert_eq!(
+                ticket, "KK-KRUST-L3-UNREAD-CONVENTION-LAW",
+                "comm in {mode:?}"
             ),
-            other => panic!("{name}: {other:?}"),
-        }
-        match record(&inputs, ReadingModeArg::Strict).answer {
-            DirectAnswer::Unsupported { cause, .. } => assert!(
-                cause.contains("functional-attribute-meaning"),
-                "{name}: {cause}"
-            ),
-            other => panic!("{name} strict: {other:?}"),
+            other => panic!("comm in {mode:?}: {other:?}"),
         }
     }
 }
+
+/// [`OVERLAP_FREE_A`]'s shape with `c` (a constructor, one element, apart from `b`) heading the
+/// right side of `x() = c()` (`x` a function constant), `f`'s equations at `\in(X0, c())` (1) and
+/// `\in(X0, b())` (2), `go => box(f(c()))`.
+const OVERLAP_RIGHT_SIDE_TIE: &str = r#"[]
+module P1
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lblx{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblb{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblbox{}(SortInt{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortD{}) : SortInt{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblx{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblc{}())) []
+  axiom{} \not{SortD{}} (\and{SortD{}} (Lblb{}(), Lblc{}())) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblc{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("1"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblb{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("2"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lblx{}(), \and{SortD{}} (Lblc{}(), \top{SortD{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lblc{}()))) []
+endmodule []
+"#;
+
+/// `p : D x D -> E` a `comm{}()` constructor, `b` and `c` constructors of `D`, `f`'s equations
+/// at `\in(X0, p(b(), c()))` (1) and `\in(X0, p(c(), b()))` (2), `go => box(f(p(b(), c())))`.
+const OVERLAP_COMM_ARGUMENT: &str = r#"[]
+module P1
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortD{} []
+  sort SortE{} []
+  sort SortP{} []
+  symbol Lblb{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblp{}(SortD{}, SortD{}) : SortE{} [constructor{}(), functional{}(), comm{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblbox{}(SortInt{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortE{}) : SortInt{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblc{}())) []
+  axiom{} \not{SortD{}} (\and{SortD{}} (Lblb{}(), Lblc{}())) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortE{}, R} (X0:SortE{}, Lblp{}(Lblb{}(), Lblc{}())), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortE{}), \and{SortInt{}} (\dv{SortInt{}}("1"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortE{}, R} (X0:SortE{}, Lblp{}(Lblc{}(), Lblb{}())), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortE{}), \and{SortInt{}} (\dv{SortInt{}}("2"), \top{SortInt{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lblp{}(Lblb{}(), Lblc{}())))) []
+endmodule []
+"#;
 
 /// [`OVERLAP_P1`] with `a` a function constant with no equation and no no-junk sentence.
 const OVERLAP_FUNCTION_ROOT: &str = r#"[]
