@@ -9504,6 +9504,15 @@ mod tests {
             assert!(default.readings().is_empty(), "{guards:?}");
             covered
         };
+        // Every pin is run and the wrong ones are named together at the end.
+        let wrong = std::cell::RefCell::new(Vec::new());
+        let pin = |label: &'static str, want: bool, facts: &[&str], guards: &[String]| {
+            eprintln!("pin {label}");
+            let guards = guards.iter().map(String::as_str).collect::<Vec<_>>();
+            if covers(facts, &guards) != want {
+                wrong.borrow_mut().push(label);
+            }
+        };
         let and = |left: &str, right: &str| format!("andBool{{}}({left}, {right})");
         let or = |left: &str, right: &str| format!("orBool{{}}({left}, {right})");
         let not = |inner: &str| format!("notBool{{}}({inner})");
@@ -9520,7 +9529,7 @@ mod tests {
         let ne = |left: &str, right: &str| binary("neInt", left, right);
         let add = |left: &str, right: &str| binary("addInt", left, right);
         let zero = int("0");
-        let (a, b) = (var("A"), var("B"));
+        let b = var("B");
 
         // powNeg (f83e8e050f24, e741d39f9e1a): `absInt(A) ==Int 1 andBool B <=Int 0` and
         // `absInt(A) =/=Int 1` under `B <Int 0`. The case `absInt(A) ==Int 1` false is the
@@ -9531,11 +9540,10 @@ mod tests {
             and(&abs_one, &le(&b, &zero)),
             ne("absInt{}(A:SortInt{})", &int("1")),
         ];
-        let pow_neg = pow_neg.iter().map(String::as_str).collect::<Vec<_>>();
-        assert!(covers(&[&lt(&b, &zero)], &pow_neg));
+        pin("powNeg", true, &[&lt(&b, &zero)], &pow_neg);
         // Without the fact the guards leave `B >Int 0` at `absInt(A) = 1`.
-        assert!(!covers(&[], &pow_neg));
-        assert!(!covers(&[&lt(&zero, &b)], &pow_neg));
+        pin("powNeg without B < 0", false, &[], &pow_neg);
+        pin("powNeg at 0 < B", false, &[&lt(&zero, &b)], &pow_neg);
 
         // replAtDom (0cfcf79d26d2), kore.k's six guards at L and N lengths: they cover with
         // `N >=Int 0`, a length's range (kk:t405-hook-attribute (12), D at Bytes; the integer
@@ -9563,19 +9571,15 @@ mod tests {
             ]
         };
         let lengths = repl_at("lengthBytes{}(S:SortBytes{})");
-        assert!(covers(
-            &[],
-            &lengths.iter().map(String::as_str).collect::<Vec<_>>()
-        ));
+        pin("replAtDom", true, &[], &lengths);
         let plain = repl_at(&var("N"));
-        assert!(!covers(
-            &[],
-            &plain.iter().map(String::as_str).collect::<Vec<_>>()
-        ));
-        assert!(covers(
+        pin("replAtDom at a plain N", false, &[], &plain);
+        pin(
+            "replAtDom at a plain N >= 0",
+            true,
             &[&ge(&var("N"), &zero)],
-            &plain.iter().map(String::as_str).collect::<Vec<_>>()
-        ));
+            &plain,
+        );
 
         // msDom (1ed8241e0c25), kore.k's ten guards, `msByte(V)` an atom no reader decides: its
         // two polarities are split as one leaf.
@@ -9617,10 +9621,9 @@ mod tests {
                 lt(&c, &zero),
             ]
         };
-        let ms = ms.iter().map(String::as_str).collect::<Vec<_>>();
-        assert!(covers(&[], &ms));
+        pin("msDom", true, &[], &ms);
         // Without its last guard, `C <Int 0` is left.
-        assert!(!covers(&[], &ms[..9]));
+        pin("msDom without C < 0", false, &[], &ms[..9]);
 
         // decDom (213c77c8d36d): `len ==Int 0`, `len >Int 0 andBool len %Int d =/=Int 0` and
         // `... ==Int 0`. At the divisor 8 the remainder is defined wherever `8 =/=Int 0`, so its
@@ -9635,35 +9638,39 @@ mod tests {
                 and(&gt(len, &zero), &eq(&rest, &zero)),
             ]
         };
-        let literal = dec(&int("8"));
-        assert!(covers(
+        pin("decDom at 8", true, &[], &dec(&int("8")));
+        pin(
+            "decDom at cuSize(E)",
+            false,
             &[],
-            &literal.iter().map(String::as_str).collect::<Vec<_>>()
-        ));
-        let unit = dec("cuSize{}(E:SortString{})");
-        assert!(!covers(
-            &[],
-            &unit.iter().map(String::as_str).collect::<Vec<_>>()
-        ));
+            &dec("cuSize{}(E:SortString{})"),
+        );
 
         // replaceEmptyBy (47829443cfbb) and firstAt/intLit (ab2af5af0d19, 629a1f5e4abb):
         // `S ==String ""` and `S =/=String ""` are one atom with two polarities.
         let s = "S:SortString{}";
         let empty = binary("eqString", s, &string(""));
         let nonempty = binary("neString", s, &string(""));
-        assert!(covers(&[], &[&empty, &nonempty]));
+        pin(
+            "String complement",
+            true,
+            &[],
+            &[empty.clone(), nonempty.clone()],
+        );
         let n = var("N");
-        assert!(covers(
+        pin(
+            "replaceEmpty",
+            true,
             &[],
             &[
-                &le(&n, &zero),
-                &and(&gt(&n, &zero), &empty),
-                &and(&gt(&n, &zero), &nonempty)
-            ]
-        ));
+                le(&n, &zero),
+                and(&gt(&n, &zero), &empty),
+                and(&gt(&n, &zero), &nonempty),
+            ],
+        );
         // Two different literals are no complement: `S` may be neither.
         let other = binary("eqString", s, &string("a"));
-        assert!(!covers(&[], &[&empty, &other]));
+        pin("String non-complement", false, &[], &[empty, other]);
 
         // lastScan (a81be4e141a1): orBool and andBool nests over lengthString and findString.
         let (j, bound) = (var("J"), var("B"));
@@ -9680,10 +9687,7 @@ mod tests {
                 &le(&found, &bound),
             ),
         ];
-        assert!(covers(
-            &[],
-            &last_scan.iter().map(String::as_str).collect::<Vec<_>>()
-        ));
+        pin("lastScan", true, &[], &last_scan);
 
         // string2BaseBy at `-1`, `""` (287751dc0ddc): ground comparisons have their values,
         // `"" ==String ""` true, so its guard holds everywhere.
@@ -9699,16 +9703,42 @@ mod tests {
                 &radix,
             ),
         ];
-        assert!(covers(
-            &[],
-            &ground.iter().map(String::as_str).collect::<Vec<_>>()
-        ));
+        pin("ground string2BaseBy", true, &[], &ground);
         // Without it the other guards are false.
-        assert!(!covers(
+        pin(
+            "ground string2BaseBy without the true guard",
+            false,
             &[],
-            &ground[1..].iter().map(String::as_str).collect::<Vec<_>>()
-        ));
-        let _ = a;
+            &ground[1..],
+        );
+
+        // The reading replAtDom's cover rests on in its case `0 <=Int I`, `I +Int N` past `L`,
+        // `N <=Int 0`, `I <=Int L`: the length `N` is pinned to 0 (its range fact), so the key
+        // `I +Int N -Int L`, above 0, is bounded through the closed `I - L <= 0` and has no
+        // value. Without `N <=Int 0` it is satisfied (`I` 0, `N` 1, `L` 0).
+        let (l, n) = (
+            "lengthBytes{}(D:SortBytes{})",
+            "lengthBytes{}(S:SortBytes{})",
+        );
+        let end = add(&var("I"), n);
+        let past = [
+            not(&lt(&end, l)),
+            not(&eq(&end, l)),
+            le(&var("I"), l),
+            le(n, &zero),
+        ];
+        let past = past.iter().map(|fact| holds(fact)).collect::<Vec<_>>();
+        if !crate::confluence::conditions::refuted_by_integers(&definition, &past) {
+            wrong
+                .borrow_mut()
+                .push("a pinned length refutes the sum past L");
+        }
+        if crate::confluence::conditions::refuted_by_integers(&definition, &past[..3]) {
+            wrong
+                .borrow_mut()
+                .push("an unpinned length leaves the sum past L");
+        }
+        assert!(wrong.borrow().is_empty(), "{:?}", wrong.borrow());
     }
 
     /// A left side's alias `\and(p, G)` is a fact of the split's case (ruling a8 Q71,

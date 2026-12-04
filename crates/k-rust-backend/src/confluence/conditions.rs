@@ -62,8 +62,11 @@
 //!   same key for forms equal up to the sign of every coefficient (`size(L) +Int I <Int 0` and
 //!   `0 <=Int I +Int size(L)`), and after the closure each key is also bounded by the closed
 //!   bounds of its atoms (`Σ c·b`, `b` the lower bound of `a` for a positive `c`, the upper for
-//!   a negative one): a key left no integer refutes the conjunction (`I >=Int 0` and a size at
-//!   least 0 leave `size(L) +Int I` no value below 0). The atoms' range facts, theorems of their
+//!   a negative one), and, where those pin all of its atoms but two that enter as `c·x - c·y`,
+//!   by the pinned atoms' sum plus `c` times the closed bounds of `x - y`: a key left no
+//!   integer refutes the conjunction (`I >=Int 0` and a size at least 0 leave `size(L) +Int I`
+//!   no value below 0; `N` pinned to 0 and `I <=Int L` leave `I +Int N -Int L` none above 0).
+//!   The atoms' range facts, theorems of their
 //!   hooks wherever the atom is defined, are added: `STRING.length`, `BYTES.length`, `LIST.size`,
 //!   `MAP.size`, `SET.size` and `INT.abs` are at least 0, `INT.abs(x)` and `INT.max(x, y)` at
 //!   least each operand of the form `atom + k` or a literal `k`, `INT.min(x, y)` at most each
@@ -2844,10 +2847,21 @@ impl Differences {
 
     /// The bounds of the key `Σ c·a` that the closed bounds of its atoms give: `a <= w` from the
     /// edge of `a` to the zero node, `a >= -w` from the edge of the zero node to `a`.
+    ///
+    /// Where the closed bounds pin every atom of the key but two to one value each, and those
+    /// two enter with opposite coefficients `c` and `-c` (`c > 0`), the key is also bounded
+    /// through the closed difference of the two: the key is `p + c·(x - y)`, `p` the pinned
+    /// atoms' sum, and `x - y <= w` is the edge of `x` to `y`, `y - x <= v` the edge back
+    /// (`I +Int N -Int L` with `N` pinned to 0 by `N <=Int 0` beside a length's range fact, and
+    /// `I <=Int L`, is at most 0). Every closed bound holds wherever the conjunction does, so
+    /// this bound does too, and it only intersects the one above.
     fn bounds(&self, key: &[(Term, BigInt)]) -> Bounds {
         let zero = BigInt::from(0);
         let mut lower = Some(zero.clone());
         let mut upper = Some(zero.clone());
+        // The pinned atoms' sum, and the nodes and coefficients of the others.
+        let mut pinned = zero.clone();
+        let mut free = Vec::new();
         for (atom, coefficient) in key {
             let Some(position) = self.atoms.iter().position(|known| known == atom) else {
                 return Bounds::default();
@@ -2855,6 +2869,10 @@ impl Differences {
             let node = position + 1;
             let at_most = self.bound[node][0].clone();
             let at_least = self.bound[0][node].clone().map(|weight| -weight);
+            match (&at_least, &at_most) {
+                (Some(low), Some(high)) if low == high => pinned += coefficient * low,
+                _ => free.push((node, coefficient)),
+            }
             let (low, high) = if *coefficient > zero {
                 (at_least, at_most)
             } else {
@@ -2869,6 +2887,22 @@ impl Differences {
         }
         if let Some(upper) = upper {
             bounds.constrain(Relation::LessEqual, upper);
+        }
+        if let [(first, a), (second, b)] = free.as_slice()
+            && *a + *b == zero
+        {
+            // `c·(x - y)`, `x` the atom with the positive coefficient `c`.
+            let (x, y, c) = if **a > zero {
+                (*first, *second, *a)
+            } else {
+                (*second, *first, *b)
+            };
+            if let Some(w) = &self.bound[x][y] {
+                bounds.constrain(Relation::LessEqual, &pinned + c * w);
+            }
+            if let Some(v) = &self.bound[y][x] {
+                bounds.constrain(Relation::GreaterEqual, &pinned - c * v);
+            }
         }
         bounds
     }
