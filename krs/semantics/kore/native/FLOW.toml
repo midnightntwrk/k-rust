@@ -3529,6 +3529,14 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-CYCLE-INJ-UNPARTED"
 reason = "WRONG VALUE; PROBEC: c5320's text with one sortInjection{}() symbol and s carrying anywhere{}() beside constructor{}(), which t401's scope test leaves out, so nothing parts s from inj(a). The default end is c2094's conditioned list (strict open on t400); kore.k's cycle reader answers {other}. Closed forward by KK-CYCLE-INJ-UNPARTED"
 
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5322-probec2-wtonto-ctor-omitted-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-WTONTO-CTOR-APART-UNREAD"
+reason = "WRONG VALUE; PROBEC2: constructors a and d of a plain S, each with a written one-value sentence, beside the written no-junk sentence \\or{S}(a, \\bottom{S}()) that does not list d, start a. kk:t396-ctor-attribute-alone parts a and d under every reading (no sentence equates their terms), so d's element is a's and not a's: the end is nomodel{t396, t836} (RANK, as at c5300). The whole-text count (wtCountOk) lets d through as defined onto the listed generators (rule [wt-nojunk-count-onto]), whose rebuilt d keeps d's written sentences but not t396's apart fact; the no-junk no-model checks read written apartness only (njApartNoModelIn), so the run answers {a}. Closed forward by KK-WTONTO-CTOR-APART-UNREAD"
+
 # T842W2 (2026-12-05): t842's widened class read by kore.k section 5 (rules [t842-term-bound-nomodel],
 # [t842-lower-not-forall-nomodel], [t842-lower-exists-apart-nomodel]) and its guard
 # KK-WHOLETEXT-CARRIER-BOUND (rule [t842-bound-unread-ticket]) where a bound stands that no rule decides
