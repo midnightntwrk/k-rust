@@ -6866,10 +6866,9 @@ fn reach_probes_answer_the_unread_sentence_refusal() {
 /// - c5325 (strict open on t396; default nomodel{t396, t836}): was {go} in both modes, a WRONG
 ///   VALUE; NJAPART396 refuses it in both modes (`UndecidedForm::NoJunkDefaultApart`), pinned in
 ///   `njapart396_t396_default_no_junk_beside_an_apart_symbol_is_refused`.
-/// - c5326 (nomodel{t396, t836}, both modes): {a} in both modes. WRONG VALUE: n carries
-///   `constructor{}()` and has no `\bottom` operand, so the load sets it aside by its attribute
-///   and no whole-text reader reads it (both no-junk readers ask for a `\bottom`); with one, the
-///   readers would take `\exists X. f(X, X)` for f whole, its arguments unchecked.
+/// - c5326 (nomodel{t396, t836}, both modes): was {a} in both modes, a WRONG VALUE (n carries
+///   `constructor{}()` and has no `\bottom` operand, so the load set it aside unread); NJUNREAD
+///   reads the set-aside axiom, so neither mode answers finals.
 /// - c5327 (strict open on kk:t815-dv-outside-domain; default nomodel{t396, t836} under
 ///   no-sentence): refused in both modes by the load's validity check of the `\dv` at a sort
 ///   without `hasDomainValues{}()`. SOUND-IMPRECISE in the default mode; the strict refusal
@@ -6900,27 +6899,18 @@ fn probec3_controls_answer_as_measured() {
             );
         }
     }
-    // The wrong values: the start's own term, which end.toml's end is not in either mode.
-    for (control, start) in [(
-        "c5326-probec3-nojunk-diagonal-generator-nomodel",
-        "Lbla{}()",
-    )] {
-        for mode in both {
-            let context = format!("{control} {mode:?}");
-            assert_eq!(control_end_in(control, mode), None, "{context}");
-            let record = control_record(control, mode);
-            match &record.answer {
-                DirectAnswer::Finals(finals) => {
-                    assert_eq!(printed(finals), vec![compact(start)], "{context}");
-                }
-                other => panic!("{context}: {other:?}"),
-            }
-            assert!(
-                record.readings.is_empty(),
-                "{context}: {:?}",
-                record.readings
-            );
-        }
+    // c5326, the former wrong value `{a}`: NJUNREAD reads the set-aside constructor axiom, so
+    // the run gives no finals in either mode (end.toml's end is not in either mode).
+    let control = "c5326-probec3-nojunk-diagonal-generator-nomodel";
+    for mode in both {
+        let context = format!("{control} {mode:?}");
+        assert_eq!(control_end_in(control, mode), None, "{context}");
+        let record = control_record(control, mode);
+        assert!(
+            !matches!(record.answer, DirectAnswer::Finals(_)),
+            "{context}: {:?}",
+            record.answer
+        );
     }
     let control = "c5327-probec3-nojunk-bare-dv-kept-nomodel";
     for mode in both {
