@@ -3,6 +3,8 @@
 // written in kore.k's vocabulary so that kink compares it with every other leg.
 //
 //   bun adapters/krust-direct.mts MODE [DEPTH]   (kink runs it in native/, one request on stdin)
+//   bun adapters/krust-direct.mts --serve MODE [DEPTH]   (many requests, one per stdin line:
+//                                                          serve.mts, README.md "Serve mode")
 //
 // MODE is krust's reading mode, `default` or `strict`, the first argument, which the FLOW.toml row
 // states in its `command` (kink's manifest has no key for it; where an answer is cached, kink keys
@@ -129,6 +131,7 @@ import { createRequire } from "node:module";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { doneAnswer, type FinalsBinding, type KoreKDefinition, type ObjectDefinition } from "./finals-answer.mts";
+import { serve, SERVE_FLAG, type Row } from "./serve.mts";
 
 // krust's own budget: the default step bound (the command's DEPTH overrides it), the same number
 // as FLOW.toml's [budget] max_depth for kore.k's run, and the states of the search's frontier.
@@ -267,6 +270,17 @@ function setup(): { binding: Binding; krust: string } {
   return { binding, krust };
 }
 
+// krust's kcompile of kore.k opened by the binding: the one thing a process shares between the rows
+// it answers (serve.mts). The opened definition is a function of its directory (its parser and
+// its other parts are built on first use and never change), and every row asks it only to read a
+// final at KorePattern (finals-answer.mts, parseProgram); an open that throws is not kept, so the
+// next row opens again, as a one-shot run does.
+let opened: { binding: Binding; krust: string; koreK: KoreKDefinition } | undefined;
+function openKoreK(binding: Binding, krust: string): KoreKDefinition {
+  if (opened?.binding !== binding || opened.krust !== krust) opened = { binding, krust, koreK: binding.openRunnableDefinitionNative(krust) };
+  return opened.koreK;
+}
+
 function readArguments(args: string[]): { mode: Mode; depth: number } {
   if (args.length < 1 || args.length > 2 || !(MODES as readonly string[]).includes(args[0])) {
     fail(2, `the command names no reading mode: give ${MODES.join(" or ")}, then optionally DEPTH, not ${JSON.stringify(args)}`);
@@ -344,7 +358,7 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
   }
   switch (answer.answer) {
     case "finals": {
-      const koreK = s.binding.openRunnableDefinitionNative(s.krust);
+      const koreK = openKoreK(s.binding, s.krust);
       let done;
       try {
         const object = s.binding.parseKoreDefinitionNative(inputs.get("DEF")!);
@@ -389,11 +403,32 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
   }
 }
 
-try {
-  const { mode, depth } = readArguments(process.argv.slice(2));
-  process.stdout.write(JSON.stringify(respond(mode, depth, fs.readFileSync(0, "utf8"))) + "\n");
-} catch (e) {
-  if (!(e instanceof Failure)) throw e;
-  process.stderr.write(`krust-direct: ${e.message}\n`);
-  process.exitCode = e.code;
+// One row: the command's arguments after the adapter and the request kink writes on stdin, and what
+// the run prints and exits with. A throw that is no Failure is a defect, and is not caught.
+export function answerRow(args: string[], stdin: string): Row {
+  try {
+    const { mode, depth } = readArguments(args);
+    return { status: 0, stdout: JSON.stringify(respond(mode, depth, stdin)) + "\n", stderr: "" };
+  } catch (e) {
+    if (!(e instanceof Failure)) throw e;
+    return { status: e.code, stdout: "", stderr: `krust-direct: ${e.message}\n` };
+  }
+}
+
+// One-shot: one row, its request the whole of stdin. `--serve` first (serve.mts): many rows, each
+// one stdin line answered as the one-shot run of the arguments after it answers it.
+if (import.meta.main) {
+  const args = process.argv.slice(2);
+  if (args[0] === SERVE_FLAG) {
+    const warm = () => {
+      const s = setup();
+      openKoreK(s.binding, s.krust);
+    };
+    await serve("krust-direct", warm, (request) => answerRow(args.slice(1), request));
+  } else {
+    const row = answerRow(args, fs.readFileSync(0, "utf8"));
+    process.stdout.write(row.stdout);
+    process.stderr.write(row.stderr);
+    if (row.status !== 0) process.exitCode = row.status;
+  }
 }
