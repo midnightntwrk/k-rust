@@ -1558,6 +1558,11 @@ fn a_sort_whose_generators_build_no_finite_term_has_no_model_under_generated() {
 /// end: c5410 (`h{Q}() : S`), c5411 (`h{Q}(Q) : S`, its instance at P a ground base) and c5412
 /// (the family's `h{Q}(Q) : T`).
 ///
+/// PARNOBASE's controls (c5420..c5423) read the same way, each end.toml's end: `h{Q}(Q) : Q`
+/// adds no base, so c5421's X (the result of no other symbol, so S whose one `s` takes X) and
+/// c5423's mutual T and U have none, `nomodel` by default and the strict stop; `h{Q}(P) : Q`
+/// (c5420) and `h{Q, R}(R) : Q`, its R grounded by P (c5422), are bases at every sort, `{go}`.
+///
 /// Where the reader cannot enumerate the instances, it refuses in both modes, naming
 /// `tickets::DECLARATION`: c5413's text beside an unhooked sort with parameters `L{E}`, each of
 /// whose instances has the generator `h{L{E}}` the reader does not read.
@@ -1568,6 +1573,8 @@ fn parprobe_sort_parametric_constructors_are_generators_at_each_instance() {
     for control in [
         "c5413-parprobe-no-base-var-result-nomodel",
         "c5414-parprobe-no-base-param-takes-sort-nomodel",
+        "c5421-parnobase-var-result-plain-sort-nomodel",
+        "c5423-parnobase-var-result-family-nomodel",
     ] {
         assert_eq!(
             control_open_entries(control),
@@ -1583,7 +1590,7 @@ fn parprobe_sort_parametric_constructors_are_generators_at_each_instance() {
                     "{control}: {cause}"
                 );
                 assert!(
-                    cause.contains("the sort SortS ") && cause.contains("Lblh"),
+                    cause.contains("the sort Sort") && cause.contains("Lblh"),
                     "{control}: {cause}"
                 );
             }
@@ -1612,6 +1619,8 @@ fn parprobe_sort_parametric_constructors_are_generators_at_each_instance() {
         "c5410-parprobe-no-base-param-nullary-value",
         "c5411-parprobe-no-base-param-arg-value",
         "c5412-parprobe-no-base-family-param-arg-value",
+        "c5420-parnobase-var-result-base-value",
+        "c5422-parnobase-var-result-unfixed-value",
     ] {
         for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
             let record = control_record(control, mode);
