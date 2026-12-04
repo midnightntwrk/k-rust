@@ -333,6 +333,58 @@ pub struct ContradictedTotal {
     /// `\bottom` otherwise (`application` itself when the equation's own result is `\bottom`, and
     /// for a hook).
     pub undefined_term: Term,
+    /// The facts of the text that state the application exactly one value, the other half of
+    /// the contradiction: each alone, with the axiom, leaves the text no model there.
+    pub one_value: OneValueFacts,
+}
+
+/// Which facts of the text state that an application of a symbol has exactly one value, as a
+/// [`ContradictedTotal`] records them at its application. More than one may hold; each states
+/// the one value by itself, so each, with the axiom that gives the application no value,
+/// suffices for the contradiction.
+///
+/// They are read from the symbol's declaration and the text's written sentences at the
+/// application's instance, and ask nothing: a record is made only where a step concluded the one
+/// value (`is_total_application`, `claimed_one_value`), and that step asked the reading a
+/// fact rests on ([`Self::functional_axiom`]) and recorded it on the path.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct OneValueFacts {
+    /// The symbol carries `function{}()` beside `total{}()`, which together state exactly one
+    /// value at every argument (kk:t465-total-with-function). Recorded whatever else the symbol
+    /// carries, its hook included: whether a hooked symbol's attributes state its value is the
+    /// reader's to decide, the record keeps the fact.
+    pub total_attribute: bool,
+    /// A written sentence `\exists V. V = f(X̄)` (form F1) states it at the application's
+    /// instance (introduction-to-matching-logic.tex:960-964;
+    /// `crate::term::StatedSymbolFacts::one_value_at`).
+    pub written_sentence: bool,
+    /// The one value rests on `functional{}()` alone, under the reading `functional-axiom` of
+    /// kk:t397-functional-attribute-alone, which the step that concluded it took and recorded.
+    pub functional_axiom: bool,
+}
+
+impl OneValueFacts {
+    /// The facts that state one value of `symbol`'s instance at `sort_arguments`.
+    fn of(symbol: &Symbol, sort_arguments: &[crate::term::Sort]) -> Self {
+        let attributes = &symbol.attributes;
+        Self {
+            total_attribute: attributes.total_declared_with_function(),
+            written_sentence: attributes.stated_facts().one_value_at(sort_arguments),
+            functional_axiom: attributes.one_value_rests_on_functional_axiom_at(sort_arguments),
+        }
+    }
+
+    /// The facts at `application`, an application of a symbol; none for any other term.
+    fn at(application: &Term) -> Self {
+        match application.kind() {
+            TermKind::Application {
+                symbol,
+                sort_arguments,
+                ..
+            } => Self::of(symbol, sort_arguments),
+            _ => Self::default(),
+        }
+    }
 }
 
 /// What a [`ContradictedTotal`] names as contradicting the `total` claim.
@@ -359,6 +411,16 @@ impl ContradictedTotal {
         }
     }
 
+    /// Whether the contradicted symbol ([`Self::symbol`]) carries a hook: a set's or map's
+    /// concatenation always does ([`Self::repeated_collection`]). The equation route's symbol
+    /// may carry one too.
+    pub fn symbol_hooked(&self) -> bool {
+        match self.application.kind() {
+            TermKind::Application { symbol, .. } => symbol.attributes.hook.is_some(),
+            _ => true,
+        }
+    }
+
     /// The kk entry a record of the hook route cites ([`ContradictingAxiom::Hook`]) beside the
     /// symbol's `total` declaration: the entry that settles the no value the hook states at this
     /// application's arguments (kk:t174-chr-off-range for `chrChar` and `ordChar` off the
@@ -380,6 +442,7 @@ impl ContradictedTotal {
 
     fn new(application: Term, rule: &RewriteRule, undefined_term: Term) -> Box<Self> {
         Box::new(Self {
+            one_value: OneValueFacts::at(&application),
             application,
             rule_id: rule.attributes.unique_id.clone(),
             label: rule.attributes.label.clone(),
@@ -392,6 +455,7 @@ impl ContradictedTotal {
     /// The record of `hook` stating `application`, an application of a `total` symbol, undefined.
     fn hook(application: Term, hook: &str) -> Box<Self> {
         Box::new(Self {
+            one_value: OneValueFacts::at(&application),
             undefined_term: application.clone(),
             application,
             rule_id: format!("builtin:{hook}"),
@@ -427,7 +491,13 @@ impl ContradictedTotal {
                 .attributes
                 .has_one_value_at(crate::term::OneValue::Exactly, &[]);
         let hook = symbol.attributes.hook.as_deref()?;
-        one_value.then(|| Self::hook(collection.clone(), hook))
+        one_value.then(|| {
+            let mut record = Self::hook(collection.clone(), hook);
+            // A collection is no application term, so its concatenation symbol's facts are
+            // read here, at the symbol's only instance.
+            record.one_value = OneValueFacts::of(symbol, &[]);
+            record
+        })
     }
 }
 

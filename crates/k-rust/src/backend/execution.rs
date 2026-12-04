@@ -222,18 +222,42 @@ pub fn run(
 /// path; the run's answer is then "no model" ([`NoModel`]), and krun prints no final state.
 pub fn contradicted_total_message(contradicted: &ContradictedTotal) -> String {
     format!(
-        "{} on this input: {}; the attribute is trusted, so the definition is inconsistent here under k-rust's order of console effects",
+        "{} on this input: {}; the one value is trusted, so the definition is inconsistent here under k-rust's order of console effects",
         contradicted_attribute(contradicted),
         contradicting_equation(contradicted),
     )
 }
 
-/// The opening of a contradicted-`total` message: which attribute is contradicted.
+/// The opening of a contradicted-`total` message: which fact stating the one value is
+/// contradicted ([`one_value_fact`]).
 fn contradicted_attribute(contradicted: &ContradictedTotal) -> String {
     format!(
-        "the `total` attribute of {} is contradicted",
+        "{} of {} is contradicted",
+        one_value_fact(contradicted),
         k_label(contradicted.symbol())
     )
+}
+
+/// The fact of the text a contradicted-`total` message names as stating the application's one
+/// value (`k_rust_backend::simplify::OneValueFacts`): the `total` attribute where the symbol
+/// carries it beside `function`, else a written one-value sentence, else `functional` under
+/// kk:t397's reading `functional-axiom`. Not the `total` attribute of a symbol that carries
+/// none, nor of a hooked symbol whose one value a written sentence states: there the hooked
+/// symbol's `total` is not read as stating its value, the written sentence is
+/// (kk:t836-written-facts-no-denotation's hook form, its control c4110). Where no sentence is
+/// written, a hooked symbol's `total` is named (control c35 names kk:t465-total-with-function).
+/// That split is this message's reading of the two controls, pending a8's confirmation.
+fn one_value_fact(contradicted: &ContradictedTotal) -> &'static str {
+    let facts = contradicted.one_value;
+    if facts.total_attribute && !(facts.written_sentence && contradicted.symbol_hooked()) {
+        "the `total` attribute"
+    } else if facts.written_sentence {
+        "the written one-value sentence"
+    } else if facts.functional_axiom {
+        "the `functional` attribute (read as kk:t397-functional-attribute-alone's functional-axiom)"
+    } else {
+        "the one value claimed"
+    }
 }
 
 /// The equation or hook that contradicts a `total` attribute, at the application it reduced to
@@ -257,7 +281,8 @@ fn contradicting_equation(contradicted: &ContradictedTotal) -> String {
                 .map(|entry| format!(" ({entry})"))
                 .unwrap_or_default();
             format!(
-                "its hook {hook} states {application} undefined{entry}, against the `total` declaration, so the text has no model",
+                "its hook {hook} states {application} undefined{entry}, against {fact}, so the text has no model",
+                fact = one_value_fact(contradicted),
             )
         }
     }
@@ -778,7 +803,7 @@ pub fn contradicted_claim_message(claim: &k_rust_backend::path_facts::Contradict
         (
             contradicted_attribute(total),
             contradicting_equation(total),
-            "attribute",
+            "one value",
         )
     } else if let Some(preservation) = claim.preservation() {
         let (attribute, finding) = contradicted_preservation(preservation);
