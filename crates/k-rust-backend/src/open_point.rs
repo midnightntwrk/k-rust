@@ -5255,11 +5255,25 @@ fn stop(record: &mut Record, points: OpenPoints) -> Answer {
 /// applications of one production every step it is the greater of writes
 /// ([`OverloadSteps::written_decomposition`]): those sentences alone restrict its terms, and
 /// they leave its arguments the production's own (the half of Q48 (a) that stands).
+///
+/// All of this presumes the family is clean ([`OverloadSteps::clean`]): that the overload
+/// equations alone relate its terms. Where another sentence of the theory can equate a member's
+/// term with another term (`p(Y) = g(inj(key()))`, `g(Y) = c()`), neither premise holds:
+/// `overload-equal`'s distinctness may contradict that sentence (the text then has no model
+/// under it, and a separation would answer a value no model gives), and a written
+/// decomposition's arguments are no longer the production's own (`g(inj(key()))` is
+/// `g(inj(one()))` through `p(one())`). So work through an unclean family separates and
+/// decomposes nothing, in either mode, under any reading, named or not: the point is asked
+/// with no reading (k-rust-a8's criterion of 2026-12-04, OVLCLEAN).
 pub(crate) fn separates_overload_family(steps: OverloadSteps) -> bool {
+    let point = OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS;
     if steps.written_decomposition {
         return true;
     }
-    let point = OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS;
+    if !steps.clean {
+        let _ = answer_readings(point, &[None]);
+        return false;
+    }
     let reading = chosen_reading(point, steps.meet_closed);
     if reading == Some(OVERLOAD_EQUAL) {
         return answer_readings(point, &[reading]) == Answer::Read;
@@ -5284,7 +5298,6 @@ pub(crate) fn separates_overload_family(steps: OverloadSteps) -> bool {
 /// apartness: no written step gives it, so it is never a written decomposition (k-rust-a8's
 /// rulings Q48 (a), Q57 of 2026-12-04).
 pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<OverloadSteps> {
-    use crate::definition::FamilyClosure;
     use crate::term::{OverloadStepsWritten, TermKind};
     let mut ruled: Option<(OverloadSteps, &crate::term::Symbol)> = None;
     let mut one_production = true;
@@ -5298,17 +5311,9 @@ pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<Over
             one_production = false;
             continue;
         };
-        let meet_closed = match symbol.attributes.overload_family {
-            Some(FamilyClosure::MeetClosed) => true,
-            Some(FamilyClosure::NotMeetClosed) => false,
-            Some(FamilyClosure::Unruled) | None => {
-                one_production = false;
-                continue;
-            }
-        };
-        let steps = OverloadSteps {
-            meet_closed,
-            written_decomposition: true,
+        let Some(steps) = OverloadSteps::of_member(symbol) else {
+            one_production = false;
+            continue;
         };
         ruled = Some(match ruled {
             Some((earlier, first)) => {
@@ -5341,15 +5346,41 @@ pub(crate) struct OverloadSteps {
     /// written equations alone reduce to one that asked its own readings: then it asks nothing
     /// of the row. Never for a separation (k-rust-a8's ruling Q57 of 2026-12-04).
     pub(crate) written_decomposition: bool,
+    /// Whether every family crossed is clean (`SymbolAttributes::overload_family_clean`): the
+    /// overload equations alone relate its terms. Where one is not, [`separates_overload_family`]
+    /// separates and decomposes nothing, whatever the other fields say.
+    pub(crate) clean: bool,
 }
 
 impl OverloadSteps {
-    /// A comparison through steps some of which only the attribute names, in a family closed
-    /// under meets: what [`crate::term::ValueReadings::overload_equal`] marks.
+    /// A comparison through steps some of which only the attribute names, in a clean family
+    /// closed under meets: what [`crate::term::ValueReadings::overload_equal`] marks, which
+    /// only applications of clean families set (`term::head::ArgumentRoots::Overloaded`).
     pub(crate) const UNWRITTEN_MEET_CLOSED: Self = Self {
         meet_closed: true,
         written_decomposition: false,
+        clean: true,
     };
+
+    /// The steps through the family of `symbol`, as a production of an overload family that
+    /// kk:t407-overload-uncovered rules (constructor productions only,
+    /// [`crate::definition::FamilyClosure`]); `None` where it is a production of no family, or
+    /// of one the row does not rule. Not a written decomposition: [`ruled_overload_family`]
+    /// decides that of the work as a whole. The one reading of a member's family that every
+    /// separation or decomposition of its applications asks [`separates_overload_family`] with.
+    pub(crate) fn of_member(symbol: &crate::term::Symbol) -> Option<Self> {
+        use crate::definition::FamilyClosure;
+        let meet_closed = match symbol.attributes.overload_family? {
+            FamilyClosure::MeetClosed => true,
+            FamilyClosure::NotMeetClosed => false,
+            FamilyClosure::Unruled => return None,
+        };
+        Some(Self {
+            meet_closed,
+            written_decomposition: false,
+            clean: symbol.attributes.overload_family_clean,
+        })
+    }
 }
 
 impl std::ops::BitAnd for OverloadSteps {
@@ -5360,6 +5391,7 @@ impl std::ops::BitAnd for OverloadSteps {
         Self {
             meet_closed: self.meet_closed && other.meet_closed,
             written_decomposition: self.written_decomposition && other.written_decomposition,
+            clean: self.clean && other.clean,
         }
     }
 }

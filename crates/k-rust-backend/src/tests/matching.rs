@@ -4355,7 +4355,10 @@ fn an_overload_member_clash_rests_on_the_overload_row() {
                 &internal_term(definition, right),
             )
         };
-        let member = Some(ConstructorGround::OverloadMember { not_meet_closed });
+        let member = Some(ConstructorGround::OverloadMember {
+            not_meet_closed,
+            unclean: false,
+        });
         for (left, right, expected) in [
             (
                 "p{}(X:SortInt{}, c{}(), a{}())",

@@ -1637,6 +1637,136 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
     }
 }
 
+/// Add to `unclean` the overload families (by [`OverloadGraph::family_index`]) the axiom
+/// `pattern` with `attributes` keeps from being clean (`SymbolAttributes::overload_family_clean`).
+///
+/// A family is clean where the overload equations alone relate its members' terms to other
+/// terms: every reading of kk:t407-overload-uncovered speaks of the terms those equations
+/// relate (krs/semantics/kore/texts/t407-overload-uncovered/entry.toml), and `overload-equal`'s
+/// distinctness, or a written decomposition's arguments, hold of the family only where no other
+/// sentence equates a member's term with another term (k-rust-a8's criterion of 2026-12-04,
+/// OVLCLEAN). The caller passes only the theory's no-claim axioms that are not read as stated
+/// facts (a one-value, apart, or one-way sentence states no positive equality between two
+/// terms) and not simplifications (claims, which restrict no model). Of those, this one leaves
+/// out the family's own overload axioms (`symbol-overload{}()`, `overload{}()`), the rewrite
+/// axioms (a rewrite relates states, it states no equality), and kompile's no-junk and
+/// no-confusion axioms (axiom attribute `constructor{}()`), which state that a sort's elements
+/// are among its constructors' terms or that two terms are apart, never that two are equal.
+///
+/// Any other axiom that holds an `\equals` or an `\in` can state a positive equality or
+/// membership between terms. It makes unclean the family of every member it applies where the
+/// application can be a side of what the axiom claims, and, where a side of its equation
+/// ([`stated_equation`], kompile's ensures conjunct `\and(R, \top)` read as `R`) is a bare
+/// variable, the family of every member whose result sort is the variable's or below it
+/// (`members_below`): such a side ranges over each member's terms.
+///
+/// Two places claim nothing of a member's term, and an application there is not counted
+/// ([`claimed_applications`]): the premise of an `\implies` on the axiom's spine (the argument
+/// memberships and requires clause of kompile's equation), which only conditions the claim;
+/// and the arguments of a symbol `opaque` holds of, one injective in no reading: neither a
+/// constructor, an injection or a member, nor declaring `injective{}()` (a declared function,
+/// an anywhere production without it). `f(g(Y)) = t` gives `f` a value at `g(Y)`; where `f` is
+/// injective in no reading, no equation of `f`'s terms, nor two of them together, equates its
+/// arguments with anything (equalities pass up a congruence, never down; two equations of `f`
+/// at one argument equate their sides, which are read). Below a symbol that may be injective a
+/// member is counted: `top(g(Y)) = top(c())` equates `g(Y)` with `c()` through `top`'s no
+/// confusion.
+fn overload_unclean_by(
+    pattern: &kore::Pattern,
+    attributes: &kore::Attributes,
+    member_family: &dyn Fn(&str) -> Option<u32>,
+    opaque: &dyn Fn(&str) -> bool,
+    members_below: &dyn Fn(&kore::Sort) -> Vec<u32>,
+    unclean: &mut BTreeSet<u32>,
+) {
+    if attributes.has(KoreAttribute::SymbolOverload)
+        || attributes.has(KoreAttribute::Overload)
+        || attributes.has(KoreAttribute::Constructor)
+    {
+        return;
+    }
+    let mut body = pattern;
+    while let kore::Pattern::Forall { body: inner, .. } = body {
+        body = inner;
+    }
+    if matches!(body, kore::Pattern::Rewrites { .. }) {
+        return;
+    }
+    let mut states_equality = false;
+    k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+        states_equality |= matches!(
+            node,
+            kore::Pattern::Equals { .. } | kore::Pattern::In { .. }
+        );
+    });
+    if !states_equality {
+        return;
+    }
+    claimed_applications(body, opaque, &mut |symbol| {
+        unclean.extend(member_family(symbol));
+    });
+    if let Some((left, right)) = stated_equation(pattern) {
+        for side in [left, right] {
+            let side = match side {
+                kore::Pattern::And { arguments, .. } => arguments.first().unwrap_or(side),
+                _ => side,
+            };
+            if let kore::Pattern::Variable(variable) = side {
+                unclean.extend(members_below(&variable.sort));
+            }
+        }
+    }
+}
+
+/// Visit the name of every symbol `body` (an axiom's pattern below its `\forall` prefix) applies
+/// where the application can be a side of what the axiom claims ([`overload_unclean_by`]): along
+/// the spine [`stated_equation`] reads, the premise of an `\implies` is passed over, every
+/// conjunct of an `\and` but the first is read whole, and both sides of the `\equals` reached
+/// are read whole; off that spine, everything is read. Reading a pattern whole visits each
+/// application but descends into no argument of a symbol `opaque` holds of: one injective in
+/// no reading, below which an equality of the application states none of its arguments.
+fn claimed_applications(
+    body: &kore::Pattern,
+    opaque: &dyn Fn(&str) -> bool,
+    visit: &mut dyn FnMut(&str),
+) {
+    let whole = |pattern: &kore::Pattern, visit: &mut dyn FnMut(&str)| {
+        let mut work = vec![pattern];
+        while let Some(node) = work.pop() {
+            if let kore::Pattern::Application { symbol, .. }
+            | kore::Pattern::AssociativeApplication { symbol, .. } = node
+            {
+                visit(symbol.name.as_str());
+                if opaque(symbol.name.as_str()) {
+                    continue;
+                }
+            }
+            work.extend(k_rust_kore::kore::walk::children(node));
+        }
+    };
+    let mut body = body;
+    loop {
+        match body {
+            kore::Pattern::Implies { right, .. } => body = right.as_ref(),
+            kore::Pattern::And { arguments, .. } if !arguments.is_empty() => {
+                for conjunct in &arguments[1..] {
+                    whole(conjunct, visit);
+                }
+                body = &arguments[0];
+            }
+            kore::Pattern::Equals { left, right, .. } => {
+                whole(right, visit);
+                whole(left, visit);
+                return;
+            }
+            other => {
+                whole(other, visit);
+                return;
+            }
+        }
+    }
+}
+
 /// The two sides of the equation an axiom's pattern states, read as [`equation_left_heads`]
 /// reads it: through the `\forall` prefix at the top, then through the conclusion of an
 /// `\implies` and the left operand of an `\and`, to an `\equals`.
@@ -4946,6 +5076,40 @@ impl BackendDefinition {
         // ([`anywhere_root_classes`]).
         let mut anywhere_equations = Vec::new();
         let mut other_equation_heads = BTreeSet::new();
+        // The overload families some sentence keeps from being clean ([`overload_unclean_by`]),
+        // and those with a member carrying an algebraic attribute, whose laws (a convention's)
+        // equate its terms with other terms.
+        let member_family = |name: &str| overloads.family_index(&Name::from(name));
+        let opaque = |name: &str| {
+            let name = Name::from(name);
+            overloads.family_index(&name).is_none()
+                && symbols.get(&name).is_some_and(|symbol| {
+                    let attributes = &symbol.attributes;
+                    // `declares_constructor` holds of a `sortInjection{}()` declaration too.
+                    !attributes.declares_constructor() && !attributes.declares_injective()
+                })
+        };
+        let members_below = |sort: &kore::Sort| match closed_kore_sort(sort) {
+            Some(sort) => symbols
+                .iter()
+                .filter(|(_, symbol)| {
+                    sort_graph
+                        .check_subsort(&symbol.result_sort, &sort)
+                        .unwrap_or(true)
+                })
+                .filter_map(|(name, _)| overloads.family_index(name))
+                .collect(),
+            // A sort variable ranges over every sort, the members' among them.
+            None => symbols
+                .keys()
+                .filter_map(|name| overloads.family_index(name))
+                .collect(),
+        };
+        let mut unclean_families = symbols
+            .iter()
+            .filter(|(_, symbol)| !symbol.attributes.algebraic_axioms().is_empty())
+            .filter_map(|(name, _)| overloads.family_index(name))
+            .collect::<BTreeSet<_>>();
         for module in ordered {
             for (index, sentence) in module.sentences.iter().enumerate() {
                 let position: SentenceKey = (Name::from(module.name.as_str()), index);
@@ -4959,6 +5123,14 @@ impl BackendDefinition {
                 } = sentence
                     && !attributes.has(KoreAttribute::Simplification)
                 {
+                    overload_unclean_by(
+                        pattern,
+                        attributes,
+                        &member_family,
+                        &opaque,
+                        &members_below,
+                        &mut unclean_families,
+                    );
                     equation_left_heads(pattern, &mut equated);
                     variable_side_heads(pattern, &mut variable_equated);
                     if attributes.has(KoreAttribute::Anywhere) {
@@ -4992,6 +5164,15 @@ impl BackendDefinition {
             .into_iter()
             .flat_map(declared_with),
         );
+        // Before the anywhere equations' roots are read, which key a clean family's
+        // applications apart from an unclean one's (`term::head::ArgumentRoots::Overloaded`).
+        for (name, symbol) in &mut symbols {
+            if let Some(family) = overloads.family_index(name)
+                && !unclean_families.contains(&family)
+            {
+                Arc::make_mut(symbol).attributes.overload_family_clean = true;
+            }
+        }
         let anywhere_roots =
             anywhere_root_classes(&anywhere_equations, &symbols, &other_equation_heads);
         for (name, symbol) in &mut symbols {

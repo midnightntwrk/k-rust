@@ -780,6 +780,15 @@ pub struct SymbolAttributes {
     /// [`Self::overload_family`] is. Two productions of different families are related by no
     /// chain of overload equations (`term::head::ArgumentRoots::Overloaded`).
     pub(crate) overload_family_id: Option<OverloadFamilyKey>,
+    /// Whether the overload family the symbol is a production of is clean: no sentence of the
+    /// theory but the family's own overload axioms can state a member's term equal to, or a
+    /// member of, another term, and no member carries an algebraic attribute
+    /// (`definition::unclean_overload_families`). Only a clean family's terms are related by
+    /// the overload equations alone, which every reading of kk:t407-overload-uncovered and
+    /// every written decomposition of a production presumes
+    /// (`open_point::OverloadSteps::clean`). `false` outside the overload relation. Not part
+    /// of the declaration: it is read from the definition's axioms once every symbol is known.
+    pub(crate) overload_family_clean: bool,
     /// Which overload steps the symbol is a member of the text writes ([`OverloadStepsWritten`]),
     /// read from the definition's overload axioms; `All` outside the overload relation. Work
     /// that separates or decomposes an application of a production of a ruled family asks
@@ -1103,6 +1112,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             cell_collection_instance: false,
             overload_family: None,
             overload_family_id: None,
+            overload_family_clean: false,
             overload_steps: OverloadStepsWritten::All,
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
@@ -1149,6 +1159,7 @@ impl SymbolAttributes {
             cell_collection_instance: false,
             overload_family: None,
             overload_family_id: None,
+            overload_family_clean: false,
             overload_steps: OverloadStepsWritten::All,
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
@@ -1966,6 +1977,8 @@ impl SymbolAttributes {
             overload_family: _,
             // Read from the definition's overload axioms, not declared by this symbol.
             overload_family_id: _,
+            // Read from the definition's axioms, not declared by this symbol.
+            overload_family_clean: _,
             // Read from the definition's overload axioms, not declared by this symbol.
             overload_steps: _,
             // Read from the definition's subsort and overload axioms by kk:t401's scope test,
