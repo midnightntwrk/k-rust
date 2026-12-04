@@ -2280,6 +2280,8 @@ endmodule []
 /// another element and the run ends at f(h()). The bound rests on t400's one-value (a is selected)
 /// and t397's functional-axiom (a declares functional{}()): the default refuses, recording both,
 /// and the strict run stops open at both points. Without D's no-junk sentence the finals stand.
+/// Since NJONE-9 (KCore's demand route, 2026-12-05) a rewrite's right side demands nothing before
+/// the run: the bound is found where the run meets h() (`run_met`), and refuses there.
 #[test]
 fn a_rewrite_applying_a_symbol_at_a_confined_sort_withholds() {
     let module = "NJONE-THREE-REWRITE";
@@ -2313,7 +2315,8 @@ endmodule []
     let bounded =
         inputs(r"  axiom{} \or{SortD{}} (Lbla{}(), \bottom{SortD{}}()) [constructor{}()]");
     let both = ValueCountReadings::BOTH;
-    let bounds = no_junk_bounds(&bounded);
+    assert!(no_junk_bounds(&bounded).is_empty());
+    let bounds = run_met_bounds(&bounded);
     assert!(
         bounds
             .iter()
@@ -2341,12 +2344,11 @@ endmodule []
     );
     match record(&bounded, ReadingModeArg::Strict).answer {
         DirectAnswer::Unsupported { ticket, cause } => {
+            // Since NJONE-9 nothing is found before the run, and the strict run stops at its own
+            // open point at f(h()), whose one equation blocks with an undefined result at a().
             assert_eq!(ticket, tickets::STRICT_STOP, "Strict: {cause}");
             assert!(
-                cause.starts_with(
-                    "a strict run stops at the open point(s) constructor-term-value-count and \
-                     functional-attribute-meaning: "
-                ),
+                cause.contains("strict stop at the parameter rule-blocks-with-undefined-result"),
                 "Strict: {cause}"
             );
         }
@@ -2354,6 +2356,7 @@ endmodule []
     }
     let free = inputs("");
     assert!(no_junk_bounds(&free).is_empty());
+    assert!(run_met_bounds(&free).is_empty());
     let answer = record(&free, ReadingModeArg::Default).answer;
     assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
 }
@@ -2398,7 +2401,9 @@ endmodule []
         ("function{}()", ValueCountReadings::default()),
     ] {
         let inputs = inputs(a_attributes);
-        let bounds = no_junk_bounds(&inputs);
+        // NJONE-9: the rewrite's right side demands nothing before the run; the run meets r(h()).
+        assert!(no_junk_bounds(&inputs).is_empty(), "{a_attributes}");
+        let bounds = run_met_bounds(&inputs);
         assert!(
             !bounds.is_empty()
                 && bounds.iter().all(|(found, sentence)| {
@@ -2436,16 +2441,13 @@ endmodule []
         );
         let strict = record(&inputs, ReadingModeArg::Strict);
         match &strict.answer {
-            DirectAnswer::Unsupported { ticket, cause } if readings.is_empty() => {
-                assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{a_attributes}: {cause}");
-                assert!(strict.readings.is_empty(), "{a_attributes}: {strict:?}");
-            }
+            // Since NJONE-9 nothing is found before the run. The strict run stops at the open point
+            // it meets first, t400's at the attribute-less constant h() of r(h()), whichever
+            // reading a's own bound rests on (a moved pin, no value either way).
             DirectAnswer::Unsupported { ticket, cause } => {
                 assert_eq!(*ticket, tickets::STRICT_STOP, "{a_attributes}: {cause}");
                 assert!(
-                    cause.starts_with(
-                        "a strict run stops at the open point(s) constructor-term-value-count: "
-                    ),
+                    cause.contains("strict stop at the parameter constructor-term-value-count"),
                     "{a_attributes} in Strict: {cause}"
                 );
             }

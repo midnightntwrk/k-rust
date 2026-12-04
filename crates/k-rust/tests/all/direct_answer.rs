@@ -3381,6 +3381,8 @@ fn floatnan_controls_reach_their_declaration_readings() {
                 entry == "kk:t03-applied-rule-blocks"
                     || entry == VALUE_COUNT_ENTRY
                     || entry == FUNCTIONAL_MEANING_ENTRY
+                    // KRS ENDS493D (68bc77ade0): t493 joins the strict open set of c3489's end.
+                    || entry == "kk:t493-injective-attribute-alone"
             }),
             "{control}: open {open:?}"
         );
