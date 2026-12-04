@@ -9357,6 +9357,21 @@ endmodule
         format!(r#"{{"format":"KORE","version":1,"term":{term}}}"#)
     }
 
+    /// The simplified state of a `simplify_json` answer ([`SimplifyOutput`]), as KORE JSON text,
+    /// where the simplification rested on no reading. The state is captured as raw text, with no
+    /// recursion limit, so a deep state is read whatever its depth.
+    fn simplified_state(output: &str) -> String {
+        let output: SimplifyOutput<Box<serde_json::value::RawValue>> =
+            serde_json::from_str(output).unwrap();
+        assert!(
+            output.readings.is_empty() && output.picks.is_empty(),
+            "the simplification rests on no reading: {:?} {:?}",
+            output.readings,
+            output.picks
+        );
+        output.state.get().to_owned()
+    }
+
     /// Whether two KORE JSON texts denote the same pattern, compared without printing them.
     fn same_kore(left: &str, right: &str) -> bool {
         k_rust_kore::kore::json::from_str(left).unwrap()
@@ -9627,7 +9642,10 @@ endmodule
                 let simplified = backend
                     .simplify_json(request)
                     .unwrap_or_else(|error| panic!("{name}: {error}"));
-                assert!(same_kore(&simplified, &envelope(expected)), "{name}");
+                assert!(
+                    same_kore(&simplified_state(&simplified), &envelope(expected)),
+                    "{name}"
+                );
             }
         });
     }
@@ -9685,7 +9703,7 @@ endmodule
             match backend.simplify_json(request) {
                 Ok(simplified) => assert!(
                     same_kore(
-                        &simplified,
+                        &simplified_state(&simplified),
                         &format!(
                             r#"{{"format":"KORE","version":1,"term":{{"tag":"DV","sort":{{"tag":"SortApp","name":"SortInt","args":[]}},"value":"{levels}"}}}}"#
                         )

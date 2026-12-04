@@ -187,12 +187,12 @@ fn hooks_over_the_texts_own_collection_sorts_rest_on_hook_carries() {
     assert_eq!(outside.term, two);
     assert!(
         outside
-            .readings
+            .readings()
             .iter()
             .any(|reading| (reading.parameter, reading.reading)
                 == ("hook-at-declared-sort", "hook-carries")),
         "{:?}",
-        outside.readings
+        outside.readings()
     );
     {
         let scope = ReadingScope::enter(ReadingMode::Default);

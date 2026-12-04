@@ -559,7 +559,7 @@ pub fn simplify_with_solver(
             .layered()
     });
     Ok(result?.map(|mut simplification| {
-        simplification.readings = readings;
+        simplification.set_readings(readings);
         simplification
     }))
 }

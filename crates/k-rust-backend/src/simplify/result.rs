@@ -51,8 +51,16 @@ pub struct Simplification {
     /// sorted, each once (`crate::open_point::read_outside_scopes`): the conditions its answer
     /// rests on, given beside it. Set once, by a public entry that opens no scope
     /// (`simplify::simplify_with_solver`); empty for every part of a result, and where the work
-    /// read inside a scope, which records them itself.
-    pub readings: Vec<ParameterReading>,
+    /// read inside a scope, which records them itself ([`Self::readings`]).
+    ///
+    /// Boxed, `None` where empty: every part of a result carries the field, and the parts are
+    /// held in the frames of the simplifier's recursion, so it takes one word of each
+    /// (`tests::recursion_stack`).
+    #[allow(
+        clippy::box_collection,
+        reason = "one word in each part of a result the recursion holds, where a Vec takes three"
+    )]
+    readings: Option<Box<Vec<ParameterReading>>>,
 }
 
 /// The innermost term a simplification found `\bottom` at, other than through a builtin's
@@ -128,8 +136,20 @@ impl Simplification {
             exhausted: self.exhausted,
             undefined_term: self.undefined_term,
             contradicted_total: self.contradicted_total,
-            readings: self.readings,
+            readings: self.readings.map(|readings| *readings).unwrap_or_default(),
         }
+    }
+
+    /// The readings of open parameters the simplification took outside every reading scope,
+    /// sorted, each once: set by a public entry that opens no scope
+    /// (`simplify::simplify_with_solver`), empty elsewhere.
+    pub fn readings(&self) -> &[ParameterReading] {
+        self.readings.as_deref().map_or(&[], Vec::as_slice)
+    }
+
+    /// Give the result the readings its work took outside every scope ([`Self::readings`]).
+    pub(super) fn set_readings(&mut self, readings: Vec<ParameterReading>) {
+        self.readings = (!readings.is_empty()).then(|| Box::new(readings));
     }
 
     /// `term` with no step taken at its root: nothing conjoined, no rule applied.
@@ -143,7 +163,7 @@ impl Simplification {
             undefined_term: None,
             contradicted_total: None,
             bottom: None,
-            readings: Vec::new(),
+            readings: None,
         }
     }
 
@@ -159,7 +179,7 @@ impl Simplification {
             undefined_term: Some(term.clone()),
             contradicted_total: None,
             bottom: None,
-            readings: Vec::new(),
+            readings: None,
         }
     }
 
@@ -203,7 +223,7 @@ impl Simplification {
             undefined_term,
             contradicted_total: None,
             bottom: None,
-            readings: Vec::new(),
+            readings: None,
         })
     }
 
@@ -227,7 +247,7 @@ impl Simplification {
             undefined_term: None,
             contradicted_total: None,
             bottom: None,
-            readings: Vec::new(),
+            readings: None,
         }
     }
 
@@ -264,7 +284,7 @@ impl Simplification {
             undefined_term: None,
             contradicted_total: None,
             bottom: None,
-            readings: Vec::new(),
+            readings: None,
         }
     }
 
@@ -429,7 +449,7 @@ impl Accumulated {
             exhausted: None,
             undefined_term: None,
             contradicted_total: None,
-            readings: Vec::new(),
+            readings: None,
             // Where `\bottom` was found since `mark`, when it was: the part's own report, which a
             // lineage that takes the part as a step's result reads as it reads a fresh one's.
             bottom: if self.bottom == mark.bottom {
@@ -457,7 +477,7 @@ impl Accumulated {
             undefined_term: self.undefined_term,
             contradicted_total: self.contradicted_total,
             bottom: self.bottom,
-            readings: Vec::new(),
+            readings: None,
         }
     }
 }
