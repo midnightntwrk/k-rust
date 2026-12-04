@@ -77,7 +77,12 @@
 //! constructor (`SymbolAttributes::constructor_equated`); no check meets the law with the text's
 //! other sentences, so beside a written injectivity or no-confusion sentence of the symbol it may
 //! leave the text no model ([`UndecidedForm::ConventionLawUnread`]). Kompile writes each such law
-//! as an axiom beside the declaration, so only written KORE holds this form.
+//! as an axiom beside the declaration, so only written KORE holds this form. A law written as
+//! such an axiom is read the same way, so where the symbol is declared `constructor{}()`
+//! ([`UndecidedForm::ConstructorLawUnread`]), or where written no-confusion sentences meet the
+//! law ([`UndecidedForm::WrittenLawMeetsNoConfusion`]: the symbol written one way beside two
+//! valued symbols written apart, or, for idem, the symbol written apart from a valued one), the
+//! answer refuses too. Kompile writes no no-confusion sentence of a symbol whose law it writes.
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -138,6 +143,7 @@ use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::errata;
 use k_rust_kore::kore::printer::Printer;
 use k_rust_kore::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
+use k_rust_kore::kore::stated_facts::{StatedFacts, stated_facts_of};
 use k_rust_kore::kore::unit_law;
 
 mod never_paired;
@@ -284,6 +290,18 @@ pub enum UndecidedForm {
     /// it may leave the text no model. Never decided here. Kompile drops `constructor{}()` at a
     /// production whose law it writes (kk:t406 [ruling.kore] (1)), so only written KORE holds it.
     ConstructorLawUnread(ConventionLaw),
+    /// A written axiom tagged `assoc{}()`, `comm{}()` or `idem{}()` at an unhooked symbol `c`
+    /// no `constructor{}()` marks, beside written no-confusion sentences it meets
+    /// ([`written_law_meets_no_confusion`]): for assoc or comm, `c` written one way (form F3)
+    /// and two symbols at `c`'s argument sort, each written one value (F1), written apart (F2);
+    /// for idem, `c` written apart from a symbol at its sort written one value. Where `c` has a
+    /// value there, the law equates elements those sentences hold different (`c(a, b) =
+    /// c(b, a)` with one way gives `a = b`; `c(a, a) = a` puts `a`'s element in `c`'s image), so
+    /// the text may have no model; the load reads the law only as `c`'s heading an equation, and
+    /// no check meets it with them. Never decided here. Kompile writes no no-confusion sentence
+    /// of a symbol whose assoc, comm or idem law it writes (kk:t406 [ruling.kore] (1)-(2)), so
+    /// only written KORE holds it.
+    WrittenLawMeetsNoConfusion(ConventionLaw),
 }
 
 /// An algebraic law of a symbol `c : S, S -> S`. The first three are what a convention keyed on
@@ -342,7 +360,9 @@ impl UndecidedForm {
     /// written axiom states it ([`Self::ConventionLawUnread`]), and a written law at a
     /// constructor ([`Self::ConstructorLawUnread`]): sentences of the theory no check meets with
     /// the others, on the same principle (lane T406CONV-2, item 5; a8 2026-12-04: the load's
-    /// lift lands only with these forms).
+    /// lift lands only with these forms). So is a written law at another symbol beside written
+    /// no-confusion sentences it meets ([`Self::WrittenLawMeetsNoConfusion`], lane T406CONV-3,
+    /// a8 2026-12-04: the run alone answered a final no model supports).
     ///
     /// The others are found and measured, each for its own reason: a simplification or ceil
     /// equation at a hooked symbol and the broad no-junk form are off by a8's ruling of
@@ -363,7 +383,8 @@ impl UndecidedForm {
             | Self::NoJunkApart
             | Self::CeilAxiomUnread(_)
             | Self::ConventionLawUnread(_)
-            | Self::ConstructorLawUnread(_) => true,
+            | Self::ConstructorLawUnread(_)
+            | Self::WrittenLawMeetsNoConfusion(_) => true,
             Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
@@ -409,7 +430,9 @@ impl UndecidedForm {
             // ticket of the unit law's sites is the one a run refusing an unread law names.
             Self::UnitLaw => crate::direct_answer::tickets::DECLARATION,
             Self::CeilAxiomUnread(_) => crate::direct_answer::tickets::UNREAD_CEIL_AXIOM,
-            Self::ConventionLawUnread(_) | Self::ConstructorLawUnread(_) => {
+            Self::ConventionLawUnread(_)
+            | Self::ConstructorLawUnread(_)
+            | Self::WrittenLawMeetsNoConfusion(_) => {
                 crate::direct_answer::tickets::UNREAD_CONVENTION_LAW
             }
         }
@@ -437,6 +460,7 @@ impl UndecidedForm {
             Self::CeilAxiomUnread(_) => "ceil-axiom-unread",
             Self::ConventionLawUnread(_) => "convention-law-unread",
             Self::ConstructorLawUnread(_) => "constructor-law-unread",
+            Self::WrittenLawMeetsNoConfusion(_) => "written-law-meets-no-confusion",
         }
     }
 }
@@ -725,6 +749,7 @@ fn closure<'a>(definition: &'a Definition, module: &str) -> Vec<&'a Module> {
 struct Declared<'a> {
     hooked: bool,
     parametric: bool,
+    argument_sorts: &'a [Sort],
     result_sort: &'a Sort,
     attributes: &'a Attributes,
 }
@@ -737,9 +762,9 @@ fn declarations<'a>(modules: &[&'a Module]) -> BTreeMap<&'a str, Declared<'a>> {
             Sentence::SymbolDeclaration {
                 hooked,
                 symbol,
+                argument_sorts,
                 result_sort,
                 attributes,
-                ..
             } => Some((
                 symbol.name.as_str(),
                 Declared {
@@ -748,6 +773,7 @@ fn declarations<'a>(modules: &[&'a Module]) -> BTreeMap<&'a str, Declared<'a>> {
                             matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "hook")
                         }),
                     parametric: !symbol.sort_parameters.is_empty(),
+                    argument_sorts,
                     result_sort,
                     attributes,
                 },
@@ -1026,7 +1052,9 @@ pub fn unread_ceil_axiom(rule: &RewriteRule) -> Option<UndecidedSentence> {
 /// kk:t398-hooked-algebraic-attribute) and are left to the forms above. Also each law such an
 /// axiom writes at an unhooked symbol declared `constructor{}()`
 /// ([`UndecidedForm::ConstructorLawUnread`]), which the load accepted only with these forms
-/// (a8, 2026-12-04). None is decided false.
+/// (a8, 2026-12-04). And each assoc, comm or idem law such an axiom writes at another unhooked
+/// symbol, where written no-confusion sentences meet it ([`written_law_meets_no_confusion`],
+/// [`UndecidedForm::WrittenLawMeetsNoConfusion`]). None is decided false.
 fn convention_laws(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
@@ -1055,6 +1083,7 @@ fn convention_laws(
         })
         .collect();
     let applies = |side: &Pattern, name: &str| matches!(side, Pattern::Application { symbol, .. } if symbol.name == name);
+    let facts = stated_facts_of(errata_declarations, modules.iter().copied()).facts;
     let mut found = Vec::new();
     for (&name, declared) in declarations {
         if declared.hooked {
@@ -1085,6 +1114,14 @@ fn convention_laws(
                          other sentences by no check"
                     ),
                 )
+            } else if let Some(meeting) = written
+                .then(|| written_law_meets_no_confusion(law, name, declared, declarations, &facts))
+                .flatten()
+            {
+                (
+                    UndecidedForm::WrittenLawMeetsNoConfusion(law),
+                    format!("the written {key} law of {name}, met by no check with {meeting}"),
+                )
             } else {
                 continue;
             };
@@ -1092,6 +1129,79 @@ fn convention_laws(
         }
     }
     found
+}
+
+/// The written no-confusion sentences the written `law` of the unhooked symbol `name`
+/// (`declared`) meets, where they may leave the text no model with it
+/// ([`UndecidedForm::WrittenLawMeetsNoConfusion`]), read from the facts `facts` the theory's
+/// sentences state by their forms (`kore::stated_facts`, no attribute read). `name` is declared
+/// without sort parameters at two arguments of one sort `S`, and:
+/// - assoc or comm: a sentence states `name` one way (F3), and two symbols declared at result
+///   sort `S` without sort parameters, each stated one value (F1), are stated apart (F2);
+///   assoc also needs `name`'s result sort `S`. Commutativity gives `c(a, b) = c(b, a)` and one
+///   way puts that element in `c(a ∧ b, b ∧ a)`, which is empty as `a` and `b` are apart;
+///   associativity gives `c(c(a, b), b) = c(a, c(b, b))`, so `c(a, b) = a`, and `c(c(a, a), b)
+///   = c(a, c(a, b))`, so `b = c(a, b)`. Either is a contradiction where `c` has a value at
+///   those arguments.
+/// - idem: `name`'s result sort is `S` too and a sentence states `name` apart (F2) from a
+///   symbol at `S` stated one value: `c(a, a) = a` puts `a`'s element in `c`'s image wherever
+///   `c(a, a)` has one.
+///
+/// `name`'s own value is not asked for: a model where `c` has none at those arguments is not
+/// excluded, so this finds where the law may meet them, never that it does. Only symbols at `S`
+/// itself are read, not ones injected into it from a subsort, a named limit. The unit law is
+/// [`UndecidedForm::UnitLaw`]'s, not this one's.
+fn written_law_meets_no_confusion(
+    law: ConventionLaw,
+    name: &str,
+    declared: &Declared<'_>,
+    declarations: &BTreeMap<&str, Declared<'_>>,
+    facts: &StatedFacts,
+) -> Option<String> {
+    let [first, second] = declared.argument_sorts else {
+        return None;
+    };
+    if declared.parametric || first != second {
+        return None;
+    }
+    let sort = first;
+    let valued: Vec<&str> = declarations
+        .iter()
+        .filter(|(other, other_declared)| {
+            !other_declared.parametric
+                && other_declared.result_sort == sort
+                && facts.one_value(other)
+        })
+        .map(|(other, _)| *other)
+        .collect();
+    match law {
+        ConventionLaw::Assoc | ConventionLaw::Comm => {
+            if !facts.one_way(name) || (law == ConventionLaw::Assoc && declared.result_sort != sort)
+            {
+                return None;
+            }
+            valued.iter().enumerate().find_map(|(index, a)| {
+                valued[index + 1..]
+                    .iter()
+                    .find(|b| facts.apart(a, b))
+                    .map(|b| {
+                        format!(
+                            "{name} written one way and {a} and {b} written apart, each \
+                             written one value"
+                        )
+                    })
+            })
+        }
+        ConventionLaw::Idem => (declared.result_sort == sort)
+            .then(|| {
+                valued
+                    .iter()
+                    .find(|a| facts.apart(name, a))
+                    .map(|a| format!("{name} written apart from {a}, written one value"))
+            })
+            .flatten(),
+        ConventionLaw::Unit => None,
+    }
 }
 
 /// Where the hook pair `pair` shows its equation false of the hook's values: the overlap and the
