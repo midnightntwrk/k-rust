@@ -17,10 +17,13 @@
 #   (kk:t831-inj-ctor-common-lower (1) leaves out members, t401 (2) is silent with D below A and M). The
 #   fixed point of c5431 (inj{A,B}(e) = inj{M,B}(L(ζ)), e = c(ζ, inj{M,B}(L(ζ))) a finite term) keeps
 #   every sentence, the no junk, generated and injection-inclusion, and has y = e; its shift has none.
-#   c5431's open point for KCore (t407's "the projection" at a member's uncovered terms) is this
-#   control's too. The end under one value is the list of two finals, found under the predicate that the
-#   start meets \exists X. check(X, X), and other under its \not; open on kk:t400-ctor-functional as at
-#   c2094, and the [default_end] is the list under t400's decided default one-value.
+#   t407's projection adds no sentence (KCore, 2026-12-05; c5431's argument): overload-equal writes only
+#   t401 (1)'s shape at M, and t831 (1) leaves members out. The end under one value is the list of two
+#   finals, found under the predicate that the start meets \exists X. check(X, X), and other under its
+#   \not; open on kk:t400-ctor-functional as at c2094, and the [default_end] is the list under t400's
+#   decided default one-value. kk:t407-overload-uncovered neither opens the end nor is recorded, as at
+#   c5431: none of its readings parts inj{M,B}(L(v)) from inj{A,B}(c(x)), so the list's conditions are
+#   the same under each.
 #   What this control tells. The cycle reader reads L here through cycSortClean (cycMemberOpen and its
 #   cycOvlFree), not through cycCtorsSelected, which reads symbols carrying constructor{}() only; before
 #   CYCSIB2 it answered {other} (measured on the kcompile of 1c75b10b0d, krust 75ce2b3a34). So a fix that
