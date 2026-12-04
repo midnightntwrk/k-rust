@@ -1035,3 +1035,158 @@ fn a_fill_at_n_jobs_makes_its_record_conversations_at_once_and_keeps_what_one_jo
     assert_eq!(compared["records"]["moved"], json!([]), "{compared:#}");
     assert_eq!(made(&many), calls);
 }
+
+/// A server of `ref` (`[[implementation]] serve`, `compare/serve.rs`): its handshake, then each
+/// row a run of `./adapter` whose lines it relays, the conversation's (`call`, `replayed`, `raw`,
+/// `unavailable`) as they come and kink's replies to the run's stdin, and the rest of the run's
+/// stdout, its exit status and its stderr as the row's end. Each start leaves a file under
+/// `servers-ref/`. With a `servecrash` file the server dies after it relayed the first `raw`
+/// line (the file removed: once); with a `serverestart` file it answers its first row as a
+/// defect's (`oneshot`, `restart`), without running it, and exits.
+const SERVE_REF: &str = r#"#!/bin/sh
+mkdir -p servers-ref; mktemp servers-ref/s.XXXXXX > /dev/null
+echo '{"serve":"kink-adapter-serve/1","leg":"ref"}'
+esc() { sed 's/\\/\\\\/g; s/"/\\"/g' | awk '{printf "%s\\n", $0}'; }
+while IFS= read -r req; do
+  if [ -e serverestart ]; then
+    rm -f serverestart
+    printf '%s\n' '{"row":{"status":1,"stdout":"","stderr":"serve: threw\n","oneshot":true,"restart":true}}'
+    exit 0
+  fi
+  d=$(mktemp -d)
+  mkfifo "$d/in" "$d/out"
+  ./adapter < "$d/in" > "$d/out" 2> "$d/err" &
+  pid=$!
+  exec 4> "$d/in" 5< "$d/out"
+  printf '%s\n' "$req" >&4
+  : > "$d/answer"
+  while IFS= read -r line <&5; do
+    case "$line" in
+      '{"call"'*|'{"replayed"'*)
+        printf '%s\n' "$line"
+        IFS= read -r reply || exit 0
+        printf '%s\n' "$reply" >&4 ;;
+      '{"raw"'*|'{"unavailable"'*)
+        printf '%s\n' "$line"
+        if [ -e servecrash ]; then rm -f servecrash; kill $pid; exit 7; fi ;;
+      *) printf '%s\n' "$line" > "$d/answer"; cat <&5 >> "$d/answer"; break ;;
+    esac
+  done
+  exec 4>&- 5<&-
+  wait $pid
+  status=$?
+  printf '{"row":{"status":%d,"stdout":"%s","stderr":"%s"}}\n' "$status" "$(esc < "$d/answer")" "$(esc < "$d/err")"
+  rm -rf "$d"
+done
+"#;
+
+/// A server of `other`: each row answered as `OTHER` answers it.
+const SERVE_OTHER: &str = r#"#!/bin/sh
+mkdir -p servers-other; mktemp servers-other/s.XXXXXX > /dev/null
+echo '{"serve":"kink-adapter-serve/1","leg":"other"}'
+while IFS= read -r req; do
+  printf '%s\n' '{"row":{"status":0,"stdout":"{\"end\": \"final\", \"readings\": []}\n","stderr":""}}'
+done
+"#;
+
+/// `flow_of(name, manifest)` with both implementations served (`serve`).
+fn served_flow(name: &str, manifest: &str) -> PathBuf {
+    let manifest = manifest
+        .replace(
+            "command = [\"./adapter\"]",
+            "command = [\"./adapter\"]\nserve = [\"./serve-ref\"]",
+        )
+        .replace(
+            "command = [\"./other\"]",
+            "command = [\"./other\"]\nserve = [\"./serve-other\"]",
+        );
+    let dir = flow_of(name, &manifest);
+    for (file, text) in [("serve-ref", SERVE_REF), ("serve-other", SERVE_OTHER)] {
+        write(&dir.join(file), text);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(dir.join(file), fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+    dir
+}
+
+/// `args` on `runs`, whose rows are runs of `command`, and on `served`, whose rows are rows of
+/// servers: the same document (but each row's `wall_ms`), status, records and backend work, and
+/// at `--jobs 1` the same requests (above it, how many walks a record conversation follows
+/// depends on timing, `a_fill_at_n_jobs_walks_programs_and_keeps_what_one_job_keeps`).
+fn served_alike(runs_flow: &Path, served: &Path, args: &[&str]) -> Value {
+    let (run, run_status) = compare(runs_flow, args);
+    let (serve, serve_status) = compare(served, args);
+    assert_eq!(
+        without_jobs(serve.clone()),
+        without_jobs(run.clone()),
+        "{args:?}"
+    );
+    assert_eq!(serve_status, run_status, "{run:#}");
+    assert_eq!(answers(served), answers(runs_flow), "{run:#}");
+    if !args.contains(&"4") {
+        assert_eq!(requests(served), requests(runs_flow), "{run:#}");
+    }
+    assert_eq!(backend(served), backend(runs_flow), "{run:#}");
+    run
+}
+
+/// A served leg keeps what runs keep (`compare/serve.rs`): a cold fill, a warm fill and a plain
+/// compare over three programs give the same documents, records and backend work whether each
+/// row is a run of `command` or a row of a server, at `--jobs 1` and above; at `--jobs 1` one
+/// server of each leg answers every row of the command, the stopped walks (`unrecorded`)
+/// included.
+#[test]
+fn a_served_leg_keeps_what_runs_keep() {
+    for jobs in ["1", "4"] {
+        let runs_flow = flow_of(&format!("runs-{jobs}"), MANY);
+        let served = served_flow(&format!("served-{jobs}"), MANY);
+        let jobs = ["--jobs", jobs];
+        // A plain compare of the cold flow: every walk is `unrecorded`, its row ended by kink.
+        let cold = served_alike(&runs_flow, &served, &jobs);
+        assert_eq!(cold["records"]["missing"].as_array().unwrap().len(), 3);
+        let filled = served_alike(&runs_flow, &served, &[&["--fill"][..], &jobs].concat());
+        assert_eq!(backend(&served), (3, 1, 0), "{filled:#}");
+        served_alike(&runs_flow, &served, &[&["--fill"][..], &jobs].concat());
+        let warm = served_alike(&runs_flow, &served, &jobs);
+        assert_eq!(warm["records"]["missing"], json!([]), "{warm:#}");
+        if jobs[1] == "1" {
+            // `other`'s answers are cached after the first command, which asks it of one server.
+            assert_eq!(
+                (
+                    count(&served, "servers-ref"),
+                    count(&served, "servers-other")
+                ),
+                (4, 1),
+                "one server of a leg per command that asks it"
+            );
+        }
+    }
+}
+
+/// A server that dies mid-row, after its row's first call was made and recorded, gave the row no
+/// answer: the row is conversed again by a run of `command`, served that call from its record
+/// (its backend, started for the next call, is first sent it again: a replay), and the fill keeps
+/// what a fill of runs keeps (the document, each call made once and recorded under the row, the
+/// row's source `fill`). A row the server marks `oneshot` and `restart` is conversed again so too,
+/// with nothing made twice.
+#[test]
+fn a_lost_row_is_conversed_again_by_a_run() {
+    for (lost, work) in [("servecrash", (3, 2, 1)), ("serverestart", (3, 1, 0))] {
+        let runs_flow = flow(&format!("runs-{lost}"));
+        let served = served_flow(&format!("served-{lost}"), MANIFEST);
+        write(&served.join(lost), "");
+        let (run, run_status) = compare(&runs_flow, &["--fill"]);
+        let (fill, status) = compare(&served, &["--fill"]);
+        assert_eq!(without_jobs(fill.clone()), without_jobs(run), "{lost}");
+        assert_eq!(status, run_status, "{fill:#}");
+        assert_eq!(answers(&served), answers(&runs_flow), "{fill:#}");
+        let present = &fill["implementations"][0]["present"];
+        assert_eq!(present[0]["source"], "fill", "{fill:#}");
+        assert!(!served.join(lost).exists(), "the server met its {lost}");
+        assert_eq!(backend(&served), work, "{lost}: {fill:#}");
+        assert_eq!(count(&served, "servers-ref"), 1, "{lost}");
+    }
+}

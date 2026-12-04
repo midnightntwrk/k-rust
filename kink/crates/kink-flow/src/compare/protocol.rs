@@ -876,14 +876,7 @@ pub(super) fn run_process(
                 // started may hold them open past its own end.
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(Failure::new(
-                    "timeout",
-                    format!(
-                        "the clock cancelled the run after {} ms (time_ms) before it closed its \
-                         output: it has no answer on this host",
-                        limit.as_millis()
-                    ),
-                ));
+                return Err(timeout_failure(limit));
             }
         }
     }
@@ -906,20 +899,45 @@ pub(super) fn run_process(
         }
     };
     if !status.success() {
-        return Err(Failure {
-            exit_code: status.code(),
-            signal: signal(status),
-            stderr,
-            ..Failure::new(
-                "exit",
-                match status.code() {
-                    Some(code) => format!("it exited with status {code}"),
-                    None => "it was killed by a signal".to_owned(),
-                },
-            )
-        });
+        return Err(exit_failure(status.code(), signal(status), stderr));
     }
     Ok(Ran { stdout, wall_ms })
+}
+
+/// The failure of a run that exited other than with status 0: with `code` where it exited with
+/// one, else killed by `signal` (where the platform says), with `stderr` its quoted end
+/// ([`quoted_end`]) where it wrote some. A run of the command and a row of its server
+/// (`super::serve`) both fail by it, so the two give the same failure for the same exit.
+pub(super) fn exit_failure(
+    code: Option<i32>,
+    signal: Option<i32>,
+    stderr: Option<String>,
+) -> Failure {
+    Failure {
+        exit_code: code,
+        signal,
+        stderr,
+        ..Failure::new(
+            "exit",
+            match code {
+                Some(code) => format!("it exited with status {code}"),
+                None => "it was killed by a signal".to_owned(),
+            },
+        )
+    }
+}
+
+/// The failure of a run the clock cancelled after `limit` (`time_ms`), whether a run of the
+/// command, a conversation or a row of a server (`super::serve`).
+pub(super) fn timeout_failure(limit: Duration) -> Failure {
+    Failure::new(
+        "timeout",
+        format!(
+            "the clock cancelled the run after {} ms (time_ms) before it closed its output: it \
+             has no answer on this host",
+            limit.as_millis()
+        ),
+    )
 }
 
 /// The signal that ended a run, where the platform says.
