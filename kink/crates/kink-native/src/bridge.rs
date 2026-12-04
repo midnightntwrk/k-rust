@@ -3611,6 +3611,7 @@ mod tests {
                 observed_in: k_rust::backend::ObservedInOutput::Run,
                 tie: None,
                 withheld_claim,
+                axiom: false,
             };
             contradicting.facts.contradicted_claims.push(record(false));
             assert_eq!(

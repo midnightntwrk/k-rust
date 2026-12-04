@@ -1238,6 +1238,8 @@ export interface ContradictedClaimFields {
   observedIn: ObservedIn
   /** `ceil-equation` only: the equation is a `simplification` claim no site applies (no row decides it at its hooked head), a diagnostic of the text on which no step rests and which bears on no verdict. Absent otherwise. */
   withheldClaim?: boolean
+  /** `ceil-equation` only: the equation is an axiom (no `simplification`), a sentence of the theory true in every model, so a ground record leaves the text no model. Never together with `withheldClaim`. Absent otherwise. */
+  axiom?: boolean
 }
 
 /**
