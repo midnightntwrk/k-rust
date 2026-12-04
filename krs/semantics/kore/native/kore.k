@@ -6523,8 +6523,10 @@ module KORE-NATIVE
     requires notBool unitOpen(Fa, `kore'App`(F, Ss, Ps))
   // A pattern headed by a symbol that carries a unit attribute, holding a variable: under the law
   // the match has valuations no syntactic match gives ("the unit law", section "axiom kinds").
+  // A ground pattern headed by a symbol whose unit attribute is of another shape (unitOther, unitOpen
+  // below): the ticket of that shape (unitOpenTicket).
   rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns))
-    => undecided(unsupported(ticketUnitMatch()))
+    => undecided(unsupported(unitOpenTicket(`kore'App`(G, Gs, Gp))))
     requires unitOpen(Fa, `kore'App`(G, Gs, Gp))
   // A conjunction: both operands against the same T, their valuations merged as an application's
   // arguments' are (mergeSub), and the verdict by andDone below.
@@ -6638,9 +6640,23 @@ module KORE-NATIVE
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   // A symbol carries a unit attribute where unitOf reads one: an attribute naming an undeclared
   // symbol states nothing (k-rust-a8's ruling of 2026-11-30; a8-unit-undeclared-absent).
-  rule unitOpen(facts(_, _, _, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
-    => unitOf(Sy, At, G) =/=K noUnit andBool freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set
+  // UNITSUB: at a declaration of another shape (unitOther) the pattern is open even where it is
+  // ground. kk:t100-ctor-unit [ruling.kore] (2)(ii) leaves open whether the theory holds a law of
+  // another form there (c : U, U -> T with e : T, T < U: c(inj{T,U}(K), inj{T,U}(e())) = K is well
+  // sorted), and such a law equates c's terms with terms of other heads, so whether a c-pattern and
+  // a term of another head share an element is that open point, not a fact the theory leaves
+  // undecided in every reading (kk:t423-unstated-fact-conditional-end's conditioned end is for a fact
+  // no convention adds a sentence deciding). Every term a run reaches holds no such c (evUnit answers
+  // the ticket first), so the pattern meets only terms of other heads. Where no form of the law is
+  // well sorted ((2)(i)) the attribute states nothing and the ticket is a precision loss, as evUnit's.
+  rule [unitsub-other-shape-open]: unitOpen(facts(_, _, _, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
+    => unitOf(Sy, At, G) =/=K noUnit andBool (freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set orBool unitOf(Sy, At, G) ==K unitOther)
   rule unitOpen(_, _) => false [owise]
+  // The ticket: a variable under the unit symbol is the match's (KK-UNIT-MATCH, as before UNITSUB);
+  // a ground pattern is open only at unitOther, the shape's ticket.
+  syntax String ::= unitOpenTicket(KorePattern) [function, total, symbol(unitOpenTicket)]
+  rule unitOpenTicket(P:KorePattern) => ticketUnitMatch() requires freeVars(P, .Set) =/=K .Set
+  rule unitOpenTicket(_) => ticketUnitShape() [owise]
   // t764's pair, recognised by its terms as the start's evaluation writes them: arr(L, 2, 0), L the
   // empty list (.List) in one and the list of the one item 0 (ListItem(0)) in the other, either way
   // round. L, a term of a LIST hook, is read by its items, as the matcher reads a collection
