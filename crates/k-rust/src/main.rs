@@ -3683,6 +3683,28 @@ fn granted_readings_apply(
         .map_err(|error| text().over_refusal(format!("--reading: {error}")) as Box<dyn Error>)
 }
 
+/// The theory's answer to a request of `kore-implies`, `kore-get-model` or `kprove`, before the
+/// request's own work and whatever its own verdict would be, as `krun`'s and `kore-exec`'s run
+/// answers it (`execution::TextAnswer::over_theory`): `theory` is what the theory answers in the
+/// request's reading mode under its granted readings (`direct_answer::theory_no_model`), and
+/// `text` reads the text's answer, only where the theory answers. Where the theory has no model
+/// every claim holds vacuously and no model exists: an `invalid` implication, a `Sat` model or
+/// a disproof there is a wrong value, and a `valid` implication, an `Unsat` predicate or a proof
+/// answered without saying "no model" loses the record of the readings that no model rests on
+/// (k-rust-a8, THEORYROUTES, 2026-12-05). So "no model" stands, recording them, and a strict
+/// request stops at the point they read.
+fn theory_answers(
+    theory: Option<k_rust::direct_answer::DirectRecord>,
+    text: impl FnOnce() -> Result<k_rust::backend::execution::TextAnswer, Box<dyn Error>>,
+) -> Result<(), Box<dyn Error>> {
+    if theory.is_none() {
+        return Ok(());
+    }
+    text()?
+        .over_theory(theory)
+        .map_err(|answer| answer as Box<dyn Error>)
+}
+
 fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
     // The readings the initial pattern rests on and the granted readings are read before any
     // work: a pair or an id that is no reading of a registry row refuses the run, naming it.
@@ -3905,20 +3927,30 @@ fn kore_get_model(options: KoreGetModelArgs) -> Result<(), Box<dyn Error>> {
     })?;
     let mut backend = Backend::from_definition(definition, &options.module, options.smt.options())?;
     let syntax = load_kore_syntax(&options.pattern, "model")?;
+    // `kore-get-model` takes no reading mode and names no readings (no `--strict-readings`, no
+    // `--reading`, and `KRUST_READING_MODE` is not read): its search for a model is a default
+    // one by its contract, so the theory and the text answer it in default mode, as
+    // `TextAnswer::in_mode` reads it there.
+    let default = k_rust_backend::open_point::ReadingMode::Default;
+    let none = k_rust_backend::open_point::NamedReadings::default();
+    let text = |backend: &Backend| -> Result<_, Box<dyn Error>> {
+        Ok(
+            k_rust::backend::execution::TextAnswer::of(backend.text_sentences(None)?)
+                .in_mode(default, &none),
+        )
+    };
+    // The theory's no model that rests on a reading answers before the search, whatever its
+    // answer would be: `Unsat` there loses the record of the readings (`theory_answers`).
+    theory_answers(backend.theory_no_model(None, default, &none)?, || {
+        text(&backend)
+    })?;
     let model = backend.model_for(None, &syntax, Admission::Verified)?;
     // A `Sat` answer claims a model of the text in which the predicate holds: a sentence of the
     // text's own decided false of every model makes the answer "no model", and one not decided
-    // that refuses refuses it (`execution::TextAnswer`). `Unsat` and `Unknown` presume no model.
-    // `kore-get-model` takes no reading mode and names no readings (no `--strict-readings`, no
-    // `--reading`, and `KRUST_READING_MODE` is not read): its search for a model is a default
-    // one by its contract, so the text answers it in default mode, as `TextAnswer::in_mode` reads
-    // it there.
+    // that refuses refuses it (`execution::TextAnswer`). `Unsat` and `Unknown` presume no model,
+    // and stand over a sentence decided false.
     if matches!(model.0, ModelResult::Sat(_)) {
-        k_rust::backend::execution::TextAnswer::of(backend.text_sentences(None)?)
-            .in_mode(
-                k_rust_backend::open_point::ReadingMode::Default,
-                &k_rust_backend::open_point::NamedReadings::default(),
-            )
+        text(&backend)?
             .presuming_a_model()
             .map_err(|withheld| -> Box<dyn Error> { withheld })?;
     }
@@ -4007,6 +4039,23 @@ fn kore_implies_inner(options: KoreImpliesArgs) -> Result<(), Box<dyn Error>> {
     let mut backend = Backend::from_definition(definition, &options.module, options.smt.options())?;
     let antecedent_syntax = load_kore_syntax(&options.antecedent, "antecedent")?;
     let consequent_syntax = load_kore_syntax(&options.consequent, "consequent")?;
+    // The text answers in the check's own reading mode (`TextAnswer::in_mode`): a strict check
+    // stops where the text's answer rests on a reading it does not take. `kore-implies` names no
+    // readings.
+    let mode = options.readings.mode();
+    let none = k_rust_backend::open_point::NamedReadings::default();
+    let text = |backend: &Backend| -> Result<_, Box<dyn Error>> {
+        Ok(
+            k_rust::backend::execution::TextAnswer::of(backend.text_sentences(None)?)
+                .in_mode(mode, &none),
+        )
+    };
+    // The theory's no model that rests on a reading answers before the check, whatever its
+    // verdict would be: `invalid` there is a wrong value, and `valid` loses the record of the
+    // readings (`theory_answers`).
+    theory_answers(backend.theory_no_model(None, mode, &none)?, || {
+        text(&backend)
+    })?;
     let (verdict, result_sort) = match backend.implies_kore_reading(
         None,
         &antecedent_syntax,
@@ -4050,18 +4099,13 @@ fn kore_implies_inner(options: KoreImpliesArgs) -> Result<(), Box<dyn Error>> {
     // consequent in a model of the text. A sentence of the text's own decided false of every
     // model makes the answer "no model", and one not decided that refuses refuses it
     // (`execution::TextAnswer`). A valid implication holds in every model, vacuously where there
-    // is none, and an indeterminate one claims nothing, so both stand. The text answers in the
-    // check's own reading mode (`TextAnswer::in_mode`): a strict check stops where the text's
-    // answer rests on a reading it does not take. `kore-implies` names no readings.
+    // is none, and an indeterminate one claims nothing, so both stand over a sentence decided
+    // false (the theory's no model resting on a reading has answered above).
     if matches!(
         verdict,
         k_rust_backend::implication::ImplicationVerdict::Invalid { .. }
     ) {
-        k_rust::backend::execution::TextAnswer::of(backend.text_sentences(None)?)
-            .in_mode(
-                options.readings.mode(),
-                &k_rust_backend::open_point::NamedReadings::default(),
-            )
+        text(&backend)?
             .presuming_a_model()
             .map_err(|withheld| -> Box<dyn Error> { withheld })?;
     }
@@ -4633,14 +4677,33 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
     // answer on such a text is a missing "no model", not a wrong verdict.
     // The text answers in the proofs' reading mode under their granted readings
     // (`TextAnswer::in_mode`), as at a disproof below.
-    granted_readings_apply(&granted_readings, definition.load_readings(), || {
+    let text = || {
         k_rust::backend::execution::TextAnswer::of(k_rust::whole_text::read_sentences(
             &syntax,
             &options.module,
             &definition,
         ))
         .in_mode(options.reading_mode, &granted_readings)
-    })?;
+    };
+    // Unlike a sentence decided false, the theory's no model that rests on a reading answers
+    // before any proof and before a granted reading the load contradicts, as `krun`'s run does,
+    // whatever the claims' verdicts would be: a disproof there is a wrong value, and a proof
+    // loses the record of the readings (`theory_answers`). It ends the run with "no model" and
+    // its status, naming no claim. A `--load-only` run answers no claim, so the theory is not
+    // read for it.
+    if !options.load_only {
+        theory_answers(
+            k_rust::direct_answer::theory_no_model(
+                &syntax,
+                &options.module,
+                &definition,
+                k_rust::backend::ReadingModeArg::of(options.reading_mode),
+                &granted_readings,
+            )?,
+            || Ok(text()),
+        )?;
+    }
+    granted_readings_apply(&granted_readings, definition.load_readings(), text)?;
     if options.load_only {
         return timings.write(options.timings.as_deref());
     }
@@ -4938,9 +5001,10 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         // refuses refuses it (`execution::TextAnswer`); its leaves are not printed, since they
         // rest on the model. The text is read once, at the first disproof. A proved claim holds
         // in every model, vacuously where there is none, and the other statuses claim nothing,
-        // so they stand. The text answers in the proofs' reading mode under their granted
-        // readings (`TextAnswer::in_mode`): a strict proof stops where the text's answer rests on
-        // a reading it does not take.
+        // so they stand over a sentence decided false (the theory's no model resting on a
+        // reading has answered before any proof). The text answers in the proofs' reading mode
+        // under their granted readings (`TextAnswer::in_mode`): a strict proof stops where the
+        // text's answer rests on a reading it does not take.
         if result.status == ProofStatus::Disproved {
             let text = match &text_answer {
                 Some(text) => text,

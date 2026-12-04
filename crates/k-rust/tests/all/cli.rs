@@ -35369,6 +35369,192 @@ fn kore_exec_answers_a_no_model_that_rests_on_a_reading() {
     }
 }
 
+/// THEORYROUTES (k-rust-a8, 2026-12-05): `kore-implies`, `kore-get-model` and `kprove` answer
+/// the theory's no model that rests on a reading (`k_rust::direct_answer::theory_no_model`)
+/// before their own work, whatever their verdict would be, as `kore-exec` does
+/// ([`kore_exec_answers_a_no_model_that_rests_on_a_reading`]'s written class): under no model
+/// an `invalid` implication, a `Sat` model or a disproof is a wrong value, and a `valid`
+/// implication, an `Unsat` predicate or a proof loses the record of the reading. The text is a
+/// class of `function{}()`, `functional{}()` constants written equal and apart, no model by
+/// kk:t397's `functional-axiom`, with two claims, `begin => end` (proved over the control) and
+/// `begin => done` (disproved). A default request answers no model (exit 3) naming kk:t836 and
+/// the reading, recording it where the command has a readings report (`kore-get-model` has
+/// none); a strict one stops at functional-attribute-meaning (exit 1), recording nothing;
+/// `kore-get-model` takes no mode and answers in default mode. The control without the apart
+/// sentence answers every verdict: valid, invalid, Sat, proved and disproved.
+#[test]
+fn every_route_answers_the_theory_s_no_model_resting_on_a_reading() {
+    let (root, _) = fixture();
+    let text = |apart: bool| {
+        format!(
+            r#"[]
+module APART-CLASS
+  sort SortS{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortS{{}} [function{{}}(), functional{{}}()]
+  symbol Lblb{{}}() : SortS{{}} [function{{}}(), functional{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbldone{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblbegin{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblend{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  alias weakAlwaysFinally{{S}}(S) : S
+    where weakAlwaysFinally{{S}}(@X:S) := @X:S []
+  axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()), \equals{{SortS{{}}, R}}(Lbla{{}}(), \and{{SortS{{}}}}(Lblb{{}}(), \top{{SortS{{}}}}()))) []
+{}  axiom{{}} \rewrites{{SortP{{}}}} (Lblbegin{{}}(), Lblend{{}}()) []
+  claim{{}} \implies{{SortP{{}}}}(
+    \and{{SortP{{}}}}(Lblbegin{{}}(), \top{{SortP{{}}}}()),
+    weakAlwaysFinally{{SortP{{}}}}(Lblend{{}}())
+  ) [label{{}}("begin-end")]
+  claim{{}} \implies{{SortP{{}}}}(
+    \and{{SortP{{}}}}(Lblbegin{{}}(), \top{{SortP{{}}}}()),
+    weakAlwaysFinally{{SortP{{}}}}(Lbldone{{}}())
+  ) [label{{}}("begin-done")]
+endmodule []
+"#,
+            if apart {
+                "  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lbla{}(), Lblb{}())) []\n"
+            } else {
+                ""
+            }
+        )
+    };
+    let write = |name: &str, contents: &str| {
+        let path = root.join(name);
+        fs::write(&path, contents).unwrap();
+        path
+    };
+    let apart = write("apart.kore", &text(true));
+    let control = write("control.kore", &text(false));
+    let go = write("go.kore", "Lblgo{}()");
+    let done = write("done.kore", "Lbldone{}()");
+    let same = write(
+        "same.kore",
+        r"\equals{SortP{}, SortP{}}(Lblgo{}(), Lblgo{}())",
+    );
+    let other = write(
+        "other.kore",
+        r"\equals{SortP{}, SortP{}}(Lblgo{}(), Lbldone{}())",
+    );
+    let report = root.join("readings.json");
+    let module = "APART-CLASS";
+    // Each request: its name, its arguments over `definition`, and whether it has a readings
+    // report.
+    let requests = |definition: &Path| -> Vec<(&'static str, Vec<std::ffi::OsString>, bool)> {
+        let implies = |consequent: &Path| -> Vec<std::ffi::OsString> {
+            vec![
+                "kore-implies".into(),
+                definition.into(),
+                "--module".into(),
+                module.into(),
+                "--antecedent".into(),
+                go.clone().into(),
+                "--consequent".into(),
+                consequent.into(),
+                "--report-readings".into(),
+                report.clone().into(),
+            ]
+        };
+        let model = |predicate: &Path| -> Vec<std::ffi::OsString> {
+            vec![
+                "kore-get-model".into(),
+                definition.into(),
+                "--module".into(),
+                module.into(),
+                "--pattern".into(),
+                predicate.into(),
+            ]
+        };
+        vec![
+            ("implies valid", implies(&go), true),
+            ("implies invalid", implies(&done), true),
+            ("get-model sat", model(&same), false),
+            ("get-model unsat", model(&other), false),
+            (
+                "kprove",
+                vec![
+                    "kprove".into(),
+                    "--compiled-definition".into(),
+                    definition.into(),
+                    "--main-module".into(),
+                    module.into(),
+                    "--report-readings".into(),
+                    report.clone().into(),
+                ],
+                true,
+            ),
+        ]
+    };
+    let run = |args: &[std::ffi::OsString]| {
+        let _ = fs::remove_file(&report);
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .env_remove("KRUST_READING_MODE")
+            .env_remove("KRUST_REPORT_READINGS")
+            .args(args)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        (
+            output.status.code(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let recorded = || {
+        fs::read_to_string(&report)
+            .map(|text| readings_of_report(&text))
+            .unwrap_or_default()
+            .iter()
+            .any(|row| row == "functional-attribute-meaning=functional-axiom")
+    };
+    for (name, mut args, reports) in requests(&apart) {
+        assert_no_model(
+            &run(&args),
+            &[
+                "kk:t836-written-facts-no-denotation",
+                "kk:t397-functional-attribute-alone#functional-axiom",
+            ],
+            name,
+        );
+        assert_eq!(recorded(), reports, "{name}: the readings report");
+        if name.starts_with("get-model") {
+            continue;
+        }
+        args.push("--strict-readings".into());
+        let (status, stdout, stderr) = run(&args);
+        assert_eq!(status, Some(1), "{name}, strict: {stdout}{stderr}");
+        assert!(
+            stdout.is_empty()
+                && stderr
+                    .contains("a strict run stops at the open point functional-attribute-meaning")
+                && !stderr.contains("error: no model"),
+            "{name}, strict: {stdout}{stderr}"
+        );
+        assert!(!recorded(), "{name}, strict: the readings report");
+    }
+    let answers: Vec<_> = requests(&control)
+        .into_iter()
+        .map(|(name, args, _)| (name, run(&args)))
+        .collect();
+    for ((name, (status, stdout, stderr)), (expected_status, expected)) in answers.iter().zip([
+        (Some(0), "\"valid\""),
+        (Some(0), "\"invalid\""),
+        (Some(0), "\"Sat\""),
+        (Some(0), "\"Unsat\""),
+        (Some(1), "claim begin-done: disproved"),
+    ]) {
+        assert!(
+            *status == expected_status && stdout.contains(expected) && !stderr.contains("no model"),
+            "control {name}: {status:?} {stdout}{stderr}"
+        );
+    }
+    assert!(
+        answers[4].1.1.contains("claim begin-end: proven"),
+        "control kprove: {:?}",
+        answers[4].1
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// The answers of [`kore_exec_answers_the_text_over_a_load_conflict`], by `kprove` (the text as
 /// its compiled definition, no start) where `kprove` holds and by `kore-exec` otherwise.
 fn answers_the_text_over_a_load_conflict(kprove: bool) {
