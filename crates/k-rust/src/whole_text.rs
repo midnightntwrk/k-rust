@@ -435,10 +435,11 @@ pub enum UndecidedForm {
     /// by `function{}()` with `total{}()` (kk:t465-total-with-function).
     NoJunkApart,
     /// A no-junk sentence at a sort with a symbol, no generator and no function, that every
-    /// generator meets in some written `\not(\and(f(..), g(..)))`, but not every generator in one
-    /// of [`Self::NoJunkApart`]'s shape (WAPART): a ground argument parts `f` from those
-    /// applications of `g` only (`\not(\and(n(), c(b())))`), a variable shared across the two
-    /// sides parts them only on the diagonal (`\not(\and(f(X), g(X)))`). Such sentences may
+    /// generator meets in some written `\not(\and(f(..), g(..)))`, but not every generator in a
+    /// sentence of the theory of [`Self::NoJunkApart`]'s shape (WAPART): a ground argument parts
+    /// `f` from those applications of `g` only (`\not(\and(n(), c(b())))`), a variable shared
+    /// across the two sides parts them only on the diagonal (`\not(\and(f(X), g(X)))`), and a
+    /// sentence an erratum's ruling leaves out of the theory states nothing. Such sentences may
     /// together part `f` from every generator's element (two ground sentences covering a
     /// two-element argument sort, say), leaving no model, or leave a model; krust decides
     /// neither, so the text is refused in both modes, never the run's finals.

@@ -10871,3 +10871,86 @@ fn written_apartness_is_read_only_at_distinct_variables() {
         }
     }
 }
+
+/// WAPART: the form that alone keeps a wrong value out. c : B, Int -> T, T's no-junk sentence
+/// over c (T unbounded: no no-junk bound confines it), B = {tt, ff} by its no-junk and
+/// no-confusion sentences, n : T with its written one-value sentence, and
+/// `\not(\and(n(), c(tt(), Y)))` beside `\not(\and(n(), c(ff(), Y)))`, each with a ground
+/// argument. n's element is some c(b, i) by the no-junk sentence, with b tt's or ff's, and none by
+/// the two: the text has no model (kk:t836-written-facts-no-denotation). Neither sentence states
+/// n apart from c at every argument, so krust does not decide it and refuses in both modes
+/// (`nojunk-apart-unread`), the only refusing form found; the run alone gives the final d, the
+/// wrong value read as not apart (`nojunk-unlisted`, measured) would answer.
+#[test]
+fn ground_apart_sentences_covering_a_generator_refuse_rather_than_answer() {
+    let module = "WAPART-UNBOUNDED";
+    let definition = format!(
+        r#"[]
+module {module}
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  sort SortB{{}} []
+  sort SortT{{}} []
+  sort SortS{{}} []
+  symbol Lbltt{{}}() : SortB{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblff{{}}() : SortB{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblc{{}}(SortB{{}}, SortInt{{}}) : SortT{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbln{{}}() : SortT{{}} []
+  symbol Lblgo{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbld{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortB{{}}, \equals{{SortB{{}}, R}} (Val:SortB{{}}, Lbltt{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortB{{}}, \equals{{SortB{{}}, R}} (Val:SortB{{}}, Lblff{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lblc{{}}(K0:SortB{{}}, K1:SortInt{{}}))) []
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lbln{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblgo{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbld{{}}())) []
+  axiom{{}} \not{{SortB{{}}}} (\and{{SortB{{}}}} (Lbltt{{}}(), Lblff{{}}())) [constructor{{}}()]
+  axiom{{}} \not{{SortS{{}}}} (\and{{SortS{{}}}} (Lblgo{{}}(), Lbld{{}}())) [constructor{{}}()]
+  axiom{{}} \or{{SortB{{}}}} (Lbltt{{}}(), Lblff{{}}(), \bottom{{SortB{{}}}}()) [constructor{{}}()]
+  axiom{{}} \or{{SortT{{}}}} (\exists{{SortT{{}}}} (X0:SortB{{}}, \exists{{SortT{{}}}} (X1:SortInt{{}}, Lblc{{}}(X0:SortB{{}}, X1:SortInt{{}}))), \bottom{{SortT{{}}}}()) [constructor{{}}()]
+  axiom{{}} \not{{SortT{{}}}} (\and{{SortT{{}}}} (Lbln{{}}(), Lblc{{}}(Lbltt{{}}(), Y:SortInt{{}}))) [constructor{{}}()]
+  axiom{{}} \not{{SortT{{}}}} (\and{{SortT{{}}}} (Lbln{{}}(), Lblc{{}}(Lblff{{}}(), Y:SortInt{{}}))) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lbld{{}}()) []
+endmodule []
+"#
+    );
+    let inputs = (definition, "Lblgo{}()".to_owned(), module.to_owned());
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(sentences.decided_false.is_empty(), "{sentences:?}");
+    let refusing: Vec<UndecidedForm> = sentences
+        .undecided
+        .iter()
+        .map(|found| found.form)
+        .filter(|form| form.refuses())
+        .collect();
+    assert_eq!(
+        refusing,
+        [UndecidedForm::NoJunkApartUnread],
+        "{sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&inputs, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::NOJUNK_COUNT, "{mode:?}: {cause}");
+                assert!(cause.contains("(nojunk-apart-unread)"), "{mode:?}: {cause}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+    let (definition, start, module) = &inputs;
+    let unrefused = direct_record_unrefused(
+        definition,
+        module,
+        start,
+        BUDGET,
+        ReadingModeArg::Default,
+        &[] as &[&str],
+    )
+    .unwrap();
+    assert!(
+        matches!(unrefused.answer, DirectAnswer::Finals(_)),
+        "without the refusal: {:?}",
+        unrefused.answer
+    );
+}
