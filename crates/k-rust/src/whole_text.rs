@@ -51,8 +51,12 @@
 //!   `constructor{}()` states that every element of `D` is a generator's.
 //!   A symbol `c` at `D` that is neither a generator nor a function (nor hooked) then denotes a
 //!   generator's element; written apart from every generator, it denotes none, and the text has
-//!   no model. The narrow form names a symbol written apart from each generator
-//!   ([`UndecidedForm::NoJunkApart`]); the broad one any such symbol
+//!   no model. The narrow form names a symbol written apart from each generator at every
+//!   argument ([`UndecidedForm::NoJunkApart`]; `\not(\and(c(..), g(..)))` at pairwise distinct
+//!   element variables, WAPART). A symbol each generator meets in some written
+//!   `\not(\and(c(..), g(..)))`, one of them short of that shape (a ground argument, a shared
+//!   variable), is refused ([`UndecidedForm::NoJunkApartUnread`]); the broad one any other such
+//!   symbol
 //!   ([`UndecidedForm::NoJunkUnlisted`]), but for a constructor beside generators that are all
 //!   constructors, which kk:t396-ctor-attribute-alone may part from each of them where no
 //!   written sentence does: refused ([`UndecidedForm::NoJunkUnlistedConstructor`], WTONTO-K).
@@ -425,9 +429,20 @@ pub enum UndecidedForm {
     /// otherwise refused (kk:t398-hooked-algebraic-attribute (1)-(3)).
     HookAlgebraic,
     /// A no-junk sentence at a sort with a symbol, no generator, written apart from every
-    /// generator: no function, or a function decided false by its written one-value sentence or
+    /// generator at every argument (`\not(\and(f(X̄), g(Ȳ)))`, the whole axiom, at pairwise
+    /// distinct element variables none shared across the two sides: WAPART, a8's ruling of
+    /// 2026-12-05): no function, or a function decided false by its written one-value sentence or
     /// by `function{}()` with `total{}()` (kk:t465-total-with-function).
     NoJunkApart,
+    /// A no-junk sentence at a sort with a symbol, no generator and no function, that every
+    /// generator meets in some written `\not(\and(f(..), g(..)))`, but not every generator in one
+    /// of [`Self::NoJunkApart`]'s shape (WAPART): a ground argument parts `f` from those
+    /// applications of `g` only (`\not(\and(n(), c(b())))`), a variable shared across the two
+    /// sides parts them only on the diagonal (`\not(\and(f(X), g(X)))`). Such sentences may
+    /// together part `f` from every generator's element (two ground sentences covering a
+    /// two-element argument sort, say), leaving no model, or leave a model; krust decides
+    /// neither, so the text is refused in both modes, never the run's finals.
+    NoJunkApartUnread,
     /// kk:t396-ctor-attribute-alone's default no junk at a sort with `constructor{}()` symbols and
     /// no written no-junk sentence, beside a symbol at that sort, no generator, with an element at
     /// every argument and written apart from every generator
@@ -921,6 +936,7 @@ impl UndecidedForm {
             | Self::CollectionLaw
             | Self::HookAlgebraic
             | Self::NoJunkApart
+            | Self::NoJunkApartUnread
             | Self::NoJunkDefaultApart
             | Self::NoJunkUnlistedConstructor
             | Self::NoJunkInjectionUnlisted
@@ -1001,6 +1017,7 @@ impl UndecidedForm {
             | Self::CellSetIdempotence
             | Self::HookAlgebraic => crate::direct_answer::tickets::COLLECTION_SENTENCE,
             Self::NoJunkApart
+            | Self::NoJunkApartUnread
             | Self::NoJunkDefaultApart
             | Self::NoJunkUnlisted
             | Self::NoJunkUnlistedConstructor
@@ -1091,6 +1108,7 @@ impl UndecidedForm {
             Self::CellSetIdempotence => "cell-set-idempotence",
             Self::HookAlgebraic => "hook-algebraic",
             Self::NoJunkApart => "nojunk-apart",
+            Self::NoJunkApartUnread => "nojunk-apart-unread",
             Self::NoJunkDefaultApart => "nojunk-default-apart",
             Self::NoJunkUnlisted => "nojunk-unlisted",
             Self::NoJunkUnlistedConstructor => "nojunk-unlisted-constructor",
@@ -4307,8 +4325,11 @@ type NoJunkVerdict = (String, Option<&'static str>);
 /// symbol unless decided false by its written one-value sentence or by `function{}()` with
 /// `total{}()`. Each is found with its verdict where decided false ([`no_junk_false`]): the
 /// witness, and the entry of the symbol's element where kk:t400-ctor-functional's readings or
-/// kk:t465-total-with-function's `total{}()` state it. A symbol written apart from every
-/// generator is found as [`UndecidedForm::NoJunkApart`]; else a constructor beside generators
+/// kk:t465-total-with-function's `total{}()` state it. A symbol the theory writes apart from
+/// every generator at every argument ([`apart_everywhere`]) is found as
+/// [`UndecidedForm::NoJunkApart`]; else one every generator meets in a written `\not\and` of
+/// some other shape ([`written_meets`]) as [`UndecidedForm::NoJunkApartUnread`]; else a
+/// constructor beside generators
 /// that are all constructors, at a sentence no erratum leaves out, as
 /// [`UndecidedForm::NoJunkUnlistedConstructor`]; else as [`UndecidedForm::NoJunkUnlisted`].
 fn no_junk_sentences(
@@ -4365,10 +4386,18 @@ fn no_junk_sentences(
                     continue;
                 }
                 let function = has_attribute(declared.attributes, "function");
+                // Apart only at the linear shape, the whole axiom (WAPART, a8 2026-12-05): a
+                // ground argument or a shared variable parts the two at some arguments only, and
+                // reading it as heads apart could answer no model of a text with models.
                 let apart = generators.iter().all(|generator| {
+                    theory
+                        .iter()
+                        .any(|axiom| apart_everywhere(axiom, name, generator))
+                });
+                let met = generators.iter().all(|generator| {
                     axioms
                         .iter()
-                        .any(|axiom| written_apart(axiom, name, generator))
+                        .any(|axiom| written_meets(axiom, name, generator))
                 });
                 let selected = loaded
                     .symbols()
@@ -4406,6 +4435,8 @@ fn no_junk_sentences(
                     UndecidedSentence {
                         form: if apart {
                             UndecidedForm::NoJunkApart
+                        } else if met {
+                            UndecidedForm::NoJunkApartUnread
                         } else if unlisted_constructor {
                             UndecidedForm::NoJunkUnlistedConstructor
                         } else {
@@ -9866,8 +9897,11 @@ fn no_junk(pattern: &Pattern) -> Option<(&Sort, BTreeSet<&str>)> {
 }
 
 /// Whether `axiom` is `\not(\and(x, y))` with `x` and `y` applications of `one` and `other`, in
-/// either order: the two have no element in common.
-fn written_apart(axiom: &Pattern, one: &str, other: &str) -> bool {
+/// either order, whatever their arguments: the two meet in a written sentence. Not apartness:
+/// with a ground argument or a variable shared across the two sides the sentence parts them at
+/// some arguments only (WAPART, a8 2026-12-05); [`apart_everywhere`] reads the shape that parts
+/// them at every argument.
+fn written_meets(axiom: &Pattern, one: &str, other: &str) -> bool {
     let Pattern::Not { argument, .. } = axiom else {
         return false;
     };
