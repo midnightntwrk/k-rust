@@ -1224,6 +1224,16 @@ impl SymbolAttributes {
         &self.apart_from_injections
     }
 
+    /// kk:t400-ctor-functional's reader's test selects this symbol (the field
+    /// `t400_selected`, [ruling.kore] (3), read from the written text alone). Under each of that
+    /// entry's readings its application at elements denotes at least one element: `one-value`
+    /// states `\exists Val. Val = c(K0, ..)` and `at-least-one` `\ceil(c(K0, ..))` at every
+    /// argument ([ruling.kore] (4); the at-least part is [ruling] (2)'s, which both share).
+    #[must_use]
+    pub fn value_count_reader_selects(&self) -> bool {
+        self.t400_selected
+    }
+
     /// These attributes with the symbol's type set to `symbol_type`: for builders and tests.
     pub fn set_symbol_type(&mut self, symbol_type: SymbolType) {
         self.symbol_type = symbol_type;
