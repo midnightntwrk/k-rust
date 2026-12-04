@@ -972,7 +972,10 @@ pub(crate) fn float2int_tie(arguments: &[Term]) -> bool {
 /// IEEE `rootn` value is k-rust's pick: a degree of 0 or below, an even root of a negative value
 /// (no real root; the hook is declared partial, as the block declares every function with a
 /// restricted real domain), and an even root of `-0.0`, where `rootn` gives `+0.0` and IEEE
-/// 754's squareRoot, which `sqrtFloat`'s rule ties to the degree 2, gives `-0.0`.
+/// 754's squareRoot, which `sqrtFloat`'s rule ties to the degree 2, gives `-0.0`. Of these only
+/// the last still reaches the class (the others are silences, withheld, `root`), and there
+/// every model gives a zero (kk:t819-float-root-off-domain (5)), so a seed's other value is the
+/// other zero ([`sampled_root`]).
 pub(crate) fn root_outside_domain(arguments: &[Term]) -> bool {
     let [radicand, degree] = arguments else {
         return false;
@@ -1902,10 +1905,14 @@ fn point_value<V: Datum>(point: OpenPoint, reading: &str, left: &V, right: &V) -
     })
 }
 
-/// `rootFloat(F, N)` ([`KFloat::root`]). Under a `choice_sampling` seed, outside the domain
-/// the description covers ([`root_outside_domain`]) the value is the one the seed chooses (class
-/// `outside-domain`): k-rust's, or another value of the format, `+0.0` for k-rust's NaN and NaN
-/// otherwise.
+/// `rootFloat(F, N)` ([`KFloat::root`]) at a zero `F` and N >= 1, the one caller's case. Under a
+/// `choice_sampling` seed, outside the domain the description covers ([`root_outside_domain`]:
+/// `-0.0` at an even N) the value is the one the seed chooses (class `outside-domain`): k-rust's
+/// zero, or the other zero of the format. Every model gives a zero there: the root of 0 is 0 and
+/// the result is a zero of the operand's format under every reading, which of the two being
+/// row float-root-zero-sign's question (kk:t819-float-root-off-domain (5)). Moved: the other
+/// value was the format's NaN token, a datum no sentence and no reading gives at a zero (cause:
+/// FLOATROWS-5 item 0).
 fn sampled_root(value: KFloat, degree: &BigInt) -> KFloat {
     let root = value.root(degree);
     let Some(seed) = choice_sampling::seed() else {
@@ -1918,11 +1925,8 @@ fn sampled_root(value: KFloat, degree: &BigInt) -> KFloat {
     if !choice_sampling::bit(seed) {
         return root;
     }
-    if root.is_nan() {
-        root.positive_zero()
-    } else {
-        root.nan()
-    }
+    debug_assert!(root.as_f64() == 0.0, "a root of a zero is a zero");
+    root.neg()
 }
 
 /// Whether `root`, a nonzero finite float, raised to the positive `degree` is exactly `radicand`
@@ -10617,7 +10621,11 @@ mod tests {
         // NaN, another value under the seed; kk:t819-float-root-off-domain (4) states none, so it
         // is the declaration reading now, `root`, and no class.)
         let (own, other) = floats("FLOAT.root", &[float("-0.0"), int(2)]);
-        assert!(own.as_f64() == 0.0 && other.is_nan());
+        assert!(
+            own.as_f64() == 0.0 && other.as_f64() == 0.0,
+            "{own:?} {other:?}"
+        );
+        assert!(!own.as_f64().is_sign_negative() && other.as_f64().is_sign_negative());
         // A seed chooses no value of `rootFloat(0.0, 2)`, +0.0 by the description, and does not
         // move whether its zero token's sign is read: -0.0's even root is left open whatever
         // the seed, so every run reads float-zero-literal-sign there.
@@ -10704,6 +10712,9 @@ mod tests {
         };
         let int = |value: i64| int_term(BigInt::from(value));
         let bits32 = |value: KFloat| match value {
+        // Moved: the other value was the NaN token, which no reading gives at a zero; every model
+        // gives a zero there (kk:t819-float-root-off-domain (5)), so the other is the other zero
+        // (cause: FLOATROWS-5 item 0).
             KFloat::Binary32(value) => value.to_bits(),
             KFloat::Binary64(_) => panic!("binary32"),
         };
