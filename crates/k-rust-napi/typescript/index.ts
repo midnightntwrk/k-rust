@@ -2096,10 +2096,13 @@ export interface TextUndecidedSentence {
  * answers nothing, and the request's own answer stands. An answer that holds in every model (a
  * valid implication, a proved claim, a simplification) holds vacuously where there is none and is
  * not withheld. `message` is the error `krun` prints after `error: `, `exit` its process status
- * (3 for no model, 6 for the refusal), `ticket` the ticket the message names.
+ * (3 for no model, 6 for the refusal), `ticket` the ticket the message names. `readings`: the
+ * readings the answer took, as full reading ids (as the CLI's direct record prints them), sorted; the answer is the default one (no reading mode, no named
+ * readings, no start), so a `none` resting on t396's no confusion lists
+ * `constructors-unless-equated`. Always empty for `noModel`, which holds under every reading.
  */
 export type TextAnswer =
-  | { kind: 'none' }
+  | { kind: 'none'; readings: string[] }
   | {
       kind: 'noModel'
       ticket: string
@@ -2107,6 +2110,7 @@ export type TextAnswer =
       message: string
       /** Never empty, in form order. */
       sentences: TextFalseSentence[]
+      readings: string[]
     }
   | {
       kind: 'refused'
@@ -2115,6 +2119,7 @@ export type TextAnswer =
       message: string
       /** The first sentence not decided whose form refuses, in form order. */
       sentence: TextUndecidedSentence
+      readings: string[]
     }
 
 export interface ProveOptions {
