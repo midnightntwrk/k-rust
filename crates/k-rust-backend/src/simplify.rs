@@ -891,6 +891,17 @@ fn ceil_entailed_by_term(predicate: &Predicate, term: &Term) -> bool {
         && occurs_under_total_context(term, subject)
 }
 
+/// Whether `predicate` states only the definedness of `term` itself: `\ceil(t)` or `Defined(t)`
+/// of a `t` under a total context of `term`, which `term` entails ([`ceil_entailed_by_term`],
+/// the collection kept explicit included). A pattern whose constraints are all such denotes
+/// `term` where it exists and nothing else: for a ground `term`, at most one configuration.
+pub(crate) fn states_the_terms_own_definedness(predicate: &Predicate, term: &Term) -> bool {
+    let (Predicate::Ceil(subject) | Predicate::Defined(subject)) = predicate else {
+        return false;
+    };
+    occurs_under_total_context(term, subject)
+}
+
 fn occurs_under_total_context(term: &Term, subject: &Term) -> bool {
     if term == subject {
         return true;

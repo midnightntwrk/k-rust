@@ -9241,14 +9241,24 @@ mod set_overlap_readings {
             // The refutation reads no reading; the start's own value, a set of `tsetItem`, whose
             // element no sentence gives one value, rests on `hook-carries`, which a default run
             // takes and records (a8 Q47 (b), Q50; re-recorded), and a strict run leaves to the
-            // start's opaque `\ceil`.
-            let readings = match mode {
-                ReadingMode::Default => vec![CARRIES],
-                ReadingMode::Strict => vec![],
+            // start's opaque `\ceil`, which its stuck leaf states as its one constraint (a8 Q-C3;
+            // re-recorded): the leaf is stuck where the start is defined.
+            let (constraints, readings) = match mode {
+                ReadingMode::Default => (vec![], vec![CARRIES]),
+                ReadingMode::Strict => (
+                    vec![format!(
+                        "{:?}",
+                        Predicate::Ceil(internal_term(
+                            &definition,
+                            &format!("tsetConcat{{}}({}, {})", tag(3, 5), tag(4, 6)),
+                        ))
+                    )],
+                    vec![],
+                ),
             };
             assert_eq!(
                 leaves(&result),
-                [(start.clone(), vec![], readings, None)],
+                [(start.clone(), constraints, readings, None)],
                 "{mode:?}"
             );
             assert!(
