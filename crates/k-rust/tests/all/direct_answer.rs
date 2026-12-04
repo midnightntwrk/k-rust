@@ -6427,43 +6427,66 @@ fn ensures_against_constructors_from_another_start_takes_the_reading() {
     }
 }
 
-/// ENSURESNC (b), open: [`ENSURES_AGAINST_CONSTRUCTORS`]'s text with the `ensures` spelled
+/// ENSURESNC-3: [`ENSURES_AGAINST_CONSTRUCTORS`]'s text with the `ensures` spelled
 /// `\equals(d1(), d())`, `d1() = g1()`: the same meaning, but no constructor heads a side, so
-/// `definition::ensures_side_heads` marks nothing and the clash of `g1` and `g2` the refutation
-/// rests on reads as no reading's. Measured 2026-12-05: both modes answer nomodel of
-/// kk:t190-eq-ens-total and kk:t836-written-facts-no-denotation recording nothing; a strict run
-/// owes a stop at `constructor-attribute-meaning` and a default one the record of
-/// `constructors-unless-equated`. The fix's place is the refutation itself: a clash an `ensures`'
-/// refutation rests on asks kk:t396 wherever no written sentence states it, whatever its spelling.
+/// `definition::ensures_side_heads` marks nothing. The refutation itself reads the clash of `g1`
+/// and `g2` it rests on as a pair the `ensures` speaks of (`term::head::EnsuresEquality`, the
+/// sides compared after their simplification): a default run answers nomodel of
+/// kk:t190-eq-ens-total and kk:t836-written-facts-no-denotation recording
+/// `constructors-unless-equated`, a strict run stops at `constructor-attribute-meaning`. Before,
+/// both answered that nomodel recording nothing: in strict mode a silent pick of t396's point.
+/// With `\not(\and(g1(), g2()))` written the apartness is the text's own, and both modes answer
+/// the same nomodel recording nothing.
 #[test]
-#[ignore = "ENSURESNC (b) open: an ensures with no constructor side takes no reading"]
 fn ensures_against_constructors_through_functions_takes_the_reading() {
-    let through_d1 = ENSURES_AGAINST_CONSTRUCTORS
-        .replace(
-            "APART\n",
-            "  symbol Lbld1{}() : SortS{} [function{}(), functional{}()]\n  \
-             axiom{R} \\exists{R} (Val:SortS{}, \\equals{SortS{}, R} (Val:SortS{}, Lbld1{}())) [functional{}()]\n  \
-             axiom{R} \\implies{R} (\\and{R} (\\top{R} (), \\top{R} ()), \\equals{SortS{}, R} (Lbld1{}(), \\and{SortS{}} (Lblg1{}(), \\top{SortS{}} ()))) []\n",
-        )
-        .replace(
-            "(Lblg1{}(), Lbld{}())))) []",
-            "(Lbld1{}(), Lbld{}())))) []",
-        );
-    let (strict, default) = strict_and_default(&through_d1, "M", "Lblh{}()");
-    assert!(
-        matches!(&strict.answer, DirectAnswer::Unsupported { ticket, .. } if *ticket == tickets::STRICT_STOP),
-        "strict: {:?}",
-        strict.answer
-    );
-    assert!(
-        matches!(&default.answer, DirectAnswer::NoModel { .. }),
-        "default: {:?}",
-        default.answer
-    );
-    assert_eq!(
-        default.readings,
-        ["kk:t396-ctor-attribute-alone#constructors-unless-equated"]
-    );
+    const T396: &str = "kk:t396-ctor-attribute-alone#constructors-unless-equated";
+    let no_model = |record: &DirectRecord, context: &str| match &record.answer {
+        DirectAnswer::NoModel { entries, cause } => assert_eq!(
+            entries,
+            &BTreeSet::from([
+                "kk:t190-eq-ens-total",
+                "kk:t836-written-facts-no-denotation"
+            ]),
+            "{context}: {cause}"
+        ),
+        other => panic!("{context}: {other:?}"),
+    };
+    let through_d1 = |apart: &str| {
+        ENSURES_AGAINST_CONSTRUCTORS
+            .replace(
+                "APART\n",
+                &format!(
+                    "{apart}  symbol Lbld1{{}}() : SortS{{}} [function{{}}(), functional{{}}()]\n  \
+                     axiom{{R}} \\exists{{R}} (Val:SortS{{}}, \\equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbld1{{}}())) [functional{{}}()]\n  \
+                     axiom{{R}} \\implies{{R}} (\\and{{R}} (\\top{{R}} (), \\top{{R}} ()), \\equals{{SortS{{}}, R}} (Lbld1{{}}(), \\and{{SortS{{}}}} (Lblg1{{}}(), \\top{{SortS{{}}}} ()))) []\n"
+                ),
+            )
+            .replace(
+                "(Lblg1{}(), Lbld{}())))) []",
+                "(Lbld1{}(), Lbld{}())))) []",
+            )
+    };
+    let (strict, default) = strict_and_default(&through_d1(""), "M", "Lblh{}()");
+    no_model(&default, "unwritten, default");
+    assert_eq!(default.readings, [T396]);
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(
+                cause.contains("stops at the open point constructor-attribute-meaning"),
+                "{cause}"
+            );
+        }
+        other => panic!("unwritten, strict: {other:?}"),
+    }
+    assert!(strict.readings.is_empty(), "{:?}", strict.readings);
+    let written =
+        through_d1("  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lblg1{}(), Lblg2{}())) []\n");
+    let (strict, default) = strict_and_default(&written, "M", "Lblh{}()");
+    for (record, mode) in [(&strict, "strict"), (&default, "default")] {
+        no_model(record, &format!("written, {mode}"));
+        assert!(record.readings.is_empty(), "{mode}: {:?}", record.readings);
+    }
 }
 
 /// KDIFF28's controls: those where kore.k's end was `nomodel` and krust answered a value at
