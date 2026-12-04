@@ -22199,14 +22199,105 @@ fn krun_withholds_a_contradicted_ceil_claim_and_answers_as_without_it() {
 /// checks. The control `ce(5)` prints `rc(2)`.
 #[test]
 fn krun_answers_a_contradicted_ceil_axiom_written_in_kore() {
-    use k_rust::kore::ast::Sentence;
     let (root, definition) = fixture();
-    fs::write(&definition, ceil_lemma_source(CEIL_CDIV)).unwrap();
     let compiled = root.join("axiom");
+    compile_ceil_axiom(&definition, CEIL_CDIV, &compiled);
+    for search in [false, true] {
+        let context = format!("ce(0), search {search}");
+        let (status, stdout, stderr) = no_model_krun(&compiled, "ce(0)", search);
+        assert_eq!(
+            status,
+            Some(i32::from(
+                k_rust::backend::execution::CONTRADICTED_CEIL_LEMMA_EXIT
+            )),
+            "{context}: {stdout}{stderr}"
+        );
+        assert!(stdout.trim().is_empty(), "{context}: {stdout}");
+        assert!(
+            stderr.contains("error: contradicted ceil lemma")
+                && stderr.contains("KK-KRUST-L3-CONTRADICTED-CEIL-LEMMA")
+                && stderr.contains("the ceil equation NOMODEL.ceil-cdiv")
+                && !stderr.contains("so it is withheld:"),
+            "{context}: {stderr}"
+        );
+        let (status, stdout, stderr) = no_model_krun(&compiled, "ce(5)", search);
+        assert_eq!(status, Some(0), "ce(5), search {search}: {stdout}{stderr}");
+        assert!(
+            stdout.contains(
+                r#"Lblrc'LParUndsRParUnds'NOMODEL'Unds'Pgm'Unds'Int{}(\dv{SortInt{}}("2"))"#
+            ),
+            "ce(5), search {search}: {stdout}{stderr}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// The conditional `ceil-cdiv`, `#Ceil(cDiv(I)) => #Top requires I =/=Int 0`.
+const CEIL_CDIV_CONDITIONAL: &str =
+    "rule [ceil-cdiv]: #Ceil(cDiv(I)) => #Top requires I =/=Int 0 [simplification]";
+
+/// The whole-text ticket of a conditional ceil axiom (k-rust-a8's ruling Q-M6 of 2026-12-04):
+/// `ceil-cdiv` written with a `requires` and, as in
+/// [`krun_answers_a_contradicted_ceil_axiom_written_in_kore`], made an axiom by removing its
+/// `simplification` attribute through the AST. The claim check and the definedness walk read
+/// only unconditional ceil equations, so the axiom is never read, and an answer beside it would
+/// claim it judged consistent. `krun ce(5)`, with or without `--search`, prints no final and
+/// answers the undecided text with status 6 (`UNDECIDED_TEXT_EXIT`), naming the ticket, the form
+/// and the axiom; the text still loads. The cause contrast: the same compiled text with the
+/// attribute kept (a claim, which the gate handles) prints `rc(2)` with status 0. The
+/// unconditional axiom of the test above answers no such ticket at `ce(5)`.
+#[test]
+fn krun_answers_the_ticket_of_a_conditional_ceil_axiom_written_in_kore() {
+    let (root, definition) = fixture();
+    let axiom = root.join("axiom");
+    compile_ceil_axiom(&definition, CEIL_CDIV_CONDITIONAL, &axiom);
+    let claim = root.join("claim");
+    fs::write(&definition, ceil_lemma_source(CEIL_CDIV_CONDITIONAL)).unwrap();
     kcompile_for_krun(
         &definition,
         &["--main-module", "NOMODEL", "--syntax-module", "NOMODEL"],
-        &compiled,
+        &claim,
+    );
+    for search in [false, true] {
+        let context = format!("ce(5), search {search}");
+        let (status, stdout, stderr) = no_model_krun(&axiom, "ce(5)", search);
+        assert_eq!(
+            status,
+            Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+            "{context}: {stdout}{stderr}"
+        );
+        assert!(stdout.trim().is_empty(), "{context}: {stdout}");
+        assert!(
+            stderr.contains("error: undecided text: ")
+                && stderr.contains(k_rust::direct_answer::tickets::UNREAD_CEIL_AXIOM)
+                && stderr.contains("the ceil axiom NOMODEL.ceil-cdiv")
+                && stderr.contains("(ceil-axiom-conditional)"),
+            "{context}: {stderr}"
+        );
+        let (status, stdout, stderr) = no_model_krun(&claim, "ce(5)", search);
+        assert_eq!(status, Some(0), "claim, {context}: {stdout}{stderr}");
+        assert!(
+            stdout.contains(
+                r#"Lblrc'LParUndsRParUnds'NOMODEL'Unds'Pgm'Unds'Int{}(\dv{SortInt{}}("2"))"#
+            ) && !stderr.contains(k_rust::direct_answer::tickets::UNREAD_CEIL_AXIOM),
+            "claim, {context}: {stdout}{stderr}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Compiles [`ceil_lemma_source`] with `ceil`, whose sentence is labelled `ceil-cdiv`, into
+/// `compiled`, and makes that sentence an axiom: its `simplification` attribute is removed from
+/// the compiled KORE through the AST (K source cannot write a ceil sentence without it), and the
+/// edited `definition.kore` is republished under its own digest in `runtime.json`, which a run
+/// checks.
+fn compile_ceil_axiom(definition: &Path, ceil: &str, compiled: &Path) {
+    use k_rust::kore::ast::Sentence;
+    fs::write(definition, ceil_lemma_source(ceil)).unwrap();
+    kcompile_for_krun(
+        definition,
+        &["--main-module", "NOMODEL", "--syntax-module", "NOMODEL"],
+        compiled,
     );
     let path = compiled.join("definition.kore");
     let mut kore = parse_definition(&fs::read_to_string(&path).unwrap()).unwrap();
@@ -22264,34 +22355,6 @@ fn krun_answers_a_contradicted_ceil_axiom_written_in_kore() {
             .into()
     };
     fs::write(&manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
-    for search in [false, true] {
-        let context = format!("ce(0), search {search}");
-        let (status, stdout, stderr) = no_model_krun(&compiled, "ce(0)", search);
-        assert_eq!(
-            status,
-            Some(i32::from(
-                k_rust::backend::execution::CONTRADICTED_CEIL_LEMMA_EXIT
-            )),
-            "{context}: {stdout}{stderr}"
-        );
-        assert!(stdout.trim().is_empty(), "{context}: {stdout}");
-        assert!(
-            stderr.contains("error: contradicted ceil lemma")
-                && stderr.contains("KK-KRUST-L3-CONTRADICTED-CEIL-LEMMA")
-                && stderr.contains("the ceil equation NOMODEL.ceil-cdiv")
-                && !stderr.contains("so it is withheld:"),
-            "{context}: {stderr}"
-        );
-        let (status, stdout, stderr) = no_model_krun(&compiled, "ce(5)", search);
-        assert_eq!(status, Some(0), "ce(5), search {search}: {stdout}{stderr}");
-        assert!(
-            stdout.contains(
-                r#"Lblrc'LParUndsRParUnds'NOMODEL'Unds'Pgm'Unds'Int{}(\dv{SortInt{}}("2"))"#
-            ),
-            "ce(5), search {search}: {stdout}{stderr}"
-        );
-    }
-    fs::remove_dir_all(root).unwrap();
 }
 
 /// The hook route: `totalChrChar` is declared `total` and hooked to `STRING.chr`, whose settled
