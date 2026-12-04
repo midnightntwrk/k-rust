@@ -447,7 +447,7 @@ fn law_meetings<'a>(
     let modules = closure(definition, module);
     let declarations = declared(&modules);
     let laws = unit_laws_of(&declarations);
-    if holds_overload(&modules) {
+    if laws.is_empty() || holds_overload(&modules) {
         return vec![None; laws.len()];
     }
     let written = stated_facts(definition, module);

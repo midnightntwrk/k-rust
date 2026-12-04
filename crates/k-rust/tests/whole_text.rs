@@ -5536,6 +5536,33 @@ fn a_unit_law_without_its_own_meeting_is_refused_before_another_laws_meeting() {
     }
 }
 
+/// The one native control UNITCONTRA-2 moves: c4226 is c106's text (`plus`'s law meeting its
+/// written facts on no reading) beside a second sort whose `times` carries `unit{}(one())` and
+/// t100 (4)(b) at `times` written `axiom{R}` (the sort-parameter silence). `times`'s law has no
+/// meeting of its own, so krust refuses the text (`unit-law-unread` at `times`) in both modes,
+/// where it answered `nomodel{t100}` by `plus`'s meeting alone. The control's end argues
+/// `nomodel{t100}` by kk:t833-erratum-parametric-variant (5) (the variant and `times`'s law have
+/// a model of one element, so they add no id), a reading krust does not compute: a refusal, not
+/// a wrong value (an open question for a8).
+#[test]
+fn c4226_is_refused_at_its_unread_unit_law() {
+    let inputs = control("c4226-errparam2-t833-variant-no-step");
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&inputs, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::DECLARATION, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains("(unit-law-unread)")
+                        && cause.contains("Lbltimes with Lblone")
+                        && cause.contains("unit law of Lblplus"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+}
+
 /// UNITCONTRA-2's decided control: two unit laws outside the fragments, each with its own
 /// meeting resting on no reading, each a sentence decided false, and the no model names the
 /// union of their entries. `c` at `S` is written one way and `y`, written apart from `e` with no
