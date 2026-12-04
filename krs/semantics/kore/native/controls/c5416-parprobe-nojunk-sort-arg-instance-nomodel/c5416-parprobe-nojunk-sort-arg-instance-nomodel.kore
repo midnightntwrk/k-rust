@@ -1,0 +1,18 @@
+[]
+module C5416-PARPROBE-NOJUNK-SORT-ARG-INSTANCE-NOMODEL
+  // S, A and B have neither hook{}() nor hasDomainValues{}(), and nothing lies below any
+  sort SortS{} []
+  sort SortA{} []
+  sort SortB{} []
+  // a of S, p of A, q of B, and h of S whose argument sort is its parameter: constructors, none heading an equation
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblp{}() : SortA{} [constructor{}()]
+  symbol Lblq{}() : SortB{} [constructor{}()]
+  symbol Lblh{Q}(Q) : SortS{} [constructor{}()]
+  // a, p and q each denote exactly one element; no sentence states anything of h at the instance B
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lblp{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblq{}())) []
+  // n: every element of S is a's or h's at the instance A (the no-junk form, h listed at A only)
+  axiom{} \or{SortS{}} (Lbla{}(), \exists{SortS{}} (X:SortA{}, Lblh{SortA{}}(X:SortA{}))) [constructor{}()]
+endmodule []

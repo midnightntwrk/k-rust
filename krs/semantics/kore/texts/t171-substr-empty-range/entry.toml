@@ -85,7 +85,7 @@ value = "some"
 name = "prose-holds"
 statement = '''The prose's second fact (domains.md:1753-1755) holds by itself at an empty range inside the string, read as stating where substrString has a value: at (k, k) with 0 < k < n, startIndex < endIndex fails, so substrString(S, k, k) has no value, and the total declaration (1758; user_manual.md:546-548) yields there. At (0, 0) and (n, n) of a non-empty string the library's equations give the empty string (the reason), and this reading is not of those ranges.'''
 answer = 'substrString("abc", 1, 1) denotes nothing'
-consequence = "A rule whose right side holds substrString at an empty range inside the string has no successor there; the text keeps a model, the total declaration not being read at those ranges."
+consequence = "A rule whose right side holds substrString at an empty range inside the string has no successor there; the text keeps a model, the total declaration not being read at those ranges. In a KORE text whose functional sentence for the symbol is written, as kompile writes it for a total declaration, a written sentence holds under every reading (kk:t396-ctor-attribute-alone (3) and [ruling.kore] (2); kk:t836-written-facts-no-denotation): under this reading the application has no value beside that sentence's one value, so the text has no model, named by kk:t465-total-with-function. Only the K declaration yields; the written sentence does not."
 value = "none"
 
 [[reading]]
