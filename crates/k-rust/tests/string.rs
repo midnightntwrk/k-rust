@@ -76,7 +76,12 @@ fn round_trips_unicode_scalar_values() {
 }
 
 /// A `Bytes` literal stores one byte per code point, every byte and an embedded NUL included;
-/// a code point above U+00FF names no byte.
+/// a code point above U+00FF names no byte, so such a literal is read wide (the UTF-8 of its
+/// code points, marked), not refused: a `\dv` of any string is KORE, and the `BYTES` domain,
+/// not the reader, finds that it names no byte array.
+///
+/// Moved: a code point above U+00FF was a reader error (cause: krust-bytesdv, via krust-integ8,
+/// "kore: read a Bytes \dv above U+00FF wide; BYTES refuses it at load").
 #[test]
 fn round_trips_every_byte_and_embedded_nul_of_a_bytes_literal() {
     let value = KoreString::from(vec![0xff, 0x80, 0x00, b'A']);
@@ -88,10 +93,9 @@ fn round_trips_every_byte_and_embedded_nul_of_a_bytes_literal() {
         KoreString::from(vec![0xe9])
     );
     for input in [r#""\u0100""#, r#""\U0001f642""#, "\"α\""] {
-        assert!(
-            unquote_as(input, LiteralEncoding::Bytes).is_err(),
-            "expected {input:?} to fail"
-        );
+        let read = unquote_as(input, LiteralEncoding::Bytes)
+            .unwrap_or_else(|error| panic!("{input:?} should read wide: {error:?}"));
+        assert!(read.is_wide(), "{input:?} should read wide");
     }
 }
 

@@ -9,28 +9,33 @@ and no total{}(), as K's text declares -Float (domains.md:1563-1570), and no one
 one rewrite axiom go => c(op(Infinity, 1.0)), both literals binary64. No name is read
 (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 Absence read: the text writes the one-value axioms of go and of every c-term, and none of op.
-The operand: as at c5130; nothing is decided through kk:t144-float-comparisons's ends, so t144 is
-neither open nor recorded.
-The value of op(Infinity, 1.0). kk:t143-float-special-operands states no arithmetic of an infinity (an
-order states none of its ends; the extended reals are no sentence of the text), and
-kk:t837-float-arith-nan-operand (6) and (7) leave an infinite operand with no NaN unruled at -Float by
-every entry. No sentence names a value or writes its absence, and no default picks one (KCore's ruling,
-relayed by a8 2026-12-04: the value withheld, nothing recorded). -Float is a function and not total
-(t837 (1)), so op(Infinity, 1.0) is, per interpretation, one Float or nothing, the same at every
-occurrence (kk:t405-hook-attribute reason (14)); kk:t296-total-silent-hook, stated at a total hook, is not
-this point.
-The steps and the end: as at c5130. Where op(Infinity, 1.0) is one Float v the one final is c(v); where
-none, under kk:t03-applied-rule-blocks's applied-blocks no state is final, under
-undefined-rhs-does-not-block go is. The strict end is open on t03; under the decided default
-applied-blocks it is the one final c(op(Infinity, 1.0)), the \ceil of the application absorbed
-(../SCHEMA.md 2.3, CONDNF, law 5): the application unnamed, nothing recorded.
-What this control tells. A run that computes Infinity here gives {c(Infinity)}: a value where the text
-withholds one, the wrong value lane FLOATINF probes.
+The operand: as at c5130. The value below rests on kk:t144-float-comparisons's reading ends (registry
+parameter float-infinity-token-order), under which Infinity is binary64's end above every other value;
+under its rest kk:t849-float-arith-infinite-operand's points do not arise as stated ((4)). So t144 is
+open in the strict end and its default is recorded.
+The point. Infinity -Float 1.0 is -Float of an infinity and a finite value, one format, no NaN:
+kk:t849-float-arith-infinite-operand's point infinite-operand ((3)). Under infinity-limit the value is
+the limit of x - c as x tends to its end, the end x tends to ("a sum or difference takes the end its
+infinite term tends to, signed as it enters"): Infinity of binary64. Under unnamed-or-none it is, per
+interpretation, no value or one Float the text does not name, -Float being a function and not total
+(1565-1570; t849 (1), (4)).
+The steps and the strict end: as at c5130. Under infinity-limit the one final is c(Infinity); under
+unnamed-or-none, c(v) where op(Infinity, 1.0) is one Float v, and where it is none
+kk:t03-applied-rule-blocks decides (applied-blocks: no final; undefined-rhs-does-not-block: go). The
+not-total declaration still bears under unnamed-or-none (some-or-none at infinite-operand), so the
+strict end is open on t144, t849 and t03.
+The default end. Under the registry's float-arith-infinite-operand = infinity-limit and
+float-infinity-token-order = ends the application is the one element Infinity of binary64, go's right
+side has a value, and t03's point does not arise (its default not recorded): {c(Infinityp53x11)}, the
+token in its one spelling (as at c1560).
+What this control tells. A run that computes Infinity meets the default end; one that leaves the
+application unnamed or gives it no value answers unnamed-or-none; one that gives -Infinity (the
+operands' order read backwards, c - x) or a finite number gives a value no reading names.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks"]
+open = ["kk:t144-float-comparisons", "kk:t849-float-arith-infinite-operand", "kk:t03-applied-rule-blocks"]
 
 [default_end]
-finals = ['Lblc{}(Lblop{}(\dv{SortF{}}("Infinity"), \dv{SortF{}}("1.0")))']
-defaults = { rule-blocks-with-undefined-result = "applied-blocks" }
+finals = ['Lblc{}(\dv{SortF{}}("Infinityp53x11"))']
+defaults = { float-arith-infinite-operand = "infinity-limit", float-infinity-token-order = "ends" }

@@ -3467,9 +3467,11 @@ pub enum LiteralPair {
     /// of `float-zero-literal-sign` (kk:t290-float-literal-neg-zero), and possibly one under its
     /// `rest`.
     ZeroSigns,
-    /// A Float pair one of whose values K's text does not state in every reading: a NaN literal
-    /// (kk:t90-float-literal-forms (3), its identity across formats unruled) or an above-range
-    /// one (`float-literal-above-range`, under whose `rest` it names no value).
+    /// A Float pair whose identity K's text does not state in every reading: two NaN literals
+    /// (kk:t90-float-literal-forms (3) leaves which NaN each names open, and the identity across
+    /// formats), a NaN literal against another format's value, or a pair with an above-range side
+    /// (`float-literal-above-range`, under whose `rest` it names no value). A class merging such
+    /// a pair is refused, not run (KCore, 2026-12-04, lane FINCARRIER-4).
     Unstated,
 }
 
@@ -7684,9 +7686,11 @@ impl BackendDefinition {
     ///
     /// The values are compared as the definition stores them, in their kind's canonical text, so
     /// `7` and `07` at a sort hooked `INT.Int` are [`LiteralPair::One`]. At a Float sort a pair
-    /// is [`LiteralPair::Apart`] only where K's text states both values and they differ; two zero
-    /// tokens of one format are [`LiteralPair::ZeroSigns`], and a pair with a NaN or an
-    /// above-range side is [`LiteralPair::Unstated`].
+    /// is [`LiteralPair::Apart`] only where K's text states both values and they differ, or where
+    /// one side is a NaN literal and the other a number of its format (no NaN datum is a number);
+    /// two zero tokens of one format are [`LiteralPair::ZeroSigns`]; two NaN literals (of one
+    /// stored text too), a NaN against another format's value, and a pair with an above-range
+    /// side are [`LiteralPair::Unstated`].
     pub fn literal_pair(
         &self,
         sort: Sort,
@@ -7713,16 +7717,19 @@ impl BackendDefinition {
         else {
             return None;
         };
-        if one == other {
-            return Some(LiteralPair::One);
+        if kind == DomainKind::Float {
+            // Read before the stored texts are compared: two NaN literals of one format share
+            // one stored text, and t90 leaves which NaN each names open.
+            let (Ok(one), Ok(other)) = (one.as_utf8(), other.as_utf8()) else {
+                return Some(LiteralPair::Unstated);
+            };
+            return Some(crate::term::float_class::literal_pair(one, other));
         }
-        if kind != DomainKind::Float {
-            return Some(LiteralPair::Apart);
-        }
-        let (Ok(one), Ok(other)) = (one.as_utf8(), other.as_utf8()) else {
-            return Some(LiteralPair::Unstated);
-        };
-        Some(crate::term::float_class::literal_pair(one, other))
+        Some(if one == other {
+            LiteralPair::One
+        } else {
+            LiteralPair::Apart
+        })
     }
 
     /// The kind of the domain value `value` of `sort` when it names an element of the sort;
