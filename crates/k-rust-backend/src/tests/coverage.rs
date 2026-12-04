@@ -1898,6 +1898,56 @@ fn a_kept_condition_that_binds_no_variable_leaves_the_step_undecided() {
     assert_eq!(*right, term(&definition, &int(2)), "{predicates:?}");
 }
 
+/// A term is reported terminal only where no rule applies to it in every model. Where nothing
+/// completes the match `A` is left open by (`re(plus(A, 1))` against `re(3)`), whether the rule
+/// applies is undecided at the pair the matcher did not decide: no `requires` (`\top`), and a
+/// `requires` that restates the match condition `plus(A, 1) = 3` (a fact in force, `\top` under
+/// it, and over `A` no binding), each leave the step `Indeterminate` naming that pair, never
+/// `Stuck`, and claim no successor. Contrast
+/// `an_implied_condition_over_a_variable_the_match_left_open_completes_the_match`, where the
+/// condition binds `A` and the step applies.
+#[test]
+fn a_match_nothing_completes_leaves_the_step_undecided_not_stuck() {
+    let requires_forms = [
+        String::new(),
+        format!(
+            r"\equals{{SortInt{{}}, SortS{{}}}}(plus{{}}({A}, {}), {})",
+            int(1),
+            int(3)
+        ),
+    ];
+    for requires in requires_forms {
+        let (definition, result) = run_completed_by_condition(&requires);
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("{requires}: {:?}", result.leaves)
+        };
+        assert_eq!(
+            leaf.pattern.term,
+            term(&definition, &format!("re{{}}({})", int(3))),
+            "{requires}"
+        );
+        let HaltReason::Indeterminate(IndeterminateReason::Match {
+            rule_id, remainder, ..
+        }) = &leaf.halt_reason
+        else {
+            panic!("{requires}: {:?}", leaf.halt_reason)
+        };
+        assert_eq!(rule_id, "reent", "{requires}");
+        let [(rule_part, subject_part)] = remainder.as_slice() else {
+            panic!("{requires}: {remainder:?}")
+        };
+        assert!(
+            rule_part
+                .attributes()
+                .variables
+                .iter()
+                .any(|variable| variable.name.ends_with('A')),
+            "{requires}: {remainder:?}"
+        );
+        assert_eq!(*subject_part, term(&definition, &int(3)), "{requires}");
+    }
+}
+
 /// FZ-G7 review S2 (the reviewer's probe): with a step timeout 1.6 times the unrecorded step's
 /// time, the recorded run ends as the unrecorded one does, since the record's work is not charged
 /// to the step. Timing-dependent, so ignored by default; run it in an optimized build on a quiet
