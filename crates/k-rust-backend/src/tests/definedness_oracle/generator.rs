@@ -1825,27 +1825,25 @@ pub(super) fn hooked_equations(definition: Definition) -> (Definition, Vec<Pat>)
 }
 
 /// An equation indexed at a bare variable whose sort holds an equation head:
-/// `M mapConcat .Map = mapUpdate(M, 0, mv(2)) requires mapInKeys(0, M)`, whose left-hand side
-/// the collection laws normalize to the bare variable `M`. A map with the key `0` equals itself
-/// with that key's value replaced by `mv(2)`, and a map's values are fixed by the map, so every
-/// `Mv` value is `mv(2)` in every model: `mv(1)` and `mv(2)` are one element, and `mv` keeps no
-/// claim. The definition has a model, `Mv` with the one element `mv0`, so the instances judge
-/// claims, not the absence of a model.
+/// `M mvmConcat .MvMap = mvmUpdate(M, 0, mv(2)) requires mvmInKeys(0, M)` over the map of `Mv`
+/// values ([`Definition::with_own_map`]), whose left-hand side the collection laws normalize to
+/// the bare variable `M`. A map with the key `0` equals itself with that key's value replaced by
+/// `mv(2)`, and a map's values are fixed by the map, so every `Mv` value is `mv(2)` in every
+/// model: `mv(1)` and `mv(2)` are one element, and `mv` keeps no claim. Over the library Map,
+/// whose values range over `KItem`, the same equation would equate `inj{Int, KItem}(3)` (the
+/// value of `0 |-> 3`) with `inj{Mv, KItem}(mv(2))`, which no model does
+/// (kk:t401-inj-ctor-distinct (2)). Over `MvMap` the definition has a model, `Mv` with the one
+/// element `mv0` (every `mv(I)` is `mv0`; `mv` is no constructor). The harness does not show
+/// that model: with `mv` tainted it compares no instance (8 seeds: 0 compared, none shown to have
+/// no model), and the oracle's engine judges no collection.
 pub(super) fn variable_indexed_head(definition: Definition) -> (Definition, Vec<Pat>) {
-    let definition = definition.with_collections().conditional(
-        app("mapConcat", vec![var("VarM", "Map"), cons("mapUnit")]),
+    let definition = definition.with_own_map().conditional(
+        app("mvmConcat", vec![var("VarM", "MvMap"), cons("mvmUnit")]),
         app(
-            "mapUpdate",
-            vec![
-                var("VarM", "Map"),
-                kitem("Int", int(0)),
-                kitem("Mv", app("mv", vec![int(2)])),
-            ],
+            "mvmUpdate",
+            vec![var("VarM", "MvMap"), int(0), app("mv", vec![int(2)])],
         ),
-        Some(app(
-            "mapInKeys",
-            vec![kitem("Int", int(0)), var("VarM", "Map")],
-        )),
+        Some(app("mvmInKeys", vec![int(0), var("VarM", "MvMap")])),
     );
     (definition, Vec::new())
 }
@@ -2016,23 +2014,29 @@ pub(super) fn one_relevant_equation(definition: Definition) -> Definition {
 }
 
 /// A pair over a map variable that equates elements only the map's values tell apart:
-/// `gm(K, M) = km(M) requires K in_keys(M)` beside `gm(K, M) = km(M[K <- mv0])`, with the
-/// constructor `km : Map -> S`. Every map then binds each of its keys to `mv0`, so `mv(1)` is
-/// `mv0` in every model, although neither equation mentions `mv` and no variable has the sort
-/// `Mv`: only the map's value sort links the pair to `mv`. The definition has a model (`mv`
-/// constant at `mv0`).
+/// `gm(K, M) = km(M) requires K in_keys(M)` beside `gm(K, M) = km(M[K <- mv0])` over the map of
+/// `Mv` values ([`Definition::with_own_map`]), with the constructor `km : MvMap -> S`. Every map
+/// then binds each of its keys to `mv0`, so `mv(1)` is `mv0` in every model, although neither
+/// equation mentions `mv` and no variable has the sort `Mv`: only the map's value sort links the
+/// pair to `mv`. Over the library Map, whose values range over `KItem`, the pair would equate
+/// `inj{Int, KItem}(3)` with `inj{Mv, KItem}(mv0)` at `M = 0 |-> 3`, which no model does
+/// (kk:t401-inj-ctor-distinct (2)). Over `MvMap` the definition has a model, `mv` constant at
+/// `mv0`; the harness shows none of it and its rigid contrast to have no model at any of 8 seeds,
+/// and compares instances of the contrast at 7 of them (`mutations`' `rigid_contrast_mutation!`
+/// asserts the first). The second equation's constructed valuation `K := 1, M := 1 |-> mv(1)`
+/// reaches the instance that ties `mv(1)` to `mv0` whatever the draw.
 pub(super) fn observed_through_a_map(definition: Definition) -> Definition {
-    let lhs = || app("gm", vec![int_var("VarK"), var("VarM", "Map")]);
+    let lhs = || app("gm", vec![int_var("VarK"), var("VarM", "MvMap")]);
     definition
-        .with_collections()
-        .constructor("km", &["Map"], "S")
-        .head("gm", &["Int", "Map"], "S")
+        .with_own_map()
+        .constructor("km", &["MvMap"], "S")
+        .head("gm", &["Int", "MvMap"], "S")
         .conditional(
             lhs(),
-            app("km", vec![var("VarM", "Map")]),
+            app("km", vec![var("VarM", "MvMap")]),
             Some(app(
-                "mapInKeys",
-                vec![kitem("Int", int_var("VarK")), var("VarM", "Map")],
+                "mvmInKeys",
+                vec![int_var("VarK"), var("VarM", "MvMap")],
             )),
         )
         .equation(
@@ -2040,15 +2044,18 @@ pub(super) fn observed_through_a_map(definition: Definition) -> Definition {
             app(
                 "km",
                 vec![app(
-                    "mapUpdate",
-                    vec![
-                        var("VarM", "Map"),
-                        kitem("Int", int_var("VarK")),
-                        kitem("Mv", cons("mv0")),
-                    ],
+                    "mvmUpdate",
+                    vec![var("VarM", "MvMap"), int_var("VarK"), cons("mv0")],
                 )],
             ),
         )
+        .valuation(&[
+            ("VarK", int(1)),
+            (
+                "VarM",
+                app("mvmItem", vec![int(1), app("mv", vec![int(1)])]),
+            ),
+        ])
 }
 
 /// Maps decided by the unifier's map rule (`unify.rs`, `Unifier::maps`), one pair per decision
@@ -2104,7 +2111,14 @@ pub(super) fn same_key_maps(definition: Definition, rows: &[&str]) -> Definition
                     ],
                 ),
                 mk(2),
-            );
+            )
+            // The overlap's witness `sk(2 |-> mv(1) 1 |-> mv0, 1, 2)`, whose rest holds the first
+            // equation's entry: the draw need not reach a rest map that holds an `Mv` value.
+            .valuation(&[
+                ("VarK", int(1)),
+                ("VarJ", int(2)),
+                ("VarM", item(int(1), cons("mv0"))),
+            ]);
     }
     if rows.contains(&"sa") {
         definition = definition
@@ -2412,10 +2426,12 @@ pub(super) fn axiom_templates() -> Vec<(String, Definition)> {
 /// a claim, or a token, of one head that its template's pair must withdraw, and only a rigid
 /// head has one: a plain head's applications that no equation reduces are not known apart
 /// (kk:t490-anywhere-symbol-attribute), so at the plain heads of [`templates`] and
-/// [`axiom_templates`] the switches change nothing the harness judges. Each contrast has a model
-/// with its rigid heads (a `functional` head is not a constructor, so a model may identify its
-/// applications), and none is part of any corpus: the harness's run and its counts are those of
-/// the plain heads.
+/// [`axiom_templates`] the switches change nothing the harness judges. The harness shows no
+/// contrast to have no model at any of its seeds, with the switch or without
+/// (`rigid_contrast_mutation!` asserts it); that is the evidence it gives, not a model it
+/// exhibits, and the oracle's engine judges no collection. A `functional` head is not a
+/// constructor, so a model may identify its applications. None is part of any corpus: the
+/// harness's run and its counts are those of the plain heads.
 ///
 /// - `admit_certificates`: [`le_overlap`] with `hv` rigid. `fz(0)` is `hv(1)` and `hv(2)`, so
 ///   the named pair withdraws `hv`, and admitting the certificate keeps the two apart;
@@ -2427,7 +2443,9 @@ pub(super) fn axiom_templates() -> Vec<(String, Definition)> {
 /// - `relevance_needs_both`: [`one_relevant_equation`] with `w` rigid. `w(c)` is `mk(1)`, and the
 ///   load classifies the pair only because one of its equations is relevant;
 /// - `drop_collection_edges`: [`observed_through_a_map`] with `mv` rigid. Every model has
-///   `mv(I) = mv0`, and only the edge from `Map` to its value sort links the pair to `mv`;
+///   `mv(I) = mv0`, and only the edge from `MvMap` to its value sort `Mv` links the pair to
+///   `mv`. The contrast is on the map of `Mv` values: over the library Map at `KItem` the pair
+///   has no model, and a contrast with no model shows nothing a dropped edge changes;
 /// - `root_read_overloaded_patterns`: [`family`] (joining) with `len` and `nilE` rigid: only a
 ///   rigid `len` has tokens, and the scan reads only a rigid `nilE` by its root. `len(nilE) =
 ///   mk(0)` reaches `len(inj(nilN))` through the overload axiom only, so reading `nilE` by its
