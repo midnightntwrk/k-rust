@@ -1841,9 +1841,7 @@ impl LeafFacts {
         };
         Self {
             real,
-            clean: leaf.diagnostics.is_empty()
-                && leaf.candidate_diagnostics.iter().all(Vec::is_empty)
-                && leaf.remainder_diagnostics.is_empty(),
+            clean: !kink_native::bridge::diagnosed(leaf),
         }
     }
 
