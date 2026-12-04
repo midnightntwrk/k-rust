@@ -69,6 +69,19 @@ impl<'a> ResultCollection<'a> {
         }
     }
 
+    /// What K's text states about the declared result sort's collection hook
+    /// ([`crate::term::CollectionSortKind`]), or `None` where no symbol declares the result or its
+    /// sort is no collection sort.
+    pub(super) fn declared_kind(&self) -> Option<crate::term::CollectionSortKind> {
+        match self.declared {
+            Declared::Sort(Some(CollectionMetadata::Map(definition))) => Some(definition.map_kind),
+            Declared::Sort(Some(
+                CollectionMetadata::List(definition) | CollectionMetadata::Set(definition),
+            )) => Some(definition.set_kind),
+            Declared::Sort(None) | Declared::Nothing => None,
+        }
+    }
+
     /// A list result; `source` is the collection argument the hook transforms, if it does.
     pub(super) fn list(self, source: Option<&Arc<ListDefinition>>) -> Option<ListResult<'a>> {
         let definition = match self.declared {

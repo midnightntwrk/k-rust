@@ -1620,10 +1620,33 @@ fn an_equation_on_a_hooked_symbol_agrees_with_the_hook_where_claims_are_kept() {
         ],
     );
     let item = |value: i64| format!("listItem{{}}({})", g(value));
-    let requires = simplified(
-        &variable_indexed,
-        &format!("eqInt{{}}(sizeList{{}}({}), {})", item(1), int(1)),
-    );
+    let size_is_one = format!("eqInt{{}}(sizeList{{}}({}), {})", item(1), int(1));
+    let requires = simplified(&variable_indexed, &size_is_one);
+    {
+        // `SortList`'s elements are at `SortA`, not `KItem` (kind `Other`): `LIST.size` there
+        // rests on `hook-carries` at hook-at-declared-sort (kk:t207-hook-result-sort (7)).
+        // Outside every reading scope (above) there is no strict run, and the point is read as
+        // a default-mode run reads it (a8's ruling (3), 2026-12-04); a default-mode run gives
+        // the same value and records the reading. (Its conditions differ: outside every scope
+        // the list's own existence, which rests on `hook-carries` too, its element's F1 not
+        // written, is still withheld, and kept as a condition.)
+        use k_rust_backend::open_point::{ReadingMode, ReadingScope};
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let in_default = simplified(&variable_indexed, &size_is_one);
+        assert!(
+            in_default.starts_with(r#"\dv{SortBool{}}("true")"#),
+            "{in_default}"
+        );
+        let readings = scope
+            .readings()
+            .iter()
+            .map(|reading| (reading.parameter, reading.reading))
+            .collect::<Vec<_>>();
+        assert!(
+            readings.contains(&("hook-at-declared-sort", "hook-carries")),
+            "{readings:?}"
+        );
+    }
     assert!(
         requires.starts_with(r#"\dv{SortBool{}}("true")"#),
         "{requires}"

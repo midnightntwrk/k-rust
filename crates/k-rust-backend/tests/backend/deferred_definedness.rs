@@ -344,6 +344,20 @@ fn a_hook_on_a_ground_collection_decides_a_deferred_atom() {
     );
     assert_eq!(decided, Predicate::False);
     assert!(!evaluated);
+    // The map's sort is the text's own, keyed at `Int` (kind `Other`): `MAP.lookup` there rests
+    // on `hook-carries` at hook-at-declared-sort (kk:t207-hook-result-sort (7)). Outside every
+    // reading scope (above) there is no strict run, and the point is read as a default-mode run
+    // reads it (a8's ruling (3), 2026-12-04); a default-mode run decides the same and records
+    // the reading, and a strict run stops there.
+    let bound = format!(r#"lookup{{}}({map}, \dv{{SortInt{{}}}}("3"))"#);
+    let (decided, readings, opened) = decide_in(&definition, &bound, ReadingMode::Default);
+    assert_eq!((decided, opened), (Some(Predicate::True), None));
+    assert!(
+        readings.contains(&("hook-at-declared-sort", "hook-carries")),
+        "{readings:?}"
+    );
+    let (_, _, opened) = decide_in(&definition, &bound, ReadingMode::Strict);
+    assert_eq!(opened, Some(OpenPoint::HOOK_AT_DECLARED_SORT.into()));
     // The key is folded first: `1 +Int 2` is `3`.
     let (decided, evaluated) = decide(
         &definition,
