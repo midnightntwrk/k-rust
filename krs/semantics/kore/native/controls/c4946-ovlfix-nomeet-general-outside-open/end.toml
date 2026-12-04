@@ -1,0 +1,40 @@
+# The end the native kore.k must give the control c4946-ovlfix-nomeet-general-outside-open
+# (README.md, "Controls"; OVLREC: e1's OVERREC fixtures, committed unrecorded by OVLFIX): the module
+# whose theory is read, the end, and the argument for it from the entries' rulings. Written by hand;
+# it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4946-OVLFIX-NOMEET-GENERAL-OUTSIDE-OPEN"
+argument = '''
+The text: c4945-ovlfix-nomeet-least-members-open's (e1's no-meet fixture, its sentences verbatim, with
+the same harness), the rule r = top(g(X:Exp)) => fin; the start is top(c()). The family is not closed
+under meets (c4945), so the policy meet-closed-family (registry row overload-uncovered-arguments)
+picks overload-equal-covered-only; under overload-equal, and under either distinct, the text has no
+model (c4945, c4940). c4945's model is a model under the defaults.
+The point. r applies where c's element is some g(e). c is a constructor of Exp outside every family,
+heading no equation, g the family's general member; no written sentence states them apart, and
+kk:t396-ctor-attribute-alone states no no confusion of a member ([ruling.kore] (4), on members;
+k-rust-a8, 2026-12-04): t407's point. Under covered-only nothing is stated of g's terms against c, at
+uncovered arguments or at covered ones (there g's terms are p's and s's, members too). c4945's model
+has c no g-term; the model with Exp built freely by g over done and the injections and c the element
+g(done) keeps every written sentence and has c a g-term. So whether r applies is a fact the decided
+theory does not state: kk:t423-unstated-fact-conditional-end's kind (its (6)(ii)).
+The finals, as at c4945: top(c) cut by \exists X. top(g(X)) (W1), and fin, written apart from every
+top-term and so final with no cut, under W2's predicate that the start meets that left side.
+No count of values enters this end (KCore, 2026-12-05). The condition is whether c's element lies in
+some g-term, which reads no count of g's terms; c and fin have their elements under every reading
+(kk:t400-ctor-functional's test selects both, and both its readings state at least one value), the
+step to fin needs only fin's at-least part, and W2 names fin's set, whatever its size. So neither
+kk:t400-ctor-functional's at-most part nor kk:t397-functional-attribute-alone's functional-axiom is
+used, and neither is recorded or open.
+The strict end is open on t197 and t407; the default end is the conditioned list under overload-equal
+at covered arguments and meet-closed-family's pick overload-equal-covered-only.
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = [
+  '''\and{SortTop{}}(top{}(c{}()), \not{SortTop{}}(\exists{SortTop{}}(X:SortExp{}, top{}(g{}(X:SortExp{})))))''',
+  '''\and{SortTop{}}(fin{}(), \ceil{SortTop{}, SortTop{}}(\and{SortTop{}}(top{}(c{}()), \exists{SortTop{}}(X:SortExp{}, top{}(g{}(X:SortExp{}))))))''',
+]
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal-covered-only" }

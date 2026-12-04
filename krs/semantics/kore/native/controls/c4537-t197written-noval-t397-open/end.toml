@@ -15,31 +15,22 @@ The start is p(v).
 Every written axiom holds at every valuation (k-rust-a8's ruling 3 of 2026-12-03). At K0 = v, :16 makes
 q(inj(v)) and p(v) one set, and :15 at the elements of inj(v) and at v makes them share no element: so
 p(v) is empty.
-Two attributes could give p(v) an element, and no written sentence does.
-- kk:t397-functional-attribute-alone: under functional-axiom (the registry's decided default, row
-  functional-attribute-meaning) p's functional{}() states p's one value at every argument, as
-  kore.txt:80 would; under stated-laws-only it adds nothing.
-- kk:t396-ctor-attribute-alone (reason (5), the lower bound): p carries constructor{}() and heads the
-  left side of no equation (:16 has q there), so under the default constructors-unless-equated, as
-  under constructors-for-sort and no-confusion ("whatever sentences stand"), p's term has at least one
-  value at arguments that have values; under stated-laws-only that is stated only where no sentence
-  stands against it, and :15 with :16 give p(v) no value.
-Where either gives p(v) an element it is non-empty and empty, and the text has no model, named by
-kk:t836-written-facts-no-denotation, clause (f) (as at c4514, the element read from an attribute): the
-default end, under both decided defaults. Where neither does (stated-laws-only at both points) q and p
-empty at every argument satisfy every written sentence (:14, :15 and :16 hold of empty sets, r's left
-side denotes nothing), so the text has a model and the end is not no model. So the strict end is open
-on both points (kk:t197-overload-ctor [ruling] (4) names t397's; t396's lower bound bears too, unless
-its stated-laws-only reads :15 and :16 as no sentence against it, when p(v) has an element under every
-reading of t396 and the strict end is no model; owed to a8).
+No one-value sentence of p is written, but p(v) has an element under every reading (KCore,
+2026-12-05). kk:t400-ctor-functional's test ([ruling.kore] (3)) selects p: a symbol sentence (:9) of
+result sort SortE, whose attributes (constructor{}(), functional{}(), injective{}()) hold none of
+function{}(), sortInjection{}(), anywhere{}(), macro{}(), macro-rec{}(), alias{}() and alias-rec{}().
+Both its readings state at least one value at arguments that each have one ([ruling.kore] (4):
+one-value's \exists Val. Val = p(K0), at-least-one's \ceil(p(K0))), and v has its element (:12). So
+p(v) is non-empty and empty under every reading, and the text has no model, named by
+kk:t836-written-facts-no-denotation, clause (f) (written sentences making two applications one set and
+sharing no element, the element read from an attribute, as at c4514). No reading of
+kk:t397-functional-attribute-alone or of kk:t396-ctor-attribute-alone's lower bound parts the end:
+each could only add elements, and p(v) has one already. The end is no model in both modes, with no
+point open and no default recorded.
 kk:t197-overload-ctor and kk:t407-overload-uncovered do not bear: :15 is written (e5's scope rule, a8
-2026-12-03). kore.k reads p's element only from a written one-value sentence (ovlConfNoModel) and
-answers the ticket KK-WHOLETEXT-OVL-NOCONF here (ovlConfOpen; FLOW.toml's expectation waiver).
+2026-12-03). kore.k reads p's element only from a written one-value sentence (ovlConfNoModel), not from
+t400's test, and answers a ticket here (FLOW.toml's expectation waiver).
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone"]
-
-[default_end]
 nomodel = ["kk:t836-written-facts-no-denotation"]
-defaults = { constructor-attribute-meaning = "constructors-unless-equated", functional-attribute-meaning = "functional-axiom" }
