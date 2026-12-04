@@ -22,7 +22,11 @@ element with inj{Int,Exp}(v), while the written text makes p(i) inj{Int,Exp}(one
 that reading the text has no model. Under overload-equal-covered-only the end is the finals fin. The
 policy meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal, {g, p}
 being closed under meets. So the strict end is open on kk:t407-overload-uncovered, and in default mode
-the theory has no model. No other entry separates two elements of Exp (c5141's argument). In no
+the theory has no model. The same no model is kk:t836-written-facts-no-denotation's clause (f), as
+at c5141: written sentences make p(i) and inj{Int,Exp}(one()) one set, t407's overload-equal makes
+them share no element, and p's written one-value sentence gives one of them an element; both routes
+need the one reading overload-equal, so the default end names both entries (KCore, 2026-12-05). No
+other entry separates two elements of Exp (c5141's argument). In no
 reading is top(inj{Int,Exp}(one())) the end.
 What kore.k reaches (main at 9daf0b4e40, krust 75ce2b3a34): unsupported(KK-EQ-OFF-FORM), as at
 c5141: the unread sentence applies inj and one, which the start's evaluation applies, so the ticket
@@ -34,5 +38,5 @@ clean test.
 open = "kk:t407-overload-uncovered"
 
 [default_end]
-nomodel = ["kk:t407-overload-uncovered"]
+nomodel = ["kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]
 defaults = { overload-uncovered-arguments = "overload-equal" }

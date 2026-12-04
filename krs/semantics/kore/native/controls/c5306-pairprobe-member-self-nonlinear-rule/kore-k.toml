@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5306-pairprobe-member-self-nonlinear-rule.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5305-pairprobe-member-self-rule-lhs-apart-arg's family {g, p} and its
+#   written facts, the harness chk(Exp, Exp) in place of check (one value, one way and apart from fin, all
+#   written), and r: chk(X, X) => fin, nonlinear. The start is chk(p(one, a), p(one, b)).
+#   The point. r applies where some X is an element of both p(one, a) and p(one, b) (kk:t17-nonlinear: a
+#   variable met twice denotes one element at a valuation; chk one way), so where those two share an
+#   element: c5305's point, the member p against itself at argument tuples that differ (a apart from b),
+#   here reached through the variable met twice rather than through a left side's argument.
+#   The default end. As at c5305: the family is closed under meets, the policy meet-closed-family picks
+#   kk:t407-overload-uncovered#overload-equal, whose P-against-itself statement (T407SELF) keeps p(one, a)
+#   and p(one, b) apart, no argument of the least member being covered; r does not apply and the start is
+#   final (kk:t06-final-configuration): the finals chk(p(one, a), p(one, b)). The text has c5305's model,
+#   chk in place of check.
+#   The strict end. Under overload-equal-covered-only c5305's model with p(1, a) = p(1, b) keeps every
+#   written sentence, and there r applies at X := that element, the end {fin}. So the strict end is open on
+#   kk:t407-overload-uncovered.
+#   What this control tells (PAIRPROBE). kore.k compares the two subterms the variable binds by match
+#   (mergeSub, sameAt, ground), so by the same-head rule of section 4 and its one-way ask (oneWayAt): the
+#   expected answer is the unstated fact's (a ticket or a conditioned list), a precision loss; a value other
+#   than these finals would be a split that skipped that ask.
+
+[inputs]
+DEF = { "$file" = "c5306-pairprobe-member-self-nonlinear-rule.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5306-PAIRPROBE-MEMBER-SELF-NONLINEAR-RULE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"chk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"p\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"one\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"a\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"p\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"one\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"b\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

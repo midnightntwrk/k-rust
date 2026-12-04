@@ -42,7 +42,7 @@
 #   such model. (How many elements go or c(v1, v2, v3) denotes parts nothing: each of them steps, and every
 #   step from a c-term reaches d.) Under t400's at-least-one the at-most part of d's written one-value axiom
 #   is set aside as the erratum (t400 [ruling.kore] (1), (4)), so the one sentence left that can bound d's
-#   count from above is its functional{}() attribute, kk:t397-functional-attribute-alone's point; every
+#   count from above is its functional{}() attribute (or its injective{}() under t493's unique-output, below), kk:t397-functional-attribute-alone's point; every
 #   symbol of this text that t400's test selects (go, c, d, and JSON-SYNTAX's six constructors, the renamed
 #   null among them) carries functional{}(). Under t397's decided reading functional-axiom (parameter
 #   functional-attribute-meaning) the attribute states d's one value, so with t400 at at-least-one d is one
@@ -50,12 +50,20 @@
 #   at-least-one the pair of models above parts the end. With t397 at stated-laws-only, moving t400 alone
 #   moves the end the same way. So each point moves the end at some assignment of the other (the open-set
 #   test of native/controls/c126-kdefaults-t397-functional-value), and the end parts only where both take
-#   their non-default readings. Here the end is already open on kk:t790-hook-constant-recognition, so t397
-#   and t400 join the open set by the same test: at that point's decided reading by-id the step reaches d,
-#   and the pair parts the finals there under stated-laws-only and at-least-one.
+#   their non-default readings. d also carries injective{}() without function{}(), so it is in
+#   kk:t493-injective-attribute-alone's scope (its (9)): t493's unique-output states the functional pattern
+#   for d (its (6); introduction-to-matching-logic.tex:960-964), whose at-most half is d's at-most part,
+#   and t493's other readings state an injectivity or nothing, and no value count, so the pair stands under
+#   them. (The count is d's, not a sort injection's: the text's inj carries no injective{}(), and no
+#   inj-term is a final here.) Here the end is already open on kk:t790-hook-constant-recognition, so t397,
+#   t400 and t493 join the open set by the same test: at that point's decided reading by-id the step
+#   reaches d, and the pair parts the finals there under stated-laws-only, at-least-one and a reading of
+#   t493 other than unique-output.
 #   The strict end. The text does not choose, and the readings give different ends (below): the end is open
-#   on kk:t790-hook-constant-recognition, and by the paragraph above on kk:t397-functional-attribute-alone
-#   and kk:t400-ctor-functional. Under the registry's decided defaults, by-id, functional-axiom and
+#   on kk:t790-hook-constant-recognition, and by the paragraph above on {t397, t400, t493}: the at-most part
+#   of d stands under t397's functional-axiom, t400's one-value, or t493's unique-output (the functional
+#   pattern) (a8 with KCore, 2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded here). Under the
+#   registry's decided defaults, by-id, functional-axiom and
 #   one-value (parameter constructor-term-value-count), the end is the [default_end] below.
 #   What this control tells, and why c1781 does not. Under by-kywd and rest no sentence states j2s's value
 #   at a term written with LblJSONnull (the extended sort kk:t475-json-string-conversions (7) sets aside;
