@@ -167,6 +167,7 @@ use k_rust_kore::names::{
     DEFAULT_RULE_PRIORITY, KoreAttribute, OWISE_RULE_PRIORITY, WellKnownSymbol,
 };
 
+mod finite_carrier;
 mod never_paired;
 
 /// The entry whose ruling a hook's own sentence, or a collection sentence, false of the hook's
@@ -351,6 +352,15 @@ pub enum UndecidedForm {
     /// of a symbol whose assoc, comm or idem law it writes (kk:t406 [ruling.kore] (1)-(2)), so
     /// only written KORE holds it.
     WrittenLawMeetsNoConfusion(ConventionLaw),
+    /// Constants of no argument at a sort hooked `BOOL.Bool`, each written one element, written
+    /// apart from one another (`finite_carrier`): the sort is exactly true and false
+    /// (kk:t405-hook-attribute D), so where the apart pairs close a cycle of odd length no two
+    /// values meet them and the text has no model (decided false, naming t405). Where a pair
+    /// written apart is merged by a written equality, or a constant of a 2-colourable component
+    /// heads a sentence of the shapes read that is not read, krust does not establish that a
+    /// model exists, and every answer that presumes one refuses (k-rust-a8's ruling, lane
+    /// FINCARRIER: a sound fallback, not a complete solver). Last in form order.
+    FiniteCarrierApart,
 }
 
 /// An algebraic law of a symbol `c : S, S -> S`. The first three are what a convention keyed on
@@ -433,7 +443,8 @@ impl UndecidedForm {
             | Self::CeilAxiomUnread(_)
             | Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
-            | Self::WrittenLawMeetsNoConfusion(_) => true,
+            | Self::WrittenLawMeetsNoConfusion(_)
+            | Self::FiniteCarrierApart => true,
             Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
@@ -496,6 +507,7 @@ impl UndecidedForm {
             | Self::WrittenLawMeetsNoConfusion(_) => {
                 crate::direct_answer::tickets::UNREAD_CONVENTION_LAW
             }
+            Self::FiniteCarrierApart => crate::direct_answer::tickets::FINITE_CARRIER_APART,
         }
     }
 
@@ -525,6 +537,7 @@ impl UndecidedForm {
             Self::ConventionLawUnread(_) => "convention-law-unread",
             Self::ConstructorLawUnread(_) => "constructor-law-unread",
             Self::WrittenLawMeetsNoConfusion(_) => "written-law-meets-no-confusion",
+            Self::FiniteCarrierApart => "finite-carrier-apart",
         }
     }
 }
@@ -764,6 +777,10 @@ pub fn read_sentences(
             &errata_declarations,
             &modules,
             &declarations,
+        ))
+        .chain(finite_carrier::finite_carrier_sentences(
+            &errata_declarations,
+            &modules,
         ))
     {
         match verdict {
