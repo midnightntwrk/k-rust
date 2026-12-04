@@ -1,0 +1,19 @@
+[]
+module C5180-LAWPROBE2-COMM-CTOR-REWRITE-LHS-STEP
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbldone{}() : SortS{} [constructor{}(), functional{}()]
+  // c carries comm{}() and constructor{}(); no commutativity axiom is written
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [comm{}(), constructor{}()]
+  // a, b, done and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbldone{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  // a and b written apart; done written apart from every c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lbldone{}())) []
+  // r: c(a, b) => done
+  axiom{} \rewrites{SortS{}} (Lblc{}(Lbla{}(), Lblb{}()), Lbldone{}()) []
+endmodule []

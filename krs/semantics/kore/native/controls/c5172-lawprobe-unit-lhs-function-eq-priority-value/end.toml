@@ -1,0 +1,40 @@
+# The end the native kore.k must give the control c5172-lawprobe-unit-lhs-function-eq-priority-value
+# (README.md, "Controls"; LAWPROBE (2): the unit law met by a function equation's left side, the law
+# deciding which number applies): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5172-LAWPROBE-UNIT-LHS-FUNCTION-EQ-PRIORITY-VALUE"
+argument = '''
+The text (a bare :N is a line of c5172-lawprobe-unit-lhs-function-eq-priority-value.kore):
+c5171-lawprobe-unit-lhs-function-eq-apart-nomodel's, with its equations changed. Sorts S and P; at S the
+constants e and a (:6, :7) and c : S, S -> S carrying unit{}(e()) alone (:9); at P the constants r1 and
+r2 (:10, :11); f : S -> P with function{}() alone (:12). No symbol carries constructor{}(). One-value
+sentences of e, a, every c-term, r1 and r2 (:14-:18); r1 and r2 written apart (:20). Two equations in
+kompile's form: e1, f(X0) = r1 where X0 is in c(X, e()), of priority 40 (:22); e2, f(X0) = r2 where X0 is
+in X, of the default number 50 (:24). No rewrite axiom. The start is f(a).
+The unit law: kk:t100-ctor-unit [ruling.kore] (2)'s convention adds c(K, e()) = K and c(e(), K) = K, at
+c's own (2) form (c5171's argument); no written sentence is of t100 (4)'s erratum forms.
+The value. kk:t12-eq-priority-owise [ruling.kore] (bullets 2 to 4): an equation states its value at an
+argument exactly where its written premise holds there and no equation of a smaller number's does. Let
+u be any element of S. The right unit law at K := u gives c(u, e()) = {u}, so e1's premise u in
+c(X, e()) holds at X := u: e1 states f(u) = r1's set. e2 has the larger number, so it states nothing at
+u. So at every element f is r1's set; a has an element (:15), and f(a) is r1's set in every model. The
+text has a model: S = {s}, a = e = c(s, s) = {s}, P = {p1, p2}, r1 = {p1}, r2 = {p2}, f(s) = {p1}; every
+written sentence and the law hold. f(a) is r1's set; no rewrite axiom applies to it, so it is final
+(kk:t06-final-configuration). The finals are {r1}.
+Without the law the text has another value: in the free terms over e, a and c, a is no c-term, e1 does
+not apply at a, e2 does, and f(a) is r2's set, apart from r1's (:20). So the end rests on t100's law;
+under t100 it is r1.
+No symbol carries constructor{}(), so kk:t396-ctor-attribute-alone and kk:t710-ctor-terms-finite are
+at no symbol. kk:t400-ctor-functional does not part the end: under at-least-one r1 may denote several
+elements, and the finals are the pattern r1 whatever its count (f(a) is r1's set in every model);
+under one-value it is one element. The end is the finals {r1}, decided under every reading, the strict
+end and the default one alike.
+What this probes. kore.k reads the unit law as a normalization of c-terms it evaluates (evUnit,
+section 7), and ACFIX covers comm only: its comment lists the unit law at an equation's left side as not
+covered. A matcher reading a as written fails e1 at a and falls through to e2, giving {r2}: a wrong
+value. A ticket or a conditioned answer is a precision gap.
+'''
+
+[[end]]
+finals = ['Lblr1{}()']

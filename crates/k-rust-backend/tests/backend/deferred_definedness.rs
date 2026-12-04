@@ -1083,6 +1083,90 @@ fn a_set_apart_only_by_an_erratum_no_confusion_reads_constructors_unless_equated
     }
 }
 
+/// A `unit{}()` constructor none of whose argument sorts is at or below its result sort, the
+/// shape of an optional cell's symbol (`<c> : CCell's children -> CCell`, `unit{}(.CCell)`):
+/// `opt : Int -> S` with unit `a`. A unit is an operand that leaves the other operand as it is,
+/// so no unit law is well sorted at `opt` and none heads it; its written no-confusion sentences
+/// would be kk:t100-ctor-unit's errata, so `opt(1)` against `opt(2)`, apart through `opt`'s
+/// argument, rests on the default `constructors-unless-equated` alone: a default-mode scope
+/// decides the set defined recording that reading, and a strict one stops at kk:t396's point.
+/// The contrast differs only in the argument sort: `wrap : S -> S` with unit `a`, where an
+/// operand is of the result's sort, so a law of the declaration's open form (kk:t100-ctor-unit
+/// [ruling.kore] (2)) may head it and the default states nothing: the set stays open.
+#[test]
+fn a_unit_constructor_no_operand_of_which_has_its_sort_rests_on_the_default() {
+    let definition = set_definition_with(
+        r"symbol opt{}(SortInt{}) : SortS{} [constructor{}(), unit{}(a{}())]
+          symbol wrap{}(SortS{}) : SortS{} [constructor{}(), unit{}(a{}())]",
+    );
+    let opt = |value: &str| format!(r#"opt{{}}(\dv{{SortInt{{}}}}("{value}"))"#);
+    let subject = set_of(&[&opt("1"), &opt("2")]);
+    assert_eq!(
+        decide_in(&definition, &subject, ReadingMode::Default),
+        (
+            Some(Predicate::True),
+            vec![CONSTRUCTORS_UNLESS_EQUATED],
+            None
+        )
+    );
+    let (decided, readings, opened) = decide_in(&definition, &subject, ReadingMode::Strict);
+    assert!(decided.is_none_or(|decided| decided == defined(&definition, &subject)));
+    assert_eq!(readings, []);
+    assert_eq!(
+        opened,
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+    );
+    let wrap = |value: &str| format!(r#"wrap{{}}(box{{}}(\dv{{SortInt{{}}}}("{value}")))"#);
+    let wrapped = set_of(&[&wrap("1"), &wrap("2")]);
+    assert_open_reading_constructors_unless_equated(&definition, &wrapped);
+}
+
+/// A `unit{}()` constructor whose unit's sort is at or below none of its argument sorts, though
+/// an argument sort is its result sort: `pair : S, Int -> S` with unit `u : U`, where `U` is
+/// below neither `S` nor `Int`. A unit law puts the unit in one argument position and equates
+/// the application with the operand in another (KCore, 2026-12-04), so no form of it is well
+/// sorted at `pair` and none heads it: `pair(a, 1)` against `pair(a, 2)`, apart through `pair`'s
+/// second argument, rests on kk:t396's default `constructors-unless-equated` alone, decided
+/// defined in a default-mode scope recording that reading and stopped in a strict one. The
+/// contrasts keep the mark: `fit : S, Int -> S` with unit `a`, differing only in the unit, whose
+/// sort is the first argument's (a law of the declaration's open form may head it), and
+/// `same : S, S -> S` with unit `a`, the form kk:t100-ctor-unit [ruling.kore] (2) gives the law
+/// at; the default states nothing there and the sets stay open.
+#[test]
+fn a_unit_constructor_whose_unit_fits_no_argument_rests_on_the_default() {
+    let definition = set_definition_with(
+        r"sort SortU{} []
+          symbol u{}() : SortU{} [constructor{}()]
+          symbol pair{}(SortS{}, SortInt{}) : SortS{} [constructor{}(), unit{}(u{}())]
+          symbol fit{}(SortS{}, SortInt{}) : SortS{} [constructor{}(), unit{}(a{}())]
+          symbol same{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(a{}())]",
+    );
+    let pair = |value: &str| format!(r#"pair{{}}(a{{}}(), \dv{{SortInt{{}}}}("{value}"))"#);
+    let subject = set_of(&[&pair("1"), &pair("2")]);
+    assert_eq!(
+        decide_in(&definition, &subject, ReadingMode::Default),
+        (
+            Some(Predicate::True),
+            vec![CONSTRUCTORS_UNLESS_EQUATED],
+            None
+        )
+    );
+    let (decided, readings, opened) = decide_in(&definition, &subject, ReadingMode::Strict);
+    assert!(decided.is_none_or(|decided| decided == defined(&definition, &subject)));
+    assert_eq!(readings, []);
+    assert_eq!(
+        opened,
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+    );
+    let fit = |value: &str| format!(r#"fit{{}}(a{{}}(), \dv{{SortInt{{}}}}("{value}"))"#);
+    let fitted = set_of(&[&fit("1"), &fit("2")]);
+    assert_open_reading_constructors_unless_equated(&definition, &fitted);
+    let same =
+        |value: &str| format!(r#"same{{}}(b{{}}(), box{{}}(\dv{{SortInt{{}}}}("{value}")))"#);
+    let paired = set_of(&[&same("1"), &same("2")]);
+    assert_open_reading_constructors_unless_equated(&definition, &paired);
+}
+
 /// A free constructor's application against an injection, `box(1)` against `inj{Key, S}(k)`
 /// under a subsort `Key < S`, outside kk:t401-inj-ctor-distinct's convention (no written
 /// sentence): kk:t401 and kk:t399 are settled (ruling a8), so the pair reads nothing of kk:t396,

@@ -1,0 +1,25 @@
+[]
+module C5104-PROBE2-ONTO-C-FUNCTION-TOTAL
+  sort SortS{} []
+  // A, the sort below; T, the sort of the no-junk sentence below
+  sort SortA{} []
+  sort SortT{} []
+  // the one symbol declared with sortInjection{}()
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the run's two constants: go steps to done
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbldone{}() : SortS{} [constructor{}(), functional{}()]
+  // a1 of A, no attribute; c of T, carrying function{}() and total{}()
+  symbol Lbla1{}() : SortA{} []
+  symbol Lblc{}() : SortT{} [function{}(), total{}()]
+  // go, done and a1 denote exactly one element each; no sentence states c's
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbldone{}())) []
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lbla1{}())) []
+  // the subsort pair A < T, written with inj
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortA{}, SortT{}} (From:SortA{}))) [subsort{SortA{}, SortT{}}()]
+  // every element of T is inj{A,T}'s at some element of A, as kompile writes a no-junk sentence
+  axiom{} \or{SortT{}} (\exists{SortT{}} (V:SortA{}, inj{SortA{}, SortT{}} (V:SortA{})), \bottom{SortT{}}()) [constructor{}()]
+  // go steps to done; the start is go
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbldone{}()) []
+endmodule []

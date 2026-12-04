@@ -1913,7 +1913,7 @@ mod tests {
     /// The specification stands beside the classes where the definition's run gives no end:
     /// `no-end` for a class with none, whatever its cause (here `unknown`, the class of a run
     /// stopped at an open point, which no default-mode run is since k-rust's DECIDE4; kink-flow
-    /// `tests/claims.rs`, `a_check_where_the_clock_stops_a_run_or_a_decided_reading_ends_one`)
+    /// `tests/all/claims.rs`, `a_check_where_the_clock_stops_a_run_or_a_decided_reading_ends_one`)
     /// and for a run cut by its bounds (`comparable-prefix`), and `no-answer` where the clock
     /// stopped the run on this host, whatever the class.
     #[test]
