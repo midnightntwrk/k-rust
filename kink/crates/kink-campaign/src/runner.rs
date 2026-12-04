@@ -11,7 +11,7 @@
 //!   state-set result run (re-pin L1-1, [`RunOptions`]): k-rust merges equal final
 //!   configurations, and a complete state set has exactly the distinct final configurations of
 //!   the path set of the same request, diagnostics included (re-pin decision 3; kink-flow
-//!   `tests/modality.rs` checks it on the corpus). That holds whatever the leaves (fz26
+//!   `tests/all/modality.rs` checks it on the corpus). That holds whatever the leaves (fz26
 //!   KINK-PATHSET-FALLBACK): a state set's undefined steps and vacuous leaves are leaves of the
 //!   path set, and its `contradictedClaims` list holds absorbed arrivals' records, which the
 //!   exclusions read. A test with a pattern oracle runs as a stepped path set on both sides.
@@ -8736,6 +8736,7 @@ mod tests {
                     tie: None,
                     withheld_claim: false,
                     axiom: false,
+                    one_value: None,
                 };
                 let hook = |hook: &str| k_rust::backend::UnevaluatedHookOutput {
                     hook: hook.into(),
@@ -9986,7 +9987,7 @@ mod tests {
     /// rewrite rule's condition changes no equation (no head is checked), so every finding is
     /// outside, and the admission's baseline facts are r3-plainq's, whose genuine pair the
     /// mutant lacks. With the baseline's own facts the same mutant is admitted (the runner's own
-    /// `BaselineFindings` gate is kink-flow's `tests/findings.rs`).
+    /// `BaselineFindings` gate is kink-flow's `tests/all/findings.rs`).
     #[test]
     fn a_mutant_whose_findings_differ_from_the_baselines_is_unknown() {
         use k_rust::kast::{Sort, Term};

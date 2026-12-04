@@ -2222,15 +2222,8 @@ reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-variable-side-and-to
 # KRUSTPORT2 (2026-12-04): probes of krust's WRITTENNOMODEL-5 (bd54f29921) and ANSWERKIND-D (38dcae82fa)
 # at main 637044a835's kore.k. `reaches` by krust 75ce2b3a34 krun of that kore.k's kcompile (nice 19,
 # desktop), the answer cell printed by the binding (answer.ts's reader). c5111, c5114 and c5115 answer
-# their ends and need no waiver.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5110-port2-c-equals-inj-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
-cites = "kk:t401-inj-ctor-distinct"
-ticket = "KK-PORT2-WRITTEN-EQ-INJ"
-reason = "a wrong value: kore.k answers the run's value {done} where the end is nomodel{kk:t401-inj-ctor-distinct}. The text writes c() = inj{A,T}(a1()) as kompile writes an equation of a constant, c in t401's scope (no attribute (4) reads) beside the written A < T, so the convention's sentence (6) holds c apart from inj{A,T} and the equation makes c's element inj{A,T}'s: no model by t401 (7). kore.k reads no contradiction between the written equation and the convention's sentence here (with no no-junk sentence, c5080's route does not arise), so the run's value stands. Closed forward by a whole-text reader that decides a written equation of a t401-selected symbol to an injected element against (6) (krust's WRITTENNOMODEL-5, equated-injection-apart)"
-
+# their ends and need no waiver; c5110 answers its end since WREQINJ (rule [t401-written-eq-inj-apart]),
+# its waiver KK-PORT2-WRITTEN-EQ-INJ dropped.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5112-port2-equation-to-undefined-hook-functional-alone/kore-k.toml"
@@ -2642,3 +2635,35 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-F
 cites = "kk:t145-float-arith-two-formats"
 ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
 reason = "precision; Infinity +Float 1.0f, two formats: t145 decides only a result's format, and the one-format answer (c5130's) is withheld, so two formats create no value and t145 is not consumed; the default end is the unnamed application c(op(Infinity, 1.0f)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise, the lesser ticket of the two operands; t145-mixed-formats-some-value is not reached, the token being no held number): a ticket, no value. Closed forward with c5130's rule, at two formats as at one"
+
+# CYCUNIT (2026-12-04): a soundness probe of kore.k's cycle reader at a unit{}() constructor, after krust's
+# CYCLEEQ (5f2dcefbaf), HARTSRES (ac50e65f75), HARTSRES-2 (2611ee20ce) and UNITCONTRA (157102e45e).
+# `reaches` by krust 75ce2b3a34 krun of the kcompile of kore.k before C5101 and NOBASEFAM (neither bears on
+# cycles), the answer cell printed by the binding (answer.ts's reader). c5150, c5151, c5155 and c5156
+# answer their ends ({found}, {found}, the conditioned list twice) and need no waiver: no cycle through a
+# unit constructor is refuted, by the attribute route (c5155) or with the t100 (4) errata written (c5156).
+# Not probed: a unit constructor that is an overload member. The three below answer tickets, no value:
+# precision, not wrong values.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5152-cycunit-hartsres-no-operand-sort-acyclic/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-UNIT-SHAPE\\\"\",\"String\"))" } }] }
+cites = "kk:t100-ctor-unit"
+ticket = "KK-UNIT-SHAPE"
+reason = "precision; c at (U, U) : T carries unit{}(e()), e of sort T, so no operand of c is of c's result sort and no unit law is well sorted (KCore's ruling of 2026-12-04, relayed with HARTSRES): c heads no equation, and the default end is {other} by t396's default and t710's generated. kore.k's unitOf takes the declaration for t100 (2)'s other shape (unitOther) and answers the ticket of that undecided point at the start's application of c: a ticket, no value. Closed forward by a unitOf case that reads a unit no argument of which fits as stating no law, so that c is a constructor under t396's reading (the cycle reader's generated refutation then stands)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5153-cycunit-hartsres2-unit-sort-fits-no-argument-acyclic/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-UNIT-SHAPE\\\"\",\"String\"))" } }] }
+cites = "kk:t100-ctor-unit"
+ticket = "KK-UNIT-SHAPE"
+reason = "precision; c at (T, T) : T carries unit{}(u()), u of sort U, which fits no argument of c, so no sentence of the law's form is well sorted (KCore's ruling of 2026-12-04, relayed with HARTSRES-2): c heads no equation, and the default end is {other} by t396's default and t710's generated. kore.k's unitOf takes the declaration for t100 (2)'s other shape (unitOther) and answers the ticket of that undecided point: a ticket, no value. Closed forward with c5152's unitOf case"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5154-cycunit-unitcontra-written-eq-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-UNIT-FN\\\"\",\"String\"))" } }] }
+cites = "kk:t100-ctor-unit"
+ticket = "KK-UNIT-FN"
+reason = "precision; e1's UNITCONTRA text: c declared function{}() and unit{}(e()), a written equation c(X0, X1) = X1, e and x written one value and apart. The unit law makes c(k, e) = k and the equation makes it e at every k, so x's element is e's, against the written apartness: no model, nomodel{kk:t100-ctor-unit} (t100 (2), (3), (4) last point). kore.k answers KK-UNIT-FN at the start c(x, e) (evFnUnit: the equation slice does not read the law beside c's equations), neither {e} nor {x}: a ticket, no value. Closed forward by a whole-text check that meets the unit law with a written equation of its symbol (krust's UNITCONTRA, unit_law_no_model), answering nomodel"

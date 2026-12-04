@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c5151-cycunit-left-unit-found (README.md, "Controls";
+# CYCUNIT): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C5151-CYCUNIT-LEFT-UNIT-FOUND"
+argument = '''
+The text: native/controls/c5150-cycunit-right-unit-found's, sentence for sentence. The start is
+check(Y, c(e, Y)), Y an element variable of T: the left unit's position.
+The unit law. As at c5150: c is c : T, T -> T carrying exactly one unit{}(e()), e of no argument and
+result T, so kk:t100-ctor-unit [ruling.kore] (2)'s convention adds c(K, e) = K and c(e, K) = K. At each
+valuation Y denotes one element y (kk:t750-element-variable (2)), and c(e, y) is y by the left unit law;
+the start is check(y, y), whatever the readings.
+The end, by c5150's argument with the left law for the right. Under kk:t396-ctor-attribute-alone's
+default constructors-unless-equated c heads the law and is stated neither one way nor apart from e
+(t396 (11)); r1 matches check(y, y) at X := y and the start steps to found, final, at every valuation:
+{found}. kk:t710-ctor-terms-finite and kk:t400-ctor-functional do not part it (c5150). Under t396's
+constructors-for-sort and no-confusion, c(e, e) = e puts e's element in a c-term, against c's no
+confusion with e: no model, nomodel("kk:t100-ctor-unit") (kk:t100-ctor-unit [ruling.kore] (5)). So the
+strict end is open("kk:t396-ctor-attribute-alone"), and the default end is {found}.
+What this control tells. A cycle reader that refutes Y = c(e, Y) gives {other}, a wrong value; the
+conditioned list is a precision gap. It is c5150 at the other operand, so a guard that reads the law at
+one position only is caught.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone"]
+
+[default_end]
+finals = ['Lblfound{}()']
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }

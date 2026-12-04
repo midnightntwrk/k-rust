@@ -336,6 +336,44 @@ pub struct ContradictedTotal {
     /// The facts of the text that state the application exactly one value, the other half of
     /// the contradiction: each alone, with the axiom, leaves the text no model there.
     pub one_value: OneValueFacts,
+    /// What gives the application no value, the first half of the contradiction.
+    pub source: NoValueSource,
+}
+
+/// What gives a [`ContradictedTotal`]'s application no value. A reader names the entry that
+/// settles that half of the contradiction by it: only an equation's condition is
+/// kk:t190-eq-ens-total's (an `ensures` false at the instance gives the application no value,
+/// its reason (1); kk:t15-eq-ensures).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NoValueSource {
+    /// The equation applies at the instance and its condition, the `ensures`, is false there:
+    /// the equation's own result is `\bottom` though its right side is a term
+    /// (kk:t15-eq-ensures [ruling] (2)).
+    EquationCondition,
+    /// The equation's right side is `\bottom`: it states the application the empty set
+    /// (kk:t128-eq-rhs-bottom).
+    EmptyRightSide,
+    /// The equation's result reached a term with no value after the equation's step: an undefined
+    /// builtin application, a repeated collection, or an application an inner equation or hook
+    /// gives no value ([`ContradictedTotal::undefined_term`]).
+    ReachedUndefined,
+    /// The symbol's hook states the application no value ([`ContradictingAxiom::Hook`]), a set's
+    /// or map's concatenation hook at a repeated element or key among them.
+    Hook,
+}
+
+impl NoValueSource {
+    /// The source of an equation's own result found `\bottom` at the root step that applied
+    /// `rule`: its right side where that is `\bottom`, otherwise its condition, the `ensures`,
+    /// refuted (the root step's result conjoins `\bottom` by no other route,
+    /// `Lineage::after_root`). An equation with neither is read as its right side's.
+    fn own_result(rule: &RewriteRule) -> Self {
+        if !matches!(rule.rhs, crate::rule::RuleRhs::Bottom) && !rule.ensures.is_empty() {
+            Self::EquationCondition
+        } else {
+            Self::EmptyRightSide
+        }
+    }
 }
 
 /// Which facts of the text state that an application of a symbol has exactly one value, as a
@@ -449,7 +487,12 @@ impl ContradictedTotal {
         crate::builtin::stated_no_value_entry(hook, arguments)
     }
 
-    fn new(application: Term, rule: &RewriteRule, undefined_term: Term) -> Box<Self> {
+    fn new(
+        application: Term,
+        rule: &RewriteRule,
+        undefined_term: Term,
+        source: NoValueSource,
+    ) -> Box<Self> {
         Box::new(Self {
             one_value: OneValueFacts::at(&application),
             application,
@@ -458,6 +501,7 @@ impl ContradictedTotal {
             origin: rule.attributes.origins.first().cloned(),
             axiom: ContradictingAxiom::Equation(rule.attributes.clone()),
             undefined_term,
+            source,
         })
     }
 
@@ -471,6 +515,7 @@ impl ContradictedTotal {
             label: None,
             origin: None,
             axiom: ContradictingAxiom::Hook(hook.to_owned()),
+            source: NoValueSource::Hook,
         })
     }
 
@@ -8818,6 +8863,7 @@ impl Lineage {
                             step.application.clone(),
                             &step.rule,
                             undefined.clone(),
+                            NoValueSource::ReachedUndefined,
                         ),
                         step.from,
                         assumptions,
@@ -9104,7 +9150,12 @@ fn found_bottom(
     if found.named.is_empty()
         && let Some(step) = total_step
         && asked_claim(
-            ContradictedTotal::new(step.application.clone(), &step.rule, found.term.clone()),
+            ContradictedTotal::new(
+                step.application.clone(),
+                &step.rule,
+                found.term.clone(),
+                NoValueSource::ReachedUndefined,
+            ),
             step.from,
             assumptions,
         )?
@@ -9155,7 +9206,12 @@ fn found_root_bottom(
         return found_bottom(&found, total_step, assumptions);
     }
     crate::path_facts::note_contradicted_total_depending(
-        &ContradictedTotal::new(subject.clone(), rule, subject.clone()),
+        &ContradictedTotal::new(
+            subject.clone(),
+            rule,
+            subject.clone(),
+            NoValueSource::own_result(rule),
+        ),
         assumptions.unconditional(),
         depends,
     );

@@ -21,7 +21,7 @@
 #
 # holds and waived never move a status. A command not named in `stake` does not answer the check.
 # src/determination.rs reads this file, and every status that cli.rs derives from a check's word
-# goes through it. tests/reference.rs checks that every word the code emits for the member is
+# goes through it. tests/all/reference.rs checks that every word the code emits for the member is
 # here.
 #
 # `rename = true` marks a check whose words are exactly the three determinations: landing 6

@@ -1,0 +1,15 @@
+[]
+module C5154-CYCUNIT-UNITCONTRA-WRITTEN-EQ-NOMODEL
+  // e1's UNITCONTRA text (157102e45e, tests/whole_text.rs, "equation"); no symbol carries constructor{}()
+  sort SortS{} []
+  symbol Lble{}() : SortS{} []
+  symbol Lblx{}() : SortS{} []
+  // c carries unit{}(e()), e of no argument and of c's result sort: kk:t100-ctor-unit [ruling.kore] (2)'s shape
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [function{}(), unit{}(Lble{}())]
+  // e and x have one value each, and are apart: written facts
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblx{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lble{}(), Lblx{}())) []
+  // a written equation in kompile's form: c(X0, X1) = X1, the second operand
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortS{}, R} (X0:SortS{}, V0:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, V1:SortS{}), \top{R}()))), \equals{SortS{}, R} (Lblc{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (V1:SortS{}, \top{SortS{}}()))) []
+endmodule []
