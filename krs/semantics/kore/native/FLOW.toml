@@ -778,6 +778,17 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-OFF-FORM"
 reason = "measured (WHOLEINJ-AE, 5afd5ee667 desk-kc, answer.ts --expect): CTORPREM3's gate answers KK-EQ-OFF-FORM first, :22 being a sentence no reader takes; behind it the overload axiom Q(inj(K0), K1) = L(K0, K1) beside L's written no-confusion (:17, :18) and a sentence reaching Q's covered terms through a binder (:22, exists Y. z in Q(inj(v), Y)): form E's shared condition (wieRhsAlone) fails, the axiom stays open ((iv)) and the run's value becomes the ticket, never a value; the end nomodel (t836 (f): :22, :20 and :18 with z's one-value sentence) is reached once a check reads :22's membership under its binder; closed forward"
 
+# WHOLEINJ-AE2 form E's attribute guard (measured at 6a283c99d2's desk-kc, answer.ts --expect): Q carries
+# unit{}(e()), so rule [wholeinj-ovl-rhs-noconf] does not take the overload axiom (wieRhsBare), and the
+# run stops at a fact no sentence or reading states, before any end.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4932-wholeinjae2-rhs-noconf-unit-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "measured (WHOLEINJ-AE2, 6a283c99d2 desk-kc): the start Q(inj(v), e) is inj(v) by the unit law of Q's unit{}(e()) (t100 (2)) and L(v, e) by the overload axiom (:22); kore.k answers KK-WAVE0-L3-UNSTATED, a missing fact, never a value; the default end nomodel (t407's overload-equal holds L's terms apart from inj{SortV{}, SortT{}}'s) is reached once the no-model check reads the unit law against t407's clause at the injection; closed forward"
+
 # The mutants those twins killed (MUTATIONS.toml's T197WRITTEN notes): t197-distinct-taken and
 # t197-as-written-taken (c4531), t841-strip-any-injection-taken and t841-several-injections-ticket-taken
 # (c4536). With the twin's expectation waived, the whole-text ticket replaces the mutant's value there
