@@ -35963,6 +35963,53 @@ module NJCOV2-INJ
 endmodule []
 "#;
 
+/// NJCOV-3 (k-rust-a8's ruling, 2026-12-05): the coverage is checked at every state the run
+/// visits. NJCOV2-INJ's text with one more rule, out(X) => fin(): the run's one end, fin(), holds
+/// no application of h, but the state before it, out(f(inj(h(b())))), held one at a covered
+/// position, so kore-exec refuses in both modes, naming that position.
+#[test]
+fn kore_exec_refuses_a_coverage_the_run_meets_at_an_intermediate_state() {
+    let (root, _) = fixture();
+    let text = root.join("mid.kore");
+    let start = root.join("start.kore");
+    let mid = MET_COVERAGE_INJ_TEXT
+        .replace("NJCOV2-INJ", "NJCOV3-MID")
+        .replace(
+            "endmodule []",
+            "  symbol Lblfin{}() : SortQ{} [constructor{}(), functional{}(), injective{}()]\n  \
+         axiom{} \\rewrites{SortQ{}} (Lblout{}(X:SortP{}), Lblfin{}()) []\nendmodule []",
+        );
+    fs::write(&text, mid).unwrap();
+    fs::write(&start, "Lblgo{}()\n").unwrap();
+    for strict in [false, true] {
+        let mut args = vec![
+            "kore-exec".as_ref(),
+            text.as_os_str(),
+            "--module".as_ref(),
+            "NJCOV3-MID".as_ref(),
+            "--pattern".as_ref(),
+            start.as_os_str(),
+        ];
+        if strict {
+            args.push("--strict-readings".as_ref());
+        }
+        let (status, stdout, stderr) = krust_command(&args);
+        assert_eq!(
+            status,
+            Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+            "strict {strict}: {stdout}{stderr}"
+        );
+        assert!(
+            stdout.is_empty()
+                && stderr.contains("KK-KRUST-L3-NOJUNK-COVERAGE")
+                && stderr.contains("Lblh, whose application the run reached unevaluated")
+                && stderr.contains("the argument 0 of inj within the argument 0 of Lblf"),
+            "strict {strict}: {stdout}{stderr}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn kore_exec_refuses_a_coverage_the_run_meets_through_an_injection() {
     let (root, _) = fixture();

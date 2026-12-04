@@ -941,32 +941,36 @@ impl RpcService {
                 let configuration_variables = pattern_variables(&initial);
                 // RPC deliberately has no execution IO state. Console hooks stay unsupported until a
                 // protocol owns branch-local input and structured transcripts.
-                let result = backend_execution::run(
-                    definition,
-                    initial,
-                    ExecutionOptions {
-                        max_depth: max_depth.unwrap_or(u64::MAX),
-                        max_simplification_iterations: max_simplification_iterations
-                            .unwrap_or(DEFAULT_MAX_SIMPLIFICATION_ITERATIONS),
-                        mode: ExecutionMode::All,
-                        branch_mode: ExecutionBranchMode::StopAtBranch,
-                        cut_point_rules: cut_point_rules.into_iter().collect(),
-                        terminal_rules: terminal_rules.into_iter().collect(),
-                        stop_count: stop_count.unwrap_or(std::num::NonZeroU64::MIN),
-                        step_timeout: step_timeout.map(Duration::from_millis),
-                        moving_average_timeout: moving_average_step_timeout,
-                        assume_initial_defined: assume_state_defined,
-                        // The state as received: an executable state applies no alias, but every
-                        // path names its request the same way.
-                        request_names: RequestNames::of_received(&[&syntax]),
-                        evaluation,
-                        request_literals: literals.to_vec(),
-                        reading_mode: reading_mode.into(),
-                        start_readings,
-                        ..ExecutionOptions::default()
-                    },
-                    solver,
-                );
+                // Every state the run visits is watched for a coverage it meets (NJCOV-3,
+                // `execution::TextAnswer::watching`).
+                let (result, text) = text.watching(|| {
+                    backend_execution::run(
+                        definition,
+                        initial,
+                        ExecutionOptions {
+                            max_depth: max_depth.unwrap_or(u64::MAX),
+                            max_simplification_iterations: max_simplification_iterations
+                                .unwrap_or(DEFAULT_MAX_SIMPLIFICATION_ITERATIONS),
+                            mode: ExecutionMode::All,
+                            branch_mode: ExecutionBranchMode::StopAtBranch,
+                            cut_point_rules: cut_point_rules.into_iter().collect(),
+                            terminal_rules: terminal_rules.into_iter().collect(),
+                            stop_count: stop_count.unwrap_or(std::num::NonZeroU64::MIN),
+                            step_timeout: step_timeout.map(Duration::from_millis),
+                            moving_average_timeout: moving_average_step_timeout,
+                            assume_initial_defined: assume_state_defined,
+                            // The state as received: an executable state applies no alias, but every
+                            // path names its request the same way.
+                            request_names: RequestNames::of_received(&[&syntax]),
+                            evaluation,
+                            request_literals: literals.to_vec(),
+                            reading_mode: reading_mode.into(),
+                            start_readings,
+                            ..ExecutionOptions::default()
+                        },
+                        solver,
+                    )
+                });
                 // A contradicted claim on the run's path withholds its finals
                 // (`execution::NoModel`): a ground `total` record leaves the definition no model,
                 // a ground ceil axiom's record is a sentence of the text decided false (below),

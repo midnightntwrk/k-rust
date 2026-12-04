@@ -9950,6 +9950,48 @@ fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
     }
 }
 
+/// NJCOV-3, the coverage at every state the run visits (k-rust-a8's ruling, 2026-12-05): the run
+/// steps go to out(f(h(b()))), where h(b()) is left unevaluated at f's argument, which f's
+/// equations cover, and then out(X) to fin(), so its one end, fin(), holds no application of h
+/// and the end check finds nothing. The junk met mid-run must equal a generator in every model,
+/// and a step that would fire on that generator does not fire on it, so the run may take a
+/// branch no model takes; the state holding it ends its path and the text refuses at the
+/// coverage in both modes, naming the position the intermediate state held it at. Without the
+/// refusal the run answers fin().
+#[test]
+fn a_coverage_the_run_meets_at_an_intermediate_state_refuses() {
+    let mid = met_coverage_text(
+        "NJCOV3-MID",
+        &[
+            r"  axiom{} \rewrites{SortQ{}} (Lblgo{}(), Lblout{}(Lblf{}(Lblh{}(Lblb{}())))) []",
+            r"  axiom{} \rewrites{SortQ{}} (Lblout{}(X:SortP{}), Lblfin{}()) []",
+        ],
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let (definition, start, module) = &mid;
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap()
+                .answer;
+        assert!(
+            matches!(&unrefused, DirectAnswer::Finals(finals) if finals.len() == 1),
+            "fin() without the refusal in {mode:?}: {unrefused:?}"
+        );
+        match record(&mid, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains("nojunk-coverage)")
+                        && cause.contains("Lblh, whose application the run reached unevaluated")
+                        && cause.contains("the argument 0 of Lblf"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("out(f(h(b()))) mid-run in {mode:?}: {other:?}"),
+        }
+    }
+}
+
 /// t396's confinement at a coverage (NJCOV-2 (2) under k-rust-a8's ruling (B), 2026-12-05): with
 /// no no-junk sentence written at D, under kk:t396-ctor-attribute-alone's default reading
 /// constructors-unless-equated D's elements are its constructors', a's and b's (g a function

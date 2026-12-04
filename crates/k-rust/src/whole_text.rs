@@ -1357,6 +1357,64 @@ impl CoverageWatch {
     }
 }
 
+/// The first coverage a watch over a run's states found ([`state_watch`]): the index of its
+/// watch among those watched, and the sentence found.
+pub type WatchFound = std::rc::Rc<std::cell::RefCell<Option<(usize, UndecidedSentence)>>>;
+
+/// A watch of every state a run visits against the coverages `watches` (NJCOV-3; a8's ruling of
+/// 2026-12-05: the coverage is checked at every state the run visits, not only at its ends), for
+/// `k_rust_backend::rewrite::state_watch::watching`, with the record of what it found.
+///
+/// A junk-suspect application met at an intermediate state is no generator a rule's pattern
+/// matches as written, yet every model makes it one: a rule that would fire on that generator
+/// does not fire on it, so the run may take a branch no model takes, and a covered end does not
+/// repair that. So the first state that holds an application of a watched symbol at a covered
+/// position ([`CoverageWatch::met_in`], over the state's term and its constraints' terms as KORE
+/// patterns) is recorded and ends its path; every state after it ends its path too, since the
+/// run is refused whatever else it reaches. A state applying no watched symbol is passed by its
+/// symbols alone, before anything is externalized.
+#[must_use]
+pub fn state_watch(
+    watches: Vec<CoverageWatch>,
+) -> (k_rust_backend::rewrite::state_watch::StateWatch, WatchFound) {
+    let symbols: BTreeSet<String> = watches
+        .iter()
+        .flat_map(|watch| watch.symbols.iter().cloned())
+        .collect();
+    let found: WatchFound = std::rc::Rc::default();
+    let record = std::rc::Rc::clone(&found);
+    let watch = move |state: &k_rust_backend::rewrite::Pattern| {
+        if record.borrow().is_some() {
+            return true;
+        }
+        let mut applies = false;
+        let mut visit = |symbol: &k_rust_backend::term::Symbol| {
+            applies = applies || symbols.contains(&*symbol.name);
+        };
+        state.term.visit_symbols(&mut visit);
+        for predicate in &state.constraints {
+            predicate.visit_terms(&mut |term| term.visit_symbols(&mut visit));
+        }
+        if !applies {
+            return false;
+        }
+        let mut externalized = vec![k_rust_backend::externalize::term(&state.term)];
+        for predicate in &state.constraints {
+            predicate.visit_terms(&mut |term| {
+                externalized.push(k_rust_backend::externalize::term(term));
+            });
+        }
+        let met = watches
+            .iter()
+            .enumerate()
+            .find_map(|(index, watch)| watch.met_in(&externalized).map(|found| (index, found)));
+        let halts = met.is_some();
+        *record.borrow_mut() = met;
+        halts
+    };
+    (std::rc::Rc::new(watch), found)
+}
+
 /// A no-junk bound that bears on `symbol` only where the run meets one of its applications
 /// (KCore's demand route of 2026-12-05, its clause (2); [`no_junk_bound_sentences`]): the symbol is
 /// no generator at a sort the bound confines, not determined, and no sentence and no start demands
@@ -1466,6 +1524,16 @@ impl TextSentences {
             sort_found(&mut self.undecided);
             self.undecided.dedup();
         }
+        self
+    }
+
+    /// These sentences with `found`, a coverage a watch over the run's states found
+    /// ([`state_watch`]), in form order beside those found before.
+    #[must_use]
+    pub fn with_found(mut self, found: UndecidedSentence) -> Self {
+        self.undecided.push(found);
+        sort_found(&mut self.undecided);
+        self.undecided.dedup();
         self
     }
 }

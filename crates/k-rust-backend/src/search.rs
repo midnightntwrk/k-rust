@@ -1512,6 +1512,11 @@ fn search_graph_collecting(
             }
             continue;
         }
+        // A state the caller's watch holds of ends its path here, neither a result nor a node to
+        // expand: the caller refuses the run (`rewrite::state_watch`).
+        if crate::rewrite::state_watch::holds(&state.pattern) {
+            continue;
+        }
         // The state's normalization settled its term: what it owes is read beside it.
         let owed = owed.settle(definition, rule.as_ref(), &state.pattern);
         // An initial state whose own definedness is refuted is skipped for the same reason: it
@@ -3215,6 +3220,11 @@ fn search_paths_collecting(
             if path.state.depth == 0 && is_rewritable {
                 initial_bottom = true;
             }
+            continue;
+        }
+        // A state the caller's watch holds of ends its path here, neither a witness nor a state
+        // to extend: the caller refuses the run (`rewrite::state_watch`).
+        if crate::rewrite::state_watch::holds(&path.state.pattern) {
             continue;
         }
         // The state's normalization settled its term: what it owes is read beside it.

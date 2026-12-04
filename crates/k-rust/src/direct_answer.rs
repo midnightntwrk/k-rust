@@ -2187,21 +2187,38 @@ fn record_under<S: AsRef<str>>(
     // answers: they apply to every answer from here on ([`whole_text_record`]), the refusals
     // before the search included. The start is read with them: a symbol it applies is applied as
     // an axiom applies it.
-    let sentences =
+    let mut sentences =
         crate::whole_text::read_sentences_from(&definition, module_name, &loaded, Some(&start));
-    let record = run_record(
-        &definition,
-        module_name,
-        loaded,
-        start,
-        start_sort,
-        RunRequest {
-            budget,
-            mode,
-            named: &named,
-            ids,
-        },
-    )?;
+    let run = || {
+        run_record(
+            &definition,
+            module_name,
+            loaded,
+            start,
+            start_sort,
+            RunRequest {
+                budget,
+                mode,
+                named: &named,
+                ids,
+            },
+        )
+    };
+    // Every state the run visits is watched for a coverage it meets (NJCOV-3), where a coverage
+    // is watched and the record refuses by what is found: the watch ends the path at such a
+    // state, so the run's own record lacks it and is no answer then. The coverage found refuses
+    // whatever the run answered, its finals or not.
+    let record = if refuse_undecided && !sentences.coverage_met.is_empty() {
+        let (watch, found) = crate::whole_text::state_watch(sentences.coverage_met.clone());
+        let record = k_rust_backend::rewrite::state_watch::watching(watch, run);
+        let found = found.borrow_mut().take();
+        if let Some((_, sentence)) = found {
+            sentences = sentences.with_found(sentence);
+        }
+        record?
+    } else {
+        run()?
+    };
     // A no-junk bound that bears on a symbol only where the run meets it (KCore's demand route,
     // NJONE-9 (2)) is found where a final the run reached holds an application of the symbol it
     // left unevaluated: no sentence determined it there.
