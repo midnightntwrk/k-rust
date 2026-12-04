@@ -2354,6 +2354,32 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
 reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-whole-side], then rule [t407-overload-equal-injection-unclean]; TOPSIDEFIX): c5144's text with the right side \\exists X:Exp. X, which denotes all of Exp. The side is an \\exists, no variable and no application, so it counts as a variable side at Exp: the family is not clean and the injection pair is the ticket, as at c5144. By meaning the default end is nomodel, as at c5144; a ticket, no value. Before TOPSIDEFIX (main at 9daf0b4e40) kore.k answered the start's finals here, a wrong value (KK-TOPSIDE). Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
 
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5146-topsidefix2-function-equals-not-function-constant-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-whole-side], then rule [t407-overload-equal-injection-unclean]; TOPSIDEFIX): c5144's text with Int's second constructor two (apart from one, written), p's one way written, a function constant c of Exp, and its sentence written h() = \\not{Exp}(c()). The side \\not{Exp}(c()) is no variable and no application, so it counts as a variable side at Exp: the family is not clean and the injection pair is the ticket, as at c5144. By meaning Exp is exactly {c, h}, two elements, which p(one()) and p(two()) fill, so the injected one is p's term in every model, which overload-equal contradicts: the default end is nomodel (end.toml); a ticket, no value. Measured at kduseaudit f077ab0d87 (krust 75ce2b3a34), TOPSIDEFIX-2's probe: the whole-side rule already reads it; TOPSIDEFIX-2's edit leaves the path unchanged. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5147-topsidefix2-function-equals-constructor-application-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-application-side], then rule [t407-overload-equal-injection-unclean]; TOPSIDEFIX-2): c5144's text with Exp below KItem, a constructor c2 from Exp into KItem with its one way written, h a function constant of KItem, and its sentence written h() = c2(Y:Exp). The side c2(Y:Exp) is an application at KItem, which p's result cone holds, so it counts as a variable side at KItem: the family is not clean, and, closed (the pick overload-equal), the injection pair is the ticket. By meaning c2 is constant on Exp, so by its one way Exp is one element and p(i) is inj{Int,Exp}(one())'s element in every model, which overload-equal contradicts: the default end is nomodel (end.toml); a ticket, no value. Before TOPSIDEFIX-2 (kduseaudit at f077ab0d87, krust 75ce2b3a34) kore.k answered the start's finals done({top(inj{Int,Exp}(one()))}) here, a wrong value: the application side was read by its symbols alone (h, c2, no member). Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
+
+# TOPSIDEFIX-3 (2026-12-04): TOPSIDEFIX-2's probe p1, committed as c5148. Measured at kdtopside2 fcdd23b45b
+# (krust 75ce2b3a34 krun of the kcompile of 2913db45b1, whose kore.k is fcdd23b45b's; answer.ts --expect).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5148-topsidefix3-function-equals-unreached-sort-application-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"one\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-TOPSIDE-UNREACHED"
+reason = "a wrong value: kore.k answers the start's finals {top(inj{Int,Exp}(one()))} where the end is open on t407 and the default end is nomodel{kk:t407-overload-uncovered}. c5147's text with c2 a constructor from Exp into a sort T that no member's result sort reaches (no subsort sentence into T), h a function constant of T, and its sentence written h() = c2(Y:Exp). By meaning c2 is constant on Exp, so by its one way Exp is one element and p(i) is inj{Int,Exp}(one())'s element in every model, which overload-equal contradicts: fin under overload-equal-covered-only, no model under overload-equal, never the start. Rule [t407-overload-equal-clean-application-side] counts an application side at its \\equals's operand sort only, and exemption (1) (ovlVarAbove's result cone) leaves the side uncounted because T is outside every member's result cone, although its position Y ranges over Exp, the members' result sort; so the family reads clean and rule [t407-overload-equal-injection] reads p apart from the injection. The fix (k-rust-a8's ruling of 2026-12-04): exemption (1) applies per position, so a side is exempt only if no position in it (subterm, variable or the operand itself) has a sort a member's result sort reaches; counting more only turns a value into a ticket. Closed forward by TOPSIDEFIX-3"
+
 # KRUSTPORT2 (2026-12-04): probes of krust's WRITTENNOMODEL-5 (bd54f29921) and ANSWERKIND-D (38dcae82fa)
 # at main 637044a835's kore.k. `reaches` by krust 75ce2b3a34 krun of that kore.k's kcompile (nice 19,
 # desktop), the answer cell printed by the binding (answer.ts's reader). c5111, c5114 and c5115 answer
