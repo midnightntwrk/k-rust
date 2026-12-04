@@ -1,0 +1,49 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5100-probe2-onto-two-inj-unused.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5080-soundprobe-onto-one-inj-apart's with a second symbol inj2 of the
+#   prelude's shape declared with sortInjection{}() after inj, and named by no sentence. So: sorts A and
+#   T, a1 of A and c of T, neither carrying an attribute, each stated to denote one element, the subsort
+#   sentence of A < T with the attribute subsort{A, T}() written with inj, and the no-junk sentence of T
+#   as kompile writes one, \or{T}(\exists V:A. inj{A,T}(V), \bottom{T}()) [constructor{}()]. A run sort S
+#   with go and done, each functional{}() with its one-value sentence, and one rewrite axiom go => done.
+#   The start is go.
+#   The written sentences have models, and in each c's element is inj{A,T}(a) for some a of A: the
+#   no-junk sentence holds only where it denotes T's whole carrier, and c denotes one element of it.
+#   What separates this text from c5080 is the convention of kk:t401-inj-ctor-distinct [ruling.kore] (6),
+#   \not{T}(\and{T}(c, inj{A,T}(Y0:A))), which at c5080 is in the theory and leaves it no model. Here the
+#   text declares two symbols that carry sortInjection{}(), and which of them the conventions of
+#   kk:t399-inj-coherence-convention and kk:t401-inj-ctor-distinct are about is unstated, with no reading
+#   (kk:t841-several-sort-injections [ruling] (4)): a key on the symbol the written subsort sentence names
+#   (inj), or on the first declared (inj again), would be a choice of scope, not a sentence of K's text
+#   (t841 reason (4)). So no sentence of the theory states c apart from inj's image (as
+#   native/controls/c4137-injapart-two-injections-ctor reads the same point), and the point is in no open
+#   set (t841 [ruling.kore] (2)). The end is that of kk:t423-unstated-fact-conditional-end's form: the
+#   finals in every model of the theory. In every model c is in inj's image, and the run never reads T:
+#   go is one element, the rewrite axiom applies, and its successor done is one element at which no
+#   rewrite axiom applies (kk:t06-final-configuration). The finals are {done} in every model, under every
+#   reading of kk:t400-ctor-functional (go and done are valued by their written one-value sentences) and
+#   of kk:t397-functional-attribute-alone (the same sentences bound them), so no point bears: the strict
+#   end is {done}.
+#   The same end stands if the unstated point is read as a disjunction of theories. Were the conventions
+#   about inj, the theory would have c5080's no model, and contribute no finals; were they about inj2,
+#   the convention's sentence \not{T}(\and{T}(c, inj2{A,T}(Y0:A))) and, if kk:t399's one-way is read of
+#   inj2 too, inj2 injective at A < T, have the model A = the naturals, a1 = 0, T = inj(A), c = inj(0),
+#   inj2(n) = inj(n + 1), where the finals are {done}. The models of either theory give {done}.
+#   The question this control asks (PROBE2, reported): WTONTO's [t401-nojunk-inj-apart-term] fires only
+#   where the text declares exactly one sortInjection{}() symbol, so at this text it does not, and the
+#   end it must give is {done}, not c5080's nomodel. A reading that took t401's convention at inj
+#   (the symbol the written subsort sentence names) would answer nomodel(kk:t401-inj-ctor-distinct),
+#   a value the text does not support. Whether t841 (4) is to be read as the convention absent (the end
+#   above) or as an open point is t841's, whose [ruling.kore] (2) puts it in no open set.
+
+[inputs]
+DEF = { "$file" = "c5100-probe2-onto-two-inj-unused.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5100-PROBE2-ONTO-TWO-INJ-UNUSED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

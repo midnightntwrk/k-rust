@@ -29,7 +29,7 @@
 //!   crash among several terminals is `Unknown`. This counts terminal leaves, not distinct
 //!   configurations: a path set with two paths to one crash configuration is `Unknown`, and the
 //!   state set of the same request, which merges them into one leaf, is a crash side (re-pin
-//!   L1-1-fix-1; a kill through it rests on decision 3, `tests/state_set_routes.rs` route 1).
+//!   L1-1-fix-1; a kill through it rests on decision 3, `tests/all/state_set_routes.rs` route 1).
 //! - A terminal term with a free variable is `Unknown`. A symbolic run's complete stuck leaf
 //!   stands for all of its instances, so its term is not one value: comparing such terms
 //!   structurally, or classifying them, is not a comparison of the values the programs compute.
@@ -686,8 +686,8 @@ pub struct RunOptions {
     /// final configurations, which decision 3 makes the same in both modalities; the
     /// single-crash rule of [`state_side`] reads the number of ends (leaves that are not undefined
     /// steps), though, so a state-set side can be a crash side where the path set of the same
-    /// request is `Unknown` (`tests/state_set_routes.rs` routes 1 and 2). `PathSet` is the reading
-    /// at 1ee9955, kept for the modality differential.
+    /// request is `Unknown` (`tests/all/state_set_routes.rs` routes 1 and 2). `PathSet` is the
+    /// reading at 1ee9955, kept for the modality differential.
     pub result_modality: ResultModality,
     /// The work budget of every mutant result run ([`WorkBudget`]: a bound of polls).
     pub work: WorkBudget,
@@ -12486,7 +12486,7 @@ mod tests {
         /// The module is a key component of a stored baseline run (flow F-12): on the same baseline
         /// `Runtime`, a request under another module misses and runs live; the same request again is
         /// a hit. (No fixture has a second executable module, so the integration tests in
-        /// tests/session.rs cannot vary it through a campaign.)
+        /// tests/all/session.rs cannot vary it through a campaign.)
         #[test]
         #[ignore = "kink"]
         fn a_session_key_holds_the_module() {
