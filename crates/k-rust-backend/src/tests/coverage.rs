@@ -1208,7 +1208,7 @@ fn a_lower_priority_rule_is_offered_and_asking_changes_nothing_else() {
 /// Asking for `offered` changes nothing else (the probes are isolated): every program of this
 /// file's definition, ground and symbolic, under both modes and both result modalities, bounded,
 /// gives the same result and the same counters (but `Counter::CoverageOfferMatches`) with the
-/// option on and off. `crates/k-rust/tests/offered_inertness.rs` is the same oracle over the
+/// option on and off. `crates/k-rust/tests/all/offered_inertness.rs` is the same oracle over the
 /// facade's fixtures and the light IMP corpus.
 #[test]
 fn asking_for_offered_changes_no_result_and_no_counter() {

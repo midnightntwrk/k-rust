@@ -4,7 +4,7 @@
 //! sites = ["to_string", "to_string_pretty", "to_provenance_string", "to_provenance_string_pretty", "serialize_provenance", "ProvenanceEncoder::node_index", "ProvenanceEncoder::anchor", "collect_definition_metadata", "from_provenance_str", "decode_origin_sets", "decode_anchors", "attach_term_metadata"]
 //! variable = "N = encoded definition nodes; L = parts of the distinct origin-set allocations the receipts reach; A = distinct destination-path step allocations the receipts reach"
 //! counters = ["ProvenanceReceiptRenders", "ProvenanceEncoderSetKeys", "ProvenanceEncoderAnchorInternings", "ProvenanceEncoderAnchorRoots", "ProvenanceNormalPartComparisons", "ProvenanceEncoderPreorderSteps", "ProvenanceDecoderSteps"]
-//! tests = ["crates/k-rust/tests/provenance_linearity.rs", "crates/k-rust/tests/provenance_routes.rs"]
+//! tests = ["crates/k-rust/tests/all/provenance_linearity.rs", "crates/k-rust/tests/all/provenance_routes.rs"]
 //! constrains = [{ id = "definition.provenance.record", site = "serialize_provenance", via = "AttributeKey::Origin records generated origins and is excluded from semantic comparison before provenance serialization" }]
 //!
 //! [[cost]]

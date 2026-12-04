@@ -22,7 +22,7 @@ set -euo pipefail
 #   --keep-profiles   Keep the raw profiles and merged profile data.
 #   --analyze-only    Analyze the profiles that an earlier run with --keep-profiles kept,
 #                     without building or running tests.
-#   -- ARGUMENTS      Passed to every `cargo nextest run`, as a filter: `-- -E 'binary(cli)'`.
+#   -- ARGUMENTS      Passed to every `cargo nextest run`, as a filter: `-- -E 'binary(all) & test(/^cli::/)'`.
 #
 # It runs two suites with an instrumented build (`-C instrument-coverage`):
 #

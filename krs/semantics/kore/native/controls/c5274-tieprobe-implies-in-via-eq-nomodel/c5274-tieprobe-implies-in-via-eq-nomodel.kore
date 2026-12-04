@@ -1,0 +1,25 @@
+[]
+module C5274-TIEPROBE-IMPLIES-IN-VIA-EQ-NOMODEL
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lblg1{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblg2{}() : SortS{} [constructor{}(), functional{}()]
+  // d carries no attribute
+  symbol Lbld{}() : SortS{} []
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // each of g1, g2, check and found has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg1{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg2{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // g1 and g2 written apart; found written apart from every check-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblg1{}(), Lblg2{}())) []
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  // d and g2 written equal
+  axiom{R} \equals{SortS{}, R} (Lbld{}(), Lblg2{}()) []
+  // the meet: \in(g1(), d()) as the conclusion of an \implies whose premise is \top, no \equals
+  axiom{R} \implies{R} (\top{R} (), \in{SortS{}, R} (Lblg1{}(), Lbld{}())) []
+  // r: check(g1()) => found
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lblg1{}()), Lblfound{}()) []
+endmodule []
