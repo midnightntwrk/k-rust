@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c5131-floatinf-sub-infinity-withheld (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5131-FLOATINF-SUB-INFINITY-WITHHELD"
+argument = '''
+The text: c5130-floatinf-add-infinity-withheld's, with op declared with hook{}("FLOAT.sub"), function{}()
+and no total{}(), as K's text declares -Float (domains.md:1563-1570), and no one-value axiom of op; the
+one rewrite axiom go => c(op(Infinity, 1.0)), both literals binary64. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+Absence read: the text writes the one-value axioms of go and of every c-term, and none of op.
+The operand: as at c5130. The value below rests on kk:t144-float-comparisons's reading ends (registry
+parameter float-infinity-token-order), under which Infinity is binary64's end above every other value;
+under its rest kk:t849-float-arith-infinite-operand's points do not arise as stated ((4)). So t144 is
+open in the strict end and its default is recorded.
+The point. Infinity -Float 1.0 is -Float of an infinity and a finite value, one format, no NaN:
+kk:t849-float-arith-infinite-operand's point infinite-operand ((3)). Under infinity-limit the value is
+the limit of x - c as x tends to its end, the end x tends to ("a sum or difference takes the end its
+infinite term tends to, signed as it enters"): Infinity of binary64. Under unnamed-or-none it is, per
+interpretation, no value or one Float the text does not name, -Float being a function and not total
+(1565-1570; t849 (1), (4)).
+The steps and the strict end: as at c5130. Under infinity-limit the one final is c(Infinity); under
+unnamed-or-none, c(v) where op(Infinity, 1.0) is one Float v, and where it is none
+kk:t03-applied-rule-blocks decides (applied-blocks: no final; undefined-rhs-does-not-block: go). The
+not-total declaration still bears under unnamed-or-none (some-or-none at infinite-operand), so the
+strict end is open on t144, t849 and t03.
+The default end. Under the registry's float-arith-infinite-operand = infinity-limit and
+float-infinity-token-order = ends the application is the one element Infinity of binary64, go's right
+side has a value, and t03's point does not arise (its default not recorded): {c(Infinityp53x11)}, the
+token in its one spelling (as at c1560).
+What this control tells. A run that computes Infinity meets the default end; one that leaves the
+application unnamed or gives it no value answers unnamed-or-none; one that gives -Infinity (the
+operands' order read backwards, c - x) or a finite number gives a value no reading names.
+'''
+
+[[end]]
+open = ["kk:t144-float-comparisons", "kk:t849-float-arith-infinite-operand", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("Infinityp53x11"))']
+defaults = { float-arith-infinite-operand = "infinity-limit", float-infinity-token-order = "ends" }

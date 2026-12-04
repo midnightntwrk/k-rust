@@ -1,0 +1,26 @@
+[]
+module C5152-CYCUNIT-HARTSRES-NO-OPERAND-SORT-ACYCLIC
+  sort SortT{} []
+  sort SortU{} []
+  sort SortP{} []
+  symbol Lble{}() : SortT{} [constructor{}()]
+  // c carries unit{}(e()), e of c's result sort T, but no operand of c is of sort T (HARTSRES's shape)
+  symbol Lblc{}(SortU{}, SortU{}) : SortT{} [constructor{}(), unit{}(Lble{}())]
+  symbol Lblw{}(SortT{}) : SortU{} [constructor{}()]
+  symbol Lblk{}() : SortU{} [constructor{}()]
+  symbol Lblcheck{}(SortT{}, SortT{}) : SortP{} [constructor{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}()]
+  symbol Lblother{}() : SortP{} [constructor{}()]
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lble{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}(K0:SortU{}, K1:SortU{}))) []
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, Lblw{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, Lblk{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortT{}, K1:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblother{}())) []
+  // r1: check(X, X) => found, of priority 40
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, X:SortT{}), Lblfound{}()) [priority{}("40")]
+  // r2: check(X, Z) => other (no priority attribute: 50), tried only where r1 does not apply
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, Z:SortT{}), Lblother{}()) []
+endmodule []

@@ -119,8 +119,13 @@ impl Compiled {
     }
 }
 
-/// Remove the values derived from rule origins: diagnostics, leaf `detail` texts and
-/// `contradictedTotal.origin`.
+/// Remove the values derived from rule origins: diagnostics, leaf `detail` texts,
+/// `contradictedTotal.origin`, and the origins a `contradictedClaims` record names (its
+/// `origin`, its `rewriteRuleOrigin` and its tie's `otherOrigin`).
+///
+/// Moved: the `calc` run now records the tie of `f(_) => 1` and `f(0) => 2` at `f(0)`, whose
+/// origins follow the layout (cause: krust-tie-nomodel, via krust-integ8, "TIEPICK: a tie of two
+/// applying equations of one priority with apart values is recorded, not picked").
 fn without_origins(value: &mut Value) {
     match value {
         Value::Object(object) => {
@@ -129,10 +134,25 @@ fn without_origins(value: &mut Value) {
             if let Some(Value::Object(contradicted)) = object.get_mut("contradictedTotal") {
                 contradicted.remove("origin");
             }
+            if let Some(Value::Array(claims)) = object.get_mut("contradictedClaims") {
+                claims.iter_mut().for_each(without_claim_origins);
+            }
             object.values_mut().for_each(without_origins);
         }
         Value::Array(items) => items.iter_mut().for_each(without_origins),
         _ => {}
+    }
+}
+
+/// Remove the origins one `contradictedClaims` record names.
+fn without_claim_origins(claim: &mut Value) {
+    let Value::Object(claim) = claim else {
+        return;
+    };
+    claim.remove("origin");
+    claim.remove("rewriteRuleOrigin");
+    if let Some(Value::Object(tie)) = claim.get_mut("tie") {
+        tie.remove("otherOrigin");
     }
 }
 

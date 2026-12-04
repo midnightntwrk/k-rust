@@ -10,7 +10,7 @@
 //! production's attributes. A follow restriction (a token that a given text may not follow or
 //! precede) has no place in k-rust's definitions (`docs/compatibility.md`, "Token precede and
 //! follow restrictions"; `ProductionItem::RegexTerminal` holds only its regex), so no form edits
-//! one; `tests/grammar.rs` pins that passage, and fails when k-rust gains one.
+//! one; `tests/all/grammar.rs` pins that passage, and fails when k-rust gains one.
 //!
 //! Every form is an ordinary [`Edit`] of one authored grammar sentence, the site, so a grammar
 //! mutant is applied, pinned, encoded and has its claims withdrawn as any mutant is. A site's

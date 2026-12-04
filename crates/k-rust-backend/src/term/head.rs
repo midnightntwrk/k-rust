@@ -2840,7 +2840,17 @@ impl RigidCycle {
     ///   kk:t407-overload-uncovered#overload-equal's (revised 2026-12-04: in a family closed
     ///   under meets each member is injective at every argument), asked as every separation of a
     ///   member is ([`crate::open_point::separates_overload_family`]). A member of a family no
-    ///   reading of kk:t407 rules has no stated no confusion, so the cycle refutes nothing.
+    ///   reading of kk:t407 rules has no stated no confusion, so the cycle refutes nothing;
+    /// - the no confusion of each other constructor of the cycle. Every reading of kk:t396 states
+    ///   it where no sentence equates the constructor's terms (`ConstructorGround::ReadingFree`).
+    ///   Of a constructor a written sentence equates with a variable of its sort, only the
+    ///   default `constructors-unless-equated` states it (`ConstructorGround::AttributeOnly`), so
+    ///   that reading is asked even where the sort writes its no junk. Of a constructor that
+    ///   carries `unit{}()` the default states none (kk:t396 (11),
+    ///   `ConstructorGround::DefaultStatesNothing`), and its unit law (kk:t100-ctor-unit (2))
+    ///   makes `Y = c(Y, e())` hold at every `Y`: the cycle refutes nothing and asks nothing.
+    ///   A constructor that heads a written equation's left side is no free constructor, so it
+    ///   is on no cycle ([`rigid_occurrence`]).
     #[must_use]
     pub(crate) fn refutes(
         &self,
@@ -2857,13 +2867,18 @@ impl RigidCycle {
     /// [`Self::refutes`] for a cycle that passes a constructor other than `kseq`: asks
     /// kk:t407-overload-uncovered's row where a member of an overload family is on the cycle,
     /// kk:t396-ctor-attribute-alone's `constructors-unless-equated` where some sort of the
-    /// cycle's constructors writes no no junk, and kk:t710-ctor-terms-finite's `generated`
+    /// cycle's constructors writes no no junk or one of them is equated with a variable of its
+    /// sort, and kk:t710-ctor-terms-finite's `generated`
     /// (beside `free-sequences` where the cycle passes a `kseq`). The refutation needs them all,
     /// so they are asked as one: a default-mode run records each, a strict run stops once at the
     /// joint set of the points it does not take
     /// ([`crate::open_point::PendingReads::stop_jointly`]); where the scope takes not every one
     /// otherwise (a withholding scope, a family whose pick states nothing), they are asked again
-    /// in the scope one by one, the member's row first.
+    /// in the scope one by one, the member's row first. A cycle through a constructor that
+    /// carries `unit{}()` refutes nothing and asks nothing. Past the strict stop, a cycle beside
+    /// a generator of its sorts not decided apart from its constructors (a constructor heading a
+    /// no-claim equation, or an injection t401 does not separate) is withheld, recording nothing
+    /// ([`withheld_beside_unseparated_generators`]).
     fn refutes_through_family(
         &self,
         definition: Option<&crate::definition::BackendDefinition>,
@@ -2875,6 +2890,16 @@ impl RigidCycle {
         };
         let mut constructors = Vec::new();
         rigid_path_constructors(&self.variable, &self.term, &mut constructors);
+        // A constructor whose no confusion the default states nothing of (a `unit{}()`
+        // constructor, kk:t396 (11)) gives no acyclicity with `generated` (kk:t710 (1)): its
+        // unit law `c(K, e()) = K` (kk:t100-ctor-unit (2)) makes `Y = c(Y, e())` hold at every
+        // `Y`. The pair stays undecided, which holds in every reading, so nothing is asked.
+        if constructors
+            .iter()
+            .any(|symbol| ConstructorGround::default_states_nothing(symbol))
+        {
+            return false;
+        }
         let mut members: Option<OverloadSteps> = None;
         for symbol in &constructors {
             if symbol.attributes.overload_family.is_none() {
@@ -2885,12 +2910,16 @@ impl RigidCycle {
             };
             members = Some(members.map_or(steps, |earlier| earlier & steps));
         }
-        let no_junk_unwritten = constructors.iter().any(|symbol| {
-            definition.is_none_or(|definition| {
-                definition
-                    .finite_constructor_heads(&symbol.result_sort)
-                    .is_none()
-            })
+        // The default `constructors-unless-equated` states the no junk of a sort that writes
+        // none, and the no confusion of a constructor a written sentence equates with a variable
+        // of its sort (`ConstructorGround::AttributeOnly`): one reading, asked once for both.
+        let rests_on_default = constructors.iter().any(|symbol| {
+            symbol.attributes.equated_with_variable()
+                || definition.is_none_or(|definition| {
+                    definition
+                        .finite_constructor_heads(&symbol.result_sort)
+                        .is_none()
+                })
         });
         let finite: &[crate::open_point::ParameterReading] = if self.through_k_sequence() {
             &[CONSTRUCTOR_TERMS_GENERATED, K_SEQUENCE_FREE_SEQUENCES]
@@ -2898,8 +2927,8 @@ impl RigidCycle {
             &[CONSTRUCTOR_TERMS_GENERATED]
         };
         let separated = || members.is_none_or(separates_overload_family);
-        let no_junk = || {
-            !no_junk_unwritten
+        let by_default = || {
+            !rests_on_default
                 || answer(
                     OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
                     &[CONSTRUCTORS_UNLESS_EQUATED],
@@ -2910,18 +2939,92 @@ impl RigidCycle {
         // together.
         let (taken, asks) = provisionally(|| {
             let separated = separated();
-            let no_junk = no_junk();
+            let by_default = by_default();
             let generated = generated();
-            separated && no_junk && generated
+            separated && by_default && generated
         });
         if asks.stop_jointly() {
+            return false;
+        }
+        // Past the strict stop, which stays joint: a default run withholds here, recording
+        // nothing ([`withheld_beside_unseparated_generators`]).
+        if definition.is_some_and(|definition| {
+            withheld_beside_unseparated_generators(&constructors, definition)
+        }) {
             return false;
         }
         if asks.record() {
             return taken;
         }
-        separated() && no_junk() && generated()
+        separated() && by_default() && generated()
     }
+}
+
+/// Whether a cycle through the free constructors `constructors` (none of them `kseq`, none
+/// carrying `unit{}()`) is withheld because some generator of one of their result sorts is not
+/// decided apart from them (CYCLEWITH; KCore Q-Y1, 2026-12-04). `generated`
+/// (kk:t710-ctor-terms-finite) makes every element a finite term of the sort's generators, and
+/// gives acyclicity only with the no confusion between each generator and the cycle's
+/// constructors (its (1)). Two kinds of generator lack it under the default:
+///
+/// - a symbol of the sort that carries `constructor{}()` and heads an equation that is no claim:
+///   `unit{}()` (kk:t100-ctor-unit [ruling.kore] (2)), a written equation's left side, or the
+///   law a convention keyed on `assoc{}()`, `comm{}()` or `idem{}()` adds
+///   (kk:t406-ctor-algebraic-attribute [ruling.kore] (5); `SymbolAttributes::constructor_equated`
+///   covers both). The default `constructors-unless-equated` of kk:t396-ctor-attribute-alone
+///   states no no confusion of it (its (11)), so a model may identify one of its terms with a
+///   term of the cycle: over `a`, `e`, `k`, `g` with `g` carrying `unit{}(e())`, the terms
+///   modulo both unit laws plus `g(a, a) = k(g(a, a))` keep everything the default states, and
+///   `Y = g(a, a)` solves `Y = k(Y)`. "Decided apart" is never read here: at a unit head a
+///   written no confusion with `k` is t100 (4)(a)'s erratum form, dropped, or contradicts the
+///   unit law (no model); at another equation head a written apartness may restore the
+///   refutation only where it is consistent with the equation (an `idem{}()` law makes
+///   `g(k(a), k(a)) = k(a)` both), which no step shows yet, so the cycle withholds;
+/// - an injection from a sort strictly below the result sort, where kk:t401-inj-ctor-distinct's
+///   convention does not hold the cycle's constructor apart from it
+///   (`SymbolAttributes::apart_from_injection`; its [ruling.kore] (4) scope test). A member of
+///   an overload family is left to kk:t407-overload-uncovered's row, which the cycle asks
+///   ([`crate::open_point::separates_overload_family`]): its apartness from an injection is
+///   that row's point, not t401's.
+///
+/// A constructor a written sentence equates with a variable of its sort
+/// (`SymbolAttributes::equated_with_variable`) heads no equation's left side: the default keeps
+/// its no confusion, so it withholds nothing.
+fn withheld_beside_unseparated_generators(
+    constructors: &[Arc<super::Symbol>],
+    definition: &BackendDefinition,
+) -> bool {
+    let heads_no_claim_equation = |symbol: &super::Symbol| {
+        symbol.attributes.declares_constructor()
+            && (ConstructorGround::default_states_nothing(symbol)
+                || !symbol.attributes.algebraic_axioms().is_empty())
+    };
+    let sorts = constructors
+        .iter()
+        .map(|symbol| &symbol.result_sort)
+        .collect::<std::collections::BTreeSet<_>>();
+    if definition
+        .symbols()
+        .values()
+        .any(|symbol| sorts.contains(&symbol.result_sort) && heads_no_claim_equation(symbol))
+    {
+        return true;
+    }
+    constructors.iter().any(|symbol| {
+        if symbol.attributes.overload_family.is_some() {
+            return false;
+        }
+        definition
+            .sort_graph()
+            .closures()
+            .find(|(sort, _)| sort.sort() == &symbol.result_sort)
+            .is_some_and(|(_, below)| {
+                below.iter().any(|lower| {
+                    lower.sort() != &symbol.result_sort
+                        && !symbol.attributes.apart_from_injection(lower.sort())
+                })
+            })
+    })
 }
 
 /// Whether `variable` occurs in `term` through `kseq` applications only, the free constructor

@@ -1224,6 +1224,16 @@ impl SymbolAttributes {
         &self.apart_from_injections
     }
 
+    /// kk:t400-ctor-functional's reader's test selects this symbol (the field
+    /// `t400_selected`, [ruling.kore] (3), read from the written text alone). Under each of that
+    /// entry's readings its application at elements denotes at least one element: `one-value`
+    /// states `\exists Val. Val = c(K0, ..)` and `at-least-one` `\ceil(c(K0, ..))` at every
+    /// argument ([ruling.kore] (4); the at-least part is [ruling] (2)'s, which both share).
+    #[must_use]
+    pub fn value_count_reader_selects(&self) -> bool {
+        self.t400_selected
+    }
+
     /// These attributes with the symbol's type set to `symbol_type`: for builders and tests.
     pub fn set_symbol_type(&mut self, symbol_type: SymbolType) {
         self.symbol_type = symbol_type;
@@ -1840,7 +1850,12 @@ impl SymbolAttributes {
     /// row. Where the symbol heads no written equation's left side it stays a free constructor
     /// ([`Self::constructor_equated`] is false): the default `constructors-unless-equated` keeps
     /// its no confusion, so a default run records the reading and a strict run stops (ruling a8,
-    /// 2026-12-01).
+    /// 2026-12-01). A constructor declared with `unit{}()` none of whose argument sorts is at or
+    /// below its result sort (an optional cell's symbol), or whose unit's sort is at or below
+    /// none of its argument sorts, is marked so too: no unit law is well sorted there, so it
+    /// heads none (not [`Self::unit_law`]), and its written no-confusion
+    /// sentences are errata (kk:t100-ctor-unit [ruling.kore] (4)), so only the row's default
+    /// gives its no confusion.
     #[must_use]
     pub(crate) fn equated_with_variable(&self) -> bool {
         self.equated_with_variable
@@ -1855,7 +1870,9 @@ impl SymbolAttributes {
     /// separates nothing under the default and records the reading, and a strict run stops
     /// there (`head::ConstructorGround::DefaultStatesNothing`, ruling a8 2026-12-01). The
     /// symbol keeps the role [`HeadRole::FreeConstructor`], so that a written sentence of no
-    /// confusion still decides its pairs (`head::ConstructorGround::WrittenAxiom`).
+    /// confusion still decides its pairs (`head::ConstructorGround::WrittenAxiom`). Not where no
+    /// argument sort is at or below the result sort, nor where the unit's sort is at or below
+    /// no argument sort ([`Self::equated_with_variable`] instead).
     #[must_use]
     pub(crate) fn unit_law(&self) -> bool {
         self.unit_law

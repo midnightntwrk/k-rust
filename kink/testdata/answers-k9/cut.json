@@ -15,5 +15,5 @@
     "refused-dup-symbol": "d3797093c1a719389d028a48595dd4971889a239699ed365db86d61d7c096c6e.json",
     "unsupported": "fce940b9564a6058a109e2d46b265c9d655a110ff7825a7e9825e4795d1abdf2.json"
   },
-  "recut": "KINK_K9_RECUT=1 KRUST_GATE_Z3=system with-z3-static-5.3.3 cargo test -p kink-flow --test answers_k9 -- --ignored"
+  "recut": "KINK_K9_RECUT=1 KRUST_GATE_Z3=system with-z3-static-5.3.3 cargo test -p kink-flow --test all -- --ignored answers_k9::"
 }

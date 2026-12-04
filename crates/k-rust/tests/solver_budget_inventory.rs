@@ -59,11 +59,13 @@ const BUILDS: &[Build] = &[
         options: "options",
     },
     // The native flow's direct answer (`direct_record` is `direct_record_under` with no named
-    // readings): the backend's own default, Z3 resource units
-    // (`BackendOptions::DEFAULT.smt_budget`, asserted by `library_defaults_are_units`).
+    // readings), whose run `run_record` builds the backend since DIRECTTEXT (c46f2555b2) moved
+    // the run out of `direct_record_under`: the backend's own default, Z3 resource units
+    // (`BackendOptions::DEFAULT.smt_budget`, asserted by `library_defaults_are_units`); the
+    // request's `direct_answer::Budget` bounds only the search's depth and breadth.
     Build {
         file: "crates/k-rust/src/direct_answer.rs",
-        function: "direct_record_under",
+        function: "run_record",
         options: "BackendOptions::DEFAULT",
     },
     // krust's commands: their `SmtArgs` (`--smt-timeout` asks for the clock).
@@ -308,7 +310,7 @@ const PRODUCERS: &[Producer] = &[
         file: "kink/crates/kink-campaign/src/runner.rs",
         item: "fn backend_options",
         test: (
-            "kink/crates/kink-campaign/tests/manifest.rs",
+            "kink/crates/kink-campaign/tests/all/manifest.rs",
             "kink_tier::counter_manifest_is_deterministic_and_declaration_changes_are_local",
         ),
     },
@@ -316,7 +318,7 @@ const PRODUCERS: &[Producer] = &[
         file: "kink/crates/kink-flow/src/manifest.rs",
         item: "fn backend_options",
         test: (
-            "kink/crates/kink-flow/tests/manifest.rs",
+            "kink/crates/kink-flow/tests/all/manifest.rs",
             "a_minimal_manifest_takes_every_default",
         ),
     },

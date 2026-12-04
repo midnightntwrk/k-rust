@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4993-listhole-nojunk-list-commute-apart-nomodel.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c4503-listhole-nojunk-list-commute-nomodel's, less the constant c of T, its one-value axiom,
@@ -14,17 +15,25 @@
 #   cat(k1(), k2())), \top{R}())), \equals{T, R}(p(X0), \and{T}(b(), \top{T}()))), and q's the same at
 #   cat(k2(), k1()); KItem's no-junk sentence axiom{} \or{KItem}(a(), \bottom{KItem}()) [constructor{}()];
 #   and a run sort S with constants go and d, go => d. The start is go.
-#   The theory has no model. As at c4503: every element of KItem is a's, one element e, so KItem's carrier
-#   is {e}; List's elements are the finite sequences over KItem's (kk:t34-collection-values [ruling.kore]
-#   (2), (3), settled), here the sequences e^n; k1 = e^n and k2 = e^m, so cat(k1(), k2()) and
-#   cat(k2(), k1()) both denote the one element l = e^(n+m). p's equation states p(l) to be b's set and q's
-#   states q(l) to be b's set, one element; the written sentence holds only where p(l) and q(l) share no
-#   element, and they share b's: written facts that demand a subset no subset is
-#   (kk:t836-written-facts-no-denotation). No attribute is read (each one-value fact is a written axiom).
-#   The end is nomodel {t34, t836}.
+#   The no model, and the reading it holds under. As at c4503: every element of KItem is in a's set, and
+#   where a's set is one element e (the at-most part of a's one-value axiom) KItem's carrier is {e}; List's
+#   elements are the finite sequences over KItem's (kk:t34-collection-values [ruling.kore] (2), (3),
+#   settled), here the sequences e^n, and sets of them commute under cat, so cat(k1(), k2()) and
+#   cat(k2(), k1()) denote one non-empty set (k1's and k2's at-least parts). At an element l of it p's
+#   equation states p(l) to be b's set and q's states q(l) to be b's set, non-empty (b's at-least part);
+#   the written sentence holds only where p(l) and q(l) share no element, and they share b's: written facts
+#   that demand a subset no subset is (kk:t836-written-facts-no-denotation). The one at-most part used is
+#   a's. kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects a (a symbol sentence at
+#   KItem, not SortK, with no attribute): under t400's one-value that part stands, under at-least-one it
+#   is set aside. a carries no functional{}(), so kk:t397-functional-attribute-alone does not join. Under
+#   at-least-one the text has a model: KItem = {e1, e2}, a's set {e1, e2}, k1 = [e1], k2 = [e2],
+#   p([e1, e2]) = b, q([e2, e1]) = b, p and q empty at every other list; the run then ends at d. So the
+#   strict end is open on t400, and under the decided default (one-value) the end is nomodel {t34, t836}
+#   (KCore's ruling of 2026-12-04 on t400 [ruling.kore] (3)). (Revised 2026-12-04: this end was settled,
+#   its argument reading no attribute and so taking no reading as needed.)
 #   Without the no-junk sentence the text has a model (KItem = {e, e'}, k1 = [e], k2 = [e'], p([e, e']) = b,
 #   q([e', e]) = b, p and q empty at every other list), and the run's end is d. So the no-junk sentence's
-#   one effect is the model's existence: a value end d here is a wrong end.
+#   one effect is the model's existence: under the default a value end d here is a wrong end.
 #   Why it is a KILLERS2 control. c4503's two equations of p, at arguments that may meet, now meet the
 #   whole-text equation check (FN-MEET) first, whose ticket masks the no-junk check's; here p and q have
 #   one equation each, so no two sentences of one function symbol meet, and no unread sentence applies a

@@ -1,0 +1,62 @@
+# The end the native kore.k must give the control c5146-topsidefix2-function-equals-not-function-constant-nomodel
+# (README.md, "Controls"; TOPSIDEFIX-2, a soundness probe of the overload clean test's whole sides):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5146-TOPSIDEFIX2-FUNCTION-EQUALS-NOT-FUNCTION-CONSTANT-NOMODEL"
+argument = '''
+The text: native/controls/c5144-topside-function-equals-top-whole-sort-nomodel's, with a second
+constructor two of Int (its one-value sentence written, and its apart sentence with one,
+\not(\and(one(), two()))), p's one way written (\implies(\and(p(X0), p(Y0)), p(\and(X0, Y0)))), a
+function constant c of Exp with its one-value sentence, and the one sentence written
+h() = \not{Exp}(c()) in place of h() = \top{Exp}(). The rest: the two-member family g at Exp, p at Int
+with the overload axiom g(inj{Int,Exp}(X)) = p(X), Int below Exp, closed under meets; one-value
+sentences of one, g, p and h written; the harness top and fin; the rewrite axiom r: top(p(X:Int)) =>
+fin. The start is top(inj{Int,Exp}(one())). No member and no variable is written in the sentence, and
+the run applies neither h nor c.
+The argument reads the written sentences and t407's overload-equal only (k-rust-a8's ruling 3 of
+2026-12-03: every written axiom holds at every valuation); it needs no attribute reading.
+Exp has exactly two elements. c() and h() are one element each by their one-value sentences, say c0 and
+h0. \not{Exp}(c()) denotes every element of Exp but c0 (introduction-to-matching-logic.tex's semantics of
+\not), so the sentence (an \equals, true exactly where its two sides denote one set) makes Exp minus
+{c0} the set {h0}: Exp = {c0, h0}, and h0 is not c0.
+p(one()) and p(two()) are two elements. They are one element each (p's one-value sentence, one's and
+two's). Were they one element, p(one()) and p(two()) would meet, so by p's written one way that element
+would be in p(\and(one(), two())); one() and two() share no element (their written apart sentence), so
+\and(one(), two()) is empty and p of the empty set is empty (an application is empty where an argument
+is: the propagation of introduction-to-matching-logic.tex). So p(one()) and p(two()) are two different
+elements of Exp, and with Exp's two elements, Exp is exactly {p(one()), p(two())}.
+Under overload-equal there is no model. p is the least member, so no overload more specific than p
+covers any of its arguments, and Int is below Exp while Exp is not below Int. kk:t407-overload-
+uncovered's reading overload-equal states p(x) shares no element with inj{Int,Exp}(v) at every x and v;
+but inj{Int,Exp}(one()) is an element of Exp (the subsort sentence), so it is p(one())'s or p(two())'s.
+Under overload-equal-covered-only there are models, and in each the end is fin. A model: Int = {1, 2},
+Exp = {a, b}, one = 1, two = 2, inj{Int,Exp}(1) = a, inj{Int,Exp}(2) = b, p(1) = a, p(2) = b,
+g(a) = a, g(b) = b, c = a, h = b, Top free over Exp with fin; the overload axiom holds (g(inj(1)) = a
+= p(1), g(inj(2)) = b = p(2)), \not(c()) is {b} = h(), p's one way holds (p is one-to-one), one and two
+are apart, and every other written sentence holds; inj{Int,Exp} is one-to-one, so even its injective{}()
+attribute, read, holds. In every model inj{Int,Exp}(one()) is p(i) for i one or two (above), so r applies
+to the start, its successor fin is final (no rewrite axiom applies to fin; kk:t06-final-configuration),
+and the start is no final. The policy meet-closed-family (registry row overload-uncovered-arguments)
+picks overload-equal, {g, p} being closed under meets. So the strict end is open on
+kk:t407-overload-uncovered, and in default mode the theory has no model. No other entry separates two
+elements of Exp here: g and p are members (kk:t396's members left out, and named by symbol-overload{}(),
+outside kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope), c and h carry function{}(), also outside
+that scope, the one injection into Exp is into it from one sort, and no constructor outside the family
+is declared at Exp. In no reading is top(inj{Int,Exp}(one())) the end.
+The end consumes the \not side's t407 reading: without the sentence h() = \not(c()) the text has a model
+under overload-equal (Exp holding the injected integers, p's terms and g's apart), so the no model rests
+on the side \not{Exp}(c()), which holds member terms (p(one()) or p(two()) is no c0) although no member
+and no variable is written in it, and c() is a function's application, read by no constructor reading.
+What kore.k reaches (kduseaudit at f077ab0d87, krust 75ce2b3a34, measured before TOPSIDEFIX-2's edit,
+and since): unsupported(KK-OVL-UNCOVERED) (FLOW.toml's waiver). Rule
+[t407-overload-equal-clean-whole-side] counts \not{Exp}(c()), no variable and no application, as a
+variable side at Exp, which p's result cone holds: the family is not clean and, closed, the injection
+pair is the ticket, no value.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+nomodel = ["kk:t407-overload-uncovered"]
+defaults = { overload-uncovered-arguments = "overload-equal" }

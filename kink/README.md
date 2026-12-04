@@ -187,7 +187,7 @@ A mutation list (`MUTATIONS` below) is a `MUTATIONS.toml` or a directory of `<to
 ### Walkthrough
 
 The walkthrough below uses the calc specification of [`testdata/flow/calc`](testdata/flow/calc).
-`crates/kink-flow/tests/report.rs` follows it literally on a fresh copy of that directory:
+`crates/kink-flow/tests/all/report.rs` follows it literally on a fresh copy of that directory:
 it reads the blocks of this section in order, writes the files, runs the commands and checks the outputs shown.
 
 The specification, `calc.k`:
@@ -594,9 +594,9 @@ The tier script acquires Z3 as k-rust's gates do (k-rust `docs/testing.md`): by 
 and `KRUST_GATE_Z3=system` links the Z3 the build environment provides instead, here the machine wrapper `with-z3-static-5.3.3`, which points the `z3-sys` build at a static Z3 5.3.3 library.
 `--and EXPR` narrows a tier to the tests matching a nextest filterset, for example `--and 'package(kink-flow)'`, without judging the budget.
 The Z3 profile runs every test of every kink package (`[z3]` of `kink/.config/kink-tiers.toml` says why no binary is skipped).
-kink-flow's tests are profile-aware (merge packet M-1): its `z3` feature (default, forwarding to kink-native's) selects the Z3 column; a `no` that a complete exploration gives in the portable build is a `no` under Z3 too where the search received no undecided solver answer, as on every fixture `kink-flow`'s query tests ask, and `kink-flow::query a_no_needs_a_search_without_undecided_solver_answers` forces one. The tests of the outcome cache, the warm-path memos and the pattern cache run in both profiles, since the caches are on in both, and the Z3-only light test `kink-flow::outcomes both_caches_are_on_under_the_z3_profile` keeps the Z3 side of them in the light tier.
-Under Z3 every solver query is resource-bounded, so a run order cannot move a status through a reused backend's cache; the order tests (`kink-flow::usability *_statuses_do_not_depend_on_the_order`) also check that both undecided-answer counts are reported and that no run of their fixtures takes one.
-So the tier lint counts differ by profile, only by tests that exist in one profile: portable light 1315, kink 719, heavy 146, external 7; Z3 light 1326, kink 721, heavy 146, external 9 (counted by `kink-tier.py lint` at KC-D, 2026-11-23) (two kink-tier tests compile only under Z3: `kink-campaign::state_set_routes a_refuted_remainder_below_a_merged_state_refuses_a_state_set_baseline`, of a remainder that only a solver leaves, and `kink-flow::outcomes the_kill_search_uses_the_manifests_solver_units_and_caches_an_undecided_unknown`; the light and external columns differ by `cfg(feature = "z3")` tests).
+kink-flow's tests are profile-aware (merge packet M-1): its `z3` feature (default, forwarding to kink-native's) selects the Z3 column; a `no` that a complete exploration gives in the portable build is a `no` under Z3 too where the search received no undecided solver answer, as on every fixture `kink-flow`'s query tests ask, and `kink-flow::all query::a_no_needs_a_search_without_undecided_solver_answers` forces one. The tests of the outcome cache, the warm-path memos and the pattern cache run in both profiles, since the caches are on in both, and the Z3-only light test `kink-flow::all outcomes::both_caches_are_on_under_the_z3_profile` keeps the Z3 side of them in the light tier.
+Under Z3 every solver query is resource-bounded, so a run order cannot move a status through a reused backend's cache; the order tests (`kink-flow::all usability::*_statuses_do_not_depend_on_the_order`) also check that both undecided-answer counts are reported and that no run of their fixtures takes one.
+So the tier lint counts differ by profile, only by tests that exist in one profile: portable light 1315, kink 719, heavy 146, external 7; Z3 light 1326, kink 721, heavy 146, external 9 (counted by `kink-tier.py lint` at KC-D, 2026-11-23) (two kink-tier tests compile only under Z3: `kink-campaign::all state_set_routes::kink_tier::a_refuted_remainder_below_a_merged_state_refuses_a_state_set_baseline`, of a remainder that only a solver leaves, and `kink-flow::all outcomes::kink_tier::the_kill_search_uses_the_manifests_solver_units_and_caches_an_undecided_unknown`; the light and external columns differ by `cfg(feature = "z3")` tests).
 `cargo test --workspace` still runs the light tier, and `cargo test` of the kink packages with `-- --include-ignored` every tier.
 Run the two profiles one after the other, never at the same time in one target directory:
 each build replaces the other's `kink-corpus` and `kink-flow` executables, which the tests run and hash, under a running test.
@@ -618,6 +618,20 @@ For a debugger session that shows local variables, use the `debugging` profile (
 A kink-tier test whose expected outcome comes from a deterministic bound (a work budget, `max_depth`, `max_breadth`, the fuzz's `max_work`) runs under `time_ms = 600000` (the tests' `NO_CLOCK_MS`) or the same bound as `ExecutionBudget::time`: nextest stops a test after ten minutes, so the clock decides no passing run.
 A test whose purpose is the time limit gives the run it expects to time out no other bound.
 A wall time is asserted only as a lower bound or compared in the serial `wall-clock` group.
+
+### One test binary per crate
+
+A kink crate's integration tests are modules of one test binary, `all`: `tests/all.rs` declares `#[path = "all/NAME.rs"] mod NAME;` for each test file `tests/all/NAME.rs`, and the support modules the files share once (the files reach them as `crate::support`).
+The `#[path]` is needed because a crate root's plain `mod NAME;` resolves beside the root, to `tests/NAME.rs`, which cargo would also build as a binary of its own.
+Cargo's autodiscovery stays on (no `autotests = false`, no `[[test]]` list), so cargo finds `tests/all.rs` as the binary `all`, and the files under `tests/all/` are its modules, not binaries.
+A new test is a module under `tests/all/`, not a new top-level `tests/*.rs`: each top-level file is a binary of its own, which links the crate, k-rust and Z3 again, and with one binary, building kink-patch's tests after an edit of its library took 5.6 CPU-seconds instead of 26, and kink-corpus's 8.3 instead of 27 (user and system time, 2026-12-04).
+A file stays a top-level binary only when it needs a process of its own:
+it sets a `#[global_allocator]`;
+it uses process-wide state that would race or leak when tests share a process (`std::env::set_var` or `remove_var`, `set_current_dir`, `setrlimit`, signal handlers, `process::exit`, a global `OnceLock` or static that a test sets or whose counters it asserts on, a fixed shared path written without a scratch directory per test);
+it is `harness = false` or has `required-features`;
+or it needs a crate-root attribute (`#![...]`) that no item attribute replaces (a file-level `#![cfg(...)]` is no such attribute: it becomes `#[cfg(...)]` on the file's `mod` line).
+Each such file is a row `NAME = "reason"` of `[separate-tests.CRATE]` in `kink/.config/kink-tiers.toml`, and `kink-tier.py lint` fails, for a crate that has an `all` binary, on a top-level test binary that is not a row there, and on a row whose binary is gone.
+Under nextest a test of the merged binary is `CRATE::all FILE::NAME`, so a filter names it `package(CRATE) & binary(all) & test(...)` with the module prefix (every crate's binary is `all`, so the package is never left out), and `cargo test -p CRATE --test all FILTER` runs a part of it.
 
 ### Input sets: the kink tests a change outside kink owes
 

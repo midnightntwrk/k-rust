@@ -5014,6 +5014,16 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_EXP_SIN_COS_ATAN_ROUNDING,
         OpenPoint::FLOAT_TRANSCENDENTAL_ROUNDING,
         OpenPoint::FLOAT_ROOT_INEXACT_ROUNDING,
+        OpenPoint::FLOAT_ROOT_NAN_OPERAND,
+        OpenPoint::FLOAT_ROOT_INFINITE_OPERAND,
+        OpenPoint::FLOAT_ROOT_ZERO_SIGN,
+        OpenPoint::FLOAT_MAX_MIN_NAN_OPERAND,
+        OpenPoint::FLOAT_ROUND_NAN_OPERAND,
+        OpenPoint::FLOAT_TRANSCENDENTAL_NAN_OPERAND,
+        OpenPoint::FLOAT_ARITH_INFINITE_OPERAND,
+        OpenPoint::FLOAT_ARITH_INFINITE_DIVISOR,
+        OpenPoint::FLOAT_ZERO_TIMES_INFINITY,
+        OpenPoint::FLOAT_ARITH_INDETERMINATE,
         OpenPoint::ATAN2_ARGUMENT_ORDER,
         OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING,
         OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
@@ -8854,7 +8864,9 @@ mod tests {
     /// (`0.1 +Float 0.2`, a tie) is float-inexact-arithmetic-rounding's default `nearest-even`,
     /// which a default-mode run takes; the exact ones hold in no scope. Moved: `0.1 +Float 0.2`
     /// was evaluated in no scope, which now withholds it (cause: the hooks rounded an inexact
-    /// result without asking the row).
+    /// result without asking the row). Moved: `Infinityf *Float 0.0f` was IEEE 754's NaN token,
+    /// a datum no sentence names (kk:t849's float-zero-times-infinity states only some NaN of
+    /// the format); it is that row's NaN now, the application kept (`float::tests`, FLOATINF).
     #[test]
     fn float_arithmetic_hooks_match_native_ieee_results() {
         {
@@ -8879,7 +8891,6 @@ mod tests {
                 "0.0f",
                 "1.40129846e-45p24x8",
             ),
-            ("FLOAT.mul", "Infinityf", "0.0f", "NaNp24x8"),
         ];
 
         for (hook, left, right, expected) in cases {
@@ -8892,14 +8903,10 @@ mod tests {
         // `/Float` at a zero divisor is the point zero-divisor of
         // kk:t143-float-special-operands, whose policy `per-case` picks `signed-limits` at a
         // nonzero dividend and `nan-and-negative-zero` at a zero one: a strict run stops there,
-        // and only a default-mode run takes the pick. `0.0 /Float 0.0` is NaN at either zero
-        // the one token names, so it reads no zero's sign.
-        open_point_scopes::assert_reads(
-            crate::open_point::OpenPoint::FLOAT_ZERO_DIVISOR,
-            crate::open_point::NAN_AND_NEGATIVE_ZERO,
-            &BuiltinResult::Value(float_term("NaNp53x11")),
-            || float::evaluate("FLOAT.div", &[float_term("0.0"), float_term("0.0")]),
-        );
+        // and only a default-mode run takes the pick. Moved: `0.0 /Float 0.0` was the token
+        // `NaN` under `nan-and-negative-zero`; that reading states a NaN and names no datum, so
+        // the application stays unevaluated, defined (pinned in `float::tests` beside the other
+        // NaNs, FLOATROWS-4 item 0).
         // 1/+0 is +inf and 1/-0 is -inf under `signed-limits`: the quotient also rests on which
         // zero `0.0` names, so the run reads float-zero-literal-sign beside zero-divisor.
         {
@@ -8983,15 +8990,13 @@ mod tests {
                 "root({value}, {degree}): {outcome:?}"
             );
         }
-        // The root of a zero token at N >= 1 rests on which zero it names: in an odd degree the
-        // root has the zero's sign; in an even degree +0's root is +0 and -0's is left open
-        // (outside the described domain), so the two zeros have no one datum every model gives.
-        for (value, degree, expected) in [
-            ("0.0", 2, "0e+00p53x11"),
-            ("-0.0f", 2, "0e+00p24x8"),
-            ("-0.0", 2, "0e+00p53x11"),
-            ("-0.0", 3, "-0e+00p53x11"),
-        ] {
+        // The root of a positive zero token at N >= 1 is that zero, resting only on which zero
+        // the token names. Moved: the negative zero's rows (-0.0f and -0.0 at 2, +0 by IEEE
+        // `rootn`; -0.0 at 3) now read row float-root-zero-sign as well, `operand-sign` giving
+        // the operand, and are pinned by
+        // `float::tests::a_root_of_a_zero_is_that_zero_reading_float_root_zero_sign` (cause:
+        // FLOATROOT).
+        for (value, degree, expected) in [("0.0", 2, "0e+00p53x11"), ("0.0", 3, "0e+00p53x11")] {
             assert_written_sign(
                 "FLOAT.root",
                 &[float_term(value), int_term(BigInt::from(degree))],

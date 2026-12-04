@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5113-port2-equation-to-empty-equation-functional-alone.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare line number is a line of c5113-port2-equation-to-empty-equation-functional-alone.kore),
+#   hand-written, with no K-shaping: SortInt declared with hook{}("INT.Int") (:4); at the sort SortS, a
+#   unary k from SortInt with no attribute (:6); h, unary at SortInt, with function{}() alone (:8); g,
+#   unary at SortInt, with function{}() and functional{}() (:10). :12 is g(X0) = h(X) and :14 is
+#   h(X0) = \and(\bottom, \top), each where X0 is in X, kompile's form of an equation, with no mark. No
+#   sentence of the text states g's or h's one value; no rewrite axiom. The start is k(g(0)), 0 a \dv of
+#   SortInt.
+#   At g(0). :14 is h's only equation, so it applies at 0 unrestricted (kk:t12-eq-priority-owise
+#   [ruling.kore]), and its right side denotes nothing by its own form (kk:t128-eq-rhs-bottom): h(0) is the
+#   empty set. :12 is g's only equation, applying at 0 the same way, and states g(0) to be h(0)'s set: the
+#   empty set, its right side denoting nothing at that argument. g carries function{}(), so
+#   kk:t400-ctor-functional's test leaves it out, and its one value rests on functional{}() alone:
+#   kk:t397-functional-attribute-alone's point.
+#   The default end. Under t397's decided default functional-axiom g(0) is exactly one element and the
+#   empty set: no set is both, and the text has no model. That is kk:t836-written-facts-no-denotation's
+#   clause (c), a right side that denotes nothing beside a one-value fact, its emptiness stated by the
+#   equations that apply; the one-value fact rests on functional{}() alone under t397, the reading
+#   recorded (k-rust-a8's ruling (4) of 2026-12-02, as at c4464): so the [default_end] is the no model of
+#   the one id t836, with t397's reading among its defaults.
+#   The strict end. Under t397's other reading stated-laws-only nothing gives g(0) an element, so g(0) is
+#   empty in every model, k(g(0)) denotes nothing, and the end is no finals: the two readings give
+#   different ends, so the strict end is open on t397 (../SCHEMA.md 2.3). No other point bears: k(g(0))
+#   denotes nothing under every reading of kk:t400-ctor-functional; h carries no functional{}(), so its
+#   emptiness contradicts nothing.
+#   What this control tells. It is c4464's no model with the empty value found one equation step after
+#   g's own, at h's empty right side. A reader that asks the functional-alone claim only at the equation
+#   whose right side is \bottom (h's, which carries no claim) answers the empty finals where the default end
+#   is nomodel: a wrong value (krust answered "possibly no model" in Default and the empty finals in Strict
+#   before ANSWERKIND-D).
+
+[inputs]
+DEF = { "$file" = "c5113-port2-equation-to-empty-equation-functional-alone.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5113-PORT2-EQUATION-TO-EMPTY-EQUATION-FUNCTIONAL-ALONE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

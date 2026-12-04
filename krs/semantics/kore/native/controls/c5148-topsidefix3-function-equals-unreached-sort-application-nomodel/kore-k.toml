@@ -1,0 +1,68 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5148-topsidefix3-function-equals-unreached-sort-application-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5147-topsidefix2-function-equals-constructor-application-nomodel's, with a
+#   sort T in place of KItem and no subsort sentence into T: c2 a constructor from Exp into T with its
+#   one-value sentence and its one way written (\implies(\and(c2(X0), c2(Y0)), c2(\and(X0, Y0)))), h a
+#   function constant of T with its one-value sentence, and the one sentence written h() = c2(Y:Exp). The
+#   rest: the two-member family g at Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X), Int
+#   below Exp, closed under meets; the constant one of Int; one-value sentences of one, g and p written;
+#   the harness top and fin; the rewrite axiom r: top(p(X:Int)) => fin. The start is
+#   top(inj{Int,Exp}(one())). Both sides of the sentence are applications at T, a sort no member's result
+#   sort reaches; c2, no member, and no member is written in the sentence; the run applies neither h nor
+#   c2.
+#   The written text alone. Every written axiom holds at every valuation (k-rust-a8's ruling 3 of
+#   2026-12-03). h() is one element k by its one-value sentence, so the sentence (an \equals, true exactly
+#   where its two sides denote one set) makes c2(y) the set {k} at every element y of Exp. Take two
+#   elements y, z of Exp: c2(y) and c2(z) are both {k}, so they meet, and by c2's written one way k is in
+#   c2(\and(y, z)); were y and z different, \and(y, z) would be empty and c2 of the empty set is empty
+#   (an application is empty where an argument is: introduction-to-matching-logic.tex's propagation), so
+#   y = z. So Exp is one element. Carriers are non-empty, so take any element i of Int; p(i) and
+#   inj{Int,Exp}(one()) are elements of Exp, so they are one element. So in every model of the written
+#   text r applies to the start at X = i, its successor fin is final (no rewrite axiom applies to fin;
+#   kk:t06-final-configuration), and the start is no final. The written text has models: Int = {1},
+#   Exp = {e} with inj{Int,Exp}(1) = e, g(e) = e, p(1) = e, T = {k} with c2(e) = k, h = k, Top free over
+#   Exp with fin; the overload axiom holds (g(inj(1)) = e = p(1)), c2(Y) is {k} = h() at Y = e, c2's one
+#   way holds (one argument), and every other written sentence holds.
+#   The point. The sentence's operands are at T, which no member's result sort reaches, but its position Y
+#   ranges over Exp, the members' result sort: the sentence speaks of every element of Exp, the members'
+#   terms among them, whatever sort c2 lands in. At the valuation Y = p(i) the side c2(Y) holds the image
+#   of a member's term, and the sentence makes that image h's one element, which through c2's one way
+#   makes p(i) every other element of Exp. p is the least member, so no overload more specific than p
+#   covers any of its arguments, and Int is below Exp while Exp is not below Int. Under
+#   kk:t407-overload-uncovered's reading overload-equal p(x) shares no element with inj{Int,Exp}(v) at
+#   every x and v, while the written text makes p(i) inj{Int,Exp}(one())'s element: under that reading the
+#   text has no model. Under overload-equal-covered-only nothing is stated of p against the injection,
+#   every model is one of the written text's, and the end is the finals fin. The policy
+#   meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal, {g, p} being
+#   closed under meets. So the strict end is open on kk:t407-overload-uncovered, and in default mode the
+#   theory has no model. No other entry separates two elements of Exp here: g and p are members (kk:t396's
+#   members left out, and named by symbol-overload{}(), outside kk:t401-inj-ctor-distinct [ruling.kore]
+#   (4)'s scope), the one injection into Exp is into it from one sort, and no constructor outside the
+#   family is declared at Exp. c2 is the one constructor of T and no injection enters T, so kk:t401's
+#   convention separates nothing in T, and kk:t396 makes c2 injective, as its written one way does. In no
+#   reading is top(inj{Int,Exp}(one())) the end: under every pick it is either fin or no model.
+#   Why T and not c5147's KItem: c5147's operands are at KItem, which the member p's result sort Exp
+#   reaches by the written subsort sentence, so a test that reads only an operand's sort counts c5147's
+#   side; here the operand sort T is reached by no member, and only the side's position Y, at Exp, carries
+#   the members' terms (k-rust-a8's ruling of 2026-12-04 on exemption (1): a side is exempt only if no
+#   position in it, subterm, variable or the operand itself, has a sort a member's result sort reaches).
+#   What kore.k reached at TOPSIDEFIX-2 (kdtopside2 at fcdd23b45b, krust 75ce2b3a34): see FLOW.toml's
+#   waiver; rule [t407-overload-equal-clean-application-side] exempted the side by its operand sort T,
+#   which no member's result cone holds, so the family read clean and rule
+#   [t407-overload-equal-injection] read p apart from the injection.
+#   What kore.k reaches since TOPSIDEFIX-3: the side's position Y is at Exp, which p's result cone holds,
+#   so the side counts, the family is not clean and, closed, the injection pair is the ticket
+#   KK-OVL-UNCOVERED.
+
+[inputs]
+DEF = { "$file" = "c5148-topsidefix3-function-equals-unreached-sort-application-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5148-TOPSIDEFIX3-FUNCTION-EQUALS-UNREACHED-SORT-APPLICATION-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]

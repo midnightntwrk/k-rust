@@ -284,13 +284,15 @@ fn integral(format: Format, bits: u64, direction: Ordering) -> u64 {
     round_scaled(format, negative, &magnitude, 0)
 }
 
-/// `rootFloat(x, 2)`: the Nth root of degree 2, which is IEEE 754 rootn(x, 2) and differs from
-/// squareRoot only at -0, whose even root is +0.
+/// `rootFloat(x, 2)`: the Nth root of degree 2. At a zero, the zero itself: row
+/// float-root-zero-sign's default `operand-sign` (kk:t819-float-root-off-domain (5)), so
+/// `rootFloat(-0.0, 2)` is -0.0. Moved: the model gave IEEE 754 rootn's +0 there (cause:
+/// FLOATROOT).
 fn square_root(format: Format, bits: u64) -> u64 {
     match classify(format, bits) {
         Exact::Nan | Exact::Infinite(true) => format.nan(),
         Exact::Infinite(false) => bits,
-        Exact::Finite(_, n, _) if n.is_zero() => 0,
+        Exact::Finite(_, n, _) if n.is_zero() => bits,
         Exact::Finite(true, ..) => format.nan(),
         Exact::Finite(false, mut n, mut e) => {
             if e.rem_euclid(2) == 1 {
@@ -789,7 +791,17 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
             }
         }
         let (format, left, right) = common();
-        Spec::value(float(format, operation(format, left, right)))
+        let result = operation(format, left, right);
+        // A NaN result with no NaN operand: two infinities that cancel, a zero times an
+        // infinity, two infinities divided (kk:t849's `indeterminate-nan`, a NaN whose datum is
+        // not named; at t849's other pairs IEEE 754's values are the rows' defaults,
+        // `infinity-limit` and `limit-signed-zero`), or a zero divisor under
+        // `nan-and-negative-zero` (a NaN no datum of which is named, the application kept):
+        // `Unspecified` either way, never the token `NaN` (KCore's ruling 2026-12-04).
+        if matches!(classify(format, result), Exact::Nan) {
+            return Spec::unspecified();
+        }
+        Spec::value(float(format, result))
     };
     let comparison = |holds: &dyn Fn(Ordering) -> bool| {
         let (format, left, right) = common();
@@ -865,12 +877,13 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
         }
         "FLOAT.root" => match arguments {
             // A negative nonzero operand (-Infinity included) at an even degree, where no real
-            // number is a root (kk:t819-float-root-off-domain (4)), and +Infinity (kk:t522-float-root
-            // (6)): no sentence states a value, the declaration reading.
+            // number is a root (kk:t819-float-root-off-domain (4), kk:t844 (6)): no sentence
+            // states a value, withheld. +Infinity is row float-root-infinite-operand's
+            // `infinity-limit`, the default: +Infinity, which the square root model gives.
             [Float(format, bits), Int(degree)]
                 if *degree == BigInt::from(2)
                     && match classify(*format, *bits) {
-                        Exact::Infinite(_) => true,
+                        Exact::Infinite(negative) => negative,
                         Exact::Finite(negative, n, _) => negative && !n.is_zero(),
                         Exact::Nan => false,
                     } =>

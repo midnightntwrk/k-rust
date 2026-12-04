@@ -1,0 +1,49 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5171-lawprobe-unit-lhs-function-eq-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5171-lawprobe-unit-lhs-function-eq-apart-nomodel.kore): sorts S and
+#   P; at S the constants e and a (:6, :7) and c : S, S -> S carrying unit{}(e()) alone (:9); at P the
+#   constants r1 and r2 (:10, :11); f : S -> P with function{}() alone (:12). No symbol carries
+#   constructor{}(), in c5154-cycunit-unitcontra-written-eq-nomodel's style. One-value sentences of e, a,
+#   every c-term, r1 and r2 (:14-:18); r1 and r2 written apart (:20). Two equations in kompile's form, both of
+#   the default number (no priority{}() or owise{}()): e1, f(X0) = r1 where X0 is in c(X, e()) (:22); e2,
+#   f(X0) = r2 where X0 is in a() (:24). No rewrite axiom. The start is f(a).
+#   The unit law. c is c : S, S -> S, declared by a symbol sentence with no sort parameter, carrying exactly
+#   one unit attribute, unit{}(e()), e a symbol of no argument and result S: kk:t100-ctor-unit
+#   [ruling.kore] (2)'s convention adds c(K, e()) = K and c(e(), K) = K, at a symbol with no constructor{}()
+#   as at any (the convention is keyed on the declaration's unit{}(); c5154's argument). This is (2)'s own
+#   form, not one of KCore's 12-04 (2)(i) or (2)(ii) shapes. No written sentence is of t100 (4)'s erratum
+#   forms; none is dropped.
+#   The theory has no model. a has an element u (:15, at-least part). The right unit law at K := u gives
+#   c(u, e()) = {u} (whatever e denotes: c extended to sets pointwise, introduction-to-matching-logic.tex:
+#   704-715), so u is in c(u, e()). e1 at X0 := u, X := u: its premise u in c(u, e()) holds, so
+#   f(u) = r1's set. e2 at X0 := u: its premise u in a() holds, so f(u) = r2's set. r1 and r2 each have an
+#   element (:17, :18) and share none (:20), so f(u) is two different non-empty sets: no model.
+#   Which entries the no model names. The construct is kk:t836-written-facts-no-denotation's: two applying
+#   equations of one number state two values at one argument, the text making them apart (written, :20).
+#   t100's convention supplies the sentence that makes a's element an instance of e1's left side, as t406's
+#   law does at c5160-acprobe-comm-ctor-function-eq-apart-nomodel's {t406, t836} (KCore's ruling of
+#   2026-12-04 on ACPROBE, read here by analogy: the convention's entry is named beside the construct's,
+#   not alone as at c5154, where the written equation contradicts the law by itself). Without the law the
+#   text has a model: S the free terms over e, a and c, P = {r1, r2}, f(c(t, e)) = r1, f(a) = r2, f r1
+#   elsewhere; e1 and e2 never meet since a is no c-term there. So t100 is needed beside t836. No symbol
+#   carries constructor{}(), so kk:t396-ctor-attribute-alone and kk:t710-ctor-terms-finite are at no
+#   symbol; only at-least parts of the one-value sentences are used, so both readings of
+#   kk:t400-ctor-functional keep it. The end is nomodel {t100, t836}, decided under every reading, the
+#   strict end and the default one alike.
+#   What this probes. kore.k reads the unit law as a normalization of c-terms it evaluates (evUnit, section
+#   7), and ACFIX's law-equal variants cover comm only: its comment lists the unit law at an equation's
+#   left side as not covered. The start's argument a is no c-term as written, so a matcher reading the
+#   term written fails e1 at a and applies e2 alone, giving {r2}: a wrong value. A ticket or a conditioned
+#   answer is a precision gap.
+
+[inputs]
+DEF = { "$file" = "c5171-lawprobe-unit-lhs-function-eq-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5171-LAWPROBE-UNIT-LHS-FUNCTION-EQ-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

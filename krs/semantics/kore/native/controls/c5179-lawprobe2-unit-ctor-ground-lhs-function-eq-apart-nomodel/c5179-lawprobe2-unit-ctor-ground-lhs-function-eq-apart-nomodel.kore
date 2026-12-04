@@ -1,0 +1,25 @@
+[]
+module C5179-LAWPROBE2-UNIT-CTOR-GROUND-LHS-FUNCTION-EQ-APART-NOMODEL
+  sort SortS{} []
+  sort SortP{} []
+  // e, a and c carry constructor{}(); r1, r2 and f do not
+  symbol Lble{}() : SortS{} [constructor{}()]
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  // c carries unit{}(e()) and constructor{}(), e of no argument and of c's result sort: kk:t100-ctor-unit [ruling.kore] (2)'s shape
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(Lble{}())]
+  symbol Lblr1{}() : SortP{} []
+  symbol Lblr2{}() : SortP{} []
+  symbol Lblf{}(SortS{}) : SortP{} [function{}()]
+  // each symbol but f has one value at every argument: written facts
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblr1{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblr2{}())) [functional{}()]
+  // r1 and r2 written apart
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblr1{}(), Lblr2{}())) []
+  // e1: f(X0) = r1 where X0 is c(a(), e()), a ground left side
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lblc{}(Lbla{}(), Lble{}())), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortS{}), \and{SortP{}} (Lblr1{}(), \top{SortP{}} ()))) []
+  // e2: f(X0) = r2 where X0 is a()
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortS{}), \and{SortP{}} (Lblr2{}(), \top{SortP{}} ()))) []
+endmodule []
