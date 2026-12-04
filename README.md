@@ -773,7 +773,7 @@ Set `KRUST_BIN` to an existing CLI executable to run the gate without invoking C
 Without `KRUST_BIN`, the script builds and runs the CLI with the committed Cargo lockfile, acquiring Z3 as
 `KRUST_GATE_Z3` selects for the reference gates (`system` links the Z3 the build environment provides instead of
 downloading the release; [Testing contracts](docs/testing.md#reference-gates-the-conformance-ratchet-and-coverage)).
-Its in-process flows also run on every push as the `backend_smoke_*` tests of `crates/k-rust/tests/cli.rs`;
+Its in-process flows also run on every push as the `backend_smoke_*` tests of `crates/k-rust/tests/all/cli.rs`;
 the nightly workflow runs the whole script, LLVM half included, with the release CLI.
 
 No Haskell executable is required. The gate also generates LLVM matching decision trees for the
@@ -815,7 +815,7 @@ KRUST_TYPE_INFERENCE_MODE=checked cargo nextest run --workspace --locked --no-fa
 cargo test --doc --workspace --exclude k-rust-napi --locked
 scripts/measure-ratchet.sh --gh-release
 cargo clippy -p k-rust -p k-rust-wasm --all-targets --no-default-features --locked -- -D warnings
-cargo nextest run --locked --no-fail-fast --profile ci --no-default-features -p k-rust -p k-rust-wasm --lib --test inner_parser --test definition_regex
+cargo nextest run --locked --no-fail-fast --profile ci --no-default-features -p k-rust -p k-rust-wasm --lib --test all -E 'not binary_id(k-rust::all) | test(/^(inner_parser|definition_regex)::/)'
 cargo nextest run --locked --no-fail-fast --profile ci -p k-rust-backend -p k-rust-domain
 cargo build -p k-rust-wasm --target wasm32-unknown-unknown --locked
 ```

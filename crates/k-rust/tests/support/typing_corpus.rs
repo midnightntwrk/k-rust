@@ -1,5 +1,5 @@
 // The corpus of compiled definitions the typing-view property tests run over, shared by
-// `tests/sentence_typing.rs` and the crate's own test of the computation-cell decision
+// `tests/all/sentence_typing.rs` and the crate's own test of the computation-cell decision
 // (`kompile::passes::add_implicit_computation_cell`), which include this file.
 
 /// The definitions of the corpus property: the single-module reference fixtures, the

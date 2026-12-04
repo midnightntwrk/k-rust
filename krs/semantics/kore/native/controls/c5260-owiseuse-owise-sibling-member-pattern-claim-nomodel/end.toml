@@ -1,0 +1,83 @@
+# The end the native kore.k must give the control c5260-owiseuse-owise-sibling-member-pattern-claim-nomodel
+# (README.md, "Controls"; OWISEUSE, a soundness probe of the overload clean test at an owise equation
+# whose smaller sibling's argument is a member's pattern): the module whose theory is read, the end,
+# and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5260-OWISEUSE-OWISE-SIBLING-MEMBER-PATTERN-CLAIM-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5260-owiseuse-owise-sibling-member-pattern-claim-nomodel.kore):
+native/controls/c5021-ovlfix7-and-top-variable-side-nomodel's harness with its one sentence replaced.
+The rest, as there: the two-member family g at Exp, p at Int with the overload axiom
+g(inj{Int,Exp}(X)) = p(X) (:22), Int below Exp (:14), closed under meets; the constant one of Int;
+one-value sentences of one, g and p written, and inj{Int,Exp}'s at every argument (the subsort
+sentence :14); the harness top and fin, apart and top one way, both written; the rewrite axiom r:
+top(p(X:Int)) => fin (:39). The start is top(inj{Int,Exp}(one())). New: a sort P with constants c3
+and d3, each with constructor{}() and functional{}(), their one-value sentences (:20, :21) and their
+apart sentence (:25) written; a function symbol f : Exp -> P with function{}() alone (:13); f's two
+equation axioms, e1 (:27) f(X0) = c3 where X0 is in p(X), no priority mark, and e2 (:29) f(X0) = d3
+with owise{}(), its premise the shape kompile writes for an owise equation (the negation of e1's
+applications, \not(\or(\exists X:Int. X0 \in p(X), \bottom)), beside X0 \in Z); and q (:31), the bare
+\equals c3() = f(inj{Int,Exp}(one())), no attribute. No run applies f.
+The numbers. e1 has 50 and e2 200 (kk:t12-eq-priority-owise [ruling.kore]: no mark 50, owise 200).
+e1 has no sibling of a smaller number and enters as written. e2's A_200 is e1's premise under
+\exists, X0 \in p(X) for some X, which is e2's written \not conjunct again: e2 enters restricted to the
+X0 in no p(x), as written. q is a bare \equals, no equation axiom by t12's classification, so it is
+neither restricted nor a competitor and is a sentence of the theory as written.
+The written text alone. Every written axiom holds at every valuation (k-rust-a8's ruling 3 of
+2026-12-03). Let i be one()'s element (:17) and u inj{Int,Exp}(i)'s (:14). q states f(u) to be c3's
+set. Were u in no p(x), e2's premise would hold at X0 = u, Z = u, so f(u) would be d3's set; c3's and
+d3's sets each have an element (:20, :21) and share none (:25), so they are two sets, against q. So in
+every model of the written text u is in some p(x), and p(x) is {u} (p's one-value sentence): r applies
+to the start at X = x, its successor fin is final (no rewrite axiom applies to fin;
+kk:t06-final-configuration), and the start is no final. The written text has models: Int = {1}, Exp =
+{e} with inj(1) = e, g(e) = e, p(1) = e, P = {c3, d3} with f(e) = c3, Top free over Exp with fin; e1
+holds (e is p(1), f(e) = c3), e2 holds vacuously (its premise holds at no X0, e being p(1)), q holds,
+the overload axiom holds (g(inj(1)) = e = p(1)), and every other written sentence holds.
+The point. e2's restriction (the written \not conjunct, and t12's \not A_200) holds the member p's
+pattern p(X) under \not: e2 applies exactly at the X0 that are in no p-term, so whether f(u) is d3
+hinges on whether u meets a p-term, and q, which fixes f(u) at c3, forces it to. p is the least
+member, so no overload more specific than p covers any of its arguments, and Int is below Exp while
+Exp is not below Int. Under kk:t407-overload-uncovered's reading overload-equal p(x) shares no element
+with inj{Int,Exp}(v) at every x and v, while the written text makes u, inj{Int,Exp}(i)'s element, a
+p-term's: under that reading the text has no model. The same no model read through the equations:
+under overload-equal u is in no p-term, so e2, an equation axiom that applies at u once restricted,
+states f(u) to be d3's set, against the written sentence q, no equation axiom, which states c3's, and
+the text makes the two apart (:20, :21, :25): kk:t836-written-facts-no-denotation's clause (e), its
+premise (that e2 applies) supplied by t407's reading (t836 reason (6e), narrowed: the no model holds
+only under the readings that let the equation apply). Both routes need the one reading overload-equal
+and no other, so both are of the top rank, and the end names both entries (k-rust-a8's id rule,
+NOMODELSET; t836 reason (6i): the entry whose reading supplies the premise is named beside t836).
+Under overload-equal-covered-only nothing is stated of p against the injection, every model is one of
+the written text's, and the end is the finals fin. The policy meet-closed-family (registry row
+overload-uncovered-arguments) picks overload-equal, {g, p} being closed under meets. So the strict end
+is open on kk:t407-overload-uncovered, and in default mode the theory has no model. No other entry
+separates two elements of Exp here (c5144's argument: g and p are members, f carries function{}(), no
+constructor outside the family is declared at Exp). In no reading is top(inj{Int,Exp}(one())) the end:
+under every pick it is either fin or no model.
+Why the family is not clean, by the refined use test (KCore's ruling of 2026-12-04 via a8, item (ii),
+refined by OWISEUSE): an equation of f whose head passes the opaque test is a use, its sides not
+counted, only where every sibling clashes with it. e2 clashes with e1 only through its restriction,
+\not \exists X. X0 \in p(X), which holds an \in at a position a member reaches (p(X) at Exp), under \not:
+e1's argument is the member's pattern, no variable. So e2 is no use but a claim, and its sides count.
+(q's side f(inj{Int,Exp}(one())) has a position at Exp, which kore.k's per-position reading,
+TOPSIDEFIX-3, counts as well; how the refined test reads q is not read here. c5261 writes the same
+kind of claim, and differs from this text in e2's restriction alone.) A reader that took e2 as a use
+because its head f is opaque and its sibling is restricted away would read the family clean, and rule
+[t407-overload-equal-injection] would read p apart from the injection: the start's finals
+done({top(inj{Int,Exp}(one()))}), a value no reading gives.
+What kore.k reaches (krust 75ce2b3a34 on a kcompile of main's ovl code, OVLFIX8 and TOPSIDEFIX-3):
+unsupported(KK-OVL-UNCOVERED) (FLOW.toml's waiver). Why, inferred (the firing rule is not traced):
+kore.k reads no use (TOPSIDEFIX-2's exemption (2) exempts nothing): every sentence
+that is no overload axiom and no claim (simplification) records the symbols it applies (rule
+[t407-overload-equal-clean-occurs]: p occurs in e1 and in e2's premise) and every side position at its
+sort (rules [t407-overload-equal-clean-application-side], [t407-overload-equal-clean-side-positions]:
+X0 at Exp in e1, e2 and q). So the family is not clean, and, closed, the injection pair is the ticket:
+a ticket, no value.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+nomodel = ["kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]
+defaults = { overload-uncovered-arguments = "overload-equal" }

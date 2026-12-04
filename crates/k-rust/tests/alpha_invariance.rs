@@ -76,10 +76,10 @@ mod generate;
 mod harness;
 #[path = "alpha_invariance/kore_alpha.rs"]
 mod kore_alpha;
-// The shapes of `owise_binders.rs`, shared rather than copied; this test reads only the shapes
-// and their K text.
+// The shapes of `all/owise_binders.rs`, shared rather than copied; this test reads only the
+// shapes and their K text.
 #[allow(dead_code)]
-#[path = "owise_binders/shapes.rs"]
+#[path = "all/owise_binders/shapes.rs"]
 mod owise_shapes;
 #[path = "alpha_invariance/probes.rs"]
 mod probes;

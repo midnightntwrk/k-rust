@@ -1071,6 +1071,16 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
 "
         )
     };
+    // OVLTOP-4c (a8's item 3): `\implies(\not(Z = c()), claim)` on the spine, written
+    // `constructor{}()`, which the load needs to read an `\implies` axiom with no equation claim.
+    let premise_implies = |claim: &str| {
+        format!(
+            r"  axiom{{}} \implies{{SortExp{{}}}}(
+      \not{{SortExp{{}}}}(\equals{{SortExp{{}}, SortExp{{}}}}(Z:SortExp{{}}, c{{}}())),
+      {claim}) [constructor{{}}()]
+"
+        )
+    };
     const DONE_TOP: &str = r"\and{SortExp{}}(done{}(), \top{SortExp{}}())";
     const BOTTOM: &str = r"\bottom{SortExp{}}()";
     // A rewrite at `Away` naming `fo` in its left side, with the right side `right`.
@@ -1089,6 +1099,24 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
       \and{SortAway{}}(inj{SortExp{}, SortAway{}}(c{}()), \top{SortAway{}}()),
       \and{SortAway{}}(away{}(), \top{SortAway{}}())) []
 ";
+    // OVLTOP-4c (a8's item 1 (a)): the rewrite of `rewrite_equal(DONE_TOP)` under `\not`
+    // (written `constructor{}()`, which the load needs to read a `\not` axiom).
+    let rewrite_under_not = format!(
+        r"  axiom{{}} \not{{SortExp{{}}}}(\rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(done{{}}(), \equals{{SortExp{{}}, SortExp{{}}}}(l{{}}(X:SortInt{{}}, E:SortExp{{}}), c{{}}())),
+      {DONE_TOP})) [constructor{{}}()]
+"
+    );
+    // OVLTOP-4c (a8's item 1 (b)): a `\next` under `\not` at `Away`, a sort no member's term
+    // reaches without `c2`: the sentence itself counts nothing.
+    const NOT_NEXT_AWAY: &str = r"  axiom{} \not{SortAway{}}(\next{SortAway{}}(
+      \and{SortAway{}}(away{}(), \top{SortAway{}}()))) [constructor{}()]
+";
+    // OVLTOP-4c (a8's item 1 (c)): `kf`, whose one value rests on `functional{}()` alone
+    // (kk:t397's reading `functional-axiom`), no one-value sentence written.
+    const KF: &str = "  symbol kf{}() : SortExp{} [function{}(), functional{}()]\n";
+    const KF_TOP: &str = r"\and{SortExp{}}(kf{}(), \top{SortExp{}}())";
+    const K_TOP: &str = r"\and{SortExp{}}(k{}(), \top{SortExp{}}())";
     let clean = [
         ("family alone", String::new()),
         // OVLTOP-4 (KCore's ruling Q-O6 (4)): kompile's no-junk sentence, every generator over
@@ -1100,6 +1128,12 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
             ),
         ),
         ("ceil", ceil(r"\top{SortExp{}}()")),
+        // OVLTOP-4c (a8's item 2): `\ceil(go(Z))` holds at every `Z`, forcing nothing.
+        // Contrast: "ceil over an and below a constructor".
+        (
+            "ceil over a constructor",
+            ceil(r"\ceil{SortExp{}, SortExp{}}(go{}(Z:SortExp{}))"),
+        ),
         // OVLTOP-4b (item 4): `I = J` at `Other`, a sort that embeds no member's term.
         (
             "variables at a sort embedding no member",
@@ -1178,6 +1212,16 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
             ceil(
                 r"\exists{SortExp{}}(V:SortExp{}, \equals{SortExp{}, SortExp{}}(V:SortExp{}, done{}()))",
             ),
+        ),
+        // OVLTOP-4c (a8's item 3): a premise beside a claim that can hold conditions it and
+        // asserts nothing. Contrast: "implies bottom".
+        ("implies top", premise_implies(r"\top{SortExp{}}()")),
+        // OVLTOP-4c (a8's item 1 (c)): a next state built of `k`, whose one value a written
+        // one-value sentence states: inert, as "rewrite equal to done". Contrast: "rewrite equal
+        // to a functional-alone symbol".
+        (
+            "rewrite equal to a written one value",
+            format!("{K_ALONE}{}", rewrite_equal(K_TOP)),
         ),
     ];
     let unclean = [
@@ -1313,6 +1357,48 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
                 "{K_ALONE}{}",
                 ceil(r"\ceil{SortExp{}, SortExp{}}(\and{SortExp{}}(go{}(Z:SortExp{}), k{}()))")
             ),
+        ),
+        // OVLTOP-4c (a8's item 2): an `\and` at any depth inside a `\ceil` argument.
+        // `\ceil(go(\and(Z, done())))`, asserted at every `Z`, needs `\and(Z, done())` nonempty,
+        // so `Z = done()` at every `Z`. Was clean (only an `\and` at the `\ceil`'s root was
+        // read): a wrong value. Contrast: "ceil over a constructor" (no `\and`, clean).
+        (
+            "ceil over an and below a constructor",
+            ceil(r"\ceil{SortExp{}, SortExp{}}(go{}(\and{SortExp{}}(Z:SortExp{}, done{}())))"),
+        ),
+        // The same below a side whose walk stops: `kb() = fo(\and(Z, done()))`, `kb()` one
+        // value, needs the `\and` nonempty, though `fo` is opaque. Was clean: a wrong value.
+        // Contrast: "away opaque argument" (clean).
+        (
+            "away opaque argument over an and",
+            away_free(FO, r"fo{}(\and{SortExp{}}(Z:SortExp{}, done{}()))"),
+        ),
+        // OVLTOP-4c (a8's item 3): `\implies(\not(Z = c()), \bottom)` is `Z = c()` at every
+        // `Z`: the premise is exempt as a requires clause only beside a claim that can hold.
+        // Was clean (every spine premise was passed over): a wrong value. Contrast: "implies
+        // top" (clean).
+        ("implies bottom", premise_implies(r"\bottom{SortExp{}}()")),
+        // OVLTOP-4c (a8's item 1), one case per condition of the inert-rewrite carve-out, each
+        // beside its clean contrast "rewrite equal to done".
+        // (a) The relation in a negative position: `\not(φ => done())` states that some element
+        // of `φ` has no successor in `done()`, false of the all-to-all relation. It is not on the
+        // spine, so no carve-out is asked: read whole, as before (unclean before too).
+        ("rewrite under not", rewrite_under_not.clone()),
+        // (b) A `\next` under `\not` anywhere in the text, here at `Away`, where it counts
+        // nothing itself: the all-to-all relation no longer satisfies the theory, so every
+        // relation of states is counted, the family's own `go(l(X, E)) => done()` among them.
+        // Was clean: a wrong value by the ruling.
+        (
+            "negative next beside the rewrites",
+            away_free(NOT_NEXT_AWAY, "away{}()"),
+        ),
+        // (c) A next state whose nonemptiness rests on a reading (kk:t397's
+        // `functional-axiom` at `kf`): counted, the reading not taken. Was clean (the clean
+        // check ran before `kf`'s one value was marked as resting on that reading, so it was
+        // read as stated): a wrong value.
+        (
+            "rewrite equal to a functional-alone symbol",
+            format!("{KF}{}", rewrite_equal(KF_TOP)),
         ),
         // OVLTOP-4 (Q-O6 (2)): `\floor(k())` asserts `k() = \top`, `Exp` one element. Was
         // clean: a wrong value.
