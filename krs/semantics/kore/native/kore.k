@@ -7291,7 +7291,9 @@ module KORE-NATIVE
   //           overload axiom of the class below (T332OVL2, rule [wholeinj-ovl-consistent]), which
   //           is consistent and is read by no pair; and a constructor overload axiom whose written
   //           no-confusion is on its right side's head only (WHOLEINJ-AE form E, rule
-  //           [wholeinj-ovl-rhs-noconf], below), likewise.
+  //           [wholeinj-ovl-rhs-noconf], below), likewise, and one whose left side's head is
+  //           written apart from symbols its right side's head is apart from, with no written
+  //           injectivity (WHOLEINJ-A form A, rule [wholeinj-ovl-rhs-apart], below).
   // Written facts and decided readings (WHOLEINJ-AE, k-rust-a8's ruling of 2026-12-04). "What is
   // read" above was a scope choice, not a soundness bound: a "consistent" may rest on a registry
   // default kore.k computes in every run (README.md (a), KDEFAULTS), where its argument names the
@@ -7588,7 +7590,9 @@ module KORE-NATIVE
   //   - E is Q's only sentence (wieRhsAlone, the shared condition): every other stated sentence
   //     that is no claim (no simplification attribute) applies no Q (symIn, through every
   //     connective and binder; the sentences are read through their aliases, judge's aliasRead),
-  //     except one-value sentences of Q, \exists V. V = Q(T1, .., Tn) with no Q and no V in the Ti.
+  //     except one-value sentences of Q, \exists V. V = Q(T1, .., Tn) with no Q and no V in the Ti,
+  //     and no-confusion sentences of Q in factOf's forms (wieRhsConf, form A's; under form E's
+  //     first condition Q has none, each such sentence being read into the facts).
   // Why E then leaves the sentences a model wherever the text without E has one. Take a model M of
   // every sentence but E (the conventions the run reads included), and let M' be M with Q
   // re-valued at the covered tuples only: for each tuple (.., a_i, ..) with a_i in inj(k_i) at
@@ -7633,18 +7637,13 @@ module KORE-NATIVE
   // wieRhsInjs' subsort pair has no control that tells it apart: with the pair unwritten a wrong
   // value needs a sentence making inj(k) and inj(k') one at k /= k', and no sentence of that kind is
   // of a form the readers take (CTORPREM3's gate answers KK-EQ-OFF-FORM first).
-  // Form A (Q written apart from an outside constructor, right side a member P) is not built yet,
-  // so it stays (iv)'s. The construction a8's wording suggests, re-valuing Q at uncovered tuples,
-  // does not close: the value there must be apart from Q's written partners and, by
-  // [t407-overload-equal-uncovered], from every P-term, an element a model of the rest may not
-  // have, and copying one into an enlarged sort breaks a one-way fact of a symbol with an argument
-  // of that sort (c4531's sumEI, one-way by t493's default). Form E's construction appears to carry
-  // over instead (open, for the next lane): from a model of the text without E, Q's apart sentences
-  // kept, re-value Q at covered tuples from P; carriers are unchanged, E and Q's one-value sentence
-  // (P's written) hold, and Q's apart sentence against G holds at covered tuples where P's terms are
-  // apart from G's (apartWhy(P, G), resting on t407's pick at a meet-closed family, recorded). It
-  // matches a unary N only (k-rust-a8's refinement (a)): Q's written injectivity would fail at mixed
-  // covered and uncovered pairs.
+  // Form A (Q written apart from an outside constructor, right side a member P) is rule
+  // [wholeinj-ovl-rhs-apart], below (WHOLEINJ-A). The construction a8's wording suggested,
+  // re-valuing Q at uncovered tuples, does not close: the value there must be apart from Q's
+  // written partners and, by [t407-overload-equal-uncovered], from every P-term, an element a model
+  // of the rest may not have, and copying one into an enlarged sort breaks a one-way fact of a
+  // symbol with an argument of that sort (c4531's sumEI, one-way by t493's default). So form A
+  // re-values Q at covered tuples, as form E does.
   syntax Bool ::= wieRhsOk(Facts, List, KorePattern, List)                    [function, total, symbol(wieRhsOk)]     // the facts, the stated List, the sentence, its attributes
                 | wieRhsBy(Facts, List, KorePattern, KorePattern, KorePattern) [function, total, symbol(wieRhsBy)]     // .., the sentence, its left side, its right side
                 | wieRhsInjs(Set, List, KorePatterns)                          [function, total, symbol(wieRhsInjs)]   // the one-value Set, the stated List, Q's argument patterns
@@ -7653,10 +7652,13 @@ module KORE-NATIVE
                 | wieRhsSubIs(KorePattern, KoreSymbolId, KoreSort, KoreSort)   [function, total, symbol(wieRhsSubIs)]
                 | wieRhsAlone(KoreSymbolId, KorePattern, List)                 [function, total, symbol(wieRhsAlone)]  // Q, the sentence, the stated List
                 | wieRhsOne(KoreSymbolId, KorePattern)                         [function, total, symbol(wieRhsOne)]
+                | wieRhsConf(KoreSymbolId, KorePattern)                        [function, total, symbol(wieRhsConf)]
+                | wieRhsApart(Facts, List, KorePattern, KorePattern, KorePattern) [function, total, symbol(wieRhsApart)]   // .., the sentence, its left side, its right side
+                | wieRhsPartners(Facts, KoreSymbolId, KoreSymbolId, List)    [function, total, symbol(wieRhsPartners)]   // the facts, Q, P, the symbols
   rule wovMark(Fa, St, ListItem(stated(_, P:KorePattern, As:List)) L) => ListItem(wovOk) wovMark(Fa, St, L)
     requires wieRhsOk(Fa, St, P, As)
   rule wieRhsOk(Fa, St, \equals { S:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), As)
-    => wieRhsBy(Fa, St, \equals { S , R } ( A , B ), A, B)
+    => wieRhsBy(Fa, St, \equals { S , R } ( A , B ), A, B) orBool wieRhsApart(Fa, St, \equals { S , R } ( A , B ), A, B)
     requires ovlAxiom(Fa, \equals { S , R } ( A , B ), As)
   rule wieRhsOk(_, _, _, _) => false [owise]
   rule [wholeinj-ovl-rhs-noconf]: wieRhsBy(facts(Fu, Di, In, At, Sy), St, P:KorePattern,
@@ -7684,13 +7686,88 @@ module KORE-NATIVE
   rule wieRhsSubIs(_, _, _, _) => false [owise]
   rule wieRhsAlone(_, _, .List) => true
   rule wieRhsAlone(Q:KoreSymbolId, P:KorePattern, ListItem(stated(_, P2:KorePattern, As:List)) L)
-    => (P2 ==K P orBool hasNamed(As, #token("simplification", "KoreId")) orBool wieRhsOne(Q, P2) orBool notBool symIn(Q, P2))
+    => (P2 ==K P orBool hasNamed(As, #token("simplification", "KoreId")) orBool wieRhsOne(Q, P2) orBool wieRhsConf(Q, P2)
+        orBool notBool symIn(Q, P2))
        andBool wieRhsAlone(Q, P, L)
   rule wieRhsAlone(Q:KoreSymbolId, P:KorePattern, ListItem(_) L) => wieRhsAlone(Q, P, L) [owise]
   rule wieRhsOne(Q:KoreSymbolId, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) ,
                  `kore'App`(Q2:KoreSymbolId, .KoreSorts, Ts:KorePatterns) ) ))
     => Q2 ==K Q andBool notBool symInList(Q, patList(Ts)) andBool notBool `kore'ElemVar`(V, S) in freeVars(`kore'App`(Q2, .KoreSorts, Ts), .Set)
   rule wieRhsOne(_, _) => false [owise]
+  // A written no-confusion sentence of Q in exactly factOf's forms (section 3): apart from another
+  // symbol, either order, or one way. Each is read there into the facts (dpair, the one-way Set), so
+  // form A's partner test and unary test read every sentence this lets through.
+  rule wieRhsConf(Q:KoreSymbolId, \not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
+                  `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) ))
+    => (F ==K Q orBool G ==K Q) andBool F =/=K G andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs))
+  rule wieRhsConf(Q:KoreSymbolId, \implies { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
+                  `kore'Patterns`(`kore'App`(F, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) ,
+                  `kore'App`(F, .KoreSorts, Zs:KorePatterns) ))
+    => F ==K Q andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool pairedAnds(Xs, Ys, Zs)
+  rule wieRhsConf(_, _) => false [owise]
+  // Form A (WHOLEINJ-A, k-rust-a8's rulings of 2026-12-04 on WHOLEINJ-AE's open note and its
+  // refinement (a)): the overload axiom E = \equals(Q(A1, .., An), P(K1, .., Kn)) of section 3b's
+  // constructor form, Q carrying a written no-confusion that is unary in Q. The class, every
+  // condition read from the text or from a fact the run reads in every run:
+  //   - Q is written apart from at least one symbol (ctorConfWritten, Q not in the one-way Set), so
+  //     the class is disjoint from form E's, which asks that Q carry no written no-confusion;
+  //   - Q's injectivity is not written (notBool Q in In; refinement (a)). N = N_cov /\ N_unc splits
+  //     exactly only where N is unary in Q: an apart sentence \not(\and(Q(X..), G(Y..))), G =/= Q,
+  //     constrains Q's value at one tuple at a time. Q's written self no-confusion constrains it at
+  //     pairs, the mixed ones (a covered tuple against an uncovered one) among them, where re-valued
+  //     Q(inj(k)) = P(k) must be apart from Q's unchanged value at the uncovered tuple, which the
+  //     model of the rest need not give (it may have put Q(u) inside P's image). Control
+  //     native/controls/c4981-wholeinja-rhs-apart-selfnoconf-ticket: the ticket stays;
+  //   - every partner G (dpair(Q, G) in the apart Set) is apart from P by a fact the run reads
+  //     (apartWhy(Fa, P, G) is noWhy: a written apart sentence of P and G, or t407's overload-equal
+  //     at a meet-closed family against a constructor outside every family heading no equation,
+  //     [t407-overload-equal-outside]; P is a member, so t396 gives it no fact,
+  //     [t396-members-left-out]) (wieRhsPartners). A partner that is a member too is never apart
+  //     from P by a fact ([t407-family-apart-uncovered]), P itself included;
+  //   - P's one-value sentence is written, the injections' pairs in the closed written subsort
+  //     relation, and Q bare of attribute laws, as form E asks (wieRhsInjs, wieRhsBare: a unit,
+  //     idem, assoc or comm law applies Q unseen by <stated>, and constructor{}() or injective{}()
+  //     would make Q's self no-confusion under t396's or t493's alternatives, the case the unary
+  //     test leaves out);
+  //   - E is Q's only sentence besides Q's one-value sentences and its no-confusion sentences in
+  //     factOf's forms (wieRhsAlone with wieRhsConf, the shared condition adapted).
+  // Why E then leaves the sentences a model wherever the text without E has one. Take a model M of
+  // every sentence but E and let M' be M with Q re-valued at the covered tuples only, Q(.., inj(k),
+  // ..) := P(k..), as form E's construction (well defined by the injections' one value and
+  // kk:t399-inj-coherence-convention's one-to-one along the written subsort). Sentences applying no
+  // Q, carriers and the other symbols are M's, so they hold. E holds by construction; Q's one-value
+  // sentences hold at covered tuples by P's written one, and as in M elsewhere. Q's apart sentence
+  // against G holds at uncovered tuples as in M (Q unchanged there, G unchanged), and at covered ones
+  // because there Q's term is P(k), apart from every G-term by the partner test. So every
+  // sentence holds in M', provided the readings the partner test rests on hold in M too: a written
+  // apart sentence does; t407's pick is a decided default the run computes in every run (README.md
+  // (a)), and at covered arguments the construction is t197's overload-equal, as for form E. The
+  // readings this rule rests on are named: kk:t197-overload-ctor#overload-equal and
+  // kk:t407-overload-uncovered#overload-equal (READINGS.toml's rows, which AE2 added; the
+  // DEFAULTS.toml rows of t197 and t407 cite this rule's label). The apartness the
+  // partner test reads is the run's own: where t407's guard misses a written equation that equates
+  // P's terms (equatedSym reads a bare equality's left side's head only, section "t493"), the run's
+  // apartness and this rule share that gap.
+  // As every WHOLEINJ "consistent", this decides the sentence's verdict only (wovMark).
+  // Controls: native/controls/c4980-wholeinja-rhs-apart-covered-value (c4531's text, sumEE bare of
+  // injective{}(): the value end {c}); c4981 (the same with sumEE's injectivity written: the
+  // ticket); c4982-wholeinja-rhs-apart-partner-equated-nomodel (P(a, v) = c written, so sumEE(a,
+  // inj(v)) is c, which sumEE is apart from: no model by written sentences; the partner test fails,
+  // sumEI heading an equation, and the ticket stays). The alternative, the partner test dropped
+  // (mutation wholeinj-a-partners-dropped), answers a value there.
+  // c4531, c4534, c4535 and c4536 stay (iv)'s: their sumEE carries injective{}() (wieRhsBare), the
+  // self no-confusion t493's alternative states.
+  rule [wholeinj-ovl-rhs-apart]: wieRhsApart(facts(Fu, Di, In, At, Sy), St, E:KorePattern,
+                `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns), `kore'App`(P:KoreSymbolId, .KoreSorts, _:KorePatterns))
+    => ctorConfWritten(facts(Fu, Di, In, At, Sy), Q) andBool notBool Q in In
+       andBool wieRhsPartners(facts(Fu, Di, In, At, Sy), Q, P, symIds(At))
+       andBool P in Fu andBool wieRhsInjs(Fu, St, As) andBool wieRhsBare(At, Q) andBool wieRhsAlone(Q, E, St)
+  rule wieRhsApart(_, _, _, _, _) => false [owise]
+  rule wieRhsPartners(_, _, _, .List) => true
+  rule wieRhsPartners(facts(Fu, Di, In, At, Sy), Q:KoreSymbolId, P:KoreSymbolId, ListItem(G:KoreSymbolId) Gs)
+    => (notBool dpair(Q, G) in Di orBool apartWhy(facts(Fu, Di, In, At, Sy), P, G) ==K noWhy)
+       andBool wieRhsPartners(facts(Fu, Di, In, At, Sy), Q, P, Gs)
+  rule wieRhsPartners(Fa, Q:KoreSymbolId, P:KoreSymbolId, ListItem(_) Gs) => wieRhsPartners(Fa, Q, P, Gs) [owise]
   // The points (WHOLEINJ-PREC; k-rust-a8's ruling of 2026-12-04 on NONHOLD6: decide "consistent"
   // where the written equalities and the no-confusion sentences provably agree at the points the text
   // names; otherwise the ticket stays; INJPRECFIX, a8 Q63b of 2026-12-04: the agreement is read

@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c4982-wholeinja-rhs-apart-partner-equated-nomodel
+# (README.md, "Controls"; WHOLEINJ-A form A's partner test): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4982-WHOLEINJA-RHS-APART-PARTNER-EQUATED-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c4982-wholeinja-rhs-apart-partner-equated-nomodel.kore):
+c4980-wholeinja-rhs-apart-covered-value's sentences, with a constant w of SortV (:9, one element by
+:18, apart from v by :22), the equality sumEI(a, v) = c (:26), and the rule s = v => w (:30) in place of
+r. sumEE and c apart (:24), sumEE's only written no-confusion; the overload axiom sumEE(K0, inj(K1)) =
+sumEI(K0, K1) (:28). The start is v, which applies neither sumEE nor sumEI.
+The end. :28 at K0 = a, K1 = v makes sumEE(a, inj(v)) the set sumEI(a, v), which :26 makes c's, one
+element by :16. So sumEE(a, inj(v)) and c share that element, and :24 says no element is both a sumEE
+term and c: no interpretation satisfies the text, reached or not (kk:t836-written-facts-no-denotation,
+clause (f): a written apart sentence against two sides a written equality joins). Every sentence used is
+written; no reading bears.
+How kore.k reads it. Rule [wholeinj-ovl-rhs-apart] asks that sumEI be apart from sumEE's partner c by a
+fact the run reads; sumEI heads :26, a no-claim equation, so t407's outside reading gives it no fact
+([t407-overload-equal-outside]'s guard, equatedSym), and no apart sentence of sumEI and c is written:
+the partner test fails, :28 stays case (iv)'s, and the run answers the ticket
+KK-WHOLETEXT-INJ-EQ-UNDECIDED (under FLOW.toml's expectation waiver), never a value. The alternative,
+the partner test dropped (mutation wholeinj-a-partners-dropped), marks :28 consistent and the run goes
+on to the value {w}.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]
