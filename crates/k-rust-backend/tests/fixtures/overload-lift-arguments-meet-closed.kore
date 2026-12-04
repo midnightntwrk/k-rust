@@ -1,0 +1,30 @@
+[]
+module MAIN
+  sort SortInt{} []
+  sort SortKey{} []
+  sort SortExp{} []
+  sort SortTag{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol one{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol key{}() : SortKey{} [constructor{}(), functional{}()]
+  symbol c{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol done{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol e{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol a{}() : SortTag{} [constructor{}(), functional{}()]
+  symbol b{}() : SortTag{} [constructor{}(), functional{}()]
+  symbol g{}(SortExp{}, SortExp{}, SortTag{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol p{}(SortInt{}, SortExp{}, SortTag{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol s{}(SortKey{}, SortExp{}, SortTag{}) : SortExp{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortInt{}, SortExp{}}(F:SortInt{})))
+      [subsort{SortInt{}, SortExp{}}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortKey{}, SortExp{}}(F:SortKey{})))
+      [subsort{SortKey{}, SortExp{}}()]
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortExp{}}(X:SortInt{}), Y:SortExp{}, Z:SortTag{}), p{}(X:SortInt{}, Y:SortExp{}, Z:SortTag{}))
+      [symbol-overload{}(g{}(), p{}())]
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortKey{}, SortExp{}}(X:SortKey{}), Y:SortExp{}, Z:SortTag{}), s{}(X:SortKey{}, Y:SortExp{}, Z:SortTag{}))
+      [symbol-overload{}(g{}(), s{}())]
+  axiom{} \not{SortExp{}}(\and{SortExp{}}(c{}(), done{}())) [constructor{}()]
+  axiom{} \implies{SortExp{}}(\and{SortExp{}}(g{}(X0:SortExp{}, X1:SortExp{}, X2:SortTag{}), g{}(Y0:SortExp{}, Y1:SortExp{}, Y2:SortTag{})), g{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}), \and{SortExp{}}(X1:SortExp{}, Y1:SortExp{}), \and{SortTag{}}(X2:SortTag{}, Y2:SortTag{}))) [constructor{}()]
+  axiom{} \implies{SortExp{}}(\and{SortExp{}}(p{}(X0:SortInt{}, X1:SortExp{}, X2:SortTag{}), p{}(Y0:SortInt{}, Y1:SortExp{}, Y2:SortTag{})), p{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}), \and{SortExp{}}(X1:SortExp{}, Y1:SortExp{}), \and{SortTag{}}(X2:SortTag{}, Y2:SortTag{}))) [constructor{}()]
+  axiom{} \implies{SortExp{}}(\and{SortExp{}}(s{}(X0:SortKey{}, X1:SortExp{}, X2:SortTag{}), s{}(Y0:SortKey{}, Y1:SortExp{}, Y2:SortTag{})), s{}(\and{SortKey{}}(X0:SortKey{}, Y0:SortKey{}), \and{SortExp{}}(X1:SortExp{}, Y1:SortExp{}), \and{SortTag{}}(X2:SortTag{}, Y2:SortTag{}))) [constructor{}()]
+endmodule []

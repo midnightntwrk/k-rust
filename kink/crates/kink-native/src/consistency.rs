@@ -430,13 +430,23 @@ fn meaning(rule: &RewriteRule) -> RewriteRule {
 /// Every symbol an equation applies, in its left-hand side, right-hand side, `requires` and
 /// `ensures` (collections' entries included).
 pub fn mentioned(rule: &RewriteRule) -> BTreeSet<String> {
+    let mut symbols = applied_symbols(rule);
+    rule.lhs.visit_symbols(&mut |symbol| {
+        symbols.insert(symbol.name.to_string());
+    });
+    symbols
+}
+
+/// Every symbol an axiom's instance applies once its left-hand side matched: those its
+/// right-hand side, `requires` and `ensures` write (collections' entries included). The
+/// left-hand side is matched, not evaluated, so its symbols are not among them.
+pub fn applied_symbols(rule: &RewriteRule) -> BTreeSet<String> {
     let mut symbols = BTreeSet::new();
     let mut term = |term: &Term| {
         term.visit_symbols(&mut |symbol| {
             symbols.insert(symbol.name.to_string());
         })
     };
-    term(&rule.lhs);
     match &rule.rhs {
         RuleRhs::Term(rhs) => term(rhs),
         RuleRhs::Disjunction(alternatives) => {
@@ -498,6 +508,9 @@ pub struct EquationReach {
     /// The symbol each equation (by unique id) is indexed at, `None` where its index is no
     /// symbol.
     heads: BTreeMap<String, Option<String>>,
+    /// The symbols each equation (by unique id) applies once its left-hand side matched
+    /// ([`applied_symbols`]).
+    calls: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl EquationReach {
@@ -519,6 +532,9 @@ impl EquationReach {
                     reach
                         .heads
                         .insert(rule.attributes.unique_id.clone(), head.clone());
+                    reach
+                        .calls
+                        .insert(rule.attributes.unique_id.clone(), applied_symbols(rule));
                     for (symbol, by) in equation_links(index, rule) {
                         match by {
                             TermIndex::Symbol(by) => {
@@ -578,6 +594,14 @@ impl EquationReach {
     #[must_use]
     pub fn head(&self, id: &str) -> Option<Option<&str>> {
         self.heads.get(id).map(Option::as_deref)
+    }
+
+    /// The symbols the equation with the unique id `id` applies once its left-hand side matched,
+    /// in its right-hand side, `requires` and `ensures` ([`applied_symbols`]); `None` for an id
+    /// that is no equation or lemma of the definition.
+    #[must_use]
+    pub fn calls(&self, id: &str) -> Option<&BTreeSet<String>> {
+        self.calls.get(id)
     }
 }
 

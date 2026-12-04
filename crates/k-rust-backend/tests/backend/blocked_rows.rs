@@ -3861,6 +3861,189 @@ fn an_overload_familys_separation_follows_its_text() {
     assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
 }
 
+/// How [`the_written_lift_route_decides_by_its_most_apart_argument_pair`] expects a pair to be
+/// answered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LiftRoute {
+    /// Refuted in every scope, with nothing recorded and nothing open.
+    Apart,
+    /// The route decides nothing. The family is not closed under meets, so
+    /// kk:t407-overload-uncovered's separation is undecided at its point in every scope, with
+    /// nothing recorded.
+    OpenAtOverloadPoint,
+}
+
+/// The written route through two overload lifts, argument by argument (k-rust-a8's ruling Q-O3
+/// of 2026-12-04). The text is `fixtures/overload-lift-arguments.kore`: a general `g(Exp, Exp,
+/// Tag)` over the least `p(Int, Exp, Tag)` and `s(Key, Exp, Tag)`, with written overload axioms
+/// and written one-way sentences (form F3) of all three. `Low` is below both `Int` and `Key`
+/// and has no production, so the family is not closed under meets. `c` and `done` are written
+/// apart (F2). `e`, `a` and `b` are free constructors that no sentence names. `cat` carries
+/// `constructor{}()` and `unit{}(nil())`, so kk:t100-ctor-unit's convention adds its unit law,
+/// an equation of the theory that `cat` heads though no sentence of the text writes it. `bag`
+/// carries `assoc{}()` and `comm{}()` and no `constructor{}()`, as kompile writes such a
+/// production (kk:t406-ctor-algebraic-attribute).
+///
+/// `p(X, …)` against `s(key(), …)` lifts to `g(inj{Int, Exp}(X), …)` against
+/// `g(inj{Key, Exp}(key()), …)`. The first argument pair can meet at elements injected from
+/// `Low` (kk:t401-inj-ctor-distinct (3)), so each case is decided by the other two pairs:
+///
+/// - `c()` and `c()`: no pair is apart. This is the cause contrast: the route decides nothing,
+///   and t407's separation of two least members in a family not closed under meets is undecided
+///   at its point.
+/// - `c()` and `done()`: apart by their written F2. Refuted, nothing recorded, in every scope
+///   (Q-O3 (a)).
+/// - `e()` and `c()`: two free constructors of one sort, both carrying `constructor{}()`,
+///   neither in an overload family, neither heading an equation of the theory. Every reading of
+///   kk:t396 holds them apart (`ConstructorGround::ReadingFree`;
+///   krs/semantics/kore/texts/t396-ctor-attribute-alone/entry.toml (4), "Where no sentence
+///   stands against it, it holds"). Refuted, nothing recorded.
+/// - `c()` and `inj{Int, Exp}(one())`: a constructor production without overloads against an
+///   injection into its sort, apart by the settled t401 (1). Refuted, nothing recorded (Q-O3
+///   (c)).
+/// - `a()` and `b()`: the same as `e()` and `c()` at the third argument. Refuted, nothing
+///   recorded. A pair that only `constructors-unless-equated` holds apart
+///   (`ConstructorGround::AttributeOnly`) needs a sentence `X = b()`, which no text the backend
+///   loads writes (ruling a8 2026-12-02). Its pin is the lib test
+///   `tests::matching::the_written_lift_route_holds_a_constructor_reading_pair_back`, which
+///   marks `a` and `b` on this text's symbol table.
+/// - `done()` and `c()` beside `b()` and `a()`: the most apart pair decides, so the written F2
+///   refutes with nothing recorded.
+/// - `c()` and `cat(c(), c())`: `cat` heads its unit law, an equation the convention adds, so
+///   `constructors-unless-equated` states no no confusion of it (t396 (11)), and the pair is not
+///   reading-free. The route decides nothing, and t407 is undecided at its point, as for `c()`
+///   and `c()`.
+/// - `c()` and `bag(c(), c())`: `bag` does not carry `constructor{}()`, so no reading of t396
+///   speaks of the pair (t396 (6)). The route decides nothing, as for `cat`.
+///
+/// In `fixtures/overload-lift-arguments-meet-closed.kore` there is no `Low`, so the family is
+/// closed under meets and its two least members share no covered argument. That is the one place
+/// where t407 would separate them without t396. There `inj{Int, Exp}(X)` and
+/// `inj{Key, Exp}(key())` are apart by t401 (2) (settled), so the route is refuted with nothing
+/// recorded whatever the other pairs rest on. Where t407 stands without t396, the route already
+/// stands without any reading, so the two never arise as alternatives
+/// (`Matcher::written_lifts_apart`).
+#[test]
+fn the_written_lift_route_decides_by_its_most_apart_argument_pair() {
+    use k_rust_backend::definition::FamilyClosure;
+    let load = |text: &str| {
+        let syntax = parse_definition(text).expect("the definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
+    };
+    let not_closed = load(include_str!("../fixtures/overload-lift-arguments.kore"));
+    let closed = load(include_str!(
+        "../fixtures/overload-lift-arguments-meet-closed.kore"
+    ));
+    for (definition, closure) in [
+        (&not_closed, FamilyClosure::NotMeetClosed),
+        (&closed, FamilyClosure::MeetClosed),
+    ] {
+        let symbols = definition.symbols();
+        assert_eq!(symbols["g"].attributes.head_role(), HeadRole::Uninterpreted);
+        assert!(symbols["g"].attributes.stated_facts().one_way());
+        assert!(symbols["c"].attributes.stated_facts().apart_from("done"));
+        assert!(!symbols["c"].attributes.stated_facts().apart_from("e"));
+        assert!(!symbols["a"].attributes.stated_facts().apart_from("b"));
+        for member in ["g", "p", "s"] {
+            assert_eq!(
+                definition.overloads().family(&member.into()),
+                Some(closure),
+                "{closure:?} {member}"
+            );
+        }
+    }
+    let pattern = "p{}(X:SortInt{}, c{}(), a{}())";
+    let cases = [
+        (
+            &not_closed,
+            pattern,
+            "s{}(key{}(), c{}(), a{}())",
+            LiftRoute::OpenAtOverloadPoint,
+        ),
+        (
+            &not_closed,
+            pattern,
+            "s{}(key{}(), done{}(), a{}())",
+            LiftRoute::Apart,
+        ),
+        (
+            &not_closed,
+            "p{}(X:SortInt{}, e{}(), a{}())",
+            "s{}(key{}(), c{}(), a{}())",
+            LiftRoute::Apart,
+        ),
+        (
+            &not_closed,
+            pattern,
+            "s{}(key{}(), inj{SortInt{}, SortExp{}}(one{}()), a{}())",
+            LiftRoute::Apart,
+        ),
+        (
+            &not_closed,
+            pattern,
+            "s{}(key{}(), c{}(), b{}())",
+            LiftRoute::Apart,
+        ),
+        (
+            &not_closed,
+            pattern,
+            "s{}(key{}(), cat{}(c{}(), c{}()), a{}())",
+            LiftRoute::OpenAtOverloadPoint,
+        ),
+        (
+            &not_closed,
+            pattern,
+            "s{}(key{}(), bag{}(c{}(), c{}()), a{}())",
+            LiftRoute::OpenAtOverloadPoint,
+        ),
+        (
+            &not_closed,
+            pattern,
+            "s{}(key{}(), done{}(), b{}())",
+            LiftRoute::Apart,
+        ),
+        (
+            &closed,
+            pattern,
+            "s{}(key{}(), c{}(), b{}())",
+            LiftRoute::Apart,
+        ),
+    ];
+    let overload_point = OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS;
+    let mut mismatches = Vec::new();
+    for (definition, pattern, subject, expected) in cases {
+        let pattern_term = internal_term(definition, pattern);
+        let subject_term = internal_term(definition, subject);
+        for match_mode in [MatchMode::Evaluate, MatchMode::Rewrite] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let scope = ReadingScope::enter(mode);
+                let result =
+                    match_terms_in_definition(match_mode, definition, &pattern_term, &subject_term);
+                let recorded = (scope.readings(), scope.opened());
+                drop(scope);
+                let failed = matches!(result, MatchResult::Failed(_));
+                let open = matches!(
+                    result,
+                    MatchResult::Indeterminate { .. } | MatchResult::Undecided(_)
+                );
+                let holds = match (expected, mode) {
+                    (LiftRoute::Apart, _) => failed && recorded == (Vec::new(), None),
+                    (LiftRoute::OpenAtOverloadPoint, _) => {
+                        open && recorded == (Vec::new(), Some(overload_point.into()))
+                    }
+                };
+                if !holds {
+                    mismatches.push(format!(
+                        "{match_mode:?} {mode:?} {pattern} {subject}: expected {expected:?}, \
+                         got {result:?} {recorded:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+}
+
 /// A rule's pattern `q(X, Y)` against the least production's term `l(one(), c())`, lifted
 /// through the written step of `q` over `l` to `q(inj(one()), c())`, whose root the lift fixes.
 /// Rewrite mode may take the pattern's `q` (an `anywhere` head) as a rigid normal form, which
@@ -8174,8 +8357,9 @@ fn a_predicate_equation_listing_a_reading_applies_only_where_it_is_taken() {
 }
 
 /// hookless-token-beyond-regex at the deferred atom's decision (`deferred`): the function
-/// equation `mf(X) = X +Int 1` and the ceil equation `⌈pd(I1, I2)⌉ = (I2 =/=Int 0)` each list
-/// `element`. The atom `Defined(mf(-1))`, decided by one function step, and `Defined(pd(X, 2))`,
+/// equation `mf(X) = X +Int 1` and the ceil axiom `⌈pd(I1, I2)⌉ = (I2 =/=Int 0)` each list
+/// `element` (an axiom: a `simplification` ceil claim at the unhooked `pd` is withheld,
+/// kk:t217-simp-ens). The atom `Defined(mf(-1))`, decided by one function step, and `Defined(pd(X, 2))`,
 /// decided by the ceil equation's folded condition, are established in a default-mode scope,
 /// which records the reading; a strict scope stops naming the row and leaves each undecided, as
 /// does work outside every run.
@@ -8207,7 +8391,7 @@ fn a_deferred_atom_is_decided_by_an_equation_listing_a_reading_only_where_it_is_
           ),
           \top{R}()
       )
-  )) [label{}("marked-ceil"), simplification{}(),
+  )) [label{}("marked-ceil"),
       kRustAxiomReadings{}("hookless-token-beyond-regex", "element")]
 "#,
     );

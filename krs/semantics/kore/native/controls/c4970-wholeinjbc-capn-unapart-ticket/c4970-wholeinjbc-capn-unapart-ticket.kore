@@ -1,0 +1,30 @@
+[]
+module C4970-WHOLEINJBC-CAPN-UNAPART-TICKET
+  // native/controls/c1811-kdoverload-t330-capn-not-redefined's text with capN(z) = d in place of capN(z) = inf: d a constant of Gas with no attribute and no apart sentence
+  sort SortGas{} []
+  sort SortN{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol LblcapGas{}(SortGas{}) : SortGas{} [anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}("capGas")]
+  symbol LblcapN{}(SortN{}) : SortGas{} [function{}(), functional{}(), symbol'Kywd'{}("capN"), total{}()]
+  symbol Lblinf{}() : SortGas{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("inf")]
+  symbol Lblz{}() : SortN{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("z")]
+  symbol Lbld{}() : SortGas{} []
+  // the subsort axiom of inj{N, Gas}
+  axiom{R} \exists{R} (Val:SortGas{}, \equals{SortGas{}, R} (Val:SortGas{}, inj{SortN{}, SortGas{}} (From:SortN{}))) [subsort{SortN{}, SortGas{}}()]
+  // capGas's functional axiom, its no confusion with itself and with inf
+  axiom{R} \exists{R} (Val:SortGas{}, \equals{SortGas{}, R} (Val:SortGas{}, LblcapGas{}(K0:SortGas{}))) [functional{}()]
+  axiom{}\implies{SortGas{}} (\and{SortGas{}} (LblcapGas{}(X0:SortGas{}), LblcapGas{}(Y0:SortGas{})), LblcapGas{}(\and{SortGas{}} (X0:SortGas{}, Y0:SortGas{}))) [constructor{}()]
+  axiom{}\not{SortGas{}} (\and{SortGas{}} (LblcapGas{}(X0:SortGas{}), Lblinf{}())) [constructor{}()]
+  // the one-value sentences of capN, inf, z and d
+  axiom{R} \exists{R} (Val:SortGas{}, \equals{SortGas{}, R} (Val:SortGas{}, LblcapN{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortGas{}, \equals{SortGas{}, R} (Val:SortGas{}, Lblinf{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortN{}, \equals{SortN{}, R} (Val:SortN{}, Lblz{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortGas{}, \equals{SortGas{}, R} (Val:SortGas{}, Lbld{}())) [functional{}()]
+  // the no-junk axioms of Gas and N
+  axiom{} \or{SortGas{}} (\exists{SortGas{}} (X0:SortGas{}, LblcapGas{}(X0:SortGas{})), Lblinf{}(), \exists{SortGas{}} (Val:SortN{}, inj{SortN{}, SortGas{}} (Val:SortN{})), \bottom{SortGas{}}()) [constructor{}()]
+  axiom{} \or{SortN{}} (Lblz{}(), \bottom{SortN{}}()) [constructor{}()]
+  // the overload axiom
+  axiom{R} \equals{SortGas{}, R} (LblcapGas{}(inj{SortN{}, SortGas{}} (K0:SortN{})), LblcapN{}(K0:SortN{})) [symbol-overload{}(LblcapGas{}(),LblcapN{}())]
+  // capN(z) => d
+  axiom{R} \implies{R} (\and{R}(\top{R}(), \and{R} (\in{SortN{}, R} (X0:SortN{}, Lblz{}()), \top{R} ())), \equals{SortGas{},R} (LblcapN{}(X0:SortN{}), \and{SortGas{}} (Lbld{}(), \top{SortGas{}}()))) []
+endmodule []

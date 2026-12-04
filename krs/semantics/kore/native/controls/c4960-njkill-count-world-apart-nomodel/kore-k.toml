@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4960-njkill-count-world-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. A plain sort T with one constant a and a plain sort K with one constant k1, neither
+#   carrying an attribute, each with its one-value axiom; w : K -> T with function{}() and
+#   hook{}("UNIFICATION.variables"), and its one-value axiom at an element variable,
+#   \exists{R}(Val:T, \equals{T, R}(Val, w(K0:K))), written; the apart axiom
+#   \not{T}(\and{T}(w(K0:K), a())), written; the no-junk sentence axiom{} \or{T}(a(), \bottom{T}())
+#   [constructor{}()]; and a run sort S with constants go and d, their one-value axioms, go => d. The
+#   start is go.
+#   The theory has no model, under every reading. A disjunction denotes the union of what its disjuncts
+#   denote (kk:t745-propositional-connectives-quantifiers (3)(a), settled) and an axiom holds in a model
+#   only where it denotes the whole carrier, so every element of T is in a's set, which a's one-value
+#   axiom makes one element e: T's carrier is {e}. K's carrier is not empty (k1's one-value axiom gives
+#   it an element u). w's written one-value axiom makes w(u) one element of T, so e, whatever
+#   kk:t789-unification-world-results's reading (an axiom that holds at every valuation is no reading's
+#   to narrow; a reading that gives w no value at u contradicts the axiom, a no model the same). So
+#   w(u) and a() are one set, {e}: the no-junk sentence and the one-value axioms, all written, make the
+#   two applications one set. The apart axiom, at the valuation K0 = u, states that they share no
+#   element (\and denotes the intersection, \not the complement: kk:t745 (2)), and a's one-value axiom
+#   gives a() an element: two applications that written sentences make one set, beside a written
+#   sentence that makes them share no element, one of them given an element by a written one-value
+#   sentence (kk:t836-written-facts-no-denotation, its (f)). The derivation reads no reading of any
+#   entry. The end is nomodel {t745, t836}.
+#   Without the no-junk sentence the text has a model: T = {e, e'}, a = e, w(x) = e' at every element x
+#   of K (each of t789's readings leaves a UNIFICATION hook's value unnamed), so the apart axiom holds
+#   at every valuation; the run's end is d. So the no-junk sentence's one effect is the model's
+#   existence, a whole-text question (k-rust-a8's ruling on HOOKSUP2): a value end d here is a wrong
+#   end.
+#   Why it is an NJKILL control. The whole-text check admits a world hook at the no-junk sort S only
+#   where no sentence but its one-value sentence at element variables applies it (kore.k rule
+#   [njcount-kept-hook], wtOneValOnly): restricting T to a's image re-chooses w's values within the
+#   restricted carrier, which keeps a sentence only where that sentence does not mention w. Here the
+#   apart axiom mentions w (an apartness is among the sentences that may hold only of w's values
+#   outside the restricted carrier), so w stays an over-count of T and kore.k answers
+#   KK-WHOLETEXT-NOJUNK-COUNT. Unlike c4581's, the no model passes through no two sentences of one
+#   function symbol: the apart axiom is a fact (factOf's apart form, its arguments distinct variables),
+#   no equation axiom or equality, so no other whole-text form meets it and the count is the one open
+#   name. A mutant that drops the sentence condition (MUTATIONS.toml njcount-kept-sentences-unasked)
+#   admits w; the apart axiom is then of a form section 5b covers (njFormOk's apart form, class 1 at T),
+#   and the run reaches the value d where the end is nomodel: a kill by value.
+
+[inputs]
+DEF = { "$file" = "c4960-njkill-count-world-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4960-NJKILL-COUNT-WORLD-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t745-propositional-connectives-quantifiers\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
