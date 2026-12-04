@@ -1732,6 +1732,7 @@ fn overload_unclean_by(
     attributes: &kore::Attributes,
     member_family: &dyn Fn(&str) -> Option<u32>,
     opaque: &dyn Fn(&str) -> bool,
+    stops: &dyn Fn(&str) -> bool,
     members_below: &dyn Fn(SideSort<'_>) -> Vec<u32>,
     left_inverse: bool,
     uses: &BTreeMap<Name, BTreeSet<u32>>,
@@ -1804,7 +1805,7 @@ fn overload_unclean_by(
                 continue;
             }
             if side_ranging_sort(side, other).is_some() {
-                side_positions_sorts(side, opaque, &mut |sort| {
+                side_positions_sorts(side, stops, &mut |_, sort| {
                     unclean.extend(members_below(sort));
                 });
             }
@@ -1821,32 +1822,146 @@ fn overload_unclean_by(
 /// connective inside the side counts at its own sort, a sort variable at every member's.
 ///
 /// Not entered: the operands of a nested `\equals` or `\in`, which [`asserted_pairs`] reads as a
-/// pair of its own (its one-value form exempt there), and the arguments of a symbol `opaque`
-/// holds of, injective in no reading, as [`claimed_applications`] reads them. The forcing above
-/// runs down through `c2`'s injectivity: `c2(Y1) = c2(Y2)` gives `Y1 = Y2`. Below an opaque `f`,
-/// `f(Y1) = f(Y2)` states only that `f` takes one value at `Y1` and `Y2`, equating no two of
-/// its arguments (equalities pass up a congruence, never down), so `f(X) = t`, a function's
-/// equation at a variable argument, states nothing of `X`'s sort; the application `f(X)` itself
-/// counts at its own sort.
+/// pair of its own (its one-value form exempt there), and the arguments of a symbol `stops`
+/// holds of ([`carrying_candidates`]). The forcing above runs down through `c2`'s injectivity:
+/// `c2(Y1) = c2(Y2)` gives `Y1 = Y2`. Below a function `f` whose values carry no equality down,
+/// `f(Y1) = f(Y2)` states only that `f` takes one value at `Y1` and `Y2`, equating no two of its
+/// arguments; the application `f(Y)` itself counts at its own sort. Each position is visited
+/// with its pattern.
 fn side_positions_sorts<'p>(
     side: &'p kore::Pattern,
-    opaque: &dyn Fn(&str) -> bool,
-    visit: &mut dyn FnMut(SideSort<'p>),
+    stops: &dyn Fn(&str) -> bool,
+    visit: &mut dyn FnMut(&'p kore::Pattern, SideSort<'p>),
 ) {
     let mut work = vec![side];
     while let Some(node) = work.pop() {
         if let Some(sort) = position_sort(node) {
-            visit(sort);
+            visit(node, sort);
         }
         let enters = match node {
             kore::Pattern::Equals { .. } | kore::Pattern::In { .. } => false,
             kore::Pattern::Application { symbol, .. }
-            | kore::Pattern::AssociativeApplication { symbol, .. } => !opaque(&symbol.name),
+            | kore::Pattern::AssociativeApplication { symbol, .. } => !stops(&symbol.name),
             _ => true,
         };
         if enters {
             work.extend(k_rust_kore::kore::walk::children(node));
         }
+    }
+}
+
+/// The `candidate`s at whose arguments [`side_positions_sorts`] does not stop, their values
+/// carrying an equality down (KCore's ruling Q-O8 of 2026-12-04, OVLTOP-3b). The walk stops at
+/// a `candidate`'s arguments, a symbol injective in no reading and with no hook (a hook's
+/// semantics may be injective), except where it is in the returned set.
+///
+/// The stop is sound only where `f(Y1) = f(Y2)` states nothing of `Y1` and `Y2`. That is a fact
+/// of `f`'s values, not of `f`'s attributes: with `f(X) = c2(X)`, `c2` injective, `f(Y1) =
+/// f(Y2)` gives `c2(Y1) = c2(Y2)` and `Y1 = Y2`, so `kb() = f(Y)` at every `Y` makes `Y`'s sort
+/// one element; `h(W) = W` below `kb() = h(c2(Y))` the same, though `W`'s sort reaches no
+/// member. So each sentence's asserted pairs ([`asserted_pairs`]) with an application of `f`
+/// at a side (past kompile's ensures conjunct) give `f` the other side as a value, and `f`
+/// stops only where no such value has a position the walk, stopping at the symbols already
+/// found, reaches that is a variable (of any sort: the value then varies with what the variable
+/// ranges over, `f`'s argument among it) or that `counted` holds of (a sort some member's terms
+/// are at). `f` with no such sentence stops, and so does `f(X) = c3()`.
+///
+/// The stopping set grows from empty, so a symbol whose condition rests on its own, through a
+/// cycle, does not stop. A stated equation `g(X) = f(X)` whose two sides' roots are candidates
+/// gives `g` the value `f(X)` alone: reading it both ways would hold each of `g` and `f` on the
+/// other, so neither would stop beside `f(X) = c3()`. Instead `f` is struck, not stopping, where
+/// `g` does not stop (`f` then takes `g`'s values at every argument: `g(W) = f(W)` and `g(W) =
+/// W` make `f` the identity), and the set is grown again until nothing more is struck.
+fn carrying_candidates(
+    sentences: &[(&kore::Pattern, &kore::Attributes)],
+    candidate: &dyn Fn(&str) -> bool,
+    counted: &dyn Fn(SideSort<'_>) -> bool,
+) -> BTreeSet<Name> {
+    let root = |side: &kore::Pattern| {
+        let side = match side {
+            kore::Pattern::And { arguments, .. } => arguments.first().unwrap_or(side),
+            _ => side,
+        };
+        match side {
+            kore::Pattern::Application { symbol, .. }
+            | kore::Pattern::AssociativeApplication { symbol, .. }
+                if candidate(&symbol.name) =>
+            {
+                Some(Name::from(symbol.name.as_str()))
+            }
+            _ => None,
+        }
+    };
+    let mut values = BTreeMap::<Name, Vec<&kore::Pattern>>::new();
+    // `(g, f)` for each stated equation `g(..) = f(..)`.
+    let mut callees = Vec::<(Name, Name)>::new();
+    for &(pattern, _) in sentences {
+        let mut body = pattern;
+        while let kore::Pattern::Forall { body: inner, .. } = body {
+            body = inner;
+        }
+        if matches!(body, kore::Pattern::Rewrites { .. }) {
+            continue;
+        }
+        asserted_pairs(body, &mut |left, right, stated| {
+            let left_head = root(left);
+            if let Some(head) = &left_head {
+                values.entry(head.clone()).or_default().push(right);
+            }
+            if let Some(head) = root(right) {
+                match (&left_head, stated) {
+                    (Some(caller), true) => callees.push((caller.clone(), head)),
+                    _ => values.entry(head).or_default().push(left),
+                }
+            }
+        });
+    }
+    let mut struck = BTreeSet::<Name>::new();
+    loop {
+        let mut stops = BTreeSet::<Name>::new();
+        loop {
+            let stop = |name: &str| {
+                candidate(name) && {
+                    let name = Name::from(name);
+                    !struck.contains(&name)
+                        && (stops.contains(&name) || !values.contains_key(&name))
+                }
+            };
+            let found = values
+                .iter()
+                .filter(|(name, _)| !stops.contains(*name) && !struck.contains(*name))
+                .filter(|(_, others)| {
+                    others.iter().all(|other| {
+                        let mut carries = false;
+                        side_positions_sorts(other, &stop, &mut |position, sort| {
+                            carries |=
+                                matches!(position, kore::Pattern::Variable(_)) || counted(sort);
+                        });
+                        !carries
+                    })
+                })
+                .map(|(name, _)| name.clone())
+                .collect::<Vec<_>>();
+            if found.is_empty() {
+                break;
+            }
+            stops.extend(found);
+        }
+        let carrying = values
+            .keys()
+            .filter(|name| !stops.contains(*name))
+            .chain(&struck)
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        let newly = callees
+            .iter()
+            .filter(|(caller, callee)| carrying.contains(caller) && !carrying.contains(callee))
+            .map(|(_, callee)| callee.clone())
+            .collect::<Vec<_>>();
+        if newly.is_empty() {
+            return carrying;
+        }
+        struck.extend(newly);
     }
 }
 
@@ -6040,7 +6155,7 @@ impl BackendDefinition {
                     sort_graph.check_subsort(result_sort, &sort).unwrap_or(true)
                 })
                 .map(|&(_, family)| family)
-                .collect(),
+                .collect::<Vec<u32>>(),
             // A sort variable ranges over every sort, the members' among them.
             None => members.iter().map(|&(_, family)| family).collect(),
         };
@@ -6268,6 +6383,25 @@ impl BackendDefinition {
             &written_apart,
             &member_family,
         );
+        // Where a counted side's walk stops (KCore's ruling Q-O8, OVLTOP-3b): at the arguments
+        // of a symbol injective in no reading (`opaque`: no constructor or injection, no
+        // `injective{}()`, no written one-way sentence; a declared function or an anywhere
+        // production without those), with no hook, whose values carry no equality down. With
+        // no member, no side counts, and the set is not needed.
+        let stop_candidate = |name: &str| {
+            opaque(name)
+                && symbols
+                    .get(&Name::from(name))
+                    .is_some_and(|symbol| symbol.attributes.hook.is_none())
+        };
+        let carrying = if members.is_empty() {
+            BTreeSet::new()
+        } else {
+            carrying_candidates(&clean_check, &stop_candidate, &|sort| {
+                !members_below(sort).is_empty()
+            })
+        };
+        let stops = |name: &str| stop_candidate(name) && !carrying.contains(&Name::from(name));
         for (position, &(pattern, attributes)) in clean_check.iter().enumerate() {
             // A left inverse whose head no other sentence applies but its exact domain.
             let left_inverse = left_inverse_equation(pattern, &member_family, &injective)
@@ -6289,6 +6423,7 @@ impl BackendDefinition {
                 attributes,
                 &member_family,
                 &opaque,
+                &stops,
                 &members_below,
                 left_inverse,
                 &uses,

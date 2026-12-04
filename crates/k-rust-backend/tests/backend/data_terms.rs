@@ -97,25 +97,24 @@ fn an_irreducible_overload_application_over_data_is_data() {
     // of `getMatchingAux`'s `aux-nil` hold positions at `SortVal`, where `listVal` is, below the
     // injective constructor `matchResult`, and a side counts per position. Over-unclean: those
     // sentences only give `getMatching` and `getMatchingAux` values. So the scope withholds too.
-    // Observed: the scope still records overload-equal and `functional-axiom` (kk:t397), the
-    // same readings as before; the cause is not pinned here (the `exps`/`vals` family, still
-    // clean, is judged on the way).
+    //
+    // Moved again (cause: OVLTOP-3b, KCore's ruling Q-O8): the scope recorded overload-equal
+    // beside `functional-axiom` (kk:t397), the `exps`/`vals` family, then clean, judged on the
+    // way. Now that family is unclean too, and the scope records `functional-axiom` alone: the
+    // walk of a counted side stops at a function's arguments only where its values carry no
+    // equality down, and `getMatchingAux`'s do not qualify (`aux-nil`'s `matchResult(one())`
+    // holds `one()` at `SortVal`; `aux-cons` gives it its own application as a value), so the
+    // sides of its equations count `X0`, `Es` at `SortExps` and `X1`, `Vs` at `SortVals`. They
+    // are counted sides because `getMatchingAux` is no use: its `owise` equation clashes with no
+    // sibling, condition (ii) (the open precision ticket of Q-O9). Over-unclean: those sentences
+    // only give `getMatchingAux` values.
     let nested = format!("exps{{}}(listExp{{}}({FUN_EXPS}), {EMPTY_EXPS})");
     assert!(!data(&definition, &heads, &nested));
     let scope = k_rust_backend::open_point::ReadingScope::enter(
         k_rust_backend::open_point::ReadingMode::Default,
     );
     assert!(!data(&definition, &heads, &nested));
-    assert_eq!(
-        scope.readings(),
-        [
-            crate::support::FUNCTIONAL_AXIOM,
-            k_rust_backend::open_point::ParameterReading {
-                parameter: "overload-uncovered-arguments",
-                reading: "overload-equal",
-            }
-        ]
-    );
+    assert_eq!(scope.readings(), [crate::support::FUNCTIONAL_AXIOM]);
     drop(scope);
     // The constructor-like terms stay data whatever the heads.
     assert!(data(&definition, &DataHeads::default(), EMPTY_EXPS));
