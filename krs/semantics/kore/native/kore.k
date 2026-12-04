@@ -12694,7 +12694,7 @@ module KORE-NATIVE
   // a lower side of another form (an apartness not written, an application at instances), and the
   // no-junk form of (iii) (KK-WHOLETEXT-NOJUNK-*'s and NJIDS's readers take it; native/controls/c4591).
   // Controls: native/controls/c1341 (bound (i) at n = 1, (beta): nomodel), c1342 (bound (ii) at
-  // k = 1, (gamma): nomodel), c4281 (bound (ii) at k = 2, three apart: nomodel), c5315-c5319.
+  // k = 1, (gamma): nomodel), c4281 (bound (ii) at k = 2, three apart: nomodel), c5315-c5318.
   syntax CbB ::= cbB(KoreSort, Int, List, Int)                  [symbol(cbB)]     // D, the bound N, the terms T_i ((ii), (iii)), the form 1, 2 or 3
                | "cbNoB"                                       [symbol(cbNoB)]
                | cbBoundOf(KorePattern)                        [function, total, symbol(cbBoundOf)]

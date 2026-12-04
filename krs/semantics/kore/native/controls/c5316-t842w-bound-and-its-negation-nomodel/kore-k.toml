@@ -1,7 +1,30 @@
-# placeholder inputs; native/tools/expect.ts rewrites this file
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5316-t842w-bound-and-its-negation-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. A bare line number is a line of c5316-t842w-bound-and-its-negation-nomodel.kore. A plain sort D
+#   with no symbol; the bound axiom{} \forall{D}(X:D, \forall{D}(Y:D, \equals{D, D}(X, Y))) (:10), with no
+#   attribute; the sentence axiom{} \not{D}(\forall{D}(X:D, \forall{D}(Y:D, \equals{D, D}(X, Y)))) (:12), with
+#   no attribute; and a run sort S with constructors go and d, their one-value and no-confusion axioms, S's
+#   no-junk sentence, and go => d. No other sentence names D. The start is go.
+#   The theory has no model, by kk:t842-carrier-bound-nomodel's class. :10 is its bound (i) at n = 1:
+#   \forall binds as the intersection over the carrier (kk:t745-propositional-connectives-quantifiers (2)),
+#   and \equals(X, Y) is the whole carrier where X's element is Y's and empty elsewhere
+#   (introduction-to-matching-logic.tex:880-885), so :10 holds exactly where D's carrier has at most one
+#   element, and denotes the whole carrier there. :12 is a lower side of t842's widened class: the \not of
+#   :10's pattern is empty wherever :10 holds (tex:732-736), and a sentence holds only where it denotes the
+#   whole carrier, never empty (tex:704-707, 767-768); so :12 holds in no carrier of at most one element. No
+#   carrier is both, so no model. The derivation reads :10 and :12 only, no symbol and no attribute, each
+#   entering the theory as written, so no reading of any entry parts it. The end is settled: nomodel {t842}.
+#   Without :12 the text has a model (D = {e}), and so does it without :10 (D = {e, x}); the run's end would
+#   then be d. A value end d is a wrong end.
 
 [inputs]
 DEF = { "$file" = "c5316-t842w-bound-and-its-negation-nomodel.kore" }
 PGM = { "$file" = "start.kore" }
 MODULE = "C5316-T842W-BOUND-AND-ITS-NEGATION-NOMODEL"
 READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t842-carrier-bound-nomodel\\\"\",\"String\")))" } }]

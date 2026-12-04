@@ -514,19 +514,20 @@ reason = "survivor, needs killer (UNSTG1): c3571 reaches its end nomodel (kk:t84
 # CARRIERBOUND: rule [t842-carrier-bound-nomodel] decides c3980's no model (t842's class (i)) before the
 # start is read, so c3980's expectation waiver is removed; c4281 writes c3980's bound in t842's class
 # (ii), which the rule does not read, and takes over the ticket and the mutation waiver.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4281-carrierbound-class-ii-ticket/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t842-carrier-bound-nomodel"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "a, b and c each denote an element and are pairwise apart, and the unread \\forall X. X = a \\/ X = b at D (t842's class (ii) at k = 2) makes every element of D a's or b's: the text has no model and the end is nomodel(kk:t842-carrier-bound-nomodel) (end.toml's argument); rule t842-carrier-bound-nomodel reads class (i) only, and the split gate holds every unread sentence as bearing (rule t423-condnf-unread), so kore.k answers KK-WAVE0-L3-UNSTATED"
-
 # WTFAMKILL (kink's rule of 2026-12-04: a waived program whose expectation waiver has an accurate
 # reaches carries the kill by itself): t423-condnf-unread-apart-set-aside-taken's mutation waiver,
-# while_waived c4281, is removed. c4281's reaches, KK-WAVE0-L3-UNSTATED, is kore.k's end at b7c3edbd7b (main 2af16f456b's kore.k)
-# (krust 48414cea98 krun, answer.ts --expect), and the mutant answers the conditioned list there
-# (CARRIERBOUND, MUTATIONS.toml), so c4281 tells the two apart.
+# while_waived c4281, was removed, c4281's waived reaches KK-WAVE0-L3-UNSTATED carrying the kill.
+# T842W2: rule [t842-term-bound-nomodel] reads class (ii) against written apart valued constants and
+# decides c4281's no model before the start is read, so kore.k reaches c4281's end (measured, krust
+# 75ce2b3a34 krun of T842W2's kcompile, answer.ts --expect) and c4281's expectation waiver is removed.
+# The mutant edits the split gate only, which c4281 no longer reaches, so it answers the same there:
+# a survivor, needing a killer, as c3980 before it (derived, not run).
+[[waiver]]
+check = "mutation"
+mutation = "t423-condnf-unread-apart-set-aside-taken"
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "survivor, needs killer (T842W2): c4281 reaches its end nomodel(kk:t842-carrier-bound-nomodel) since rule t842-term-bound-nomodel decides it before any step, under this mutant too, so c4281 no longer tells it apart (as c3980 before it, since rule t842-carrier-bound-nomodel). Before T842W2 it rested on c4281's waived expectation: taken, the unread bound at D, apart from the closure of ys(z) and ys(w), is set aside, the split on whether ys(z) is ys(w)'s element is made and c4281 answered the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c4281's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; a killer is a text whose unread sentence, apart from the split's closure, leaves no model by a form no whole-text check reads, where kore.k keeps the ticket"
 
 # CONDNFDECIDE (k-rust-a8's ruling of 2026-12-02 00:20 on CONDNFINJ): c3981's, c3983's and c4190's
 # expectation waivers, and the mutation waivers resting on them, are removed. Rule
@@ -3474,3 +3475,33 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-U
 cites = "kk:t407-overload-uncovered"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => fin, against the start check(p(one, b)), c5305's family. Default end the start's finals (overload-equal keeps p(one, a) and p(one, b) apart; strict open on t407). kore.k judges the requires by sameTerms, so by match, whose same-head rule finds no one way of the member p, and answers the unstated fact's ticket KK-WAVE0-L3-UNSTATED (no split at a requires). Not a wrong value. Closed forward by KK-OVL-MEMBER-SELF-UNREAD"
+
+# T842W2 (2026-12-05): t842's widened class read by kore.k section 5 (rules [t842-term-bound-nomodel],
+# [t842-lower-not-forall-nomodel], [t842-lower-exists-apart-nomodel]) and its guard
+# KK-WHOLETEXT-CARRIER-BOUND (rule [t842-bound-unread-ticket]) where a bound stands that no rule decides
+# and no model is shown by form. c5315 reaches its end; c5316-c5318 answer tickets, no value. `reaches`
+# by krust 75ce2b3a34 krun of T842W2's kcompile (nice 19, desktop), the answer cell printed by the binding
+# (answer.ts's reader).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5316-t842w-bound-and-its-negation-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
+cites = "kk:t842-carrier-bound-nomodel"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision; T842W2: the bound (i) at n = 1, \\forall X Y. X = Y at D, beside its own \\not; no model, end nomodel{kk:t842-carrier-bound-nomodel}. No rule of section 5 reads a \\not of a bound as a lower side, so the guard KK-WHOLETEXT-CARRIER-BOUND stands (the \\not is unread at D), (the final <wholeOpen> holds it, read by the binding), but the run ends first in the tie ticket KK-APART-TIED-BY-EQUATION, a matcher verdict withheld at a pair the text's sentences tie (which sentence ties it not traced), which the guard leaves standing (it rewrites value ends only). No value. Closed forward by reading the \\not of a bound (i) as a lower side"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5317-t842w-odd-cycle-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-CARRIER-BOUND\\\"\",\"String\"))" } }] }
+cites = "kk:t842-carrier-bound-nomodel"
+ticket = "KK-WHOLETEXT-CARRIER-BOUND"
+reason = "precision; T842W2: the bound (i) at n = 2 beside five valued constants apart round a cycle of odd length, which no two-element carrier can colour; no model, end nomodel{kk:t842-carrier-bound-nomodel}. Section 5's rules decide a bound against pairwise apart constants and against the lower sides (beta) and (gamma), not a colouring argument, and the guard's colouring search (cbColour) finds none, so no model is shown by form and the guard answers KK-WHOLETEXT-CARRIER-BOUND, no value. Closed forward by a rule that reads an uncolourable apartness graph beside a bound (i) as no model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5318-t842w-membership-bound-exists-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-CARRIER-BOUND\\\"\",\"String\"))" } }] }
+cites = "kk:t842-carrier-bound-nomodel"
+ticket = "KK-WHOLETEXT-CARRIER-BOUND"
+reason = "precision; T842W2: the bound (iii) by membership at k = 1, \\forall X. X \\in a, beside (gamma) \\exists X Y. \\not(X = Y); the end is open on kk:t400-ctor-functional (under its default one-value, nomodel{kk:t842-carrier-bound-nomodel}; under at-least-one, d). Section 5's no-model rules read bounds (i) and (ii) only, a membership bound's no model resting on a's at-most part, which t400 parts; the guard answers KK-WHOLETEXT-CARRIER-BOUND, no value, sound on either side of the point. Closed forward by t400's decision and a rule that reads bound (iii) under it"
