@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5151-cycunit-left-unit-found.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5150-cycunit-right-unit-found's, sentence for sentence. The start is
+#   check(Y, c(e, Y)), Y an element variable of T: the left unit's position.
+#   The unit law. As at c5150: c is c : T, T -> T carrying exactly one unit{}(e()), e of no argument and
+#   result T, so kk:t100-ctor-unit [ruling.kore] (2)'s convention adds c(K, e) = K and c(e, K) = K. At each
+#   valuation Y denotes one element y (kk:t750-element-variable (2)), and c(e, y) is y by the left unit law;
+#   the start is check(y, y), whatever the readings.
+#   The end, by c5150's argument with the left law for the right. Under kk:t396-ctor-attribute-alone's
+#   default constructors-unless-equated c heads the law and is stated neither one way nor apart from e
+#   (t396 (11)); r1 matches check(y, y) at X := y and the start steps to found, final, at every valuation:
+#   {found}. kk:t710-ctor-terms-finite and kk:t400-ctor-functional do not part it (c5150). Under t396's
+#   constructors-for-sort and no-confusion, c(e, e) = e puts e's element in a c-term, against c's no
+#   confusion with e: no model, nomodel("kk:t100-ctor-unit") (kk:t100-ctor-unit [ruling.kore] (5)). So the
+#   strict end is open("kk:t396-ctor-attribute-alone"), and the default end is {found}.
+#   What this control tells. A cycle reader that refutes Y = c(e, Y) gives {other}, a wrong value; the
+#   conditioned list is a precision gap. It is c5150 at the other operand, so a guard that reads the law at
+#   one position only is caught.
+
+[inputs]
+DEF = { "$file" = "c5151-cycunit-left-unit-found.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5151-CYCUNIT-LEFT-UNIT-FOUND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

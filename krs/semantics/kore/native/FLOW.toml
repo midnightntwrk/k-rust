@@ -2650,3 +2650,33 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-F
 cites = "kk:t145-float-arith-two-formats"
 ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
 reason = "precision; Infinity +Float 1.0f, two formats: t145 decides only a result's format, and the one-format answer (c5130's) is withheld, so two formats create no value and t145 is not consumed; the default end is the unnamed application c(op(Infinity, 1.0f)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise, the lesser ticket of the two operands; t145-mixed-formats-some-value is not reached, the token being no held number): a ticket, no value. Closed forward with c5130's rule, at two formats as at one"
+
+# CYCUNIT (2026-12-04): a soundness probe of kore.k's cycle reader at a unit{}() constructor, after krust's
+# CYCLEEQ (5f2dcefbaf), HARTSRES (ac50e65f75), HARTSRES-2 (2611ee20ce) and UNITCONTRA (157102e45e).
+# `reaches` by krust 75ce2b3a34 krun of the kcompile of kore.k before C5101 and NOBASEFAM (neither bears on
+# cycles or unit laws), the answer cell printed by the binding (answer.ts's reader). c5150, c5151 and
+# c5155 answer their ends ({found}, {found}, the conditioned list) and need no waiver: no cycle through a
+# unit constructor is refuted. The three below answer tickets, no value: precision, not wrong values.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5152-cycunit-hartsres-no-operand-sort-acyclic/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-UNIT-SHAPE\\\"\",\"String\"))" } }] }
+cites = "kk:t100-ctor-unit"
+ticket = "KK-UNIT-SHAPE"
+reason = "precision; c at (U, U) : T carries unit{}(e()), e of sort T, so no operand of c is of c's result sort and no unit law is well sorted (KCore's ruling of 2026-12-04, relayed with HARTSRES): c heads no equation, and the default end is {other} by t396's default and t710's generated. kore.k's unitOf takes the declaration for t100 (2)'s other shape (unitOther) and answers the ticket of that undecided point at the start's application of c: a ticket, no value. Closed forward by a unitOf case that reads a unit no argument of which fits as stating no law, so that c is a constructor under t396's reading (the cycle reader's generated refutation then stands)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5153-cycunit-hartsres2-unit-sort-fits-no-argument-acyclic/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-UNIT-SHAPE\\\"\",\"String\"))" } }] }
+cites = "kk:t100-ctor-unit"
+ticket = "KK-UNIT-SHAPE"
+reason = "precision; c at (T, T) : T carries unit{}(u()), u of sort U, which fits no argument of c, so no sentence of the law's form is well sorted (KCore's ruling of 2026-12-04, relayed with HARTSRES-2): c heads no equation, and the default end is {other} by t396's default and t710's generated. kore.k's unitOf takes the declaration for t100 (2)'s other shape (unitOther) and answers the ticket of that undecided point: a ticket, no value. Closed forward with c5152's unitOf case"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5154-cycunit-unitcontra-written-eq-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-UNIT-FN\\\"\",\"String\"))" } }] }
+cites = "kk:t100-ctor-unit"
+ticket = "KK-UNIT-FN"
+reason = "precision; e1's UNITCONTRA text: c declared function{}() and unit{}(e()), a written equation c(X0, X1) = X1, e and x written one value and apart. The unit law makes c(k, e) = k and the equation makes it e at every k, so x's element is e's, against the written apartness: no model, nomodel{kk:t100-ctor-unit} (t100 (2), (3), (4) last point). kore.k answers KK-UNIT-FN at the start c(x, e) (evFnUnit: the equation slice does not read the law beside c's equations), neither {e} nor {x}: a ticket, no value. Closed forward by a whole-text check that meets the unit law with a written equation of its symbol (krust's UNITCONTRA, unit_law_no_model), answering nomodel"

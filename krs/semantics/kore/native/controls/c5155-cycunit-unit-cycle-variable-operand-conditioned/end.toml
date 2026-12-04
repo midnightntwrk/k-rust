@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c5155-cycunit-unit-cycle-variable-operand-conditioned
+# (README.md, "Controls"; CYCUNIT): the module whose theory is read, the end, and the argument for it from
+# the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5155-CYCUNIT-UNIT-CYCLE-VARIABLE-OPERAND-CONDITIONED"
+argument = '''
+The text: native/controls/c5150-cycunit-right-unit-found's, sentence for sentence (c at (T, T) : T
+carrying unit{}(e()), every symbol carrying constructor{}() and written one value, r1 check(X, X) =>
+found of priority 40, r2 check(X, Z) => other). The start is check(Y, c(Y, Z)), Y and Z element
+variables of T. Unlike c5150 the start holds no unit, so no law rewrites it: the run meets the equation
+Y = c(Y, Z) as a cycle through c, and this control asks whether the cycle reader refutes it.
+The default end. Under kk:t396-ctor-attribute-alone's default constructors-unless-equated c heads the
+unit law kk:t100-ctor-unit [ruling.kore] (2) adds, so it is stated neither one way nor apart from e (t396
+(11)); check, found and other are constructors (check one way, found and other apart from check's terms).
+r2 matches the start at every valuation; r1 holds the start's element exactly where some x has check(x,
+x) = check(y, c(y, z)), so (check one way) where c(y, z) = y. That holds at z = e in every model (the
+unit law), and at other z in some models and not in others: in the model T = {e} at every z, and in the
+model of the terms of e and c modulo the law (c's other terms apart) at no z other than e. No sentence
+decides it, generated included (kk:t710-ctor-terms-finite gives acyclicity only at a family's
+constructors with their no confusion, (1), and c has none stated). So the end is the conditioned list
+(../SCHEMA.md 2.3, W2 and W1): found under the predicate that the start meets \exists X. check(X, X),
+other under its \not, the same list in every model, read at each valuation of Y and Z. This is the
+[default_end] below.
+The strict end. Under t396's constructors-for-sort and no-confusion c(e, e) = e against c's stated no
+confusion with e: no model, nomodel("kk:t100-ctor-unit") (t100 [ruling.kore] (5); c5150). Under
+kk:t400-ctor-functional's at-least-one the at-most part of c's written one-value sentence is an erratum,
+and a model with c(y0, z0) = {y0, w} at some z0 other than e keeps the law and every other sentence;
+at that valuation the start is check(y0, y0) and check(y0, w), the finals {found, other}, while the list
+denotes {found}: t400 parts the end (c2090's argument). t710 does not: the list holds under one-step and
+generated alike. So the strict end is open on t396 and t400.
+What this control tells. A cycle reader that takes c for an acyclic constructor of T's family (kore.k
+section 4b, [t710-generated-acyclic], through cycFam) refutes Y = c(Y, Z) and gives {other}: a wrong
+value, false at z = e in every model. The conditioned list is the end; a ticket is a precision gap.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = [
+  '\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{}, Z:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{})))))',
+  '\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{}, Z:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{}))))))',
+]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value" }
