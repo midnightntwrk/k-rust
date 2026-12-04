@@ -354,6 +354,16 @@ pub const FAMILIES_LEGEND: &[&str] = &[
     "cannot decide.",
 ];
 
+/// The comment before a deep family's table (`[coverage.rule_windows]`,
+/// `[coverage.syntax_paths]`): what its `open`, `covered` and `unlisted_frontier` list. A
+/// rendering without a deep family has none, so it is the rendering it was.
+pub const DEEP_LEGEND: &[&str] = &[
+    "A family of depth above 1 counts its universe without listing it: `open` lists the frontier",
+    "(an open item whose shorter prefix is covered) and the open items a waiver names, `covered`",
+    "the items some program covers, and `unlisted_frontier` the open frontier items",
+    "max_obligations left out of the listing.",
+];
+
 /// The comment before `[coverage.flips]` where the flips ran: what a `[[coverage.flip]]` is and what each status
 /// says.
 pub const FLIPS_LEGEND: &[&str] = &[
@@ -656,6 +666,12 @@ pub fn refusal_details(document: &Value) -> Vec<String> {
     details
 }
 
+/// [`coverage`], for the coverage module's tests of a derived document's families.
+#[cfg(test)]
+pub(crate) fn coverage_section_for_test(text: &mut String, document: &Value) {
+    coverage(text, document);
+}
+
 /// A coverage document's settings, each family's open, waived and undecided ids, and the flips
 /// (module documentation); nothing for a refused specification, which has no families.
 fn coverage(text: &mut String, document: &Value) {
@@ -683,6 +699,34 @@ fn coverage(text: &mut String, document: &Value) {
         if let Some(factor) = settings["work_factor"].as_u64() {
             line(text, "work_factor", &factor.to_string());
         }
+        // Each deep family the document computed: its depth and scope decide its universe, and
+        // its bound which open items its `open` lists, so a lock names all three.
+        for family in ["rule_windows", "syntax_paths"] {
+            let value = &document["families"][family];
+            if !value.is_object() {
+                continue;
+            }
+            let scope = settings["families"][family]["scope"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(string)
+                .collect::<Vec<_>>()
+                .join(", ");
+            line(
+                text,
+                family,
+                &match value["listing"]["max"].as_u64() {
+                    Some(max) => format!(
+                        "{{ depth = {}, max_obligations = {max}, scope = [{scope}] }}",
+                        value["depth"]
+                    ),
+                    // A family whose definition could not be read lists nothing.
+                    None => format!("{{ depth = {}, scope = [{scope}] }}", value["depth"]),
+                },
+            );
+        }
     }
     if !document["families"].is_object() {
         return;
@@ -709,6 +753,9 @@ fn coverage(text: &mut String, document: &Value) {
             text.push('\n');
         }
         first = false;
+        if matches!(family, "rule_windows" | "syntax_paths") {
+            comment(text, DEEP_LEGEND);
+        }
         let _ = writeln!(text, "[coverage.{family}]");
         line(text, "open", &strings(&open));
         // Each waived item once, with the standing its waiver rests on.
@@ -725,6 +772,26 @@ fn coverage(text: &mut String, document: &Value) {
         line(text, "waived", &list(&waived));
         if !undecided.is_empty() {
             line(text, "undecided", &strings(&undecided));
+        }
+        // A deep family lists its frontier as open, not its universe: its covered ids say what
+        // the corpus does whatever the listing leaves out, and the open frontier items left out
+        // are counted.
+        if matches!(family, "rule_windows" | "syntax_paths") {
+            let value = &document["families"][family];
+            let covered = value["items"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|item| item["covered"] == true)
+                .filter_map(|item| item["id"].as_str().map(str::to_owned))
+                .collect::<Vec<_>>();
+            line(text, "covered", &strings(&covered));
+            if let Some(unlisted) = value["listing"]["unlisted_frontier"]
+                .as_u64()
+                .filter(|unlisted| *unlisted > 0)
+            {
+                line(text, "unlisted_frontier", &unlisted.to_string());
+            }
         }
     }
     let flips = &document["families"]["flips"];

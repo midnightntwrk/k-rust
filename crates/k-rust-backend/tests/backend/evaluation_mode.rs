@@ -788,7 +788,9 @@ fn a_member_its_parent_states_defined_ends_the_further_pass() {
     );
 }
 
-/// GAP K10: a conditional ceil equation on `fun` whose condition the known predicates state.
+/// GAP K10: a conditional ceil equation on `fun` whose condition the known predicates state,
+/// written as an axiom (a `simplification` ceil claim at the unhooked `fun` is withheld,
+/// kk:t217-simp-ens).
 const CONDITIONAL_CEIL: &str = r#"[]
 module MAIN
   hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
@@ -809,11 +811,11 @@ module MAIN
   axiom{R, Q} \implies{R}(
     \equals{SortBool{}, R}(isFun{}(X:SortInt{}), \dv{SortBool{}}("true")),
     \equals{Q, R}(\ceil{SortInt{}, Q}(fun{}(X:SortInt{})), \and{Q}(\top{Q}(), \top{Q}()))
-  ) [label{}("ceil-fun"), simplification{}()]
+  ) [label{}("ceil-fun")]
   axiom{R, Q} \implies{R}(
     \equals{SortBool{}, R}(isFun{}(X:SortInt{}), \dv{SortBool{}}("true")),
     \equals{Q, R}(\ceil{SortMap{}, Q}(funMap{}(X:SortInt{})), \and{Q}(\top{Q}(), \top{Q}()))
-  ) [label{}("ceil-fun-map"), simplification{}()]
+  ) [label{}("ceil-fun-map")]
 endmodule []"#;
 
 /// GAP K10: a member of the expansion that a conditional ceil equation decides under the known

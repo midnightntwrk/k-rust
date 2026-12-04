@@ -6146,17 +6146,59 @@ module KORE-NATIVE
   // with itself and with every other constructor of its sort (texts/t197-overload-ctor/kore.txt:78
   // and the same-constructor axioms beside it). So a member whose one-way sentence is written (the
   // one-way Set, factOf's form) and whose apart sentence against every other symbol of S that
-  // carries constructor{}() is written (dpair, recorded both ways) is free as the sort's other
-  // constructors are, and keeps the sort clean.
-  syntax Bool ::= cycWrittenFree(Set, Set, Map, Map, KoreSymbolId, KoreSort)        [function, total, symbol(cycWrittenFree)]   // Di, In, At, Sy, G, S
+  // carries constructor{}() is written (dpair, recorded both ways), and whose terms no other
+  // generator of S may meet (cycOthersApart, below), is free as the sort's other constructors are,
+  // and keeps the sort clean.
+  // The other generators (CYCWRIT, from OVLCTRL's finding, 2026-12-04). Acyclicity at a member G
+  // (t710 (1)) rests on G's terms sharing no element with any other generator's: a least y with
+  // y = G(.., y, ..) is the value of a finite term, whose head is G (then G's one way gives a
+  // smaller one) or another generator, which only a fact apart from G excludes. Where no junk is
+  // stated, S's generators are its symbols carrying constructor{}() (cycWrittenApart), the other
+  // members of overload families of result S, the attribute counting members whatever they carry
+  // (kk:t396-ctor-attribute-alone [ruling.kore], on members), and the injections into S along the
+  // written subsort relation (inj{A,S}(v), v taken as an element of S). No t396 fact separates a
+  // member from any of them (rule [t396-members-left-out]), and kk:t401-inj-ctor-distinct (1)
+  // leaves overloaded productions out (kk:t407-overload-uncovered (3)). Only t407's overload-equal
+  // states a member apart from the injections and from the other members' terms at uncovered
+  // arguments; under overload-equal-covered-only, the pick at a family not closed under meets,
+  // nothing is stated of uncovered terms, and y = G(.., y, ..) may hold at an injection's element
+  // or another member's: in native/controls/c4926-cycwrit-member-open-family-cycle-conditioned
+  // (Q, L, R, no member at L's and R's meet, L's one way and L apart from z written) T the
+  // elements z, a = inj(v) and k1, k2, .., L(v, z) = k1, L(v, k_n) = k_n+1, L(v, a) = a, Q and R
+  // the constant z, keeps every written sentence, the no junk and generated, and has y = a. So a
+  // written sentence (t197 [ruling.kore] (3): written F2 sentences stay) must state each such pair:
+  //   - every other member H of result S: dpair(G, H), a written apart sentence;
+  //   - every injection into S: no written apart sentence is recorded (factOf's apart form reads
+  //     applications at no sort argument, and inj{A,S}(..) has two), so S must have no sort below
+  //     it (sortHasBelow, section 18's closure facts).
+  // t407's overload-equal in a family kore.k reads meet-closed (ovlFamClosed) would state both, but
+  // is not read here: it needs the family's overload axioms read (ovlAllRead), and a text writing
+  // both an overload axiom applying G and G's one way (cycWrittenFree's first conjunct) answers
+  // KK-WHOLETEXT-INJ-EQ-UNDECIDED at the whole text before any step (rule a8-wholetext-ticket), so
+  // no run reaches the reader with it. Leaving S unclean gives no value: the cycle reader decides
+  // nothing and section 5b splits on the unstated fact, an end every model satisfies. Where kore.k
+  // does not read the family (members named by attributes alone, ovlAllRead false, as at
+  // native/controls/c4923-ovlctrl-member-written-free-acyclic), which pick applies is not known,
+  // and the split stands too.
+  syntax Bool ::= cycWrittenFree(Set, Set, Set, Map, Map, KoreSymbolId, KoreSort)   [function, total, symbol(cycWrittenFree)]   // Fu, Di, In, At, Sy, G, S
                 | cycWrittenApart(Set, Map, Map, KoreSymbolId, KoreSort, List)      [function, total, symbol(cycWrittenApart)]
+                | cycOthersApart(Set, Set, Map, Map, KoreSymbolId, KoreSort)        [function, total, symbol(cycOthersApart)]   // Fu, Di, At, Sy, G, S
+                | cycMembersApart(Set, Set, Map, KoreSymbolId, KoreSort, List)      [function, total, symbol(cycMembersApart)]  // Fu, Di, Sy, G, S, ..
   rule cycSortClean(.List, _, _) => true
   rule cycSortClean(ListItem(G:KoreSymbolId) L, facts(Fu, Di, In, At, Sy), S:KoreSort)
     => notBool (symHas(At, G, #token("constructor", "KoreId")) andBool cycResIs(Sy, G, S)
-                andBool (equatedSym(G) in Fu orBool notBool (t396Reaches(Fu, G) orBool cycWrittenFree(Di, In, At, Sy, G, S))))
+                andBool (equatedSym(G) in Fu orBool notBool (t396Reaches(Fu, G) orBool cycWrittenFree(Fu, Di, In, At, Sy, G, S))))
        andThenBool cycSortClean(L, facts(Fu, Di, In, At, Sy), S)
   rule cycSortClean(ListItem(_) L, Fa:Facts, S:KoreSort) => cycSortClean(L, Fa, S) [owise]
-  rule cycWrittenFree(Di, In, At, Sy, G:KoreSymbolId, S:KoreSort) => G in In andBool cycWrittenApart(Di, At, Sy, G, S, symIds(At))
+  rule cycWrittenFree(Fu, Di, In, At, Sy, G:KoreSymbolId, S:KoreSort)
+    => G in In andBool cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S)
+  rule [t710-member-others-apart]: cycOthersApart(Fu, Di, At, Sy, G:KoreSymbolId, S:KoreSort)
+    => notBool sortHasBelow(S) in Fu andBool cycMembersApart(Fu, Di, Sy, G, S, symIds(At))
+  rule cycMembersApart(_, _, _, _, _, .List) => true
+  rule cycMembersApart(Fu, Di, Sy, G:KoreSymbolId, S:KoreSort, ListItem(H:KoreSymbolId) L)
+    => (H ==K G orBool notBool (overloadNamed(H) in Fu andBool cycResIs(Sy, H, S)) orBool dpair(G, H) in Di)
+       andBool cycMembersApart(Fu, Di, Sy, G, S, L)
+  rule cycMembersApart(Fu, Di, Sy, G:KoreSymbolId, S:KoreSort, ListItem(_) L) => cycMembersApart(Fu, Di, Sy, G, S, L) [owise]
   rule cycWrittenApart(_, _, _, _, _, .List) => true
   rule cycWrittenApart(Di, At, Sy, G:KoreSymbolId, S:KoreSort, ListItem(H:KoreSymbolId) L)
     => (H ==K G orBool notBool (symHas(At, H, #token("constructor", "KoreId")) andBool cycResIs(Sy, H, S)) orBool dpair(G, H) in Di)

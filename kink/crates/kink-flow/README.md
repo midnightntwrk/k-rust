@@ -1565,7 +1565,11 @@ Under `--tier 1`, or where the front end derives none, the family is `{tier: 2, 
 kink-flow's own front end derives none: it reads K alone, which gives neither the guard families nor a judge, and the family's `reason` says so.
 krs's front end derives and judges a definition's condition flips and gives coverage every one, refused ones too, each with the guard nodes or the arms it changes; a definition with no flip has `run: false` and krs's reason.
 
-**Rule windows (depth above 1).** At depth `d` above 1 (`[coverage] depth`, or `--depth`), each window of length `2..=d` of the may-follow graph is an item `{kind: "window", id, length, rules, rule_ids, status, covered, covered_by, uncounted, touched_only_by, frontier, pattern}`, `rules` the window's sentences `{module, index}` in step order and `rule_ids` their rule ids; at depth 1 the family is `null`.
+**Rule windows (depth above 1).** At depth `d` above 1 (`--depth`, else `[coverage.rule_windows] depth`, else `[coverage] depth`; "`[coverage]`"), the windows of length `2..=d` of the may-follow graph are the family's universe; at depth 1 the family is `null`.
+The universe is counted, never enumerated: its number of windows of each length is a count of walks (`obligations_by_length`, `{"2": n, ...}`; `saturated` true where a count reached the largest number the count holds, the counts then lower bounds, and the text rendering says `at least`).
+The family lists the windows the corpus bounds, not the universe: every covered window, every window on the frontier (below), and every window a waiver or a waiver's cite names, each an item `{kind: "window", id, length, rules, rule_ids, status, covered, covered_by, uncounted, touched_only_by, frontier, pattern}`, `rules` the window's sentences `{module, index}` in step order and `rule_ids` their rule ids, by length then in the rules' order.
+An open window off the frontier that no waiver names is counted and not listed: it extends an open rule or window, whose target comes first.
+A window is in the family's scope when its first rule is (`[coverage.rule_windows] scope`, a root being a rule its module or label selects; without a scope, every rule): the universe and the covered windows are both restricted to it, so a covered window whose first rule is outside it is neither listed nor counted.
 A window is a sequence of rewrite rules some path took as consecutive committed steps (k-rust `coverage.windows`; under a state set, a path merged into a state explored earlier takes the windows that go on into that state's successors, so the windows are those of the path set).
 Its windows of length 1 are the rules family's fired rules, so the family starts at length 2; equations take no step, so none is in a window, and neither is a heating or cooling rule, whose sentence is a production or a `context`, not a rule: a window with such a step between two authored rules is no window of theirs.
 The universe is the walks of the may-follow graph over the rules family's authored rewrite rules: rule `B` may follow rule `A` when `A`'s right-hand side unifies with `B`'s left-hand side, every function application, builtin-domain value, collection and conjunction read as a fresh variable, each occurrence of a variable its own, through injections, a variable unifying with a constructor its sort may hold, and conditions ignored (kink-native `coverage::may_follow`).
@@ -1573,19 +1577,25 @@ The successor of a step of `A` is the normal form of an instance of `A`'s right-
 A `K` sequence whose first element is a `K`-sorted variable or computed term is read as a fresh variable too: that element may be the empty sequence or several items, which shifts every later element.
 A window of authored rules that a comparable record holds and the graph lacks would be a failure of that argument: it is listed in `outside_universe` and not counted.
 A window is `covered` when some comparable program's record holds it, else `open`.
-The measure is covered / obligations over every length, and `counts` gives `covered`, `open`, `waived`, `frontier` and `by_length` (`{"2": {obligations, covered}, ...}`); `nodes` and `edges` give the graph's size.
+The measure is covered / obligations over every length, the obligations being the whole universe, and `counts` gives `covered`, `open` (the obligations neither covered nor listed as waived), `waived` (the listed waived windows), `frontier` (every open frontier window, listed or not), `unlisted_frontier` and `by_length` (`{"2": {obligations, covered}, ...}`); `nodes`, `roots` and `edges` give the graph's size.
 
-The universe's size is computed from the graph before any program runs, as a count of walks.
-A universe above `[coverage] max_obligations` refuses the command at stage `coverage`, reason `max-obligations`, before any program runs, its detail giving the count of each length and the graph's size: the count grows with the graph's branching to the power `d - 1`, and a budget is the author's statement of how many obligations a corpus is meant to answer, so the command does not guess a smaller depth.
+The universe's size is computed from the graph before any program runs, as a count of walks, so no depth is too deep to measure: the count grows with the graph's branching to the power `d - 1`, and the listing with the corpus.
+`max_obligations` (the family's own, else `[coverage] max_obligations`) bounds the listing, not the universe: where the covered windows, the named ones and the frontier together outnumber it, the frontier windows that come last in item order leave the listing and their targets with them, until it fits or no frontier window is left.
+Those left out are counted (`counts.unlisted_frontier`, `listing: {max, listed, unlisted_frontier}`), stay open targets of `summary.open`, and the family carries a `warning` saying what the bound left out, which the text rendering prints; the measure, the counts, `summary.open` and the exit status are those of the whole listing.
+The covered windows and the named ones are listed whatever their number, since the measure, the lock and `prune` read the covered ones and a waiver must find its item; the warning says so where they alone exceed the bound.
 
 A target is listed only for a window on the frontier (`frontier`): an open window whose first `length - 1` rules are covered, as a window, or, for a window of two rules, as a fired rule; the measure still counts every window.
 A window off the frontier extends an open rule or an open window, whose own target comes first, so an agent extends what the corpus already does.
 The target asks for a case whose run takes a step of the window's last rule right after its other rules, names the programs that took those as its templates (`programs`), and carries as `pattern` the unifier of the right-hand side of the last rule but one with the left-hand side of the last rule, every abstracted subterm and every variable a fresh variable (`W0`, `W1`, ...), printed as K: a `PATTERNS.toml` pattern of the configurations a step of the one leaves that the other can match, which `query` and `fuzz --pattern` take; null where the printer cannot print it.
 Its `fuzz` is `null`: no fuzz job's facts name a window.
-A window no run can take is waived (`[[waiver]] check = "obligation"`, by its id); a window containing a part (a rule, or a shorter window) that a waiver waives while no program covers it is `waived` too, with `waived_by` naming the part and carrying its reason: a path that takes the window takes each of its parts as consecutive steps.
+A window no run can take is waived (`[[waiver]] check = "obligation"`, by its id); the waiver's window is listed wherever it is in the universe, its id read by walking the graph from each root whose name starts it. A listed window containing a part (a rule, or a shorter window) that a waiver waives while no program covers it is `waived` too, with `waived_by` naming the part and carrying its reason: a path that takes the window takes each of its parts as consecutive steps.
+The waived windows are counted over the whole universe, listed or not: the windows containing a rule a waiver names that did not fire, or a window a waiver names that no program covers, less the covered ones (a waiver on a covered window lapses), counted from the graph by walking it with the waived parts' automaton (`waived_parts`, `waived_by_length`). So `counts.waived`, `counts.open` and `summary.per_family` do not depend on `max_obligations`; where a part's waiver fails its check (a finding), the family counts its listed waived windows alone.
 Each window id is `window:<rule>,<rule>,...`, each rule by the name its rule id gives it, so a front end's names are in it (`window:crate::step,crate::stop`).
 
-**Syntax paths (depth above 1).** At depth `d` above 1, each path of length `2..=d` of the grammar graph of the syntax family's productions is an item `{kind: "path", id, length, symbols, positions, status, covered, covered_by, uncounted, touched_only_by, frontier}`, `symbols` the productions' symbols outermost first and `positions` the 0-based argument positions between them; at depth 1 the family is `null`.
+**Syntax paths (depth above 1).** At depth `d` above 1 (`--depth`, else `[coverage.syntax_paths] depth`, else `[coverage] depth`), the paths of length `2..=d` of the grammar graph of the syntax family's productions are the family's universe, counted as the rule windows' is (`obligations_by_length`, `saturated`); at depth 1 the family is `null`.
+The family lists every reached path, every path on the frontier and every path a waiver or a waiver's cite names, each an item `{kind: "path", id, length, symbols, positions, status, covered, covered_by, uncounted, touched_only_by, frontier}`, `symbols` the productions' symbols outermost first and `positions` the 0-based argument positions between them, bounded by `max_obligations` as the rule windows' listing is.
+A path is in the family's scope when its outermost production is (`[coverage.syntax_paths] scope`, a root being a production its module, sort or K label selects; without a scope, every production), the universe and the reached paths both restricted to it.
+A scope that selects no root (of either family) leaves the family empty and is no refusal: `coverage` warns on stderr and in the document's `warnings` (`{family, warning: "scope-selects-nothing", detail}`).
 A path `(P1, i1, P2, ..., Pn)` is a sequence of productions along consecutive argument positions, `P(j+1)` at argument `ij` of `Pj`.
 It is `reached` when a fired instance of a sentence of the rules universe, in some comparable program's baseline run, touched it, else `unreached`; a sentence outside the shared scope (a claim helper) is no sentence of the rules universe, so its fired instances reach no path.
 The terms an instance touched are its left-hand side and the right-hand side alternative it built, under its substitution: it inspected the left-hand side's own positions, built the right-hand side's, and took as an operand the value of each variable it reads (as the syntax family reads it).
@@ -1597,8 +1607,8 @@ k-rust records the paths at the fired instance (`collectBindings` with a `depth`
 The universe is the walks of the grammar graph (kink-native `coverage::grammar_graph`): production `Q` may stand at argument `i` of `P` when `Q`'s sort is at or below the sort of `P`'s argument `i`.
 A well-sorted term holds an application of `Q` at that argument directly or below a subsort injection, so every path a run records is a walk of the graph, and the graph, which reads sorts alone, over-approximates what a run can touch: it never omits a path a run can take.
 A path a comparable record holds and the graph lacks would be a failure of that argument: it is listed in `outside_universe` and not counted.
-The universe's size is computed before any program runs, as a count of walks, and held to `[coverage] max_obligations` as the rule windows' is ("Rule windows"): a universe above it refuses the command at stage `coverage`, reason `max-obligations`, its detail giving the count of each length and the graph's size (`productions`, `edges`); where both families exceed it, the detail gives both.
-The measure is reached / obligations over every length, and `counts` gives `reached`, `unreached`, `waived`, `frontier`, `by_length` (`{"2": {obligations, covered}, ...}`), and the paths and the joint field values apart (`paths`, `field_values`: `{obligations, covered}`).
+The universe's size is computed before any program runs, as a count of walks (a production that may stand at two argument positions of another continues a path at each), and the graph's size is `productions`, `roots` and `edges`; `max_obligations` bounds the listing as for the rule windows ("Rule windows"): the frontier paths that come last leave it, are counted (`counts.unlisted_frontier`), and stay open targets, with a `warning`. A front end's joint field values are listed whatever the bound, since its front end lists them.
+The measure is reached / obligations over every length, the obligations being the counted paths and the front end's joint field values, and `counts` gives `reached`, `unreached`, `waived` (listed), `frontier`, `unlisted_frontier`, `by_length` (`{"2": {obligations, covered}, ...}`), and the paths and the joint field values apart (`paths`, `field_values`: `{obligations, covered}`). As for the rule windows, the waived paths are counted over the whole universe: the paths starting at a production a waiver names that no step reached, or extending a path a waiver names that no program covers, from the walks from each part's last production, less the reached ones.
 
 A target is listed only for a path on the frontier (`frontier`): an unreached path whose first `length - 1` productions are reached, as a path, or, for a path of two, as a production of the syntax family.
 It asks for a case in which a fired step touches the path's first production holding the next at its argument, and so on (`a case in which a fired step touches exec holding neg at argument 0; the comparable cases that reach exec: mov`), names the programs that reached its prefix (`programs`), and is placed at its first production's declaration; its `pattern` and its `fuzz` are `null`: no fuzz job's facts name a path.
@@ -1771,7 +1781,7 @@ It is `null` for every other target, where the rule's text cannot be read, and f
 ### The document
 
 `{schema: "kink-flow-coverage", k_rust_revision, profile, result_schema_version, spec, settings, programs, families, targets, summary, mismatches, baseline_runs, data, result, lock, stop?, observe?}`.
-`settings` is `{tiers, depth, mcdc, max_obligations, invariants, waivers, source}` (`mcdc` the names as written, or `true`; `invariants` the tables as written, `{name, function, cells, identity}`, `identity` what the checks are about once the front end resolved the invariant, null on a document refused before that; `waivers` the obligation waivers as written, `{check: "obligation", item, cites, reason, invariant}`, `cites` an array, `invariant` null where the waiver names none) (`source` `manifest` when `FLOW.toml` has a `[coverage]` section, else `default`).
+`settings` is `{tiers, depth, mcdc, max_obligations, invariants, waivers, source}`, and, where the manifest has a `[coverage.rule_windows]` or `[coverage.syntax_paths]` section, `families` (`{rule_windows, syntax_paths}`, each `{depth, max_obligations, scope, declared}`: what the command computed the family at) (`mcdc` the names as written, or `true`; `invariants` the tables as written, `{name, function, cells, identity}`, `identity` what the checks are about once the front end resolved the invariant, null on a document refused before that; `waivers` the obligation waivers as written, `{check: "obligation", item, cites, reason, invariant}`, `cites` an array, `invariant` null where the waiver names none) (`source` `manifest` when `FLOW.toml` has a `[coverage]` section, else `default`).
 `programs` lists every program `{id, digest, class, cause, cached, verify, wall_ms, specification_diagnostics, smt_unknowns, decider_smt_unknowns, ends, short_circuit_readings, expectation?, provenance?, observations?, not_cached?, cache_error?, unable_to_kill?}` (`observations` under `[observe]`, "What a run observes") (`ends` from the result record, null unless comparable; `short_circuit_readings` the readings that excluded the baseline run, empty for every other run; `specification_diagnostics` and `smt_unknowns` absent on a `refused` row; a `comparable` row has `unable_to_kill: "baseline-findings"` while the baseline has a finding `[spec] assume_joined` leaves unnamed, its class and coverage being facts of the run k-rust made).
 `families` holds each family by name: `{tier, obligations, covered, waived, measure, counts, items}` where built.
 `summary` is `{programs, comparable, computed, mismatches, covered, waived, open, per_family, lapsed_waivers, waived_by_standing, failed_waivers}`, `per_family` giving each built family's `{obligations, covered, waived, open}` (the flips' where they ran, their obligations less the refused and equivalent ones), `open` being obligations less covered less waived; `covered`, `waived` and `open` are the sums over the families computed, `open` the number of targets.
@@ -1788,7 +1798,19 @@ The families, the targets and the summary are derived from the rules' items as t
 [coverage]
 depth = 1                # the length of the sequences the deeper families count; default 1
 mcdc = []                # the rules whose requirements gain unique-cause obligations, by name, or true for every rule
-max_obligations = 100000 # the most obligations a universe of depth above 1 may hold
+max_obligations = 100000 # the most items a family of depth above 1 lists; never a refusal
+
+[coverage.syntax_paths]  # optional: one deep family's own settings, each overriding the shorthand
+depth = 3
+scope = ["sort:Pattern"] # module:<glob>, sort:<glob> (syntax paths only), label:<glob>
+max_obligations = 20000
+
+[coverage.rule_windows]  # optional, as above; a scope by module or label (a rule has no sort)
+depth = 2
+
+[coverage.equation_windows] # decoded, and refused by coverage (below)
+depth = 2
+scope = ["label:t407-*"]
 
 [[coverage.invariant]]   # any number, each named by an obligation waiver; "Waived obligations"
 name = "spin-bounded"
@@ -1803,9 +1825,13 @@ reason = "a defence against a state the definition never builds"
 invariant = "spin-bounded" # optional: the invariant the reason rests on
 ```
 
-Every command decodes the section, and refuses a malformed one as it refuses any manifest key; `coverage` refuses a depth whose rule windows or syntax paths outnumber `max_obligations`, at stage `coverage` before any program runs (`max-obligations`, "Rule windows", "Syntax paths").
+Every command decodes the section, and refuses a malformed one as it refuses any manifest key.
+`depth` and `max_obligations` are the shorthand for every deep family (rule windows, syntax paths): a `[coverage.<family>]` key overrides it for that family alone, and `--depth` overrides every family's depth, its own or the shorthand's (precedence: `--depth`, then `[coverage.<family>] depth`, then `[coverage] depth`; `[coverage.<family>] max_obligations`, then `[coverage] max_obligations`). A family section takes `depth`, `max_obligations` and `scope` alone; a `[coverage.requirements]` section is refused, since the requirements deepen through `mcdc` alone, and so is any other subsection the section does not know.
+`scope` is a list of patterns, each `module:<glob>`, `sort:<glob>` or `label:<glob>`, the glob matching a whole name with `*` for any run of characters and `?` for any one: an item is in scope when its root (a window's first rule, a path's outermost production) matches some pattern, and without a scope every root is. A rule has no sort of its own, so `sort:` is refused for the rule windows; a pattern named twice, a pattern of another form, and a `scope` or `max_obligations` for a family computed at depth 1 (which lists nothing) are refused at their key.
+`max_obligations` bounds a deep family's listing, never its universe, which is counted whatever its size ("Rule windows", "Syntax paths"): no depth is refused for its size.
+`[coverage.equation_windows]` is decoded, and `coverage` refuses it at stage `coverage` before any program runs (`equation-windows-unavailable`): an equation window would be a sequence of equations one evaluation applies in turn, and k-rust records the rewrite steps' windows only, so no record could cover one.
 `mcdc` names rules as the document's ids do (`rule:<name>`), each once; `false` is the empty list. A name that selects no rule whose condition states requirements is refused at stage `coverage` (`mcdc-stale`) once the rules are named, before any mutant runs ("Unique-cause MC/DC").
-The other commands read `depth` only to collect the rule windows of every baseline run they make up to it, so that their records answer `coverage` at that depth; they read nothing else of the section.
+The other commands read the depths only to collect the rule windows and syntax paths of every baseline run they make up to the deepest family's (the greatest of `[coverage] depth` and each family's own), so that their records answer `coverage`; they read nothing else of the section.
 
 ### Guard outcomes
 
@@ -3236,8 +3262,10 @@ It moves only when an obligation opens or closes, a waiver is added or removed o
 Each family's `open`, `waived` and `undecided` list one entry per line ("Verdicts"), so a case that closes obligations removes exactly their lines from the diff, and a waiver added moves one line from `open` to `waived`.
 The waived ids belong in it: a waived obligation leaves the open ones with no program covering it, and a section that listed only the open ones would record that change as a gap a program closed.
 The standings belong in it too, each beside its id, so that a waived item is named in one place: a section that did not record them would show a waiver resting on its text alone the same as one a check decided, and a lost check would move no line.
+A family of depth above 1 (`[rule_windows]`, `[syntax_paths]`) counts a universe it does not list, so its `open` lists the listed open items alone (the frontier and the items a waiver names), and the family adds `covered`, its covered ids, and, where `max_obligations` left open frontier items out of the listing, `unlisted_frontier`, their number: the covered ids decide the frontier with the definition, so a gap that opens or closes moves the section whatever the listing leaves out, and the section stays bounded by the corpus, not by the universe.
+`[coverage.settings]` names each deep family the document computed with its depth, its listing bound and its scope (`rule_windows = { depth = 2, max_obligations = 100000, scope = ["label:a*"] }`, the scope empty without one): the depth and scope decide its universe and the bound which open items its `open` lists, so the lock states the bound its `open` was written under. A depth-1 section has no such line, so it is the section it was.
 It has no `[coverage.settings] tiers`: the section is written only after a run of both tiers, and `[coverage.flips] run` says whether the flips ran.
-`coverage` writes it (atomically, as above) after a run with the manifest's own settings that judged every flip: both tiers, the manifest's depth, an admitted specification, and no corpus error that stopped the search.
+`coverage` writes it (atomically, as above) after a run with the manifest's own settings that judged every flip: both tiers, the manifest's depths (a `--depth` that differs from `[coverage] depth` or from any deep family's own depth is another setting), an admitted specification, and no corpus error that stopped the search.
 Otherwise it is left as it was (`not-written`, with `reason` `tier-1`, `depth`, `verify`, `stopped`, `refused` or `write-failed`): a run of other settings computes another document, which the section does not describe; those runs still read it, so the recorded killers are tried first.
 A front end that derives no flips (kink-flow's own) has a complete run without them: its section lists the families' open obligations and `[coverage.flips] run = false`.
 `--locked` asks whether a run with the manifest's own settings writes the committed section, so it is a usage error beside `--tier 1` or `--depth`, which run other settings.
@@ -3371,17 +3399,23 @@ open = [
 waived = [
 ]
 
-[coverage.rule_windows]       # coverage at a depth above 1 only: every open window, on the frontier or not
+[coverage.rule_windows]       # coverage at a depth above 1 only: the listed open windows (the frontier and the named ones)
 open = [
   "window:CALC.seq,CALC.div",
 ]
 waived = [
 ]
+covered = [                   # a deep family's covered items, whatever its listing leaves out
+  "window:CALC.seq,CALC.add",
+]
+unlisted_frontier = 3         # only where max_obligations left open frontier items out of the listing
 
-[coverage.syntax_paths]       # coverage at a depth above 1 only: every open path and joint field value
+[coverage.syntax_paths]       # coverage at a depth above 1 only: the listed open paths and joint field values
 open = [
 ]
 waived = [
+]
+covered = [
 ]
 
 # Each [[coverage.flip]] is a condition flip: a mutant kink generates from the definition by

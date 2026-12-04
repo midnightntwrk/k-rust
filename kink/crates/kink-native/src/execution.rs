@@ -808,6 +808,20 @@ pub fn contradicts_a_claim(records: &[ContradictedClaimOutput<Pattern>]) -> bool
     records.iter().any(|record| !record.withheld_claim)
 }
 
+/// Whether a backend diagnostic bears on the leaf or match it is on: every one does but a
+/// withheld claim's contradicted record ([`contradicts_a_claim`]), which k-rust also lists on the
+/// leaf whose path observed it. No step of the path rests on that claim, so the leaf's state is
+/// the normal form and its conditions are decided as if the record were absent; the record is a
+/// specification diagnostic of the run, never a reason to leave the leaf undecided.
+pub fn bears_on_its_leaf(diagnostic: &BackendDiagnosticOutput<Pattern>) -> bool {
+    !matches!(diagnostic, BackendDiagnosticOutput::ContradictedClaim(record) if record.withheld_claim)
+}
+
+/// Whether any of `diagnostics` bears on its leaf ([`bears_on_its_leaf`]).
+pub fn any_bearing(diagnostics: &[BackendDiagnosticOutput<Pattern>]) -> bool {
+    diagnostics.iter().any(bears_on_its_leaf)
+}
+
 /// One execution leaf with its typed halt class, diagnostics, adapted branch, and state
 /// feasibility.
 ///
@@ -990,20 +1004,38 @@ pub fn reading_id(reading: &ReadingOutput) -> Result<String, String> {
         })
 }
 
-/// An open point in plain words: the registry parameters a run took no reading of (every one of
-/// a stop open at several together, in the registry's row order), or, for any other cause, that
-/// k-rust could not decide there.
+/// The registry parameters an open-point stop names, in the registry's row order, and, at a stop
+/// at several, how they bear (k-rust's `points_kind`): `a, b (alternatives)` where a reading of
+/// any one suffices, `(joint)` where the step needs a reading of every one, `(conditional)` where
+/// it needs some outright and the others only under a point's other reading. The names alone
+/// would leave a reader to guess which, and an alternatives stop is unblocked by one ruling where
+/// a joint one needs all of them.
+#[must_use]
+pub fn open_point_names(
+    parameter: Option<&String>,
+    parameters: Option<&Vec<String>>,
+    kind: Option<k_rust::backend::OpenPointsKindOutput>,
+) -> String {
+    let names = k_rust::backend::OpenPointNames::read(parameter, parameters).join(", ");
+    match kind {
+        Some(kind) => format!("{names} ({})", kind.name()),
+        None => names,
+    }
+}
+
+/// An open point in plain words: the registry parameters a run took no reading of
+/// ([`open_point_names`]), or, for any other cause, that k-rust could not decide there.
 #[must_use]
 pub fn open_point_cause(cause: &SearchFailureOutput<Pattern>) -> String {
     match cause {
         SearchFailureOutput::OpenPoint {
             parameter,
             parameters,
+            points_kind,
             ..
         } => format!(
             "{}, taking no reading of it (open-point)",
-            k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref())
-                .join(", ")
+            open_point_names(parameter.as_ref(), parameters.as_ref(), *points_kind)
         ),
         _ => "a point k-rust could not decide (indeterminate)".to_owned(),
     }
