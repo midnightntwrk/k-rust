@@ -569,32 +569,45 @@ mod kink_tier {
     /// `fp.mul` and `fp.sub` fix: the zero is `1.0 *Float 0.0` (+0.0), the infinity
     /// `(1.0 *Float 1.0e200) *Float 1.0e200` (an overflow to `+Infinity`), the first NaN the zero
     /// times the infinity, the second `(1.0 *Float Inf) -Float (2.0 *Float Inf)`, and the mutant's
-    /// infinity `Inf -Float -Inf`; each is the element the old route computed, so the kill stands.
+    /// infinity `Inf -Float -Inf`; each is the element the old route computed, so the kill stood.
+    ///
+    /// Re-pin FLOATROWS-4 / FLOATINF (k-rust `d15e88a970`, `395ad750f9`): no kill rests on two
+    /// computed NaNs being one term any more, because k-rust names neither NaN. `0.0 *Float Inf`
+    /// is the point zero-times-infinity and `Inf -Float Inf` the point indeterminate of
+    /// `kk:t849-float-arith-infinite-operand` (rows `float-zero-times-infinity` and
+    /// `float-arith-indeterminate`, default `indeterminate-nan`, under `kk:t144-float-comparisons`'s
+    /// `ends`). Each row gives a NaN of the operands' format and leaves which NaN datum it is open
+    /// ("Which NaN datum the result is stays open"). k-rust keeps each application unevaluated, a
+    /// defined NaN it does not name, so `==K` of the two is undecided, `alike` is not evaluated,
+    /// and the baseline's end is no value the whole-term oracle compares. The baseline is refused
+    /// (`BaselineOracleFailed`, by the declaration-scoped oracle gate, with no run-level
+    /// exclusion) before the mutant runs, in both schedules, so nothing is killed. `t12hook.k`'s
+    /// `nan` row computes the same two NaNs; `audit_vi_t12_hook_only_computations_agree` pins the
+    /// readings its baseline leaf records. FLOATROWS-4 withheld both points at a silence (same
+    /// refusal); FLOATINF gives them t849's rows. Before both, k-rust wrote IEEE 754's NaN as the
+    /// token `NaN`, a datum no row names. Whether `domains.md` makes every NaN of a format the
+    /// element its `NaN` literal names (kink's premise P-F3 and k-rust's "Backend scope") is a
+    /// question for k-rust's text: t849 leaves the datum open, and k-rust follows t849.
     #[test]
     #[ignore = "kink"]
-    fn a_kill_through_two_computed_nans_rests_on_one_nan_per_format() {
+    fn two_computed_nans_whose_data_k_rust_does_not_name_kill_nothing() {
         on_a_big_stack(|| {
             let validator = a1_validator("onenan");
             let generation = respell(validator.baseline(), "ONENAN.go", "2.0", "-2.0", "Float");
             let tests = [test("go", support::app("Lblgo", vec![support::int(1)]))];
             for schedule in [ScheduleMode::Full, ScheduleMode::FirstKill] {
-                let run = run_campaign(
+                let failure = run_campaign(
                     &campaign(&validator, "ONENAN", &tests),
                     &generation,
                     schedule,
                 )
-                .unwrap_or_else(|failure| panic!("{schedule:?}: {failure}"));
-                let [mutant] = run.mutants.as_slice() else {
-                    panic!("one mutant")
-                };
-                eprintln!("ONENAN {schedule:?}: {:?}", mutant.report);
-                assert_eq!(mutant.report.status, MutantStatus::Killed, "{schedule:?}");
+                .expect_err("the baseline's end holds two unnamed NaNs");
+                eprintln!("ONENAN {schedule:?}: {failure}");
                 assert_eq!(
-                    mutant.report.killing_test_ids,
-                    vec!["go".to_owned()],
-                    "{schedule:?}"
+                    (failure.kind(), failure.exclusion()),
+                    (CampaignFailureKind::BaselineOracleFailed, None),
+                    "{schedule:?}: {failure}"
                 );
-                assert_clean(&run, mutant, "go");
             }
         });
     }

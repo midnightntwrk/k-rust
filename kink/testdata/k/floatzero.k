@@ -8,9 +8,10 @@
 // written (kink README, premise P-F2): K's text reads `-0.0` as the rational 0, which both zeros
 // are equally near.
 //
-// R3-ADMIT-FLOAT fix round 1 (TB-03 without the census): the rows below reach NaN, Infinity,
+// R3-ADMIT-FLOAT fix round 1 (TB-03 without the census): the rows below reach Infinity,
 // `==K`, a function equation and the route V5b through `Int2Float` of 1 (the one binary64 element
-// of value 1) and one-format `*Float` (since k-rust floatrows, `7d80343976`), whose values its
+// of value 1) and one-format `*Float` (since k-rust floatrows, `7d80343976`; NaN is written as a
+// literal since k-rust FLOATINF, see F8 below), whose values its
 // `smt-hook` fixes (`fp.mul` under roundNearestTiesToEven, domains.md 1565), so no rule applies a
 // hook the census reads and no run takes a value k-rust marks. From kink27 GK-0 to floatrows the
 // rows went through one-format `/Float` and `-Float` (`1.0 -Float 1.0` and quotients by it); since
@@ -65,11 +66,17 @@ module FLOATZERO
   rule [start]: start(I) => chk(Int2Float(I, 53, 11) *Float 0.0)
   rule [point]: chk(0.0) => done(7)
   rule [pointow]: chk(_) => done(0) [owise]
-  // F8: the binary64 NaN, `(1.0 *Float 0.0) *Float ((1.0 *Float 1.0e200) *Float 1.0e200)`, +0.0
-  // times the positive infinity of F9 (`fp.mul`: the product of a zero and an infinity is
-  // invalid, so a NaN, and a format has one NaN, kink's premise P-F3). It was `(1.0 -Float 1.0)
-  // /Float (1.0 -Float 1.0)`, which reads floatrows' marked zero difference and zero divisor.
-  rule [nans]: nans(I) => nanc((Int2Float(I, 53, 11) *Float 0.0) *Float ((Int2Float(I, 53, 11) *Float 1.0e200) *Float 1.0e200))
+  // F8: the binary64 NaN, written as the literal `NaN`, whose every occurrence and spelling in one
+  // format name one element (kk:t90-float-literal-forms (3)). It was computed, as +0.0 times F9's
+  // infinity, and before that as `(1.0 -Float 1.0) /Float (1.0 -Float 1.0)` (floatrows' marked
+  // zero difference and zero divisor). Since k-rust FLOATROWS-4 (`d15e88a970`) and FLOATINF
+  // (`395ad750f9`) no hook names a NaN datum: zero times an infinity reads
+  // kk:t849-float-arith-infinite-operand's zero-times-infinity, whose `indeterminate-nan` gives
+  // a NaN of the format and leaves which datum unnamed, and a quotient by a zero is likewise a
+  // NaN no row names. k-rust leaves such an application unevaluated, so whether `nanp` applies
+  // is undecided and the baseline is refused. F8 is named for the literal's spellings, not for
+  // a computation, so `nans` writes the literal.
+  rule [nans]: nans(_) => nanc(NaN)
   rule [nanp]: nanc(NaN) => done(7)
   rule [nanow]: nanc(_) => done(0) [owise]
   // F9: the binary64 infinity, `(1.0 *Float 1.0e200) *Float 1.0e200`: the exact product of the
