@@ -911,6 +911,11 @@ rigid_contrast_mutation!(
 /// outcome, and the harness judges the contrast inside the contract and finds nothing with the
 /// switch or without at every seed. The four clean contrasts
 /// (`generator::overload_clean_contrasts`) keep the clean reading pinned.
+///
+/// Survivor, needs killer (a8, 2026-12-05): since this re-recording no test kills the mutant
+/// `root_read_overloaded_patterns`; this test pins that the harness finds nothing either way.
+/// OVLPREC-2's clean-family pins are the expected killer; failing that, a contrast that kills it
+/// goes on the precision queue.
 #[test]
 fn the_axiom_harness_sees_overloaded_patterns_read_by_their_root() {
     super::on_large_stack(|| {
