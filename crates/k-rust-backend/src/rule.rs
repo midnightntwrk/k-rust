@@ -1717,7 +1717,9 @@ pub enum ClassifiedAxiom {
 pub enum AxiomError {
     MalformedEquation,
     MalformedArgumentBinder,
-    Unexpected,
+    /// A sentence no arm of the classification reads ([`TheorySentence`]): valid KORE, refused as
+    /// unsupported.
+    TheorySentence(TheorySentence),
     /// An equation whose `simplification` attribute stands beside a `priority` or `owise` mark:
     /// several numbers on an equation, which no catalogue entry rules.
     ConflictingPriorities(Vec<&'static str>),
@@ -1776,14 +1778,84 @@ pub enum NextNotEntailed {
     RightSideNotShownDefined,
 }
 
+/// An axiom that is no rewrite, no equation under an implication, no sentence read as a fact of
+/// the theory (`stated_facts_of`), and no sentence its attributes give a role: `\exists Y. z \in
+/// Q(..)`, a bare `\equals` with no attributes, an `\or` or `\not` without `constructor{}()`, an
+/// implication whose conclusion is no equation. The load reads it only after validity, so its
+/// text is valid KORE (`BackendDefinition::internalize`), and the axiom is a sentence of the
+/// theory like any other: it holds in every model and may leave the theory fewer models than its
+/// other sentences, or none. The load neither runs it nor reads it as a constraint, so a run
+/// beside it would presume a model the sentence may deny; k-rust refuses the axiom as unsupported,
+/// naming it (ticket krust-theory-sentence-unread), never as an invalid text.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TheorySentence {
+    /// The sentence's form, by its head connective, as the message words it.
+    pub form: &'static str,
+    /// The sentence's module and index, once the load supplies them
+    /// ([`AxiomError::at_sentence`]).
+    pub sentence: Option<SentenceKey>,
+}
+
+impl TheorySentence {
+    fn of(pattern: &kore::Pattern) -> Self {
+        let form = match pattern {
+            kore::Pattern::Implies { .. } => "an \\implies whose conclusion it does not read",
+            kore::Pattern::Exists { .. } => "an \\exists",
+            kore::Pattern::Forall { .. } => "a \\forall",
+            kore::Pattern::Equals { .. } => "an \\equals",
+            kore::Pattern::In { .. } => "an \\in",
+            kore::Pattern::Ceil { .. } => "a \\ceil",
+            kore::Pattern::Floor { .. } => "a \\floor",
+            kore::Pattern::Or { .. } => "an \\or",
+            kore::Pattern::Not { .. } => "a \\not",
+            kore::Pattern::And { .. } => "an \\and",
+            kore::Pattern::Iff { .. } => "an \\iff",
+            kore::Pattern::Next { .. } => "a \\next",
+            kore::Pattern::Mu { .. } => "a \\mu",
+            kore::Pattern::Nu { .. } => "a \\nu",
+            kore::Pattern::Top { .. } => "a \\top",
+            kore::Pattern::Bottom { .. } => "a \\bottom",
+            kore::Pattern::Rewrites { .. } => "a \\rewrites",
+            kore::Pattern::Application { .. } | kore::Pattern::AssociativeApplication { .. } => {
+                "an application"
+            }
+            kore::Pattern::Variable(_) => "a variable",
+            kore::Pattern::DomainValue { .. } => "a domain value",
+            kore::Pattern::String(_) => "a string literal",
+        };
+        Self {
+            form,
+            sentence: None,
+        }
+    }
+}
+
 impl AxiomError {
+    /// The refusal of the axiom `pattern` as a theory sentence no arm reads ([`TheorySentence`]).
+    fn theory_sentence(pattern: &kore::Pattern) -> Self {
+        Self::TheorySentence(TheorySentence::of(pattern))
+    }
+
+    /// This error, naming the axiom's `sentence` where its message locates the axiom.
+    #[must_use]
+    pub fn at_sentence(self, sentence: &SentenceKey) -> Self {
+        match self {
+            Self::TheorySentence(unread) => Self::TheorySentence(TheorySentence {
+                sentence: Some(sentence.clone()),
+                ..unread
+            }),
+            other => other,
+        }
+    }
+
     /// Whether the axiom is valid KORE that the backend does not run (its message says
     /// `unsupported:` and names a ticket), not a text the backend cannot read.
     #[must_use]
     pub fn is_unsupported(&self) -> bool {
         matches!(
             self,
-            Self::ConflictingPriorities(_)
+            Self::TheorySentence(_)
+                | Self::ConflictingPriorities(_)
                 | Self::UnsupportedPriority(_)
                 | Self::PriorityNotANumeral(_)
                 | Self::PriorityAsIntegerUnasked(_)
@@ -1814,10 +1886,20 @@ impl std::fmt::Display for AxiomError {
             // Every form no arm of the classification reads: an implication whose conclusion is
             // no equation, and as well a bare `\equals`, `\or` or other pattern whose attributes
             // give it no role the backend reads (kk:t413-inj-no-subsort-pair's two axioms).
-            Self::Unexpected => formatter.write_str(
-                "the axiom has no form the backend reads: no rewrite, no equation under an \
-                 implication, and no sentence its attributes give a role",
-            ),
+            Self::TheorySentence(TheorySentence { form, sentence }) => {
+                formatter.write_str("unsupported: the axiom")?;
+                if let Some((module, index)) = sentence {
+                    write!(formatter, " at sentence {index} of module {module}")?;
+                }
+                write!(
+                    formatter,
+                    ", {form}, is a sentence of the theory that k-rust neither runs (it is no \
+                     rewrite, no equation under an implication, and no sentence its attributes \
+                     give a role) nor reads as a constraint, so it does not show the theory has a \
+                     model beside it and refuses the axiom (ticket krust-theory-sentence-unread); \
+                     the text is valid KORE"
+                )
+            }
             Self::ConflictingPriorities(attributes) => write!(
                 formatter,
                 "unsupported: the attributes {} each state an equation's number, and no catalogue \
@@ -2052,7 +2134,7 @@ pub(crate) fn next_axiom_sides(
                 syntax_attributes,
                 attributes,
             )?
-            .ok_or(AxiomError::Unexpected)
+            .ok_or_else(|| AxiomError::theory_sentence(pattern))
         }),
     )
 }
@@ -2147,7 +2229,7 @@ fn classify_axiom_of(
                 return if is_ignored_constructor_axiom(pattern, syntax_attributes) {
                     Ok(None)
                 } else {
-                    Err(AxiomError::Unexpected)
+                    Err(AxiomError::theory_sentence(pattern))
                 };
             };
             if let kore::Pattern::Ceil { argument, .. } = equation_left.as_ref() {
@@ -2240,7 +2322,7 @@ fn classify_axiom_of(
         {
             Ok(None)
         }
-        _ => Err(AxiomError::Unexpected),
+        _ => Err(AxiomError::theory_sentence(pattern)),
     }
 }
 

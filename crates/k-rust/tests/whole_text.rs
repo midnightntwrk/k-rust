@@ -1963,7 +1963,7 @@ fn a_text_equating_kseq_terms_by_a_sentence_is_refused_at_the_load() {
     assert!(
         matches!(
             BackendDefinition::internalize(&parsed, "KEQTWINS"),
-            Err(DefinitionError::Axiom(AxiomError::Unexpected))
+            Err(DefinitionError::Axiom(AxiomError::TheorySentence(_)))
         ),
         "the bound equation is not refused"
     );

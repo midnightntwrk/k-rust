@@ -785,7 +785,7 @@ fn a_variable_or_constructor_left_side_is_refused_at_load() {
             matches!(
                 try_set_definition_with(variable_left),
                 Err(DefinitionError::Axiom(
-                    AxiomError::Unexpected | AxiomError::MalformedEquation
+                    AxiomError::TheorySentence(_) | AxiomError::MalformedEquation
                 ))
             ),
             "{variable_left}"
