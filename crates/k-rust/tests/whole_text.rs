@@ -5880,6 +5880,145 @@ fn a_sentence_that_contradicts_a_unit_law_answers_no_final() {
     }
 }
 
+/// A list sort hooked `LIST.List` whose concatenation `liConcat`, hooked `LIST.concat`, carries
+/// `unit{}(dotLI())`, so the theory holds its unit law (kk:t100-ctor-unit [ruling.kore] (2), hooked
+/// included by KCore's Q-T3 of 2026-12-04), beside `extra`; its start
+/// `liConcat(liItem(1), dotLI())`, which the law and the hook make `liItem(1)`.
+fn hooked_unit_text(extra: &str) -> (String, String, String) {
+    (
+        format!(
+            r#"[]
+module M
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  hooked-sort SortLI{{}} [hook{{}}("LIST.List"), unit{{}}(dotLI{{}}()), element{{}}(liItem{{}}()), concat{{}}(liConcat{{}}())]
+  hooked-symbol dotLI{{}}() : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.unit")]
+  hooked-symbol liItem{{}}(SortInt{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.element")]
+  hooked-symbol liConcat{{}}(SortLI{{}}, SortLI{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.concat"), unit{{}}(dotLI{{}}())]
+  {extra}
+endmodule []
+"#
+        ),
+        r#"liConcat{}(liItem{}(\dv{SortInt{}}("1")), dotLI{}())"#.to_owned(),
+        "M".to_owned(),
+    )
+}
+
+/// A hooked unit symbol's law is read only through the hook's computation. Beside it, a sentence
+/// the load reads as no rule and that applies the symbol or its unit may contradict the law
+/// (kk:t100-ctor-unit [ruling.kore] (4), its last point), and no check meets the two, so the text
+/// is refused with the unit-law-unread form, in both modes. Before, `kore-exec` and the direct
+/// record answered the final `liItem(1)` at each of: (4)(a)'s form under `axiom{R}` and (4)(b)'s
+/// under `axiom{R}` (kk:t833-erratum-parametric-variant's silence), (4)(b) with one inner pair
+/// exchanged (a written one way), and the unit written apart from `liItem`. A hand-written
+/// `\not` of the law at one argument is refused by the load (krust-theory-sentence-unread).
+///
+/// The contrasts run as before, giving `liItem(1)`: the text alone; (4)(a)'s exact erratum form,
+/// which reaches a hooked symbol too and is out of the theory by (4); and a one-value sentence at
+/// the concatenation. A kompiled text importing `MAP` (cases/c25-map-equal), whose `_Map_` carries
+/// `unit{}(.Map)` beside kompile's unit, assoc and comm laws and rules matching maps, finds no
+/// such sentence and gives its final by default (its strict run stops at a reading, as before).
+#[test]
+fn a_hooked_unit_law_beside_a_sentence_read_without_it_refuses() {
+    let modes = [ReadingModeArg::Default, ReadingModeArg::Strict];
+    for (context, extra) in [
+        (
+            "(a) under axiom{R}",
+            r"axiom{R} \not{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), dotLI{}())) []",
+        ),
+        (
+            "(b) under axiom{R}",
+            r"axiom{R} \implies{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), liConcat{}(Y0:SortLI{}, Y1:SortLI{})), liConcat{}(\and{SortLI{}} (X0:SortLI{}, Y0:SortLI{}), \and{SortLI{}} (X1:SortLI{}, Y1:SortLI{}))) []",
+        ),
+        (
+            "one pair exchanged",
+            r"axiom{} \implies{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), liConcat{}(Y0:SortLI{}, Y1:SortLI{})), liConcat{}(\and{SortLI{}} (X0:SortLI{}, Y0:SortLI{}), \and{SortLI{}} (Y1:SortLI{}, X1:SortLI{}))) []",
+        ),
+        (
+            "unit apart",
+            r"axiom{} \not{SortLI{}} (\and{SortLI{}} (dotLI{}(), liItem{}(Y:SortInt{}))) []",
+        ),
+    ] {
+        let inputs = hooked_unit_text(extra);
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, "M").unwrap();
+        let sentences = read_sentences(&parsed, "M", &loaded);
+        assert!(
+            sentences.decided_false.is_empty(),
+            "{context}: {sentences:?}"
+        );
+        assert_eq!(
+            sentences
+                .undecided
+                .iter()
+                .map(|found| found.form)
+                .collect::<Vec<_>>(),
+            [UndecidedForm::UnitLawUnread],
+            "{context}: {sentences:?}"
+        );
+        for mode in modes {
+            match record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(ticket, tickets::DECLARATION, "{context}, {mode:?}: {cause}");
+                    assert!(
+                        cause.contains("(unit-law-unread)")
+                            && cause.contains("liConcat with dotLI")
+                            && cause.contains("liConcat hooked"),
+                        "{context}, {mode:?}: {cause}"
+                    );
+                }
+                other => panic!("{context}, {mode:?}: {other:?}"),
+            }
+        }
+    }
+    let not_law = hooked_unit_text(
+        r"axiom{} \not{SortLI{}} (\equals{SortLI{}, SortLI{}} (liConcat{}(X:SortLI{}, dotLI{}()), X:SortLI{})) []",
+    );
+    for mode in modes {
+        match record(&not_law, mode).answer {
+            DirectAnswer::Unsupported { .. } | DirectAnswer::Refused { .. } => {}
+            other => panic!("not of the law, {mode:?}: {other:?}"),
+        }
+    }
+    for (context, extra) in [
+        ("alone", ""),
+        (
+            "exact erratum",
+            r"axiom{} \not{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), dotLI{}())) []",
+        ),
+        (
+            "one value",
+            r"axiom{R} \exists{R} (Val:SortLI{}, \equals{SortLI{}, R} (Val:SortLI{}, liConcat{}(K0:SortLI{}, K1:SortLI{}))) [functional{}()]",
+        ),
+    ] {
+        let inputs = hooked_unit_text(extra);
+        for mode in modes {
+            assert_eq!(
+                summary(&record(&inputs, mode).answer),
+                "finals (1)",
+                "{context}, {mode:?}"
+            );
+        }
+    }
+    let kompiled = case_inputs(&kore_root::kore_root().join("cases/c25-map-equal/kore-k.toml"));
+    let parsed = parse_definition(&kompiled.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &kompiled.2).unwrap();
+    assert!(
+        !read_sentences(&parsed, &kompiled.2, &loaded)
+            .undecided
+            .iter()
+            .any(|found| found.form == UndecidedForm::UnitLawUnread)
+    );
+    assert_eq!(
+        summary(&record(&kompiled, ReadingModeArg::Default).answer),
+        "finals (1)"
+    );
+    // The strict run stops at a reading its run takes, as before; no declaration refusal.
+    assert_ne!(
+        summary(&record(&kompiled, ReadingModeArg::Strict).answer),
+        format!("unsupported({})", tickets::DECLARATION)
+    );
+}
+
 /// A symbol `y` of `S` with no sentence of its value, declared `anywhere{}()`, which takes it out
 /// of kk:t400-ctor-functional's reader's test ([ruling.kore] (3)): nothing gives it an element.
 const UNIT_NO_ELEMENT_SYMBOL: &str = r"symbol Lbly{}() : SortS{} [anywhere{}()]";

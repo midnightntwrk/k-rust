@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5093-ovlfix8-projection-initkcell-use-clean.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5090-ovlfix8-projection-left-inverse-clean's, with kompile's initializers
+#   in small: sorts KCell and GenTop, constructors kcell : K -> KCell and gtop : KCell -> GenTop with
+#   one-value sentences, and two functions, initK with the one equation X0 \in Init implies initK(X0) =
+#   \and(kcell(kseq(inj{Exp,KItem}(projectExp(Init)), dotk)), \top), and initTop with the one equation
+#   X0 \in Init implies initTop(X0) = \and(gtop(initK(Init)), \top), as kompile writes initKCell (its
+#   project:S of $PGM's lookup) and initGeneratedTopCell. The start is top(inj{Int,Exp}(one())).
+#   The point. initK's equation applies projectExp on its right side: a use, no member equality. It gives
+#   initK one right side per argument, and initK is applied elsewhere only on initTop's right side, which
+#   in turn gives initTop one right side per argument and is applied nowhere else. So every model of the
+#   other sentences extends to one of these (initK and initTop as their equations define them), they narrow
+#   nothing projectExp gives, and the projection stays a left inverse (OVLFIX8 item 1a): the family is
+#   clean, as at c5090.
+#   The end, as c5090's. Under kk:t407-overload-uncovered's reading overload-equal (the pick of the policy
+#   meet-closed-family, {g, p} closed under meets) p(x) shares no element with inj{Int,Exp}(v), so r does
+#   not apply to the start, the one final. Under overload-equal-covered-only the end is conditioned on the
+#   pair. So the strict end is open on kk:t407-overload-uncovered, and the default end is the start (rows:
+#   READINGS.toml kk:t407-overload-uncovered#overload-equal; DEFAULTS.toml kk:t407-overload-uncovered,
+#   overload-uncovered-arguments, meet-closed-family).
+
+[inputs]
+DEF = { "$file" = "c5093-ovlfix8-projection-initkcell-use-clean.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5093-OVLFIX8-PROJECTION-INITKCELL-USE-CLEAN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"one\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
