@@ -3709,7 +3709,7 @@ fn domain_sentence<'p>(sentence: &'p kore::Pattern, head: &str) -> Option<Domain
         let mut free = false;
         k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
             if let kore::Pattern::Variable(variable) = node {
-                if bound.iter().any(|other| *other == variable) && !seen.contains(variable) {
+                if bound.contains(&variable) && !seen.contains(variable) {
                     seen.push(variable.clone());
                 } else {
                     free = true;
