@@ -6313,16 +6313,86 @@ impl BackendDefinition {
             .iter()
             .filter_map(|(name, symbol)| Some((&symbol.result_sort, overloads.family_index(name)?)))
             .collect::<Vec<_>>();
-        let members_below = |side: SideSort<'_>| match side_sort(side) {
-            Some(sort) => members
+        // A sort is member-reached through the closure of the one-way symbols into it (KCore's
+        // ruling Q-O10 of 2026-12-04, OVLTOP-4): where a sentence makes a sort `T` one element,
+        // `c(X1) = c(X2)` for a symbol `c : .., S, .. -> T` injective in some reading makes `S`
+        // one element too, equating the members' terms at `S` or below though no position of the
+        // sentence is at `S`. One way: constructors, injections, hooked symbols (a hook's
+        // semantics may be injective), and every symbol injective in some reading, so every
+        // symbol `opaque` does not hold of. The sort injections are left out: a licensed one,
+        // `inj{S1,S2}` with `S1` below `S2`, reaches only sorts already below. A sort parameter
+        // of the symbol that is the result sort is read at the sort itself; any other left in an
+        // argument reaches every member.
+        let sort_injections = declared_with(KoreAttribute::SortInjection);
+        let one_way = |name: &Name, symbol: &Symbol| {
+            !sort_injections.contains(name) && (!opaque(name) || symbol.attributes.hook.is_some())
+        };
+        let all_families = || {
+            members
                 .iter()
-                .filter(|(result_sort, _)| {
-                    sort_graph.check_subsort(result_sort, &sort).unwrap_or(true)
-                })
                 .map(|&(_, family)| family)
-                .collect::<Vec<u32>>(),
+                .collect::<Vec<u32>>()
+        };
+        let reached_cache = std::cell::RefCell::new(BTreeMap::<Sort, Vec<u32>>::new());
+        let reached_families = |sort: Sort| -> Vec<u32> {
+            if let Some(found) = reached_cache.borrow().get(&sort) {
+                return found.clone();
+            }
+            let mut reached = BTreeSet::from([sort]);
+            let mut work = vec![sort];
+            let mut every = false;
+            'closure: while let Some(target) = work.pop() {
+                for (name, symbol) in &symbols {
+                    if !one_way(name, symbol) {
+                        continue;
+                    }
+                    let arguments = if let SortNode::Variable(parameter) = symbol.result_sort.node()
+                    {
+                        let at_target = BTreeMap::from([(parameter.clone(), target)]);
+                        symbol
+                            .argument_sorts
+                            .iter()
+                            .map(|argument| substitute_sort(argument, &at_target))
+                            .collect::<Vec<_>>()
+                    } else if sort_graph
+                        .check_subsort(&symbol.result_sort, &target)
+                        .unwrap_or(true)
+                    {
+                        symbol.argument_sorts.clone()
+                    } else {
+                        continue;
+                    };
+                    for argument in arguments {
+                        if argument.has_variable() {
+                            every = true;
+                            break 'closure;
+                        }
+                        if reached.insert(argument) {
+                            work.push(argument);
+                        }
+                    }
+                }
+            }
+            let families = if every {
+                all_families()
+            } else {
+                members
+                    .iter()
+                    .filter(|(result_sort, _)| {
+                        reached
+                            .iter()
+                            .any(|sort| sort_graph.check_subsort(result_sort, sort).unwrap_or(true))
+                    })
+                    .map(|&(_, family)| family)
+                    .collect()
+            };
+            reached_cache.borrow_mut().insert(sort, families.clone());
+            families
+        };
+        let members_below = |side: SideSort<'_>| match side_sort(side) {
+            Some(sort) => reached_families(sort),
             // A sort variable ranges over every sort, the members' among them.
-            None => members.iter().map(|&(_, family)| family).collect(),
+            None => all_families(),
         };
         let mut unclean_families = symbols
             .iter()
@@ -6413,7 +6483,6 @@ impl BackendDefinition {
         // with no variable (where the readings part, its [ruling] reason (4)). `kseq` is such a constructor in
         // every kompiled text. An equation that heads the injection or the symbol counts against
         // either.
-        let sort_injections = declared_with(KoreAttribute::SortInjection);
         let injective = |symbol: &kore::Symbol| {
             let name = Name::from(symbol.name.as_str());
             let declared = symbols.get(&name);

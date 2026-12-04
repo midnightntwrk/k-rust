@@ -949,18 +949,27 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
     // OVLTOP-3 (KCore's ruling TOPSIDEFIX-2): `away`'s equation with its argument at `Exp`,
     // `kb() = R` with `c2` injective from `Exp` into `Away`, beside `extra`: the declarations of
     // `fo : Exp -> Away` and `hop : Away -> Away` the case reads, and their equations.
-    let away_argument = |extra: &str, right: &str| {
+    // OVLTOP-4 (KCore's ruling Q-O10): `away_free` declares no `c2`, so that no one-way symbol
+    // reaches `Exp` from `Away`, and `Away` reaches no member.
+    let away_free = |extra: &str, right: &str| {
         format!(
             r#"
   sort SortAway{{}} []
   symbol away{{}}() : SortAway{{}} [constructor{{}}(), functional{{}}()]
-  symbol c2{{}}(SortExp{{}}) : SortAway{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
   symbol c3{{}}() : SortAway{{}} [constructor{{}}(), functional{{}}()]
   symbol kb{{}}() : SortAway{{}} [function{{}}(), functional{{}}()]
   axiom{{R}} \exists{{R}}(Y:SortAway{{}}, \equals{{SortAway{{}}, R}}(Y:SortAway{{}}, kb{{}}())) [functional{{}}()]
   axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()),
       \equals{{SortAway{{}}, R}}(kb{{}}(), \and{{SortAway{{}}}}({right}, \top{{SortAway{{}}}}()))) [non-executable{{}}()]
 {extra}"#
+        )
+    };
+    let away_argument = |extra: &str, right: &str| {
+        away_free(
+            &format!(
+                "  symbol c2{{}}(SortExp{{}}) : SortAway{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]\n{extra}"
+            ),
+            right,
         )
     };
     const FO: &str = "  symbol fo{}(SortExp{}) : SortAway{} [function{}()]\n";
@@ -1035,18 +1044,31 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         // equations carry no equality down (KCore Q-O8), `kb() = fo(Y)` states only that `fo`
         // takes one value at every `Y`, equating no two of them: `Y` is not counted, `fo(Y)`
         // counts at `Away` alone. So with `fo` free, with `fo(X) = c3()`, and below a free
-        // opaque `hop`.
-        ("away opaque argument", away_argument(FO, FO_Y)),
+        // opaque `hf : Far -> Away` over `cf`, injective from `Exp` into `Far`. Moved (cause:
+        // OVLTOP-4, KCore Q-O10): written beside `c2`, injective from `Exp` into `Away`, each is
+        // unclean, `Away` reaching `Exp` through `c2`, and `fo(Y)`'s own position at `Away`
+        // counting there; so these are written without `c2` (`away_free`), and the depth-2 case
+        // through a sort `Far` that `hf`, opaque, does not make `Away` reach.
+        ("away opaque argument", away_free(FO, FO_Y)),
         (
             "away opaque argument, constant equation",
-            away_argument(&with_fo("c3{}()"), FO_Y),
+            away_free(&with_fo("c3{}()"), FO_Y),
         ),
-        ("away opaque argument depth 2", away_argument(HOP, HOP_C2_Y)),
+        (
+            "away opaque argument depth 2",
+            away_free(
+                r"  sort SortFar{} []
+  symbol cf{}(SortExp{}) : SortFar{} [constructor{}(), functional{}(), injective{}()]
+  symbol hf{}(SortFar{}) : SortAway{} [function{}()]
+",
+                "hf{}(cf{}(Y:SortExp{}))",
+            ),
+        ),
         // OVLTOP-3b: `g(X) = fo(X)` with `fo(X) = c3()` and `kb() = g(Y)`: `g`'s one value
         // is `fo(X)`, below which nothing is counted, so `g` stops too.
         (
             "away opaque argument through a caller",
-            away_argument(
+            away_free(
                 &format!("{}{}", with_fo("c3{}()"), caller("SortExp{}", "fo")),
                 "g{}(Y:SortExp{})",
             ),
@@ -1183,6 +1205,23 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         (
             "no-junk at a fixed argument",
             no_junk(r"\exists{SortExp{}}(X0:SortInt{}, l{}(X0:SortInt{}, c{}()))"),
+        ),
+        // OVLTOP-4 (KCore's ruling Q-O10): `kb() = W`, `W` at `Away`, makes `Away` one
+        // element; `c2`, injective from `Exp` into `Away`, then makes `Exp` one element,
+        // equating the members' terms, though no position of the sentence is at `Exp`. A sort
+        // is member-reached through the one-way symbols into it.
+        ("away variable side", away_argument("", "W:SortAway{}")),
+        // The depth-2 clean case's contrast: `hf` injective, the walk enters `cf(Y)` at `Far`,
+        // which reaches `Exp` through `cf`.
+        (
+            "away argument depth 2 through a far sort",
+            away_free(
+                r"  sort SortFar{} []
+  symbol cf{}(SortExp{}) : SortFar{} [constructor{}(), functional{}(), injective{}()]
+  symbol hf{}(SortFar{}) : SortAway{} [function{}(), injective{}()]
+",
+                "hf{}(cf{}(Y:SortExp{}))",
+            ),
         ),
     ];
     for (name, extra) in &clean {
