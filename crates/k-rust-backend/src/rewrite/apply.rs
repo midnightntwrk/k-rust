@@ -2535,8 +2535,9 @@ fn requires(
     // The instance satisfies `requires` only where its terms are defined; state that before the
     // simplifier or a solver can answer for instances where they are not.
     let mark = crate::open_point::stops();
-    // A variable the match left unbound is the `requires`' to bind (the re-entry below): an atom
-    // over it completes the match, and is not discharged as implied by the match conditions.
+    // A variable the match left unbound is the conditions' to bind (the re-entry below): an atom
+    // of the `requires` over it completes the match, and is not discharged as implied by the
+    // match conditions; a match condition that fixes its one unit value completes it too.
     let open = rule
         .lhs
         .attributes()
@@ -2901,8 +2902,10 @@ fn instantiate(
             // The configuration is one state, so wherever the rule applies that state fixes
             // every left-hand-side variable. One the match left unbound sits under a part of
             // the left side whose subject the matcher did not decide (an application no
-            // equation evaluates, say), which the recovery kept as a condition for a `requires`
-            // to complete. None did: whether the rule applies is undecided at those pairs, and
+            // equation evaluates, say), which the recovery kept as a condition for a `requires`,
+            // or the condition itself where it fixes one unit value (`requires`'
+            // `solve_open_linear_equalities`), to complete. None did: whether the rule applies is
+            // undecided at those pairs, and
             // the attempt says so by naming them, as any other undecided match does. Only the
             // match's own conditions name pairs: an equality of the `requires` holding such a
             // variable is no part of the subject, and leaves the outcome `Instantiation`.
