@@ -2448,3 +2448,49 @@ cites = "kk:t848-float-log-tan-asin-acos-special-operands"
 ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
 reason = "precision: logFloat(Infinity) is Infinity of binary64 by the row float-log-infinity (infinity-limit, under float-infinity-token-order's ends), so the end is {d}; kore.k reads logFloat at an infinity by the declaration (rule t531-infinity-declared, then t468-declared-none-rest) and answers the conditioned final d under \\ceil(log(Infinity)), true under the row but withholding its value"
 
+
+# FLOATRELABEL (2026-12-04): the any-member mutants at the five (b1) controls above take the unnamed
+# application where the row names the value; at each control the row's end is {d}, which the mutant
+# also gives, so it meets the waived expectation and kills nothing there (its kill was against the t468
+# end). Precision-only survivors: no wrong value, apart from the row only where a reader inspects the
+# value (isNaN, isInfinite). Each lapses with its control's expectation waiver, when kore.k reads the row.
+[[waiver]]
+check = "mutation"
+mutation = "t468-any-member-taken-fpart"
+while_waived = ["native/controls/c3683-floatnan2-log-nan-rest/kore-k.toml"]
+cites = "kk:t848-float-log-tan-asin-acos-special-operands"
+ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
+reason = "precision-only: logFloat(NaN) is a NaN by the row, so c3683-floatnan2-log-nan-rest's end is {d}; taken, the application is one Float none names and the run gives {d} too, meeting the end; kore.k's own answer there is the conditioned final under the expectation waiver, so no value of the mutant is a kill by meaning at this control; once kore.k reads the row, a control that inspects the value (isNaN or isInfinite of the application) is its killer"
+
+[[waiver]]
+check = "mutation"
+mutation = "t468-any-member-taken-maxmin"
+while_waived = ["native/controls/c3685-floatnan2-max-nan-rest/kore-k.toml"]
+cites = "kk:t846-float-max-min-special-operands"
+ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
+reason = "precision-only: maxFloat(NaN, 1.0) is a NaN by the row, so c3685-floatnan2-max-nan-rest's end is {d}; taken, the application is one Float none names and the run gives {d} too, meeting the end; kore.k's own answer there is the conditioned final under the expectation waiver, so no value of the mutant is a kill by meaning at this control; once kore.k reads the row, a control that inspects the value (isNaN or isInfinite of the application) is its killer"
+
+[[waiver]]
+check = "mutation"
+mutation = "t468-any-member-taken-round"
+while_waived = ["native/controls/c3931-floatnan3-round-nan-rest/kore-k.toml"]
+cites = "kk:t847-float-round-special-operands"
+ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
+reason = "precision-only: roundFloat(NaN, 24, 8) is a NaN by the row, so c3931-floatnan3-round-nan-rest's end is {d}; taken, the application is one Float none names and the run gives {d} too, meeting the end; kore.k's own answer there is the conditioned final under the expectation waiver, so no value of the mutant is a kill by meaning at this control; once kore.k reads the row, a control that inspects the value (isNaN or isInfinite of the application) is its killer"
+
+[[waiver]]
+check = "mutation"
+mutation = "t468-any-member-taken-root"
+while_waived = ["native/controls/c3932-floatnan3-root-nan-rest/kore-k.toml"]
+cites = "kk:t844-float-root-special-operands"
+ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
+reason = "precision-only: rootFloat(NaN, 2) is a NaN by the row, so c3932-floatnan3-root-nan-rest's end is {d}; taken, the application is one Float none names and the run gives {d} too, meeting the end; kore.k's own answer there is the conditioned final under the expectation waiver, so no value of the mutant is a kill by meaning at this control; once kore.k reads the row, a control that inspects the value (isNaN or isInfinite of the application) is its killer"
+
+[[waiver]]
+check = "mutation"
+mutation = "t531-infinity-any-member-taken"
+while_waived = ["native/controls/c4751-floatsup7-log-infinity-rest/kore-k.toml"]
+cites = "kk:t848-float-log-tan-asin-acos-special-operands"
+ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
+reason = "precision-only: logFloat(Infinity) is Infinity by the row, so c4751-floatsup7-log-infinity-rest's end is {d}; taken, the application is one Float none names and the run gives {d} too, meeting the end; kore.k's own answer there is the conditioned final under the expectation waiver, so no value of the mutant is a kill by meaning at this control; once kore.k reads the row, a control that inspects the value (isNaN or isInfinite of the application) is its killer"
+

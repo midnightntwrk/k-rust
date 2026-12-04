@@ -1076,12 +1076,19 @@ t423-unnamed-inspected-apart-taken = ["silent"]
 # reading); t468's closure-none and any-member at log/tan/asin/acos, atan2, max and min at a NaN;
 # floorFloat at a NaN taken as a NaN (a probe); String2Float at a NaN literal's string taken as some
 # NaN, not the literal's element (a probe).
+# FLOATRELABEL (2026-12-04, KCore's FLOATROWS scope ruling: t468 only at a hook no sentence describes):
+# the t468-named mutants at described FLOAT hooks are re-cited per hook and argument. At a row's point
+# ((b1): fpart t848, maxmin t846, round t847, root t844, t531-infinity t848 log-infinity) the premise is
+# the row's decided default (defaults), and each is a precision-only survivor under a FLOW.toml
+# mutation waiver; at a silence of a described hook not total in the text ((b2): exponent, atan2,
+# t824-off-domain) the unnamed value is a value where the text withholds one, K's declaration or
+# existence read in (hooks); the -declared funnel breaks both.
 t296-exponent-nan-field-taken = ["silent"]
-t468-any-member-taken-exponent = ["defaults"]
+t468-any-member-taken-exponent = ["hooks"]
 t296-declared-none-unread = ["hooks"]
-t468-closure-none-taken-declared = ["defaults"]
+t468-closure-none-taken-declared = ["defaults", "hooks"]
 t468-any-member-taken-fpart = ["defaults"]
-t468-any-member-taken-atan2 = ["defaults"]
+t468-any-member-taken-atan2 = ["hooks"]
 t468-any-member-taken-maxmin = ["defaults"]
 t296-round-integral-nan-of-format-taken = ["silent"]
 t470-string2float-nan-some-nan-taken = ["hooks"]
@@ -1308,8 +1315,10 @@ gateread2-next-into-empty-unread = ["conventions"]
 # acos's domain, as at a NaN: K's declaration read as the text's (hooks, as t725-nan-builtin-total-taken),
 # t468's any-member against its decided rest (defaults, as t468-any-member-taken-fpart).
 t725-infinity-builtin-total-taken = ["hooks"]
+# FLOATRELABEL: t531-infinity's premise is t848's row float-log-infinity (defaults), t824-off-domain's a
+# silence with no reading (hooks), as above.
 t531-infinity-any-member-taken = ["defaults"]
-t824-off-domain-any-member-taken = ["defaults"]
+t824-off-domain-any-member-taken = ["hooks"]
 # MULTISORT (kore.k, the wtMulti block): the multi-sort whole-text no-junk check.
 multisort-inhabited-other-sort = ["collections"]
 multisort-h1-update-any-hook = ["collections"]
