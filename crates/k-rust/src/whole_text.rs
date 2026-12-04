@@ -1766,8 +1766,10 @@ const HOOK_VARIABLES: usize = 6;
 /// 2026-12-04): the at-least part both readings share, an ingredient no written sentence states.
 /// The elements the law supplies itself (`e()` not empty, `c(a, e())` an element) name none.
 ///
-/// Law by law (`unit_law::unit_law_meetings`): each law whose own meeting rests on no reading is
-/// a sentence decided false, so where several are, the no model names the union of their entries.
+/// Law by law (`unit_law::unit_law_top_meetings`): each law whose own meeting rests on no reading
+/// is a sentence decided false, so where several are, the no model names the union of their
+/// entries; a meeting resting on a reading beside them ranks below and adds no id (the same-rank
+/// union, KCore R3, 2026-12-04), on this route and the direct one alike.
 /// None is found where a unit law is unread (`unit_law::unread_unit_laws`, [`unit_law_unread`]):
 /// a meeting at one law says nothing of another, and the answer without the unread law would be
 /// one about a different theory, so the refusal stands before it.
@@ -1775,9 +1777,14 @@ fn unit_law_sentences(definition: &Definition, module: &str) -> Vec<FalseSentenc
     if unit_law::unread_unit_laws(definition, module).is_some() {
         return Vec::new();
     }
-    unit_law::unit_law_meetings(definition, module)
-        .into_iter()
-        .filter_map(|(_, found)| found.filter(unit_law::UnitNoModel::rests_on_no_reading))
+    // The same-rank union (KCore R3): the meetings resting on no reading, one id set with the
+    // direct route's (`direct_answer::run_record` reads the same `unit_law_top_meetings`).
+    let unit_law::TopMeetings::ReadingFree(top) =
+        unit_law::unit_law_top_meetings(definition, module)
+    else {
+        return Vec::new();
+    };
+    top.into_iter()
         .map(|found| {
             let unit_law::UnitLaw { symbol, unit, .. } = found.law;
             let ingredient = found.ingredient();
