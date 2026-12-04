@@ -879,6 +879,14 @@ pub struct SymbolAttributes {
     /// (`WrittenSelectedCount::of`). Read from the definition's sentences once every symbol is
     /// known, false until then.
     pub(crate) one_element_by_unit_law: bool,
+    /// The symbol is the constructor of K's `Array` (kk:t764-array-sort; domains.md:166,
+    /// `arr(List, Int, KItem)`), read from its declaration by `definition::attach_array_constructor`:
+    /// `constructor{}()`, no hook, no sort variable, the result sort `SortArray{}`, the sort the
+    /// entry rules by its whole name (its `[rules]`), and the argument sorts a `LIST.List` sort,
+    /// an `INT.Int` sort and `SortKItem{}`. At two of its applications that are the entry's pair
+    /// its no-confusion instance is held open (`term::array_pair`). Not part of the declaration:
+    /// it is read from the sorts' hooks once every sort is known, so it is false until then.
+    pub(crate) array_constructor: bool,
     /// The symbol heads the left side of an equation that carries the axiom attribute
     /// `anywhere{}()` (the test of `definition::equation_left_heads` on such an axiom), and
     /// every such equation it heads has no requires clause and its sides apply only symbols
@@ -1123,6 +1131,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             t400_selected: false,
             t400_functional: false,
             one_element_by_unit_law: false,
+            array_constructor: false,
             anywhere_equated: false,
             written_function: declared_function,
             anywhere_roots: AnywhereRoots::Unrelated,
@@ -1170,6 +1179,7 @@ impl SymbolAttributes {
             t400_selected: false,
             t400_functional: false,
             one_element_by_unit_law: false,
+            array_constructor: false,
             anywhere_equated: false,
             written_function: false,
             anywhere_roots: AnywhereRoots::Unrelated,
@@ -1998,6 +2008,8 @@ impl SymbolAttributes {
             t400_functional: _,
             // Read from the definition's sentences, not declared by this symbol.
             one_element_by_unit_law: _,
+            // Read from the sorts' hooks once every sort is known, not declared by this symbol.
+            array_constructor: _,
             // Read from the definition's axioms, not declared by this symbol.
             equated_with_variable: _,
             // Read from the definition's `unit{}()` attributes once every symbol is known.
@@ -3956,11 +3968,20 @@ impl Term {
     /// where no other does, the answer is undecided, and an undecided answer records no
     /// reading and stops nowhere (k-rust-a8's ruling Q-O4 of 2026-12-04), as the matcher's
     /// written lift route leaves such a pair (`Matcher::written_lifts_apart`).
+    ///
+    /// A position that is kk:t764-array-sort's pair ([`array_pair`]) is apart only under
+    /// `representations`; where no other position separates the terms its point is asked
+    /// ([`head::ReadingPair::ArrayRepresentations`]), which separates nothing under the
+    /// registry's `rest`.
     pub(crate) fn constructor_like_terms_separate(&self, other: &Self) -> bool {
         let Some(difference) = constructor_like_difference(self, other) else {
             return true;
         };
         Self::constructor_like_difference_separates(&difference)
+            || (difference.array_pair
+                && head::ReadingPair::ArrayRepresentations
+                    .separates()
+                    .is_some())
     }
 
     /// The ground on which two different constructor-like terms are apart, for a reader that
@@ -5160,6 +5181,69 @@ struct ConstructorLikeDifference {
     /// passes through to the pairs below), and whether some route to such a position rests on a
     /// no confusion that only `constructor{}()` states.
     overload: Option<(crate::open_point::OverloadSteps, bool)>,
+    /// Some position is kk:t764-array-sort's pair ([`array_pair`]), apart only under
+    /// `representations`: it separates nothing here, and its point is asked where no other
+    /// position separates the terms ([`head::ReadingPair::ArrayRepresentations`]).
+    array_pair: bool,
+}
+
+/// Whether `left` and `right` are kk:t764-array-sort's pair, `makeArray(2, 0)` and
+/// `makeArray(2, 0) [ 0 <- 0 ]` as the library's equations give them (domains.md:168, 174, 177):
+/// `arr(.List, 2, 0)` and `arr(ListItem(0), 2, 0)`, in either order, arr the constructor of
+/// `Array` ([`SymbolAttributes::array_constructor`]). The list is read by its items, as the term
+/// layer holds a list (an evaluated update's `.List ListItem(0)` is the one-item list), the
+/// length is the `Int` literal 2, and the default and the one item are the `KItem` injection of
+/// the `Int` literal 0, at arr's own `Int` sort. arr's no-confusion instance at that pair is held
+/// open under the registry's `rest` (t764 [ruling.kore] (3)); at every other pair of arr terms it
+/// stands. Only the pair, not the class of arrays of one length, one default and one value at
+/// every index below it (k-rust-a8's ruling T764VAL, 2026-11-30).
+pub(crate) fn array_pair(left: &Term, right: &Term) -> bool {
+    matches!(
+        (array_pair_side(left), array_pair_side(right)),
+        (Some(true), Some(false)) | (Some(false), Some(true))
+    )
+}
+
+/// Which side of kk:t764-array-sort's pair `term` is ([`array_pair`]): `Some(true)` at
+/// `arr(.List, 2, 0)`, `Some(false)` at `arr(ListItem(0), 2, 0)`, `None` at any other term.
+fn array_pair_side(term: &Term) -> Option<bool> {
+    let TermKind::Application {
+        symbol,
+        sort_arguments,
+        arguments,
+    } = term.kind()
+    else {
+        return None;
+    };
+    if !symbol.attributes.array_constructor || !sort_arguments.as_slice().is_empty() {
+        return None;
+    }
+    let [list, length, default] = arguments.as_slice() else {
+        return None;
+    };
+    let int_sort = symbol.argument_sorts.get(1)?;
+    let int_literal = |term: &Term, text: &str| {
+        matches!(term.kind(), TermKind::DomainValue { sort, value }
+            if sort == int_sort && value.as_utf8().is_ok_and(|value| value == text))
+    };
+    let zero_item = |term: &Term| {
+        matches!(term.kind(), TermKind::Injection { source, target, term }
+            if source == int_sort && *target == Sort::simple("SortKItem") && int_literal(term, "0"))
+    };
+    if !int_literal(length, "2") || !zero_item(default) {
+        return None;
+    }
+    let TermKind::List {
+        heads, rest: None, ..
+    } = list.kind()
+    else {
+        return None;
+    };
+    match heads.len() {
+        0 => Some(true),
+        1 if heads.first().is_some_and(zero_item) => Some(false),
+        _ => None,
+    }
 }
 
 /// How two different constructor-like terms differ ([`Term::constructor_like_terms_separate`]):
@@ -5191,6 +5275,7 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
     use head::ConstructorGround;
     let mut on_attribute = false;
     let mut default_silent = false;
+    let mut array = false;
     let mut overload: Option<(crate::open_point::OverloadSteps, bool)> = None;
     let mut pending: Vec<(&Term, &Term, Option<ConstructorGround>)> = vec![(left, right, None)];
     while let Some((left, right, path)) = pending.pop() {
@@ -5222,6 +5307,13 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
         };
         if route_silent(None) {
             default_silent = true;
+            continue;
+        }
+        // kk:t764-array-sort's pair: apart only under `representations`, so it separates
+        // nothing here and is passed over, as a pair of domain values apart only by a reading
+        // is (below); the caller asks its point where no other position separates the terms.
+        if array_pair(left, right) {
+            array = true;
             continue;
         }
         if let Some(mut steps) = crate::open_point::ruled_overload_family(&[left, right]) {
@@ -5405,6 +5497,7 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
         on_attribute,
         default_silent,
         overload,
+        array_pair: array,
     })
 }
 
@@ -6182,6 +6275,14 @@ fn apart_step<'t>(
                 // stated sentence does not answer the row here.
                 ApartStep::Undecided
             }
+        }
+        // kk:t764-array-sort's pair is apart only under `representations`, which no work takes
+        // (`open_point::separates_array_pair`): routed as a pair of domain values apart only by
+        // a reading is, so that the point is asked where no other pair decides.
+        head::RootComparison::SameApplication(_) if array_pair(left, right) => {
+            let pair = head::ReadingPair::ArrayRepresentations;
+            READING_PAIR.set(Some(READING_PAIR.get().map_or(pair, |met| met.min(pair))));
+            ApartStep::Undecided
         }
         head::RootComparison::SameApplication(same) => ApartStep::Arguments(same),
         // Applications of one symbol with different arities are ill-formed.

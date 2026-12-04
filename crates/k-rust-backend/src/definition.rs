@@ -4785,6 +4785,7 @@ impl BackendDefinition {
         resolve_unnamed_units(unnamed_units, &mut sorts, &symbols);
         attach_collection_metadata(definition, &mut sorts, &mut symbols)?;
         attach_cell_collections(definition, &mut sorts, &mut symbols);
+        attach_array_constructor(&sorts, &mut symbols);
         // Before any axiom is internalized through a role symbol, which builds a value of the
         // collection sort wherever it is applied.
         reject_collection_role_misfits(ordered, &sorts, &symbols)?;
@@ -8215,6 +8216,47 @@ fn attach_cell_collections(
     for symbol in symbols.values_mut() {
         if instance_sorts.contains(&symbol.result_sort) {
             Arc::make_mut(symbol).attributes.cell_collection_instance = true;
+        }
+    }
+}
+
+/// Marks the constructor of K's `Array` ([`crate::term::SymbolAttributes::array_constructor`]).
+/// kk:t764-array-sort rules about the arrays of the sort K's `ARRAY` module declares, which no
+/// hook identifies: arr sits over the `LIST` and `INT` hooks and the sort `Array` carries none.
+/// So the sort is read by its declared name, `SortArray{}` (the entry's `[rules]`), and arr by
+/// its declaration (domains.md:166): a symbol carrying `constructor{}()` and no hook, with no
+/// sort variable, of result `SortArray{}` and arguments a sort hooked `LIST.List`, a sort hooked
+/// `INT.Int` and `SortKItem{}`. Both are required: a structural twin under another sort name
+/// keeps its constructor's no confusion at every pair, and a sort merely named `SortArray{}`
+/// without that constructor is no array of the entry's. No symbol's name is read. Runs before
+/// any term is built from these symbols.
+fn attach_array_constructor(
+    sorts: &BTreeMap<Name, SortInfo>,
+    symbols: &mut BTreeMap<Name, Arc<Symbol>>,
+) {
+    let hooked = |sort: &Sort, hook: &str| {
+        let SortNode::Application { name, arguments } = sort.node() else {
+            return false;
+        };
+        arguments.is_empty()
+            && sorts
+                .get(name)
+                .is_some_and(|info| info.hook.as_deref() == Some(hook))
+    };
+    for symbol in symbols.values_mut() {
+        let attributes = &symbol.attributes;
+        let array = attributes.declares_constructor()
+            && attributes.hook.is_none()
+            && symbol.sort_variables.is_empty()
+            && symbol.result_sort == Sort::simple("SortArray")
+            && matches!(
+                symbol.argument_sorts.as_slice(),
+                [list, int, item] if hooked(list, "LIST.List")
+                    && hooked(int, "INT.Int")
+                    && *item == Sort::simple("SortKItem")
+            );
+        if array {
+            Arc::make_mut(symbol).attributes.array_constructor = true;
         }
     }
 }
