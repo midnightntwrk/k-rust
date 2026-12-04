@@ -13,8 +13,10 @@ sentences of a, p and q (:13-:15); and n, \or{S}(a, \exists X:A. h{A}(X)) (:17),
 which lists h at the instance A only. No sentence is an equation and no rewrite axiom is written; no
 sentence but n applies h, and n is neither a start nor a rule side. The start is a.
 The theory has no model. Let y be q's element (:15). A sort-parametric symbol carrying constructor{}()
-is a generator at each of its instances (KCore's ruling of 2026-12-05 on PARPROBE, edge (b)); h{A} and
-h{B} are two symbols of S, of different argument sorts. h{B} carries constructor{}() and not
+is one symbol, a generator, at each of its instances, each carrying the attribute
+(kk:t396-ctor-attribute-alone (14) "Sort-parametric constructors"; KCore's ruling of 2026-12-05 on
+PARPROBE, edge (b)); h{A} and h{B} are two symbols of S, of different argument sorts, which t396's (4)
+states pairwise distinct. h{B} carries constructor{}() and not
 anywhere{}(), and no sentence gives an h{B}-term no value (n names no h{B}-term), so every reading of
 kk:t396-ctor-attribute-alone gives h{B}(y) at least one value (its point (5); kk:t400-ctor-functional
 (2) records the same and adds no upper bound): an element u. n denotes the union of its disjuncts and
