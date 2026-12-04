@@ -39,8 +39,10 @@
 //! sentence of these shapes that is not read (an equation axiom with a premise or a rank, an
 //! apartness from or an equality with a pattern that is no vertex): the colouring found need not
 //! meet it, and krust does not establish that a model exists (k-rust-a8's ruling, lane
-//! FINCARRIER: a sound fallback, not a complete solver). A 2-colourable component with nothing
-//! unread is a model of the sentences read, and the run stands.
+//! FINCARRIER: a sound fallback, not a complete solver), with the ticket
+//! `KK-KRUST-L3-FINITE-APART` (kore.k's KK-NOMODEL-FINITE-APART,
+//! krs/semantics/kore/native/TICKETS.toml). A 2-colourable component with nothing unread is a
+//! model of the sentences read, and the run stands.
 //!
 //! Narrowed to what is written. `\not(\equals(x, y))` is not read as apartness (no form of this
 //! module reads it). Other finite carriers are not read: MINT.MInt's carrier is settled at a width

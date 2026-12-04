@@ -4866,13 +4866,14 @@ fn constants_written_at_bool_literals_are_coloured_by_them() {
 /// decided instead ([`a_class_written_equal_and_apart_has_no_model_at_any_sort`]).
 #[test]
 fn an_apart_graph_at_bool_not_decided_refuses_with_its_ticket() {
-    assert!(tickets::ALL.contains(&tickets::FINITE_CARRIER_APART));
+    assert_eq!(tickets::FINITE_APART, "KK-KRUST-L3-FINITE-APART");
+    assert!(tickets::ALL.contains(&tickets::FINITE_APART));
     assert!(UndecidedForm::FiniteCarrierApart.refuses());
     refuses_inputs(
         "a apart from e",
         &even_cycle(&[r"\not{SortB{}}(\and{SortB{}}(Lbla{}(), Lble{}()))"]),
         UndecidedForm::FiniteCarrierApart,
-        tickets::FINITE_CARRIER_APART,
+        tickets::FINITE_APART,
     );
 }
 
