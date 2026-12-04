@@ -1541,6 +1541,34 @@ fn match_terms_with_context(
     .0
 }
 
+/// Whether the `Implies` match of `pattern` against `subject` is refuted: no instance of the
+/// pattern is the subject. For a caller that reads nothing else of the match (a collection probe
+/// of whether a pattern item may be a subject item), so the free constructors' injectivity a
+/// success or a remainder rests on, which only parts those from an undecided match, is not asked
+/// ([`Matcher::refutation_only`]); a reading a refutation rests on still is.
+pub(crate) fn refuted_in_every_instance(
+    definition: &BackendDefinition,
+    pattern: &Term,
+    subject: &Term,
+) -> bool {
+    let _span = measure::algorithm_span(Algorithm::BackendMatchingSyntactic);
+    measure::bump(Counter::MatchingProblems);
+    if pattern == subject {
+        return false;
+    }
+    let mut matcher = Matcher::new(
+        MatchMode::Implies,
+        definition.sort_graph(),
+        Some(definition),
+        [(pattern.clone(), subject.clone())],
+    );
+    matcher.refutation_only = true;
+    matches!(
+        matcher.finish(|| vec![(pattern.clone(), subject.clone())]),
+        MatchResult::Failed(_)
+    )
+}
+
 /// [`match_terms_with_context`], taking a match by one instance at a non-free head
 /// ([`Matcher::instance_application`]) where `instances` allows it, with the [`Bindings`] of a
 /// successful match and the instance it was found by (`None` where its bindings are forced, and
@@ -2243,6 +2271,18 @@ struct Matcher<'a> {
     /// decomposition is taken to rest on the weakest made so far: over-asking, in a text where
     /// some constructor's injectivity is unwritten, never a refutation without the reading.
     constructor_decomposed: Option<ConstructorGround>,
+    /// [`Matcher::constructor_decomposed`] without the decompositions of a ruled overload
+    /// family's production ([`Matcher::overloaded_decomposition`]), whose injectivity is that
+    /// family's row's and is asked by the caller that reads the bindings as the only ones: the
+    /// grounds a success past such a decomposition asks itself ([`Matcher::conclude`]).
+    decomposed_outside_overloads: Option<ConstructorGround>,
+    /// The caller reads only whether the match is refuted (a probe of whether two terms may be
+    /// one, [`refuted_in_every_instance`]): a success or a remainder is the same answer to it as
+    /// an undecided match, so the free constructors' injectivity a success or a remainder rests
+    /// on is not asked ([`Matcher::conclude_past_overloads`]). The other asks that part only
+    /// those outcomes (an overload lift's `overload-equal`, a shared binding's one value) still
+    /// run.
+    refutation_only: bool,
     /// The first pair of range map writings that split one binding into ranges differently
     /// ([`crate::builtin::MapComparison::SplitApart`]): matched only under
     /// rangemap-contiguous-split-writing's `merged`, asked when the match concludes, so that a
@@ -2415,6 +2455,8 @@ impl<'a> Matcher<'a> {
             unstated_clash: false,
             anywhere_clash: None,
             constructor_decomposed: None,
+            decomposed_outside_overloads: None,
+            refutation_only: false,
             split_writings: None,
             hookless_shared: false,
             constructor_shared: Vec::new(),
@@ -2594,7 +2636,9 @@ impl<'a> Matcher<'a> {
         // decomposition.
         // A success is not asked here: its bindings are given as sufficient only, which holds in
         // every reading, and the decomposition goes with them to a caller that would read them
-        // as the only ones, which asks ([`Matcher::conclude_noting_overloads`]). Nor is a refutation that holds with no such pair decomposed and no
+        // as the only ones, which asks ([`Matcher::conclude_noting_overloads`]); the other
+        // free-constructor decompositions it made ask their own grounds when the match concludes
+        // ([`Matcher::conclude_past_overloads`]). Nor is a refutation that holds with no such pair decomposed and no
         // overload reading taken, which is one in every reading.
         // A refutation the run held back to ask its own reading here (a free constructor against
         // an anywhere production's normal form, kk:t818-kore-anywhere-apart; a free
@@ -2628,7 +2672,7 @@ impl<'a> Matcher<'a> {
                 if let Err(reason) = result {
                     return (MatchResult::Failed(reason), Bindings::Forced);
                 }
-                return self.conclude_past_overloads(Ok(()), move || pairs);
+                return self.conclude_past_overloads(Ok(()), move || pairs, false);
             }
             // A free constructor against a function or `anywhere{}()` application at which no
             // equation applies, outside kk:t818-kore-anywhere-apart's scope (its (7)), is apart
@@ -2645,17 +2689,21 @@ impl<'a> Matcher<'a> {
                 );
             }
             self.tentative_arguments = true;
+            return self.conclude_past_overloads(result, original, true);
         }
-        self.conclude_past_overloads(result, original)
+        self.conclude_past_overloads(result, original, false)
     }
 
     /// [`Matcher::conclude`] once the overloaded decompositions are answered: either none was
     /// made, or the bindings stand as sufficient only (`tentative_arguments`), or the
-    /// family's reading was taken for a refutation the run held back.
+    /// family's reading was taken for a refutation the run held back. `by_overloads` says the
+    /// bindings stand as sufficient only because of the overloaded decompositions, which go to
+    /// the caller with a success ([`Matcher::conclude_noting_overloads`]).
     fn conclude_past_overloads(
         mut self,
         result: Result<(), FailReason>,
         original: impl FnOnce() -> Vec<(Term, Term)>,
+        by_overloads: bool,
     ) -> (MatchResult, Bindings) {
         let tentative = || {
             (
@@ -2879,12 +2927,26 @@ impl<'a> Matcher<'a> {
         // witness that one instance of the pattern is the subject, which every reading gives,
         // and bindings that only suffice (`tentative_arguments`) claim no injectivity, so
         // neither asks.
-        if !self.tentative_arguments
+        // Bindings that suffice only past an overloaded decomposition (`by_overloads`) go with
+        // it to a caller that reads them as the only ones once it asks the family's row
+        // ([`OverloadedDecomposition`]), and one that reads none of its open variables reads them
+        // as forced without asking: so the decompositions outside it ask here, as a forced
+        // success's do, the overloaded production's own injectivity being the row's
+        // (`decomposed_outside_overloads`). A caller that reads only whether the match is
+        // refuted (`refutation_only`) gets the same answer from a success, a remainder and an
+        // undecided match, so nothing is asked for it.
+        let decomposed = if by_overloads {
+            Some(self.decomposed_outside_overloads)
+        } else {
+            (!self.tentative_arguments).then_some(self.constructor_decomposed)
+        };
+        if let Some(decomposed) = decomposed
+            && !self.refutation_only
             && !(self.mode == MatchMode::Implies && self.indeterminate.is_empty())
-            && !ConstructorGround::every_reading(self.constructor_decomposed)
-            && !ConstructorGround::separates(self.constructor_decomposed)
+            && !ConstructorGround::every_reading(decomposed)
+            && !ConstructorGround::separates(decomposed)
         {
-            let reason = if self.constructor_decomposed == Some(ConstructorGround::Unstated) {
+            let reason = if decomposed == Some(ConstructorGround::Unstated) {
                 UndecidedReason::UnstatedApartness
             } else {
                 UndecidedReason::ConstructorAttribute
@@ -3686,6 +3748,7 @@ impl<'a> Matcher<'a> {
                     self.match_subterms(
                         std::slice::from_ref(pattern_term),
                         ComparedSubject::of(subject_head, &subject),
+                        false,
                     );
                     return Ok(());
                 }
@@ -3756,6 +3819,7 @@ impl<'a> Matcher<'a> {
                 // the pair is decomposed as a free constructor's, and the bindings are forced.
                 // Written overload steps alone do not give it (k-rust-a8's ruling of 2026-12-04,
                 // OVLCLEAN-3).
+                let mut overloaded = false;
                 if pattern != subject
                     && let Some(steps) = ruled_overload_family(&[&pattern, &subject])
                     && !steps.written_decomposition
@@ -3769,10 +3833,12 @@ impl<'a> Matcher<'a> {
                     );
                     self.overloaded_open
                         .extend(pattern.attributes().variables.iter().cloned());
+                    overloaded = true;
                 }
                 self.match_subterms(
                     pattern_arguments,
                     ComparedSubject::of(subject_head, &subject),
+                    overloaded,
                 );
                 Ok(())
             }
@@ -4079,6 +4145,7 @@ impl<'a> Matcher<'a> {
         self.match_subterms(
             pattern_arguments,
             ComparedSubject::of(subject_head, subject),
+            false,
         );
         Ok(())
     }
@@ -4088,7 +4155,14 @@ impl<'a> Matcher<'a> {
     /// applications of one symbol that the root policy decomposes, or the operands of two
     /// injections with the same sorts. `subject` says why the subject's subterms are the ones
     /// to compare. An instance-normal subject passes its normality on to its subterms.
-    fn match_subterms(&mut self, pattern_subterms: &[Term], subject: ComparedSubject<'_>) {
+    /// `overloaded` says the two are applications of one production of a ruled overload family
+    /// whose injectivity the family's row gives ([`Matcher::overloaded_decomposition`]).
+    fn match_subterms(
+        &mut self,
+        pattern_subterms: &[Term],
+        subject: ComparedSubject<'_>,
+        overloaded: bool,
+    ) {
         if let ComparedSubject::Fixed(_) = subject
             && let TermKind::Application {
                 symbol, arguments, ..
@@ -4096,9 +4170,11 @@ impl<'a> Matcher<'a> {
             && !arguments.is_empty()
             && symbol.attributes.head_role() == HeadRole::FreeConstructor
         {
-            self.constructor_decomposed = self
-                .constructor_decomposed
-                .max(Some(ConstructorGround::of_decomposition(symbol)));
+            let ground = Some(ConstructorGround::of_decomposition(symbol));
+            self.constructor_decomposed = self.constructor_decomposed.max(ground);
+            if !overloaded {
+                self.decomposed_outside_overloads = self.decomposed_outside_overloads.max(ground);
+            }
         }
         let subject = subject.term();
         self.normal_forms.inherit(subject);
