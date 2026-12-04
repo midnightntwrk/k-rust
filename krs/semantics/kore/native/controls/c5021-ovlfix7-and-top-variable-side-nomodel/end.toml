@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c5021-ovlfix7-and-top-variable-side-nomodel
+# (README.md, "Controls"; OVLFIX7): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C5021-OVLFIX7-AND-TOP-VARIABLE-SIDE-NOMODEL"
+argument = '''
+The text: native/controls/c4997-ovlfix6-variable-side-equated-nomodel's, its one sentence with
+bare-variable sides written \and{Exp}(X:Exp, \top{Exp}()) = \and{Exp}(Y:Exp, \top{Exp}()): the
+two-member family g at Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X), Int below Exp,
+closed under meets; the constant one of Int; one-value sentences of one, g and p written; the harness
+top and fin; the rewrite axiom r: top(p(X:Int)) => fin. The start is top(inj{Int,Exp}(one())).
+The written text alone. \top{Exp}() denotes all of Exp, so \and{Exp}(V, \top{Exp}()) denotes what V
+does at every valuation (introduction-to-matching-logic.tex's semantics of \and and \top), and the
+sentence holds exactly where X = Y does: at every two elements of Exp, so Exp's carrier has at most one
+element. As at c4997: p(i) is inj{Int,Exp}(one())'s element in every model of the written text, r
+applies to the start, its successor fin is final, and the text has models (Int = {1}, Exp = {e},
+inj(1) = e, g(e) = e, p(1) = e, Top free over Exp with fin).
+The point, as at c4997. Under kk:t407-overload-uncovered's reading overload-equal p(x) shares no
+element with inj{Int,Exp}(v), while the written text makes p(i) inj{Int,Exp}(one())'s element: under
+that reading the text has no model. Under overload-equal-covered-only the end is the finals fin. The
+policy meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal, {g, p}
+being closed under meets. So the strict end is open on kk:t407-overload-uncovered, and in default mode
+the theory has no model. In no reading is top(inj{Int,Exp}(one())) the end.
+What kore.k reached before OVLFIX7 (main at 4951553644, krust 75ce2b3a34): the start's finals
+done({top(inj{Int,Exp}(one()))}), a value no reading gives. OVLFIX6's variable-side reader took a side
+that is a variable, and an \and around one was no variable to it, so the family read clean and rule
+[t407-overload-equal-injection] read p apart from the injection. Since OVLFIX7 a side \and{S}(V, \top)
+is a variable side as V is (rule [t407-overload-equal-clean-variable-side-and-top]): the family is not
+clean, and kore.k answers a ticket, no value. The mutant ovlfix7-and-top-side-unread (MUTATIONS.toml)
+answers the start's finals here, a kill by value.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+nomodel = ["kk:t407-overload-uncovered"]
+defaults = { overload-uncovered-arguments = "overload-equal" }

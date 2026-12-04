@@ -2085,6 +2085,15 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
 reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-injection-unclean], apartTicket; OVLFIX7): the meet-closed family g(Exp), p(Int) with g(inj(X)) = p(X), a function f with the written f() = p(one()), r = top(p(X)) => fin, the start top(inj{Int,Exp}(one())). p occurs in f's equation, so the family is not clean and rule [t407-overload-equal-injection] does not read p apart from the injection; the family being closed (the pick overload-equal), the pair is not the unstated fact: the ticket. By meaning f's equation is conservative, the pick keeps a model, p is apart from the injection, and the default end is the start (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written sentences leave overload-equal a model (here: f occurs in no other sentence)"
 
+# OVLFIX7 (a8, 2026-12-04): main 4951553644 answered the start's finals here (the \and(V, \top) sides not read).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5021-ovlfix7-and-top-variable-side-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-variable-side-and-top], then rule [t407-overload-equal-injection-unclean]; OVLFIX7): c4997's text with its sentence's sides written \\and{Exp}(V, \\top). The sides are variable sides at Exp, so the family is not clean; closed, so the injection pair is the ticket. By meaning Exp has one element and overload-equal has no model, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,

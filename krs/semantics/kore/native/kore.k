@@ -3601,6 +3601,18 @@ module KORE-NATIVE
   rule ovlVarSidesAll(ListItem(_) L) => ovlVarSidesAll(L) [owise]
   rule ovlVarSort(`kore'ElemVar`(_:KoreId, S:KoreSort)) => ListItem(S)
   rule ovlVarSort(`kore'SetVar`(_:KoreSetVarId, S:KoreSort)) => ListItem(S)
+  // OVLFIX7: a side \and{S}(V, \top{S}()) denotes what V does (andTop, READAND), so it is a variable
+  // side as V is. Before OVLFIX7 it was not read: \and{Exp}(X, \top) = \and{Exp}(Y, \top) beside
+  // g(inj{Int,Exp}(X)) = p(X) left the family clean, and main at 4951553644 answered the start's
+  // finals at native/controls/c5021-ovlfix7-and-top-variable-side-nomodel (c4997's text with both
+  // sides so written; its default end is nomodel, as c4997's). kompile writes its equations' right
+  // sides so, and a projection equation project:S(X0) = \and(K:S, \top) is now a variable side at S
+  // (OVLFIX7 item 1a's exemption is not read yet): a kompiled family whose sort or a supersort has
+  // one is not clean, a ticket where it was a value.
+  // Alternative (MUTATIONS.toml ovlfix7-and-top-side-unread): rule
+  // [t407-overload-equal-clean-variable-side-and-top] requires false, as before OVLFIX7.
+  rule [t407-overload-equal-clean-variable-side-and-top]: ovlVarSort(\and { S:KoreSort } ( Ps:KorePatterns )) => ovlVarSort(andTop(\and { S } ( Ps )))
+    requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
   rule ovlVarSort(_) => .List [owise]
   rule ovlVarSortBut(P:KorePattern, V:KoreId, S:KoreSort) => #if P ==K `kore'ElemVar`(V, S) #then .List #else ovlVarSort(P) #fi
   rule ovlVarTag(.List) => .Set
