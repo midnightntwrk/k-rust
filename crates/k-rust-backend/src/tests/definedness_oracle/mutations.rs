@@ -871,16 +871,16 @@ rigid_contrast_mutation!(
     true,
     false
 );
-// Every model binds each key of a map to `mv0`, and only the edge from `Map` to its value sort
-// links `gm`'s pair to `mv`: without it `mv(1)` stays claimed apart from `mv0`, which the
-// simplification of `gm(K, M)` and its instance at a map binding `mv(1)` show.
+// Every model binds each key of an `MvMap` to `mv0`, and only the edge from `MvMap` to its value
+// sort `Mv` links `gm`'s pair to `mv`: without it `mv(1)` stays claimed apart from `mv0`, which the
+// template's constructed instance `gm(1, 1 |-> mv(1))` of its second equation shows at every seed.
 rigid_contrast_mutation!(
     the_axiom_harness_sees_dropped_collection_edges,
     drop_collection_edges,
     [
         "rigid contrast observed through a map",
-        "is simplified to km{}(mapUpdate{}(",
-        "mv{}(",
+        r#"the instance gm{}(\dv{SortInt{}}("1"), mvmItem{}(\dv{SortInt{}}("1"), mv{}(\dv{SortInt{}}("1")))) of eq1"#,
+        r#"and the right value km{}(mvmItem{}(\dv{SortInt{}}("1"), mv0{}()))"#,
     ],
     "mv",
     true,
@@ -905,7 +905,9 @@ rigid_contrast_mutation!(
 
 // The map rule's decisions (`unify.rs`, `Unifier::maps`), each against the `same_key_maps`
 // pair whose real overlap its defect hides (`generator::same_key_maps`): `sk` for keys
-// decomposed when only unifiable and for a last resort that clashes, `sa` for a size test that
+// decomposed when only unifiable (at the library Map's injected keys the defect still drops
+// `sk`'s pair, and the template's constructed witness instance shows the overlap whatever the
+// draw) and for a last resort that clashes, `sa` for a size test that
 // ignores rests, `one` for a rest counted as an entry, `sb` for a clash of a side left without
 // entries whatever its rest. A rest binding that drops the other side's rest (`sc`) differs
 // only at a map of three entries, which the harness's value pool did not reach: it and the

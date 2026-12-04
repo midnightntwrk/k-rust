@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4981-wholeinja-rhs-apart-selfnoconf-ticket.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4981-wholeinja-rhs-apart-selfnoconf-ticket.kore):
+#   c4980-wholeinja-rhs-apart-covered-value's, with sumEE's written injectivity (:23, kompile's one-way
+#   form) beside sumEE and c apart (:21). The start is sumEI(a, v).
+#   The default end. As at c4980: :25 makes sumEI(a, v) the element sumEE(a, inj(v)), r applies, and c is
+#   final: the finals {c}. The text has a model under the defaults: the term algebra over a, c, v and
+#   sumEI, with inj the subsort's embedding, and sumEE(k0, inj(k1)) := sumEI(k0, k1) at covered tuples and
+#   a fresh element, its own term, at every uncovered tuple. :25 holds; sumEE's injectivity (:23) holds at
+#   two covered tuples (sumEI one-to-one in the term algebra, inj one-to-one), at a covered against an
+#   uncovered one (sumEI's terms are no fresh element), and at two uncovered ones (fresh and distinct);
+#   :21 holds (neither sumEI's terms nor the fresh ones are c), as does t407's overload-equal.
+#   Why kore.k leaves :25 open. Form A's construction keeps a model of the text without :25 and re-values
+#   sumEE at covered tuples only. :23 is not unary in sumEE: at a covered tuple against an uncovered one
+#   it asks that sumEI(k0, k1) share no element with sumEE's unchanged value at the uncovered tuple, which
+#   a model of the rest need not give (it may have put that value at a sumEI term). So rule
+#   [wholeinj-ovl-rhs-apart] does not take a sumEE with written injectivity (k-rust-a8's refinement (a)),
+#   :25 stays case (iv)'s, and the run's value becomes the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED, under
+#   FLOW.toml's expectation waiver. The model above shows the text consistent, so the ticket is the check's
+#   precision, never a value where the text has none.
+#   The strict end. As at c4980: under kk:t197-overload-ctor's or kk:t407-overload-uncovered's distinct,
+#   :25 with sumEI's one-value sentence leaves no model, so the strict end is open on both.
+
+[inputs]
+DEF = { "$file" = "c4981-wholeinja-rhs-apart-selfnoconf-ticket.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4981-WHOLEINJA-RHS-APART-SELFNOCONF-TICKET"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

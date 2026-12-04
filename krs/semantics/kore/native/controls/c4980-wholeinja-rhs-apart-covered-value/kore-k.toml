@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4980-wholeinja-rhs-apart-covered-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4980-wholeinja-rhs-apart-covered-value.kore):
+#   c4531-t197written-twin-covered-lower's, with sumEE carrying anywhere{}() and functional{}() only (:10;
+#   c4531's sumEE also carries injective{}()). sumEE at (SortE, SortE) and sumEI at (SortE, SortV) (:12),
+#   its more specific overload; SortV below SortE (:13); a, c, v, sumEE and sumEI each one element at every
+#   argument (:14-:18); a and c apart (:19); sumEE and c apart (:21), sumEE's only written no-confusion;
+#   the overload axiom sumEE(K0, inj(K1)) = sumEI(K0, K1) carrying symbol-overload{}(sumEE(), sumEI())
+#   (:23); r = sumEE(X, Y) => c (:25). The start is sumEI(a, v).
+#   The default end. :23 makes sumEI(a, v) the element sumEE(a, inj(v)) (one element by :18). r's left side
+#   matches it at X = a, Y = inj(v): r applies, and the successor is c, one element, apart from every sumEE
+#   term (:21), so final (kk:t06-final-configuration): the finals {c}.
+#   Why the text has a model under the defaults. The text without :23 has one: the term algebra over a, c,
+#   v, sumEE and sumEI, with inj the subsort's embedding, where sumEE's terms are apart from c. Re-value
+#   sumEE at the covered tuples (k0, inj(k1)) as sumEI(k0, k1): well defined (inj one element and one-to-one
+#   along the written subsort, kk:t399-inj-coherence-convention); every sentence that applies no sumEE keeps
+#   its truth; :23 holds by construction; :17 holds at covered tuples by :18; :21 holds at uncovered tuples
+#   as before and at covered ones because there sumEE's term is sumEI's, which shares no element with c:
+#   under kk:t407-overload-uncovered's overload-equal (the policy meet-closed-family's pick at the
+#   two-member family {sumEE, sumEI}) a member's term shares none with a constructor outside every family
+#   (c carries constructor{}() and heads no equation; sumEI heads none). sumEE's no-confusion is unary in
+#   sumEE (no injectivity of sumEE is written, and sumEE carries no injective{}() or constructor{}()), so
+#   nothing pairs a covered tuple with an uncovered one. So kore.k's whole-text check leaves nothing open
+#   at :23 (rule [wholeinj-ovl-rhs-apart]).
+#   The strict end. Under kk:t197-overload-ctor's distinct (and kk:t407-overload-uncovered's distinct,
+#   its same reading at this meet-closed two-member family) the members share no element at covered
+#   arguments; :23 is written and holds whatever the reading (t197 [ruling] (4)), and with :18 it makes
+#   sumEE(a, inj(v)) the non-empty set sumEI(a, v): no model. So both points move the end, and the strict
+#   end is open on both, as at c4531.
+
+[inputs]
+DEF = { "$file" = "c4980-wholeinja-rhs-apart-covered-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4980-WHOLEINJA-RHS-APART-COVERED-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
