@@ -5894,6 +5894,8 @@ fn no_value_sentences(
             form: UndecidedForm::WrittenNoValue,
             entry: WRITTEN_FACTS_ENTRY,
             ingredient,
+            // No two values are set apart here: one value is stated empty beside an element.
+            apartness: &[],
             sentence,
             witness: format!(
                 "at every valuation, where {element} to {}, which the axiom states empty",
