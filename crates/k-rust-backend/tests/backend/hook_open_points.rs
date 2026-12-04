@@ -6581,11 +6581,13 @@ fn a_discarded_replacement_at_an_open_point_is_read_as_at_a_dependent_step() {
 /// application unevaluated, recording the pick `unspecified`; before that it recorded `rest`
 /// there, and stopped too, recording nothing, when DECIDE4 first landed (cause of the last move:
 /// KCore's rel44a, a8's value change of 2026-11-29). At bytes-negative-start the default
-/// `no-value` meets the declaration's one value, which excludes no reading: the application is
-/// withheld (`builtin::withheld_beside_stated_one_value`, a8's interim ruling of 2026-12-05),
-/// left as written, no run stops or records a reading, and the run's answer refuses on the
-/// unsupported application (moved at LP7FIX: the declaration was read as excluding `no-value`,
-/// the application left defined). Discarded by a decided `#if`, only the operand's definedness
+/// `no-value` meets the declaration's one value, which excludes no reading (ruling REACH, KCore
+/// via a8, 2026-12-05): a strict run stops at the point, and a default-mode run takes `no-value`,
+/// and the hook's `\bottom` contradicts the declaration, a ground record that leaves the text no
+/// model ([`total_negative_start_contradicts_its_declaration`]). Moved: the application was
+/// withheld in every mode under ticket KK-KRUST-L3-NO-VALUE-BESIDE-STATED-ONE-VALUE (a8's interim
+/// ruling, which REACH replaces); before LP7FIX the declaration was read as excluding `no-value`,
+/// the application left defined. Discarded by a decided `#if`, only the operand's definedness
 /// is read, and a discarded operand records a reading exactly where some reading the instance
 /// admits gives it no value; the declaration excludes none, so at replaceat-empty-off-range,
 /// where `letter` gives none, the discarded operand is read as the value is: a strict run stops
@@ -6606,7 +6608,39 @@ fn a_total_replacement_at_an_open_point_stops_only_where_its_value_is_read() {
         &[("replaceat-empty-off-range", "description")],
         Some(bytes("abcde")),
     );
-    total_replacement_at(-1, "XY", None, &[], None);
+    total_negative_start_contradicts_its_declaration();
+}
+
+/// `totalReplaceAtBytes(abcde, -1, XY)`, read for its value: a strict run stops at
+/// bytes-negative-start, recording nothing, and a default-mode run's hook states the application
+/// undefined under `no-value`, a ground contradiction of its `total` declaration.
+fn total_negative_start_contradicts_its_declaration() {
+    let application = format!(
+        "totalReplaceAtBytes{{}}({}, {}, {})",
+        bytes("abcde"),
+        int(-1),
+        bytes("XY")
+    );
+    let read = definition(&format!(
+        "{SCALARS}\n{TOTALS}\n{}",
+        go("go{}()", "doneB", &application)
+    ));
+    let strict = run(&read, "go{}()", ReadingMode::Strict);
+    assert!(
+        strict_leaves(&strict)
+            .iter()
+            .all(|(_, readings, point)| readings.is_empty()
+                && *point == Some(OpenPoint::BYTES_NEGATIVE_START.into())),
+        "strict: {:#?}",
+        strict_leaves(&strict)
+    );
+    let default = run(&read, "go{}()", ReadingMode::Default);
+    assert_eq!(
+        hook_contradictions(&default),
+        [(internal_term(&read, &application), true)],
+        "default: {:#?}",
+        default.contradicted_claims
+    );
 }
 
 /// [`a_total_replacement_at_an_open_point_stops_only_where_its_value_is_read`] at
