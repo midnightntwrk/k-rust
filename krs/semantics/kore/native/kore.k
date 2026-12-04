@@ -3636,8 +3636,8 @@ module KORE-NATIVE
                 | ovlVarSidesAll(List)                       [function, total, symbol(ovlVarSidesAll)]
                 | ovlVarSort(KorePattern)                    [function, total, symbol(ovlVarSort)]
                 | ovlVarSortBut(KorePattern, KoreId, KoreSort) [function, total, symbol(ovlVarSortBut)]   // a side, the variable \exists binds around it
-                | ovlResultCone(Map, Map, KoreSymbolId)      [function, total, symbol(ovlResultCone)]   // symbols, attributes, a member: its result sort and every sort above it
-                | ovlConeOf(List, KoreSorts)                 [function, total, symbol(ovlConeOf)]       // the written pairs, the result sort (one item) or none
+                | ovlResultCone(Map, Map, Set, KoreSymbolId) [function, total, symbol(ovlResultCone)]   // symbols, attributes, the one-way symbols, a member: every sort its terms reach
+                | ovlConeOf(Map, KoreSorts)                  [function, total, symbol(ovlConeOf)]       // the edges, the result sort (one item) or none
   syntax Set ::= ovlVarTag(List)                             [function, total, symbol(ovlVarTag)]
   syntax KoreSorts ::= ovlResultOf(KItem)                    [function, total, symbol(ovlResultOf)]    // F's entry: its result sort, one item, or none
   syntax Bool ::= ovlVarAbove(Set, List)                     [function, total, symbol(ovlVarAbove)]
@@ -3748,16 +3748,19 @@ module KORE-NATIVE
   // default end is nomodel{t407}; kdtopside2 at fcdd23b45b answered the start's finals there, the side
   // exempt by its operand sort T). So a side is exempt by (1) only if no position in it, the operand
   // itself, a variable or a subterm at any depth, has a sort a member's result sort reaches
-  // (ovlVarAbove's cone, the written subsort pairs' closure upward). ovlSideAt reads the operand at its
+  // (ovlVarAbove's cone, ovlResultCone: since REACH the closure upward of the written subsort pairs and
+  // of the symbols that carry a reached sort one way into another). ovlSideAt reads the operand at its
   // \equals's or \in's operand sort (ovlWholeSide) and every position below it (ovlInner): a variable
   // at its written sort, an application at its declaration's result sort at its sort arguments (resolved
   // with the symbols where the record is made, ovlPosSorts), \top, \bottom, \dv and every connective at
   // its sort parameter, a nested \ceil, \floor, \equals or \in at its own sort (its operands are
   // positions in turn). A position whose sort kore.k does not read (an undeclared head, another number
   // of sort arguments, a string literal) is counted as reaching every member (ovlAnyPos): the strict
-  // side. The test is syntactic: whether a written sentence carries T back to Exp (a one way, an
-  // injectivity) is not asked, since a semantic exemption is the reading the clean test is asked to
-  // license. Exemption (3), \exists V. V = t with t's head applied to distinct element variables none of
+  // side. The test is syntactic: no exemption reads what a sentence states, since a semantic exemption
+  // is the reading the clean test is asked to license. Whether a symbol carries T back to Exp (a written
+  // one way, constructor{}(), injective{}()) is asked since REACH, but only to count more: it widens the
+  // cone (ovlResultCone, below), never exempts. Exemption (3), \exists V. V = t with t's head applied
+  // to distinct element variables none of
   // them V (ovlOneTerm, distinctVars from SetItem(V): \exists V. V = p(V) states a fixed point and
   // counts), exempts its side's positions with it.
   // A sort variable is reached (rule [t407-overload-equal-clean-sort-variable]): an operand or a
@@ -3825,13 +3828,88 @@ module KORE-NATIVE
   rule ovlVarTag(ListItem(linvAt(S:KoreSort)) L) => SetItem(ovlVarLinv(S)) |Set ovlVarTag(L)
   rule ovlVarTag(ListItem(_) L) => ovlVarTag(L) [owise]
   // The sorts a member's terms inhabit: its result sort and the cone above it in the written pairs'
-  // closure (coneList, section 18, the cone kore.k reads for commonBelow), read where ovlFamClean is
-  // asked, after the pairs are recorded (writtenPairs).
-  rule ovlResultCone(Sy, At, X:KoreSymbolId) => ovlConeOf(writtenPairs(At), ovlResultOf(Sy:Map [ X ] orDefault X))
+  // closure (supersOf, section 18, the relation kore.k reads for commonBelow), read where ovlFamClean
+  // is asked, after the pairs are recorded (writtenPairs).
+  // REACH: the cone is every sort where an equality can force one between a member's terms and other
+  // elements, and a member's terms reach further than the sorts above their result sort. Let f carry
+  // elements of a reached sort A into a sort T one way (f(a) and f(b) meet only in f(a and b)), with a
+  // value at every argument. A sentence at T that makes f(a) and f(b) one element (X:T = Y:T, all of T
+  // one element, does so at every a and b) makes them meet, so f(a and b) is not empty, so a and b
+  // meet: being elements, a = b. So an equality at T forces one at A, and through A at the member's
+  // terms: with g(inj{Int,Exp}(X)) = p(X), c2 a constructor from Exp into T with its one way written,
+  // and X:T = Y:T, T is one element, c2's values meet, so Exp is one element and p(i) is
+  // inj{Int,Exp}(one())'s element in every model, which overload-equal denies
+  // (native/controls/c5232-linvleft-unreached-sort-variables-one-way-nomodel, whose default end is
+  // nomodel{t407}; main at 1735bc7efa read T outside g's cone, the family clean, and answered the
+  // start's finals there, a wrong value). The direction matters: the map runs from the reached sort A
+  // into T. A map h from A into T that is not one way carries nothing back: T one element makes h
+  // constant, which every A allows (native/controls/c5297-reach-non-injective-map-value, whose end is
+  // the start's finals); and a
+  // map from T into A is a function of T's elements, so equal elements of T give equal values whatever
+  // the map, which says nothing of A's other elements. The arguments of f are read alike: f(a, c) and
+  // f(b, c) one element forces a = b too, so T is reached where any argument of f is at a reached
+  // sort. The closure is transitive (T reached, a one-way symbol from T into U reaches U, and so do
+  // T's written supersorts: an injection at a written pair is one way with a value at every argument),
+  // and it terminates: the walk (ovlReachList) visits each sort once, and the text declares finitely
+  // many. The symbols read as one way: one whose one way is written (the facts' third Set, the form
+  // factOf records, exactly the form ovlOneWaySen leaves out of the count, so a sentence the count
+  // exempts as stating no equality is the one followed here), one carrying constructor{}() (kk:t396's
+  // constructors-unless-equated reads its one way), one carrying injective{}() (kk:t493's
+  // injectivity-unless-equated, kk:t801's at a function symbol). Each is read by the attribute's name
+  // alone, equated or not, its value stated or not (a one way with no value at a forces nothing at
+  // a): counting a sort no equality reaches through f only leaves a ticket where a value was, never a
+  // value, and the test stays syntactic as TOPSIDEFIX-3's is. A symbol with sort parameters is read at
+  // every instance: an argument sort with a sort variable is instantiated at a reached sort, so its
+  // result is reached from every cone (ovlAnySrc), and a result sort with a sort variable is every sort
+  // (ovlConeAll, which ovlVarAbove counts at once: the strict side). sortInjection{}() symbols are left
+  // to the written pairs, the subsort edges above; an injection at a pair no subsort sentence writes
+  // is no function there (kk:t413-inj-no-subsort-pair (2)), and one whose value a written sentence
+  // states at such a pair is not followed (a limit of REACH). The fold visits symIds(At) (KEYSORDER2);
+  // the cone is read by membership alone (ovlVarAbove's orBool), so the visit order changes nothing.
+  // Alternative (MUTATIONS.toml reach-closure-dropped): rule [t407-overload-equal-clean-reach-closure]
+  // M, the written pairs alone, as before REACH.
+  syntax KItem ::= "ovlAnySrc"  [symbol(ovlAnySrc)]    // the edges' key of a symbol's argument at a sort variable: from every sort
+                 | "ovlConeAll" [symbol(ovlConeAll)]   // a cone item: every sort reached
+  syntax Map  ::= ovlReachEdges(Map, Map, Set, List, Map) [function, total, symbol(ovlReachEdges)]   // symbols, attributes, the one-way symbols, symIds, the written supersorts
+                | ovlReachFold(Map, Map, Set, List, Map)  [function, total, symbol(ovlReachFold)]
+                | ovlReachPut(Map, List, KItem)           [function, total, symbol(ovlReachPut)]    // edges, the sources, the target
+  syntax Bool ::= ovlReachSym(Map, Set, KoreSymbolId)     [function, total, symbol(ovlReachSym)]
+  syntax List ::= ovlReachSrcs(KItem)                     [function, total, symbol(ovlReachSrcs)]   // F's entry: a source per argument
+                | ovlReachSrcsOf(KoreSorts)               [function, total, symbol(ovlReachSrcsOf)]
+                | ovlReachList(Map, List, Set)            [function, total, symbol(ovlReachList)]   // edges, to visit, seen
+  syntax KItem ::= ovlReachDst(KItem)                     [function, total, symbol(ovlReachDst)]    // F's entry: its result sort, or every sort
+  rule ovlResultCone(Sy, At, In, X:KoreSymbolId)
+    => ovlConeOf(ovlReachEdges(Sy, At, In, symIds(At), supersOf(writtenPairs(At), .Map)), ovlResultOf(Sy:Map [ X ] orDefault X))
   rule ovlResultOf(sym(_, _, R:KoreSort, _)) => `kore'Sorts`(R, .KoreSorts)
   rule ovlResultOf(_) => .KoreSorts [owise]
-  rule ovlConeOf(Ps, `kore'Sorts`(R:KoreSort, .KoreSorts)) => ListItem(R) coneList(supersOf(Ps, .Map), supersAt(supersOf(Ps, .Map), R), SetItem(R))
+  rule ovlConeOf(M, `kore'Sorts`(R:KoreSort, .KoreSorts)) => ovlReachList(M, ListItem(R) listOr(M:Map [ ovlAnySrc ] orDefault .List, .List), .Set)
   rule ovlConeOf(_, _) => .List [owise]
+  rule [t407-overload-equal-clean-reach-closure]: ovlReachEdges(Sy, At, In, Ids, M) => ovlReachFold(Sy, At, In, Ids, M)
+  rule ovlReachFold(_, _, _, .List, M) => M
+  rule ovlReachFold(Sy, At, In, ListItem(F:KoreSymbolId) L, M)
+    => ovlReachFold(Sy, At, In, L, ovlReachPut(M, ovlReachSrcs(Sy:Map [ F ] orDefault F), ovlReachDst(Sy:Map [ F ] orDefault F)))
+    requires ovlReachSym(At, In, F)
+  rule ovlReachFold(Sy, At, In, ListItem(_) L, M) => ovlReachFold(Sy, At, In, L, M) [owise]
+  rule ovlReachSym(At, In, F:KoreSymbolId)
+    => notBool symHasNamed(At, F, #token("sortInjection", "KoreId"))
+       andBool (F in In orBool symHasNamed(At, F, #token("constructor", "KoreId")) orBool symHasNamed(At, F, #token("injective", "KoreId")))
+  rule ovlReachSrcs(sym(_, As:KoreSorts, _, _)) => ovlReachSrcsOf(As)
+  rule ovlReachSrcs(_) => .List [owise]
+  rule ovlReachSrcsOf(.KoreSorts) => .List
+  rule ovlReachSrcsOf(`kore'Sorts`(A:KoreSort, As:KoreSorts)) => ListItem(A) ovlReachSrcsOf(As)
+    requires sortVarsOf(A) ==K .Set
+  rule ovlReachSrcsOf(`kore'Sorts`(_:KoreSort, As:KoreSorts)) => ListItem(ovlAnySrc) ovlReachSrcsOf(As) [owise]
+  rule ovlReachDst(sym(_, _, R:KoreSort, _)) => R requires sortVarsOf(R) ==K .Set
+  rule ovlReachDst(_) => ovlConeAll [owise]
+  rule ovlReachPut(M, .List, _) => M
+  rule ovlReachPut(M, ListItem(A) L, D) => ovlReachPut(M:Map [ A <- ListItem(D) listOr(M:Map [ A ] orDefault .List, .List) ], L, D)
+  rule ovlReachList(_, .List, _) => .List
+  rule ovlReachList(M, ListItem(B:KoreSort) Ws, Sn) => ovlReachList(M, Ws, Sn) requires B in Sn
+  rule ovlReachList(M, ListItem(B:KoreSort) Ws, Sn) => ListItem(B) ovlReachList(M, Ws listOr(M:Map [ B ] orDefault .List, .List), Sn SetItem(B))
+    requires notBool B in Sn
+  rule ovlReachList(_, ListItem(ovlConeAll) _, _) => ListItem(ovlConeAll)
+  rule ovlReachList(M, ListItem(_) Ws, Sn) => ovlReachList(M, Ws, Sn) [owise]
+  rule ovlVarAbove(_, ListItem(ovlConeAll) _) => true   // every sort reached (REACH): the strict side
   rule ovlVarAbove(Fu, .List) => ovlVarAny in Fu   // a position at a sort variable reaches every member's cone
   rule ovlVarAbove(Fu, ListItem(S:KoreSort) L) => ovlVarAt(S) in Fu orBool ovlLinvCounts(Fu, S) orBool ovlVarAbove(Fu, L)
   rule ovlVarAbove(Fu, ListItem(_) L) => ovlVarAbove(Fu, L) [owise]
@@ -3839,7 +3917,7 @@ module KORE-NATIVE
   rule ovlAllClean(_, .List) => true
   rule ovlAllClean(facts(Fu, Di, In, At, Sy), ListItem(X:KoreSymbolId) L)
     => notBool ovlOtherEq(X) in Fu andBool notBool unitEquates(unitOf(Sy, At, X))
-       andBool notBool ovlVarAbove(Fu, ovlResultCone(Sy, At, X))
+       andBool notBool ovlVarAbove(Fu, ovlResultCone(Sy, At, In, X))
        andBool notBool ovlNjCounts(facts(Fu, Di, In, At, Sy), X, listOr(At:Map [ ovlNjKey ] orDefault .List, .List))
        andBool notBool (symHasNamed(At, X, #token("idem", "KoreId")) orBool symHasNamed(At, X, #token("assoc", "KoreId"))
                         orBool symHasNamed(At, X, #token("comm", "KoreId")))
@@ -4095,8 +4173,9 @@ module KORE-NATIVE
   // linvAt(T) at T, which no member's cone holds, read the family clean and answered the start's
   // finals there, a wrong value). As at TOPSIDEFIX-3 the test is syntactic: a position at a sort a
   // member's result cone holds counts, whether or not a written sentence carries the equality there
-  // (a reach that follows such sentences is not read yet: native/controls/c5232, whose positions are
-  // all at T, is the ticket KK-OVL-REACH-ONE-WAY's wrong value). So a sentence read bad records, beside its ovlLinvBad(S), every side
+  // (since REACH the cone follows the symbols that carry a reached sort one way into another, c2
+  // among them: ovlResultCone; native/controls/c5232, whose positions are all at T, was its wrong
+  // value). So a sentence read bad records, beside its ovlLinvBad(S), every side
   // ovlVarSides(\equals ..) records of any other equation (ovlVarSides(P), the premise's and both
   // operands', each position at its sort, ovlPosSorts as ovlEqRecord resolves them): the left side's
   // positions count unless THIS sentence is read good. A sentence read good keeps them exempt, as
