@@ -1700,6 +1700,66 @@ fn a_range_map_with_bounds_at_a_sort_hooked_int_is_read() {
     );
 }
 
+/// [`HOOKED_INT_DEFINITION`] with a second symbol declared with `sortInjection{}()`, `inj2`, of
+/// the prelude's shape, which no other sentence names: the definitions differ in that alone.
+fn two_sort_injections_definition() -> String {
+    let inj = "symbol inj{From, To}(From) : To [sortInjection{}()]";
+    assert!(HOOKED_INT_DEFINITION.contains(inj));
+    HOOKED_INT_DEFINITION.replacen(
+        inj,
+        &format!("{inj}\n        symbol inj2{{From, To}}(From) : To [sortInjection{{}}()]"),
+        1,
+    )
+}
+
+/// Where the definition declares two symbols with `sortInjection{}()`, which of them K's account
+/// of subsorts is about, the one whose image of an Int the RANGEMAP hooks read as that Int, is
+/// unstated (kk:t841-several-sort-injections [ruling] (4)), and the point has no reading
+/// ([ruling.kore] (2)). So a bound or a key written `inj{SortN{}, SortKItem{}}(n)` is no Int the
+/// hooks read: `[0, 5) r|-> 9` is left unevaluated (not a standing range map), and `in_keys`,
+/// `lookupOrDefault` and `size` over it are too, each a value the definition leaves open at no
+/// registry row, its definedness unknown. The contrast is the same patterns in
+/// [`HOOKED_INT_DEFINITION`], which declares `inj` alone: the map stands, `in_keys` holds at 0,
+/// and `size` is 1.
+#[test]
+fn a_range_map_is_not_read_through_one_of_several_sort_injections() {
+    let map = n_range(0, 5, 9);
+    let key = format!("Lblink{{}}({}, {map})", n_item(0));
+    let lookup = format!("Lbllod{{}}({map}, {}, {})", n_item(3), n_item(7));
+    let size = format!("Lblrsize{{}}({map})");
+    let single = load(HOOKED_INT_DEFINITION);
+    assert!(!single.sort_graph().several_sort_injections());
+    assert_eq!(evaluated(&single, &map), BuiltinResult::Stands);
+    assert_eq!(
+        evaluated(&single, &key),
+        BuiltinResult::Value(term(&single, r#"\dv{SortB{}}("true")"#))
+    );
+    assert_eq!(
+        evaluated(&single, &lookup),
+        BuiltinResult::Value(term(&single, &n_item(9)))
+    );
+    assert_eq!(
+        evaluated(&single, &size),
+        BuiltinResult::Value(term(&single, r#"\dv{SortN{}}("1")"#))
+    );
+    let several = load(&two_sort_injections_definition());
+    assert!(several.sort_graph().several_sort_injections());
+    for pattern in [&map, &key, &lookup, &size] {
+        assert!(
+            matches!(
+                evaluated(&several, pattern),
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    defined: false,
+                    defined_at_defined_arguments: false,
+                    point: None,
+                    ..
+                })
+            ),
+            "{pattern}"
+        );
+    }
+}
+
 /// `size` of `[0, 2) r|-> 9` and `[2, 5) r|-> 9`, two contiguous ranges of one value, rests on
 /// rangemap-contiguous-split-writing: its decided default `merged` counts the one fused range.
 /// The count is written at `SortN`, and the other reading's count (2) is not built: in this

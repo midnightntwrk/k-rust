@@ -125,6 +125,61 @@ pub(super) fn evaluate(
             None => Ok(BuiltinResult::NotApplicable),
         }
     };
+    let enclosing = THROUGH_UNSTATED_INJECTION.replace(false);
+    let outcome = dispatch(hook, arguments, sorts, built, result);
+    let unstated = THROUGH_UNSTATED_INJECTION.replace(enclosing);
+    match outcome? {
+        BuiltinResult::NotApplicable if unstated => Ok(unstated_injection()),
+        outcome => Ok(outcome),
+    }
+}
+
+thread_local! {
+    /// Whether a reading of the innermost [`evaluate`] on this thread declined a bound, a key or
+    /// a range written as an injection because the definition declares several symbols with
+    /// `sortInjection{}()` (`SortGraph::several_sort_injections`).
+    static THROUGH_UNSTATED_INJECTION: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+/// Records that a reading declined an injection where which symbol K's account of subsorts is
+/// about is unstated ([`THROUGH_UNSTATED_INJECTION`]).
+fn declined_unstated_injection() {
+    THROUGH_UNSTATED_INJECTION.set(true);
+}
+
+/// The outcome of a hook whose answer rests on what an injection of a definition with several
+/// `sortInjection{}()` symbols carries to `KItem` (kk:t841-several-sort-injections [ruling] (4)):
+/// whether the written `inj{SortN{}, SortKItem{}}(n)` is the hook's Int `n`, another Int, or no
+/// Int is unstated, and each gives the application another value or none (no value at a bound
+/// that is no Int, kk:t806-rangemap-non-int-arguments). The point has no reading
+/// ([ruling.kore] (2)), so it is in no open set and no registry row: the application is left
+/// unevaluated, held as the term that denotes whatever it denotes in each model, its definedness
+/// unknown, and no reading is recorded. It is no unsupported hook either: there is no value for
+/// an evaluator to compute.
+fn unstated_injection() -> BuiltinResult {
+    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+        detail: "the hook reads its argument through an injection, and the definition declares \
+                 several sortInjection symbols: which of them K's account of subsorts is about \
+                 is unstated"
+            .into(),
+        defined: false,
+        defined_at_defined_arguments: false,
+        point: None,
+    })
+}
+
+/// [`evaluate`]'s dispatch on the hook's name.
+fn dispatch(
+    hook: &str,
+    arguments: &[Term],
+    sorts: Option<&SortGraph>,
+    built: impl Fn(
+        fn(&[Term], Option<&SortGraph>, &RangeMapSymbols) -> HookResult<BuiltinResult>,
+        usize,
+    ) -> HookResult<BuiltinResult>,
+    result: ResultCollection<'_>,
+) -> HookResult<BuiltinResult> {
     match hook {
         "RANGEMAP.updateRng" => built(update, 3),
         "RANGEMAP.removeRng" => built(remove, 2),
@@ -133,14 +188,14 @@ pub(super) fn evaluate(
         "RANGEMAP.updateAll" => built(update_all, 2),
         "RANGEMAP.unit" => unit(arguments),
         "RANGEMAP.elementRng" => element(arguments, sorts),
-        "RANGEMAP.concat" => concat(arguments),
+        "RANGEMAP.concat" => concat(arguments, sorts),
         "RANGEMAP.lookup" => lookup(arguments, sorts),
         "RANGEMAP.lookupOrDefault" => lookup_or_default(arguments, sorts),
         "RANGEMAP.in_keys" => in_keys(arguments, sorts),
         "RANGEMAP.find_range" => find_range(arguments, sorts),
         "RANGEMAP.size" => size(arguments, sorts),
         "RANGEMAP.inclusion" => inclusion(arguments, sorts),
-        "RANGEMAP.choice" => choice(arguments),
+        "RANGEMAP.choice" => choice(arguments, sorts),
         "RANGEMAP.keys" => keys(arguments, sorts, result),
         "RANGEMAP.keys_list" => listed(hook, arguments, sorts, result, Piece::range_term),
         "RANGEMAP.values" => listed(hook, arguments, sorts, result, |piece| piece.value.clone()),
@@ -190,15 +245,29 @@ fn hook_of(term: &Term) -> Option<(&str, &[Term])> {
 /// An Int key or bound written as a `KItem`: the injection of an `Int` domain value, or the
 /// domain value itself, at `SortInt` or at any sort the definition hooks `INT.Int`
 /// ([`read_int`]). A literal of an `Int`-named sort that carries no hook (a hookless
-/// literal, kk:t440-hookless-token-dv) is no `Int` value, and is not read.
-fn int_key(term: &Term) -> Option<BigInt> {
+/// literal, kk:t440-hookless-token-dv) is no `Int` value, and is not read. Nor is an injection
+/// where the definition declares several symbols with `sortInjection{}()`: which of them carries
+/// an Int to the `KItem` the hook reads as that Int is unstated
+/// (`SortGraph::several_sort_injections`), so the hook's keys and bounds are no stated reading of
+/// any written injection there, and the application is left unevaluated.
+fn int_key(term: &Term, sorts: Option<&SortGraph>) -> Option<BigInt> {
     if term.attributes().holds_hookless_literal() {
         return None;
     }
     match term.kind() {
+        TermKind::Injection { .. } if several_sort_injections(sorts) => {
+            declined_unstated_injection();
+            None
+        }
         TermKind::Injection { term: inner, .. } => read_int(inner),
         _ => read_int(term),
     }
+}
+
+/// Whether the definition of `sorts` declares several symbols with `sortInjection{}()`
+/// (`SortGraph::several_sort_injections`); `false` without one.
+fn several_sort_injections(sorts: Option<&SortGraph>) -> bool {
+    sorts.is_some_and(SortGraph::several_sort_injections)
 }
 
 /// Whether a key or a bound written as a `KItem` is known to be no Int: a domain value, or its
@@ -207,12 +276,15 @@ fn int_key(term: &Term) -> Option<BigInt> {
 /// Injections of two sorts with no common subsort share no element
 /// (kk:t401-inj-ctor-distinct (2)), so such a `KItem` is the injection of no Int. A hookless
 /// literal, whose element is a reading's (kk:t440-hookless-token-dv), a variable, an application
-/// and every term without the sort graph are not known so.
+/// and every term without the sort graph are not known so; nor is an injection where the
+/// definition declares several symbols with `sortInjection{}()`, since which of them t401's
+/// convention is about is unstated (`SortGraph::several_sort_injections`).
 fn no_int(term: &Term, sorts: Option<&SortGraph>) -> bool {
     let Some(sorts) = sorts else {
         return false;
     };
     let value = match term.kind() {
+        TermKind::Injection { .. } if sorts.several_sort_injections() => return false,
         TermKind::Injection { term: inner, .. } => inner,
         _ => term,
     };
@@ -250,7 +322,7 @@ fn non_int_range(range: &Term, sorts: Option<&SortGraph>) -> bool {
 type WrittenRange = (BigInt, BigInt, Term, Term, (Arc<Symbol>, Sorts));
 
 /// A written range `[A, B)` with Int bounds: the constructor application of two arguments.
-fn written_range(range: &Term) -> Option<WrittenRange> {
+fn written_range(range: &Term, sorts: Option<&SortGraph>) -> Option<WrittenRange> {
     let TermKind::Application {
         symbol,
         sort_arguments,
@@ -266,8 +338,8 @@ fn written_range(range: &Term) -> Option<WrittenRange> {
         return None;
     };
     Some((
-        int_key(low)?,
-        int_key(high)?,
+        int_key(low, sorts)?,
+        int_key(high, sorts)?,
         low.clone(),
         high.clone(),
         (symbol.clone(), *sort_arguments),
@@ -278,11 +350,11 @@ fn written_range(range: &Term) -> Option<WrittenRange> {
 /// range map written with `.RangeMap`, `r|->` at proper Int ranges and constructor-like values,
 /// and concatenation. An empty or reversed range, which has no value, is `None` too: its own
 /// application answers it ([`element`]).
-fn written(term: &Term, pieces: &mut Vec<Piece>) -> Option<()> {
+fn written(term: &Term, sorts: Option<&SortGraph>, pieces: &mut Vec<Piece>) -> Option<()> {
     match hook_of(term)? {
         ("RANGEMAP.unit", []) => Some(()),
         ("RANGEMAP.elementRng", [range, value]) => {
-            let (low, high, low_term, high_term, range) = written_range(range)?;
+            let (low, high, low_term, high_term, range) = written_range(range, sorts)?;
             if low >= high || !value.attributes().constructor_like {
                 return None;
             }
@@ -297,8 +369,8 @@ fn written(term: &Term, pieces: &mut Vec<Piece>) -> Option<()> {
             Some(())
         }
         ("RANGEMAP.concat", [left, right]) => {
-            written(left, pieces)?;
-            written(right, pieces)
+            written(left, sorts, pieces)?;
+            written(right, sorts, pieces)
         }
         _ => None,
     }
@@ -308,9 +380,9 @@ fn written(term: &Term, pieces: &mut Vec<Piece>) -> Option<()> {
 /// `Err(())` where two overlap (the concatenation that holds them has no value under
 /// rangemap-off-domain's `no-value`, and answers it itself) and `Ok(None)` where `term` is no
 /// ground range map.
-fn sorted(term: &Term) -> Result<Option<Vec<Piece>>, ()> {
+fn sorted(term: &Term, sorts: Option<&SortGraph>) -> Result<Option<Vec<Piece>>, ()> {
     let mut pieces = Vec::new();
-    if written(term, &mut pieces).is_none() {
+    if written(term, sorts, &mut pieces).is_none() {
         return Ok(None);
     }
     pieces.sort_by(|left, right| left.low.cmp(&right.low));
@@ -321,16 +393,17 @@ fn sorted(term: &Term) -> Result<Option<Vec<Piece>>, ()> {
 }
 
 /// The disjoint written pieces of a range map argument, or `None` where it is not read here.
-fn read(term: &Term) -> Option<Vec<Piece>> {
-    sorted(term).ok().flatten()
+fn read(term: &Term, sorts: Option<&SortGraph>) -> Option<Vec<Piece>> {
+    sorted(term, sorts).ok().flatten()
 }
 
 /// Whether `term` is a ground range map's standing writing: `.RangeMap`, proper elements of
 /// constructor-like values and concatenations of disjoint ones, exactly the applications whose
 /// evaluation is [`BuiltinResult::Stands`]. It is a value a run reads, as a constructor-like term
-/// is, though never constructor-like itself.
-pub(crate) fn ground_range_map(term: &Term) -> bool {
-    read(term).is_some()
+/// is, though never constructor-like itself. `sorts` is the graph of the definition the term is
+/// read in, as the hooks read it.
+pub(crate) fn ground_range_map(term: &Term, sorts: Option<&SortGraph>) -> bool {
+    read(term, sorts).is_some()
 }
 
 /// Whether `term`'s root is a range map's writing: an application of the symbol hooked
@@ -380,7 +453,7 @@ pub(crate) fn compare_range_maps(
     sorts: Option<&SortGraph>,
 ) -> MapComparison {
     let compare = || {
-        let (left, right) = (read(left)?, read(right)?);
+        let (left, right) = (read(left, sorts)?, read(right, sorts)?);
         if same_pieces(left.iter(), right.iter(), sorts)? {
             return Some(MapComparison::Same);
         }
@@ -528,7 +601,7 @@ fn element(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinR
     if non_int_range(&arguments[0], sorts) {
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
-    let Some((low, high, ..)) = written_range(&arguments[0]) else {
+    let Some((low, high, ..)) = written_range(&arguments[0], sorts) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     if low < high {
@@ -548,9 +621,10 @@ fn element(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinR
 /// `M1 M2`: where both are ground range maps whose ranges overlap, the application has no value
 /// under rangemap-off-domain's `no-value`, whatever the values at the overlap; elsewhere it is
 /// the range map of both maps' bindings, which the application denotes as written.
-fn concat(arguments: &[Term]) -> HookResult<BuiltinResult> {
+fn concat(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.concat", arguments, 2)?;
-    let (Some(mut pieces), Some(right)) = (read(&arguments[0]), read(&arguments[1])) else {
+    let (Some(mut pieces), Some(right)) = (read(&arguments[0], sorts), read(&arguments[1], sorts))
+    else {
         return Ok(BuiltinResult::NotApplicable);
     };
     pieces.extend(right);
@@ -567,8 +641,8 @@ fn holding<'a>(pieces: &'a [Piece], key: &BigInt) -> Option<&'a Piece> {
 }
 
 /// A ground range map and an Int key, or `None` where either is not read here.
-fn map_and_key(map: &Term, key: &Term) -> Option<(Vec<Piece>, BigInt)> {
-    Some((read(map)?, int_key(key)?))
+fn map_and_key(map: &Term, key: &Term, sorts: Option<&SortGraph>) -> Option<(Vec<Piece>, BigInt)> {
+    Some((read(map, sorts)?, int_key(key, sorts)?))
 }
 
 /// `M [ K ]`: the value `M` binds `K` to; at an Int key `M` does not bind, no value under
@@ -581,7 +655,7 @@ fn lookup(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinRe
     if no_int(&arguments[1], sorts) {
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
-    let Some((pieces, key)) = map_and_key(&arguments[0], &arguments[1]) else {
+    let Some((pieces, key)) = map_and_key(&arguments[0], &arguments[1], sorts) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     match holding(&pieces, &key) {
@@ -595,10 +669,10 @@ fn lookup(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinRe
 /// ground `M` the answer there is `D`.
 fn lookup_or_default(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.lookupOrDefault", arguments, 3)?;
-    if no_int(&arguments[1], sorts) && read(&arguments[0]).is_some() {
+    if no_int(&arguments[1], sorts) && read(&arguments[0], sorts).is_some() {
         return Ok(BuiltinResult::Value(arguments[2].clone()));
     }
-    let Some((pieces, key)) = map_and_key(&arguments[0], &arguments[1]) else {
+    let Some((pieces, key)) = map_and_key(&arguments[0], &arguments[1], sorts) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     Ok(BuiltinResult::Value(holding(&pieces, &key).map_or_else(
@@ -611,10 +685,10 @@ fn lookup_or_default(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResul
 /// (kk:t806-rangemap-non-int-arguments, settled), so at a ground `M` the answer there is false.
 fn in_keys(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.in_keys", arguments, 2)?;
-    if no_int(&arguments[0], sorts) && read(&arguments[1]).is_some() {
+    if no_int(&arguments[0], sorts) && read(&arguments[1], sorts).is_some() {
         return Ok(BuiltinResult::Value(bool_term(false)));
     }
-    let Some((pieces, key)) = map_and_key(&arguments[1], &arguments[0]) else {
+    let Some((pieces, key)) = map_and_key(&arguments[1], &arguments[0], sorts) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     Ok(BuiltinResult::Value(bool_term(
@@ -628,7 +702,7 @@ fn in_keys(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinR
 /// range, `as-written` the written one.
 fn find_range(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.find_range", arguments, 2)?;
-    let Some((pieces, key)) = map_and_key(&arguments[0], &arguments[1]) else {
+    let Some((pieces, key)) = map_and_key(&arguments[0], &arguments[1], sorts) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     let Some(written) = holding(&pieces, &key) else {
@@ -674,7 +748,7 @@ fn split_writing(
 /// value apart, the count rests on rangemap-contiguous-split-writing.
 fn size(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.size", arguments, 1)?;
-    let Some(pieces) = read(&arguments[0]) else {
+    let Some(pieces) = read(&arguments[0], sorts) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     let Some(ranges) = merged(&pieces, sorts) else {
@@ -700,7 +774,7 @@ type Pairs = (Vec<Piece>, Vec<(Piece, bool)>);
 /// written pieces. `None` where the argument is not read here or two contiguous values' equality
 /// is not decided.
 fn pairs(map: &Term, sorts: Option<&SortGraph>) -> Option<Pairs> {
-    let pieces = read(map)?;
+    let pieces = read(map, sorts)?;
     let ranges = merged(&pieces, sorts)?;
     Some((pieces, ranges))
 }
@@ -805,7 +879,7 @@ pub(super) fn lists_in_an_unstated_order(
     let [map] = arguments else {
         return false;
     };
-    let Some(pieces) = read(map) else {
+    let Some(pieces) = read(map, None) else {
         return false;
     };
     let entries: Vec<Term> = pieces
@@ -823,7 +897,7 @@ pub(super) fn lists_in_an_unstated_order(
 /// gap, each binding the piece's value.
 fn inclusion(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.inclusion", arguments, 2)?;
-    let (Some(left), Some(right)) = (read(&arguments[0]), read(&arguments[1])) else {
+    let (Some(left), Some(right)) = (read(&arguments[0], sorts), read(&arguments[1], sorts)) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     for piece in &left {
@@ -853,9 +927,9 @@ fn inclusion(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<Builti
 /// `[K, K +Int 1)`, under either writing. At two or more keys `choice-key` states a bound key,
 /// the same at every writing of the map, and leaves which: rangemap-choice-which-key, decided
 /// `rest` ([`chosen_key`]).
-fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
+fn choice(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.choice", arguments, 1)?;
-    let Some(pieces) = read(&arguments[0]) else {
+    let Some(pieces) = read(&arguments[0], sorts) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     if pieces.is_empty() {
@@ -949,7 +1023,7 @@ pub(super) fn chooses_among_several_keys(arguments: &[Term]) -> bool {
     let [map] = arguments else {
         return false;
     };
-    read(map).is_some_and(|pieces| match pieces.as_slice() {
+    read(map, None).is_some_and(|pieces| match pieces.as_slice() {
         [] => false,
         [piece] => &piece.high - &piece.low > BigInt::from(1),
         _ => true,
@@ -1117,9 +1191,10 @@ fn update(
     if non_int_range(&arguments[1], sorts) {
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
-    let (Some(pieces), Some((low, high, low_term, high_term, range))) =
-        (read(&arguments[0]), written_range(&arguments[1]))
-    else {
+    let (Some(pieces), Some((low, high, low_term, high_term, range))) = (
+        read(&arguments[0], sorts),
+        written_range(&arguments[1], sorts),
+    ) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     let value = &arguments[2];
@@ -1155,7 +1230,8 @@ fn update_all(
     symbols: &RangeMapSymbols,
 ) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.updateAll", arguments, 2)?;
-    let (Some(base), Some(inserted)) = (read(&arguments[0]), read(&arguments[1])) else {
+    let (Some(base), Some(inserted)) = (read(&arguments[0], sorts), read(&arguments[1], sorts))
+    else {
         return Ok(BuiltinResult::NotApplicable);
     };
     updated(symbols, base, inserted, sorts, &arguments[0])
@@ -1176,7 +1252,10 @@ fn remove(
     if non_int_range(&arguments[1], sorts) {
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
-    let (Some(pieces), Some(range)) = (read(&arguments[0]), written_range(&arguments[1])) else {
+    let (Some(pieces), Some(range)) = (
+        read(&arguments[0], sorts),
+        written_range(&arguments[1], sorts),
+    ) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     if range.0 >= range.1 {
@@ -1191,14 +1270,16 @@ fn remove(
 /// `removeAll(M, S)` (domains.md:610-613): `M` with the keys of every range of `S`, a closed set
 /// of ranges (each a `KItem`, the injection of a range or a range), unbound. A range of `S` that
 /// holds no key, empty or reversed, unbinds none, so the answer is the removal of `S`'s other
-/// ranges, with no reading (as at `removeRng`, [`remove`]).
+/// ranges, with no reading (as at `removeRng`, [`remove`]). Where the definition declares several
+/// symbols with `sortInjection{}()`, an element written as an injection is not read as the range
+/// it injects (`SortGraph::several_sort_injections`), and the application is left unevaluated.
 fn remove_all(
     arguments: &[Term],
-    _: Option<&SortGraph>,
+    sorts: Option<&SortGraph>,
     symbols: &RangeMapSymbols,
 ) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.removeAll", arguments, 2)?;
-    let Some(mut pieces) = read(&arguments[0]) else {
+    let Some(mut pieces) = read(&arguments[0], sorts) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     let TermKind::Set {
@@ -1214,10 +1295,14 @@ fn remove_all(
     }
     for element in elements.iter() {
         let element = match element.kind() {
+            TermKind::Injection { .. } if several_sort_injections(sorts) => {
+                declined_unstated_injection();
+                return Ok(BuiltinResult::NotApplicable);
+            }
             TermKind::Injection { term, .. } => term,
             _ => element,
         };
-        let Some(range) = written_range(element) else {
+        let Some(range) = written_range(element, sorts) else {
             return Ok(BuiltinResult::NotApplicable);
         };
         if range.0 < range.1 {
@@ -1235,7 +1320,8 @@ fn difference(
     symbols: &RangeMapSymbols,
 ) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.difference", arguments, 2)?;
-    let (Some(mut pieces), Some(right)) = (read(&arguments[0]), read(&arguments[1])) else {
+    let (Some(mut pieces), Some(right)) = (read(&arguments[0], sorts), read(&arguments[1], sorts))
+    else {
         return Ok(BuiltinResult::NotApplicable);
     };
     for other in &right {
