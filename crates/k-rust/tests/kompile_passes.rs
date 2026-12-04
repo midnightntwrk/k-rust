@@ -4708,9 +4708,9 @@ module MAIN
 /// determined by AM-4 (cause: the hooks now ask the registry row at an inexact conversion).
 ///
 /// Moved: `rootFloat(NaN, 2)` folded, as determined by AM-11, and stays now (cause: AM-11
-/// narrowed 2026-12-01: no sentence states the root of a NaN, so `rootFloat`, a function not
-/// declared `total`, is kk:t468-rand-uuid-results's point there, row `random-and-uuid-results`,
-/// whose reading only a run records).
+/// narrowed 2026-12-01: no sentence states the root of a NaN; it is the point nan-operand of
+/// kk:t844-float-root-special-operands, row float-root-nan-operand, whose reading only a run
+/// records, and its `nan-propagates` names no NaN datum to fold to).
 ///
 /// Moved: `floorFloat(0.5)` and `ceilFloat(-0.5)` folded, to the zero of the operand's sign
 /// (AM-6), and stay now (cause: kk:t247-float-round-integral (4) states the value 0 and names
@@ -4719,8 +4719,9 @@ module MAIN
 ///
 /// Moved: `rootFloat(2.0, 2)`, `rootFloat(Infinity, 2)` and `rootFloat(-Infinity, 3)` folded
 /// (AM-4, AM-11) and stay now. The first is inexact, the point float-root-inexact-rounding of
-/// kk:t843-float-root-inexact, whose reading only a run records; at an infinity no entry states
-/// a root (kk:t522-float-root (6)), so it is the declaration's reading, as at a NaN. The exact
+/// kk:t843-float-root-inexact, whose reading only a run records; at an infinity the point is
+/// t844's infinite-operand, row float-root-infinite-operand, stated under row
+/// float-infinity-token-order, whose readings only a run records. The exact
 /// `rootFloat(-8.0, 3)` still folds to -2.0, reading nothing.
 #[test]
 fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() {

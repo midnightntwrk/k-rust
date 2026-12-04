@@ -132,8 +132,9 @@ fn nan_datum(term: &Term) -> bool {
 /// pairs): "a NaN of the operands' format ... Which NaN datum is not said"; and `/Float` at a
 /// zero divisor where its case's reading of float-zero-divisor gives a NaN (`0.0 /Float 0.0`
 /// under `nan-and-negative-zero`, kk:t143-float-special-operands: "a zero divisor ... give[s]
-/// NaN", no datum named; t143 reads the sign of `--Float (0.0 /Float 0.0)` as unstated too). At
-/// operands of two
+/// NaN", no datum named; t143 reads the sign of `--Float (0.0 /Float 0.0)` as unstated too); and
+/// `rootFloat` at a NaN and N >= 1 under kk:t844-float-root-special-operands's `nan-propagates`
+/// ("a NaN of the operand's format ... Which NaN datum is not said"). At operands of two
 /// formats such a one-format NaN is, under kk:t145-float-arith-two-formats's `some-value`, a NaN
 /// of a format the text does not name ([`some_nan_at_two_formats`]): a NaN still, F unnamed.
 /// The term stays the application; the facts the reading states are kept beside it: it is a NaN
@@ -224,6 +225,20 @@ fn some_nan(term: &Term) -> HookResult<Option<SomeNan>> {
                     point,
                     readings: vec![(point, reading)],
                 }))
+        }
+        ("FLOAT.root", [radicand, degree]) => {
+            let at_a_nan = read_float(hook, radicand)?.is_some_and(|operand| nan_operand(&operand));
+            if !at_a_nan || !read_int(degree).is_some_and(|degree| degree.is_positive()) {
+                return Ok(None);
+            }
+            let point = OpenPoint::FLOAT_ROOT_NAN_OPERAND;
+            let reading = chosen_reading(point, false);
+            Ok(
+                (reading == Some(crate::open_point::NAN_PROPAGATES)).then(|| SomeNan {
+                    point,
+                    readings: vec![(point, reading)],
+                }),
+            )
         }
         ("FLOAT.rem", [_, _]) => {
             let Some((left, right)) = read_operands(hook, arguments)? else {
@@ -834,13 +849,12 @@ pub(crate) fn evident_mixed_formats(
 /// ([`root_described`]). `None` for a variable, for
 /// every other application (a hook whose result format no text gives, such as `sinFloat`, and a
 /// root the form does not show to be described: there every `Float`, of any format, is a
-/// model's value), and for operands of two formats. `None` too for `floorFloat`, `ceilFloat`,
-/// `truncFloat` and `rootFloat` at a NaN datum (a NaN literal the evaluator reads): no sentence
-/// states a value there, so only the declaration constrains the application
-/// (`super::declaration_reading`, kk:t405-hook-attribute (14)), and the Float it is, one no
-/// sentence names, may be of any format. `--Float`, `absFloat` and `%Float` at a NaN keep their
-/// operands' format: the readings taken there (abs-nan, neg-nan, kk:t809's `nan` readings) state
-/// a NaN of that format.
+/// model's value), and for operands of two formats. `None` too for `floorFloat`, `ceilFloat` and
+/// `truncFloat` at a NaN datum (a NaN literal the evaluator reads): no sentence states a value
+/// there, and the Float it is, one no sentence names, may be of any format. `--Float`,
+/// `absFloat`, `%Float` and `rootFloat` (at N >= 1) at a NaN keep their operands' format: the
+/// readings taken there (abs-nan, neg-nan, kk:t809's `nan` readings, kk:t844's
+/// `nan-propagates`) state a NaN of that format.
 pub(crate) fn evident_format(
     term: &Term,
     format: impl Fn(&Term) -> Option<FloatFormat>,
@@ -873,10 +887,12 @@ pub(crate) fn evident_format(
                 format(operand)
             }
             ("FLOAT.root", [radicand, degree]) => {
-                if nan_datum(radicand) {
-                    return None;
-                }
                 let degree = read_int(degree)?;
+                // At a NaN and N >= 1 row float-root-nan-operand's readings state a NaN of the
+                // radicand's format (nan-propagates) or no value (kk:t844 (4)).
+                if nan_datum(radicand) {
+                    return degree.is_positive().then(|| format(radicand)).flatten();
+                }
                 // A radicand the form does not fix to a finite datum may be an infinity or a
                 // NaN, where no entry states a root (kk:t522-float-root (6)) and the
                 // application is the declaration's reading, of any format.
@@ -1936,6 +1952,43 @@ fn exact_root(radicand: f64, root: f64, degree: &BigInt) -> bool {
 const ROOT_OF_A_NEGATIVE: &str = "an even root of a negative value, which no real number is \
      (kk:t819-float-root-off-domain (4), kk:t844-float-root-special-operands (6))";
 
+/// `rootFloat` at a NaN `operand` and N >= 1: kk:t844-float-root-special-operands's point
+/// nan-operand, row float-root-nan-operand, read as `super::at_open_point` says.
+/// `nan-propagates`, the registry's default, states a NaN of the operand's format and names no
+/// datum: the application stays, a NaN ([`some_nan`]), defined; `nan-no-value` gives none. A
+/// default-mode run records the reading, a strict run stops, work in no scope withholds.
+fn root_at_a_nan(operand: &Term) -> HookResult<BuiltinResult> {
+    use crate::open_point::{NAN_NO_VALUE, NAN_PROPAGATES};
+    let point = OpenPoint::FLOAT_ROOT_NAN_OPERAND;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], operand, || match reading? {
+        NAN_PROPAGATES => Some(super::Stated::Unnamed),
+        NAN_NO_VALUE => Some(super::Stated::Answer(BuiltinResult::Bottom(
+            super::Undefinedness::Stated,
+        ))),
+        _ => None,
+    })
+}
+
+/// `rootFloat` at an infinite `operand` (written `itself`) and N >= 1, `-Infinity` only at an
+/// odd N: kk:t844-float-root-special-operands's point infinite-operand, row
+/// float-root-infinite-operand. Its readings are stated under kk:t144-float-comparisons's `ends`
+/// (row float-infinity-token-order, [`OpenPoint::stated_under`]), so the application reads both
+/// ([`beside_its_premise`]): `infinity-limit`, the default, gives the operand itself (the root's
+/// limit toward that end of the order); `unnamed-or-none` states nothing, the application left
+/// as `rest` leaves it. A default-mode run records both rows; a strict run stops at the premise
+/// first; work in no scope withholds.
+fn root_at_an_infinity(itself: Term, operand: &Term) -> HookResult<BuiltinResult> {
+    use crate::open_point::INFINITY_LIMIT;
+    let point = OpenPoint::FLOAT_ROOT_INFINITE_OPERAND;
+    let reading = crate::open_point::chosen_reading(point, false);
+    let readings: Vec<_> = beside_its_premise(point, reading).collect();
+    super::at_open_points(point, &readings, operand, || match reading? {
+        INFINITY_LIMIT => Some(super::Stated::Answer(BuiltinResult::Value(itself))),
+        _ => None,
+    })
+}
+
 fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity(hook, arguments, 2)?;
     let Some(value) = read_float(hook, &arguments[0])? else {
@@ -1958,14 +2011,27 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
                 .to_owned(),
         ));
     }
-    // At a NaN "the Nth root" names nothing, a NaN being no number (domains.md:1541), and
-    // kk:t522-float-root (6) leaves a NaN operand unruled; no decided row reads rootFloat there. So
-    // only the declaration constrains the application, at every format and degree.
+    // At a NaN and N >= 1, of every format the evaluator reads: kk:t844-float-root-special-operands's
+    // point nan-operand ([`root_at_a_nan`]).
     if nan_operand(&value) {
-        return super::declaration_reading(
-            &arguments[0],
-            "rootFloat of a NaN, at which no sentence states a value",
-        );
+        return root_at_a_nan(&arguments[0]);
+    }
+    // At Infinity and N >= 1, or -Infinity and an odd N, of every format the evaluator reads:
+    // t844's point infinite-operand ([`root_at_an_infinity`]). -Infinity at an even N is t844
+    // (6)'s silence, withheld below as every negative operand at an even N is.
+    let infinity = match &value {
+        Operand::Computed(value) if value.infinite() => {
+            Some((datum_term(value), value.sign_negative()))
+        }
+        Operand::Generic { value, .. } if value.infinite() => {
+            Some((datum_term(value), value.sign_negative()))
+        }
+        _ => None,
+    };
+    if let Some((itself, negative)) = infinity
+        && (!negative || degree.magnitude().bit(0))
+    {
+        return root_at_an_infinity(itself, &arguments[0]);
     }
     let value = match value {
         Operand::Computed(value) => value,
@@ -1999,15 +2065,6 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     // IEEE `rootn`'s NaN there, which no sentence states.
     if x < 0.0 && !degree.magnitude().bit(0) {
         return Ok(super::withheld_at_a_silence(ROOT_OF_A_NEGATIVE.to_owned()));
-    }
-    // An infinite operand is ruled by no entry (kk:t522-float-root (6), t819 (9)).
-    // TODO(kk:t844): read the infinite and NaN operands at t844's row once it is on main.
-    if x.is_infinite() {
-        return super::declaration_reading(
-            &arguments[0],
-            "rootFloat of an infinity, at which no entry states a value \
-             (kk:t522-float-root (6))",
-        );
     }
     // A nonzero finite operand at N >= 1, positive or negative at an odd N: the real root r
     // (t522 (3), t819 (3)). Where r is the value of a datum of the operand's format, that datum,
@@ -6017,8 +6074,17 @@ mod tests {
                 vec![float(radicand), three.clone()],
             ))
         };
-        assert_eq!(root("NaN"), None);
-        assert_eq!(root("NaNf"), None);
+        // kk:t844's nan-propagates: a NaN of the radicand's format (moved: was None, the
+        // declaration reading); at N <= 0 a silence of any format.
+        assert_eq!(root("NaN"), binary64);
+        assert_eq!(root("NaNf"), binary32);
+        assert_eq!(
+            evident(&float_application(
+                "FLOAT.root",
+                vec![float("NaN"), int_term(BigInt::from(0))]
+            )),
+            None
+        );
         assert_eq!(root("8.0"), binary64);
         assert_eq!(root("8.0f"), binary32);
         for hook in ["FLOAT.neg", "FLOAT.abs"] {
@@ -10985,6 +11051,88 @@ mod tests {
             in_mode(ReadingMode::Default, evaluation),
             Ok((BuiltinResult::Value(_), _))
         ));
+    }
+
+    /// kk:t844-float-root-special-operands at N >= 1, every format the evaluator reads. At a NaN,
+    /// row float-root-nan-operand's `nan-propagates`: a NaN of the radicand's format, which datum
+    /// not named, the application left unevaluated and defined, `isNaN` of it true at that
+    /// reading; a strict run stops at the row. At `Infinity`, or `-Infinity` at an odd N, row
+    /// float-root-infinite-operand's `infinity-limit`, the operand itself, stated under row
+    /// float-infinity-token-order's `ends`: a default-mode run records both rows, a strict run
+    /// stops at the premise first. Moved: both were the declaration reading (kk:t468's `rest`,
+    /// its strict stop). The contrast `rootFloat(-Infinity, 2)` (t844 (6)) stays a silence,
+    /// pinned with `rootFloat`'s other silences.
+    #[test]
+    fn root_at_a_nan_or_an_infinity_reads_t844s_rows() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{
+            ENDS, INFINITY_LIMIT, NAN_PROPAGATES, ParameterReading, ReadingMode,
+        };
+        let degree = |degree: i64| int_term(BigInt::from(degree));
+        let nan_point = OpenPoint::FLOAT_ROOT_NAN_OPERAND;
+        for (radicand, n) in [("NaN", 2), ("NaNf", 3), ("NaNp11x5", 1)] {
+            let arguments = [float(radicand), degree(n)];
+            let evaluation = || evaluate("FLOAT.root", &arguments);
+            let result = in_mode(ReadingMode::Default, evaluation);
+            assert!(
+                matches!(
+                    &result,
+                    Ok((
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                            point: Some(at),
+                            defined_at_defined_arguments: true,
+                            ..
+                        }),
+                        readings,
+                    )) if *at == nan_point
+                        && *readings == vec![ParameterReading::of(nan_point, NAN_PROPAGATES)]
+                ),
+                "rootFloat({radicand}, {n}): {result:?}"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Err(nan_point),
+                "rootFloat({radicand}, {n})"
+            );
+            let application = float_application("FLOAT.root", arguments.to_vec());
+            assert!(some_nan(&application).unwrap().is_some(), "{radicand}");
+            assert_eq!(
+                in_mode(ReadingMode::Default, || evaluate(
+                    "FLOAT.isNaN",
+                    &[application.clone()]
+                )),
+                Ok((
+                    BuiltinResult::Value(bool_term(true)),
+                    vec![ParameterReading::of(nan_point, NAN_PROPAGATES)]
+                )),
+                "isNaN(rootFloat({radicand}, {n}))"
+            );
+        }
+        let infinite_point = OpenPoint::FLOAT_ROOT_INFINITE_OPERAND;
+        let mut both = vec![
+            ParameterReading::of(OpenPoint::FLOAT_INFINITY_TOKEN_ORDER, ENDS),
+            ParameterReading::of(infinite_point, INFINITY_LIMIT),
+        ];
+        both.sort_by_key(|reading| reading.parameter);
+        for (radicand, n) in [
+            ("Infinity", 2),
+            ("-Infinity", 3),
+            ("Infinityf", 2),
+            ("Infinityp11x5", 4),
+        ] {
+            let arguments = [float(radicand), degree(n)];
+            let evaluation = || evaluate("FLOAT.root", &arguments);
+            assert_eq!(
+                in_mode(ReadingMode::Default, evaluation),
+                Ok((datum(radicand), both.clone())),
+                "rootFloat({radicand}, {n})"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Err(OpenPoint::FLOAT_INFINITY_TOKEN_ORDER),
+                "rootFloat({radicand}, {n})"
+            );
+        }
     }
 
     /// `rootFloat` at a format other than binary32 and binary64 is refused with the ticket

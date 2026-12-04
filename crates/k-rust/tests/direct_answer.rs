@@ -3236,13 +3236,13 @@ fn floatnan_controls_reach_their_declaration_readings() {
         "c3489-floatnan-exponent-nan",
         "c3686-floatnan2-min-nan-total",
         // Declared a function alone, at a silence of a described hook: withheld, a held final
-        // (KCore's (b2) ruling, below); c3932 still at t468's point.
+        // (KCore's (b2) ruling, below). c3932 reads t844's row now
+        // (`a_root_at_a_nan_reads_t844s_nan_operand_row`).
         "c3682-floatnan2-exponent-nan-not-total",
         "c3683-floatnan2-log-nan-rest",
         "c3684-floatnan2-atan2-nan-rest",
         "c3685-floatnan2-max-nan-rest",
         "c3931-floatnan3-round-nan-rest",
-        "c3932-floatnan3-root-nan-rest",
         "c3936-floatnan3-exp-nan-not-total",
     ] {
         let mut open = control_open_entries(control);
@@ -3282,9 +3282,8 @@ fn floatnan_controls_reach_their_declaration_readings() {
         // consumed, nothing of it is recorded, and no mode stops at it. These end.toml files
         // still open the end on t468 (KRS is reopening them); the pins follow the ruling.
         // Moved (cause: main's f9c85d2029 made such a withholding a final): c3682 and c3936 had
-        // answered KK-KRUST-L3-HOOK, the others t468's `rest` and its strict stop. c3932's
-        // `rootFloat(NaN, 2)` still reads t468 until t844's nan-operand row is read there.
-        if on_rest && control != "c3932-floatnan3-root-nan-rest" {
+        // answered KK-KRUST-L3-HOOK, the others t468's `rest` and its strict stop.
+        if on_rest {
             for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
                 let record = control_record(control, mode);
                 assert!(
@@ -3434,6 +3433,60 @@ fn a_remainder_at_a_nan_is_a_nan_no_sentence_names() {
             assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
             assert!(
                 cause.contains("float-rem-nan-operand"),
+                "{control}: {cause}"
+            );
+        }
+        other => panic!("{control} strict: {other:?}"),
+    }
+}
+
+/// c3932: `rt(NaN, 2)`, `rootFloat` at a NaN and N >= 1, is kk:t844-float-root-special-operands'
+/// point nan-operand, row float-root-nan-operand, decided `nan-propagates`: a NaN of binary64,
+/// which datum not named, so the application has a value. A default-mode run records that
+/// reading (not kk:t468-rand-uuid-results's, the point of a hook described nowhere) and ends in
+/// one final, `d`, with no definedness condition (the reading gives the application a value); a
+/// strict run stops at the row. end.toml still opens the end on t468, with the final conditioned
+/// on `\ceil(rt(NaN, 2))`: written before t844's row, so KRS is to reopen it (pinned here to the
+/// ruled behaviour, count and shape, not to end.toml). Moved: the default run recorded t468's
+/// `rest` and split on the application's definedness; the strict run stopped at t468.
+#[test]
+fn a_root_at_a_nan_reads_t844s_nan_operand_row() {
+    let control = "c3932-floatnan3-root-nan-rest";
+    let record = control_record(control, ReadingModeArg::Default);
+    assert!(
+        record
+            .readings
+            .iter()
+            .any(|taken| taken.starts_with("kk:t844") && taken.ends_with("#nan-propagates")),
+        "{:?}",
+        record.readings
+    );
+    assert!(
+        !record
+            .readings
+            .iter()
+            .any(|taken| taken.starts_with("kk:t468-rand-uuid-results")),
+        "{:?}",
+        record.readings
+    );
+    match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(finals.len(), 1, "{:?}", printed(finals));
+            for final_ in finals {
+                assert!(
+                    !matches!(final_, Pattern::And { .. }),
+                    "an unconditioned final: {:?}",
+                    printed(finals)
+                );
+            }
+        }
+        other => panic!("{control} default: {other:?}"),
+    }
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+            assert!(
+                cause.contains("float-root-nan-operand"),
                 "{control}: {cause}"
             );
         }

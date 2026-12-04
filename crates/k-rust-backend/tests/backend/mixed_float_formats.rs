@@ -357,9 +357,11 @@ fn the_load_reads_the_formats_of_a_deep_float_chain_in_linear_time() {
 /// A degree of 0 or below, an even root of a negative value or of `-0.0`, a degree the form does
 /// not fix and an even root of a radicand whose sign the form does not fix are outside-domain in
 /// some model, where every `Float`, of either format, is a value, so their sum with a binary64
-/// operand is not named. So is a root of a NaN (`rootFloat(NaNf, 2)`): no sentence states a value
-/// there, only the declaration constrains the application, and the Float it is may be of any
-/// format (`builtin::evident_format`; moved, cause FLOATNAN-K-3: it was named, binary32).
+/// operand is not named. A root of a NaN at N >= 1 (`rootFloat(NaNf, 2)`) is named, binary32:
+/// row float-root-nan-operand's readings state a NaN of the radicand's format or no value
+/// (kk:t844-float-root-special-operands; `builtin::evident_format`). Moved twice: named
+/// (binary32) before FLOATNAN-K-3, not named while it was the declaration's reading, named again
+/// now (cause: t844's row read, FLOATROWS-4 item 3).
 /// Moved: `oddunknown`, an odd root of a radicand the form does not fix, was named; that
 /// radicand may be an infinity (or a NaN), where no entry states a root (kk:t522-float-root (6))
 /// and the application is the declaration's reading, of any format, so it is not named now.
@@ -397,7 +399,7 @@ fn a_root_has_its_operands_format_only_where_the_amendments_fix_its_result() {
         })
         .collect::<Vec<_>>();
     named.sort();
-    assert_eq!(named, ["even", "evenzero", "odd"]);
+    assert_eq!(named, ["even", "evennan", "evenzero", "odd"]);
 }
 
 /// The load names no `maxFloat` over two formats: its declaration takes every pair of floats and

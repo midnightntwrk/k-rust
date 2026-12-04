@@ -5014,6 +5014,8 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_EXP_SIN_COS_ATAN_ROUNDING,
         OpenPoint::FLOAT_TRANSCENDENTAL_ROUNDING,
         OpenPoint::FLOAT_ROOT_INEXACT_ROUNDING,
+        OpenPoint::FLOAT_ROOT_NAN_OPERAND,
+        OpenPoint::FLOAT_ROOT_INFINITE_OPERAND,
         OpenPoint::ATAN2_ARGUMENT_ORDER,
         OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING,
         OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
