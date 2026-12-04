@@ -898,22 +898,56 @@ rigid_contrast_mutation!(
     true,
     false
 );
-// The scan reads an overloaded production written in an equation's argument pattern up to
-// equations, since the overload axioms equate `g(inj(x))` with `inj(l(x))`; read by its root
-// instead, it mints a token on an instance over values that the overload equation reaches
-// (`len(inj(nilN))` under `len(nilE) = mk(0)`), which the token judge on instances over values
-// sees. The closure is not involved: `nilE` is untainted with the switch or without.
-rigid_contrast_mutation!(
-    the_axiom_harness_sees_overloaded_patterns_read_by_their_root,
-    root_read_overloaded_patterns,
-    [
-        "rigid contrast family",
-        "len{}(inj{SortNs{}, SortEs{}}(nilN{}())) is instance-normal, but it evaluates to mk{}(",
-    ],
-    "nilE",
-    false,
-    false
-);
+/// The switch `root_read_overloaded_patterns` on its rigid contrast, re-recorded (cause:
+/// APARTSTEP, ruling a8 (a), 2026-12-05). The scan reads an overloaded production written in an
+/// equation's argument pattern up to equations, since the overload axioms equate `g(inj(x))`
+/// with `inj(l(x))`; read by its root instead, it minted a token on `len(inj(nilN))`, which
+/// `len(nilE) = mk(0)` reaches through the overload equation, because the root `nilE` was read
+/// apart from the injection by the kinds of the two roots alone. An overloaded member is
+/// outside kk:t401-inj-ctor-distinct's scope (a `symbol-overload{}()` axiom names it), so its
+/// application against an injection is unstated whichever way the pattern is read (ruling a8
+/// (a)): the root reading no longer mints that token, and the harness finds nothing with the
+/// switch or without at every seed.
+///
+/// Survivor, needs killer: since this re-recording no test kills the mutant
+/// `root_read_overloaded_patterns`; this test pins that the harness finds nothing either way. A
+/// killer needs a contrast where the root reading parts the overloaded production from a term
+/// the overload equation reaches by a ground other than the injection one. (OVLTOP-4d,
+/// branch krust-ovltop4d1, re-records the same test for another cause, the family unclean.)
+#[test]
+fn the_axiom_harness_sees_overloaded_patterns_read_by_their_root() {
+    super::on_large_stack(|| {
+        let name = "root_read_overloaded_patterns";
+        let switches = Switches {
+            root_read_overloaded_patterns: true,
+            ..Switches::default()
+        };
+        for seed in (0..RIGID_CONTRAST_SEEDS).map(|offset| DEFAULT_SEED + offset) {
+            for (state, switches) in [("off", Switches::default()), ("on", switches)] {
+                let (tally, tainted) = rigid_contrast_run(name, switches, seed);
+                assert_eq!(
+                    (
+                        tally.rejected,
+                        tally.outside_termination,
+                        tally.outside_totality,
+                        tally.without_model
+                    ),
+                    (0, 0, 0, 0),
+                    "{name} {state} at seed {seed:#x}: the contrast is judged inside the contract"
+                );
+                assert!(
+                    tally.failures.is_empty(),
+                    "{name} {state} at seed {seed:#x}:\n{}",
+                    tally.failures.join("\n")
+                );
+                assert!(
+                    !tainted.iter().any(|symbol| symbol == "nilE"),
+                    "{name} {state}: nilE tainted {tainted:?}"
+                );
+            }
+        }
+    });
+}
 
 // The map rule's decisions (`unify.rs`, `Unifier::maps`), each against the `same_key_maps`
 // pair whose real overlap its defect hides (`generator::same_key_maps`): `sk` for keys

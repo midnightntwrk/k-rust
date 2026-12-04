@@ -7597,19 +7597,27 @@ mod tests {
         // `kseq` and `dotk` are the prelude's, which no sentence gives one value; the items and
         // the user's constructors are ordinary ones whose sentences are written as a kompiled
         // text writes them: one value (F1), one way (F3) and apart from the others of their sort
-        // (F2), so that no separation here rests on kk:t396-ctor-attribute-alone.
+        // (F2), so that no separation here rests on kk:t396-ctor-attribute-alone. Each is in
+        // kk:t401-inj-ctor-distinct's scope at the sort injected into its own (`SortInt` below
+        // `SortKItem`, `SortBar` below `SortFoo`), as a text with one `sortInjection{}()` symbol
+        // and those subsorts records it, so the convention parts it from those injections.
         let written = |mut symbol: Symbol, apart: &[&str]| {
-            symbol.attributes =
-                symbol
-                    .attributes
-                    .with_stated_facts(crate::term::StatedSymbolFacts::new(
-                        true,
-                        true,
-                        apart
-                            .iter()
-                            .map(|name| crate::term::Name::from(*name))
-                            .collect(),
-                    ));
+            let source = if symbol.result_sort == k_item {
+                Sort::simple("SortInt")
+            } else {
+                Sort::simple("SortBar")
+            };
+            symbol.attributes = symbol
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    true,
+                    apart
+                        .iter()
+                        .map(|name| crate::term::Name::from(*name))
+                        .collect(),
+                ))
+                .with_injection_sources_apart(std::collections::BTreeSet::from([source]));
             symbol
         };
         let item = |name: &str| {
@@ -9994,9 +10002,32 @@ mod tests {
     /// (`SymbolAttributes::anywhere_production`) it is apart under the row's default
     /// `congruence-apart`, the reading of the default-mode run the comparison is made in, and
     /// against a certified application of another symbol without `constructor{}()` undecided
-    /// (t396 (6)). Against an injection it is apart in every reading (kk:t401, settled).
+    /// (t396 (6)). Against an injection, a free constructor's or a certified application is
+    /// apart in every reading where kk:t401-inj-ctor-distinct's convention, as the text records
+    /// it on the symbol, parts the pair (settled), and undecided elsewhere (ruling a8,
+    /// APARTSTEP: an `anywhere` head against an injection is unstated).
     fn role_equality(left: &Term, right: &Term) -> Option<bool> {
         let free = |symbol: &Symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor;
+        // The convention parts `application` from `injection`: the symbol has no sort
+        // variables, the injection's target is its result sort, and its source is one the
+        // convention holds at.
+        let convention_parts =
+            |application: &Term, injection: &Term| match (application.kind(), injection.kind()) {
+                (
+                    TermKind::Application {
+                        symbol,
+                        sort_arguments,
+                        ..
+                    },
+                    TermKind::Injection { source, target, .. },
+                ) => {
+                    sort_arguments.is_empty()
+                        && symbol.sort_variables.is_empty()
+                        && *target == symbol.result_sort
+                        && symbol.attributes.apart_from_injection(source)
+                }
+                _ => false,
+            };
         let certified = |term: &Term| {
             matches!(term.kind(), TermKind::Application { symbol, .. }
                 if symbol.attributes.head_role() == HeadRole::EquationHead
@@ -10064,10 +10095,10 @@ mod tests {
                 Some(false)
             }
             (TermKind::Application { .. }, TermKind::Injection { .. }) if certified(left) => {
-                Some(false)
+                convention_parts(left, right).then_some(false)
             }
             (TermKind::Injection { .. }, TermKind::Application { .. }) if certified(right) => {
-                Some(false)
+                convention_parts(right, left).then_some(false)
             }
             (
                 TermKind::Application {
@@ -10102,11 +10133,11 @@ mod tests {
                     Some(true)
                 }
             }
-            (TermKind::Application { symbol, .. }, TermKind::Injection { .. })
-            | (TermKind::Injection { .. }, TermKind::Application { symbol, .. })
-                if free(symbol) =>
-            {
-                Some(false)
+            (TermKind::Application { symbol, .. }, TermKind::Injection { .. }) if free(symbol) => {
+                convention_parts(left, right).then_some(false)
+            }
+            (TermKind::Injection { .. }, TermKind::Application { symbol, .. }) if free(symbol) => {
+                convention_parts(right, left).then_some(false)
             }
             (TermKind::Application { symbol, .. }, other)
             | (other, TermKind::Application { symbol, .. })
@@ -10156,6 +10187,11 @@ mod tests {
     /// algebraic application, equation heads with and without the certificate, injections,
     /// a list, a function application, a macro, and those
     /// terms under one free constructor.
+    ///
+    /// Moved (cause: APARTSTEP, ruling a8 (b)): an application against an injection is decided
+    /// only where kk:t401-inj-ctor-distinct's convention parts the pair; the certified normal
+    /// forms of the `anywhere` heads `wrap` and `wout`, and the constructor `k` outside the
+    /// convention's scope, are now undecided against injections (were `false`).
     #[test]
     fn equality_decides_the_pairs_it_decided_by_symbol_role() {
         let sort = Sort::simple("SortS");
@@ -10183,8 +10219,22 @@ mod tests {
                             .collect(),
                     ));
         };
-        let c = symbol("c", 1, &ordinary);
-        let d = symbol("d", 1, &ordinary);
+        // `c` and `d` are in kk:t401-inj-ctor-distinct's scope at both injected sorts (`SortSub`
+        // and `SortOther` below `SortS`), as a text with one `sortInjection{}()` symbol records
+        // them; `k` is outside it (as every symbol of a text with several such symbols), so the
+        // convention parts the first two from the injections below and `k` from none.
+        let parted = |attributes: &mut SymbolAttributes| {
+            ordinary(attributes);
+            *attributes =
+                attributes
+                    .clone()
+                    .with_injection_sources_apart(std::collections::BTreeSet::from([
+                        Sort::simple("SortSub"),
+                        Sort::simple("SortOther"),
+                    ]));
+        };
+        let c = symbol("c", 1, &parted);
+        let d = symbol("d", 1, &parted);
         let k = symbol("k", 1, &ordinary);
         let assoc = symbol("g", 2, &|attributes| {
             attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
