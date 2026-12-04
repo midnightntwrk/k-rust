@@ -8,7 +8,9 @@
 //! a sort's constructors ((5)): kk:t396-ctor-attribute-alone's `constructors-for-sort` and its
 //! default `constructors-unless-equated` state it at every sort with a symbol that carries
 //! `constructor{}()` (the readings' statements), the two others state none. At a sort with a sort
-//! hook the domain values are generators too (t396 (13)).
+//! hook the domain values are generators too (t396 (13)), and at every sort the members of an
+//! overload family of that result are, whether or not they carry the attribute (t396
+//! [ruling.kore] (4), the member test: the arguments of a `symbol-overload{}(..)` attribute).
 //!
 //! The derivation, from those statements and matching logic's semantics alone. Call a sort
 //! grounded where it has a finite term: a sort with no generator (its elements are leaves), a sort
@@ -46,7 +48,8 @@ pub const NO_BASE_ENTRY: &str = "kk:t710-ctor-terms-finite";
 pub struct NoBaseSort<'a> {
     /// The sort's name.
     pub sort: &'a str,
-    /// The sort's generators, the symbols that carry `constructor{}()` at it, sorted.
+    /// The sort's generators, the symbols that carry `constructor{}()` at it and the overload
+    /// family members of result it, sorted.
     pub generators: Vec<&'a str>,
     /// Every sort with no finite term, the sort among them, sorted.
     pub sorts: Vec<&'a str>,
@@ -77,6 +80,26 @@ impl fmt::Display for NoBaseSort<'_> {
 pub fn no_base_sort<'a>(definition: &'a Definition, module: &str) -> Option<NoBaseSort<'a>> {
     let modules = closure(definition, module);
     let sentences = || modules.iter().copied().flat_map(|module| &module.sentences);
+    // The members of an overload family: the symbols among the arguments of an axiom's
+    // `symbol-overload{}(..)` attribute, the member test of kk:t396-ctor-attribute-alone
+    // [ruling.kore] (4), which reads those arguments alone. Where a reading states no junk it
+    // counts members among the sort's generators, whether or not they carry `constructor{}()`
+    // (there, and (14)'s note that a member's terms are among the generators): left out, a
+    // member's valued term would have to be built by the other generators.
+    let members: BTreeSet<&str> = sentences()
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom { attributes, .. } => attribute(attributes, "symbol-overload"),
+            _ => None,
+        })
+        .flat_map(|overload| match overload {
+            Pattern::Application { arguments, .. } => arguments.as_slice(),
+            _ => &[],
+        })
+        .filter_map(|argument| match argument {
+            Pattern::Application { symbol, .. } => Some(symbol.name.as_str()),
+            _ => None,
+        })
+        .collect();
     let plain = |sort: &'a Sort| match sort {
         Sort::Application { name, arguments } if arguments.is_empty() => Some(name.as_str()),
         _ => None,
@@ -114,7 +137,9 @@ pub fn no_base_sort<'a>(definition: &'a Definition, module: &str) -> Option<NoBa
                 if attribute(attributes, "sortInjection").is_some() {
                     injections.insert(symbol.name.as_str());
                 }
-                if attribute(attributes, "constructor").is_none() {
+                if attribute(attributes, "constructor").is_none()
+                    && !members.contains(symbol.name.as_str())
+                {
                     continue;
                 }
                 let Some(result) = plain(result_sort) else {
@@ -261,5 +286,32 @@ mod tests {
             symbol Lblfa{}(SortA{}) : SortA{} [constructor{}()] \
             symbol Lblfl{}(SortL{}) : SortA{} [constructor{}()]";
         assert_eq!(found(leaf), None);
+    }
+
+    /// An overload family's member of result T is among T's generators, whether or not it
+    /// carries `constructor{}()` (kk:t396-ctor-attribute-alone [ruling.kore] (4)): a ground member
+    /// grounds T, alone (PROBEC3's c5323) and through a mutual family (c5324), where its axiom is
+    /// a bare `\top` or an overload equation. A symbol a `symbol-overload{}(..)` axiom applies
+    /// without naming it among the attribute's arguments is no member.
+    #[test]
+    fn an_overload_member_is_a_generator_with_or_without_the_attribute() {
+        let members = "symbol Lblg{}() : SortT{} [] symbol Lblm{}() : SortT{} []";
+        for overload in [
+            "axiom{R} \\top{R}() [symbol-overload{}(Lblg{}(), Lblm{}())]",
+            "axiom{R} \\equals{SortT{}, R}(Lblg{}(), Lblm{}()) \
+             [symbol-overload{}(Lblg{}(), Lblm{}())]",
+        ] {
+            assert_eq!(found(&format!("{STEP} {members} {overload}")), None);
+            let pair = "sort SortU{} [] \
+                symbol Lblr{}(SortT{}) : SortU{} [constructor{}()] \
+                sort SortT{} [] symbol Lbls{}(SortU{}) : SortT{} [constructor{}()]";
+            assert_eq!(found(&format!("{pair} {members} {overload}")), None);
+        }
+        let unnamed_only = "symbol Lblh{}() : SortT{} [] \
+            axiom{R} \\equals{SortT{}, R}(Lblh{}(), Lblh{}()) [symbol-overload{}()]";
+        assert_eq!(
+            found(&format!("{STEP} {unnamed_only}")),
+            Some(vec!["SortT".to_owned()])
+        );
     }
 }
