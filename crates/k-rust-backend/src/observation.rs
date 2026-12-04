@@ -425,7 +425,9 @@ impl Selectors {
         // An additional ceil row about the projection can alter the supported contract: decline
         // this specialized reading rather than selecting a convenient source subset. Checked
         // first, so each projection is examined from its one domain row only, and its inverse
-        // candidates are read once per catalog.
+        // candidates are read once per catalog. The count over-counts: a withheld ceil claim
+        // (`definedness::ceil_claim_gate`), which no site applies, is counted as a row too, so
+        // beside one the projection is declined, the weaker answer, never a wrong contract.
         let index = TermIndex::Symbol(symbol.name.clone());
         if definition
             .ceil_theory()

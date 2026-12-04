@@ -19155,6 +19155,19 @@ endmodule
             ) && !output.contains("stopped at a step depending on mint-literal-out-of-range"),
             "{claim:?}: {output}"
         );
+        // The load still names the claim's literal, and says the claim is withheld and never
+        // attempted, not that a run takes `residue` at every attempt (a8's ruling 4 on
+        // MAINFIX-4, 2026-12-04).
+        assert_eq!(
+            output.contains("holds the machine-integer literal `256p8`")
+                && output.contains("so it is withheld and never attempted"),
+            !claim.is_empty(),
+            "{claim:?}: {output}"
+        );
+        assert!(
+            !output.contains("records it at every attempt"),
+            "{claim:?}: {output}"
+        );
         for name in ["one", "any"] {
             let (verdicts, output, readings) =
                 claim_verdicts_and_readings(&source, "CEIL", "CEIL-SPEC", &["--claim", name]);
@@ -21922,9 +21935,11 @@ const CEIL_CDIV: &str = "rule [ceil-cdiv]: #Ceil(cDiv(_)) => #Top [simplificatio
 /// without the claim does: `ce`'s right side is undefined at `cDiv(0)`, an undefined step,
 /// never "contradicted ceil lemma" (`CONTRADICTED_CEIL_LEMMA_EXIT`) and never "no model". The
 /// claim check still observes the claim false there and warns of it, naming it. The control
-/// `ce(5)` contradicts nothing and prints `rc(2)`. (This pin once read the claim, whose
-/// contradiction then withheld the finals; the answer for a contradicted ceil axiom, which a
-/// step does rest on, is no longer reachable from K source.)
+/// `ce(5)` contradicts nothing and prints `rc(2)`; the warning says the claim is withheld and
+/// that no result rests on it (a8's ruling 2 on MAINFIX-4, 2026-12-04). (This pin once read the
+/// claim, whose contradiction then withheld the finals; the answer for a contradicted ceil
+/// axiom, which a step does rest on, is no longer reachable from K source, and is pinned from
+/// KORE by [`krun_answers_a_contradicted_ceil_axiom_written_in_kore`], the cause contrast.)
 #[test]
 fn krun_withholds_a_contradicted_ceil_claim_and_answers_as_without_it() {
     let (root, definition) = fixture();
@@ -21967,12 +21982,115 @@ fn krun_withholds_a_contradicted_ceil_claim_and_answers_as_without_it() {
                 && !bare_stderr.contains("ceil-cdiv"),
             "{context}: {stderr}\nwithout the claim: {bare_stderr}"
         );
+        // The warning says what happened: the claim is withheld, and nothing rests on it.
+        assert!(
+            stderr.contains("so it is withheld: no step applied it and no result rests on it")
+                && !stderr.contains("no result that rests on it is established"),
+            "{context}: {stderr}"
+        );
         let (status, stdout, stderr) = run(CEIL_CDIV, "claimed", "ce(5)", search);
         assert_eq!(status, Some(0), "ce(5), search {search}: {stdout}{stderr}");
         assert!(
             stdout.contains(
                 r#"Lblrc'LParUndsRParUnds'NOMODEL'Unds'Pgm'Unds'Int{}(\dv{SortInt{}}("2"))"#
             ) && !stderr.contains("ceil lemma"),
+            "ce(5), search {search}: {stdout}{stderr}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// The cause contrast of [`krun_withholds_a_contradicted_ceil_claim_and_answers_as_without_it`]:
+/// the same module with `ceil-cdiv` written as an axiom, its `simplification` attribute removed
+/// from the compiled KORE through the AST (K source cannot write a ceil sentence without it). An
+/// axiom is a sentence of the theory and passes the claim gate (`definedness::ceil_claim_gate`'s
+/// `Axiom`), so the step `ce` rests on it and the run's record of it at `cDiv(0)` is not
+/// withheld. This is the one live path to `CONTRADICTED_CEIL_LEMMA_EXIT` found (MAINFIX-5, a8's
+/// ruling 1 on MAINFIX-4): `krun ce(0)`, with or without `--search`, answers "contradicted ceil
+/// lemma" with status 5 and no final. a8's ruling reads a contradicted ceil axiom as a whole-text
+/// no-model question (status 3); the code does not implement that yet, since the record carries
+/// no axiom-versus-claim mark beyond `withheld_claim`, so this pins the answer as it stands, an
+/// open question for a8. The control `ce(5)` prints `rc(2)`.
+#[test]
+fn krun_answers_a_contradicted_ceil_axiom_written_in_kore() {
+    use k_rust::kore::ast::Sentence;
+    let (root, definition) = fixture();
+    fs::write(&definition, ceil_lemma_source(CEIL_CDIV)).unwrap();
+    let compiled = root.join("axiom");
+    kcompile_for_krun(
+        &definition,
+        &["--main-module", "NOMODEL", "--syntax-module", "NOMODEL"],
+        &compiled,
+    );
+    let path = compiled.join("definition.kore");
+    let mut kore = parse_definition(&fs::read_to_string(&path).unwrap()).unwrap();
+    let mut rewritten = 0;
+    for sentence in kore
+        .modules
+        .iter_mut()
+        .flat_map(|module| module.sentences.iter_mut())
+    {
+        let Sentence::Axiom { attributes, .. } = sentence else {
+            continue;
+        };
+        let labelled = attributes.0.iter().any(|attribute| {
+            matches!(
+                attribute,
+                Pattern::Application { symbol, arguments }
+                    if symbol.name == "label"
+                        && matches!(
+                            arguments.as_slice(),
+                            [Pattern::String(label)]
+                                if *label == "NOMODEL.ceil-cdiv" || *label == "ceil-cdiv"
+                        )
+            )
+        });
+        if labelled {
+            let before = attributes.0.len();
+            attributes.0.retain(|attribute| {
+                !matches!(
+                    attribute,
+                    Pattern::Application { symbol, .. } if symbol.name == "simplification"
+                )
+            });
+            assert_eq!(
+                attributes.0.len() + 1,
+                before,
+                "one simplification attribute"
+            );
+            rewritten += 1;
+        }
+    }
+    assert_eq!(rewritten, 1, "the compiled definition holds ceil-cdiv once");
+    fs::write(
+        &path,
+        k_rust::kore::printer::Printer::pretty(100).print_definition(&kore),
+    )
+    .unwrap();
+    for search in [false, true] {
+        let context = format!("ce(0), search {search}");
+        let (status, stdout, stderr) = no_model_krun(&compiled, "ce(0)", search);
+        assert_eq!(
+            status,
+            Some(i32::from(
+                k_rust::backend::execution::CONTRADICTED_CEIL_LEMMA_EXIT
+            )),
+            "{context}: {stdout}{stderr}"
+        );
+        assert!(stdout.trim().is_empty(), "{context}: {stdout}");
+        assert!(
+            stderr.contains("error: contradicted ceil lemma")
+                && stderr.contains("KK-KRUST-L3-CONTRADICTED-CEIL-LEMMA")
+                && stderr.contains("the ceil equation NOMODEL.ceil-cdiv")
+                && !stderr.contains("so it is withheld:"),
+            "{context}: {stderr}"
+        );
+        let (status, stdout, stderr) = no_model_krun(&compiled, "ce(5)", search);
+        assert_eq!(status, Some(0), "ce(5), search {search}: {stdout}{stderr}");
+        assert!(
+            stdout.contains(
+                r#"Lblrc'LParUndsRParUnds'NOMODEL'Unds'Pgm'Unds'Int{}(\dv{SortInt{}}("2"))"#
+            ),
             "ce(5), search {search}: {stdout}{stderr}"
         );
     }
