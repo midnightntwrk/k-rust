@@ -729,12 +729,24 @@ pub struct TextAnswer {
     /// The refusal at the first collection sort declared with no `unit{}()` key, which stands
     /// after the two above.
     pub unit_key: Option<UnitKeyUnsupported>,
+    /// A no-junk bound whose only ground at some generator is kk:t493's `unique-output`
+    /// (`crate::whole_text::strict_open_sentence`): no refusal by default, opened by
+    /// [`Self::in_mode`] in a strict run naming no reading of its point, or in a run naming
+    /// `unique-output`.
+    pub strict_open: Option<UndecidedText>,
 }
 
 impl TextAnswer {
     /// The text's answer by its sentences `sentences`.
     pub fn of(sentences: crate::whole_text::TextSentences) -> Self {
         Self {
+            strict_open: crate::whole_text::strict_open_sentence(&sentences.undecided).map(
+                |sentence| UndecidedText {
+                    sentence: sentence.clone(),
+                    over: None,
+                    strict_stop: None,
+                },
+            ),
             undecided: UndecidedText::of(&sentences.undecided),
             no_model: sentences.decided_false,
             unit_key: sentences
@@ -762,6 +774,18 @@ impl TextAnswer {
         mode: k_rust_backend::open_point::ReadingMode,
         named: &k_rust_backend::open_point::NamedReadings,
     ) -> Self {
+        // A bound resting on t493's unique-output alone at some generator refuses only where the
+        // run takes that reading or, strict, names none of the point (KCore Q2).
+        if self.undecided.is_none()
+            && let Some(open) = self.strict_open.take()
+        {
+            let asked = named.reading_of(STRICT_ONLY_READING.0);
+            if asked == Some(STRICT_ONLY_READING.1)
+                || (asked.is_none() && mode == k_rust_backend::open_point::ReadingMode::Strict)
+            {
+                self.undecided = Some(open);
+            }
+        }
         let Some(undecided) = &mut self.undecided else {
             return self;
         };

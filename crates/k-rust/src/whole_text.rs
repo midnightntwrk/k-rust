@@ -266,6 +266,11 @@ const CELL_SET_IDEMPOTENCE_POINT: &str = "kk:t207-hook-result-sort (5)";
 /// `anywhere{}()`): that reading states the one value too, so a strict run's open set names its
 /// point (NJONE-4, KCore). The default reading, `injectivity-unless-equated`, states no value
 /// count, so a default run records nothing of it.
+///
+/// Where `unique-output` is some generator's only at-most ground (`unique_output_only`; KCore Q2,
+/// NJONE-5 item 4), the sort is confined under that reading alone: a strict run opens t493's
+/// point, and a default run, whose reading `injectivity-unless-equated` states no value count,
+/// has no bound there and answers, recording that reading.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct ValueCountReadings {
     /// Some at-most part rests on kk:t400-ctor-functional's `one-value`.
@@ -275,6 +280,9 @@ pub struct ValueCountReadings {
     /// Some reading-resting at-most part is of a generator under
     /// kk:t493-injective-attribute-alone's `unique-output` too: a strict run's open point only.
     pub unique_output: bool,
+    /// Some generator's only at-most ground is kk:t493-injective-attribute-alone's
+    /// `unique-output`: under the default `injectivity-unless-equated` the sort has no bound.
+    pub unique_output_only: bool,
 }
 
 impl ValueCountReadings {
@@ -285,13 +293,13 @@ impl ValueCountReadings {
         one_value: true,
         functional_axiom: true,
         unique_output: false,
+        unique_output_only: false,
     };
 
-    /// No reading: every at-most part is stated whole (`unique_output` is only ever beside one of
-    /// the other two).
+    /// No reading: every at-most part is stated whole.
     #[must_use]
     pub const fn is_empty(self) -> bool {
-        !self.one_value && !self.functional_axiom
+        !self.one_value && !self.functional_axiom && !self.unique_output
     }
 
     /// The readings of both.
@@ -301,6 +309,7 @@ impl ValueCountReadings {
             one_value: self.one_value || other.one_value,
             functional_axiom: self.functional_axiom || other.functional_axiom,
             unique_output: self.unique_output || other.unique_output,
+            unique_output_only: self.unique_output_only || other.unique_output_only,
         }
     }
 }
@@ -701,7 +710,6 @@ impl UndecidedForm {
             | Self::HookAlgebraic
             | Self::NoJunkApart
             | Self::NoJunkInjectionUnlisted
-            | Self::NoJunkBound(_)
             | Self::CeilAxiomUnread(_)
             | Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
@@ -709,6 +717,9 @@ impl UndecidedForm {
             | Self::FiniteCarrierApart
             | Self::UnitLawUnread
             | Self::WrittenLawMeetsSpelling(..) => true,
+            // Where t493's unique-output is a generator's only ground, the default has no bound:
+            // only a strict run, or one naming unique-output, opens it ([`strict_open_sentence`]).
+            Self::NoJunkBound(readings) => !readings.unique_output_only,
             Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
@@ -881,6 +892,19 @@ pub fn refusing_sentence(found: &[UndecidedSentence]) -> Option<&UndecidedSenten
     refusing()
         .find(|found| found.form.value_count_readings().is_none())
         .or_else(|| refusing().next())
+}
+
+/// The first of `found` that refuses only where a run takes kk:t493-injective-attribute-alone's
+/// `unique-output`: a no-junk bound some generator of which has that reading as its only at-most
+/// ground ([`ValueCountReadings::unique_output_only`], KCore Q2). A strict run that names no
+/// reading of `injective-attribute-meaning` stops open there; a run naming `unique-output` keeps
+/// the bound and refuses as at [`refusing_sentence`]; a default run answers, recording
+/// `injectivity-unless-equated`.
+#[must_use]
+pub fn strict_open_sentence(found: &[UndecidedSentence]) -> Option<&UndecidedSentence> {
+    found.iter().find(|found| {
+        matches!(found.form, UndecidedForm::NoJunkBound(readings) if readings.unique_output_only)
+    })
 }
 
 /// A sentence of the text's own that krust decides false of every model (module documentation):
@@ -4339,6 +4363,10 @@ fn no_junk_bound_sentences(
             } else if functional {
                 readings.functional_axiom = true;
                 readings.unique_output |= unique_output;
+            } else if unique_output {
+                // t493's unique-output its only ground (KCore Q2): confined under that reading.
+                readings.unique_output = true;
+                readings.unique_output_only = true;
             } else {
                 return None;
             }

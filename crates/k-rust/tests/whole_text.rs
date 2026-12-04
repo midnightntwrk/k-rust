@@ -2034,6 +2034,74 @@ endmodule []
     }
 }
 
+/// NJONE-6 (item 4, KCore Q2): where t493's `unique-output` is a generator's only at-most ground,
+/// the sort is confined under that reading alone. D's no-junk sentence lists a, declared
+/// `injective{}()` and `anywhere{}()` (t493's scope; t400's reader's test leaves it out, and it
+/// declares no `functional{}()`), beside h at D, no generator, which go => r(h()) applies. The
+/// default (`injectivity-unless-equated`, no value count) has no bound and answers the final
+/// r(h()), recording that reading; the strict run stops open at injective-attribute-meaning alone.
+#[test]
+fn a_no_junk_bound_resting_on_t493_alone_answers_by_default_and_opens_t493_in_strict() {
+    let module = "NJONE-SIX-T493";
+    let definition = format!(
+        r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [injective{{}}(), anywhere{{}}()]
+  symbol Lblh{{}}() : SortD{{}} []
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lblr{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblr{{}}(Lblh{{}}())) []
+endmodule []
+"#
+    );
+    let inputs = (definition, "Lblgo{}()".to_owned(), module.to_owned());
+    let only = ValueCountReadings {
+        unique_output: true,
+        unique_output_only: true,
+        ..ValueCountReadings::default()
+    };
+    let bounds = no_junk_bounds(&inputs);
+    assert!(
+        bounds
+            .iter()
+            .any(|(readings, sentence)| *readings == only && sentence.contains("beside Lblh ")),
+        "{bounds:?}"
+    );
+    let default = record(&inputs, ReadingModeArg::Default);
+    assert!(
+        matches!(default.answer, DirectAnswer::Finals(_)),
+        "Default: {:?}",
+        default.answer
+    );
+    let unless_equated = k_rust::direct_answer::reading_id(
+        "injective-attribute-meaning",
+        "injectivity-unless-equated",
+    )
+    .unwrap();
+    assert!(
+        default.readings.contains(&unless_equated),
+        "{:?}",
+        default.readings
+    );
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "Strict: {cause}");
+            assert!(
+                cause.starts_with(
+                    "a strict run stops at the open point(s) injective-attribute-meaning: "
+                ),
+                "Strict: {cause}"
+            );
+        }
+        other => panic!("Strict: {other:?}"),
+    }
+}
+
 /// KCore's Q-N3 (lane NJONE-2): a no-junk sentence that confines its sort finitely refuses
 /// wherever the count is not decided, in two shapes NJONE did not find, each beside c4503's
 /// hooked List over KItem, and in c4570's, a hooked function at the confined sort itself.

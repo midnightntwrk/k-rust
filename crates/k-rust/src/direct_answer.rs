@@ -2259,6 +2259,35 @@ fn whole_text_record(
             picks: Vec::new(),
         });
     }
+    // A no-junk bound whose only ground at some generator is t493's unique-output (KCore Q2):
+    // a strict run naming no reading of the point stops open there, a run naming unique-output
+    // keeps the bound, and a default run has none and answers, recording t493's default.
+    if let Some(found) = crate::whole_text::strict_open_sentence(&sentences.undecided)
+        && let Some(readings) = found.form.value_count_readings()
+        && !matches!(record.answer, DirectAnswer::NoModel { .. })
+    {
+        let asked = named.reading_of(UNIQUE_OUTPUT.parameter);
+        if asked == Some(UNIQUE_OUTPUT.reading)
+            || (asked.is_none() && mode == ReadingModeArg::Strict)
+        {
+            let cause = std::iter::once(format!(
+                "the text states a sentence of its own that could leave it no model and that \
+                 krust does not decide, so no final is established: {found}"
+            ))
+            .chain(own_refusal(&record.answer))
+            .collect::<Vec<_>>()
+            .join("; ");
+            return unlisted_injection_refusal(cause, mode, named, readings);
+        }
+        if asked.is_none() {
+            record.readings.push(reading_id(
+                UNIQUE_OUTPUT.parameter,
+                "injectivity-unless-equated",
+            )?);
+            record.readings.sort();
+            record.readings.dedup();
+        }
+    }
     // A collection sort declared with no unit key and no one symbol hooked with its unit hook:
     // valid and loaded with no collection (kk:t794-collection-sort-keys), and no final answered
     // over it (k-rust-a8's rulings A(i) and CLIREDS-9, 2026-12-04), after the two above as at
