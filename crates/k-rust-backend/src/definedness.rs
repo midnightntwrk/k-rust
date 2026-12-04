@@ -5011,11 +5011,18 @@ pub(crate) struct OpenRegion {
 /// `L` (`observation::lists::open_region`). `None` for every other term, a ground one included,
 /// whose evaluation answers the point.
 pub(crate) fn open_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegion> {
-    if term.attributes().variables.is_empty() {
+    if is_ground(term) {
         return None;
     }
     power_region(definition, term)
         .or_else(|| crate::observation::lists::open_region(definition, term))
+}
+
+/// Whether `term` holds no variable: a ground term, which the evaluator answers at an open point
+/// by the reading it takes and records, so no region of it is stated ([`open_region`],
+/// [`power_domain_in_every_reading`]).
+fn is_ground(term: &Term) -> bool {
+    term.attributes().variables.is_empty()
 }
 
 /// Whether the ceil equations at `term`'s head that a site may apply are k-rust's own ceil
@@ -5264,10 +5271,22 @@ fn required_true(definition: &BackendDefinition, comparison: Term) -> Option<Pre
 /// path condition (`simplify::defined_arm`): exactly where the solver excludes the open region,
 /// by the parameter's choice, recorded, where a default-mode run meets it feasible, and not at
 /// all elsewhere.
+///
+/// `None` for a ground power, as [`open_region`] gives: its arguments are integers, so whether
+/// its exponent is negative is no fact a path condition decides, and its definedness is the
+/// evaluator's answer by the reading it takes at the point (`builtin::int_pow_within`). Where a
+/// `\ceil` of it is still asked, the callers go on to the ceil equations, k-rust's own read only
+/// where the scope takes the point's reading and records it (`builtin::ceil_equation_may_state`),
+/// the opaque `\ceil` elsewhere. Stated as `E >=Int 0` or `Defined(t)`, a ground power at a
+/// negative exponent would leave the solver an atom it cannot decide where that answer is at
+/// hand.
 pub(crate) fn power_domain_in_every_reading(
     definition: &BackendDefinition,
     term: &Term,
 ) -> Option<Vec<Predicate>> {
+    if is_ground(term) {
+        return None;
+    }
     let region = power_region(definition, term)?;
     Some(vec![Predicate::Or(
         vec![region.stated, Predicate::Defined(term.clone())].into(),
