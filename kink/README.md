@@ -621,9 +621,9 @@ A wall time is asserted only as a lower bound or compared in the serial `wall-cl
 
 ### One test binary per crate
 
-A kink crate's integration tests are modules of one test binary, `all`: `tests/all/main.rs` declares a `mod NAME;` for each test file `tests/all/NAME.rs`, and the support modules the files share once (the files reach them as `crate::support`).
-Cargo's autodiscovery stays on (no `autotests = false`, no `[[test]]` list), so cargo finds `tests/all/main.rs` as the binary `all`, and the files beside it are its modules, not binaries.
-(`tests/all.rs` would not do: a crate root's `mod NAME;` resolves beside the root, to `tests/NAME.rs`.)
+A kink crate's integration tests are modules of one test binary, `all`: `tests/all.rs` declares `#[path = "all/NAME.rs"] mod NAME;` for each test file `tests/all/NAME.rs`, and the support modules the files share once (the files reach them as `crate::support`).
+The `#[path]` is needed because a crate root's plain `mod NAME;` resolves beside the root, to `tests/NAME.rs`, which cargo would also build as a binary of its own.
+Cargo's autodiscovery stays on (no `autotests = false`, no `[[test]]` list), so cargo finds `tests/all.rs` as the binary `all`, and the files under `tests/all/` are its modules, not binaries.
 A new test is a module under `tests/all/`, not a new top-level `tests/*.rs`: each top-level file is a binary of its own, which links the crate, k-rust and Z3 again, and building a crate's tests after an edit to the crate took about 8.5 times less CPU with one binary per crate (measured 2026-12-04).
 A file stays a top-level binary only when it needs a process of its own:
 it sets a `#[global_allocator]`;
