@@ -66,7 +66,7 @@ krust_gate_binary="$krust_gate_target_dir/release/krust"
 # than left to an inherited KRUST_READING_MODE, which would otherwise make the gate strict again;
 # the other scripts that source this file keep their caller's mode. The argument array is the one
 # place a gate's krust execution reads its mode arguments from; it is empty because default mode
-# is krust's own. crates/k-rust/tests/differential_manifest.rs pins that each gate calls the
+# is krust's own. crates/k-rust/tests/all/differential_manifest.rs pins that each gate calls the
 # function and that its krust execution passes the array.
 reference_use_gate_reading_mode() {
   export KRUST_READING_MODE=default

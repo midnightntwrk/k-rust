@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c5236-unitsub-t100-inj-shape-start-ticket
+# (README.md, "Controls"; UNITSUB: c5235's text with the c-term in the start and a() in r's left side,
+# so that the evaluation of the start meets the unit{}() declaration of t100 [ruling.kore] (2)(ii)'s
+# shape before the matcher does): the module whose theory is read, the end, and the argument for it from
+# the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5236-UNITSUB-T100-INJ-SHAPE-START-TICKET"
+argument = '''
+The text (a bare :N is a line of c5236-unitsub-t100-inj-shape-start-ticket.kore): c5235's, but for r,
+which is check(a()) => found (:25). Sorts T, U and P; inj carrying sortInjection{}() (:7); at T the
+constants e and a, each with constructor{}() and functional{}() (:8, :9); c : U, U -> T carrying
+constructor{}(), functional{}() and unit{}(e()) (:11); at P check : T -> P and found, each with
+constructor{}() and functional{}() (:12, :13); one-value sentences of e, a, every c-term, every
+check-term and found (:15-:19); the subsort sentence of T < U written with inj (:21); found written
+apart from every check-term (:23). No equation. The start is check(c(inj{T,U}(a()), inj{T,U}(e()))).
+The unit attribute's shape, as at c5235: c : U, U -> T with e : T and T < U is the shape
+kk:t100-ctor-unit [ruling.kore] (2)(ii) names, where c(inj{T,U}(K:T), inj{T,U}(e())) = K:T and its
+left counterpart are well sorted, operand and unit each reaching an argument by injection; K's text
+states no form of the law there and no entry holds the point (kore.k's ticket KK-UNIT-SHAPE). It is not
+(2)(i), whose attribute states nothing: an argument sort of c is above both the operand's and the
+unit's sort.
+The point parts the end. Where the right unit law through inj holds, a has an element u (:16),
+inj{T,U}(u) and inj{T,U}(e()) are one element each (:21, :15), and the law at K := u makes the start's
+c-term a's set {u}: the start and r's left side check(a()) denote one set, the start steps to found
+(kk:t02-step-successors [ruling.kore] (2), (3)), its only successor, final (:23;
+kk:t06-final-configuration): the finals are {found}, in c5235's model, under
+kk:t396-ctor-attribute-alone's default constructors-unless-equated. Where no law holds, c heads no
+equation and under that default is a constructor of T with no confusion, so the start's c-term shares no
+element with a(), check is one way, r's left side shares no element with the start, and the start is
+final: the finals are {check(c(inj{T,U}(a()), inj{T,U}(e())))}, in the term model. No entry rules
+which, so no catalogue end is stated here.
+The end: unsupported("KK-UNIT-SHAPE"), the ticket of a unit attribute of another shape than (2)'s
+(native/TICKETS.toml, family KK-UNIT), as at native/controls/c1343-t100-unit-shape-one-law-sorted: it
+names that undecided point. A value end takes a side no entry takes.
+What this probes. The start's evaluation meets c, a constructor whose unit attribute is of another
+shape. A reader that takes the shape for (i) evaluates the c-term as a free constructor's and, r's left
+side apart from it, answers the start final: a value where the end is the point's ticket, a wrong value.
+'''
+
+[[end]]
+unsupported = "KK-UNIT-SHAPE"

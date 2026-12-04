@@ -72,7 +72,7 @@ toml.workspace = true
 [dev-dependencies]
 indoc.workspace = true
 insta.workspace = true
-# `tests/cli.rs` writes hand-made hook modules for `--hook-module`: their manifest and outcome in
+# `tests/all/cli.rs` writes hand-made hook modules for `--hook-module`: their manifest and outcome in
 # the ABI's encoding, the module in WAT.
 k-rust-hooks-abi.workspace = true
 wat.workspace = true

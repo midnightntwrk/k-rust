@@ -58,8 +58,8 @@ z3_acquisition_paths=(
   '^crates/[^/]+/Cargo\.toml$'
   '^Cargo\.(toml|lock)$'
   '^scripts/z3-acquisition-check\.sh$'
-  '^crates/k-rust/tests/z3_acquisition\.rs$'
-  '^crates/k-rust/tests/inner_rules\.rs$'
+  '^crates/k-rust/tests/all/z3_acquisition\.rs$'
+  '^crates/k-rust/tests/all/inner_rules\.rs$'
   '^examples/z3-inference\.k$'
 )
 
