@@ -29,17 +29,30 @@
 #   other sentence, and there k(b) is final. So the sentence decides the fact, although it applies none
 #   of k, a and b and is written at D, a sort of none of their terms, and D has a base (d1, a valued
 #   nullary symbol): it bears through the count it puts on D, carried by p's read equalities.
-#   What kore.k does here. Since FORCEDEQ kore.k derives the argument above: the no-junk sentence with
-#   d1's one value makes d2 and d1 one set (rule [forcedeq-nojunk-one]), p's written equalities are
-#   read as one set each (rule [forcedeq-written]), and the congruence closure carries d1 = d2 through
-#   p to k(a) = k(b) (rule [forcedeq-congruence]); rule [forcedeq-meet] then takes k(b), which has one
-#   value (k's and b's one-value axioms), as k(a)'s element at the match, so no split is asked and the
-#   answer is {c}. Before FORCEDEQ kore.k read p's equalities and not the no-junk sentence, which its
-#   split gate held as bearing (rules [t423-condnf-nojunk-apart], [t423-condnf-nojunk-count],
-#   [t423-condnf-closure] and [t423-condnf-unread]), and answered the interim
-#   unsupported("KK-WAVE0-L3-UNSTATED") under a FLOW.toml waiver. The mutations forcedeq-meet-dropped,
-#   forcedeq-nojunk-one-dropped, forcedeq-written-dropped and forcedeq-congruence-dropped move this
-#   control back to that ticket. The mutation t423-condnf-nojunk-own-sorts-taken (the closure left
+#   What kore.k does here. Since FCTICKET (k-rust-a8's ruling of 2026-12-05) kore.k answers the
+#   interim unsupported("KK-WAVE0-L3-UNSTATED") under a FLOW.toml precision waiver (measured: krust
+#   krun of the kcompile of FCTICKET's kore.k, answer.ts --expect). FORCEDEQ's closure still holds the
+#   argument's pairs: the no-junk sentence with d1's one value makes d2 and d1 one set (rule
+#   [forcedeq-nojunk-one]), p's written equalities are read as one set each (rule [forcedeq-written]),
+#   and the congruence closure carries d1 = d2 through p to k(a) = k(b) (rule [forcedeq-congruence]).
+#   But its consistency test (fcConsistent) asks the matcher at each pair without them, and the
+#   verdicts are the unstated fact's ticket (no apart sentence of a read form names d1 and d2, or k(a)
+#   and k(b)) or KK-EQ-SILENT (p's applications), each answered without a look at the sentences no
+#   reader takes; since FCTICKET no undecided verdict counts as no clash (rule
+#   [fc-consistent-theory-silent]), so nothing is recorded, rule [forcedeq-meet] does not apply, and the
+#   run reaches the split gate, which holds the no-junk sentence as bearing where it meets the fact's
+#   closure through p's read equalities (rules [t423-condnf-nojunk-apart], [t423-condnf-closure] and
+#   [t423-condnf-unread]). The history: before FORCEDEQ kore.k read p's equalities and not the no-junk
+#   sentence and answered the same ticket at the same gate, waived; FORCEDEQ recorded the pairs, rule
+#   [forcedeq-meet] took k(b), which has one value (k's and b's one-value axioms), as k(a)'s element at
+#   the match, no split was asked and the answer was {c}, the end; later, until FCTICKET, the waiver
+#   held the whole-text ticket KK-WHOLETEXT-NOJUNK-COUNT (NJCOUNT2's reason: the count's cut re-chooses
+#   d2, applied inside the read p(d2) = k(b)). The mutations forcedeq-meet-dropped,
+#   forcedeq-nojunk-one-dropped, forcedeq-written-dropped and forcedeq-congruence-dropped were written
+#   to move this control from {c} to the split gate's ticket (forcedeq-congruence-dropped measured at
+#   MUTFIX6 answering it); since FCTICKET kore.k answers that ticket itself and they leave the answer
+#   unchanged (by the rules, not run). The mutation
+#   t423-condnf-nojunk-own-sorts-taken (the closure left
 #   unclosed over the read sentences) answered the ticket here as kore.k did, and k-rust-a8's ruling of
 #   2026-12-01 retired it from MUTATIONS.toml.
 
