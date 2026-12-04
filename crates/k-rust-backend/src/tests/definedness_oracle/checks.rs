@@ -1635,7 +1635,8 @@ fn the_oracles_surely_inhabited_sorts_are_the_backends() {
             }
             let mut expected = vec!["A", "Bool", "Fn", "Int", "List", "S", "Sup", "Tf", "Th"];
             if collections {
-                expected.extend(["Map", "Mv", "Set"]);
+                // `KItem`, the library Map's key and value sort, is above `Int`.
+                expected.extend(["KItem", "Map", "Mv", "Set"]);
             }
             expected.sort_unstable();
             assert_eq!(
