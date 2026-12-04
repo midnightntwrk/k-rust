@@ -3557,6 +3557,49 @@ cites = "kk:t815-dv-outside-domain"
 ticket = "KK-NOJUNK-BARE-DV-KEPT"
 reason = "WRONG VALUE (default end); PROBEC3: a plain S (no hook, no hasDomainValues) with the written no-junk sentence \\or{S}(a, \\bottom{S}()), a valued and no constructor, and g(S) : T with g(a) = b and g(\\dv{S}(\"x\")) = c, b and c constructors of T, start b. Under t815's default no-sentence the \\dv is valid and constrained only by the text, so n puts it in {a}, e2 makes it non-empty, and g(a) is b and c, apart by t396: the default end is nomodel{t396, t836}, the strict end open on t815. The read sentences' classifier takes a \\dv as kept at any sort (wtCl's \\dv class 2; wtIn alike by form, not driven here), though at a plain S it is no generator and its set may lie outside the generators' carrier; the run answers {b}. Closed forward by KK-NOJUNK-BARE-DV-KEPT"
 
+# WTONTO2 (2026-12-05): the shapes wtOnto's re-choice let through beside t396's default facts, each
+# measured done({a}) on 4e499769c5's def where the end is nomodel{t396, t836}; rule
+# [wtonto2-ctor-oneway-refused] now refuses the count's pass there (precision, no wrong value).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5372-wtonto2-ctor-args-omitted-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-CTOR-APART-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-WTONTO-CTOR-APART-UNREAD"
+reason = "KK-WTONTO-CTOR-APART-UNREAD: the unlisted constructor d takes an argument, so the nullary check rule wtonto2-nojunk-default-apart-term does not hold; the whole-text count passes (wtOnto re-chooses d within a's carrier), and rule wtonto2-ctor-oneway-refused refuses that pass, d carrying t396's default facts. The end nomodel{t396, t836} stands (d(t)'s element is a's by the no-junk sentence and not a's by t396's apartness of a and d), reached once a whole-text check reads t396's facts at a d with arguments"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5373-wtonto2-gen-args-ctor-omitted-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-CTOR-APART-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-WTONTO-CTOR-APART-UNREAD"
+reason = "KK-WTONTO-CTOR-APART-UNREAD: a listed generator g takes an argument under \\exists, so the nullary check rule wtonto2-nojunk-default-apart-term does not hold; the whole-text count passes (wtOnto re-chooses d within the generators' carrier), and rule wtonto2-ctor-oneway-refused refuses that pass, d carrying t396's default facts. The end nomodel{t396, t836} stands (d's element is a's or some g(x)'s and t396 parts d from both), reached once a whole-text check reads t396's facts beside generators with arguments"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5374-wtonto2-ctor-omitted-unvalued-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-CTOR-APART-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-WTONTO-CTOR-APART-UNREAD"
+reason = "KK-WTONTO-CTOR-APART-UNREAD: no written one-value sentence states d's element (t396 (5) gives it under every reading), so the check rule wtonto2-nojunk-default-apart-term, which reads a written one, does not hold; the whole-text count passes vacuously, and rule wtonto2-ctor-oneway-refused refuses that pass, d carrying t396's default facts. The end nomodel{t396, t836} stands, reached once a whole-text check reads t396's element and apartness together"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5375-wtonto2-ctor-args-oneway-merged-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-CTOR-APART-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-WTONTO-CTOR-APART-UNREAD"
+reason = "KK-WTONTO-CTOR-APART-UNREAD: the listed generator a carries no constructor{}(), so no apart fact enters and no whole-text no-junk check holds; the whole-text count passes (wtOnto re-chooses d(t1) and d(t2) into a's one element), and rule wtonto2-ctor-oneway-refused refuses that pass, d carrying t396's one-way fact. The end nomodel{t396, t836} stands (d's injectivity against S confined to one element), reached once a whole-text check reads t396's one-way fact beside a no-junk count"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5376-wtonto2-two-ctors-omitted-one-gen-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-CTOR-APART-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-WTONTO-CTOR-APART-UNREAD"
+reason = "KK-WTONTO-CTOR-APART-UNREAD: neither unlisted constructor is apart from the listed non-constructor a, so no whole-text no-junk check holds; the whole-text count passes (wtOnto re-chooses d1 and d2 one at a time into a's one element), and rule wtonto2-ctor-oneway-refused refuses that pass, d1 and d2 carrying t396's default facts. The end nomodel{t396, t836} stands (t396 parts d1 and d2, S has one element), reached once a whole-text check reads t396's apartness among unlisted constructors"
+
 # T842W2 (2026-12-05): t842's widened class read by kore.k section 5 (rules [t842-term-bound-nomodel],
 # [t842-lower-not-forall-nomodel], [t842-lower-exists-apart-nomodel]) and its guard
 # KK-WHOLETEXT-CARRIER-BOUND (rule [t842-bound-unread-ticket]) where a bound stands that no rule decides
