@@ -3662,6 +3662,19 @@ impl<'a> Matcher<'a> {
                 {
                     self.tentative_arguments = true;
                 }
+                // kk:t764-array-sort's pair, `arr(.List, 2, 0)` against `arr(ListItem(0), 2, 0)`:
+                // apart only under `representations`, which the decided `rest` is not
+                // (`open_point::separates_array_pair`). The refutation the decomposition would
+                // make is kept for the end of the match, as one at two values apart only by a
+                // reading is, which asks the point there.
+                if crate::term::array_pair(&pattern, &subject) {
+                    self.reading_clash(
+                        FailReason::DifferentValues(pattern.clone(), subject.clone()),
+                        ReadingPair::ArrayRepresentations,
+                        Vec::new(),
+                    );
+                    return Ok(());
+                }
                 if pattern_arguments.len() != subject_arguments.len() {
                     return Err(FailReason::ArgumentLengthsDiffer(pattern, subject));
                 }

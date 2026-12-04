@@ -3543,6 +3543,48 @@ fn t716_rangemap_choice_controls_keep_the_unnamed_choice() {
     }
 }
 
+/// The native controls of kk:t764-array-sort's pair, in both modes: c1250 holds `arr(.List, 2, 0)`
+/// and `arr(ListItem(0), 2, 0)` as written, c1263 the second as an evaluated update writes its
+/// list, `.List ListItem(0)`; each beside `arr(ListItem(1), 2, 0)`, a different map. The row
+/// array-value-identity is decided `rest`: arr's no-confusion instance at the pair is held open,
+/// so `==K` at the pair stays applied while the neighbour's is `false`. A default-mode run records
+/// `rest` and ends at `[default_end]` exactly, `c(eqk([A], [B]), false)`; a strict run stops at
+/// the row, the strict end being open on the entry. Moved: both modes gave `c(false, false)`
+/// with no reading, representations taken silently (KDIFF W1; ticket krust-array-value-identity).
+#[test]
+fn t764_array_pair_controls_keep_keq_applied() {
+    let rest = k_rust_backend::open_point::Parameter::named("array-value-identity")
+        .unwrap()
+        .reading_id("rest");
+    for control in [
+        "c1250-kdt764val-t764-rest-pair",
+        "c1263-kdt764fix-t764-evaluated-update",
+    ] {
+        let record = control_record(control, ReadingModeArg::Default);
+        assert!(record.picks.is_empty(), "{control}: {record:?}");
+        assert!(record.readings.contains(&rest), "{control}: {record:?}");
+        let DirectAnswer::Finals(finals) = &record.answer else {
+            panic!("{control} default: {record:?}");
+        };
+        assert_eq!(
+            printed(finals),
+            control_default_mode_finals(control),
+            "{control}"
+        );
+        match control_record(control, ReadingModeArg::Strict).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                assert!(cause.contains("array-value-identity"), "{control}: {cause}");
+            }
+            other => panic!("{control} strict: {other:?}"),
+        }
+        assert!(
+            control_open_entries(control).contains(&"kk:t764-array-sort".to_owned()),
+            "{control}"
+        );
+    }
+}
+
 /// The native controls of kk:t451-collection-member-order at two or more members: `SET.choice`
 /// and `MAP.choice` (c422 to c425, c780, c781), `Set2List` (c1131), `keys_list` (c1132) and
 /// `values` of two different values (c1133). The text gives each application exactly one value
