@@ -1883,6 +1883,13 @@ impl BackendDefinition {
     /// kk:t396-ctor-attribute-alone (13)), and its declared constructors
     /// (`constructor{}()`, no sort variables, no injection) with `sort` as result sort; `None`
     /// where the sort is not such or has none.
+    ///
+    /// The list is the whole generator set of the no junk kk:t396-ctor-attribute-alone's default
+    /// states (its (14)): every symbol of the sort that carries `constructor{}()`, those heading
+    /// an equation included. So a constructor with sort variables whose result sort is `sort`, or
+    /// a sort variable, which builds elements of `sort` at its instances (`c{S}(S) : E`), makes
+    /// it `None`: leaving it out would read a cover as complete while `c{S}(x)` is uncovered
+    /// (AUDIT396, a8's ruling from KCore: no decision uses a reduced generator set).
     fn sort_constructors(&self, sort: &Sort) -> Option<Vec<Name>> {
         let SortNode::Application { name, arguments } = sort.node() else {
             return None;
@@ -1896,6 +1903,15 @@ impl BackendDefinition {
                 supersort.sort() == sort && below.iter().any(|sub| sub.sort() != sort)
             })
         {
+            return None;
+        }
+        if self.symbols().values().any(|symbol| {
+            symbol.attributes.declares_constructor()
+                && !symbol.is(k_rust_kore::names::WellKnownSymbol::Inj)
+                && !symbol.sort_variables.is_empty()
+                && (symbol.result_sort == *sort
+                    || matches!(symbol.result_sort.node(), SortNode::Variable(_)))
+        }) {
             return None;
         }
         let constructors: Vec<Name> = self
@@ -11002,6 +11018,76 @@ mod tests {
         owed("h9-eq");
         assert!(default.readings().is_empty());
         drop(default);
+    }
+
+    /// AUDIT396 (a8's ruling from KCore): a cover by constructors is a decision, so it reads the
+    /// whole generator set of kk:t396-ctor-attribute-alone's no junk (its (14)). `SortPQ` is built
+    /// from `p` and the parametric `q{S}(S)`, both carrying `constructor{}()`, and writes no
+    /// no-junk sentence: `q{SortInt{}}(0)` is an element of `SortPQ` no case of `g` (`p` alone)
+    /// covers, so `h(X) = f(g(X))` stays owed in every scope, where a list without `q` read `p`
+    /// as the sort's one constructor and gave a value under `constructors-unless-equated`. The
+    /// contrast: `SortAB`'s twin `h7` keeps its value (`a_split_is_covered_by_...`).
+    #[test]
+    fn a_cover_by_constructors_reads_a_parametric_constructor_of_the_sort() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let mut extra = vec![
+            r#"sort SortPQ{} []
+                symbol p{}() : SortPQ{} [constructor{}(), functional{}(), injective{}()]
+                symbol q{S}(S) : SortPQ{} [constructor{}(), functional{}(), injective{}()]
+                symbol f{}(SortInt{}) : SortInt{} [function{}()]
+                symbol g{}(SortPQ{}) : SortInt{} [function{}(), total{}()]
+                symbol h{}(SortPQ{}) : SortInt{} [function{}(), total{}()]"#
+                .to_owned(),
+            sorted_case(
+                "g",
+                "SortPQ",
+                "SortInt",
+                "p{}()",
+                r"\top{R}()",
+                &int("1"),
+                "g-p",
+            ),
+            sorted_case(
+                "h",
+                "SortPQ",
+                "SortInt",
+                "X:SortPQ{}",
+                r"\top{R}()",
+                "f{}(g{}(X0:SortPQ{}))",
+                "h-eq",
+            ),
+        ];
+        extra.push(int_case("f", &int("1"), r"\top{R}()", &int("0"), "f-1", ""));
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let pq = definition
+            .internalize_term(&parse_pattern("p{}()").expect("a term"), &[])
+            .expect("a term of SortPQ")
+            .sort();
+        assert_eq!(definition.sort_constructors(&pq), None);
+        let h = definition
+            .function_theory()
+            .values()
+            .flat_map(std::collections::BTreeMap::values)
+            .flatten()
+            .find(|rule| rule.attributes.unique_id == "h-eq")
+            .expect("h-eq is loaded")
+            .clone();
+        for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+            let scope = mode.map(ReadingScope::enter);
+            let cause = definition.equation_value_not_shown(&h);
+            assert!(
+                matches!(&cause, Some(ValueNotShown::Owed(obligations)) if !obligations.is_empty()),
+                "{mode:?}: {cause:?}"
+            );
+            if let Some(scope) = scope {
+                assert!(scope.readings().is_empty(), "{mode:?}");
+                assert_eq!(scope.opened(), None, "{mode:?}");
+            }
+        }
     }
 
     /// The validator of ceil claims at heads no hook carries (`claim_validation`), one accepting
