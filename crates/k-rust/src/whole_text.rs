@@ -422,7 +422,10 @@ pub enum UndecidedForm {
     /// sentence of the shapes read that is not read, krust does not establish that a model
     /// exists, and every answer that presumes one refuses with
     /// [`crate::direct_answer::tickets::FINITE_APART`] (k-rust-a8's ruling, lane FINCARRIER: a
-    /// sound fallback, not a complete solver). Last in form order.
+    /// sound fallback, not a complete solver). So does a class, at any sort, that merges two
+    /// literals whose identity K's text does not state in every reading (two NaNs, an
+    /// above-range Float, MInt literals, a sort with no builtin hook's `\dv`s; KCore,
+    /// 2026-12-04, lane FINCARRIER-4). Last in form order.
     FiniteCarrierApart,
     /// A unit law, `c(K, e()) = K = c(e(), K)` at an unhooked symbol declared with `unit{}(e())`
     /// (kk:t100-ctor-unit [ruling.kore] (2)), or an unhooked `unit{}(..)` in no law's shape (an
@@ -878,6 +881,11 @@ pub fn read_sentences(
         ))
         .chain(finite_carrier::finite_carrier_sentences(
             &errata_declarations,
+            &modules,
+        ))
+        .chain(finite_carrier::merged_literal_sentences(
+            &errata_declarations,
+            loaded,
             &modules,
         ))
         .chain(unit_law_unread(definition, module))
