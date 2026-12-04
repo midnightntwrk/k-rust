@@ -954,6 +954,13 @@ impl RpcService {
                 // reading of the sentence. Its `error` names the refusal's ticket and the
                 // sentence (`execution::withheld`). The `term` is the first application of the
                 // run's claims of the answer's kind; a sentence of the text has none.
+                //
+                // A no-junk bound that bears on a symbol only where the run meets it refuses
+                // where a leaf holds an application of it (NJONE-9 (2), `execution::met_in`).
+                let text = k_rust::backend::execution::met_in(
+                    &text,
+                    result.leaves.iter().map(|leaf| &leaf.pattern),
+                );
                 if let Some(withheld) =
                     k_rust::backend::execution::withheld(&result.contradicted_claims, &text)
                 {

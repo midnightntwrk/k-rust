@@ -15,14 +15,16 @@
 #   parts of each one-value sentence), and u is not v (:10). By :9, c(a, a), which is c(u, u) (application
 #   is extended pointwise, introduction-to-matching-logic.tex:728-730), denotes {v}, so \ceil(c(u, u))
 #   holds and the convention's law at K = u gives c(u, u) = u. So {v} = {u}, against :10.
-#   Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: its
-#   clauses ask for written sentences, and the written sentences alone have a model (c(x, y) = v at every
-#   x, y, with a, b denoting u, v: :9 and :10 hold). t406's convention law is an ingredient no named
-#   clause admits, and with the rest of the text it suffices, so t406 is named, and only t406. Every
-#   sentence used besides the law is written and holds at every valuation (k-rust-a8's ruling 3 of
-#   2026-12-03); a reading of any point reaching the text (kk:t396-ctor-attribute-alone at a and b,
-#   kk:t400-ctor-functional, kk:t397-functional-attribute-alone) only adds sentences, so none gives it a
-#   model. The end is nomodel {t406}.
+#   Which entries the no model names. The construct is kk:t836-written-facts-no-denotation's clause (f):
+#   two applications, a and b, made one set (through c(a, a)) beside a written sentence that makes them
+#   share no element (:10), b given an element by its written one-value sentence (:8). (f)'s "written
+#   sentences" cover a sentence added by a convention the naming line names (a law), KCore's ruling of
+#   2026-12-05: here the one set comes of the written equality :9 and t406's idempotency law. The written
+#   sentences alone have a model (c(x, y) = v at every x, y, with a, b denoting u, v: :9 and :10 hold), so
+#   t406 is needed beside t836. Every sentence used besides the law is written and holds at every valuation
+#   (k-rust-a8's ruling 3 of 2026-12-03); a reading of any point reaching the text
+#   (kk:t396-ctor-attribute-alone at a and b, kk:t400-ctor-functional, kk:t397-functional-attribute-alone)
+#   only adds sentences, so none gives it a model. t406 is settled, so the end is nomodel {t406, t836}.
 #   What main answered before CONVLAW3: done({b}), the run's final, a value no model supports: the
 #   whole-text check read the law's instances only at constants c is written apart from, never beside
 #   the written equality :9.
@@ -34,4 +36,4 @@ MODULE = "C5040-CONVLAW3-IDEM-WRITTEN-EQ-APART-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

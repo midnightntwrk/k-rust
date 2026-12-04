@@ -16,15 +16,18 @@ The theory has no model. d has an element w (:11, its at-least part). By :13 w i
 convention's law, which holds at every valuation and so at the patterns a and b (application is
 extended pointwise, introduction-to-matching-logic.tex:728-730), c(a, b) = c(b, a), so w is in
 c(b, a), which is e by :14. So w is in d and in e, against :15.
-Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: the
-written sentences alone have a model (c(a, b) and c(b, a) different elements). t406's convention law
-is an ingredient no named clause admits, and with the rest of the text it suffices, so the end names
-t406 alone. Only at-least parts of the one-value sentences are used, so both readings of
-kk:t400-ctor-functional keep it; the other points reaching the text only add sentences. The end is
-nomodel {t406}.
+Which entries the no model names. The construct is kk:t836-written-facts-no-denotation's clause (f):
+two applications, d and e, made one set beside a written sentence that makes them share no element
+(:15), d given an element by its written one-value sentence (:11). (f)'s "written sentences" cover a
+sentence added by a convention the naming line names (a law), KCore's ruling of 2026-12-05: here the one
+set comes of the written equalities :13 and :14 and t406's commutativity law. The written sentences
+alone have a model (c(a, b) and c(b, a) different elements), so t406 is needed beside t836. Only
+at-least parts of the one-value sentences are used, so both readings of kk:t400-ctor-functional keep
+it; the other points reaching the text only add sentences. t406 is settled, so the end is nomodel
+{t406, t836}.
 What main answered before CONVLAW3: the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (the written sentences'
 pair d, e joined through two different c-terms, a chain the written check leaves open), no value.
 '''
 
 [[end]]
-nomodel = ["kk:t406-ctor-algebraic-attribute"]
+nomodel = ["kk:t406-ctor-algebraic-attribute", "kk:t836-written-facts-no-denotation"]
