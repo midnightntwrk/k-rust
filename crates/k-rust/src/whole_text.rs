@@ -130,7 +130,9 @@
 //!   ([`unit_law_sentences`], [`UndecidedForm::UnitLaw`]); where it uses an element only
 //!   kk:t400-ctor-functional's existence gives, the answer names t400 beside t100. A meeting that reads a fact of
 //!   `constructor{}()` or kk:t400's `one-value` holds under some readings only, so it is no
-//!   whole-text fact; a run reads it by its mode and named readings (`direct_answer`).
+//!   whole-text fact; a run reads it by its mode and named readings (`direct_answer`). Law by
+//!   law: outside the fragments where krust knows the theory has a model, a law with no meeting
+//!   of its own is refused ([`UndecidedForm::UnitLawUnread`]) before any meeting at another law.
 //! - A written equality of two applications with no premise, as an overload axiom
 //!   `g(.., inj(K), ..) = s(K0, ..)`, beside the written no-confusion of `g` and `s` at every
 //!   argument and `s`'s written one-value sentence (entry kk:t836-written-facts-no-denotation,
@@ -424,14 +426,17 @@ pub enum UndecidedForm {
     /// (kk:t100-ctor-unit [ruling.kore] (2)), or an unhooked `unit{}(..)` in no law's shape (an
     /// open point there), in a theory that lies in neither fragment where krust knows the theory
     /// has a model (`k_rust_kore::kore::unit_law::unit_law_fragment`) and where the no-model
-    /// check finds no meeting (`unit_law_no_model`; [`unit_law_unread`]). The law is a sentence
+    /// check finds no meeting at that law of its own (`unit_law_meetings`, law by law; a meeting
+    /// at another law does not read it; [`unit_law_unread`]). The law is a sentence
     /// of the theory a convention adds; the load does not read it, so a sentence the fragments do
     /// not read (an equation of the law's symbol, a hand-written negation of the law, a sentence
     /// at t100's sort-parameter silence) is met with it by no check, and beside it the text may
     /// have no model (t100 (3), (4): "A sentence of another form that states the negation of the
-    /// law ... stays in the theory, and the text has no model there"). Never decided here. A
-    /// theory where the check finds a meeting is answered by it: decided false where the meeting
-    /// rests on no reading ([`Self::UnitLaw`]), by a run's reading otherwise (`direct_answer`).
+    /// law ... stays in the theory, and the text has no model there"). Never decided here, and
+    /// found before any meeting at another law, which then answers nothing. A theory where every
+    /// law has its own meeting is answered by them: decided false where a meeting rests on no
+    /// reading ([`Self::UnitLaw`], one sentence per law), by a run's reading otherwise
+    /// (`direct_answer`).
     /// Last in form order, so a text with another refusing sentence names that one as before.
     UnitLawUnread,
 }
@@ -1565,55 +1570,92 @@ const HOOK_VARIABLES: usize = 6;
 /// one-value sentence, that entry is named beside it (`UnitNoModel::ingredient`; KCore's ruling of
 /// 2026-12-04): the at-least part both readings share, an ingredient no written sentence states.
 /// The elements the law supplies itself (`e()` not empty, `c(a, e())` an element) name none.
-fn unit_law_sentences(definition: &Definition, module: &str) -> Option<FalseSentence> {
-    let found = unit_law::unit_law_no_model(definition, module)?;
-    if !found.rests_on_no_reading() {
-        return None;
+///
+/// Law by law (`unit_law::unit_law_meetings`): each law whose own meeting rests on no reading is
+/// a sentence decided false, so where several are, the no model names the union of their entries.
+/// None is found where a unit law is unread (`unit_law::unread_unit_laws`, [`unit_law_unread`]):
+/// a meeting at one law says nothing of another, and the answer without the unread law would be
+/// one about a different theory, so the refusal stands before it.
+fn unit_law_sentences(definition: &Definition, module: &str) -> Vec<FalseSentence> {
+    if unit_law::unread_unit_laws(definition, module).is_some() {
+        return Vec::new();
     }
-    let unit_law::UnitLaw { symbol, unit, .. } = found.law;
-    let ingredient = found.ingredient();
-    Some(FalseSentence {
-        form: UndecidedForm::UnitLaw,
-        entry: unit_law::UNIT_LAW_ENTRY,
-        ingredient,
-        sentence: format!("the unit law of {symbol} with {unit}"),
-        witness: format!(
-            "where it meets {}{}",
-            found.meeting(),
-            if ingredient.is_some() {
-                ", an element of which kk:t400-ctor-functional's readings each state, no \
-                 sentence of it written"
-            } else {
-                ""
+    unit_law::unit_law_meetings(definition, module)
+        .into_iter()
+        .filter_map(|(_, found)| found.filter(unit_law::UnitNoModel::rests_on_no_reading))
+        .map(|found| {
+            let unit_law::UnitLaw { symbol, unit, .. } = found.law;
+            let ingredient = found.ingredient();
+            FalseSentence {
+                form: UndecidedForm::UnitLaw,
+                entry: unit_law::UNIT_LAW_ENTRY,
+                ingredient,
+                sentence: format!("the unit law of {symbol} with {unit}"),
+                witness: format!(
+                    "where it meets {}{}",
+                    found.meeting(),
+                    if ingredient.is_some() {
+                        ", an element of which kk:t400-ctor-functional's readings each state, no \
+                         sentence of it written"
+                    } else {
+                        ""
+                    }
+                ),
             }
-        ),
-    })
+        })
+        .collect()
 }
 
 /// The unit-law form not decided ([`UndecidedForm::UnitLawUnread`]): a theory that carries an
-/// unhooked `unit{}(..)`, lies in neither of `unit_law::UnitFragment`'s fragments, and in which
-/// `unit_law_no_model` finds no meeting.
+/// unhooked `unit{}(..)`, lies in neither of `unit_law::UnitFragment`'s fragments, and holds a
+/// unit law at which `unit_law_meetings` finds no meeting of its own, or a `unit{}(..)` in no
+/// law's shape (`unit_law::unread_unit_laws`).
 ///
 /// Where the theory lies in a fragment, it has a model with the laws (each fragment's argument),
 /// so the laws leave it one and nothing is found here; whether a route's run meets the law is the
-/// route's question (`direct_answer::unit_law_run`), not the text's. Where the check finds a
-/// meeting, the theory has no model under the facts it reads: decided false where they hold
-/// under every reading ([`unit_law_sentences`]), a run's reading otherwise. Elsewhere the law is
-/// a sentence of the theory that no check meets with the sentences outside the fragments, and a
-/// written sentence among them may contradict it (kk:t100-ctor-unit [ruling.kore] (4), its last
-/// point: a hand-written negation of the law stays in the theory, and the text has no model by
-/// (3)'s principle), so the text's model is not established. An unhooked `unit{}(..)` in no
-/// law's shape, or naming a symbol declared nowhere, is outside the fragments too: what it states
-/// is open ((2)), and nothing establishes the model either.
+/// route's question (`direct_answer::unit_law_run`), not the text's. Where every law has its own
+/// meeting, the theory has no model under the facts each reads: decided false where they hold
+/// under every reading ([`unit_law_sentences`]), a run's reading otherwise. Elsewhere a law
+/// without a meeting is a sentence of the theory that no check meets with the sentences outside
+/// the fragments, and a written sentence among them may contradict it (kk:t100-ctor-unit
+/// [ruling.kore] (4), its last point: a hand-written negation of the law stays in the theory, and
+/// the text has no model by (3)'s principle), so the text's model is not established. A meeting
+/// at another law does not read it: that no model names the other law's entries without what
+/// this one adds, an answer about the theory without this sentence (KCore, 2026-12-04: law by
+/// law, the refusal before any meeting at another law, whether it rests on a reading or on none).
+/// An unhooked `unit{}(..)` in no law's shape, or naming a symbol declared nowhere, is outside
+/// the fragments too: what it states is open ((2)), no meeting is found at it, and nothing
+/// establishes the model either.
 fn unit_law_unread(definition: &Definition, module: &str) -> Option<Found> {
-    let outside = unit_law::unit_law_fragment(definition, module).err()?;
-    if unit_law::unit_law_no_model(definition, module).is_some() {
-        return None;
-    }
-    let laws = unit_law::unit_laws(definition, module)
+    let unit_law::UnreadUnitLaws {
+        outside,
+        unmet,
+        shapeless,
+    } = unit_law::unread_unit_laws(definition, module)?;
+    let laws = unmet
         .iter()
         .map(|law| format!("{} with {}", law.symbol, law.unit))
         .collect::<Vec<_>>();
+    // A law that meets beside it is named, so the refusal says what it stands before.
+    let met = unit_law::unit_laws(definition, module)
+        .into_iter()
+        .filter(|law| !unmet.contains(law))
+        .map(|law| law.symbol)
+        .collect::<Vec<_>>();
+    let mut also = String::new();
+    if !laws.is_empty() && !shapeless.is_empty() {
+        also = format!(
+            ", and the unhooked unit{{}}(..) of {}",
+            shapeless.join(", ")
+        );
+    }
+    if !met.is_empty() {
+        also = format!(
+            "{also}; a meeting found at the unit law{} of {} reads no other law",
+            if met.len() == 1 { "" } else { "s" },
+            met.join(", ")
+        );
+    }
     let named = match &outside {
         unit_law::Outside::UndeclaredUnit { .. } => " (the catalogue's KK-UNIT-UNDECLARED)",
         unit_law::Outside::Silence(_) => " (the catalogue's KK-ERRATUM-PARAMETRIC)",
@@ -1624,7 +1666,7 @@ fn unit_law_unread(definition: &Definition, module: &str) -> Option<Found> {
             form: UndecidedForm::UnitLawUnread,
             sentence: format!(
                 "the unit law{} {} ({}), in a theory that lies in neither fragment where krust \
-                 knows it has a model: {outside}{named}",
+                 knows it has a model: {outside}{named}{also}",
                 if laws.len() == 1 { "" } else { "s" },
                 if laws.is_empty() {
                     "an unhooked unit{}(..) attribute states".to_owned()

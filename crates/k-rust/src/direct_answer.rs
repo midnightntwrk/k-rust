@@ -111,6 +111,7 @@ use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::query::{applied_symbols, attribute_string};
 use k_rust_kore::kore::unit_law::{
     Outside, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, unit_law_fragment, unit_law_no_model,
+    unread_unit_laws,
 };
 use k_rust_kore::kore::validity::{Condition, PatternTextError, pattern_from_text, read_pattern};
 use k_rust_kore::kore::walk::{clone_node, rebuild};
@@ -2317,9 +2318,14 @@ fn run_record(
     // the request names not, a default run goes on as where none is found. A meeting that rests
     // on no reading is a fact of the whole text, under every reading: the text's sentences answer
     // it (`crate::whole_text::read_sentences`, [`whole_text_record`]), so the run goes on as where
-    // none is found, and the no model is not joined twice.
+    // none is found, and the no model is not joined twice. A unit law with no meeting of its own
+    // outside the fragments (`kore::unit_law::unread_unit_laws`) is refused before any meeting at
+    // another law: that meeting reads no other law, and its no model would be one of a different
+    // theory, so the run goes on to the refusal ([`unit_law_run`], and the text's own refusal,
+    // `crate::whole_text`'s unit-law-unread form).
     if let Some(found) = unit_law_no_model(definition, module_name)
         && !found.rests_on_no_reading()
+        && unread_unit_laws(definition, module_name).is_none()
         && let Some(record) = unit_law_answer(&found, mode, named, ids.clone())?
     {
         return Ok(record);
