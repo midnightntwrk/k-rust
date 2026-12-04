@@ -138,12 +138,13 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is
 /// not among them).
-const TIER_ONE: [&str; 5] = [
+const TIER_ONE: [&str; 6] = [
     "rules",
     "requirements",
     "syntax",
     "rule_windows",
     "syntax_paths",
+    "equation_windows",
 ];
 
 /// Why the kills of a mutation list are not computed.

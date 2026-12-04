@@ -114,7 +114,7 @@
 //! document gives its settings (`depth`, `mcdc`, `work_factor`; not the tiers computed, since a
 //! lock is written only where both ran and `[flips] run` says whether tier 2 did), then per
 //! family the ids of its open obligations and its waived ones, in item order (`[rules]`,
-//! `[requirements]`, `[syntax]`, and `[rule_windows]` and `[syntax_paths]` where the document has
+//! `[requirements]`, `[syntax]`, and `[rule_windows]`, `[syntax_paths]` and `[equation_windows]` where the document has
 //! the family, at a depth above 1; [`crate::coverage::open_ids`], [`crate::coverage::waived_ids`]),
 //! each waived one with the standing of its waiver (`{ id = "<id>", standing = "<standing>" }`,
 //! a standing that rests on findings of the critical-pair check that `[spec] assume_joined`
@@ -355,7 +355,7 @@ pub const FAMILIES_LEGEND: &[&str] = &[
 ];
 
 /// The comment before a deep family's table (`[coverage.rule_windows]`,
-/// `[coverage.syntax_paths]`): what its `open`, `covered` and `unlisted_frontier` list. A
+/// `[coverage.syntax_paths]`, `[coverage.equation_windows]`): what its `open`, `covered` and `unlisted_frontier` list. A
 /// rendering without a deep family has none, so it is the rendering it was.
 pub const DEEP_LEGEND: &[&str] = &[
     "A family of depth above 1 counts its universe without listing it: `open` lists the frontier",
@@ -701,7 +701,7 @@ fn coverage(text: &mut String, document: &Value) {
         }
         // Each deep family the document computed: its depth and scope decide its universe, and
         // its bound which open items its `open` lists, so a lock names all three.
-        for family in ["rule_windows", "syntax_paths"] {
+        for family in ["rule_windows", "syntax_paths", "equation_windows"] {
             let value = &document["families"][family];
             if !value.is_object() {
                 continue;
@@ -753,7 +753,10 @@ fn coverage(text: &mut String, document: &Value) {
             text.push('\n');
         }
         first = false;
-        if matches!(family, "rule_windows" | "syntax_paths") {
+        if matches!(
+            family,
+            "rule_windows" | "syntax_paths" | "equation_windows"
+        ) {
             comment(text, DEEP_LEGEND);
         }
         let _ = writeln!(text, "[coverage.{family}]");
@@ -776,7 +779,10 @@ fn coverage(text: &mut String, document: &Value) {
         // A deep family lists its frontier as open, not its universe: its covered ids say what
         // the corpus does whatever the listing leaves out, and the open frontier items left out
         // are counted.
-        if matches!(family, "rule_windows" | "syntax_paths") {
+        if matches!(
+            family,
+            "rule_windows" | "syntax_paths" | "equation_windows"
+        ) {
             let value = &document["families"][family];
             let covered = value["items"]
                 .as_array()

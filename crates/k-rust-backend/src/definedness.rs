@@ -1122,8 +1122,8 @@ impl BackendDefinition {
     }
 
     /// Whether every site that applies ceil equations leaves the ceil equation `rule` unapplied:
-    /// a claim at a hooked head that no row of `builtin::HOST_HOOK_DOMAINS` decides
-    /// ([`ceil_claim_gate`]).
+    /// a claim at a hooked head that no row of `builtin::HOST_HOOK_DOMAINS` decides, or a claim
+    /// at a head no hook carries ([`ceil_claim_gate`]).
     #[must_use]
     pub fn ceil_claim_withheld(&self, rule: &RewriteRule) -> bool {
         ceil_claim_gate(self, rule).withheld()
@@ -1572,8 +1572,12 @@ impl BackendDefinition {
     /// of each is of a sort with a hook, whose elements are the hook's values, so no reading of
     /// the text's own sorts enters. Where the readers show it, at every instance some guard holds,
     /// and its equation, whose left side matches every instance, applies there.
+    ///
+    /// Where that does not show it, the guards' Boolean structure is read
+    /// ([`Self::guard_cases_cover`]): the instances are split on the leaves of the guards'
+    /// `andBool`, `orBool` and `notBool` until some guard holds in every case.
     fn guards_cover(&self, facts: &[Predicate], guards: &[Vec<Predicate>]) -> bool {
-        if guards.len() < 2
+        if guards.is_empty()
             || !guards.iter().flatten().all(|guard| {
                 guard
                     .free_variables()
@@ -1583,26 +1587,169 @@ impl BackendDefinition {
         {
             return false;
         }
-        let Some(negations) = guards
+        let kept_one = guards.len() >= 2
+            && guards
+                .iter()
+                .map(|guard| self.negated_requires(guard))
+                .collect::<Option<Vec<_>>>()
+                .is_some_and(|negations| {
+                    (0..guards.len()).any(|kept| {
+                        let mut known = facts.to_vec();
+                        known.extend(
+                            negations
+                                .iter()
+                                .enumerate()
+                                .filter(|(index, _)| *index != kept)
+                                .map(|(_, negation)| negation.clone()),
+                        );
+                        guards[kept].iter().all(|guard| {
+                            crate::confluence::conditions::implied_by_integers(self, &known, guard)
+                        })
+                    })
+                });
+        if kept_one {
+            return true;
+        }
+        let shapes = guards
             .iter()
-            .map(|guard| self.negated_requires(guard))
-            .collect::<Option<Vec<_>>>()
-        else {
+            .map(|guard| GuardShape::of(self, guard))
+            .collect::<Vec<_>>();
+        let mut known = facts.to_vec();
+        let mut budget = GUARD_CASE_NODES;
+        self.guard_cases_cover(&mut known, &shapes, &mut budget)
+    }
+
+    /// Whether some guard (each read as its Boolean structure, [`GuardShape`]) holds at every
+    /// instance where `known` holds, by a split on the guards' leaves. In a case:
+    /// - where the integer readers refute `known`, no instance is in it;
+    /// - each leaf's value is read where it is shown: from a literal `known` states of its atom
+    ///   ([`crate::confluence::conditions::literal_value_of`]: `=/=Int` false gives `==Int`
+    ///   true, `S =/=String ""` is `S ==String ""` false), from its atom alone where the leaf is
+    ///   defined (`ceil_free`; [`crate::confluence::conditions::ground_value_of`]: a ground
+    ///   comparison of two literals), or from the integer readers, which show `\equals(leaf, b)`
+    ///   implied ([`crate::confluence::conditions::implied_by_integers`]). Each of these states
+    ///   the leaf defined with that value;
+    /// - a guard every leaf of which has a value holds where its connectives give `true`:
+    ///   `BOOL.and`, `BOOL.or` and `BOOL.not` are conjunction, disjunction and negation on two
+    ///   Bool values (kk:t405-hook-attribute (A), the meaning being K's by its (2); K's text,
+    ///   crates/k-rust/builtin/domains.md:1104-1124), and `andThenBool`, `orElseBool` reach the
+    ///   same value where both operands have one. Then the case is covered;
+    /// - otherwise the case is split on a leaf of a guard that may still hold, into the leaf
+    ///   `true` and the leaf `false`. That is a split of every instance of the case only where
+    ///   the leaf has exactly one value, `true` or `false`, there: it denotes at most one element
+    ///   asking nothing ([`crate::confluence::conditions::one_element_without_reading`]) and is
+    ///   defined, `ceil_free` or every obligation of its definedness walk ([`ceil_term`]) implied
+    ///   by `known` (as the existence check discharges one: the integer readers, or a host hook's
+    ///   domain row). Where no leaf can be split so, or every guard is shown false, the case is
+    ///   not covered.
+    ///
+    /// Every leaf here is over hooked sorts ([`Self::guards_cover`]'s admission), whose elements
+    /// are the hook's values, so no reading of the text's own sorts enters, and none is asked.
+    /// The split visits at most [`GUARD_CASE_NODES`] cases in all (`budget`); past that it gives
+    /// up, and the guards are not shown to cover.
+    fn guard_cases_cover(
+        &self,
+        known: &mut Vec<Predicate>,
+        shapes: &[GuardShape],
+        budget: &mut usize,
+    ) -> bool {
+        if crate::confluence::conditions::refuted_by_integers(self, known) {
+            return true;
+        }
+        let Some(rest) = budget.checked_sub(1) else {
             return false;
         };
-        (0..guards.len()).any(|kept| {
-            let mut known = facts.to_vec();
-            known.extend(
-                negations
+        *budget = rest;
+        let required = |leaf: &Term, value: bool| -> Option<Predicate> {
+            let literal = self
+                .domain_value(leaf.sort(), if value { "true" } else { "false" })
+                .ok()?;
+            Some(Predicate::Equals(leaf.clone(), literal))
+        };
+        let mut leaves = Vec::new();
+        for shape in shapes {
+            shape.leaves(&mut leaves);
+        }
+        let values = leaves
+            .iter()
+            .map(|leaf| {
+                let value = known
                     .iter()
-                    .enumerate()
-                    .filter(|(index, _)| *index != kept)
-                    .map(|(_, negation)| negation.clone()),
-            );
-            guards[kept].iter().all(|guard| {
-                crate::confluence::conditions::implied_by_integers(self, &known, guard)
+                    .find_map(|assumed| {
+                        crate::confluence::conditions::literal_value_of(self, assumed, leaf)
+                    })
+                    .or_else(|| {
+                        leaf.attributes()
+                            .ceil_free()
+                            .then(|| crate::confluence::conditions::ground_value_of(self, leaf))
+                            .flatten()
+                    })
+                    .or_else(|| {
+                        [true, false].into_iter().find(|value| {
+                            required(leaf, *value).is_some_and(|literal| {
+                                crate::confluence::conditions::implied_by_integers(
+                                    self, known, &literal,
+                                )
+                            })
+                        })
+                    });
+                ((*leaf).clone(), value)
             })
+            .collect::<Vec<_>>();
+        let value_of = |leaf: &Term| {
+            values
+                .iter()
+                .find(|(known_leaf, _)| known_leaf == leaf)
+                .and_then(|(_, value)| *value)
+        };
+        if shapes
+            .iter()
+            .any(|shape| shape.value(&value_of) == Some(true))
+        {
+            return true;
+        }
+        let split = shapes
+            .iter()
+            .filter(|shape| shape.may_be(true, &value_of))
+            .flat_map(|shape| {
+                let mut leaves = Vec::new();
+                shape.leaves(&mut leaves);
+                leaves
+            })
+            .find(|leaf| value_of(leaf).is_none() && self.splittable_leaf(known, leaf))
+            .cloned();
+        let Some(leaf) = split else {
+            return false;
+        };
+        [true, false].into_iter().all(|value| {
+            let Some(literal) = required(&leaf, value) else {
+                return false;
+            };
+            known.push(literal);
+            let covered = self.guard_cases_cover(known, shapes, budget);
+            known.pop();
+            covered
         })
+    }
+
+    /// Whether the Boolean `leaf` has exactly one value, `true` or `false`, at every instance
+    /// where `known` holds, so that a split on it covers them ([`Self::guard_cases_cover`]): it
+    /// denotes at most one element asking nothing, and it is `ceil_free` or every obligation of
+    /// its definedness walk ([`ceil_term`]) is implied by `known`, by the integer readers or a
+    /// host hook's domain row (as the existence check discharges an obligation). A Bool sort has
+    /// the two values `true` and `false` and no other (kk:t405-hook-attribute (12), D at Bool).
+    fn splittable_leaf(&self, known: &[Predicate], leaf: &Term) -> bool {
+        crate::confluence::conditions::one_element_without_reading(leaf)
+            && (leaf.attributes().ceil_free()
+                || ceil_term(self, leaf).is_ok_and(|obligations| {
+                    obligations.iter().all(|obligation| {
+                        *obligation == Predicate::True
+                            || crate::confluence::conditions::implied_by_integers(
+                                self, known, obligation,
+                            )
+                            || implied_by_hook_domain(self, known, obligation)
+                    })
+                }))
     }
 
     /// Whether the constructor narrowings `narrowed` (each a case's one binding of a variable of
@@ -1961,6 +2108,118 @@ struct EquationCase {
     requires: Vec<Predicate>,
     passed_over: Option<Vec<Arc<RewriteRule>>>,
     id: String,
+}
+
+/// How many cases [`BackendDefinition::guard_cases_cover`] visits at most for one cover: each
+/// split doubles the cases below it, so the bound keeps a cover over many guards from growing
+/// without end (ten guards of four conjuncts each, kore.k's `msDom`, need tens). Past it the
+/// guards are not shown to cover, which only leaves a split not taken.
+const GUARD_CASE_NODES: usize = 256;
+
+/// A guard's Boolean structure ([`BackendDefinition::guard_cases_cover`]): its conjuncts, the
+/// connectives `andBool`/`andThenBool` (`All`), `orBool`/`orElseBool` (`Any`) and `notBool`
+/// (`Not`) of each Boolean term it requires, and their *leaves*, the Boolean terms under them
+/// headed by none of those. A conjunct that requires no Boolean term (an ML `\not`, `\or`, ...)
+/// is `Unread`: the guard is never shown to hold through it.
+enum GuardShape {
+    All(Vec<GuardShape>),
+    Any(Vec<GuardShape>),
+    Not(Box<GuardShape>),
+    Leaf(Term),
+    Unread,
+}
+
+impl GuardShape {
+    /// The shape of a guard, the conjunction of the instantiated `requires` `guard`: a conjunct
+    /// `\equals(c, b)` (or `c` alone, `b` true) not under `\not` holds where `c` is defined and
+    /// has the value `b` ([`crate::confluence::conditions::required_boolean`]).
+    fn of(definition: &BackendDefinition, guard: &[Predicate]) -> Self {
+        Self::All(
+            guard
+                .iter()
+                .filter(|conjunct| **conjunct != Predicate::True)
+                .map(|conjunct| {
+                    match crate::confluence::conditions::required_boolean(definition, conjunct) {
+                        Some((term, true)) => Self::of_term(&term),
+                        Some((term, false)) => Self::Not(Box::new(Self::of_term(&term))),
+                        None => Self::Unread,
+                    }
+                })
+                .collect(),
+        )
+    }
+
+    /// The shape of the Boolean term `term`, read through the hooks `BOOL.and`, `BOOL.andThen`,
+    /// `BOOL.or`, `BOOL.orElse` and `BOOL.not`.
+    fn of_term(term: &Term) -> Self {
+        let TermKind::Application {
+            symbol, arguments, ..
+        } = term.kind()
+        else {
+            return Self::Leaf(term.clone());
+        };
+        match (symbol.attributes.hook.as_deref(), arguments.as_slice()) {
+            (Some("BOOL.and" | "BOOL.andThen"), [left, right]) => {
+                Self::All(vec![Self::of_term(left), Self::of_term(right)])
+            }
+            (Some("BOOL.or" | "BOOL.orElse"), [left, right]) => {
+                Self::Any(vec![Self::of_term(left), Self::of_term(right)])
+            }
+            (Some("BOOL.not"), [inner]) => Self::Not(Box::new(Self::of_term(inner))),
+            _ => Self::Leaf(term.clone()),
+        }
+    }
+
+    /// The leaves of the shape, each once, in the order written, appended to `into`.
+    fn leaves<'a>(&'a self, into: &mut Vec<&'a Term>) {
+        match self {
+            Self::All(parts) | Self::Any(parts) => {
+                for part in parts {
+                    part.leaves(into);
+                }
+            }
+            Self::Not(inner) => inner.leaves(into),
+            Self::Leaf(leaf) => {
+                if !into.contains(&leaf) {
+                    into.push(leaf);
+                }
+            }
+            Self::Unread => {}
+        }
+    }
+
+    /// The shape's value where `value_of` gives each leaf's: `Some` only where every leaf has a
+    /// value, since a connective's value is stated only on two Bool values (an operand without
+    /// a value may be undefined, and the strict connectives are undefined there).
+    fn value(&self, value_of: &dyn Fn(&Term) -> Option<bool>) -> Option<bool> {
+        match self {
+            Self::All(parts) => parts.iter().try_fold(true, |all, part| {
+                part.value(value_of).map(|value| all && value)
+            }),
+            Self::Any(parts) => parts.iter().try_fold(false, |any, part| {
+                part.value(value_of).map(|value| any || value)
+            }),
+            Self::Not(inner) => inner.value(value_of).map(|value| !value),
+            Self::Leaf(leaf) => value_of(leaf),
+            Self::Unread => None,
+        }
+    }
+
+    /// Whether the shape may have the value `wanted` at some instance where the leaves have the
+    /// values `value_of` gives (the others any value, or none): `false` only where the leaves
+    /// with a value rule it out, as `a andBool b` with `a` false is never `true`.
+    fn may_be(&self, wanted: bool, value_of: &dyn Fn(&Term) -> Option<bool>) -> bool {
+        match self {
+            Self::All(parts) if wanted => parts.iter().all(|part| part.may_be(true, value_of)),
+            Self::All(parts) => parts.iter().any(|part| part.may_be(false, value_of)),
+            Self::Any(parts) if wanted => parts.iter().any(|part| part.may_be(true, value_of)),
+            Self::Any(parts) => parts.iter().all(|part| part.may_be(false, value_of)),
+            Self::Not(inner) => inner.may_be(!wanted, value_of),
+            Self::Leaf(leaf) => value_of(leaf).is_none_or(|value| value == wanted),
+            // Never shown to hold, so it never steers a split toward its guard.
+            Self::Unread => !wanted,
+        }
+    }
 }
 
 /// A case's unifier `substitution` with each binding of a variable of the case (`scope`) to a
@@ -4295,16 +4554,17 @@ fn ceil_equation_row(
 /// What a site that applies the ceil equation `rule` may read of it ([`ceil_claim_gate`]).
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum CeilClaimGate {
-    /// No claim at a hooked head: an axiom of the text (no `simplification`), or a claim at a
-    /// head no hook carries, read as the site reads any ceil equation.
-    NotAHookedClaim,
+    /// No claim: an axiom of the text (no `simplification`), read as the site reads any ceil
+    /// equation.
+    Axiom,
     /// k-rust's own ceil equation of `^Int` or `^%Int`: it states an open point's reading, read
     /// where the scope takes it (`builtin::ceil_equation_may_state`), never decided by a row.
     OpenPointReading,
     /// A claim at a hooked head that this row of `builtin::HOST_HOOK_DOMAINS` decides true
     /// ([`ceil_equation_row`]): applying it gives the row's condition, and rests on the row.
     DecidedBy(&'static crate::builtin::HookDomainRow),
-    /// A claim at a hooked head that no row decides: no sentence of the theory, so it is not
+    /// A claim no existing decider proves: at a hooked head one no row decides, at a head no hook
+    /// carries every claim ([`ceil_claim_gate`]). No sentence of the theory, so it is not
     /// applied, and the definedness stays what the axioms and the rows state.
     Withheld,
 }
@@ -4326,9 +4586,21 @@ impl CeilClaimGate {
 /// `simplification` is a sentence and passes. The head is the written one: a collection term's
 /// is its concatenation symbol where it has a rest or several items, its element symbol at one
 /// item, its unit at none.
+///
+/// A claim at a head no hook carries passes only where an existing decider proves it (ruling a8
+/// Q49, Q-M1), and none does: no row speaks of such a head, and the simplification deciders
+/// ([`BackendDefinition::simplification_proved`]) read term and predicate simplifications, not
+/// ceil equations. The claim states which arguments the head's equations give a value at, a
+/// lemma about their models: `\ceil(len(X)) = \top` for a recursive `len` holds only where its
+/// equations cover every integer and its recursion ends, which needs an induction no decider
+/// makes (the walk's unfolding stops at a recursive head, [`unfolding_loop`]). So every such
+/// claim is withheld, and the sites read the head's equations and axioms as without it.
 pub(crate) fn ceil_claim_gate(definition: &BackendDefinition, rule: &RewriteRule) -> CeilClaimGate {
-    if !rule.attributes.simplification || !written_head_hooked(definition, &rule.lhs) {
-        return CeilClaimGate::NotAHookedClaim;
+    if !rule.attributes.simplification {
+        return CeilClaimGate::Axiom;
+    }
+    if !written_head_hooked(definition, &rule.lhs) {
+        return CeilClaimGate::Withheld;
     }
     if crate::builtin::builtin_power_ceil_equation(rule).is_some() {
         return CeilClaimGate::OpenPointReading;
@@ -4746,22 +5018,33 @@ pub(crate) fn open_region(definition: &BackendDefinition, term: &Term) -> Option
         .or_else(|| crate::observation::lists::open_region(definition, term))
 }
 
-/// Whether the ceil equations at `term`'s head are k-rust's own ceil equations of `^Int` or
-/// `^%Int` alone (`builtin::builtin_power_ceil_equation`), at least one: whether the head's
-/// definedness is a reading of an open point. Only the rules are inspected, none is applied.
+/// Whether the ceil equations at `term`'s head that a site may apply are k-rust's own ceil
+/// equations of `^Int` or `^%Int` alone (`builtin::builtin_power_ceil_equation`), at least one:
+/// whether the head's definedness is a reading of an open point. A definition's ceil claim the
+/// gate withholds ([`ceil_claim_gate`]) is no sentence of the theory (kk:t217-simp-ens), and
+/// every site reads the rows and axioms as it would without it, so it is not counted: beside it
+/// the definedness is still the point's, and what every reading gives (the power at a
+/// nonnegative exponent) still holds. Only the rules are inspected, none is applied.
 fn only_builtin_power_ceil_equations(definition: &BackendDefinition, term: &Term) -> bool {
-    let mut rules = definition
+    let mut builtin = false;
+    for rule in definition
         .ceil_theory()
         .get(&term_index(term))
         .into_iter()
         .flat_map(|groups| groups.values().flatten())
-        .peekable();
-    rules.peek().is_some()
-        && rules.all(|rule| crate::builtin::builtin_power_ceil_equation(rule).is_some())
+    {
+        if crate::builtin::builtin_power_ceil_equation(rule).is_some() {
+            builtin = true;
+        } else if !ceil_claim_gate(definition, rule).withheld() {
+            return false;
+        }
+    }
+    builtin
 }
 
 /// The open region of `^Int` (`^%Int`) at an exponent `E` that may be negative, where the
-/// head's ceil equations are k-rust's own alone (AM-12): what every reading of
+/// head's ceil equations are k-rust's own alone (AM-12), a withheld claim of the definition's
+/// not counted ([`only_builtin_power_ceil_equations`]): what every reading of
 /// int-pow-negative (int-powmod-negative) gives is that the power is defined at `E >= 0` (and
 /// `C` not 0 for `^%Int`), and the open region is `E < 0` (with `C` not 0), where the policy
 /// picks `integer-power` at `|B| = 1`, a value, and `no-value` elsewhere
@@ -4854,8 +5137,15 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
 
 /// `operand >=Int bound` as a predicate of `definition`: the application of its total `INT.ge`
 /// of `smt-hook` `>=` over the operand's sort to the operand and the integer `bound` at that
-/// sort, required true. `None` where the definition declares no such `INT.ge`, or `bound` is no
-/// integer of the operand's sort.
+/// sort, required true; where the definition declares no such `INT.ge`, the application of its
+/// total `INT.le` of `smt-hook` `<=` to the bound and the operand, required true. `None` where
+/// it declares neither, or `bound` is no integer of the operand's sort.
+///
+/// The two state one fact: on the integers, `INT.le` holds of `(bound, operand)` exactly where
+/// `INT.ge` holds of `(operand, bound)`, both total, each application one Boolean, the graph the
+/// hook gives the symbol at the sort hooked `INT.Int` (kk:t405-hook-attribute [ruling.kore]
+/// (2)). `INT.ge` is preferred where declared, so a text that declares it states the bound as
+/// it did before `INT.le` was read.
 ///
 /// The literal is the integer at the operand's sort, which may be any sort the definition gives
 /// the integers by its hook (`SortN` hooked `INT.Int` included): `\dv{SortInt{}}("0")` beside an
@@ -4865,7 +5155,8 @@ pub(crate) fn int_at_least(
     operand: &Term,
     bound: &str,
 ) -> Option<Predicate> {
-    int_bound(definition, "INT.ge", ">=", operand, bound)
+    int_bound(definition, "INT.ge", ">=", operand, bound, false)
+        .or_else(|| int_bound(definition, "INT.le", "<=", operand, bound, true))
 }
 
 /// `operand <Int bound` as a predicate of `definition`: the application of its total `INT.lt`
@@ -4877,17 +5168,18 @@ pub(crate) fn int_below(
     operand: &Term,
     bound: &str,
 ) -> Option<Predicate> {
-    int_bound(definition, "INT.lt", "<", operand, bound)
+    int_bound(definition, "INT.lt", "<", operand, bound, false)
 }
 
 /// `operand R bound`, `R` the total comparison of hook `hook` and `smt-hook` `operator` over the
-/// operand's sort ([`int_at_least`], [`int_below`]).
+/// operand's sort ([`int_at_least`], [`int_below`]); `bound R operand` where `bound_first`.
 fn int_bound(
     definition: &BackendDefinition,
     hook: &str,
     operator: &str,
     operand: &Term,
     bound: &str,
+    bound_first: bool,
 ) -> Option<Predicate> {
     let comparison_symbol = definition.symbols().values().find(|candidate| {
         candidate.sort_variables.is_empty()
@@ -4900,14 +5192,13 @@ fn int_bound(
                 Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(written))) if written == operator)
             && candidate.argument_sorts == [operand.sort(), operand.sort()]
     })?;
-    let comparison = Term::application(
-        comparison_symbol.clone(),
-        Vec::new(),
-        vec![
-            operand.clone(),
-            definition.domain_value(operand.sort(), bound).ok()?,
-        ],
-    );
+    let literal = definition.domain_value(operand.sort(), bound).ok()?;
+    let arguments = if bound_first {
+        vec![literal, operand.clone()]
+    } else {
+        vec![operand.clone(), literal]
+    };
+    let comparison = Term::application(comparison_symbol.clone(), Vec::new(), arguments);
     required_true(definition, comparison)
 }
 
@@ -5007,6 +5298,13 @@ fn value_production_ceil_equations(
         crate::simplify::scan::equation_probe(definition, term),
     );
     for rule in selection.groups().flat_map(|(_, rules)| rules) {
+        // A withheld ceil claim ([`ceil_claim_gate`]: a claim at an unhooked head, or at a
+        // hooked head no row decides) is no sentence of the theory: it is not offered. It is set
+        // aside before anything of it is read, so a literal it holds opens no point and takes no
+        // reading (kk:t217-simp-ens).
+        if ceil_claim_gate(definition, rule).withheld() {
+            continue;
+        }
         // A ceil equation holding an out-of-range machine-integer literal is taken with the
         // reading `residue` in a default-mode run, which records it, and otherwise leaves the
         // existence opaque, as an undecided matching does (`crate::literal`).
@@ -5017,11 +5315,6 @@ fn value_production_ceil_equations(
         // (`builtin::ceil_equation_may_state`): unread, it leaves the existence opaque.
         if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
             return None;
-        }
-        // A ceil claim at a hooked head that no row decides is no sentence of the theory
-        // ([`ceil_claim_gate`]): it is not offered.
-        if ceil_claim_gate(definition, rule).withheld() {
-            continue;
         }
         let (rule, instances) = equation_instances(definition, rule, term, &[]);
         let instances = match instances {
@@ -5215,6 +5508,14 @@ fn ceil_theory_instance(
     );
     for (_, rules) in selection.groups() {
         for rule in rules {
+            // A withheld ceil claim ([`ceil_claim_gate`]: a claim at an unhooked head, or at a
+            // hooked head no row decides) is no sentence of the theory: not used, and the walk
+            // reads the rows as without it (`exact_hook_domain`). It is set aside before
+            // anything of it is read, so a literal it holds takes no reading
+            // (kk:t217-simp-ens).
+            if ceil_claim_gate(definition, rule).withheld() {
+                continue;
+            }
             // A ceil equation holding an out-of-range machine-integer literal is used with the
             // reading `residue` in a default-mode run, which records it, and not used otherwise
             // (`crate::literal`): the obligation stays, stated under every reading. Each ceil
@@ -5225,12 +5526,6 @@ fn ceil_theory_instance(
             // k-rust's own ceil equation of a power states an open point's reading, read only
             // where the scope takes it (`builtin::ceil_equation_may_state`).
             if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
-                continue;
-            }
-            // A ceil claim at a hooked head that no row decides is no sentence of the theory
-            // ([`ceil_claim_gate`]): not used, and the walk reads the rows as without it
-            // (`exact_hook_domain`).
-            if ceil_claim_gate(definition, rule).withheld() {
                 continue;
             }
             let written = rule;
@@ -6683,7 +6978,7 @@ mod tests {
                 axiom{R} \implies{R}(
                     \equals{SortBool{}, R}(\dv{SortBool{}}("true"), \dv{SortBool{}}("true")),
                     \equals{R, R}(\ceil{SortNat{}, R}(vr{}(X:SortNat{})), \bottom{R}())
-                ) [simplification{}(), label{}("ceil-vr"),
+                ) [label{}("ceil-vr"),
                    kRustAxiomReadings{}("hookless-token-beyond-regex", "element")]
             endmodule []"#;
         let definition = BackendDefinition::internalize(
@@ -6751,7 +7046,8 @@ mod tests {
 
     /// Two plain `value-production` heads, each with one conditional ceil equation stating its
     /// application undefined: `vp`'s under `#Top`, a predicate at Bool, `vq`'s under the term
-    /// `true`.
+    /// `true`. Axioms of the text: a ceil claim at a head no hook carries is withheld
+    /// (`ceil_claim_gate`).
     fn slot_read_ceil_text() -> BackendDefinition {
         let source = r#"[]
             module MAIN
@@ -6763,11 +7059,11 @@ mod tests {
                 axiom{R} \implies{R}(
                     \equals{SortBool{}, R}(\top{SortBool{}}(), \dv{SortBool{}}("true")),
                     \equals{R, R}(\ceil{SortNat{}, R}(vp{}(X:SortNat{})), \bottom{R}())
-                ) [simplification{}(), label{}("ceil-vp")]
+                ) [label{}("ceil-vp")]
                 axiom{R} \implies{R}(
                     \equals{SortBool{}, R}(\dv{SortBool{}}("true"), \dv{SortBool{}}("true")),
                     \equals{R, R}(\ceil{SortNat{}, R}(vq{}(X:SortNat{})), \bottom{R}())
-                ) [simplification{}(), label{}("ceil-vq")]
+                ) [label{}("ceil-vq")]
             endmodule []"#;
         BackendDefinition::internalize(
             &parse_definition(source).expect("definition should parse"),
@@ -6787,7 +7083,7 @@ mod tests {
                 r#"axiom{{R, Q}} \implies{{R}}(\top{{R}}(),
                     \equals{{Q, R}}(\ceil{{SortS{{}}, Q}}(partial{{}}(X:SortS{{}})),
                         \and{{Q}}({result}, \top{{Q}}())))
-                    [simplification{{}}(), label{{}}("ceil-partial")]"#
+                    [label{{}}("ceil-partial")]"#
             ));
             let subject = definition
                 .internalize_term(
@@ -6820,7 +7116,7 @@ mod tests {
             r#"axiom{{R, Q}} \implies{{R}}(\top{{R}}(),
                 \equals{{Q, R}}(\ceil{{SortS{{}}, Q}}({lhs}),
                     \and{{Q}}({result}, \top{{Q}}())))
-                [simplification{{}}(), label{{}}("ceil-equation"){attributes}]"#
+                [label{{}}("ceil-equation"){attributes}]"#
         ));
         let subject = definition
             .internalize_term(&parse_pattern(subject).unwrap(), &[])
@@ -8348,6 +8644,64 @@ mod tests {
         }
     }
 
+    /// A ceil claim at a head no hook carries passes only where an existing decider proves it
+    /// (ruling a8 Q49, Q-M1), and none proves a ceil equation there (`ceil_claim_gate`):
+    /// `\ceil(pdiv(@I1, @I2)) = \ceil(@I1) ∧ \ceil(@I2)` carrying `simplification`, at a partial
+    /// `pdiv` the text gives no equation, is withheld, and the walk of `rp(X, Y) = pdiv(X, Y)`
+    /// does not apply it: `\ceil(pdiv(X, Y))` stays owed. The same sentence without
+    /// `simplification` is an axiom and passes the gate (the walk applies it; the decision is then
+    /// withheld as resting on an existence fact at an unhooked head, as before). A claim at a
+    /// hooked head that a row decides passes: `a_hooked_ceil_claim_is_decided_only_by_a_host_domain_row`.
+    #[test]
+    fn a_ceil_claim_at_an_unhooked_head_is_withheld() {
+        let partial = r"symbol pdiv{}(SortInt{}, SortInt{}) : SortInt{} [function{}()]".to_owned();
+        let row = sorted_equation(
+            "rp",
+            "SortInt",
+            "SortInt",
+            r"\top{R}()",
+            "pdiv{}(X0:SortInt{}, Y0:SortInt{})",
+        );
+        for attributes in [", simplification{}()", ""] {
+            let ceil =
+                hooked_ceil_equation("pdiv", "SortInt", r"\top{Q0}()", "pdiv-ceil", attributes);
+            let source = HOOK_DOMAIN_TEXT
+                .replace("$EXTRA", &[partial.clone(), row.clone(), ceil].join("\n"));
+            let syntax = parse_definition(&source).expect("the claim's text parses");
+            let definition =
+                BackendDefinition::internalize(&syntax, "MAIN").expect("the claim's text loads");
+            let rule = ceil_claim(&definition, "pdiv-ceil");
+            let gate = ceil_claim_gate(&definition, &rule);
+            let rp = definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| {
+                    matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == "rp")
+                })
+                .expect("rp's equation is loaded")
+                .clone();
+            let (cause, applied) = definition.equation_value_not_shown_with_applied(&rp);
+            if attributes.is_empty() {
+                assert!(matches!(gate, CeilClaimGate::Axiom), "{gate:?}");
+                assert!(applied.contains("pdiv-ceil"), "{applied:?}");
+                assert_eq!(
+                    cause,
+                    Some(ValueNotShown::UnhookedCeilEquation("pdiv-ceil".to_owned()))
+                );
+            } else {
+                assert!(gate.withheld(), "{gate:?}");
+                assert!(definition.ceil_claim_withheld(&rule));
+                assert!(!applied.contains("pdiv-ceil"), "{applied:?}");
+                assert!(
+                    matches!(&cause, Some(ValueNotShown::Owed(owed)) if !owed.is_empty()),
+                    "{cause:?}"
+                );
+            }
+        }
+    }
+
     /// The library's bit-range claim `\ceil(bitRangeInt(@I, @O, @L)) = {true #Equals (@O >=Int 0
     /// andBool @L >=Int 0)} ∧ \ceil(@I) ∧ \ceil(@O) ∧ \ceil(@L)` is decided by INT.bitRange's row
     /// (kk:t201-int-bitrange): read at its instances, the `andBool` of two comparisons over
@@ -8431,6 +8785,92 @@ mod tests {
         );
         assert!(partial.ceil_claim_row("bitrange-claim").is_none());
         assert!(partial.ceil_claim_withheld(&ceil_claim(&partial, "bitrange-claim")));
+    }
+
+    /// INT.shl's row states `@I2 >=Int 0` (kk:t200-int-shift-log2), an `AtLeast` bound. On the
+    /// integers `0 <=Int I` and `I >=Int 0` are one fact (kk:t405-hook-attribute [ruling.kore]
+    /// (2), the graphs of INT.le and INT.ge), so a text that declares INT.le of `<=` and no INT.ge
+    /// states the row through `le(0, @I2)`, and its shl claim `\ceil(@I1 <<Int @I2) = {@I2 >Int
+    /// -1 #Equals true} ∧ …` is decided by the row, as in the text that declares INT.ge, where
+    /// the row is still stated through `ge(@I2, 0)`. A text that declares neither (its third
+    /// comparison INT.eq instead) cannot state the bound, so no row decides the claim and it is
+    /// withheld: the three texts differ only in that one declaration, and the cause is asserted
+    /// on `int_at_least` itself.
+    #[test]
+    fn ceil_claim_at_least_row_is_stated_through_int_le_where_int_ge_is_not_declared() {
+        let written = r#"hooked-symbol geInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ge"), smt-hook{}(">=")]"#;
+        let condition = r#"\equals{SortBool{}, Q0}(gtInt{}(@VarI2:SortInt{}, \dv{SortInt{}}("-1")), \dv{SortBool{}}("true"))"#;
+        let claim = hooked_ceil_equation(
+            "shlInt",
+            "SortInt",
+            condition,
+            "shl-claim",
+            ", simplification{}()",
+        );
+        let load = |comparison: &str| {
+            assert!(
+                HOOK_DOMAIN_TEXT.contains(written),
+                "the text declares geInt"
+            );
+            let source = HOOK_DOMAIN_TEXT
+                .replace(written, comparison)
+                .replace("$EXTRA", &claim);
+            let syntax = parse_definition(&source).expect("the claim's text parses");
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the claim's text loads")
+        };
+        let operand = Term::variable(crate::term::Variable::new("X", Sort::simple("SortInt")));
+        let zero = Term::raw_domain_value(Sort::simple("SortInt"), "0");
+        let comparison = |definition: &BackendDefinition, name: &str, arguments: Vec<Term>| {
+            Predicate::Term(Term::application(
+                definition.symbols().get(name).expect("declared").clone(),
+                Vec::new(),
+                arguments,
+            ))
+        };
+
+        let with_ge = load(written);
+        assert_eq!(
+            int_at_least(&with_ge, &operand, "0"),
+            Some(comparison(
+                &with_ge,
+                "geInt",
+                vec![operand.clone(), zero.clone()]
+            )),
+            "INT.ge is preferred where declared"
+        );
+        let with_le = load(
+            r#"hooked-symbol leInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.le"), smt-hook{}("<=")]"#,
+        );
+        assert_eq!(
+            int_at_least(&with_le, &operand, "0"),
+            Some(comparison(
+                &with_le,
+                "leInt",
+                vec![zero.clone(), operand.clone()]
+            )),
+            "the bound first, under INT.le"
+        );
+        for definition in [&with_ge, &with_le] {
+            let row = definition
+                .ceil_claim_row("shl-claim")
+                .expect("INT.shl's row decides the claim");
+            assert_eq!(row.hook, "INT.shl");
+            assert!(!definition.ceil_claim_withheld(&ceil_claim(definition, "shl-claim")));
+        }
+
+        let neither = load(
+            r#"hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]"#,
+        );
+        assert_eq!(
+            int_at_least(&neither, &operand, "0"),
+            None,
+            "neither INT.ge nor INT.le states the bound"
+        );
+        assert!(neither.ceil_claim_row("shl-claim").is_none());
+        assert!(neither.ceil_claim_withheld(&ceil_claim(&neither, "shl-claim")));
     }
 
     /// A ceil claim is read at its instances, each set variable at one element (a8 Q56). The
@@ -9425,6 +9865,312 @@ mod tests {
         drop(default);
     }
 
+    /// Guards over hooked sorts cover by their Boolean structure (`guard_cases_cover`): each
+    /// shape is one kore.k measured refusing at the cover (FNEQ-4C), written over this text's
+    /// hooks with `L = lengthBytes(D)` and `N = lengthBytes(S)` where kore.k passes lengths.
+    /// Facts and guards are Boolean terms, each required `true`. Every cover reads nothing.
+    #[test]
+    fn guards_cover_by_their_boolean_structure() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let extra = r#"hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+                hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+                hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+                hooked-symbol leInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.le"), smt-hook{}("<=")]
+                hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
+                hooked-symbol addInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.add"), smt-hook{}("+")]
+                hooked-symbol subInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.sub"), smt-hook{}("-")]
+                hooked-symbol modInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.tmod"), smt-hook{}("mod")]
+                hooked-symbol absInt{}(SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.abs")]
+                hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.and"), smt-hook{}("and")]
+                hooked-symbol orBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.or"), smt-hook{}("or")]
+                hooked-symbol notBool{}(SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.not"), smt-hook{}("not")]
+                hooked-symbol eqString{}(SortString{}, SortString{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("STRING.eq")]
+                hooked-symbol neString{}(SortString{}, SortString{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("STRING.ne")]
+                hooked-symbol lengthString{}(SortString{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("STRING.length")]
+                hooked-symbol findString{}(SortString{}, SortString{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("STRING.find")]
+                hooked-symbol lengthBytes{}(SortBytes{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("BYTES.length")]
+                symbol msByte{}(SortInt{}) : SortBool{} [function{}(), total{}()]
+                symbol allRadix{}(SortString{}, SortInt{}) : SortBool{} [function{}(), total{}()]
+                symbol cuSize{}(SortString{}) : SortInt{} [function{}(), total{}()]"#;
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", extra);
+        let syntax = parse_definition(&source).expect("the guards' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the guards' text loads");
+        let holds = |term: &str| {
+            definition
+                .internalize_predicate(
+                    &parse_pattern(&format!(
+                        r#"\equals{{SortBool{{}}, SortInt{{}}}}(\dv{{SortBool{{}}}}("true"), {term})"#
+                    ))
+                    .unwrap_or_else(|error| panic!("{term}: {error}")),
+                    &[],
+                )
+                .unwrap_or_else(|error| panic!("{term}: {error}"))
+                .0
+        };
+        let covers = |facts: &[&str], guards: &[&str]| {
+            let facts = facts.iter().map(|fact| holds(fact)).collect::<Vec<_>>();
+            let guards = guards
+                .iter()
+                .map(|guard| vec![holds(guard)])
+                .collect::<Vec<_>>();
+            let default = ReadingScope::enter(ReadingMode::Default);
+            let covered = definition.guards_cover(&facts, &guards);
+            assert!(default.readings().is_empty(), "{guards:?}");
+            covered
+        };
+        // Every pin is run and the wrong ones are named together at the end.
+        let wrong = std::cell::RefCell::new(Vec::new());
+        let pin = |label: &'static str, want: bool, facts: &[&str], guards: &[String]| {
+            eprintln!("pin {label}");
+            let guards = guards.iter().map(String::as_str).collect::<Vec<_>>();
+            if covers(facts, &guards) != want {
+                wrong.borrow_mut().push(label);
+            }
+        };
+        let and = |left: &str, right: &str| format!("andBool{{}}({left}, {right})");
+        let or = |left: &str, right: &str| format!("orBool{{}}({left}, {right})");
+        let not = |inner: &str| format!("notBool{{}}({inner})");
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let string = |value: &str| format!(r#"\dv{{SortString{{}}}}("{value}")"#);
+        let var = |name: &str| format!("{name}:SortInt{{}}");
+        let binary =
+            |symbol: &str, left: &str, right: &str| format!("{symbol}{{}}({left}, {right})");
+        let lt = |left: &str, right: &str| binary("ltInt", left, right);
+        let le = |left: &str, right: &str| binary("leInt", left, right);
+        let gt = |left: &str, right: &str| binary("gtInt", left, right);
+        let ge = |left: &str, right: &str| binary("geInt", left, right);
+        let eq = |left: &str, right: &str| binary("eqInt", left, right);
+        let ne = |left: &str, right: &str| binary("neInt", left, right);
+        let add = |left: &str, right: &str| binary("addInt", left, right);
+        let zero = int("0");
+        let b = var("B");
+
+        // powNeg (f83e8e050f24, e741d39f9e1a): `absInt(A) ==Int 1 andBool B <=Int 0` and
+        // `absInt(A) =/=Int 1` under `B <Int 0`. The case `absInt(A) ==Int 1` false is the
+        // second guard's (`=/=Int` is the negation of `==Int`); the case `B <=Int 0` false is
+        // refuted by the fact.
+        let abs_one = eq("absInt{}(A:SortInt{})", &int("1"));
+        let pow_neg = [
+            and(&abs_one, &le(&b, &zero)),
+            ne("absInt{}(A:SortInt{})", &int("1")),
+        ];
+        pin("powNeg", true, &[&lt(&b, &zero)], &pow_neg);
+        // Without the fact the guards leave `B >Int 0` at `absInt(A) = 1`.
+        pin("powNeg without B < 0", false, &[], &pow_neg);
+        pin("powNeg at 0 < B", false, &[&lt(&zero, &b)], &pow_neg);
+
+        // replAtDom (0cfcf79d26d2), kore.k's six guards at L and N lengths: they cover with
+        // `N >=Int 0`, a length's range (kk:t405-hook-attribute (12), D at Bytes; the integer
+        // readers' range fact). The same guards at a plain `N` leave `N <Int 0`.
+        let repl_at = |n: &str| {
+            let l = "lengthBytes{}(D:SortBytes{})";
+            let i = var("I");
+            let end = add(&i, n);
+            vec![
+                and(&le(&zero, &i), &lt(&end, l)),
+                and(&le(&zero, &i), &eq(&end, l)),
+                and(
+                    &and(&and(&le(&zero, &i), &not(&lt(&end, l))), &not(&eq(&end, l))),
+                    &gt(n, &zero),
+                ),
+                and(&eq(n, &zero), &or(&lt(&i, &zero), &gt(&i, l))),
+                and(
+                    &and(&and(&lt(&i, &zero), &gt(n, &zero)), &le(&zero, &end)),
+                    &lt(&end, l),
+                ),
+                and(
+                    &and(&lt(&i, &zero), &gt(n, &zero)),
+                    &or(&lt(&end, &zero), &ge(&end, l)),
+                ),
+            ]
+        };
+        let lengths = repl_at("lengthBytes{}(S:SortBytes{})");
+        pin("replAtDom", true, &[], &lengths);
+        let plain = repl_at(&var("N"));
+        pin("replAtDom at a plain N", false, &[], &plain);
+        pin(
+            "replAtDom at a plain N >= 0",
+            true,
+            &[&ge(&var("N"), &zero)],
+            &plain,
+        );
+
+        // msDom (1ed8241e0c25), kore.k's ten guards, `msByte(V)` an atom no reader decides: its
+        // two polarities are split as one leaf.
+        let ms = {
+            let l = "lengthBytes{}(D:SortBytes{})";
+            let (i, c) = (var("I"), var("C"));
+            let end = add(&i, &c);
+            let byte = "msByte{}(V:SortInt{})";
+            let inside = and(&and(&gt(&c, &zero), &le(&zero, &i)), &le(&end, l));
+            let empty_inside = and(&and(&eq(&c, &zero), &le(&zero, &i)), &lt(&i, l));
+            vec![
+                and(&inside, byte),
+                and(&inside, &not(byte)),
+                and(
+                    &and(&and(&gt(&c, &zero), &lt(&i, &zero)), &le(&zero, &end)),
+                    &lt(&end, l),
+                ),
+                and(
+                    &gt(&c, &zero),
+                    &or(
+                        &gt(&end, l),
+                        &and(&lt(&i, &zero), &or(&lt(&end, &zero), &ge(&end, l))),
+                    ),
+                ),
+                and(&empty_inside, byte),
+                and(&empty_inside, &not(byte)),
+                and(&and(&eq(&c, &zero), &eq(&i, l)), byte),
+                and(
+                    &and(
+                        &and(&eq(&c, &zero), &not(&eq(&i, l))),
+                        &or(&lt(&i, &zero), &gt(&i, l)),
+                    ),
+                    byte,
+                ),
+                and(
+                    &and(&eq(&c, &zero), &or(&lt(&i, &zero), &ge(&i, l))),
+                    &not(byte),
+                ),
+                lt(&c, &zero),
+            ]
+        };
+        pin("msDom", true, &[], &ms);
+        // Without its last guard, `C <Int 0` is left.
+        pin("msDom without C < 0", false, &[], &ms[..9]);
+
+        // decDom (213c77c8d36d): `len ==Int 0`, `len >Int 0 andBool len %Int d =/=Int 0` and
+        // `... ==Int 0`. At the divisor 8 the remainder is defined wherever `8 =/=Int 0`, so its
+        // comparison is split; at `cuSize(E)`, which may be 0, the remainder may have no value,
+        // and neither guard holds there: not covered, by that alone.
+        let dec = |divisor: &str| {
+            let len = "lengthBytes{}(B:SortBytes{})";
+            let rest = binary("modInt", len, divisor);
+            vec![
+                eq(len, &zero),
+                and(&gt(len, &zero), &ne(&rest, &zero)),
+                and(&gt(len, &zero), &eq(&rest, &zero)),
+            ]
+        };
+        pin("decDom at 8", true, &[], &dec(&int("8")));
+        pin(
+            "decDom at cuSize(E)",
+            false,
+            &[],
+            &dec("cuSize{}(E:SortString{})"),
+        );
+
+        // replaceEmptyBy (47829443cfbb) and firstAt/intLit (ab2af5af0d19, 629a1f5e4abb):
+        // `S ==String ""` and `S =/=String ""` are one atom with two polarities.
+        let s = "S:SortString{}";
+        let empty = binary("eqString", s, &string(""));
+        let nonempty = binary("neString", s, &string(""));
+        pin(
+            "String complement",
+            true,
+            &[],
+            &[empty.clone(), nonempty.clone()],
+        );
+        let n = var("N");
+        pin(
+            "replaceEmpty",
+            true,
+            &[],
+            &[
+                le(&n, &zero),
+                and(&gt(&n, &zero), &empty),
+                and(&gt(&n, &zero), &nonempty),
+            ],
+        );
+        // Two different literals are no complement: `S` may be neither.
+        let other = binary("eqString", s, &string("a"));
+        pin("String non-complement", false, &[], &[empty, other]);
+
+        // lastScan (a81be4e141a1): orBool and andBool nests over lengthString and findString.
+        let (j, bound) = (var("J"), var("B"));
+        let len = "lengthString{}(S:SortString{})";
+        let found = format!("findString{{}}(S:SortString{{}}, T:SortString{{}}, {j})");
+        let last_scan = [
+            or(&ge(&j, len), &gt(&j, &bound)),
+            and(
+                &and(&lt(&j, len), &le(&j, &bound)),
+                &or(&lt(&found, &zero), &gt(&found, &bound)),
+            ),
+            and(
+                &and(&and(&lt(&j, len), &le(&j, &bound)), &ge(&found, &zero)),
+                &le(&found, &bound),
+            ),
+        ];
+        pin("lastScan", true, &[], &last_scan);
+
+        // string2BaseBy at `-1`, `""` (287751dc0ddc): ground comparisons have their values,
+        // `"" ==String ""` true, so its guard holds everywhere.
+        let radix = format!("allRadix{{}}({}, N:SortInt{{}})", string(""));
+        let ground = [
+            binary("eqString", &string(""), &string("")),
+            and(&binary("neString", &string(""), &string("")), &not(&radix)),
+            and(
+                &and(
+                    &eq(&int("-1"), &zero),
+                    &binary("neString", &string(""), &string("")),
+                ),
+                &radix,
+            ),
+        ];
+        pin("ground string2BaseBy", true, &[], &ground);
+        // Without it the other guards are false.
+        pin(
+            "ground string2BaseBy without the true guard",
+            false,
+            &[],
+            &ground[1..],
+        );
+
+        // The reading replAtDom's cover rests on in its case `0 <=Int I`, `I +Int N` past `L`,
+        // `N <=Int 0`, `I <=Int L`: the length `N` is pinned to 0 (its range fact), so the key
+        // `I +Int N -Int L`, above 0, is bounded through the closed `I - L <= 0` and has no
+        // value. Without `N <=Int 0` it is satisfied (`I` 0, `N` 1, `L` 0).
+        let (l, n) = (
+            "lengthBytes{}(D:SortBytes{})",
+            "lengthBytes{}(S:SortBytes{})",
+        );
+        let end = add(&var("I"), n);
+        let past = [
+            not(&lt(&end, l)),
+            not(&eq(&end, l)),
+            le(&var("I"), l),
+            le(n, &zero),
+        ];
+        let past = past.iter().map(|fact| holds(fact)).collect::<Vec<_>>();
+        if !crate::confluence::conditions::refuted_by_integers(&definition, &past) {
+            wrong
+                .borrow_mut()
+                .push("a pinned length refutes the sum past L");
+        }
+        if crate::confluence::conditions::refuted_by_integers(&definition, &past[..3]) {
+            wrong
+                .borrow_mut()
+                .push("an unpinned length leaves the sum past L");
+        }
+        assert!(wrong.borrow().is_empty(), "{:?}", wrong.borrow());
+    }
+
     /// A left side's alias `\and(p, G)` is a fact of the split's case (ruling a8 Q71,
     /// 2026-12-04). `v(H, X)`, partial, is `0` at `H = 1` and `10 /Int X` at `H = 2`. In kompile's
     /// premise form, `ha(\and(1, G), X) = v(G, X)` applies only where `G = 1`: the split meets
@@ -10234,12 +10980,12 @@ mod tests {
     fn selector_text(extra: &str) -> BackendDefinition {
         let inj = |term: &str| format!("inj{{SortS{{}}, SortKItem{{}}}}({term})");
         let singleton = |term: &str| format!("kseq{{}}({}, dotk{{}}())", inj(term));
-        let domain_row = |head: &str, label: &str, simplification: &str| {
+        let domain_row = |head: &str, label: &str| {
             format!(
                 r#"axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{R, R}}(
                     \ceil{{SortS{{}}, R}}({head}{{}}(I:SortK{{}})),
                     \exists{{R}}(V:SortS{{}}, \equals{{SortK{{}}, R}}(I:SortK{{}}, {}))))
-                    [label{{}}("{label}"){simplification}]"#,
+                    [label{{}}("{label}")]"#,
                 singleton("V:SortS{}")
             )
         };
@@ -10277,9 +11023,9 @@ mod tests {
             endmodule []"#,
             inj("X:SortS{}"),
             singleton("K:SortS{}"),
-            domain_row("pj", "pj-domain", ""),
+            domain_row("pj", "pj-domain"),
             singleton("pj{}(I:SortK{})"),
-            domain_row("q", "q-domain", r#", simplification{}()"#),
+            domain_row("q", "q-domain"),
             spine_equation("ka", "kseq{}(t{}(X:SortInt{}), dotk{}())", "SortK{}"),
             spine_equation("kb", "pj{}(kseq{}(lk{}(X:SortInt{}), dotk{}()))", "SortS{}"),
             spine_equation("kc", "q{}(kseq{}(lk{}(X:SortInt{}), dotk{}()))", "SortS{}"),

@@ -388,11 +388,11 @@ pub struct CoverageSection {
     pub rule_windows: DeepFamily,
     /// `[coverage.syntax_paths]`: the syntax paths family's own settings ([`DeepFamily`]).
     pub syntax_paths: DeepFamily,
-    /// `[coverage.equation_windows]`: the equation windows family's settings, where the manifest
-    /// declares the section. It is decoded so that a corpus can state it, and the `coverage`
-    /// command refuses it: equation windows need k-rust's recording of equation applications,
-    /// which does not exist yet.
-    pub equation_windows: Option<DeepFamily>,
+    /// `[coverage.equation_windows]`: the equation windows family's own settings
+    /// ([`DeepFamily`]). Its depth is at most [`EQUATION_WINDOWS_MAX_DEPTH`]: a `depth` above it
+    /// is refused here, and the shorthand or `--depth` above it computes the family at it
+    /// ([`CoverageSection::computed_depth_of`]).
+    pub equation_windows: DeepFamily,
     /// The flow's `[[waiver]]`s of `check = "obligation"`: the obligations the corpus's author
     /// waives instead of covering, in the order written, each item at most once; empty by default. Whether each names an item a
     /// family lists is the `coverage` command's to say, since the ids are the document's.
@@ -534,7 +534,15 @@ impl DeepFamily {
 pub enum DeepKind {
     RuleWindows,
     SyntaxPaths,
+    EquationWindows,
 }
+
+/// The longest chain of equations the equation windows family counts. k-rust reports a run's
+/// equation edges as pairs of equations, each once per run, without the applications they join:
+/// a pair is an observed application of its child under its parent, so a chain of two is exact,
+/// while two pairs `(A, B)` and `(B, C)` of one run need not be one application of `B` under `A`
+/// with `C` under it, so a longer chain read from them could be covered by no run.
+pub const EQUATION_WINDOWS_MAX_DEPTH: u64 = 2;
 
 impl CoverageSection {
     /// The settings of the deep family `kind`.
@@ -543,6 +551,20 @@ impl CoverageSection {
         match kind {
             DeepKind::RuleWindows => &self.rule_windows,
             DeepKind::SyntaxPaths => &self.syntax_paths,
+            DeepKind::EquationWindows => &self.equation_windows,
+        }
+    }
+
+    /// The depth the deep family `kind` is computed at: [`Self::depth_of`], at most
+    /// [`EQUATION_WINDOWS_MAX_DEPTH`] for the equation windows.
+    #[must_use]
+    pub fn computed_depth_of(&self, kind: DeepKind, asked: Option<NonZeroU64>) -> NonZeroU64 {
+        let depth = self.depth_of(kind, asked);
+        match kind {
+            DeepKind::EquationWindows => depth.min(
+                NonZeroU64::new(EQUATION_WINDOWS_MAX_DEPTH).expect("the bound is positive"),
+            ),
+            DeepKind::RuleWindows | DeepKind::SyntaxPaths => depth,
         }
     }
 
@@ -564,7 +586,8 @@ impl CoverageSection {
 
     /// The depth a baseline run collects at so that its record answers every family: the
     /// greatest of the deep families' depths (`asked` standing for each, as in
-    /// [`Self::depth_of`]) and `[coverage] depth`.
+    /// [`Self::depth_of`]) and `[coverage] depth`. The equation windows are not among them: a
+    /// run reports its equation edges at every depth.
     #[must_use]
     pub fn collection_depth(&self, asked: Option<NonZeroU64>) -> NonZeroU64 {
         [DeepKind::RuleWindows, DeepKind::SyntaxPaths]
@@ -672,7 +695,7 @@ impl Default for CoverageSection {
                 .expect("the default is positive"),
             rule_windows: DeepFamily::default(),
             syntax_paths: DeepFamily::default(),
-            equation_windows: None,
+            equation_windows: DeepFamily::default(),
             argued: Vec::new(),
             invariants: Vec::new(),
             declared: false,
@@ -2750,7 +2773,7 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
         }
     };
     let equation_windows = match section.get("equation_windows") {
-        None => None,
+        None => DeepFamily::default(),
         Some(value) => {
             let key = "coverage.equation_windows";
             known_keys(
@@ -2758,7 +2781,21 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
                 key,
                 &["depth", "max_obligations", "scope"],
             )?;
-            Some(deep_family(value, "equation_windows", false, depth)?)
+            let family = deep_family(value, "equation_windows", false, depth)?;
+            if family
+                .depth
+                .is_some_and(|depth| depth.get() > EQUATION_WINDOWS_MAX_DEPTH)
+            {
+                return Err(ManifestError::new(
+                    join(key, "depth"),
+                    format!(
+                        "must be at most {EQUATION_WINDOWS_MAX_DEPTH}: k-rust reports equation \
+                         edges as pairs, each once per run, without the applications they join, \
+                         so no longer chain of equations can be shown covered"
+                    ),
+                ));
+            }
+            family
         }
     };
     Ok(CoverageSection {
@@ -3950,16 +3987,28 @@ mod tests {
         let off = section("[coverage]\ndepth = 3\n[coverage.rule_windows]\ndepth = 1\n").unwrap();
         assert_eq!(off.depth_of(DeepKind::RuleWindows, None).get(), 1);
         assert_eq!(off.depth_of(DeepKind::SyntaxPaths, None).get(), 3);
-        // `equation_windows` is decoded; the coverage command refuses it.
+        // `equation_windows` takes the shorthand like the others, and is computed at most at
+        // depth 2: its own depth above that is refused, the shorthand's and `--depth`'s capped.
         let equations =
             section("[coverage.equation_windows]\ndepth = 2\nscope = [\"label:t407-*\"]\n")
                 .unwrap();
         assert_eq!(
-            equations
-                .equation_windows
-                .map(|family| family.scope[0].text()),
-            Some("label:t407-*".to_owned())
+            equations.equation_windows.scope[0].text(),
+            "label:t407-*".to_owned()
         );
+        assert_eq!(off.depth_of(DeepKind::EquationWindows, None).get(), 3);
+        assert_eq!(off.computed_depth_of(DeepKind::EquationWindows, None).get(), 2);
+        assert_eq!(
+            CoverageSection::default()
+                .computed_depth_of(DeepKind::EquationWindows, None)
+                .get(),
+            1
+        );
+        let error = section("[coverage.equation_windows]\ndepth = 3\n").unwrap_err();
+        assert_eq!(error.key, "coverage.equation_windows.depth");
+        // Equation edges are reported at every depth: the family asks no deeper collection.
+        let shallow = section("[coverage.equation_windows]\ndepth = 2\n").unwrap();
+        assert_eq!(shallow.collection_depth(None).get(), 1);
     }
 
     /// Unknown, ill-typed and contradictory keys of a deep family's section are refused, each

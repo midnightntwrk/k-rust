@@ -2189,6 +2189,17 @@ misunderstanding = "kk:t407-overload-uncovered's policy meet-closed-family is re
   find = '''    => (ovlOutside(Fa, F, G) andBool ovlFamClosed(Fa, F)) orBool (ovlOutside(Fa, G, F) andBool ovlFamClosed(Fa, G))'''
   replace = '''    => ovlOutside(Fa, F, G) orBool ovlOutside(Fa, G, F)'''
 
+# CYCWRIT (2026-12-04): rule [t710-member-others-apart] (kore.k section 4b, cycWrittenFree) gives true.
+[[mutation]]
+id = "t710-member-others-apart-dropped"
+misunderstanding = "kk:t710-ctor-terms-finite's acyclicity is read at an overload family member whose one way and whose apartness from its sort's other symbols carrying constructor{}() are written, without its apartness from the sort's other generators: the injections into its sort and the other members of result S (kore.k before CYCWRIT, OVLCTRL's finding). Against t710's reason (1), no confusion is what gives acyclicity: a least y with y = L(.., y, ..) is the value of a finite term whose head is L or another generator, and only a fact apart from L excludes the latter. No t396 fact separates a member from anything (rule [t396-members-left-out]), kk:t401-inj-ctor-distinct (1) leaves overloaded productions out, and under kk:t407-overload-uncovered's overload-equal-covered-only, the pick at a family not closed under meets, nothing is stated of uncovered terms. The edit makes rule [t710-member-others-apart] give true, so cycWrittenFree reads the written one way and the written apartness from constructors alone, as before. Expected killer by value: native/controls/c4926-cycwrit-member-open-family-cycle-conditioned (Q at (T, T), L at (V, T), R at (T, V), V below T, a family by attributes alone with no member at (V, V); L's one way and L apart from z written; r1 check(X, X) => found of priority 40, r2 check(X, Z) => other, the start check(Y, L(v, Y))): under the edit T is clean, the cycle reader decides y = L(v, y) has no solution, and the run ends {other} against the end's conditioned list (a model with a = inj(v) = L(v, a) keeps every written sentence, the no junk and generated)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t710-member-others-apart]: cycOthersApart(Fu, Di, At, Sy, G:KoreSymbolId, S:KoreSort)
+    => notBool sortHasBelow(S) in Fu andBool cycMembersApart(Fu, Di, Sy, G, S, symIds(At))'''
+  replace = '''  rule [t710-member-others-apart]: cycOthersApart(_, _, _, _, _:KoreSymbolId, _:KoreSort)
+    => true'''
+
 [[mutation]]
 id = "t801-injective-word-taken"
 misunderstanding = "kk:t801-injective-function-symbol's reading injective-word is taken (the registry's default until KCore's rel53): injective{}() on a symbol that carries function{}() and no anywhere{}() states the no confusion of the symbol with itself whatever sentences stand, and no value count (against the registry's decided default injectivity-unless-equated, parameter injective-function-symbol-meaning: nothing beyond the sentences where the symbol heads the left side of a no-claim equation of the theory, the criterion of kk:t493-injective-attribute-alone's injectivity-unless-equated, kore.k's equatedOf; a function symbol's equations are its definition). The edit drops the criterion's operand from rule [t801-unless-equated-one-way]. The two readings part only at such a symbol that heads an equation and whose one-way fact an answer reads. A step cannot ask it, since a function symbol in a rule's left side answers KK-WAVE0-S2-FN-LHS before any match (measured, kdt396, at c1660's text with k carrying function{}()), and native/controls/c1450-kdgaps2-t801-injective-function heads an equation with k but asks no one-way fact; the no-model check under the unit law reads it before any step (kore.k section 3, unitClash's one-way case (c)). native/controls/c1755-kdt396-t801-function-unit kills it there: k of (S, S) to S carrying function{}(), injective{}() and unit{}(e()), e, a and b one element each, a and b apart, no rewrite axiom, the start a; under the default the unit law, a convention's equation with k on its left, withholds k's injectivity and the end is the finals a; taken, k is one way, the law puts a and b at e's element, and the end is nomodel(kk:t100-ctor-unit) (measured by krust krun of the mutant's definition and answer.ts, kdt396; again by AUDIT7, 2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts --expect: c1755 nomodel(kk:t100-ctor-unit) against the finals a, a kill by value; c1450 gives its end {})"
@@ -4648,6 +4659,22 @@ misunderstanding = "WHOLEINJ-PREC (k-rust-a8's ruling of 2026-12-04 on NONHOLD6)
 file = "kore.k"
 find = "    => #if R ==K evNoModelAt(SetItem(writtenFactsNoDen())) #then SetItem(wieNm)\n       #else #if U ==K vals(ListItem(C)) #then .Set\n"
 replace = "    => #if false andBool R ==K evNoModelAt(SetItem(writtenFactsNoDen())) #then SetItem(wieNm)\n       #else #if true orBool U ==K vals(ListItem(C)) #then .Set\n"
+
+[[mutation]]
+id = "wholeinj-ovl-apart-ignored"
+misunderstanding = "WHOLEINJ-BC (k-rust-a8's ruling of 2026-12-04 on forms B and C): an overload axiom Q(inj(K)) = g(K) beside a written no-confusion of Q is taken to deny every model wherever g's value at a ground valuation is one valued term, whatever that term's head. Against the meaning of the sentences: E at the valuation puts the value's element into a Q-term, which contradicts nothing unless a written sentence keeps Q-terms and the value's terms apart (kk:t836-written-facts-no-denotation clause (f) needs the apart sentence of Q and the value's head). Where the value's head is not written apart from Q, Q's term may be that element and the text may have a model. The edit makes rule [wholeinj-ovl-apart] answer apart at every pair of heads. Killer: native/controls/c4970-wholeinjbc-capn-unapart-ticket (c1811's text with capN(z) = d, d not written apart from capGas, a model in end.toml; end finals {d}): the head answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (under its FLOW waiver); taken, nomodel(kk:t836-written-facts-no-denotation) against the value end."
+[[mutation.edit]]
+file = "kore.k"
+find = "=> wieApartW(Di, `kore'App`(Q, .KoreSorts, .KorePatterns), `kore'App`(G, .KoreSorts, .KorePatterns))"
+replace = "=> true orBool wieApartW(Di, `kore'App`(Q, .KoreSorts, .KorePatterns), `kore'App`(G, .KoreSorts, .KorePatterns))"
+
+[[mutation]]
+id = "wholeinj-ovl-miss-silent"
+misunderstanding = "WHOLEINJ-BC (k-rust-a8's ruling of 2026-12-04 on forms B and C): an overload axiom probed at ground valuations that shows no witness (no value apart from Q, no two valuations of one value at apart arguments) is taken to be consistent with Q's written no-confusion. Against the meaning of the sentences: the probe reads finitely many valuations, and E holds at every one; a collision outside the probe (K *Int K at 1 and -1) gives the text no model by kk:t836-written-facts-no-denotation clause (g) just as one inside it does, so a miss decides nothing and the sentence keeps the ticket. The edit makes rule [wholeinj-ovl-miss] add no verdict. Killer: native/controls/c4971-wholeinjbc-square-out-of-probe-ticket (sqExp(inj(K0)) = inj(sqInt(K0)), sqInt(I) = I *Int I, no literal in the text, the start inj(5); end nomodel(kk:t836-written-facts-no-denotation)): the head answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (under its FLOW waiver); taken, the sentence adds no verdict and the run's value done({inj(5)}) stands against the no-model end."
+[[mutation.edit]]
+file = "kore.k"
+find = "wbcMiss() => SetItem(wieUnd)"
+replace = "wbcMiss() => .Set"
 
 # --- WHOLE836: an empty equation beside a written one value, and two owise equations, at the whole text (kore.k section 5)
 

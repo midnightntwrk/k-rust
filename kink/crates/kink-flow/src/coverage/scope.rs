@@ -192,6 +192,13 @@ impl<'m> Scope<'m> {
         }
     }
 
+    /// The reach of the compiled equations, which the equation windows family's may-call graph
+    /// reads ([`super::equations::Universe`]); `None` where the input backend's definition could
+    /// not be selected.
+    pub(crate) fn reach(&self) -> Option<&EquationReach> {
+        self.reach.as_ref()
+    }
+
     /// Every symbol evaluating an application of a symbol of `seeds` can apply (kink-native
     /// [`EquationReach::closure`]), `seeds` included; `None` where the input backend's definition
     /// could not be selected.
