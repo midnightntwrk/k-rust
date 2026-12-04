@@ -8647,7 +8647,7 @@ mod tests {
                 TermKind::Application { symbol, arguments, .. }
                     if symbol.attributes.hook.as_deref() == Some("INT.lt")
                         && matches!(arguments[1].kind(), TermKind::DomainValue { value, .. }
-                            if *value == k_rust_kore::kore::ast::KoreString::from("1114112"))))
+                            if value.as_utf8() == Ok("1114112"))))
         };
         let span = |predicate: &Predicate| {
             matches!(predicate, Predicate::Or(disjuncts)
