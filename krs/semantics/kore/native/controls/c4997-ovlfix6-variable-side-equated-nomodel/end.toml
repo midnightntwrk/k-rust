@@ -1,0 +1,50 @@
+# The end the native kore.k must give the control c4997-ovlfix6-variable-side-equated-nomodel
+# (README.md, "Controls"; OVLFIX6): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C4997-OVLFIX6-VARIABLE-SIDE-EQUATED-NOMODEL"
+argument = '''
+The text: the two-member family g at Exp, p at Int with the overload axiom
+g(inj{Int,Exp}(X)) = p(X), Int below Exp, closed under meets (the meet of g's and p's argument sorts
+is Int, p's own); the constant one of Int; one-value sentences of one, g and p written
+(\exists V. V = f(K), so each application is one element); one more written axiom whose two sides
+are bare element variables at Exp, X:Exp = Y:Exp, with no symbol written in it; the harness top and
+fin; and the rewrite axiom r: top(p(X:Int)) => fin. The start is top(inj{Int,Exp}(one())).
+The written text alone. Every written axiom holds at every valuation (k-rust-a8's ruling 3 of
+2026-12-03), so X = Y at every two elements of Exp: Exp's carrier has at most one element. Carriers
+are non-empty, so take any element i of Int; p(i) is one element by p's one-value sentence and
+inj{Int,Exp}(one()) is an element of Exp (one is one element), so both are the one element of Exp:
+p(i) is inj{Int,Exp}(one())'s element. So in every model of the written text r applies to the start
+at X = i, its successor fin is final (no rewrite axiom applies to fin; kk:t06-final-configuration),
+and the start is no final. The written text has models: Int = {1}, Exp = {e} with inj(1) = e,
+g(e) = e, p(1) = e, Top free over Exp with fin; the overload axiom holds (g(inj(1)) = e = p(1)) and
+so does every other written sentence.
+The point. The sentence X = Y speaks of every element of Exp, the members' terms among them, though
+no member is written in it. p is the least member, so no overload more specific than p covers any of
+its arguments, and Int is below Exp while Exp is not below Int. Under
+kk:t407-overload-uncovered's reading overload-equal p(x) shares no element with inj{Int,Exp}(v) at
+every x and v, while the written text makes p(i) inj{Int,Exp}(one())'s element: under that reading
+the text has no model. Under overload-equal-covered-only nothing is stated of p against the
+injection, every model is one of the written text's, and the end is the finals fin. The policy
+meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal, the family
+{g, p} being closed under meets. So the strict end is open on kk:t407-overload-uncovered, and in
+default mode the theory has no model. No other entry separates two elements of Exp here: g and p
+are members (kk:t396's members left out), the one injection into Exp is into it from one sort, and
+no constructor outside the family is declared at Exp.
+In no reading is top(inj{Int,Exp}(one())) the end: under every pick it is either fin or no model.
+What kore.k reached before OVLFIX6 (main at 1d04e55f83, kore.k 29753d3ddf's, krust 75ce2b3a34):
+see MUTATIONS.toml ovlfix6-clean-variable-side-unread; the collector of ovlFamClean
+(rule [t407-overload-equal-clean-occurs]) recorded the symbols a sentence applies, and X = Y applies
+none, so the family read clean, rule [t407-overload-equal-injection] read p apart from the injection
+and the run answered the start's finals, a value no reading gives. Since OVLFIX6 a no-claim sentence
+with a bare-variable side at the members' result sort or a supersort counts as an occurrence of every
+member at that sort (rule [t407-overload-equal-clean-variable-side]): the family is not clean, its
+closure makes the pick overload-equal, and kore.k answers a ticket, no value.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+nomodel = ["kk:t407-overload-uncovered"]
+defaults = { overload-uncovered-arguments = "overload-equal" }
