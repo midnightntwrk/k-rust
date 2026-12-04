@@ -6188,9 +6188,9 @@ module KORE-NATIVE
                 | cycMemberOpen(Facts, KoreSymbolId, KoreSort)                      [function, total, symbol(cycMemberOpen)]    // .., G, S
   rule cycSortClean(.List, _, _) => true
   rule cycSortClean(ListItem(G:KoreSymbolId) L, facts(Fu, Di, In, At, Sy), S:KoreSort)
-    => notBool (symHas(At, G, #token("constructor", "KoreId")) andBool cycResIs(Sy, G, S)
-                andBool (equatedSym(G) in Fu orBool notBool (t396Reaches(Fu, G) orBool cycWrittenFree(Fu, Di, In, At, Sy, G, S))))
-       andBool notBool cycMemberOpen(facts(Fu, Di, In, At, Sy), G, S)
+    => (notBool (symHas(At, G, #token("constructor", "KoreId")) andBool cycResIs(Sy, G, S)
+                 andBool (equatedSym(G) in Fu orBool notBool (t396Reaches(Fu, G) orBool cycWrittenFree(Fu, Di, In, At, Sy, G, S))))
+        andBool notBool cycMemberOpen(facts(Fu, Di, In, At, Sy), G, S))
        andThenBool cycSortClean(L, facts(Fu, Di, In, At, Sy), S)
   // A member that carries no constructor{}() (CYCWRIT2). The test above reads only symbols carrying
   // constructor{}(), but the no junk counts every member of an overload family of result S among S's
