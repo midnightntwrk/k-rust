@@ -5157,6 +5157,8 @@ module KORE-NATIVE
   // element e with s(e) = e meets no junk and no confusion, a model, and the run answers c2198's
   // start; at c5105, T = U = {a} with s(a) = r(a) = a, likewise. So do t396's no-confusion and
   // stated-laws-only, which state no no junk at all.
+  syntax Set ::= finFamCands(Set, Map, Map, List, Set)          [function, total, symbol(finFamCands)]   // facts' Fu, attributes, symbols, the symbols to read, the candidates so far
+               | finFamPass(Map, Map, Set, Set, List)           [function, total, symbol(finFamPass)]
   syntax Bool ::= finCountNoModel(Facts, KoreSymbolId, String)  [function, total, symbol(finCountNoModel)]
                 | finHookedCtor(Map, Map, KoreSymbolId, String) [function, total, symbol(finHookedCtor)]
                 | finHookedDecl(Map, KItem, String)           [function, total, symbol(finHookedDecl)]
@@ -5178,8 +5180,6 @@ module KORE-NATIVE
                 | finFamFix(Map, Map, Set, Set)                 [function, total, symbol(finFamFix)]       // attributes, symbols, candidates, those with a finite term
                 | finFamNext(Map, Map, Set, Set, Set)           [function, total, symbol(finFamNext)]      // .., and after one more pass
                 | finFamBuilt(Set, Set, KoreSorts)              [function, total, symbol(finFamBuilt)]
-  syntax Set ::= finFamCands(Set, Map, Map, List, Set)          [function, total, symbol(finFamCands)]
-               | finFamPass(Map, Map, Set, Set, List)           [function, total, symbol(finFamPass)]
                 | finApartOpen(Facts)                           [function, total, symbol(finApartOpen)]
                 | finApartIn(Set, Map, Map, List)               [function, total, symbol(finApartIn)]
                 | finApartAt(Bool, Set, KoreSymbolId, List)     [function, total, symbol(finApartAt)]
