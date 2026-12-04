@@ -1560,8 +1560,11 @@ enum Instances {
 
 /// How a nested match compares an overload lift's pair ([`Matcher::compare_lifted`]).
 enum LiftedComparison {
-    /// Refuted outside a tentative decomposition.
-    Refuted(FailReason),
+    /// Refuted outside a tentative decomposition, with the steps of the decompositions of ruled
+    /// overload productions the refutation rests on and that asked nothing in the nested run
+    /// ([`Matcher::overloaded_decomposition`], asked only where a match concludes, which the
+    /// nested run does not).
+    Refuted(FailReason, Option<crate::open_point::OverloadSteps>),
     /// Nothing refuted, some pair left deferred or undecided.
     Undecided,
     /// Matched, or refuted only past a tentative decomposition.
@@ -3343,10 +3346,21 @@ impl<'a> Matcher<'a> {
             // more (k-rust-a8's rulings Q43c, Q57 of 2026-12-04).
             if let Some(steps) = ruled_overload_family(&[&pattern, &subject]) {
                 match self.compare_lifted(&lifted_pattern, &lifted_subject) {
-                    LiftedComparison::Refuted(reason) => {
-                        let steps = crate::open_point::OverloadSteps {
-                            written_decomposition: lifts_written,
-                            ..steps
+                    LiftedComparison::Refuted(reason, decomposed) => {
+                        // Where the nested refutation decomposed a ruled production no written
+                        // sentence states one way, it rests on that production's injectivity
+                        // too, which the nested run did not ask: the refutation asks the row for
+                        // both, written lifts or not (k-rust-a8's ruling of 2026-12-04,
+                        // OVLCLEAN-3: an equation states no injectivity).
+                        let steps = match decomposed {
+                            Some(decomposed) => crate::open_point::OverloadSteps {
+                                written_decomposition: false,
+                                ..steps & decomposed
+                            },
+                            None => crate::open_point::OverloadSteps {
+                                written_decomposition: lifts_written,
+                                ..steps
+                            },
                         };
                         return if !self.tentative_arguments
                             && crate::open_point::separates_overload_family(steps)
@@ -3669,10 +3683,11 @@ impl<'a> Matcher<'a> {
                 // refutation of the arguments refutes nothing. The reading is asked when the
                 // match concludes ([`Matcher::conclude`]), so a nested refutation of a lift
                 // ([`Matcher::compare_lifted`]) asks nothing of its own.
-                // Where every step the production is the greater of is written, the decomposition
-                // asks nothing (`open_point::OverloadSteps::written_decomposition`, k-rust-a8's
-                // rulings Q48 (a), Q57): the pair is decomposed as a free constructor's, and the
-                // bindings are forced.
+                // Where a written sentence states the production one way (form F3), the
+                // decomposition asks nothing (`open_point::OverloadSteps::written_decomposition`):
+                // the pair is decomposed as a free constructor's, and the bindings are forced.
+                // Written overload steps alone do not give it (k-rust-a8's ruling of 2026-12-04,
+                // OVLCLEAN-3).
                 if pattern != subject
                     && let Some(steps) = ruled_overload_family(&[&pattern, &subject])
                     && !steps.written_decomposition
@@ -4818,7 +4833,9 @@ impl<'a> Matcher<'a> {
             .clone_from(&self.normal_forms.given.0);
         nested.unread_frames = self.unread_frames;
         match nested.run() {
-            Err(reason) if !nested.tentative_arguments => LiftedComparison::Refuted(reason),
+            Err(reason) if !nested.tentative_arguments => {
+                LiftedComparison::Refuted(reason, nested.overloaded_decomposition)
+            }
             Ok(()) if !nested.indeterminate.is_empty() || nested.undecided.is_some() => {
                 LiftedComparison::Undecided
             }

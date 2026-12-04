@@ -1383,6 +1383,11 @@ pub(crate) enum ConstructorGround {
         /// ([`crate::definition::FamilyClosure::NotMeetClosed`]), so the weaker of two such
         /// grounds is the greater, as [`Self`]'s order puts every weaker step.
         not_meet_closed: bool,
+        /// Whether some family a member root of the pair belongs to is not clean
+        /// (`SymbolAttributes::overload_family_clean`): then no reading separates the pair
+        /// ([`crate::open_point::separates_overload_family`]). Two such grounds meet field by
+        /// field ([`Self::weakest`]).
+        unclean: bool,
     },
     /// The readings of kk:t396 part, and the default `constructors-unless-equated` states
     /// nothing: the clash or the decomposition of a constructor that heads the left side of a
@@ -1431,12 +1436,14 @@ impl ConstructorGround {
             None | Some(Self::WrittenAxiom | Self::ReadingFree) => true,
             Some(Self::AttributeOnly) => crate::open_point::rests_on_constructors_unless_equated(),
             Some(Self::AnywhereCongruence) => crate::open_point::rests_on_congruence_apart(),
-            Some(Self::OverloadMember { not_meet_closed }) => {
-                crate::open_point::separates_overload_family(crate::open_point::OverloadSteps {
-                    meet_closed: !not_meet_closed,
-                    written_decomposition: false,
-                })
-            }
+            Some(Self::OverloadMember {
+                not_meet_closed,
+                unclean,
+            }) => crate::open_point::separates_overload_family(crate::open_point::OverloadSteps {
+                meet_closed: !not_meet_closed,
+                written_decomposition: false,
+                clean: !unclean,
+            }),
             Some(Self::DefaultStatesNothing) => {
                 crate::open_point::constructors_unless_equated_states_nothing();
                 false
@@ -1462,6 +1469,23 @@ impl ConstructorGround {
             .is_some_and(|(left, right)| left != right)
         {
             Some(Self::Unstated)
+        } else if let (
+            Some(Self::OverloadMember {
+                not_meet_closed: left_open,
+                unclean: left_unclean,
+            }),
+            Some(Self::OverloadMember {
+                not_meet_closed: right_open,
+                unclean: right_unclean,
+            }),
+        ) = (left, right)
+        {
+            // Each field is a weaker step where it holds, so the route's ground holds it where
+            // either does (the derived order would keep only one of two different fields).
+            Some(Self::OverloadMember {
+                not_meet_closed: left_open || right_open,
+                unclean: left_unclean || right_unclean,
+            })
         } else {
             left.max(right)
         }
@@ -1522,19 +1546,20 @@ impl ConstructorGround {
     /// no reading of kk:t396 states a member's no confusion, and kk:t407 rules constructor
     /// productions only). `None` where neither is a member.
     fn of_member_clash(left: &super::Symbol, right: &super::Symbol) -> Option<Self> {
-        use crate::definition::FamilyClosure;
-        let mut not_meet_closed = None;
+        let mut steps: Option<crate::open_point::OverloadSteps> = None;
         for symbol in [left, right] {
-            match symbol.attributes.overload_family {
-                None => {}
-                Some(FamilyClosure::Unruled) => return Some(Self::Unstated),
-                Some(FamilyClosure::MeetClosed) => {
-                    not_meet_closed = Some(not_meet_closed.unwrap_or(false));
-                }
-                Some(FamilyClosure::NotMeetClosed) => not_meet_closed = Some(true),
+            if symbol.attributes.overload_family.is_none() {
+                continue;
             }
+            let Some(member) = crate::open_point::OverloadSteps::of_member(symbol) else {
+                return Some(Self::Unstated);
+            };
+            steps = Some(steps.map_or(member, |earlier| earlier & member));
         }
-        not_meet_closed.map(|not_meet_closed| Self::OverloadMember { not_meet_closed })
+        steps.map(|steps| Self::OverloadMember {
+            not_meet_closed: !steps.meet_closed,
+            unclean: !steps.clean,
+        })
     }
 
     /// The ground of the separation of two fixed roots [`compare_roots`] found distinct, as
@@ -1878,6 +1903,9 @@ pub(crate) enum ArgumentRoots {
     /// crosses the text writes: a written overload sentence is an equation, and equations state
     /// no apartness (a one-element model satisfies every one), so only a reading, or a written
     /// sentence stating the two terms apart, separates (k-rust-a8's ruling Q57 of 2026-12-04).
+    /// Only a clean family's (`SymbolAttributes::overload_family_clean`): where another sentence
+    /// relates a member's terms to other terms the steps are not the overload equations alone,
+    /// and its applications are [`Self::Any`], as an unbounded side's are.
     Overloaded(super::OverloadFamilyKey, Vec<ArgumentRoots>),
     /// An injection from the sort `source` of a term whose roots are the inner key's.
     Injection(super::Sort, Box<ArgumentRoots>),
@@ -1911,6 +1939,7 @@ impl ArgumentRoots {
             super::AnywhereRoots::Unrelated
                 if attributes.overload_family
                     == Some(crate::definition::FamilyClosure::MeetClosed)
+                    && attributes.overload_family_clean
                     && !attributes.cell_collection_instance =>
             {
                 match (attributes.overload_family_id, arguments()) {

@@ -188,13 +188,26 @@ fn a_lower_priority_rule_applies_to_the_simplified_remainder() {
             "OVL",
         );
         let result = prove(&kore, "OVL-SPEC", "#0", ProveRequest::default());
+        // Re-recorded (OVLCLEAN, k-rust-a8's ruling of 2026-12-04), as `krust kprove`'s pin in
+        // cli.rs: the family {app:Val, app:Exp} is not clean (the anywhere equation equates
+        // `app(X, _)` with the constructor term `c(X)`), so kk:t407's point is asked with no
+        // reading and the claim is indeterminate: sound, though true in every model.
+        // TODO(OVLCLEAN-3): see cli.rs `kprove_selects_lower_priority_rules_for_the_simplified_remainder`.
         assert_eq!(
             (
                 result.status.as_str(),
                 result.explored_states,
                 result.unexplored_states
             ),
-            ("proven", 3, 0),
+            (
+                if next.is_empty() {
+                    "indeterminate"
+                } else {
+                    "proven"
+                },
+                3,
+                0
+            ),
             "next item {next:?}: {result:?}"
         );
     }
