@@ -6827,9 +6827,11 @@ module ALG
   syntax Bag ::= "nil" [symbol(bagNil)]
                | Int
                | Bag "&" Bag [left, assoc, comm, symbol(bagCat)]
+               | "(" Bag ")" [bracket]
   syntax Pgm ::= "eqk" [symbol(eqk)] | "setsize" [symbol(setsize)] | "mapsize" [symbol(mapsize)]
-               | g(Bag) [symbol(g)]
+               | g(Bag) [symbol(g)] | sz(Map) [symbol(sz)]
   configuration <k> $PGM:Pgm </k> <out> .K </out>
+  rule <k> sz(M) => .K </k> <out> _ => size(M) </out>
   rule <k> eqk => .K </k> <out> _ => ((1 & 2) ==K (2 & 1)) </out>
   rule <k> setsize => .K </k> <out> _ => size(SetItem(1 & 2) SetItem(2 & 1)) </out>
   rule <k> mapsize => .K </k> <out> _ => size(((1 & 2) |-> 7) ((2 & 1) |-> 8)) </out>
@@ -6895,6 +6897,39 @@ fn a_collection_of_two_ground_terms_equal_by_comm_is_not_answered_only_where_the
             "{program}: {stderr}"
         );
     }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// The map of `1 & 2` and `2 & 1` given in the program, not built by a rule: it is in the
+/// subject from depth 0, and the rule `sz(M)` binds it and writes `size(M)`. As above, the map
+/// has no value in Default (kk:t36-map-concat, KCore c5162), so no Int may be answered in
+/// `<out>`, and above all no unconditioned `2`, which would read the two keys as distinct with
+/// no obligation stated (ACNOMODEL-2).
+#[test]
+fn a_map_of_two_ground_terms_equal_by_comm_given_in_the_program_is_not_sized() {
+    let (root, _) = fixture();
+    let compiled = compiled_for_execution(&root, "alg", ALGEBRAIC_GROUND_TERMS, "ALG", "ALG");
+    let output = bounded_krun(&compiled, "Pgm", "sz((1 & 2) |-> 7 (2 & 1) |-> 8)", &[]);
+    let stdout = String::from_utf8_lossy(&output.stdout)
+        .split_whitespace()
+        .collect::<String>();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains("could not parse"), "{stderr}");
+    assert!(
+        !stdout.contains(r"Lbl'-LT-'out'-GT-'{}(kseq{}(inj{SortInt{},SortKItem{}}(\dv{SortInt{}}("),
+        "{output:?}"
+    );
+    // The map is in the subject before any step: the first step's definedness walk meets the
+    // pair and stops there, as at a map a rule builds.
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(
+        stdout.is_empty()
+            && stderr.contains(
+                "error: in-process backend halted at depth 0: unsupported hook 'LblbagCat'"
+            )
+            && stderr.contains("the collection's definedness is not decided"),
+        "{stderr}"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
