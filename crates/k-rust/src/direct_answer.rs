@@ -2457,7 +2457,8 @@ const ONE_VALUE: ParameterReading =
 ///
 /// The derivation reads the written sentences' facts, which rest on no reading; kk:t400's
 /// existence at a symbol its reader's test selects, which both of its readings state, so it
-/// rests on neither and records nothing; where no meeting of those alone is found, `e` one
+/// rests on neither and records nothing (where the meeting uses such an element, the entry is
+/// named beside t100 all the same, [`UnitNoModel::ingredient`]); where no meeting of those alone is found, `e` one
 /// element by kk:t400's `one-value` alone ([`UnitNoModel::one_value_reading`], [`ONE_VALUE`]),
 /// and a fact of `constructor{}()` ([`UnitNoModel::constructor_facts`]), which rests on kk:t396's
 /// `constructors-for-sort` ([`CONSTRUCTORS_FOR_SORT`]). Each reading it rests on is then
@@ -2480,8 +2481,13 @@ fn unit_law_answer(
     ]
     .into_iter()
     .filter_map(|(rests, reading)| rests.then_some(reading));
+    // kk:t400's existence rests on no reading, but where the meeting uses an element only it
+    // gives, the entry is an ingredient named beside t100 (`UnitNoModel::ingredient`; KCore's
+    // ruling of 2026-12-04), as on the whole-text route (`crate::whole_text`).
     no_model_resting_on(
-        BTreeSet::from([UNIT_LAW_ENTRY]),
+        std::iter::once(UNIT_LAW_ENTRY)
+            .chain(found.ingredient())
+            .collect(),
         format!("{found}: the theory has no model"),
         rested_on,
         (mode, named, ids),

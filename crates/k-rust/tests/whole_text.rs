@@ -905,20 +905,63 @@ fn a_no_junk_sentence_beside_a_symbol_apart_from_its_generators_answers_no_model
     }
 }
 
-/// The contrast: c3573's text with only c's existence sentence left out. Nothing then states
-/// that c denotes an element, and where it denotes none the no-junk sentence and the apart
-/// sentences hold: the sentence is found and not decided, and the run refuses with the count's
-/// ticket in both modes.
+/// c3573's text with only c's existence sentence left out. c carries no attribute, so
+/// kk:t400-ctor-functional's reader's test selects it, and each of that entry's readings states
+/// that c has an element (the at-least part both share): that element is a generator's by the
+/// no-junk sentence and no generator's by the apart sentences, so the sentence is decided false
+/// and the answer names t400 beside t192 in both modes (KCore's ruling of 2026-12-04; WNM-7). Until
+/// WNM-7 the sentence was found and not decided and the run refused with the count's ticket, on
+/// the premise that nothing states c's element, which t400's shared part does.
+///
+/// The contrast: the same with c carrying `macro{}()`, which takes it out of t400's test. Nothing
+/// then states that c denotes an element, and where it denotes none the no-junk sentence and the
+/// apart sentences hold: the sentence is found and not decided, and the run refuses with the
+/// count's ticket in both modes.
 #[test]
-fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_is_refused() {
+fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_names_t400_or_is_refused() {
     let name = "c3573-condnfnarrow2-nojunk-three-apart-nomodel";
-    let inputs = edited(name, |definition| {
+    let without_existence = |definition: &mut Definition| {
         remove_axioms(definition, 1, |pattern| {
             matches!(pattern, Pattern::Exists { body, .. }
                 if matches!(body.as_ref(), Pattern::Equals { right, .. }
                     if matches!(right.as_ref(), Pattern::Application { symbol, .. }
                         if symbol.name == "Lblc")))
         });
+    };
+    answers_no_model(
+        name,
+        &edited(name, without_existence),
+        UndecidedForm::NoJunkApart,
+        &BTreeSet::from([
+            "kk:t192-sort-no-constructor".to_owned(),
+            "kk:t400-ctor-functional".to_owned(),
+        ]),
+    );
+    let macro_attributes = match &parse_definition(
+        "[]\nmodule Z\n  sort SortD{} []\n  symbol Lblc{}() : SortD{} [macro{}()]\nendmodule []\n",
+    )
+    .unwrap()
+    .modules[0]
+        .sentences[1]
+    {
+        Sentence::SymbolDeclaration { attributes, .. } => attributes.clone(),
+        other => panic!("{other:?}"),
+    };
+    let inputs = edited(name, |definition| {
+        without_existence(definition);
+        for sentence in definition
+            .modules
+            .iter_mut()
+            .flat_map(|module| &mut module.sentences)
+        {
+            if let Sentence::SymbolDeclaration {
+                symbol, attributes, ..
+            } = sentence
+                && symbol.name == "Lblc"
+            {
+                *attributes = macro_attributes.clone();
+            }
+        }
     });
     refuses_inputs(
         name,
@@ -1740,6 +1783,53 @@ fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
     }
 }
 
+/// The unit law's entries named by which elements the meeting uses (KCore's ruling of 2026-12-04):
+/// c106 as written meets `x` apart from `.E`, `x` one element by its written sentence and `.E`'s
+/// element the law's, so the no model is kk:t100-ctor-unit's alone ([`answers_unit_law_no_model`],
+/// the control of that kind). Without `x`'s one-value sentence, `x`, which carries no attribute, has
+/// its element by kk:t400-ctor-functional's reader's test alone, the at-least part both readings
+/// share: the meeting still rests on no reading and is decided false, and the answer names t400
+/// beside t100, in both modes, recording no reading. The cause: with the sentence written, t400 is
+/// not named.
+#[test]
+fn a_unit_law_meeting_names_t400_where_it_uses_an_element_only_t400_gives() {
+    let inputs = edited("c106-kerr-t100-b-swapped", |definition| {
+        remove_axioms(definition, 1, |pattern| one_value_of(pattern, "Lblx"));
+    });
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences
+            .decided_false
+            .iter()
+            .any(|found| found.form == UndecidedForm::UnitLaw
+                && found.entry == "kk:t100-ctor-unit"
+                && found.ingredient == Some("kk:t400-ctor-functional")),
+        "{sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert_eq!(
+            no_model_entries(&format!("{mode:?}"), &record.answer),
+            BTreeSet::from([
+                "kk:t100-ctor-unit".to_owned(),
+                "kk:t400-ctor-functional".to_owned()
+            ]),
+            "{mode:?}"
+        );
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+    }
+    answers_unit_law_no_model(
+        "c106-kerr-t100-b-swapped",
+        &control("c106-kerr-t100-b-swapped"),
+    );
+}
+
 /// A sentence decided false in a text whose run is refused before the search (c99's: its unit
 /// law lies outside every fragment krust reads it in, kk:t100-ctor-unit): the text has no model
 /// under every reading, so the answer is that `nomodel`, not the refusal, in both modes; the
@@ -1784,8 +1874,9 @@ fn a_sentence_decided_false_answers_over_a_refusal_before_the_search() {
 }
 
 /// The measurement a8 decides the forms' application from: every case of the catalogue whose text
-/// holds a sentence the detector finds, with the forms found, the answers of both modes without
-/// the refusal, and the end its `end.toml` states. Written to the file `NMREFUSE_TABLE` names.
+/// holds a sentence the detector finds, with the forms found, the entries the sentences decided
+/// false name (with their ingredients), the answers of both modes without the refusal, and the
+/// end its `end.toml` states. Written to the file `NMREFUSE_TABLE` names.
 #[test]
 #[ignore = "a measurement over the whole catalogue, run by hand"]
 fn measure_the_undecided_sentences_over_the_catalogue() {
@@ -1804,9 +1895,10 @@ fn measure_the_undecided_sentences_over_the_catalogue() {
     }
     documents.sort();
     let mut rows = vec![
-        "| case | forms found | default (unrefused) | strict (unrefused) | end.toml end |"
+        "| case | forms found | decided no model | default (unrefused) | strict (unrefused) | \
+         end.toml end |"
             .to_owned(),
-        "|---|---|---|---|---|".to_owned(),
+        "|---|---|---|---|---|---|".to_owned(),
     ];
     let mut scanned = 0;
     for document in &documents {
@@ -1848,9 +1940,17 @@ fn measure_the_undecided_sentences_over_the_catalogue() {
             .unwrap()
             .display()
             .to_string();
+        // The entries the sentences decided false name, with their ingredients: the whole-text
+        // answer's set, which the unrefused columns leave out.
+        let decided = read_sentences(&parsed, &module, &loaded).no_model_entries();
         rows.push(format!(
-            "| {case} | {} | {} | {} | {end} |",
+            "| {case} | {} | {} | {} | {} | {end} |",
             forms.join(", "),
+            if decided.is_empty() {
+                "-".to_owned()
+            } else {
+                format!("{decided:?}")
+            },
             answer(ReadingModeArg::Default),
             answer(ReadingModeArg::Strict),
         ));
