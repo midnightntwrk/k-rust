@@ -587,15 +587,19 @@ pub struct UndecidedText {
     pub strict_stop: Option<Vec<&'static str>>,
 }
 
+/// A reading a no-junk bound's count may go through: its open point, its reading, and whether a
+/// form's readings hold it.
+type ValueCountReading = (
+    &'static str,
+    &'static str,
+    fn(crate::whole_text::ValueCountReadings) -> bool,
+);
+
 /// The readings the count of a form whose no model rests on value counts may go through
 /// (`crate::whole_text::UndecidedForm::value_count_readings`), in the order a strict run's
 /// open set names their points: kk:t397-functional-attribute-alone's `functional-axiom`, then
 /// kk:t400-ctor-functional's `one-value`; each with whether the form's readings hold it.
-const VALUE_COUNT_READINGS: [(
-    &str,
-    &str,
-    fn(crate::whole_text::ValueCountReadings) -> bool,
-); 2] = [
+const VALUE_COUNT_READINGS: [ValueCountReading; 2] = [
     (
         "functional-attribute-meaning",
         "functional-axiom",
@@ -610,13 +614,10 @@ const VALUE_COUNT_READINGS: [(
 /// too where it declares `injective{}()` (NJONE-4, KCore): named after
 /// [`VALUE_COUNT_READINGS`]' points in a strict run's open set, and never the ground of a default
 /// run's refusal (its default reading states no value count).
-const STRICT_ONLY_READING: (
-    &str,
-    &str,
-    fn(crate::whole_text::ValueCountReadings) -> bool,
-) = ("injective-attribute-meaning", "unique-output", |readings| {
-    readings.unique_output
-});
+const STRICT_ONLY_READING: ValueCountReading =
+    ("injective-attribute-meaning", "unique-output", |readings| {
+        readings.unique_output
+    });
 
 impl UndecidedText {
     /// The refusal for a text whose sentences not decided are `found`
