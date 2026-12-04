@@ -5481,7 +5481,10 @@ fn refuses_variant(context: &str, inputs: &(String, String, String)) {
 /// of t833 in both modes: `d = x`, whose one-value sentence is written, in either order of the
 /// conjuncts; `d = e` and `d = c`, whose elements the law gives (every `a` is in `c(a, e())`); and
 /// `d = y`, a symbol with no attribute and no sentence of its value, whose element is
-/// kk:t400-ctor-functional's existence alone, named beside t833. Without the variant the text is
+/// kk:t400-ctor-functional's existence alone, named beside t833. (4)(b)'s form under `axiom{R}`
+/// states `c` one way, and leaves the text no model where `S` has an element `y` outside `e()`
+/// ((5)): `x`, written one value and apart from `e`, answers t833; `y`, written apart from `e`
+/// with its element t400's alone, t833 and t400. Without the variant the text is
 /// `unit_text`'s, which has its finals (`c` neither one way nor apart from anything). The cause:
 /// at `d = y` declared `anywhere{}()`, which t400's test leaves out, nothing gives `y` an element,
 /// t833 states no no model, and the text is refused ([`refuses_variant`]).
@@ -5521,6 +5524,24 @@ fn a_parametric_unit_variant_with_an_element_leaves_no_model() {
     ] {
         answers_variant_no_model(context, &unit_text(UNIT_ATTRIBUTE, &extra), ingredient);
     }
+    answers_variant_no_model(
+        "(4)(b), x apart from e",
+        &unit_text(UNIT_ATTRIBUTE, &[UNIT_VARIANT_ONE_WAY]),
+        None,
+    );
+    answers_variant_no_model(
+        "(4)(b), y apart from e, t400",
+        &unit_text_of(
+            UNIT_ATTRIBUTE,
+            false,
+            &[
+                r"symbol Lbly{}() : SortS{} []",
+                r"axiom{} \not{SortS{}} (\and{SortS{}} (Lble{}(), Lbly{}())) []",
+                UNIT_VARIANT_ONE_WAY,
+            ],
+        ),
+        Some("kk:t400-ctor-functional"),
+    );
     refuses_variant(
         "d = y, anywhere",
         &unit_text(
@@ -5554,7 +5575,8 @@ fn a_parametric_unit_variant_with_an_element_leaves_no_model() {
 /// - the other operand `\exists Z:R. x()`, which uses `R`: no instance-by-instance copy of a
 ///   sentence with an empty list, which (5) does not rule;
 /// - (4)(b)'s variant where nothing gives `S` an element outside `e()` (`x` not written apart
-///   from `e`): the variant and the law alone may hold, and (5) states no no model there.
+///   from `e`): the variant and the law alone may hold, and (5) states no no model there; with
+///   `x` written apart from `e` it is decided (the test above).
 #[test]
 fn a_parametric_unit_variant_with_no_ruled_no_model_is_refused() {
     for (context, inputs) in [

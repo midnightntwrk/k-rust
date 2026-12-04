@@ -131,8 +131,9 @@
 //!   kk:t400-ctor-functional's existence gives, the answer names t400 beside t100. A sentence of
 //!   t100 (4)'s erratum form written with sort parameters its pattern does not use is no erratum
 //!   and states its fact (kk:t833-erratum-parametric-variant (2), (3)); at (4)(a)'s form, with an
-//!   element of the other symbol's application, it leaves the theory no model beside the law,
-//!   named by t833 ((5); [`unit_law_variant_sentences`]). A meeting that reads a fact of
+//!   element of the other symbol's application, or at (4)(b)'s, with an element of the law's sort
+//!   written apart from the unit, it leaves the theory no model beside the law, named by t833
+//!   ((5); [`unit_law_variant_sentences`]). A meeting that reads a fact of
 //!   `constructor{}()` or kk:t400's `one-value` holds under some readings only, so it is no
 //!   whole-text fact; a run reads it by its mode and named readings (`direct_answer`).
 //! - A written equality of two applications with no premise, as an overload axiom
@@ -1613,14 +1614,19 @@ fn unit_law_sentences(definition: &Definition, module: &str) -> Option<FalseSent
 fn unit_law_variant_sentences(definition: &Definition, module: &str) -> Option<FalseSentence> {
     let found = unit_law::variant_no_model(definition, module)?;
     let ingredient = found.ingredient();
-    let unit_law::VariantCase::Apart { other } = found.case;
+    let (other, apart_from_unit) = match found.case {
+        unit_law::VariantCase::Apart { other } => (other, String::new()),
+        unit_law::VariantCase::OneWay { other } => {
+            (other, format!(", none of {}()'s", found.law.unit))
+        }
+    };
     Some(FalseSentence {
         form: UndecidedForm::UnitLaw,
         entry: unit_law::PARAMETRIC_VARIANT_ENTRY,
         ingredient,
         sentence: found.to_string(),
         witness: format!(
-            "where an application of {other} has an element{}",
+            "where an application of {other} has an element{apart_from_unit}{}",
             if ingredient.is_some() {
                 ", which kk:t400-ctor-functional's readings each state, no sentence of it written"
             } else {
@@ -1647,7 +1653,7 @@ fn unit_law_variant_sentences(definition: &Definition, module: &str) -> Option<F
 /// is open ((2)), and nothing establishes the model either. A parametric variant of the
 /// erratum's form that leaves the theory no model by kk:t833-erratum-parametric-variant's steps
 /// decides it false too ([`unit_law_variant_sentences`]); one it does not decide (no element to
-/// start from, a pattern using a sort variable, an alias head, (4)(b)'s variant) stands at the
+/// start from, a pattern using a sort variable, an alias head) stands at the
 /// silence the fragments do not read, and the law is found here.
 fn unit_law_unread(definition: &Definition, module: &str) -> Option<Found> {
     let outside = unit_law::unit_law_fragment(definition, module).err()?;

@@ -509,6 +509,12 @@ pub enum VariantCase<'a> {
     /// so `c(X0, X1)` at `X0 = y`, `X1 = e1` shares `y` with that application of `other`, against
     /// the sentence.
     Apart { other: &'a str },
+    /// (4)(b)'s variant: `c` one way, and `other` a symbol of `S` written apart from `e` some
+    /// application of which has an element `y`, so `y` is no element of `e()`. For elements `e1`,
+    /// `e2` of `e()` with `y` in `c(y, e1)` and in `c(e2, y)` (the unit laws: `c(y, e())` and
+    /// `c(e(), y)` are `{y}`), the sentence at `X0 = y`, `X1 = e1`, `Y0 = e2`, `Y1 = y` puts `y`
+    /// within `c(y and e2, e1 and y)`, `c` at the empty set, which is empty.
+    OneWay { other: &'a str },
 }
 
 /// A parametric variant of kk:t100-ctor-unit [ruling.kore] (4)'s form that, read as the fact it
@@ -548,6 +554,11 @@ impl fmt::Display for VariantNoModel<'_> {
                 "an axiom whose sort parameters its pattern does not use states {symbol} apart \
                  from {other}, beside the unit law of {symbol} with {unit}"
             ),
+            VariantCase::OneWay { other } => write!(
+                formatter,
+                "an axiom whose sort parameters its pattern does not use states {symbol} one way, \
+                 beside the unit law of {symbol} with {unit} and {other} written apart from {unit}"
+            ),
         }
     }
 }
@@ -575,7 +586,13 @@ impl fmt::Display for VariantNoModel<'_> {
 ///   neither names an entry beside t833. Otherwise `d` has one where its one-value sentence is
 ///   written, and where kk:t400-ctor-functional's reader's test selects it, its existence, named
 ///   beside t833 ([`VariantNoModel::value_count_element`]). Where nothing gives one, the variant
-///   and the law may hold together, and nothing is found.
+///   and the law may hold together, and nothing is found;
+/// - or the variant is (4)(b)'s, `c` a unit law's symbol, and the steps need an element `y` of
+///   `S` that is no element of `e()`: an element of `other`, a symbol of `S` other than `c` and
+///   `e`, which a written sentence states apart from `e` (no reading's apartness is read), with
+///   an element by the same rule as (a)'s `d`. Where nothing gives `S` such an element, the
+///   variant and the law have a model (t833 (5): `e`'s one element `e1` with `c(e1, e1) =
+///   {e1}`), and nothing is found.
 ///
 /// A theory that holds an overload family is not read, as in [`unit_law_no_model`].
 #[must_use]
@@ -590,12 +607,12 @@ pub fn variant_no_model<'a>(
         return None;
     }
     let index = Declarations::indexed(definition);
-    let pairs: Vec<(&str, &str)> = modules
+    let variants: Vec<VariantShape<'_>> = modules
         .iter()
         .flat_map(|module| &module.sentences)
-        .filter_map(|sentence| apart_variant(&index, sentence))
+        .filter_map(|sentence| variant_shape(&index, sentence))
         .collect();
-    if pairs.is_empty() {
+    if variants.is_empty() {
         return None;
     }
     let written = stated_facts(definition, module);
@@ -607,32 +624,49 @@ pub fn variant_no_model<'a>(
             one_value_reading: false,
             value_count_existence,
         };
-        pairs.iter().find_map(|&(first, second)| {
-            [(first, second), (second, first)]
+        // A variant whose element is the law's or a written sentence's is found in the first
+        // pass, so one the second pass finds uses t400's.
+        let found = |law: &UnitLaw<'a>, case| VariantNoModel {
+            law: law.clone(),
+            case,
+            value_count_element: value_count_existence,
+        };
+        variants.iter().find_map(|variant| match *variant {
+            VariantShape::Apart(first, second) => [(first, second), (second, first)]
                 .into_iter()
                 .find_map(|(c, other)| {
                     let law = laws.iter().find(|law| law.symbol == c)?;
                     let declaration = declarations.get(other)?;
                     let element = other == law.unit || other == law.symbol || facts.valued(other);
-                    (declaration.result_sort == law.sort && element).then(|| VariantNoModel {
-                        law: law.clone(),
-                        case: VariantCase::Apart { other },
-                        // A variant whose element is the law's or a written sentence's is found
-                        // in the first pass, so one this pass finds uses t400's.
-                        value_count_element: value_count_existence,
-                    })
+                    (declaration.result_sort == law.sort && element)
+                        .then(|| found(law, VariantCase::Apart { other }))
+                }),
+            VariantShape::OneWay(c) => {
+                let law = laws.iter().find(|law| law.symbol == c)?;
+                declarations.iter().find_map(|(&other, declaration)| {
+                    (declaration.result_sort == law.sort
+                        && other != law.symbol
+                        && other != law.unit
+                        && written.apart(other, law.unit)
+                        && facts.valued(other))
+                    .then(|| found(law, VariantCase::OneWay { other }))
                 })
+            }
         })
     })
 }
 
-/// The two heads of `sentence`, in the order written, where it is a parametric variant of
-/// kk:t100-ctor-unit [ruling.kore] (4)(a)'s form ([`passed_silence`]) whose pattern uses no sort
-/// variable.
-fn apart_variant<'s>(
-    index: &Declarations<'_>,
-    sentence: &'s Sentence,
-) -> Option<(&'s str, &'s str)> {
+/// A parametric variant of kk:t100-ctor-unit [ruling.kore] (4)'s form, by its heads as written.
+enum VariantShape<'s> {
+    /// (a): the heads of the two conjuncts, in the order written.
+    Apart(&'s str, &'s str),
+    /// (b): the one head.
+    OneWay(&'s str),
+}
+
+/// The shape of `sentence` where it is a parametric variant of kk:t100-ctor-unit [ruling.kore]
+/// (4)'s form ([`passed_silence`]) whose pattern uses no sort variable.
+fn variant_shape<'s>(index: &Declarations<'_>, sentence: &'s Sentence) -> Option<VariantShape<'s>> {
     passed_silence(index, sentence)?;
     let Sentence::Axiom { pattern, .. } = sentence else {
         return None;
@@ -640,17 +674,26 @@ fn apart_variant<'s>(
     if !pattern.sort_variables().is_empty() {
         return None;
     }
-    let Pattern::Not { argument, .. } = pattern.as_ref() else {
-        return None;
-    };
-    let Pattern::And { arguments, .. } = argument.as_ref() else {
-        return None;
-    };
-    match arguments.as_slice() {
-        [
-            Pattern::Application { symbol: first, .. },
-            Pattern::Application { symbol: second, .. },
-        ] => Some((first.name.as_str(), second.name.as_str())),
+    match pattern.as_ref() {
+        Pattern::Not { argument, .. } => {
+            let Pattern::And { arguments, .. } = argument.as_ref() else {
+                return None;
+            };
+            match arguments.as_slice() {
+                [
+                    Pattern::Application { symbol: first, .. },
+                    Pattern::Application { symbol: second, .. },
+                ] => Some(VariantShape::Apart(
+                    first.name.as_str(),
+                    second.name.as_str(),
+                )),
+                _ => None,
+            }
+        }
+        Pattern::Implies { right, .. } => match right.as_ref() {
+            Pattern::Application { symbol, .. } => Some(VariantShape::OneWay(symbol.name.as_str())),
+            _ => None,
+        },
         _ => None,
     }
 }
