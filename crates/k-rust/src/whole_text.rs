@@ -9247,7 +9247,7 @@ fn unread_constructor_axioms<'m>(
             };
             if !k_rust_backend::rule::constructor_axiom_set_aside(pattern, attributes)
                 || errata::matching_in(errata_declarations, sentence).is_some()
-                || constructor_axiom_read(pattern, declarations)
+                || constructor_axiom_read(pattern, attributes, declarations)
             {
                 continue;
             }
@@ -9280,12 +9280,25 @@ fn unread_constructor_axioms<'m>(
 ///   sort parameters only where `f` and `g` both declare `constructor{}()`, whose apartness
 ///   kk:t396-ctor-attribute-alone (4) states, the sentence adding nothing to it;
 /// - an `\implies`: the injectivity sentence of its conclusion's head
-///   ([`written_injectivity`]), which the whole-text forms read as written.
+///   ([`written_injectivity`]), which the whole-text forms read as written;
+/// - a `\not` or `\implies` that gives a term no value in a spelling [`no_value_shapes`] finds
+///   (`\not(\ceil(c(..)))`, or such a shape under a premise), the axiom no claim
+///   (no `simplification{}()`): [`no_value_sentences`] reads it, deciding it false, refusing
+///   it, or keeping the run where the term is not surely nonempty (a8's rulings 1 and 3 of
+///   2026-12-05, OVLTOP-4d).
 ///
 /// Nothing else: a `\bottom`, an `\or` with another operand (a repeated or free argument, no
-/// `\bottom`), a no-value spelling (`\not(\ceil(..))`, under a premise), or a `\not` or
-/// `\implies` of another shape.
-fn constructor_axiom_read(pattern: &Pattern, declarations: &BTreeMap<&str, Declared<'_>>) -> bool {
+/// `\bottom`), or a `\not` or `\implies` of another shape.
+fn constructor_axiom_read(
+    pattern: &Pattern,
+    attributes: &Attributes,
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> bool {
+    let no_value = || {
+        let mut shapes = Vec::new();
+        no_value_shapes(pattern, true, &mut shapes);
+        !shapes.is_empty() && !has_attribute(attributes, "simplification")
+    };
     match pattern {
         Pattern::Or { .. } => {
             no_junk_heads(pattern).is_some()
@@ -9295,6 +9308,7 @@ fn constructor_axiom_read(pattern: &Pattern, declarations: &BTreeMap<&str, Decla
                         .any(|operand| matches!(operand, Pattern::Top { sort: own } if own == sort))
                 })
         }
+        Pattern::Not { .. } | Pattern::Implies { .. } if no_value() => true,
         Pattern::Not { argument, .. } => {
             let Pattern::And { arguments, .. } = argument.as_ref() else {
                 return false;

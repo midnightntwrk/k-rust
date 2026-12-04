@@ -2005,7 +2005,9 @@ endmodule []
 ///   run answers r(b);
 /// - the start applies f(c) (r(f(c()))): found before the run, refused (Default at the count,
 ///   Strict at the points the bound rests on);
-/// - a written \not(\and(f(c), a())): a sentence demands it, found before the run and refused;
+/// - a written \not(\and(f(c), a())): a sentence demands it, found before the run; the sentence,
+///   carrying constructor{}() at a ground argument, is read by no reader as what it states, so
+///   `constructor-axiom-unread` refuses first in both modes (NJUNREAD);
 /// - go => r(f(c())): nothing is found before the run; the run reaches r(f(c())), f(c) left
 ///   unevaluated, and refuses there, naming the same form.
 #[test]
@@ -2097,12 +2099,25 @@ endmodule []
             .any(|(_, sentence)| sentence.contains("beside Lblf ")),
         "{bounds:?}"
     );
-    refused(
-        "a written apartness",
-        &apart,
-        "which a sentence demands a value of",
-        true,
-    );
+    // The apartness is at a ground argument, a shape no reader reads as what it states (NJUNREAD):
+    // the reading-free `constructor-axiom-unread` refusal names it first in both modes, over the
+    // bound, which still finds the demand (above).
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&apart, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(
+                    ticket,
+                    tickets::UNREAD_CONSTRUCTOR_AXIOM,
+                    "{mode:?}: {cause}"
+                );
+                assert!(
+                    cause.contains("(constructor-axiom-unread)"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("a written apartness {mode:?}: {other:?}"),
+        }
+    }
     let reached = inputs("", "Lblr{}(Lblf{}(Lblc{}()))", "Lblgo{}()");
     assert!(
         no_junk_bounds(&reached).is_empty(),
@@ -10403,9 +10418,9 @@ fn a_no_junk_operand_lists_a_generator_only_at_distinct_bound_variables() {
 
 /// NJUNREAD step 1: each other constructor-attributed shape the load sets aside, read or
 /// refused. Read: a no-junk sentence with `\top` (it holds in every model), a no-confusion
-/// sentence at distinct variables, an injectivity sentence. Refused in both modes: a lone
-/// `\bottom`, a `\not` at a repeated variable, a `\not(\ceil(..))`, an `\implies` of no
-/// injectivity shape.
+/// sentence at distinct variables, an injectivity sentence, a `\not(\ceil(..))` (the no-value
+/// form's). Refused in both modes (or decided false): a lone `\bottom`, a `\not` of one symbol's
+/// two applications, a `\not` at a ground argument, an `\implies` of no injectivity shape.
 #[test]
 fn each_set_aside_constructor_shape_is_read_or_refused() {
     let text = |axiom: &str| {
@@ -10441,6 +10456,10 @@ endmodule []
             "injectivity",
             r"axiom{} \implies{SortS{}} (\and{SortS{}} (Lblf{}(X0:SortS{}), Lblf{}(Y0:SortS{})), Lblf{}(\and{SortS{}} (X0:SortS{}, Y0:SortS{}))) [constructor{}()]",
         ),
+        (
+            "no value",
+            r"axiom{} \not{SortS{}} (\ceil{SortS{}, SortS{}} (Lblb{}())) [constructor{}()]",
+        ),
     ] {
         let inputs = text(axiom);
         let unread: Vec<UndecidedSentence> = found(&inputs.0, &inputs.2)
@@ -10452,12 +10471,12 @@ endmodule []
     for (name, axiom) in [
         ("bottom", r"axiom{} \bottom{SortS{}}() [constructor{}()]"),
         (
-            "apart repeated",
-            r"axiom{} \not{SortS{}} (\and{SortS{}} (Lblf{}(X0:SortS{}), Lblf{}(X0:SortS{}))) [constructor{}()]",
+            "apart of one symbol",
+            r"axiom{} \not{SortS{}} (\and{SortS{}} (Lblf{}(X0:SortS{}), Lblf{}(Y0:SortS{}))) [constructor{}()]",
         ),
         (
-            "no value",
-            r"axiom{} \not{SortS{}} (\ceil{SortS{}, SortS{}} (Lblb{}())) [constructor{}()]",
+            "apart at a ground argument",
+            r"axiom{} \not{SortS{}} (\and{SortS{}} (Lblf{}(Lbla{}()), Lblb{}())) [constructor{}()]",
         ),
         (
             "implies",
