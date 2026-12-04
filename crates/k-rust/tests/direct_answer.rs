@@ -1398,8 +1398,7 @@ endmodule []
 ///
 /// c171 and c173 left this list when kk:t710-ctor-terms-finite was ruled (KRS kdfinfollow,
 /// d6bbe66107): their ends are now open, finals under t710's `one-step` and no model under its
-/// default `generated`. krust reads no t710 point yet and still answers the finals resting on no
-/// reading; that is a krust gap (lane T710NOMODEL), not something this test pins.
+/// default `generated` ([`a_sort_whose_generators_build_no_finite_term_has_no_model_under_generated`]).
 #[test]
 fn a_unit_law_in_a_fragment_answers_the_finals_of_the_start_in_normal_form() {
     for control in ["c97-kerr-t100-unit", "c98-kerr-t100-unit-step"] {
@@ -1414,6 +1413,110 @@ fn a_unit_law_in_a_fragment_answers_the_finals_of_the_start_in_normal_form() {
             }
             assert!(
                 record.readings.is_empty(),
+                "{control} {mode:?}: {:?}",
+                record.readings
+            );
+        }
+    }
+}
+
+/// A sort with no hook, no domain values and no sort below it, each of whose generators (the
+/// symbols that carry `constructor{}()` at it) takes an argument at such a sort, has no finite
+/// term: under the no junk kk:t396-ctor-attribute-alone's default `constructors-unless-equated`
+/// states beside kk:t710-ctor-terms-finite's default `generated` its carrier is empty, and no
+/// carrier is (kk:t192-sort-no-constructor (1)). So a default run answers
+/// `nomodel("kk:t710-ctor-terms-finite")` before the search, recording both defaults, and a strict
+/// run stops at the two points, recording neither: c2198 (`s(T) : T` alone), c171 and c173 (`c`
+/// of `(S, S)` with a unit law, whose fragment's model is one of t710's `one-step` only) and c4882
+/// (`fa(B) : A`, `gb(A) : B`, mutually). Each default end is end.toml's. (c1753, `k(S) : S`, is
+/// refused by the load before the check: its equation `k(c) = g(c)` has no form the backend reads.)
+/// A request naming `one-step`, under which c2198 has a model, is not applied (no code path of
+/// krust's takes that reading, `NamedReadings::from_ids`), before this check. The contrasts, which differ only in a base, answer go's finals in either mode,
+/// recording no t710 reading: c2199 (c2198's text with `z() : T`). (c2194, c2198's sort hooked
+/// `BOOL.Bool`, is refused by the load before the check: a constructor at a hooked sort.)
+#[test]
+fn a_sort_whose_generators_build_no_finite_term_has_no_model_under_generated() {
+    const T396: &str = "kk:t396-ctor-attribute-alone#constructors-unless-equated";
+    const T710: &str = "kk:t710-ctor-terms-finite#generated";
+    for control in [
+        "c2198-finfollow-no-base-plain-sort",
+        "c171-nomodel-t396-unit-near-miss",
+        "c173-nomodel-unit-c-unvalued",
+        "c4882-njnest-cycle-no-joint-base",
+    ] {
+        let default = control_record(control, ReadingModeArg::Default);
+        match &default.answer {
+            DirectAnswer::NoModel { entries, cause } => {
+                assert_eq!(
+                    entries,
+                    &BTreeSet::from(["kk:t710-ctor-terms-finite"]),
+                    "{control}: {cause}"
+                );
+                assert!(cause.contains("no finite term"), "{control}: {cause}");
+            }
+            other => panic!("{control} Default: {other:?}"),
+        }
+        assert_eq!(default.readings, [T396, T710], "{control}");
+        let strict = control_record(control, ReadingModeArg::Strict);
+        match &strict.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                assert!(
+                    cause.contains("constructor-attribute-meaning")
+                        && cause.contains("constructor-terms-finite"),
+                    "{control}: {cause}"
+                );
+            }
+            other => panic!("{control} Strict: {other:?}"),
+        }
+        assert!(
+            strict.readings.is_empty(),
+            "{control}: {:?}",
+            strict.readings
+        );
+    }
+    let (text, start, module) = case_inputs(
+        &catalogue().join("native/controls/c2198-finfollow-no-base-plain-sort/kore-k.toml"),
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = direct_record_under(
+            &text,
+            &module,
+            &start,
+            BUDGET,
+            mode,
+            &["kk:t710-ctor-terms-finite#one-step"],
+        )
+        .unwrap();
+        match &record.answer {
+            DirectAnswer::CouldNotApply { points, .. } => {
+                assert_eq!(
+                    *points,
+                    OpenPointNames::One("constructor-terms-finite".to_owned()),
+                    "{mode:?}"
+                );
+            }
+            other => panic!("one-step {mode:?}: {other:?}"),
+        }
+    }
+    for control in ["c2199-finfollow-base-plain-sort"] {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(
+                        printed(finals),
+                        [compact("Lblgo{}()")],
+                        "{control} {mode:?}"
+                    );
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+            assert!(
+                !record
+                    .readings
+                    .iter()
+                    .any(|reading| reading.starts_with("kk:t710")),
                 "{control} {mode:?}: {:?}",
                 record.readings
             );
@@ -1493,9 +1596,10 @@ fn a_no_model_that_rests_on_t400s_one_value_records_it() {
 /// which is not the row's default; krust has no run that computes under it, so a request that
 /// names it is not applied (`could not apply`). The default `constructors-unless-equated` states
 /// no no confusion at `c`, whose unit law
-/// has it on its left side (ruling a8, 2026-11-29), so a default run gives no nomodel there and
-/// records nothing of kk:t396; each is then refused before the search, its law meeting a fact
-/// that keeps the fragment's model out (beside a rewrite axiom in c125; in c170, whose end under
+/// has it on its left side (ruling a8, 2026-11-29), so a default run gives no nomodel of the law
+/// there and records no constructors-for-sort (c125 answers kk:t710's no model instead, its `c`
+/// building no finite term); c170 is then refused before the search, its law meeting a fact
+/// that keeps the fragment's model out (whose end under
 /// the default is `e`, beside `c` and `e` apart, which the fragment test still reads as
 /// constructors-for-sort states it, the most facts any reading gives). A strict run
 /// stops at the point (`KK-KRUST-E2-OPEN-SET`), the answer depending on the row. (c172, c170's
@@ -1571,14 +1675,25 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
             }
         }
         // The default `constructors-unless-equated` states no no confusion at `c`, whose unit
-        // law has it on its left side: no nomodel, and nothing of kk:t396 recorded.
+        // law has it on its left side: no nomodel of the law, and constructors-for-sort not
+        // recorded. c125's `c`, the one constructor of S, takes S, so beside the no junk the
+        // default states its default end is kk:t710's no model (end.toml's [default_end];
+        // [`a_sort_whose_generators_build_no_finite_term_has_no_model_under_generated`]); c170's
+        // `e` carries `constructor{}()` too, a base.
         let default =
             direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Default).unwrap();
-        match &default.answer {
-            DirectAnswer::Unsupported { ticket, cause } => {
+        match (&default.answer, control) {
+            (DirectAnswer::NoModel { entries, cause }, "c125-kdefaults-t396-unit-one-way") => {
+                assert_eq!(
+                    entries,
+                    &BTreeSet::from(["kk:t710-ctor-terms-finite"]),
+                    "{control}: {cause}"
+                );
+            }
+            (DirectAnswer::Unsupported { ticket, cause }, "c170-nomodel-t396-unit-ctor") => {
                 assert_eq!(*ticket, tickets::DECLARATION, "{control}: {cause}");
             }
-            other => panic!("{control} Default: {other:?}"),
+            (other, _) => panic!("{control} Default: {other:?}"),
         }
         assert!(
             !default.readings.iter().any(|reading| reading == T396),
