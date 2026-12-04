@@ -4817,8 +4817,15 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
 
 /// `operand >=Int bound` as a predicate of `definition`: the application of its total `INT.ge`
 /// of `smt-hook` `>=` over the operand's sort to the operand and the integer `bound` at that
-/// sort, required true. `None` where the definition declares no such `INT.ge`, or `bound` is no
-/// integer of the operand's sort.
+/// sort, required true; where the definition declares no such `INT.ge`, the application of its
+/// total `INT.le` of `smt-hook` `<=` to the bound and the operand, required true. `None` where
+/// it declares neither, or `bound` is no integer of the operand's sort.
+///
+/// The two state one fact: on the integers, `INT.le` holds of `(bound, operand)` exactly where
+/// `INT.ge` holds of `(operand, bound)`, both total, each application one Boolean, the graph the
+/// hook gives the symbol at the sort hooked `INT.Int` (kk:t405-hook-attribute [ruling.kore]
+/// (2)). `INT.ge` is preferred where declared, so a text that declares it states the bound as
+/// it did before `INT.le` was read.
 ///
 /// The literal is the integer at the operand's sort, which may be any sort the definition gives
 /// the integers by its hook (`SortN` hooked `INT.Int` included): `\dv{SortInt{}}("0")` beside an
@@ -4828,7 +4835,8 @@ pub(crate) fn int_at_least(
     operand: &Term,
     bound: &str,
 ) -> Option<Predicate> {
-    int_bound(definition, "INT.ge", ">=", operand, bound)
+    int_bound(definition, "INT.ge", ">=", operand, bound, false)
+        .or_else(|| int_bound(definition, "INT.le", "<=", operand, bound, true))
 }
 
 /// `operand <Int bound` as a predicate of `definition`: the application of its total `INT.lt`
@@ -4840,17 +4848,18 @@ pub(crate) fn int_below(
     operand: &Term,
     bound: &str,
 ) -> Option<Predicate> {
-    int_bound(definition, "INT.lt", "<", operand, bound)
+    int_bound(definition, "INT.lt", "<", operand, bound, false)
 }
 
 /// `operand R bound`, `R` the total comparison of hook `hook` and `smt-hook` `operator` over the
-/// operand's sort ([`int_at_least`], [`int_below`]).
+/// operand's sort ([`int_at_least`], [`int_below`]); `bound R operand` where `bound_first`.
 fn int_bound(
     definition: &BackendDefinition,
     hook: &str,
     operator: &str,
     operand: &Term,
     bound: &str,
+    bound_first: bool,
 ) -> Option<Predicate> {
     let comparison_symbol = definition.symbols().values().find(|candidate| {
         candidate.sort_variables.is_empty()
@@ -4863,14 +4872,13 @@ fn int_bound(
                 Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(written))) if written == operator)
             && candidate.argument_sorts == [operand.sort(), operand.sort()]
     })?;
-    let comparison = Term::application(
-        comparison_symbol.clone(),
-        Vec::new(),
-        vec![
-            operand.clone(),
-            definition.domain_value(operand.sort(), bound).ok()?,
-        ],
-    );
+    let literal = definition.domain_value(operand.sort(), bound).ok()?;
+    let arguments = if bound_first {
+        vec![literal, operand.clone()]
+    } else {
+        vec![operand.clone(), literal]
+    };
+    let comparison = Term::application(comparison_symbol.clone(), Vec::new(), arguments);
     required_true(definition, comparison)
 }
 
@@ -8352,6 +8360,92 @@ mod tests {
         );
         assert!(partial.ceil_claim_row("bitrange-claim").is_none());
         assert!(partial.ceil_claim_withheld(&ceil_claim(&partial, "bitrange-claim")));
+    }
+
+    /// INT.shl's row states `@I2 >=Int 0` (kk:t200-int-shift-log2), an `AtLeast` bound. On the
+    /// integers `0 <=Int I` and `I >=Int 0` are one fact (kk:t405-hook-attribute [ruling.kore]
+    /// (2), the graphs of INT.le and INT.ge), so a text that declares INT.le of `<=` and no INT.ge
+    /// states the row through `le(0, @I2)`, and its shl claim `\ceil(@I1 <<Int @I2) = {@I2 >Int
+    /// -1 #Equals true} ∧ …` is decided by the row, as in the text that declares INT.ge, where
+    /// the row is still stated through `ge(@I2, 0)`. A text that declares neither (its third
+    /// comparison INT.eq instead) cannot state the bound, so no row decides the claim and it is
+    /// withheld: the three texts differ only in that one declaration, and the cause is asserted
+    /// on `int_at_least` itself.
+    #[test]
+    fn ceil_claim_at_least_row_is_stated_through_int_le_where_int_ge_is_not_declared() {
+        let written = r#"hooked-symbol geInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ge"), smt-hook{}(">=")]"#;
+        let condition = r#"\equals{SortBool{}, Q0}(gtInt{}(@VarI2:SortInt{}, \dv{SortInt{}}("-1")), \dv{SortBool{}}("true"))"#;
+        let claim = hooked_ceil_equation(
+            "shlInt",
+            "SortInt",
+            condition,
+            "shl-claim",
+            ", simplification{}()",
+        );
+        let load = |comparison: &str| {
+            assert!(
+                HOOK_DOMAIN_TEXT.contains(written),
+                "the text declares geInt"
+            );
+            let source = HOOK_DOMAIN_TEXT
+                .replace(written, comparison)
+                .replace("$EXTRA", &claim);
+            let syntax = parse_definition(&source).expect("the claim's text parses");
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the claim's text loads")
+        };
+        let operand = Term::variable(crate::term::Variable::new("X", Sort::simple("SortInt")));
+        let zero = Term::raw_domain_value(Sort::simple("SortInt"), "0");
+        let comparison = |definition: &BackendDefinition, name: &str, arguments: Vec<Term>| {
+            Predicate::Term(Term::application(
+                definition.symbols().get(name).expect("declared").clone(),
+                Vec::new(),
+                arguments,
+            ))
+        };
+
+        let with_ge = load(written);
+        assert_eq!(
+            int_at_least(&with_ge, &operand, "0"),
+            Some(comparison(
+                &with_ge,
+                "geInt",
+                vec![operand.clone(), zero.clone()]
+            )),
+            "INT.ge is preferred where declared"
+        );
+        let with_le = load(
+            r#"hooked-symbol leInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.le"), smt-hook{}("<=")]"#,
+        );
+        assert_eq!(
+            int_at_least(&with_le, &operand, "0"),
+            Some(comparison(
+                &with_le,
+                "leInt",
+                vec![zero.clone(), operand.clone()]
+            )),
+            "the bound first, under INT.le"
+        );
+        for definition in [&with_ge, &with_le] {
+            let row = definition
+                .ceil_claim_row("shl-claim")
+                .expect("INT.shl's row decides the claim");
+            assert_eq!(row.hook, "INT.shl");
+            assert!(!definition.ceil_claim_withheld(&ceil_claim(definition, "shl-claim")));
+        }
+
+        let neither = load(
+            r#"hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]"#,
+        );
+        assert_eq!(
+            int_at_least(&neither, &operand, "0"),
+            None,
+            "neither INT.ge nor INT.le states the bound"
+        );
+        assert!(neither.ceil_claim_row("shl-claim").is_none());
+        assert!(neither.ceil_claim_withheld(&ceil_claim(&neither, "shl-claim")));
     }
 
     /// A ceil claim is read at its instances, each set variable at one element (a8 Q56). The

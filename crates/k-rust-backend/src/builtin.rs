@@ -1686,8 +1686,8 @@ pub fn host_hook_row(
 /// [`TableDomain::Exactly`] for the rows of [`HookDomain::Every`] (no predicate) and
 /// [`HookDomain::Exactly`], [`TableDomain::Includes`] for those of [`HookDomain::Includes`].
 /// `None` for every other term, and where an atom cannot be stated in `definition`: an
-/// `AtLeast` needs a total `INT.ge` of `smt-hook` `>=` over the argument's sort
-/// (`definedness::int_at_least`), a `Below` a total `INT.lt` of `smt-hook` `<`
+/// `AtLeast` needs a total `INT.ge` of `smt-hook` `>=`, or else `INT.le` of `<=`, over the
+/// argument's sort (`definedness::int_at_least`), a `Below` a total `INT.lt` of `smt-hook` `<`
 /// (`definedness::int_below`), and a `NonZero` the zero of the argument's sort.
 pub fn host_hook_domain(definition: &BackendDefinition, term: &Term) -> Option<TableDomain> {
     let TermKind::Application {
