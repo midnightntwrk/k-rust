@@ -11578,8 +11578,8 @@ module KORE-NATIVE
   // c's element given by its written one-value sentence), at equal rank, so both are named (KCore,
   // 2026-12-04, LAWFIX1; its earlier "t401 alone" predates t836's naming).
   // Not read here: a c with no written one-value sentence (its element t400's, which would name
-  // t400 beside t401 as at C5101) unless t is valued, and a c with arguments; the rule
-  // t401-written-eq-inj-apart-arg below reads both where the injection's side is valued. Control
+  // t400 beside t401 as at C5101; not read below either), and a c with arguments, which the rule
+  // t401-written-eq-inj-apart-arg below reads where the injection's side is valued. Control
   // native/controls/c5110-port2-c-equals-inj-apart-nomodel (c5080's text, its no-junk sentence
   // replaced by kompile's c() = inj{A,T}(a1())): nomodel of t401 and t836. Without the rule no check
   // sets the equation beside the convention's sentence and the run answers {done}. Alternative
@@ -11604,7 +11604,8 @@ module KORE-NATIVE
   rule weqInjEq(_, _, _) => false [owise]
   // The same equation at a term of c at any arguments, its element given by the injection's side
   // (LAWFIX1; kk:t401-inj-ctor-distinct [ruling.kore] (7)'s own example, g(inj{B,T}(X), Y) =
-  // inj{B,T}(X)). Let a written axiom of the forms above state c(P1, .., Pn) = inj{A, S}(t), either
+  // inj{B,T}(X)). Let a written axiom of the forms above state c(P1, .., Pn) = inj{A, S}(t), n >= 1
+  // (a nullary c is the rule above's alone, so each rule has its own killer), either
   // side first, with c selected by t401's scope test at A < S (injCtorApart, as above), the text
   // declaring one sortInjection{}() symbol (njInjOne), inj{A, S}'s one-value sentence written
   // (inst(inj, A, S) in Fu: the subsort axiom, \exists Val. Val = inj{A, S}(From), as kompile writes
@@ -11617,8 +11618,7 @@ module KORE-NATIVE
   // Pi's sets, and \and{S}(c(x1, .., xn), inj{A, S}(y)) holds e, which the convention's sentence
   // \not{S}(\and{S}(c(X1, .., Xn), inj{A, S}(Y0:A))) ((6), settled) denies. Nothing of the Pi is
   // read: the argument holds whatever they denote, so the unit shape g(inj(X), Y) = inj(X) and the
-  // idempotency shape g(inj(X), inj(X)) = inj(X) are both read, and a nullary c with no written
-  // one-value sentence too. Only written sentences and t401's settled convention are read, so the
+  // idempotency shape g(inj(X), inj(X)) = inj(X) are both read. Only written sentences and t401's settled convention are read, so the
   // check holds under every reading (Strict included). The ids are the nullary rule's: t836's clause
   // (f) (two applications a written sentence makes one set, apart by t401's settled convention, one
   // of them given an element by a written one-value sentence, here inj's) and t401, at equal rank
@@ -11633,7 +11633,7 @@ module KORE-NATIVE
   // (MUTATIONS.toml t401-written-eq-inj-apart-arg-dropped): the check never holds.
   syntax Bool ::= weqArgEq(Facts, KorePattern, KorePattern)                   [function, total, symbol(weqArgEq)]          // .., c's side, the injection's side
                 | weqArgValued(Set, KoreSort, KorePattern)                    [function, total, symbol(weqArgValued)]      // Fu, A, t
-  rule [t401-written-eq-inj-apart-arg]: weqArgEq(facts(Fu, Di, In, At, Sy), `kore'App`(C:KoreSymbolId, .KoreSorts, _:KorePatterns),
+  rule [t401-written-eq-inj-apart-arg]: weqArgEq(facts(Fu, Di, In, At, Sy), `kore'App`(C:KoreSymbolId, .KoreSorts, `kore'Patterns`(_:KorePattern, _:KorePatterns)),
                                                  `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(T:KorePattern, .KorePatterns)))
     => inst(I, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts))) in Fu andBool weqArgValued(Fu, A, T)
        andBool injCtorApart(facts(Fu, Di, In, At, Sy), I, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts)), C, .KoreSorts)
