@@ -1,0 +1,59 @@
+# The end the native kore.k must give the control c4923-ovlctrl-member-written-free-acyclic
+# (README.md, "Controls"; OVLCTRL, from T396MEM's scratch text cx9t): the module whose theory is
+# read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4923-OVLCTRL-MEMBER-WRITTEN-FREE-ACYCLIC"
+argument = '''
+The text: sorts T, V and P, V below T (inj{SortV{}, SortT{}}, the subsort axiom). v of V and z of T,
+constants carrying constructor{}(); Q at (T, T), declared with anywhere{}() and no constructor{}(),
+and L at (V, T), carrying constructor{}(); check(T, T), found and other of P, carrying
+constructor{}(). Each symbol has one value at every argument by a written sentence. L is a member of
+an overload family by its attribute alone: one axiom \top carries symbol-overload{}(Q, L), and no
+overload equation is written, so no argument of Q is covered (kk:t407-overload-uncovered
+[ruling.kore] (2): members are the arguments of the attribute, coverage what an axiom's left side
+writes). Written beside it: L's no confusion with itself (the \implies of two L-terms to L of the
+meets, kompile's same-constructor form: L one way) and L's no confusion with z (\not of the
+conjunction). No symbol heads an equation. r1 check(X, X) => found of priority 40, r2
+check(X, Z) => other. The start is check(Y, L(v, Y)), Y an element variable of T.
+The point. r2 matches the start at every valuation; r1 where y = L(v, y) (check one way, and found
+and other apart from check's terms, under kk:t396-ctor-attribute-alone's default
+constructors-unless-equated: check, found and other are no members and head no equation). Under
+kk:t710-ctor-terms-finite's default generated every element of T is the value of a finite term of z,
+L and inj{V,T} at v (kk:t711-ctor-cycle-through-inj's default injection-inclusion), and y = L(v, y)
+has no solution where L is one way and apart from every other generator: a least such y would be
+L(v, y') with y' = y smaller (one way), or z, or inj(v). Two of the three facts are written, and a
+written sentence holds at every valuation whatever t396 says of a member (kk:t197-overload-ctor
+[ruling.kore] (3), kk:t407-overload-uncovered [ruling] (7)): kk:t396-ctor-attribute-alone's facts
+leave L out (rule [t396-members-left-out]), the written ones stay. The third, L apart from
+inj{V,T}(v), is no written sentence, and kk:t401-inj-ctor-distinct (1) leaves overloaded productions
+out (kk:t407-overload-uncovered (3)). It is t407's point: under overload-equal L(x), at arguments no
+more specific overload covers (all of them: L is the family's least member), shares no element with
+inj{S',T}(v) for S' below T and T not below S', so with inj{V,T}(v); under distinct the same; under
+overload-equal-covered-only nothing is stated, and a model with a = inj(v) = L(v, a) (T the elements
+z, a and k1, k2, ..., L(v, z) = k1, L(v, k_n) = k_n+1, Q constant z) keeps every written sentence and
+generated, so r1 applies at y = a there and the end would be the list conditioned on the start
+meeting \exists X. check(X, X). The readings part the end: the strict end is open on t407. It is
+open on t710 too (its one-step states no acyclicity, and an infinite L-chain with y = L(v, y) keeps
+every written sentence), and on t396, whose readings give check's one way.
+The default pick. The family {Q, L} is closed under meets on its sorts: the argument sorts (T, T)
+and (V, T) meet at (V, T), where L stands. The policy meet-closed-family (registry row
+overload-uncovered-arguments) picks overload-equal, so L is apart from inj{V,T}(v), y = L(v, y) has
+no solution, r1 applies nowhere, and the start steps to other alone, final
+(kk:t06-final-configuration): the default end is {other}.
+What kore.k reaches, and why this control. The cycle reader (cycleIn, rule [t710-generated-acyclic])
+takes L as a constructor of the family by cycFam: L's one way is written (L in the one-way Set), and
+T stays clean by cycSortClean, L's no confusion against z, T's other symbol carrying constructor{}(),
+being written (cycWrittenFree, cycWrittenApart). So check(X, X) does not match and the end is {other}.
+On main before T396MEM this was {other} by t396's facts; T396MEM's first head, reading no member's
+facts at all, gave the conditioned list (the regression); since 8a15c09617 the written facts keep
+the sort acyclic. kore.k's test reads no fact of L against the injections into T (cycWrittenApart
+reads constructors only); the end equals the default end because the pick here, overload-equal,
+supplies that fact. Companion: c4924-ovlctrl-member-unwritten-cycle-conditioned, nothing written.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered", "kk:t710-ctor-terms-finite"]
+
+[default_end]
+finals = ['Lblother{}()']
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated", overload-uncovered-arguments = "overload-equal" }
