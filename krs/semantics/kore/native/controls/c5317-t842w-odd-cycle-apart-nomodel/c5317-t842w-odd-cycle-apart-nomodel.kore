@@ -1,0 +1,34 @@
+[]
+module C5317-T842W-ODD-CYCLE-APART-NOMODEL
+  sort SortS{} []
+  sort SortD{} []
+  // a, b, c, e and f are constants of D with no attribute
+  symbol Lbla{}() : SortD{} []
+  symbol Lblb{}() : SortD{} []
+  symbol Lblc{}() : SortD{} []
+  symbol Lble{}() : SortD{} []
+  symbol Lblf{}() : SortD{} []
+  // go and d are constructors of the run's sort
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // go steps to d
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+  // each constant of D has one value
+  axiom{R} \exists{R}(Val:SortD{}, \equals{SortD{}, R}(Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R}(Val:SortD{}, \equals{SortD{}, R}(Val:SortD{}, Lblb{}())) []
+  axiom{R} \exists{R}(Val:SortD{}, \equals{SortD{}, R}(Val:SortD{}, Lblc{}())) []
+  axiom{R} \exists{R}(Val:SortD{}, \equals{SortD{}, R}(Val:SortD{}, Lble{}())) []
+  axiom{R} \exists{R}(Val:SortD{}, \equals{SortD{}, R}(Val:SortD{}, Lblf{}())) []
+  // five apart axioms, a cycle of five: a b, b c, c e, e f, f a
+  axiom{} \not{SortD{}}(\and{SortD{}}(Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortD{}}(\and{SortD{}}(Lblb{}(), Lblc{}())) []
+  axiom{} \not{SortD{}}(\and{SortD{}}(Lblc{}(), Lble{}())) []
+  axiom{} \not{SortD{}}(\and{SortD{}}(Lble{}(), Lblf{}())) []
+  axiom{} \not{SortD{}}(\and{SortD{}}(Lblf{}(), Lbla{}())) []
+  // the bound: of every three elements of D two are one (D has at most two elements)
+  axiom{} \forall{SortD{}}(X:SortD{}, \forall{SortD{}}(Y:SortD{}, \forall{SortD{}}(Z:SortD{}, \or{SortD{}}(\equals{SortD{}, SortD{}}(X:SortD{}, Y:SortD{}), \equals{SortD{}, SortD{}}(Y:SortD{}, Z:SortD{}), \equals{SortD{}, SortD{}}(X:SortD{}, Z:SortD{}))))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
