@@ -2,8 +2,10 @@
 // krust's pick there and records it by name; the row's choice does not admit a pick, so kink reads
 // such a run as resting on an undecided reading.
 // - pick(I): choice([0, 2) r|-> I), a RangeMap binding the two keys 0 and 1. Which key is the
-//   row rangemap-choice-which-key (kk:t716), decided rest, where krust's pick least-first gives
-//   the least key, 0, recorded beside the decided choice-key (kk:t469).
+//   row rangemap-choice-which-key (kk:t716), decided rest. Moved (k-rust T716REST, d1aba887bb):
+//   krust's pick least-first gave the least key, 0; a default-mode run now takes the decided rest,
+//   holds the choice unevaluated and records rest beside choice-key (kk:t469), a decided end: a
+//   control too, so no case here now reaches a krust pick at a rest row.
 // - find(I): findString("abc", "c", I). From find(-1) the start is negative. That was the row
 //   find-negative-index, decided rest, with krust's pick from-start; KCore's rel51 dropped the
 //   row and kk:t184's text settles from-start, so the run gives 2 and records nothing: a settled
