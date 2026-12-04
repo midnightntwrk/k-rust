@@ -450,9 +450,9 @@ reason = "depends on c1754's waived expectation (CTORPREM): kore.k answers KK-WA
 [[waiver]]
 check = "mutation"
 mutation = "t423-condnf-nojunk-base-only-taken"
-cites = "kk:t192-sort-no-constructor"
+cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "survivor, needs killer (UNSTG1): c3573 reaches its end nomodel since rule t192-nojunk-apart-term decides it before any step, under this mutant too, so c3573 no longer tells it apart. Before UNSTG1 it depended on c3573's waived expectation: taken, the sentence at D is set aside on its base a alone, the split on whether ys(z) is ys(w)'s element is made and c3573 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3573's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever the over-count test keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
+reason = "survivor, needs killer (UNSTG1): c3573 reaches its end nomodel (kk:t836-written-facts-no-denotation since NJIDS, KCore's ruling of 2026-12-04) since rule t192-nojunk-apart-term decides it before any step, under this mutant too, so c3573 no longer tells it apart. Before UNSTG1 it depended on c3573's waived expectation: taken, the sentence at D is set aside on its base a alone, the split on whether ys(z) is ys(w)'s element is made and c3573 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3573's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever the over-count test keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
 
 [[waiver]]
 check = "mutation"
@@ -641,9 +641,9 @@ reason = "e's f(a) = b beside q's bare f(a) = c, b and c apart, leaves the text 
 check = "expectation"
 program = "native/controls/c4382-ctorprem4-nojunk-omits-ctor-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
-cites = "kk:t192-sort-no-constructor"
+cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-OFF-FORM"
-reason = "every element of S is a's or b's (n, the no-junk sentence, which does not list k), k(b) has one element (k's one-value sentence at b's element) and it is apart from a and from b (the apart sentences at k(X0)), so the text has no model (t192 (3)'s union; end.toml's argument); n applies no k but bears on k(b), so kore.k answers KK-EQ-OFF-FORM at k(b) (rule ctorprem4-nojunk-omits-ctor-bears) instead of the no model"
+reason = "every element of S is a's or b's (n, the no-junk sentence, which does not list k), k(b) has one element (k's one-value sentence at b's element) and it is apart from a and from b (the apart sentences at k(X0)), so the text has no model (\\or's union, introduction-to-matching-logic.tex:732-736; the no model t836 names since NJIDS, KCore's ruling of 2026-12-04; end.toml's argument); n applies no k but bears on k(b), so kore.k answers KK-EQ-OFF-FORM at k(b) (rule ctorprem4-nojunk-omits-ctor-bears) instead of the no model"
 
 # INJGUARD (k-rust-a8's ruling 1 of 2026-12-04: the site guard, a soundness stopgap; ticket flips
 # fixed forward, the whole-text check of ruling 2 deciding most back to values). A written equation

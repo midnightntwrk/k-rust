@@ -7051,8 +7051,9 @@ module KORE-NATIVE
   // t192-nojunk-one-collapse), a constructor overload family whose no-confusion and P's one-value
   // sentence are written beside its overload axiom (t836 (f), ovlConfNoModel, section 3b,
   // T197WRITTEN), a written carrier bound (t842, rule t842-carrier-bound-nomodel), and
-  // a written no-junk sentence that empties its sort (t192, rules t192-nojunk-empty and
-  // t192-nojunk-apart-term), a written no-junk sentence of injections only beside a valued term
+  // a written no-junk sentence of \bottom alone at a sort (t192, rule t192-nojunk-empty), a written
+  // no-junk sentence of nullary generators beside a valued term written apart from each (t836, rule
+  // t192-nojunk-apart-term; KCore's ruling of 2026-12-04, NJIDS), a written no-junk sentence of injections only beside a valued term
   // t401's convention sets apart from each (t401 alone, rule t401-nojunk-inj-apart-term,
   // WTONTO; KCore's ruling of 2026-12-04), and a total function hooked INT.add at an argument sort of no integer
   // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model), and a written \next sentence
@@ -7125,6 +7126,7 @@ module KORE-NATIVE
          ListItem(wholeIf(ovlConfNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(cbNoModel(Sy, St), cbBoundEntry()))
          ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
+         ListItem(wholeIf(njApartNoModelIn(cxFa(Cx), cxSens(Cx)), njApartEntry()))       // NJIDS: nullary generators against a term written apart from each, t836 (KCore 2026-12-04)
          ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))   // WTONTO: injections only against a term t401's convention sets apart; t401 alone (KCore 2026-12-04)
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
@@ -11275,30 +11277,47 @@ module KORE-NATIVE
   rule cbPick(Ap:Set, C:KoreSymbolId, ListItem(E:KoreSymbolId) L:List) => ListItem(E) cbPick(Ap, C, L)
     requires cbAp(C, E) in Ap:Set
   rule cbPick(Ap:Set, C:KoreSymbolId, ListItem(_) L:List) => cbPick(Ap, C, L) [owise]
-  // A written no-junk sentence that empties its sort (UNSTG1; one of the whole-text checks,
+  // A written no-junk sentence that empties its sort (UNSTG1; two of the whole-text checks,
   // wholeNoModel, read beside the others: where another check holds too, the answer names both, by
   // k-rust-a8's whole-text union ruling of 2026-12-02 06:50, NOMODELSET). An \or{S}(D1, .., Dn) axiom holds
   // in a model only where it denotes all of S's carrier, a disjunction denoting the union of its
-  // disjuncts (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled),
-  // and every carrier is non-empty (t192 (1), settled). Two forms leave no model, read from written
-  // sentences alone, so under every reading of every entry:
-  //   - every disjunct is \bottom{S}() (rule [t192-nojunk-empty]): the sentence denotes the empty set,
-  //     so S's carrier would be empty (c3571);
+  // disjuncts (introduction-to-matching-logic.tex:732-736), and every carrier is non-empty
+  // (introduction-to-matching-logic.tex:704-707; kk:t192-sort-no-constructor (1), settled). Two forms
+  // leave no model, read from written sentences alone, so under every reading of every entry, each
+  // its own check and its own id (KCore's ruling of 2026-12-04, NJIDS):
+  //   - every disjunct is \bottom{S}() (rule [t192-nojunk-empty], njNoModelIn): the sentence denotes
+  //     the empty set, so S's carrier would be empty (c3571, c4485), against the non-empty carrier
+  //     that kk:t192-sort-no-constructor (1) states of a sort no symbol builds, its own text's case.
+  //     Its id is t192's (njEmptyEntry): no other entry states this no model, and the sentence
+  //     reads no value fact for an entry of value facts to state.
   //   - every disjunct but \bottom is a nullary application g{}() (no \exists prefix), and a nullary
   //     symbol c of result sort S, no disjunct of the sentence, has a written one-value axiom and a
-  //     written apart sentence against each of those g (rule [t192-nojunk-apart-term]): c's term is
-  //     non-empty (the axiom's at-least part, which every reading of kk:t400-ctor-functional keeps),
-  //     lies within S's carrier, which is the union of the g's terms, and shares no element with any
-  //     of them (the apart sentences), so it is empty (c3573: c apart from a and b, \or{D}(a, b,
-  //     \bottom{D}())). Neither reads a count or the at-most part of a one-value axiom.
+  //     written apart sentence against each of those g (rule [t192-nojunk-apart-term],
+  //     njApartNoModelIn): c's term is non-empty (the axiom's at-least part, which every reading of
+  //     kk:t400-ctor-functional keeps), lies within S's carrier, which is the union of the g's terms,
+  //     and shares no element with any of them (the apart sentences), so it is empty (c3573: c apart
+  //     from a and b, \or{D}(a, b, \bottom{D}())). Written facts leave c's application no allowed
+  //     denotation, the construct of kk:t836-written-facts-no-denotation (its reason (3); (4a'): the
+  //     clauses are instances, not its boundary), which names the no-junk no model (KCore's ruling of
+  //     2026-12-04: the ids are {t836}; t192 rules only its own text and states no no model). Its id
+  //     is t836's alone (njApartEntry): the one-value sentence is written (C in Fu: only a written
+  //     one-value sentence puts a bare symbol there, section 3), so t400's shared at-least-one fact
+  //     supplies nothing; the apartness is written (dpair in Di: only a written apart sentence puts
+  //     one there, section 3), so no convention (t396, t401) supplies it; the no-junk sentence is
+  //     written.
+  //   Neither reads a count or the at-most part of a one-value axiom.
   // Such a sentence leaves the text no model whatever the run applies (k-rust-a8's CTORPREM3 ruling:
-  // a no-junk sentence's effect is whole-text), so the check stands with the other whole-text no-model
-  // checks, before the tickets, and its id is kk:t192-sort-no-constructor (njEmptyEntry), the entry
-  // whose settled clauses state it.
+  // a no-junk sentence's effect is whole-text), so the checks stand with the other whole-text no-model
+  // checks, before the tickets. Alternative (MUTATIONS.toml njids-apart-term-t192-taken): the second
+  // form named by t192, as before NJIDS.
   syntax String ::= njEmptyEntry() [function, total, symbol(njEmptyEntry)]
+                  | njApartEntry() [function, total, symbol(njApartEntry)]
   rule njEmptyEntry() => "kk:t192-sort-no-constructor"
+  rule njApartEntry() => writtenFactsNoDen()
   syntax Bool ::= njNoModelIn(Facts, List)                    [function, total, symbol(njNoModelIn)]
                 | njEmptyAt(Facts, KorePattern)               [function, total, symbol(njEmptyAt)]
+                | njApartNoModelIn(Facts, List)               [function, total, symbol(njApartNoModelIn)]
+                | njApartAt(Facts, KorePattern)               [function, total, symbol(njApartAt)]
                 | njAllBottom(KorePatterns)                   [function, total, symbol(njAllBottom)]
                 | njApartTermIn(Facts, KoreSort, List, List)  [function, total, symbol(njApartTermIn)]
                 | njApartTerm(Facts, KoreSort, KoreSymbolId, List) [function, total, symbol(njApartTerm)]
@@ -11311,10 +11330,15 @@ module KORE-NATIVE
   rule njNoModelIn(Fa, ListItem(_) L) => njNoModelIn(Fa, L) [owise]
   rule [t192-nojunk-empty]: njEmptyAt(_, \or { _:KoreSort } ( Ds:KorePatterns )) => true
     requires njAllBottom(Ds)
-  rule [t192-nojunk-apart-term]: njEmptyAt(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
+  rule njEmptyAt(_, _) => false [owise]
+  rule njApartNoModelIn(_, .List) => false
+  rule njApartNoModelIn(Fa, ListItem(stated(_, P:KorePattern, As)) L) => njApartAt(Fa, P) orElseBool njApartNoModelIn(Fa, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule njApartNoModelIn(Fa, ListItem(_) L) => njApartNoModelIn(Fa, L) [owise]
+  rule [t192-nojunk-apart-term]: njApartAt(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
     => njApartTermIn(facts(Fu, Di, In, At, Sy), S, njNullaryGens(Ds), symIds(At))
     requires notBool njAllBottom(Ds) andBool notBool njNotNullary() in listSet(njNullaryGens(Ds))
-  rule njEmptyAt(_, _) => false [owise]
+  rule njApartAt(_, _) => false [owise]
   rule njAllBottom(.KorePatterns) => true
   rule njAllBottom(`kore'Patterns`(\bottom { _:KoreSort } ( ), Ds:KorePatterns)) => njAllBottom(Ds)
   rule njAllBottom(_) => false [owise]

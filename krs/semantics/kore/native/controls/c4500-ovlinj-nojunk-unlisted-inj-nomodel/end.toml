@@ -13,7 +13,7 @@ sortInjection{}()); the one-value axioms of a, e, b, c and d; the apart axioms \
 \bottom{S}()), which lists inj{E, S} and not inj{F, S}; and E's, \or{E}(e, \bottom{E}()). No rewrite
 axiom is written. The start is a.
 The theory has no model. A disjunction denotes the union of what its disjuncts denote
-(introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled), and an axiom
+(introduction-to-matching-logic.tex:732-736), and an axiom
 holds in a model only where it denotes the whole carrier. So every element of E is e's, one element
 (its one-value axiom), and every element of S is a's, one element, or inj{E, S}'s value at e's: S has
 at most two elements. b, c and d are three elements of F, pairwise distinct (their one-value axioms
@@ -22,7 +22,14 @@ and the apart axioms). The written pair F < S puts the injectivity of inj{F, S} 
 relation, the injectivity of each injection), and the subsort axiom gives inj{F, S} one element at
 each element of F ([ruling.kore] (2)): inj{F, S} at b's, c's and d's elements gives three distinct
 elements of S, which has at most two. So no model satisfies the text, by its written sentences and
-t399's convention, which is settled and has no reading to choose: the end is nomodel. Without the
+t399's convention, which is settled and has no reading to choose: the end is nomodel. Its ids
+(KCore's ruling of 2026-12-04, NJIDS: the no-junk no model is named by
+kk:t836-written-facts-no-denotation, t192 states no no model, and a convention's id is added where
+the apartness comes from a convention): written facts and t399's convention leave the three
+applications of inj{F, S} no allowed denotation in S's carrier, t836's construct; the one-value
+sentences and the no-junk sentences are written, so t400 is not added, and the apartness of the
+three images is t399's injectivity, so t399 is added: nomodel {t836, t399} ({t192, t399} before
+NJIDS). Without the
 pair F < S (or with inj{F, S} listed) the text has a model: S = {a, inj(e)} (or S = {a, inj(e),
 inj(b), inj(c), inj(d)}), the other carriers their generators' elements.
 How kore.k reads it (OVLINJ). S's no-junk sentence is a sentence no reader takes, so the whole-text
@@ -39,4 +46,4 @@ value where the text has no model.
 '''
 
 [[end]]
-nomodel = ["kk:t192-sort-no-constructor", "kk:t399-inj-coherence-convention"]
+nomodel = ["kk:t399-inj-coherence-convention", "kk:t836-written-facts-no-denotation"]
