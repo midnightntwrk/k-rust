@@ -532,8 +532,14 @@ fn a_final_holding_an_unwritable_list_answers_unwritable() {
         }
         other => panic!("{other:?}"),
     }
-    assert_eq!(default.readings, [ONE_VALUE]);
-    assert_stops_at_end_count(&strict, VALUE_COUNT, "strict");
+    // `SortL` is a list sort of kind Other, so `LIST.make`'s decided empty list at it rests on
+    // kk:t207 hook-carries in a default run (OTHERHOOKS, k-rust-a8's ruling 2026-12-04).
+    assert_eq!(
+        default.readings,
+        ["kk:t207-hook-result-sort#hook-carries", ONE_VALUE]
+    );
+    // A strict run stops at that hook point, which it meets before the end's count.
+    assert_stops_at_end_count(&strict, "hook-at-declared-sort", "strict");
     let record = default.document().unwrap();
     let json = serde_json::to_value(&record).unwrap();
     assert_eq!(json["answer"], "unwritable", "{json}");
