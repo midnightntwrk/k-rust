@@ -7730,7 +7730,7 @@ module KORE-NATIVE
   // where t401 says nothing of the two injections (its (3)); kk:t831-inj-ctor-common-lower parts
   // inj{A',B}(g(..)) from inj{A,B}(w) only at a g t401's scope test selects at A', so a generator of
   // A' outside that scope (anywhere{}(), a member, a domain value) is unparted there and no rule
-  // here asks it (an open point, not probed: CYCMID's handback).
+  // here asks it (an open point, not probed: TICKETS.toml KK-CYCLE-INJ-UNPARTED's prose).
   // Where these do not hold the reader decides nothing and section 4b splits on the unstated fact,
   // the conditioned list every model satisfies. Alternatives (MUTATIONS.toml): the rules give true
   // (cycinj-ctor-injections-unparted, cycinj-inj-target-unparted, cycmid-mid-sorts-unparted).
