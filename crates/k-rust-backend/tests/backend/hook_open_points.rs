@@ -2588,9 +2588,9 @@ fn a_contradicted_total_hook_cites_the_entry_that_settles_its_no_value() {
 /// introduction-to-matching-logic.tex:960-964), and `functional{}()` alone under the reading
 /// `functional-axiom` of kk:t397-functional-attribute-alone, which a default-mode run takes.
 /// The same hook at the same argument, `chrChar(-1)` (kk:t174-chr-off-range), under each set of
-/// facts; the record's other fields do not tell them apart. The record that rests on t397's
-/// reading is not ground here: observed, not argued, and unlike the equation route's record
-/// (c4464, whose default run answers no model).
+/// facts; the record's other fields do not tell them apart. Every record is ground, the one that
+/// rests on t397's reading too (ANSWERKIND-D item 1; KCore 2026-12-04: the hook route answers
+/// like c4464's equation route, a whole-text clash needing no ground run).
 #[test]
 fn a_contradicted_total_names_the_facts_that_state_its_one_value() {
     let symbols = r#"
@@ -2636,10 +2636,7 @@ fn a_contradicted_total_names_the_facts_that_state_its_one_value() {
             let result = run(&definition, "go{}()", *mode);
             assert_eq!(
                 hook_contradictions(&result),
-                [(
-                    internal_term(&definition, &application),
-                    !expected.functional_axiom
-                )],
+                [(internal_term(&definition, &application), true)],
                 "{application}: {mode:?} {:#?}",
                 result.contradicted_claims
             );

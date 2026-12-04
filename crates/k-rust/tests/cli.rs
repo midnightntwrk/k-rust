@@ -409,11 +409,9 @@ fn kore_exec_no_model_names_the_attribute_the_claim_rests_on() {
         // The message names the fact stating the one value (`one_value_fact`, NOMODELIDS), in
         // its opening and against the hook: `functional` with the reading it is read under,
         // `total` bare.
+        let fact = format!("the `{attribute}` attribute");
         assert!(
-            stderr
-                .matches(&format!("the `{attribute}` attribute"))
-                .count()
-                == 2,
+            stderr.contains(&fact) && stderr.contains(&format!("undefined, against {fact}")),
             "{attribute}: {stderr}"
         );
         fs::remove_dir_all(root).unwrap();

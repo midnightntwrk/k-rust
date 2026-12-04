@@ -4866,8 +4866,10 @@ fn overloading_constructor_text_with(extra: &str) -> BackendDefinition {
 /// the departing backends' answer, which a refutation by roots would give. `dblExp` here has
 /// its one value from `functional{}()` alone (no written one-value sentence), and reading its
 /// application as a value's root takes kk:t397's `functional-axiom`: a default run takes it and
-/// then stops at the point, open(overloading-constructor-in-left-side); a strict run stops first
-/// at `functional-attribute-meaning`. Neither takes a reading of the overload rows.
+/// then stops at the point, open(overloading-constructor-in-left-side); a strict run stops at
+/// that same point, which it meets first now that a functional-alone claim is asked where it is
+/// used (ANSWERKIND-D): a correct stop, since the match turns on the point, and the leaf is the
+/// subject, nothing derived. Neither takes a reading of the overload rows.
 #[test]
 fn an_overloading_constructor_in_a_left_side_gives_no_value() {
     let definition = overloading_constructor_text();
@@ -4885,7 +4887,7 @@ fn an_overloading_constructor_in_a_left_side_gives_no_value() {
             (
                 ReadingMode::Strict,
                 Vec::new(),
-                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+                OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE,
             ),
         ] {
             let leaves = run(&definition, subject, mode);
