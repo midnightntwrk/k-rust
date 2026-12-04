@@ -5463,7 +5463,7 @@ module KORE-NATIVE
   // and leaves c's t401 apartness from the injections, which the law cannot contradict. The items are
   // read from the stated sentences that are no claim (tiedOf, at the context's facts), in pairedBy's forms (an \equals at the top, under an \implies
   // premise whatever the premise, as the first operand of the body's \and, through a top-level
-  // \forall prefix; each side read up to \and(_, \top)), so an equation under a premise or a \forall
+  // \forall prefix; each side read up to \and(_, P), P a predicate, C19TIE below), so an equation under a premise or a \forall
   // is read too, and so is a written meet, a sentence that holds only where two patterns share an
   // element with no \equals (MEETTIE, below: \in, \ceil(\and), \and and \floor(\and) asserted, bare
   // or under an \implies premise; native/controls/c5270-c5275). The attributes' conventions (the unit law, t406 (5)'s laws, the hook conventions) add
@@ -5514,7 +5514,7 @@ module KORE-NATIVE
   //   (3) a \dv side: the other side's head F denotes a domain value somewhere (tiedDv(F)), so a
   //       verdict that F's term is apart from a domain value is withheld (rule [lawguard2-dv-tied]
   //       at dvMatch). Two \dv literals of one sort stay apart (no item ties two literals).
-  //   (4) a connective side (\or, \and other than \and(_, \top), \not, \exists, \ceil, ..): what
+  //   (4) a connective side (\or, \and other than \and(T, P) with P a predicate, \not, \exists, \ceil, ..): what
   //       it denotes is not read, so the other side's head is taken tied with every head of the
   //       sort, as at a variable side (tiedVar; conservative, refinable per connective).
   //   (5) one way: an F-side of F with arguments that has a variable which neither the other
@@ -5663,7 +5663,8 @@ module KORE-NATIVE
   // empty; its ties are still read as a sentence's (tiedBy(P): a may-share item, the safe
   // direction), so a = b under an ensures ties a with b as it would written alone. \and(T, \top)
   // is the case P = \top, which ties nothing (andTop's reading, kept).
-  // Mutation lawguard2-condition-side-dropped (the side read as a connective again); killer c19.
+  // Mutation lawguard2-condition-side-dropped (the side read as a connective again) reaches c19,
+  // where it answers the ticket against {b}: precision-only, survivor, needs killer.
   rule [lawguard2-condition-side]: tiedSide(\and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(P:KorePattern, .KorePatterns)) ), B:KorePattern)
     => tiedSide(T, B) tiedBy(P)
     requires tSideCond(P) andBool notBool tSideCond(T)
