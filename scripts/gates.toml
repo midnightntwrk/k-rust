@@ -638,14 +638,14 @@ paths = [
 ]
 
 [[gate]]
-# kink-native's data test (kink/crates/kink-native/tests/data.rs) in both solver profiles:
+# kink-native's data test (kink/crates/kink-native/tests/all/data.rs) in both solver profiles:
 # its pins hold the walk's discharge of partial applications, which rests on the backend's
 # observation catalogs (src/observation*) and its value-contract judgement (src/definedness.rs),
 # so a change to either can move them. The test is in kink's per-change tier, which a backend
 # change does not otherwise owe.
 name = "kink-native-data"
 run = "certification"
-command = "kink/scripts/kink-tier.py run gate --and 'binary_id(kink-native::data)' && kink/scripts/kink-tier.py run gate --portable --and 'binary_id(kink-native::data)'"
+command = "kink/scripts/kink-tier.py run gate --and 'package(kink-native) & binary(all) & test(/^data::/)' && kink/scripts/kink-tier.py run gate --portable --and 'package(kink-native) & binary(all) & test(/^data::/)'"
 paths = ['^crates/k-rust-backend/src/(observation/|observation\.rs$|definedness\.rs$)']
 
 [[gate]]
