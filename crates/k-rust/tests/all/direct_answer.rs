@@ -7196,8 +7196,10 @@ fn refused_at_unlisted_instance(
 /// at the no-junk count (WTONTO-K's form; a8's ruling of 2026-12-05, refuse first), as it does
 /// with a `\bottom` written in n.
 ///
-/// The contrast: `h` declared without sort parameters at the argument sort A, listed whole by the
-/// same n, answers `{a}` as before.
+/// `h` listed at no instance (n is `\or{S}(a, \bottom)`) refuses alike: the reader used to pass
+/// every sort-parametric symbol over. The contrasts, which answer `{a}`: n listing `h` at every
+/// instance over the text's sorts (S, A, B), and `h` declared without sort parameters at the
+/// argument sort A, listed whole by n.
 #[test]
 fn njinst_no_junk_listing_one_instance_of_a_parametric_constructor_is_refused() {
     let at = |text: &str, mode| direct_record(text, "NJINST", "Lbla{}()", BUDGET, mode).unwrap();
@@ -7215,6 +7217,20 @@ fn njinst_no_junk_listing_one_instance_of_a_parametric_constructor_is_refused() 
             r"\exists{SortS{}} (X:SortA{}, Lblh{SortA{}}(X:SortA{})), \bottom{SortS{}}()",
         );
         refused_at_unlisted_instance(&format!("bottom {mode:?}"), &at(&bottom, mode), "SortB{}");
+        // Listed at no instance: the reader once passed every sort-parametric symbol over.
+        let none = njinst_text(NJINST_PARAMETRIC, r"\bottom{SortS{}}()");
+        refused_at_unlisted_instance(&format!("none {mode:?}"), &at(&none, mode), "SortA{}");
+        // Listed at every instance over the text's sorts: no symbol beside n.
+        let every = njinst_text(
+            NJINST_PARAMETRIC,
+            r"\exists{SortS{}} (X:SortS{}, Lblh{SortS{}}(X:SortS{})), \exists{SortS{}} (X:SortA{}, Lblh{SortA{}}(X:SortA{})), \exists{SortS{}} (X:SortB{}, Lblh{SortB{}}(X:SortB{})), \bottom{SortS{}}()",
+        );
+        match &at(&every, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(finals), ["Lbla{}()"], "every {mode:?}")
+            }
+            other => panic!("every {mode:?}: {other:?}"),
+        }
         let plain = njinst_text(
             r"symbol Lblh{}(SortA{}) : SortS{} [constructor{}()]",
             r"\exists{SortS{}} (X:SortA{}, Lblh{}(X:SortA{})), \bottom{SortS{}}()",
