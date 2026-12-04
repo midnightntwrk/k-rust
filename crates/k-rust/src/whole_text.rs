@@ -225,20 +225,20 @@ pub enum UndecidedForm {
     /// definedness of a right side, or the truth of an `ensures`, at every instance of a
     /// `requires` (the missing decision of lane NMWHOLE, 2026-12-03). So no refusal names it.
     ExistenceNoValue,
+    /// An unconditional ceil axiom, `\ceil(l) = C` with no `requires` and no `simplification`,
+    /// that a run refutes at a ground instance where `C` holds ([`refuted_ceil_axiom`]): an
+    /// equation of the text or a hook reduces to `\bottom` an instance of `l` the axiom states
+    /// defined. Found only where decided false, and only by a run's claim check, at the instances
+    /// the run reaches; the load does not judge such an axiom against the text's other sentences,
+    /// so one no run refutes is neither found nor refused (an open question of the load's
+    /// reading). So no refusal names it.
+    CeilAxiomRefuted,
     /// A unit law (kk:t100-ctor-unit [ruling.kore] (2)) that meets the written facts and the
     /// symbols' existence in a way that leaves the theory no model ((3)), resting on no reading
     /// ([`unit_law_sentences`]). Found only where decided false: a meeting found nowhere says
     /// nothing of whether the theory has a model, and one that rests on a reading is a run's
     /// (`direct_answer`). So no refusal names it.
     UnitLaw,
-    /// An unconditional ceil axiom, `\ceil(l) = C` with no `requires` and no `simplification`,
-    /// that a run refutes at a ground instance where `C` holds ([`refuted_ceil_axiom`]): an equation of the text or a hook
-    /// reduces to `\bottom` an instance of `l` the axiom states defined. Found only where decided
-    /// false, and only by a run's claim check, at the instances the run reaches; the load does
-    /// not judge such an axiom against the text's other sentences, so one no run refutes is
-    /// neither found nor refused (an open question of the load's reading). So no refusal names
-    /// it.
-    CeilAxiomRefuted,
     /// A ceil axiom with a condition, `\ceil(l) = C requires R` carrying no `simplification`
     /// (module documentation): a sentence of the theory the claim check and the definedness walk
     /// do not read, since they read only unconditional ceil equations. It is never decided here:
@@ -292,8 +292,8 @@ impl UndecidedForm {
             | Self::CellSetIdempotence
             | Self::NoJunkUnlisted
             | Self::ExistenceNoValue
-            | Self::UnitLaw
-            | Self::CeilAxiomRefuted => false,
+            | Self::CeilAxiomRefuted
+            | Self::UnitLaw => false,
         }
     }
 
@@ -325,12 +325,12 @@ impl UndecidedForm {
             // Found only where decided false ([`Self::ExistenceNoValue`]): no refusal names it,
             // and it has no ticket of its own yet.
             Self::ExistenceNoValue => crate::direct_answer::tickets::UNDECIDED,
-            // Found only where decided false ([`Self::UnitLaw`]): no refusal names it; the
-            // ticket of the unit law's sites is the one a run refusing an unread law names.
-            Self::UnitLaw => crate::direct_answer::tickets::DECLARATION,
             // Found only where decided false ([`Self::CeilAxiomRefuted`]): no refusal names it,
             // and it has no ticket of its own.
             Self::CeilAxiomRefuted => crate::direct_answer::tickets::UNDECIDED,
+            // Found only where decided false ([`Self::UnitLaw`]): no refusal names it; the
+            // ticket of the unit law's sites is the one a run refusing an unread law names.
+            Self::UnitLaw => crate::direct_answer::tickets::DECLARATION,
             Self::CeilAxiomConditional => crate::direct_answer::tickets::UNREAD_CEIL_AXIOM,
         }
     }
@@ -352,8 +352,8 @@ impl UndecidedForm {
             Self::NoJunkApart => "nojunk-apart",
             Self::NoJunkUnlisted => "nojunk-unlisted",
             Self::ExistenceNoValue => "existence-no-value",
-            Self::UnitLaw => "unit-law",
             Self::CeilAxiomRefuted => "ceil-axiom-refuted",
+            Self::UnitLaw => "unit-law",
             Self::CeilAxiomConditional => "ceil-axiom-conditional",
         }
     }
