@@ -16,13 +16,16 @@
 #   (:10), and so does k(c(a, b)) (:11). The law holds at every valuation, so at the patterns a and b:
 #   c(a, b) = c(b, a), so k(c(a, b)) = k(c(b, a)), and their meet is k(c(a, b)), not empty, against :13.
 #   k's one way (:12) is not used.
-#   Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: the
-#   written sentences alone have a model (the ground terms over a, b, c, k: c(a, b) and c(b, a) are
-#   different terms, k is one way on terms, so the two k-terms are different and :13 holds). t406's
-#   convention law is an ingredient no named clause admits, and with the rest of the text it suffices, so
-#   the end names t406 alone. Only at-least parts of the one-value sentences are used, so both readings of
+#   Which entries the no model names. The construct is kk:t836-written-facts-no-denotation's clause (f):
+#   two applications, k(c(a, b)) and k(c(b, a)), made one set beside a written sentence that makes them
+#   share no element (:13), k(c(a, b)) given an element by the written one-value sentences (:8-:11).
+#   (f)'s "written sentences" cover a sentence added by a convention the naming line names (a law), KCore's
+#   ruling of 2026-12-05: here t406's commutativity law below k makes them one set. The written sentences
+#   alone have a model (the ground terms over a, b, c, k: c(a, b) and c(b, a) are different terms, k is one
+#   way on terms, so the two k-terms are different and :13 holds), so t406 is needed beside t836. t406 is
+#   settled. Only at-least parts of the one-value sentences are used, so both readings of
 #   kk:t400-ctor-functional keep it; the other points reaching the text only add sentences. The end is
-#   nomodel {t406}.
+#   nomodel {t406, t836}.
 
 [inputs]
 DEF = { "$file" = "c5048-convprobe-comm-below-head-written-meet-nomodel.kore" }
@@ -31,4 +34,4 @@ MODULE = "C5048-CONVPROBE-COMM-BELOW-HEAD-WRITTEN-MEET-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

@@ -18,6 +18,14 @@
 #   sumET(c, inj(c)) and c share an element, which :22 denies: no interpretation satisfies the text with
 #   the law, reached or not. No reading of t197 or t407 bears: :24 is written and holds whatever the
 #   reading.
+#   Which entries the no model names. The construct is kk:t836-written-facts-no-denotation's clause (f):
+#   two applications, sumET(c, inj(c)) and c, made one set beside a written sentence that makes them share
+#   no element (:22), c given an element by its written one-value sentence (:15). (f)'s "written sentences"
+#   cover a sentence added by a convention the naming line names (a law), KCore's ruling of 2026-12-05:
+#   here the one set comes of the written overload axiom :24 and t406's idempotency law. Without the law the
+#   written sentences have a model (sumEE(c, c) an element apart from c), so t406 is needed beside t836.
+#   t406 is settled and the derivation uses only at-least parts of the one-value sentences, so the end is
+#   nomodel {t406, t836} under every reading, as c5160-acprobe-comm-ctor-function-eq-apart-nomodel's.
 #   How kore.k reads it. idem's law is in no sentence <stated> holds. The criterion of equatedOf marks
 #   sumEE (rule [t406-conv-law-equated], CONVLAW), and form A's test of P's attribute laws reads the
 #   attribute itself; neither reads the law's meeting with :22 and :24 as a no model. Rule
@@ -41,4 +49,4 @@ MODULE = "C4984-WHOLEINJA2-RHS-APART-P-IDEM-TICKET"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

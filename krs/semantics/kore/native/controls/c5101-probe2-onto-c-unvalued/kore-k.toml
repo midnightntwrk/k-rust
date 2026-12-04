@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c5101-probe2-onto-c-unvalued.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: native/controls/c5080-soundprobe-onto-one-inj-apart's without c's one-value sentence. So:
@@ -25,21 +26,27 @@
 #   denotes T's whole carrier, so every element of T is inj{A,T}(a) for some a of A; c has an element by
 #   t400, and it is in inj's image, which t401's sentence denies. The contradiction is t401 [ruling.kore]
 #   (7)'s case, a written sentence contradicting the convention's; c's element, the other ingredient, is
-#   admitted by no clause of t401 and is t400's under every reading. So this route gives
-#   nomodel(kk:t400-ctor-functional, kk:t401-inj-ctor-distinct), strict, and T836I below adds t836's id
-#   to the end: no reading of any entry gives the
+#   admitted by no clause of t401 and is t400's under every reading. No reading of any entry gives the
 #   text a model (t397 does not enter, c carrying no functional{}(); t396 does not, c carrying no
-#   constructor{}()). Were t400's id to be left out because the entry is unsettled, the end would be
-#   nomodel(kk:t401-inj-ctor-distinct) alone; either way it is no value.
+#   constructor{}()); the end is no value.
 #   T836I (KCore's t836 (i) ruling, 2026-12-04). kk:t836-written-facts-no-denotation's clause (i) states
 #   this no model too: its (6i) first form, the membership alone. The written no-junk sentence puts every
 #   element of T in its one disjunct's set, which binds V, so the second form, which counts ground t_i,
 #   does not reach it and the first needs no count. c is an application of T apart from that disjunct by
 #   t401's settled convention, which (6i)'s narrowing admits as the apartness, and c has an element (t400's
-#   at-least part, under every reading): a subset no subset is. (6i)'s narrowing names the entry whose
-#   convention supplies the apartness beside t836 where it is settled, as at c5080 ({t401, t836}); t400,
-#   which supplies c's element, stays named as before. So the end is nomodel(kk:t400-ctor-functional,
-#   kk:t401-inj-ctor-distinct, kk:t836-written-facts-no-denotation), strict: no at-most part is used.
+#   at-least part, under every reading): a subset no subset is. No at-most part is used.
+#   The ids, by role (T400UNNAME; k-rust-a8's ruling with KCore's naming line, 2026-12-05). Beside t836 an
+#   entry whose convention supplies an apartness, an injectivity, a no junk or a law is named; an entry
+#   that supplies only a count of values (an element, at least one or at most one) is recorded, not
+#   named. t401's convention supplies the apartness of c from inj's image, so t401 is named beside t836,
+#   as at c5080. t400 supplies c's element, a value count, and nothing else the no model uses, so it is
+#   recorded: the strict end is open on kk:t400-ctor-functional, the entry being unsettled, and the
+#   default end, under its default one-value (registry row constructor-term-value-count), is
+#   nomodel(kk:t401-inj-ctor-distinct, kk:t836-written-facts-no-denotation). The open strict end is that
+#   ruling's form for an unsettled value-count supplier, not a difference between t400's readings: as
+#   argued above, one-value and at-least-one both give c's element, and the no model stands under each.
+#   The route's rank is unchanged by the naming: the route needs t400's element and t401's apartness, and
+#   only what is named changes. (Before T400UNNAME the end named {t400, t401, t836} in both modes.)
 #   What this control tells. WTONTO's [t401-nojunk-inj-apart-term] reads c's element from a written
 #   one-value sentence at c5080. Here there is none, and c's element is t400's. A reader that lets c
 #   through the whole-text no-junk count (wtOnto: every sentence applying c is its one-value sentence,
@@ -52,4 +59,4 @@ MODULE = "C5101-PROBE2-ONTO-C-UNVALUED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t400-ctor-functional\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
