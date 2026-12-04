@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5180-lawprobe2-comm-ctor-rewrite-lhs-step.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5180-lawprobe2-comm-ctor-rewrite-lhs-step.kore):
+#   c5173-lawprobe-comm-attr-rewrite-lhs-step's, with c carrying comm{}() and constructor{}() (:8), no
+#   functional{}(). One sort S; constants a, b and done with constructor{}() and functional{}() (:4-:6);
+#   one-value sentences of a, b, done and every c-term (:10-:13); a and b written apart (:15); done written
+#   apart from every c-term (:16); one rewrite axiom r, c(a, b) => done, of the default priority (:18). No
+#   equation. The start is c(b, a).
+#   What comm{}() states: kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s convention adds
+#   c(K1, K2) = c(K2, K1), ruled, no reading: READINGS.toml has no t406 hypothesis, and DEFAULTS.toml names
+#   the law only as the label KORE-NATIVE.t406-conv-law-equated of the row
+#   kk:t396-ctor-attribute-alone#constructors-unless-equated (and of t493's, whose attribute c does not
+#   carry): what the law withholds of c. :16 is no erratum: kk:t100-ctor-unit (4)'s form is at a symbol
+#   with unit{}(), which c does not carry, and t406 rules no erratum form at comm{}().
+#   Under kk:t396-ctor-attribute-alone's default constructors-unless-equated (the registry's). c heads the
+#   law's equation, added by a convention, so the reading states neither c's no confusion with itself nor c
+#   apart from a, b or done; a, b and done head no equation and are apart, and every element of S is an a,
+#   a b, a done or a c-term (no junk). The step is c5173's: a has an element u and b an element v, c(b, a)
+#   an element w (:13), the start's element; the law gives c(v, u) = c(u, v) = {w}, so w is in r's left
+#   side c(a, b); it steps to done (kk:t02-step-successors [ruling.kore] (2), (3)), its only successor, and
+#   done is final, its element in no c-term (:16; kk:t06-final-configuration). A model: S = {u, v, d, w},
+#   a = {u}, b = {v}, done = {d}, c = {w} at every argument; every written sentence, the law and the no
+#   junk hold. The finals are {done}. Under stated-laws-only the law stands against c's no confusion at the
+#   pairs it equates, and the finals are {done} by the same argument and model.
+#   Under no-confusion and constructors-for-sort. Each states c's no confusion with itself at every
+#   carrier, whatever sentences stand: c(u, v) and c(v, u) meet only within c(u and v, v and u), c applied
+#   to the empty set, which is empty (introduction-to-matching-logic.tex:704-715). The law makes them one
+#   non-empty set {w} (:13, at-least part): the theory has no model, as at c5177.
+#   The strict end. Readings of t396 give different ends (no model; {done}), so the strict end is
+#   open("kk:t396-ctor-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears"), as at c5177.
+#   kk:t710-ctor-terms-finite does not part it (a, b and done are finite generators; c builds over them);
+#   only at-least parts of the one-value sentences are used (kk:t400-ctor-functional). In default mode the
+#   end is {done}, the [default_end] below.
+#   What this probes. c5173 without constructor{}() at c answered a whole-text ticket before the step's
+#   matcher was reached. Here c carries constructor{}(). A step matcher that takes c injective (its
+#   constructor{}() read past the law's label) puts c(b, a) apart from c(a, b), fails r, and answers the
+#   start final: a missing successor, a wrong step answer. A decided no model is a wrong answer in default
+#   mode too. One that leaves the match undecided gives a conditioned list, which is sound where it is true
+#   in every model of the default: a precision gap.
+
+[inputs]
+DEF = { "$file" = "c5180-lawprobe2-comm-ctor-rewrite-lhs-step.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5180-LAWPROBE2-COMM-CTOR-REWRITE-LHS-STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
