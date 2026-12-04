@@ -361,8 +361,15 @@ impl Unifier<'_> {
             }
             Some(ConstructorGround::DefaultStatesNothing) => self.default_silent = true,
             // No reading of kk:t396 reaches the pair, or only kk:t818's row does, which the
-            // unifier does not ask: the pair is kept unsolved, which holds in every reading.
-            Some(ConstructorGround::AnywhereCongruence | ConstructorGround::Unstated) => {}
+            // unifier does not ask: the pair is kept unsolved, which holds in every reading. A
+            // clash with a member root of a ruled overload family asked kk:t407's row before it
+            // was grounded (`unify_one`, whose leaf is then `None`); were one grounded here, it
+            // would be kept the same way.
+            Some(
+                ConstructorGround::AnywhereCongruence
+                | ConstructorGround::Unstated
+                | ConstructorGround::OverloadMember { .. },
+            ) => {}
         }
         self.unsupported.push(pair);
         Ok(())
@@ -965,9 +972,14 @@ mod tests {
     fn constructor(name: &str, arguments: Vec<Term>) -> Term {
         let sorts = vec![sort(); arguments.len()];
         let mut symbol = Symbol::constructor(name, sorts, sort());
-        symbol.attributes = symbol.attributes.with_stated_facts(
-            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-        );
+        symbol.attributes =
+            symbol
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    false,
+                    Default::default(),
+                ));
         Term::application(Arc::new(symbol), Vec::new(), arguments)
     }
 
@@ -1190,11 +1202,9 @@ mod tests {
             Vec::new(),
         );
         let definition = definition();
-        let UnificationResult::Unified(lone) = unify_term_pairs(
-            &definition,
-            Substitution::new(),
-            [(var("X"), dotk.clone())],
-        ) else {
+        let UnificationResult::Unified(lone) =
+            unify_term_pairs(&definition, Substitution::new(), [(var("X"), dotk.clone())])
+        else {
             panic!("X is bound");
         };
         assert_eq!(lone.substitution.get(&variable("X")), Some(&dotk));
@@ -1401,9 +1411,7 @@ mod tests {
     /// answers with keeps the equation.
     #[test]
     fn a_cycle_through_kseq_reads_k_sequence_freeness() {
-        use crate::open_point::{
-            K_SEQUENCE_FREE_SEQUENCES, OpenPoint, ReadingMode, ReadingScope,
-        };
+        use crate::open_point::{K_SEQUENCE_FREE_SEQUENCES, OpenPoint, ReadingMode, ReadingScope};
         let cycle = || {
             unify_term_pairs(
                 &definition(),

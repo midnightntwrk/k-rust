@@ -2914,7 +2914,13 @@ impl<'a> Matcher<'a> {
                 self.anywhere_clash
                     .get_or_insert((reason, crate::term::ValueReadings::default()));
             }
-            Some(ConstructorGround::Unstated) => self.unstated_clash = true,
+            // A clash with a member root of a ruled overload family is separated by that row
+            // before it is grounded ([`Self::separated_by_overload_row`], whose leaf is `None`),
+            // and no decomposition grounds on it. Were one held here, it would refute nothing
+            // and ask nothing, which holds in every reading.
+            Some(ConstructorGround::Unstated | ConstructorGround::OverloadMember { .. }) => {
+                self.unstated_clash = true;
+            }
             None | Some(ConstructorGround::WrittenAxiom | ConstructorGround::ReadingFree) => {
                 return Err(reason);
             }
@@ -5788,7 +5794,9 @@ impl<'a> Matcher<'a> {
                             self.element_clash.get_or_insert(reason.clone());
                         }
                         Some(
-                            ConstructorGround::Unstated | ConstructorGround::DefaultStatesNothing,
+                            ConstructorGround::Unstated
+                            | ConstructorGround::DefaultStatesNothing
+                            | ConstructorGround::OverloadMember { .. },
                         ) => {}
                     }
                 }

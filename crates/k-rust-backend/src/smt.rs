@@ -5282,6 +5282,70 @@ mod tests {
     use super::*;
     use crate::term::{FunctionType, Symbol, SymbolAttributes, SymbolType, Variable};
 
+    /// A fresh translation asserts no distinctness of an occurrence whose root is an overload
+    /// member: that rests on kk:t407-overload-uncovered's reading
+    /// (`ConstructorGround::OverloadMember`), and the query rests on none. Over
+    /// `tests/fixtures/overload-lift-arguments.kore` the overload axioms make some `p`-term and
+    /// some `s`-term one element, so asserting the occurrences distinct was false there. Of `p`
+    /// against `e` only the occurrences of `c` (inside `p`) and `e` are asserted distinct: the
+    /// contrast, two constructors outside every family no sentence equates.
+    #[test]
+    fn a_fresh_translation_asserts_no_distinctness_of_an_overload_member() {
+        for (name, text) in [
+            (
+                "not_closed",
+                include_str!("../tests/fixtures/overload-lift-arguments.kore"),
+            ),
+            (
+                "closed",
+                include_str!("../tests/fixtures/overload-lift-arguments-meet-closed.kore"),
+            ),
+        ] {
+            let syntax =
+                k_rust_kore::kore::parser::parse_definition(text).expect("the definition parses");
+            let definition = crate::definition::BackendDefinition::internalize(&syntax, "MAIN")
+                .expect("the definition loads");
+            let term = |source: &str| {
+                definition
+                    .internalize_term(
+                        &k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses"),
+                        &[],
+                    )
+                    .expect("the term internalizes")
+            };
+            for (left, right, expected) in [
+                (
+                    "p{}(X:SortInt{}, c{}(), a{}())",
+                    "s{}(Y:SortKey{}, c{}(), a{}())",
+                    Vec::<&str>::new(),
+                ),
+                (
+                    "p{}(X:SortInt{}, c{}(), a{}())",
+                    "e{}()",
+                    vec!["(assert (distinct SMT-4 SMT-8))"],
+                ),
+            ] {
+                let mut state = TranslationState::new();
+                state.occurrences = Occurrences::Fresh;
+                assert_eq!(
+                    state.translate_term(&term(left)).unwrap().to_string(),
+                    "SMT-1"
+                );
+                assert_eq!(
+                    state.translate_term(&term(right)).unwrap().to_string(),
+                    "SMT-8"
+                );
+                let declarations = state.occurrence_declarations().unwrap();
+                let distinct = declarations
+                    .iter()
+                    .filter(|declaration| declaration.starts_with("(assert (distinct"))
+                    .map(String::as_str)
+                    .collect::<Vec<_>>();
+                assert_eq!(distinct, expected, "{name} {left} {right}");
+            }
+        }
+    }
+
     /// A solver that answers every query with the next scripted answer of its kind.
     struct Scripted {
         satisfiability: std::cell::RefCell<Vec<Option<Result<Satisfiability, SmtError>>>>,
