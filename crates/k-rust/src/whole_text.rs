@@ -46,8 +46,9 @@
 //!   out) and is not decided: it is kk:t207-hook-result-sort [ruling.kore] (3)'s held-open
 //!   sentence, whose truth rests on t207's open point (5)
 //!   ([`UndecidedForm::CellSetIdempotence`], k-rust-a8's corrected ruling (2) of 2026-12-02).
-//! - **A no-junk sentence that counts** (kk:t192-sort-no-constructor (3)). `\or{D}(g1, .., gn,
-//!   \bottom{D}())` carrying `constructor{}()` states that every element of `D` is a generator's.
+//! - **A no-junk sentence that counts** (introduction-to-matching-logic.tex:732-741: a
+//!   disjunction denotes the union of its operands). `\or{D}(g1, .., gn, \bottom{D}())` carrying
+//!   `constructor{}()` states that every element of `D` is a generator's.
 //!   A symbol `c` at `D` that is neither a generator nor a function (nor hooked) then denotes a
 //!   generator's element; written apart from every generator, it denotes none, and the text has
 //!   no model. The narrow form names a symbol written apart from each generator
@@ -106,8 +107,11 @@
 //!   its variables at literals, have two values every model gives them
 //!   (kk:t398-hooked-algebraic-attribute (3); [`hooked_sentence_false`]).
 //! - A no-junk sentence beside a symbol whose existence sentence is written and which is written
-//!   apart from every generator at every argument (entry kk:t192-sort-no-constructor): its element
-//!   is a generator's and no generator's ([`no_junk_false`]).
+//!   apart from every generator at every argument (entry kk:t836-written-facts-no-denotation: the
+//!   written facts demand, at one application, a subset no subset is): its element is a
+//!   generator's and no generator's ([`no_junk_false`]). Where the existence sentence is not
+//!   written but kk:t400-ctor-functional's reader's test selects the symbol, the element is that
+//!   entry's shared at-least part, and the answer names t400 beside t836.
 //! - The same where a generator is an injection `inj{S', S}` and the symbol is apart from it by
 //!   kk:t401-inj-ctor-distinct's convention, which puts its sentence in the theory beside the
 //!   written ones ([ruling.kore] (6)), and the text then has no model by its (7)
@@ -123,7 +127,8 @@
 //!   the written facts of the theory's symbols and their existence in one of the ways that leave
 //!   the theory no model (entry kk:t100-ctor-unit [ruling.kore] (2), (3);
 //!   `k_rust_kore::kore::unit_law::unit_law_no_model`), where the meeting rests on no reading
-//!   ([`unit_law_sentences`], [`UndecidedForm::UnitLaw`]). A meeting that reads a fact of
+//!   ([`unit_law_sentences`], [`UndecidedForm::UnitLaw`]); where it uses an element only
+//!   kk:t400-ctor-functional's existence gives, the answer names t400 beside t100. A meeting that reads a fact of
 //!   `constructor{}()` or kk:t400's `one-value` holds under some readings only, so it is no
 //!   whole-text fact; a run reads it by its mode and named readings (`direct_answer`).
 //! - A written equality of two applications with no premise, as an overload axiom
@@ -188,10 +193,13 @@ mod never_paired;
 /// values at some argument leaves the text no model by (settled, form no-model).
 const HOOK_SENTENCE_ENTRY: &str = "kk:t340-hook-eq-values";
 
-/// The entry whose rulings a no-junk sentence leaves the text no model by where a symbol of its
-/// sort denotes an element apart from every generator's: a disjunction denotes the union of its
-/// operands, and every carrier is nonempty (settled, its (1)-(3)).
-const NO_JUNK_ENTRY: &str = "kk:t192-sort-no-constructor";
+/// The entry whose ruling a no-junk sentence leaves the text no model by where a symbol of its
+/// sort denotes an element apart from every generator's: the written facts demand, at one
+/// application, a subset no subset is (settled, its (3); KCore's ruling of 2026-12-04). The
+/// one-value sentence puts an element in the symbol's set, the no-junk sentence, a union
+/// (introduction-to-matching-logic.tex:732-741), puts it in some generator's, and the apart
+/// sentences put it in none, every carrier being non-empty (tex:704-713).
+const NO_JUNK_ENTRY: &str = "kk:t836-written-facts-no-denotation";
 
 /// The entry whose convention holds a symbol its scope test selects apart from an injection into
 /// the symbol's result sort ([ruling.kore] (6)), and by whose (7) a written sentence that
@@ -204,8 +212,10 @@ const INJECTION_APART_ENTRY: &str = "kk:t401-inj-ctor-distinct";
 /// named beside it ([`FalseSentence::ingredient`]).
 const VALUE_COUNT_ENTRY: &str = "kk:t400-ctor-functional";
 
-/// The entry whose ruling an equation giving no value to an application of a symbol whose
-/// existence sentence is written leaves the text no model by (settled, form no-model).
+/// The entry whose ruling an equation whose `ensures` gives an application of a symbol whose
+/// existence sentence is written no value leaves the text no model by (settled, form no-model),
+/// named beside [`WRITTEN_FACTS_ENTRY`]'s (c) for that sentence. Any other no value (a `\bottom`
+/// right side, an undefined term the result reaches) against the sentence is t836's alone.
 const EXISTENCE_ENTRY: &str = "kk:t190-eq-ens-total";
 
 /// The entry whose ruling written sentences that make two applications one set, beside a written
@@ -321,7 +331,13 @@ pub enum UndecidedForm {
     /// A written equality of two applications, `g(T1, .., Tn) = s(V1, .., Vk)` with no premise,
     /// beside `s`'s written one-value sentence and the written no-confusion of `g` and `s` at
     /// every argument (kk:t836-written-facts-no-denotation (f); [`written_equality_sentences`]):
-    /// an overload axiom beside the no-confusion of its two symbols, as kompile writes both.
+    /// an overload axiom beside the no-confusion of its two symbols, as kompile writes both. Also
+    /// a class of constants, at any sort, that written equalities or unranked equation axioms
+    /// with a `\top` premise make one set, two of whose members (or one, with itself) are written
+    /// apart, beside an element of a member: its written one-value sentence, a literal at a sort
+    /// hooked `BOOL.Bool` (kk:t405-hook-attribute D, named beside t836), or
+    /// kk:t400-ctor-functional's reader's (named beside t836)
+    /// (`finite_carrier::written_class_apart_sentences`).
     /// Found only where decided false: an equality not decided says nothing of the model. So no
     /// refusal names it.
     WrittenEqualityApart,
@@ -395,12 +411,29 @@ pub enum UndecidedForm {
     /// Constants of no argument at a sort hooked `BOOL.Bool`, each written one element, written
     /// apart from one another (`finite_carrier`): the sort is exactly true and false
     /// (kk:t405-hook-attribute D), so where the apart pairs close a cycle of odd length no two
-    /// values meet them and the text has no model (decided false, naming t405). Where a pair
-    /// written apart is merged by a written equality, or a constant of a 2-colourable component
-    /// heads a sentence of the shapes read that is not read, krust does not establish that a
-    /// model exists, and every answer that presumes one refuses (k-rust-a8's ruling, lane
-    /// FINCARRIER: a sound fallback, not a complete solver). Last in form order.
+    /// values meet them and the text has no model (decided false, naming t405). A pair written
+    /// apart and merged by written equalities is decided at any sort by t836 (f)
+    /// ([`Self::WrittenEqualityApart`]), not here. Where the two literals are merged with no
+    /// written apartness inside their class, or a constant of a 2-colourable component heads a
+    /// sentence of the shapes read that is not read, krust does not establish that a model
+    /// exists, and every answer that presumes one refuses with
+    /// [`crate::direct_answer::tickets::FINITE_APART`] (k-rust-a8's ruling, lane FINCARRIER: a
+    /// sound fallback, not a complete solver). Last in form order.
     FiniteCarrierApart,
+    /// A unit law, `c(K, e()) = K = c(e(), K)` at an unhooked symbol declared with `unit{}(e())`
+    /// (kk:t100-ctor-unit [ruling.kore] (2)), or an unhooked `unit{}(..)` in no law's shape (an
+    /// open point there), in a theory that lies in neither fragment where krust knows the theory
+    /// has a model (`k_rust_kore::kore::unit_law::unit_law_fragment`) and where the no-model
+    /// check finds no meeting (`unit_law_no_model`; [`unit_law_unread`]). The law is a sentence
+    /// of the theory a convention adds; the load does not read it, so a sentence the fragments do
+    /// not read (an equation of the law's symbol, a hand-written negation of the law, a sentence
+    /// at t100's sort-parameter silence) is met with it by no check, and beside it the text may
+    /// have no model (t100 (3), (4): "A sentence of another form that states the negation of the
+    /// law ... stays in the theory, and the text has no model there"). Never decided here. A
+    /// theory where the check finds a meeting is answered by it: decided false where the meeting
+    /// rests on no reading ([`Self::UnitLaw`]), by a run's reading otherwise (`direct_answer`).
+    /// Last in form order, so a text with another refusing sentence names that one as before.
+    UnitLawUnread,
 }
 
 /// An algebraic law of a symbol `c : S, S -> S`. The first three are what a convention keyed on
@@ -484,7 +517,8 @@ impl UndecidedForm {
             | Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
             | Self::WrittenLawMeetsNoConfusion(_)
-            | Self::FiniteCarrierApart => true,
+            | Self::FiniteCarrierApart
+            | Self::UnitLawUnread => true,
             Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
@@ -555,7 +589,10 @@ impl UndecidedForm {
             | Self::WrittenLawMeetsNoConfusion(_) => {
                 crate::direct_answer::tickets::UNREAD_CONVENTION_LAW
             }
-            Self::FiniteCarrierApart => crate::direct_answer::tickets::FINITE_CARRIER_APART,
+            Self::FiniteCarrierApart => crate::direct_answer::tickets::FINITE_APART,
+            // The ticket a run refusing a unit law it does not read names
+            // (`direct_answer::unread_unit_law`), so both refusals of one text name one ticket.
+            Self::UnitLawUnread => crate::direct_answer::tickets::DECLARATION,
         }
     }
 
@@ -588,6 +625,7 @@ impl UndecidedForm {
             Self::ConstructorLawUnread(_) => "constructor-law-unread",
             Self::WrittenLawMeetsNoConfusion(_) => "written-law-meets-no-confusion",
             Self::FiniteCarrierApart => "finite-carrier-apart",
+            Self::UnitLawUnread => "unit-law-unread",
         }
     }
 }
@@ -819,13 +857,7 @@ pub fn read_sentences(
             &modules,
             &declarations,
         ))
-        .chain(no_junk_sentences(
-            &errata_declarations,
-            &modules,
-            &declarations,
-        ))
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
-        .chain(unit_law_sentences(definition, module))
         .chain(written_equality_sentences(&errata_declarations, &modules))
         .chain(equation_tie_sentences(&errata_declarations, &modules))
         .chain(written_injectivity_sentences(
@@ -844,6 +876,7 @@ pub fn read_sentences(
             &errata_declarations,
             &modules,
         ))
+        .chain(unit_law_unread(definition, module))
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -856,7 +889,24 @@ pub fn read_sentences(
             None => sentences.undecided.push(found),
         }
     }
+    // The no-junk form, whose verdict may name an ingredient's entry.
+    for (found, verdict) in no_junk_sentences(loaded, &errata_declarations, &modules, &declarations)
+    {
+        match verdict {
+            Some((witness, ingredient)) => sentences.decided_false.push(FalseSentence {
+                form: found.form,
+                entry: NO_JUNK_ENTRY,
+                ingredient,
+                sentence: found.sentence,
+                witness,
+            }),
+            None => sentences.undecided.push(found),
+        }
+    }
     // The forms found only where decided false, some naming an ingredient's entry.
+    sentences
+        .decided_false
+        .extend(unit_law_sentences(definition, module));
     sentences.decided_false.extend(no_junk_injection_sentences(
         &errata_declarations,
         loaded,
@@ -869,6 +919,13 @@ pub fn read_sentences(
         &modules,
         &declarations,
     ));
+    sentences
+        .decided_false
+        .extend(finite_carrier::written_class_apart_sentences(
+            &errata_declarations,
+            loaded,
+            &modules,
+        ));
     sentences
         .decided_false
         .sort_by(|left, right| (left.form, &left.sentence).cmp(&(right.form, &right.sentence)));
@@ -1503,22 +1560,81 @@ const HOOK_VARIABLES: usize = 6;
 /// readings, that the theory has no model ((3)). Where it reads nothing else, every fact it
 /// reads holds under every reading, so the text has no model under every reading, whichever
 /// program a run is given: a whole-text fact, as the other forms decided false are. The law is
-/// the sentence, the meeting its witness, and kk:t100-ctor-unit the entry.
-fn unit_law_sentences(definition: &Definition, module: &str) -> Option<Found> {
+/// the sentence, the meeting its witness, and kk:t100-ctor-unit the entry. Where the meeting uses
+/// an element only kk:t400's existence gives, a symbol its reader's test selects with no written
+/// one-value sentence, that entry is named beside it (`UnitNoModel::ingredient`; KCore's ruling of
+/// 2026-12-04): the at-least part both readings share, an ingredient no written sentence states.
+/// The elements the law supplies itself (`e()` not empty, `c(a, e())` an element) name none.
+fn unit_law_sentences(definition: &Definition, module: &str) -> Option<FalseSentence> {
     let found = unit_law::unit_law_no_model(definition, module)?;
     if !found.rests_on_no_reading() {
         return None;
     }
     let unit_law::UnitLaw { symbol, unit, .. } = found.law;
+    let ingredient = found.ingredient();
+    Some(FalseSentence {
+        form: UndecidedForm::UnitLaw,
+        entry: unit_law::UNIT_LAW_ENTRY,
+        ingredient,
+        sentence: format!("the unit law of {symbol} with {unit}"),
+        witness: format!(
+            "where it meets {}{}",
+            found.meeting(),
+            if ingredient.is_some() {
+                ", an element of which kk:t400-ctor-functional's readings each state, no \
+                 sentence of it written"
+            } else {
+                ""
+            }
+        ),
+    })
+}
+
+/// The unit-law form not decided ([`UndecidedForm::UnitLawUnread`]): a theory that carries an
+/// unhooked `unit{}(..)`, lies in neither of `unit_law::UnitFragment`'s fragments, and in which
+/// `unit_law_no_model` finds no meeting.
+///
+/// Where the theory lies in a fragment, it has a model with the laws (each fragment's argument),
+/// so the laws leave it one and nothing is found here; whether a route's run meets the law is the
+/// route's question (`direct_answer::unit_law_run`), not the text's. Where the check finds a
+/// meeting, the theory has no model under the facts it reads: decided false where they hold
+/// under every reading ([`unit_law_sentences`]), a run's reading otherwise. Elsewhere the law is
+/// a sentence of the theory that no check meets with the sentences outside the fragments, and a
+/// written sentence among them may contradict it (kk:t100-ctor-unit [ruling.kore] (4), its last
+/// point: a hand-written negation of the law stays in the theory, and the text has no model by
+/// (3)'s principle), so the text's model is not established. An unhooked `unit{}(..)` in no
+/// law's shape, or naming a symbol declared nowhere, is outside the fragments too: what it states
+/// is open ((2)), and nothing establishes the model either.
+fn unit_law_unread(definition: &Definition, module: &str) -> Option<Found> {
+    let outside = unit_law::unit_law_fragment(definition, module).err()?;
+    if unit_law::unit_law_no_model(definition, module).is_some() {
+        return None;
+    }
+    let laws = unit_law::unit_laws(definition, module)
+        .iter()
+        .map(|law| format!("{} with {}", law.symbol, law.unit))
+        .collect::<Vec<_>>();
+    let named = match &outside {
+        unit_law::Outside::UndeclaredUnit { .. } => " (the catalogue's KK-UNIT-UNDECLARED)",
+        unit_law::Outside::Silence(_) => " (the catalogue's KK-ERRATUM-PARAMETRIC)",
+        unit_law::Outside::Other(_) => "",
+    };
     Some((
         UndecidedSentence {
-            form: UndecidedForm::UnitLaw,
-            sentence: format!("the unit law of {symbol} with {unit}"),
+            form: UndecidedForm::UnitLawUnread,
+            sentence: format!(
+                "the unit law{} {} ({}), in a theory that lies in neither fragment where krust \
+                 knows it has a model: {outside}{named}",
+                if laws.len() == 1 { "" } else { "s" },
+                if laws.is_empty() {
+                    "an unhooked unit{}(..) attribute states".to_owned()
+                } else {
+                    format!("of {}", laws.join(", "))
+                },
+                unit_law::UNIT_LAW_ENTRY
+            ),
         },
-        Some((
-            unit_law::UNIT_LAW_ENTRY,
-            format!("where it meets {}", found.meeting()),
-        )),
+        None,
     ))
 }
 
@@ -1800,7 +1916,18 @@ fn existence_sentences_with_causes(
             .then(|| existence_witness(loaded, rule, &variables, &exists, &mut evaluated))
             .flatten();
         match witness {
-            Some(witness) => found.push(((sentence, Some((EXISTENCE_ENTRY, witness))), None)),
+            // The written existence sentence and the no value no set satisfies together: t836
+            // (c); and t190 beside it where the no value is an equation's `ensures` refuted
+            // (KCore's NOMODELSET rulings of 2026-12-04). One finding per entry.
+            Some((witness, by_condition)) => {
+                if by_condition {
+                    found.push((
+                        (sentence.clone(), Some((EXISTENCE_ENTRY, witness.clone()))),
+                        None,
+                    ));
+                }
+                found.push(((sentence, Some((WRITTEN_FACTS_ENTRY, witness))), None));
+            }
             // Not refuted at the instances searched: the equation gives every instance a value
             // where the load shows its right side defined and its `ensures` true wherever its
             // `requires` holds ([`BackendDefinition::equation_gives_a_value`]); elsewhere it is
@@ -1823,14 +1950,15 @@ fn existence_sentences_with_causes(
 
 /// The witness at which the evaluation of an instance of `rule`'s left side, each variable at
 /// one of its two `literals`, gives an application of a symbol whose existence sentence is
-/// written (`exists`) no value, where one does ([`existence_sentences`]).
+/// written (`exists`) no value, where one does ([`existence_sentences`]), with whether that no
+/// value is an equation's `ensures` refuted (`NoValueSource::EquationCondition`).
 fn existence_witness(
     loaded: &BackendDefinition,
     rule: &k_rust_backend::rule::RewriteRule,
     variables: &[(BackendVariable, [Term; 2])],
     exists: &dyn Fn(&str) -> bool,
     evaluated: &mut BTreeSet<Term>,
-) -> Option<String> {
+) -> Option<(String, bool)> {
     let print =
         |term: &Term| Printer::compact().print_pattern(&k_rust_backend::externalize::term(term));
     (0..1_u32 << variables.len()).find_map(|bits| {
@@ -1853,13 +1981,16 @@ fn existence_witness(
             .into_iter()
             .find(|refuted| exists(refuted.symbol()))
             .map(|refuted| {
-                format!(
-                    "at {}, whose evaluation gives {} no value by {} against {}'s existence \
-                     sentence",
-                    print(&instance),
-                    print(&refuted.application),
-                    refuted.rule_id,
-                    refuted.symbol()
+                (
+                    format!(
+                        "at {}, whose evaluation gives {} no value by {} against {}'s existence \
+                         sentence",
+                        print(&instance),
+                        print(&refuted.application),
+                        refuted.rule_id,
+                        refuted.symbol()
+                    ),
+                    refuted.source == k_rust_backend::simplify::NoValueSource::EquationCondition,
                 )
             })
     })
@@ -3101,14 +3232,21 @@ fn is_collection_law(
     a != b && b != c && a != c && a == a2 && b == b2 && c == c2
 }
 
+/// A no-junk sentence's verdict where decided false ([`no_junk_false`]): the witness, and the
+/// entry of the symbol's element where it is no written sentence's ([`element_by`]).
+type NoJunkVerdict = (String, Option<&'static str>);
+
 /// The no-junk form: a sentence `\or{D}(g1, .., gn, \bottom{D}())` carrying `constructor{}()`,
 /// each `gi` an application under existential binders, beside a symbol declared at `D` without
-/// sort parameters that is no generator, not hooked and no function or anywhere symbol.
+/// sort parameters that is no generator, not hooked and no function or anywhere symbol. Each is
+/// found with its verdict where decided false ([`no_junk_false`]): the witness, and the entry of
+/// the symbol's element where kk:t400-ctor-functional's readings state it ([`element_by`]).
 fn no_junk_sentences(
+    loaded: &BackendDefinition,
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
-) -> Vec<Found> {
+) -> Vec<(UndecidedSentence, Option<NoJunkVerdict>)> {
     let axioms: Vec<&Pattern> = modules
         .iter()
         .flat_map(|module| &module.sentences)
@@ -3162,11 +3300,14 @@ fn no_junk_sentences(
                         .iter()
                         .any(|axiom| written_apart(axiom, name, generator))
                 });
+                let selected = loaded
+                    .symbols()
+                    .get(name)
+                    .is_some_and(|symbol| symbol.attributes.value_count_reader_selects());
                 let verdict = (apart
                     && errata::matching_in(errata_declarations, sentence).is_none())
-                .then(|| no_junk_false(&theory, declarations, &generators, name))
-                .flatten()
-                .map(|witness| (NO_JUNK_ENTRY, witness));
+                .then(|| no_junk_false(&theory, declarations, &generators, name, selected))
+                .flatten();
                 found.push((
                     UndecidedSentence {
                         form: if apart {
@@ -3190,26 +3331,33 @@ fn no_junk_sentences(
 
 /// Where a no-junk sentence of the generators `generators` at the sort of `symbol` leaves the
 /// text no model by `symbol`, read from the axioms of the theory `theory`:
-/// - `symbol`'s existence sentence is written, `\exists Val. \equals(Val, symbol(V1, .., Vk))`,
-///   the `Vi` distinct element variables (not read from `functional{}()` or `total{}()`, whose
-///   one value rests on a reading, kk:t397, kk:t400);
+/// - `symbol` has an element at every argument ([`element_by`]): its existence sentence is
+///   written, `\exists Val. \equals(Val, symbol(V1, .., Vk))`, the `Vi` distinct element
+///   variables; or, with none written, kk:t400-ctor-functional's reader's test selects it
+///   (`selected`), and each of that entry's readings states the element (its at-least part, which
+///   both share; the at-most part is not used), so the entry is named beside t836 (KCore's rulings
+///   of 2026-12-04). `functional{}()` and `total{}()` are not read as the source: their entries
+///   (kk:t397, kk:t464) are not settled, and t400's shared part suffices;
 /// - for each generator, which has no sort parameter, an apart sentence
 ///   `\not(\and(symbol(..), generator(..)))`, in either order, whose arguments are pairwise
 ///   distinct element variables, so that it holds at every pair of arguments.
 ///
 /// The no-junk sentence denotes the union of its operands, each existential the union over its
-/// variables' elements (kk:t192-sort-no-constructor (2), (3); kk:t745 (3)(a)), and an axiom holds
-/// only where it denotes the whole carrier: every element of the sort is a generator's at some
-/// argument. Every carrier is nonempty (t192 (1)), so `symbol` has an argument and, by its
-/// existence sentence, an element there; by the apart sentences that element is no generator's
-/// at any argument. It is one and not one: no model, under every reading, since only written
-/// sentences are read.
+/// variables' elements (introduction-to-matching-logic.tex:732-741; kk:t745 (3)(a)), and an
+/// axiom holds only where it denotes the whole carrier: every element of the sort is a
+/// generator's at some argument. Every carrier is nonempty (tex:704-713), so `symbol` has an
+/// argument and, by its existence sentence, an element there; by the apart sentences that element
+/// is no generator's at any argument. The written facts demand, at that application, a subset no
+/// subset is: no model, under every reading, since only written sentences, and t400's at-least
+/// part where it gives the element, are read (kk:t836-written-facts-no-denotation (3), KCore's
+/// ruling of 2026-12-04). No convention takes part: the no-junk and apart sentences are written.
 fn no_junk_false(
     theory: &[&Pattern],
     declarations: &BTreeMap<&str, Declared<'_>>,
     generators: &BTreeSet<&str>,
     symbol: &str,
-) -> Option<String> {
+    selected: bool,
+) -> Option<NoJunkVerdict> {
     if generators.iter().any(|generator| {
         declarations
             .get(generator)
@@ -3217,9 +3365,10 @@ fn no_junk_false(
     }) {
         return None;
     }
-    if !theory.iter().any(|axiom| written_existence(axiom, symbol)) {
-        return None;
-    }
+    let parametric = declarations
+        .get(symbol)
+        .is_none_or(|declared| declared.parametric);
+    let ingredient = element_by(theory, symbol, parametric, selected)?;
     generators
         .iter()
         .all(|generator| {
@@ -3228,10 +3377,14 @@ fn no_junk_false(
                 .any(|axiom| apart_everywhere(axiom, symbol, generator))
         })
         .then(|| {
-            format!(
-                "at {symbol}'s element, which its existence sentence states and which it writes \
-                 apart from every generator ({}) at every argument",
-                generators.iter().copied().collect::<Vec<_>>().join(", ")
+            (
+                format!(
+                    "at {symbol}'s element, which {} and which it writes apart from every \
+                     generator ({}) at every argument",
+                    element_stated_by(ingredient),
+                    generators.iter().copied().collect::<Vec<_>>().join(", ")
+                ),
+                ingredient,
             )
         })
 }
@@ -3294,7 +3447,7 @@ fn element_stated_by(ingredient: Option<&str>) -> &'static str {
 /// non-empty, so `c` has an argument, and its one-value sentence, or t400's reading whichever it
 /// is, gives it an element `e` of `S` there. The no-junk sentence holds only where it denotes the whole carrier of `S`: an `\or` is
 /// the union of its operands, an existential the union over its variables' elements, `\bottom`
-/// nothing (kk:t192-sort-no-constructor (3)), and an injection applied to a set the union of its
+/// nothing (introduction-to-matching-logic.tex:728-741), and an injection applied to a set the union of its
 /// applications to the set's elements; so `e` is a generator's element at some argument. Each
 /// generator is apart from `c` at every argument, by the convention's sentence or a written one:
 /// `e` is no generator's. No model, and that is t401's (7): a written sentence contradicting the

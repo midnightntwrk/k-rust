@@ -41,7 +41,7 @@ Since re-pin L1-1 every program run is one unobserved k-rust state-set run: k-ru
 configurations and expands each distinct state of a depth once, so the evaluation orders of the
 `strict` operators meet again instead of multiplying (k-rust KINK-01). A complete state set has
 exactly the distinct final configurations of the path set (re-pin decision 3; kink-flow
-`tests/modality.rs` checks it on this corpus, on demand: every program on the baseline and on all
+`tests/all/modality.rs` checks it on this corpus, on demand: every program on the baseline and on all
 21 mutants under both modalities; re-pin L1-1-fix-1 found no difference in 143 compared runs, and
 11 mutant runs finished only as state sets). A mutant's run may also carry a work budget
 (`[budget] work_factor`, set to 4 above).
@@ -61,7 +61,7 @@ killed, `add-commuted` survives). Two things change, both because runs now finis
   baseline's `primes` path set is complete with one distinct final configuration (`s = 2`), and one
   concrete path of the mutant ends stuck outside it (`s = 0`); every path of an IMP program ends in
   one configuration, since only the order of side-effect-free strict arguments varies.
-  `crates/kink-flow/tests/imp_primes_kill.rs` (ignored, on demand) repeats that confirmation.
+  `crates/kink-flow/tests/all/imp_primes_kill.rs` (ignored, on demand) repeats that confirmation.
 Five mutant runs that ran out the time bound before now end in the work bound, within about
 0.2 s (`unknown` on that program, where it was `timeout`; the cause names the budget and the
 census says `work-bound 1`), and so do three of the new `collatz` runs; none of these programs
@@ -72,7 +72,7 @@ configuration it has finished before the budget, absent from the baseline's comp
 kink's `trust.md`, "What a kill trusts"). On this list it changes nothing: none of the five
 work-bound runs above has finished a final configuration when the budget stops it, so every
 status, killer, call and executed entry equals the L1-1 run (cold corpus order 16.7-17.0 s and
-0.12 GiB, against 14.4-17.5 s at cb97902 on the same host). kink-flow `tests/one_sided.rs` (on
+0.12 GiB, against 14.4-17.5 s at cb97902 on the same host). kink-flow `tests/all/one_sided.rs` (on
 demand) re-runs every mutant of this list under budgets below its own work on each program whose
 unbounded run compares: 25 one-sided kills, each on a program whose unbounded run distinguishes,
 and none on the 89 programs whose unbounded run agrees.

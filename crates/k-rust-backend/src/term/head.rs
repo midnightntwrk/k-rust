@@ -2840,7 +2840,17 @@ impl RigidCycle {
     ///   kk:t407-overload-uncovered#overload-equal's (revised 2026-12-04: in a family closed
     ///   under meets each member is injective at every argument), asked as every separation of a
     ///   member is ([`crate::open_point::separates_overload_family`]). A member of a family no
-    ///   reading of kk:t407 rules has no stated no confusion, so the cycle refutes nothing.
+    ///   reading of kk:t407 rules has no stated no confusion, so the cycle refutes nothing;
+    /// - the no confusion of each other constructor of the cycle. Every reading of kk:t396 states
+    ///   it where no sentence equates the constructor's terms (`ConstructorGround::ReadingFree`).
+    ///   Of a constructor a written sentence equates with a variable of its sort, only the
+    ///   default `constructors-unless-equated` states it (`ConstructorGround::AttributeOnly`), so
+    ///   that reading is asked even where the sort writes its no junk. Of a constructor that
+    ///   carries `unit{}()` the default states none (kk:t396 (11),
+    ///   `ConstructorGround::DefaultStatesNothing`), and its unit law (kk:t100-ctor-unit (2))
+    ///   makes `Y = c(Y, e())` hold at every `Y`: the cycle refutes nothing and asks nothing.
+    ///   A constructor that heads a written equation's left side is no free constructor, so it
+    ///   is on no cycle ([`rigid_occurrence`]).
     #[must_use]
     pub(crate) fn refutes(
         &self,
@@ -2857,13 +2867,15 @@ impl RigidCycle {
     /// [`Self::refutes`] for a cycle that passes a constructor other than `kseq`: asks
     /// kk:t407-overload-uncovered's row where a member of an overload family is on the cycle,
     /// kk:t396-ctor-attribute-alone's `constructors-unless-equated` where some sort of the
-    /// cycle's constructors writes no no junk, and kk:t710-ctor-terms-finite's `generated`
+    /// cycle's constructors writes no no junk or one of them is equated with a variable of its
+    /// sort, and kk:t710-ctor-terms-finite's `generated`
     /// (beside `free-sequences` where the cycle passes a `kseq`). The refutation needs them all,
     /// so they are asked as one: a default-mode run records each, a strict run stops once at the
     /// joint set of the points it does not take
     /// ([`crate::open_point::PendingReads::stop_jointly`]); where the scope takes not every one
     /// otherwise (a withholding scope, a family whose pick states nothing), they are asked again
-    /// in the scope one by one, the member's row first.
+    /// in the scope one by one, the member's row first. A cycle through a constructor that
+    /// carries `unit{}()` refutes nothing and asks nothing.
     fn refutes_through_family(
         &self,
         definition: Option<&crate::definition::BackendDefinition>,
@@ -2875,6 +2887,16 @@ impl RigidCycle {
         };
         let mut constructors = Vec::new();
         rigid_path_constructors(&self.variable, &self.term, &mut constructors);
+        // A constructor whose no confusion the default states nothing of (a `unit{}()`
+        // constructor, kk:t396 (11)) gives no acyclicity with `generated` (kk:t710 (1)): its
+        // unit law `c(K, e()) = K` (kk:t100-ctor-unit (2)) makes `Y = c(Y, e())` hold at every
+        // `Y`. The pair stays undecided, which holds in every reading, so nothing is asked.
+        if constructors
+            .iter()
+            .any(|symbol| ConstructorGround::default_states_nothing(symbol))
+        {
+            return false;
+        }
         let mut members: Option<OverloadSteps> = None;
         for symbol in &constructors {
             if symbol.attributes.overload_family.is_none() {
@@ -2885,12 +2907,16 @@ impl RigidCycle {
             };
             members = Some(members.map_or(steps, |earlier| earlier & steps));
         }
-        let no_junk_unwritten = constructors.iter().any(|symbol| {
-            definition.is_none_or(|definition| {
-                definition
-                    .finite_constructor_heads(&symbol.result_sort)
-                    .is_none()
-            })
+        // The default `constructors-unless-equated` states the no junk of a sort that writes
+        // none, and the no confusion of a constructor a written sentence equates with a variable
+        // of its sort (`ConstructorGround::AttributeOnly`): one reading, asked once for both.
+        let rests_on_default = constructors.iter().any(|symbol| {
+            symbol.attributes.equated_with_variable()
+                || definition.is_none_or(|definition| {
+                    definition
+                        .finite_constructor_heads(&symbol.result_sort)
+                        .is_none()
+                })
         });
         let finite: &[crate::open_point::ParameterReading] = if self.through_k_sequence() {
             &[CONSTRUCTOR_TERMS_GENERATED, K_SEQUENCE_FREE_SEQUENCES]
@@ -2898,8 +2924,8 @@ impl RigidCycle {
             &[CONSTRUCTOR_TERMS_GENERATED]
         };
         let separated = || members.is_none_or(separates_overload_family);
-        let no_junk = || {
-            !no_junk_unwritten
+        let by_default = || {
+            !rests_on_default
                 || answer(
                     OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
                     &[CONSTRUCTORS_UNLESS_EQUATED],
@@ -2910,9 +2936,9 @@ impl RigidCycle {
         // together.
         let (taken, asks) = provisionally(|| {
             let separated = separated();
-            let no_junk = no_junk();
+            let by_default = by_default();
             let generated = generated();
-            separated && no_junk && generated
+            separated && by_default && generated
         });
         if asks.stop_jointly() {
             return false;
@@ -2920,7 +2946,7 @@ impl RigidCycle {
         if asks.record() {
             return taken;
         }
-        separated() && no_junk() && generated()
+        separated() && by_default() && generated()
     }
 }
 
