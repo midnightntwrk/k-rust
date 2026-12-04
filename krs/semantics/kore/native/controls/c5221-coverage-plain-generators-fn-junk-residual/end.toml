@@ -1,0 +1,60 @@
+# The end the native kore.k must give the control c5221-coverage-plain-generators-fn-junk-residual
+# (README.md, "Controls"; COVERAGE): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+# The over-reach sibling of native/controls/c5220-coverage-nojunk-fn-empty-every-generator: no sentence
+# and no attribute states that D's elements are z's and s-terms', so h() may be junk.
+module = "C5221-COVERAGE-PLAIN-GENERATORS-FN-JUNK-RESIDUAL"
+argument = '''
+The text (a bare :N is a line of c5221-coverage-plain-generators-fn-junk-residual.kore): c5220's text
+with two changes: z and s carry no attribute (:6, :7; their one-value sentences carry none either,
+:15, :16), and no no-junk sentence at D is written. So: sorts D and P; z, s, h of D and go of P with no
+attribute, f : D -> P with function{}() alone (:11); the one-value sentences of z, every s-term, h and
+go (:15-:18); z apart from every s-term and s one way (:20, :21), written; f(X0) = \and(\bottom, \top)
+where X0 \in z() (:24) and where X0 \in s(X) (:26); the rewrite axiom go => f(h()) (:28). The start
+is go.
+At f(h()). h() is one element e of D (:17), and no sentence states whether e is z's or an s-term's.
+Where it is, an equation applies at e and f(h()) denotes nothing (c5220's argument, kk:t11-eq-applies,
+kk:t128-eq-rhs-bottom). Where it is neither (a model with D = {0, 1, 2, ..} for z and the s-terms and
+one more element for h), neither premise holds at e, no equation applies, and f(h()) is
+kk:t13-fn-no-equation's point: at most one element (function{}(), t13 [ruling.kore]), none or one
+undecided by the text. No attribute reads a no junk at D: no symbol carries constructor{}(), so
+kk:t396-ctor-attribute-alone is not met.
+The decided default. Under t13's default rest (parameter function-application-without-equation;
+k-rust-a8's ruling (A)) f(h()) is, per interpretation, none or one element of P: none where e is z's or
+an s-term's, and none or one where e is junk. Rest computes nothing at it (KDROWS3): the application stays
+as written, a residual. Where it is an element other than go's, go steps to it and it is final; where it
+is go's, go steps to go again and no state is final; where it is none, the rule applies and gives go no
+successor (kk:t03-applied-rule-blocks's default applied-blocks), and there is no final. So the end is
+the residual under the condition that it is not go's, the one conditioned pattern
+\and{SortP{}}(Lblf{}(Lblh{}()), \not{SortP{}}(Lblgo{}())), the writing convention W1 of ../SCHEMA.md
+2.3 (CONDNF, k-rust-a8's ruling of 2026-11-28), exactly as at native/controls/c13-t13-uncovered with h()
+in c()'s place; in models where e is covered the pattern denotes nothing, as the finals there are none.
+The strict end, by the rank rule (a route is the set of non-default readings that moves the end; top
+rank is inclusion-minimal; the ids are the union over those). {t03}: under undefined-rhs-does-not-block,
+where f(h()) is none go is final, and the end holds go there. {t13}: under closure-none f(h()) is none
+in every model and the end is finals [] (any-member moves nothing: c13's argument). {t400}: h, z, s and
+go carry no attribute and are declared by symbol sentences, so kk:t400-ctor-functional's reader selects
+them ([ruling.kore] (3)); under at-least-one h may be two junk elements and f(h()) two elements, f
+having at most one value at each, and c13's two-model construction (h for c, f taking 5 at one element
+and 6 at the other in one model, the reverse assignment of finals in the other) gives two models that
+agree on every pattern without \next or \rewrites and differ in their finals, so no end of t423 (5)'s
+kind exists. Each route is one reading, so all three are of top rank: the strict end is open on
+kk:t03-applied-rule-blocks, kk:t13-fn-no-equation and kk:t400-ctor-functional, and the default end above
+follows from the registry's decided readings (rows function-application-without-equation, rest,
+rule-blocks-with-undefined-result, applied-blocks, and constructor-term-value-count, one-value,
+kcore/open-points.toml).
+What this control tells. It is the over-reach guard of any reader of a no-junk cover at an application
+(COVERAGE): with no cover stated, f(h()) is not empty in every model, and the end {} would be a wrong
+value. What kore.k answers (measured, COVERAGE: krust 75ce2b3a34 krun of the kcompile of LAWGUARD merged
+with main, e11d237784): the unstated-fact ticket KK-WAVE0-L3-UNSTATED, no value (FLOW.toml's
+expectation waiver), not c13's conditioned list (inferred: section 5b's gate holds a sentence applying
+the residual's symbols as bearing, rule [t423-condnf-unread]; the firing rule is not traced).
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['\and{SortP{}}(Lblf{}(Lblh{}()), \not{SortP{}}(Lblgo{}()))']
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
