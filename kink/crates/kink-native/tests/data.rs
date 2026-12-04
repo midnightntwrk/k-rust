@@ -890,6 +890,14 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// `repeat_reading_stated`, now `pub(crate)` (its anchor follows), read by DEFERDEF-11's deferred
 /// path. Every one asks a reading only where a ruling (kk:t181, t397, t405) says the definition does
 /// not decide; none answers `true` where it asked. The probes answer as before.
+/// Then, over main 586f754726: `ground_defined` and `ceil_term_node` by EXECGATE-3 (a claim
+/// instance at execution withheld rather than stopped; a withheld claim's record labelled),
+/// COLLKIND-2/3 (Map, Set and List collections at sorts K's text does not hook ask hook-carries;
+/// MAP.concat and SET.concat rows read at cell collection sorts), ISOLATE and ISOLATE-2 (a
+/// discarded split attempt's claims dropped; an owed answer lists no claim instances) and FNEQ-D
+/// (two lists of known length unified element by element, no reading). Each decides from a row or
+/// a written sentence, or asks a reading the rulings name (kk:t207, t217, t405); none answers
+/// `true` where it asked. The probes answer as before.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1168,7 +1176,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "ee0b6fc64599960a87b5d0d15aba2ab82a8ce101f13f60caf4a51e59b56b01db"
+                "86ccf96027c2740ed8ec03cdce5b331fa539aadc04e60901cfa4a8e7668a92fc"
             ),
             (
                 "only_top",
@@ -1188,7 +1196,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_term_node",
-                "4d0009d43f07ddce73296c2d3866ab70adfc19e822106f6ef36c380f039d0d13"
+                "46f3546aedd4fbe2c8f96ec39e77fa5afca71aa816e7b324debb736acf9ac398"
             ),
             (
                 "apply_ceil_equation",

@@ -81,3 +81,21 @@ id = "kk:t396-ctor-attribute-alone#constructors-unless-equated"
 entry = "t396-ctor-attribute-alone"
 reading = "constructors-unless-equated"
 point = "t396-ctor-attribute-alone"
+
+# WHOLEINJ-AE2 (k-rust-a8's ruling of 2026-12-04): kore.k computes these two decided defaults in
+# every run too (kore.k section 3b, OVLSLICE; t407 a policy whose pick at a meet-closed family is
+# overload-equal), and rule [wholeinj-ovl-rhs-noconf] (section 5, form E) rests on them, so each is
+# named by its hypothesis, which assumes what the strict run computes. The entries' other readings
+# have no row: kore.k does not compute them.
+
+[[hypothesis]]
+id = "kk:t197-overload-ctor#overload-equal"
+entry = "t197-overload-ctor"
+reading = "overload-equal"
+point = "t197-overload-ctor"
+
+[[hypothesis]]
+id = "kk:t407-overload-uncovered#overload-equal"
+entry = "t407-overload-uncovered"
+reading = "overload-equal"
+point = "t407-overload-uncovered"

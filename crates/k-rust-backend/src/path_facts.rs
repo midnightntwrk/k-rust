@@ -379,12 +379,20 @@ pub struct ContradictedCeilEquation {
     /// evaluation reported undefined).
     pub undefined_term: Term,
     /// The ceil equation is a claim no site applies: it carries `simplification`, so by
-    /// kk:t217 it is a claim and not a sentence of the theory, and at its hooked head no row of
+    /// kk:t217 it is a claim and not a sentence of the theory, and no decider proves it at its
+    /// head: at an unhooked head none does, at a hooked one no row of
     /// `builtin::HOST_HOOK_DOMAINS` decides it (`definedness::ceil_claim_gate`, withheld; a8
-    /// Q51). The record is then a diagnostic about the text alone: no step rests on the claim,
+    /// Q51, Q-M3). The record is then a diagnostic about the text alone: no step rests on the claim,
     /// since none applied it, and the claim is no sentence whose falsity could bear on whether
     /// the text has a model, so the record bears on no verdict of the run or of the text (a8
     /// ruling A, 2026-12-04).
+    ///
+    /// Known limit (accepted, a8 2026-12-04): a withheld claim is checked only where its right
+    /// side is `\top` as written. A guarded claim, one whose right side is `\top` at the
+    /// application only once its condition is simplified, is found through the ceil theory's
+    /// gated walk (`definedness::ceil_equations_stating_defined`, by `ceil_theory_instance`),
+    /// which sets every withheld claim aside, so it is never checked: a false guarded claim goes
+    /// unreported. Nothing rests on it, since no site applies it.
     pub withheld_claim: bool,
 }
 

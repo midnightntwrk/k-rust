@@ -209,6 +209,7 @@ fn complete_coverage() -> TestCoverage {
         strictness: kink_native::coverage::StrictnessCoverage::default(),
         depth: 1,
         windows: None,
+        equation_edges: BTreeSet::new(),
     }
 }
 fn assert_global(validator: &NativeValidator, patch: &Patch, row: &str) {

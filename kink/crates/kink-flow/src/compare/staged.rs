@@ -65,11 +65,10 @@
 //! The schedule. With `--jobs` above one, compare's first pass ([`super::jobs`]) queues each such
 //! leg's *walk* of each program ([`Walked`]): its conversation under misses `stop`, which starts
 //! no backend, so it is made on a slot of the pool beside the other runs, admitted by memory as
-//! they are (at the leg's `memory_mb`, a bound of the adapter alone, which no other number
-//! declares). A walk writes nothing and lists nothing: it reads the records off the command's
-//! thread and keeps what it did with them, which the row, in its turn, does to them in the order
-//! the walk did it. The note is read in the row's turn, not by the walk. Whether a walk's outcome
-//! is the row's:
+//! they are (at the leg's `memory_mb`, which bounds the adapter: a walk starts no backend). A
+//! walk writes nothing and lists nothing: it reads the records off the command's thread and keeps
+//! what it did with them, which the row, in its turn, does to them in the order the walk did it.
+//! The note is read in the row's turn, not by the walk. Whether a walk's outcome is the row's:
 //!
 //! - Under misses `stop` (a compare of the corpus) the walk is the row's conversation, made ahead
 //!   ([`super::jobs`]: a run is a function of its command, directory, request and clock); with N
@@ -77,27 +76,95 @@
 //! - Under `record` or `live`, a walk in which every call had a record stands. A record is only
 //!   ever added, whole, and never written over (`crate::answer_records`), so every record the
 //!   walk read is there, the same, in the row's turn: the conversation the row would make then
-//!   is given the same replies at the same calls, makes no call live, writes no call record, and
-//!   ends as the walk did. The adapter's `misses` word decides only what a call with no record
-//!   comes to; the answer note, written under `record` and compared under `stop`, already rests
-//!   on the answer not depending on it otherwise. A walk that failed before any call lacked a
-//!   record (a malformed line, an exit, its clock) stands too: the row's conversation would have
-//!   failed there, given the same replies, and making it again would cost a second clock.
-//! - A walk in which some call had no record (`unrecorded`) is dropped, with all it did, and the
-//!   row makes its conversation under `stage.miss` in its turn, admitted by memory, as with N
-//!   one: the records earlier rows wrote since are read then, as one row after another reads
-//!   them.
+//!   is given the same replies at the same calls, makes no call live, and ends as the walk did.
+//!   The adapter's `misses` word decides only what a call with no record comes to; the answer
+//!   note, written under `record` and compared under `stop`, already rests on the answer not
+//!   depending on it otherwise. A walk that failed before any call lacked a record (a malformed
+//!   line, an exit, its clock) stands too: the row's conversation would have failed there, given
+//!   the same replies, and making it again would cost a second clock.
+//! - Under `live` (a candidate), a walk in which some call had no record (`unrecorded`) is
+//!   dropped, with all it did, and the row makes its conversation in its turn, admitted by
+//!   memory, as with N one.
+//! - Under `record` (`compare --fill`, which writes the records), such a walk is followed on the
+//!   pool by the row's *record conversation* ([`Claimed`]), queued by the walk's slot behind
+//!   every run waiting, so that the programs with calls to make converse at once rather than one
+//!   after another. What it does with the records is kept as a walk's is, and *attributed* in the
+//!   row's turn ([`Walked::attribute`]).
 //!
-//! So a fill's program whose calls all have records costs only its adapter, on a slot, and only
-//! the programs with a call to make are made one after another on the command's thread; the
-//! documents, records and notes are those N one gives. With N one, a fill makes each row's
-//! conversation under `record` in its turn, with no walk.
+//! Why a record pass at once keeps what N one keeps (documents, records and notes):
+//!
+//! - *Each row's conversation is N one's.* The adapter states each call from the replies before
+//!   it, so the calls a conversation states, where it ends and its answer are a function of the
+//!   replies it is given. A call's key names everything its backend's reply is a function of
+//!   (the session's bytes, its earlier requests, the run side), so for a backend that is a
+//!   function of them (deterministic) a call's reply is one value whoever makes it, and a record
+//!   holds it. A row's conversation is therefore given, call by call, the replies its turn at N
+//!   one is given, whether the record was there, another row's conversation wrote it meanwhile,
+//!   or the row made the call itself, and it ends as it ends at N one. Its record bytes are a
+//!   function of the key and the reply (`crate::answer_records`), so they are N one's too.
+//! - *A call in flight is awaited, never made twice.* The record conversations of one compare
+//!   share [`Calls`]: a call whose record is missing is claimed by the first conversation to
+//!   state it, which makes it, writes its record, and gives the claim back; another conversation
+//!   that states it meanwhile waits for that, then reads the record. Where there is none after
+//!   all (the maker's call was unavailable or timed out, or its record could not be written), the
+//!   waiter makes the call itself, as N one's next row that states it does. A conversation holds
+//!   one claim at most, and never waits while it holds one, so the waits end. The wait is kink's,
+//!   not the adapter's: it moves the conversation's deadline as late (its clock stops meanwhile).
+//!   So under a deterministic backend each call missing before the fill is made exactly once,
+//!   as at N one.
+//! - *Who made a call is decided in manifest order, not by who won.* At N one, row `r`'s turn
+//!   finds the records there before the compare and those the rows before `r` wrote; a call it
+//!   states that has none it makes, and writes (`records.written`, under `r`, in its call order,
+//!   then its note), and its source is `fill`. In row `r`'s turn, [`Walked::attribute`] reads, of
+//!   each call `r`'s conversation stated, in order, only two facts that no timing changes once
+//!   `r`'s conversation has ended: whether this compare wrote its record (whichever conversation
+//!   did), and whether an earlier row was given it. A call this compare wrote that no earlier row
+//!   was given is one `r`'s turn at N one finds missing: it is listed as written under `r`, and
+//!   given to `r`; a call an earlier row was given, or whose record was there before, is served.
+//!   A call `r` made whose record was not written is listed as N one lists it (`unwritten`). So
+//!   the rows' sources and `records.written`, `unwritten` and their order are N one's whichever
+//!   conversation made each call; the notes are read and written in the row's turn, on the
+//!   command's thread, as with N one. A walk that stood is attributed so too: it may have read a
+//!   record a later row's record conversation wrote first, which N one's turn would not find.
+//! - *Records are added, whole, and never written over*, by threads and processes alike: a
+//!   record is written to a temporary file and linked at its name, which fails where a file is
+//!   there ([`crate::answer_records`]), so of two writers of one record one links its whole file
+//!   and the other writes nothing (and lists nothing, as N one lists nothing for a file that is
+//!   there).
+//!
+//! Where a backend is not a function of the key (nondeterminism), N one and N above one may
+//! differ, and the document then holds what this compare saw: the record holds the reply of the
+//! one conversation that made the call (at N one, the earliest row's; here, any row's), listed
+//! under the earliest row, and a conversation that makes a call live after being served earlier
+//! calls of its session replays them first, so it may fail `replay-diverged` where at N one it
+//! was served throughout. The clock is the other hazard. A conversation's `time_ms` bounds its
+//! whole conversation, and on a loaded host, or making live calls an earlier row would make at
+//! N one (with their replays), a conversation may time out where alone it would not. A timeout
+//! writes no record of the call it cut (the calls before it keep theirs, as at N one), and is the
+//! row's failure (`timeout`, exit 3), a fact of the host, never recorded: the next fill makes
+//! the call again. The rest of the document is then what N one gives with that row timed out.
+//!
+//! Memory. A record conversation starts backends, which its adapter's `memory_mb` need not bound,
+//! so it is admitted at `calls.memory_mb`, the declared peak of the adapter with every backend it
+//! starts, beside every run in flight and the reserve, as any run is ([`super::jobs`],
+//! [`record_peak`]); each backend keeps whatever guard of its own the adapter gives it. A leg
+//! that declares no such peak has its record conversations made one at a time (*sole*), each
+//! charged `memory_mb`, as they were before they ran at once: nothing then bounds two of them
+//! together. The record conversation is admitted before its adapter starts, so the wait is not
+//! charged to its clock.
+//!
+//! So a fill's program whose calls all have records costs only its adapter, on a slot, and the
+//! programs with calls to make converse at once, as memory admits them; the documents, records
+//! and notes are those N one gives. With N one, a fill makes each row's conversation under
+//! `record` in its turn, with no walk and no pool, reading and writing [`Records`] directly: the
+//! path it always took.
 
-use super::jobs::Runs;
+use super::jobs::{Runs, peak_kib};
 use super::*;
 use crate::answer_records::KeyedReader;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io::BufRead;
+use std::sync::{Condvar, Mutex, PoisonError};
 
 /// The protocol of the call conversation (module documentation); in every call record's key.
 pub const CALLS_PROTOCOL: &str = "kink-implementation-calls/1";
@@ -346,6 +413,13 @@ impl Conversation {
         self.send(&line);
     }
 
+    /// Move the deadline `waited` later: kink, not the adapter, held the conversation that long
+    /// (it awaited another conversation's call, [`Claimed`]), so the wait is not charged to the
+    /// adapter's clock.
+    fn pause(&mut self, waited: Duration) {
+        self.deadline += waited;
+    }
+
     fn timeout(&mut self) -> Failure {
         let _ = self.child.kill();
         let _ = self.child.wait();
@@ -501,7 +575,16 @@ fn read_raw(line: Option<&[u8]>) -> Result<Value, Failure> {
 /// as unrecorded, and write a call's record. [`Records`] does each at once; a walk's [`Logged`]
 /// reads off the command's thread and keeps the rest for [`Walked::apply`].
 trait CallStore {
+    /// The payload of `implementation`'s record of `key`, where there is one; where there is
+    /// none under misses `record` the call is the caller's to make ([`Claimed`]).
     fn read(&mut self, implementation: &str, key: &CallKey) -> Option<Value>;
+    /// How long the last [`Self::read`] waited for another conversation's call ([`Claimed`]).
+    fn waited(&mut self) -> Duration {
+        Duration::ZERO
+    }
+    /// The call [`Self::read`] left to the caller was not made, or its reply not kept: another
+    /// conversation may make it ([`Claimed`]).
+    fn release(&mut self) {}
     fn unrecorded(
         &mut self,
         implementation: &str,
@@ -532,12 +615,20 @@ impl CallStore for Records {
     }
 }
 
-/// What a walk did with the records, to be done to [`Records`] in the row's turn.
+/// What a walk or a record conversation off the command's thread did with the records, to be
+/// done to [`Records`] in the row's turn.
 enum Entry {
-    /// The record of the key of this name was read (found or not).
-    Read(String),
+    /// The record of the key of this name was read, and was there (`found`) or not.
+    Read { name: String, found: bool },
     /// Call `call` of the program has no record of `key`.
     Unrecorded { call: usize, key: CallKey },
+    /// The call of the key of this name was made (a record conversation), and its record
+    /// written (`Ok(true)`), found there (`Ok(false)`: another writer's), or not written (`Err`,
+    /// why); `None` where no record is written (no directory).
+    Made {
+        name: String,
+        written: Option<Result<bool, String>>,
+    },
 }
 
 /// A walk's store: the records read through a [`KeyedReader`], and what was done kept in order.
@@ -548,8 +639,12 @@ struct Logged {
 
 impl CallStore for Logged {
     fn read(&mut self, _: &str, key: &CallKey) -> Option<Value> {
-        self.log.push(Entry::Read(key.name.clone()));
-        self.reader.read(key)
+        let found = self.reader.read(key);
+        self.log.push(Entry::Read {
+            name: key.name.clone(),
+            found: found.is_some(),
+        });
+        found
     }
 
     fn unrecorded(&mut self, _: &str, _: &str, call: usize, key: &CallKey) -> String {
@@ -562,6 +657,159 @@ impl CallStore for Logged {
 
     fn write(&mut self, _: &str, _: &str, _: &CallKey, _: &Value) {
         unreachable!("a walk's misses are `stop`: it makes no call, so it writes no record")
+    }
+}
+
+/// The calls of one compare's record conversations ([`Claimed`]), by their record's file: those
+/// some conversation is making now (`in_flight`), those whose record one of them wrote
+/// (`written`), and those whose record the rows judged so far have taken as written by a row
+/// (`attributed`, [`Walked::attribute`]).
+#[derive(Default)]
+pub(super) struct Calls {
+    state: Mutex<CallState>,
+    /// Notified when a call in flight ends.
+    ended: Condvar,
+}
+
+#[derive(Default)]
+struct CallState {
+    in_flight: HashSet<PathBuf>,
+    written: HashSet<PathBuf>,
+    attributed: HashSet<PathBuf>,
+}
+
+impl Calls {
+    fn state(&self) -> std::sync::MutexGuard<'_, CallState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// A record conversation's store, off the command's thread: a call whose record is there is
+/// served from it; a call another conversation is making now is awaited, then served from the
+/// record it wrote; a call neither is the conversation's own to make, held in flight until its
+/// record is written or the call fails. What was done is kept ([`Entry`]) for the row's turn
+/// ([`Walked::attribute`]).
+struct Claimed<'c> {
+    reader: KeyedReader,
+    calls: &'c Calls,
+    /// The file of the call this conversation holds in flight.
+    held: Option<PathBuf>,
+    /// How long the last read waited.
+    waited: Duration,
+    log: Vec<Entry>,
+}
+
+impl CallStore for Claimed<'_> {
+    fn read(&mut self, _: &str, key: &CallKey) -> Option<Value> {
+        let name = key.name.clone();
+        // No directory: no record is read or written, so there is nothing to await.
+        let Some(path) = self.reader.path(&name) else {
+            self.log.push(Entry::Read { name, found: false });
+            return None;
+        };
+        let mut state = self.calls.state();
+        while state.in_flight.contains(&path) {
+            let asked = Instant::now();
+            state = self
+                .calls
+                .ended
+                .wait(state)
+                .unwrap_or_else(PoisonError::into_inner);
+            self.waited += asked.elapsed();
+        }
+        // Read under the lock: no other conversation of this compare writes it meanwhile.
+        let found = self.reader.read(key);
+        if found.is_none() {
+            state.in_flight.insert(path.clone());
+            self.held = Some(path);
+        }
+        self.log.push(Entry::Read {
+            name,
+            found: found.is_some(),
+        });
+        found
+    }
+
+    fn waited(&mut self) -> Duration {
+        std::mem::take(&mut self.waited)
+    }
+
+    fn release(&mut self) {
+        if let Some(path) = self.held.take() {
+            let mut state = self.calls.state();
+            state.in_flight.remove(&path);
+            self.calls.ended.notify_all();
+        }
+    }
+
+    fn unrecorded(&mut self, _: &str, _: &str, _: usize, _: &CallKey) -> String {
+        unreachable!("a record conversation's misses are `record`: no call is left unrecorded")
+    }
+
+    fn write(&mut self, _: &str, _: &str, key: &CallKey, raw: &Value) {
+        let written = self
+            .reader
+            .write(key, raw)
+            .map(|written| written.map_err(|error| error.to_string()));
+        if let Some(path) = self.held.take() {
+            let mut state = self.calls.state();
+            if matches!(written, Some(Ok(true))) {
+                state.written.insert(path.clone());
+            }
+            state.in_flight.remove(&path);
+            self.calls.ended.notify_all();
+        }
+        self.log.push(Entry::Made {
+            name: key.name.clone(),
+            written,
+        });
+    }
+}
+
+impl Drop for Claimed<'_> {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
+/// The peak a record conversation of `implementation` is admitted at, in KiB, and whether it is
+/// sole (`super::jobs`): its declared `calls.memory_mb`, the adapter with every backend it
+/// starts; undeclared, its `memory_mb`, one such conversation at a time (module documentation,
+/// "The schedule").
+pub(super) fn record_peak(implementation: &ImplementationSection) -> (u64, bool) {
+    match implementation
+        .calls
+        .as_ref()
+        .and_then(|calls| calls.memory_mb)
+    {
+        Some(memory_mb) => (peak_kib(Some(memory_mb)), false),
+        None => (peak_kib(implementation.memory_mb), true),
+    }
+}
+
+/// `stage`'s record conversation of `program` under misses `record`, off the command's thread
+/// ([`Claimed`]), its calls awaited and claimed through `calls`.
+fn recorded(
+    stage: &Stage<'_>,
+    reader: KeyedReader,
+    calls: &Calls,
+    program: &str,
+    request: &Value,
+    request_sha256: String,
+) -> Walked {
+    let mut store = Claimed {
+        reader,
+        calls,
+        held: None,
+        waited: Duration::ZERO,
+        log: Vec::new(),
+    };
+    let conversed = converse(stage, Miss::Record, &mut store, None, program, request);
+    store.release();
+    Walked {
+        request_sha256,
+        conversed,
+        log: std::mem::take(&mut store.log),
     }
 }
 
@@ -588,8 +836,8 @@ pub(super) struct Walked {
 impl Walked {
     /// Whether the walk's outcome is the row's under `miss`: always under `stop`, whose
     /// conversation the walk is; otherwise where no call lacked a record (module documentation,
-    /// "The schedule").
-    fn stands(&self, miss: Miss) -> bool {
+    /// "The schedule"). A record conversation's always stands under `record`.
+    pub(super) fn stands(&self, miss: Miss) -> bool {
         miss == Miss::Stop || self.conversed.source != AnswerSource::Unrecorded
     }
 
@@ -598,12 +846,75 @@ impl Walked {
     fn apply(&self, records: &mut Records, implementation: &str, program: &str) {
         for entry in &self.log {
             match entry {
-                Entry::Read(name) => records.read_by(implementation, name),
+                Entry::Read { name, .. } => records.read_by(implementation, name),
                 Entry::Unrecorded { call, key } => {
                     records.unrecorded(implementation, program, *call, key);
                 }
+                Entry::Made { .. } => {
+                    unreachable!("a walk makes no call; a record conversation is attributed")
+                }
             }
         }
+    }
+
+    /// Do to `records`, in the row's turn, what the conversation `--jobs 1` makes in that turn
+    /// does to them, given what this walk or record conversation did (module documentation,
+    /// "The schedule"), and give the row's answer source. A call whose record an earlier row
+    /// was given (`attributed`) is served at N one: nothing is listed. Any other call whose
+    /// record this compare wrote, whoever made it, the row's turn at N one finds without a
+    /// record: the row makes it, and its record is listed as the row's (`written`), now taken
+    /// as the row's. A call the row made whose record was not written lists why (`unwritten`),
+    /// and the next row makes it again, as at N one. A call whose record was there before the
+    /// compare is served. Each read is a read.
+    fn attribute(
+        &self,
+        records: &mut Records,
+        calls: &Calls,
+        implementation: &str,
+        program: &str,
+    ) -> AnswerSource {
+        let reader = records.keyed_reader(implementation);
+        let mut source = AnswerSource::Calls;
+        let mut state = calls.state();
+        for entry in &self.log {
+            match entry {
+                Entry::Read { name, found } => {
+                    records.read_by(implementation, name);
+                    if *found
+                        && let Some(path) = reader.path(name)
+                        && state.written.contains(&path)
+                        && state.attributed.insert(path)
+                    {
+                        records.wrote(implementation, program, name, Ok(()));
+                        source = AnswerSource::Filled;
+                    }
+                }
+                Entry::Unrecorded { call, key } => {
+                    records.unrecorded(implementation, program, *call, key);
+                }
+                Entry::Made { name, written } => {
+                    let path = reader.path(name);
+                    if path
+                        .as_ref()
+                        .is_some_and(|path| state.attributed.contains(path))
+                    {
+                        continue;
+                    }
+                    source = AnswerSource::Filled;
+                    match written {
+                        Some(Ok(true)) => {
+                            state.attributed.extend(path);
+                            records.wrote(implementation, program, name, Ok(()));
+                        }
+                        Some(Err(error)) => {
+                            records.wrote(implementation, program, name, Err(error.clone()));
+                        }
+                        Some(Ok(false)) | None => {}
+                    }
+                }
+            }
+        }
+        source
     }
 }
 
@@ -617,6 +928,9 @@ pub(super) struct Walk {
     program: String,
     request: Value,
     request_sha256: String,
+    /// Whether the row's conversation is made under `record` with records written: a walk with
+    /// a call that had no record is then followed by [`Self::record`] on the pool.
+    records: bool,
 }
 
 impl Walk {
@@ -638,6 +952,7 @@ impl Walk {
             program: program.to_owned(),
             request: request.clone(),
             request_sha256: request_sha256.to_owned(),
+            records: stage.miss == Miss::Record && records.writes(),
         }
     }
 
@@ -646,20 +961,47 @@ impl Walk {
         &self.request_sha256
     }
 
-    pub(super) fn walk(self) -> Walked {
-        let stage = Stage {
+    /// Whether a walk with a call that had no record is followed by the row's record
+    /// conversation on the pool ([`Self::record`]).
+    pub(super) const fn records(&self) -> bool {
+        self.records
+    }
+
+    /// The peak the row's record conversation is admitted at, and whether it is sole
+    /// ([`record_peak`]).
+    pub(super) fn record_peak(&self) -> (u64, bool) {
+        record_peak(&self.implementation)
+    }
+
+    fn stage(&self, miss: Miss) -> Stage<'_> {
+        Stage {
             implementation: &self.implementation,
             identity: &self.identity,
             root: &self.root,
             limit: self.limit,
-            miss: Miss::Stop,
-        };
+            miss,
+        }
+    }
+
+    pub(super) fn walk(&self) -> Walked {
         walked(
-            &stage,
-            self.reader,
+            &self.stage(Miss::Stop),
+            self.reader.clone(),
             &self.program,
             &self.request,
-            self.request_sha256,
+            self.request_sha256.clone(),
+        )
+    }
+
+    /// The row's record conversation, off the command's thread ([`recorded`]).
+    pub(super) fn record(&self, calls: &Calls) -> Walked {
+        recorded(
+            &self.stage(Miss::Record),
+            self.reader.clone(),
+            calls,
+            &self.program,
+            &self.request,
+            self.request_sha256.clone(),
         )
     }
 }
@@ -706,6 +1048,36 @@ pub(super) fn answer(
     walked: Option<Walked>,
 ) -> (AnswerSource, Result<Vec<u8>, Failure>, Option<Note>) {
     let name = stage.implementation.name.as_str();
+    if stage.miss == Miss::Record && runs.ahead() && records.writes() {
+        // The record pass at N above one (module documentation, "The schedule"): the walk that
+        // stood or the record conversation made on the pool, else the record conversation made
+        // now (admitted as on the pool), attributed in this row's turn.
+        let walked = walked
+            .filter(|walked| walked.request_sha256 == request_sha256 && walked.stands(Miss::Record))
+            .unwrap_or_else(|| {
+                let (peak_kib, sole) = record_peak(stage.implementation);
+                let _permit = runs.permit_of(peak_kib, sole);
+                recorded(
+                    stage,
+                    records.keyed_reader(name),
+                    runs.calls(),
+                    program,
+                    request,
+                    request_sha256.to_owned(),
+                )
+            });
+        let source = walked.attribute(records, runs.calls(), name, program);
+        let Conversed { stdout, calls, .. } = walked.conversed;
+        return noted(
+            stage,
+            records,
+            program,
+            request_sha256,
+            source,
+            stdout,
+            calls,
+        );
+    }
     let walked = walked
         .filter(|walked| walked.request_sha256 == request_sha256)
         .or_else(|| {
@@ -730,6 +1102,29 @@ pub(super) fn answer(
         }
         _ => converse(stage, stage.miss, records, Some(runs), program, request),
     };
+    noted(
+        stage,
+        records,
+        program,
+        request_sha256,
+        source,
+        stdout,
+        calls,
+    )
+}
+
+/// [`answer`]'s answer once its conversation is the row's: where the sequence answered, its
+/// records decided for stale and its answer note read.
+fn noted(
+    stage: &Stage<'_>,
+    records: &mut Records,
+    program: &str,
+    request_sha256: &str,
+    source: AnswerSource,
+    stdout: Result<Vec<u8>, Failure>,
+    calls: Option<Vec<String>>,
+) -> (AnswerSource, Result<Vec<u8>, Failure>, Option<Note>) {
+    let name = stage.implementation.name.as_str();
     let Some(calls) = calls else {
         return (source, stdout, None);
     };
@@ -795,7 +1190,9 @@ fn converse(
         let state = sessions.entry(session_sha256.clone()).or_default();
         let key = CallKey::call(stage.identity, &session_sha256, &state.earlier, &sent);
         let place = state.earlier.len();
-        let reply = if let Some(raw) = store.read(name, &key) {
+        let read = store.read(name, &key);
+        conversation.pause(store.waited());
+        let reply = if let Some(raw) = read {
             conversation.reply(&json!({"raw": raw}));
             raw
         } else if miss == Miss::Stop {
@@ -825,6 +1222,7 @@ fn converse(
                 let replayed = match replayed {
                     Ok(replayed) => replayed,
                     Err(failure) => {
+                        store.release();
                         conversation.stop();
                         return failed(source, failure);
                     }
@@ -836,6 +1234,7 @@ fn converse(
                     continue;
                 }
                 conversation.reply(&json!({"stop": REPLAY_DIVERGED}));
+                store.release();
                 conversation.stop();
                 return failed(
                     source,
@@ -870,6 +1269,7 @@ fn converse(
                     raw
                 }
                 Err(failure) => {
+                    store.release();
                     conversation.stop();
                     return failed(source, failure);
                 }

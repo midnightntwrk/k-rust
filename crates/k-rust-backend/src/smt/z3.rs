@@ -3944,7 +3944,7 @@ mod tests {
     /// `simplification` at hooked heads no row decides, and no site applies them
     /// (`definedness::ceil_claim_gate`).
     ///
-    /// INTBOUND re-pinned the first four cases. The text declares INT.le and no INT.ge, and
+    /// INTBOUND re-pinned the first three cases. The text declares INT.le and no INT.ge, and
     /// `definedness::int_at_least` now states `E >=Int 0` through INT.le (the same fact on the
     /// integers, kk:t405-hook-attribute [ruling.kore] (2)), so the power's region is stated here
     /// as in every text that declares INT.ge (`definedness::power_region`). The solver then
@@ -3953,9 +3953,17 @@ mod tests {
     /// (`definedness::power_domain_in_every_reading`); taken alone at `B <Int 0` it decides
     /// nothing: `Contingent`, still never valid through the fractional value of `^`. Before, the
     /// region could not be stated without INT.ge, and the claims were read with this test's
-    /// default reading: `Refuted`. The ground `2 ^%Int -1 7` takes the same route
-    /// (`power_domain_in_every_reading` states it for a ground power too, where `open_region`
-    /// leaves a ground term to the evaluator), so it is `Contingent` as well.
+    /// default reading: `Refuted`.
+    ///
+    /// POWERGROUND re-pinned the ground cases, `2 ^%Int -1 7` and `2 ^Int -1` (a8 ruling (d),
+    /// 2026-12-04). A ground power's arguments are integers, so no path condition decides
+    /// whether its exponent is negative: `power_domain_in_every_reading` states no region of it,
+    /// as `open_region` states none of any ground term, and its definedness is answered by the
+    /// reading the test's default mode takes at the point, `no-value` at base 2: undefined, so
+    /// each atom over it is false in every K valuation, `Refuted`. INTBOUND had recorded
+    /// `Contingent` for `2 ^%Int -1 7`, through the deferred `Defined(t)` the solver alone cannot
+    /// decide. The cause is asserted on `power_domain_in_every_reading` itself: `2 ^Int B` is
+    /// stated as `0 <=Int B` or `Defined(2 ^Int B)`, and `2 ^Int -1` not at all.
     #[test]
     fn decides_nothing_from_a_power_where_no_integer_is_its_value() {
         let _scope =
@@ -4052,7 +4060,7 @@ mod tests {
                 less(&dv(0), &format!("pow{{}}({}, {b})", dv(2))),
             ),
             (
-                Validity::Contingent,
+                Validity::Refuted,
                 Vec::new(),
                 Predicate::Equals(
                     term(
@@ -4061,6 +4069,11 @@ mod tests {
                     ),
                     int("0"),
                 ),
+            ),
+            (
+                Validity::Refuted,
+                Vec::new(),
+                less(&dv(0), &format!("pow{{}}({}, {})", dv(2), dv(-1))),
             ),
         ]
         .into_iter()
@@ -4071,6 +4084,23 @@ mod tests {
             expected_answers.push((case, Some(expected)));
         }
         assert_eq!(answers, expected_answers);
+        // The cause: the symbolic power and the ground one differ only in their exponent, and
+        // only the symbolic one is stated as its region or the deferred atom.
+        let symbolic = term(&definition, &format!("pow{{}}({}, {b})", dv(2)));
+        let ground = term(&definition, &format!("pow{{}}({}, {})", dv(2), dv(-1)));
+        let region = Predicate::Term(term(&definition, &format!("le{{}}({}, {b})", dv(0))));
+        assert_eq!(
+            crate::definedness::power_domain_in_every_reading(&definition, &symbolic),
+            Some(vec![Predicate::Or(
+                vec![region, Predicate::Defined(symbolic.clone())].into()
+            )]),
+            "a symbolic power is stated as its region or the deferred atom"
+        );
+        assert_eq!(
+            crate::definedness::power_domain_in_every_reading(&definition, &ground),
+            None,
+            "a ground power is left to the evaluator's reading"
+        );
         // Where an integer is the power, the solver still reads it at a nonnegative exponent. At
         // a negative one the power of 1 or -1 is the reading `integer-power`'s, which no
         // translation takes (`smt::guard_powers`): a literal such power is the evaluator's, which
@@ -5617,7 +5647,8 @@ mod tests {
     /// `X sdiv 2`, whose written ceil claim `nz(J)` no row decides, so it is withheld (kk:t217,
     /// a8 Q51) and INT.tdiv's row states the domain, `2 =/= 0`; and the lemmas `g-zero` over
     /// `half(X)`, with no ceil equation, and `k-zero` over `X pdiv 2`, unhooked (no row exists),
-    /// whose ceil equation's condition `nz(2)` has no SMT reading.
+    /// whose ceil claim (a `simplification`, `nz(J)`) is withheld, since no validator proves it
+    /// (kk:t217, a8 Q-M3), so its domain is an opaque `\ceil` as `half`'s is.
     fn partial_operand_lemma_definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
@@ -5774,16 +5805,17 @@ mod tests {
                 (
                     "k-zero".to_owned(),
                     "pdiv(X, 2)".to_owned(),
-                    LeftOutReason::AbstractedTerm
+                    LeftOutReason::OpaqueAtom
                 ),
             ]
         );
         assert_eq!(built.delta(&before).get(Counter::SmtLemmasLeftOut), 2);
         // Building the prelude counts what its one translation of each lemma counted before
-        // GAP K21: one operand domain read as an opaque `\ceil`, `g-zero`'s `half(X)`. Naming a
-        // left-out lemma's operand, and the report, translate again for a reader, not for the
-        // solver, and move no counter.
-        assert_eq!(built.delta(&before).get(Counter::SmtOpaqueAtomDomains), 1);
+        // GAP K21: two operand domains read as an opaque `\ceil`, `g-zero`'s `half(X)` and
+        // `k-zero`'s `pdiv(X, 2)`, whose ceil claim is withheld (a8 Q-M3). Naming a left-out
+        // lemma's operand, and the report, translate again for a reader, not for the solver, and
+        // move no counter.
+        assert_eq!(built.delta(&before).get(Counter::SmtOpaqueAtomDomains), 2);
         let moved = reported
             .delta(&built)
             .iter()

@@ -2513,7 +2513,7 @@ endmodule
         // v27, because a mutant's run decided to have no start is an end undefined after 0 steps.
         // v29 (R1-UNDEF-REVERT), because an undefined step's pre-step configuration is an end of
         // the record, judged as data (t02 [ruling.kore] (3)).
-        assert_eq!(RESULT_SCHEMA_VERSION, "kink-flow/result/v29");
+        assert_eq!(RESULT_SCHEMA_VERSION, "kink-flow/result/v30");
         record["key"]["schema_version"] = json!("kink-flow/result/v1");
         fs::write(&path, record.to_string()).unwrap();
         let (recomputed, status) = run(&manifest, false);

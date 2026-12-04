@@ -3934,20 +3934,15 @@ impl Term {
     /// ([`crate::open_point::rests_on_constructors_unless_equated`]: recorded in default mode, a
     /// stop in strict mode, withheld outside a run); not read, the terms are not separated here,
     /// which holds in every reading. A position whose route the default states nothing of
-    /// ([`head::ConstructorGround::DefaultStatesNothing`]) separates nothing; where no other
-    /// does, the same reading is asked for that undecided answer.
+    /// ([`head::ConstructorGround::DefaultStatesNothing`]) separates nothing and asks nothing:
+    /// where no other does, the answer is undecided, and an undecided answer records no
+    /// reading and stops nowhere (k-rust-a8's ruling Q-O4 of 2026-12-04), as the matcher's
+    /// written lift route leaves such a pair (`Matcher::written_lifts_apart`).
     pub(crate) fn constructor_like_terms_separate(&self, other: &Self) -> bool {
         let Some(difference) = constructor_like_difference(self, other) else {
             return true;
         };
-        let separate = Self::constructor_like_difference_separates(&difference);
-        // No other position separated them, and one the default states nothing of would under
-        // `no-confusion`: the undecided answer rests on the default, which is asked
-        // ([`head::ConstructorGround::separates`]).
-        if !separate && difference.default_silent {
-            head::ConstructorGround::separates(Some(head::ConstructorGround::DefaultStatesNothing));
-        }
-        separate
+        Self::constructor_like_difference_separates(&difference)
     }
 
     /// The ground on which two different constructor-like terms are apart, for a reader that
@@ -5194,10 +5189,17 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
         // A position no reading of kk:t396 reaches (a constructor against a domain value or a
         // collection, or across sorts) separates nothing, and asks nothing; nor is kk:t818's
         // row asked here (no constructor-like term holds an anywhere production's normal form).
+        // A clash with a member root of a ruled overload family is taken up by kk:t407's row
+        // below (`ruled_overload_family`) before its roots are grounded; were one grounded
+        // here, it would separate nothing and ask nothing, which holds in every reading.
         let route_unstated = |leaf: Option<ConstructorGround>| {
             matches!(
-                leaf.max(path),
-                Some(ConstructorGround::AnywhereCongruence | ConstructorGround::Unstated)
+                ConstructorGround::weakest(leaf, path),
+                Some(
+                    ConstructorGround::AnywhereCongruence
+                        | ConstructorGround::Unstated
+                        | ConstructorGround::OverloadMember { .. }
+                )
             )
         };
         if route_silent(None) {
@@ -5418,10 +5420,10 @@ fn collection_constructor_ground(left: &Term, right: &Term) -> Option<head::Cons
     for (index, (first, _, first_sort)) in applied.iter().enumerate() {
         for (second, _, second_sort) in &applied[index + 1..] {
             if first_sort == second_sort {
-                weakest = weakest.max(ConstructorGround::of_differing_root_symbols(
-                    Some(first),
-                    Some(second),
-                ));
+                weakest = ConstructorGround::weakest(
+                    weakest,
+                    ConstructorGround::of_differing_root_symbols(Some(first), Some(second)),
+                );
             }
         }
     }
@@ -5447,8 +5449,10 @@ fn collection_constructor_ground(left: &Term, right: &Term) -> Option<head::Cons
 /// Anywhere else the bound stands, so that a separation resting on a clash only a reading of
 /// kk:t396 gives asks it, and one no reading gives separates nothing.
 fn collection_ground(left: &Term, right: &Term) -> Option<head::ConstructorGround> {
-    let bound = head::ConstructorGround::of_differing_roots(left, right)
-        .max(collection_constructor_ground(left, right));
+    let bound = head::ConstructorGround::weakest(
+        head::ConstructorGround::of_differing_roots(left, right),
+        collection_constructor_ground(left, right),
+    );
     // The bound is of the constructors alone: where either holds a value whose separation rests
     // on a reading ([`Term::holds_reading_pair_value`]), the two may differ only there, so the
     // bound stands for nothing unless their theory separates them reading nothing (below).

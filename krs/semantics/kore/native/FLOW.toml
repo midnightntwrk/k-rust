@@ -155,6 +155,13 @@ kind = "accepts"
 [run]
 determinacy = true
 
+# Coverage depth (KINK-COVERAGE-REQUEST step 1, a8 2026-12-04): depth 2 sets syntax paths, rule
+# windows and equation windows (capped at 2) to 2. No family is refused since COVFAM; counts over the
+# old caps are warnings. Cached records hold no windows, so depth 2 is collected with base10's
+# baselines, not from the cache.
+[coverage]
+depth = 2
+
 [[program]]
 cases = "texts/*/kore-k.toml"
 
@@ -656,23 +663,36 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2): k's written injectivity beside k(a) = c and k(b) = c with a and b not written apart; the text has a model (end.toml's), in which the written sentences together force a = b, a fact no single sentence writes. The whole-text check leaves the pair open ((ii): the arguments neither one term nor written apart) and the value end {d} becomes the ticket, never a value where kore.k does not decide what the written sentences imply; closed forward by a check that decides the forced equality"
 
+# WHOLEINJ-BC (k-rust-a8's ruling of 2026-12-04 on forms B and C): an overload axiom beside Q's written
+# no-confusion probed at ground valuations (kore.k section 5, rule wholeinj-ovl-probe). c4543 and c4895
+# reach their ends (nomodel(kk:t836-written-facts-no-denotation), form C), so their waivers are gone,
+# as are c1810's, c1811's and c1812's (form B) and c4511's and c1616's (re-ended to t836). `reaches` by krust
+# 75ce2b3a34 krun of kdwholeinjbc 16a233c87d's kore.k (desk-kc), read by answer.ts --expect.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c4543-wholeinj-plusexp-injective-unreached-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+program = "native/controls/c4970-wholeinjbc-capn-unapart-ticket/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2): c4511's text, whose start inj(5) applies no plusExp; the text has no model by t836 (g) (plusExp's written injectivity, the overload axiom at (1, 2) and (2, 1) through INT.add), its end nomodel(kk:t836-written-facts-no-denotation). The whole-text check reads the overload axiom as a written equality with variables a side of which applies plusExp ((iv)) and does not evaluate its valuations through INT.add, so it answers the ticket, no value (done({inj(5)}) before WHOLEINJ); closed forward by a check that evaluates the overload axiom's ground valuations"
+ticket = "KK-EQ-OFF-FORM"
+reason = "KK-EQ-OFF-FORM (WHOLEINJ-BC's form B negative): c1811's text with capN(z) = d, d a constant with no attribute that no apart sentence names; the text has a model (end.toml's) and the end is the value {d}. The whole-text probe finds no witness (capN(z) is d, not written apart from capGas; one valuation, so no collision), so it answers no no model and the sentence keeps its ticket in <wholeOpen>; the run itself stops earlier at capN(z) with KK-EQ-OFF-FORM (rule unreadeq-covered-ticket: some sentence of the text is read by no reader, also without the overload axiom, measured on a scratch variant; which one is not traced here), a ticket, no value. The probe's own ev in the rest meets the same stop at capN(z), so it sees no value and the mutation wholeinj-ovl-apart-ignored is NOT killed here (kink-flow at 18057bda37: agree, not-killed-on-selection); the text needs a form at which capN(z) evaluates before it can kill that mutant"
 
-# T332OVL2 (k-rust-a8's ruling Q66 of 2026-12-04): the c = 0 control of rule [wholeinj-ovl-consistent].
-# `reaches` by krust 75ce2b3a34 krun of kdt332ovl2 5c018ccc12's kore.k (desk-kc), read by answer.ts --expect.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c4895-t332ovl-zero-factor-unapplied-nomodel/kore-k.toml"
+program = "native/controls/c4971-wholeinjbc-square-out-of-probe-ticket/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2; T332OVL2): c1881's Exp sentences with dblInt(I) = 0 *Int I and the start inj(5), which applies no dblExp; the text has no model by t836 (g) (dblExp's written injectivity, the overload axiom at K0 = 1 and K0 = 2 both inj(0) through INT.mul's product, kk:t237-hook-eq-owed, inj(1) and inj(2) apart by t399 and t405), its end nomodel(kk:t836-written-facts-no-denotation). The class rule [wholeinj-ovl-consistent] does not take the overload axiom at c = 0, so it stays (iv)'s and the check answers the ticket, no value (done({inj(5)}) where the nonzero test is dropped); closed forward by a check that evaluates the overload axiom's ground valuations"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ-BC's form C negative): c4895's text with sqInt(I) = I *Int I and no literal; the text has no model by t836 (g) at K0 = 1 and K0 = -1 (both inj(1)), its end nomodel(kk:t836-written-facts-no-denotation). The probe reads K0 in {0, 1, 2}, where sqInt gives 0, 1 and 4, so it finds no collision and keeps the ticket, no value (done({inj(5)}) where a miss is taken as consistent, mutation wholeinj-ovl-miss-silent, its killer); closed forward by a probe that reaches -1, or an argument about INT.mul's values in general"
+
+# WHOLEINJ-FU (k-rust-a8's review of WHOLEINJ-BC): form B's negative at a value the probe reaches. `reaches` by
+# krust 75ce2b3a34 krun of kdwholeinjovl 166c3db3cb's kore.k (desk-kc), read by answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4975-wholeinjfu-capn-inf-unapart-ticket/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ-BC's form B negative, reached): c1811's text without capGas's apart sentence from inf; the text has a model (end.toml's) and the end is the value {inf}. The run evaluates capN(z) to inf; the whole-text probe sees the same value in the rest at K0 = z, but capGas is not written apart from inf (one valuation, so no collision), so it answers no no model and the sentence keeps (iv)'s ticket, which takes the place of the value end. A ticket, no value; the mutation wholeinj-ovl-apart-ignored, taking inf as apart, answers nomodel(kk:t836-written-facts-no-denotation) here against the value end (its killer, where c4970's run stops first)"
 
 # NONHOLD6 (k-rust-a8's ruling of 2026-12-04 on e5's base8 NONHOLD-f316e0ad46): six controls whose
 # value ends were measured by meaning before WHOLEINJ (2026-11-29/30) and which WHOLEINJ's whole-text
@@ -766,6 +786,28 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "c4136's twin: sumEE and c written apart (:26) beside the overload axiom (:29), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end (t423's conditioned list) becomes the ticket; closed forward"
+
+# WHOLEINJ-AE form E's negative (measured at 5afd5ee667; the gate's ticket, not INJ-EQ's, so it does not yet kill wholeinj-ae-alone-dropped):
+# the overload axiom's no-confusion is on L only, but a sentence reaches Q's covered terms through a
+# binder, so rule [wholeinj-ovl-rhs-noconf]'s shared condition fails and the axiom stays (iv)'s.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4931-wholeinjae-rhs-noconf-binder-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-OFF-FORM"
+reason = "measured (WHOLEINJ-AE, 5afd5ee667 desk-kc, answer.ts --expect): CTORPREM3's gate answers KK-EQ-OFF-FORM first, :22 being a sentence no reader takes; behind it the overload axiom Q(inj(K0), K1) = L(K0, K1) beside L's written no-confusion (:17, :18) and a sentence reaching Q's covered terms through a binder (:22, exists Y. z in Q(inj(v), Y)): form E's shared condition (wieRhsAlone) fails, the axiom stays open ((iv)) and the run's value becomes the ticket, never a value; the end nomodel (t836 (f): :22, :20 and :18 with z's one-value sentence) is reached once a check reads :22's membership under its binder; closed forward"
+
+# WHOLEINJ-AE2 form E's attribute guard (measured at 6a283c99d2's desk-kc, answer.ts --expect): Q carries
+# unit{}(e()), so rule [wholeinj-ovl-rhs-noconf] does not take the overload axiom (wieRhsBare), and the
+# run stops at a fact no sentence or reading states, before any end.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4932-wholeinjae2-rhs-noconf-unit-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "measured (WHOLEINJ-AE2, 6a283c99d2 desk-kc): the start Q(inj(v), e) is inj(v) by the unit law of Q's unit{}(e()) (t100 (2)) and L(v, e) by the overload axiom (:22); kore.k answers KK-WAVE0-L3-UNSTATED, a missing fact, never a value; the default end nomodel (t407's overload-equal holds L's terms apart from inj{SortV{}, SortT{}}'s) is reached once the no-model check reads the unit law against t407's clause at the injection; closed forward"
 
 # The mutants those twins killed (MUTATIONS.toml's T197WRITTEN notes): t197-distinct-taken and
 # t197-as-written-taken (c4531), t841-strip-any-injection-taken and t841-several-injections-ticket-taken
@@ -1593,6 +1635,29 @@ cites = "kk:t192-sort-no-constructor"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
 reason = "KK-WHOLETEXT-NOJUNK-COUNT: initOne and initTwo, of result T, are initializer-shaped but each one's covering equation gives the other's value, a non-generator at T, so rule njinit-value-generated refuses both, and wtOnto refuses them too (the right side applies a non-generator at T); T's no-junk sentence is not shown consistent; the end nomodel stands (initOne apart from every c(X) while T is c's image), reached once a model check decides it"
 
+# NJKILL (2026-12-04; HEAD-equivalent kore.k of main 430a26317a, desktop kcompile of e941e6f22f whose
+# kore.k and kore-syntax.k are main's, krust 75ce2b3a34 krun at nice 19, answer.ts --expect, <wholeOpen>
+# read through the binding). Two no-model controls where the NOJUNK ticket is the one open whole-text
+# name, so a mutant that drops only that check reaches a value: the unmasked killers FNMEETPAIRS left
+# wanting (c4503, c4504, c4570, c4581, c4660 and c4871 answer FN-MEET above the NOJUNK ticket). Neither
+# text's no model passes through two sentences of one function symbol: each ties a written apart
+# axiom (a fact) to a value the no-junk sentence forces.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4960-njkill-count-world-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT (NJKILL, measured; <wholeOpen> holds that name alone): w, a UNIFICATION world hook at T, is applied by the written apart axiom \\not(\\and(w(K0), a())) as well as by its one-value sentence, so rule njcount-kept-hook does not admit it (wtOneValOnly fails) and w is an over-count of T's no-junk sentence of one generator a. The end nomodel stands (T = {a's element} makes w(k1) and a() one set, which the apart axiom makes share none: t836 (f)), reached once a model check decides it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4961-njkill-reads-exists-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-NOJUNK-READS"
+reason = "KK-WHOLETEXT-NOJUNK-READS (NJKILL, measured; <wholeOpen> holds that name alone, beside the wtOneWayOnly marker, no ticket): f's one equation axiom, f() = e2 under not (exists X:T. h(X) = e2), holds its exists over T, the one no-junk sort, in positive position with no term witness, so the cut to the generators' image is not shown to keep it (rule singlewit-nojunk-read-witnessed). f has no second equation or equality, so FNMEET meets nothing. The end nomodel stands (T = {a's element} makes the premise hold, f() = e2, against the written apart axiom of f and e2: t836 (f)), reached once a model check decides it"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4882-njnest-cycle-no-joint-base/kore-k.toml"
@@ -1691,51 +1756,11 @@ reason = "KK-WAVE0-L3-UNSTATED: z and w, constants of YL (a List over YCell) no 
 # c4319 reach their ends, so their KK-WHOLETEXT-NOJUNK-ALONE waivers here and below are removed.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c1616-kdt493ctl-t330-plusexp-overload/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
-cites = "kk:t330-ovl-fun-ctor"
-ticket = "KK-OVL-FN-NOCONF"
-reason = "KK-OVL-FN-NOCONF since T330FIX (measured at kdt330fix c3a4b18fa7, desktop krust 48414cea98, answer.ts --expect; KK-WHOLETEXT-NOJUNK-READS before): plusExp's written injectivity (kore.txt:116) and the read overload equality (:130) both hold at plusExp(inj(1), inj(2)), and kore.k does not decide whether they leave a model (rule t330-written-no-confusion-holds). The end is nomodel(kk:t399-inj-coherence-convention, kk:t405-hook-attribute) since C1616END (plusInt(1, 2) = plusInt(2, 1)), so the ticket stands against a no-model end, no value answered; closed when kore.k decides that point"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4511-t330fix-plusexp-injective-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
-cites = "kk:t330-ovl-fun-ctor"
-ticket = "KK-OVL-FN-NOCONF"
-reason = "KK-OVL-FN-NOCONF (T330FIX, measured at kdt330fix c3a4b18fa7, answer.ts --expect): c1616's text without Exp's no-junk axiom, so no whole-text ticket stands; plusExp's written injectivity and the read overload equality both hold at the start, and kore.k does not decide whether they leave a model. The end is nomodel(kk:t399-inj-coherence-convention, kk:t405-hook-attribute); the ticket stands against it, no value answered. The mutation t330fix-narrowing-restored answers the value inj(3) here (its killer)"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c4510-c1810end-t330-written-overload-decides/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
 cites = "kk:t330-ovl-fun-ctor"
 ticket = "KK-OVL-FN-NOCONF"
 reason = "KK-OVL-FN-NOCONF since T330FIX (measured at kdt330fix c3a4b18fa7, answer.ts --expect; {inf}, its end, before): capGas's injectivity is written (:18) beside the read overload equality (:24), and kore.k does not decide whether the two leave a model, though here they do (end.toml's one-element model), so the end's value inf is implied and this is a value-to-ticket flip (for k-rust-a8). t330-distinct-taken's kill is unchanged: its mutant reads no overload equality, so no ovlFnHead is recorded and it answers {capGas(inj(z))} against the end {inf}"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1810-kdoverload-t330-capgas-overload/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
-cites = "kk:t330-ovl-fun-ctor"
-ticket = "KK-OVL-FN-NOCONF"
-reason ="KK-OVL-FN-NOCONF since T330FIX (measured at kdt330fix c3a4b18fa7, answer.ts --expect; KK-WHOLETEXT-NOJUNK-ALONE before; re-measured unchanged by COVFIX, 2026-12-04, on main c17bc5d09a, desktop kcompile, krust 75ce2b3a34 krun, answer.ts --expect): capGas's written injectivity (:90) and apartness from inf (:92) beside the read overload equality (:132) at the start capGas(inj(z)), which kore.k does not decide. The end is nomodel(kk:t836-written-facts-no-denotation) since C1810END, so the ticket stands against a no-model end, no value answered"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1811-kdoverload-t330-capn-not-redefined/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WAIVERLAPSE, 2026-12-04: measured on main a3cf877edf, desktop kcompile, krust 75ce2b3a34 krun, answer.ts --expect; KK-WHOLETEXT-NOJUNK-ALONE before, at kdovlinj 766f0fce02 and kdt330fix c3a4b18fa7): c1810's text at the start capN(z). capGas has written no-confusion sentences (its injectivity, :90, and its apartness from inf, :92), and the overload axiom capGas(inj(K0)) = capN(K0) (:132) is a written equality with a variable and an injection in a side that applies capGas, a form the whole-text check does not evaluate (WHOLEINJ, a8's ruling 2 of 2026-12-04; TICKETS.toml), so the value end is held at that ticket, the first open whole-text name in String order (whether the no-junk form still stands beside it is not measured here). The end is nomodel(kk:t836-written-facts-no-denotation) since T330FIX (the written :132, :134-150 and :92 leave no model, whatever the start), so the ticket stands against a no-model end, no value answered; closed by a check that decides those written sentences leave no model"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1812-kdoverload-t330-capgas-uncovered/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WAIVERLAPSE, 2026-12-04: measured on main a3cf877edf, desktop kcompile, krust 75ce2b3a34 krun, answer.ts --expect; KK-WHOLETEXT-NOJUNK-ALONE before, at kdovlinj 766f0fce02 and kdt330fix c3a4b18fa7): c1810's text at the start capGas(inf). capGas has written no-confusion sentences (its injectivity, :90, and its apartness from inf, :92), and the overload axiom capGas(inj(K0)) = capN(K0) (:132) is a written equality with a variable and an injection in a side that applies capGas, a form the whole-text check does not evaluate (WHOLEINJ, a8's ruling 2 of 2026-12-04; TICKETS.toml), so the value end is held at that ticket, the first open whole-text name in String order (whether the no-junk form still stands beside it is not measured here). The end is nomodel(kk:t836-written-facts-no-denotation) since T330FIX (the written :132, :134-150 and :92 leave no model, whatever the start), so the ticket stands against a no-model end, no value answered; closed by a check that decides those written sentences leave no model"
 
 [[waiver]]
 check = "expectation"
@@ -1998,7 +2023,10 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # memory_mb is 2048, about twice the peak kink measured over 36 fill jobs of this leg and
 # llvm-direct (whole process trees, kore-rpc and clang included: mostly 120-250 MB, peak 787 MB,
 # 2026-11-29). It only admits a run under `compare --jobs` and is in no key, so changing it re-keys
-# nothing; the adapter's own guard scope (MemoryMax 16 GiB) still caps an outlier.
+# nothing; the adapter's own guard scope (MemoryMax 16 GiB) still caps an outlier. calls.memory_mb,
+# the same 2048 on the same measurement, is one record conversation's peak, the adapter with every
+# backend it starts; KFILL-2's `--jobs auto` admits call jobs against free memory by it, and a leg
+# that declares none records one call at a time (a8, 2026-12-04).
 [[implementation]]
 name = "reference-k-direct"
 command = ["bun", "adapters/reference-k-direct.mts"]
@@ -2007,7 +2035,7 @@ time_ms = 300000
 memory_mb = 2048
 identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"] }
 answers = "answers-l2/"
-calls = { identity = { files = ["adapters/reference-k-direct-run.mts", "reference-k.pin"] } }
+calls = { memory_mb = 2048, identity = { files = ["adapters/reference-k-direct-run.mts", "reference-k.pin"] } }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # L3, krust run directly (adapters/krust-direct.mts): a case's own KORE text read, checked and run
@@ -2135,7 +2163,7 @@ time_ms = 600000
 memory_mb = 2048
 identity = { files = ["adapters/llvm-direct.mts", "adapters/finals-answer.mts", "llvm-direct.pin", "kore-syntax.k"] }
 answers = "answers-llvm/"
-calls = { identity = { files = ["adapters/llvm-direct-run.mts", "llvm-direct.pin"] } }
+calls = { memory_mb = 2048, identity = { files = ["adapters/llvm-direct-run.mts", "llvm-direct.pin"] } }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # KCore (../tools/kcore.mts, KCORE the oracle binary) answers under its own reading IDs: a refusal

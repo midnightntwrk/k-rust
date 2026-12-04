@@ -1,0 +1,21 @@
+[]
+module C4971-WHOLEINJBC-SQUARE-OUT-OF-PROBE-TICKET
+  // native/controls/c4895-t332ovl-zero-factor-unapplied-nomodel's text with sqInt(I) = I *Int I in place of dblInt(I) = 0 *Int I: no integer literal in any sentence
+  sort SortExp{} []
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol LblsqExp{}(SortExp{}) : SortExp{} [anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}("sqExp")]
+  symbol LblsqInt{}(SortInt{}) : SortInt{} [function{}(), functional{}(), symbol'Kywd'{}("sqInt"), total{}()]
+  hooked-symbol Lbl'UndsStar'Int'Unds'{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), total{}(), hook{}("INT.mul")]
+  // inj{Int, Exp}'s one-value sentence along the written subsort
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, inj{SortInt{}, SortExp{}} (From:SortInt{}))) [subsort{SortInt{}, SortExp{}}()]
+  axiom{S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, LblsqExp{}(K0:SortExp{}))) [functional{}()]
+  // sqExp's no confusion with itself
+  axiom{} \implies{SortExp{}} (\and{SortExp{}} (LblsqExp{}(X0:SortExp{}), LblsqExp{}(Y0:SortExp{})), LblsqExp{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, LblsqInt{}(K0:SortInt{}))) [functional{}()]
+  // the overload axiom
+  axiom{R} \equals{SortExp{}, R} (LblsqExp{}(inj{SortInt{}, SortExp{}} (K0:SortInt{})), inj{SortInt{}, SortExp{}} (LblsqInt{}(K0:SortInt{}))) [symbol-overload{}(LblsqExp{}(), LblsqInt{}())]
+  // sqInt(I) = I *Int I, kompile's form of the function rule
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortInt{}, R} (X0:SortInt{}, VarI:SortInt{}), \top{R}())), \equals{SortInt{}, R} (LblsqInt{}(X0:SortInt{}), \and{SortInt{}} (Lbl'UndsStar'Int'Unds'{}(VarI:SortInt{}, VarI:SortInt{}), \top{SortInt{}}()))) []
+endmodule []

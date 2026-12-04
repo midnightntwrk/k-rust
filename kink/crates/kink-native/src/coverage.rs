@@ -418,6 +418,39 @@ pub struct TestCoverage {
     /// run whose tables hold a depth above 1), by the baseline sentences behind each step's rule;
     /// `None` when the run asked for none. Not in [`Self::value`]: no schedule reads them.
     pub windows: Option<SentenceWindows>,
+    /// The equation edges the run reported (k-rust `coverage.equationEdges`), by the baseline
+    /// sentences behind each equation: `(parent, child)` where the run applied an equation of
+    /// `child` while it evaluated the `requires` or the right-hand side of an instance of an
+    /// equation of `parent`. An edge of ids is read as every pair of one sentence behind each id;
+    /// an edge with an id that has no baseline sentence is left out, since no pair of authored
+    /// sentences was observed. Collected by every run that collects coverage, at every depth, and
+    /// defined by the reports the run made, so it can miss an edge and never invents one. Not in
+    /// [`Self::value`]: no schedule reads them.
+    pub equation_edges: BTreeSet<(SentenceRef, SentenceRef)>,
+}
+
+/// The equation edges of `edges` by the baseline sentences behind their ids
+/// ([`TestCoverage::equation_edges`]).
+fn sentence_edges(
+    edges: &BTreeSet<(String, String)>,
+    authors: &RuleAuthors,
+) -> BTreeSet<(SentenceRef, SentenceRef)> {
+    let sentences = |id: &str| match authors.get(id) {
+        Some(Authorship::Sentences(sentences)) => Some(sentences),
+        _ => None,
+    };
+    let mut pairs = BTreeSet::new();
+    for (parent, child) in edges {
+        let (Some(parents), Some(children)) = (sentences(parent), sentences(child)) else {
+            continue;
+        };
+        for parent in parents {
+            for child in children {
+                pairs.insert((parent.clone(), child.clone()));
+            }
+        }
+    }
+    pairs
 }
 
 /// The rule windows of a run by the baseline sentences behind their rules
@@ -786,6 +819,7 @@ impl TestCoverage {
                 .windows
                 .as_ref()
                 .map(|windows| SentenceWindows::of(windows, authors)),
+            equation_edges: sentence_edges(&coverage.equation_edges, authors),
         }
     }
 
@@ -807,6 +841,7 @@ impl TestCoverage {
             strictness: StrictnessCoverage::default(),
             depth: 1,
             windows: None,
+            equation_edges: BTreeSet::new(),
         }
     }
 

@@ -4205,18 +4205,28 @@ mod tests {
     }
 
     /// A map of `SortKey` keys to `SortS` values in `mapState`, `w` and `v` constructors around
-    /// the values, `f` a declared function and `g` a constructor.
+    /// the values, `f` a declared function and `g` a constructor. The map is the library's Map,
+    /// its element at `(KItem, KItem)` (kk:t405-hook-attribute [ruling.kore] (2)), keys and values
+    /// injected into `KItem`: K's text states its binding and concatenation
+    /// (kk:t36-map-concat), and the tests are about the claim's instances, not about a map of a
+    /// sort of the text's own.
     fn instance_claim_definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
             module MAIN
+                sort SortKItem{} []
                 sort SortKey{} [hasDomainValues{}()]
                 sort SortS{} []
+                symbol inj{From, To}(From) : To [sortInjection{}()]
+                axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortKey{}, SortKItem{}}(X:SortKey{})))
+                    [subsort{SortKey{}, SortKItem{}}()]
+                axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortS{}, SortKItem{}}(X:SortS{})))
+                    [subsort{SortS{}, SortKItem{}}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 sort SortState{} []
                 hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
-                hooked-symbol mapItem{}(SortKey{}, SortS{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
+                hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
                 hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
                 symbol a{}() : SortS{} [constructor{}(), functional{}()]
                 symbol c{}() : SortS{} [constructor{}(), functional{}()]
@@ -4264,7 +4274,7 @@ mod tests {
                 term: term(
                     definition,
                     &format!(
-                        "mapState{{}}(mapConcat{{}}(mapItem{{}}(K:SortKey{{}}, w{{}}({head}{{}}(X:SortS{{}}))), REST:SortMap{{}}))"
+                        "mapState{{}}(mapConcat{{}}(mapItem{{}}(K:SortKItem{{}}, inj{{SortS{{}}, SortKItem{{}}}}(w{{}}({head}{{}}(X:SortS{{}})))), REST:SortMap{{}}))"
                     ),
                 ),
                 constraints,
@@ -4309,7 +4319,7 @@ mod tests {
                 term: term(
                     &definition,
                     &format!(
-                        r#"mapState{{}}(mapConcat{{}}(mapItem{{}}(\dv{{SortKey{{}}}}("k1"), w{{}}({head}{{}}(a{{}}()))), mapItem{{}}(\dv{{SortKey{{}}}}("k2"), v{{}}(c{{}}()))))"#
+                        r#"mapState{{}}(mapConcat{{}}(mapItem{{}}(inj{{SortKey{{}}, SortKItem{{}}}}(\dv{{SortKey{{}}}}("k1")), inj{{SortS{{}}, SortKItem{{}}}}(w{{}}({head}{{}}(a{{}}())))), mapItem{{}}(inj{{SortKey{{}}, SortKItem{{}}}}(\dv{{SortKey{{}}}}("k2")), inj{{SortS{{}}, SortKItem{{}}}}(v{{}}(c{{}}())))))"#
                     ),
                 ),
                 constraints: Vec::new(),
@@ -4376,7 +4386,7 @@ mod tests {
         let subject = Pattern {
             term: term(
                 &definition,
-                r#"mapState{}(mapConcat{}(mapItem{}(\dv{SortKey{}}("k1"), w{}(f{}(a{}()))), mapItem{}(\dv{SortKey{}}("k2"), v{}(c{}()))))"#,
+                r#"mapState{}(mapConcat{}(mapItem{}(inj{SortKey{}, SortKItem{}}(\dv{SortKey{}}("k1")), inj{SortS{}, SortKItem{}}(w{}(f{}(a{}())))), mapItem{}(inj{SortKey{}, SortKItem{}}(\dv{SortKey{}}("k2")), inj{SortS{}, SortKItem{}}(v{}(c{}())))))"#,
             ),
             constraints: Vec::new(),
         };
@@ -4403,7 +4413,10 @@ mod tests {
                 ClaimApplication::Indeterminate(reason) => format!("{reason:?}"),
             }
         };
-        let key = ("K:SortKey{}", r#"\dv{SortKey{}}("k2")"#);
+        let key = (
+            "K:SortKItem{}",
+            r#"inj{SortKey{}, SortKItem{}}(\dv{SortKey{}}("k2"))"#,
+        );
         assert_eq!(
             verdict(None, "done{}(d{}())"),
             format!("applied {:?}", vec![&term(&definition, "done{}(d{}())")]),

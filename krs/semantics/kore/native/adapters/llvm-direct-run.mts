@@ -15,6 +15,14 @@ import { Unavailable } from "./calls.mts";
 export { Unavailable };
 
 export const LIFETIME_S = 540; // each LLVM process's lifetime, under the row's time_ms; never an answer
+// The most bytes of one file a process wrote that the adapter reads into memory (readIn): the run's
+// end.kore, a process's stdout and stderr. A reply is interpreted whole (the binding reads end.kore
+// as one pattern, the leg's logic reads a log whole), so a part of a file is no reply, and the file
+// is read whole or not at all. A file above the bound fails the call, as a stop at LIFETIME_S does:
+// it is the adapter's limit, never the backend's answer about its input, so no reply is recorded.
+// Unbounded, c2100's end.kore exhausted the adapter's memory (bun's ENOMEM) and the call died with
+// no reason given. 64 MiB is about a thousand times the largest reply recorded by 2026-12-03 (66 KB).
+export const READ_BOUND_BYTES = 64 * 1024 * 1024;
 export const SCOPE_MEMORY_MAX = "16G";
 export const FALLBACK_VIRTUAL_KIB = 25165824;
 export const HEURISTIC = "qbaL";
@@ -100,7 +108,16 @@ function guard(): "systemd-scope" | "rlimit-as" {
   return guardKind;
 }
 
-const readIn = (dir: string, f: string) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), "utf8") : null);
+// A file a process wrote in dir, read whole, or null where it is absent. Its size is read first, and
+// a file above `bound` bytes is not read: the call fails (READ_BOUND_BYTES). Only the size is read
+// for that, never the text.
+export function readIn(dir: string, f: string, bound = READ_BOUND_BYTES): string | null {
+  const file = path.join(dir, f);
+  if (!fs.existsSync(file)) return null;
+  const size = fs.statSync(file).size;
+  if (size > bound) fail(1, `${f} ${size} bytes exceeds the adapter's read bound ${bound}: an adapter failure, not the backend's answer, so no reply is recorded`);
+  return fs.readFileSync(file, "utf8");
+}
 
 // The signals by which the host, never the backend, ends a process, by the status the guard's shell
 // records for such a death (`wait`'s 128 plus the signal's number; `timeout` passes its child's death
@@ -125,8 +142,9 @@ export function byTheHost(name: string, status: number, log: string) {
 }
 
 // Runs argv in dir under the guard and `timeout`, and returns its exit and scrubbed log; a process
-// the host stopped fails instead (byTheHost), as does a kill at the scope's MemoryMax.
-async function guarded(dir: string, name: string, argv: string[]): Promise<Step> {
+// the host stopped fails instead (byTheHost), as does a kill at the scope's MemoryMax and a log above
+// `bound` (READ_BOUND_BYTES).
+async function guarded(dir: string, name: string, argv: string[], bound: number): Promise<Step> {
   const full = ["timeout", "-k", "5", `${LIFETIME_S}s`, ...argv];
   const p = guard() === "systemd-scope"
     ? spawn("systemd-run", [...SCOPE, `--unit=llvm-direct-${name}-${process.pid}-${Date.now()}`, "--", "bash", "-c", body(name), "_", ...full], { cwd: dir, stdio: "ignore" })
@@ -139,18 +157,33 @@ async function guarded(dir: string, name: string, argv: string[]): Promise<Step>
     if (key === "oom_kill" && Number(value) > 0) fail(1, `${name}: the scope's MemoryMax ${SCOPE_MEMORY_MAX} was reached (memory.events oom_kill ${value})`);
   }
   const status = Number(exit.trim());
-  const log = scrubLog(`${readIn(dir, `${name}.stdout`) ?? ""}${readIn(dir, `${name}.stderr`) ?? ""}`, dir);
+  const log = scrubLog(`${readIn(dir, `${name}.stdout`, bound) ?? ""}${readIn(dir, `${name}.stderr`, bound) ?? ""}`, dir);
   byTheHost(name, status, log);
   return { exit: status, log };
 }
 
 export class LiveBackend implements Backend {
-  constructor(private tools: Tools, private dir: string) {}
+  constructor(
+    private tools: Tools, private dir: string,
+    private readBound = READ_BOUND_BYTES, // another only to test the bound with small files
+  ) {}
 
+  // The build directory is the interpreter's kompiled directory: llvm-kompile-codegen records the
+  // directory of the definition it is given as `kompiled_directory` (Metadata.cpp:40,
+  // llvm-kompile-codegen main.cpp:142), and the runtime's printer, which prints a term the run logs
+  // (IO.traceTerm's hook, runtime/io/logTerm.cpp:33), reads two files there (printer.cpp:211-231,
+  // :332-333). syntaxDefinition.kore is the definition whose symbol declarations the printer looks
+  // up for every symbol of the printed term, each with the format it prints the symbol by: the
+  // leg's logic writes it beside definition.kore before the build (llvm-direct.mts printerSyntax,
+  // made through the binding), and the session's key names its bytes. macros.kore is the list of
+  // axioms the printer folds back into the term before printing (expand_macros, reversed), a
+  // presentation the frontend adds and a KORE text has none of: it is empty, and a term prints as
+  // the run made it.
   async build(): Promise<BuildReply> {
+    fs.writeFileSync(path.join(this.dir, "macros.kore"), "");
     fs.mkdirSync(path.join(this.dir, "dt"), { recursive: true });
-    const matching = await guarded(this.dir, "matching", [this.tools.matching, "definition.kore", HEURISTIC, "dt", THRESHOLD]);
-    const codegen = await guarded(this.dir, "codegen", [this.tools.kompile, "definition.kore", "dt", "search", "-o", "search", "--"]);
+    const matching = await guarded(this.dir, "matching", [this.tools.matching, "definition.kore", HEURISTIC, "dt", THRESHOLD], this.readBound);
+    const codegen = await guarded(this.dir, "codegen", [this.tools.kompile, "definition.kore", "dt", "search", "-o", "search", "--"], this.readBound);
     return { matching, codegen, built: codegen.exit === 0 && fs.existsSync(path.join(this.dir, "search")) };
   }
 
@@ -161,8 +194,8 @@ export class LiveBackend implements Backend {
     const step = await guarded(this.dir, "run", [
       "bash", "-c", `ulimit -s ${RUN_STACK_KIB} 2>/dev/null; ulimit -c 0; ulimit -s > run.stack; exec "$@"`, "_",
       path.join(this.dir, "search"), "start.kore", SEARCH_DEPTH, "end.kore",
-    ]);
-    return { exit: step.exit, output: readIn(this.dir, "end.kore"), log: step.log, guard: guard(), stack: readIn(this.dir, "run.stack")?.trim() };
+    ], this.readBound);
+    return { exit: step.exit, output: readIn(this.dir, "end.kore", this.readBound), log: step.log, guard: guard(), stack: readIn(this.dir, "run.stack")?.trim() };
   }
 }
 
