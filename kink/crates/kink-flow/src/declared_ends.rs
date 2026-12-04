@@ -972,6 +972,11 @@ mod tests {
             Some(json!("KK-1 \"quoted\" back\\slash"))
         );
         assert_eq!(document(r#"\dv{SortText{}}("")"#), Some(json!("")));
+        // Code points past ASCII, written as KORE escapes, are the string's characters.
+        assert_eq!(
+            document(r#"\dv{SortText{}}("caf\xe9 Ā \U0001F600")"#),
+            Some(json!("caf\u{e9} \u{100} \u{1F600}"))
+        );
         assert_eq!(document(r#"\dv{SortString{}}("KK-1")"#), None);
         assert_eq!(document(r#"\dv{SortInt{}}("7")"#), None);
         assert_eq!(
