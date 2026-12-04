@@ -32255,7 +32255,23 @@ module KORE-NATIVE
   rule injValAt(facts(Fu, _, _, _, _), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
     => oneInj(F) in Fu andBool injValued(A, B) in Fu
   rule injValAt(_, _, _) => false [owise]
-  rule injLink(Fa, F:KoreSymbolId, Ss:KoreSorts) => injAt(Fa, F, Ss) orBool injRelAt(Fa, F, Ss)
+  // injLink is where the conventions are read: one way at a pair (oneWayAt), the triangle and one way
+  // at a chain (matchOther, injOne). A pair of the relation (injRelAt) holds only where the text
+  // declares exactly one injection (oneInj). A written pair (injAt) states one value and nothing
+  // more (kk:t399-inj-coherence-convention [ruling.kore] (2)); its one way and its triangle are
+  // t399's conventions, about the injection of K's account of subsorts, and where the text declares
+  // two or more sortInjection{}() symbols which of them that is, is unstated, with no reading
+  // (kk:t841-several-sort-injections [ruling] (4)): the written sentences keep their one value
+  // (injAt's other readers: oneValueAt's injValAt, wbcValued, the no-junk bases), and the link is
+  // none, so oneWayAt answers injUnread's ticketInj, the chain match keeps matchOther's other rule
+  // and the value stays as written (injOne's injWrap). The count is injSymIn's (section 3b),
+  // order-free, read only where injAt holds and injRelAt does not. Taking the written pair as a link
+  // at every sortInjection{}() symbol is the mutation t841-inj-link-any-injection-taken.
+  syntax Bool ::= injLinkAt(Facts, Bool) [function, total, symbol(injLinkAt)]   // facts, injAt
+  rule injLink(Fa, F:KoreSymbolId, Ss:KoreSorts) => true requires injRelAt(Fa, F, Ss)
+  rule injLink(Fa, F:KoreSymbolId, Ss:KoreSorts) => injLinkAt(Fa, injAt(Fa, F, Ss)) [owise]
+  rule injLinkAt(_, false) => false
+  rule [t841-inj-link-unstated]: injLinkAt(Fa, true) => oneInjSym(injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))))
   // A fact of F at sort arguments that nothing above gives: ticketInj where F is an injection the
   // conventions are not read for, else the missing fact's.
   syntax Why ::= injUnread(Facts, KoreSymbolId) [function, total, symbol(injUnread)]
