@@ -604,6 +604,12 @@ open_points! {
     /// ([`Self::stated_under`]); `unnamed-or-none` gives some value or none.
     pub const FLOAT_ROOT_INFINITE_OPERAND: Self = Self::at("float-root-infinite-operand");
 
+    /// kk:t819-float-root-off-domain, point (5): which zero `rootFloat(F, N)` (and
+    /// `sqrtFloat(F)`) is at a zero `F` and `N >= 1` (`builtin::float`). The readings part only
+    /// at a negative zero: the registry decides the row's default [`OPERAND_SIGN`], the operand
+    /// itself, a negative zero; `exact-value-sign` gives the positive zero of the format.
+    pub const FLOAT_ROOT_ZERO_SIGN: Self = Self::at("float-root-zero-sign");
+
     /// kk:t849-float-arith-infinite-operand, point infinite-operand: `+Float`, `-Float`,
     /// `*Float` or `/Float` over two operands of one format, no NaN, an infinity among them,
     /// where the real operation tends to an end of the order (`Infinity +Float 1.0`,
@@ -1876,6 +1882,10 @@ pub(crate) const ENDS: &str = "ends";
 /// kk:t290-float-literal-neg-zero's reading `written-sign`: a Float token of value 0 names the
 /// zero of its written sign, `-0.0` the negative zero and `0.0` the positive one.
 pub(crate) const WRITTEN_SIGN: &str = "written-sign";
+/// kk:t819-float-root-off-domain's reading `operand-sign`, the registry's default at
+/// float-root-zero-sign: the root of a zero at `N >= 1` is the operand itself, the zero of its
+/// sign (`rootFloat(-0.0, 2)` is `-0.0`).
+pub(crate) const OPERAND_SIGN: &str = "operand-sign";
 /// kk:t170-substr-invalid-indices' reading `empty-string`: `substrString(S, START, END)` at
 /// `START > END` is `""`, the interval `[START..END)` holding no index.
 pub(crate) const EMPTY_STRING: &str = "empty-string";

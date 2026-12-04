@@ -972,7 +972,10 @@ pub(crate) fn float2int_tie(arguments: &[Term]) -> bool {
 /// IEEE `rootn` value is k-rust's pick: a degree of 0 or below, an even root of a negative value
 /// (no real root; the hook is declared partial, as the block declares every function with a
 /// restricted real domain), and an even root of `-0.0`, where `rootn` gives `+0.0` and IEEE
-/// 754's squareRoot, which `sqrtFloat`'s rule ties to the degree 2, gives `-0.0`.
+/// 754's squareRoot, which `sqrtFloat`'s rule ties to the degree 2, gives `-0.0`. Of these only
+/// the last still reaches the class (the others are silences, withheld, `root`); there the value
+/// is row float-root-zero-sign's, `-0.0` under its default, and a seed's other value is the other
+/// zero ([`sampled_root`]).
 pub(crate) fn root_outside_domain(arguments: &[Term]) -> bool {
     let [radicand, degree] = arguments else {
         return false;
@@ -1120,8 +1123,8 @@ impl KFloat {
     /// `rootFloat(x, n)`, "the Nth integer root": IEEE 754 `rootn(x, n)` rounded to nearest in
     /// `x`'s format ([`root`](mod@root)). Its special cases (`n = 0`, a NaN, a zero, an infinity, a negative
     /// `x` with an even `n`) are IEEE's; degree 1 is `x`, degree -1 the IEEE division `1/x`,
-    /// degree 2 IEEE `squareRoot` (the even root of -0 being +0, so `sqrtFloat(-0.0)`, the K rule
-    /// `rootFloat(F, 2)`, is +0), and every other degree is rounded exactly.
+    /// degree 2 IEEE `squareRoot`, and every other degree is rounded exactly. The hook does not
+    /// read this at a zero: which zero is row float-root-zero-sign's question ([`root`](mod@root)).
     fn root(self, degree: &BigInt) -> Self {
         match self {
             Self::Binary32(value) => {
@@ -1902,27 +1905,25 @@ fn point_value<V: Datum>(point: OpenPoint, reading: &str, left: &V, right: &V) -
     })
 }
 
-/// `rootFloat(F, N)` ([`KFloat::root`]). Under a `choice_sampling` seed, outside the domain
-/// the description covers ([`root_outside_domain`]) the value is the one the seed chooses (class
-/// `outside-domain`): k-rust's, or another value of the format, `+0.0` for k-rust's NaN and NaN
-/// otherwise.
+/// `rootFloat(F, N)` at a negative zero `F` and N >= 1, the one caller's case, under row
+/// float-root-zero-sign's `operand-sign`: `F` itself. Under a `choice_sampling` seed, outside the
+/// domain the description covers ([`root_outside_domain`]: an even N) the value is the one the
+/// seed chooses (class `outside-domain`): that zero, or the other zero of the format. Every model
+/// gives a zero there (kk:t819-float-root-off-domain (5)); the seed's other value is the seed's
+/// alternative, never Default's. Moved: the seed's own value was IEEE `rootn`'s positive zero
+/// and its other the format's NaN token, which no reading gives at a zero (cause: FLOATROOT).
 fn sampled_root(value: KFloat, degree: &BigInt) -> KFloat {
-    let root = value.root(degree);
     let Some(seed) = choice_sampling::seed() else {
-        return root;
+        return value;
     };
     if root_described(value.as_f64(), degree) {
-        return root;
+        return value;
     }
     choice_sampling::taken(super::ChosenClass::OutsideDomain);
     if !choice_sampling::bit(seed) {
-        return root;
+        return value;
     }
-    if root.is_nan() {
-        root.positive_zero()
-    } else {
-        root.nan()
-    }
+    value.neg()
 }
 
 /// Whether `root`, a nonzero finite float, raised to the positive `degree` is exactly `radicand`
@@ -2106,21 +2107,43 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
             _ => None,
         });
     }
-    // A zero at N >= 1 (t819 (5), row float-root-zero-sign). The other zero's root is compared
-    // by the description's values, not by a model's pick: one datum at both zeros only where the
-    // description states the root at each and the two agree. Where it leaves either open (an
-    // even root of -0.0) models give the two zeros unrelated values, so `rootFloat(0.0, 2)` (+0.0, and -0.0's even root left open)
-    // reads the point. A seed chooses only the written zero's value there, never whether the
-    // point is read.
-    let described = root_described(value.as_f64(), &degree);
-    at_zero_operand_signs(
-        &[(value, &arguments[0])],
-        sampled_root(value, &degree),
-        |operands| {
-            (described && root_described(operands[0].as_f64(), &degree))
-                .then(|| operands[0].root(&degree))
-        },
-    )
+    // A zero at N >= 1 (t819 (5)). The root of 0 is 0, so the one question is which zero, row
+    // float-root-zero-sign's: `operand-sign`, the default, gives the operand itself;
+    // `exact-value-sign` the positive zero. At the positive zero both give it, and the row is not
+    // read: the result rests only on which zero a zero token names (float-zero-literal-sign),
+    // since the other zero's root is the row's question, no one datum every model gives.
+    if !value.sign_negative() {
+        return at_zero_operand_signs(&[(value, &arguments[0])], value, |operands| {
+            (!operands[0].sign_negative()).then_some(operands[0])
+        });
+    }
+    // At the negative zero the readings part, so the row is read, at every N >= 1. Under
+    // `operand-sign` the result is the operand, so it rests on which zero a zero token names as
+    // well (the other zero's root is the positive zero under every reading): that point is read
+    // with this one, and its `rest` names no zero, as at `--Float` of a zero.
+    use crate::open_point::{OPERAND_SIGN, WRITTEN_SIGN};
+    let point = OpenPoint::FLOAT_ROOT_ZERO_SIGN;
+    let reading = crate::open_point::chosen_reading(point, false);
+    let sign_point = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
+    let sign = (zero_token(&arguments[0]) && reading == Some(OPERAND_SIGN))
+        .then(|| crate::open_point::chosen_reading(sign_point, false));
+    let mut readings = vec![(point, reading)];
+    readings.extend(sign.map(|sign| (sign_point, sign)));
+    // A seed's choice is made before the point is answered, as every sampled value is.
+    let sampled = sampled_root(value, &degree);
+    super::at_open_points(point, &readings, &arguments[0], || {
+        if let Some(sign) = sign
+            && sign? != WRITTEN_SIGN
+        {
+            return Some(super::Stated::Nothing);
+        }
+        match reading? {
+            OPERAND_SIGN => Some(super::Stated::Answer(BuiltinResult::Value(datum_term(
+                &sampled,
+            )))),
+            _ => None,
+        }
+    })
 }
 
 /// `roundFloat`, `Int2Float`, `maxValueFloat` or `minValueFloat` at the format arguments
@@ -10616,8 +10639,15 @@ mod tests {
         // Outside the domain: another value of the format. (Moved: `rootFloat(-4.0, 2)` gave a
         // NaN, another value under the seed; kk:t819-float-root-off-domain (4) states none, so it
         // is the declaration reading now, `root`, and no class.)
+        // Moved: own was IEEE `rootn`'s positive zero and other the NaN token; Default's value is
+        // row float-root-zero-sign's `operand-sign`, -0.0, and the seed's other the other zero
+        // (kk:t819-float-root-off-domain (5)) (cause: FLOATROOT).
         let (own, other) = floats("FLOAT.root", &[float("-0.0"), int(2)]);
-        assert!(own.as_f64() == 0.0 && other.is_nan());
+        assert!(
+            own.as_f64() == 0.0 && other.as_f64() == 0.0,
+            "{own:?} {other:?}"
+        );
+        assert!(own.as_f64().is_sign_negative() && !other.as_f64().is_sign_negative());
         // A seed chooses no value of `rootFloat(0.0, 2)`, +0.0 by the description, and does not
         // move whether its zero token's sign is read: -0.0's even root is left open whatever
         // the seed, so every run reads float-zero-literal-sign there.
@@ -11445,6 +11475,56 @@ mod tests {
             assert_eq!(
                 in_mode(ReadingMode::Strict, evaluation),
                 Err(OpenPoint::FLOAT_INFINITY_TOKEN_ORDER),
+                "rootFloat({radicand}, {n})"
+            );
+        }
+    }
+
+    /// kk:t819-float-root-off-domain (5), row float-root-zero-sign, decided `operand-sign`: the
+    /// root of a zero at N >= 1 is the operand itself. At a negative zero the readings part
+    /// (`exact-value-sign` gives the positive zero), so a default-mode run gives the negative
+    /// zero and records the row, beside float-zero-literal-sign's `written-sign` where the
+    /// operand is a zero token (the result rests on which zero it names); a strict run stops at
+    /// the row. `sqrtFloat(-0.0)` is `rootFloat(-0.0, 2)` by its rule (domains.md:1671). At the
+    /// positive zero both readings give the positive zero: the row is not read, only the token's
+    /// sign. Moved: `rootFloat(-0.0, 2)` was the positive zero, IEEE `rootn`'s, reading only
+    /// float-zero-literal-sign, and `rootFloat(-0.0, 3)` read no root row (cause: FLOATROOT).
+    #[test]
+    fn a_root_of_a_zero_is_that_zero_reading_float_root_zero_sign() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{OPERAND_SIGN, ParameterReading, ReadingMode, WRITTEN_SIGN};
+        let degree = |degree: i64| int_term(BigInt::from(degree));
+        let token_sign = ParameterReading::of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
+        let mut both = vec![
+            ParameterReading::of(OpenPoint::FLOAT_ROOT_ZERO_SIGN, OPERAND_SIGN),
+            token_sign,
+        ];
+        both.sort_by_key(|reading| reading.parameter);
+        for (radicand, n) in [("-0.0", 2), ("-0.0", 3), ("-0.0f", 2), ("-0.0f", 5)] {
+            let arguments = [float(radicand), degree(n)];
+            let evaluation = || evaluate("FLOAT.root", &arguments);
+            assert_eq!(
+                in_mode(ReadingMode::Default, evaluation),
+                Ok((datum(radicand), both.clone())),
+                "rootFloat({radicand}, {n})"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Err(OpenPoint::FLOAT_ROOT_ZERO_SIGN),
+                "rootFloat({radicand}, {n})"
+            );
+        }
+        for (radicand, n) in [("0.0", 2), ("0.0", 3), ("0.0f", 2)] {
+            let arguments = [float(radicand), degree(n)];
+            let evaluation = || evaluate("FLOAT.root", &arguments);
+            assert_eq!(
+                in_mode(ReadingMode::Default, evaluation),
+                Ok((datum(radicand), vec![token_sign])),
+                "rootFloat({radicand}, {n})"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Err(OpenPoint::FLOAT_ZERO_LITERAL_SIGN),
                 "rootFloat({radicand}, {n})"
             );
         }

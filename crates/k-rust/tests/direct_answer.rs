@@ -3596,6 +3596,53 @@ fn a_root_at_a_nan_reads_t844s_nan_operand_row() {
     }
 }
 
+/// c4431: `rt(-0.0, 3)`, `rootFloat` at a negative zero, is kk:t819-float-root-off-domain's
+/// point (5), row float-root-zero-sign, decided `operand-sign`: the root of a zero is the operand
+/// itself, -0.0. A default-mode run records that reading beside kk:t290-float-literal-neg-zero's
+/// `written-sign` (the result rests on which zero the token names) and ends in end.toml's
+/// `[default_end]`, `{c(-0.0p53x11)}`; a strict run stops at the row, the end open on t819 and
+/// t290. Moved: krust read no root row there, so a strict run stopped at t290 alone, and the
+/// even root `rootFloat(-0.0, 2)` was the positive zero (cause: FLOATROOT).
+#[test]
+fn a_root_of_a_negative_zero_reads_float_root_zero_sign() {
+    let control = "c4431-floatsup-t819-root-negative-zero";
+    let open = control_open_entries(control);
+    for entry in [
+        "kk:t819-float-root-off-domain",
+        "kk:t290-float-literal-neg-zero",
+    ] {
+        assert!(open.iter().any(|open| open == entry), "{control}: {open:?}");
+    }
+    let record = control_record(control, ReadingModeArg::Default);
+    for taken in [
+        "kk:t819-float-root-off-domain#operand-sign",
+        "kk:t290-float-literal-neg-zero#written-sign",
+    ] {
+        assert!(
+            record.readings.iter().any(|reading| reading == taken),
+            "{taken}: {:?}",
+            record.readings
+        );
+    }
+    match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(
+                printed(finals),
+                control_default_finals(control),
+                "{control}"
+            );
+        }
+        other => panic!("{control} default: {other:?}"),
+    }
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+            assert!(cause.contains("float-root-zero-sign"), "{control}: {cause}");
+        }
+        other => panic!("{control} strict: {other:?}"),
+    }
+}
+
 /// The native RANGEMAP controls whose runs hold a range map built by `elementRng`, `concat` or
 /// `.RangeMap` reach their ends: such a writing is the range map's normal form (k-rust-a8's
 /// ruling of 2026-11-29), which stands in a configuration, in an argument and in a final as the

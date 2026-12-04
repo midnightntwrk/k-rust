@@ -5016,6 +5016,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_ROOT_INEXACT_ROUNDING,
         OpenPoint::FLOAT_ROOT_NAN_OPERAND,
         OpenPoint::FLOAT_ROOT_INFINITE_OPERAND,
+        OpenPoint::FLOAT_ROOT_ZERO_SIGN,
         OpenPoint::FLOAT_ARITH_INFINITE_OPERAND,
         OpenPoint::FLOAT_ARITH_INFINITE_DIVISOR,
         OpenPoint::FLOAT_ZERO_TIMES_INFINITY,
