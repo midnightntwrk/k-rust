@@ -1,0 +1,50 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel.kore):
+#   c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel's, less SortR's written no-junk sentence, with a
+#   constant c of SortR carrying constructor{}() (:8, one element by :18), the one symbol of SortR that
+#   carries it, and p bare of constructor{}() (:16). Sorts SortR, SortT and SortV, SortV below SortT (:17);
+#   g of SortR with functional{}() and no constructor{}() (:10), v and w of SortV (:11, :12), each one
+#   element (:19-:21); q at SortT (:14), no one-value sentence of q written, and p at SortV, its more
+#   specific overload, one element at every argument (:22); v and w apart (:23); q and g apart (:25), q's
+#   only written no-confusion; the overload axiom q(inj(K0)) = p(K0) carrying symbol-overload{}(q(), p())
+#   (:27); s = v => w (:29). The start is v, which applies neither q nor p.
+#   The default end. Under kk:t396-ctor-attribute-alone's decided default constructors-unless-equated
+#   the attribute states no junk at every sort: every element of SortR is built by one of the symbols of
+#   SortR that carry constructor{}(), here c alone, a constant, so SortR's carrier is c's one element
+#   (c heads no equation, so the reading's narrowing does not bear). g is one element of SortR (:19), so
+#   c's; p(v) is one element of SortR (:22), so c's too. :27 at K0 = v makes q(inj(v)) the set p(v), so
+#   q(inj(v)) and g share that element, and :25 says no element is both a q term and g: no interpretation
+#   satisfies the text and the reading, reached or not: nomodel, by t396's no junk with the written
+#   sentences (kk:t836-written-facts-no-denotation, clause (f), once the reading's sentence stands).
+#   The same reading reaches the no model a second way, without :25: p(v) is c's element, while
+#   kk:t407-overload-uncovered's overload-equal (the pick at the meet-closed family {q, p}) holds p's terms
+#   apart from c, a constructor outside every family that heads no equation.
+#   The strict end. Under t396's readings whose statement holds no no-junk sentence (stated-laws-only,
+#   no-confusion) SortR may hold elements besides c's: take g's element and p(v)'s, p(w)'s apart from it, q at uncovered
+#   arguments a further element apart from g; every written sentence then holds (q apart from g at every
+#   argument, :27 by construction, the one-value sentences), and t407's overload-equal, which holds p's
+#   terms apart from c, holds as well. s applies to the start and w is final (no rewrite axiom applies to
+#   w; kk:t06-final-configuration): {w}. So t396 moves the end, and the strict end is open on it.
+#   How kore.k reads it. q is in no sentence but :27 and its apart sentence (:25), and p in none but :27
+#   and its one-value sentence, so form A's alone tests pass at both. g carries no constructor{}(), so
+#   t407's outside reading does not part p from g ([t407-overload-equal-outside] asks the outside symbol
+#   to carry constructor{}()), nor does a written sentence or t396 (p is a member, and g no constructor):
+#   form A's partner test fails at g, :27 stays case (iv)'s, and the run answers the ticket
+#   KK-WHOLETEXT-INJ-EQ-UNDECIDED (under FLOW.toml's expectation waiver), never a value. No written no-junk
+#   sentence stands, so no no-junk check reads the text. The alternative, that test dropped (mutation
+#   wholeinj-a-partners-dropped), marks :27 consistent and the run answers the value {w}, a value where
+#   the default end has no model.
+
+[inputs]
+DEF = { "$file" = "c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4992-WHOLEINJA2-RHS-APART-PARTNER-JUNKFREE-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")))" } }]

@@ -1,0 +1,46 @@
+# The end the native kore.k must give the control c4990-wholeinjae-rhs-noconf-q-equated-nomodel
+# (README.md, "Controls"; KILLERS2, form E's shared condition at Q): the module whose theory is read,
+# the end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue
+# entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4990-WHOLEINJAE-RHS-NOCONF-Q-EQUATED-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c4990-wholeinjae-rhs-noconf-q-equated-nomodel.kore):
+c4930-wholeinjae-rhs-noconf-covered-value's sentences less its rule r and its start, with constants w
+of SortV and d of SortT more (:7, :10), each one element (:16, :18), v and w apart (:21), the bare
+equation Q(inj(v), z) = d (:28), and c4983's harness s = v => w (:30). SortV below SortT (:14); v, z,
+Q and L each one element at every argument (:15, :17, :19, :20); Q at (SortT, SortT) with anywhere{}()
+and no constructor{}(), L at (SortV, SortT), its more specific overload; L's written injectivity (:23)
+and L apart from z (:24); no no-confusion sentence names Q or d; the overload axiom
+Q(inj(K0), K1) = L(K0, K1) carrying symbol-overload{}(Q(), L()) (:26). The start is v, which applies
+neither Q nor L.
+The default end. :26 at K0 = v, K1 = z makes Q(inj(v), z) the element L(v, z) (one element by :20),
+and :28 makes it d's (one element by :18): L(v, z) and d are one element in every model of the written
+sentences. d carries constructor{}(), heads no equation and is named by no overload attribute: a
+constructor of SortT outside every family. L is the family's least member, so no more specific
+overload covers any of its arguments, and under kk:t407-overload-uncovered's reading overload-equal
+(the pick of the policy meet-closed-family at the two-member family {Q, L}, SortV below SortT, as at
+c4930 and c4955) L's terms share no element with d. With the paragraph above no interpretation
+satisfies the text, reached or not: nomodel, by t407's clause, as at
+c4955-ovlfix3-mirror-other-member-equated-nomodel, whose general member heads a written equation onto
+an outside constructor in the same way.
+The strict end. Under t407's overload-equal-covered-only nothing parts L's terms from d's, and with
+t197's overload-equal the text has a model (the term algebra over v, w, z, d, L and Q with Q re-valued
+at the covered tuples from L, then L(v, z) and d identified; L's injectivity, L apart from z, v apart
+from w and the one-value sentences survive the identification, d being apart from z by no sentence);
+there s applies to the start and w is final (no rewrite axiom applies to w; kk:t06-final-configuration):
+{w}. Under kk:t197-overload-ctor's distinct the members share no element at covered arguments, and :26
+with :20 leaves no model. So both points move the end, and the strict end is open on both, as at c4930.
+How kore.k reads it. Q heads :28's left side, so form E's shared condition fails at :26 (wieRhsAlone(Q):
+:28 applies Q and is no one-value or no-confusion sentence of Q), :26 stays case (iv)'s, and the run
+answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (under FLOW.toml's expectation waiver), never a value.
+:28 itself is opened by no trigger (wieTrig: neither Q nor d is named by a written no-confusion). The
+alternative, the shared condition dropped (mutation wholeinj-ae-alone-dropped), marks :26 consistent
+and the run answers the value {w}, a value where the default end has no model.
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+nomodel = ["kk:t407-overload-uncovered"]
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }
