@@ -34815,7 +34815,7 @@ fn kore_exec_answers_no_model_at_a_unit_law_that_rests_on_no_reading() {
             &[
                 "the text states a sentence of its own that is false of every model",
                 "(unit-law), false where it meets ",
-                "no model (kk:t100-ctor-unit)",
+                "no model (kk:t100-ctor-unit, with kk:t836-written-facts-no-denotation)",
             ],
             &format!("c106, search {search}"),
         );
@@ -35016,7 +35016,10 @@ fn kore_exec_reads_every_unit_law_by_its_own_meeting() {
         let both = kore_exec_files(&both_definition, "M", &both_start, search);
         assert_no_model(
             &both,
-            &["the unit law of Lbld with Lble2", "kk:t100-ctor-unit"],
+            &[
+                "the unit law of Lbld with Lble2",
+                "kk:t100-ctor-unit, with kk:t836-written-facts-no-denotation",
+            ],
             &format!("both, search {search}"),
         );
         assert!(
@@ -35074,7 +35077,10 @@ fn kore_exec_names_the_top_rank_of_unit_law_meetings() {
         let context = format!("ranked, search {search}");
         assert_no_model(
             &answer,
-            &["the unit law of Lblc with Lble", "kk:t100-ctor-unit"],
+            &[
+                "the unit law of Lblc with Lble",
+                "kk:t100-ctor-unit, with kk:t836-written-facts-no-denotation",
+            ],
             &context,
         );
         assert!(
@@ -35093,10 +35099,13 @@ fn kore_exec_names_the_top_rank_of_unit_law_meetings() {
 /// the start's finals, a wrong value. Each of the three forms the code reaches:
 /// - a unit law's meeting (c) whose `e` is one element by kk:t400-ctor-functional's `one-value`
 ///   alone (`direct_answer`'s `a_no_model_that_rests_on_t400s_one_value_records_it`):
-///   `nomodel{t100}` recording one-value, t400 recorded and not named (t836 naming line,
-///   2026-12-05); strict, open at constructor-term-value-count;
+///   `nomodel{t100, t836}` recording one-value, t400 recorded and not named (t836 naming line,
+///   2026-12-05; t836 named as the meeting's construct, a8's OVLTOP-4d ruling 2 (b)); strict,
+///   open at constructor-term-value-count;
 /// - a hook with no value at its declared sorts beside a one-value fact (c4462):
-///   `nomodel{t465, t836}` recording hook-carries; strict, open at hook-at-declared-sort;
+///   `nomodel{t465}` recording hook-carries (t465 states the no model where `function{}()` with
+///   `total{}()` meets a no value, a8's OVLTOP-4d ruling 2 (ii)); strict, open at
+///   hook-at-declared-sort;
 /// - a class written equal and apart of `function{}()`, `functional{}()` constants:
 ///   `nomodel{t836}` recording functional-axiom; strict, open at functional-attribute-meaning;
 /// - a sort whose generators build no finite term (c2198): `nomodel{t710}` recording generated;
@@ -35168,7 +35177,7 @@ fn kore_exec_answers_a_no_model_that_rests_on_a_reading() {
             "M",
             unit_law_start.clone(),
             &[
-                "nomodel(kk:t100-ctor-unit)",
+                "nomodel(kk:t100-ctor-unit, kk:t836-written-facts-no-denotation)",
                 "kk:t400-ctor-functional#one-value",
             ],
             "constructor-term-value-count=one-value",
@@ -35180,7 +35189,7 @@ fn kore_exec_answers_a_no_model_that_rests_on_a_reading() {
             "C4462-SINGLESB3-T465-HOOK-NO-VALUE-UNAPPLIED",
             c4462.join("start.kore"),
             &[
-                "kk:t465-total-with-function, kk:t836-written-facts-no-denotation",
+                "nomodel(kk:t465-total-with-function)",
                 "kk:t207-hook-result-sort#hook-carries",
             ],
             "hook-at-declared-sort=hook-carries",

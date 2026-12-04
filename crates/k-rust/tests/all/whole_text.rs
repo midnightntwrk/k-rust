@@ -3098,7 +3098,9 @@ fn an_equation_of_a_symbol_apart_from_an_injection_to_an_injected_element_answer
         "c = inj(a1)",
         &inputs,
         UndecidedForm::EquatedInjectionApart,
-        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned()]),
+        // c5110's end: t401's (7) and t836's (f), a tie of apart values (a8's OVLTOP-4d ruling 2
+        // (b)).
+        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned(), T836.to_owned()]),
     );
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = record(&inputs, mode);
@@ -3335,7 +3337,7 @@ fn an_equation_of_a_symbol_the_count_reader_values_to_an_injected_element_answer
             one_injection_text_of(EQUATED_MODULE, "", false, C_EQUALS_INJECTED),
         )],
         UndecidedForm::EquatedInjectionApart,
-        &[],
+        &[T836],
     );
 }
 
@@ -3726,7 +3728,7 @@ fn no_model_entries(context: &str, answer: &DirectAnswer) -> BTreeSet<String> {
 fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
     let inputs = with_three_apart_at_d("c106-kerr-t100-b-swapped");
     let decided = no_junk_no_model();
-    let unit_law = BTreeSet::from(["kk:t100-ctor-unit".to_owned()]);
+    let unit_law = unit_law_ids();
     answers_unit_law_no_model(
         "c106-kerr-t100-b-swapped",
         &control("c106-kerr-t100-b-swapped"),
@@ -3757,9 +3759,19 @@ fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
     }
 }
 
+/// The ids of a unit law's no model: kk:t100-ctor-unit, and kk:t836-written-facts-no-denotation,
+/// whose construct, a tie of apart values, every meeting is, the law among its sentences (KCore's
+/// ruling of 2026-12-05; a8's OVLTOP-4d ruling 2 (b); c106's and c4058's ends on main).
+fn unit_law_ids() -> BTreeSet<String> {
+    BTreeSet::from([
+        "kk:t100-ctor-unit".to_owned(),
+        "kk:t836-written-facts-no-denotation".to_owned(),
+    ])
+}
+
 /// `inputs`' text holds a unit law whose meeting rests on no reading, which [`read_sentences`]
 /// decides false ([`UndecidedForm::UnitLaw`], kk:t100-ctor-unit), and the run answers `nomodel`
-/// of that entry alone in both modes, recording no reading.
+/// of that entry and t836 ([`unit_law_ids`]) in both modes, recording no reading.
 fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
     let parsed = parse_definition(&inputs.0).unwrap();
     let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
@@ -3776,7 +3788,7 @@ fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
         let record = record(inputs, mode);
         assert_eq!(
             no_model_entries(&format!("{context} {mode:?}"), &record.answer),
-            BTreeSet::from(["kk:t100-ctor-unit".to_owned()]),
+            unit_law_ids(),
             "{context} {mode:?}"
         );
         assert!(
@@ -3789,14 +3801,14 @@ fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
 
 /// The unit law's entries named by which elements the meeting uses (KCore's ruling of 2026-12-04):
 /// c106 as written meets `x` apart from `.E`, `x` one element by its written sentence and `.E`'s
-/// element the law's, so the no model is kk:t100-ctor-unit's alone ([`answers_unit_law_no_model`],
-/// the control of that kind). Without `x`'s one-value sentence, `x`, which carries no attribute, has
+/// element the law's, so the no model is {t100, t836} ([`answers_unit_law_no_model`], the control
+/// of that kind). Without `x`'s one-value sentence, `x`, which carries no attribute, has
 /// its element by kk:t400-ctor-functional's reader's test alone, the at-least part both readings
 /// share: the meeting is decided false, and t400, supplying only that value count, is recorded
-/// and not named beside t100, which a law supplier stays named (t836 naming line, 2026-12-05; a8's
-/// OVLTOP-4d ruling 2 (i)): the default end nomodel{t100} recording one-value, the strict end open
-/// on t400 (before, both modes named t400 beside t100). The cause: with the sentence written, the
-/// meeting uses no element of t400's and records nothing.
+/// and not named beside t100 and t836, which supply the law and the construct (t836 naming line,
+/// 2026-12-05; a8's OVLTOP-4d ruling 2 (i), (b)): the default end nomodel{t100, t836} recording
+/// one-value, the strict end open on t400 (before, both modes named t400 beside t100). The cause:
+/// with the sentence written, the meeting uses no element of t400's and records nothing.
 #[test]
 fn a_unit_law_meeting_records_t400_where_it_uses_an_element_only_t400_gives() {
     let inputs = edited("c106-kerr-t100-b-swapped", |definition| {
@@ -3806,7 +3818,7 @@ fn a_unit_law_meeting_records_t400_where_it_uses_an_element_only_t400_gives() {
         "c106 without x's one-value sentence",
         &inputs,
         UndecidedForm::UnitLaw,
-        &BTreeSet::from(["kk:t100-ctor-unit".to_owned()]),
+        &unit_law_ids(),
         false,
     );
     answers_unit_law_no_model(
@@ -7415,7 +7427,11 @@ fn a_sentence_that_contradicts_a_unit_law_answers_no_final() {
         let record = record(&one_pair_exchanged, mode);
         match &record.answer {
             DirectAnswer::NoModel { entries, .. } => {
-                assert_eq!(entries, &BTreeSet::from(["kk:t100-ctor-unit"]), "{mode:?}");
+                assert_eq!(
+                    entries,
+                    &BTreeSet::from(["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]),
+                    "{mode:?}"
+                );
             }
             other => panic!("one pair exchanged, {mode:?}: {other:?}"),
         }
@@ -7876,27 +7892,27 @@ fn a_parametric_unit_variant_with_no_ruled_no_model_is_refused() {
 /// c4225: c106's text, whose unit law meets the written facts by t100 (3)'s steps, with (4)(a)'s
 /// variant under `axiom{R}` at `d = x`, which leaves the text no model by t833 (5)'s steps. Each
 /// no model stands without the other, so the answer's set is their union, `{kk:t100-ctor-unit,
-/// kk:t833-erratum-parametric-variant}` (end.toml), in both modes, recording no reading. The
-/// cause: c106, the text without the variant, names t100 alone ([`answers_unit_law_no_model`]).
+/// kk:t833-erratum-parametric-variant, kk:t836-written-facts-no-denotation}` (end.toml; t836 by
+/// t100's route, a tie of apart values, the variant's naming its own entry alone), in both modes,
+/// recording no reading. The cause: c106, the text without the variant, names {t100, t836}
+/// ([`answers_unit_law_no_model`]).
 #[test]
 fn a_parametric_unit_variant_joins_the_unit_laws_own_no_model() {
     let inputs = control("c4225-errparam2-t833-mixed-union");
     let parsed = parse_definition(&inputs.0).unwrap();
     let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
     let sentences = read_sentences(&parsed, &inputs.2, &loaded);
-    assert_eq!(
-        sentences.no_model_entries(),
-        BTreeSet::from(["kk:t100-ctor-unit", PARAMETRIC_VARIANT]),
-        "{sentences:?}"
-    );
+    let union = BTreeSet::from([
+        "kk:t100-ctor-unit",
+        PARAMETRIC_VARIANT,
+        "kk:t836-written-facts-no-denotation",
+    ]);
+    assert_eq!(sentences.no_model_entries(), union, "{sentences:?}");
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = record(&inputs, mode);
         assert_eq!(
             no_model_entries(&format!("{mode:?}"), &record.answer),
-            BTreeSet::from([
-                "kk:t100-ctor-unit".to_owned(),
-                PARAMETRIC_VARIANT.to_owned()
-            ]),
+            union.iter().map(|entry| (*entry).to_owned()).collect(),
             "{mode:?}"
         );
         assert!(
@@ -8110,6 +8126,8 @@ fn a_unit_law_without_its_own_meeting_is_refused_before_another_laws_meeting() {
 #[test]
 fn a_unit_laws_parametric_variant_is_its_own_meeting_beside_another_laws_meeting() {
     const T100: &str = "kk:t100-ctor-unit";
+    // A t100 meeting is t836's construct (a8's OVLTOP-4d ruling 2 (b)); t833's variant is not.
+    const T836: &str = "kk:t836-written-facts-no-denotation";
     const ONE_VALUE: &str = "kk:t400-ctor-functional#one-value";
     // (d's meeting, d's law decided false, Default's (ids beside t833, readings), Strict's ids
     // beside t833; Strict records no reading).
@@ -8123,8 +8141,8 @@ fn a_unit_laws_parametric_variant_is_its_own_meeting_beside_another_laws_meeting
         (None, false, (&[], &[]), &[]),
         (Some("constructor"), false, (&[], &[]), &[]),
         // UNITCONTRA-4 moves this row's Default to (&[], &[]).
-        (Some("one-value"), false, (&[T100], &[ONE_VALUE]), &[]),
-        (Some("written"), true, (&[T100], &[]), &[T100]),
+        (Some("one-value"), false, (&[T100, T836], &[ONE_VALUE]), &[]),
+        (Some("written"), true, (&[T100, T836], &[]), &[T100, T836]),
     ];
     for (meeting, d_decided, default, strict) in rows {
         let context = format!("d's meeting {meeting:?}");
@@ -8209,9 +8227,10 @@ fn c4226_is_refused_at_its_unread_unit_law() {
 /// union of their entries. `c` at `S` is written one way and `y`, written apart from `e` with no
 /// one-value sentence, has a value by kk:t400's existence (an element both its readings state):
 /// meeting (b), t400 recorded and not named (t836 naming line, 2026-12-05). `d` at `T` meets (b)
-/// with `z` written one value: t100 alone, recording nothing. The reading-free meeting outranks
-/// the one recording t400 (KCore R3), so the answer is `nomodel{t100}` in both modes, recording
-/// no reading (before the naming line, `nomodel{t100, t400}`).
+/// with `z` written one value: {t100, t836}, recording nothing (every meeting is t836's construct,
+/// a8's OVLTOP-4d ruling 2 (b)). The reading-free meeting outranks the one recording t400 (KCore
+/// R3), so the answer is `nomodel{t100, t836}` in both modes, recording no reading (before the
+/// naming line, `nomodel{t100, t400}`).
 #[test]
 fn unit_laws_each_with_its_own_meeting_answer_the_union_of_their_entries() {
     let mut sentences = vec![
@@ -8267,7 +8286,7 @@ fn unit_laws_each_with_its_own_meeting_answer_the_union_of_their_entries() {
         match &record.answer {
             DirectAnswer::NoModel { entries, cause } => assert_eq!(
                 entries,
-                &BTreeSet::from(["kk:t100-ctor-unit"]),
+                &BTreeSet::from(["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]),
                 "{mode:?}: {cause}"
             ),
             other => panic!("{mode:?}: {other:?}"),
@@ -8302,8 +8321,15 @@ fn unit_laws_each_with_its_own_meeting_answer_the_union_of_their_entries() {
 #[test]
 fn both_routes_answer_the_same_rank_union_of_unit_law_meetings() {
     for (meeting, expected) in [
-        ("one-value", vec!["kk:t100-ctor-unit"]),
-        ("existence", vec!["kk:t100-ctor-unit"]),
+        // Every t100 meeting is t836's construct (a8's OVLTOP-4d ruling 2 (b)).
+        (
+            "one-value",
+            vec!["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"],
+        ),
+        (
+            "existence",
+            vec!["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"],
+        ),
     ] {
         let one_way_c = one_way("Lblc", "SortS{}");
         let mut extra = vec![one_way_c.as_str()];
@@ -8678,7 +8704,8 @@ fn literal_classes_whose_apartness_is_unruled_refuse() {
 /// there under `hook-carries`, declared `function{}()`, `total{}()` and `functional{}()`:
 /// kk:t465-total-with-function states its one value at every argument with `functional{}()`
 /// present (function's at-most part and total's at-least part hold verbatim beside it; KCore,
-/// 2026-12-04, lane FINCARRIER-4, Q-F3), so `hook_silence` finds it with t465 beside t836, a
+/// 2026-12-04, lane FINCARRIER-4, Q-F3), so `hook_silence` finds it with t465 alone (the entry
+/// that states the no model there, not t836: a8's OVLTOP-4d ruling 2 (ii)), a
 /// default run answers that no model recording `hook-carries` alone (no t397 reading), and a
 /// strict run stops at hook-at-declared-sort, not at t397's point. Before, `functional{}()` set
 /// the t465 fact aside.
@@ -8702,10 +8729,7 @@ endmodule []
     let found = hook_silence(&parsed, "M").expect("plus's hook is silent at (L, L)");
     assert_eq!(
         found.entries,
-        BTreeSet::from([
-            "kk:t465-total-with-function",
-            "kk:t836-written-facts-no-denotation"
-        ]),
+        BTreeSet::from(["kk:t465-total-with-function"]),
         "{found:?}"
     );
     let inputs = (text.to_owned(), "Lblgo{}()".to_owned(), "M".to_owned());

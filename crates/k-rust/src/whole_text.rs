@@ -175,9 +175,10 @@
 //!   kk:t401-inj-ctor-distinct's convention holds apart from an injection, its one-value sentence
 //!   written, with an element of that injection (entry kk:t401-inj-ctor-distinct, its (7)): the
 //!   element is the injection's and not ([`equated_injection_sentences`],
-//!   [`UndecidedForm::EquatedInjectionApart`]). As above, a symbol kk:t400-ctor-functional's
-//!   reader's test selects has its element with no written sentence, and the answer names t400
-//!   beside t401.
+//!   [`UndecidedForm::EquatedInjectionApart`]). The no model is also t836's construct, its
+//!   clause (f), so t836 is named beside t401 (c5110's end; a8's OVLTOP-4d ruling 2 (b)). As
+//!   above, a symbol kk:t400-ctor-functional's reader's test selects has its element with no
+//!   written sentence, t400 recorded and not named.
 //! - Two equation axioms of one function symbol, of one number with no equation axiom of the
 //!   symbol of a smaller one, that both apply at one argument by written memberships and state
 //!   there two values written one element each and written apart (entry
@@ -270,6 +271,10 @@ const EXISTENCE_ENTRY: &str = "kk:t190-eq-ens-total";
 /// sentence that makes them share no element and a written one-value sentence of one of them,
 /// leave the text no model by (its clause (f), settled, form no-model).
 const WRITTEN_FACTS_ENTRY: &str = "kk:t836-written-facts-no-denotation";
+
+/// The entries named beside a convention's entry where its no model is
+/// [`WRITTEN_FACTS_ENTRY`]'s construct, a tie of apart values ([`FalseSentence::apartness`]).
+const TIE_OF_APART_VALUES: &[&str] = &[WRITTEN_FACTS_ENTRY];
 
 /// The open point a cell Set collection's idempotency sentence rests on
 /// ([`UndecidedForm::CellSetIdempotence`]): two instances in common at a Set collection.
@@ -1052,7 +1057,11 @@ pub struct FalseSentence {
     /// uses is named): for [`UndecidedForm::WrittenInjectivityShared`],
     /// kk:t405-hook-attribute where the witness's two arguments are two domain values of a
     /// hooked sort, and kk:t399-inj-coherence-convention where they are such values under an
-    /// injection. Empty where the written sentences and `entry`'s ruling give every apartness.
+    /// injection. Where `entry` is a convention's (a law's or an apartness's) and the no model is
+    /// kk:t836-written-facts-no-denotation's construct, a tie of apart values, that entry too
+    /// ([`TIE_OF_APART_VALUES`]): [`UndecidedForm::UnitLaw`] at kk:t100-ctor-unit and
+    /// [`UndecidedForm::EquatedInjectionApart`] (a8's OVLTOP-4d ruling 2 (b), KCore's ruling of
+    /// 2026-12-05). Empty where the written sentences and `entry`'s ruling give every apartness.
     pub apartness: &'static [&'static str],
     pub sentence: String,
     pub witness: String,
@@ -2181,11 +2190,15 @@ const HOOK_VARIABLES: usize = 6;
 /// readings, that the theory has no model ((3)). Where it reads nothing else, every fact it
 /// reads holds under every reading, so the text has no model under every reading, whichever
 /// program a run is given: a whole-text fact, as the other forms decided false are. The law is
-/// the sentence, the meeting its witness, and kk:t100-ctor-unit the entry. Where the meeting uses
-/// an element only kk:t400's existence gives, a symbol its reader's test selects with no written
-/// one-value sentence, that entry is named beside it (`UnitNoModel::ingredient`; KCore's ruling of
-/// 2026-12-04): the at-least part both readings share, an ingredient no written sentence states.
-/// The elements the law supplies itself (`e()` not empty, `c(a, e())` an element) name none.
+/// the sentence, the meeting its witness, and kk:t100-ctor-unit the entry. The meeting is a tie of
+/// apart values, kk:t836-written-facts-no-denotation's construct with the law among its sentences,
+/// so t836 is named beside t100 (`UnitNoModel::construct`; KCore's ruling of 2026-12-05, a8's
+/// OVLTOP-4d ruling 2 (b)). Where the meeting uses an element only kk:t400's existence gives, a
+/// symbol its reader's test selects with no written one-value sentence, that entry is its
+/// ingredient (`UnitNoModel::ingredient`; KCore's ruling of 2026-12-04): the at-least part both
+/// readings share, a value count, recorded and not named
+/// ([`FalseSentence::value_count_recorded`]). The elements the law supplies itself (`e()` not
+/// empty, `c(a, e())` an element) rest on no entry.
 ///
 /// Law by law (`unit_law::unit_law_top_meetings`): each law whose own meeting rests on no reading
 /// is a sentence decided false, so where several are, the no model names the union of their
@@ -2216,7 +2229,9 @@ fn unit_law_sentences(definition: &Definition, module: &str) -> Vec<FalseSentenc
                 form: UndecidedForm::UnitLaw,
                 entry: unit_law::UNIT_LAW_ENTRY,
                 ingredient,
-                apartness: &[],
+                // The meeting is t836's construct, a tie of apart values, the law among its
+                // sentences (KCore's ruling of 2026-12-05; a8's OVLTOP-4d ruling 2 (b)).
+                apartness: found.construct(),
                 sentence: format!("the unit law of {symbol} with {unit}"),
                 witness: format!(
                     "where it meets {}{}",
@@ -6395,7 +6410,11 @@ fn equated_injection_sentences(
                 form: UndecidedForm::EquatedInjectionApart,
                 entry: INJECTION_APART_ENTRY,
                 ingredient,
-                apartness: &[],
+                // A written equation makes c's and the injection's applications one set, t401's
+                // convention makes them share no element, one of them has an element: t836's
+                // construct (its clause (f)), named beside t401 (c5110's end; a8's OVLTOP-4d
+                // ruling 2 (b)).
+                apartness: TIE_OF_APART_VALUES,
                 sentence: format!(
                     "the equation {} of the module {}",
                     Printer::compact().print_pattern(equation.pattern),
@@ -7967,8 +7986,8 @@ pub struct HookSilence {
     /// Its hook.
     pub hook: String,
     /// The entries whose statements each deny the model: kk:t836-written-facts-no-denotation's
-    /// (its clause (c)), and kk:t465-total-with-function's where the one-value fact is
-    /// `function{}()` with `total{}()`.
+    /// (its clause (c)) where the one-value fact is a written sentence, and
+    /// kk:t465-total-with-function's alone where it is `function{}()` with `total{}()`.
     pub entries: BTreeSet<&'static str>,
     /// Where the hook's operation gives the symbol no value.
     pub silence: String,
@@ -7990,8 +8009,8 @@ impl fmt::Display for HookSilence {
 /// The first hooked symbol of the theory of `module` in `definition` whose hook gives it no value
 /// at some argument under the reading `hook-carries` of hook-at-declared-sort, while a fact of
 /// the text gives it exactly one value at every argument: under that reading the text has no
-/// model (kk:t207-hook-result-sort (7); the fact's entry and kk:t836-written-facts-no-denotation
-/// (c)). `None` where none is found.
+/// model (kk:t207-hook-result-sort (7); the fact's entry, [`HookSilence::entries`]). `None` where
+/// none is found.
 ///
 /// Under `hook-carries` a hooked symbol is its hook's operation at its declared sorts: its value
 /// at an argument is the operation's value there where that is an element of its result sort,
@@ -8014,7 +8033,7 @@ impl fmt::Display for HookSilence {
 /// other reading, `rest`, the hook states nothing there and the symbol keeps its models. The
 /// one-value fact is the symbol's written one-value sentence covering every instance
 /// (kk:t836-written-facts-no-denotation alone), or else, at a symbol with no sort parameter,
-/// `function{}()` together with `total{}()` ([`TOTAL_FUNCTION_ENTRY`] and t836), whether or not
+/// `function{}()` together with `total{}()` ([`TOTAL_FUNCTION_ENTRY`] alone), whether or not
 /// `functional{}()` is declared too; `total{}()` alone or `functional{}()` with no written
 /// sentence and no `function{}()` beside `total{}()` is not read (their meanings are kk:t464's
 /// and kk:t397's points).
@@ -8065,7 +8084,8 @@ pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence
 /// of every instance ([`hook_silence`]), where one does: a written one-value sentence covering
 /// every instance is kk:t836-written-facts-no-denotation's (c) alone; `function{}()` with
 /// `total{}()` at a symbol with no sort parameter and no written one-value sentence is
-/// [`TOTAL_FUNCTION_ENTRY`]'s and, by t836 (c)'s existence basis (e), t836's.
+/// [`TOTAL_FUNCTION_ENTRY`]'s alone: that entry states the no model where the two attributes meet
+/// a no value, so t836 is not named there (k-rust-a8's OVLTOP-4d ruling 2 (ii), 2026-12-05).
 ///
 /// That holds with `functional{}()` declared too (KCore, 2026-12-04, lane FINCARRIER-4, Q-F3):
 /// function's at-most part (kk:t244-eq-many-valued-no-functional) and total's at-least part
@@ -8100,7 +8120,7 @@ fn one_value_fact(
     };
     (symbol.sort_parameters.is_empty() && bare("function") && bare("total")).then(|| {
         (
-            BTreeSet::from([TOTAL_FUNCTION_ENTRY, WRITTEN_FACTS_ENTRY]),
+            BTreeSet::from([TOTAL_FUNCTION_ENTRY]),
             "function{}() together with total{}()".to_owned(),
         )
     })

@@ -922,14 +922,23 @@ impl TextAnswer {
         // 2026-12-05; a8's OVLTOP-4d ruling 2), as the direct record does
         // (`direct_answer::whole_text_record`): a run naming a reading of the point takes it, a
         // default run takes the decided default `one-value`, recorded, and a strict run naming
-        // none stops open at the point, before a refusing sentence. Only where every sentence
-        // decided false records it ([`Self::of`]: beside one that records nothing it ranks below).
+        // none stops open at the point, or, where a sentence not decided refuses resting on no
+        // reading, refuses there first (a8's OVLTOP-4d ruling 2 (c)): the strict run takes no
+        // reading under which the no model would stand over it. Only where every sentence decided
+        // false records it ([`Self::of`]: beside one that records nothing it ranks below).
         if self.records_one_value && named.reading_of(VALUE_COUNT_POINT).is_some() {
             self.records_one_value = false;
         }
         if self.records_one_value && mode == k_rust_backend::open_point::ReadingMode::Strict {
             self.records_one_value = false;
             let recorded = std::mem::take(&mut self.no_model);
+            if self
+                .undecided
+                .as_ref()
+                .is_some_and(|undecided| undecided.sentence.form.value_count_readings().is_none())
+            {
+                return self;
+            }
             self.undecided = Some(UndecidedText {
                 sentence: crate::whole_text::UndecidedSentence {
                     form: recorded[0].form,

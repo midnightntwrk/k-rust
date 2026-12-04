@@ -2211,7 +2211,8 @@ struct RunRequest<'a> {
 ///    entry and does not name it (`FalseSentence::value_count_recorded`). Beside a sentence that
 ///    records nothing it ranks below and adds nothing (KCore R3). Alone, a default run naming no
 ///    reading of its point records `one-value`, and a strict run naming none stops open at the
-///    point (`unsupported`, [`tickets::STRICT_STOP`]) unless the run's own answer is a no model.
+///    point (`unsupported`, [`tickets::STRICT_STOP`]) unless the run's own answer is a no model
+///    or a sentence of item 2 refuses resting on no reading, which then answers first.
 /// 2. A sentence krust does not decide whose form refuses leaves no final established while it
 ///    stands, in either mode and whatever the run applies: a decided no model stands (it is the
 ///    text's answer under every reading of that sentence); any other answer that is no refusal
@@ -2291,9 +2292,15 @@ fn whole_text_record(
         });
     }
     // A strict run whose only decided no model records t400's value count: its end is open on
-    // constructor-term-value-count, before a refusing sentence (the no model holds under each
-    // reading of every sentence not decided); a no model of the run's own stands.
-    if strict_open && !matches!(record.answer, DirectAnswer::NoModel { .. }) {
+    // constructor-term-value-count; a no model of the run's own stands. A refusing sentence whose
+    // refusal rests on no reading comes first (a8's OVLTOP-4d ruling 2 (c)): it refuses in both
+    // modes, and the strict run takes no reading under which the no model would stand over it.
+    let reading_free_refusal = crate::whole_text::refusing_sentence(&sentences.undecided)
+        .is_some_and(|found| found.form.value_count_readings().is_none());
+    if strict_open
+        && !reading_free_refusal
+        && !matches!(record.answer, DirectAnswer::NoModel { .. })
+    {
         let parameter = ONE_VALUE.parameter;
         let cause = std::iter::once(format!(
             "a strict run stops at the open point {parameter}: the text has no model by a \
@@ -2839,8 +2846,9 @@ const CONSTRUCTORS_FOR_SORT: ParameterReading = ParameterReading::at(
 const ONE_VALUE: ParameterReading =
     ParameterReading::at(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, "one-value");
 
-/// The answer of a request whose theory `found` shows to have no model: `nomodel({<entry>})`,
-/// recording `ids`, the request's named readings, and the readings the derivation rests on.
+/// The answer of a request whose theory `found` shows to have no model: `nomodel` of
+/// kk:t100-ctor-unit and the construct's entry ([`UnitNoModel::construct`]), recording `ids`, the
+/// request's named readings, and the readings the derivation rests on.
 ///
 /// The derivation reads the written sentences' facts, which rest on no reading; kk:t400's
 /// existence at a symbol its reader's test selects, which both of its readings state, so it
@@ -2871,8 +2879,13 @@ fn unit_law_answer(
     .into_iter()
     .filter_map(|(rests, reading)| rests.then_some(reading));
     let cause = format!("{found}: the theory has no model");
+    // The meeting is t836's construct with the law among its sentences, so t836 is named beside
+    // t100, one set with the whole-text route's (`UnitNoModel::construct`; a8's OVLTOP-4d ruling
+    // 2 (b)).
     let answer = no_model_resting_on(
-        BTreeSet::from([UNIT_LAW_ENTRY]),
+        std::iter::once(UNIT_LAW_ENTRY)
+            .chain(found.construct().iter().copied())
+            .collect(),
         cause.clone(),
         rested_on,
         (mode, named, ids),
