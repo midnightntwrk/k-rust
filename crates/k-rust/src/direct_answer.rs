@@ -248,7 +248,9 @@ pub mod tickets {
     /// `convention-law-unread` form). No check meets the law with the text's other sentences (a
     /// written injectivity or no-confusion sentence of the symbol among them), so whether it
     /// leaves the text no model krust does not decide, and no answer that presumes a model is
-    /// reported beside it. Proposed spelling, for k-rust-a8.
+    /// reported beside it. The same for a written law at a constructor (`constructor-law-unread`)
+    /// and a written law beside written no-confusion sentences it meets
+    /// (`written-law-meets-no-confusion`). Proposed spelling, for k-rust-a8.
     pub const UNREAD_CONVENTION_LAW: &str = "KK-KRUST-L3-UNREAD-CONVENTION-LAW";
     /// The text declares a `LIST.List`, `SET.Set` or `MAP.Map` collection sort that names its
     /// element and concatenation and carries no `unit{}()` key
