@@ -4,7 +4,7 @@ use toml::Value;
 
 // How k-rust's build script names the Z3 archive a static link takes, included as the build
 // script includes it.
-#[path = "../build/z3_archive.rs"]
+#[path = "../../build/z3_archive.rs"]
 #[allow(
     dead_code,
     reason = "the build script uses every item; these tests the archive's identity and its memo"
