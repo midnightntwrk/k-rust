@@ -27,11 +27,10 @@ module MAIN
   symbol Lbldouble{}(SortExp{}) : SortExp{}
   [
     anywhere{}(),
-    function{}(),
+    functional{}(),
     org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(6,18,6,52)"),
     org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(declarations.k)"),
-    symbol'Kywd'{}("double"),
-    value-production{}()
+    symbol'Kywd'{}("double")
   ]
   symbol Lbleq{}(SortExp{}, SortExp{}) : SortBool{}
   [
@@ -64,6 +63,9 @@ module MAIN
       )
     )
     [constructor{}()]
+  axiom{R}
+    \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, Lbldouble{}(K0:SortExp{})))
+    [functional{}()]
   axiom{}
     \or{SortExp{}}(
       \exists{SortExp{}}(
@@ -198,15 +200,14 @@ module MAIN
   [
     anywhere{}(),
     format{}(),
-    function{}(),
+    functional{}(),
     left{}(),
     org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(6,18,6,52)"),
     org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(declarations.k)"),
     priorities{}(),
     right{}(),
     symbol'Kywd'{}("double"),
-    terminals{}("101"),
-    value-production{}()
+    terminals{}("101")
   ]
   symbol Lbleq{}(SortExp{}, SortExp{}) : SortBool{}
   [

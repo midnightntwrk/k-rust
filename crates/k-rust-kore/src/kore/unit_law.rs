@@ -43,6 +43,11 @@
 //!
 //! Where the check finds no meeting, [`unit_law_fragment`] says whether the theory lies in a
 //! fragment where that absence shows a model ([`UnitFragment`]); outside both, nothing is known.
+//!
+//! The check reads no sentence at [`Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS`]. Such a
+//! sentence, kk:t100-ctor-unit [ruling.kore] (4)'s form written with sort parameters, is read
+//! apart, by kk:t833-erratum-parametric-variant's steps alone ([`variant_no_model`]), and its no
+//! model is named by that entry.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -437,6 +442,49 @@ pub fn unit_law_meetings<'a>(
         .collect()
 }
 
+/// The unit-law meetings a no model of the theory of `module` names, by the same-rank union
+/// (KCore R3, 2026-12-04): the meetings at the top rank, a meeting resting on no reading above
+/// one resting on a reading. Ids are part of the value, so every route reads this one set.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum TopMeetings<'a> {
+    /// No law meets the facts in any pass.
+    None,
+    /// Every law's own meeting that rests on no reading ([`UnitNoModel::rests_on_no_reading`]),
+    /// in the order of [`unit_laws`]; not empty. Each leaves the theory no model under every
+    /// reading, so the no model names the union of their entries, and a meeting resting on a
+    /// reading beside them adds nothing: the answer does not rest on it.
+    ReadingFree(Vec<UnitNoModel<'a>>),
+    /// No law's meeting rests on no reading: [`unit_law_no_model`]'s meeting, the first found in
+    /// the passes (the least reading the passes add, the first law in symbol order among ties).
+    /// The rank of two meetings resting on readings is not ruled; this is the behaviour before
+    /// the same-rank union, kept.
+    ReadingBased(UnitNoModel<'a>),
+}
+
+/// [`TopMeetings`] of the theory of `module`. A theory that holds an overload family is not read
+/// ([`holds_overload`]): [`TopMeetings::None`].
+#[must_use]
+pub fn unit_law_top_meetings<'a>(definition: &'a Definition, module: &str) -> TopMeetings<'a> {
+    let found: Vec<(usize, UnitNoModel<'a>)> = law_meetings(definition, module)
+        .into_iter()
+        .flatten()
+        .collect();
+    let reading_free: Vec<UnitNoModel<'a>> = found
+        .iter()
+        .filter(|(_, found)| found.rests_on_no_reading())
+        .map(|(_, found)| found.clone())
+        .collect();
+    if !reading_free.is_empty() {
+        return TopMeetings::ReadingFree(reading_free);
+    }
+    found
+        .into_iter()
+        .reduce(|first, next| if next.0 < first.0 { next } else { first })
+        .map_or(TopMeetings::None, |(_, found)| {
+            TopMeetings::ReadingBased(found)
+        })
+}
+
 /// Each unit law's own first meeting with the index of the pass that finds it, in the order of
 /// [`unit_laws`]: the passes read growing sets of facts (the module's header), each first without
 /// t400's existence, then with it.
@@ -515,15 +563,21 @@ pub struct UnreadUnitLaws<'a> {
 /// says nothing of this one. An answer that leaves an unread law out is an answer about the
 /// theory without that sentence, a different theory, so a reader refuses where this is `Some`,
 /// before any meeting at another law, whether that meeting rests on a reading or on none.
+///
+/// A parametric variant [`variant_no_model`] decides is its law's own meeting: the variant's
+/// sentence and that law leave the theory no model by kk:t833-erratum-parametric-variant's
+/// steps, so the law is read there. It reads no other law.
 #[must_use]
 pub fn unread_unit_laws<'a>(
     definition: &'a Definition,
     module: &str,
 ) -> Option<UnreadUnitLaws<'a>> {
     let outside = unit_law_fragment(definition, module).err()?;
+    let variant_law = variant_no_model(definition, module).map(|variant| variant.law);
     let unmet: Vec<UnitLaw<'a>> = unit_law_meetings(definition, module)
         .into_iter()
         .filter_map(|(law, found)| found.is_none().then_some(law))
+        .filter(|law| variant_law.as_ref() != Some(law))
         .collect();
     let laws: BTreeSet<&str> = unit_laws(definition, module)
         .into_iter()
@@ -604,6 +658,210 @@ fn meeting<'a>(
         Some(NoModelCase::OneWayValued { first, second })
     } else {
         None
+    }
+}
+
+/// The entry that rules a sentence of kk:t100-ctor-unit [ruling.kore] (4)'s erratum form but for
+/// sort parameters its pattern does not use, the id of a no model such a sentence gives beside
+/// the unit law ([`variant_no_model`]).
+pub const PARAMETRIC_VARIANT_ENTRY: &str = "kk:t833-erratum-parametric-variant";
+
+/// Which fact a parametric variant states, and the element its no model starts from
+/// (kk:t833-erratum-parametric-variant (5)); `c` is the law's symbol, `e` its unit, `S` their
+/// sort.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum VariantCase<'a> {
+    /// (4)(a)'s variant: `c` apart from `other`, a symbol of `S` some application of which has
+    /// an element `y`. For an element `e1` of `e()`, `c(y, e1)` holds `y` (the right unit law),
+    /// so `c(X0, X1)` at `X0 = y`, `X1 = e1` shares `y` with that application of `other`, against
+    /// the sentence.
+    Apart { other: &'a str },
+    /// (4)(b)'s variant: `c` one way, and `other` a symbol of `S` written apart from `e` some
+    /// application of which has an element `y`, so `y` is no element of `e()`. For elements `e1`,
+    /// `e2` of `e()` with `y` in `c(y, e1)` and in `c(e2, y)` (the unit laws: `c(y, e())` and
+    /// `c(e(), y)` are `{y}`), the sentence at `X0 = y`, `X1 = e1`, `Y0 = e2`, `Y1 = y` puts `y`
+    /// within `c(y and e2, e1 and y)`, `c` at the empty set, which is empty.
+    OneWay { other: &'a str },
+}
+
+/// A parametric variant of kk:t100-ctor-unit [ruling.kore] (4)'s form that, read as the fact it
+/// states (kk:t833-erratum-parametric-variant (2), (3)), leaves the theory no model beside the
+/// unit law (its (5)).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VariantNoModel<'a> {
+    pub law: UnitLaw<'a>,
+    pub case: VariantCase<'a>,
+    /// Whether the element the steps start from is only kk:t400-ctor-functional's: `other` is a
+    /// symbol its reader's test selects whose one-value sentence is not written. That existence
+    /// is the at-least part both of t400's readings share, so it rests on no reading, and the
+    /// no model names t400 beside t833 ([`VariantNoModel::ingredient`]), as
+    /// [`UnitNoModel::value_count_element`] does beside t100.
+    pub value_count_element: bool,
+}
+
+impl VariantNoModel<'_> {
+    /// The entry named beside [`PARAMETRIC_VARIANT_ENTRY`] in the no model's set:
+    /// kk:t400-ctor-functional where the element is only its existence's, else none.
+    #[must_use]
+    pub const fn ingredient(&self) -> Option<&'static str> {
+        if self.value_count_element {
+            Some(VALUE_COUNT_ENTRY)
+        } else {
+            None
+        }
+    }
+}
+
+impl fmt::Display for VariantNoModel<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let UnitLaw { symbol, unit, .. } = self.law;
+        match self.case {
+            VariantCase::Apart { other } => write!(
+                formatter,
+                "an axiom whose sort parameters its pattern does not use states {symbol} apart \
+                 from {other}, beside the unit law of {symbol} with {unit}"
+            ),
+            VariantCase::OneWay { other } => write!(
+                formatter,
+                "an axiom whose sort parameters its pattern does not use states {symbol} one way, \
+                 beside the unit law of {symbol} with {unit} and {other} written apart from {unit}"
+            ),
+        }
+    }
+}
+
+/// The first parametric variant of the theory of `module` (in sentence order) that leaves it no
+/// model beside a unit law, by kk:t833-erratum-parametric-variant's steps alone; `None` where
+/// none does, which says nothing of whether the theory has a model.
+///
+/// A variant is a sentence at [`Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS`]: kk:t100-ctor-
+/// unit [ruling.kore] (4)'s form written with sort parameters. Such a sentence states its pattern
+/// and stays in the theory as that fact (t833 (2), (3)), and beside the unit law that fact leaves
+/// the theory no model where the steps of (5) have an element to start from, and not otherwise.
+/// This reads exactly what t833 rules, and nothing it leaves open:
+///
+/// - the pattern uses no sort variable (t833 (5): a variant whose pattern uses its sort variable
+///   is not ruled);
+/// - the variant is (4)(a)'s, `\not(\and(c(..), d(..)))` in either order, `c` a unit law's symbol
+///   ([`unit_laws`]) and `d` a symbol of its sort declared once without sort parameters. The
+///   form's heads are taken as written: t833 (6) reads the sentence with each alias application
+///   expanded, and no expansion is computed here, so a head that names no symbol declaration (an
+///   alias) leaves the sentence unread;
+/// - the element: an element of some application of `d`. Where `d` is `e`, `e()` has one by the
+///   law itself (every element `a` of `S` is in `c(a, e())`, and carriers are not empty,
+///   introduction-to-matching-logic.tex:704-707); where `d` is `c`, so has `c(a, e())`, `{a}`;
+///   neither names an entry beside t833. Otherwise `d` has one where its one-value sentence is
+///   written, and where kk:t400-ctor-functional's reader's test selects it, its existence, named
+///   beside t833 ([`VariantNoModel::value_count_element`]). Where nothing gives one, the variant
+///   and the law may hold together, and nothing is found;
+/// - or the variant is (4)(b)'s, `c` a unit law's symbol, and the steps need an element `y` of
+///   `S` that is no element of `e()`: an element of `other`, a symbol of `S` other than `c` and
+///   `e`, which a written sentence states apart from `e` (no reading's apartness is read), with
+///   an element by the same rule as (a)'s `d`. Where nothing gives `S` such an element, the
+///   variant and the law have a model (t833 (5): `e`'s one element `e1` with `c(e1, e1) =
+///   {e1}`), and nothing is found.
+///
+/// A theory that holds an overload family is not read, as in [`unit_law_no_model`].
+#[must_use]
+pub fn variant_no_model<'a>(
+    definition: &'a Definition,
+    module: &str,
+) -> Option<VariantNoModel<'a>> {
+    let modules = closure(definition, module);
+    let declarations = declared(&modules);
+    let laws = unit_laws_of(&declarations);
+    if laws.is_empty() || holds_overload(&modules) {
+        return None;
+    }
+    let index = Declarations::indexed(definition);
+    let variants: Vec<VariantShape<'_>> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| variant_shape(&index, sentence))
+        .collect();
+    if variants.is_empty() {
+        return None;
+    }
+    let written = stated_facts(definition, module);
+    [false, true].into_iter().find_map(|value_count_existence| {
+        let facts = Facts {
+            written: &written,
+            declarations: &declarations,
+            constructor_facts: false,
+            one_value_reading: false,
+            value_count_existence,
+        };
+        // A variant whose element is the law's or a written sentence's is found in the first
+        // pass, so one the second pass finds uses t400's.
+        let found = |law: &UnitLaw<'a>, case| VariantNoModel {
+            law: law.clone(),
+            case,
+            value_count_element: value_count_existence,
+        };
+        variants.iter().find_map(|variant| match *variant {
+            VariantShape::Apart(first, second) => [(first, second), (second, first)]
+                .into_iter()
+                .find_map(|(c, other)| {
+                    let law = laws.iter().find(|law| law.symbol == c)?;
+                    let declaration = declarations.get(other)?;
+                    let element = other == law.unit || other == law.symbol || facts.valued(other);
+                    (declaration.result_sort == law.sort && element)
+                        .then(|| found(law, VariantCase::Apart { other }))
+                }),
+            VariantShape::OneWay(c) => {
+                let law = laws.iter().find(|law| law.symbol == c)?;
+                declarations.iter().find_map(|(&other, declaration)| {
+                    (declaration.result_sort == law.sort
+                        && other != law.symbol
+                        && other != law.unit
+                        && written.apart(other, law.unit)
+                        && facts.valued(other))
+                    .then(|| found(law, VariantCase::OneWay { other }))
+                })
+            }
+        })
+    })
+}
+
+/// A parametric variant of kk:t100-ctor-unit [ruling.kore] (4)'s form, by its heads as written.
+enum VariantShape<'s> {
+    /// (a): the heads of the two conjuncts, in the order written.
+    Apart(&'s str, &'s str),
+    /// (b): the one head.
+    OneWay(&'s str),
+}
+
+/// The shape of `sentence` where it is a parametric variant of kk:t100-ctor-unit [ruling.kore]
+/// (4)'s form ([`passed_silence`]) whose pattern uses no sort variable.
+fn variant_shape<'s>(index: &Declarations<'_>, sentence: &'s Sentence) -> Option<VariantShape<'s>> {
+    passed_silence(index, sentence)?;
+    let Sentence::Axiom { pattern, .. } = sentence else {
+        return None;
+    };
+    if !pattern.sort_variables().is_empty() {
+        return None;
+    }
+    match pattern.as_ref() {
+        Pattern::Not { argument, .. } => {
+            let Pattern::And { arguments, .. } = argument.as_ref() else {
+                return None;
+            };
+            match arguments.as_slice() {
+                [
+                    Pattern::Application { symbol: first, .. },
+                    Pattern::Application { symbol: second, .. },
+                ] => Some(VariantShape::Apart(
+                    first.name.as_str(),
+                    second.name.as_str(),
+                )),
+                _ => None,
+            }
+        }
+        Pattern::Implies { right, .. } => match right.as_ref() {
+            Pattern::Application { symbol, .. } => Some(VariantShape::OneWay(symbol.name.as_str())),
+            _ => None,
+        },
+        _ => None,
     }
 }
 
@@ -1045,6 +1303,49 @@ mod tests {
 
     const C_UNIT_E: &str =
         "symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(Lble{}())]";
+
+    fn variant(text: &str) -> Option<String> {
+        let definition = parse_definition(text).unwrap();
+        variant_no_model(&definition, "M").map(|found| found.to_string())
+    }
+
+    /// The parametric-variant reader reads exactly what kk:t833-erratum-parametric-variant rules:
+    /// (4)(a)'s form under `axiom{R}` at `d = x`, `x` written one value, is read; the same with
+    /// its connectives at `R` (a pattern using its sort variable, which (5) does not rule) and
+    /// the same at `d` an alias of `x` (whose expansion (6) reads, and which is not computed here)
+    /// are not, though each stands at the sort-parameter silence.
+    #[test]
+    fn the_variant_reader_reads_no_sort_variable_and_no_alias_head() {
+        let body = |other: &str, sort: &str| {
+            module(&format!(
+                "  symbol Lble{{}}() : SortS{{}} []\n  symbol Lblx{{}}() : SortS{{}} []\n  \
+                 symbol Lblc{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [unit{{}}(Lble{{}}())]\n  \
+                 alias Lbly{{}}() : SortS{{}} where Lbly{{}}() := Lblx{{}}() []\n  \
+                 axiom{{R}} \\exists{{R}} (Val:SortS{{}}, \\equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblx{{}}())) []\n  \
+                 axiom{{R}} \\not{{{sort}}} (\\and{{{sort}}} (Lblc{{}}(X0:SortS{{}}, X1:SortS{{}}), {other}{{}}())) []"
+            ))
+        };
+        let at_silence = |text: &str| {
+            let definition = parse_definition(text).unwrap();
+            let index = Declarations::indexed(&definition);
+            definition.modules[0]
+                .sentences
+                .iter()
+                .any(|sentence| passed_silence(&index, sentence).is_some())
+        };
+        let read = body("Lblx", "SortS{}");
+        assert_eq!(
+            variant(&read).as_deref(),
+            Some(
+                "an axiom whose sort parameters its pattern does not use states Lblc apart from \
+                 Lblx, beside the unit law of Lblc with Lble"
+            )
+        );
+        for unread in [body("Lblx", "R"), body("Lbly", "SortS{}")] {
+            assert!(at_silence(&unread), "{unread}");
+            assert_eq!(variant(&unread), None, "{unread}");
+        }
+    }
 
     #[test]
     fn a_constructor_unit_apart_from_a_constructor_has_no_model() {
