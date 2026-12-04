@@ -21,8 +21,11 @@ c's; p(v) is one element of SortR (:22), so c's too. :27 at K0 = v makes q(inj(v
 q(inj(v)) and g share that element, and :25 says no element is both a q term and g: no interpretation
 satisfies the text and the reading, reached or not: nomodel, by t396's no junk with the written
 sentences (kk:t836-written-facts-no-denotation, clause (f), once the reading's sentence stands).
-The strict end. Under t396's readings that state no junk (stated-laws-only, no-confusion) SortR may
-hold elements besides c's: take g's element and p(v)'s, p(w)'s apart from it, q at uncovered
+The same reading reaches the no model a second way, without :25: p(v) is c's element, while
+kk:t407-overload-uncovered's overload-equal (the pick at the meet-closed family {q, p}) holds p's terms
+apart from c, a constructor outside every family that heads no equation.
+The strict end. Under t396's readings whose statement holds no no-junk sentence (stated-laws-only,
+no-confusion) SortR may hold elements besides c's: take g's element and p(v)'s, p(w)'s apart from it, q at uncovered
 arguments a further element apart from g; every written sentence then holds (q apart from g at every
 argument, :27 by construction, the one-value sentences), and t407's overload-equal, which holds p's
 terms apart from c, holds as well. s applies to the start and w is final (no rewrite axiom applies to
