@@ -1,0 +1,17 @@
+[]
+module C5323-PROBEC3-NO-BASE-MEMBER-GROUND-VALUE
+  // S has no hook and no domain values, and no sort lies below it; s is S's one symbol carrying
+  // constructor{}(), and it takes S
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lbls{}(SortS{}) : SortS{} [constructor{}()]
+  // g and m: ground symbols of result S, neither carrying constructor{}()
+  symbol Lblg{}() : SortS{} []
+  symbol Lblm{}() : SortS{} []
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  // g and m each denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblm{}())) []
+  // g and m are members of an overload family by the attribute's arguments; no overload equation is written
+  axiom{R} \top{R}() [symbol-overload{}(Lblg{}(), Lblm{}())]
+endmodule []
