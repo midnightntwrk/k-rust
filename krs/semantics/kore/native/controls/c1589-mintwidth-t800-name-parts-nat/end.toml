@@ -44,7 +44,10 @@ The default-mode end. KCore decides t800's point, parameter mint-kore-width, at 
 accepted by k-rust-a8 2026-11-29): nat is a hint that cannot make Sort64 another sort. It decides
 t829's at marks-width (row mint-literal-suffix-against-marks), t815's at no-sentence (row
 dv-outside-domain) and t400's at one-value. Under them the end is undetermined, naming
-kk:t423-unstated-fact-conditional-end (7): the [default_end] below. kore.k answers it
+kk:t423-unstated-fact-conditional-end (7): the [default_end] below. Its route, the pair at D of
+several elements, holds under both readings of t400 and uses no count of c's values, so the
+[default_end] records no t400 reading (DEFREC, KCore's rule Q-K2, a8 2026-12-05); t400 parts ends
+only under by-nat or literal-width, which opens the strict end. kore.k answers it
 since kdmintwidth2, as at c1582; before t829 was decided the default end was the ticket
 KK-WAVE0-S2-MINT-WIDTH, and a ticket is never an end. The end tells the mutants
 t800-by-nat-taken (taken, nat writes 8, the literal's width: {c(5)}) and t800-rest-taken (taken, the
@@ -56,4 +59,4 @@ open = ["kk:t400-ctor-functional", "kk:t800-mint-kore-width", "kk:t815-dv-outsid
 
 [default_end]
 undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }
-defaults = { mint-kore-width = "by-name", mint-literal-suffix-against-marks = "marks-width", dv-outside-domain = "no-sentence", constructor-term-value-count = "one-value" }
+defaults = { mint-kore-width = "by-name", mint-literal-suffix-against-marks = "marks-width", dv-outside-domain = "no-sentence" }

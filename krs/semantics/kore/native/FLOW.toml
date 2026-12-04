@@ -3551,6 +3551,50 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WTONTO-CTOR-APART-UNREAD"
 reason = "WRONG VALUE; PROBEC2: constructors a and d of a plain S, each with a written one-value sentence, beside the written no-junk sentence \\or{S}(a, \\bottom{S}()) that does not list d, start a. kk:t396-ctor-attribute-alone parts a and d under every reading (no sentence equates their terms), so d's element is a's and not a's: the end is nomodel{t396, t836} (RANK, as at c5300). The whole-text count (wtCountOk) lets d through as defined onto the listed generators (rule [wt-nojunk-count-onto]), whose rebuilt d keeps d's written sentences but not t396's apart fact; the no-junk no-model checks read written apartness only (njApartNoModelIn), so the run answers {a}. Closed forward by KK-WTONTO-CTOR-APART-UNREAD"
 
+# PROBEC3 (2026-12-05): kore.k's no-junk readers against kk:t396-ctor-attribute-alone (14)'s generator
+# set. Five wrong values, each waived under a NOT BUILT ticket of TICKETS.toml. `reaches` by krust
+# 75ce2b3a34 krun of the kcompile of c105affa2c (nice 19, desktop), the answer cell printed by the
+# binding (answer.ts's reader).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5323-probec3-no-base-member-ground-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t710-ctor-terms-finite\\\"\",\"String\")))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-NOBASE-MEMBER-UNCOUNTED"
+reason = "WRONG VALUE; PROBEC3: a plain S whose one constructor{}() symbol s takes S, beside two valued ground symbols g and m of result S without constructor{}(), members of an overload family by a symbol-overload{}() attribute. t396 (14) and [ruling.kore] (4) count members among the no junk's generators, so g is a base: the free terms over s, g and m are a model under every reading and the end is {go}. The no-base reader (finAllTake, rule [t710-generated-no-base]) counts the constructor{}() symbols only and answers nomodel(t710). Closed forward by KK-NOBASE-MEMBER-UNCOUNTED"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5324-probec3-no-base-family-member-ground-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t710-ctor-terms-finite\\\"\",\"String\")))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-NOBASE-MEMBER-UNCOUNTED"
+reason = "WRONG VALUE; PROBEC3: c5105's family s(U) : T, r(T) : U beside two valued ground members g and m of result T without constructor{}(). The members are generators of T (t396 (14), [ruling.kore] (4)), a base of the family: the end is {go} under every reading. The family no-base reader (finFamPass, rule [t710-generated-no-base-family]) builds its fixpoint from constructor{}() symbols only and answers nomodel(t710). Closed forward by KK-NOBASE-MEMBER-UNCOUNTED"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5325-probec3-t396-nojunk-fn-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-T396-NOJUNK-APART-UNREAD"
+reason = "WRONG VALUE (default end); PROBEC3: a plain S with one constructor c and a valued ground f carrying no attribute, written apart from c, no written no-junk sentence, start go. Under t396's default constructors-unless-equated every element of S is c's ((14): f is no generator), so f's element is c's and not c's: the default end is nomodel{t396, t836}, the strict end open on t396 (stated-laws-only and no-confusion state no no junk: {go}). No reader sets t396's own no junk beside written facts, and the run answers {go} under the default. Closed forward by KK-T396-NOJUNK-APART-UNREAD"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5326-probec3-nojunk-diagonal-generator-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-NOJUNK-DIAGONAL-GENERATOR"
+reason = "WRONG VALUE; PROBEC3: constructors a and f(S, S) of a plain S, each valued by a written sentence, beside the written no-junk sentence \\or{S}(a, \\exists X. f(X, X)), which covers f's diagonal only, start a. f(a, f(a, a))'s element is a's or some f(z, z)'s, and t396 (every reading) states f one way and apart from a: no model, nomodel{t396, t836}. njArgs asks only that a disjunct's arguments be bound element variables, not distinct ones, so njGens lists f as a whole generator, the count passes, and the run answers {a}. Closed forward by KK-NOJUNK-DIAGONAL-GENERATOR"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5327-probec3-nojunk-bare-dv-kept-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t815-dv-outside-domain"
+ticket = "KK-NOJUNK-BARE-DV-KEPT"
+reason = "WRONG VALUE (default end); PROBEC3: a plain S (no hook, no hasDomainValues) with the written no-junk sentence \\or{S}(a, \\bottom{S}()), a valued and no constructor, and g(S) : T with g(a) = b and g(\\dv{S}(\"x\")) = c, b and c constructors of T, start b. Under t815's default no-sentence the \\dv is valid and constrained only by the text, so n puts it in {a}, e2 makes it non-empty, and g(a) is b and c, apart by t396: the default end is nomodel{t396, t836}, the strict end open on t815. The read sentences' classifier takes a \\dv as kept at any sort (wtCl's \\dv class 2; wtIn alike by form, not driven here), though at a plain S it is no generator and its set may lie outside the generators' carrier; the run answers {b}. Closed forward by KK-NOJUNK-BARE-DV-KEPT"
+
 # T842W2 (2026-12-05): t842's widened class read by kore.k section 5 (rules [t842-term-bound-nomodel],
 # [t842-lower-not-forall-nomodel], [t842-lower-exists-apart-nomodel]) and its guard
 # KK-WHOLETEXT-CARRIER-BOUND (rule [t842-bound-unread-ticket]) where a bound stands that no rule decides
