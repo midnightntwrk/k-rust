@@ -1099,6 +1099,24 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
       \and{SortAway{}}(inj{SortExp{}, SortAway{}}(c{}()), \top{SortAway{}}()),
       \and{SortAway{}}(away{}(), \top{SortAway{}}())) []
 ";
+    // OVLTOP-4c (a8's item 1 (a)): the rewrite of `rewrite_equal(DONE_TOP)` under `\not`
+    // (written `constructor{}()`, which the load needs to read a `\not` axiom).
+    let rewrite_under_not = format!(
+        r"  axiom{{}} \not{{SortExp{{}}}}(\rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(done{{}}(), \equals{{SortExp{{}}, SortExp{{}}}}(l{{}}(X:SortInt{{}}, E:SortExp{{}}), c{{}}())),
+      {DONE_TOP})) [constructor{{}}()]
+"
+    );
+    // OVLTOP-4c (a8's item 1 (b)): a `\next` under `\not` at `Away`, a sort no member's term
+    // reaches without `c2`: the sentence itself counts nothing.
+    const NOT_NEXT_AWAY: &str = r"  axiom{} \not{SortAway{}}(\next{SortAway{}}(
+      \and{SortAway{}}(away{}(), \top{SortAway{}}()))) [constructor{}()]
+";
+    // OVLTOP-4c (a8's item 1 (c)): `kf`, whose one value rests on `functional{}()` alone
+    // (kk:t397's reading `functional-axiom`), no one-value sentence written.
+    const KF: &str = "  symbol kf{}() : SortExp{} [function{}(), functional{}()]\n";
+    const KF_TOP: &str = r"\and{SortExp{}}(kf{}(), \top{SortExp{}}())";
+    const K_TOP: &str = r"\and{SortExp{}}(k{}(), \top{SortExp{}}())";
     let clean = [
         ("family alone", String::new()),
         // OVLTOP-4 (KCore's ruling Q-O6 (4)): kompile's no-junk sentence, every generator over
@@ -1198,6 +1216,13 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         // OVLTOP-4c (a8's item 3): a premise beside a claim that can hold conditions it and
         // asserts nothing. Contrast: "implies bottom".
         ("implies top", premise_implies(r"\top{SortExp{}}()")),
+        // OVLTOP-4c (a8's item 1 (c)): a next state built of `k`, whose one value a written
+        // one-value sentence states: inert, as "rewrite equal to done". Contrast: "rewrite equal
+        // to a functional-alone symbol".
+        (
+            "rewrite equal to a written one value",
+            format!("{K_ALONE}{}", rewrite_equal(K_TOP)),
+        ),
     ];
     let unclean = [
         ("variable", equation("Z:SortExp{}", "")),
@@ -1353,6 +1378,28 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         // Was clean (every spine premise was passed over): a wrong value. Contrast: "implies
         // top" (clean).
         ("implies bottom", premise_implies(r"\bottom{SortExp{}}()")),
+        // OVLTOP-4c (a8's item 1), one case per condition of the inert-rewrite carve-out, each
+        // beside its clean contrast "rewrite equal to done".
+        // (a) The relation in a negative position: `\not(φ => done())` states that some element
+        // of `φ` has no successor in `done()`, false of the all-to-all relation. It is not on the
+        // spine, so no carve-out is asked: read whole, as before (unclean before too).
+        ("rewrite under not", rewrite_under_not.clone()),
+        // (b) A `\next` under `\not` anywhere in the text, here at `Away`, where it counts
+        // nothing itself: the all-to-all relation no longer satisfies the theory, so every
+        // relation of states is counted, the family's own `go(l(X, E)) => done()` among them.
+        // Was clean: a wrong value by the ruling.
+        (
+            "negative next beside the rewrites",
+            away_free(NOT_NEXT_AWAY, "away{}()"),
+        ),
+        // (c) A next state whose nonemptiness rests on a reading (kk:t397's
+        // `functional-axiom` at `kf`): counted, the reading not taken. Was clean (the clean
+        // check ran before `kf`'s one value was marked as resting on that reading, so it was
+        // read as stated): a wrong value.
+        (
+            "rewrite equal to a functional-alone symbol",
+            format!("{KF}{}", rewrite_equal(KF_TOP)),
+        ),
         // OVLTOP-4 (Q-O6 (2)): `\floor(k())` asserts `k() = \top`, `Exp` one element. Was
         // clean: a wrong value.
         (
