@@ -314,12 +314,13 @@ fn a_hooked_head_or_one_with_a_lemma_is_not_a_data_head() {
     assert!(!judged(&lemma, &at(A, &[4])).0);
 }
 
-/// S1: a ceil lemma at the head's index (`\ceil(idx(E, [N | Ns])) = N >= 0`) states the
+/// S1: a ceil axiom at the head's index (`\ceil(idx(E, [N | Ns])) = N >= 0`) states the
 /// existence of its applications, which the definedness walk honours before
-/// `value-production`. The head is no data head, and `a[-1]`, which the lemma makes `\bottom`, is
-/// not shown to exist; `a[4]`, where the lemma's condition holds, is.
+/// `value-production`. The head is no data head, and `a[-1]`, which the axiom makes `\bottom`, is
+/// not shown to exist; `a[4]`, where the axiom's condition holds, is. (Written as an axiom: a
+/// `simplification` ceil claim at this unhooked head is withheld, kk:t217-simp-ens.)
 #[test]
-fn a_head_with_a_ceil_lemma_is_not_a_data_head_and_existence_reads_the_lemma() {
+fn a_head_with_a_ceil_axiom_is_not_a_data_head_and_existence_reads_the_axiom() {
     let definition = with_sentences(
         r#"
     axiom{R} \implies{R}(\top{R}(), \equals{R, R}(
@@ -327,7 +328,7 @@ fn a_head_with_a_ceil_lemma_is_not_a_data_head_and_existence_reads_the_lemma() {
         \and{R}(
             \equals{SortBool{}, R}(geInt{}(VarN:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true")),
             \top{R}())))
-        [label{}("ceil-idx"), simplification{}()]
+        [label{}("ceil-idx")]
 "#,
     );
     assert!(heads(&definition).is_empty());
@@ -335,16 +336,17 @@ fn a_head_with_a_ceil_lemma_is_not_a_data_head_and_existence_reads_the_lemma() {
     assert_eq!(judged(&definition, &at(A, &[4])), (false, true));
 }
 
-/// SD1: a conditional ceil lemma `\ceil(idx(E, [N | Ns])) = \bottom requires N < 0` is an
+/// SD1: a conditional ceil axiom `\ceil(idx(E, [N | Ns])) = \bottom requires N < 0` is an
 /// equality of the definition, and `value-production` speaks only where no ceil equation states
-/// the `\ceil` otherwise. So `a[-1]`, where the lemma's condition holds, does not exist; `a[4]`,
-/// where it is decided false, is discharged by `value-production`; and under the same lemma
+/// the `\ceil` otherwise. So `a[-1]`, where the axiom's condition holds, does not exist; `a[4]`,
+/// where it is decided false, is discharged by `value-production`; and under the same axiom
 /// guarded by `good(N)` (a total function with no equation, so `good(4)` is undecided) `a[4]`
-/// owes the lemma's `\ceil` and is not shown to exist. Before, the walk passed over every
-/// conditional lemma and the marker answered "defined" in all three.
+/// owes the axiom's `\ceil` and is not shown to exist. Before, the walk passed over every
+/// conditional ceil equation and the marker answered "defined" in all three. (Written as an
+/// axiom: a `simplification` ceil claim at this unhooked head is withheld, kk:t217-simp-ens.)
 #[test]
-fn a_conditional_ceil_lemma_decides_existence_before_value_production() {
-    let lemma = |guard: &str| {
+fn a_conditional_ceil_axiom_decides_existence_before_value_production() {
+    let axiom = |guard: &str| {
         with_sentences(&format!(
             r#"
     axiom{{R}} \implies{{R}}(
@@ -352,18 +354,18 @@ fn a_conditional_ceil_lemma_decides_existence_before_value_production() {
         \equals{{R, R}}(
             \ceil{{SortExp{{}}, R}}(idx{{}}(VarE:SortExp{{}}, ints{{}}(VarN:SortInt{{}}, VarNs:SortInts{{}}))),
             \bottom{{R}}()))
-        [label{{}}("ceil-negative"), simplification{{}}()]
+        [label{{}}("ceil-negative")]
 "#
         ))
     };
-    let negative = lemma(r#"ltInt{}(VarN:SortInt{}, \dv{SortInt{}}("0"))"#);
+    let negative = axiom(r#"ltInt{}(VarN:SortInt{}, \dv{SortInt{}}("0"))"#);
     assert!(heads(&negative).is_empty());
     let defined = |definition: &BackendDefinition, source: &str| {
         definition.ground_defined(&term(definition, source))
     };
     assert!(!defined(&negative, &at(A, &[-1])));
     assert!(defined(&negative, &at(A, &[4])));
-    let undecided = lemma("good{}(VarN:SortInt{})");
+    let undecided = axiom("good{}(VarN:SortInt{})");
     assert!(!defined(&undecided, &at(A, &[4])));
 }
 

@@ -9960,12 +9960,12 @@ mod tests {
     fn selector_text(extra: &str) -> BackendDefinition {
         let inj = |term: &str| format!("inj{{SortS{{}}, SortKItem{{}}}}({term})");
         let singleton = |term: &str| format!("kseq{{}}({}, dotk{{}}())", inj(term));
-        let domain_row = |head: &str, label: &str, simplification: &str| {
+        let domain_row = |head: &str, label: &str| {
             format!(
                 r#"axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{R, R}}(
                     \ceil{{SortS{{}}, R}}({head}{{}}(I:SortK{{}})),
                     \exists{{R}}(V:SortS{{}}, \equals{{SortK{{}}, R}}(I:SortK{{}}, {}))))
-                    [label{{}}("{label}"){simplification}]"#,
+                    [label{{}}("{label}")]"#,
                 singleton("V:SortS{}")
             )
         };
@@ -10003,9 +10003,9 @@ mod tests {
             endmodule []"#,
             inj("X:SortS{}"),
             singleton("K:SortS{}"),
-            domain_row("pj", "pj-domain", ""),
+            domain_row("pj", "pj-domain"),
             singleton("pj{}(I:SortK{})"),
-            domain_row("q", "q-domain", r#", simplification{}()"#),
+            domain_row("q", "q-domain"),
             spine_equation("ka", "kseq{}(t{}(X:SortInt{}), dotk{}())", "SortK{}"),
             spine_equation("kb", "pj{}(kseq{}(lk{}(X:SortInt{}), dotk{}()))", "SortS{}"),
             spine_equation("kc", "q{}(kseq{}(lk{}(X:SortInt{}), dotk{}()))", "SortS{}"),
