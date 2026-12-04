@@ -6459,8 +6459,10 @@ impl BackendDefinition {
         // one element too, equating the members' terms at `S` or below though no position of the
         // sentence is at `S`. One way: constructors, injections, hooked symbols (a hook's
         // semantics may be injective), and every symbol injective in some reading, so every
-        // symbol `opaque` does not hold of. The sort injections are left out: a licensed one,
-        // `inj{S1,S2}` with `S1` below `S2`, reaches only sorts already below. A sort parameter
+        // symbol `opaque` does not hold of. The sort injections are left out here: a licensed
+        // one, `inj{S1,S2}` with `S1` below `S2`, reaches only sorts already below, and an
+        // unlicensed one is followed where the text writes it (`written_injections`, a8's
+        // ruling 3). A sort parameter
         // of the symbol that is the result sort is read at the sort itself; any other left in an
         // argument reaches every member.
         let sort_injections = declared_with(KoreAttribute::SortInjection);
@@ -6473,6 +6475,51 @@ impl BackendDefinition {
                 .map(|&(_, family)| family)
                 .collect::<Vec<u32>>()
         };
+        // Licensed injections need no edge: the closure is already closed down the subsort
+        // order. A reached sort `T` counts every member whose result sort is at `T` or below,
+        // and every one-way symbol whose result sort is at `T` or below, so `inj{S1,S2}` with
+        // `S1` below `S2` (`S2` reached) makes reach only `S1`, whose members and whose symbols'
+        // arguments the closure at `S2` already reaches.
+        //
+        // An instance `inj{A,C}` the text writes with `A` not below `C` is no licensed one, and
+        // nothing above reaches `A` from `C` (a8's ruling 3 of 2026-12-04, OVLTOP-4b): `inj` is
+        // injective (`sortInjection{}()`), so where `C` (or a sort above it) is one element,
+        // `inj{A,C}(a1) = inj{A,C}(a2)` makes `A` one element too. Each such instance written in
+        // a sentence of the theory is an edge from `C` to `A` (conservative: whether the
+        // instance has elements in a model is not asked). A sort parameter left as a variable
+        // at `C` meets every sort, and at `A` reaches every member. Simplifications are not
+        // read: they restrict no model, as for the clean check (kompile's parametric `inj`
+        // composition among them).
+        let mut written_injections = BTreeSet::<(Option<Sort>, Option<Sort>)>::new();
+        for module in ordered {
+            for sentence in &module.sentences {
+                let kore::Sentence::Axiom {
+                    pattern,
+                    attributes,
+                    ..
+                } = sentence
+                else {
+                    continue;
+                };
+                if attributes.has(KoreAttribute::Simplification) {
+                    continue;
+                }
+                k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+                    if let kore::Pattern::Application { symbol, .. } = node
+                        && sort_injections.contains(&Name::from(symbol.name.as_str()))
+                        && let [from, to] = symbol.sort_parameters.as_slice()
+                    {
+                        let (from, to) = (closed_kore_sort(from), closed_kore_sort(to));
+                        if let (Some(from), Some(to)) = (from, to)
+                            && sort_graph.check_subsort(&from, &to).unwrap_or(false)
+                        {
+                            return;
+                        }
+                        written_injections.insert((from, to));
+                    }
+                });
+            }
+        }
         let reached_cache = std::cell::RefCell::new(BTreeMap::<Sort, Vec<u32>>::new());
         let reached_families = |sort: Sort| -> Vec<u32> {
             if let Some(found) = reached_cache.borrow().get(&sort) {
@@ -6510,6 +6557,19 @@ impl BackendDefinition {
                         if reached.insert(argument) {
                             work.push(argument);
                         }
+                    }
+                }
+                for (from, to) in &written_injections {
+                    if to.is_some_and(|to| !sort_graph.check_subsort(&to, &target).unwrap_or(true))
+                    {
+                        continue;
+                    }
+                    let Some(from) = from else {
+                        every = true;
+                        break 'closure;
+                    };
+                    if reached.insert(*from) {
+                        work.push(*from);
                     }
                 }
             }

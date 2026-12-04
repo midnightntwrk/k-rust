@@ -1069,6 +1069,12 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         )
     };
     const AWAY_TOP: &str = r"\and{SortAway{}}(away{}(), \top{SortAway{}}())";
+    // OVLTOP-4b (a8's ruling 3): an inert rewrite writing `inj{Exp,Away}`, an injection no
+    // subsort licenses.
+    const INJ_REWRITE: &str = r"  axiom{} \rewrites{SortAway{}}(
+      \and{SortAway{}}(inj{SortExp{}, SortAway{}}(c{}()), \top{SortAway{}}()),
+      \and{SortAway{}}(away{}(), \top{SortAway{}}())) []
+";
     let clean = [
         ("family alone", String::new()),
         // OVLTOP-4 (KCore's ruling Q-O6 (4)): kompile's no-junk sentence, every generator over
@@ -1130,6 +1136,12 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         // nonempty at every valuation is satisfied by a transition relation taking every element
         // to every element, whatever its left side's equality: it asserts nothing.
         ("rewrite equal to done", rewrite_equal(DONE_TOP)),
+        // OVLTOP-4b (a8's ruling 3): `kb() = W` makes `Away` one element, which reaches no
+        // member without `c2`. Contrast: "away variable side beside a written injection".
+        (
+            "away variable side without c2",
+            away_free("", "W:SortAway{}"),
+        ),
         // A rewrite that asserts nothing gives `fo` no value and does not strike it.
         (
             "away opaque argument named in an inert rewrite",
@@ -1284,6 +1296,13 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         // equating the members' terms, though no position of the sentence is at `Exp`. A sort
         // is member-reached through the one-way symbols into it.
         ("away variable side", away_argument("", "W:SortAway{}")),
+        // OVLTOP-4b (a8's ruling 3): an injection `inj{Exp,Away}` written in a sentence (an
+        // inert rewrite), though no subsort licenses it, is injective: `Away` one element makes
+        // `Exp` one element. Was clean (injections were not followed): a wrong value.
+        (
+            "away variable side beside a written injection",
+            away_free(INJ_REWRITE, "W:SortAway{}"),
+        ),
         // OVLTOP-4 (KCore's ruling Q-O11): a symbol stops only where every sentence naming it
         // reads it at a pair's root (or is its own one-value sentence). `gc`'s ceil sentence
         // names it inside `\ceil`, so `gc` does not stop, and `kb() = gc(Y)` counts `Y` at
