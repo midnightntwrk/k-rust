@@ -943,6 +943,7 @@ pub(super) fn witness_equations(
                 priority: WITNESS_PRIORITY,
                 overload: None,
                 symbolic: false,
+                valuations: Vec::new(),
             })
         })
         .collect()
