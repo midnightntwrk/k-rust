@@ -68,7 +68,7 @@ A proposal to change an entry must answer the entry's reasons and meet its reope
      Campaigns of generated mutants over many definitions, pinned sources, process isolation, a digest-checked store, resume and `replay-check` exercise engine paths that have no other end-to-end route; a user's corpus tests one specification, and kink-flow's caches are keyed by content digests and kink's build.
 
   Accepted cost: kink-corpus's tally and score are not kink-flow's counts.
-  The statuses the two share are the campaign runner's, and each has one name in kink-campaign's reports (a mutant's `status` and its tally key), kink-corpus's summary and kink-flow's documents (kink-flow `tests/statuses.rs`); kink-flow's only other statuses, `unkillable` and `invalid-mutation`, are its own.
+  The statuses the two share are the campaign runner's, and each has one name in kink-campaign's reports (a mutant's `status` and its tally key), kink-corpus's summary and kink-flow's documents (kink-flow `tests/all/statuses.rs`); kink-flow's only other statuses, `unkillable` and `invalid-mutation`, are its own.
   Rejected: exposing KORE-state inputs or term paths in `FLOW.toml` (reason 2); deleting the harness binary (it is the only end-to-end route for generated campaigns, process isolation and the replay of stored reports, which kink's tests exercise); splitting the crate into a library and a harness crate (no document and no verdict changes, while the library's import sites in kink-flow would all move).
   Reopen on a user need that no form in the specification's own terms can serve.
 
