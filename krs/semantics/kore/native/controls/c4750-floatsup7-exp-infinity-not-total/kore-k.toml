@@ -11,9 +11,12 @@
 #   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 #   Absence read: the text writes the one-value axioms of go, of every c-term and of d, and none of ex.
 #   The operand. Under kk:t144-float-comparisons's decided ends (registry parameter
-#   float-infinity-token-order) the token Infinity names binary64's infinite value above every other
-#   (domains.md:1496-1497, 1541). Under its other reading the token names a value the text does not
-#   name, and what ex gives there is not this control's point: t144 joins the open set.
+#   float-infinity-token-order) the token Infinity names binary64's infinite value above every other.
+#   Under its other reading the token names a value the text does not name. Neither reading bears on the
+#   end: ex is silent at either value (below), so the end's one conditioned final states ex's application
+#   at the token itself and denotes what the run reaches under both readings. Nothing is decided through
+#   t144's ends here, so t144 is neither in the open set nor recorded (KCore, 2026-12-04: at c4750 the
+#   Default records no float-infinity-token-order, since nothing is decided there).
 #   The value of ex(Infinity). kk:t725-float-exp-sin-cos-atan (5): the sentence computes a function of a
 #   real number and an infinite value is none; that e^x at an infinite x is an infinity reads the
 #   infinities as extended reals, which no sentence writes. So no sentence names a value there, under both
@@ -32,17 +35,17 @@
 #   nothing (kk:t10-fn-innermost): under kk:t03-applied-rule-blocks's applied-blocks no state is final;
 #   under undefined-rhs-does-not-block go is final.
 #   The strict end. Under applied-blocks every interpretation's finals are what the conditioned final
-#   below denotes, so the silence adds no id. The end is open on kk:t03-applied-rule-blocks,
-#   kk:t400-ctor-functional (the count of d, as at c2310) and kk:t144-float-comparisons.
-#   The end under the registry's decided defaults, rule-blocks-with-undefined-result's applied-blocks,
-#   constructor-term-value-count's one-value and
-#   float-infinity-token-order's ends: the one conditioned final
+#   below denotes, so the silence adds no id. The end is open on kk:t03-applied-rule-blocks and
+#   kk:t400-ctor-functional (the count of d, as at c2310).
+#   The end under the registry's decided defaults, rule-blocks-with-undefined-result's applied-blocks and
+#   constructor-term-value-count's one-value: the one conditioned final
 #   \and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lblex{}(\dv{SortF{}}("Infinity")))), d not holding
 #   ex(Infinity), so the condition is not absorbed (../SCHEMA.md 2.3, CONDNF).
 #   What this control tells. Before lane FLOATSUP7 kore.k answered KK-WAVE0-S2-FLOAT-INFINITY here (rule
 #   fTot at fInf). Under t725-infinity-builtin-total-taken (the unnamed application whatever the text
 #   declares) the run gives {d}: a value where this text withholds one. FLOATRELABEL (2026-12-04) moved the
-#   end's citation, not its finals: the open set loses t468 and the defaults its random-and-uuid-results.
+#   end's citation, not its finals: the open set loses t468 and the defaults its random-and-uuid-results;
+#   then (KCore's confirmation) t144 leaves both, nothing being decided through its ends here.
 
 [inputs]
 DEF = { "$file" = "c4750-floatsup7-exp-infinity-not-total.kore" }
