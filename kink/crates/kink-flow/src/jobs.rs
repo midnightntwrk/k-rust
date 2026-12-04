@@ -105,10 +105,12 @@ pub const MEASURED_FLOOR_KIB: u64 = 512 * 1024;
 /// What a pool measured one job to hold: the process's resident memory above what it held when
 /// the pool's admission was made (the loaded specification and everything before the pool),
 /// divided by the jobs in flight, read as each job ends, before its slot is given back; the most
-/// of those readings. A job's freed pages stay resident until the allocator returns them, and
-/// memory the command keeps past a job (its answer, a held load) is counted too, so the reading
-/// errs high, never low, for the jobs it saw; a job heavier than every job seen so far is held
-/// by the margin and the reserve, and raises the reading when it ends.
+/// of those readings. The reading is taken after the ending job's work has returned, its backend
+/// already freed, so it can stand below what the jobs held at their peak in flight; it is no
+/// bound. The margin and the reserve hold the difference: on the 30 heaviest programs of krs's
+/// kore.k flow (KPERF-2, 2026-12-05) the most a job in flight grew, sampled every 2 s, was 0.95
+/// of the charge then in force (1.43 times the reading). A job heavier than every job seen so far
+/// is held by the margin and the reserve as well, and raises the reading when it ends.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Measured {
     /// The process's resident memory when the pool's admission was made, in KiB.
