@@ -27,11 +27,11 @@ that row decides). Its readings part the end:
 So the strict end is open on t846 as well, and the end under the row and the defaults below is
 {c(mn(2.0, NaN))}, 2.0 written as kore.k spells its datum of binary64 (c1560's convention). kore.k
 today reaches it by the declaration (rule t523-nan-declared, decided by section 9's declSilentEv at
-the written fact): the same finals, read without the row (ticket KK-FLOAT-SPECIAL-ROW-UNREAD). The
-row is not listed in the defaults below: a listed parameter needs a mutant that takes another
-reading at its point (tools/check.py, END_DEFAULTS), and none takes one at t846's nan-operand until
-kore.k reads the row (the ticket's target); this control would kill number-operand by value,
-c(2.0p53x11), and lists float-max-min-nan-operand once that mutant exists.
+the written fact): the same finals, read without the row (ticket KK-FLOAT-SPECIAL-ROW-UNREAD).
+The defaults below list the row (a8's ruling of 2026-12-04, T846MUT: an end records every reading
+it consumes). Its alternative here is t846-nan-operand-nan-no-value-taken (MUTATIONS.toml),
+killed by value: kore.k gives go no successor, {}, against the end above. number-operand's mutant
+waits on the slice that makes kore.k read the row; under it the end would be {c(2.0p53x11)}.
 kk:t468-rand-uuid-results's point is not met: KCore's ruling of 2026-12-04 (FLOATROWS scope) takes
 it only at a hook no sentence describes.
 The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
@@ -58,5 +58,5 @@ has no successor, {}. c3685, whose text declares maxFloat as K does, ends at {d}
 open = ["kk:t846-float-max-min-special-operands", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
 
 [default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+defaults = { float-max-min-nan-operand = "nan-propagates", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals =['Lblc{}(Lblmn{}(\dv{SortF{}}("2.0p53x11"), \dv{SortF{}}("NaN")))']
