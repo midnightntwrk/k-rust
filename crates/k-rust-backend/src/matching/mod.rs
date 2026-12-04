@@ -1521,9 +1521,9 @@ fn match_terms_with_context(
 
 /// Whether the `Implies` match of `pattern` against `subject` is refuted: no instance of the
 /// pattern is the subject. For a caller that reads nothing else of the match (a collection probe
-/// of whether a pattern item may be a subject item), so a reading that only parts a success or a
-/// remainder from an undecided match is not asked ([`Matcher::refutation_only`]); a reading a
-/// refutation rests on still is.
+/// of whether a pattern item may be a subject item), so the free constructors' injectivity a
+/// success or a remainder rests on, which only parts those from an undecided match, is not asked
+/// ([`Matcher::refutation_only`]); a reading a refutation rests on still is.
 pub(crate) fn refuted_in_every_instance(
     definition: &BackendDefinition,
     pattern: &Term,
@@ -2256,7 +2256,10 @@ struct Matcher<'a> {
     decomposed_outside_overloads: Option<ConstructorGround>,
     /// The caller reads only whether the match is refuted (a probe of whether two terms may be
     /// one, [`refuted_in_every_instance`]): a success or a remainder is the same answer to it as
-    /// an undecided match, so nothing that only parts those is asked.
+    /// an undecided match, so the free constructors' injectivity a success or a remainder rests
+    /// on is not asked ([`Matcher::conclude_past_overloads`]). The other asks that part only
+    /// those outcomes (an overload lift's `overload-equal`, a shared binding's one value) still
+    /// run.
     refutation_only: bool,
     /// The first pair of range map writings that split one binding into ranges differently
     /// ([`crate::builtin::MapComparison::SplitApart`]): matched only under
