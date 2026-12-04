@@ -1320,3 +1320,5 @@ c10reads2-nojunk-onepoint-depth1 = ["ml-meaning"]
 t407-family-apart-uncovered-taken-apart = ["ml-meaning"]
 # WHOLEINJ-AE (kore.k section 5, rule [wholeinj-ovl-rhs-noconf]): form E decided consistent whatever other sentences apply Q.
 wholeinj-ae-alone-dropped = ["ml-meaning"]
+# WHOLEINJ-AE2 (kore.k section 5, rule [wholeinj-ovl-rhs-noconf]): form E decided consistent whatever attributes Q carries (the unit law and its kin apply Q unseen by <stated>).
+wholeinj-ae2-bare-dropped = ["ml-meaning"]

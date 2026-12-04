@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4932-wholeinjae2-rhs-noconf-unit-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4932-wholeinjae2-rhs-noconf-unit-nomodel.kore):
+#   c4930-wholeinjae-rhs-noconf-covered-value's sentences, with one constant more, e of SortT (:8, one
+#   element by :15), and Q carrying unit{}(e()) (:10). SortV below SortT (:12); v, z, e, Q and L each one
+#   element at every argument (:13-:17); L's written injectivity (:19) and L apart from z (:20); no
+#   no-confusion sentence of Q; the overload axiom Q(inj(K0), K1) = L(K0, K1) with
+#   symbol-overload{}(Q(), L()) (:22); r = L(X, Y) => z (:24). The start is Q(inj(v), e). No sentence is
+#   off the forms the readers take.
+#   The unit law. Q : SortT, SortT -> SortT carries exactly one unit{}(e()), e of no argument and result
+#   SortT, so by kk:t100-ctor-unit [ruling.kore] (2) the attribute states the law: Q(X, e) and Q(e, X)
+#   denote what X denotes, for every X of SortT. At X = inj(v): Q(inj(v), e) is the element inj(v) (one
+#   element by :12 at From = v). By :22 at K0 = v, K1 = e it is also L(v, e), one element by :17. So
+#   inj(v) and L(v, e) are one element in every model of the written sentences and the law.
+#   The default end. Under kk:t407-overload-uncovered's overload-equal (the pick of the policy
+#   meet-closed-family at the two-member family {Q, L}, as at c4930) a production's term at arguments no
+#   more specific overload covers shares no element with inj{S', S}(w) for S' below S and S not below or
+#   equal to S': L is the family's most specific production, SortV is below SortT and SortT is not below
+#   SortV, so L(v, e) shares no element with inj{SortV{}, SortT{}}(v). With the paragraph above, no
+#   interpretation satisfies the text: nomodel, by t407's clause. kore.k's rule [wholeinj-ovl-rhs-noconf]
+#   re-values Q at the covered tuples from L, which breaks the unit law there (Q(inj(v), e) := L(v, e)
+#   against inj(v)); the law is no sentence of <stated>, so the shared condition cannot see it, and
+#   since WHOLEINJ-AE2 the rule does not take a Q carrying unit{}() (wieRhsBare): :22 stays case (iv)'s.
+#   Its mutant wholeinj-ae2-bare-dropped marks :22 consistent and the run goes on to a value.
+#   The strict end. Under t407's overload-equal-covered-only nothing separates L's terms from inj's
+#   (kk:t401-inj-ctor-distinct's scope leaves out the symbols a symbol-overload{}() attribute names), so
+#   a model may make L(k, e) the element inj(k) at every k; there the start is that element, r applies,
+#   and z is final (z apart from every L-term, :20): {z}. Under kk:t197-overload-ctor's distinct the
+#   members share no element at covered arguments, and :22 with :17 leaves no model. So both points move
+#   the end, and the strict end is open on both, as at c4930.
+
+[inputs]
+DEF = { "$file" = "c4932-wholeinjae2-rhs-noconf-unit-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4932-WHOLEINJAE2-RHS-NOCONF-UNIT-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]

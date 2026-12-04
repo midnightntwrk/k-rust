@@ -7523,7 +7523,26 @@ module KORE-NATIVE
   //     injectivity of Q, and no apart sentence naming Q in either place;
   //   - L's one-value sentence is written (L in the one-value Set);
   //   - at each covered position the injection's one-value sentence is written as the subsort
-  //     axiom writes it, \exists{R}(V:S2, \equals{S2, R}(V:S2, inj{S1, S2}(X:S1))) (wieRhsInjs);
+  //     axiom writes it, \exists{R}(V:S2, \equals{S2, R}(V:S2, inj{S1, S2}(X:S1))), and S1 < S2 is
+  //     in the closed written subsort relation (subBelow(S1, S2) in the one-value Set, section 18:
+  //     the subsort{S1, S2}() attributes of the scope's axioms, closed) (wieRhsInjs; WHOLEINJ-AE2).
+  //     The form alone gives inj{S1, S2}(k) one element; that two different k give two different
+  //     elements is kk:t399-inj-coherence-convention (3)'s, which holds each injection one-to-one
+  //     along the relation the text writes and states nothing off it. Without the pair, a model of
+  //     the rest may have inj(k) = inj(k') at k /= k', where Q's covered tuple would take both
+  //     L(.., k, ..) and L(.., k', ..), different elements where L is written injective;
+  //   - Q carries none of unit{}(..), idem{}(), assoc{}(), comm{}(), constructor{}() and
+  //     injective{}() (wieRhsBare, by name, any form; WHOLEINJ-AE2). Such an attribute states a
+  //     sentence that applies Q by a convention, which <stated> does not hold (classify keeps the
+  //     written axioms only), so wieRhsAlone cannot see it: the unit law (kk:t100-ctor-unit (2), read
+  //     by unitOf), idempotency, associativity and commutativity apply Q at covered and uncovered
+  //     tuples at once, and re-valuing Q at the covered tuples alone may break them (Q(inj(k), e)
+  //     := L(k, e) against the unit law's inj(k)). constructor{}() and injective{}() state nothing
+  //     of Q here only under t396's and t493's unless-equated defaults (Q heads E); under their
+  //     alternatives they state Q one way and apart, sentences the construction would have to keep,
+  //     so they are left out rather than rested on silently. functional{}() and total{}() need no
+  //     test: at a covered tuple Q's value is L(k), one element by L's written one-value sentence;
+
   //   - E is Q's only sentence (wieRhsAlone, the shared condition): every other stated sentence
   //     that is no claim (no simplification attribute) applies no Q (symIn, through every
   //     connective and binder; the sentences are read through their aliases, judge's aliasRead),
@@ -7552,7 +7571,12 @@ module KORE-NATIVE
   // leave no model, so the "consistent" here rests on the decided default, and a control's
   // [default_end] records it (defaults overload-covered-arguments = "overload-equal"); its strict
   // end stays open on t197. kore.k has no run that withholds a decided default (README.md (a),
-  // KDEFAULTS), so a Strict end is that text column, not a run.
+  // KDEFAULTS), so a Strict end is that text column, not a run. The reading is named, not silent
+  // (WHOLEINJ-AE2, k-rust-a8's ruling of 2026-12-04): DEFAULTS.toml's rows of t197
+  // (overload-covered-arguments) and t407 (overload-uncovered-arguments, whose picks both keep the
+  // restriction at covered arguments; t407's distinct would make the members apart there too) cite
+  // this rule's label, and READINGS.toml holds the two hypotheses kk:t197-overload-ctor#overload-equal
+  // and kk:t407-overload-uncovered#overload-equal, which assume what every run computes.
   // As every WHOLEINJ "consistent", this decides the sentence's verdict only: wovMark puts wovOk in
   // its place (rule [wholeinj-ovl-rhs-noconf]), and every other sentence is read as before.
   // Controls: native/controls/c4930-wholeinjae-rhs-noconf-covered-value (cx9w's sentences, a
@@ -7560,6 +7584,13 @@ module KORE-NATIVE
   // with a sentence reaching Q's covered terms through a binder, \exists Y. z \in Q(inj(v), Y), so
   // no model by E and L apart from z: wieRhsAlone fails and the ticket stays). The alternative, the
   // shared condition dropped (mutation wholeinj-ae-alone-dropped), answers a value there.
+  // c4932-wholeinjae2-rhs-noconf-unit-nomodel (c4930's with Q carrying unit{}(e()), start
+  // Q(inj(v), e): the unit law makes it inj(v), E makes it L(v, e), and t407's overload-equal holds
+  // L's terms apart from inj's, so no model by the default; wieRhsBare fails and the ticket stays).
+  // The alternative, wieRhsBare dropped (mutation wholeinj-ae2-bare-dropped), goes on to a value.
+  // wieRhsInjs' subsort pair has no control that tells it apart: with the pair unwritten a wrong
+  // value needs a sentence making inj(k) and inj(k') one at k /= k', and no sentence of that kind is
+  // of a form the readers take (CTORPREM3's gate answers KK-EQ-OFF-FORM first).
   // Form A (Q written apart from an outside constructor, right side a member P) is not built yet,
   // so it stays (iv)'s. The construction a8's wording suggests, re-valuing Q at uncovered tuples,
   // does not close: the value there must be apart from Q's written partners and, by
@@ -7574,7 +7605,8 @@ module KORE-NATIVE
   // covered and uncovered pairs.
   syntax Bool ::= wieRhsOk(Facts, List, KorePattern, List)                    [function, total, symbol(wieRhsOk)]     // the facts, the stated List, the sentence, its attributes
                 | wieRhsBy(Facts, List, KorePattern, KorePattern, KorePattern) [function, total, symbol(wieRhsBy)]     // .., the sentence, its left side, its right side
-                | wieRhsInjs(List, KorePatterns)                               [function, total, symbol(wieRhsInjs)]   // the stated List, Q's argument patterns
+                | wieRhsInjs(Set, List, KorePatterns)                          [function, total, symbol(wieRhsInjs)]   // the one-value Set, the stated List, Q's argument patterns
+                | wieRhsBare(Map, KoreSymbolId)                                [function, total, symbol(wieRhsBare)]   // the attributes, Q
                 | wieRhsSub(List, KoreSymbolId, KoreSort, KoreSort)            [function, total, symbol(wieRhsSub)]    // the stated List, the injection, S1, S2
                 | wieRhsSubIs(KorePattern, KoreSymbolId, KoreSort, KoreSort)   [function, total, symbol(wieRhsSubIs)]
                 | wieRhsAlone(KoreSymbolId, KorePattern, List)                 [function, total, symbol(wieRhsAlone)]  // Q, the sentence, the stated List
@@ -7587,14 +7619,19 @@ module KORE-NATIVE
   rule wieRhsOk(_, _, _, _) => false [owise]
   rule [wholeinj-ovl-rhs-noconf]: wieRhsBy(facts(Fu, Di, In, At, Sy), St, P:KorePattern,
                 `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns), `kore'App`(L:KoreSymbolId, .KoreSorts, _:KorePatterns))
-    => notBool ctorConfWritten(facts(Fu, Di, In, At, Sy), Q) andBool L in Fu andBool wieRhsInjs(St, As)
+    => notBool ctorConfWritten(facts(Fu, Di, In, At, Sy), Q) andBool L in Fu andBool wieRhsInjs(Fu, St, As)
+       andBool wieRhsBare(At, Q)
        andBool wieRhsAlone(Q, P, St)
   rule wieRhsBy(_, _, _, _, _) => false [owise]
-  rule wieRhsInjs(_, .KorePatterns) => true
-  rule wieRhsInjs(St, `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(S1:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), _:KorePatterns), As:KorePatterns))
-    => wieRhsSub(St, I, S1, S2) andBool wieRhsInjs(St, As)
-  rule wieRhsInjs(St, `kore'Patterns`(`kore'ElemVar`(_:KoreId, _:KoreSort), As:KorePatterns)) => wieRhsInjs(St, As)
-  rule wieRhsInjs(_, _) => false [owise]
+  rule wieRhsInjs(_, _, .KorePatterns) => true
+  rule wieRhsInjs(Fu, St, `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(S1:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), _:KorePatterns), As:KorePatterns))
+    => wieRhsSub(St, I, S1, S2) andBool subBelow(S1, S2) in Fu andBool wieRhsInjs(Fu, St, As)
+  rule wieRhsInjs(Fu, St, `kore'Patterns`(`kore'ElemVar`(_:KoreId, _:KoreSort), As:KorePatterns)) => wieRhsInjs(Fu, St, As)
+  rule wieRhsInjs(_, _, _) => false [owise]
+  rule wieRhsBare(At, Q:KoreSymbolId)
+    => notBool (symHasNamed(At, Q, #token("unit", "KoreId")) orBool symHasNamed(At, Q, #token("idem", "KoreId"))
+                orBool symHasNamed(At, Q, #token("assoc", "KoreId")) orBool symHasNamed(At, Q, #token("comm", "KoreId"))
+                orBool symHasNamed(At, Q, #token("constructor", "KoreId")) orBool symHasNamed(At, Q, #token("injective", "KoreId")))
   rule wieRhsSub(.List, _, _, _) => false
   rule wieRhsSub(ListItem(stated(_, P:KorePattern, _)) L, I:KoreSymbolId, S1:KoreSort, S2:KoreSort) => wieRhsSubIs(P, I, S1, S2) orBool wieRhsSub(L, I, S1, S2)
   rule wieRhsSub(ListItem(_) L, I:KoreSymbolId, S1:KoreSort, S2:KoreSort) => wieRhsSub(L, I, S1, S2) [owise]
