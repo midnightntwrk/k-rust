@@ -2222,15 +2222,8 @@ reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-variable-side-and-to
 # KRUSTPORT2 (2026-12-04): probes of krust's WRITTENNOMODEL-5 (bd54f29921) and ANSWERKIND-D (38dcae82fa)
 # at main 637044a835's kore.k. `reaches` by krust 75ce2b3a34 krun of that kore.k's kcompile (nice 19,
 # desktop), the answer cell printed by the binding (answer.ts's reader). c5111, c5114 and c5115 answer
-# their ends and need no waiver.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5110-port2-c-equals-inj-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
-cites = "kk:t401-inj-ctor-distinct"
-ticket = "KK-PORT2-WRITTEN-EQ-INJ"
-reason = "a wrong value: kore.k answers the run's value {done} where the end is nomodel{kk:t401-inj-ctor-distinct}. The text writes c() = inj{A,T}(a1()) as kompile writes an equation of a constant, c in t401's scope (no attribute (4) reads) beside the written A < T, so the convention's sentence (6) holds c apart from inj{A,T} and the equation makes c's element inj{A,T}'s: no model by t401 (7). kore.k reads no contradiction between the written equation and the convention's sentence here (with no no-junk sentence, c5080's route does not arise), so the run's value stands. Closed forward by a whole-text reader that decides a written equation of a t401-selected symbol to an injected element against (6) (krust's WRITTENNOMODEL-5, equated-injection-apart)"
-
+# their ends and need no waiver; c5110 answers its end since WREQINJ (rule [t401-written-eq-inj-apart]),
+# its waiver KK-PORT2-WRITTEN-EQ-INJ dropped.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5112-port2-equation-to-undefined-hook-functional-alone/kore-k.toml"
