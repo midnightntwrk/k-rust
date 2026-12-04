@@ -2198,10 +2198,11 @@ struct RunRequest<'a> {
 ///
 /// A no-junk sentence beside an unlisted injection
 /// ([`UndecidedForm::NoJunkInjectionUnlisted`](crate::whole_text::UndecidedForm)), or one that
-/// bounds an element sort of a hooked collection
-/// ([`UndecidedForm::NoJunkCollectionCount`](crate::whole_text::UndecidedForm)), refuses in
-/// both modes as the others do, spelled by the readings its no model would rest on
-/// ([`unlisted_injection_refusal`]).
+/// confines its sort finitely through at-most parts that rest on readings
+/// ([`UndecidedForm::NoJunkBound`](crate::whole_text::UndecidedForm)), refuses in both modes as
+/// the others do, spelled by the readings its no model would rest on
+/// ([`unlisted_injection_refusal`]). A sentence whose refusal rests on no reading is named
+/// first where there is one ([`crate::whole_text::refusing_sentence`]).
 fn whole_text_record(
     mut record: DirectRecord,
     sentences: crate::whole_text::TextSentences,
@@ -2236,10 +2237,7 @@ fn whole_text_record(
             picks: Vec::new(),
         });
     }
-    if let Some(found) = sentences
-        .undecided
-        .into_iter()
-        .find(|found| found.form.refuses())
+    if let Some(found) = crate::whole_text::refusing_sentence(&sentences.undecided)
         && !matches!(record.answer, DirectAnswer::NoModel { .. })
     {
         let cause = std::iter::once(format!(
@@ -2249,8 +2247,8 @@ fn whole_text_record(
         .chain(own_refusal(&record.answer))
         .collect::<Vec<_>>()
         .join("; ");
-        if found.form.rests_on_value_counts() {
-            return unlisted_injection_refusal(cause, mode, named);
+        if let Some(readings) = found.form.value_count_readings() {
+            return unlisted_injection_refusal(cause, mode, named, readings);
         }
         return Ok(DirectRecord {
             answer: DirectAnswer::Unsupported {
@@ -2292,25 +2290,35 @@ fn whole_text_record(
 const FUNCTIONAL_AXIOM: ParameterReading =
     ParameterReading::at(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING, "functional-axiom");
 
-/// The refusal at a no-junk sentence beside an unlisted injection
-/// ([`UndecidedForm::NoJunkInjectionUnlisted`](crate::whole_text::UndecidedForm)), whose `cause`
-/// names it. Its no model, where it has one, is a count: the injection's elements against the
-/// generators', whose at-most parts are those of kk:t400-ctor-functional's [`ONE_VALUE`] and of
+/// The refusal at a no-junk sentence whose no model, where it has one, is a count through the
+/// at-most parts of the readings `readings`
+/// ([`UndecidedForm::value_count_readings`](crate::whole_text::UndecidedForm)), whose `cause`
+/// names it: beside an unlisted injection, the injection's elements against the generators',
+/// whose at-most parts are those of kk:t400-ctor-functional's [`ONE_VALUE`] and of
 /// kk:t397-functional-attribute-alone's [`FUNCTIONAL_AXIOM`] (KCore's ruling of 2026-12-04 on
-/// c4500, the c4591 situation). krust does not make the count (kk:t842-carrier-bound-nomodel's
-/// construct, not wired for this shape), so no mode answers a final or a no model:
-/// - a strict run whose request names not both points stops at those it names not, `unsupported`
-///   as at every strict stop ([`tickets::STRICT_STOP`]): its end is open at them;
-/// - a default run, or one that names both points by those readings, withholds
-///   ([`tickets::NOJUNK_COUNT`]), recording the two readings its no model would rest on;
-/// - a request that names another reading of either withholds, recording only what it names.
+/// c4500, the c4591 situation); confining its sort finitely, [`ONE_VALUE`]'s, and
+/// [`FUNCTIONAL_AXIOM`]'s where a generator declares `functional{}()` (KCore Q-N2). krust does
+/// not make the count (kk:t842-carrier-bound-nomodel's construct, not wired for these shapes), so
+/// no mode answers a final or a no model:
+/// - a strict run whose request names not every point rested on stops at those it names not,
+///   `unsupported` as at every strict stop ([`tickets::STRICT_STOP`]): its end is open at them;
+/// - a default run, or one that names every such point by those readings, withholds
+///   ([`tickets::NOJUNK_COUNT`]), recording the readings its no model would rest on;
+/// - a request that names another reading of one withholds, recording only what it names.
 fn unlisted_injection_refusal(
     cause: String,
     mode: ReadingModeArg,
     named: &NamedReadings,
+    readings: crate::whole_text::ValueCountReadings,
 ) -> Result<DirectRecord, DirectFailure> {
     let mut ids = named_ids(named);
-    let rested_on = [ONE_VALUE, FUNCTIONAL_AXIOM];
+    let rested_on: Vec<ParameterReading> = [
+        (readings.one_value, ONE_VALUE),
+        (readings.functional_axiom, FUNCTIONAL_AXIOM),
+    ]
+    .into_iter()
+    .filter_map(|(holds, reading)| holds.then_some(reading))
+    .collect();
     let withhold = |readings: Vec<String>| DirectRecord {
         answer: DirectAnswer::Unsupported {
             ticket: tickets::NOJUNK_COUNT,

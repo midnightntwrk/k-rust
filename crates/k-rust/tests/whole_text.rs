@@ -24,8 +24,8 @@ use k_rust::kore::query::{attribute_string, cell_collection_sort, library_collec
 use k_rust::kore::unit_law;
 use k_rust::whole_text::{
     ConventionLaw, ExistenceDecision, LawSpelling, UndecidedForm, UndecidedSentence,
-    existence_census, existence_decision, hook_silence, read_sentences, reading_id,
-    undecided_existence_causes, undecided_sentences, unread_ceil_axiom,
+    ValueCountReadings, existence_census, existence_decision, hook_silence, read_sentences,
+    reading_id, undecided_existence_causes, undecided_sentences, unread_ceil_axiom,
 };
 
 const BUDGET: Budget = Budget {
@@ -1261,7 +1261,7 @@ fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes
             .iter()
             .find(|found| found.form.refuses());
         assert!(
-            first.is_some_and(|found| found.form == UndecidedForm::NoJunkCollectionCount
+            first.is_some_and(|found| matches!(found.form, UndecidedForm::NoJunkBound(_))
                 && found.sentence.contains("hooked LIST.List")),
             "{name}: {sentences:?}"
         );
@@ -1269,10 +1269,7 @@ fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes
         match &default.answer {
             DirectAnswer::Unsupported { ticket, cause } => {
                 assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{name} in Default: {cause}");
-                assert!(
-                    cause.contains("nojunk-collection-count"),
-                    "{name} in Default: {cause}"
-                );
+                assert!(cause.contains("nojunk-bound"), "{name} in Default: {cause}");
             }
             other => panic!("{name} in Default: {other:?}"),
         }
@@ -1310,15 +1307,198 @@ fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes
     }
     let name = "c4580-njcount-world-list-unapplied-consistent";
     let inputs = control(name);
-    assert!(
-        found_of_form(&inputs, UndecidedForm::NoJunkCollectionCount).is_empty(),
-        "{name}"
-    );
+    assert!(no_junk_bounds(&inputs).is_empty(), "{name}");
     let answer = record(&inputs, ReadingModeArg::Default).answer;
     assert!(
         matches!(answer, DirectAnswer::Finals(_)),
         "{name}: {answer:?}"
     );
+}
+
+/// KCore's Q-N3 (lane NJONE-2): a no-junk sentence that confines its sort finitely refuses
+/// wherever the count is not decided, in two shapes NJONE did not find, each beside c4503's
+/// hooked List over KItem, and in c4570's, a hooked function at the confined sort itself.
+/// - (a) KItem's one generator f takes an argument at U, which U's no-junk sentence confines to
+///   the constant u: KItem's bound goes through f's at-most part, which t400's `one-value`
+///   states (f is selected), so the bound is reading-dependent. The default withholds recording
+///   the readings it rests on, and the strict run stops open at their points.
+/// - (b) KItem's one generator a is declared `function{}()` with its one-value sentence written:
+///   no reader selects it, the sentence stands whole and the bound holds under every reading, so
+///   the final d is wrong in both modes. Both refuse alike, recording nothing, with no open set.
+/// - c4570 (MULTISORT2): JSON's no-junk sentence lists null alone, beside s2j hooked
+///   JSON.string2json at JSON, whose values at "1" and "2" j2s's equations tell apart: the
+///   default refuses (KRS: nomodel under one-value), the strict run opens on t400.
+///
+/// Without the KItem (or JSON) no-junk sentence each text has a model, nothing is found, and the
+/// run's final stands.
+#[test]
+fn a_no_junk_sentence_confining_its_sort_finitely_withholds_by_what_its_bound_rests_on() {
+    let id = |parameter: &str, reading: &str| {
+        k_rust::direct_answer::reading_id(parameter, reading).unwrap()
+    };
+    let both = ValueCountReadings {
+        one_value: true,
+        functional_axiom: true,
+    };
+    let through_arguments = (
+        "(a) through an argument sort",
+        list_commute_text(
+            "NJONE-TWO-THROUGH-ARGUMENTS",
+            r"  sort SortU{} []
+  symbol Lblu{}() : SortU{} []
+  symbol Lblf{}(SortU{}) : SortKItem{} []
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, Lblu{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblf{}(X:SortU{}))) []
+  axiom{} \or{SortU{}} (Lblu{}(), \bottom{SortU{}}()) [constructor{}()]
+  axiom{} \or{SortKItem{}} (\exists{SortKItem{}} (X:SortU{}, Lblf{}(X:SortU{})), \bottom{SortKItem{}}()) [constructor{}()]",
+        ),
+        both,
+    );
+    let unselected = (
+        "(b) no reader selecting the generator",
+        list_commute_text(
+            "NJONE-TWO-UNSELECTED",
+            r"  symbol Lbla{}() : SortKItem{} [function{}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{} \or{SortKItem{}} (Lbla{}(), \bottom{SortKItem{}}()) [constructor{}()]",
+        ),
+        ValueCountReadings::default(),
+    );
+    let json = ("c4570", control("c4570-multisort-h2-related-nomodel"), both);
+    for (name, inputs, readings) in [through_arguments, unselected, json] {
+        let bounds = no_junk_bounds(&inputs);
+        assert!(
+            !bounds.is_empty() && bounds.iter().all(|(found, _)| *found == readings),
+            "{name}: {bounds:?}"
+        );
+        let recorded: BTreeSet<String> = [
+            (
+                readings.one_value,
+                "constructor-term-value-count",
+                "one-value",
+            ),
+            (
+                readings.functional_axiom,
+                "functional-attribute-meaning",
+                "functional-axiom",
+            ),
+        ]
+        .into_iter()
+        .filter(|(holds, _, _)| *holds)
+        .map(|(_, parameter, reading)| id(parameter, reading))
+        .collect();
+        let default = record(&inputs, ReadingModeArg::Default);
+        match &default.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{name} in Default: {cause}");
+                assert!(cause.contains("nojunk-bound"), "{name} in Default: {cause}");
+            }
+            other => panic!("{name} in Default: {other:?}"),
+        }
+        assert_eq!(
+            default.readings.iter().cloned().collect::<BTreeSet<_>>(),
+            recorded,
+            "{name} in Default"
+        );
+        let strict = record(&inputs, ReadingModeArg::Strict);
+        match &strict.answer {
+            DirectAnswer::Unsupported { ticket, cause } if readings.is_empty() => {
+                assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{name} in Strict: {cause}");
+                assert!(strict.readings.is_empty(), "{name} in Strict: {strict:?}");
+            }
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::STRICT_STOP, "{name} in Strict: {cause}");
+                assert!(
+                    cause.contains("constructor-term-value-count")
+                        && cause.contains("functional-attribute-meaning")
+                            == readings.functional_axiom,
+                    "{name} in Strict: {cause}"
+                );
+            }
+            other => panic!("{name} in Strict: {other:?}"),
+        }
+        let without_no_junk = {
+            let mut parsed = parse_definition(&inputs.0).unwrap();
+            let sort = if name == "c4570" {
+                "SortJSON"
+            } else {
+                "SortKItem"
+            };
+            remove_axioms(
+                &mut parsed,
+                1,
+                |pattern| matches!(pattern, Pattern::Or { sort: Sort::Application { name, .. }, .. } if name == sort),
+            );
+            (
+                Printer::compact().print_definition(&parsed),
+                inputs.1.clone(),
+                inputs.2.clone(),
+            )
+        };
+        let refused: Vec<UndecidedSentence> = found(&without_no_junk.0, &without_no_junk.2)
+            .into_iter()
+            .filter(|found| found.form.refuses())
+            .collect();
+        assert!(refused.is_empty(), "{name} without no-junk: {refused:?}");
+        let answer = record(&without_no_junk, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{name} without no-junk: {answer:?}"
+        );
+    }
+}
+
+/// The `nojunk-bound` sentences `inputs` holds, each with the readings its bound rests on.
+fn no_junk_bounds(inputs: &(String, String, String)) -> Vec<(ValueCountReadings, String)> {
+    found(&inputs.0, &inputs.2)
+        .into_iter()
+        .filter_map(|found| match found.form {
+            UndecidedForm::NoJunkBound(readings) => Some((readings, found.sentence)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A text of c4503's shape (LISTHOLE) whose KItem, the element sort of the List hooked
+/// LIST.List, is declared by `items` (its symbols, their sentences and its no-junk sentence):
+/// constants k1 and k2 of List and b and c of T, each written one value, b and c written apart,
+/// p : List -> T with the equations p(cat(k1, k2)) = b and p(cat(k2, k1)) = c, and a run go => d.
+/// Where `items` confines KItem to one element, the concatenations in both orders are one list
+/// and p's equations tie apart values: no model.
+fn list_commute_text(module: &str, items: &str) -> (String, String, String) {
+    let definition = format!(
+        r#"[]
+module {module}
+  sort SortS{{}} []
+  sort SortKItem{{}} []
+  sort SortT{{}} []
+  hooked-sort SortList{{}} [concat{{}}(Lblcat{{}}()), element{{}}(Lblel{{}}()), hook{{}}("LIST.List"), unit{{}}(Lblunit{{}}())]
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  symbol Lblgo{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbld{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblk1{{}}() : SortList{{}} []
+  symbol Lblk2{{}}() : SortList{{}} []
+  symbol Lblb{{}}() : SortT{{}} []
+  symbol Lblc{{}}() : SortT{{}} []
+  symbol Lblp{{}}(SortList{{}}) : SortT{{}} [function{{}}()]
+  hooked-symbol Lblunit{{}}() : SortList{{}} [function{{}}(), functional{{}}(), hook{{}}("LIST.unit"), total{{}}()]
+  hooked-symbol Lblel{{}}(SortKItem{{}}) : SortList{{}} [function{{}}(), functional{{}}(), hook{{}}("LIST.element"), total{{}}()]
+  hooked-symbol Lblcat{{}}(SortList{{}}, SortList{{}}) : SortList{{}} [function{{}}(), functional{{}}(), hook{{}}("LIST.concat"), total{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblgo{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbld{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortList{{}}, \equals{{SortList{{}}, R}} (Val:SortList{{}}, Lblk1{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortList{{}}, \equals{{SortList{{}}, R}} (Val:SortList{{}}, Lblk2{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lblb{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lblc{{}}())) []
+  axiom{{}} \not{{SortT{{}}}} (\and{{SortT{{}}}} (Lblb{{}}(), Lblc{{}}())) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortList{{}}, R}} (X0:SortList{{}}, Lblcat{{}}(Lblk1{{}}(), Lblk2{{}}())), \top{{R}} ())), \equals{{SortT{{}}, R}} (Lblp{{}}(X0:SortList{{}}), \and{{SortT{{}}}} (Lblb{{}}(), \top{{SortT{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortList{{}}, R}} (X0:SortList{{}}, Lblcat{{}}(Lblk2{{}}(), Lblk1{{}}())), \top{{R}} ())), \equals{{SortT{{}}, R}} (Lblp{{}}(X0:SortList{{}}), \and{{SortT{{}}}} (Lblc{{}}(), \top{{SortT{{}}}} ()))) []
+{items}
+  axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lbld{{}}()) []
+endmodule []
+"#
+    );
+    (definition, r"Lblgo{}()".to_owned(), module.to_owned())
 }
 
 /// The text of the control c5080-soundprobe-onto-one-inj-apart, with the no-junk sentence's

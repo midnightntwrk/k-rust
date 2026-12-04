@@ -34460,12 +34460,16 @@ fn kore_exec_answers_no_junk_controls_no_model_or_refusal_in_both_modes() {
 /// functional-axiom (no model under one-value, the end d under at-least-one: k-rust-a8's ruling
 /// with e5 and KCore). krust printed `Lbld{}()` by default until NJONE. The default refuses
 /// as an undecided text with the no-junk count's ticket; the strict run stops open at the two
-/// points, as an open-point halt. Neither prints a final.
+/// points, as an open-point halt. Neither prints a final. MULTISORT2's c4570 (lane NJONE-2)
+/// likewise: JSON's no-junk sentence of the one constant null beside s2j hooked
+/// JSON.string2json at JSON, whose values j2s's equations tell apart; krust printed `Lbld{}()`
+/// by default until NJONE-2.
 #[test]
 fn kore_exec_withholds_no_junk_collection_count_controls_by_mode() {
     for name in [
         "c4503-listhole-nojunk-list-commute-nomodel",
         "c4581-njcount-world-list-commute-nomodel",
+        "c4570-multisort-h2-related-nomodel",
     ] {
         for strict in [false, true] {
             let directory = native_control(name);
@@ -34489,8 +34493,7 @@ fn kore_exec_withholds_no_junk_collection_count_controls_by_mode() {
                 "{name}, strict {strict}: {stdout}{stderr}"
             );
             assert!(
-                stderr.contains("KK-KRUST-L3-NOJUNK-COUNT")
-                    && stderr.contains("nojunk-collection-count"),
+                stderr.contains("KK-KRUST-L3-NOJUNK-COUNT") && stderr.contains("nojunk-bound"),
                 "{name}, strict {strict}: {stderr}"
             );
             if strict {
