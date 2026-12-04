@@ -33,10 +33,11 @@ lawfix2-written-var-eq-apart-dropped (the rule answering no id) left the no mode
 matcher, reading the written apart fact of c against a() at r's left side, withheld it as tied by the
 written equation (KK-APART-TIED-BY-EQUATION, a ticket, so no kill). Here r's left side is the start
 itself, check(a()), so the step reads no apartness and no one way of c: without the rule no whole-text
-check decides the no model and r applies, so the mutant's run reaches found's finals, a value where the
-end is no model, unless rule [a8-wholetext-ticket] replaces that value end by a whole-text form's
-ticket (KK-WHOLETEXT-INJ-EQ-UNDECIDED at the written law, as a kcompile before LAWFIX2 answered here
-and at c5192): expected, measured by the mutation's kink-flow run.
+check decides the no model and r applies, so the mutant's run reaches found's finals, and rule
+[a8-wholetext-ticket] replaces that value end by the whole-text form's ticket
+KK-WHOLETEXT-INJ-EQ-UNDECIDED (the written law K = c(K, e()) is an undecided form): measured (SURVKILL,
+2026-12-05; kink-flow 0e2b4add35 run --only lawfix2-written-var-eq-apart-dropped --full --program c5240,
+KRUST_GATE_Z3=system, nice 19): the head holds this end, the mutant answers that ticket, so no kill.
 '''
 
 [[end]]
