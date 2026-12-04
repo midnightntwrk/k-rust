@@ -3049,6 +3049,57 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-APART-TIED-BY-EQUATION"
 reason = "precision; LAWPROBE5 (i), closed as a wrong value by LAWGUARD: the end is open on t396 and the default end is nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} under constructors-unless-equated. The written law K = c(K, e()) ties c (tiedVar: a variable side; kore.k section 3, tiedBy), so the matcher's apartAt at r's left side's c(a(), e()) against the start's a(), which [t396-apart] decides apart, is withheld (rule [lawguard-apart-tied]): LAWGUARD's ticket KK-APART-TIED-BY-EQUATION, no value. Before LAWGUARD it was a wrong value, the start's finals {check(a())}. Measured (krust 75ce2b3a34 krun of the kcompile of LAWGUARD merged with main, e11d237784). Closed forward by a whole-text check of a written V = c(..) beside c apart from a symbol of its sort valued by a convention's at-least-one value, not only by a written one-value sentence"
 
+# LAWGUARD2 (2026-12-05; k-rust-a8's ruling of 2026-12-04: the guard reads the closure of the ties, its own soundness
+# land after LAWGUARD): the four killer controls of the new triggers. Each end is nomodel{t396, t836} under every
+# reading; kore.k section 3's guard withholds the matcher's decided verdict, so each is a precision waiver of
+# KK-APART-TIED-BY-EQUATION, but c5202, which stops at the evaluator's off-form ticket first. Without the trigger each
+# answers its start's finals, a wrong value (the mutants lawguard2-*-dropped). Closed forward by whole-text checks that
+# decide, per shape, the no model of the tie beside the default's fact. Measured (LAWGUARD3, 2026-12-05): krust
+# 75ce2b3a34 krun of the kcompile of caac2195f6 (LAWGUARD2 merged with main, with LAWGUARD3's consistency fix), the
+# answer cell printed by the binding.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5200-lawguard2-closure-third-head-rewrite-lhs-step/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision (measured): the end is nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} under every reading; kore.k answers LAWGUARD2's KK-APART-TIED-BY-EQUATION. d() = P(a()) and d() = c() make P(a()) and c() one element through d; the closure joins the two d() sides (rule [lawguard2-tie-closure]) and ties P with c, so the matcher's apartAt at r's left side's P(a()) against the start's c(), which [t396-apart] decides apart, is withheld (rule [lawguard-apart-tied]). FORCEDEQ's closure makes P(a()) and c() one set too; its consistency test reads the untied verdict, apart, so no forced pair is recorded (rule [fc-consistent-decided], LAWGUARD3). Before LAWGUARD3 the test read the withheld verdict as consistent and recorded the pair, and [forcedeq-meet] gave the wrong value {found} (measured at 6acc6d2a70; mutation fc-consistent-decided-dropped). Without the closure (LAWGUARD's pairwise ties) it is a wrong value too"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5201-lawguard2-two-variables-one-element-rewrite-lhs-step/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision (measured): the end is nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} under every reading; kore.k answers LAWGUARD2's KK-APART-TIED-BY-EQUATION. X:S = Y:S leaves S at most one element (rule [lawguard2-one-element-carrier], tiedSortSome), so the matcher's apartAt at r's left side's a() against the start's b(), which [t396-apart] decides apart, is withheld (rule [lawguard-apart-tied]). Without the rule it is a wrong value, the start's finals {check(b())}"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5202-lawguard2-connective-side-rewrite-lhs-step/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-EQ-OFF-FORM"
+reason = "precision (measured): the end is nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} under every reading; kore.k answers the off-form ticket KK-EQ-OFF-FORM, no value: the equation \\or(a(), b()) = c() is a sentence no equation reader takes, and the evaluator's gate stops there before the step's matcher decides (which of ticketOffForm()'s rules fires is not traced). So this control does not reach rule [lawguard2-connective-side] (tiedVar(c), which withholds the matcher's apartAt at r's left side's a() against the start's c()) and does not kill mutation lawguard2-connective-side-dropped: that mutant is a survivor, needs killer (a connective-sided equation the off-form gate passes). An early ticket, not a wrong value. Closed forward by an equation reader of a connective side, then a whole-text check of the tie beside the default's apartness"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5203-lawguard2-free-variable-one-way-rewrite-lhs-step/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision (measured): the end is nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} under every reading; kore.k answers LAWGUARD2's KK-APART-TIED-BY-EQUATION. d() = c(X) makes c(a()) and c(b()) one element; X is on the c-side only, so rule [lawguard2-one-way-free-var] gives tiedPair(c, c) and the matcher's oneWayAt at c (r's left side's c(a()) against the start's c(b())), which the default decides, is withheld (rule [lawguard-one-way-tied]). Without the rule it is a wrong value, the start's finals {check(c(b()))}"
+
+# LAWGUARD3 (2026-12-05; k-rust-a8's ruling of 2026-12-05, Part A): c22 moved from its end nomodel{t836} to the tie
+# ticket under LAWGUARD2, measured as above. A precision regression, a ticket where the end is a no model, never a
+# value; held by this waiver until Part B makes the reader that decides c22's no model read the facts unguarded.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c22-bare-equals-conflict/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision (measured): the end is nomodel{kk:t836-written-facts-no-denotation}: f's equation f(X0) = b at X0 in a and the bare equality f(a) = c state two values of f(a), b and c, written apart, so no model. kore.k answers LAWGUARD's KK-APART-TIED-BY-EQUATION: the two equations tie b with c through f's sides (LAWGUARD2's closure, rule [lawguard2-tie-closure], correct by meaning), and a reader whose apart verdict of b and c decides this no model reads the guarded verdict (inferred, not traced), which the guard withholds. The written apartness of b and c holds at every valuation, so no equation withdraws it and the no model is the facts' (the argument at rule lawHeads). Closed forward (LAWGUARD3 Part B) by that reader reading the facts unguarded, as lawHeads does; the waiver is dropped then"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5194-lawprobe5-premise-unit-law-rewrite-lhs-step/kore-k.toml"

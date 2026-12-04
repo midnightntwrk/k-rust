@@ -689,6 +689,10 @@ endmodule
 /// reaches this start; the leaves are what `run_from` reads `RunReport::readings` and
 /// `RunReport::open_point` from.
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "One start read end to end: the assembled start, the configured JSON, a default and a strict run, the search, and the control without a reading."
+)]
 fn a_start_a_macro_expands_carries_the_macro_rules_readings_into_the_run() {
     use k_rust::{
         backend::ReadingModeArg,
