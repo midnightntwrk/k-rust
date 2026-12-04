@@ -1453,6 +1453,8 @@ fc-consistent-fact-ticket-taken = ["ml-meaning"]
 lawfix2-written-var-eq-default-apart-dropped = ["defaults", "ml-meaning"]
 # LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-apart]): the same equation beside a written apart sentence of c and d, read as if the two written facts could hold together (against the equality's matching-logic meaning).
 lawfix2-written-var-eq-apart-dropped = ["ml-meaning"]
+# SETAUDIT (kore.k section 3b, linvUseHead): Seen SetItem(H) built whatever H is, as if a Set concatenation of overlapping operands had a value (kk:t35-set-concat-overlap) or a conjunction of no value had one where another conjunct is false.
+setaudit-linv-use-seen-built = ["ml-meaning"]
 
 
 # LAWFIX1 (kore.k section 5b, rule [t401-written-eq-inj-apart-arg]): a written c(P1, .., Pn) = inj{A,T}(t), t valued, inj{A,T}'s one-value sentence written and c t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).

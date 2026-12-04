@@ -9188,3 +9188,16 @@ misunderstanding = "FCTICKET: FORCEDEQ's consistency test (fcFactOnly) counts a 
   file = "kore.k"
   find = '''rule [fc-consistent-theory-silent]: fcFactOnly(unsupported(_:String)) => false'''
   replace = '''rule [fc-consistent-theory-silent]: fcFactOnly(unsupported(T:String)) => factTicket(T)'''
+
+[[mutation]]
+id = "setaudit-linv-use-seen-built"
+misunderstanding = "SETAUDIT (kore.k section 3b, linvUseHead): the symbols seen are extended by Seen SetItem(H) on the right side whatever H is, with notBool H in Seen a conjunct beside it, as if a Set concatenation of overlapping operands had a value or a conjunction had the value false where one conjunct is false and another has no value. Against kk:t35-set-concat-overlap (a concatenation of two Sets that share an item has no value) and the matching-logic meaning of a symbol application (it is empty where an argument is): where H is in Seen the equation states that linvUseHead, declared total, has no value at those arguments, so kore.k's own definition has no model. The edit restores the rule before SETAUDIT (the conjunct on the right side, no requires). Survivor, needs killer (SETAUDIT, 2026-12-05): no known control reaches linvUseHead with H already seen, and where it does an evaluator that does not evaluate the conjunction's other operands after a false one answers false under the head and the mutant alike; only a checker of the definition's consistency, or an evaluator that is strict in andBool's operands, tells the two apart. Not measured yet. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => H =/=K F andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F)
+       andBool notBool linvListHas(linvPremSyms(Q), F) andBool linvApplies(R, F)
+       andBool linvOthers(St, St, H, Q, .List, R, Seen SetItem(H))
+    requires notBool H in Seen'''
+  replace = '''    => H =/=K F andBool notBool H in Seen andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F)
+       andBool notBool linvListHas(linvPremSyms(Q), F) andBool linvApplies(R, F)
+       andBool linvOthers(St, St, H, Q, .List, R, Seen SetItem(H))'''

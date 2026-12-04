@@ -4299,10 +4299,15 @@ module KORE-NATIVE
   rule linvUse(St, F:KoreSymbolId, Q:KorePattern, \equals { _:KoreSort , _:KoreSort } ( `kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns) , R:KorePattern ), Seen)
     => linvUseHead(St, F, Q, `kore'App`(H, Hs, Bs), R, Seen)
   rule linvUse(_, _, _, _, _) => false [owise]
+  // H not in Seen is the requires, not a conjunct of the right side: the right side builds
+  // Seen SetItem(H), a concatenation with no value where H is in Seen (kk:t35-set-concat-overlap),
+  // and an andBool of no value has none, whatever its other conjunct (SETAUDIT). Where H is in
+  // Seen the [owise] rule gives false, the conjunction's value there.
   rule linvUseHead(St, F:KoreSymbolId, Q:KorePattern, `kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns), R:KorePattern, Seen)
-    => H =/=K F andBool notBool H in Seen andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F)
+    => H =/=K F andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F)
        andBool notBool linvListHas(linvPremSyms(Q), F) andBool linvApplies(R, F)
        andBool linvOthers(St, St, H, Q, .List, R, Seen SetItem(H))
+    requires notBool H in Seen
   rule linvUseHead(_, _, _, _, _, _) => false [owise]
   rule linvAnyUse(St, F:KoreSymbolId, Q:KorePattern) => linvAnyUseIn(St, F, Q)
   syntax List ::= linvPremSyms(KorePattern) [function, total, symbol(linvPremSyms)]
