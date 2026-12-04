@@ -8843,3 +8843,11 @@ misunderstanding = "CONVLAW3 item 2: a law that a written sentence states in the
   file = "kore.k"
   find = '''  rule [convlaw3-convention-replaces-written]: wclRepl() => true'''
   replace = '''  rule [convlaw3-convention-replaces-written]: wclRepl() => false'''
+
+[[mutation]]
+id = "convprobe-unread-instances-consistent"
+misunderstanding = "CONVPROBE: the whole-text check reads the laws' instances only at the top of the written sentences' terms and the constants', and takes the classes so joined as all the theory joins, so a text whose classes hold no conflicting pair is consistent. Against what the laws state: each holds at every valuation, so at every term an instance gives (a law's image of an image) and below every head (application is extended pointwise, so equal arguments give equal applications); such an unread instance may join two classes whose terms conflict, and then the theory has no model. The edit makes rule [convprobe-unread-instances-open] give .Set, so classes with an unread joining instance are read as closed. Killer: native/controls/c5046-convprobe-assoc-comm-idem-three-steps-nomodel (assoc{}(), comm{}() and idem{}() at c, c(d, d) = c(c(a, b), e) and c(g, g) = c(b, c(e, a)) written, d and g written apart, every constant and c-term one-valued; end nomodel {t406}): the head answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (the instance joining c(a, c(b, e)) and c(c(b, e), a) is unread); taken, the run answers the value done({b}), a wrong value."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [convprobe-unread-instances-open]: wclUnread(Fa, Ls, Cs) => #if wclGaps(Fa, Ls, wclAllTerms(Cs), Cs) #then SetItem(wieUnd) #else .Set #fi'''
+  replace = '''  rule [convprobe-unread-instances-open]: wclUnread(_, _, _) => .Set'''

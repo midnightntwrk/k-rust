@@ -7991,9 +7991,10 @@ module KORE-NATIVE
   // (native/controls/c5040-convlaw3-idem-written-eq-apart-nomodel): idem{}() at c, c(a, a) = b
   // written, a and b written apart and one-valued: c(a, a) is b's one element, so the premise
   // holds, c(a, a) = a, and a, b share an element against their apartness.
-  // Not read (a gap, on the unsound side): an instance below a term's head (k(c(a, b)) =
-  // k(c(b, a)), the law under an application), an instance of an instance's new term, and terms
-  // no written decided-form sentence or constant above gives.
+  // Not read, and left open (CONVPROBE, wclUnread below): an instance below a term's head
+  // (k(c(a, b)) = k(c(b, a)), the law under an application) and an instance of an instance's new
+  // term, where either would join two classes. Not read: terms no written decided-form sentence or
+  // constant above gives.
   // native/controls/c5006-krustport-comm-attr-ctor-written-noconf-nomodel: comm{}() at c, c's
   // injectivity written, a and b written apart and one-valued: c(a, b) = c(b, a) gives the no model.
   // The alternative, the laws not read here (mutation t406-wie-conv-laws-unread, the rule
@@ -8133,14 +8134,21 @@ module KORE-NATIVE
                   | wclOf(List, KorePattern)                       [function, total, symbol(wclOf)]
                   | wclRest(List, KorePattern, KorePattern)        [function, total, symbol(wclRest)]
                   | wclUn(List, List)                              [function, total, symbol(wclUn)]
+                  | wclAllTerms(List)                              [function, total, symbol(wclAllTerms)]  // the classes' terms
   syntax Set    ::= wclChain(Facts, List, List, List)              [function, total, symbol(wclChain)]     // the facts, the laws added, the base's laws, the written equalities
                   | wclChainT(Facts, List, List, List, List)       [function, total, symbol(wclChainT)]    // .., the terms
+                  | wclChainC(Facts, List, List, List)             [function, total, symbol(wclChainC)]    // the facts, the laws, the classes, the base's classes
+                  | wclUnread(Facts, List, List)                   [function, total, symbol(wclUnread)]    // the facts, the laws, the classes
                   | wclJudge(Facts, List, List)                    [function, total, symbol(wclJudge)]     // the facts, the classes, the base's classes
                   | wclJudgeIn(Facts, List, List, Bool)            [function, total, symbol(wclJudgeIn)]   // .., a class's terms to visit, the base's classes, the class has an element
                   | wclJudgeWith(Facts, KorePattern, List, List, Bool) [function, total, symbol(wclJudgeWith)]
   syntax Bool   ::= wclIn(KItem, List)                             [function, total, symbol(wclIn)]
                   | wclSame(List, KorePattern, KorePattern)        [function, total, symbol(wclSame)]
                   | wclHasEl(Set, List)                            [function, total, symbol(wclHasEl)]
+                  | wclGaps(Facts, List, List, List)               [function, total, symbol(wclGaps)]      // the facts, the laws, the terms to visit, the classes
+                  | wclSubGap(Facts, List, KorePatterns, List)     [function, total, symbol(wclSubGap)]    // .., the arguments to visit, ..
+                  | wclMoves(List)                                 [function, total, symbol(wclMoves)]     // an equality of two different terms among them
+  syntax KorePatterns ::= wclArgs(KorePattern)                     [function, total, symbol(wclArgs)]
   // The laws t406 (5)'s conventions add, at each symbol convLawAt marks whose declaration is
   // c : S, S -> S; idem under its premise.
   rule wclConvLaws(_, .List) => .List
@@ -8184,7 +8192,38 @@ module KORE-NATIVE
   // The check: the classes with the laws added against the base's (wclJudge). The terms are the
   // written sentences' (rule [convlaw3-written-terms]) and the constants'.
   rule [convlaw3-written-terms]: wclChain(Fa, La, Lb, E) => wclChainT(Fa, La, Lb, E, wclTerms(E) wclSeeds(Fa, La Lb))
-  rule wclChainT(Fa, La, Lb, E, Ts) => wclJudge(Fa, wclClose(Fa, La Lb, Ts, E), wclClose(Fa, Lb, Ts, E))
+  rule wclChainT(Fa, La, Lb, E, Ts) => wclChainC(Fa, La Lb, wclClose(Fa, La Lb, Ts, E), wclClose(Fa, Lb, Ts, E))
+  rule wclChainC(Fa, Ls, Cs, Bs) => wclJudge(Fa, Cs, Bs) |Set wclUnread(Fa, Ls, Cs)
+  // The instances the classes leave unread (CONVPROBE). The classes read the laws at the top of
+  // the terms Ts only, so two instances are not read: one at a term an instance gives (a law's
+  // image of an image: c(a, c(b, e)), assoc's image of c(c(a, b), e), whose comm image c(c(b, e), a)
+  // is assoc's image of c(b, c(e, a))), and one below a term's head (k(c(a, b)) = k(c(b, a)), comm
+  // under k: application is extended pointwise, so equal arguments give equal applications). Each
+  // is a sentence of every model, and it may join two classes whose terms then conflict, a no model
+  // the judge above never sees: native/controls/c5046-convprobe-assoc-comm-idem-three-steps-nomodel
+  // and c5044-convprobe-comm-below-head-idem-nomodel answered the value done({b}). So where an
+  // instance at a class's term joins two classes (wclNew of its images), or an instance at a proper
+  // subterm of a class's term moves it (wclMoves: its two sides differ), the classes are not known
+  // to be closed and the check leaves the text open (wieUnd, the ticket), never "consistent". Where
+  // no such instance stands the classes are closed under the laws' instances at every position of
+  // their terms, and the judge reads them all. The alternative (mutation
+  // convprobe-unread-instances-consistent, the rule giving .Set): c5046 answers done({b}).
+  rule [convprobe-unread-instances-open]: wclUnread(Fa, Ls, Cs) => #if wclGaps(Fa, Ls, wclAllTerms(Cs), Cs) #then SetItem(wieUnd) #else .Set #fi
+  rule wclGaps(_, _, .List, _) => false
+  rule wclGaps(Fa, Ls, ListItem(T:KorePattern) L, Cs)
+    => wclNew(Cs, wclImgs(Fa, Ls, ListItem(T), Cs)) =/=K .List orBool wclSubGap(Fa, Ls, wclArgs(T), Cs) orBool wclGaps(Fa, Ls, L, Cs)
+  rule wclGaps(Fa, Ls, ListItem(_) L, Cs) => wclGaps(Fa, Ls, L, Cs) [owise]
+  rule wclSubGap(_, _, .KorePatterns, _) => false
+  rule wclSubGap(Fa, Ls, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), Cs)
+    => wclMoves(wclImgs(Fa, Ls, ListItem(P), Cs)) orBool wclSubGap(Fa, Ls, wclArgs(P), Cs) orBool wclSubGap(Fa, Ls, Ps, Cs)
+  rule wclArgs(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => Ps
+  rule wclArgs(_) => .KorePatterns [owise]
+  rule wclMoves(.List) => false
+  rule wclMoves(ListItem(wclEdge(X:KorePattern, Y:KorePattern)) L) => X =/=K Y orBool wclMoves(L)
+  rule wclMoves(ListItem(_) L) => wclMoves(L) [owise]
+  rule wclAllTerms(.List) => .List
+  rule wclAllTerms(ListItem(wclK(Ks:List)) Cs) => Ks wclAllTerms(Cs)
+  rule wclAllTerms(ListItem(_) Cs) => wclAllTerms(Cs) [owise]
   rule wclClose(Fa, Ls, Ts, E) => wclCloseBy(Fa, Ls, Ts, E, wclClasses(E, .List))
   rule wclCloseBy(Fa, Ls, Ts, E, Cs) => wclCloseIf(Fa, Ls, Ts, E, Cs, wclNew(Cs, wclImgs(Fa, Ls, Ts, Cs)))
   rule wclCloseIf(_, _, _, _, Cs, .List) => Cs

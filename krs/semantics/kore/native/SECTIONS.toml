@@ -5,7 +5,7 @@
 # hand. A stale range only mislabels a group; it never changes an answer. Keep it current when a
 # section moves; a binding route that reads comment ranges (queued with e1) is the durable source.
 
-kore_k_at = "5522faa70c76f9638827d80bffb3dd17cbc7d047"
+kore_k_at = "efa75afa1b"
 
 [[section]]
 name = "answers"
@@ -125,136 +125,136 @@ first_line = 6612
 
 [[section]]
 name = "5a. a held \\dv at the step's result (L3COND)"
-first_line = 11918
+first_line = 11957
 
 [[section]]
 name = "5a'. a held application (UNSTATED2)"
-first_line = 12156
+first_line = 12195
 
 [[section]]
 name = "5a''. a held application at a held start (UNSTATED3)"
-first_line = 12262
+first_line = 12301
 
 [[section]]
 name = "5b. conditioned ends (CONDNF)"
-first_line = 12365
+first_line = 12404
 
 [[section]]
 name = "6. equation axioms"
-first_line = 14923
+first_line = 14962
 
 [[section]]
 name = "7. evaluation"
-first_line = 15950
+first_line = 15989
 
 [[section]]
 name = "8. readings and ends"
-first_line = 17692
+first_line = 17731
 
 [[section]]
 name = "NOMODEL"
-first_line = 17926
+first_line = 17965
 
 [[section]]
 name = "a BOOL hook's own sentences (HOOKEQB)"
-first_line = 18220
+first_line = 18259
 
 [[section]]
 name = "a collection concatenation's own order sentences (HOOKEQC)"
-first_line = 19055
+first_line = 19094
 
 [[section]]
 name = "KEQUAL.ite's own sentences, per sentence (ITEINST2)"
-first_line = 19170
+first_line = 19209
 
 [[section]]
 name = "KEQUAL's own ground sentences (KEQREAD)"
-first_line = 19417
+first_line = 19456
 
 [[section]]
 name = "the library's own lemmas over its hooks (HOOKKEPT)"
-first_line = 19502
+first_line = 19541
 
 [[section]]
 name = "H2: partial INT hooks"
-first_line = 20437
+first_line = 20476
 
 [[section]]
 name = "MINTSLICE: machine integers, MInt{W}"
-first_line = 20683
+first_line = 20722
 
 [[section]]
 name = "H3: KEQUAL and left-side literals"
-first_line = 21337
+first_line = 21376
 
 [[section]]
 name = "HOOK-UNDESCRIBED: hooks K's text describes nowhere"
-first_line = 21751
+first_line = 21790
 
 [[section]]
 name = "KKWORLD: the world-dependent hooks"
-first_line = 22158
+first_line = 22197
 
 [[section]]
 name = "IOUNIT: IO.log and IO.traceTerm, .K at every argument"
-first_line = 22425
+first_line = 22464
 
 [[section]]
 name = "PRINTKORE: KREFLECTION.printKORE, one unnamed String at each term"
-first_line = 22472
+first_line = 22511
 
 [[section]]
 name = "LOGSTRING: IO.logString, one unnamed K at each string"
-first_line = 22525
+first_line = 22564
 
 [[section]]
 name = "JSONK: JSON.json2string at the terms of K's JSON sort"
-first_line = 22573
+first_line = 22612
 
 [[section]]
 name = "JSONS2J: JSON.string2json at a String literal"
-first_line = 22951
+first_line = 22990
 
 [[section]]
 name = "STRSLICE: STRING values and hooks"
-first_line = 23181
+first_line = 23220
 
 [[section]]
 name = "BYTESSLICE: BYTES values and hooks"
-first_line = 23931
+first_line = 23970
 
 [[section]]
 name = "12 (c). the total MAP and SET operations (lane KKCOLLQ)"
-first_line = 26660
+first_line = 26699
 
 [[section]]
 name = "FLOATSLICE: FLOAT values and hooks"
-first_line = 29307
+first_line = 29346
 
 [[section]]
 name = "KEQSLICE: KEQUAL.ite at an instance"
-first_line = 31974
+first_line = 32013
 
 [[section]]
 name = "KDPARAM: a silent hook at an instance"
-first_line = 32079
+first_line = 32118
 
 [[section]]
 name = "MINTWIDTH: a MINT hook at an instance"
-first_line = 32135
+first_line = 32174
 
 [[section]]
 name = "PARAM2: LIST's MInt variants at an instance"
-first_line = 32234
+first_line = 32273
 
 [[section]]
 name = "PARAM5, PARAM6: a MINT hook at an instance of no width"
-first_line = 32290
+first_line = 32329
 
 [[section]]
 name = "SUBSTSLICE: SUBSTITUTION.substOne and substMany at an instance"
-first_line = 32797
+first_line = 32836
 
 [[section]]
 name = "TOKENSLICE: hookless tokens and the token hooks"
-first_line = 33204
+first_line = 33243
