@@ -9151,3 +9151,11 @@ misunderstanding = "LAWGUARD3: FORCEDEQ's consistency test (fcConsistentA) reads
   file = "kore.k"
   find = '''    => (notBool (forcedEq(A, B) in R) orBool fcNoClash(match(Fv, A, B))) andBool fcConsistentA(Fa, Fv, A, Bs, R)'''
   replace = '''    => (notBool (forcedEq(A, B) in R) orBool match(Fa, A, B) =/=K apart) andBool fcConsistentA(Fa, Fv, A, Bs, R)'''
+
+[[mutation]]
+id = "fc-consistent-fact-ticket-taken"
+misunderstanding = "FCTICKET: FORCEDEQ's consistency test (fcFactOnly) counts a verdict undecided by a missing fact's ticket (factTicket: KK-WAVE0-L3-UNSTATED, KK-EQ-SILENT) as showing no clash, as if the ticket certified that the theory is silent at the pair. Against the meaning of the tickets at a closure pair: the matcher answers them from the facts kore.k's readers record, with no look at the sentences no reader takes (which section 5b's split gate tests before it reads the same ticket as the theory's silence) and, at KK-EQ-SILENT, with no look at the head's equations, so a sentence kore.k does not read may make the two apart and leave the text no model, whose end is no value (k-rust-a8's ruling of 2026-12-05: keep the relaxation only where the ticket certifies the theory silent). The edit restores LAWGUARD3's rule [fc-consistent-decided]'s acceptance: fcFactOnly(unsupported(T)) => factTicket(T). Killer: native/controls/c5290-fcticket-unread-apart-pigeonhole-nomodel, whose pigeonhole makes b and e one and whose written u = b, v = e beside \\or(\\not(u), \\not(v)), a form no reader takes, make them apart (end nomodel{t842}); the edit records the closure at the unstated fact's verdicts and answers {a}, a value, where kore.k answers a ticket. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [fc-consistent-theory-silent]: fcFactOnly(unsupported(_:String)) => false'''
+  replace = '''rule [fc-consistent-theory-silent]: fcFactOnly(unsupported(T:String)) => factTicket(T)'''

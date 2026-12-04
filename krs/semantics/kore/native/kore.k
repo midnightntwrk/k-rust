@@ -6889,7 +6889,8 @@ module KORE-NATIVE
   // step's definedness: T has exactly one value (valuesIn, each symbol's one-value fact), so T is not
   // the empty set and the step's fact "T is L's element" is not vacuous (k-rust-a8's ruling G1b of
   // 2026-12-02: a true \equals(T, L) makes T meet L only with the set non-empty). The pair is
-  // recorded only where the matcher without it finds the two not apart (fcConsistent), and it is
+  // recorded only where the matcher without it finds no pair of the closure apart or undecided
+  // (fcConsistent, rules [fc-consistent-decided] and [fc-consistent-theory-silent]), and it is
   // apart from the collection, buffer and range-map rules above, which read hooked symbols, which no
   // recorded term holds; it is tried before them (priority 28) and decides only where the pair is
   // recorded.
@@ -12832,7 +12833,9 @@ module KORE-NATIVE
   //   it, finds apart, the text has no model under the facts kore.k reads; nothing is recorded then,
   //   and the run goes on as before (the split gate's ticket), never to a value. The matcher reads
   //   the facts without LAWGUARD's tie items, and a verdict that is no evidence of a model (an open
-  //   point, a construct not read) records nothing either (LAWGUARD3, rule [fc-consistent-decided]).
+  //   point, a construct not read) records nothing either (LAWGUARD3, rule [fc-consistent-decided]);
+  //   since FCTICKET no undecided verdict does, a missing fact's ticket included (rule
+  //   [fc-consistent-theory-silent]).
   // Not read: equalities under a premise or with variables, terms holding a hooked symbol or a \dv,
   // a no-junk sentence of two generators or more, t842's class (ii), an apartness not written.
   syntax DPair ::= forcedEq(KorePattern, KorePattern) [symbol(forcedEq)]
@@ -12994,14 +12997,48 @@ module KORE-NATIVE
   //       LAWGUARD. The guard's own reason (an equation may contradict a decided fact) is no reason
   //       to record here; it is the reason not to. Reading the untied facts can only add apart
   //       verdicts (the guard turns noWhy into a ticket, never the reverse), so it records less.
-  //   (2) an undecided verdict whose ticket names no missing fact: a reading point open (openAt:
-  //       one reading decides apart, and under it the text has no model) or a construct not read
-  //       (no evidence either way). A verdict undecided only because a fact is unstated or the
-  //       value unnamed (factTicket: ticketUnstated, ticketSilent) states no clash: no reading
-  //       decides the two apart, so the closure may hold in a model; those record, as before.
+  //   (2) an undecided verdict: a reading point open (openAt: one reading decides apart, and under
+  //       it the text has no model), a construct not read (no evidence either way), and, since
+  //       FCTICKET (k-rust-a8's ruling of 2026-12-05), a missing fact's ticket too. A ticket would
+  //       show no clash only where it certified the theory silent at the pair: every sentence that
+  //       bears on it read, and no reading of them deciding it apart; then models exist with the
+  //       two one set. Where it reflects what kore.k does not read or compute, a sentence it does
+  //       not read may make the two apart, and the text has no model. The two tickets LAWGUARD3
+  //       took as a missing fact's (factTicket), by the rules that answer them at two ground plain
+  //       terms (the closure's: fcPlain, no hook, no \dv, no variable), are both of that second
+  //       kind:
+  //       - KK-WAVE0-L3-UNSTATED: apartWhy's and oneWayWhy's second rules (section 3, through
+  //         apartAt and argsDone, section 4), ovlNoConfAt's unstated pair (section 3b) and
+  //         [t841-other-injection-unstated]. Each says that no fact kore.k's readers record (an
+  //         apart, one-way or no-confusion sentence of a read form, a decided default) decides the
+  //         pair, and each answers without a look at the sentences no reader takes. That is why
+  //         section 5b reads the same ticket as the theory's silence only after its own test that
+  //         no unread sentence bears ([t423-condnf-unread], [t423-condnf-read]): the ticket alone
+  //         does not tell an unstated fact from one an unread sentence states. Here no such test
+  //         is made, and the unread sentences are the context's, built after the facts (ctxSens).
+  //         native/controls/c5290-fcticket-unread-apart-pigeonhole-nomodel: the pigeonhole makes b
+  //         and e one, and the written u = b, v = e with \or(\not(u), \not(v)), a form no reader
+  //         takes, make them apart; the matcher answers the unstated fact at (u, v), and recording
+  //         gave a value where the end is no model.
+  //       - KK-EQ-SILENT (silentAnswer): at a closure pair it comes from unnamedApart and sameHead
+  //         (section 4), at a function symbol's head. In a run such a term is a value, left
+  //         unnamed by the evaluation after it read the symbol's equations (kk:t14-total-no-
+  //         equation's shape); the closure's terms are the text's, unevaluated, and the matcher
+  //         reads no equation, so the head's equations, which may decide the pair, are not read
+  //         (a text whose function equations make two such terms apart answers
+  //         KK-WHOLETEXT-FN-MEET-UNDECIDED before the start is read, not measured as a control).
+  //         Both rules also drop the Why below them, which may be a construct's ticket.
+  //       So no undecided verdict records (rule [fc-consistent-theory-silent]): a ticket that
+  //       certified the theory silent would be the place for one, and none answers at this site.
+  //       A recorded pair is then one the matcher, without it, does not find apart and does not
+  //       leave open, and the closure records nothing the facts did not decide but where the
+  //       one-value guard of forcedeq-meet reads it; the controls FORCEDEQ moved to a value
+  //       (c1221, c1222) move back to their tickets (FLOW.toml precision waivers).
   // Where nothing is recorded the run goes on to the split gate's ticket, never to a value
   // (support removal only). The mutation fc-consistent-decided-dropped reads the guarded facts and
-  // counts every verdict but apart as consistent (the rule before LAWGUARD3); killer c5200.
+  // counts every verdict but apart as consistent (the rule before LAWGUARD3); killer c5200. The
+  // mutation fc-consistent-fact-ticket-taken takes a missing fact's ticket as no clash (the rule
+  // of LAWGUARD3); killer c5290.
   rule fcConsistent(_, _, _, .List, _) => true
   rule fcConsistent(Fa, Fv, U:List, ListItem(A:KorePattern) As:List, R:Set) => fcConsistentA(Fa, Fv, A, U, R) andThenBool fcConsistent(Fa, Fv, U, As, R)
   rule fcConsistent(Fa, Fv, U:List, ListItem(_) As:List, R:Set) => fcConsistent(Fa, Fv, U, As, R) [owise]
@@ -13012,7 +13049,7 @@ module KORE-NATIVE
   rule fcNoClash(apart) => false
   rule fcNoClash(undecided(W:Answer)) => fcFactOnly(W)
   rule fcNoClash(_) => true [owise]
-  rule fcFactOnly(unsupported(T:String)) => factTicket(T)
+  rule [fc-consistent-theory-silent]: fcFactOnly(unsupported(_:String)) => false
   rule fcFactOnly(_) => false [owise]
   rule <k> finOpenBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketFinCarrier()) </answer>
