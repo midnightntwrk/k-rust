@@ -1,0 +1,13 @@
+[]
+module C5047-CONVPROBE-ASSOC-ATTR-WRITTEN-ONEWAY-NOMODEL
+  sort SortS{} []
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol b{}() : SortS{} [constructor{}(), functional{}()]
+  symbol c{}(SortS{}, SortS{}) : SortS{} [functional{}(), assoc{}()]
+  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, a{}())) []
+  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, b{}())) []
+  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, c{}(X1:SortS{}, X2:SortS{}))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(a{}(), b{}())) []
+  axiom{} \implies{SortS{}}(\and{SortS{}}(c{}(X1:SortS{}, X2:SortS{}), c{}(Y1:SortS{}, Y2:SortS{})), c{}(\and{SortS{}}(X1:SortS{}, Y1:SortS{}), \and{SortS{}}(X2:SortS{}, Y2:SortS{}))) []
+  axiom{} \rewrites{SortS{}}(a{}(), b{}()) []
+endmodule []

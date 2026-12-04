@@ -112,7 +112,7 @@ fn a_sentence_outside_the_forms_is_not_read_as_a_fact() {
     let shared = r"axiom{} \not{SortS{}}(\and{SortS{}}(c{}(X:SortS{}), d{}(X:SortS{}))) []";
     assert!(matches!(
         internalize(&text(shared)),
-        Err(DefinitionError::Axiom(AxiomError::Unexpected))
+        Err(DefinitionError::Axiom(AxiomError::TheorySentence(_)))
     ));
     let loaded = internalize(&text(APART)).expect("the apart form is read");
     assert!(
