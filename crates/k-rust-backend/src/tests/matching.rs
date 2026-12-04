@@ -4228,6 +4228,40 @@ fn the_written_lift_route_holds_a_constructor_reading_pair_back() {
     let closed = load(include_str!(
         "../../tests/fixtures/overload-lift-arguments-meet-closed.kore"
     ));
+    // The grounds behind the integration pin's cases over the text as loaded: the causes of its
+    // refutations and of the pairs the route leaves undecided.
+    {
+        use crate::term::head::ConstructorGround;
+        let unmarked = {
+            let syntax = parse_definition(include_str!(
+                "../../tests/fixtures/overload-lift-arguments.kore"
+            ))
+            .expect("the definition parses");
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
+        };
+        let ground = |left: &str, right: &str| {
+            ConstructorGround::of_differing_roots(
+                &internal_term(&unmarked, left),
+                &internal_term(&unmarked, right),
+            )
+        };
+        for (left, right, expected) in [
+            ("e{}()", "c{}()", Some(ConstructorGround::ReadingFree)),
+            ("a{}()", "b{}()", Some(ConstructorGround::ReadingFree)),
+            (
+                "c{}()",
+                "cat{}(c{}(), c{}())",
+                Some(ConstructorGround::DefaultStatesNothing),
+            ),
+            (
+                "c{}()",
+                "bag{}(c{}(), c{}())",
+                Some(ConstructorGround::Unstated),
+            ),
+        ] {
+            assert_eq!(ground(left, right), expected, "{left} {right}");
+        }
+    }
     let pattern = "p{}(X:SortInt{}, c{}(), a{}())";
     let subject = "s{}(key{}(), c{}(), b{}())";
     let constructor_point: OpenPoints = OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into();
