@@ -132,7 +132,11 @@ facts = { kind = "answerKind", count = "answerFinalCount", point = "answerPoint"
 # lower the bound again. Lowered 2026-12-01 after DROPRESPERF (ca764fabaf): at that main, under the
 # same pinned build, c1781 ends at 1,989,859 polls and c1530 at 1,989,299 (DROPRESPERF took back
 # 945k of DROPRES's 913k; the rest over the earlier 1.87M is kore.k's growth since). The bound is
-# 2700000, about 1.35 times the largest.
+# 2700000, then about 1.35 times the largest. CYCSIB (2026-12-05): c5369, the cycsib mutant's killer,
+# ends at 2,226,366 polls (kink-flow 0e2b4add35), now the largest known baseline, so the bound is
+# about 1.21 times it; c5367's baseline exceeds the bound and is kink-unknown by the poll cap, its
+# value checked by krust's runs (the owner's a8, 2026-12-05: keep the bound, kink performance is
+# the lever, not the cap).
 # memory_mb is the declared peak of one baseline result run of kore.k (L4), which `run --jobs`
 # reserves before admitting a job beside those in flight. Its earlier 2560 was a declared guess with
 # no measurement behind it (kink, 2026-11-29). Measured: one baseline run of kore.k peaks at 0.6 to
@@ -915,7 +919,7 @@ program = "native/controls/c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel/k
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9c4d0's, answer.ts --expect; <wholeOpen> holds this ticket alone): t396's constructors-unless-equated states no junk at SortR, whose one constructor is c, so g (:19) and p(v) (:22) are c's element, the overload axiom (:27) puts p(v) into q(inj(v)), and q is written apart from g (:25): no model by the default; g carries no constructor{}(), so no reading parts p from g, form A's partner test fails, the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check reads t396's no junk at SortR against :25 and :27; closed forward. T836I (t836 (i), KCore 2026-12-04): the default end is now nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}, t836's clause (i) stating the no model of the carrier t396's no junk confines (second form, c's at-most part); the same ticket measured again (krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect), so the waiver stands unchanged but for this note"
+reason = "measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9c4d0's, answer.ts --expect; <wholeOpen> holds this ticket alone): t396's constructors-unless-equated states no junk at SortR, whose one constructor is c, so g (:19) and p(v) (:22) are c's element, the overload axiom (:27) puts p(v) into q(inj(v)), and q is written apart from g (:25): no model by the default; g carries no constructor{}(), so no reading parts p from g, form A's partner test fails, the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check reads t396's no junk at SortR against :25 and :27; closed forward. T836I (t836 (i), KCore 2026-12-04): the default end is now nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}, t836's clause (i) stating the no model of the carrier t396's no junk confines (second form, c's at-most part); the same ticket measured again (krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect), so the waiver stands unchanged but for this note. KDLBSWEEP (KCore 2026-12-05): the default end is nomodel{kk:t396-ctor-attribute-alone, kk:t407-overload-uncovered, kk:t836-written-facts-no-denotation}, t407's overload-equal named as the supplier of the second way's apartness (p's terms apart from c); kore.k still reaches this ticket, so the waiver's reaches still match"
 
 # LAWONESET (KCore's ruling of 2026-12-05): t836 (f)'s "written sentences" (and (g)'s) cover a sentence a
 # convention the naming line names adds, a law, so a no model where t100's unit law or t406's laws make two

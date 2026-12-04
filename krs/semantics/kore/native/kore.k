@@ -6685,7 +6685,11 @@ module KORE-NATIVE
   // an odd cycle no model meets the facts: nomodel(kk:t405-hook-attribute) (finCarrierEntry), joined
   // with the other whole-text checks (wholeNoModel). Only a lower bound of one element per term is
   // read, so it holds at every reading of kk:t400-ctor-functional and kk:t397 that gives the term a
-  // value; where the edge is t396's default or the value a default, the end records that reading.
+  // value; where the edge is t396's default, the end records that reading. A value count is recorded
+  // only where the count the route uses differs between its supplier's readings: t397's
+  // functional-axiom gives the element and stated-laws-only does not, so a value t397's default
+  // gives is recorded; both readings of t400 give the one element read here, a count every reading
+  // gives, so t400 is neither named nor recorded.
   // The test is a two-colouring by a worklist (finOddCol): each uncoloured node starts a component
   // at colour 0, each neighbour of a node taken from the worklist gets the other colour, and a
   // neighbour already holding the node's own colour is an odd cycle. Whether a graph has an odd
@@ -7759,8 +7763,9 @@ module KORE-NATIVE
   // a constructor of a family (cycFam) or an injection along the written subsort relation (cycInj),
   // at least one a constructor, no constructor's result sort or injection's target sort on it has
   // domain values (cycUnhooked, below), and each such symbol's terms are parted from the injections
-  // into that sort, at an injection inj{A,B} at B and at each sort strictly between A and B
-  // (cycInjParted, cycInjFree, cycMidFree, below). Then Y = T has no solution:
+  // into that sort, at an injection inj{A,B} at B, at each sort strictly between A and B and at
+  // each sort below B beside A with a sort below both (cycInjParted, cycInjFree, cycMidFree,
+  // below). Then Y = T has no solution:
   //   - kk:t710-ctor-terms-finite, parameter constructor-terms-finite, default generated (KCore's
   //     registry): every element of each sort of a family is the value of a finite term of the
   //     family's constructors, and with no confusion no element is a proper subterm of itself, so an
@@ -7875,19 +7880,50 @@ module KORE-NATIVE
   //     The mid sorts are read from the written pairs (writtenPairs): each M above A is the upper
   //     sort of a written pair (section 18's sortHasBelow), so no M is missed, a symbol-less one
   //     with domain values included.
-  // Of the other injections into B, inj{A',B}(v') with A' not A, the rules read no more than this.
-  // A' strictly between A and B is cycMidFree's. A' below A gives inj{A,B}(inj{A',A}(v')) by the
-  // triangle, an injected element at A, which the tests at the path's symbol of result A read (a
-  // constructor's cycInjParted). A' with no sort at or below both A and A' is parted from A by
-  // kk:t401-inj-ctor-distinct (2) (one sortInjection{}() symbol, which cycInjFree asks; section 16's
-  // rule [t401-inj-inj-apart]). Not tested: A' neither below nor above A with a sort below both,
-  // where t401 says nothing of the two injections (its (3)); kk:t831-inj-ctor-common-lower parts
-  // inj{A',B}(g(..)) from inj{A,B}(w) only at a g t401's scope test selects at A', so a generator of
-  // A' outside that scope (anywhere{}(), a member, a domain value) is unparted there and no rule
-  // here asks it (an open point, not probed: TICKETS.toml KK-CYCLE-INJ-UNPARTED's prose).
+  // Of the other injections into B, inj{A',B}(v') with A' not A: A' strictly between A and B is
+  // cycMidFree's (above). A' below A gives inj{A,B}(inj{A',A}(v')) by the triangle, an injected
+  // element at A, which the tests at the path's symbol of result A read (a constructor's
+  // cycInjParted; an injection's own cycInjFree and cycMidFree at its target A). A' with no sort at
+  // or below both A and A' is parted from A by kk:t401-inj-ctor-distinct (2) (one sortInjection{}()
+  // symbol, which cycInjFree asks; section 16's rule [t401-inj-inj-apart]). The rest:
+  //   - A' beside A, neither below nor above it, with a sort at or below both (cycMidOrSib, rule
+  //     [t711-sibling-sorts-parted]; CYCSIB, 2026-12-05, from CYCMID's note): t401 says nothing of
+  //     the two injections there (its (3): the images meet at the common lower sorts' elements),
+  //     and kk:t831-inj-ctor-common-lower (2) leaves unruled whether they meet elsewhere, so
+  //     inj{A,B}(w) may be inj{A',B}(m) for an m of A' that no fact relates to w, and m must have no
+  //     term headed by a generator of A' that leads off the path. A' is tested as a mid sort is
+  //     (cycMidAt). A constructor g of A' that t401's scope test selects at A' is parted by t831 (1)
+  //     at S1 = A', S2 = A (A' not below or equal to A): inj{A',B}(g(..)) holds no element of
+  //     inj{A,B}(w), whatever w. A''s domain values and equated constructors are cycUnhooked's and
+  //     cycSortClean's. An injected element inj{Z,A'}(v) is inj{Z,B}(v) by the triangle at
+  //     Z < A' < B, with Z below or equal to A (an injected element at A, read as above), beside A
+  //     with a common lower sort (Z is the upper sort of a written pair below B, tested by this
+  //     rule), or with none (t401 (2)); Z is never above A, A' not being above A. In
+  //     native/controls/c5367 (D < A, D < M, A < B, M < B; z and c(B) of D; A symbol-less; d of M
+  //     carrying anywhere{}(); the start check(Y, inj{D,A}(c(inj{A,B}(Y))))) the interpretation
+  //     D = {z_0, z_1, .., e}, d = inj{D,M}(e), c(inj{D,B}(z_n)) = z_(n+1), c(inj{D,B}(e)) = e keeps
+  //     every sentence, the no junk and generated (e = c(inj{M,B}(d())) a finite term), and
+  //     y = inj{D,A}(e) is inj{D,A}(c(inj{A,B}(y))): t831 (1) is silent, A holding no production
+  //     and d outside t401's scope. Before CYCSIB the reader answered {other} there. In c5368, the
+  //     same text with d carrying constructor{}() alone, t831 (1) at M parts d, and {other} stays.
+  //     The test is coarser than the facts where w is the value of a term of a constructor that
+  //     t401's scope test selects at A: t831 (1) at S1 = A parts inj{A,B}(c(..)) from every
+  //     inj{A',B}(v'). The reader does not see which symbol builds w (where the injection's argument
+  //     is Y it is the cycle's top), so it splits there too: native/controls/c5366 (c5364's text
+  //     with M beside A above a symbol-less D, the start check(Y, c(inj{A,B}(Y)))) has no solution
+  //     in any model, and its end is the conditioned list, sound, whose condition no model meets.
+  //   - Not tested: B = SortK{}, where t831 (1) states nothing (its [ruling] (1) asks S not K), so
+  //     a selected constructor of A' beside A is not parted from inj{A,SortK{}}(w) by it; no rule
+  //     here asks B not K (an open point, not probed).
+  //   - Not tested: a member of A' that cycOvlFree reads (cycCtorsSelected's third disjunct).
+  //     t407's overload-equal parts it from the injections into A', which at a mid sort suffices
+  //     (inj{A,B}(w) is an injected element of M there) but beside A says nothing of inj{A,B}(w),
+  //     and t831 (1) leaves overloaded productions out (an open point, not probed: TICKETS.toml
+  //     KK-CYCLE-INJ-UNPARTED's prose).
   // Where these do not hold the reader decides nothing and section 4b splits on the unstated fact,
   // the conditioned list every model satisfies. Alternatives (MUTATIONS.toml): the rules give true
-  // (cycinj-ctor-injections-unparted, cycinj-inj-target-unparted, cycmid-mid-sorts-unparted).
+  // (cycinj-ctor-injections-unparted, cycinj-inj-target-unparted, cycmid-mid-sorts-unparted), or
+  // the sorts beside A untested (cycsib-sibling-sorts-unparted).
   syntax Bool ::= cycInjParted(Facts, KoreSymbolId, KoreSort)   [function, total, symbol(cycInjParted)]       // .., c, S
                 | cycInjFree(Facts, KoreSort)                    [function, total, symbol(cycInjFree)]         // .., B
                 | cycCtorsSelected(Facts, KoreSort, List)        [function, total, symbol(cycCtorsSelected)]   // .., B, the symbols
@@ -7907,16 +7943,26 @@ module KORE-NATIVE
   rule cycCtorsSelected(Fa:Facts, B:KoreSort, ListItem(_) L) => cycCtorsSelected(Fa, B, L) [owise]
   rule cycOneInj(someSym(_:KoreSymbolId)) => true
   rule cycOneInj(_) => false [owise]
-  // The sorts M strictly between A and B (CYCMID, the comment above): each written pair's upper
-  // sort M with A < M and M < B in the closed relation is tested; a sort met at several pairs is
+  // The sorts M strictly between A and B (CYCMID, the comment above), and since CYCSIB the sorts M
+  // below B beside A with a sort at or below both (cycMidOrSib): each written pair's upper sort M
+  // with M < B in the closed relation and one of the two is tested; a sort met at several pairs is
   // tested at each, the same Bool.
   syntax Bool ::= cycMidFree(Facts, KoreSort, KoreSort, List)   [function, total, symbol(cycMidFree)]   // .., A, B, the written pairs
                 | cycMidAt(Facts, KoreSort)                      [function, total, symbol(cycMidAt)]     // .., M
+                | cycMidOrSib(Set, KoreSort, KoreSort)           [function, total, symbol(cycMidOrSib)]  // Fu, A, M
   rule cycMidFree(_:Facts, _:KoreSort, _:KoreSort, .List) => true
   rule cycMidFree(facts(Fu, Di, In, At, Sy), A:KoreSort, B:KoreSort, ListItem(subPair(_:KoreSort, M:KoreSort)) L:List)
-    => (notBool (subBelow(A, M) in Fu andBool subBelow(M, B) in Fu) orBool cycMidAt(facts(Fu, Di, In, At, Sy), M))
+    => (notBool (subBelow(M, B) in Fu andBool cycMidOrSib(Fu, A, M)) orBool cycMidAt(facts(Fu, Di, In, At, Sy), M))
        andThenBool cycMidFree(facts(Fu, Di, In, At, Sy), A, B, L)
   rule cycMidFree(Fa:Facts, A:KoreSort, B:KoreSort, ListItem(_) L:List) => cycMidFree(Fa, A, B, L) [owise]
+  // M strictly above A (a mid sort), or M beside A (CYCSIB): M not A, not below A, and a sort at or
+  // below both (commonBelow, section 18), where kk:t401-inj-ctor-distinct (2) does not part
+  // inj{M,B} from inj{A,B} (the comment above, "A' beside A"). The second disjunct holds at a sort
+  // above A too (A is at or below both); the first keeps a subsort cycle through A and M, where M
+  // is below A as well, among the mid sorts, as CYCMID read it.
+  rule [t711-sibling-sorts-parted]: cycMidOrSib(Fu:Set, A:KoreSort, M:KoreSort)
+    => subBelow(A, M) in Fu
+       orBool (M =/=K A andBool notBool subBelow(M, A) in Fu andBool commonBelow(A, M) in Fu)
   rule [t711-mid-sorts-parted]: cycMidAt(facts(Fu, Di, In, At, Sy), M:KoreSort)
     => notBool subBelow(M, M) in Fu andBool cycUnhooked(At, M)
        andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), M)
@@ -8534,8 +8580,8 @@ module KORE-NATIVE
   // WTONTO2), a written no-junk sentence of injections only beside a valued term
   // t401's convention sets apart from each (t401, and t836 (i) at a sentence with no free variable,
   // rule t401-nojunk-inj-apart-term, WTONTO, NAMEPREC; the same ids where the term's element is
-  // t400's under every reading, no written one-value sentence stating it, t400 recorded, not named,
-  // rule t400-nojunk-inj-apart-unvalued, C5101), a written equation of a valued term t401's convention sets apart from an injection to
+  // t400's under every reading, no written one-value sentence stating it, a count every reading of
+  // t400 gives and so neither named nor recorded, rule t400-nojunk-inj-apart-unvalued, C5101), a written equation of a valued term t401's convention sets apart from an injection to
   // that injection's term (t401 alone, rule t401-written-eq-inj-apart, WREQINJ, t401 [ruling.kore]
   // (7)), and a total function hooked INT.add at an argument sort of no integer
   // (t465 alone, t836 (c) leaving it to t465, rule t465-hook-no-value-no-model), a written equation of an
@@ -8624,7 +8670,7 @@ module KORE-NATIVE
          ListItem(njDefIds(cxFa(Cx), cxSens(Cx)))                                       // WTONTO2: the written no-junk sentence, an apart fact t396's default's; t396 and t836 (RANK), none where a written route holds
          ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))   // WTONTO: injections only against a term t401's convention sets apart; t401 (7)
          ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), njClosed(cxSens(Cx))), writtenFactsNoDen()))       // NAMEPREC: the same at a closed no-junk sentence, t836 (i) beside t401 (KCore 2026-12-04)
-         ListItem(wholeIf(njInjCtorNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))               // C5101: the same, the term's element t400's under every reading; t401, t400 recorded (NAMEPREC)
+         ListItem(wholeIf(njInjCtorNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))               // C5101: the same, the term's element t400's under every reading; t401, t400 neither named nor recorded (T400UNNAME)
          ListItem(wholeIf(njInjCtorNoModelIn(cxFa(Cx), njClosed(cxSens(Cx))), writtenFactsNoDen()))   // NAMEPREC: the same at a closed no-junk sentence, t836 (i) beside t401
          ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), njInjApartEntry()))          // WREQINJ: a written c(..) = inj(t), c t401-selected, one side valued; t401 (7)
          ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), writtenFactsNoDen()))        // WREQINJ: the same, t836 (f) beside t401 at equal rank (KCore 2026-12-04, LAWFIX1)
@@ -13649,16 +13695,16 @@ module KORE-NATIVE
   // free variable (njClosed), t836's, whose clause (i), (6i)'s first form, states this no model as
   // above, c's element being the at-least part every reading of t400 gives ((6i): the first form
   // uses no at-most part, so it holds under each reading of t400). t400 supplies only c's element,
-  // a value count, so it is recorded, not named: the end opens its strict form on t400 (unsettled)
-  // and lists its default one-value (constructor-term-value-count) among the default end's
-  // defaults. kore.k has no channel that records a reading in the answer (<readings> holds the
-  // hypotheses and is never rewritten; the answer cell holds the id set only), so the record is the
-  // end's, and dropping t400's id loses nothing the answer carries. The test reads no labelled
+  // a count of values, and the route uses only its at-least part, which both of t400's readings
+  // give: the count the route uses does not differ between t400's readings, so t400 is neither
+  // named nor recorded (T400UNNAME: an entry that supplies a count of values is recorded where that
+  // count differs between its readings; a count every reading gives is neither named nor recorded).
+  // Both readings give the same no model, so the strict end is not open on t400, and the end is the
+  // same in both modes. The test reads no labelled
   // default: it is ctorSelected itself, never oneValueStated, oneValueWhy, valuedAt or someIn, whose
   // rules are the labelled defaults of t400, t397 and t464 (and t400-at-least-one-taken rewrites
   // oneValueStated, though the fact read here is both readings'), so under Strict the answer is the
-  // same no model, where the strict end is open on t400 (the open form for an unsettled recorded
-  // value count; the no model itself holds under each reading). functional{}() (c5102) or total{}()
+  // same no model. functional{}() (c5102) or total{}()
   // (c5103) on c would give the value by t397's functional-axiom or t464's readings too; those are
   // value counts as well, and t400's shared at-least part suffices without them, so neither is
   // read. ctorSelected is implied by t401's selection (t401Decl and t401Excluded are stricter than
@@ -13713,9 +13759,10 @@ module KORE-NATIVE
   // written sentence makes one set, apart by an entry's settled convention, (6f) narrowed as (4a'),
   // c's element given by its written one-value sentence), at equal rank, so both are named (KCore,
   // 2026-12-04, LAWFIX1; its earlier "t401 alone" predates t836's naming).
-  // Not read here: a c with no written one-value sentence (its element t400's, which would record
-  // t400 beside t401 as at C5101; not read below either), and a c with arguments, which the rule
-  // t401-written-eq-inj-apart-arg below reads where the injection's side is valued. Control
+  // Not read here: a c with no written one-value sentence (its element t400's, a count every reading
+  // of t400 gives, which would add no id as at C5101; not read below either), and a c with
+  // arguments, which the rule t401-written-eq-inj-apart-arg below reads where the injection's side
+  // is valued. Control
   // native/controls/c5110-port2-c-equals-inj-apart-nomodel (c5080's text, its no-junk sentence
   // replaced by kompile's c() = inj{A,T}(a1())): nomodel of t401 and t836. Without the rule no check
   // sets the equation beside the convention's sentence and the run answers {done}. Alternative
@@ -20003,8 +20050,10 @@ module KORE-NATIVE
   // formed by t214's other reading). Not read here (the run keeps evNoModel, the interim KK-EQ-NO-MODEL, or
   // the empty value as before): an empty value by any other producer (an ensures, an inner
   // application with no value), and a one value or an element from any basis but a written
-  // sentence (kk:t400-ctor-functional's default, total{}(), kk:t465-total-with-function, which t836
-  // (6) leaves to the entry that states the one value); since SINGLESB2 clause (c) also reads
+  // sentence (kk:t400-ctor-functional's default, total{}(), kk:t465-total-with-function; t836 (6)
+  // leaves a no value beside t465's one value to t465, and an entry that supplies only a count of
+  // values, as t400, is never named, at most recorded where its readings differ on the count the
+  // route uses); since SINGLESB2 clause (c) also reads
   // functional{}() alone under t397's decided default (attrOne, below; a8's ruling (4)).
   syntax EvRes ::= emptyAt(Bool, Ctx, Map, List, KoreSymbolId, List, EvRes) [function, total, symbol(emptyAt)]
                  | emptyTieBy(Bool)                                          [function, total, symbol(emptyTieBy)]
@@ -21154,58 +21203,59 @@ module KORE-NATIVE
   rule [hooknv-total-unwritten-instance]: totalUnwritten(facts(Fu, _, _, At, _), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts))
     => totalFnAttrs(At, F) andBool notBool instHeld(Fu, At, F, `kore'Sorts`(S, Ss))
   // A hook's no value that a registry row decides (hNoValueDecided, section 11: the text leaves the
-  // point open and the row picks a reading that gives F(Vs) no element), at F(Vs) (k-rust-a8's ruling
-  // for CHRTOTAL2, 2026-11-30, applied at the narrower key of kk:t495-bytes-foreign-enum-value's
-  // existence ruling, a8, 2026-11-30, with its basis (e), 2026-12-02: the one value is stated by the
-  // text, the same Bool as above, total{}() beside function{}() included). Where nothing states
-  // F's one value, the decided no value is the answer: F(Vs) denotes nothing, vals(.List), as before.
-  // Where a sentence does, every interpretation of the text gives F(Vs) exactly one element, so the
-  // decided reading's interpretations, in which it has none, are no interpretations of this text, and
-  // its no value is not the text's. The text then states one element and names none of it (a hook's
-  // silence about which value is no statement that there is none, kk:t296-total-silent-hook (1), (3)
-  // and (4)), so the value is the unnamed application F(Vs) itself (evHookUnnamed, which hookApp,
-  // silentAt and mintParamAt each write as the application, kk:t14-total-no-equation's shape), not a
-  // no model: the decision is a default, and a default never takes every model from a text that has
-  // one. The case in point is chr(55296) with chr's one-value sentence written:
-  // kk:t802-string-surrogate-characters's row string-surrogate-code-points decides scalar-values-only
-  // (no String holds U+D800, so chrChar has no value there: rule t712-chrchar-surrogate-no-value).
+  // point open and the row picks a reading that gives F(Vs) no element), at F(Vs). Where nothing
+  // states F's one value, the decided no value is the answer: F(Vs) denotes nothing, vals(.List).
+  // Where something states it, the default end is no model (REACH: KCore's reading, checked by the
+  // owner's k-rust-a8 against kk:t441-mint-division-by-zero, kk:t447-replaceat-memset-negative-start,
+  // kk:t296-total-silent-hook and the controls c4111, c4247 and c4262, 2026-12-05). The
+  // [default_end] is the end under the registry's defaults (../SCHEMA.md 2.3), and a registry row is
+  // a flat reading: under it F(Vs) has no element, and the one value stated beside it gives F(Vs)
+  // exactly one; no subset of the result carrier is both (introduction-to-matching-logic.tex:704-713,
+  // 960-964), so under the default assignment no interpretation satisfies the text. Neither side
+  // carries a scope clause that keeps the other out: t441's and t447's no-value are stated of the
+  // hook with no scope over total or one-value declarations ("None of the four is total" describes
+  // K's library), and t296 (4) rejects t296's own reading entry-wide while its (5) limits t296 to
+  // points where no prose states a value, so t296 is no yield of another entry's decided reading.
+  // The stated one value is a written one-value sentence (basis (a)), total{}() beside function{}()
+  // (kk:t465-total-with-function, basis (e)), or functional{}() under
+  // kk:t397-functional-attribute-alone's decided functional-axiom (basis (d)); the second Bool,
+  // totalUnwritten, and the third, fnAxiomAlone (below), say which, as at hookNoValueBy above.
+  // The entry the end names is the one that supplies the one value, by role, as HOOKNV names a stated
+  // no value's (hookNoValueBy above):
+  //   - total{}() beside function{}() and no written sentence: t465 alone, whose reason (5) states
+  //     that a fact giving its symbol no value at some argument leaves the text no model (rule
+  //     t465-decided-no-value-total-no-model; native/controls/c4262-hoursland5-t441-udiv-instance-
+  //     total-zero, udiv{W} at a zero divisor under mint-division-by-zero = no-value);
+  //   - a written one-value sentence: kk:t836-written-facts-no-denotation's clause (c) in its hook
+  //     form (rule t836-decided-no-value-written-no-model; native/controls/c4111-chrrec-t802-chr-
+  //     surrogate-written-one-value, chr(55296) under string-surrogate-code-points =
+  //     scalar-values-only, and the H2NONE controls c4216 to c4256);
+  //   - functional{}() alone under t397's functional-axiom (KDC1345): t836's clause (c) through
+  //     functional{}() (its reason (6), "Through functional{}()"; rule
+  //     t836-decided-no-value-fn-axiom-no-model; native/controls/c1345-t836c-t397-functional-replaceat-
+  //     negative-start and native/controls/c5342-kdc1345-t836c-t397-decided-replaceat-unnamed-unread).
+  //     It answers as the written arm does; its own rule keeps KDC1345's mutant apart.
+  // The row's reading, and t397's where it states the one value, is recorded, not named: the end lists
+  // it among its defaults and opens its strict form on its entry (kore.k has no channel that records a
+  // reading in the answer, section 18's C5101 note). The unnamed value stays where it comes from
+  // silence (t296 itself, a total hooked symbol whose prose states nothing: hUnnamed, which never
+  // reaches this marker) or from a decided some-value row (hUnnamed written at the row's rule, as
+  // t834-json2string-object-non-entry-converted): neither is a decided no value.
   // The marker evHookNoValueDecided never leaves hookApp, silentAt or mintParamAt.
-  // Where the one value rests on a default too (KDC1345; kk:t836-written-facts-no-denotation reason
-  // (6), "Through functional{}()", KCore's Q-B1 relayed by k-rust-a8, 2026-12-05, which supersedes
-  // the reading of a8's existence basis (d) of 2026-12-01 23:50 at this rule). The second Bool,
-  // fnAxiomAlone (below), says whether F's one value is stated only by its declared functional{}()
-  // under kk:t397-functional-attribute-alone's decided functional-axiom: no written one-value
-  // sentence (none at the instance or a schema of it), no other one-value fact of the decided
-  // defaults, and F no total function. kk:t836-written-facts-no-denotation reason (6)'s bullet
-  // "Through functional{}()" states this case: a hook's no value at a symbol declared functional{}()
-  // without total{}(), under t397's functional-axiom, is no model named by t836, functional-axiom
-  // recorded; the unnamed value there is wrong per the entries as they stand. Where the one value is
-  // the text's own (a written sentence, basis (a); total{}() beside function{}(), basis (e)) the
-  // decided no value still gives the unnamed value (rule t802-decided-no-value-unnamed); how the two
-  // cases relate awaits a ruling across c35, c1345, c4111 and c4262, and this rule rests on t836 (6)'s
-  // bullet alone. There
-  // functional{}() states \exists Val. Val = F(K) as though written, the row states F(Vs) empty, no
-  // subset of the result carrier is both (tex:704-713, 960-964), and the default end is no model:
-  // t836's clause (c) through functional{}(), named alone. Its premises are recorded, not named: the
-  // row's no value (an entry that states the empty value the construct consumes, as
-  // kk:t447-replaceat-memset-negative-start) and t397's functional-axiom (a value count); the end
-  // lists both readings among its defaults and opens its strict form on both (kore.k has no channel
-  // that records a reading in the answer, section 18's C5101 note). Rule
-  // t836-decided-no-value-fn-axiom-no-model; native/controls/c1345-t836c-t397-functional-replaceat-
-  // negative-start and native/controls/c5342-kdc1345-t836c-t397-decided-replaceat-unnamed-unread.
-  // The alternatives: mutation t802-decided-no-value-unnamed-unread, the decided reading's no value
-  // kept against the written one value, F(Vs) empty and the rule that holds it giving no successor;
-  // mutation kdc1345-decided-fn-axiom-unnamed-taken, the one value functional{}() alone states read as
-  // a written one, the decided no value yielding to it and F(Vs) the unnamed application.
-  syntax EvRes ::= "evHookNoValueDecided"         [symbol(evHookNoValueDecided)]
-                 | hookNoValueDecBy(Bool, Bool)   [function, total, symbol(hookNoValueDecBy)]   // the one value stated, it functional{}()'s alone
-  rule hookNoValueIn(B:Bool, _, A:Bool, evHookNoValueDecided) => hookNoValueDecBy(B, A)
-  // Existence basis (a8's ruling 2026-12-01 23:50): the first Bool holds where a written one-value
-  // sentence states F's one value (basis (a)), total{}() beside function{}() does (basis (e)), or
-  // functional{}() alone does under t397's decided reading (basis (d)); the second only at (d).
-  rule [t802-decided-no-value-unnamed]: hookNoValueDecBy(true, false) => evHookUnnamed
-  rule [t836-decided-no-value-fn-axiom-no-model]: hookNoValueDecBy(true, true) => evNoModelAt(SetItem(writtenFactsNoDen()))   // t836 alone (KDC1345)
-  rule hookNoValueDecBy(false, _) => vals(.List)
+  // The alternatives: mutation reach-decided-no-value-yields-taken, the decided no value yielding to
+  // the written one value, F(Vs) the unnamed application (the reading REACH reverses); mutation
+  // t802-decided-no-value-unnamed-unread, the clash read as no value, F(Vs) empty and the rule that
+  // holds it giving no successor; mutation kdc1345-decided-fn-axiom-unnamed-taken, the yield at the
+  // one value functional{}() alone states; mutation t441-total-declared-unread (section 11), the
+  // decided no value read as the unsorted one, empty at a total function too.
+  syntax EvRes ::= "evHookNoValueDecided"               [symbol(evHookNoValueDecided)]
+                 | hookNoValueDecBy(Bool, Bool, Bool)   [function, total, symbol(hookNoValueDecBy)]   // the one value stated, F a total function, the one value functional{}()'s alone
+  rule hookNoValueIn(B:Bool, T:Bool, A:Bool, evHookNoValueDecided) => hookNoValueDecBy(B, T, A)
+  // totalUnwritten and fnAxiomAlone exclude each other (totalFunction, totalFnAttrs), so the arms are apart.
+  rule [t465-decided-no-value-total-no-model]: hookNoValueDecBy(true, true, _) => evNoModelAt(SetItem(totalWithFnEntry()))   // t465 alone (REACH, by HOOKNV's role)
+  rule [t836-decided-no-value-written-no-model]: hookNoValueDecBy(true, false, false) => evNoModelAt(SetItem(writtenFactsNoDen()))   // t836 alone (REACH)
+  rule [t836-decided-no-value-fn-axiom-no-model]: hookNoValueDecBy(true, false, true) => evNoModelAt(SetItem(writtenFactsNoDen()))   // t836 alone (KDC1345)
+  rule hookNoValueDecBy(false, _, _) => vals(.List)
   // Whether F's one value is stated by functional{}() alone (KDC1345): the guards of oneValueWhy's
   // rule t397-functional-attribute-meaning (section 3) beside notBool totalFunction, and at an
   // instance those of oneValueAt's rule t397-functional-instance beside notBool totalFnAttrs
@@ -23620,8 +23670,8 @@ module KORE-NATIVE
   //   host's operation is not asked at B < 0;
   // - |A| > 1 and A = 0: no integer is the power, and the pick no-value gives no value
   //   (h2NoneDecided: a registry row's decided no value, so the application denotes nothing where no
-  //   sentence of the text states the symbol's one value, and is the unnamed application where one
-  //   does: rule t802-decided-no-value-unnamed, section 9; H2NONE, after CHRREC. Alternative: the
+  //   sentence of the text states the symbol's one value, and the default end is no model where one
+  //   does: rule t836-decided-no-value-written-no-model, section 9; H2NONE, REACH. Alternative: the
   //   unsorted no value, empty against a written one value, t202-decided-no-value-unsorted-taken).
   // The alternatives, each taken at the whole point: rest (t202-rest-taken: at every B < 0 the
   // text states no value and no absence, each interpretation giving A ^Int B its own value or
@@ -23674,9 +23724,9 @@ module KORE-NATIVE
   // symbol's one value there (hookNoValueIn, section 9). h2NoneDecided is no value at a point the text
   // leaves open and a registry row decides by a reading that gives no value: kk:t802-string-surrogate-
   // characters's row string-surrogate-code-points at chrChar (rule t712-chrchar-surrogate-no-value).
-  // hNoValueDecided carries it the same way; where a sentence of the text states the symbol's one
-  // value, the decided reading's interpretations are no interpretations of the text and the value is
-  // the unnamed application (rule t802-decided-no-value-unnamed, section 9). Every other h2None keeps
+  // hNoValueDecided carries it the same way; where something states the symbol's one value, the
+  // decided reading and that one value leave the text no model under the default assignment, named by
+  // the entry that supplies the one value (REACH; hookNoValueDecBy, section 9). Every other h2None keeps
   // hNoValue. CHRREC marked t174's two rules and t712's; H2NONE (a8's CHRREC ruling, 2026-12-01)
   // marks the INT predicates of this section: t31, t200, t201 and t203's C = 0 stated, t202's and
   // t208's no-value picks decided. The sites H2NONE sorted and left unmarked (STRING, BYTES, FLOAT,
@@ -24348,32 +24398,34 @@ module KORE-NATIVE
   // divisor. They are the machine counterparts of /Int and %Int, which K's text leaves without a
   // value at a zero divisor, and K's declarations make them function and not total (t441 (2),
   // domains.md:3005-3008), where a zero divisor is the one argument at which that partiality can
-  // apply to %uMInt. Where the text is so silent, the application denotes nothing.
-  // A decided reading chooses only where the text is silent, and keeps every written sentence (the
-  // default's own premise is the declaration's "function and not total"). A text that writes the
-  // symbol's one value is not silent there: a symbol declared function{}() with total{}() has exactly
-  // one value at every argument (kk:t465-total-with-function, settled; k-rust-a8's existence basis
-  // (e), 2026-12-02 05:00, read through kk:t405-hook-attribute [ruling.kore] (1)'s bridge, hooked or
-  // not, at every instance of a sort-parametric declaration), as does a written one-value sentence
-  // (basis (a)). There no-value states nothing against the written sentence, and the application is
-  // one element the text names none of: the unnamed value, not a no model (k-rust-a8, 2026-12-02,
-  // HOURSLAND5). So the default's no value is hNoValueDecided, a registry row's no value, which the
-  // hook readers decide by the text's one-value fact at the symbol or its instance (hookApp, silentAt
-  // and mintParamAt through hookNoValueIn, section 9: rule t802-decided-no-value-unnamed where the
-  // fact is written, vals(.List) where it is not). native/controls/c4262-hoursland5-t441-udiv-instance-
-  // total-zero (udiv{W} declared function{}() and total{}(), 7p64 / 0p64) ends in {d}; c342 and c343,
-  // declared function{}() alone, in {}. The alternative (mutation t441-total-declared-unread): the
-  // no value kept against the declared total{}(), hNoValue, the application empty at every text.
+  // apply to %uMInt. Where nothing states the symbol's one value, the application denotes nothing.
+  // The row is a flat reading with no scope clause over total declarations (REACH, 2026-12-05: "None
+  // of the four is total" describes K's library, not a limit on the reading). A text that states the
+  // symbol's one value beside it, a symbol declared function{}() with total{}() (kk:t465-total-with-
+  // function, settled; k-rust-a8's existence basis (e), 2026-12-02 05:00, read through
+  // kk:t405-hook-attribute [ruling.kore] (1)'s bridge, hooked or not, at every instance of a
+  // sort-parametric declaration) or a written one-value sentence (basis (a)), then has no model under
+  // the default assignment: the row gives the application no element and the one value exactly one.
+  // So the default's no value is hNoValueDecided, a registry row's no value, which the hook readers
+  // decide by the text's one-value fact at the symbol or its instance (hookApp, silentAt and
+  // mintParamAt through hookNoValueIn, section 9: the no model named by the entry that supplies the
+  // one value, t465 at a total function (rule t465-decided-no-value-total-no-model), t836 beside a
+  // written sentence; vals(.List) where nothing states it). native/controls/c4262-hoursland5-t441-
+  // udiv-instance-total-zero (udiv{W} declared function{}() and total{}(), 7p64 / 0p64) ends in
+  // nomodel {t465}; c342 and c343, declared function{}() alone, in {}. The alternative (mutation
+  // t441-total-declared-unread): the no value read as the unsorted one, hNoValue, the application
+  // empty at every text.
   // The readings' alternatives, each a "-taken" mutation: rest (t441-rest-taken: all four answer
   // ticketMIntDivZero), some-value (t441-some-value-taken: all four have a value no sentence names,
   // the unnamed application, hUnnamed), and modulus-dividend (t441-modulus-dividend-taken: the dividend at the moduli,
   // ticketMIntDivZero at the quotients, which that reading leaves as rest does).
   syntax HVal ::= mintDivZero(String, Int, Int) [function, total, symbol(mintDivZero)]   // the hook, the width, the dividend
   // mint-division-by-zero's default at all four: kk:t441-mint-division-by-zero#no-value, a registry
-  // row's decided no value, hNoValueDecided (H2NONE2): the unnamed application where the text states
-  // the symbol's one value, by a written one-value sentence (basis (a)) or by function{}() with
-  // total{}() (t465, basis (e)) (rule t802-decided-no-value-unnamed, read by mintParamAt and hookApp;
-  // alternative t441-total-declared-unread, hNoValue).
+  // row's decided no value, hNoValueDecided (H2NONE2): the default end's no model where the text
+  // states the symbol's one value, by a written one-value sentence (basis (a), t836) or by
+  // function{}() with total{}() (t465, basis (e)) (REACH; rules t836-decided-no-value-written-no-model
+  // and t465-decided-no-value-total-no-model, read by mintParamAt and hookApp; alternative
+  // t441-total-declared-unread, hNoValue).
   rule [t441-mint-div-zero-no-value]: mintDivZero(H, _, _) => hNoValueDecided requires H ==String "MINT.udiv" orBool H ==String "MINT.sdiv" orBool H ==String "MINT.urem" orBool H ==String "MINT.srem"
   rule mintDivZero(_, _, _) => hNone [owise]
 
@@ -26467,8 +26519,9 @@ module KORE-NATIVE
   // scalar-values-only. No String then holds a surrogate, so no character has the number, and
   // chrChar, not total, has no value there (t712's no-value, t174 (5)'s argument; h2NoneDecided, no
   // host call). Where a sentence of the text states chr's one value (a written one-value sentence),
-  // that excludes the decided reading's interpretations, and hookApp answers the unnamed application
-  // chr(V) (rule t802-decided-no-value-unnamed, section 9; CHRREC, from CHRTOTAL2, a8). Alternatives: rest, t802-rest-taken (the application a residual; t712's readings, aliases
+  // the decided reading and that sentence leave the text no model under the default assignment, and
+  // hookApp answers nomodel(kk:t836-written-facts-no-denotation) (rule
+  // t836-decided-no-value-written-no-model, section 9; REACH). Alternatives: rest, t802-rest-taken (the application a residual; t712's readings, aliases
   // of t802's, carry no mutant); t712-fffd-substitution-evidence (an implementation's
   // U+FFFD, no reading). surrogates-are-characters (t712's surrogate-string) is a String no host
   // value holds (native/UNMUTATED.toml).
@@ -26600,9 +26653,9 @@ module KORE-NATIVE
   // the unnamed application, h2Unnamed) and rest (t175-rest-taken, the residual, h2Rest).
   // The empty needle at a count k > 0, S of length n: kk:t186-replace-empty-needle, row
   // replace-empty-needle, decided description (replaceEmpty, below).
-  // The no-value pick is a registry row's decided no value: h2NoneDecided, the unnamed application
-  // where a sentence of the text states replace's one value (rule t802-decided-no-value-unnamed,
-  // section 9; H2NONE2; alternative t175-decided-no-value-unsorted-taken, the unsorted h2None).
+  // The no-value pick is a registry row's decided no value: h2NoneDecided, the default end's no model
+  // where something states replace's one value (REACH, hookNoValueDecBy, section 9; H2NONE2;
+  // alternative t175-decided-no-value-unsorted-taken, the unsorted h2None).
   rule [t175-replace-no-value]: replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2NoneDecided
     requires N <Int 0
   rule replaceDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R)) ListItem(hInt(N))) => replaceEmpty(S, R, N)
@@ -27394,8 +27447,8 @@ module KORE-NATIVE
   rule [t448-replaceat-empty-description]: replAtDom(L, I, N, D, _) => h2Bytes(D) requires N ==Int 0 andBool (I <Int 0 orBool I >Int L)
   // kk:t447-replaceat-memset-negative-start, decided default no-value (bytes-negative-start): I < 0
   // whose end I + N is a valid index. A registry row's decided no value: h2NoneDecided (H2NONE2; the
-  // unnamed application where a sentence of the text states the symbol's one value, rule
-  // t802-decided-no-value-unnamed; alternative t447-decided-no-value-unsorted-taken).
+  // default end's no model where something states the symbol's one value, REACH, hookNoValueDecBy;
+  // alternative t447-decided-no-value-unsorted-taken).
   rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2NoneDecided
     requires I <Int 0 andBool N >Int 0 andBool 0 <=Int I +Int N andBool I +Int N <Int L
   // I < 0 whose end I + N is no valid index: the #False sentence (2146-2147) states the absence
@@ -27414,9 +27467,9 @@ module KORE-NATIVE
   rule msDom(L, I, C, V) => h2In requires C >Int 0 andBool 0 <=Int I andBool I +Int C <=Int L andBool msByte(V)
   // kk:t450-memset-value-range, decided default letter (memset-value-range): v outside -128..127 at
   // a run the description names has no value. Each memset no value below is a registry row's decided
-  // no value (t450, t447, t179, t478, t460; none settled): h2NoneDecided, the unnamed application
-  // where a sentence of the text states the symbol's one value (rule t802-decided-no-value-unnamed,
-  // section 9; H2NONE2). Alternatives: t450-decided-no-value-unsorted-taken and its like at t447,
+  // no value (t450, t447, t179, t478, t460; none settled): h2NoneDecided, the default end's no model
+  // where something states the symbol's one value (REACH, hookNoValueDecBy, section 9; H2NONE2).
+  // Alternatives: t450-decided-no-value-unsorted-taken and its like at t447,
   // t179, t478 and t460 (the unsorted h2None, empty against a written one value).
   rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2NoneDecided
     requires C >Int 0 andBool 0 <=Int I andBool I +Int C <=Int L andBool notBool msByte(V)
@@ -27698,7 +27751,7 @@ module KORE-NATIVE
                 | decUnits(String, Bytes) [function, total, symbol(decUnits)]
   rule decDom(_, B) => h2In requires lengthBytes(B) ==Int 0
   // kk:t542-decodebytes-partial-code-unit, decided default no-value (decodebytes-partial-code-unit):
-  // a registry row's decided no value, h2NoneDecided (H2NONE2; rule t802-decided-no-value-unnamed;
+  // a registry row's decided no value, h2NoneDecided (H2NONE2; REACH, hookNoValueDecBy;
   // alternative t542-decided-no-value-unsorted-taken), as t541's below.
   rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2NoneDecided
     requires lengthBytes(B) >Int 0 andBool lengthBytes(B) %Int cuSize(E) =/=Int 0
@@ -33285,8 +33338,8 @@ module KORE-NATIVE
                 | fI2fAt(FField, Int, Int, Int) [function, total, symbol(fI2fAt)]
                 | fI2fBy(FCls, Int, Int, Int)   [function, total, symbol(fI2fBy)]
   // t442's no-value pick is a registry row's decided no value at each of the four: hNoValueDecided
-  // (H2NONE2; the unnamed application where a sentence states the symbol's one value, rule
-  // t802-decided-no-value-unnamed; alternative t442-decided-no-value-unsorted-taken, hNoValue).
+  // (H2NONE2; the default end's no model where something states the symbol's one value, REACH,
+  // hookNoValueDecBy; alternative t442-decided-no-value-unsorted-taken, hNoValue).
   rule fMaxAt(fldNone, _, _) => hNoValueDecided
   rule fMaxAt(fldTk(T), P, E) => fMaxTk(P ==Int 1 andBool E ==Int 1, T)
   rule fMaxAt(fldHost, P, E) => fMaxBy(maxValueFloat(P, E) ==Float 0.0, maxValueFloat(P, E)) requires P >Int 0 andBool E >Int 0
@@ -33351,7 +33404,7 @@ module KORE-NATIVE
   rule fMinAt(fldTk(T), P, E) => fMinTk(P ==Int 1 andBool E ==Int 1, T)
   rule fMinAt(fldHost, P, E) => hFloat(minValueFloat(P, E)) requires P >Int 0 andBool E >Int 0 andBool notBool (P ==Int 1 andBool E ==Int 1)
   rule fMinTk(false, T) => hTicket(T)
-  // A registry row's decided no value: hNoValueDecided (H2NONE2; rule t802-decided-no-value-unnamed;
+  // A registry row's decided no value: hNoValueDecided (H2NONE2; REACH, hookNoValueDecBy;
   // alternative t525-min-decided-no-value-unsorted-taken, hNoValue).
   rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hNoValueDecided
   // roundFloat at a format the host computes, by its operand:

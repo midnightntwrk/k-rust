@@ -1,0 +1,74 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5367-cycsib-sibling-lower-inj-anywhere-conditioned.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5367-cycsib-sibling-lower-inj-anywhere-conditioned.kore): sorts D,
+#   A, M, B and P; D < A, D < M, A < B, M < B and D < B by written subsort axioms (:17-:21), so A and M are
+#   beside each other (neither below the other) with D below both. z and c(B) of D (:9-:10), a constant d
+#   of M (:12) carrying anywhere{}() beside constructor{}(), and check(A, A), found and other of P carry
+#   constructor{}() and have one value at every argument by written sentences (:23-:28); A and B have no
+#   symbol of their own; the text's one sortInjection{}() symbol is inj (:8); r1 check(X, X) => found of
+#   priority 40, r2 check(X, Z) => other of priority 50. No sentence is an equation. The start is
+#   check(Y, inj{D,A}(c(inj{A,B}(Y)))), Y an element variable of A.
+#   The point: r2 matches the start at every valuation, r1 exactly where y = inj{D,A}(c(inj{A,B}(y))).
+#   The cycle is possible. Under t396's default constructors-unless-equated the no junk at D has the
+#   generators z and c (no sort is below D), and at M (kk:t396-ctor-attribute-alone (14)) d and inj{D, M};
+#   A and B have no symbol carrying constructor{}(), so the attribute states no no junk there (its
+#   statement is about the result sorts of the symbols that carry it; KCore's ruling of 2026-12-05: (14)'s
+#   generator set applies only at a sort with a constructor{}() symbol of that result sort, a sort without
+#   one need only be non-empty), no written sentence states one, and every interpretation below
+#   makes their elements injected ones anyway. t396 states z apart from c, c one way, and d nothing but
+#   its own no confusion (M's one constructor{}() symbol, of no argument).
+#   kk:t401-inj-ctor-distinct (1) parts an injection's elements from the terms of a constructor its scope
+#   test selects at the injection's target: none at A or B (no symbol), and not d at M, the test leaving
+#   out a production with an anywhere rule (t401 [ruling.kore] (4); kore.k's t401Excluded). t401 (2)
+#   parts two injections into one sort only where no sort is at or below both: into B, A and M have D
+#   below both, and D is below A and M; into A and into M one injection each. kk:t831-inj-ctor-common-lower
+#   (1) parts inj{S1,S}(g(..)) from inj{S2,S}(v) at a production g of S1 in t401's scope with S1 not below
+#   or equal to S2: at S = B, S1 = A holds no production, S1 = M only d, out of scope, and S1 = D is below
+#   both A and M; at A and M only D is below. Its (2) leaves unruled whether inj{A,B} and inj{M,B} meet
+#   beyond D's elements. No written sentence parts anything more. Two interpretations, P by its
+#   constructor terms in both:
+#     - the fixed point: D the distinct elements z_0, z_1, .. and e; A, M and B their injections
+#       (inj{D,A}(x), inj{D,M}(x), inj{D,B}(x), with inj{A,B}(inj{D,A}(x)) = inj{M,B}(inj{D,M}(x)) =
+#       inj{D,B}(x) by the triangle); z = z_0, d = inj{D,M}(e), c(inj{D,B}(z_n)) = z_(n+1),
+#       c(inj{D,B}(e)) = e: y = inj{D,A}(e) is inj{D,A}(c(inj{A,B}(y)));
+#     - the term model: d apart from the injected elements of M, b = inj{M,B}(d) an element of B outside
+#       inj{D,B}'s image, D the finite terms z, c(b) and c(inj{D,B}(t)) for t in D, each its own
+#       element, and A, M (beside d) and B the injections: no y is inj{D,A}(c(inj{A,B}(y))), the
+#       right side's D-element being a term one c taller than y's.
+#   In both c is one to one and z no c-value (t396's facts), every element of D is z's or a c-term's and
+#   every element of M is d's or an injected one (the no junk of (14)), and every element is the value
+#   of a finite term of the generators: in the fixed point e is c(inj{M,B}(d())), of height three, and
+#   z_n is c(inj(..c(inj(z))..)). So kk:t710-ctor-terms-finite's generated holds, and
+#   kk:t711-ctor-cycle-through-inj's injection-inclusion (inj(v) is v taken as an element of the supersort)
+#   holds too: e's construction passes through d and inj{M,B}, which nothing parts from inj{A,B}. So both
+#   are models under every reading of t396, t710 and t711.
+#   The end under one value (kk:t400-ctor-functional's one-value: the start one element), as at
+#   native/controls/c5364-cycmid-mid-sort-anywhere-ctor-conditioned: the list of two finals, found under
+#   the predicate that the start meets \exists X. check(X, X), and other under the \not of that
+#   predicate; Y keeps its name in both, the rule's X is bound. That list is the same in every model and
+#   at every valuation; only what it denotes varies (the fixed point: {found} at y = inj{D,A}(e), {other}
+#   elsewhere; the term model: {other} everywhere). kk:t400-ctor-functional parts it as at c5364, so the
+#   strict end is open on t400, and the [default_end] is the list under t400's decided default one-value.
+#   What this control tells. CYCMID's test at an injection inj{A,B} on the path reads B's generators and
+#   the sorts strictly between A and B; M is neither, and the path's element at A is no constructor term
+#   of A (A has none) but D's injected one, so t831 (1) is silent from A's side as well. Before CYCSIB
+#   kore.k's cycle reader refuted y = inj{D,A}(c(inj{A,B}(y))) and answered {other}, an end the fixed point
+#   denies (measured on CYCMID's kcompile at f072328865, krust 75ce2b3a34). Since CYCSIB (rule
+#   [t711-sibling-sorts-parted]) each sort below B beside A with a sort below both is tested as a mid sort
+#   is, and d is not selected by t401's scope test at M.
+#   This control is kink-unknown by the poll cap (its baseline exceeds FLOW.toml's bound); its value is
+#   checked by krust's runs, and the mutant cycsib-sibling-sorts-unparted is killed by the lighter
+#   native/controls/c5369-cycsib-sibling-lower-inj-one-ctor-conditioned.
+
+[inputs]
+DEF = { "$file" = "c5367-cycsib-sibling-lower-inj-anywhere-conditioned.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5367-CYCSIB-SIBLING-LOWER-INJ-ANYWHERE-CONDITIONED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortD\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortD\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
