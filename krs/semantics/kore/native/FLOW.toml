@@ -132,7 +132,11 @@ facts = { kind = "answerKind", count = "answerFinalCount", point = "answerPoint"
 # lower the bound again. Lowered 2026-12-01 after DROPRESPERF (ca764fabaf): at that main, under the
 # same pinned build, c1781 ends at 1,989,859 polls and c1530 at 1,989,299 (DROPRESPERF took back
 # 945k of DROPRES's 913k; the rest over the earlier 1.87M is kore.k's growth since). The bound is
-# 2700000, about 1.35 times the largest.
+# 2700000, then about 1.35 times the largest. CYCSIB (2026-12-05): c5369, the cycsib mutant's killer,
+# ends at 2,226,366 polls (kink-flow 0e2b4add35), now the largest known baseline, so the bound is
+# about 1.21 times it; c5367's baseline exceeds the bound and is kink-unknown by the poll cap, its
+# value checked by krust's runs (the owner's a8, 2026-12-05: keep the bound, kink performance is
+# the lever, not the cap).
 # memory_mb is the declared peak of one baseline result run of kore.k (L4), which `run --jobs`
 # reserves before admitting a job beside those in flight. Its earlier 2560 was a declared guess with
 # no measurement behind it (kink, 2026-11-29). Measured: one baseline run of kore.k peaks at 0.6 to
@@ -3594,27 +3598,35 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT (NJDIAG, measured on the kcompile of 5bd0972
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c5413-parprobe-no-base-var-result-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+program = "native/controls/c5421-parnobase-var-result-plain-sort-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-NOBASE-VAR-RESULT-UNREAD\\\"\",\"String\"))" } }] }
 cites = "kk:t710-ctor-terms-finite"
 ticket = "KK-NOBASE-VAR-RESULT-UNREAD"
-reason = "WRONG VALUE (default end); PARPROBE: a plain S whose one constructor without sort parameters s takes S, beside the sort-parametric constructor h{Q}(Q) : Q, start go. h is a generator at its instance at S (KCore's ruling of 2026-12-05, edge (b)), h{S}(S) : S, which takes S: S has no base, so under t396's default no junk and t710's generated the default end is nomodel{t710} (strict open on t396, t710). finAllTake gives false at any constructor whose declared result is a sort variable without instantiating it (finFamVarFree likewise), and the run answers {go}. Closed forward by KK-NOBASE-VAR-RESULT-UNREAD"
+reason = "KK-NOBASE-VAR-RESULT-UNREAD (PARNOBASE): plain sorts S and X, S's one constructor without sort parameters s(X) : S, X the declared result of no such symbol, beside the sort-parametric constructor h{Q}(Q) : Q, start go. By t396 (14) h{X}(X) : X is X's one generator and takes X, so under t396's default no junk and t710's generated X has no finite term: the default end is nomodel{t710} (strict open on t396, t710). The no-base readers take their candidates from constructors without sort parameters, so X is read as built; the refusal (finVarResOpen) widens the candidates by every plain sort, finds X left out, and the run answers the ticket, never the value {go}. A precision gap, closed by a ruling on widening the candidates to every plain sort where a sort-parametric constructor's instance reaches it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5422-parnobase-var-result-unfixed-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-NOBASE-VAR-RESULT-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t710-ctor-terms-finite"
+ticket = "KK-NOBASE-VAR-RESULT-UNREAD"
+reason = "KK-NOBASE-VAR-RESULT-UNREAD (PARNOBASE): a plain S whose one constructor without sort parameters s takes S, beside the sort-parametric constructor h{Q, R}(R) : Q, start go. By t396 (14) h{S, P}(P) : S is a generator at S taking P, which has go, so S has a finite term and the end is {go} under every reading. h's instance at S leaves R unbound (finArgsFixed false), which the family reader does not enumerate; the refusal counts h as no generator, finds S left out, and the run answers the ticket, never nomodel. A precision gap, closed by enumerating the unbound parameters' sorts"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5415-parprobe-nojunk-sort-arg-instance-valued-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-NOJUNK-READS"
-reason = "precision; PARPROBE, measured: a and h{Q}(Q) : S constructors, n = \\or{S}(a, \\exists X:A. h{A}(X)), and a written one-value sentence of h at the instance B, start a. h{B}'s element is a's or some h{A}(x)'s, against t396's apartness of distinct constructors of S (every reading): nomodel{t396, t836}. The whole-text count passes (njGenOf lists h at every instance, KK-NOJUNK-SORT-ARG-INSTANCE), but h{B}'s one-value sentence is a sentence at S that the reads test does not take, so the run stops at the ticket, never the value {a}. Closed forward by a model check that decides the no model"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "precision; PARPROBE, NJINST (measured on the kcompiles of 14de317b1e and of its merge with main 47fd2f5e30, krust 75ce2b3a34): a and h{Q}(Q) : S constructors, n = \\or{S}(a, \\exists X:A. h{A}(X)), and a written one-value sentence of h at the instance B, start a. h{B}'s element is a's or some h{A}(x)'s, against t396's apartness of distinct constructors of S (every reading; kk:t396-ctor-attribute-alone (14), one generator per instance, and (4)): nomodel{t396, t836}. The disjunct lists the instance h{A} only (rule njinst-nojunk-lists-instance), so h, parametric, is a symbol of result S not listed whole and the whole-text count stops at the ticket, never the value {a}. Before NJINST the count passed (njGenOf listed h by its id) and the reads test stopped the run at KK-WHOLETEXT-NOJUNK-READS. Closed forward by a model check that decides the no model"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5416-parprobe-nojunk-sort-arg-instance-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-NOJUNK-SORT-ARG-INSTANCE"
-reason = "WRONG VALUE; PARPROBE: a and h{Q}(Q) : S constructors of a plain S beside the written no-junk sentence \\or{S}(a, \\exists X:A. h{A}(X)), which lists h at the instance A only; no sentence names h{B}, start a. h{B}(q)'s element (t396 (5), every reading) is a's or some h{A}(x)'s, and t396 (every reading) parts h{B} from a and from h{A}, distinct constructors of S (KCore's ruling of 2026-12-05, edge (b)): no model, nomodel{t396, t836}. njGenOf lists h by its id whatever the disjunct's sort arguments, so the count passes, no other sentence at S is unread, and the run answers {a}. Closed forward by KK-NOJUNK-SORT-ARG-INSTANCE"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "precision; NJINST (measured on the kcompiles of 14de317b1e and of its merge with main 47fd2f5e30, krust 75ce2b3a34): a and h{Q}(Q) : S constructors of a plain S beside the written no-junk sentence \\or{S}(a, \\exists X:A. h{A}(X)), which lists h at the instance A only; no sentence names h{B}, start a. h{B}(q)'s element (t396 (5), every reading) is a's or some h{A}(x)'s, and t396 (every reading) parts h{B} from a and from h{A}, distinct constructors of S (kk:t396-ctor-attribute-alone (14) \"Sort-parametric constructors\", one generator per instance, and (4)): no model, nomodel{t396, t836}. The disjunct lists the instance h{A}, never the id h (rule njinst-nojunk-lists-instance), so h is a symbol of result S not listed whole and the whole-text count stops at the ticket, never a value. Before NJINST (PARPROBE, KK-NOJUNK-SORT-ARG-INSTANCE) njGenOf listed h by its id, the count passed, and the run answered {a}, a wrong value; mutation njinst-nojunk-lists-instance-dropped restores that. Closed forward by a model check that decides the no model (no existing apartness rule reads an unlisted instance with arguments beside a generator under \\exists)"
 
 [[waiver]]
 check = "expectation"
