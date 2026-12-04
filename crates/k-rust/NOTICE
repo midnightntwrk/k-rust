@@ -6,6 +6,6 @@ the material below.
 were copied from runtimeverification/k commit
 4a46d1231473b599c699160132fd6e76a5c46406 and retain their original copyright
 notices, as do the test fixtures from that commit that say so in their README and
-the tests `tests/lexer.rs` ports from pyk. The K Framework is distributed under the
+the tests `tests/all/lexer.rs` ports from pyk. The K Framework is distributed under the
 BSD 3-Clause License, included in this package as LICENSE-K-FRAMEWORK. The builtin
 sources are compiled into this package, so its binaries reproduce this notice.

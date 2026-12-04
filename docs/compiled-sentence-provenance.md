@@ -40,7 +40,7 @@ The source-to-KORE direction is the inverse of the map: the emitted rules of a s
 
 Generated equations carry no label and no `Source` or `Location` of their own.
 A lambda family emits up to three equations, which one label could not tell apart, so a report names a generated equation through the enclosing sentence of its entry.
-`crates/k-rust/tests/generated_sentence_provenance.rs` pins these rules.
+`crates/k-rust/tests/all/generated_sentence_provenance.rs` pins these rules.
 
 ## Origin receipts and their documents
 

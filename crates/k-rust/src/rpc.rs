@@ -6578,7 +6578,7 @@ endmodule
     /// Sized for the nested chain, each was refused for want of stack on any thread.
     #[test]
     #[ignore = "36 s and 2.6 GB of resident memory in the dev profile; the facade's execute at this \
-                depth runs by default in tests/stack_cases.rs, and the association of every RPC \
+                depth runs by default in tests/all/stack_cases.rs, and the association of every RPC \
                 method's request is the same call"]
     fn a_state_holding_a_list_longer_than_the_backend_depth_is_answered() {
         thread::Builder::new()

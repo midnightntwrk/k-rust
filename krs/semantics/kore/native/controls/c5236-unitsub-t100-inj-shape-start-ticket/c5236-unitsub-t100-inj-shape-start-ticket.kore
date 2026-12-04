@@ -1,0 +1,26 @@
+[]
+module C5236-UNITSUB-T100-INJ-SHAPE-START-TICKET
+  sort SortT{} []
+  sort SortU{} []
+  sort SortP{} []
+  // the one symbol declared with sortInjection{}()
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lble{}() : SortT{} [constructor{}(), functional{}()]
+  symbol Lbla{}() : SortT{} [constructor{}(), functional{}()]
+  // c carries unit{}(e()), e of c's result sort T, its arguments of sort U above T: t100 [ruling.kore] (2)(ii)'s shape
+  symbol Lblc{}(SortU{}, SortU{}) : SortT{} [constructor{}(), functional{}(), unit{}(Lble{}())]
+  symbol Lblcheck{}(SortT{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}(K0:SortU{}, K1:SortU{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortT{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // the subsort pair T < U, written with inj
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, inj{SortT{}, SortU{}} (From:SortT{}))) [subsort{SortT{}, SortU{}}()]
+  // found written apart from every check-term; no sentence relates e, a or c
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortT{}), Lblfound{}())) []
+  // r: check(a()) => found; the start's c-term is a's set where the right unit law through inj holds
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lbla{}()), Lblfound{}()) []
+endmodule []

@@ -1,0 +1,67 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5230-linvleft-function-free-value-and-top-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5148-topsidefix3-function-equals-unreached-sort-application-nomodel's, with h
+#   and its one-value sentence dropped, a function f from Exp into T with its one-value sentence written,
+#   and the one sentence written f(X0:Exp) = \and{T}(K:T, \top{T}()) in place of h() = c2(Y:Exp). c2 is a
+#   constructor from Exp into T with its one-value sentence and its one way written
+#   (\implies(\and(c2(X0), c2(Y0)), c2(\and(X0, Y0)))); no subsort sentence enters T. The rest: the
+#   two-member family g at Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X), Int below Exp,
+#   closed under meets; the constant one of Int; one-value sentences of one, g and p written; the harness
+#   top and fin; the rewrite axiom r: top(p(X:Int)) => fin. The start is top(inj{Int,Exp}(one())). The
+#   sentence has a left inverse's shape (an application equated with a value variable, \and(K, \top)
+#   denoting what K does), but its value K occurs in no argument: K is free, not determined by X0.
+#   The written text alone. Every written axiom holds at every valuation (k-rust-a8's ruling 3 of
+#   2026-12-03), and \and{T}(K, \top{T}()) denotes K's element. So at every element x of Exp and every
+#   element k of T, f(x) is {k}: taking two elements k, k' of T at one x, k = k', so T is one element. c2's
+#   one-value sentence makes c2(y) an element of T at every element y of Exp, so T's one element. Take two
+#   elements y, z of Exp: c2(y) and c2(z) meet, and by c2's written one way that element is in
+#   c2(\and(y, z)); were y and z different, \and(y, z) would be empty and c2 of the empty set is empty (an
+#   application is empty where an argument is: introduction-to-matching-logic.tex's propagation), so
+#   y = z. So Exp is one element. Carriers are non-empty, so take any element i of Int; p(i) and
+#   inj{Int,Exp}(one()) are elements of Exp, so they are one element. So in every model of the written
+#   text r applies to the start at X = i, its successor fin is final (no rewrite axiom applies to fin;
+#   kk:t06-final-configuration), and the start is no final. The written text has models: Int = {1},
+#   Exp = {e} with inj{Int,Exp}(1) = e, g(e) = e, p(1) = e, T = {k} with c2(e) = f(e) = k, Top free over
+#   Exp with fin; the overload axiom holds (g(inj(1)) = e = p(1)), the sentence holds at its one valuation
+#   (f(e) = k = K), c2's one way holds (one argument), and every other written sentence holds.
+#   The point. The sentence's operands are at T, which no member's result sort reaches through the written
+#   subsort pairs, but its left side's position X0 ranges over Exp, the members' result sort. The sentence
+#   is no left inverse: two of its instances at one argument x give f(x) two values k, k', so it equates
+#   elements of T, and c2's one way carries that to Exp (as at c5148, where the position Y of the side
+#   c2(Y:Exp) does). p is the least member, so no overload more specific than p covers any of its
+#   arguments, and Int is below Exp while Exp is not below Int. Under kk:t407-overload-uncovered's reading
+#   overload-equal p(x) shares no element with inj{Int,Exp}(v) at every x and v, while the written text
+#   makes p(i) inj{Int,Exp}(one())'s element: under that reading the text has no model. Under
+#   overload-equal-covered-only nothing is stated of p against the injection, every model is one of the
+#   written text's, and the end is the finals fin. The policy meet-closed-family (registry row
+#   overload-uncovered-arguments) picks overload-equal, {g, p} being closed under meets. So the strict end
+#   is open on kk:t407-overload-uncovered, and in default mode the theory has no model. No other entry
+#   separates two elements of Exp here: g and p are members (kk:t396's members left out, and named by
+#   symbol-overload{}(), outside kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope), the one injection
+#   into Exp is into it from one sort, and no constructor outside the family is declared at Exp. c2 is the
+#   one constructor of T and no injection enters T, so kk:t401's convention separates nothing in T, and
+#   kk:t396 makes c2 injective, as its written one way does; f is a function, no constructor. In no
+#   reading is top(inj{Int,Exp}(one())) the end: under every pick it is either fin or no model.
+#   What kore.k reached before LINVLEFT (main 7b1de56910, krust 75ce2b3a34 krun of the kcompile of
+#   kdtopside3's 8a93fa6c46, whose section 3 is main's): the start's finals done({top(inj{Int,Exp}(one()))}),
+#   a wrong value. ovlLinvSides recorded the sentence's side as linvAt(T) and no position of its left side;
+#   ovlLinvRecord read the sentence as no left inverse (K is not determined by X0), so linvAt(T) counted at
+#   T alone, which no member's result cone holds; the family read clean and rule
+#   [t407-overload-equal-injection] read p apart from the injection.
+#   What kore.k reaches since LINVLEFT: a sentence read as no left inverse records every side
+#   ovlVarSides(\equals ..) records of any other equation (rule
+#   [t407-overload-equal-clean-left-inverse-bad-sides]); X0's position is at Exp, which p's result cone
+#   holds, so the family is not clean and, closed, the injection pair is the ticket KK-OVL-UNCOVERED.
+
+[inputs]
+DEF = { "$file" = "c5230-linvleft-function-free-value-and-top-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5230-LINVLEFT-FUNCTION-FREE-VALUE-AND-TOP-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]
