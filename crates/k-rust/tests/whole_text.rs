@@ -12,11 +12,13 @@ use k_rust::backend::ReadingModeArg;
 use k_rust::direct_answer::{
     Budget, DirectAnswer, DirectRecord, direct_record, direct_record_unrefused, tickets,
 };
-use k_rust::k_rust_backend::definedness::ValueNotShown;
+use k_rust::k_rust_backend::definedness::{
+    CeilEquationUnread, ValueNotShown, ceil_equation_unread,
+};
 use k_rust::k_rust_backend::definition::BackendDefinition;
 use k_rust::k_rust_backend::open_point::{OpenPoint, ReadingMode};
 use k_rust::kore::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol};
-use k_rust::kore::parser::parse_definition;
+use k_rust::kore::parser::{parse_definition, parse_pattern};
 use k_rust::kore::printer::Printer;
 use k_rust::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
 use k_rust::whole_text::{
@@ -2763,6 +2765,17 @@ endmodule []
 /// drops its `simplification` attribute, so that it is a sentence of the theory and no claim;
 /// `unconditional` replaces its `requires` by `\top`. Nothing else changes.
 fn ceil_sentence_inputs(axiom: bool, unconditional: bool) -> (String, String, String) {
+    ceil_sentence_edited(axiom, unconditional, None, None)
+}
+
+/// [`ceil_sentence_inputs`], and the ceil sentence's equation edited too: `ceil` replaces its
+/// left side (the `\ceil` pattern), `right` its right side, each a pattern parsed on its own.
+fn ceil_sentence_edited(
+    axiom: bool,
+    unconditional: bool,
+    ceil: Option<&str>,
+    right: Option<&str>,
+) -> (String, String, String) {
     let mut parsed = parse_definition(CEIL_SENTENCE_TEXT).unwrap();
     let mut edited = 0;
     for sentence in parsed
@@ -2798,6 +2811,28 @@ fn ceil_sentence_inputs(axiom: bool, unconditional: bool) -> (String, String, St
             };
             **left = Pattern::Top { sort: sort.clone() };
         }
+        if ceil.is_some() || right.is_some() {
+            let Pattern::Implies {
+                right: equation, ..
+            } = pattern.as_mut()
+            else {
+                panic!("ceil-g is an implication: {pattern:?}");
+            };
+            let Pattern::Equals {
+                left: written_ceil,
+                right: written_right,
+                ..
+            } = equation.as_mut()
+            else {
+                panic!("ceil-g's conclusion is an equation: {equation:?}");
+            };
+            if let Some(ceil) = ceil {
+                **written_ceil = parse_pattern(ceil).unwrap();
+            }
+            if let Some(right) = right {
+                **written_right = parse_pattern(right).unwrap();
+            }
+        }
         edited += 1;
     }
     assert_eq!(edited, 1, "the text holds ceil-g once");
@@ -2817,31 +2852,170 @@ fn found_of_form(inputs: &(String, String, String), form: UndecidedForm) -> Vec<
         .collect()
 }
 
+/// The `ceil-axiom-unread` form of a ceil axiom with a `requires`.
+const CEIL_UNREAD_CONDITIONAL: UndecidedForm =
+    UndecidedForm::CeilAxiomUnread(CeilEquationUnread::Conditional);
+
+/// The `ceil-axiom-unread` form of a ceil axiom whose right side holds a variable its left side
+/// does not bind.
+const CEIL_UNREAD_UNBOUND: UndecidedForm =
+    UndecidedForm::CeilAxiomUnread(CeilEquationUnread::UnboundResultVariables);
+
+/// [`CEIL_SENTENCE_TEXT`]'s ceil sentence made an axiom with no `requires` and the right side
+/// `\equals(Y, X)`, `Y` a variable its left side `\ceil(g(X))` does not bind: `bound` writes `X`
+/// for `Y`, the one difference of the contrast.
+fn ceil_axiom_right_inputs(bound: bool) -> (String, String, String) {
+    let right = if bound {
+        r"\equals{SortInt{}, R}(VarX:SortInt{}, VarX:SortInt{})"
+    } else {
+        r"\equals{SortInt{}, R}(VarY:SortInt{}, VarX:SortInt{})"
+    };
+    ceil_sentence_edited(true, true, None, Some(right))
+}
+
+/// [`CEIL_SENTENCE_TEXT`]'s ceil sentence made an axiom at the hooked symbol `ne` in place of
+/// `g`: `\ceil(ne(X, 0)) = \top`, with its `requires` where `unconditional` is false.
+fn ceil_axiom_hooked_inputs(unconditional: bool) -> (String, String, String) {
+    ceil_sentence_edited(
+        true,
+        unconditional,
+        Some(r#"\ceil{SortBool{}, R}(Lblne{}(VarX:SortInt{}, \dv{SortInt{}}("0")))"#),
+        None,
+    )
+}
+
 /// A conditional ceil axiom, `\ceil(g(X)) = \top requires X =/=Int 0` with no `simplification`,
 /// is a sentence of the theory that the claim check and the definedness walk do not read (they
-/// read only unconditional ceil equations), so the whole text answers its ticket, naming it, in
-/// both modes, and never nothing (k-rust-a8's ruling Q-M6 of 2026-12-04). The text is valid and
-/// loads. The cause: without the whole-text step the run gives its finals, and the two contrasts
-/// below differ only in the sentence.
+/// read only unconditional ceil equations), so the whole text answers its ticket, naming it and
+/// the clause it fails, in both modes, and never nothing (k-rust-a8's rulings Q-M6 and
+/// CONDAXTICKET-2 (2) of 2026-12-04). The text is valid and loads. The cause: without the
+/// whole-text step the run gives its finals, and the two contrasts below differ only in the
+/// sentence.
 #[test]
 fn a_conditional_ceil_axiom_answers_its_ticket() {
     let inputs = ceil_sentence_inputs(true, false);
     refuses_inputs(
         "conditional ceil axiom",
         &inputs,
-        UndecidedForm::CeilAxiomConditional,
+        CEIL_UNREAD_CONDITIONAL,
         tickets::UNREAD_CEIL_AXIOM,
     );
     assert_eq!(
-        found_of_form(&inputs, UndecidedForm::CeilAxiomConditional),
+        found_of_form(&inputs, CEIL_UNREAD_CONDITIONAL),
         ["the ceil axiom ceil-g at Lblg, whose requires no check reads"],
     );
-    assert!(UndecidedForm::CeilAxiomConditional.refuses());
-    assert_eq!(
-        UndecidedForm::CeilAxiomConditional.ticket(),
-        tickets::UNREAD_CEIL_AXIOM
-    );
+    for reason in [
+        CeilEquationUnread::Conditional,
+        CeilEquationUnread::UnboundResultVariables,
+        CeilEquationUnread::RightSideNotPredicate,
+    ] {
+        let form = UndecidedForm::CeilAxiomUnread(reason);
+        assert!(form.refuses(), "{reason:?}");
+        assert_eq!(form.ticket(), tickets::UNREAD_CEIL_AXIOM, "{reason:?}");
+        assert_eq!(form.name(), "ceil-axiom-unread", "{reason:?}");
+    }
     assert!(tickets::ALL.contains(&tickets::UNREAD_CEIL_AXIOM));
+}
+
+/// A ceil axiom with no `requires` whose right side holds a variable its left side does not bind,
+/// `\ceil(g(X)) = \equals(Y, X)`, is not read either (the walk reads only a ceil equation whose
+/// instance fixes its right side), so the whole text answers the same ticket, the sentence naming
+/// the variable and the clause (k-rust-a8's ruling CONDAXTICKET-2 (2)). The contrast differs only
+/// in writing `X` for `Y`: read, no refusing form, and the default run gives finals.
+#[test]
+fn a_ceil_axiom_with_an_unbound_right_variable_answers_its_ticket() {
+    let inputs = ceil_axiom_right_inputs(false);
+    refuses_inputs(
+        "ceil axiom with an unbound right variable",
+        &inputs,
+        CEIL_UNREAD_UNBOUND,
+        tickets::UNREAD_CEIL_AXIOM,
+    );
+    assert_eq!(
+        found_of_form(&inputs, CEIL_UNREAD_UNBOUND),
+        [
+            "the ceil axiom ceil-g at Lblg, whose right side holds VarY, which its left side does not bind and no check reads"
+        ],
+    );
+    let bound = ceil_axiom_right_inputs(true);
+    let refused: Vec<UndecidedSentence> = found(&bound.0, &bound.2)
+        .into_iter()
+        .filter(|found| found.form.refuses())
+        .collect();
+    assert!(refused.is_empty(), "{refused:?}");
+    let answer = record(&bound, ReadingModeArg::Default).answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
+}
+
+/// The reason is the readers' clause negated on the loaded rule
+/// (`definedness::ceil_equation_unread`, the clauses of `may_state_defined`), each in turn: the
+/// loaded conditional `ceil-g` fails the first; with its `requires` emptied it is read; with its
+/// right side then made a term it fails the third. The load builds every ceil equation with a
+/// predicate right side, so no text reaches the third clause, and it is pinned on the rule.
+#[test]
+fn the_unread_reason_is_the_clause_the_loaded_rule_fails() {
+    use k_rust::k_rust_backend::condition::Condition;
+    use k_rust::k_rust_backend::rule::{RewriteRule, RuleRhs};
+    let inputs = ceil_sentence_inputs(true, false);
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let rules: Vec<_> = loaded
+        .ceil_theory()
+        .values()
+        .flat_map(std::collections::BTreeMap::values)
+        .flatten()
+        .filter(|rule| rule.attributes.unique_id == "ceil-g")
+        .collect();
+    assert_eq!(rules.len(), 1, "{rules:?}");
+    let mut rule = RewriteRule::clone(rules[0]);
+    assert_eq!(
+        ceil_equation_unread(&rule),
+        Some(CeilEquationUnread::Conditional)
+    );
+    rule.requires = Condition::default();
+    assert_eq!(ceil_equation_unread(&rule), None);
+    rule.rhs = RuleRhs::Term(rule.lhs.clone());
+    assert_eq!(
+        ceil_equation_unread(&rule),
+        Some(CeilEquationUnread::RightSideNotPredicate)
+    );
+}
+
+/// A conditional ceil axiom at a hooked symbol, `\ceil(ne(X, 0)) = \top requires ne(X, 0)`, falls
+/// under two forms: `hook-never-paired` (a ceil equation at a hooked symbol, which no check pairs)
+/// and `ceil-axiom-unread`. Both are in the undecided list, and the answer takes the first in
+/// form order whose form refuses, the unread axiom's ticket (k-rust-a8's ruling CONDAXTICKET-2
+/// (4)). The cause: the same axiom with no `requires` is still `hook-never-paired`, which refuses
+/// nothing, and is no `ceil-axiom-unread`; the default run gives finals.
+#[test]
+fn a_conditional_ceil_axiom_at_a_hooked_symbol_reports_both_forms() {
+    let inputs = ceil_axiom_hooked_inputs(false);
+    refuses_inputs(
+        "conditional ceil axiom at a hooked symbol",
+        &inputs,
+        CEIL_UNREAD_CONDITIONAL,
+        tickets::UNREAD_CEIL_AXIOM,
+    );
+    let forms: Vec<UndecidedForm> = found(&inputs.0, &inputs.2)
+        .into_iter()
+        .map(|found| found.form)
+        .collect();
+    assert_eq!(
+        forms,
+        [UndecidedForm::HookNeverPaired, CEIL_UNREAD_CONDITIONAL]
+    );
+    assert_eq!(
+        found_of_form(&inputs, CEIL_UNREAD_CONDITIONAL),
+        ["the ceil axiom ceil-g at Lblne, whose requires no check reads"],
+    );
+    let unconditional = ceil_axiom_hooked_inputs(true);
+    let forms: Vec<UndecidedForm> = found(&unconditional.0, &unconditional.2)
+        .into_iter()
+        .map(|found| found.form)
+        .collect();
+    assert_eq!(forms, [UndecidedForm::HookNeverPaired]);
+    let answer = record(&unconditional, ReadingModeArg::Default).answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
 }
 
 /// The contrasts of [`a_conditional_ceil_axiom_answers_its_ticket`], each differing from it in
