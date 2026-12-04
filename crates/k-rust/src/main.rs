@@ -3448,6 +3448,17 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
         &backend,
     ))
     .in_mode(options.reading_mode, &granted_readings);
+    // The theory's no model that rests on a reading, answered before the run whatever the
+    // configuration holds and before a granted reading the load contradicts, as the direct route
+    // answers it (`execution::TextAnswer::over_theory`).
+    text.over_theory(k_rust::direct_answer::theory_no_model(
+        &syntax,
+        &main_module,
+        &backend,
+        k_rust::backend::ReadingModeArg::of(options.reading_mode),
+        &granted_readings,
+    )?)
+    .map_err(|answer| answer as Box<dyn Error>)?;
     granted_readings_apply(&granted_readings, backend.load_readings(), || text.clone())?;
     // The initial configuration is prepared and run on the stack the backend measures for it.
     let (output, backend, internalize_seconds, execute_seconds) = with_initial_term(
@@ -3733,6 +3744,15 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
     let text =
         k_rust::backend::execution::TextAnswer::of(backend.text_sentences(Some(&options.module))?)
             .in_mode(options.readings.mode(), &granted_readings);
+    // The theory's no model that rests on a reading, answered before the run whatever the
+    // pattern holds and before a granted reading the load contradicts, as the direct route
+    // answers it (`execution::TextAnswer::over_theory`).
+    text.over_theory(backend.theory_no_model(
+        Some(&options.module),
+        options.readings.mode(),
+        &granted_readings,
+    )?)
+    .map_err(|answer| answer as Box<dyn Error>)?;
     granted_readings_apply(&granted_readings, definition.load_readings(), || {
         text.clone()
     })?;
