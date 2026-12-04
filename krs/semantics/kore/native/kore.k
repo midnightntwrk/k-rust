@@ -15891,7 +15891,8 @@ module KORE-NATIVE
   rule njBase(_, _) => false [owise]
   // No over-count: every symbol of result sort S a generator of the sentence, S plain, none below it.
   // A generator is a head some disjunct lists whole (njGenOf, NJDIAG: at pairwise distinct bound
-  // variables), not every head a disjunct applies.
+  // variables), not every head a disjunct applies, and at the instance it is applied at (NJINST: a
+  // parametric head lists that instance only, so no parametric symbol counts as listed).
   syntax Set ::= njGens(KorePatterns)                         [function, total, symbol(njGens)]
                | njGenOf(KorePattern)                         [function, total, symbol(njGenOf)]
   rule [t423-condnf-nojunk-count]: njOnlyGens(facts(Fu, _, _, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
@@ -16118,8 +16119,37 @@ module KORE-NATIVE
   rule njGenOf(D:KorePattern) => njGenIn(D, .Set)
   // B joined by |Set, as njDisj's: a rebound variable stays bound (kk:t35-set-concat-overlap).
   rule njGenIn(\exists { _:KoreSort } ( V:KoreElemVar , D:KorePattern ), B:Set) => njGenIn(D, B |Set SetItem(V))
-  rule njGenIn(`kore'App`(F:KoreSymbolId, _:KoreSorts, Xs:KorePatterns), B:Set) => SetItem(F)
+  // A disjunct lists a symbol INSTANCE, the head together with the sort arguments it is applied at
+  // (NJINST). A symbol sentence with sort parameters declares one symbol per instance, each carrying
+  // the declaration's attributes (kore-language.md's parametric symbols; for constructor{}(),
+  // kk:t396-ctor-attribute-alone (14) "Sort-parametric constructors": one generator per instance),
+  // and h{A} and h{B} at A and B apart are two symbols, not one: two constructors of S, which t396's
+  // (4) states pairwise distinct. \exists X:A. h{A}(X) is h{A}'s whole image (the argument above) and
+  // says nothing of h{B}'s. Every reader of the set asks it of a DECLARED symbol D (njNoOther,
+  // wtNoOther, msNoOther at each key of result S; wtGenDecl and wtInitApp at a symbol with no sort
+  // parameter, wtPlainSym, wtNoParams; dotk; njLists at a constructor's application with no sort
+  // argument, ev's only one), as "D's whole image lies in C". D in Gs at the id says that only where D
+  // has exactly one instance, the declaration with no sort parameter, which a disjunct applies with no
+  // sort argument (a count of sort arguments other than the declaration's parameters is refused
+  // before any reader, instOf's paramCount, condition 1a). So the id is listed only there; a disjunct
+  // with sort arguments lists the instance njInst(F, Ss), which equals no id, so D in Gs is false at a
+  // parametric D whatever instances are listed: a parametric constructor h at result S is then a
+  // symbol at S that the sentence does not list whole, the over-count stands (njNoOther, wtNoOther,
+  // msNoOther: KK-WHOLETEXT-NOJUNK-COUNT, or the sentence held as bearing), and the set-aside argument,
+  // which needs every symbol of S's image within C, is not taken. A sort variable among Ss (a
+  // sentence's own sort parameter) names that exact instance only and, like a sort, equals no id.
+  // Reading an instance item at a parametric D (D{S} the only instance at result S of a D whose one
+  // parameter is its result) would let more through; no reader does, conservative. njBaseOne already
+  // reads the instance: a disjunct with sort arguments is a base only as inj{A, S} (injAt at those
+  // sorts). Control native/controls/c5416-parprobe-nojunk-sort-arg-instance-nomodel: a and h{Q}(Q) : S,
+  // \or{S}(a, \exists X:A. h{A}(X)), no sentence at h{B}; end nomodel {t396, t836}, kore.k a ticket.
+  // Alternative (MUTATIONS.toml njinst-nojunk-lists-instance-dropped): the id listed whatever the sort
+  // arguments, as before NJINST, which reads h{A} as listing h{B} too and answers {a} at c5416.
+  syntax KItem ::= njInst(KoreSymbolId, KoreSorts) [symbol(njInst)]   // a listed instance: the head, its sort arguments
+  rule njGenIn(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns), B:Set) => SetItem(F)
     requires njWhole(Xs, B, .Set)
+  rule [njinst-nojunk-lists-instance]: njGenIn(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Xs:KorePatterns), B:Set) => SetItem(njInst(F, Ss))
+    requires Ss =/=K .KoreSorts andBool njWhole(Xs, B, .Set)
   rule njGenIn(_, _) => .Set [owise]
   rule njWhole(.KorePatterns, _, _) => true
   // Ns joined by |Set: at a name already in Ns the conjunct before is false, and andBool takes both

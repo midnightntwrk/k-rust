@@ -9317,3 +9317,11 @@ misunderstanding = "NJDIAG (kore.k section 5b, rule [njdiag-nojunk-whole-distinc
   file = "kore.k"
   find = '''    => `kore'ElemVar`(V, T) in B andBool notBool V in Ns andBool njWhole(Xs, B, Ns |Set SetItem(V))'''
   replace = '''    => `kore'ElemVar`(V, T) in B andBool njWhole(Xs, B, Ns |Set SetItem(V))'''
+
+[[mutation]]
+id = "njinst-nojunk-lists-instance-dropped"
+misunderstanding = "NJINST (kore.k section 5b, rule [njinst-nojunk-lists-instance]): a written no-junk disjunct \\exists X:A. h{A}(X) of a sort-parametric h is read as listing h by its id, whatever the sort arguments it is applied at, as if one instance's image were every instance's. Against the meaning of a symbol sentence with sort parameters, one symbol per instance (kk:t396-ctor-attribute-alone (14) \"Sort-parametric constructors\": one generator per instance, each carrying constructor{}()): h{B} at B other than A is another symbol of S, which t396 (4) states distinct from h{A} and from the other constructors of S, and whose image the disjunct says nothing of; so the over-count tests (njNoOther, wtNoOther, msNoOther) find h listed and the set-aside argument cuts S to a carrier that h{B}'s elements need not lie in. The edit lists the id F at a disjunct with sort arguments, as before NJINST. Killer: native/controls/c5416-parprobe-nojunk-sort-arg-instance-nomodel (constructors a and h{Q}(Q) of a plain S beside \\or{S}(a, \\exists X:A. h{A}(X)), no sentence at h{B}; h{B}(q)'s element is t396 (5)'s, apart from a's and every h{A}(x)'s by t396 (4): end nomodel {t396, t836}): kore.k answers a ticket there (h a symbol at S not listed whole), the mutant the value {a} PARPROBE measured before the fix. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [njinst-nojunk-lists-instance]: njGenIn(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Xs:KorePatterns), B:Set) => SetItem(njInst(F, Ss))'''
+  replace = '''  rule [njinst-nojunk-lists-instance]: njGenIn(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Xs:KorePatterns), B:Set) => SetItem(F)'''
