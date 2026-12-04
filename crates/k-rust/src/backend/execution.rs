@@ -231,9 +231,22 @@ pub fn contradicted_total_message(contradicted: &ContradictedTotal) -> String {
 /// The opening of a contradicted-`total` message: which attribute is contradicted.
 fn contradicted_attribute(contradicted: &ContradictedTotal) -> String {
     format!(
-        "the `total` attribute of {} is contradicted",
+        "the `{}` attribute of {} is contradicted",
+        claimed_attribute(contradicted),
         k_label(contradicted.symbol())
     )
+}
+
+/// The attribute the contradicted claim of one value rests on: `functional` where it rests on
+/// `functional{}()` alone, under the reading `functional-axiom` of
+/// kk:t397-functional-attribute-alone
+/// (`k_rust_backend::simplify::ContradictedTotal::rests_on_functional_attribute`), else `total`.
+fn claimed_attribute(contradicted: &ContradictedTotal) -> &'static str {
+    if contradicted.rests_on_functional_attribute() {
+        "functional"
+    } else {
+        "total"
+    }
 }
 
 /// The equation or hook that contradicts a `total` attribute, at the application it reduced to
@@ -257,7 +270,8 @@ fn contradicting_equation(contradicted: &ContradictedTotal) -> String {
                 .map(|entry| format!(" ({entry})"))
                 .unwrap_or_default();
             format!(
-                "its hook {hook} states {application} undefined{entry}, against the `total` declaration, so the text has no model",
+                "its hook {hook} states {application} undefined{entry}, against the `{attribute}` declaration, so the text has no model",
+                attribute = claimed_attribute(contradicted),
             )
         }
     }

@@ -359,6 +359,15 @@ impl ContradictedTotal {
         }
     }
 
+    /// Whether the contradicted claim of one value rests on `functional{}()` alone
+    /// (`SymbolAttributes::one_value_rests_on_functional_axiom_at` at the application's
+    /// instance): the claim is that attribute's under kk:t397-functional-attribute-alone's
+    /// reading `functional-axiom`, which the record holds under, and no `total` declaration
+    /// or written sentence makes it.
+    pub fn rests_on_functional_attribute(&self) -> bool {
+        rests_on_functional_attribute(&self.application)
+    }
+
     /// The kk entry a record of the hook route cites ([`ContradictingAxiom::Hook`]) beside the
     /// symbol's `total` declaration: the entry that settles the no value the hook states at this
     /// application's arguments (kk:t174-chr-off-range for `chrChar` and `ordChar` off the
