@@ -5138,6 +5138,10 @@ fn equated_argument_sentences(
     found
 }
 
+/// What states a no junk ([`no_junk_coverage_sentences`]): its description, its sort, and its
+/// generators, each a name with its sort parameters.
+type Confinement<'m> = (String, &'m Sort, Vec<(&'m str, &'m [Sort])>);
+
 /// The patterns that may cover every generator of a no-junk sort at one argument position
 /// ([`no_junk_coverage_sentences`]), in the order a found sentence names them.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -5285,7 +5289,7 @@ fn no_junk_coverage_sentences(
     }
     // The confinements: what states the no junk, its sort, and its generators (name and sort
     // parameters). First the written no-junk sentences.
-    let mut confinements: Vec<(String, &Sort, Vec<(&str, &[Sort])>)> = Vec::new();
+    let mut confinements: Vec<Confinement<'_>> = Vec::new();
     for module in modules {
         for sentence in &module.sentences {
             let Sentence::Axiom {
