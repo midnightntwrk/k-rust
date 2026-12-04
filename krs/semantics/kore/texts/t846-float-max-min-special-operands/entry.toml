@@ -72,6 +72,20 @@ source = "manual"
 locator = "docs/user_manual.md:540-544 (K 7.1.337)"
 quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
 
+[[default]]
+parameter = "float-max-min-nan-operand"
+point = "nan-operand"
+reading = "nan-propagates"
+decided_by = "KCore"
+reason = '''A NaN is Not-a-Number (domains.md:1541) and compares unequal to every value, itself included (1636-1638): it is ordered with nothing. The maximum of two floats is the one at least as high as both in their order (kk:t523-float-max-min (2)), and where one operand is a NaN no operand is at least as high as the other, since 1.0 is not above, below or equal to NaN. So the pair has no maximum in the order the sentence reads, and number-operand gets one only by passing over the NaN, which no sentence says to do. That leaves the two readings the registry weighs at every other operation that meets a NaN. A NaN is the value a Float takes where there is no number, and a value that is no number carries that on to where isNaN can test it: so the registry decides at +Float, -Float, *Float, /Float and ^Float (row float-arith-nan-operand), %Float (row float-rem-nan-operand), absFloat and --Float (rows float-abs-nan, float-neg-nan) and rootFloat (row float-root-nan-operand). nan-no-value would make maxFloat and minFloat stop at a NaN where those carry it. number-operand would let a NaN leave a computation without a trace: isNaN(maxFloat(X, 1.0)) would be false at a NaN X although no number was compared. So maxFloat and minFloat at a NaN operand give a NaN of the operands' format, which datum not named, whatever the other operand. The smt-hooks fp.max and fp.min state no value (kk:t140-float-ieee-references (6)). LLVM, read from source and not measured, gives number-operand (mpfr_max and mpfr_min return the other operand; kk:t846-float-max-min-special-operands [[note]] llvm): a departure, as evidence only. Java's Math.max and JavaScript's Math.max give a NaN, C's fmax the number: languages a K user implements differ, so no expectation tells the readings apart.'''
+
+[[default]]
+parameter = "float-max-min-infinite-operand"
+point = "infinite-operand"
+reading = "order-extends"
+decided_by = "KCore"
+reason = '''Under row float-infinity-token-order, Infinity is the end above every other value of its format and -Infinity the end below every other, so the floats without NaN are one order with its ends. The maximum (minimum) of two floats is the one higher (lower) in their order (kk:t523-float-max-min (2), (3)), and the ends are in that order: maxFloat(Infinity, 1.0) is Infinity and minFloat(-Infinity, 1.0) is -Infinity, the operand at least as high (low) as both. No arithmetic at an end is asked for, which no sentence states (kk:t143-float-special-operands): the operation selects an operand, and the result is that datum, with no rounding and no choice of format. unnamed-or-none reads the maximum by the operands' real values only, and would leave maxFloat(Infinity, 1.0) nothing or one Float no sentence names, although the order the registry gives the ends answers which operand is higher. A K user implementing a language's max expects the infinity back. The default holds under kk:t144-float-comparisons's reading ends, and Default records row float-infinity-token-order with it; under its rest the point does not arise as stated. LLVM, read from source and not measured, gives the higher (lower) operand (kk:t846-float-max-min-special-operands [[note]] llvm), as evidence only.'''
+
 [[reading]]
 name = "nan-propagates"
 points = ["nan-operand"]
