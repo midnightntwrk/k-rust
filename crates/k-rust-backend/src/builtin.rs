@@ -1454,7 +1454,8 @@ pub struct HookDomainRow {
 ///
 /// `INT.pow` and `INT.powmod` have no row: their domain at a negative exponent is
 /// int-pow-negative's open point (kk:t202-int-pow-negative), stated where it is read
-/// (`definedness::power_domain_in_every_reading`). `FLOAT.round`, `FLOAT.int2float`,
+/// (`definedness::power_domain_in_every_reading` at a symbolic power; a ground one is the
+/// evaluator's, [`int_pow_within`]). `FLOAT.round`, `FLOAT.int2float`,
 /// `FLOAT.maxValue` and `FLOAT.minValue` have none: at a non-positive field the unsettled
 /// kk:t442-float-nonpositive-format-field states neither a value nor its absence. Nor have
 /// `MINT.udiv` and `MINT.urem`, whose zero divisor is the unsettled kk:t441-mint-division-by-zero
@@ -4560,7 +4561,9 @@ pub(crate) fn power_point(
 /// negative ([`power_point`]) are read only where a symbolic decider takes the policy's readings
 /// at the base (`open_point::decides_symbolically`: a default-mode scope, which records them);
 /// elsewhere that equation is not read, and the definedness every reading gives stands
-/// (`definedness::power_domain_in_every_reading`). Every other ceil equation, a definition's own
+/// (`definedness::power_domain_in_every_reading` at a symbolic power; at a ground one, which
+/// that function leaves to the evaluator, the opaque `\ceil`, which holds in every reading).
+/// Every other ceil equation, a definition's own
 /// for those symbols included, may be read in every mode, and so may that equation where the
 /// application is at no point (an argument of a sort not read as the integers included).
 pub(crate) fn ceil_equation_may_state(
