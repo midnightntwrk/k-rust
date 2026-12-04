@@ -1108,6 +1108,7 @@ t468-any-member-taken-root = ["defaults"]
 t837-pow-declaration-taken = ["defaults"]
 t837-unit-power-one-taken = ["defaults"]
 t809-nan-operand-nan-operand-no-value-taken = ["defaults"]
+t846-nan-operand-nan-no-value-taken = ["defaults"]
 t471-round-trip-nan-some-nan-taken = ["hooks"]
 t725-nan-builtin-total-taken = ["hooks"]
 # FLOATROUND: t725's unnamed and t532's irrational-angle rest, read through the text's declaration as
