@@ -125,7 +125,7 @@ use std::fmt;
 
 use k_rust_backend::confluence::{CheckScope, UnjoinedPair, UnjoinedReason, ValueClaims};
 use k_rust_backend::definedness::{CeilEquationUnread, ValueNotShown, ceil_equation_unread};
-use k_rust_backend::definition::BackendDefinition;
+use k_rust_backend::definition::{AttributeApartness, BackendDefinition};
 use k_rust_backend::open_point::{
     OpenPoints, Parameter, ParameterReading, ReadingMode, ReadingScope,
 };
@@ -293,8 +293,9 @@ pub enum UndecidedForm {
     /// A written axiom tagged `assoc{}()`, `comm{}()` or `idem{}()` at an unhooked symbol `c`
     /// no `constructor{}()` marks, beside written no-confusion sentences it meets
     /// ([`written_law_meets_no_confusion`]): for assoc or comm, `c` written one way (form F3)
-    /// and two symbols at `c`'s argument sort, each written one value (F1), written apart (F2);
-    /// for idem, `c` written apart from a symbol at its sort written one value. Where `c` has a
+    /// and two symbols at `c`'s argument sort, each written one value (F1), written apart (F2) or
+    /// two free constructors `constructor{}()` states apart under every reading
+    /// (kk:t396-ctor-attribute-alone (4)); for idem, `c` written apart from a symbol at its sort written one value. Where `c` has a
     /// value there, the law equates elements those sentences hold different (`c(a, b) =
     /// c(b, a)` with one way gives `a = b`; `c(a, a) = a` puts `a`'s element in `c`'s image), so
     /// the text may have no model; the load reads the law only as `c`'s heading an equation, and
@@ -689,6 +690,7 @@ pub fn read_sentences(
         .chain(unit_law_sentences(definition, module))
         .chain(unread_ceil_axioms(loaded))
         .chain(convention_laws(
+            loaded,
             &errata_declarations,
             &modules,
             &declarations,
@@ -1073,6 +1075,7 @@ pub fn unread_ceil_axiom(rule: &RewriteRule) -> Option<UndecidedSentence> {
 /// symbol, where written no-confusion sentences meet it ([`written_law_meets_no_confusion`],
 /// [`UndecidedForm::WrittenLawMeetsNoConfusion`]). None is decided false.
 fn convention_laws(
+    loaded: &BackendDefinition,
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
@@ -1132,7 +1135,16 @@ fn convention_laws(
                     ),
                 )
             } else if let Some(meeting) = written
-                .then(|| written_law_meets_no_confusion(law, name, declared, declarations, &facts))
+                .then(|| {
+                    written_law_meets_no_confusion(
+                        law,
+                        name,
+                        declared,
+                        declarations,
+                        &facts,
+                        loaded,
+                    )
+                })
                 .flatten()
             {
                 (
@@ -1154,8 +1166,17 @@ fn convention_laws(
 /// sentences state by their forms (`kore::stated_facts`, no attribute read). `name` is declared
 /// without sort parameters at two arguments of one sort `S`, and:
 /// - assoc or comm: a sentence states `name` one way (F3), and two symbols declared at result
-///   sort `S` without sort parameters, each stated one value (F1), are stated apart (F2);
-///   assoc also needs `name`'s result sort `S`. Commutativity gives `c(a, b) = c(b, a)` and one
+///   sort `S` without sort parameters, each stated one value (F1), are apart: stated apart (F2),
+///   or, where no such pair is, two free constructors `constructor{}()` states apart under every
+///   reading of kk:t396-ctor-attribute-alone, no sentence equating either's terms with another
+///   term (its reason (4), "Where no sentence stands against it, it holds", and (11); the load's
+///   own clash ground, [`BackendDefinition::constructors_apart_by_attribute`], which also leaves
+///   out an overload family's member, of which no reading states the no confusion). The written
+///   pair is asked first, so a text with one names it. A pair the attribute states apart only
+///   under t396's default `constructors-unless-equated` (a constructor a sentence equates with a
+///   variable of its sort) is not read: it rests on that reading, which a default run would
+///   record and a strict one not take, and the whole-text forms carry no reading yet (left).
+///   Assoc also needs `name`'s result sort `S`. Commutativity gives `c(a, b) = c(b, a)` and one
 ///   way puts that element in `c(a ∧ b, b ∧ a)`, which is empty as `a` and `b` are apart;
 ///   associativity gives `c(c(a, b), b) = c(a, c(b, b))`, so `c(a, b) = a`, and `c(c(a, a), b)
 ///   = c(a, c(a, b))`, so `b = c(a, b)`. Either is a contradiction where `c` has a value at
@@ -1166,14 +1187,17 @@ fn convention_laws(
 ///
 /// `name`'s own value is not asked for: a model where `c` has none at those arguments is not
 /// excluded, so this finds where the law may meet them, never that it does. Only symbols at `S`
-/// itself are read, not ones injected into it from a subsort, a named limit. The unit law is
-/// [`UndecidedForm::UnitLaw`]'s, not this one's.
+/// itself are read, not ones injected into it from a subsort, a named limit (lane T406MEET):
+/// a value reached through a subsort injection, `inj{A, S}(a)` written apart from another term
+/// of `S` (or apart from it by kk:t401-inj-ctor-distinct), could meet the law too, and is not
+/// found here. The unit law is [`UndecidedForm::UnitLaw`]'s, not this one's.
 fn written_law_meets_no_confusion(
     law: ConventionLaw,
     name: &str,
     declared: &Declared<'_>,
     declarations: &BTreeMap<&str, Declared<'_>>,
     facts: &StatedFacts,
+    loaded: &BackendDefinition,
 ) -> Option<String> {
     let [first, second] = declared.argument_sorts else {
         return None;
@@ -1197,16 +1221,28 @@ fn written_law_meets_no_confusion(
             {
                 return None;
             }
-            valued.iter().enumerate().find_map(|(index, a)| {
-                valued[index + 1..]
-                    .iter()
-                    .find(|b| facts.apart(a, b))
-                    .map(|b| {
-                        format!(
-                            "{name} written one way and {a} and {b} written apart, each \
-                             written one value"
-                        )
-                    })
+            let pair = |apart: &dyn Fn(&str, &str) -> bool| {
+                valued.iter().enumerate().find_map(|(index, a)| {
+                    valued[index + 1..]
+                        .iter()
+                        .find(|b| apart(a, b))
+                        .map(|b| (*a, *b))
+                })
+            };
+            if let Some((a, b)) = pair(&|a, b| facts.apart(a, b)) {
+                return Some(format!(
+                    "{name} written one way and {a} and {b} written apart, each written one value"
+                ));
+            }
+            pair(&|a, b| {
+                loaded.constructors_apart_by_attribute(a, b)
+                    == Some(AttributeApartness::EveryReading)
+            })
+            .map(|(a, b)| {
+                format!(
+                    "{name} written one way and {a} and {b} apart by constructor{{}}() under \
+                     every reading (kk:t396-ctor-attribute-alone (4)), each written one value"
+                )
             })
         }
         ConventionLaw::Idem => (declared.result_sort == sort)
