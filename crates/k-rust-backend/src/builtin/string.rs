@@ -1939,8 +1939,9 @@ mod tests {
             );
         }
         // At a symbol declared `total` (the application's scope, `crate::builtin::Application`)
-        // the declaration excludes `scalar-values-only`'s no value, and the reading it leaves
-        // gives an unnamed value: defined, unevaluated, in both modes, with no reading.
+        // the declaration's one value meets `scalar-values-only`'s no value, which it does not
+        // exclude: withheld, claiming no definedness, in both modes, with no reading (a8's
+        // interim ruling, 2026-12-05; re-pinned at LP7FIX from "excluded, defined").
         for (hook, argument) in [("STRING.chr", int_term(0xd800.into()))] {
             for mode in [ReadingMode::Default, ReadingMode::Strict] {
                 assert!(
@@ -1954,11 +1955,15 @@ mod tests {
                         }),
                         Ok((
                             BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                                defined: true,
+                                defined: false,
+                                defined_at_defined_arguments: false,
+                                point: None,
+                                ref detail,
                                 ..
                             }),
                             ref readings
                         )) if readings.is_empty()
+                            && detail.contains("KK-KRUST-L3-NO-VALUE-BESIDE-STATED-ONE-VALUE")
                     ),
                     "{hook} {mode:?}"
                 );

@@ -677,7 +677,18 @@ impl fmt::Display for UndecidedText {
                 None => Ok(()),
             };
         }
-        if let Some(points) = &self.strict_stop {
+        if let Some(points) = &self.strict_stop
+            && self.sentence.form == crate::whole_text::UndecidedForm::NoJunkUnfree
+        {
+            write!(
+                formatter,
+                "in-process backend halted before the run's finals: which elements the sort keeps \
+                 rests on the no confusion the readings of {} state at its generators that are \
+                 not free, which a strict run does not take (open-point halt open({})): ",
+                points.join(" and "),
+                points.join(", ")
+            )?;
+        } else if let Some(points) = &self.strict_stop {
             write!(
                 formatter,
                 "in-process backend halted before the run's finals: whether the text has a model \
@@ -767,6 +778,58 @@ pub struct TextAnswer {
     /// only that entry's reader's test gives, and the run, in default mode, names no reading of
     /// its point (`crate::whole_text::FalseSentence::value_count_recorded`, [`Self::in_mode`]).
     pub records_one_value: bool,
+    /// A no-junk sentence at a sort its generators do not confine finitely, some of them not
+    /// free (`crate::whole_text::constructor_open_sentence`, NJONE-7): no refusal by default,
+    /// opened by [`Self::in_mode`] at kk:t396's `constructor-attribute-meaning` in a strict run
+    /// naming no reading of it.
+    pub constructor_open: Option<UndecidedText>,
+    /// The no-junk bounds that bear on a symbol only where the run meets one of its applications
+    /// (`crate::whole_text::RunMet`, KCore's demand route, NJONE-9 (2)), each with the symbol:
+    /// [`Self::met_by`] refuses with one once the run is done, where a state it reached holds
+    /// the symbol and it refuses in the run's mode (the bool: its form refuses, or, a bound
+    /// resting on t493's unique-output alone, [`Self::in_mode`] opens it as [`Self::strict_open`]).
+    pub run_met: Vec<(String, UndecidedText, bool)>,
+}
+
+/// The strict stop of the refusal `undecided` for a run in `mode` under the named readings
+/// `named` ([`TextAnswer::in_mode`]): where its sentence is a no-junk bound whose count rests on
+/// readings and a strict run names none of them at another reading, it stops at the points of
+/// those it does not name, t396's beside them where `constructor_opened`.
+fn value_count_stop(
+    undecided: &mut UndecidedText,
+    mode: k_rust_backend::open_point::ReadingMode,
+    named: &k_rust_backend::open_point::NamedReadings,
+    constructor_opened: bool,
+) {
+    let crate::whole_text::UndecidedForm::NoJunkBound(readings) = undecided.sentence.form else {
+        return;
+    };
+    let rested_on = || {
+        VALUE_COUNT_READINGS
+            .iter()
+            .filter(move |(_, _, holds)| holds(readings))
+    };
+    if mode != k_rust_backend::open_point::ReadingMode::Strict
+        || rested_on().any(|(parameter, reading, _)| {
+            named
+                .reading_of(parameter)
+                .is_some_and(|asked| asked != *reading)
+        })
+    {
+        return;
+    }
+    let constructor_point = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED.parameter;
+    let unnamed: Vec<&'static str> = rested_on()
+        .chain(std::iter::once(&STRICT_ONLY_READING).filter(|(_, _, holds)| holds(readings)))
+        .filter(|(parameter, _, _)| named.reading_of(parameter).is_none())
+        .map(|(parameter, _, _)| *parameter)
+        // t396's point joins a stop that rests on readings; a bound resting on none refuses in
+        // both modes, as the direct record keeps it.
+        .chain((constructor_opened && !readings.is_empty()).then_some(constructor_point))
+        .collect();
+    if !unnamed.is_empty() {
+        undecided.strict_stop = Some(unnamed);
+    }
 }
 
 /// kk:t400-ctor-functional's open point, whose reading a no model that records that entry's
@@ -785,6 +848,13 @@ impl TextAnswer {
     /// The text's answer by its sentences `sentences`.
     pub fn of(sentences: crate::whole_text::TextSentences) -> Self {
         Self {
+            constructor_open: crate::whole_text::constructor_open_sentence(&sentences.undecided)
+                .map(|sentence| UndecidedText {
+                    sentence: sentence.clone(),
+                    over: None,
+                    strict_stop: None,
+                    value_count: Vec::new(),
+                }),
             strict_open: crate::whole_text::strict_open_sentence(&sentences.undecided).map(
                 |sentence| UndecidedText {
                     sentence: sentence.clone(),
@@ -805,6 +875,23 @@ impl TextAnswer {
             } else {
                 sentences.without_value_count()
             },
+            run_met: sentences
+                .run_met
+                .into_iter()
+                .map(|met| {
+                    let refuses = met.found.form.refuses();
+                    (
+                        met.symbol,
+                        UndecidedText {
+                            sentence: met.found,
+                            over: None,
+                            strict_stop: None,
+                            value_count: Vec::new(),
+                        },
+                        refuses,
+                    )
+                })
+                .collect(),
             unit_key: sentences
                 .unit_key_absent
                 .into_iter()
@@ -866,34 +953,65 @@ impl TextAnswer {
                 self.undecided = Some(open);
             }
         }
-        let Some(undecided) = &mut self.undecided else {
-            return self;
-        };
-        let crate::whole_text::UndecidedForm::NoJunkBound(readings) = undecided.sentence.form
-        else {
-            return self;
-        };
-        let rested_on = || {
-            VALUE_COUNT_READINGS
-                .iter()
-                .filter(move |(_, _, holds)| holds(readings))
-        };
-        if mode != k_rust_backend::open_point::ReadingMode::Strict
-            || rested_on().any(|(parameter, reading, _)| {
-                named
-                    .reading_of(parameter)
-                    .is_some_and(|asked| asked != *reading)
-            })
+        // A no-junk sentence at a sort not confined finitely, some generator not free (NJONE-7,
+        // KCore's t396 bullet): a strict run naming no reading of t396's point stops open there,
+        // beside any other strict stop; every other run answers.
+        let constructor_point = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED.parameter;
+        let constructor_found = self.constructor_open.is_some();
+        let constructor_open = self.constructor_open.take().filter(|_| {
+            mode == k_rust_backend::open_point::ReadingMode::Strict
+                && named.reading_of(constructor_point).is_none()
+        });
+        let constructor_opened = constructor_open.is_some();
+        // A bound the run may meet refuses and stops as one found before the run does.
+        let unique_asked = named.reading_of(STRICT_ONLY_READING.0);
+        for (_, met, refuses) in &mut self.run_met {
+            if let crate::whole_text::UndecidedForm::NoJunkBound(readings) = met.sentence.form
+                && readings.unique_output_only
+            {
+                *refuses = unique_asked == Some(STRICT_ONLY_READING.1)
+                    || (unique_asked.is_none()
+                        && mode == k_rust_backend::open_point::ReadingMode::Strict);
+            }
+            value_count_stop(met, mode, named, constructor_opened);
+        }
+        // A default run naming no reading of the point answers under the registry's
+        // constructors-unless-equated and records it, as the direct record does (k-rust-a8,
+        // NJONE-8 (b)); a run naming a reading answers under it, recorded as granted.
+        if constructor_found
+            && !constructor_opened
+            && self.undecided.is_none()
+            && named.reading_of(constructor_point).is_none()
         {
+            super::readings::take(crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED);
+        }
+        if self.undecided.is_none()
+            && let Some(open) = constructor_open
+        {
+            self.undecided = Some(UndecidedText {
+                strict_stop: Some(vec![constructor_point]),
+                ..open
+            });
             return self;
         }
-        let unnamed: Vec<&'static str> = rested_on()
-            .chain(std::iter::once(&STRICT_ONLY_READING).filter(|(_, _, holds)| holds(readings)))
-            .filter(|(parameter, _, _)| named.reading_of(parameter).is_none())
-            .map(|(parameter, _, _)| *parameter)
-            .collect();
-        if !unnamed.is_empty() {
-            undecided.strict_stop = Some(unnamed);
+        if let Some(undecided) = &mut self.undecided {
+            value_count_stop(undecided, mode, named, constructor_opened);
+        }
+        self
+    }
+
+    /// This answer once the run is done, where the states it reached apply the symbols `met`
+    /// holds of: where nothing refuses yet, the first bound that bears on such a symbol only
+    /// where the run meets it ([`Self::run_met`]) refuses, as one found before the run would.
+    #[must_use]
+    pub fn met_by(mut self, met: impl Fn(&str) -> bool) -> Self {
+        if self.undecided.is_none()
+            && let Some((_, found, _)) = self
+                .run_met
+                .iter()
+                .find(|(symbol, _, refuses)| *refuses && met(symbol))
+        {
+            self.undecided = Some(found.clone());
         }
         self
     }
@@ -2715,6 +2833,31 @@ fn run_backend_with_solver(
     })
 }
 
+/// The text's answer `text` once the run reached `states`: a no-junk bound that bears on a symbol
+/// only where the run meets it (KCore's demand route, NJONE-9 (2); [`TextAnswer::met_by`]) refuses
+/// where a state holds an application of the symbol, in its term or its constraints, which the
+/// run left unevaluated: nothing determined it there.
+pub fn met_in<'a>(text: &TextAnswer, states: impl IntoIterator<Item = &'a Pattern>) -> TextAnswer {
+    let text = text.clone();
+    if text.run_met.is_empty() {
+        return text;
+    }
+    let mut met: HashSet<String> = HashSet::new();
+    for state in states {
+        state.term.visit_symbols(&mut |symbol| {
+            met.insert(symbol.name.to_string());
+        });
+        for predicate in &state.constraints {
+            predicate.visit_terms(&mut |term| {
+                term.visit_symbols(&mut |symbol| {
+                    met.insert(symbol.name.to_string());
+                });
+            });
+        }
+    }
+    text.met_by(|name| met.contains(name))
+}
+
 fn run_backend_in_execution(
     backend: &BackendDefinition,
     solver: &dyn SmtSolver,
@@ -2789,6 +2932,11 @@ fn run_backend_in_execution(
             // `incomplete`, classified below.
             SearchEnd::Exhausted(_) | SearchEnd::BreadthBound(_) | SearchEnd::Stopped(_) => {}
         }
+        // The states the search found are those it met (NJONE-9 (2)).
+        let text = met_in(
+            &text,
+            result.matches.iter().map(|matched| &matched.state.pattern),
+        );
         if let Some(incomplete) = result.incomplete.iter().find(|incomplete| {
             search_incomplete_disposition(incomplete) == IncompleteDisposition::Failure
         }) {
@@ -2936,6 +3084,8 @@ fn run_backend_in_execution(
             },
         )
     };
+    // Every leaf the run reached is a state it met (NJONE-9 (2)).
+    let text = met_in(&text, execution.leaves.iter().map(|leaf| &leaf.pattern));
     if let Some(leaf) = execution
         .leaves
         .iter()
