@@ -296,6 +296,13 @@ fn bool_hooks_have_their_truth_values() {
     assert!(falsify(label, &text, &start, &Answer::NoModel, DEFAULT).is_model());
     assert!(!falsify(label, &text, &start, &right, DEFAULT).is_model());
     assert!(falsify(label, &text, &start, &wrong, DEFAULT).is_model());
+    // t815's not-valid is about a \dv at a sort with neither hook nor hasDomainValues: not Bool's.
+    let not_valid = Reading {
+        dv_outside: engine::DvOutside::NotValid,
+        ..DEFAULT
+    };
+    assert!(!falsify(label, &text, &start, &right, not_valid).is_model());
+    assert!(falsify(label, &text, &start, &wrong, not_valid).is_model());
     // A hooked sort or symbol outside the encoded set is refused at load.
     let mut definition = parse_definition(BOOL_TEXT).expect("text parses");
     definition.modules[0].sentences.push(

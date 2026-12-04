@@ -2173,6 +2173,10 @@ impl<'t> Theory<'t> {
         }
         let dvs: Vec<Key> = self.rels.keys().filter(|(n, _)| n == DV).cloned().collect();
         for (i, dv) in dvs.iter().enumerate() {
+            // A hooked sort's \dv is the hook's value ([`Theory::hooks`]), neither row's case.
+            if text.theory.contains_key(&dv.1[0]) {
+                continue;
+            }
             if text.dv_sorts.contains(&dv.1[0]) {
                 match reading.token {
                     HooklessToken::EveryStringOneElement => out.push(self.one_value(dv)),
