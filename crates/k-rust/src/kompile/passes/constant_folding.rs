@@ -406,7 +406,7 @@ impl<'view, 'definition> Folder<'view, 'definition> {
             // reading of kk:t397-functional-attribute-alone: it is no internal side-channel
             // claim (the a8 ruling of 2026-12-01 (3)). The test
             // `a_hooked_functional_function_is_emitted_with_its_one_value_sentence`
-            // (tests/module_to_kore.rs) checks the sentence is written and read. A production
+            // (tests/all/module_to_kore.rs) checks the sentence is written and read. A production
             // with neither attribute has no such sentence and is not declared total.
             total: Totality::Stated(
                 attributes.has(AttributeKey::Total) || attributes.has(AttributeKey::Functional),
