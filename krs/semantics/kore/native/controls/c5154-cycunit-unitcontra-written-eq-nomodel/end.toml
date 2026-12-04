@@ -22,11 +22,19 @@ every element k of S. x has an element (its one-value sentence), so x's element 
 written \not(\and(e, x)) forbids: the theory has no model. The steps use no count of e (one or several
 elements, the equality of e with the one-element set {k} fixes it), so kk:t400-ctor-functional and
 kk:t397-functional-attribute-alone do not part it; no symbol carries constructor{}(), so
-kk:t396-ctor-attribute-alone is at no symbol. The no model is t100's: (2) states the law, and (3)'s
-principle and (4)'s last point rule that a written sentence contradicting it stays and the text has no
-model; without the law the written sentences have a model (S = {e, x}, c the second projection). So the
-end is nomodel("kk:t100-ctor-unit") (../SCHEMA.md 2.3, nomodel), settled at the KORE level, the same in
-both modes.
+kk:t396-ctor-attribute-alone is at no symbol. t100's (2) states the law, and (3)'s principle and (4)'s
+last point rule that a written sentence contradicting it stays; without the law the written sentences
+have a model (S = {e, x}, c the second projection), so t100 is needed.
+Which entries the end names. The law and the equation alone do not contradict: without the written
+apartness they have a model (S one element k, e and x both {k}, c(k, k) = {k}). The no model uses the
+separation: the construct is kk:t836-written-facts-no-denotation's clause (f), two applications, x and
+e, made one set (c(x, e) is x by the law and e by the equation, an equation that applies) beside a
+written sentence that makes them share no element, x given an element by its written one-value
+sentence. (f)'s "written sentences" cover a sentence added by a convention the naming line names (a
+law), KCore's ruling of 2026-12-05, so the end names t836 beside t100, as
+c5171-lawprobe-unit-lhs-function-eq-apart-nomodel's does: nomodel {kk:t100-ctor-unit,
+kk:t836-written-facts-no-denotation} (../SCHEMA.md 2.3, nomodel), settled at the KORE level, the same
+in both modes.
 What this control tells. The start c(x, e) is x by the law and e by the equation. A reader that applies
 the written equation and never meets the law against it answers {e} (krust's kore-exec before
 UNITCONTRA), one that applies the law answers {x}: each a wrong value, a final where the text has no
@@ -34,4 +42,4 @@ model. A ticket is a precision gap.
 '''
 
 [[end]]
-nomodel = ["kk:t100-ctor-unit"]
+nomodel = ["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]
