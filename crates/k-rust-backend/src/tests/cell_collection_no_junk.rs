@@ -162,7 +162,7 @@ fn the_form_without_its_constructor_attribute_is_left_out_the_same() {
     assert_eq!(read_no_junk_sorts(&definition), ["SortAcctCell"]);
     assert!(matches!(
         load(&[optional_no_junk("")]),
-        Err(DefinitionError::Axiom(AxiomError::Unexpected))
+        Err(DefinitionError::Axiom(AxiomError::TheorySentence(_)))
     ));
 }
 

@@ -13044,21 +13044,14 @@ fn krun_search_final_decides_result_predicates_for_ground_overloaded_lists() {
         ])
         .output()
         .unwrap();
-    // Moved (OVLCLEAN, k-rust-a8's ruling 2026-12-04): kompile's projection equations make the
-    // overload families unclean under OVLCLEAN's first criterion, so the search stops at
-    // overload-uncovered-arguments in the start state and is incomplete, a sound precision
-    // loss. TODO(OVLCLEAN-4 item 1): KCore ruled the projections clean; the item restores the
-    // two decided results (S = "1\n" and S = "2\n") checked below.
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    // Restored (OVLCLEAN-4 item 1, KCore 2026-12-04): kompile's projection equations, a left
+    // inverse through kseq and inj{S,KItem} (`definition::left_inverse_equation`), beside k-rust's
+    // exact-domain axiom, leave the overload families clean.
     assert!(
-        !output.status.success()
-            && stderr.contains("search was incomplete")
-            && stderr.contains("open(overload-uncovered-arguments)"),
-        "{stderr}"
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
     );
-    if std::hint::black_box(true) {
-        return;
-    }
 
     let mut result = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
     let disjuncts = match &mut result {
@@ -13112,12 +13105,10 @@ fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
         String::from_utf8_lossy(&compile.stderr)
     );
 
-    // Moved (OVLCLEAN, k-rust-a8's ruling 2026-12-04): kompile's projection equations
-    // `project:S(X0) = K` make every overload family of this text unclean under OVLCLEAN's
-    // first criterion, so the step stops at overload-uncovered-arguments and no value is given,
-    // a sound precision loss. TODO(OVLCLEAN-4 item 1): KCore ruled the projections clean (a left
-    // inverse through kseq and inj{S,KItem}); the item restores the decided values below.
-    for (expression, _expected) in [("nil-cons", "2"), ("one-cons", "2"), ("cons-nil", "1")] {
+    // Restored (OVLCLEAN-4 item 1, KCore 2026-12-04): kompile's projection equations
+    // `project:S(X0) = K` are a left inverse through kseq and inj{S,KItem}
+    // (`definition::left_inverse_equation`) and leave this text's overload families clean.
+    for (expression, expected) in [("nil-cons", "2"), ("one-cons", "2"), ("cons-nil", "1")] {
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args([
                 "krun",
@@ -13138,11 +13129,21 @@ fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
             ])
             .output()
             .unwrap();
-        let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            !output.status.success() && stderr.contains("open(overload-uncovered-arguments)"),
-            "{expression}: {stderr}"
+            output.status.success(),
+            "{expression}: {}",
+            String::from_utf8_lossy(&output.stderr)
         );
+        let output = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            matches!(parse_pattern(&output).unwrap(), Pattern::Equals { .. }),
+            "{expression}: {output}"
+        );
+        assert!(
+            output.contains(&format!(r#"\dv{{SortInt{{}}}}("{expected}")"#)),
+            "{expression}: {output}"
+        );
+        assert!(!output.contains(r"\or{"), "{expression}: {output}");
     }
 
     fs::remove_dir_all(root).unwrap();
@@ -34322,6 +34323,74 @@ fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
         );
     }
     fs::remove_dir_all(root).unwrap();
+}
+
+/// A sentence of a valid text that the load neither runs nor reads as a constraint is refused as
+/// unsupported at that sentence, never as an invalid axiom, in both reading modes: each native
+/// control's text is its base's with one such sentence more (c4931: `\exists Y. z \in Q(..)`;
+/// c4982: a bare `sumEI(a, v) = c`; c4983: `d = sumEI(a, v)` first of two; c4986: a no-junk
+/// `\or` with no attributes). The cause: the bases c4930 and c4980, which differ only in the
+/// sentence, load and answer in default mode.
+#[test]
+fn kore_exec_refuses_an_unread_theory_sentence_as_unsupported_in_both_modes() {
+    for (name, sentence, form) in [
+        (
+            "c4931-wholeinjae-rhs-noconf-binder-nomodel",
+            15,
+            "an \\exists",
+        ),
+        (
+            "c4982-wholeinja-rhs-apart-partner-equated-nomodel",
+            19,
+            "an \\equals",
+        ),
+        (
+            "c4983-wholeinja-rhs-apart-partner-chain-nomodel",
+            21,
+            "an \\equals",
+        ),
+        (
+            "c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel",
+            15,
+            "an \\or",
+        ),
+    ] {
+        let directory = native_control(name);
+        let module = name.to_uppercase();
+        for strict in [false, true] {
+            let mut args: Vec<std::ffi::OsString> = vec![
+                "kore-exec".into(),
+                directory.join(format!("{name}.kore")).into(),
+                "--module".into(),
+                module.clone().into(),
+                "--pattern".into(),
+                directory.join("start.kore").into(),
+            ];
+            if strict {
+                args.push("--strict-readings".into());
+            }
+            let args = args.iter().map(|arg| arg.as_os_str()).collect::<Vec<_>>();
+            let (status, stdout, stderr) = krust_command(&args);
+            assert_eq!(status, Some(1), "{name}, strict {strict}: {stdout}{stderr}");
+            assert!(
+                stdout.is_empty()
+                    && !stderr.contains("Invalid axiom")
+                    && stderr.starts_with(&format!(
+                        "error: could not select backend module: unsupported: the axiom at \
+                         sentence {sentence} of module {module}, {form}, "
+                    ))
+                    && stderr.contains("(ticket krust-theory-sentence-unread)"),
+                "{name}, strict {strict}: {stderr}"
+            );
+        }
+    }
+    for base in [
+        "c4930-wholeinjae-rhs-noconf-covered-value",
+        "c4980-wholeinja-rhs-apart-covered-value",
+    ] {
+        let (status, stdout, stderr) = whole_text_kore_exec(base, false);
+        assert_eq!(status, Some(0), "{base}: {stdout}{stderr}");
+    }
 }
 
 /// A granted reading the definition's load contradicts (`total-attribute-meaning`'s default

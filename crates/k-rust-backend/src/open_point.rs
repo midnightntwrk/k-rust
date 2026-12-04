@@ -282,6 +282,14 @@ open_points! {
     /// every reading and read nothing.
     pub const FLOAT_ZERO_LITERAL_SIGN: Self = Self::at("float-zero-literal-sign");
 
+    /// kk:t764-array-sort: whether `makeArray(2, 0)` and `makeArray(2, 0) [ 0 <- 0 ]`, the arr
+    /// terms `arr(.List, 2, 0)` and `arr(ListItem(0), 2, 0)`, are one element of `Array`, where
+    /// an answer rests on it (`term::head::ReadingPair::ArrayRepresentations`: `==K`, the
+    /// apartness search, and so matching and unification). The registry decides `rest`: the
+    /// pair is apart in no answer, and a default-mode run records the reading there
+    /// ([`separates_array_pair`]).
+    pub const ARRAY_VALUE_IDENTITY: Self = Self::at("array-value-identity");
+
     /// kk:t90-float-literal-forms, point `out-of-range-literal`: a Float literal above range
     /// (IEEE 754 overflows at its exact value) is a value the text does not name, so an answer
     /// that computes with it, or compares, identifies or separates it with another value, rests
@@ -3793,6 +3801,28 @@ pub(crate) fn rests_on_constructors_unless_equated() -> bool {
         ATTRIBUTE_UNREAD.set(ATTRIBUTE_UNREAD.get().wrapping_add(1));
     }
     read
+}
+
+/// Whether work that would separate kk:t764-array-sort's pair, `arr(.List, 2, 0)` and
+/// `arr(ListItem(0), 2, 0)`, by arr's no-confusion instance there takes a reading that separates
+/// it. Under `representations` the instance holds and the two are apart; under `rest`, the
+/// registry's decided default of array-value-identity, the instance is held out of the theory and
+/// in each interpretation the two are one element or two (t764 [[reading]] rest, [ruling.kore]
+/// (3)), so no answer may take them apart; `maps` leaves ARRAY's sentences no model
+/// ([ruling.kore] (4)), which no site here computes, so it separates nothing either. The reading
+/// is the row's choice ([`chosen_reading`]), asked as at any other point ([`answer_readings`]): a
+/// default-mode run takes it and records it, a strict run stops there (the
+/// `open(array-value-identity)` halt), work no run answers with withholds, and a run naming
+/// another reading stops rather than compute by the choice. The pair is separated only where the
+/// reading taken is `representations`, which the decided `rest` is not. Only the pair: the class
+/// of arrays of one length, one default and one value at every index below it is not read
+/// (k-rust-a8's ruling T764VAL, 2026-11-30).
+pub(crate) fn separates_array_pair() -> bool {
+    /// kk:t764-array-sort's reading `representations`: arr's no confusion holds at the pair.
+    const REPRESENTATIONS: &str = "representations";
+    let point = OpenPoint::ARRAY_VALUE_IDENTITY;
+    let reading = chosen_reading(point, false);
+    answer_readings(point, &[reading]) == Answer::Read && reading == Some(REPRESENTATIONS)
 }
 
 /// Work whose separation rests on a free constructor's no confusion that the default
