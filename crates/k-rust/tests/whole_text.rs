@@ -937,17 +937,30 @@ fn a_no_junk_sentence_listing_every_symbol_leaves_the_finals() {
     finals_stand("c3570-condnfnarrow-cell-nojunk-apart-splits");
 }
 
-/// The text of the control c5080-soundprobe-onto-one-inj-apart (written inline until the control
-/// lands on main), with the no-junk sentence's operands `generators` and `c`'s attributes
-/// `c_attributes`, and the sentences `extra` added: sorts A < T by a written subsort sentence, the
-/// one `sortInjection{}()` symbol `inj`, `a1` of A and `c` of T each written one value, T's no-junk
-/// sentence, and a run go => done.
+/// The text of the control c5080-soundprobe-onto-one-inj-apart, with the no-junk sentence's
+/// operands `generators` and `c`'s attributes `c_attributes`, and the sentences `extra` added:
+/// sorts A < T by a written subsort sentence, the one `sortInjection{}()` symbol `inj`, `a1` of A
+/// and `c` of T each written one value, T's no-junk sentence, and a run go => done.
 fn onto_one_injection(
     generators: &str,
     c_attributes: &str,
     extra: &str,
 ) -> (String, String, String) {
-    let module = "C5080-SOUNDPROBE-ONTO-ONE-INJ-APART";
+    one_injection_text(
+        "C5080-SOUNDPROBE-ONTO-ONE-INJ-APART",
+        c_attributes,
+        &format!("  axiom{{}} \\or{{SortT{{}}}} ({generators}) [constructor{{}}()]\n{extra}"),
+    )
+}
+
+/// The text of the module `module`: sorts A < T by a written subsort sentence, the one
+/// `sortInjection{}()` symbol `inj`, `a1` of A and `c` of T (attributes `c_attributes`) each
+/// written one value, the sentences `sentences`, and a run go => done.
+fn one_injection_text(
+    module: &str,
+    c_attributes: &str,
+    sentences: &str,
+) -> (String, String, String) {
     let definition = format!(
         r"[]
 module {module}
@@ -964,8 +977,7 @@ module {module}
   axiom{{R}} \exists{{R}} (Val:SortA{{}}, \equals{{SortA{{}}, R}} (Val:SortA{{}}, Lbla1{{}}())) []
   axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lblc{{}}())) []
   axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, inj{{SortA{{}}, SortT{{}}}} (From:SortA{{}}))) [subsort{{SortA{{}}, SortT{{}}}}()]
-  axiom{{}} \or{{SortT{{}}}} ({generators}) [constructor{{}}()]
-{extra}
+{sentences}
   axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lbldone{{}}()) []
 endmodule []
 "
@@ -984,20 +996,109 @@ const ONTO_INJECTION: &str =
 /// reading (t401 is settled). The cause: without the whole-text step the run gives its finals.
 #[test]
 fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_apart_from_it_answers_no_model() {
-    let inputs = onto_one_injection(ONTO_INJECTION, "", "");
+    let name = "c5080-soundprobe-onto-one-inj-apart";
+    control_answers_no_model(name, UndecidedForm::NoJunkInjectionApart);
+    let inputs = control(name);
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert!(
+            record.readings.is_empty() && record.picks.is_empty(),
+            "{name} in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// The module of the texts that equate c with an injected element ([`one_injection_text`]).
+const EQUATED_MODULE: &str = "EQUATED-WITH-INJECTION";
+
+/// The equation c() = inj{A,T}(a1()) as kompile writes an equation of a constant: an `\implies`
+/// whose premise is `\and(\top, \top)` and whose value is conjoined with `\top`.
+const C_EQUALS_INJECTED: &str = r"  axiom{R} \implies{R} (\and{R} (\top{R}(), \top{R}()), \equals{SortT{}, R} (Lblc{}(), \and{SortT{}} (inj{SortA{}, SortT{}} (Lbla1{}()), \top{SortT{}}()))) []";
+
+/// The same equation under the premise `\and(\bottom, \top)`, which holds at no valuation.
+const C_EQUALS_INJECTED_NEVER: &str = r"  axiom{R} \implies{R} (\and{R} (\bottom{R}(), \top{R}()), \equals{SortT{}, R} (Lblc{}(), \and{SortT{}} (inj{SortA{}, SortT{}} (Lbla1{}()), \top{SortT{}}()))) []";
+
+/// A second symbol declared `sortInjection{}()`.
+const SECOND_INJECTION: &str = r"  symbol inj2{From, To}(From) : To [sortInjection{}()]";
+
+/// A written equation c() = inj{A,T}(a1()), applying at every valuation, beside c's and a1's
+/// one-value sentences and the written subsort sentence A < T, at a c that carries none of the
+/// attributes kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope test reads (the test reads no
+/// equation of c, this one included: its (7)). The convention's sentence ((6)) holds c apart from
+/// inj{A,T} at every element of A, and the equation makes c's one element inj{A,T}(a1)'s: no
+/// model by t401's (7), in both modes, recording no reading (t401 is settled, the rest written).
+/// The cause: without the whole-text step the default run gives its finals {done}, a wrong value.
+#[test]
+fn an_equation_of_a_symbol_apart_from_an_injection_to_an_injected_element_answers_no_model() {
+    let inputs = one_injection_text(EQUATED_MODULE, "", C_EQUALS_INJECTED);
     answers_no_model(
-        "c5080",
+        "c = inj(a1)",
         &inputs,
-        UndecidedForm::NoJunkInjectionApart,
+        UndecidedForm::EquatedInjectionApart,
         &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned()]),
     );
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = record(&inputs, mode);
         assert!(
             record.readings.is_empty() && record.picks.is_empty(),
-            "c5080 in {mode:?}: {record:?}"
+            "c = inj(a1) in {mode:?}: {record:?}"
         );
     }
+}
+
+/// The contrasts, each differing from the case above only in the cause: c declared
+/// `function{}()`, which takes it out of t401's scope test, so its element may be inj{A,T}'s; or
+/// the equation under a premise that holds at no valuation, so it states nothing. Either has a
+/// model, nothing is decided false, and the run's finals stand.
+#[test]
+fn an_equation_to_an_injected_element_without_the_conventions_apartness_keeps_the_run() {
+    for (context, inputs) in [
+        (
+            "c = inj(a1) with c a function",
+            one_injection_text(EQUATED_MODULE, r"function{}()", C_EQUALS_INJECTED),
+        ),
+        (
+            "c = inj(a1) under bottom",
+            one_injection_text(EQUATED_MODULE, "", C_EQUALS_INJECTED_NEVER),
+        ),
+    ] {
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(
+            sentences.decided_false.is_empty(),
+            "{context}: {sentences:?}"
+        );
+        let answer = record(&inputs, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{context}: {answer:?}"
+        );
+    }
+}
+
+/// The contrast with a second `sortInjection{}()` symbol, differing only in it: which injection
+/// the convention names is kk:t841-several-sort-injections's matter, so the form is not read and
+/// nothing is decided false of it.
+#[test]
+fn an_equation_to_an_injected_element_beside_two_injections_is_not_read() {
+    let inputs = one_injection_text(
+        EQUATED_MODULE,
+        "",
+        &format!("{C_EQUALS_INJECTED}\n{SECOND_INJECTION}"),
+    );
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences.decided_false.is_empty(),
+        "two injections: {sentences:?}"
+    );
+    let answer = record(&inputs, ReadingModeArg::Default).answer;
+    assert!(
+        matches!(answer, DirectAnswer::Finals(_)),
+        "two injections: {answer:?}"
+    );
 }
 
 /// A second generator b of T, one value, beside inj{A,T}: c's element is b's or the injection's.
