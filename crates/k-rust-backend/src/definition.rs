@@ -1688,7 +1688,9 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 /// application can be a side of what the axiom claims, and, where a side of its equation
 /// ([`stated_equation`], kompile's ensures conjunct `\and(R, \top)` read as `R`) is a bare
 /// variable, the family of every member whose result sort is the variable's or below it
-/// (`members_below`): such a side ranges over each member's terms.
+/// (`members_below`): such a side ranges over each member's terms. So does a side that denotes
+/// the whole sort, `\top{S}()` among them, and any side but an application or a domain value
+/// that the check does not classify ([`side_ranging_sort`]).
 ///
 /// Two places claim nothing of a member's term, and an application there is not counted
 /// ([`claimed_applications`]): the premise of an `\implies` on the axiom's spine (the argument
@@ -1748,14 +1750,70 @@ fn overload_unclean_by(
         } else {
             &[left, right]
         };
+        let predicate_equation = matches!(left, kore::Pattern::Ceil { .. });
         for &side in sides {
             let side = match side {
                 kore::Pattern::And { arguments, .. } => arguments.first().unwrap_or(side),
                 _ => side,
             };
-            if let kore::Pattern::Variable(variable) = side {
-                unclean.extend(members_below(&variable.sort));
+            if let Some(sort) = side_ranging_sort(side, predicate_equation) {
+                unclean.extend(members_below(sort));
             }
+        }
+    }
+}
+
+/// The sort over whose terms `side`, a side of an equation [`overload_unclean_by`] reads (past
+/// kompile's ensures conjunct), may range, so that the equation may equate a member's term at
+/// that sort or below with its other side; `None` where the side names its terms itself.
+///
+/// An application or a domain value names its terms, and [`claimed_applications`] counts the
+/// members it applies. A bare variable ranges over every term of its sort. `\top{S}` denotes
+/// every element of `S` at once, so `k() = \top{S}()` with `k()` one element states that `S` has
+/// one element, every member's term at `S` equal to it, while naming no member (k-rust-a8's
+/// soundness probe OVLTOP, 2026-12-04);
+/// `\not{S}(\bottom{S}())` and `\exists{S}(Z, Z)` denote the same, and `\or{S}(Z, d())` equates
+/// the other side with every `Z`. No other shape is classified here, so every other side counts
+/// at its sort (a sort variable reaching every member's), whether or not it denotes the whole
+/// carrier: what the check cannot read keeps the family unclean.
+///
+/// A `\ceil` equation (`predicate_equation`, `\ceil(t) = P`) is the exception: its sides are
+/// predicates, each the whole carrier or empty at a valuation, and it states that `t` is defined
+/// exactly where `P` holds, an equality of no two terms by its sides; only a bare variable side
+/// counts there. `P`'s and `t`'s applications are counted as anywhere else.
+fn side_ranging_sort(side: &kore::Pattern, predicate_equation: bool) -> Option<&kore::Sort> {
+    match side {
+        kore::Pattern::Variable(variable) => Some(&variable.sort),
+        kore::Pattern::Application { .. }
+        | kore::Pattern::AssociativeApplication { .. }
+        | kore::Pattern::DomainValue { .. }
+        | kore::Pattern::String(_) => None,
+        _ if predicate_equation => None,
+        kore::Pattern::Top { sort }
+        | kore::Pattern::Bottom { sort }
+        | kore::Pattern::And { sort, .. }
+        | kore::Pattern::Or { sort, .. }
+        | kore::Pattern::Not { sort, .. }
+        | kore::Pattern::Next { sort, .. }
+        | kore::Pattern::Implies { sort, .. }
+        | kore::Pattern::Iff { sort, .. }
+        | kore::Pattern::Rewrites { sort, .. }
+        | kore::Pattern::Exists { sort, .. }
+        | kore::Pattern::Forall { sort, .. }
+        | kore::Pattern::Ceil {
+            result_sort: sort, ..
+        }
+        | kore::Pattern::Floor {
+            result_sort: sort, ..
+        }
+        | kore::Pattern::Equals {
+            result_sort: sort, ..
+        }
+        | kore::Pattern::In {
+            result_sort: sort, ..
+        } => Some(sort),
+        kore::Pattern::Mu { variable, .. } | kore::Pattern::Nu { variable, .. } => {
+            Some(&variable.sort)
         }
     }
 }
