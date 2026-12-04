@@ -662,6 +662,9 @@ t451-values-refuses-when-one-value = ["defaults"]
 "fnmeet2-gap-undecided-silent" = ["ml-meaning"]
 "fnmeet2-int-requires-unread" = ["hooks"]
 "fnmeet2-map-unit-unread" = ["collections"]
+# FNMEETPREM: an open (t409 unstated) number read as the sibling's; the premise complement unread.
+"fnmeet-num-open-read" = ["t409"]
+"fnmeet-prem-apart-unread" = ["ml-meaning"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]
@@ -1357,3 +1360,5 @@ wholeinj-a2-injective-refused = ["defaults"]
 wholeinj-e2-injective-refused = ["defaults"]
 # CONVLAW (kore.k section 3, rule [t406-conv-law-equated]): the unless-equated criterion counts no law of t406 [ruling.kore] (5)'s conventions at assoc{}(), comm{}() and idem{}(), against t396's decided default constructors-unless-equated and the conventions t406 (5) rules.
 t406-conv-law-equated-dropped = ["defaults", "conventions"]
+# C5006 (kore.k section 5, rule [t406-wie-conv-laws]): the whole-text check reads the written sentences only, as if t406 [ruling.kore] (5)'s conventions added no law beside them.
+t406-wie-conv-laws-unread = ["conventions", "ml-meaning"]

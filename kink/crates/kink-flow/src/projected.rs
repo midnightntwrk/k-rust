@@ -104,6 +104,7 @@
 //! an outcome record names only how far its request went (`crate::outcomes`, "Extent").
 
 use crate::compare::{Acceptance, NotCompared, ends_acceptance_of};
+use crate::declared_ends::EndReport;
 use crate::evidence::DeclaredEnd;
 use crate::manifest::{Count, FlowManifest, ProjectionKind, ProjectionSection};
 use crate::mutant_ends::MutantEnds;
@@ -1292,6 +1293,15 @@ pub fn mutant_acceptance(
     finished: bool,
     declared: impl FnOnce(&[Pattern]) -> Option<Vec<DeclaredEnd>>,
 ) -> Result<Acceptance, String> {
+    // Acceptance reads the classes alone, never a report beside them.
+    let declared = |ends: &[Pattern]| {
+        declared(ends).map(|classes| {
+            classes
+                .into_iter()
+                .map(|class| (class, EndReport::default()))
+                .collect()
+        })
+    };
     let (_, summaries) = mutant_summaries(ends, result, stop, finished, declared)?;
     let acceptance = ends_acceptance_of(
         &summaries,
@@ -1307,7 +1317,8 @@ pub fn mutant_acceptance(
 /// ([`mutant_side`]), and one summary per end in their order, as a program row's `ends` summarizes
 /// the baseline's: `halt` under `[stop]`, and the class `declared` gives each end off the stop
 /// (the reading [`mutant_acceptance`] decides acceptance by, and `compare --explain` judges an
-/// answer against, `crate::compare::explain`).
+/// answer against, `crate::compare::explain`), with the report a K flow's `[[end]]` gives beside
+/// it (its facts, `crate::declared_ends::EndReport`).
 ///
 /// # Errors
 ///
@@ -1317,7 +1328,7 @@ pub fn mutant_summaries(
     result: &ResultProjection,
     stop: bool,
     finished: bool,
-    declared: impl FnOnce(&[Pattern]) -> Option<Vec<DeclaredEnd>>,
+    declared: impl FnOnce(&[Pattern]) -> Option<Vec<(DeclaredEnd, EndReport)>>,
 ) -> Result<(BTreeSet<Pattern>, Vec<Value>), String> {
     whole(ends)?;
     let projected = ends
@@ -1358,8 +1369,9 @@ pub fn mutant_summaries(
             .collect::<Vec<_>>();
         match declared(&asked).filter(|classes| classes.len() == asked.len()) {
             Some(classes) => {
-                for ((index, _), class) in own.iter().zip(&classes) {
+                for ((index, _), (class, report)) in own.iter().zip(&classes) {
                     class.annotate(&mut summaries[*index]);
+                    report.annotate(&mut summaries[*index]);
                 }
             }
             // Without a `finished` end an end of no class decides no acceptance, which the

@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c5002-krustport-written-assoc-meets-noconf-nomodel
+# (README.md, "Controls"; KRUSTPORT, from krust's T406CONV-3): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5002-KRUSTPORT-WRITTEN-ASSOC-MEETS-NOCONF-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5002-krustport-written-assoc-meets-noconf-nomodel.kore): as
+c5001-krustport-written-comm-meets-noconf-nomodel's, with c's associativity written in kompile's form
+(kk:t406-ctor-algebraic-attribute kore.txt:37), c(c(K1, K2), K3) = c(K1, c(K2, K3)) (:9), in place of
+its commutativity. So: one sort S; constants a and b with constructor{}() and functional{}() (:4,
+:5); c : S, S -> S with functional{}() alone (:6); one-value sentences of a, b and every c-term (:7,
+:8, :10); a and b written apart (:11); c written one way (:12); a => b (:13). The start is a. This is
+krust's a_written_law_meeting_written_no_confusion_answers_its_ticket, its assoc case
+(crates/k-rust/tests/whole_text.rs).
+The theory has no model, from the written sentences alone, using only the at-least part of each
+one-value sentence. First, x is in c(x, y) for all elements x, y of S: c(x, y) has an element w (:10)
+and c(w, y) one, s, so s is in c(c(x, y), y), which by :9 is c(x, c(y, y)); so s is in c(w', y) for a
+w' of c(x, y) and in c(x, t) for a t of c(y, y), and by :12 s is in c(w' and x, y and t), so that set
+is not empty and w' is x: x is in c(x, y). Likewise y is in c(x, y): an element of c(c(x, x), y) is by
+:9 in c(x, c(x, y)), so it is in c(w'', y) for a w'' of c(x, x) and in c(x, t') for a t' of c(x, y),
+and :12 makes t' y. Now take u of a and v of b (:7, :8), different by :11. u is in c(u, v) (the
+first fact) and in c(v, u) (the second, at x = v, y = u), so by :12 u is in c(u and v, v and u), c
+applied to the empty set, which is empty (introduction-to-matching-logic.tex:704-713). Written value
+facts that demand a subset no subset is: kk:t836-written-facts-no-denotation's construct.
+No reading of any point gives it a model: only at-least parts are used, so both readings of
+kk:t400-ctor-functional keep the no model; the law, the apartness and the one way are written axioms,
+holding at every valuation (k-rust-a8's ruling 3 of 2026-12-03), and every other point reaching the
+text (kk:t396-ctor-attribute-alone at a and b, kk:t397-functional-attribute-alone,
+kk:t406-ctor-algebraic-attribute) can only add sentences. The end is nomodel {t836}.
+What krust answered before T406CONV-3: Finals([b]), a value no model supports.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

@@ -4741,6 +4741,22 @@ find = "rule fmUnit(At, Sy, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns
 replace = "rule fmUnit(_, _, `kore'App`(_:KoreSymbolId, .KoreSorts, .KorePatterns)) => false"
 
 [[mutation]]
+id = "fnmeet-num-open-read"
+misunderstanding = "FNMEETPREM: an equation axiom whose priority attribute states no natural number (kk:t409-priority-not-numeral's form, decided default unstated) is read as sharing its sibling's number, as if 50, the candidate the step's span reads, were its number in every interpretation. Against the decided reading: under unstated each interpretation gives the equation a natural number no sentence names, and in every one whose number differs from the sibling's one of the two enters restricted by the other (kk:t12-eq-priority-owise [ruling.kore]), so the pair never denies the text every model. The edit removes fmNum's numOpen conjunct (kore.k before FNMEETPREM). Expected killer: native/controls/c21-t409-equation (f(a) = b at priority{}(\"-1\") beside f(a) = c at 50; end finals [f(a)]): taken, the ticket KK-WHOLETEXT-FN-MEET-UNDECIDED, never a wrong value. Survivor, needs killer (precision-only, as fnmeet2-int-requires-unread): measured FNMEETPREM, kink-flow-8b98f27edf run --only fnmeet-num-open-read --full --program c21 at kdfnmeet 11e24b992a's kore.k gives undecided-on-selection, c21's baseline holds; c21 (and c795) protect the reader meanwhile."
+[[mutation.edit]]
+file = "kore.k"
+find = "andBool notBool (numOpen(E1) orBool numOpen(E2))"
+replace = ""
+
+[[mutation]]
+id = "fnmeet-prem-apart-unread"
+misunderstanding = "FNMEETPREM: two sentences of one function symbol whose premises are a flat predicate C over shared argument variables and \\not(C) (or one with a \\bottom conjunct) are taken as possibly applying together, as if a premise's predicate could be both whole and empty at one argument. Against kk:t745-propositional-connectives-quantifiers (2): a predicate denotes the whole carrier or nothing at each valuation, the two valuations agree on the shared variables, and so the premises are never both non-empty there. The edit makes rule [fnmeet-prem-apart] never hold (kore.k before FNMEETPREM). Expected killer: native/controls/c4020-smalli3-nu-identity-premise (f(X) = a under \\nu{}(@Z, @Z), read \\top by t690, beside f(X) = b under its negation; end finals [a()]): taken, the ticket KK-WHOLETEXT-FN-MEET-UNDECIDED, never a wrong value; also c4021 and c4022. Survivor, needs killer (precision-only, as fnmeet2-int-requires-unread): measured FNMEETPREM, kink-flow-8b98f27edf run --only fnmeet-prem-apart-unread --full --program c4020 at kdfnmeet 11e24b992a's kore.k gives undecided-on-selection, c4020's baseline holds; c4020, c4021 and c4022 protect the reader meanwhile."
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [fnmeet-prem-apart]: fmPremApart(C1, C2, Sh) => fmNowhere(C1) orElseBool fmNowhere(C2) orElseBool fmCompl(C1, C2, Sh) orElseBool fmCompl(C2, C1, Sh)"
+replace = "rule [fnmeet-prem-apart]: fmPremApart(_, _, _) => false"
+
+[[mutation]]
 id = "whole836-empty-unread"
 misunderstanding = "WHOLE836: an equation of f whose right side denotes nothing by its form, beside f's written one-value sentence, is not read at the whole text (only the owise pairs are), as if (c)'s empty value were a fact of the reached application alone; against t836 (c), reason (6), whose sentences hold at every valuation. The edit makes rule whole836-empty-at-point give its accumulator unchanged. Killer: native/controls/c4830-whole836-empty-unapplied-nomodel: taken, the value d against nomodel(kk:t836-written-facts-no-denotation). Not measured yet."
 [[mutation.edit]]
@@ -8780,3 +8796,13 @@ misunderstanding = "CONVLAW: the criterion of kk:t396-ctor-attribute-alone's con
   file = "kore.k"
   find = '''  rule [t406-conv-law-equated]: convLawAt(Sy, At, F:KoreSymbolId) => convNamed(At, F) andBool convDecl(Sy:Map [ F ] orDefault F)'''
   replace = '''  rule [t406-conv-law-equated]: convLawAt(Sy, At, F:KoreSymbolId) => false'''
+
+[[mutation]]
+id = "t406-wie-conv-laws-unread"
+misunderstanding = "C5006: the whole-text check of written equalities reads the written sentences only, as if assoc{}(), comm{}() and idem{}() on a symbol added no sentence the written ones could meet. Against kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on each attribute alone adds its law at c : S, S -> S as a sentence of the theory, whatever axioms the text writes, and a sentence of the theory meets the written ones whether written or not. The edit makes rule [t406-wie-conv-laws] give .Set, so neither the laws nor their instances are read: no no model is named by t406 there and no law is left open. Killer: native/controls/c5006-krustport-comm-attr-ctor-written-noconf-nomodel (comm{}() at c with no commutativity axiom written, c one way and a, b apart written, a, b and every c-term one-valued; end nomodel(t406)): the head answers nomodel {t406} through the instance c(a, b) = c(b, a); taken, the run answers the value done({b}) of main 1d04e55f83, a wrong value. RESULT (C5006, 2026-12-04; kink-flow 8b98f27edf run --only t406-wie-conv-laws-unread --full --program c5006, kore.k at 4414cfc835 (kdc5006, main 2d53be6797 merged), KRUST_GATE_Z3=system, nice 19): killed by value, sole killer; head nomodel({kk:t406-ctor-algebraic-attribute}) (its expectation holds), mutant done({b})."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t406-wie-conv-laws]: wclVerdicts(facts(Fu, Di, In, At, Sy), St)
+    => wieOf(facts(Fu, Di, In, At, Sy), wclRead(facts(Fu, Di, In, At, Sy), wclSens(facts(Fu, Di, In, At, Sy), St, symIds(At)), 0, wieAcc(.List, .Set)))'''
+  replace = '''  rule [t406-wie-conv-laws]: wclVerdicts(facts(_, _, _, _, _), _)
+    => .Set'''
