@@ -325,6 +325,12 @@ hooknv-written-sentence-unread = ["ends"]
 # CHRREC (from CHRTOTAL2): a hook's no value a registry row decides, against a written one-value
 # sentence, is the unnamed value (a8, 2026-11-30): the decided reading's interpretations are excluded.
 t802-decided-no-value-unnamed-unread = ["hooks"]
+# KDC1345 (t836 reason (6), "Through functional{}()", KCore's Q-B1 relayed by a8, 2026-12-05): a
+# registry row's decided no value beside the one value functional{}() alone states under t397's
+# decided functional-axiom is the default end's no model {t836}; the mutant lets the decided no value
+# yield to that one value as to a written one, the unnamed application: the decided defaults not
+# computed together (`defaults`) and the hook's application given a value (`hooks`).
+kdc1345-decided-fn-axiom-unnamed-taken = ["hooks", "defaults"]
 # H2NONE (a8's CHRREC ruling, 2026-12-01): an INT predicate's no value that a settled entry states,
 # read as the unsorted no value against a written one-value sentence, so `hooks`.
 t31-div-zero-stated-unread = ["hooks"]
