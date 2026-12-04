@@ -9563,7 +9563,7 @@ module KORE-NATIVE
                         orBool H ==String "MAP.updateAll" orBool H ==String "MAP.keys_list" orBool H ==String "MAP.values"
                         orBool H ==String "MAP.lookupOrDefault" orBool H ==String "MAP.remove" orBool H ==String "MAP.update"   // MAPSET7
                         orBool H ==String "SET.difference" orBool H ==String "SET.intersection" orBool H ==String "SET.list2set" orBool H ==String "SET.set2list"
-                        orBool H ==String "MAP.choice" orBool H ==String "SET.choice"   // NJCOUNT2, the choices (comment above)
+                        orBool H ==String "MAP.choice" orBool H ==String "SET.choice"
   rule wtWorldFree(H) => worldClass(H) ==K wUnif orBool wtIoHook(H)
   rule wtIoHook(H) => H ==String "IO.open" orBool H ==String "IO.tell" orBool H ==String "IO.getc" orBool H ==String "IO.accept" orBool H ==String "IO.mkstemp"
   rule [njcount-io-form]: wtIoForm(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId) => wtIoDecl(At, S, Gs, D, Sy:Map [ D ] orDefault D)

@@ -1868,13 +1868,10 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT: an unread no-junk sentence whose over-count
 # section 5b's read forms take ite's one-value sentence (rule iteread-nojunk-onevalue), so c620, c730
 # and c1283 reach their ends c(1, 2); their KK-WHOLETEXT-NOJUNK-READS waivers are removed.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c793-resid-dropped-by-map-choice/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: an unread no-junk sentence whose over-count the whole-text check does not exclude (WTCOUNT's onto form does not cover it), so the value end is held at the ticket; closed forward (BASE/ALONE/COUNT rest)"
+# c793-resid-dropped-by-map-choice had a KK-WHOLETEXT-NOJUNK-COUNT waiver here (RESTACK7/9 above).
+# NJCOUNT2 (2026-12-04; desktop kcompile of kdnjcount 389e5bd5cf, krust 75ce2b3a34 krun at nice 19,
+# answer.ts --expect): ch, MAP.choice at KItem, is a kept hook (wtItemHook; every reading of t206 and
+# t451 allows the count's re-choice), so c793 reaches its end and the waiver is removed.
 
 # MULTISORT3 (2026-12-04, kdmultisort; measured at 8325915797, desktop kcompile, krust 48414cea98,
 # answer.ts --expect): c4570's end is nomodel (two read j2s equations relate string2json's unnamed value
@@ -1957,13 +1954,10 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
 reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED since FNMEET2 (krust 75ce2b3a34 krun of kdfnmeet2 b8222e0dd5's kore.k, answer.ts --expect; KK-WHOLETEXT-NOJUNK-COUNT before, FIXFWD2): two open whole-text forms stand and the answer names the first in String order. FNMEET2 reads f's pair f(a) = \\and(\\bottom, \\top) beside f(a) = \\and(b, \\equals(a, b)) (right sides not ground constructor terms, one number): the left sides meet at a and the two right sides are not one pattern, so the pair is undecided by its syntactic read (both are empty by meaning, a and b written apart, which it does not evaluate). KK-WHOLETEXT-NOJUNK-COUNT still stands: f, a function of result S, is no generator of S's no-junk sentence. Value end held at the ticket; closed forward by a read that evaluates such a pair at its point (a) and by the no-junk count"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c19-two-open-points/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: user function not in onto form: f, a function of result S, is no generator of S's no-junk sentence; whole-text check undecided, value end held at the ticket (FIXFWD2)"
+# c19-two-open-points had a KK-WHOLETEXT-NOJUNK-COUNT waiver here (FIXFWD2). NJCOUNT2 (2026-12-04;
+# desktop kcompile of kdnjcount 389e5bd5cf, krust 75ce2b3a34 krun at nice 19, answer.ts --expect): e2's
+# right side \and(c, \equals(a, b)) is an unchanged term (wtAndIn reads the predicate conjunct by
+# wtPrem), so f is in onto form, c19 reaches its end {b} and the waiver is removed.
 
 [[waiver]]
 check = "expectation"
