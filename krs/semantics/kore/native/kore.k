@@ -7349,10 +7349,13 @@ module KORE-NATIVE
   // place for the probe (wbcVerdicts), not for the pairs (wiePairs skips it), and not open here: the
   // probe answers its no model or the ticket, never "consistent". Disjoint from the rules above: the
   // left side holds a variable, so wieGround fails of it (the decided form and the point), and Q
-  // carries no function attribute (the first rule).
-  rule [wholeinj-ovl-probe]: wieEq(facts(Fu, Di, In, At, Sy), I:Int, true, X:KorePattern, Y:KorePattern, wieAcc(L, V))
-    => wieAcc(L ListItem(wbcOv(I, X, Y)), V)
-    requires wbcForm(facts(Fu, Di, In, At, Sy), X, Y)
+  // carries no function attribute (the first rule). The last two conjuncts restate wbcForm's (Q no
+  // function symbol) and its variable (wieGround fails of a side holding one): they are the other
+  // rules' guards negated, so each pair is refuted as written.
+  rule [wholeinj-ovl-probe]: wieEq(facts(Fu, Di, In, At, Sy), I:Int, true, `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns), Y:KorePattern, wieAcc(L, V))
+    => wieAcc(L ListItem(wbcOv(I, `kore'App`(Q, .KoreSorts, As), Y)), V)
+    requires wbcForm(facts(Fu, Di, In, At, Sy), `kore'App`(Q, .KoreSorts, As), Y)
+             andBool notBool fnAttr(At, Q) andBool notBool wieGround(Sy, At, `kore'App`(Q, .KoreSorts, As))
   // Any other form: open where a side applies a symbol with a written no-confusion sentence ((iv)).
   rule wieEq(Fa, _, _, X:KorePattern, Y:KorePattern, wieAcc(L, V))
     => wieAcc(L, V |Set #if wieTrig(Fa, X) orBool wieTrig(Fa, Y) #then SetItem(wieUnd) #else .Set #fi) [owise]
