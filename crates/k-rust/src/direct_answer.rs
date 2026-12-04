@@ -2239,6 +2239,15 @@ fn whole_text_record(
             picks: Vec::new(),
         });
     }
+    // A no-junk sentence at a sort not confined finitely, some generator not free (NJONE-7,
+    // KCore's t396 bullet): t396's point, unnamed, is open in a strict run beside any other stop.
+    let constructor_open = crate::whole_text::constructor_open_sentence(&sentences.undecided);
+    let constructor_asked = named.reading_of(CONSTRUCTORS_UNLESS_EQUATED.parameter);
+    let also_open = constructor_open.and(
+        constructor_asked
+            .is_none()
+            .then_some(CONSTRUCTORS_UNLESS_EQUATED),
+    );
     if let Some(found) = crate::whole_text::refusing_sentence(&sentences.undecided)
         && !matches!(record.answer, DirectAnswer::NoModel { .. })
     {
@@ -2250,7 +2259,7 @@ fn whole_text_record(
         .collect::<Vec<_>>()
         .join("; ");
         if let Some(readings) = found.form.value_count_readings() {
-            return unlisted_injection_refusal(cause, mode, named, readings);
+            return unlisted_injection_refusal(cause, mode, named, readings, also_open);
         }
         return Ok(DirectRecord {
             answer: DirectAnswer::Unsupported {
@@ -2279,7 +2288,7 @@ fn whole_text_record(
             .chain(own_refusal(&record.answer))
             .collect::<Vec<_>>()
             .join("; ");
-            return unlisted_injection_refusal(cause, mode, named, readings);
+            return unlisted_injection_refusal(cause, mode, named, readings, also_open);
         }
         if asked.is_none() {
             record.readings.push(reading_id(
@@ -2289,6 +2298,42 @@ fn whole_text_record(
             record.readings.sort();
             record.readings.dedup();
         }
+    }
+    // The t396 bullet alone: a strict run naming no reading of the point stops open there; a
+    // default run answers, recording the registry's constructors-unless-equated; a run naming a
+    // reading answers under it.
+    if let Some(found) = constructor_open
+        && constructor_asked.is_none()
+        && !matches!(record.answer, DirectAnswer::NoModel { .. })
+    {
+        if mode == ReadingModeArg::Strict {
+            let cause = std::iter::once(format!(
+                "the text states a sentence of its own that krust does not decide, so no final \
+                 is established: {found}"
+            ))
+            .chain(own_refusal(&record.answer))
+            .collect::<Vec<_>>()
+            .join("; ");
+            return Ok(DirectRecord {
+                answer: DirectAnswer::Unsupported {
+                    ticket: tickets::STRICT_STOP,
+                    cause: format!(
+                        "a strict run stops at the open point(s) {}: {cause}; which elements the \
+                         sort keeps rests on the no confusion the readings of that point state at \
+                         its generators that are not free, which a strict run does not take",
+                        CONSTRUCTORS_UNLESS_EQUATED.parameter
+                    ),
+                },
+                readings: named_ids(named),
+                picks: Vec::new(),
+            });
+        }
+        record.readings.push(reading_id(
+            CONSTRUCTORS_UNLESS_EQUATED.parameter,
+            CONSTRUCTORS_UNLESS_EQUATED.reading,
+        )?);
+        record.readings.sort();
+        record.readings.dedup();
     }
     // A collection sort declared with no unit key and no one symbol hooked with its unit hook:
     // valid and loaded with no collection (kk:t794-collection-sort-keys), and no final answered
@@ -2342,11 +2387,16 @@ const UNIQUE_OUTPUT: ParameterReading =
 /// - a default run, or one that names every such point by those readings, withholds
 ///   ([`tickets::NOJUNK_COUNT`]), recording the readings its no model would rest on;
 /// - a request that names another reading of one withholds, recording only what it names.
+///
+/// `also_open` is a point a strict run leaves open beside them where the request names none of
+/// its readings (kk:t396's `constructor-attribute-meaning` at a no-junk sentence whose
+/// generators are not all free, NJONE-7).
 fn unlisted_injection_refusal(
     cause: String,
     mode: ReadingModeArg,
     named: &NamedReadings,
     readings: crate::whole_text::ValueCountReadings,
+    also_open: Option<ParameterReading>,
 ) -> Result<DirectRecord, DirectFailure> {
     let mut ids = named_ids(named);
     let rested_on: Vec<ParameterReading> = [
@@ -2378,6 +2428,7 @@ fn unlisted_injection_refusal(
     let unnamed: Vec<&str> = rested_on
         .iter()
         .chain(&strict_only)
+        .chain(&also_open)
         .filter(|reading| named.reading_of(reading.parameter).is_none())
         .map(|reading| reading.parameter)
         .collect();
@@ -2846,7 +2897,7 @@ fn no_model_resting_on(
 /// `constructor-attribute-meaning`, checked against the registry at compile time: it states the
 /// no junk of every sort with a symbol that carries `constructor{}()`, as `constructors-for-sort`
 /// does; `stated-laws-only` and `no-confusion` state none.
-const CONSTRUCTORS_UNLESS_EQUATED: ParameterReading = ParameterReading::at(
+pub(crate) const CONSTRUCTORS_UNLESS_EQUATED: ParameterReading = ParameterReading::at(
     OpenPoint::at("constructor-attribute-meaning"),
     "constructors-unless-equated",
 );

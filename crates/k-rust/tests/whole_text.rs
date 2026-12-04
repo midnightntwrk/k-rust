@@ -1785,6 +1785,113 @@ endmodule []
     }
 }
 
+/// NJONE-7 (2, KCore's ruling A, its t396 bullet): D = z | s(D), recursive, so its generators
+/// build infinitely many terms and no finite bound is found; h at D, no generator, applied by
+/// go => r(h()).
+/// - Not free, B failing: D's no-junk sentence also lists e, a function generator (never free)
+///   with e() = s(z()) (which ties s too, a generator's term equated with e's), and h has no
+///   equation: the nojunk-unfree sentence is found; Default
+///   answers r(h()) recording constructor-attribute-meaning = constructors-unless-equated, Strict
+///   stops open at constructor-attribute-meaning alone.
+/// - Not free, B holding: the same with h() = z(), a covered exempt equation: nothing is found
+///   and nothing of t396 is recorded.
+/// - Free, B failing: without e, every generator free: nothing is found.
+#[test]
+fn a_no_junk_sentence_at_an_infinite_sort_not_free_opens_t396_in_strict() {
+    let module = "NJONE-SEVEN-UNFREE";
+    let inputs = |listed: &str, extra: &str| {
+        let definition = format!(
+            r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lblz{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbls{{}}(SortD{{}}) : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblh{{}}() : SortD{{}} [function{{}}(), functional{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblr{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) [functional{{}}()]
+  axiom{{}} \or{{SortD{{}}}} (Lblz{{}}(), \exists{{SortD{{}}}} (X:SortD{{}}, Lbls{{}}(X:SortD{{}})), {listed}\bottom{{SortD{{}}}}()) [constructor{{}}()]
+{extra}
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblr{{}}(Lblh{{}}())) []
+endmodule []
+"#
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    let listed = "Lble{}(), ";
+    let tie = r"  symbol Lble{}() : SortD{} [function{}(), functional{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lble{}(), \and{SortD{}} (Lbls{}(Lblz{}()), \top{SortD{}} ()))) []";
+    let determined_h = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lblh{}(), \and{SortD{}} (Lblz{}(), \top{SortD{}} ()))) []";
+    let constructor_reading = k_rust::direct_answer::reading_id(
+        "constructor-attribute-meaning",
+        "constructors-unless-equated",
+    )
+    .unwrap();
+    let unfree_forms = |inputs: &(String, String, String)| {
+        found(&inputs.0, &inputs.2)
+            .into_iter()
+            .filter(|found| found.form == UndecidedForm::NoJunkUnfree)
+            .map(|found| found.sentence)
+            .collect::<Vec<_>>()
+    };
+    let open = inputs(listed, tie);
+    let opened = unfree_forms(&open);
+    assert!(
+        opened.len() == 1
+            && opened[0].contains(", Lble not free")
+            && opened[0].contains("beside Lblh "),
+        "{opened:?}"
+    );
+    let default = record(&open, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Finals(finals) => {
+            assert!(format!("{finals:?}").contains("Lblr"), "{finals:?}");
+        }
+        other => panic!("Default: {other:?}"),
+    }
+    assert!(
+        default.readings.contains(&constructor_reading),
+        "{:?}",
+        default.readings
+    );
+    match record(&open, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "Strict: {cause}");
+            assert!(
+                cause.starts_with(
+                    "a strict run stops at the open point(s) constructor-attribute-meaning: "
+                ),
+                "Strict: {cause}"
+            );
+        }
+        other => panic!("Strict: {other:?}"),
+    }
+    for (name, contrast) in [
+        ("B holds", inputs(listed, &format!("{tie}\n{determined_h}"))),
+        ("every generator free", inputs("", "")),
+    ] {
+        assert!(unfree_forms(&contrast).is_empty(), "{name}");
+        let answered = record(&contrast, ReadingModeArg::Default);
+        assert!(
+            matches!(answered.answer, DirectAnswer::Finals(_)),
+            "{name}: {:?}",
+            answered.answer
+        );
+        assert!(
+            !answered.readings.contains(&constructor_reading),
+            "{name}: {:?}",
+            answered.readings
+        );
+        // Strict stops where the run's own steps rest on readings, never at t396's point.
+        let strict = format!("{:?}", record(&contrast, ReadingModeArg::Strict).answer);
+        assert!(
+            !strict.contains("constructor-attribute-meaning"),
+            "{name}: {strict}"
+        );
+    }
+}
+
 /// NJONE-4 (C), narrowed by NJONE-5 (2): a generator is tied only where a sentence equates a term
 /// it heads with another generator's term or a variable. D's no-junk sentence lists the
 /// constructors a, b and c, beside q : D -> D with q(a()) = V, q(b()) = V and q(c()) = c().

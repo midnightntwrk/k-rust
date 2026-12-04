@@ -649,7 +649,18 @@ impl UndecidedText {
 
 impl fmt::Display for UndecidedText {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(points) = &self.strict_stop {
+        if let Some(points) = &self.strict_stop
+            && self.sentence.form == crate::whole_text::UndecidedForm::NoJunkUnfree
+        {
+            write!(
+                formatter,
+                "in-process backend halted before the run's finals: which elements the sort keeps \
+                 rests on the no confusion the readings of {} state at its generators that are \
+                 not free, which a strict run does not take (open-point halt open({})): ",
+                points.join(" and "),
+                points.join(", ")
+            )?;
+        } else if let Some(points) = &self.strict_stop {
             write!(
                 formatter,
                 "in-process backend halted before the run's finals: whether the text has a model \
@@ -734,12 +745,23 @@ pub struct TextAnswer {
     /// [`Self::in_mode`] in a strict run naming no reading of its point, or in a run naming
     /// `unique-output`.
     pub strict_open: Option<UndecidedText>,
+    /// A no-junk sentence at a sort its generators do not confine finitely, some of them not
+    /// free (`crate::whole_text::constructor_open_sentence`, NJONE-7): no refusal by default,
+    /// opened by [`Self::in_mode`] at kk:t396's `constructor-attribute-meaning` in a strict run
+    /// naming no reading of it.
+    pub constructor_open: Option<UndecidedText>,
 }
 
 impl TextAnswer {
     /// The text's answer by its sentences `sentences`.
     pub fn of(sentences: crate::whole_text::TextSentences) -> Self {
         Self {
+            constructor_open: crate::whole_text::constructor_open_sentence(&sentences.undecided)
+                .map(|sentence| UndecidedText {
+                    sentence: sentence.clone(),
+                    over: None,
+                    strict_stop: None,
+                }),
             strict_open: crate::whole_text::strict_open_sentence(&sentences.undecided).map(
                 |sentence| UndecidedText {
                     sentence: sentence.clone(),
@@ -786,6 +808,24 @@ impl TextAnswer {
                 self.undecided = Some(open);
             }
         }
+        // A no-junk sentence at a sort not confined finitely, some generator not free (NJONE-7,
+        // KCore's t396 bullet): a strict run naming no reading of t396's point stops open there,
+        // beside any other strict stop; every other run answers.
+        let constructor_point = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED.parameter;
+        let constructor_open = self.constructor_open.take().filter(|_| {
+            mode == k_rust_backend::open_point::ReadingMode::Strict
+                && named.reading_of(constructor_point).is_none()
+        });
+        let constructor_opened = constructor_open.is_some();
+        if self.undecided.is_none()
+            && let Some(open) = constructor_open
+        {
+            self.undecided = Some(UndecidedText {
+                strict_stop: Some(vec![constructor_point]),
+                ..open
+            });
+            return self;
+        }
         let Some(undecided) = &mut self.undecided else {
             return self;
         };
@@ -811,6 +851,7 @@ impl TextAnswer {
             .chain(std::iter::once(&STRICT_ONLY_READING).filter(|(_, _, holds)| holds(readings)))
             .filter(|(parameter, _, _)| named.reading_of(parameter).is_none())
             .map(|(parameter, _, _)| *parameter)
+            .chain(constructor_opened.then_some(constructor_point))
             .collect();
         if !unnamed.is_empty() {
             undecided.strict_stop = Some(unnamed);

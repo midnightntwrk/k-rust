@@ -430,6 +430,18 @@ pub enum UndecidedForm {
     /// whole, no reader selecting it), the bound holds under every reading and the refusal is
     /// the same in both modes, with no open set (KCore Q-N3 (b)).
     NoJunkBound(ValueCountReadings),
+    /// A no-junk sentence whose generators build infinitely many terms (some generator takes a
+    /// sort no sentence confines finitely, its own sort where it is recursive), some of them not
+    /// free ([`free_generators`]), beside a symbol at its sort, no generator and not determined
+    /// ([`determined_symbols`]), that a sentence or the start applies
+    /// ([`no_junk_bound_sentences`]; NJONE-7, KCore's ruling A, its t396 bullet). Where a
+    /// generator is not free its terms may be one element with others, so how many elements the
+    /// sort keeps, and which the symbol's value is among, rests on what
+    /// kk:t396-ctor-attribute-alone's `constructor-attribute-meaning` states of the no confusion
+    /// at the tied generators. Never refused by itself: a default run answers, recording the
+    /// registry's `constructors-unless-equated`; a strict run that names no reading of the point
+    /// stops open there ([`constructor_open_sentence`]).
+    NoJunkUnfree,
     /// An equation (a function's or an `anywhere` one) at a symbol whose existence sentence is
     /// written, `\exists Val. Val = f(V1, .., Vk)`, that may give an application of it no value:
     /// its right side may be undefined, or its `ensures` false, at an instance where it applies
@@ -731,7 +743,9 @@ impl UndecidedForm {
             | Self::WrittenEqualityApart
             | Self::EquatedInjectionApart
             | Self::EquationTieApart
-            | Self::WrittenInjectivityShared => false,
+            | Self::WrittenInjectivityShared
+            // A strict run's open point only ([`constructor_open_sentence`]).
+            | Self::NoJunkUnfree => false,
         }
     }
 
@@ -779,7 +793,8 @@ impl UndecidedForm {
             Self::NoJunkApart
             | Self::NoJunkUnlisted
             | Self::NoJunkInjectionUnlisted
-            | Self::NoJunkBound(_) => crate::direct_answer::tickets::NOJUNK_COUNT,
+            | Self::NoJunkBound(_)
+            | Self::NoJunkUnfree => crate::direct_answer::tickets::NOJUNK_COUNT,
             // Found only where decided false ([`Self::NoJunkInjectionApart`]): no refusal names
             // it; the ticket of its family is the no-junk count's.
             Self::NoJunkInjectionApart => crate::direct_answer::tickets::NOJUNK_COUNT,
@@ -850,6 +865,7 @@ impl UndecidedForm {
             Self::NoJunkInjectionApart => "nojunk-injection-apart",
             Self::NoJunkInjectionUnlisted => "nojunk-injection-unlisted",
             Self::NoJunkBound(_) => "nojunk-bound",
+            Self::NoJunkUnfree => "nojunk-unfree",
             Self::ExistenceNoValue => "existence-no-value",
             Self::CeilAxiomRefuted => "ceil-axiom-refuted",
             Self::UnitLaw => "unit-law",
@@ -905,6 +921,17 @@ pub fn strict_open_sentence(found: &[UndecidedSentence]) -> Option<&UndecidedSen
     found.iter().find(|found| {
         matches!(found.form, UndecidedForm::NoJunkBound(readings) if readings.unique_output_only)
     })
+}
+
+/// The first of `found` that opens kk:t396-ctor-attribute-alone's `constructor-attribute-meaning`
+/// in a strict run ([`UndecidedForm::NoJunkUnfree`], NJONE-7): a strict run that names no reading
+/// of the point stops open there; a default run answers, recording `constructors-unless-equated`;
+/// a run naming a reading answers under it.
+#[must_use]
+pub fn constructor_open_sentence(found: &[UndecidedSentence]) -> Option<&UndecidedSentence> {
+    found
+        .iter()
+        .find(|found| found.form == UndecidedForm::NoJunkUnfree)
 }
 
 /// A sentence of the text's own that krust decides false of every model (module documentation):
@@ -4486,15 +4513,70 @@ fn no_junk_bound_sentences(
         }
     };
     let at = |sort: &Sort, name: &str| matches!(sort, Sort::Application { name: own, arguments } if own == name && arguments.is_empty());
+    // The generators no sentence may make one element with another term (the t396 bullet).
+    let free = free_generators(errata_declarations, modules, declarations);
+    // Whether the generators `heads` build infinitely many terms: some takes a sort not confined
+    // finitely (its own, where it is recursive).
+    let infinite = |heads: &[&Symbol]| {
+        heads.iter().any(|head| {
+            let Some(declared) = declarations.get(head.name.as_str()) else {
+                return false;
+            };
+            if declared.parametric {
+                head.sort_parameters
+                    .first()
+                    .is_some_and(|source| !confined.contains_key(source))
+            } else {
+                declared
+                    .argument_sorts
+                    .iter()
+                    .any(|argument| !confined.contains_key(argument))
+            }
+        })
+    };
     let mut found = Vec::new();
     for (pattern, sort, heads, module) in &written {
         if decided.contains(*sort) {
             continue;
         }
+        let axiom = || Printer::compact().print_pattern(pattern);
         let Some(readings) = bound(sort, heads, &confined) else {
+            // KCore's ruling A, its t396 bullet (NJONE-7): no finite bound, but where the
+            // generators build infinitely many terms and some is not free, the elements the sort
+            // keeps rest on t396's no confusion at the tied ones, and an application not
+            // determined is among them: the point is open, never refused by itself.
+            if !infinite(heads) || heads.iter().all(|head| free.contains(head.name.as_str())) {
+                continue;
+            }
+            for (&name, declared) in declarations {
+                if declared.result_sort != *sort
+                    || declared.parametric
+                    || heads.iter().any(|head| head.name == name)
+                {
+                    continue;
+                }
+                let Some(by) = applier(name) else {
+                    continue;
+                };
+                let tied = heads
+                    .iter()
+                    .map(|head| head.name.as_str())
+                    .filter(|head| !free.contains(head))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                found.push(UndecidedSentence {
+                    form: UndecidedForm::NoJunkUnfree,
+                    sentence: format!(
+                        "the no-junk axiom {} of the module {module}, whose generators build \
+                         infinitely many terms of its sort {sort}, {tied} not free, beside \
+                         {name} at {sort}, no generator and not determined, which {by} applies",
+                        axiom()
+                    ),
+                });
+                break;
+            }
             continue;
         };
-        let axiom = || Printer::compact().print_pattern(pattern);
         for (&name, declared) in declarations {
             if declared.result_sort != *sort
                 || declared.parametric
