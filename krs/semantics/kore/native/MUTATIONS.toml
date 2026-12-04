@@ -9192,6 +9192,16 @@ misunderstanding = "C19TIE: an equation's side \\and{S}(T, P) with P a predicate
     requires false andBool tSideCond(P) andBool notBool tSideCond(T)'''
 
 [[mutation]]
+id = "lawguard2-empty-side-dropped"
+misunderstanding = "C19TIE2: an equation whose side is empty (\\bottom, or an \\and with an empty operand, as kompile's \\and(\\bottom, \\top) for an empty right side) is read as joining its other side with something, the empty side as a connective that may denote any element of the sort, so the closure gives every head joined with the other side's head through a second equation a tie with every head of the sort. Against its matching-logic meaning (introduction-to-matching-logic.tex:704-736: \\and is intersection, \\bottom the empty set): the side denotes the empty set at every valuation, so the equation states only that the other side is empty where it holds, and no element is shared by it. The edit makes rule [lawguard-tied-sides] read every side pair again, so rule [lawguard2-empty-side] never applies (kore.k before C19TIE2). The program it reaches: native/controls/c181-tie-empty-beside-empty (default end {}): e1's f(X0) = \\and(\\bottom, \\top) and e2's f(X0) = \\and(b, a = b) fall into one class through f(X0), which the empty side makes variable-like, so b is tiedVar, the apart verdict a against b that decides e2's ensures false is withheld, and the run answers KK-APART-TIED-BY-EQUATION (measured at 1dffcea94f, before the rule, as the kcompile's answer). Survivor, needs killer (precision-only: the edit only ties more, and a tie only withholds a decided apart, so removal yields a ticket, never a wrong value; k-rust-a8's Q1 of 2026-12-04, a ticket answer is never a kill): c181's expectation protects the rule meanwhile. RESULT: unmeasured (C19TIE2, 2026-12-05). [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) tiedSide(B, A)
+    requires notBool (tSideEmpty(A) orBool tSideEmpty(B))'''
+  replace = '''  rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) tiedSide(B, A)
+    requires true orBool notBool (tSideEmpty(A) orBool tSideEmpty(B))'''
+
+[[mutation]]
 id = "lawguard2-one-way-free-var-dropped"
 misunderstanding = "LAWGUARD2 (5): an equation d() = c(X) whose c-side has a variable the other side and the premise lack is read as leaving c one way, so the run decides c(a()) apart from c(b()) by c's one way (t396's default) and a apart from b. Against its matching-logic meaning: at every valuation of X c(X)'s set is d()'s, so c(a()) and c(b()) denote one element, which c's one way with a apart from b denies: no model under the default (k-rust-a8's ruling of 2026-12-04, item 5). The edit makes the rule give no item. Killer: native/controls/c5203-lawguard2-free-variable-one-way-rewrite-lhs-step answers its start's finals {check(c(b()))}, a value, where kore.k answers KK-APART-TIED-BY-EQUATION. [premise: ml-meaning, defaults]"
   [[mutation.edit]]
