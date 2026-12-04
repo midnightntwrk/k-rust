@@ -39,7 +39,11 @@
 #   every model is one of the written text's, and the end is the finals fin. The policy
 #   meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal, {g, p} being
 #   closed under meets. So the strict end is open on kk:t407-overload-uncovered, and in default mode the
-#   theory has no model. No other entry separates two elements of Exp here: g and p are members (kk:t396's
+#   theory has no model. The same no model is kk:t836-written-facts-no-denotation's clause (f), as at
+#   c5147: written sentences make p(i) and inj{Int,Exp}(one()) one set, t407's overload-equal makes them
+#   share no element, and p's written one-value sentence gives one of them an element; both routes need
+#   the one reading overload-equal, so the default end names both entries (KCore, 2026-12-05). No other
+#   entry separates two elements of Exp here: g and p are members (kk:t396's
 #   members left out, and named by symbol-overload{}(), outside kk:t401-inj-ctor-distinct [ruling.kore]
 #   (4)'s scope), the one injection into Exp is into it from one sort, and no constructor outside the
 #   family is declared at Exp. c2 is the one constructor of T and no injection enters T, so kk:t401's
@@ -65,4 +69,4 @@ MODULE = "C5148-TOPSIDEFIX3-FUNCTION-EQUALS-UNREACHED-SORT-APPLICATION-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
