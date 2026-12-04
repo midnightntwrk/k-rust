@@ -8267,7 +8267,8 @@ module KORE-NATIVE
   // (t810), a one-element no-junk sort against two apart values (t836, rule
   // t192-nojunk-one-collapse), a constructor overload family whose no-confusion and P's one-value
   // sentence are written beside its overload axiom (t836 (f), ovlConfNoModel, section 3b,
-  // T197WRITTEN), a written carrier bound (t842, rule t842-carrier-bound-nomodel), and
+  // T197WRITTEN), a written carrier bound (t842, rules t842-carrier-bound-nomodel,
+  // t842-term-bound-nomodel, t842-lower-not-forall-nomodel, t842-lower-exists-apart-nomodel), and
   // a written no-junk sentence of \bottom alone at a sort (t840, rule t192-nojunk-empty; NJIDS2), a written
   // no-junk sentence of nullary generators beside a valued term written apart from each (t836, rule
   // t192-nojunk-apart-term; KCore's ruling of 2026-12-04, NJIDS), a written no-junk sentence of injections only beside a valued term
@@ -8316,7 +8317,8 @@ module KORE-NATIVE
        <rules> Hs:List </rules>
        <attrs> At:Map </attrs>
        <symbols> Sy:Map </symbols>
-       <wholeOpen> _ => wtOpenOf(Cx) |Set ovlConfOpen(cxFa(Cx), St) |Set fnMeetOpen(Cx) |Set wiePtOpen(Cx, St, Hs, At, Sy) |Set wbcOpen(Cx, St, Hs, At, Sy) |Set injEqOpen(cxFa(Cx), St) |Set w836Open(Cx) </wholeOpen>
+       <wholeOpen> _ => wtOpenOf(Cx) |Set ovlConfOpen(cxFa(Cx), St) |Set fnMeetOpen(Cx) |Set wiePtOpen(Cx, St, Hs, At, Sy) |Set wbcOpen(Cx, St, Hs, At, Sy) |Set cbOpen(cxFa(Cx), St, cxSens(Cx))
+                     |Set injEqOpen(cxFa(Cx), St) |Set w836Open(Cx) </wholeOpen>
   // Every check, each by its own rule, one ListItem per line (WJLIST, k-rust-a8's ruling of
   // 2026-12-03 15:00 (2)); each item is a Set: wholeIf(condition, entry), or a check's own Set
   // (unitIdsIf). The answer is the union of the items (wholeUnion, through wholeJoin's union), so
@@ -8349,6 +8351,8 @@ module KORE-NATIVE
          ListItem(wholeIf(njOneNoModel(cxFa(Cx), St), njOneEntry()))
          ListItem(wholeIf(ovlConfNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(cbNoModel(Sy, St), cbBoundEntry()))
+         ListItem(wholeIf(cb2NoModel(Sy, St, St), cbBoundEntry()))                       // T842W: t842's bound (ii) against (alpha)
+         ListItem(wholeIf(cbLowNoModel(Sy, St, St), cbBoundEntry()))                     // T842W: bound (i) or (ii) against the lower sides (beta), (gamma)
          ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
          ListItem(wholeIf(njApartNoModelIn(cxFa(Cx), cxSens(Cx)), njApartEntry()))       // NJIDS: nullary generators against a term written apart from each, t836 (KCore 2026-12-04)
          ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))   // WTONTO: injections only against a term t401's convention sets apart; t401 (7)
@@ -10493,6 +10497,9 @@ module KORE-NATIVE
   //     wtOpenOf by rule [nomodelset-whole-model]): no model where P's terms have an element (on
   //     functional{}() alone, kk:t397-functional-attribute-alone's open point), P's terms empty
   //     where they have none; kore.k does not decide which: KK-WHOLETEXT-OVL-NOCONF.
+  //   - a written carrier bound of kk:t842-carrier-bound-nomodel's forms (i), (ii) or (iii)'s
+  //     membership, at a sort where no model is shown by form (cbOpen, section 5, T842W):
+  //     KK-WHOLETEXT-CARRIER-BOUND.
   // Where several forms are open, the ticket is the least name of those met (wtPick over the names
   // in String order, as lesserTicket orders two tickets that meet); the cell keeps them all.
   // Alternative (MUTATIONS.toml a8-wholetext-ticket-dropped): the bare value stands, as before.
@@ -10515,7 +10522,7 @@ module KORE-NATIVE
   rule ticketWtNjReads()    => "KK-WHOLETEXT-NOJUNK-READS"
   rule ticketWtNjAlone()    => "KK-WHOLETEXT-NOJUNK-ALONE"
   // the names in String order
-  rule wtTicket(Ts) => wtPick(ListItem(ticketWtEqForm()) ListItem(ticketWtFnMeet()) ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
+  rule wtTicket(Ts) => wtPick(ListItem(ticketWtCarrierBound()) ListItem(ticketWtEqForm()) ListItem(ticketWtFnMeet()) ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
                               ListItem(ticketWtInjEq()) ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads())
                               ListItem(ticketWtOvlNoConf()), Ts)
   rule wtPick(.List, _) => ""
@@ -12510,14 +12517,15 @@ module KORE-NATIVE
   //       start is read (rule t842-carrier-bound-nomodel). A count of n or fewer decides nothing here,
   //       and the run goes on as before.
   // Not read here, so left as before (the split gate's ticket where the sentence bears): t842's class
-  // (ii), \forall X. \or(\equals(X, t1), .., \equals(X, tk)) (native/controls/c4281); a bound over a
+  // (ii), \forall X. \or(\equals(X, t1), .., \equals(X, tk)), which T842W reads below (cb2NoModel;
+  // native/controls/c4281), as it reads the lower sides (beta) and (gamma); a bound over a
   // subset of the pairs, a pair written twice or with the later variable first, a bound under free
   // variables or mixing the forms; patterns other than nullary applications (an application at
   // instances); an apartness that is no written \not(\and) of two such symbols. FINCOUNT's count
   // (finCount, finBest) is not reused: it counts constructor{}() heads through apartWhy and valuedAt,
   // which read the defaults of t396, t400 and t397, where t842 reads written sentences only.
   // Controls: native/controls/c3980 (n = 2, three apart: nomodel), c4280 (two of the three pairs
-  // apart, the count equal to the bound: the run), c4281 (class (ii): the ticket, waived), c4310
+  // apart, the count equal to the bound: the run), c4281 (class (ii): nomodel since T842W), c4310
   // (beside t836's check: both ids, wholeNoModel).
   syntax String ::= cbBoundEntry() [function, total, symbol(cbBoundEntry)]
   rule cbBoundEntry() => "kk:t842-carrier-bound-nomodel"
@@ -12579,6 +12587,12 @@ module KORE-NATIVE
   rule cbPairOf(\equals { D:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, D) , `kore'ElemVar`(Y:KoreId, D) ), Ns:List, D)
     => cbPr(cbIdx(Ns, X, 0), cbIdx(Ns, Y, 0))
     requires cbIdx(Ns, X, 0) >=Int 0 andBool cbIdx(Ns, X, 0) <Int cbIdx(Ns, Y, 0)
+  // T842W: \in{D, _}(Xi:D, Xj:D) denotes the whole carrier where Xi's element is in Xj's set, that is
+  // where the two are one element (both singletons, tex:727), and nothing elsewhere: \equals' set
+  // (tex:880-885), so the pair is read alike (native/controls/c5315).
+  rule cbPairOf(\in { D:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, D) , `kore'ElemVar`(Y:KoreId, D) ), Ns:List, D)
+    => cbPr(cbIdx(Ns, X, 0), cbIdx(Ns, Y, 0))
+    requires cbIdx(Ns, X, 0) >=Int 0 andBool cbIdx(Ns, X, 0) <Int cbIdx(Ns, Y, 0)
   rule cbPairOf(_, _, _) => cbNoPair [owise]
   rule cbIdx(.List, _, _) => -1
   rule cbIdx(ListItem(X:KoreId) _:List, X, I:Int) => I
@@ -12630,6 +12644,238 @@ module KORE-NATIVE
   rule cbPick(Ap:Set, C:KoreSymbolId, ListItem(E:KoreSymbolId) L:List) => ListItem(E) cbPick(Ap, C, L)
     requires cbAp(C, E) in Ap:Set
   rule cbPick(Ap:Set, C:KoreSymbolId, ListItem(_) L:List) => cbPick(Ap, C, L) [owise]
+  // T842W: t842's widened class (a8's ruling with KCore, 2026-12-04; t842 [ruling] statement, the
+  // class, and reason (4)), read as far as it is decided from written sentences alone, and a ticket
+  // where a bound stands beside sentences it does not read. Three parts, each its own whole-text item.
+  //   (1) Bound (ii) (cb2NoModel, rule t842-term-bound-nomodel): a stated sentence with no
+  //       simplification attribute, \forall{_}(X:D, B), D with no sort variable, B's disjuncts (cbDisj:
+  //       \or flattened at any number of operands and nesting) each \equals{D, _}(X:D, T) or
+  //       \equals{D, _}(T, X:D), T with no free variable (freeVars), k >= 1 of them. It holds exactly
+  //       where every element e of D has some i with T_i's set {e} (tex:880-885); T_i's set is fixed in
+  //       the model, so the map from e to such an i is one to one and D has at most k elements (t842
+  //       reason (4)(ii); it uses no count of T_i's set, so it holds under each reading of
+  //       kk:t400-ctor-functional). Against it the lower side (alpha) of (2)-(4) above (cbOver, its
+  //       count of written apart valued nullary patterns) at the bound k.
+  //   (2) The lower sides (beta) and (gamma) beside a bound (i) or (ii) at D, bound N (cbLowNoModel):
+  //       (beta) a stated \not{_}(\forall{_}(X:D, \equals{D, _}(X:D, c{}()))) (either side of the
+  //       \equals), c one of cbHeads' symbols (a written one-value sentence, its at-least part): in a
+  //       carrier {e}, c's set is a non-empty part of {e}, so {e}; the \equals at X valued e is the
+  //       whole carrier, so is the \forall, and the \not is empty, which no carrier is
+  //       (tex:704-707, 767-768): it fails in every carrier of one element, so it contradicts N = 1
+  //       (t842 reason (4), the lower side (beta)); rule t842-lower-not-forall-nomodel.
+  //       (gamma) a stated \exists{_}(X1:D, .. \exists{_}(Xm:D, B)), m binders of distinct names, B's
+  //       conjuncts (\and flattened; an \and of no operand adds none, the intersection's unit) each
+  //       \not{_}(\equals{D, _}(Xi:D, Xj:D)) of two distinct binders, every pair of binders met once
+  //       or more (either order: \equals denotes the same set either way, tex:880-885): it denotes the
+  //       union over all values of the intersection of their pairwise inequalities (tex:732-742), the
+  //       whole carrier exactly where m pairwise distinct elements exist, and empty in every carrier
+  //       of fewer, so it contradicts every N < m (t842 reason (4), (gamma); it reads no symbol);
+  //       rule t842-lower-exists-apart-nomodel.
+  //       The derivations read only the bound, these sentences and at-least parts, so they hold
+  //       under each reading of t400 and no reading of any entry parts them: nomodel {t842}.
+  //   (3) The guard (cbOpen, at rule [nomodelset-whole-model]'s <wholeOpen>): where no whole-text
+  //       check holds and the text has a bound at D of form (i), (ii) or (iii)'s membership
+  //       \forall X. \or(\in(X, T_1), .., \in(X, T_k)) (cbBoundOf), the run's value end would claim a
+  //       model the bound may deny: kore.k reads no other lower side, nor (iii) (whose bound needs the
+  //       at-most part of T_i's one-value sentences, t842 reason (5a): its no model is open on t400,
+  //       and on t397 where functional{}() is declared). So the value end becomes
+  //       KK-WHOLETEXT-CARRIER-BOUND (rule a8-wholetext-ticket), unless the text has a model by form
+  //       at D (cbFreeAt), shown by building it:
+  //         - D is a plain sort, no hook, no domain values, no sort below it (finPlainSort,
+  //           sortHasBelow), and no unparameterised symbol of result D takes an argument (cbArgAt);
+  //         - no sentence kore.k leaves unread (cxSens' stated items, unreadSens) bears on D, D among
+  //           its sorts or a sort variable at an element (factSorts, termSortVars, as section 5b's
+  //           gate reads them), but a bound of cbBoundOf's forms at D, a one-value sentence of a
+  //           nullary symbol at D (cbOneVal) and a written apart axiom of two of them (cbAparts);
+  //         - at a bound (i) of n: the nullary symbols at D can be given n elements one each with no
+  //           two apart ones (written, cbAparts, or in the facts' apart pairs, which carry the
+  //           defaults and conventions) sharing one (cbColour, an exact search); at a bound (ii) or a
+  //           membership: every T_i is a nullary c{}() with a written one-value sentence and no two
+  //           nullary symbols at D are apart, so one element serves them all.
+  //       Then D's carrier the elements used (one where none is), each nullary symbol at D one
+  //       element, satisfies every bound of these forms at D (the fewest elements of them all), the
+  //       one-value sentences (exactly one), the apart axioms and facts; no sentence or symbol links D
+  //       to another sort's elements, so D's part joins any model of the rest. Where a bound fails the
+  //       test the ticket stands, never the value; the read sentences at D (equations, facts) are the
+  //       matcher's, as everywhere (FORCEDEQ (b) reads bound (i)'s forced equalities).
+  // Not read here: a bound over a subset of the pairs or with free variables, a bound (ii) term or
+  // a lower side of another form (an apartness not written, an application at instances), and the
+  // no-junk form of (iii) (KK-WHOLETEXT-NOJUNK-*'s and NJIDS's readers take it; native/controls/c4591).
+  // Controls: native/controls/c1341 (bound (i) at n = 1, (beta): nomodel), c1342 (bound (ii) at
+  // k = 1, (gamma): nomodel), c4281 (bound (ii) at k = 2, three apart: nomodel), c5315-c5318.
+  syntax CbB ::= cbB(KoreSort, Int, List, Int)                  [symbol(cbB)]     // D, the bound N, the terms T_i ((ii), (iii)), the form 1, 2 or 3
+               | "cbNoB"                                       [symbol(cbNoB)]
+               | cbBoundOf(KorePattern)                        [function, total, symbol(cbBoundOf)]
+               | cbIOf(KorePattern, List, KoreSort)            [function, total, symbol(cbIOf)]      // under the binders, their names, D
+               | cbIEnd(KorePattern, List, KoreSort)           [function, total, symbol(cbIEnd)]
+  syntax CbCol ::= cbCol(KoreSymbolId, Int)                     [symbol(cbCol)]   // a nullary symbol at D and its element
+  syntax Bool ::= cb2NoModel(Map, List, List)                   [function, total, symbol(cb2NoModel)]    // symbols, all stated, those to scan
+                | cb2At(Map, List, CbB)                         [function, total, symbol(cb2At)]
+                | cbLowNoModel(Map, List, List)                 [function, total, symbol(cbLowNoModel)]
+                | cbLowAt(Map, List, CbB)                       [function, total, symbol(cbLowAt)]
+                | cbBeta(KoreSort, List, List)                  [function, total, symbol(cbBeta)]        // D, cbHeads, the sentences left
+                | cbBetaAt(KorePattern, KoreId, KoreSort, List) [function, total, symbol(cbBetaAt)]
+                | cbGamma(KoreSort, List, Int)                  [function, total, symbol(cbGamma)]       // D, the sentences left, N
+                | cbGammaB(KorePattern, List, KoreSort, Int)    [function, total, symbol(cbGammaB)]      // under the binders, their names, D, N
+                | cbNeqsOk(List, List, KoreSort, Set, Int)      [function, total, symbol(cbNeqsOk)]      // the conjuncts, the names, D, the pairs met, m
+                | cbEqsOk(List, KoreId, KoreSort, Bool)         [function, total, symbol(cbEqsOk)]       // the disjuncts, X, D, \in admitted
+                | cbEqOk(KorePattern, KoreId, KoreSort, Bool)   [function, total, symbol(cbEqOk)]
+                | cbIsIn(List)                                  [function, total, symbol(cbIsIn)]
+                | cbOpenIn(Facts, List, List, List)             [function, total, symbol(cbOpenIn)]      // the facts, all stated, the unread List, the sentences left
+                | cbOpenAt(Facts, List, List, CbB)              [function, total, symbol(cbOpenAt)]
+                | cbFreeAt(Facts, List, List, CbB)              [function, total, symbol(cbFreeAt)]
+                | cbArgAt(Map, KoreSort, List)                  [function, total, symbol(cbArgAt)]       // symbols, D, their names
+                | cbArgDecl(KItem, KoreSort)                    [function, total, symbol(cbArgDecl)]
+                | cbUnreadAt(Map, KoreSort, List)               [function, total, symbol(cbUnreadAt)]    // symbols, D, the unread List
+                | cbAllowed(Map, KoreSort, KItem)               [function, total, symbol(cbAllowed)]
+                | cbBoundAtD(CbB, KoreSort)                     [function, total, symbol(cbBoundAtD)]
+                | cbTermsOk(List, List)                         [function, total, symbol(cbTermsOk)]     // the T_i, cbHeads
+                | cbColour(Set, Set, List, List, Int)           [function, total, symbol(cbColour)]      // written apart pairs, the facts' apart pairs, symbols left, those given, N
+                | cbColourTry(Set, Set, KoreSymbolId, List, List, Int, Int) [function, total, symbol(cbColourTry)]   // .., the element tried
+                | cbColourOk(Set, Set, KoreSymbolId, Int, List) [function, total, symbol(cbColourOk)]
+                | cbApart(Set, Set, KoreSymbolId, KoreSymbolId) [function, total, symbol(cbApart)]
+  syntax KorePattern ::= cbTermOf(KorePattern, KoreId)          [function, symbol(cbTermOf)]
+  syntax List ::= cbTermsOf(List, KoreId)                       [function, total, symbol(cbTermsOf)]
+                | cbConj(KorePattern)                           [function, total, symbol(cbConj)]
+                | cbConjs(KorePatterns)                         [function, total, symbol(cbConjs)]
+                | cbNullAt(Map, KoreSort, List)                 [function, total, symbol(cbNullAt)]      // symbols, D, their names
+  syntax Set ::= cbOpen(Facts, List, List)                      [function, total, symbol(cbOpen)]        // the facts, stated, the unread List
+  syntax String ::= ticketWtCarrierBound()                      [function, total, symbol(ticketWtCarrierBound)]
+  rule ticketWtCarrierBound() => "KK-WHOLETEXT-CARRIER-BOUND"
+  // The bound's form: (i) as cbBound reads it (cbBodyOk), N = n, no terms; (ii) and (iii)'s
+  // membership, one binder, N = k, the terms.
+  rule cbBoundOf(\forall { _:KoreSort } ( `kore'ElemVar`(X:KoreId, D:KoreSort) , B:KorePattern )) => cbIOf(B, ListItem(X), D)
+    requires sortVarsOf(D) ==K .Set
+  rule cbBoundOf(_) => cbNoB [owise]
+  rule cbIOf(\forall { _:KoreSort } ( `kore'ElemVar`(X:KoreId, D:KoreSort) , B:KorePattern ), Ns:List, D) => cbIOf(B, Ns ListItem(X), D)
+    requires notBool (X in Ns:List)
+  rule cbIOf(B:KorePattern, Ns:List, D:KoreSort) => cbIEnd(B, Ns, D) [owise]
+  rule cbIEnd(B:KorePattern, ListItem(X:KoreId), D:KoreSort)
+    => cbB(D, size(cbDisj(B)), cbTermsOf(cbDisj(B), X), #if cbIsIn(cbDisj(B)) #then 3 #else 2 #fi)
+    requires size(cbDisj(B)) >=Int 1 andBool cbEqsOk(cbDisj(B), X, D, true)
+  rule cbIEnd(B:KorePattern, Ns:List, D:KoreSort) => cbB(D, size(Ns) -Int 1, .List, 1)
+    requires size(Ns) >=Int 2 andBool cbBodyOk(cbDisj(B), Ns, D, size(Ns))
+  rule cbIEnd(_, _, _) => cbNoB [owise]
+  rule cbEqsOk(.List, _, _, _) => true
+  rule cbEqsOk(ListItem(P:KorePattern) Ds:List, X:KoreId, D:KoreSort, I:Bool) => cbEqOk(P, X, D, I) andBool cbEqsOk(Ds, X, D, I)
+  rule cbEqsOk(_, _, _, _) => false [owise]
+  rule cbEqOk(\equals { D:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, D) , T:KorePattern ), X, D, _) => freeVars(T, .Set) ==K .Set
+  rule cbEqOk(\equals { D:KoreSort , _:KoreSort } ( T:KorePattern , `kore'ElemVar`(X:KoreId, D) ), X, D, _) => freeVars(T, .Set) ==K .Set
+    requires T =/=K `kore'ElemVar`(X, D)
+  rule cbEqOk(\in { D:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, D) , T:KorePattern ), X, D, true) => freeVars(T, .Set) ==K .Set
+  rule cbEqOk(_, _, _, _) => false [owise]
+  rule cbIsIn(.List) => false
+  rule cbIsIn(ListItem(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) _:List) => true
+  rule cbIsIn(ListItem(_) L:List) => cbIsIn(L) [owise]
+  rule cbTermsOf(.List, _) => .List
+  rule cbTermsOf(ListItem(P:KorePattern) L:List, X:KoreId) => ListItem(cbTermOf(P, X)) cbTermsOf(L, X)
+  rule cbTermsOf(ListItem(_) L:List, X:KoreId) => cbTermsOf(L, X) [owise]
+  rule cbTermOf(\equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, _:KoreSort) , T:KorePattern ), X) => T
+  rule cbTermOf(\equals { _:KoreSort , _:KoreSort } ( T:KorePattern , `kore'ElemVar`(_:KoreId, _:KoreSort) ), _) => T [owise]
+  rule cbTermOf(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , T:KorePattern ), _) => T
+  // (1): a bound (ii) against (alpha), at k
+  rule cb2NoModel(_, _, .List) => false
+  rule cb2NoModel(Sy, St, ListItem(stated(_, P:KorePattern, As:List)) L) => cb2At(Sy, St, cbBoundOf(P)) orElseBool cb2NoModel(Sy, St, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule cb2NoModel(Sy, St, ListItem(_) L) => cb2NoModel(Sy, St, L) [owise]
+  rule [t842-term-bound-nomodel]: cb2At(Sy, St, cbB(D:KoreSort, N:Int, _, 2)) => cbOver(Sy, St, D, N)
+  rule cb2At(_, _, _) => false [owise]
+  // (2): a bound (i) or (ii) against (beta) or (gamma), at N
+  rule cbLowNoModel(_, _, .List) => false
+  rule cbLowNoModel(Sy, St, ListItem(stated(_, P:KorePattern, As:List)) L) => cbLowAt(Sy, St, cbBoundOf(P)) orElseBool cbLowNoModel(Sy, St, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule cbLowNoModel(Sy, St, ListItem(_) L) => cbLowNoModel(Sy, St, L) [owise]
+  rule cbLowAt(Sy, St, cbB(D:KoreSort, N:Int, _, F:Int))
+    => (N ==Int 1 andBool cbBeta(D, cbHeads(Sy, D, St), St)) orBool cbGamma(D, St, N)
+    requires F <=Int 2
+  rule cbLowAt(_, _, _) => false [owise]
+  rule cbBeta(_, _, .List) => false
+  rule cbBeta(D:KoreSort, Hs:List, ListItem(stated(_, \not { _:KoreSort } ( \forall { _:KoreSort } ( `kore'ElemVar`(X:KoreId, D) , E:KorePattern ) ), As:List)) L)
+    => cbBetaAt(E, X, D, Hs) orElseBool cbBeta(D, Hs, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule cbBeta(D:KoreSort, Hs:List, ListItem(_) L) => cbBeta(D, Hs, L) [owise]
+  rule [t842-lower-not-forall-nomodel]: cbBetaAt(\equals { D:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, D) , `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns) ), X, D, Hs:List)
+    => C in Hs
+  rule cbBetaAt(\equals { D:KoreSort , _:KoreSort } ( `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns) , `kore'ElemVar`(X:KoreId, D) ), X, D, Hs:List)
+    => C in Hs
+  // \in(X, c()), either order (\in is \ceil of the \and, symmetric): the whole carrier at X valued e
+  // where e is in c's set; in a carrier {e} c's set is {e}, so the \forall is the whole carrier
+  // again and the \not empty (native/controls/c5315)
+  rule cbBetaAt(\in { D:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, D) , `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns) ), X, D, Hs:List)
+    => C in Hs
+  rule cbBetaAt(\in { D:KoreSort , _:KoreSort } ( `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns) , `kore'ElemVar`(X:KoreId, D) ), X, D, Hs:List)
+    => C in Hs
+  rule cbBetaAt(_, _, _, _) => false [owise]
+  rule cbGamma(_, .List, _) => false
+  rule cbGamma(D:KoreSort, ListItem(stated(_, \exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, D) , B:KorePattern ), As:List)) L, N:Int)
+    => cbGammaB(B, ListItem(X), D, N) orElseBool cbGamma(D, L, N)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule cbGamma(D:KoreSort, ListItem(_) L, N:Int) => cbGamma(D, L, N) [owise]
+  rule cbGammaB(\exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, D:KoreSort) , B:KorePattern ), Ns:List, D, N:Int) => cbGammaB(B, Ns ListItem(X), D, N)
+    requires notBool (X in Ns:List)
+  rule [t842-lower-exists-apart-nomodel]: cbGammaB(B:KorePattern, Ns:List, D:KoreSort, N:Int)
+    => size(Ns) >Int N andBool cbNeqsOk(cbConj(B), Ns, D, .Set, size(Ns))
+    [owise]
+  rule cbConj(\and { _:KoreSort } ( Ps:KorePatterns )) => cbConjs(Ps)
+  rule cbConj(P:KorePattern) => ListItem(P) [owise]
+  rule cbConjs(.KorePatterns) => .List
+  rule cbConjs(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => cbConj(P) cbConjs(Ps)
+  rule cbNeqsOk(.List, _, _, Ps:Set, M:Int) => size(Ps) ==Int (M *Int (M -Int 1)) /Int 2
+  rule cbNeqsOk(ListItem(\not { _:KoreSort } ( \equals { D:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, D) , `kore'ElemVar`(Y:KoreId, D) ) )) Cs:List, Ns:List, D:KoreSort, Ps:Set, M:Int)
+    => cbNeqsOk(Cs, Ns, D, Ps |Set SetItem(cbPr(minInt(cbIdx(Ns, X, 0), cbIdx(Ns, Y, 0)), maxInt(cbIdx(Ns, X, 0), cbIdx(Ns, Y, 0)))), M)
+    requires X =/=K Y andBool cbIdx(Ns, X, 0) >=Int 0 andBool cbIdx(Ns, Y, 0) >=Int 0
+  rule cbNeqsOk(_, _, _, _, _) => false [owise]
+  // (3): the guard
+  rule cbOpen(Fa, St, Us) => #if cbOpenIn(Fa, St, Us, St) #then SetItem(ticketWtCarrierBound()) #else .Set #fi
+  rule cbOpenIn(_, _, _, .List) => false
+  rule cbOpenIn(Fa, St, Us, ListItem(stated(_, P:KorePattern, As:List)) L) => cbOpenAt(Fa, St, Us, cbBoundOf(P)) orElseBool cbOpenIn(Fa, St, Us, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule cbOpenIn(Fa, St, Us, ListItem(_) L) => cbOpenIn(Fa, St, Us, L) [owise]
+  rule [t842-bound-unread-ticket]: cbOpenAt(Fa, St, Us, cbB(Ds:KoreSort, N:Int, Ts:List, F:Int)) => notBool cbFreeAt(Fa, St, Us, cbB(Ds, N, Ts, F))
+  rule cbOpenAt(_, _, _, _) => false [owise]
+  rule cbFreeAt(facts(Fu, Di, _In, At, Sy), St, Us, cbB(D:KoreSort, N:Int, Ts:List, F:Int))
+    => finPlainSort(At, D) andBool notBool (sortHasBelow(D) in Fu)
+       andBool notBool cbArgAt(Sy, D, keysAmong(symIds(At), Sy))
+       andBool notBool cbUnreadAt(Sy, D, Us)
+       andBool #if F ==Int 1
+               #then cbColour(cbAparts(D, St), Di, cbNullAt(Sy, D, keysAmong(symIds(At), Sy)), .List, N)
+               #else cbTermsOk(Ts, cbHeads(Sy, D, St)) andBool cbColour(cbAparts(D, St), Di, cbNullAt(Sy, D, keysAmong(symIds(At), Sy)), .List, 1)
+               #fi
+  rule cbFreeAt(_, _, _, _) => false [owise]
+  rule cbArgAt(_, _, .List) => false
+  rule cbArgAt(Sy, D:KoreSort, ListItem(F:KoreSymbolId) L) => cbArgDecl(Sy:Map [ F ] orDefault F, D) orElseBool cbArgAt(Sy, D, L)
+  rule cbArgAt(Sy, D:KoreSort, ListItem(_) L) => cbArgAt(Sy, D, L) [owise]
+  rule cbArgDecl(sym(.KoreSortVars, `kore'Sorts`(_:KoreSort, _:KoreSorts), R:KoreSort, _), D:KoreSort) => R ==K D
+  rule cbArgDecl(_, _) => false [owise]
+  rule cbNullAt(_, _, .List) => .List
+  rule cbNullAt(Sy, D:KoreSort, ListItem(F:KoreSymbolId) L) => #if cbNullaryAt(Sy, F, D) #then ListItem(F) #else .List #fi cbNullAt(Sy, D, L)
+  rule cbNullAt(Sy, D:KoreSort, ListItem(_) L) => cbNullAt(Sy, D, L) [owise]
+  // an unread sentence that bears on D, of no form read above
+  rule cbUnreadAt(_, _, .List) => false
+  rule cbUnreadAt(Sy, D:KoreSort, ListItem(stated(Vs:KoreSortVars, P:KorePattern, As:List)) L)
+    => ((D in factSorts(Sy, P) orBool termSortVars(P) =/=K .Set) andBool notBool cbAllowed(Sy, D, stated(Vs, P, As)))
+       orElseBool cbUnreadAt(Sy, D, L)
+  rule cbUnreadAt(Sy, D:KoreSort, ListItem(_) L) => cbUnreadAt(Sy, D, L) [owise]
+  rule cbAllowed(Sy, D:KoreSort, stated(Vs:KoreSortVars, P:KorePattern, As:List))
+    => cbBoundAtD(cbBoundOf(P), D) orBool cbOneVal(Sy, D, P) =/=K .List orBool cbAparts(D, ListItem(stated(Vs, P, As))) =/=K .Set
+  rule cbAllowed(_, _, _) => false [owise]
+  rule cbBoundAtD(cbB(D:KoreSort, _, _, _), D) => true
+  rule cbBoundAtD(_, _) => false [owise]
+  rule cbTermsOk(.List, _) => true
+  rule cbTermsOk(ListItem(`kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns)) Ts:List, Hs:List) => C in Hs andBool cbTermsOk(Ts, Hs)
+  rule cbTermsOk(_, _) => false [owise]
+  // an exact search: each nullary symbol in turn takes an element 1..N no apart symbol given before it has
+  rule cbColour(_, _, .List, _, _) => true
+  rule cbColour(Ap, Di, ListItem(C:KoreSymbolId) L, Gs, N:Int) => cbColourTry(Ap, Di, C, L, Gs, N, 1)
+  rule cbColour(Ap, Di, ListItem(_) L, Gs, N:Int) => cbColour(Ap, Di, L, Gs, N) [owise]
+  rule cbColourTry(_, _, _, _, _, N:Int, I:Int) => false requires I >Int N
+  rule cbColourTry(Ap, Di, Cn:KoreSymbolId, L, Gs, N:Int, I:Int)
+    => (cbColourOk(Ap, Di, Cn, I, Gs) andThenBool cbColour(Ap, Di, L, ListItem(cbCol(Cn, I)) Gs, N)) orElseBool cbColourTry(Ap, Di, Cn, L, Gs, N, I +Int 1)
+    [owise]
+  rule cbColourOk(_, _, _, _, .List) => true
+  rule cbColourOk(Ap, Di, Cn:KoreSymbolId, I:Int, ListItem(cbCol(En:KoreSymbolId, J:Int)) Gs) => notBool (I ==Int J andBool cbApart(Ap, Di, Cn, En)) andBool cbColourOk(Ap, Di, Cn, I, Gs)
+  rule cbColourOk(Ap, Di, Cn:KoreSymbolId, I:Int, ListItem(_) Gs) => cbColourOk(Ap, Di, Cn, I, Gs) [owise]
+  rule cbApart(Ap, Di, Cn:KoreSymbolId, En:KoreSymbolId) => cbAp(Cn, En) in Ap orBool dpair(Cn, En) in Di orBool dpair(En, Cn) in Di
   // A written no-junk sentence that empties its sort (UNSTG1; two of the whole-text checks,
   // wholeNoModel, read beside the others: where another check holds too, the answer names both, by
   // k-rust-a8's whole-text union ruling of 2026-12-02 06:50, NOMODELSET). An \or{S}(D1, .., Dn) axiom holds
@@ -13077,7 +13323,8 @@ module KORE-NATIVE
   //   since FCTICKET no undecided verdict does, a missing fact's ticket included (rule
   //   [fc-consistent-theory-silent]).
   // Not read: equalities under a premise or with variables, terms holding a hooked symbol or a \dv,
-  // a no-junk sentence of two generators or more, t842's class (ii), an apartness not written.
+  // a no-junk sentence of two generators or more, t842's class (ii) (decided where it leaves no model
+  // since T842W, not read for forced equalities), an apartness not written.
   syntax DPair ::= forcedEq(KorePattern, KorePattern) [symbol(forcedEq)]
   syntax FcPair ::= fcPair(KorePattern, KorePattern)  [symbol(fcPair)]
   syntax Facts ::= forcedRecord(Facts, List)                    [function, total, symbol(forcedRecord)]   // the facts, the stated sentences
@@ -14431,7 +14678,7 @@ module KORE-NATIVE
   // T's can leave the text no model (a, b and c pairwise apart with \forall X Y Z. X = Y \/ Y = Z
   // \/ X = Z at their sort, native/controls/c3980-condnfgaps-unread-apart-nomodel, which rule
   // [t842-carrier-bound-nomodel] decides before the start is read since CARRIERBOUND; c4281's bound in
-  // t842's class (ii) is one it does not read, and it reaches this test), and no model is
+  // t842's class (ii) rule [t842-term-bound-nomodel] decides since T842W), and no model is
   // its own end, distinct from every finals list (k-rust-a8's ruling (5) of 2026-11-30,
   // CONDNFNARROW2), so the split's finals are wrong there, not vacuous. kore.k does not decide
   // whether a sentence it does not read keeps a model, so every unread sentence left in the List

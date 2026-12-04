@@ -12,9 +12,13 @@
 //! makes it.
 //!
 //! N is a ceiling, not a count the host is promised: a job waiting for a slot starts only when
-//! [`admits`] says the host's memory holds it beside the jobs in flight, each counted at the
-//! declared peak (`[budget] memory_mb`, 0 where undeclared), with a reserve kept free; with no job
-//! in flight the next starts whatever the memory, so every job is made. Admission is asked again
+//! [`admits`] says the host's memory holds it beside the jobs in flight, each counted at its
+//! charge, with a reserve kept free; with no job in flight the next starts whatever the memory, so
+//! every job is made. A job's charge is the declared peak (`[budget] memory_mb`, 0 where
+//! undeclared) until [`MEASURED_AFTER`] jobs of the pool have ended; from then on it is what the
+//! pool measured a job to hold ([`Measured`]), with a margin, at least [`MEASURED_FLOOR_KIB`] and
+//! at most the declared peak. The jobs of one process share the loaded specification, so a job
+//! adds far less than a run of its own measures (KPERF-1). Admission is asked again
 //! only when a job ends or what it counts is given back (a load held, a lead's runs, a job
 //! waiting), never on a timer. The memory is read as `compare` reads it
 //! ([`crate::compare::jobs::memory_reader`]: the kernel's `MemAvailable`, or a test's).
@@ -43,6 +47,10 @@ pub struct Jobs {
     pub ceiling: NonZeroUsize,
     pub reserve_kib: Option<u64>,
     pub memory_mb: Option<u64>,
+    /// Whether a job is charged what the pool measured once [`MEASURED_AFTER`] jobs ended
+    /// ([`Measured`]), at most `memory_mb`: the runs of `run --jobs`. A resolution's charge
+    /// ([`Self::for_resolutions`]) is its declared peak alone.
+    pub measured: bool,
 }
 
 impl Jobs {
@@ -59,6 +67,7 @@ impl Jobs {
             ceiling,
             reserve_kib,
             memory_mb,
+            measured: true,
         })
     }
 
@@ -80,8 +89,104 @@ impl Jobs {
                 Some(peak) => Some(peak),
                 None => self.memory_mb,
             },
+            measured: false,
             ..self
         }
+    }
+}
+
+/// How many jobs of a pool end before a job is charged what the pool measured ([`Measured`]):
+/// enough that the measurement has seen jobs run to their end, not only start.
+pub const MEASURED_AFTER: usize = 4;
+
+/// The least a job is charged from a measurement ([`Measured::charge_kib`]): 512 MiB.
+pub const MEASURED_FLOOR_KIB: u64 = 512 * 1024;
+
+/// What a pool measured one job to hold: the process's resident memory above what it held when
+/// the pool's admission was made (the loaded specification and everything before the pool),
+/// divided by the jobs in flight, read as each job ends, before its slot is given back; the most
+/// of those readings. The reading is taken after the ending job's work has returned, its backend
+/// already freed, so it can stand below what the jobs held at their peak in flight; it is no
+/// bound. The margin and the reserve hold the difference: on the 30 heaviest programs of krs's
+/// kore.k flow (KPERF-2, 2026-12-05) the most a job in flight grew, sampled every 2 s, was 0.95
+/// of the charge then in force (1.43 times the reading). A job heavier than every job seen so far
+/// is held by the margin and the reserve as well, and raises the reading when it ends.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Measured {
+    /// The process's resident memory when the pool's admission was made, in KiB.
+    base_kib: Option<u64>,
+    /// The most resident memory above `base_kib` one job in flight held, in KiB.
+    per_job_kib: u64,
+    /// The jobs that ended.
+    ended: usize,
+}
+
+impl Measured {
+    /// A job's end, with `in_flight` jobs in flight (it among them) and the process holding
+    /// `resident_kib` now (`None`: unread, which measures nothing).
+    fn job_ended(&mut self, in_flight: usize, resident_kib: Option<u64>) {
+        self.ended += 1;
+        if let (Some(base), Some(resident)) = (self.base_kib, resident_kib) {
+            let per_job = resident.saturating_sub(base) / (in_flight.max(1) as u64);
+            self.per_job_kib = self.per_job_kib.max(per_job);
+        }
+    }
+
+    /// The charge of the next job, declared at `declared_kib`: the declared peak before
+    /// [`MEASURED_AFTER`] jobs ended or where nothing was read; after, one and a half times the
+    /// measurement, at least [`MEASURED_FLOOR_KIB`] and at most the declared peak. A declared
+    /// peak of 0 (undeclared, admitted on the reserve alone) stays 0.
+    #[must_use]
+    pub const fn charge_kib(&self, declared_kib: u64) -> u64 {
+        if self.base_kib.is_none() || self.ended < MEASURED_AFTER {
+            return declared_kib;
+        }
+        let measured = self.per_job_kib.saturating_add(self.per_job_kib / 2);
+        let floored = if measured < MEASURED_FLOOR_KIB {
+            MEASURED_FLOOR_KIB
+        } else {
+            measured
+        };
+        if floored < declared_kib {
+            floored
+        } else {
+            declared_kib
+        }
+    }
+}
+
+/// Where a pool reads the process's resident memory, in KiB: `None` where it cannot be read.
+pub(crate) type ResidentReader = fn() -> Option<u64>;
+
+/// The process's resident memory (`VmRSS` of `/proc/self/status`, a kernel text file of
+/// `Name: value kB` lines), in KiB; `None` where it cannot be read, as on a host that is not Linux.
+#[cfg(not(test))]
+fn process_resident_kib() -> Option<u64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    status.lines().find_map(|line| {
+        let value = line.strip_prefix("VmRSS:")?.trim();
+        value.strip_suffix("kB")?.trim().parse::<u64>().ok()
+    })
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's resident memory, read in place of the process's by the admissions made on its
+    /// thread; unset, a test's admission measures nothing.
+    pub(crate) static TEST_RESIDENT: std::cell::Cell<Option<ResidentReader>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// The reader an admission made now uses: the process's, or under a test the one it set (none
+/// where it set none).
+fn resident_reader() -> ResidentReader {
+    #[cfg(test)]
+    {
+        TEST_RESIDENT.with(std::cell::Cell::get).unwrap_or(|| None)
+    }
+    #[cfg(not(test))]
+    {
+        process_resident_kib
     }
 }
 
@@ -108,6 +213,8 @@ struct InFlight {
     runs_most: usize,
     /// The most runs one lead kept ([`Drawn::settle`]).
     lead_most: usize,
+    /// What the jobs that ended measured ([`Measured`]).
+    measured: Measured,
 }
 
 /// The admission of every job of one command (`run --jobs`): the per-call pool
@@ -121,6 +228,7 @@ struct InFlight {
 pub struct Admission {
     jobs: Jobs,
     memory: MemoryReader,
+    resident: ResidentReader,
     in_flight: Mutex<InFlight>,
     changed: Condvar,
 }
@@ -141,6 +249,9 @@ impl Drop for Entered<'_> {
             .in_flight
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
+        let resident = (self.admission.resident)();
+        let count = in_flight.count;
+        in_flight.measured.job_ended(count, resident);
         in_flight.count = in_flight.count.saturating_sub(1);
         in_flight.kib = in_flight.kib.saturating_sub(self.peak_kib);
         if self.ahead {
@@ -308,12 +419,31 @@ impl Admission {
     /// its memory there).
     #[must_use]
     pub fn new(jobs: Jobs) -> Self {
+        let resident = resident_reader();
+        let measured = Measured {
+            base_kib: if jobs.measured { resident() } else { None },
+            ..Measured::default()
+        };
         Self {
             jobs,
             memory: memory_reader(),
-            in_flight: Mutex::new(InFlight::default()),
+            resident,
+            in_flight: Mutex::new(InFlight {
+                measured,
+                ..InFlight::default()
+            }),
             changed: Condvar::new(),
         }
+    }
+
+    /// What this admission's jobs measured so far ([`Measured`]).
+    #[cfg(test)]
+    #[must_use]
+    pub fn measured(&self) -> Measured {
+        self.in_flight
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .measured
     }
 
     /// The jobs this admission admits.
@@ -411,7 +541,7 @@ impl Admission {
 
     /// Admits a job of a call's own pool (`ahead` `None`) or a lead, and the runs the lead drew.
     fn enter_when(&self, ahead: Option<LeadRuns>) -> (Entered<'_>, usize) {
-        let peak_kib = peak_kib(self.jobs.memory_mb);
+        let declared_kib = peak_kib(self.jobs.memory_mb);
         let mut in_flight = self
             .in_flight
             .lock()
@@ -421,6 +551,9 @@ impl Admission {
         // The reason this job ahead was last counted held back, if any ([`AheadStats`]).
         let mut held_by = None;
         loop {
+            // The job's charge, read again on every wake-up: a job that ended meanwhile may
+            // have measured more ([`Measured`]).
+            let peak_kib = in_flight.measured.charge_kib(declared_kib);
             // A lead starts only once no call job waits and the budget has a run left; neither
             // has an idle escape, since a lead not made is only dropped at its turn.
             // A budget of at least one run, so that every lead waiting is admitted once the
@@ -650,17 +783,86 @@ mod tests {
     #[test]
     fn resolutions_are_charged_their_own_declared_peak() {
         let jobs = Jobs::of(NonZeroUsize::new(6), Some(8 << 20), Some(2048)).unwrap();
+        assert!(jobs.measured);
         assert_eq!(
             jobs.for_resolutions(Some(512)),
             Jobs {
                 memory_mb: Some(512),
+                measured: false,
                 ..jobs
             }
         );
-        assert_eq!(jobs.for_resolutions(None), jobs);
+        assert_eq!(
+            jobs.for_resolutions(None),
+            Jobs {
+                measured: false,
+                ..jobs
+            }
+        );
         let undeclared = Jobs::of(NonZeroUsize::new(6), None, None).unwrap();
-        assert_eq!(undeclared.for_resolutions(None), undeclared);
+        assert_eq!(
+            undeclared.for_resolutions(None),
+            Jobs {
+                measured: false,
+                ..undeclared
+            }
+        );
         assert_eq!(undeclared.for_resolutions(Some(512)).memory_mb, Some(512));
+    }
+
+    /// KPERF-1: a job is charged its declared peak until `MEASURED_AFTER` jobs ended, then one
+    /// and a half times the most resident memory above the pool's start one job in flight held,
+    /// at least the floor and at most the declared peak; an undeclared peak stays 0, and a
+    /// resolution's admission (unmeasured) keeps its declared peak.
+    #[test]
+    fn a_job_is_charged_what_the_pool_measured_once_jobs_ended() {
+        const GIB: u64 = 1 << 20;
+        let declared = 2 * GIB;
+        let mut measured = Measured {
+            base_kib: Some(3 * GIB),
+            ..Measured::default()
+        };
+        // Three jobs ended, the most per job read 0.5 GiB: still the declared peak.
+        measured.job_ended(4, Some(5 * GIB));
+        measured.job_ended(2, Some(3 * GIB + GIB / 4));
+        measured.job_ended(1, None);
+        assert_eq!(measured.charge_kib(declared), declared);
+        // The fourth: 1.5 times 0.5 GiB.
+        measured.job_ended(8, Some(4 * GIB));
+        assert_eq!(measured.per_job_kib, GIB / 2);
+        assert_eq!(measured.charge_kib(declared), 3 * GIB / 4);
+        assert_eq!(measured.charge_kib(0), 0);
+        // Never above the declared peak, never below the floor.
+        measured.job_ended(1, Some(6 * GIB));
+        assert_eq!(measured.charge_kib(declared), declared);
+        let small = Measured {
+            base_kib: Some(GIB),
+            per_job_kib: 1024,
+            ended: MEASURED_AFTER,
+        };
+        assert_eq!(small.charge_kib(declared), MEASURED_FLOOR_KIB);
+        // Nothing read at the pool's start: the declared peak.
+        let unread = Measured {
+            base_kib: None,
+            per_job_kib: GIB / 8,
+            ended: 10,
+        };
+        assert_eq!(unread.charge_kib(declared), declared);
+        // An admission measures its jobs from the resident memory its reader gives.
+        TEST_RESIDENT.with(|resident| resident.set(Some(|| Some(3 << 20))));
+        let jobs = Jobs::of(NonZeroUsize::new(4), Some(0), Some(2048)).unwrap();
+        let run = Admission::new(jobs);
+        let resolutions = Admission::new(jobs.for_resolutions(Some(512)));
+        TEST_RESIDENT.with(|resident| resident.set(None));
+        assert_eq!(run.measured().base_kib, Some(3 << 20));
+        assert_eq!(resolutions.measured().base_kib, None);
+        for _ in 0..MEASURED_AFTER {
+            drop(run.enter());
+            drop(resolutions.enter());
+        }
+        assert_eq!(run.measured().ended, MEASURED_AFTER);
+        assert_eq!(run.measured().charge_kib(declared), MEASURED_FLOOR_KIB);
+        assert_eq!(resolutions.measured().charge_kib(512 * 1024), 512 * 1024);
     }
 
     /// Every answer is at its input's place, whatever order the jobs end in; at most the ceiling

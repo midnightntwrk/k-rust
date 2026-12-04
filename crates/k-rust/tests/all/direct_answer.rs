@@ -1627,8 +1627,11 @@ fn a_functions_value_the_rule_did_not_write_rests_on_no_count() {
 /// kk:t100-ctor-unit's meeting (c) with `e` one element by kk:t400-ctor-functional's `one-value`
 /// alone (`c` one way by a written sentence and unvalued, `x` and `r` apart): a default run
 /// answers nomodel recording `one-value`, and a strict run stops at its point. `x`'s and `r`'s
-/// elements are t400's existence alone (no one-value sentence of either is written), so the set
-/// names t400 beside t100 (KCore's ruling of 2026-12-04, `UnitNoModel::ingredient`).
+/// elements are t400's existence alone (no one-value sentence of either is written), an
+/// ingredient (`UnitNoModel::ingredient`) that t400, supplying only a value count, records and
+/// does not name (t836 naming line, 2026-12-05; a8's OVLTOP-4d ruling 2 (i)): the set is t100's
+/// and t836's, whose construct, a tie of apart values, the meeting is (ruling 2 (b)); before,
+/// t400 was named beside t100.
 #[test]
 fn a_no_model_that_rests_on_t400s_one_value_records_it() {
     let text = "[]\nmodule M\n  sort SortS{} []\n  symbol Lble{}() : SortS{} []\n  \
@@ -1643,7 +1646,7 @@ fn a_no_model_that_rests_on_t400s_one_value_records_it() {
         DirectAnswer::NoModel { entries, .. } => {
             assert_eq!(
                 entries,
-                &BTreeSet::from(["kk:t100-ctor-unit", "kk:t400-ctor-functional"])
+                &BTreeSet::from(["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"])
             );
         }
         other => panic!("{other:?}"),
@@ -1660,7 +1663,8 @@ fn a_no_model_that_rests_on_t400s_one_value_records_it() {
 }
 
 /// A unit law (kk:t100-ctor-unit [ruling.kore] (2)) beside facts that leave the theory no model
-/// ((3)) answers `nomodel("kk:t100-ctor-unit")` before any search, as each control's end states,
+/// ((3)) answers `nomodel` of kk:t100-ctor-unit and kk:t836-written-facts-no-denotation, whose
+/// construct the meeting is (a8's OVLTOP-4d ruling 2 (b)), before any search, as c106's end states,
 /// recording the readings the derivation rests on (a8's ruling): c106 (the law, `plus` one way
 /// by a written sentence that is no erratum, and `x`, which has a value, apart from `.E`) rests
 /// on none, in either mode; c125 (`c` one way by kk:t396's constructors-for-sort, and valued, `r`
@@ -1694,7 +1698,10 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
                     DirectAnswer::NoModel { entries, cause } => {
                         assert_eq!(
                             entries,
-                            &BTreeSet::from(["kk:t100-ctor-unit"]),
+                            &BTreeSet::from([
+                                "kk:t100-ctor-unit",
+                                "kk:t836-written-facts-no-denotation"
+                            ]),
                             "{control} {mode:?}: {cause}"
                         );
                         assert!(cause.contains("no model"), "{control} {mode:?}: {cause}");
@@ -1705,7 +1712,7 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
                 let document = record.document().unwrap();
                 let json = serde_json::to_value(&document).unwrap();
                 assert_eq!(json["answer"], "nomodel", "{control} {mode:?}");
-                // The set's one entry, in `reasons`; `reason` is for refused, unsupported and
+                // The set's entries, in `reasons`; `reason` is for refused, unsupported and
                 // unwritable only.
                 assert_eq!(
                     json["reasons"]
@@ -1714,7 +1721,7 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
                         .iter()
                         .map(|reason| reason["value"].as_str().unwrap())
                         .collect::<Vec<_>>(),
-                    ["kk:t100-ctor-unit"],
+                    ["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"],
                     "{control} {mode:?}"
                 );
                 assert!(json.get("reason").is_none(), "{control} {mode:?}");
@@ -5564,39 +5571,18 @@ fn assert_hook_valued_ends(text: &str, module: &str, finals: &[&str]) {
 /// `L` with no sort hook and in no subsort pair, and applied by no sentence. Under `hook-carries`
 /// `plus` is `INT.add` at its declared sorts, and no element of `L` is an integer, so `plus` has
 /// no value at any argument whose first is in `L`, which is not empty; kk:t465-total-with-function
-/// gives it one value there: no model, though the run never meets `plus` (the control's
-/// end.toml). The ends are read from that end.toml: `[default_end]`'s ids, and the strict end
-/// open on kk:t207-hook-result-sort alone. The contrast differs only in `plus`'s first argument
-/// sort, `N`, hooked `INT.Int`: `INT.add` has a value at every argument, and the run ends at
-/// `done`.
+/// gives it one value there: no model, though the run never meets `plus`. The ends are hard-coded
+/// while KRS re-records c4462's end.toml (a8's OVLTOP-4d ruling 2 (ii), 2026-12-05): under the
+/// default `hook-carries`, `nomodel` of kk:t465-total-with-function alone, the entry that states
+/// the no model where `function{}()` with `total{}()` meets a no value (not t836); strict, open on
+/// kk:t207-hook-result-sort alone. When the re-recording lands, read them from it again. The
+/// contrast differs only in `plus`'s first argument sort, `N`, hooked `INT.Int`: `INT.add` has a
+/// value at every argument, and the run ends at `done`.
 #[test]
 fn a_hook_with_no_value_at_its_declared_sorts_beside_a_one_value_fact_answers_no_model_unapplied() {
-    let control = "c4462-singlesb3-t465-hook-no-value-unapplied";
-    let end: toml::Table =
-        fs::read_to_string(catalogue().join(format!("native/controls/{control}/end.toml")))
-            .unwrap()
-            .parse()
-            .unwrap();
-    let strings = |value: &toml::Value| -> Vec<String> {
-        value
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|item| item.as_str().unwrap().to_owned())
-            .collect()
-    };
-    let ends = end["end"].as_array().unwrap();
-    assert_eq!(ends.len(), 1, "{control}");
-    assert_eq!(strings(&ends[0]["open"]), ["kk:t207-hook-result-sort"]);
-    let default_end = &end["default_end"];
-    assert_eq!(
-        default_end["defaults"][HOOK_AT_DECLARED_SORT].as_str(),
-        Some("hook-carries")
-    );
-    let nomodel = strings(&default_end["nomodel"]);
     assert_hook_silence_ends(
-        control,
-        &nomodel.iter().map(String::as_str).collect::<Vec<_>>(),
+        "c4462-singlesb3-t465-hook-no-value-unapplied",
+        &["kk:t465-total-with-function"],
     );
     assert_hook_valued_ends(PLUS_AT_ITS_DOMAIN, "M", &["Lbldone{}()"]);
 }
@@ -6252,18 +6238,18 @@ fn krsprobe_controls_and_tieprobe_meets_give_no_value() {
     }
 }
 
-/// KRSPROBE: a wrong value krust gives in a form of TIEPROBE probe B's text the load takes
-/// (ignored until fixed; FREEGEN's whitelist is the fix's place). Klop's shape,
-/// native/controls/c5276-tieprobe-klop-nonlinear-tie-rewrite-nomodel, with `k() = g(k())`
-/// written as kompile's equation of the function k. The end is
+/// KRSPROBE: Klop's shape, native/controls/c5276-tieprobe-klop-nonlinear-tie-rewrite-nomodel,
+/// with `k() = g(k())` written as kompile's equation of the function k. The end is
 /// nomodel{kk:t836-written-facts-no-denotation} (c5276's end.toml: at k's element u both of f's
 /// equations apply at (u, u), so a's set is b's, which the written apartness denies). krust
-/// answers the start's finals check(b()) in either mode. By reading (not measured):
-/// `tied_generators` leaves g free, its one occurrence off the whitelist being the right side of
-/// k's equation, whose other side is a function's term, so e2's argument pattern `g(VarX)` beside
-/// its sibling e1 gives no `EquationArgumentEquated` sentence.
+/// answered the start's finals check(b()) in either mode, a wrong value: `tied_generators` leaves
+/// g free (its one occurrence is the right side of k's equation, whose other side is a
+/// function's term), so no `EquationArgumentEquated` sentence was found. Now f's first equation,
+/// whose argument patterns repeat `VarX` (not left-linear), beside its sibling of one number that
+/// no free constructor's head separates from it, is refused in both modes
+/// (`equation-non-left-linear`, KLOPREF, k-rust-a8's ruling of 2026-12-05): whether the two meet
+/// turns on the unifier `X = g(X)`, which krust does not solve.
 #[test]
-#[ignore = "KRSPROBE wrong value, open: Klop's shape ties g only under the whitelist (FREEGEN)"]
 fn krsprobe_klop_in_equation_form_gives_no_value() {
     let klop = r"[]
 module M
@@ -6293,11 +6279,20 @@ endmodule []
 ";
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = direct_record(klop, "M", "Lblcheck{}(Lblb{}())", BUDGET, mode).unwrap();
-        assert!(
-            !matches!(record.answer, DirectAnswer::Finals(_)),
-            "Klop {mode:?}: {:?}",
-            record.answer
-        );
+        match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(
+                    *ticket,
+                    tickets::EQ_NON_LEFT_LINEAR,
+                    "Klop {mode:?}: {cause}"
+                );
+                assert!(
+                    cause.contains("(equation-non-left-linear)"),
+                    "Klop {mode:?}: {cause}"
+                );
+            }
+            other => panic!("Klop {mode:?}: {other:?}"),
+        }
     }
 }
 
@@ -6614,4 +6609,83 @@ fn kdiff28_measure() {
         "KDIFF28 wrong values: Default {}, Strict {}",
         wrong[0], wrong[1]
     );
+}
+
+/// KRS's REACH probes c5297 and c5298 and t842's probe c1342, each with the sentence the load
+/// refuses (its index in the module, counting sorts and symbols): c5297's and c5298's membership
+/// `X:T \in Y:T`, c1342's bound `\forall X. X = a()`.
+const REACH_PROBES: &[(&str, usize)] = &[
+    ("c5297-reach-non-injective-map-value", 14),
+    ("c5298-reach-membership-collapse-nomodel", 15),
+    ("c1342-t842-term-bound-exists-apart-nomodel", 7),
+];
+
+/// KRS's control c5315-t842w-in-bound-not-forall-in-nomodel (branch kdt842w, 7d096a1d45, not yet
+/// on main), its text as written there; start `Lblgo{}()`, end nomodel{kk:t842-carrier-bound-nomodel}.
+const C5315_TEXT: &str = r"[]
+module C5315-T842W-IN-BOUND-NOT-FORALL-IN-NOMODEL
+  sort SortS{} []
+  sort SortD{} []
+  symbol Lbla{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+  axiom{R} \exists{R}(Val:SortD{}, \equals{SortD{}, R}(Val:SortD{}, Lbla{}())) [functional{}()]
+  axiom{} \forall{SortD{}}(X:SortD{}, \forall{SortD{}}(Y:SortD{}, \in{SortD{}, SortD{}}(X:SortD{}, Y:SortD{}))) []
+  axiom{} \not{SortD{}}(\forall{SortD{}}(X:SortD{}, \in{SortD{}, SortD{}}(X:SortD{}, Lbla{}()))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
+";
+
+/// REACHPROBE: krust's answer at KRS's REACH probes and t842 probes, pinned so a move shows. Each
+/// text writes a sentence the load neither runs nor reads as a constraint (c5297's and c5298's
+/// membership `X:T \in Y:T`, c1342's `\forall X. X = a()`, c5315's `\forall X. \forall Y. X \in Y`),
+/// and the load refuses it before any run, in both modes, recording no reading: no value where
+/// the ends are c5297's finals (default; strict open on kk:t407-overload-uncovered), c5298's
+/// nomodel{kk:t407-overload-uncovered} (default; strict open on it), and c1342's and c5315's
+/// nomodel{kk:t842-carrier-bound-nomodel} (both modes). Sound, imprecise: deciding them needs the
+/// load to read a membership or quantified sentence at an element variable's sort as a carrier
+/// constraint (a one-element carrier, t842's bound) rather than refuse it.
+#[test]
+fn reach_probes_answer_the_unread_sentence_refusal() {
+    let mut records = Vec::new();
+    for (control, sentence) in REACH_PROBES {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            records.push((
+                format!("{control} {mode:?}"),
+                *sentence,
+                control_record(control, mode),
+            ));
+        }
+    }
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = direct_record(
+            C5315_TEXT,
+            "C5315-T842W-IN-BOUND-NOT-FORALL-IN-NOMODEL",
+            "Lblgo{}()",
+            BUDGET,
+            mode,
+        )
+        .unwrap();
+        records.push((format!("c5315 {mode:?}"), 7, record));
+    }
+    for (context, sentence, record) in records {
+        assert_unread_sentence_refused(&record.answer, &context);
+        let DirectAnswer::Unsupported { cause, .. } = &record.answer else {
+            unreachable!()
+        };
+        assert!(
+            cause.contains(&format!("the axiom at sentence {sentence} of module")),
+            "{context}: {cause}"
+        );
+        assert!(
+            record.readings.is_empty(),
+            "{context}: {:?}",
+            record.readings
+        );
+        assert!(record.picks.is_empty(), "{context}: {:?}", record.picks);
+    }
 }

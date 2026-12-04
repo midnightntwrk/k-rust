@@ -1,0 +1,22 @@
+[]
+module C5327-PROBEC3-NOJUNK-BARE-DV-KEPT-NOMODEL
+  // S and T have neither hook{}() nor hasDomainValues{}()
+  sort SortS{} []
+  sort SortT{} []
+  // a: S's one symbol, carrying no constructor{}()
+  symbol Lbla{}() : SortS{} []
+  // b and c: constructors of T, neither heading an equation
+  symbol Lblb{}() : SortT{} [constructor{}()]
+  symbol Lblc{}() : SortT{} [constructor{}()]
+  symbol Lblg{}(SortS{}) : SortT{} [function{}()]
+  // a, b and c each denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}())) []
+  // n: every element of S is a's (the no-junk form)
+  axiom{} \or{SortS{}} (Lbla{}(), \bottom{SortS{}}()) [constructor{}()]
+  // e1: g at a's element is b
+  axiom{R} \equals{SortT{}, R} (Lblg{}(Lbla{}()), Lblb{}()) []
+  // e2: g at the domain value "x" of S is c
+  axiom{R} \equals{SortT{}, R} (Lblg{}(\dv{SortS{}}("x")), Lblc{}()) []
+endmodule []

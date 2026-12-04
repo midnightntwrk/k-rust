@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5318-t842w-membership-bound-exists-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. A bare line number is a line of c5318-t842w-membership-bound-exists-apart-nomodel.kore. A plain
+#   sort D with one constant a with no attribute (:6) and a's one-value axiom (:11), no attribute; the
+#   bound axiom{} \forall{D}(X:D, \in{D, D}(X, a())) (:13), with no attribute; the sentence
+#   axiom{} \exists{D}(X:D, \exists{D}(Y:D, \not{D}(\equals{D, D}(X, Y)))) (:15), with no attribute; and a run
+#   sort S with constructors go and d, their one-value and no-confusion axioms, S's no-junk sentence, and
+#   go => d. No other sentence names D or a. The start is go.
+#   The no model, and the readings it holds under. This is kk:t842-carrier-bound-nomodel's class: bound
+#   (iii) by membership at k = 1, :13, and lower side (gamma), :15. :13 holds exactly where every element of
+#   D is in a's set (\in(X, a()) is the whole carrier where X's element is in a's set, empty elsewhere), so
+#   D's carrier is a's set. :15 holds exactly where two elements of D differ (\exists binds as the union over
+#   the carrier, tex:737-742; \not and \equals as at kk:t842 reason (3)), and fails in every carrier of one
+#   element. D's carrier is one element only where a's set is: the at-most part of :11
+#   (introduction-to-matching-logic.tex:960-964; kk:t842 reason (4)(iii)). kk:t400-ctor-functional's
+#   reader's test selects a (a symbol sentence at D, with none of the attributes the test excludes), so
+#   under its one-value that part stands and under at-least-one it is set aside (kk:t842 reason (5a)); a
+#   declares no functional{}(), so kk:t397-functional-attribute-alone does not restore it, and a declares no
+#   injective{}(), so kk:t493-injective-attribute-alone does not reach it. Under one-value D's carrier is
+#   {e}, :15 fails, and the text has no model: nomodel, named by t842 (reason (5a)). Under at-least-one the
+#   text has a model: D = {e1, e2} with a's set {e1, e2} satisfies :11's at-least part, :13 and :15, and S's
+#   sentences hold with go = {1} and d = {2}; the run then ends at d. So t400 parts the end, and the strict
+#   end is open on it; under its default, one-value, the end is nomodel {t842}.
+#   Without :15 the text has a model under every reading (D = {e}), and the run's end is d: under the
+#   default a value end d here is a wrong end.
+
+[inputs]
+DEF = { "$file" = "c5318-t842w-membership-bound-exists-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5318-T842W-MEMBERSHIP-BOUND-EXISTS-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t842-carrier-bound-nomodel\\\"\",\"String\")))" } }]
