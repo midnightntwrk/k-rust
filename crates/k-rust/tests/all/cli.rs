@@ -6634,6 +6634,10 @@ fn krun_halts_instead_of_narrowing_a_variable_free_configuration_modulo_algebrai
     // the pair is left undecided and binds neither `I` nor `B`. Narrowing that pair restates the
     // configuration's own value as fresh unknowns at every step; the variable-free configuration
     // halts instead.
+    //
+    // Moved: the `&` fixtures (bag, owise, ground) no longer declare `unit(bagNil)`; `nil` is a
+    // plain constant (cause: UNITCONTRA, an unread unit law refuses the text). No answer here
+    // read the unit law: each pins matching by identity modulo `assoc` and `comm`.
     let (root, _) = fixture();
     let bag = compiled_for_execution(
         &root,
@@ -6643,7 +6647,7 @@ module BAG-RW-SYNTAX
   imports INT-SYNTAX
   syntax Bag ::= "nil" [symbol(bagNil)]
                | Int
-               | Bag "&" Bag [left, assoc, comm, unit(bagNil), symbol(bagCat)]
+               | Bag "&" Bag [left, assoc, comm, symbol(bagCat)]
   syntax Pgm ::= sum(Bag) [symbol(sum)]
 endmodule
 
@@ -6705,7 +6709,7 @@ module P3-SYNTAX
   imports INT-SYNTAX
   syntax Bag ::= "nil" [symbol(bagNil)]
                | Int
-               | Bag "&" Bag [left, assoc, comm, unit(bagNil), symbol(bagCat)]
+               | Bag "&" Bag [left, assoc, comm, symbol(bagCat)]
   syntax Pgm ::= h(Bag) [symbol(h)] | "a" [symbol(a)] | "b" [symbol(b)]
                | r(Bag) [symbol(r)] | w(Int) [symbol(w)]
 endmodule
@@ -6722,14 +6726,23 @@ endmodule
         "P3",
         "P3-SYNTAX",
     );
-    // `3` is no application of `&`, so the pattern `_:Int & _:Bag` meets it undecided and the
-    // rule could apply only by narrowing: the run halts, naming the pattern against `3`.
+    // `&` is a constructor production with `assoc` and `comm` and without `unit`, so no element
+    // it builds is an injected `Int` (kk:t401-inj-ctor-distinct [ruling] (1)): `3` is apart from
+    // every instance of `_:Int & _:Bag`, the first rule applies nowhere, and the `owise` rule
+    // gives `b`, exactly.
+    //
+    // Moved: this run halted undecided at the pair `_:Int & _:Bag = 3` while `&` declared
+    // `unit(bagNil)` (cause: UNITCONTRA, an unread unit law refuses the text). That halt rested on
+    // the unit law, under which `3` is `3 & nil`, an instance of the pattern (t401 (3)); without
+    // the law the convention of t401 (1) decides the pair.
     let output = bounded_krun(&owise, "Pgm", "h(3)", &[]);
-    assert_halts_undecided(
-        &output,
-        0,
-        None,
-        r#"inj{SortInt{}, SortBag{}}(\dv{SortInt{}}("3"))"#,
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout)
+            .split_whitespace()
+            .collect::<String>(),
+        unconstrained_final("inj{SortPgm{},SortKItem{}}(Lblb{}())"),
+        "{output:?}"
     );
     // `h(1 & 2)` is an instance of `h(_:Int & _:Bag)`, so the rule applies by it and `owise` does
     // not. Another instance binds only the two anonymous variables otherwise, which the rule
@@ -6765,7 +6778,7 @@ module ROWISE2-SYNTAX
   imports INT-SYNTAX
   syntax Bag ::= "nil" [symbol(bagNil)]
                | Int
-               | Bag "&" Bag [left, assoc, comm, unit(bagNil), symbol(bagCat)]
+               | Bag "&" Bag [left, assoc, comm, symbol(bagCat)]
   syntax Pgm ::= h(Bag) [symbol(h)] | g(Bag) [symbol(g)]
                | "a" [symbol(a)] | "b" [symbol(b)] | "done" [symbol(done)]
 endmodule
@@ -6801,9 +6814,11 @@ endmodule
     fs::remove_dir_all(root).unwrap();
 }
 
-/// An unhooked bag operation with `assoc`, `comm` and `unit`, with programs that compare,
-/// collect and look up two of its ground applications equal by `comm`, and a rule whose ground
-/// pattern shares the constant `1` with its right-hand side.
+/// An unhooked bag operation with `assoc` and `comm`, with programs that compare, collect and
+/// look up two of its ground applications equal by `comm`, and a rule whose ground pattern
+/// shares the constant `1` with its right-hand side. `nil` is a plain constant: the operation
+/// declares no `unit`, whose law krust does not read in this theory (UNITCONTRA refuses such a
+/// text; none of the answers pinned over this fixture read the unit law).
 const ALGEBRAIC_GROUND_TERMS: &str = r#"
 module ALG
   imports INT
@@ -6813,7 +6828,7 @@ module ALG
   imports K-EQUAL
   syntax Bag ::= "nil" [symbol(bagNil)]
                | Int
-               | Bag "&" Bag [left, assoc, comm, unit(bagNil), symbol(bagCat)]
+               | Bag "&" Bag [left, assoc, comm, symbol(bagCat)]
   syntax Pgm ::= "eqk" [symbol(eqk)] | "setsize" [symbol(setsize)] | "mapsize" [symbol(mapsize)]
                | g(Bag) [symbol(g)]
   configuration <k> $PGM:Pgm </k> <out> .K </out>
@@ -6829,44 +6844,67 @@ endmodule
 const NOT_BAG_SWAP_EQUAL: &str = r#"\not{SortGeneratedTopCell{}}(\equals{SortBag{},SortGeneratedTopCell{}}(LblbagCat{}(inj{SortInt{},SortBag{}}(\dv{SortInt{}}("1")),inj{SortInt{},SortBag{}}(\dv{SortInt{}}("2"))),LblbagCat{}(inj{SortInt{},SortBag{}}(\dv{SortInt{}}("2")),inj{SortInt{},SortBag{}}(\dv{SortInt{}}("1")))))"#;
 
 /// The backend decides a pair rooted at an unhooked algebraic symbol only by identity, so two
-/// ground applications equal by `comm` are not identified: `==K` stays unevaluated, and a set
-/// or map holding both is built under the condition that they differ (the map then has two
-/// entries).
+/// ground applications equal by `comm` are not identified: `==K` stays unevaluated, a sound
+/// answer that states no value.
+///
+/// Moved: `ALGEBRAIC_GROUND_TERMS` no longer declares `unit(bagNil)` (cause: UNITCONTRA, an
+/// unread unit law refuses the text); the answer pins `comm`, not the unit law. The `setsize`
+/// and `mapsize` pins left this test for the ignored one below: they pinned a wrong value
+/// (KCore 2026-12-04).
 #[test]
 fn ground_terms_equal_by_unhooked_algebraic_axioms_are_not_identified() {
     let (root, _) = fixture();
     let compiled = compiled_for_execution(&root, "alg", ALGEBRAIC_GROUND_TERMS, "ALG", "ALG");
-    let run = |program: &str| {
-        let output = bounded_krun(&compiled, "Pgm", program, &[]);
-        assert!(output.status.success(), "{program}: {output:?}");
-        String::from_utf8(output.stdout)
-            .unwrap()
-            .split_whitespace()
-            .collect::<String>()
-    };
-    let eqk = run("eqk");
+    let output = bounded_krun(&compiled, "Pgm", "eqk", &[]);
+    assert!(output.status.success(), "{output:?}");
+    let eqk = String::from_utf8(output.stdout)
+        .unwrap()
+        .split_whitespace()
+        .collect::<String>();
     assert!(
         eqk.starts_with("Lbl'-LT-'generatedTop'-GT-'{}(")
             && eqk.contains("Lbl'UndsEqlsEqls'K'Unds'{}(")
             && !eqk.contains(r"\dv{SortBool{}}"),
         "{eqk}"
     );
-    let set_size = run("setsize");
-    assert!(
-        set_size.starts_with(r"\and{SortGeneratedTopCell{}}(")
-            && set_size.contains("Lblsize'LParUndsRParUnds'SET'Unds'Int'Unds'Set{}(")
-            && set_size.ends_with(&format!("{NOT_BAG_SWAP_EQUAL})")),
-        "{set_size}"
-    );
-    let map_size = run("mapsize");
-    assert!(
-        map_size.starts_with(r"\and{SortGeneratedTopCell{}}(")
-            && map_size.contains(
-                r#"Lbl'-LT-'out'-GT-'{}(kseq{}(inj{SortInt{},SortKItem{}}(\dv{SortInt{}}("2")),dotk{}()))"#
-            )
-            && map_size.ends_with(&format!("{NOT_BAG_SWAP_EQUAL})")),
-        "{map_size}"
-    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A set or map built of `1 & 2` and `2 & 1`, two ground applications of an unhooked `comm`
+/// symbol. By `comm` they are one element in every model, so `\not(1 & 2 = 2 & 1)` holds in none:
+/// a final conditioned on it alone is vacuous, and the answer that reports only that branch
+/// leaves out every final the text has. Under the law the set is `SetItem(1 & 2)`, of size `1`.
+/// A sound answer either refuses the text or reports the branch where the two are equal.
+///
+/// Today krust answers each with one final under `\not(1 & 2 = 2 & 1)` (`setsize` an
+/// unevaluated `size(..)`, `mapsize` `2`) and no complementary branch: a wrong value (KCore
+/// 2026-12-04), which this test pins as wrong until lane ACREFUSE fixes it.
+#[test]
+#[ignore = "wrong value: complementary branch missing (KCore 2026-12-04); ACREFUSE"]
+fn a_collection_of_two_ground_terms_equal_by_comm_is_not_answered_only_where_they_differ() {
+    let (root, _) = fixture();
+    let compiled = compiled_for_execution(&root, "alg", ALGEBRAIC_GROUND_TERMS, "ALG", "ALG");
+    for program in ["setsize", "mapsize"] {
+        let output = bounded_krun(&compiled, "Pgm", program, &[]);
+        let stdout = String::from_utf8_lossy(&output.stdout)
+            .split_whitespace()
+            .collect::<String>();
+        let refused = output.status.code() == Some(6) && stdout.is_empty();
+        let only_where_they_differ = stdout.starts_with(r"\and{SortGeneratedTopCell{}}(")
+            && stdout.ends_with(&format!("{NOT_BAG_SWAP_EQUAL})"));
+        assert!(
+            refused || (output.status.success() && !only_where_they_differ),
+            "{program}: {output:?}"
+        );
+        if program == "setsize" && !refused {
+            assert!(
+                stdout.contains(
+                    r#"Lbl'-LT-'out'-GT-'{}(kseq{}(inj{SortInt{},SortKItem{}}(\dv{SortInt{}}("1")),dotk{}()))"#
+                ),
+                "{program}: {stdout}"
+            );
+        }
+    }
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -6876,6 +6914,9 @@ fn ground_terms_equal_by_unhooked_algebraic_axioms_are_not_identified() {
 /// `_Gen` to `1` (another value gives the conjunction none), so the rule applies by it as by a
 /// forced match: the variable-free run ends with `1` in `<out>`. Contrast: `g(2 & 1)` is no
 /// instance as written, the pair stays undecided, and the run halts instead of narrowing it.
+///
+/// Moved: `ALGEBRAIC_GROUND_TERMS` no longer declares `unit(bagNil)` (cause: UNITCONTRA, an
+/// unread unit law refuses the text); neither answer reads the unit law.
 #[test]
 fn a_ground_algebraic_pattern_with_a_shared_constant_applies_to_the_term_it_spells() {
     let (root, _) = fixture();
@@ -6908,13 +6949,14 @@ fn a_ground_algebraic_pattern_with_a_shared_constant_applies_to_the_term_it_spel
     fs::remove_dir_all(root).unwrap();
 }
 
-/// Function equations over an unhooked bag operation, each beside an `owise` equation.
+/// Function equations over an unhooked bag operation (`assoc`, `comm`, no `unit`; `nil` is a
+/// plain constant), each beside an `owise` equation.
 const ALGEBRAIC_EQUATIONS: &str = r#"
 module ALG-EQ
   imports INT
   syntax Bag ::= "nil" [symbol(bagNil)]
                | Int
-               | Bag "&" Bag [left, assoc, comm, unit(bagNil), symbol(bagCat)]
+               | Bag "&" Bag [left, assoc, comm, symbol(bagCat)]
   syntax Int ::= f(Bag) [function, symbol(f)]
                | g(Bag) [function, symbol(g)]
                | k(Bag) [function, symbol(k)]
@@ -6938,6 +6980,18 @@ endmodule
 /// stays unevaluated. No argument of the sort is shown apart from the pattern, so each `owise`
 /// equation's premise is undecided on every argument applying no function symbol, `nil` and `3`
 /// included, and a run stops there.
+///
+/// Moved: `ALGEBRAIC_EQUATIONS` no longer declares `unit(bagNil)` (cause: UNITCONTRA, an unread
+/// unit law refuses the text); the answers pin matching modulo `assoc` and `comm` by identity.
+/// The text with the unit law is pinned refused below.
+///
+/// This pins what krust shows today, not answers known right. KCore (2026-12-04) ruled that a
+/// function equation whose left-hand side applies an unhooked `assoc`/`comm` symbol is to be
+/// refused: by `comm`, `1 & 2` and `2 & 1` are one argument, so `k(I:Int & _) => I` states both
+/// `1` and `2` of it and is many-valued, and the `k` values here are wrong values. Lane ACREFUSE
+/// moves this test to that refusal. Without `unit`, `3` is apart from every application of `&`
+/// (kk:t401-inj-ctor-distinct [ruling] (1)), so the `owise` premise at `f(3)` and `k(3)` is
+/// decidable; the run still stops there, which states no value.
 #[test]
 fn a_function_equation_over_an_unhooked_algebraic_argument_applies_only_at_an_instance_of_its_pattern()
  {
@@ -6989,6 +7043,33 @@ fn a_function_equation_over_an_unhooked_algebraic_argument_applies_only_at_an_in
             "{program}: {output:?}"
         );
     }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// `ALGEBRAIC_EQUATIONS` with `unit(bagNil)` on `&`: the unit law (kk:t100-ctor-unit) is a
+/// sentence of the theory, in a theory outside the fragments where krust knows it has a model
+/// (the text imports hooked sorts), and no check meets it with the other sentences. The text's
+/// model is not established, so `f(1 & 2)` is refused (exit 6, no final), naming the ticket and
+/// the law (UNITCONTRA).
+#[test]
+fn the_algebraic_equations_with_an_unread_unit_law_are_refused() {
+    let with_unit = ALGEBRAIC_EQUATIONS.replace(
+        "[left, assoc, comm, symbol(bagCat)]",
+        "[left, assoc, comm, unit(bagNil), symbol(bagCat)]",
+    );
+    assert_ne!(with_unit, ALGEBRAIC_EQUATIONS);
+    let (root, _) = fixture();
+    let compiled = compiled_for_execution(&root, "alg-eq-unit", &with_unit, "ALG-EQ", "ALG-EQ");
+    let output = bounded_krun(&compiled, "Int", "f(1 & 2)", &[]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(6), "{output:?}");
+    assert!(
+        output.stdout.is_empty()
+            && stderr.contains("(KK-KRUST-L3-DECLARATION)")
+            && stderr.contains("the unit law of LblbagCat with LblbagNil")
+            && stderr.contains("(unit-law-unread)"),
+        "{stderr}"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -21952,8 +22033,15 @@ endmodule
 /// (`whole_text`, form existence-no-value). The contrasts differ only in the cause: a divisor of
 /// `1`, and the `ensures` implied by a `requires`, give every instance a value, and each
 /// program prints its final state.
+///
+/// The entries (KCore's NOMODELSET rulings of 2026-12-04): the written existence sentence against
+/// the no value is kk:t836-written-facts-no-denotation (c) in both; kk:t190-eq-ens-total is
+/// named beside it only where the no value is the equation's `ensures` (`ens`), not an undefined
+/// term its result reaches (`divz`, `X /Int 0`). Before, both named t190 alone.
 #[test]
 fn krun_answers_no_model_off_the_path_where_an_equation_gives_an_existing_application_no_value() {
+    const T190: &str = "no model (kk:t190-eq-ens-total)";
+    const T836: &str = "no model (kk:t836-written-facts-no-denotation)";
     let (root, _) = fixture();
     let triple = |output: Output| {
         (
@@ -21962,13 +22050,14 @@ fn krun_answers_no_model_off_the_path_where_an_equation_gives_an_existing_applic
             String::from_utf8(output.stderr).unwrap(),
         )
     };
-    for (name, text, module, (cause, contrast), programs) in [
+    for (name, text, module, (cause, contrast), programs, by_ensures) in [
         (
             "divz",
             NO_VALUE_ANYWHERE,
             "DIVZ",
             (("DIVISOR", "0"), ("DIVISOR", "1")),
             &["wrap(5)", "0", "mk(1)"][..],
+            false,
         ),
         (
             "ens",
@@ -21976,19 +22065,27 @@ fn krun_answers_no_model_off_the_path_where_an_equation_gives_an_existing_applic
             "ENS",
             (("GUARD", ""), ("GUARD", "requires X >Int 0")),
             &["g(5)", "0", "h(1)"][..],
+            true,
         ),
     ] {
         let false_text = text.replace(cause.0, cause.1);
         let compiled = compiled_for_execution(&root, name, &false_text, module, module);
         for program in programs {
+            let output = triple(bounded_krun(&compiled, "Exp", program, &[]));
             assert_no_model(
-                &triple(bounded_krun(&compiled, "Exp", program, &[])),
+                &output,
                 &[
                     "the text states a sentence of its own that is false of every model",
                     "(existence-no-value), false ",
-                    "no model (kk:t190-eq-ens-total)",
+                    T836,
                 ],
                 &format!("{name}: {program}"),
+            );
+            assert_eq!(
+                output.2.contains(T190),
+                by_ensures,
+                "{name}: {program}: {}",
+                output.2
             );
         }
         let true_text = text.replace(contrast.0, contrast.1);
@@ -22085,7 +22182,9 @@ fn krun_refuses_where_a_hooked_assoc_sentence_is_undecided() {
 /// reaches is reached in no model) and exits with `NO_MODEL_EXIT`, naming the symbol, the
 /// equation and the application. `go(5)` never applies `tdiv-eq` at `0`, yet the text has no
 /// model all the same, since every model has `tDiv(0)` (kk:t190-eq-ens-total (3)): the load
-/// decides it from the text (form existence-no-value) and the answer is no model there too.
+/// decides it from the text (form existence-no-value) and the answer is no model there too, by
+/// kk:t836-written-facts-no-denotation (c), the written existence sentence against the undefined
+/// `10 /Int 0` (no `ensures`, so not by t190, which it named before).
 /// Moved (lane NMWHOLE, 2026-12-03): `go(5)` printed `yes`, a final of a text with no model.
 /// [`krun_answers_no_model_off_the_path_where_an_equation_gives_an_existing_application_no_value`]
 /// holds the contrast that prints its finals.
@@ -22116,7 +22215,7 @@ fn krun_answers_no_model_where_an_equation_contradicts_a_total_declaration() {
             &[
                 "the text states a sentence of its own that is false of every model",
                 "(existence-no-value), false ",
-                "no model (kk:t190-eq-ens-total)",
+                "no model (kk:t836-written-facts-no-denotation)",
             ],
             &format!("go(5), search {search}"),
         );
@@ -34292,7 +34391,7 @@ fn kore_exec_names_the_written_one_value_sentence_it_contradicts() {
 }
 
 /// A sentence of the text's own that krust decides false of every model leaves the text no model
-/// (kk:t340-hook-eq-values, kk:t192-sort-no-constructor), and a theory with no model has no final
+/// (kk:t340-hook-eq-values, kk:t836-written-facts-no-denotation), and a theory with no model has no final
 /// configuration in any model (kk:t340-hook-eq-values [ruling] (6)), so `kore-exec`, run or
 /// search, answers no model, naming the sentence and its entry, whatever the run applies. One
 /// control of each form decided false: c4053's BOOL hook sentence false of the hook (or(b, true)
@@ -34318,7 +34417,7 @@ fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
             ),
             (
                 "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
-                "kk:t192-sort-no-constructor",
+                "kk:t836-written-facts-no-denotation",
                 "(nojunk-apart), false ",
             ),
             (
@@ -34356,7 +34455,7 @@ fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
 /// reading there (`--report-readings`), though its run took some on the way, as the direct
 /// record of the same text lists none. c641's written overload equality beside the written
 /// no-confusion and one-value sentence (kk:t836-written-facts-no-denotation (f)), c3573's
-/// no-junk sentence beside symbols written apart (kk:t192-sort-no-constructor), and c4831's
+/// no-junk sentence beside symbols written apart (kk:t836-written-facts-no-denotation (3)), and c4831's
 /// owise tie at apart values no run applies (kk:t836's clause (a), kk:t210-eq-several-owise),
 /// whose run alone took the default of constructor-term-value-count. The cause:
 /// c4930's run, whose answer is its finals, reports the readings it took.
@@ -34535,6 +34634,55 @@ fn kore_exec_answers_no_model_at_a_unit_law_that_rests_on_no_reading() {
             !stdout.is_empty() && !stderr.contains("no model") && !stderr.contains("(unit-law)"),
             "c99, search {search}: {stdout}{stderr}"
         );
+    }
+}
+
+/// A unit law (kk:t100-ctor-unit [ruling.kore] (2)) beside a sentence no erratum form matches that
+/// contradicts it (t100 (4), its last point: the text has no model) and that the load reads, in a
+/// theory outside the fragments where krust knows it has a model: an equation `c(X0, X1) = X1`
+/// at `c` declared `function{}()` (`c(x, e())` is `e` by it and `x` by the law, `x` and `e`
+/// written one value and apart), and t100's (a) under `axiom{R}` (its sort-parameter silence).
+/// `kore-exec`, run or search, refuses the undecided text (exit 6, the `unit-law-unread` form)
+/// and prints no final; it printed `e` and `c(x, e())` before that form (KCore Q-C2).
+#[test]
+fn kore_exec_refuses_a_unit_law_beside_a_sentence_no_check_meets_it_with() {
+    let (root, _) = fixture();
+    let base = "[]\nmodule M\n  sort SortS{} []\n  symbol Lble{}() : SortS{} []\n  \
+         symbol Lblx{}() : SortS{} []\n  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [ATTRIBUTES]\n  \
+         axiom{R} \\exists{R} (Val:SortS{}, \\equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]\n  \
+         axiom{R} \\exists{R} (Val:SortS{}, \\equals{SortS{}, R} (Val:SortS{}, Lblx{}())) [functional{}()]\n  \
+         axiom{} \\not{SortS{}} (\\and{SortS{}} (Lble{}(), Lblx{}())) []\n  SENTENCE\nendmodule []\n";
+    let start = root.join("start.kore");
+    fs::write(&start, "Lblc{}(Lblx{}(), Lble{}())").unwrap();
+    for (name, attributes, sentence) in [
+        (
+            "equation",
+            "function{}(), unit{}(Lble{}())",
+            r"axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortS{}, R} (X0:SortS{}, V0:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, V1:SortS{}), \top{R}()))), \equals{SortS{}, R} (Lblc{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (V1:SortS{}, \top{SortS{}}()))) []",
+        ),
+        (
+            "parametric",
+            "unit{}(Lble{}())",
+            r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}())) []",
+        ),
+    ] {
+        let definition = root.join(format!("{name}.kore"));
+        fs::write(
+            &definition,
+            base.replace("ATTRIBUTES", attributes)
+                .replace("SENTENCE", sentence),
+        )
+        .unwrap();
+        for search in [false, true] {
+            let (status, stdout, stderr) = kore_exec_files(&definition, "M", &start, search);
+            assert_eq!(status, Some(6), "{name}, search {search}: {stdout}{stderr}");
+            assert!(
+                stdout.is_empty()
+                    && stderr.contains("undecided text")
+                    && stderr.contains("(unit-law-unread)"),
+                "{name}, search {search}: {stdout}{stderr}"
+            );
+        }
     }
 }
 

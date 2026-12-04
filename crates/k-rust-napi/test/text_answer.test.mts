@@ -3,7 +3,9 @@
 // `krun_answers_no_model_off_the_path_where_an_equation_gives_an_existing_application_no_value`):
 // an `anywhere` equation that gives an application of a symbol whose existence sentence is
 // written no value, at an instance every model has, is false there against that sentence
-// (kk:t190-eq-ens-total, form no-model), so the text has no model whatever program is run, and
+// (kk:t836-written-facts-no-denotation (c), and kk:t190-eq-ens-total beside it where the no value
+// is the equation's `ensures`: KCore's NOMODELSET rulings of 2026-12-04), so the text has no
+// model whatever program is run, and
 // the answer is `noModel` with `krun`'s ticket, status and message. Each contrast differs from its
 // text only in the cause (a divisor of 1; an `ensures` implied by a `requires`) and answers
 // `none`. No KORE or K text is taken apart here: the texts go to the binding as written, and every
@@ -38,11 +40,14 @@ endmodule
 const backendOf = (definition: string, moduleName: string) =>
   compileBackend({ definition, moduleName, includePrelude: true })
 
-for (const [name, text, moduleName] of [
-  ['divz', DIVZ('0'), 'DIVZ'],
-  ['ens', ENS(''), 'ENS'],
+const T190 = 'kk:t190-eq-ens-total'
+const T836 = 'kk:t836-written-facts-no-denotation'
+
+for (const [name, text, moduleName, entries] of [
+  ['divz', DIVZ('0'), 'DIVZ', [T836]],
+  ['ens', ENS(''), 'ENS', [T190, T836]],
 ] as const) {
-  test(`textAnswer: ${name} has no model by kk:t190-eq-ens-total, as krun answers`, () => {
+  test(`textAnswer: ${name} has no model by ${entries.join(', ')}, as krun answers`, () => {
     const backend = backendOf(text, moduleName)
     const answer = backend.textAnswer()
     assert.equal(answer.kind, 'noModel', JSON.stringify(answer))
@@ -52,14 +57,17 @@ for (const [name, text, moduleName] of [
     assert.ok(answer.sentences.length > 0)
     for (const sentence of answer.sentences) {
       assert.equal(sentence.form, 'existence-no-value')
-      assert.equal(sentence.entry, 'kk:t190-eq-ens-total')
     }
+    assert.deepEqual(
+      [...new Set(answer.sentences.map((sentence: { entry: string }) => sentence.entry))].sort(),
+      [...entries],
+    )
     // The strings `krun`'s error line carries on this text (the CLI test's `assert_no_model`).
     for (const part of [
       'no model: the text states a sentence of its own that is false of every model',
       'KK-KRUST-L3-NO-MODEL',
       '(existence-no-value), false ',
-      'no model (kk:t190-eq-ens-total)',
+      ...entries.map((entry) => `no model (${entry})`),
     ]) {
       assert.ok(answer.message.includes(part), `${part} not in ${answer.message}`)
     }

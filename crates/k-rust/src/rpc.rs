@@ -4210,6 +4210,8 @@ endmodule
     /// (kk:t190-eq-ens-total (3)): the load decides it from the text (form existence-no-value)
     /// and `execute` answers no model there too, never a final of a text with no model. Moved
     /// (lane REDFIX, 2026-12-04, after NMWHOLE 4db72c807b): `go(5)` answered `stuck` at `yes`.
+    /// Moved (NOMODELIDS-2): the no value is `10 /Int 0` reached undefined, not a refuted
+    /// `ensures`, so the set names t836 (c) alone, not t190 (KCore's NOMODELSET rulings).
     #[test]
     fn execute_answers_no_model_where_an_equation_contradicts_a_total_declaration() {
         let mut service = no_model_service(NO_MODEL_SOURCE);
@@ -4247,7 +4249,7 @@ endmodule
             error.starts_with("no model: ")
                 && error.contains(k_rust::direct_answer::tickets::NO_MODEL)
                 && error.contains("(existence-no-value), false ")
-                && error.ends_with("no model (kk:t190-eq-ens-total)"),
+                && error.ends_with("no model (kk:t836-written-facts-no-denotation)"),
             "{error}"
         );
     }
@@ -4339,7 +4341,7 @@ endmodule []
 "#;
 
     /// A sentence of the text's own that krust decides false of every model leaves the text no
-    /// model (kk:t340-hook-eq-values, kk:t192-sort-no-constructor), and a theory with no model
+    /// model (kk:t340-hook-eq-values, kk:t836-written-facts-no-denotation), and a theory with no model
     /// has no final configuration in any model (kk:t340-hook-eq-values [ruling] (6)): `execute`
     /// gives no state but the runtime error a "no model" has, its `error` naming the ticket, the
     /// sentence and its entry, and no `term`, which only a claim of the run has. One control of
@@ -4362,7 +4364,7 @@ endmodule []
             ),
             (
                 "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
-                "kk:t192-sort-no-constructor",
+                "kk:t836-written-facts-no-denotation",
                 "nojunk-apart",
             ),
         ] {

@@ -15,9 +15,9 @@ The walkthrough below runs the commands in the order a corpus author runs them a
 | `candidates/found.toml` | Two candidate cases found elsewhere, outside the corpus. | `admit` |
 | `vending.sh` | Another implementation of the machine: an interpreter of one session in POSIX `sh` and `awk`, with no other dependency. | `compare` (`kink-implementation/6`), `accept` |
 
-Every output below is real: [`crates/kink-flow/tests/examples.rs`](../../crates/kink-flow/tests/examples.rs) follows this file on a fresh copy of the directory, runs each command shown, checks its exit status and checks that each JSON block is contained in the command's document at the JSON pointer its marker names (an object may leave keys out; an array lists every element, or ends in `"..."` where it lists the first ones), and that each line of a text block is a line of the command's `--output text`, in order.
+Every output below is real: [`crates/kink-flow/tests/all/examples.rs`](../../crates/kink-flow/tests/all/examples.rs) follows this file on a fresh copy of the directory, runs each command shown, checks its exit status and checks that each JSON block is contained in the command's document at the JSON pointer its marker names (an object may leave keys out; an array lists every element, or ends in `"..."` where it lists the first ones), and that each line of a text block is a line of the command's `--output text`, in order.
 It also checks that each manifest excerpt is the file's text.
-A walkthrough that no longer matches the tool fails that test, which is in the kink tier (`kink_tier::the_vending_walkthrough_works_as_written`, `#[ignore = "kink"]`; from the root of k-rust's checkout, `cargo test -p kink-flow --no-default-features --test examples -- --include-ignored`).
+A walkthrough that no longer matches the tool fails that test, which is in the kink tier (`examples::kink_tier::the_vending_walkthrough_works_as_written`, `#[ignore = "kink"]`; from the root of k-rust's checkout, `cargo test -p kink-flow --no-default-features --test all -- --include-ignored examples::`).
 
 ## Running it
 
