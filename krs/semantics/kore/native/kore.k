@@ -3808,6 +3808,7 @@ module KORE-NATIVE
   rule ovlPosOf(_) => ListItem(ovlAnyPos) [owise]
   rule ovlPosSorts(_, .List) => .List
   rule ovlPosSorts(Sy, ListItem(ovlAppPos(F:KoreSymbolId, Ss:KoreSorts)) L) => ovlAppSort(Sy:Map [ F ] orDefault F, Ss) ovlPosSorts(Sy, L)
+  rule ovlPosSorts(Sy, ListItem(linvPrem(Ps:List)) L) => linvPremOf(ovlPosSorts(Sy, Ps)) ovlPosSorts(Sy, L)   // LINVPREM, at ovlLinvSides
   rule ovlPosSorts(Sy, ListItem(X) L) => ListItem(X) ovlPosSorts(Sy, L) [owise]
   rule ovlAppSort(sym(Vs:KoreSortVars, _:KoreSorts, R:KoreSort, _), Ss:KoreSorts) => ovlInstSort(instOf(Vs, Ss, .Map), R)
   rule ovlAppSort(ali(Vs:KoreSortVars, _:KoreSorts, R:KoreSort), Ss:KoreSorts) => ovlInstSort(instOf(Vs, Ss, .Map), R)
@@ -4020,8 +4021,45 @@ module KORE-NATIVE
   syntax Facts ::= ovlLinvRecord(List, List, Facts)       [function, total, symbol(ovlLinvRecord)]   // to read, the stated sentences, the facts
                  | linvPut(Facts, List, Bool)             [function, total, symbol(linvPut)]
   rule ovlLinvCounts(Fu, S:KoreSort) => ovlVarLinv(S) in Fu andBool notBool (ovlLinvGood(S) in Fu andBool notBool ovlLinvBad(S) in Fu)
-  rule [t407-overload-equal-clean-left-inverse-side]: ovlLinvSides(\implies { _:KoreSort } ( Pr:KorePattern , E:KorePattern )) => ovlVarSides(Pr) linvSide(E)
+  rule [t407-overload-equal-clean-left-inverse-side]: ovlLinvSides(\implies { _:KoreSort } ( Pr:KorePattern , E:KorePattern )) => linvPremSides(Pr) linvSide(E)
     requires linvShape(E)
+  // LINVPREM: a left inverse's premise counts with its sentence. TOPSIDEFIX-3 counts every position of
+  // an \in's side at its sort, so the premise X0 \in kseq(inj{Exp,KItem}(K), dotk) of c5090's projection
+  // counted K at Exp and inj's application at KItem, both in g's result cone, and the family read not
+  // clean though the sentence is read good (native/controls/c5090-ovlfix8-projection-left-inverse-clean,
+  // KK-OVL-UNCOVERED where its default end is the start's finals). By meaning the premise asserts nothing
+  // alone: \implies(Pr, E) holds at a valuation where Pr is empty or E holds, so what the sentence states
+  // is the equation at the valuations the premise admits. Where it is read good (linvOk) that is a partial
+  // function: at each element of the image the one K the image determines (injective path), nowhere else.
+  // Every model of the other sentences extends to one of it: they apply f only in its one-value sentence
+  // and domain sentences no narrower than the image (linvOthers; f no member, not overload-named), and
+  // f's interpretation set to the inverse on the image, anything those sentences allow elsewhere, keeps
+  // them, as it keeps every other symbol's interpretation and so every member's term. So the sentence,
+  // premise included, narrows no model and equates no member's term with another, and none of its
+  // positions is counted. Where it is read bad (or kore.k never reads it), every premise position counts,
+  // the strict side. The recording: each premise position at a sort S without a sort variable is tagged
+  // linvAt(S), as the right side's K is (ovlPosSorts reads an application's sort first, linvPremOf), so
+  // ovlLinvRecord records ovlLinvGood(S) or ovlLinvBad(S) for it with the sentence, and ovlLinvCounts
+  // counts S unless some sentence there is good and none bad. No exemption crosses to another sentence:
+  // only a left-inverse-shaped sentence tags ovlVarLinv(S), every such sentence that factsOf collects is
+  // one ovlLinvRecord reads (both leave claims and ovlStatesNoEq's forms out, and both read linvShape of
+  // the equation under one \implies), and it records at every sort it tags, a bad one ovlLinvBad(S),
+  // which outweighs every good record at S; any other sentence's position at S is ovlVarAt(S), which no
+  // record reads. A position at a sort variable, or one whose sort is not read, stays ovlVarAny (rule
+  // [t407-overload-equal-clean-sort-variable]), counted at every member as before. A new ovlLinvBad(S)
+  // comes only from a bad sentence's premise position at S, which counted at S before LINVPREM, so no
+  // family reads less clean than before.
+  // Alternative (MUTATIONS.toml linvprem-premise-counted): rule
+  // [t407-overload-equal-clean-left-inverse-premise] ovlVarSides(Pr), the premise's positions counted
+  // whatever the sentence is read, as before LINVPREM.
+  syntax KItem ::= linvPrem(List) [symbol(linvPrem)]   // a left inverse's premise positions, their application sorts not yet read
+  syntax List ::= linvPremSides(KorePattern)          [function, total, symbol(linvPremSides)]
+                | linvPremOf(List)                    [function, total, symbol(linvPremOf)]
+  rule [t407-overload-equal-clean-left-inverse-premise]: linvPremSides(Pr:KorePattern) => ListItem(linvPrem(ovlVarSides(Pr)))
+  rule linvPremOf(.List) => .List
+  rule linvPremOf(ListItem(S:KoreSort) L) => ListItem(linvAt(S)) linvPremOf(L)
+    requires sortVarsOf(S) ==K .Set
+  rule linvPremOf(ListItem(X) L) => ListItem(X) linvPremOf(L) [owise]
   rule ovlLinvSides(E:KorePattern) => linvSide(E) requires linvShape(E)
   rule ovlLinvSides(P:KorePattern) => ovlVarSides(P) [owise]
   rule linvShape(\equals { _:KoreSort , _:KoreSort } ( `kore'App`(_:KoreSymbolId, .KoreSorts, _:KorePatterns) , B:KorePattern )) => linvIsVar(andTop(B))
@@ -4038,7 +4076,8 @@ module KORE-NATIVE
   rule linvEqOf(E:KorePattern) => E [owise]
   // After factsOf: each sentence whose variable sides hold a linvAt(S) is read as a left inverse or not.
   rule ovlLinvRecord(.List, _, Fa) => Fa
-  rule ovlLinvRecord(ListItem(stated(_, P:KorePattern, As)) Ls, St, Fa) => ovlLinvRecord(Ls, St, linvPut(Fa, ovlVarsOf(P), linvOk(Fa, St, P)))
+  rule ovlLinvRecord(ListItem(stated(_, P:KorePattern, As)) Ls, St, facts(Fu, Di, In, At, Sy))
+    => ovlLinvRecord(Ls, St, linvPut(facts(Fu, Di, In, At, Sy), ovlPosSorts(Sy, ovlVarsOf(P)), linvOk(facts(Fu, Di, In, At, Sy), St, P)))
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool linvShape(linvEqOf(P)) andBool notBool ovlStatesNoEq(P)
   rule ovlLinvRecord(ListItem(_) Ls, St, Fa) => ovlLinvRecord(Ls, St, Fa) [owise]
   rule linvPut(Fa, .List, _) => Fa
