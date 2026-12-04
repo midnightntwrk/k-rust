@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5091-ovlfix8-projection-lookalike-function-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5090-ovlfix8-projection-left-inverse-clean's family, kseq, dotk, one-value
+#   sentences and harness, with the projection's premise reaching K through h instead of
+#   inj{Exp,KItem}: a function h : Exp -> KItem with the written equation h(Y) = inj{Int,KItem}(one()), and
+#   X0 \in kseq(h(K), dotk) implies projectExp(X0) = \and(K, \top). The start is top(inj{Int,Exp}(one())).
+#   The written text alone. Every written axiom holds at every valuation. h(K) is inj{Int,KItem}(one())'s
+#   element at every K, so at X0 = kseq(inj{Int,KItem}(one()), dotk) the premise holds for every K of Exp
+#   and projectExp(X0) = K at each: Exp has one element. So p(one()) is inj{Int,Exp}(one())'s element. The
+#   text has models (Int = {1}, Exp = {e}, KItem = {k}, K free over KItem, every injection, g, p, h and
+#   projectExp onto the one element, Top free over Exp with fin).
+#   The point. The sentence has the projection's shape, but h, a function, is no symbol injective in every
+#   model, so K is not determined by projectExp's argument: the sentence is no left inverse (OVLFIX8 item
+#   1a) and its bare-variable side speaks of every element of Exp. Under kk:t407-overload-uncovered's
+#   reading overload-equal p(x) shares no element with inj{Int,Exp}(v), while the written text makes p(one())
+#   inj{Int,Exp}(one())'s element: under that reading the text has no model. Under
+#   overload-equal-covered-only r applies to the start and the end is the finals fin. The policy
+#   meet-closed-family picks overload-equal (rows: READINGS.toml kk:t407-overload-uncovered#overload-equal;
+#   DEFAULTS.toml kk:t407-overload-uncovered, overload-uncovered-arguments, meet-closed-family). So the
+#   strict end is open on kk:t407-overload-uncovered, and in default mode the theory has no model; the
+#   contradiction rests on written sentences and t407's clause alone, so t407 is the one entry named. In no
+#   reading is the start the end.
+
+[inputs]
+DEF = { "$file" = "c5091-ovlfix8-projection-lookalike-function-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5091-OVLFIX8-PROJECTION-LOOKALIKE-FUNCTION-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]
