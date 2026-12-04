@@ -2396,7 +2396,9 @@ reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-sort-vari
 
 # LINVPREM (2026-12-05): a left inverse's premise positions count unless their own sentence is read good. c5205
 # probes the other side: c5090's good projection beside a sentence of the same shape read bad, whose premise alone
-# holds a member's position. Expected from the rules, to be measured by the guard.
+# holds a member's position. Measured in the guard (krust 75ce2b3a34 krun of 1f2c1611e7's kcompile, nice 19,
+# answer.ts --expect with these waivers): c5205 answers KK-OVL-UNCOVERED, c5090 the start's finals (equal, its
+# TOPSIDEFIX-3 waiver removed), all 20 guard controls equal or waived.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5205-linvprem-bad-inverse-premise-member-position-nomodel/kore-k.toml"
