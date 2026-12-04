@@ -33,12 +33,14 @@ the construct of kk:t836-written-facts-no-denotation's clause (f) (a written sen
 one set, the default states them apart), t396's default supplying the apartness; the one-value sentences
 used are written. Default end nomodel {kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation},
 as at c5184 (KCore, 2026-12-04, LAWFIX2), t396's reading recorded among the defaults.
-What this probes. As at c5184, kore.k's matcher at r's left side meets c(a(), e()) against the start's
-a() and asks apartWhy, whose rule [t396-apart] decides them apart where neither symbol is equatedSym; the
-criterion reads :20's left side (rule [t493-unless-equated-premise]: equatedHead(A)), the variable K, so c
-passes. A whole-text check that sets the default's apart fact beside a bare written equation V = c(..)
-only does not read this sentence form. A run that answers the start final gives a value where the default
-end is nomodel: a wrong value. A ticket or a conditioned list is a precision gap.
+What this probes. The suspicion: as at c5184, kore.k's matcher at r's left side meets c(a(), e())
+against the start's a() and asks apartWhy, whose rule [t396-apart] decides them apart where neither
+symbol is equatedSym; the criterion reads :20's left side (rule [t493-unless-equated-premise]:
+equatedHead(A)), the variable K, so c passes, and a whole-text check of a bare written V = c(..) only
+does not read this form. Measured (LAWPROBE5, FLOW.toml's waiver): kore.k answers the off-form ticket
+KK-EQ-OFF-FORM before the step's matcher decides (no reader takes :20, which applies the constructor
+c), so the matcher's verdict is not reached here. A run that answers the start final gives a value
+where the default end is nomodel: a wrong value. A ticket or a conditioned list is a precision gap.
 '''
 
 [[end]]

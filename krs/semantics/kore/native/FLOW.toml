@@ -3009,8 +3009,9 @@ reason = "a wrong value: kore.k answers the start's finals {check(a())} where th
 # value (i, v); (ii) and (iv) stop at the evaluator's off-form ticket before the step's matcher decides; (iii)
 # answers t407's undecided ticket at the unclean family. kore.k is not changed here; the kore.k measured
 # predates LAWFIX1 and LAWFIX2, so a wrong value here is main's behaviour, not a finding that a fix misses it.
-# `reaches` by krust 75ce2b3a34 krun of the kcompile of main 25f46074c2's kore.k (wvpair/kc, nice 19,
-# desktop), the answer cell printed by the binding (answer.ts's reader).
+# `reaches` by krust 75ce2b3a34 krun of the kcompile wvpair/kc (its SOURCE_COMMIT 25f46074c2; main's kore.k
+# before 2026-12-04's late batch, whose law, apartness and whole-text code it shares; nice 19, desktop),
+# the answer cell printed by the binding (answer.ts's reader).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5193-lawprobe5-default-valued-partner-rewrite-lhs-step/kore-k.toml"
@@ -3025,7 +3026,7 @@ program = "native/controls/c5194-lawprobe5-premise-unit-law-rewrite-lhs-step/kor
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-EQ-OFF-FORM"
-reason = "precision; LAWPROBE5 (ii): c5184's text with the law written under a satisfiable premise, \\implies(\\in(K, a()), \\equals(K, c(K, e()))), no attribute. Strict open on t396; default end nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} (the premise holds at a's element, so c(a, e()) is a's set, which the default states apart from c). kore.k answers the off-form ticket KK-EQ-OFF-FORM, no value: the sentence applies the constructor c and no reader takes it, so the evaluator's gate (rule [ctorprem3-unread-ctor-ticket], section 7) stops at c's application; the step's matcher does not decide (where the gate is reached, the start or r's left side, is inferred from the ticket, not read). An early ticket, not a wrong value. Closed forward by an equation reader of the premise form, then a whole-text check of the default's apartness beside it"
+reason = "precision; LAWPROBE5 (ii): c5184's text with the law written under a satisfiable premise, \\implies(\\in(K, a()), \\equals(K, c(K, e()))), no attribute. Strict open on t396; default end nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} (the premise holds at a's element, so c(a, e()) is a's set, which the default states apart from c). kore.k answers the off-form ticket KK-EQ-OFF-FORM, no value: the sentence applies the constructor c and no reader takes it, so the evaluator's gate stops at c's application (inferred: ticketOffForm() is emitted by three rules, of which rule [ctorprem3-unread-ctor-ticket], section 7, is the constructor one; which fired is not traced); the step's matcher does not decide (where the gate is reached, the start or r's left side, is inferred from the ticket, not read). An early ticket, not a wrong value. Closed forward by an equation reader of the premise form, then a whole-text check of the default's apartness beside it"
 
 [[waiver]]
 check = "expectation"
@@ -3041,7 +3042,7 @@ program = "native/controls/c5196-lawprobe5-injective-two-unit-laws-rewrite-lhs-s
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
 cites = "kk:t493-injective-attribute-alone"
 ticket = "KK-EQ-OFF-FORM"
-reason = "precision; LAWPROBE5 (iv): c : S, S -> S with injective{}() alone, its two unit laws written variable-left, K = c(K, e()) and K = c(e(), K), a and e apart constructors (every reading of t396), the rewrite axiom check(c(a, e())) => found, the start check(c(e, a)). Both terms are a's set, so t493's one way forces a's element onto e's: strict open on t493, default end nomodel{kk:t493-injective-attribute-alone, kk:t836-written-facts-no-denotation}. kore.k answers the off-form ticket KK-EQ-OFF-FORM, no value: c is no constructor and heads no equation's left side, so its application is uncovered, and the laws apply c in a sentence no reader takes, so uncoveredBy's first rule (section 7) stops there; the step's matcher does not reach the one-way decomposition (rule [t493-unless-equated-one-way]) the probe asked about. An early ticket, not a wrong value. Closed forward by a reader of variable-left laws at a non-constructor, then a whole-text check of the one way beside them"
+reason = "precision; LAWPROBE5 (iv): c : S, S -> S with injective{}() alone, its two unit laws written variable-left, K = c(K, e()) and K = c(e(), K), a and e apart constructors (every reading of t396), the rewrite axiom check(c(a, e())) => found, the start check(c(e, a)). Both terms are a's set, so t493's one way forces a's element onto e's: strict open on t493, default end nomodel{kk:t493-injective-attribute-alone, kk:t836-written-facts-no-denotation}. kore.k answers the off-form ticket KK-EQ-OFF-FORM, no value: c is no constructor and heads no equation's left side, so its application is uncovered, and the laws apply c in a sentence no reader takes, so uncoveredBy's first rule (section 7) stops there (inferred: ticketOffForm() is emitted by three rules, and which fired is not traced); the step's matcher does not reach the one-way decomposition (rule [t493-unless-equated-one-way]) the probe asked about. An early ticket, not a wrong value. Closed forward by a reader of variable-left laws at a non-constructor, then a whole-text check of the one way beside them"
 
 [[waiver]]
 check = "expectation"

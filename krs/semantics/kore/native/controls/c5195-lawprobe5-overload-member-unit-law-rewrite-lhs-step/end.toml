@@ -27,12 +27,12 @@ a is the only non-member constructor of S, so t396 states it apart from nothing 
 (6) at S names no injection :30 reaches (inj{V,W}'s sort W carries no constructor the text selects).
 Under t407's overload-equal: c(u, z) and u share no element, and :30 makes them one set {u}: no model,
 whatever the start. Under t407's distinct, which also parts the members at covered arguments, no model as
-well. Under t407's as-written or overload-equal-covered-only, which state nothing of c against a
-constructor outside the family at these arguments, with kk:t197-overload-ctor's overload-equal or
-as-written at covered arguments: a model S = {u}, V = {z}, W = {inj(z)}, a = {u}, c(u, z) = q(u, inj(z)) =
+well. Under t407's overload-equal-covered-only, whose statement is that the distinctness does not reach
+overloaded productions at all, so it states nothing of c against a constructor outside the family, with
+kk:t197-overload-ctor's default overload-equal at covered arguments: a model S = {u}, V = {z}, W = {inj(z)}, a = {u}, c(u, z) = q(u, inj(z)) =
 {u}; P = {check(u), q0}, found = {q0}. Every written sentence holds, and the start steps to found as at
 c5184: finals {found}. Under t197's distinct the overload axiom (:28) meets the members' distinctness at a
-covered argument: no model.
+covered argument: no model (t407's as-written is not needed for either end and is not argued here).
 The strict end. Readings of t197 and of t407 give different ends (no model; {found}), so the strict end is
 open on both, as at c4980-wholeinja-rhs-apart-covered-value (../SCHEMA.md 2.3, "Where a point bears").
 The default end, by rank. Under the defaults (t197 overload-equal, t407 overload-equal) the one top-rank

@@ -44,12 +44,15 @@ reaches no model: the written laws make c(u, z) and c(z, u) one set and the defa
 apart, the construct of kk:t836-written-facts-no-denotation's clause (f), t493's default supplying the
 apartness. So the default end is nomodel {kk:t493-injective-attribute-alone,
 kk:t836-written-facts-no-denotation}, t493's reading recorded among the defaults.
-What this probes. kore.k's matcher at r's left side meets c(a(), e()) against the start's c(e(), a()),
-one head, and decomposes by c's one way (injectiveOneWay, rule [t493-unless-equated-one-way], guard
-notBool equatedSym(c): the criterion marks only a left side's head, rule [t493-unless-equated-equation],
-and both laws' left sides are the variable K), then meets a() against e(), apart by rule [t396-apart]. No
-model results, so the decided no match gives a value where the default end is nomodel: a run that answers
-the start final is a wrong value. A ticket or a conditioned list is a precision gap.
+What this probes. The suspicion: kore.k's matcher at r's left side meets c(a(), e()) against the start's
+c(e(), a()), one head, and decomposes by c's one way (injectiveOneWay, rule
+[t493-unless-equated-one-way], guard notBool equatedSym(c): the criterion marks only a left side's head,
+rule [t493-unless-equated-equation], and both laws' left sides are the variable K), then meets a()
+against e(), apart by rule [t396-apart], deciding a no match where the default end is nomodel.
+Measured (LAWPROBE5, FLOW.toml's waiver): kore.k answers the off-form ticket KK-EQ-OFF-FORM before the
+matcher decides (c is no constructor and heads no equation, and :20 and :21 apply it in sentences no
+reader takes), so the one-way decomposition is not reached: the suspicion is untested here, not refuted.
+A run that answers the start final is a wrong value. A ticket or a conditioned list is a precision gap.
 '''
 
 [[end]]
