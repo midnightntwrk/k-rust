@@ -809,6 +809,25 @@ impl OpenPoint {
         Parameter::listed(self.parameter).expect("an open point names a registry parameter")
     }
 
+    /// The row, and its reading, under which this point's readings are stated, where its entry
+    /// states them only under another row's reading. kk:t809-float-rem-special-operands (5), (6)
+    /// state infinite-dividend and infinite-divisor under kk:t144-float-comparisons's `ends` (the
+    /// tokens `Infinity` and `-Infinity` name the ends of the order), and under its `rest` the
+    /// point does not arise as stated; the rows float-rem-infinite-dividend and
+    /// float-rem-infinite-divisor rest on row float-infinity-token-order so. An answer at such a
+    /// point rests on both readings: a site reads the premise's beside its own
+    /// (`builtin::float`), a default-mode run records both, and a run granted neither stops at
+    /// the premise first, the question the point's own presupposes ([`halt_point`]).
+    pub(crate) fn stated_under(self) -> Option<(Self, &'static str)> {
+        const UNDER_INFINITY_TOKEN_ORDER: [OpenPoint; 2] = [
+            OpenPoint::FLOAT_REM_INFINITE_DIVIDEND,
+            OpenPoint::FLOAT_REM_INFINITE_DIVISOR,
+        ];
+        UNDER_INFINITY_TOKEN_ORDER
+            .contains(&self)
+            .then_some((Self::FLOAT_INFINITY_TOKEN_ORDER, ENDS))
+    }
+
     /// The point of a reading a KORE list carries (`kRustAxiomReadings`, `kRustClaimReadings`, a
     /// start's readings), asked where the listing axiom applies, the listing claim's proof
     /// starts or the listing start is taken: a row of [`PARAMETERS`] or of
@@ -3698,6 +3717,12 @@ pub(crate) fn value_count_reading(facts: WrittenCountFacts) -> Option<ValueCount
         one_value_written,
         functional_written,
     } = facts;
+    // TODO(OVLREC-4924 c): KCore's ruling of 2026-12-04 on native control
+    // c4924-ovlctrl-member-unwritten-cycle-conditioned reads a written one-value sentence as
+    // stating the at most one value whatever kk:t400's reading (no reading narrows a written
+    // sentence), so a selected symbol with one written would rest on no reading here; this branch
+    // still asks `one-value` there, after kk:t400 [ruling.kore] (1), (4). Changing it moves every
+    // kompiled text's record, so it waits for a8's word.
     if one_value_written {
         return selected.then_some(ValueCountReading::ConstructorOneValue);
     }
@@ -4430,7 +4455,10 @@ fn decided_at(
 /// `readings`, in the order the site passes them, that it does not take alone: a strict run
 /// granted kk:t145-float-arith-two-formats's `some-value` stops at `NaNf +Float 1.0` at
 /// float-arith-nan-operand, the row it was not granted, and granting that row is what lets it
-/// go on. Elsewhere, and where it takes each reading alone, it is `point`.
+/// go on. Where it takes neither `point`'s own reading nor that of the row `point` is stated
+/// under ([`OpenPoint::stated_under`]), passed beside it, it is that row: a strict run stops at
+/// `Infinity %Float 3.0` at float-infinity-token-order. Elsewhere, and where it takes each
+/// reading alone, it is `point`.
 fn halt_point(
     mode: ReadingMode,
     point: OpenPoint,
@@ -4449,7 +4477,16 @@ fn halt_point(
         .filter(|reading| reading.parameter == point.parameter)
         .all(&taken);
     if !own_taken {
-        return point;
+        // A point stated only under another row's reading, passed beside it
+        // ([`OpenPoint::stated_under`]): a scope that takes neither lacks that row first.
+        return point
+            .stated_under()
+            .and_then(|(premise, _)| {
+                readings
+                    .iter()
+                    .find(|reading| reading.parameter == premise.parameter && !taken(reading))
+            })
+            .map_or(point, OpenPoint::listed);
     }
     readings
         .iter()

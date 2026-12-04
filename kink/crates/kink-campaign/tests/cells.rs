@@ -30,7 +30,7 @@ use kink_campaign::{
     UnobservedPosition,
 };
 use kink_native::NativeValidator;
-use kink_native::execution::{ExecutionAdapter, ExecutionBudget, SolverProfile};
+use kink_native::execution::{ExecutionAdapter, ExecutionBudget, HaltClass, SolverProfile};
 use kink_patch::Baseline;
 
 const TOP: &str = "Lbl'-LT-'generatedTop'-GT-'";
@@ -491,6 +491,14 @@ impl Harts {
         let [leaf] = execution.leaves() else {
             panic!("{program}: one leaf, not {}", execution.leaves().len())
         };
+        // An end, not a stop: a leaf that stops at an open point is no end of the program, and
+        // its projection would compare states the program never ends in.
+        assert_eq!(
+            leaf.halt,
+            HaltClass::Stuck,
+            "{program}: an end, readings {:?}",
+            leaf.readings
+        );
         let state = leaf.branch.state.clone();
         assert!(
             matches!(&state, Pattern::Application { symbol, .. } if symbol.name == TOP),
