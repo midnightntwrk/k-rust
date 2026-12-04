@@ -148,25 +148,31 @@ const MEMO: &str = "z3-archive-identity";
 ///
 /// Every edit of a k-rust source reruns this script (`build/source_digest.rs` makes each one a
 /// trigger), and reading and hashing the archive (about 140 MB for Z3 5.3.3) is most of what a
-/// rerun costs. The memo holds the identity together with the archive's path, size and
-/// modification time as they were before the archive was read, and is reused only when all three
-/// are unchanged, which is how Cargo itself tells that a file has changed. So a reused identity is
-/// the one reading the archive would give now, unless the file was rewritten in place to the same
-/// size without its modification time moving (Z3 archives are installed, not edited, so in
-/// practice a new archive is a new file, a new size or a new time). A memo that cannot be read,
-/// that another archive or another state of this one wrote, or that cannot be written is ignored,
-/// and an identity that cannot be computed is not remembered.
+/// rerun costs. The memo holds the identity together with the archive's canonical path (symbolic
+/// links resolved), size and modification time as they were before the archive was read, and is
+/// reused only when all three are unchanged, which is how Cargo itself tells that a file has
+/// changed. So a reused identity is the one reading the archive would give now, unless the file
+/// was rewritten in place to the same size without its modification time moving. Z3 archives are
+/// installed, not edited: a Nix store archive has the fixed modification time the store gives
+/// every file, but its path names its content, and a profile or other link that is pointed at
+/// another archive changes the canonical path. A memo that cannot be read, that another archive or
+/// another state of this one wrote, or that cannot be written is ignored, and an identity that
+/// cannot be computed is not remembered.
 pub fn remembered_identity(archive: &Path, memo: Option<&Path>) -> Option<(String, String)> {
-    // The key is taken before the archive is read: a change while it is read then leaves a key
-    // that no longer matches, never an old identity under the new key.
-    let key = memo.and_then(|_| archive_key(archive));
-    if let (Some(memo), Some(key)) = (memo, &key)
+    let Some((memo, archive)) = memo.zip(std::fs::canonicalize(archive).ok()) else {
+        return archive_identity(archive);
+    };
+    // The key is taken before the archive is read, and the file read is the one the key names: a
+    // change while it is read then leaves a key that no longer matches, never an old identity
+    // under the new key.
+    let key = archive_key(&archive);
+    if let Some(key) = &key
         && let Some(identity) = read_memo(memo, key)
     {
         return Some(identity);
     }
-    let identity = archive_identity(archive)?;
-    if let (Some(memo), Some(key)) = (memo, key) {
+    let identity = archive_identity(&archive)?;
+    if let Some(key) = key {
         let mut bytes = format!("{}\n{}\n", identity.0, identity.1).into_bytes();
         bytes.extend_from_slice(&key);
         let _ = std::fs::write(memo, bytes);
@@ -174,8 +180,8 @@ pub fn remembered_identity(archive: &Path, memo: Option<&Path>) -> Option<(Strin
     Some(identity)
 }
 
-/// What names the state of the archive at `path`: its size and modification time, then the path
-/// as the operating system spells it.
+/// What names the state of the archive at the canonical `path`: its size and modification time,
+/// then the path as the operating system spells it.
 fn archive_key(path: &Path) -> Option<Vec<u8>> {
     let metadata = std::fs::metadata(path).ok()?;
     let modified = metadata

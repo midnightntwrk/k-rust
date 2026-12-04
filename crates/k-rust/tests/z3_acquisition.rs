@@ -54,15 +54,38 @@ fn remembered_archive_identity_is_the_archives() {
     forge();
     fs::write(&archive, b"!<arch>\n\0Z3 5.3.2.0\0\0").unwrap();
     let modified = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
-    fs::File::options()
-        .write(true)
-        .open(&archive)
-        .unwrap()
-        .set_modified(modified)
-        .unwrap();
+    let set_modified = |path: &Path| {
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(modified)
+            .unwrap();
+    };
+    set_modified(&archive);
     let rewritten = z3_archive::archive_identity(&archive).unwrap();
     assert_eq!(rewritten.1, "5.3.2");
-    assert_eq!(remembered(), Some(rewritten));
+    assert_eq!(remembered(), Some(rewritten.clone()));
+
+    // A link pointed at another archive of the same size and modification time, as a Nix
+    // profile's link to a store archive is (the store gives every file one fixed time): the
+    // memo is keyed by the file the link resolves to, so the other archive is read.
+    #[cfg(unix)]
+    {
+        let other = directory.join("other.a");
+        fs::write(&other, b"!<arch>\n\0Z3 5.3.1.0\0\0").unwrap();
+        set_modified(&other);
+        let link = directory.join("link");
+        std::os::unix::fs::symlink(&archive, &link).unwrap();
+        let through_link = || z3_archive::remembered_identity(&link, Some(&memo));
+        assert_eq!(through_link(), Some(rewritten));
+        fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(&other, &link).unwrap();
+        assert_eq!(
+            through_link(),
+            Some(z3_archive::archive_identity(&other).unwrap())
+        );
+    }
 }
 
 /// The digest and release this build recorded for the Z3 archive it found on the environment
