@@ -2469,7 +2469,11 @@ pub(super) fn axiom_templates() -> Vec<(String, Definition)> {
 /// - `root_read_overloaded_patterns`: [`family`] (joining) with `len` and `nilE` rigid: only a
 ///   rigid `len` has tokens, and the scan reads only a rigid `nilE` by its root. `len(nilE) =
 ///   mk(0)` reaches `len(inj(nilN))` through the overload axiom only, so reading `nilE` by its
-///   root mints a token on a term the evaluator rewrites.
+///   root would mint a token on a term the evaluator rewrites. The family is unclean: `len`'s
+///   argument patterns are `\in` premises beside an `anywhere{}()` head, which KCore's premise
+///   rule of 2026-12-05 (OVLTOP-4d, condition (1)) does not exempt, and the load refuses them in
+///   the left side (`verify_function_head`), so overload-equal is not read there and the switch
+///   is recorded as changing nothing (a8's ruling (1) of 2026-12-05: re-recorded not clean).
 pub(super) fn rigid_contrasts() -> Vec<(&'static str, String, Definition)> {
     let base = || {
         Definition::new(&["A"])
@@ -2539,8 +2543,9 @@ pub(super) fn clean_contrast(mut definition: Definition, heads: &[&str]) -> Defi
 /// The clean contrasts of the overload family templates (a8's ruling 2 of 2026-12-05,
 /// OVLTOP-4d), each with a member of its family: [`family`], [`diamond`], [`lowered_family`]
 /// and [`injected_inner`] with their equation heads functions of distinct priorities
-/// ([`clean_contrast`]), and the rigid contrast family's (`rigid_contrasts`) the same with
-/// `nilE` rigid. Each family must be clean (`SymbolAttributes::overload_family_clean`), so a
+/// ([`clean_contrast`]). The rigid contrast family (`rigid_contrasts`) has none: making `len` a
+/// function would remove the rigidity it tests (a8's ruling (1) of 2026-12-05, not (B)), and it
+/// is recorded unclean (`mutations`). Each family must be clean (`SymbolAttributes::overload_family_clean`), so a
 /// silent drift of the clean check fails. [`injected_inner`]'s contrast drops `lo(1) = lo(2)`
 /// besides: an equation of a member equating two of its terms keeps any family unclean.
 pub(super) fn overload_clean_contrasts() -> Vec<(&'static str, Definition, &'static str)> {
@@ -2571,11 +2576,6 @@ pub(super) fn overload_clean_contrasts() -> Vec<(&'static str, Definition, &'sta
             "consE",
         ),
         ("clean contrast injected inner", inner, "go"),
-        (
-            "clean contrast rigid contrast family",
-            clean_contrast(family(base(), true).0, &["len"]).with_rigid_heads(&["nilE"]),
-            "consE",
-        ),
     ]
 }
 
