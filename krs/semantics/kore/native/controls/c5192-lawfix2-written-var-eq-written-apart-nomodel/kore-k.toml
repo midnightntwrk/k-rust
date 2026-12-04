@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5192-lawfix2-written-var-eq-written-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5192-lawfix2-written-var-eq-written-apart-nomodel.kore):
+#   c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step's with one sentence added, c written apart
+#   from a, \not(\and(c(Y0, Y1), a())) (:20). Sorts S and P; at S the constants e and a, each with
+#   constructor{}() and functional{}() (:5, :6), and c : S, S -> S with constructor{}() and functional{}()
+#   (:8); at P check : S -> P and the constant found, each with constructor{}() and functional{}() (:9, :10);
+#   one-value sentences of e, a, every c-term, every check-term and found (:12-:16); found written apart from
+#   every check-term (:18); c written apart from a (:20); the right unit law of c with e written as an axiom
+#   with no attribute, the variable on the left side, K = c(K, e()) (:22); one rewrite axiom r,
+#   check(c(a, e())) => found (:24). The start is check(a).
+#   The no model. a has an element u (the at-least part of :13, kept by every reading of
+#   kk:t400-ctor-functional) and e an element z (:12). :22 holds at every valuation, and an equality holds
+#   exactly where its sides denote one set (introduction-to-matching-logic.tex:880-885): at K := u, c(u, z) is
+#   the set {u}, so u is both a c-term's element and a's, which :20 denies at Y0 := u, Y1 := z. Every
+#   sentence used is written, so no interpretation satisfies the text under any reading of any entry,
+#   whatever the start: the end is nomodel, in strict and default mode alike.
+#   The ids, by rank. The route needs no reading, so it is the one top rank, and t396's default, which also
+#   puts c apart from a (c heads no equation's left side), is a route of lower rank and is not named. Written
+#   facts making two terms, c(a(), e()) at the valuation and a(), one set while a written sentence says they
+#   share no element is kk:t836-written-facts-no-denotation's clause (f): nomodel
+#   {kk:t836-written-facts-no-denotation}.
+#   What this probes. The whole-text check of kore.k section 5b (LAWFIX2) at a written apart sentence: rule
+#   [lawfix2-written-var-eq-apart] answers t836 alone, ahead of rule [lawfix2-written-var-eq-default-apart],
+#   which would name t396 beside it. Without the first rule (mutation lawfix2-written-var-eq-apart-dropped)
+#   no whole-text check decides the no model and the matcher reads the written apart fact at c against a():
+#   the start's final, a value where the end is no model.
+
+[inputs]
+DEF = { "$file" = "c5192-lawfix2-written-var-eq-written-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5192-LAWFIX2-WRITTEN-VAR-EQ-WRITTEN-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

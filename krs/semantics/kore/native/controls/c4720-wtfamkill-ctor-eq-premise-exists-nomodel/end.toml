@@ -31,18 +31,23 @@ them given an element by a written one-value sentence (kk:t836-written-facts-no-
 kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects e2 (a symbol sentence at E, not
 SortK, with none of the attributes the test excludes), so under its one-value that part stands and
 under at-least-one it is set aside (its [ruling.kore] (4)); e2 declares functional{}(), and
-kk:t397-functional-attribute-alone's functional-axiom restores it under either t400 reading. Under
-at-least-one with t397's stated-laws-only the text has a model: A = {n} with na's set {n}; E = {w, u1,
+kk:t397-functional-attribute-alone's functional-axiom restores it under either t400 reading. e2 also
+declares injective{}() without function{}(), so it is in kk:t493-injective-attribute-alone's scope
+(its (9)), and t493's unique-output states the functional pattern for e2 (its (6);
+introduction-to-matching-logic.tex:960-964), which restores the at-most part too. Under at-least-one
+with t397's stated-laws-only and any t493 reading but unique-output the text has a model (e2 is nullary,
+so the injectivity pattern of t493's other readings holds in every model, t493 (7), and k is one-to-one
+below): A = {n} with na's set {n}; E = {w, u1,
 u2} with e1's set {w} and e2's set {u1, u2} (the apart axiom and both at-least parts hold); K = {k(w),
 k(u1), k(u2), kb}, k one-to-one and apart from kb (the injectivity and no-confusion axioms hold);
 C = {u1, u2} is no singleton, so the premise holds at no X and the \forall sentence holds; S's
-sentences hold with go and d two elements, and the run ends at d. So t397 and t400 part the end
-together, and the strict end is open on both, as at native/controls/c4591-njalone-apart-forall-nomodel.
-kk:t396-ctor-attribute-alone states no count of e2's values and does not join. e2 also carries
-injective{}(): kk:t493-injective-attribute-alone's reading unique-output states the functional pattern
-of the symbol (its (6)), which would give e2 one element as well; KCore's ruling of 2026-12-04 at
-c4591, whose a carries injective{}() too, holds that t493 does not join, and this end follows it (the
-question is flagged to KCore). Under the decided defaults (one-value; functional-axiom) the end is
+sentences hold with go and d two elements, and the run ends at d. So t397, t400 and t493 part the end
+together, and the strict end is open on the three, as at
+native/controls/c4591-njalone-apart-forall-nomodel. kk:t396-ctor-attribute-alone states no at-most
+part of e2's values under any reading and does not join. With t400 at one-value or t397 at
+functional-axiom, their defaults, the end is nomodel under every t493 reading, so the default records
+no t493 reading (Revised 2026-12-04, T400ENDS3, KCore's correction on t493: t493 was held not to
+join). Under the decided defaults (one-value; functional-axiom) the end is
 nomodel {t745, t836} (t836 (f), and its reason (4)-(6i): a no model that rests on an unsettled
 entry's point holds only under the readings that state it). (Revised 2026-12-04, T400ENDS2: this end
 was nomodel {t745, t836}, settled; its argument used e2's at-most part, and na's, which it does not
@@ -72,7 +77,7 @@ wtFamReads finds, answers d.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 nomodel = ["kk:t745-propositional-connectives-quantifiers", "kk:t836-written-facts-no-denotation"]

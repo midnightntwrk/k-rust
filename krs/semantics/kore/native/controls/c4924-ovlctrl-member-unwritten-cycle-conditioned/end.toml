@@ -60,11 +60,13 @@ What the control tells. It is the companion of c4923-ovlctrl-member-written-free
 writes L's one way and its apartness from z; here nothing is written of L, and the default {other}
 rests on overload-equal's statements alone. A reader that takes L's one way only from a written
 sentence or an injective{}() attribute reaches the conditioned list: sound, true in every model,
-and weaker than the default end. What kore.k reaches: cycSortClean finds T unclean (L carries
-constructor{}(), is a member, t396Reaches false, and its no confusion is not written, cycWrittenFree
-false), so cycFam holds of no constructor of T, the cycle reader decides nothing, and section 5b
-splits on the unstated fact: the conditioned list, a precision gap waived as WAIVE4924 in FLOW.toml
-(KK-OVL-UNCOVERED, closed forward by OVLATTR). krust's OVLREC-4924 gives {other}.
+and weaker than the default end. What kore.k reached before OVLATTR: cycSortClean found T unclean (L
+carries constructor{}(), is a member, t396Reaches false, and its no confusion is not written,
+cycWrittenFree false), so the cycle reader decided nothing and section 5b split on the unstated
+fact: the conditioned list, waived as WAIVE4924. Since OVLATTR (a8's option (A), 2026-12-04) rule
+[t407-overload-equal-cycle-member] reads L (one way, by T407SELF) and Q free by overload-equal at
+the closed, clean family, so cycFam holds of L, T is clean, and kore.k answers {other}, the default
+end; the waiver is dropped. krust's OVLREC-4924 gives {other}.
 '''
 
 [[end]]

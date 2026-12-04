@@ -2460,9 +2460,7 @@ fn theory_no_model_under(
             .is_none_or(|asked| asked == reading.reading)
     {
         return no_model_resting_on(
-            std::iter::once(found.entry)
-                .chain(found.ingredient)
-                .collect(),
+            found.entries().collect(),
             found.to_string(),
             [reading],
             (mode, named, ids),
