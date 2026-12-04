@@ -1455,12 +1455,17 @@ labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-do
 # [t407-overload-equal-uncovered-clean] (the meet-closed uncovered verdict asks the family clean) read
 # the same pick's condition; their controls stop at this row too: c4956, c4958 (nomodel by default,
 # kore.k's ticket KK-OVL-UNCOVERED), c4959 (the covered injection case, a value).
+# OVLFIX5b (k-rust-a8's ruling of 2026-12-04 on the collector): rules [t407-overload-equal-clean-apart]
+# and [t407-overload-equal-clean-one-way] (a written apart or one-way sentence forces no equality at
+# member terms, so it is no occurrence) and [t407-overload-equal-clean-claims] (a claim is not read)
+# narrow the same condition; form A's controls c4980, c4531, c4534, c4535 and c4536 (each a written
+# apart sentence naming the general member) answer their value ends again.
 [[default]]
 entry = "kk:t407-overload-uncovered"
 parameter = "overload-uncovered-arguments"
 policy = "meet-closed-family"
 picks = ["overload-equal", "overload-equal-covered-only"]
-labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered", "KORE-NATIVE.t407-overload-equal-outside-clean", "KORE-NATIVE.t407-overload-equal-injection", "KORE-NATIVE.t407-overload-equal-outside-family", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart", "KORE-NATIVE.wholeinj-ovl-rhs-apart-injective", "KORE-NATIVE.wholeinj-ovl-rhs-noconf-injective", "KORE-NATIVE.t407-overload-equal-clean-occurs", "KORE-NATIVE.t407-overload-equal-uncovered-clean"]
+labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered", "KORE-NATIVE.t407-overload-equal-outside-clean", "KORE-NATIVE.t407-overload-equal-injection", "KORE-NATIVE.t407-overload-equal-outside-family", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart", "KORE-NATIVE.wholeinj-ovl-rhs-apart-injective", "KORE-NATIVE.wholeinj-ovl-rhs-noconf-injective", "KORE-NATIVE.t407-overload-equal-clean-occurs", "KORE-NATIVE.t407-overload-equal-uncovered-clean", "KORE-NATIVE.t407-overload-equal-clean-apart", "KORE-NATIVE.t407-overload-equal-clean-one-way", "KORE-NATIVE.t407-overload-equal-clean-claims"]
 [default.controls]
 overload-equal = ["c4533-t197written-twin-uncovered"]
 overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-closed"]

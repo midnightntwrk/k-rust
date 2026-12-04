@@ -237,10 +237,11 @@ pub mod tickets {
     /// The text states a ceil axiom, `\ceil(l) = C` with no `simplification` attribute, that the
     /// claim check and the definedness walk do not read (`crate::whole_text`, the
     /// `ceil-axiom-unread` form): one with a `requires`, a variable of its right side its left
-    /// side does not bind, or a right side that is no predicate. Whether it leaves the text no
-    /// model krust does not decide, so no answer that presumes a model is reported beside it
-    /// (k-rust-a8's rulings Q-M6 and CONDAXTICKET-2 (1), (2), 2026-12-04, which keep this
-    /// spelling).
+    /// side does not bind, or a right side that is no predicate; or one whose left side holds an
+    /// injection at a pair the text writes no subsort for, of which the load keeps no rule
+    /// (CONDAXTICKET-3). Whether it leaves the text no model krust does not decide, so no answer
+    /// that presumes a model is reported beside it (k-rust-a8's rulings Q-M6 and CONDAXTICKET-2
+    /// (1), (2), 2026-12-04, which keep this spelling).
     pub const UNREAD_CEIL_AXIOM: &str = "KK-KRUST-L3-UNREAD-CEIL-AXIOM";
     /// The text's theory holds a law a convention adds, keyed on `assoc{}()`, `comm{}()` or
     /// `idem{}()` at an unhooked symbol's declaration where no written axiom states it
@@ -248,15 +249,19 @@ pub mod tickets {
     /// `convention-law-unread` form). No check meets the law with the text's other sentences (a
     /// written injectivity or no-confusion sentence of the symbol among them), so whether it
     /// leaves the text no model krust does not decide, and no answer that presumes a model is
-    /// reported beside it. Proposed spelling, for k-rust-a8.
+    /// reported beside it. The same for a written law at a constructor (`constructor-law-unread`)
+    /// and a written law beside written no-confusion sentences it meets
+    /// (`written-law-meets-no-confusion`). Proposed spelling, for k-rust-a8.
     pub const UNREAD_CONVENTION_LAW: &str = "KK-KRUST-L3-UNREAD-CONVENTION-LAW";
     /// The text declares a `LIST.List`, `SET.Set` or `MAP.Map` collection sort that names its
-    /// element and concatenation and carries no `unit{}()` key
-    /// (`crate::whole_text::UnitKeyAbsent`). The text is valid and loads: the key states no
-    /// sentence, and the load takes the unit as the symbol at the sort hooked with its domain's
-    /// unit hook (kk:t794-collection-sort-keys [ruling] and its (3)). krust answers no final
-    /// over it at any route until a run over such a sort is checked (k-rust-a8's ruling A(i),
-    /// 2026-12-04). Proposed spelling, for k-rust-a8.
+    /// element and concatenation, carries no `unit{}()` key, and has no one symbol hooked with
+    /// its domain's unit hook: none, or several (`crate::whole_text::UnitKeyAbsent`). The key
+    /// states no sentence, and the unit is the symbol at the sort hooked with the unit hook
+    /// (kk:t794-collection-sort-keys [ruling] and its (3)), so where one symbol is so hooked the
+    /// text runs with it as the unit and no ticket is named. Here the text is valid and loads,
+    /// and krust answers no final over it at any route: the sort has no one symbol to build its
+    /// unit with (k-rust-a8's rulings A(i) and CLIREDS-9, 2026-12-04). Proposed spelling, for
+    /// k-rust-a8.
     pub const COLLECTION_UNIT: &str = "KK-KRUST-L3-COLLECTION-UNIT";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
@@ -2177,9 +2182,10 @@ fn whole_text_record(
             picks: Vec::new(),
         };
     }
-    // A collection sort declared with no unit key: valid and loaded, its unit taken by the hook
-    // (kk:t794-collection-sort-keys), and no final answered over it (k-rust-a8's ruling A(i),
-    // 2026-12-04), after the two above as at every route (`execution::TextAnswer`).
+    // A collection sort declared with no unit key and no one symbol hooked with its unit hook:
+    // valid and loaded with no collection (kk:t794-collection-sort-keys), and no final answered
+    // over it (k-rust-a8's rulings A(i) and CLIREDS-9, 2026-12-04), after the two above as at
+    // every route (`execution::TextAnswer`).
     if let Some(found) = sentences.unit_key_absent.first()
         && !matches!(record.answer, DirectAnswer::NoModel { .. })
     {
@@ -2187,8 +2193,8 @@ fn whole_text_record(
             answer: DirectAnswer::Unsupported {
                 ticket: tickets::COLLECTION_UNIT,
                 cause: std::iter::once(format!(
-                    "{found}; krust does not run a collection sort whose declaration names no \
-                     unit, so no final is established"
+                    "{found}; krust does not run a collection sort with no unit, so no final is \
+                     established"
                 ))
                 .chain(own_refusal(&record.answer))
                 .collect::<Vec<_>>()
