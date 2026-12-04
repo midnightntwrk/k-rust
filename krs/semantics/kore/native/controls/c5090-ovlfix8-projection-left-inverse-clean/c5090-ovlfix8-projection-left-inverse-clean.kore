@@ -1,0 +1,41 @@
+[]
+module C5090-OVLFIX8-PROJECTION-LEFT-INVERSE-CLEAN
+  sort SortInt{} []
+  sort SortExp{} []
+  sort SortKItem{} []
+  sort SortK{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol one{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol g{}(SortExp{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol p{}(SortInt{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}()]
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}()]
+  symbol projectExp{}(SortK{}) : SortExp{} [function{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortInt{}, SortExp{}}(F:SortInt{})))
+      [subsort{SortInt{}, SortExp{}}()]
+  axiom{R} \exists{R}(V:SortKItem{}, \equals{SortKItem{}, R}(V:SortKItem{}, inj{SortExp{}, SortKItem{}}(F:SortExp{})))
+      [subsort{SortExp{}, SortKItem{}}()]
+  axiom{R} \exists{R}(V:SortKItem{}, \equals{SortKItem{}, R}(V:SortKItem{}, inj{SortInt{}, SortKItem{}}(F:SortInt{})))
+      [subsort{SortInt{}, SortKItem{}}()]
+  // one value of each constructor at every argument, written
+  axiom{R} \exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val:SortInt{}, one{}())) []
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, g{}(K0:SortExp{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, p{}(K0:SortInt{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, dotk{}())) [functional{}()]
+  // kseq one way and apart from dotk, written as kompile writes a constructor's no confusion
+  axiom{} \implies{SortK{}}(\and{SortK{}}(kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})), kseq{}(\and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}), \and{SortK{}}(X1:SortK{}, Y1:SortK{}))) [constructor{}()]
+  axiom{} \not{SortK{}}(\and{SortK{}}(kseq{}(X0:SortKItem{}, X1:SortK{}), dotk{}())) [constructor{}()]
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortExp{}}(X:SortInt{})), p{}(X:SortInt{}))
+      [symbol-overload{}(g{}(), p{}())]
+  // the projection as kompile writes it: X0 \in kseq(inj{Exp,KItem}(K), dotk) implies projectExp(X0) = \and(K, \top)
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortK{}, R}(X0:SortK{}, kseq{}(inj{SortExp{}, SortKItem{}}(K:SortExp{}), dotk{}())), \top{R}())), \equals{SortExp{}, R}(projectExp{}(X0:SortK{}), \and{SortExp{}}(K:SortExp{}, \top{SortExp{}}()))) []
+  // the harness: top wraps the subject, fin is the rule's right side; both outside SortExp, apart and one way by written sentences
+  sort SortTop{} []
+  symbol top{}(SortExp{}) : SortTop{} [constructor{}(), functional{}()]
+  symbol fin{}() : SortTop{} [constructor{}(), functional{}()]
+  axiom{} \not{SortTop{}}(\and{SortTop{}}(top{}(X0:SortExp{}), fin{}())) [constructor{}()]
+  axiom{} \implies{SortTop{}}(\and{SortTop{}}(top{}(X0:SortExp{}), top{}(Y0:SortExp{})), top{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  // the pattern p(X:Int), the least member; the start top(inj{Int,Exp}(one())), an injected integer
+  axiom{} \rewrites{SortTop{}}(top{}(p{}(X:SortInt{})), fin{}()) []
+endmodule []

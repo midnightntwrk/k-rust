@@ -2,7 +2,8 @@
 # "Controls"; NJALONE): the module whose theory is read, the end, and the argument for it from the
 # entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
 # kore-k.toml beside it from this file. A no-junk sentence at T beside an unread \not sentence whose
-# body is not monotone (a \forall over T of an \equals): together they leave no model.
+# body is not monotone (a \forall over T of an \equals): together they leave no model under the
+# readings that keep a's one-value at-most part (a8's ruling with KCore, 2026-12-04).
 module = "C4591-NJALONE-APART-FORALL-NOMODEL"
 argument = '''
 The text. A plain sort T with one constructor a, its one-value axiom
@@ -10,17 +11,32 @@ axiom{R} \exists{R}(Val:T, \equals{T, R}(Val, a())) [functional{}()]; the senten
 axiom{} \not{T}(\forall{T}(X:T, \equals{T, T}(X, a()))); the no-junk sentence
 axiom{} \or{T}(a(), \bottom{T}()) [constructor{}()]; and a run sort S with constructors go and d,
 their one-value and no-confusion axioms, S's no-junk sentence, and go => d. The start is go.
-The theory has no model. A disjunction denotes the union of what its disjuncts denote
-(kk:t745-propositional-connectives-quantifiers (3)(a), settled), so T's no-junk sentence holds only
-where T's carrier is what a denotes, and a's one-value axiom makes that one element e: T's carrier is
-{e}. \equals{T, T}(X, a()) is a predicate, the whole carrier where X's element is a's and the empty
-set elsewhere, so \forall X:T of it is the whole carrier exactly where every element of T is e, which
-holds; its \not is then the empty set, and an axiom holds only where it denotes the whole carrier,
-which is never empty (kk:t192-sort-no-constructor (1), settled). So the \not sentence fails in every
-model of the other sentences: the end is nomodel {t192, t745}.
-Without the no-junk sentence at T the text has a model (T = {e, x}), and the run's end is d. So the
-no-junk sentence's one effect is the model's existence, a whole-text question (k-rust-a8's ruling on
-HOOKSUP2): a value end d here is a wrong end.
+The no model, and the readings it holds under. This is kk:t842-carrier-bound-nomodel's class: bound
+(iii), the no-junk sentence, and lower side (beta), the \not sentence. A disjunction denotes the union
+of what its disjuncts denote (kk:t745-propositional-connectives-quantifiers (3)(a), settled), so T's
+no-junk sentence holds only where T's carrier is what a denotes. \equals{T, T}(X, a()) is a predicate,
+the whole carrier where X's element is a's set and the empty set elsewhere, so \forall X:T of it is the
+whole carrier exactly where every element's singleton is a's set; its \not is then empty, and an axiom
+holds only where it denotes the whole carrier, which is never empty (kk:t192-sort-no-constructor (1),
+settled). The \not sentence therefore fails in every carrier of one element (a's set, non-empty by its
+one-value axiom's at-least part, is then that element). T's carrier is one element only where a's set
+is: the at-most part of a's one-value axiom. kk:t400-ctor-functional's reader's test selects a (a symbol
+sentence at T, with none of the attributes the test excludes), so under its one-value that part stands
+and under at-least-one it is set aside; a declares functional{}(), and kk:t397-functional-attribute-alone's
+functional-axiom restores it under either t400 reading (a8's ruling, 2026-12-01). Under one-value, or
+under functional-axiom, T's carrier is {e}, the \not sentence fails, and the text has no model: the end
+is nomodel, named by t842 (kk:t842-carrier-bound-nomodel (5a)). Under at-least-one with t397's
+stated-laws-only the text has a model: T = {e1, e2} with a's set {e1, e2} satisfies the no-junk
+sentence, a's at-least part and the \not sentence (at X valued e1, {e1} is not a's set), and S's
+sentences hold with go = {1} and d = {2}; the run then ends at d. So t397 and t400 part the end
+together, and the strict end is open on both. kk:t396-ctor-attribute-alone and
+kk:t493-injective-attribute-alone state no count of a's values and do not join (KCore, 2026-12-04).
+Under the decided defaults (one-value; functional-axiom) the end is nomodel {t842}.
+(Revised 2026-12-04: this end was nomodel {t192, t745}, settled; its argument used a's at-most part,
+which holds only under the readings above.)
+Without the no-junk sentence at T the text has a model under every reading (T = {e, x}), and the run's
+end is d. So the no-junk sentence's one effect is the model's existence, a whole-text question
+(k-rust-a8's ruling on HOOKSUP2): under the defaults a value end d here is a wrong end.
 Why it is an NJALONE control. The \not sentence is unread and at T (X ranges over T). Its body is not
 monotone (\forall, \equals), so it is no apart-positive sentence (rule wtfam-nojunk-apart-positive):
 restricting T to a's image can make it false, and here does. kore.k answers
@@ -29,4 +45,8 @@ sentence, answers d.
 '''
 
 [[end]]
-nomodel = ["kk:t192-sort-no-constructor", "kk:t745-propositional-connectives-quantifiers"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+nomodel = ["kk:t842-carrier-bound-nomodel"]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

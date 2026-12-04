@@ -1,0 +1,53 @@
+# The end the native kore.k must give the control c5141-topside-inj-equals-top-whole-sort-nomodel
+# (README.md, "Controls"; TOPSIDE, a soundness probe of the overload clean test's collector): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5141-TOPSIDE-INJ-EQUALS-TOP-WHOLE-SORT-NOMODEL"
+argument = '''
+The text: native/controls/c5021-ovlfix7-and-top-variable-side-nomodel's, its one sentence written
+inj{Int,Exp}(one()) = \top{Exp}() in place of \and{Exp}(X, \top) = \and{Exp}(Y, \top): the two-member
+family g at Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X), Int below Exp, closed
+under meets; the constant one of Int; one-value sentences of one, g and p written; the harness top and
+fin; the rewrite axiom r: top(p(X:Int)) => fin. The start is top(inj{Int,Exp}(one())). No member and
+no variable is written in the sentence.
+The written text alone. Every written axiom holds at every valuation (k-rust-a8's ruling 3 of
+2026-12-03). \top{Exp}() denotes all of Exp (introduction-to-matching-logic.tex's semantics of \top),
+and inj{Int,Exp}(one()) is one element (one is one element by its one-value sentence, and the subsort
+sentence gives inj one element at each argument), so the sentence (an \equals, true exactly where its
+two sides denote one set) makes Exp's carrier that one element. Carriers are non-empty, so take any
+element i of Int; p(i) is an element of Exp, so it is inj{Int,Exp}(one())'s element. So in every model
+of the written text r applies to the start at X = i, its successor fin is final (no rewrite axiom
+applies to fin; kk:t06-final-configuration), and the start is no final. The written text has models:
+Int = {1}, Exp = {e} with inj(1) = e, g(e) = e, p(1) = e, Top free over Exp with fin; the overload axiom
+holds (g(inj(1)) = e = p(1)), inj(one()) is {e}, all of Exp, and every other written sentence holds.
+The point, as at c4997 and c5021. The sentence speaks of every element of Exp, the members' terms
+among them, through a side that denotes the whole sort, though no member and no variable is written
+in it. p is the least member, so no overload more specific than p covers any of its arguments, and Int
+is below Exp while Exp is not below Int. Under kk:t407-overload-uncovered's reading overload-equal p(x)
+shares no element with inj{Int,Exp}(v) at every x and v, while the written text makes p(i)
+inj{Int,Exp}(one())'s element: under that reading the text has no model. Under
+overload-equal-covered-only nothing is stated of p against the injection, every model is one of the
+written text's, and the end is the finals fin. The policy meet-closed-family (registry row
+overload-uncovered-arguments) picks overload-equal, {g, p} being closed under meets. So the strict end
+is open on kk:t407-overload-uncovered, and in default mode the theory has no model. No other entry
+separates two elements of Exp here: g and p are members (kk:t396's members left out, and named by
+symbol-overload{}(), outside kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope), the one injection
+into Exp is into it from one sort, and no constructor outside the family is declared at Exp (which is
+why this control is c5021's text, not c4956's: a constructor c of Exp beside a whole-sort sentence
+would be inj{Int,Exp}(one())'s element too, and t401's convention would leave the text no model under
+every reading). In no reading is top(inj{Int,Exp}(one())) the end: under every pick it is either fin
+or no model.
+What kore.k reaches (main at 9daf0b4e40, krust 75ce2b3a34): unsupported(KK-EQ-OFF-FORM). The
+sentence is no equation axiom and no equality kore.k reads, and it applies inj and one, which the
+start's evaluation applies (UNREADEQ), so the ticket stands before any match: a ticket, no value. The
+run does not reach the family's clean test, so this control does not test whether the collector
+(ovlEqRecord) reads a whole-sort side; c5144 writes the sentence at a symbol the run never applies and
+reaches it.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+nomodel = ["kk:t407-overload-uncovered"]
+defaults = { overload-uncovered-arguments = "overload-equal" }

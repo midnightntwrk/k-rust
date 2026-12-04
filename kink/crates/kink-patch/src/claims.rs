@@ -74,7 +74,7 @@
 //! prelude sentences that name only them are left out: they rest on the parametric premise (kink
 //! `trust.md`, provisional), that a prelude equation that names no symbol of the importing
 //! definition stays true for any constructor the definition adds, which kink-patch's
-//! `tests/premise.rs` checks against k-rust's hooks for the equations it decides. An inserted
+//! `tests/all/premise.rs` checks against k-rust's hooks for the equations it decides. An inserted
 //! fresh macro (PJ-35, [`fresh_macro`]: a fresh label with `macro`, as kink-patch's
 //! `alternative-without-terminal` inserts with its one rule) redefines only its own label, which
 //! no claim names: its symbol adds no value and no semantic axiom, and its rules are expanded

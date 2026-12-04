@@ -1,0 +1,45 @@
+# The end the native kore.k must give the control c5114-port2-rem-total-infinite-dividend (README.md,
+# "Controls"; KRUSTPORT2, 2026-12-04, krust's FLOATROWS-3 item 1 at 4e04758b26: an infinite-operand
+# %Float row rests on kk:t144-float-comparisons's ends too): the module whose theory is read, the end
+# (open, with its [default_end]), and the argument for it from the entries' rulings. Written by hand;
+# it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5114-PORT2-REM-TOTAL-INFINITE-DIVIDEND"
+argument = '''
+The text: c4522-floatsup4-t809-rem-infinite-dividend's, with rm declared total{}() and functional{}()
+beside function{}() and its one-value sentence written, \exists Val. Val = rm(K0, K1), as kompile
+writes it for a symbol declared total (kk:t296-total-silent-hook [ruling.kore]); the one rewrite axiom
+go => c(rm(Infinity, 3.0)), each literal a \dv of F of binary64. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The value, by the readings of the two points that bear.
+- Under kk:t144-float-comparisons's ends (registry parameter float-infinity-token-order, decided) the
+  token Infinity names the end beyond every finite value, and the pair is
+  kk:t809-float-rem-special-operands's point infinite-dividend (its (5); (8) puts no other point
+  first here), readings infinite-dividend-no-value and infinite-dividend-nan, decided
+  infinite-dividend-nan (registry parameter float-rem-infinite-dividend). Under infinite-dividend-nan
+  rm(Infinity, 3.0) is a NaN of binary64 whose datum no sentence names, one element, which the
+  written one-value sentence allows: the finals are the unnamed application c(rm(Infinity, 3.0)), as
+  at c4522 (the token argument in its one spelling as the text writes it, the number in its datum's
+  exact expansion). Under infinite-dividend-no-value the hook's entry rules no value there, and the
+  written one-value sentence gives the same application exactly one element: no set is both, and the
+  text has no model (kk:t836-written-facts-no-denotation's clause (c), hook form, as at c4212).
+- Under t144's rest the token's value is each interpretation's and t809's point does not arise as
+  stated (its (5)); rm, declared total with its one-value sentence written, has exactly one value
+  there, which no sentence names (kk:t296-total-silent-hook, settled): the finals are the same unnamed
+  application.
+So t809's no-value reading parts the end from the others only together with t144's ends: the strict
+end is open on t809 and t144. kk:t03-applied-rule-blocks does not bear: rm has a value wherever the
+text has a model, so go's right side always denotes one element. c's count is its written one-value
+sentence's.
+The end under the registry's decided defaults, float-infinity-token-order's ends and
+float-rem-infinite-dividend's infinite-dividend-nan: {c(rm(Infinity, 3.0))}.
+What this control tells. c4522's point with the hook declared total: the default value rests on
+t144's ends beside t809's reading (what FLOATROWS-3 made krust record), and the total declaration
+leaves no undefined application for t03 to part.
+'''
+
+[[end]]
+open = ["kk:t809-float-rem-special-operands", "kk:t144-float-comparisons"]
+
+[default_end]
+finals = ['Lblc{}(Lblrm{}(\dv{SortF{}}("Infinity"), \dv{SortF{}}("3.0p53x11")))']
+defaults = { float-rem-infinite-dividend = "infinite-dividend-nan", float-infinity-token-order = "ends" }

@@ -21,7 +21,12 @@
 //!   [`UnitNoModel::constructor_facts`] says so, and its caller records the reading;
 //! - existence: a symbol kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3))
 //!   has a value at every argument under both of that entry's readings (`one-value` and
-//!   `at-least-one` share the lower bound), so it rests on no reading.
+//!   `at-least-one` share the lower bound), so it rests on no reading. It is an ingredient no
+//!   written sentence states, though: where a meeting uses such an element, the no model names
+//!   kk:t400-ctor-functional beside kk:t100-ctor-unit ([`UnitNoModel::ingredient`]; KCore's
+//!   ruling of 2026-12-04: t400 is named exactly where the derivation uses an element only its
+//!   shared at-least-one value supplies). The law supplies some elements itself (every element
+//!   `a` is in `c(a, e())`, so `e()` is not empty), and those name no entry.
 //!
 //! `total{}()`, `injective{}()` and `functional{}()` are not read, and neither is t400's
 //! at-most-one value, which is a reading's alone: the check is weaker for it, never stronger.
@@ -31,13 +36,18 @@
 //! written sentence states it ([`UnitNoModel::one_value_reading`]).
 //!
 //! The check is taken on growing sets of facts ([`unit_law_no_model`]): first the written facts
-//! and existence alone, then with t400's `one-value`, then with `constructor{}()`'s facts, then with
-//! both. Each meeting asks only that some facts hold, so a meeting found in a pass and missed by
-//! the passes before it rests on the facts that pass adds, and one the first pass finds rests on
-//! none.
+//! alone, then with t400's `one-value`, then with `constructor{}()`'s facts, then with both; and
+//! each of these first without t400's existence, then with it. Each meeting asks only that some
+//! facts hold, so a meeting found in a pass and missed by the passes before it rests on the facts
+//! that pass adds, and one the first pass finds rests on none.
 //!
 //! Where the check finds no meeting, [`unit_law_fragment`] says whether the theory lies in a
 //! fragment where that absence shows a model ([`UnitFragment`]); outside both, nothing is known.
+//!
+//! The check reads no sentence at [`Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS`]. Such a
+//! sentence, kk:t100-ctor-unit [ruling.kore] (4)'s form written with sort parameters, is read
+//! apart, by kk:t833-erratum-parametric-variant's steps alone ([`variant_no_model`]), and its no
+//! model is named by that entry.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -46,10 +56,15 @@ use super::ast::{Attributes, Definition, Module, Pattern, Sentence, Sort, Variab
 use super::errata::{Declarations, matching_in};
 use super::query::attribute;
 use super::silence::Silence;
-use super::stated_facts::{StatedFacts, passed_silence, stated_fact, stated_facts};
+use super::stated_facts::{StatedFact, StatedFacts, passed_silence, stated_fact, stated_facts};
 
 /// The entry that rules the unit law, the id of a no model it gives.
 pub const UNIT_LAW_ENTRY: &str = "kk:t100-ctor-unit";
+
+/// The entry whose reader's test gives a symbol it selects an element at every argument under
+/// both of its readings ([ruling.kore] (3), (4)), named beside [`UNIT_LAW_ENTRY`] where a meeting
+/// uses such an element ([`UnitNoModel::ingredient`]).
+pub const VALUE_COUNT_ENTRY: &str = "kk:t400-ctor-functional";
 
 /// The attributes that take a symbol out of kk:t400-ctor-functional's reader's test
 /// ([ruling.kore] (3)); `alias` is written `alias'Kywd'`, `alias` being a keyword of KORE.
@@ -107,6 +122,15 @@ pub struct UnitNoModel<'a> {
     /// Whether the meeting reads `e` one element by kk:t400-ctor-functional's `one-value` alone
     /// (meeting (c), no written sentence stating it), so that it rests on that reading.
     pub one_value_reading: bool,
+    /// Whether the meeting uses an element that only kk:t400-ctor-functional's existence gives:
+    /// the element of a symbol its reader's test selects whose one-value sentence is not written
+    /// ([`NoModelCase`]'s `other`, `first`, `second`, or `c` in (d)), where no meeting of the
+    /// written facts alone is found under the same readings. That existence is the at-least part
+    /// both of t400's readings share, so it rests on no reading, but it is an ingredient of the
+    /// no model that no written sentence states ([`UnitNoModel::ingredient`]). The elements the
+    /// law supplies itself are not counted: every element `a` is in `c(a, e())`, so `e()` is not
+    /// empty and `c(a, e())` has an element, whatever is written of `e` and `c`.
+    pub value_count_element: bool,
 }
 
 impl<'a> UnitNoModel<'a> {
@@ -117,6 +141,19 @@ impl<'a> UnitNoModel<'a> {
     #[must_use]
     pub const fn rests_on_no_reading(&self) -> bool {
         !self.constructor_facts && !self.one_value_reading
+    }
+
+    /// The entry named beside [`UNIT_LAW_ENTRY`] in the no model's set: kk:t400-ctor-functional
+    /// where the meeting uses an element only its existence gives
+    /// ([`UnitNoModel::value_count_element`]), else none: the law, the written sentences and the
+    /// non-empty carrier give every ingredient.
+    #[must_use]
+    pub const fn ingredient(&self) -> Option<&'static str> {
+        if self.value_count_element {
+            Some(VALUE_COUNT_ENTRY)
+        } else {
+            None
+        }
     }
 
     /// The facts the law meets, as the end of this no model's rendering words them.
@@ -228,7 +265,8 @@ fn declared<'a>(modules: &[&'a Module]) -> BTreeMap<&'a str, Declared<'a>> {
 }
 
 /// The unit laws of the theory of `module`: each symbol declared by a symbol sentence (not
-/// hooked: a hooked collection's unit is the backend's) as `c : S, S -> S`, without sort
+/// hooked: a hooked symbol's law is read through the hook's computation, and a sentence beside it
+/// that is not is found by [`hooked_unit_laws_unread`]) as `c : S, S -> S`, without sort
 /// parameters, with exactly one `unit{}(..)`, whose argument is `e()`, `e` applied with no sort
 /// arguments and declared once without sort parameters at no argument and result sort `S`. At a
 /// declaration of another shape K's text states no form of the law (kk:t100-ctor-unit
@@ -246,11 +284,17 @@ pub fn unit_laws_in<'a>(modules: &[&'a Module]) -> Vec<UnitLaw<'a>> {
 }
 
 fn unit_laws_of<'a>(declarations: &BTreeMap<&'a str, Declared<'a>>) -> Vec<UnitLaw<'a>> {
+    laws_of(declarations, false)
+}
+
+/// The unit laws of `declarations`' symbols in the law's shape ([`unit_laws`]) that are hooked
+/// where `hooked` holds, and unhooked otherwise.
+fn laws_of<'a>(declarations: &BTreeMap<&'a str, Declared<'a>>, hooked: bool) -> Vec<UnitLaw<'a>> {
     declarations
         .iter()
         .filter_map(|(&symbol, declaration)| {
             let sort = declaration.result_sort;
-            if declaration.hooked
+            if declaration.hooked != hooked
                 || declaration.argument_sorts != [sort.clone(), sort.clone()].as_slice()
             {
                 return None;
@@ -288,6 +332,8 @@ struct Facts<'d, 'a> {
     declarations: &'d BTreeMap<&'a str, Declared<'a>>,
     constructor_facts: bool,
     one_value_reading: bool,
+    /// Whether a symbol t400's reader's test selects is read valued with no written sentence.
+    value_count_existence: bool,
 }
 
 impl Facts<'_, '_> {
@@ -321,9 +367,10 @@ impl Facts<'_, '_> {
                     && self.declarations[f].result_sort == self.declarations[g].result_sort))
     }
 
-    /// A value at every argument: a written one-value sentence, or kk:t400's reader's test.
+    /// A value at every argument: a written one-value sentence, or, where the pass reads it,
+    /// kk:t400's reader's test.
     fn valued(&self, symbol: &str) -> bool {
-        self.written.one_value(symbol) || self.t400_selected(symbol)
+        self.written.one_value(symbol) || (self.value_count_existence && self.t400_selected(symbol))
     }
 
     /// One element at every argument: a written one-value sentence, or, where the pass reads it,
@@ -370,31 +417,290 @@ fn holds_overload(modules: &[&Module]) -> bool {
 /// them ([`UnitNoModel::constructor_facts`], the module's header).
 #[must_use]
 pub fn unit_law_no_model<'a>(definition: &'a Definition, module: &str) -> Option<UnitNoModel<'a>> {
+    // A law's own first meeting is found in the first pass that finds it, so the first pass that
+    // finds any law's is the least of the laws' own, the first law (in symbol order) among ties.
+    let mut first: Option<(usize, UnitNoModel<'a>)> = None;
+    for (pass, found) in law_meetings(definition, module).into_iter().flatten() {
+        if first.as_ref().is_none_or(|(least, _)| pass < *least) {
+            first = Some((pass, found));
+        }
+    }
+    first.map(|(_, found)| found)
+}
+
+/// Each unit law of the theory of `module` ([`unit_laws`], in symbol order) with its own first
+/// meeting ([`NoModelCase`]) in the passes of [`unit_law_no_model`], or `None` where no pass finds
+/// one at that law. Every law is `None` in a theory that holds an overload family
+/// ([`holds_overload`]).
+///
+/// A meeting at a law leaves the theory no model by that law and the facts it reads, and names
+/// that law's entries ([`UnitNoModel::ingredient`]); it says nothing of another law, which is a
+/// sentence of the theory of its own.
+#[must_use]
+pub fn unit_law_meetings<'a>(
+    definition: &'a Definition,
+    module: &str,
+) -> Vec<(UnitLaw<'a>, Option<UnitNoModel<'a>>)> {
+    let laws = unit_laws(definition, module);
+    let meetings = law_meetings(definition, module);
+    laws.into_iter()
+        .zip(meetings)
+        .map(|(law, found)| (law, found.map(|(_, found)| found)))
+        .collect()
+}
+
+/// The unit-law meetings a no model of the theory of `module` names, by the same-rank union
+/// (KCore R3, 2026-12-04): the meetings at the top rank, a meeting resting on no reading above
+/// one resting on a reading. Ids are part of the value, so every route reads this one set.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum TopMeetings<'a> {
+    /// No law meets the facts in any pass.
+    None,
+    /// Every law's own meeting that rests on no reading ([`UnitNoModel::rests_on_no_reading`]),
+    /// in the order of [`unit_laws`]; not empty. Each leaves the theory no model under every
+    /// reading, so the no model names the union of their entries, and a meeting resting on a
+    /// reading beside them adds nothing: the answer does not rest on it.
+    ReadingFree(Vec<UnitNoModel<'a>>),
+    /// No law's meeting rests on no reading: [`unit_law_no_model`]'s meeting, the first found in
+    /// the passes (the least reading the passes add, the first law in symbol order among ties).
+    /// The rank of two meetings resting on readings is not ruled; this is the behaviour before
+    /// the same-rank union, kept.
+    ReadingBased(UnitNoModel<'a>),
+}
+
+/// [`TopMeetings`] of the theory of `module`. A theory that holds an overload family is not read
+/// ([`holds_overload`]): [`TopMeetings::None`].
+#[must_use]
+pub fn unit_law_top_meetings<'a>(definition: &'a Definition, module: &str) -> TopMeetings<'a> {
+    let found: Vec<(usize, UnitNoModel<'a>)> = law_meetings(definition, module)
+        .into_iter()
+        .flatten()
+        .collect();
+    let reading_free: Vec<UnitNoModel<'a>> = found
+        .iter()
+        .filter(|(_, found)| found.rests_on_no_reading())
+        .map(|(_, found)| found.clone())
+        .collect();
+    if !reading_free.is_empty() {
+        return TopMeetings::ReadingFree(reading_free);
+    }
+    found
+        .into_iter()
+        .reduce(|first, next| if next.0 < first.0 { next } else { first })
+        .map_or(TopMeetings::None, |(_, found)| {
+            TopMeetings::ReadingBased(found)
+        })
+}
+
+/// Each unit law's own first meeting with the index of the pass that finds it, in the order of
+/// [`unit_laws`]: the passes read growing sets of facts (the module's header), each first without
+/// t400's existence, then with it.
+fn law_meetings<'a>(
+    definition: &'a Definition,
+    module: &str,
+) -> Vec<Option<(usize, UnitNoModel<'a>)>> {
     let modules = closure(definition, module);
     let declarations = declared(&modules);
     let laws = unit_laws_of(&declarations);
     if laws.is_empty() || holds_overload(&modules) {
-        return None;
+        return vec![None; laws.len()];
     }
     let written = stated_facts(definition, module);
-    [(false, false), (false, true), (true, false), (true, true)]
+    let passes: Vec<(bool, bool, bool)> =
+        [(false, false), (false, true), (true, false), (true, true)]
+            .into_iter()
+            .flat_map(|(constructor_facts, one_value_reading)| {
+                [false, true].map(|value_count_existence| {
+                    (constructor_facts, one_value_reading, value_count_existence)
+                })
+            })
+            .collect();
+    laws.iter()
+        .map(|law| {
+            passes.iter().enumerate().find_map(
+                |(pass, &(constructor_facts, one_value_reading, value_count_existence))| {
+                    let facts = Facts {
+                        written: &written,
+                        declarations: &declarations,
+                        constructor_facts,
+                        one_value_reading,
+                        value_count_existence,
+                    };
+                    meeting(law, &facts, &declarations).map(|case| {
+                        (
+                            pass,
+                            UnitNoModel {
+                                law: law.clone(),
+                                case,
+                                constructor_facts,
+                                one_value_reading,
+                                value_count_element: value_count_existence,
+                            },
+                        )
+                    })
+                },
+            )
+        })
+        .collect()
+}
+
+/// The unit-law sentences of a theory outside [`UnitFragment`]'s fragments that no meeting reads
+/// ([`unread_unit_laws`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnreadUnitLaws<'a> {
+    /// Why the theory lies in neither fragment.
+    pub outside: Outside,
+    /// The unit laws at which [`unit_law_meetings`] finds no meeting of their own.
+    pub unmet: Vec<UnitLaw<'a>>,
+    /// The unhooked symbols carrying `unit{}(..)` that state no law of [`unit_laws`]' shape (a
+    /// unit declared nowhere, an argument of another shape, a symbol declared twice or with sort
+    /// parameters): what each states is open (kk:t100-ctor-unit [ruling.kore] (2)), so no meeting
+    /// is found at it.
+    pub shapeless: Vec<&'a str>,
+}
+
+/// The unit laws of the theory of `module` that krust does not read, law by law: where the
+/// theory lies in neither of [`UnitFragment`]'s fragments ([`unit_law_fragment`]), each law at
+/// which [`unit_law_meetings`] finds no meeting of its own, and each unhooked `unit{}(..)` in no
+/// law's shape; `None` where the theory lies in a fragment or every law has its own meeting and
+/// every `unit{}(..)` is a law.
+///
+/// Outside the fragments a law is a sentence of the theory that no check computes but its own
+/// meeting: a meeting at another law shows the theory no model by that law and its facts, and
+/// says nothing of this one. An answer that leaves an unread law out is an answer about the
+/// theory without that sentence, a different theory, so a reader refuses where this is `Some`,
+/// before any meeting at another law, whether that meeting rests on a reading or on none.
+///
+/// A parametric variant [`variant_no_model`] decides is its law's own meeting: the variant's
+/// sentence and that law leave the theory no model by kk:t833-erratum-parametric-variant's
+/// steps, so the law is read there. It reads no other law.
+#[must_use]
+pub fn unread_unit_laws<'a>(
+    definition: &'a Definition,
+    module: &str,
+) -> Option<UnreadUnitLaws<'a>> {
+    let outside = unit_law_fragment(definition, module).err()?;
+    let variant_law = variant_no_model(definition, module).map(|variant| variant.law);
+    let unmet: Vec<UnitLaw<'a>> = unit_law_meetings(definition, module)
         .into_iter()
-        .find_map(|(constructor_facts, one_value_reading)| {
-            let facts = Facts {
-                written: &written,
-                declarations: &declarations,
-                constructor_facts,
-                one_value_reading,
-            };
-            laws.iter().find_map(|law| {
-                meeting(law, &facts, &declarations).map(|case| UnitNoModel {
-                    law: law.clone(),
-                    case,
-                    constructor_facts,
-                    one_value_reading,
+        .filter_map(|(law, found)| found.is_none().then_some(law))
+        .filter(|law| variant_law.as_ref() != Some(law))
+        .collect();
+    let laws: BTreeSet<&str> = unit_laws(definition, module)
+        .into_iter()
+        .map(|law| law.symbol)
+        .collect();
+    let shapeless: Vec<&'a str> = closure(definition, module)
+        .into_iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                hooked: false,
+                symbol,
+                attributes,
+                ..
+            } if attribute(attributes, "unit").is_some()
+                && !laws.contains(symbol.name.as_str()) =>
+            {
+                Some(symbol.name.as_str())
+            }
+            _ => None,
+        })
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    (!unmet.is_empty() || !shapeless.is_empty()).then_some(UnreadUnitLaws {
+        outside,
+        unmet,
+        shapeless,
+    })
+}
+
+/// A unit law at a hooked symbol beside a written sentence that may contradict it and that krust
+/// does not read with it ([`hooked_unit_laws_unread`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HookedUnitUnread<'a> {
+    /// The law, its symbol hooked.
+    pub law: UnitLaw<'a>,
+    /// The module that writes the sentence, and the sentence's pattern.
+    pub module: &'a str,
+    pub pattern: &'a Pattern,
+    /// The named silence the sentence stands at, where it stands at one; otherwise it states a
+    /// fact of apartness or one way.
+    pub silence: Option<Silence>,
+}
+
+/// Each unit law of the theory of `module` at a hooked symbol, in [`unit_laws`]' shape, with the
+/// first written sentence (in module and sentence order) that may contradict it and that krust
+/// does not read with it; laws with no such sentence are left out.
+///
+/// The law: kk:t100-ctor-unit [ruling.kore] (2) states it at a symbol or hooked-symbol sentence
+/// carrying `unit{}(e())` (KCore's Q-T3 of 2026-12-04: hooked symbols included), and it is a
+/// sentence of the theory like the unhooked law. krust reads a hooked symbol's law only through
+/// the hook's computation: a run matches and evaluates the rules the load classifies (rewrites,
+/// equations, simplifications, ceil axioms) at the hook's values, where the law holds. A sentence
+/// the load reads as no rule is not read with the law, and where it applies the law's symbol or
+/// its unit it may contradict the law, leaving the theory no model by (3)'s principle (its (4),
+/// last point). The sentences found are those:
+/// - a sentence at a named silence ([`passed_silence`]): kk:t100-ctor-unit (4)'s erratum form
+///   written with sort parameters, at the silence kk:t833-erratum-parametric-variant names, which
+///   stays in the theory and states its pattern;
+/// - a written fact of apartness or one way ([`stated_fact`]'s F2 and F3), which the load reads
+///   as a fact and not with the law.
+///
+/// Not found, each by its own ruling or reader: the erratum forms of kk:t100-ctor-unit (4),
+/// which reach a hooked symbol too and are out of the theory ([`matching_in`]); a one-value
+/// fact (F1), which the law, stating which element an application is, leaves a model for (the
+/// free monoid over the other elements, each application one element); the hook's own laws
+/// written as equations (`assoc{}()`, `comm{}()`, `idem{}()`, `unit{}()`), the whole-text
+/// collection form's; and every sentence the load reads otherwise or refuses itself. Deciding
+/// whether a sentence found does contradict the law (kk:t405-hook-attribute (D) for the hook's
+/// values) is not done here.
+#[must_use]
+pub fn hooked_unit_laws_unread<'a>(
+    definition: &'a Definition,
+    module: &str,
+) -> Vec<HookedUnitUnread<'a>> {
+    let modules = closure(definition, module);
+    let laws = laws_of(&declared(&modules), true);
+    if laws.is_empty() {
+        return Vec::new();
+    }
+    let index = Declarations::indexed(definition);
+    laws.into_iter()
+        .filter_map(|law| {
+            modules.iter().find_map(|written| {
+                written.sentences.iter().find_map(|sentence| {
+                    let Sentence::Axiom { pattern, .. } = sentence else {
+                        return None;
+                    };
+                    let silence = passed_silence(&index, sentence);
+                    if silence.is_none()
+                        && !matches!(
+                            stated_fact(&index, sentence),
+                            Some(StatedFact::Apart(..) | StatedFact::OneWay(_))
+                        )
+                    {
+                        return None;
+                    }
+                    let mut applies = false;
+                    super::walk::for_each_post_order(pattern, |node| {
+                        if let Pattern::Application { symbol, .. }
+                        | Pattern::AssociativeApplication { symbol, .. } = node
+                        {
+                            applies |= symbol.name == law.symbol || symbol.name == law.unit;
+                        }
+                    });
+                    applies.then(|| HookedUnitUnread {
+                        law: law.clone(),
+                        module: written.name.as_str(),
+                        pattern,
+                        silence,
+                    })
                 })
             })
         })
+        .collect()
 }
 
 /// The first of [`NoModelCase`]'s meetings of `law` with `facts`, in its order.
@@ -446,6 +752,210 @@ fn meeting<'a>(
         Some(NoModelCase::OneWayValued { first, second })
     } else {
         None
+    }
+}
+
+/// The entry that rules a sentence of kk:t100-ctor-unit [ruling.kore] (4)'s erratum form but for
+/// sort parameters its pattern does not use, the id of a no model such a sentence gives beside
+/// the unit law ([`variant_no_model`]).
+pub const PARAMETRIC_VARIANT_ENTRY: &str = "kk:t833-erratum-parametric-variant";
+
+/// Which fact a parametric variant states, and the element its no model starts from
+/// (kk:t833-erratum-parametric-variant (5)); `c` is the law's symbol, `e` its unit, `S` their
+/// sort.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum VariantCase<'a> {
+    /// (4)(a)'s variant: `c` apart from `other`, a symbol of `S` some application of which has
+    /// an element `y`. For an element `e1` of `e()`, `c(y, e1)` holds `y` (the right unit law),
+    /// so `c(X0, X1)` at `X0 = y`, `X1 = e1` shares `y` with that application of `other`, against
+    /// the sentence.
+    Apart { other: &'a str },
+    /// (4)(b)'s variant: `c` one way, and `other` a symbol of `S` written apart from `e` some
+    /// application of which has an element `y`, so `y` is no element of `e()`. For elements `e1`,
+    /// `e2` of `e()` with `y` in `c(y, e1)` and in `c(e2, y)` (the unit laws: `c(y, e())` and
+    /// `c(e(), y)` are `{y}`), the sentence at `X0 = y`, `X1 = e1`, `Y0 = e2`, `Y1 = y` puts `y`
+    /// within `c(y and e2, e1 and y)`, `c` at the empty set, which is empty.
+    OneWay { other: &'a str },
+}
+
+/// A parametric variant of kk:t100-ctor-unit [ruling.kore] (4)'s form that, read as the fact it
+/// states (kk:t833-erratum-parametric-variant (2), (3)), leaves the theory no model beside the
+/// unit law (its (5)).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VariantNoModel<'a> {
+    pub law: UnitLaw<'a>,
+    pub case: VariantCase<'a>,
+    /// Whether the element the steps start from is only kk:t400-ctor-functional's: `other` is a
+    /// symbol its reader's test selects whose one-value sentence is not written. That existence
+    /// is the at-least part both of t400's readings share, so it rests on no reading, and the
+    /// no model names t400 beside t833 ([`VariantNoModel::ingredient`]), as
+    /// [`UnitNoModel::value_count_element`] does beside t100.
+    pub value_count_element: bool,
+}
+
+impl VariantNoModel<'_> {
+    /// The entry named beside [`PARAMETRIC_VARIANT_ENTRY`] in the no model's set:
+    /// kk:t400-ctor-functional where the element is only its existence's, else none.
+    #[must_use]
+    pub const fn ingredient(&self) -> Option<&'static str> {
+        if self.value_count_element {
+            Some(VALUE_COUNT_ENTRY)
+        } else {
+            None
+        }
+    }
+}
+
+impl fmt::Display for VariantNoModel<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let UnitLaw { symbol, unit, .. } = self.law;
+        match self.case {
+            VariantCase::Apart { other } => write!(
+                formatter,
+                "an axiom whose sort parameters its pattern does not use states {symbol} apart \
+                 from {other}, beside the unit law of {symbol} with {unit}"
+            ),
+            VariantCase::OneWay { other } => write!(
+                formatter,
+                "an axiom whose sort parameters its pattern does not use states {symbol} one way, \
+                 beside the unit law of {symbol} with {unit} and {other} written apart from {unit}"
+            ),
+        }
+    }
+}
+
+/// The first parametric variant of the theory of `module` (in sentence order) that leaves it no
+/// model beside a unit law, by kk:t833-erratum-parametric-variant's steps alone; `None` where
+/// none does, which says nothing of whether the theory has a model.
+///
+/// A variant is a sentence at [`Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS`]: kk:t100-ctor-
+/// unit [ruling.kore] (4)'s form written with sort parameters. Such a sentence states its pattern
+/// and stays in the theory as that fact (t833 (2), (3)), and beside the unit law that fact leaves
+/// the theory no model where the steps of (5) have an element to start from, and not otherwise.
+/// This reads exactly what t833 rules, and nothing it leaves open:
+///
+/// - the pattern uses no sort variable (t833 (5): a variant whose pattern uses its sort variable
+///   is not ruled);
+/// - the variant is (4)(a)'s, `\not(\and(c(..), d(..)))` in either order, `c` a unit law's symbol
+///   ([`unit_laws`]) and `d` a symbol of its sort declared once without sort parameters. The
+///   form's heads are taken as written: t833 (6) reads the sentence with each alias application
+///   expanded, and no expansion is computed here, so a head that names no symbol declaration (an
+///   alias) leaves the sentence unread;
+/// - the element: an element of some application of `d`. Where `d` is `e`, `e()` has one by the
+///   law itself (every element `a` of `S` is in `c(a, e())`, and carriers are not empty,
+///   introduction-to-matching-logic.tex:704-707); where `d` is `c`, so has `c(a, e())`, `{a}`;
+///   neither names an entry beside t833. Otherwise `d` has one where its one-value sentence is
+///   written, and where kk:t400-ctor-functional's reader's test selects it, its existence, named
+///   beside t833 ([`VariantNoModel::value_count_element`]). Where nothing gives one, the variant
+///   and the law may hold together, and nothing is found;
+/// - or the variant is (4)(b)'s, `c` a unit law's symbol, and the steps need an element `y` of
+///   `S` that is no element of `e()`: an element of `other`, a symbol of `S` other than `c` and
+///   `e`, which a written sentence states apart from `e` (no reading's apartness is read), with
+///   an element by the same rule as (a)'s `d`. Where nothing gives `S` such an element, the
+///   variant and the law have a model (t833 (5): `e`'s one element `e1` with `c(e1, e1) =
+///   {e1}`), and nothing is found.
+///
+/// A theory that holds an overload family is not read, as in [`unit_law_no_model`].
+#[must_use]
+pub fn variant_no_model<'a>(
+    definition: &'a Definition,
+    module: &str,
+) -> Option<VariantNoModel<'a>> {
+    let modules = closure(definition, module);
+    let declarations = declared(&modules);
+    let laws = unit_laws_of(&declarations);
+    if laws.is_empty() || holds_overload(&modules) {
+        return None;
+    }
+    let index = Declarations::indexed(definition);
+    let variants: Vec<VariantShape<'_>> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| variant_shape(&index, sentence))
+        .collect();
+    if variants.is_empty() {
+        return None;
+    }
+    let written = stated_facts(definition, module);
+    [false, true].into_iter().find_map(|value_count_existence| {
+        let facts = Facts {
+            written: &written,
+            declarations: &declarations,
+            constructor_facts: false,
+            one_value_reading: false,
+            value_count_existence,
+        };
+        // A variant whose element is the law's or a written sentence's is found in the first
+        // pass, so one the second pass finds uses t400's.
+        let found = |law: &UnitLaw<'a>, case| VariantNoModel {
+            law: law.clone(),
+            case,
+            value_count_element: value_count_existence,
+        };
+        variants.iter().find_map(|variant| match *variant {
+            VariantShape::Apart(first, second) => [(first, second), (second, first)]
+                .into_iter()
+                .find_map(|(c, other)| {
+                    let law = laws.iter().find(|law| law.symbol == c)?;
+                    let declaration = declarations.get(other)?;
+                    let element = other == law.unit || other == law.symbol || facts.valued(other);
+                    (declaration.result_sort == law.sort && element)
+                        .then(|| found(law, VariantCase::Apart { other }))
+                }),
+            VariantShape::OneWay(c) => {
+                let law = laws.iter().find(|law| law.symbol == c)?;
+                declarations.iter().find_map(|(&other, declaration)| {
+                    (declaration.result_sort == law.sort
+                        && other != law.symbol
+                        && other != law.unit
+                        && written.apart(other, law.unit)
+                        && facts.valued(other))
+                    .then(|| found(law, VariantCase::OneWay { other }))
+                })
+            }
+        })
+    })
+}
+
+/// A parametric variant of kk:t100-ctor-unit [ruling.kore] (4)'s form, by its heads as written.
+enum VariantShape<'s> {
+    /// (a): the heads of the two conjuncts, in the order written.
+    Apart(&'s str, &'s str),
+    /// (b): the one head.
+    OneWay(&'s str),
+}
+
+/// The shape of `sentence` where it is a parametric variant of kk:t100-ctor-unit [ruling.kore]
+/// (4)'s form ([`passed_silence`]) whose pattern uses no sort variable.
+fn variant_shape<'s>(index: &Declarations<'_>, sentence: &'s Sentence) -> Option<VariantShape<'s>> {
+    passed_silence(index, sentence)?;
+    let Sentence::Axiom { pattern, .. } = sentence else {
+        return None;
+    };
+    if !pattern.sort_variables().is_empty() {
+        return None;
+    }
+    match pattern.as_ref() {
+        Pattern::Not { argument, .. } => {
+            let Pattern::And { arguments, .. } = argument.as_ref() else {
+                return None;
+            };
+            match arguments.as_slice() {
+                [
+                    Pattern::Application { symbol: first, .. },
+                    Pattern::Application { symbol: second, .. },
+                ] => Some(VariantShape::Apart(
+                    first.name.as_str(),
+                    second.name.as_str(),
+                )),
+                _ => None,
+            }
+        }
+        Pattern::Implies { right, .. } => match right.as_ref() {
+            Pattern::Application { symbol, .. } => Some(VariantShape::OneWay(symbol.name.as_str())),
+            _ => None,
+        },
+        _ => None,
     }
 }
 
@@ -742,6 +1252,7 @@ pub fn unit_law_fragment<'a>(
         declarations: &declarations,
         constructor_facts: true,
         one_value_reading: true,
+        value_count_existence: true,
     };
     // `injective{}()` is read as one way even though the law itself, which the `unit{}(..)`
     // convention adds, equates terms headed by `c`, so that kk:t493's default
@@ -887,6 +1398,49 @@ mod tests {
     const C_UNIT_E: &str =
         "symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(Lble{}())]";
 
+    fn variant(text: &str) -> Option<String> {
+        let definition = parse_definition(text).unwrap();
+        variant_no_model(&definition, "M").map(|found| found.to_string())
+    }
+
+    /// The parametric-variant reader reads exactly what kk:t833-erratum-parametric-variant rules:
+    /// (4)(a)'s form under `axiom{R}` at `d = x`, `x` written one value, is read; the same with
+    /// its connectives at `R` (a pattern using its sort variable, which (5) does not rule) and
+    /// the same at `d` an alias of `x` (whose expansion (6) reads, and which is not computed here)
+    /// are not, though each stands at the sort-parameter silence.
+    #[test]
+    fn the_variant_reader_reads_no_sort_variable_and_no_alias_head() {
+        let body = |other: &str, sort: &str| {
+            module(&format!(
+                "  symbol Lble{{}}() : SortS{{}} []\n  symbol Lblx{{}}() : SortS{{}} []\n  \
+                 symbol Lblc{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [unit{{}}(Lble{{}}())]\n  \
+                 alias Lbly{{}}() : SortS{{}} where Lbly{{}}() := Lblx{{}}() []\n  \
+                 axiom{{R}} \\exists{{R}} (Val:SortS{{}}, \\equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblx{{}}())) []\n  \
+                 axiom{{R}} \\not{{{sort}}} (\\and{{{sort}}} (Lblc{{}}(X0:SortS{{}}, X1:SortS{{}}), {other}{{}}())) []"
+            ))
+        };
+        let at_silence = |text: &str| {
+            let definition = parse_definition(text).unwrap();
+            let index = Declarations::indexed(&definition);
+            definition.modules[0]
+                .sentences
+                .iter()
+                .any(|sentence| passed_silence(&index, sentence).is_some())
+        };
+        let read = body("Lblx", "SortS{}");
+        assert_eq!(
+            variant(&read).as_deref(),
+            Some(
+                "an axiom whose sort parameters its pattern does not use states Lblc apart from \
+                 Lblx, beside the unit law of Lblc with Lble"
+            )
+        );
+        for unread in [body("Lblx", "R"), body("Lbly", "SortS{}")] {
+            assert!(at_silence(&unread), "{unread}");
+            assert_eq!(variant(&unread), None, "{unread}");
+        }
+    }
+
     #[test]
     fn a_constructor_unit_apart_from_a_constructor_has_no_model() {
         let text = module(&format!(
@@ -971,6 +1525,90 @@ mod tests {
             "[anywhere{}(), constructor{}(), unit",
         );
         assert_eq!(no_model(&anywhere), None);
+        // r's element and c's value at (x, r) are t400's alone: the ingredient is named.
+        let definition = parse_definition(&text).unwrap();
+        let found = unit_law_no_model(&definition, "M").unwrap();
+        assert_eq!(found.ingredient(), Some(VALUE_COUNT_ENTRY));
+    }
+
+    /// The ingredient named beside t100 (KCore's ruling of 2026-12-04): t400 exactly where the
+    /// meeting uses an element that only its existence gives, a symbol its reader's test selects
+    /// with no written one-value sentence; not where the law or a written sentence gives every
+    /// element the meeting uses.
+    #[test]
+    fn t400_is_named_exactly_where_the_meeting_uses_an_element_only_its_existence_gives() {
+        let written_one_way = "  axiom{} \\implies{SortS{}} (\\and{SortS{}} \
+             (Lblc{}(X0:SortS{}, X1:SortS{}), Lblc{}(Y0:SortS{}, Y1:SortS{})), \
+             Lblc{}(\\and{SortS{}} (Y0:SortS{}, X0:SortS{}), \\and{SortS{}} (Y1:SortS{}, X1:SortS{}))) []";
+        let x_apart_e = "  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lblx{}(), Lble{}())) []";
+        let x_one_value =
+            "  axiom{R} \\exists{R} (V:SortS{}, \\equals{SortS{}, R} (V:SortS{}, Lblx{}())) []";
+        let c_plain = "symbol Lblc{}(SortS{}, SortS{}) : SortS{} [unit{}(Lble{}())]";
+        let found = |body: &str| {
+            let definition = parse_definition(&module(body)).unwrap();
+            let found = unit_law_no_model(&definition, "M").unwrap();
+            (
+                found.to_string(),
+                found.rests_on_no_reading(),
+                found.ingredient(),
+            )
+        };
+        let symbols = format!(
+            "  symbol Lble{{}}() : SortS{{}} []\n  symbol Lblx{{}}() : SortS{{}} []\n  {c_plain}"
+        );
+        let meets_b = "the unit law of Lblc with Lble (kk:t100-ctor-unit) meets Lblc one way and \
+                       Lblx apart from Lble"
+            .to_owned();
+        // c106's (b) with x's one-value sentence written: every element is written or the law's.
+        assert_eq!(
+            found(&format!(
+                "{symbols}\n{x_apart_e}\n{x_one_value}\n{written_one_way}"
+            )),
+            (meets_b.clone(), true, None)
+        );
+        // The same without it: x's element is t400's alone, under both its readings.
+        assert_eq!(
+            found(&format!("{symbols}\n{x_apart_e}\n{written_one_way}")),
+            (meets_b, true, Some(VALUE_COUNT_ENTRY))
+        );
+        // (a) at e (c170's shape; written, c's apartness would be t100 (4)'s erratum (a), so it is
+        // constructor{}()'s): e's element is the law's (every a is in c(a, e())), so no
+        // ingredient though e has no written sentence and t400's test selects it.
+        assert_eq!(
+            found(&format!(
+                "  symbol Lble{{}}() : SortS{{}} [constructor{{}}()]\n  {C_UNIT_E}"
+            )),
+            (
+                "the unit law of Lblc with Lble (kk:t100-ctor-unit) meets Lblc apart from Lble"
+                    .to_owned(),
+                false,
+                None
+            )
+        );
+        // (a) at a symbol other than e: a written-valued x is taken over a t400-valued a that the
+        // search order meets first, so no ingredient; without x's sentence, a's element is used.
+        let constructors = format!(
+            "  symbol Lbla{{}}() : SortS{{}} [constructor{{}}()]\n  symbol Lble{{}}() : SortS{{}} []\n  \
+             symbol Lblx{{}}() : SortS{{}} [constructor{{}}()]\n  {C_UNIT_E}"
+        );
+        assert_eq!(
+            found(&format!("{constructors}\n{x_one_value}")),
+            (
+                "the unit law of Lblc with Lble (kk:t100-ctor-unit) meets Lblc apart from Lblx"
+                    .to_owned(),
+                false,
+                None
+            )
+        );
+        assert_eq!(
+            found(&constructors),
+            (
+                "the unit law of Lblc with Lble (kk:t100-ctor-unit) meets Lblc apart from Lbla"
+                    .to_owned(),
+                false,
+                Some(VALUE_COUNT_ENTRY)
+            )
+        );
     }
 
     #[test]
@@ -1084,5 +1722,94 @@ mod tests {
              symbol Lble{}() : SortT{} [constructor{}()]\n  \
              symbol Lblc{}(SortT{}, SortT{}) : SortT{} [constructor{}(), unit{}(Lble{}())]\nendmodule []\n";
         assert_eq!(no_model(text), None);
+    }
+
+    /// A list sort hooked `LIST.List` whose concatenation, hooked, carries `unit{}(dotLI())`,
+    /// beside `extra`.
+    fn hooked_list(extra: &str) -> String {
+        format!(
+            "[]\nmodule M\n  hooked-sort SortInt{{}} [hook{{}}(\"INT.Int\")]\n  \
+             hooked-sort SortLI{{}} [hook{{}}(\"LIST.List\"), unit{{}}(dotLI{{}}()), element{{}}(liItem{{}}()), concat{{}}(liConcat{{}}())]\n  \
+             hooked-symbol dotLI{{}}() : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}(\"LIST.unit\")]\n  \
+             hooked-symbol liItem{{}}(SortInt{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}(\"LIST.element\")]\n  \
+             hooked-symbol liConcat{{}}(SortLI{{}}, SortLI{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}(\"LIST.concat\"), unit{{}}(dotLI{{}}())]\n  \
+             {extra}\nendmodule []\n"
+        )
+    }
+
+    fn hooked_unread(text: &str) -> Vec<(String, Option<Silence>)> {
+        let definition = parse_definition(text).unwrap();
+        hooked_unit_laws_unread(&definition, "M")
+            .into_iter()
+            .map(|found| (found.law.symbol.to_owned(), found.silence))
+            .collect()
+    }
+
+    /// At a hooked unit law (kk:t100-ctor-unit (2), hooked included by KCore's Q-T3): the
+    /// parametric variants of (4)(a) and (4)(b) stand at the silence and are found; a written
+    /// one way of the concatenation and a written apartness of the unit are found as facts read
+    /// without the law. Not found: (4)(a)'s exact erratum form, out of the theory by (4); a
+    /// one-value fact at the concatenation; kompile's unit and assoc laws; a rewrite axiom whose
+    /// sides apply the concatenation; and the text with no sentence beside the declarations.
+    #[test]
+    fn a_hooked_unit_law_beside_a_sentence_read_without_it_is_found() {
+        let found_at_silence = [(
+            "liConcat".to_owned(),
+            Some(Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS),
+        )];
+        let found_as_fact = [("liConcat".to_owned(), None)];
+        for (extra, expected) in [
+            (
+                r"axiom{R} \not{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), dotLI{}())) []",
+                found_at_silence.as_slice(),
+            ),
+            (
+                r"axiom{R} \implies{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), liConcat{}(Y0:SortLI{}, Y1:SortLI{})), liConcat{}(\and{SortLI{}} (X0:SortLI{}, Y0:SortLI{}), \and{SortLI{}} (X1:SortLI{}, Y1:SortLI{}))) []",
+                found_at_silence.as_slice(),
+            ),
+            (
+                r"axiom{} \implies{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), liConcat{}(Y0:SortLI{}, Y1:SortLI{})), liConcat{}(\and{SortLI{}} (X0:SortLI{}, Y0:SortLI{}), \and{SortLI{}} (Y1:SortLI{}, X1:SortLI{}))) []",
+                found_as_fact.as_slice(),
+            ),
+            (
+                r"axiom{} \not{SortLI{}} (\and{SortLI{}} (dotLI{}(), liItem{}(Y:SortInt{}))) []",
+                found_as_fact.as_slice(),
+            ),
+            (
+                r"axiom{} \not{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), dotLI{}())) []",
+                [].as_slice(),
+            ),
+            (
+                r"axiom{R} \exists{R} (Val:SortLI{}, \equals{SortLI{}, R} (Val:SortLI{}, liConcat{}(K0:SortLI{}, K1:SortLI{}))) [functional{}()]",
+                [].as_slice(),
+            ),
+            (
+                r"axiom{R}\equals{SortLI{}, R} (liConcat{}(K:SortLI{},dotLI{}()),K:SortLI{}) [unit{}()]",
+                [].as_slice(),
+            ),
+            (
+                r"axiom{R} \equals{SortLI{}, R} (liConcat{}(liConcat{}(K1:SortLI{},K2:SortLI{}),K3:SortLI{}),liConcat{}(K1:SortLI{},liConcat{}(K2:SortLI{},K3:SortLI{}))) [assoc{}()]",
+                [].as_slice(),
+            ),
+            (
+                r"axiom{} \rewrites{SortLI{}} (liConcat{}(liItem{}(K:SortInt{}), M:SortLI{}), liConcat{}(M:SortLI{}, dotLI{}())) []",
+                [].as_slice(),
+            ),
+            ("", [].as_slice()),
+        ] {
+            assert_eq!(hooked_unread(&hooked_list(extra)), expected, "{extra}");
+        }
+        // The exact erratum form is the erratum at the hooked symbol too.
+        let erratum = hooked_list(
+            r"axiom{} \not{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), dotLI{}())) []",
+        );
+        let definition = parse_definition(&erratum).unwrap();
+        let index = Declarations::indexed(&definition);
+        assert!(
+            definition.modules[0]
+                .sentences
+                .iter()
+                .any(|sentence| matching_in(&index, sentence).is_some())
+        );
     }
 }

@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c5115-port2-rem-total-infinite-divisor (README.md,
+# "Controls"; KRUSTPORT2, 2026-12-04, krust's FLOATROWS-3 item 1 at 4e04758b26: an infinite-operand
+# %Float row rests on kk:t144-float-comparisons's ends too): the module whose theory is read, the end
+# (open, with its [default_end]), and the argument for it from the entries' rulings. Written by hand;
+# it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5115-PORT2-REM-TOTAL-INFINITE-DIVISOR"
+argument = '''
+The text: c4523-floatsup4-t809-rem-infinite-divisor's, with rm declared total{}() and functional{}()
+beside function{}() and its one-value sentence written, \exists Val. Val = rm(K0, K1), as kompile
+writes it for a symbol declared total (kk:t296-total-silent-hook [ruling.kore]); the one rewrite axiom
+go => c(rm(-5.0, Infinity)), each literal a \dv of F of binary64. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The value, by the readings of the two points that bear.
+- Under kk:t144-float-comparisons's ends (registry parameter float-infinity-token-order, decided) the
+  token Infinity names the end beyond every finite value, and the pair is
+  kk:t809-float-rem-special-operands's point infinite-divisor (its (6); (8): the dividend is finite and
+  no NaN), readings infinite-divisor-no-value and infinite-divisor-dividend, decided
+  infinite-divisor-dividend (registry parameter float-rem-infinite-divisor): the dividend itself, -5.0,
+  one element, which the written one-value sentence allows; the finals are {c(-5.0)}, the number in its
+  datum's exact expansion, as at c4523. Under infinite-divisor-no-value the hook's entry rules no value
+  there, and the written one-value sentence gives the same application exactly one element: no set is
+  both, and the text has no model (kk:t836-written-facts-no-denotation's clause (c), hook form, as at
+  c4212).
+- Under t144's rest the token's value is each interpretation's and t809's point does not arise as
+  stated (its (6)); rm, declared total with its one-value sentence written, has exactly one value
+  there, which no sentence names (kk:t296-total-silent-hook, settled): the finals are the unnamed
+  application c(rm(-5.0, Infinity)), which is not -5.0 in every model of that reading.
+So the three cases give three different ends, and the strict end is open on t809 and t144.
+kk:t03-applied-rule-blocks does not bear: rm has a value wherever the text has a model, so go's right
+side always denotes one element. c's count is its written one-value sentence's.
+The end under the registry's decided defaults, float-infinity-token-order's ends and
+float-rem-infinite-divisor's infinite-divisor-dividend: {c(-5.0)}.
+What this control tells. c4523's point with the hook declared total: the default value is a named one
+that only t144's ends and t809's reading give together (what FLOATROWS-3 made krust record), and a
+reader that reads the total declaration's silence (t296) at the token, ahead of t809's row, answers the
+unnamed application where the default end is c(-5.0): a different value.
+'''
+
+[[end]]
+open = ["kk:t809-float-rem-special-operands", "kk:t144-float-comparisons"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("-5.0p53x11"))']
+defaults = { float-rem-infinite-divisor = "infinite-divisor-dividend", float-infinity-token-order = "ends" }

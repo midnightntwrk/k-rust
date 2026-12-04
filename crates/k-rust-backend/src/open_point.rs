@@ -591,6 +591,72 @@ open_points! {
     /// none.
     pub const FLOAT_ROOT_INEXACT_ROUNDING: Self = Self::at("float-root-inexact-rounding");
 
+    /// kk:t844-float-root-special-operands, point nan-operand: `rootFloat(F, N)` (and
+    /// `sqrtFloat(F)`) at a NaN `F` and `N >= 1` (`builtin::float`). The registry decides the
+    /// row's default [`NAN_PROPAGATES`], a NaN of the operand's format, which datum not named:
+    /// the application stays, a NaN; [`NAN_NO_VALUE`] gives no value.
+    pub const FLOAT_ROOT_NAN_OPERAND: Self = Self::at("float-root-nan-operand");
+
+    /// kk:t844-float-root-special-operands, point infinite-operand: `rootFloat(F, N)` at
+    /// `Infinity` and `N >= 1`, or at `-Infinity` and an odd `N >= 1`, of any format
+    /// (`builtin::float`). The registry decides the row's default [`INFINITY_LIMIT`], the
+    /// operand itself, stated under row float-infinity-token-order's `ends`
+    /// ([`Self::stated_under`]); `unnamed-or-none` gives some value or none.
+    pub const FLOAT_ROOT_INFINITE_OPERAND: Self = Self::at("float-root-infinite-operand");
+
+    /// kk:t819-float-root-off-domain, point (5): which zero `rootFloat(F, N)` (and
+    /// `sqrtFloat(F)`) is at a zero `F` and `N >= 1` (`builtin::float`). The readings part only
+    /// at a negative zero: the registry decides the row's default [`OPERAND_SIGN`], the operand
+    /// itself, a negative zero; `exact-value-sign` gives the positive zero of the format.
+    pub const FLOAT_ROOT_ZERO_SIGN: Self = Self::at("float-root-zero-sign");
+
+    /// kk:t846-float-max-min-special-operands, point nan-operand: `maxFloat` and `minFloat` at
+    /// two operands of one format, one at least a NaN (`builtin::float`). The registry decides
+    /// the row's default [`NAN_PROPAGATES`], a NaN of the operands' format, which datum not
+    /// named: the application stays, a NaN; [`NAN_NO_VALUE`] gives no value; `number-operand`
+    /// the operand that is a number, which krust does not compute.
+    pub const FLOAT_MAX_MIN_NAN_OPERAND: Self = Self::at("float-max-min-nan-operand");
+
+    /// kk:t847-float-round-special-operands, point nan-operand: `roundFloat(F, P, E)` at a NaN
+    /// `F` and positive fields (`builtin::float`). The registry decides the row's default
+    /// [`NAN_PROPAGATES`], a NaN of the target format, which datum not named: the application
+    /// stays, a NaN; [`NAN_NO_VALUE`] gives no value.
+    pub const FLOAT_ROUND_NAN_OPERAND: Self = Self::at("float-round-nan-operand");
+
+    /// kk:t848-float-log-tan-asin-acos-special-operands, point nan-operand: `logFloat`,
+    /// `tanFloat`, `asinFloat` and `acosFloat` at a NaN of binary64 (`builtin::float`). The
+    /// registry decides the row's default [`NAN_PROPAGATES`], a NaN of binary64, which datum not
+    /// named: the application stays, a NaN; [`NAN_NO_VALUE`] gives no value.
+    pub const FLOAT_TRANSCENDENTAL_NAN_OPERAND: Self = Self::at("float-transcendental-nan-operand");
+
+    /// kk:t849-float-arith-infinite-operand, point infinite-operand: `+Float`, `-Float`,
+    /// `*Float` or `/Float` over two operands of one format, no NaN, an infinity among them,
+    /// where the real operation tends to an end of the order (`Infinity +Float 1.0`,
+    /// `Infinity *Float -2.0`, `Infinity /Float 2.0`; the entry's (3), (4); `builtin::float`).
+    /// The registry decides the row's default [`INFINITY_LIMIT`], the infinity of the limit's
+    /// sign, stated under row float-infinity-token-order's `ends` ([`Self::stated_under`]);
+    /// `unnamed-or-none` gives some value or none.
+    pub const FLOAT_ARITH_INFINITE_OPERAND: Self = Self::at("float-arith-infinite-operand");
+
+    /// kk:t849-float-arith-infinite-operand, point infinite-divisor: a finite dividend, a zero
+    /// included, `/Float` an infinity of its format (the entry's (5)). The registry decides the
+    /// row's default [`LIMIT_SIGNED_ZERO`], the zero of the product of the operands' signs,
+    /// stated under float-infinity-token-order's `ends`.
+    pub const FLOAT_ARITH_INFINITE_DIVISOR: Self = Self::at("float-arith-infinite-divisor");
+
+    /// kk:t849-float-arith-infinite-operand, point zero-times-infinity: `*Float` of a zero and an
+    /// infinity of one format, either order (the entry's (6)). The registry decides the row's
+    /// default [`INDETERMINATE_NAN`], a NaN of the format, which datum not named, stated under
+    /// float-infinity-token-order's `ends`.
+    pub const FLOAT_ZERO_TIMES_INFINITY: Self = Self::at("float-zero-times-infinity");
+
+    /// kk:t849-float-arith-infinite-operand, point indeterminate: two infinities of one format
+    /// whose sum, difference or quotient approaches every value (`Infinity +Float -Infinity`,
+    /// `Infinity -Float Infinity`, `Infinity /Float -Infinity`; the entry's (7)). The registry
+    /// decides the row's default [`INDETERMINATE_NAN`], stated under
+    /// float-infinity-token-order's `ends`.
+    pub const FLOAT_ARITH_INDETERMINATE: Self = Self::at("float-arith-indeterminate");
+
     /// kk:t532-float-atan2, point argument-order: which operand of `atan2Float` is the ordinate,
     /// asked at two finite operands of one format, not negative and not both zero, whose angle
     /// differs between the two orders (`builtin::float`). The registry decides the row's default
@@ -814,14 +880,24 @@ impl OpenPoint {
     /// state infinite-dividend and infinite-divisor under kk:t144-float-comparisons's `ends` (the
     /// tokens `Infinity` and `-Infinity` name the ends of the order), and under its `rest` the
     /// point does not arise as stated; the rows float-rem-infinite-dividend and
-    /// float-rem-infinite-divisor rest on row float-infinity-token-order so. An answer at such a
+    /// float-rem-infinite-divisor rest on row float-infinity-token-order so, and so does
+    /// float-root-infinite-operand (kk:t844-float-root-special-operands's infinity-limit, "under
+    /// kk:t144-float-comparisons's reading ends"), and so do the four rows of
+    /// kk:t849-float-arith-infinite-operand (each row's reason: "The default holds under
+    /// kk:t144-float-comparisons's reading ends, and Default records row
+    /// float-infinity-token-order with it"). An answer at such a
     /// point rests on both readings: a site reads the premise's beside its own
     /// (`builtin::float`), a default-mode run records both, and a run granted neither stops at
     /// the premise first, the question the point's own presupposes ([`halt_point`]).
     pub(crate) fn stated_under(self) -> Option<(Self, &'static str)> {
-        const UNDER_INFINITY_TOKEN_ORDER: [OpenPoint; 2] = [
+        const UNDER_INFINITY_TOKEN_ORDER: [OpenPoint; 7] = [
             OpenPoint::FLOAT_REM_INFINITE_DIVIDEND,
             OpenPoint::FLOAT_REM_INFINITE_DIVISOR,
+            OpenPoint::FLOAT_ROOT_INFINITE_OPERAND,
+            OpenPoint::FLOAT_ARITH_INFINITE_OPERAND,
+            OpenPoint::FLOAT_ARITH_INFINITE_DIVISOR,
+            OpenPoint::FLOAT_ZERO_TIMES_INFINITY,
+            OpenPoint::FLOAT_ARITH_INDETERMINATE,
         ];
         UNDER_INFINITY_TOKEN_ORDER
             .contains(&self)
@@ -1797,6 +1873,22 @@ pub(crate) const NAN_NO_VALUE: &str = "nan-no-value";
 /// kk:t837-float-arith-nan-operand's reading `unit-power-one`: as [`NAN_PROPAGATES`] but at the
 /// unit pairs of `^Float`, so a NaN at `+Float`, `-Float`, `*Float` and `/Float`.
 pub(crate) const UNIT_POWER_ONE: &str = "unit-power-one";
+/// kk:t844-float-root-special-operands's reading `infinity-limit`, the registry's default at
+/// float-root-infinite-operand, under kk:t144-float-comparisons's `ends`: the root at an end of
+/// the order is the limit of the root toward that end, `rootFloat(Infinity, N)` Infinity and
+/// `rootFloat(-Infinity, N)` at an odd N -Infinity, of the operand's format. Also
+/// kk:t849-float-arith-infinite-operand's reading `infinity-limit`, the default at
+/// float-arith-infinite-operand: `+Float`, `-Float`, `*Float` and `/Float` at a pair of that
+/// point give the infinity of the limit's sign, of the operands' format.
+pub(crate) const INFINITY_LIMIT: &str = "infinity-limit";
+/// kk:t849-float-arith-infinite-operand's reading `limit-signed-zero`, the default at
+/// float-arith-infinite-divisor: a finite dividend by an infinity is the zero of the product of
+/// the operands' signs (`-2.0 /Float Infinity` is `-0.0`).
+pub(crate) const LIMIT_SIGNED_ZERO: &str = "limit-signed-zero";
+/// kk:t849-float-arith-infinite-operand's reading `indeterminate-nan`, the default at
+/// float-zero-times-infinity and float-arith-indeterminate: a NaN of the operands' format, which
+/// NaN datum not named.
+pub(crate) const INDETERMINATE_NAN: &str = "indeterminate-nan";
 /// kk:t145-float-arith-two-formats' reading `some-value`, the registry's default at
 /// float-arith-mixed-formats: a hook of `builtin::MIXED_FORMAT_HOOKS` (`+Float` and the six
 /// other operations kk:t145-float-arith-two-formats names) over two
@@ -1809,6 +1901,10 @@ pub(crate) const ENDS: &str = "ends";
 /// kk:t290-float-literal-neg-zero's reading `written-sign`: a Float token of value 0 names the
 /// zero of its written sign, `-0.0` the negative zero and `0.0` the positive one.
 pub(crate) const WRITTEN_SIGN: &str = "written-sign";
+/// kk:t819-float-root-off-domain's reading `operand-sign`, the registry's default at
+/// float-root-zero-sign: the root of a zero at `N >= 1` is the operand itself, the zero of its
+/// sign (`rootFloat(-0.0, 2)` is `-0.0`).
+pub(crate) const OPERAND_SIGN: &str = "operand-sign";
 /// kk:t170-substr-invalid-indices' reading `empty-string`: `substrString(S, START, END)` at
 /// `START > END` is `""`, the interval `[START..END)` holding no index.
 pub(crate) const EMPTY_STRING: &str = "empty-string";
@@ -5896,6 +5992,9 @@ mod tests {
             NAN_PROPAGATES,
             NAN_NO_VALUE,
             UNIT_POWER_ONE,
+            INFINITY_LIMIT,
+            LIMIT_SIGNED_ZERO,
+            INDETERMINATE_NAN,
             SOME_VALUE,
             ENDS,
             WRITTEN_SIGN,

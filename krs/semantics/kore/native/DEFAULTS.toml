@@ -611,7 +611,7 @@ labels = ["KORE-NATIVE.t466-base2string-lowercase"]
 entry = "kk:t207-hook-result-sort"
 parameter = "hook-at-declared-sort"
 reading = "kk:t207-hook-result-sort#hook-carries"
-labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-hook-at-declared-sort-element-range", "KORE-NATIVE.t207-free-off-sort-no-value","KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames", "KORE-NATIVE.t207-free-below-kitem-unit", "KORE-NATIVE.t207-free-below-kitem-unwritable", "KORE-NATIVE.t207-free-not-kitem-no-value"]
+labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-hook-at-declared-sort-element-range", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-ite-instance-off-sort-no-value","KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames", "KORE-NATIVE.t207-free-below-kitem-unit", "KORE-NATIVE.t207-free-below-kitem-unwritable", "KORE-NATIVE.t207-free-not-kitem-no-value"]
 
 # COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
 # a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k
@@ -1478,12 +1478,27 @@ labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-do
 # (both rows list it); its controls c4923 and c4924 stop at this row (strict open on t396, t407, t710;
 # default {other}). Section 3b reads a family named by a \top overload axiom's attribute alone
 # (ovlTopRecord), so these rules decide it too.
+# OVLFIX8: rules [t407-overload-equal-clean-left-inverse-side] and
+# [t407-overload-equal-clean-left-inverse-injective] (a projection read as a left inverse keeps the
+# family clean) read the same pick; controls c5090 and c5093 (the start by default), c5091 and c5092
+# (nomodel by default) stop at this row. Rule [t407-overload-equal-clean-nojunk-complete] (a no-junk
+# sentence whose generators are complete keeps the family clean; one whose generators are not counts
+# through its symbols) reads the same pick; controls c5120 (nomodel by default) and c5121 (the start
+# by default) stop at this row.
+# USEAUDIT (KCore's ruling of 2026-12-04 via a8, an equation's right side a use only under its
+# conditions (i), (ii), (b) and (c)): rule [t407-overload-equal-clean-occurs] reads no right side as a
+# use, stricter than the ruling; its control c5140 (f() = d(), f() = c(), d() = p(one()): (i), (ii)
+# and (b) hold of d, (c) fails at f) stops at this row (nomodel by default, kore.k a ticket).
+# TOPSIDE: a sentence side that denotes the whole sort and is no variable (\top, \exists X. X,
+# \not(\bottom)) is read by no collector of ovlFamClean. Controls c5141 to c5145 stop at this row
+# (nomodel by default); c5141 to c5143 answer KK-EQ-OFF-FORM before the clean test, c5144 and c5145
+# answer the start's finals, a wrong value (KK-TOPSIDE in FLOW.toml).
 [[default]]
 entry = "kk:t407-overload-uncovered"
 parameter = "overload-uncovered-arguments"
 policy = "meet-closed-family"
 picks = ["overload-equal", "overload-equal-covered-only"]
-labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered", "KORE-NATIVE.t407-overload-equal-outside-clean", "KORE-NATIVE.t407-overload-equal-injection", "KORE-NATIVE.t407-overload-equal-outside-family", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart", "KORE-NATIVE.wholeinj-ovl-rhs-apart-injective", "KORE-NATIVE.wholeinj-ovl-rhs-noconf-injective", "KORE-NATIVE.t407-overload-equal-clean-occurs", "KORE-NATIVE.t407-overload-equal-uncovered-clean", "KORE-NATIVE.t407-overload-equal-clean-apart", "KORE-NATIVE.t407-overload-equal-clean-one-way", "KORE-NATIVE.t407-overload-equal-clean-claims", "KORE-NATIVE.t407-overload-equal-clean-variable-side", "KORE-NATIVE.t407-overload-equal-injection-unclean", "KORE-NATIVE.t407-overload-equal-clean-variable-side-and-top", "KORE-NATIVE.t407-overload-equal-cycle-member"]
+labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered", "KORE-NATIVE.t407-overload-equal-outside-clean", "KORE-NATIVE.t407-overload-equal-injection", "KORE-NATIVE.t407-overload-equal-outside-family", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart", "KORE-NATIVE.wholeinj-ovl-rhs-apart-injective", "KORE-NATIVE.wholeinj-ovl-rhs-noconf-injective", "KORE-NATIVE.t407-overload-equal-clean-occurs", "KORE-NATIVE.t407-overload-equal-uncovered-clean", "KORE-NATIVE.t407-overload-equal-clean-apart", "KORE-NATIVE.t407-overload-equal-clean-one-way", "KORE-NATIVE.t407-overload-equal-clean-claims", "KORE-NATIVE.t407-overload-equal-clean-variable-side", "KORE-NATIVE.t407-overload-equal-injection-unclean", "KORE-NATIVE.t407-overload-equal-clean-variable-side-and-top", "KORE-NATIVE.t407-overload-equal-clean-left-inverse-side", "KORE-NATIVE.t407-overload-equal-clean-left-inverse-injective", "KORE-NATIVE.t407-overload-equal-clean-nojunk-complete", "KORE-NATIVE.t407-overload-equal-cycle-member"]
 [default.controls]
 overload-equal = ["c4533-t197written-twin-uncovered"]
 overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-closed"]
@@ -1786,12 +1801,17 @@ labels = ["KORE-NATIVE.t815-no-sentence-held", "KORE-NATIVE.t815-no-sentence-bar
 # (t711-injection-leaf-taken), each leaving the verdict undecided (c2090, c2091). Since FINCOUNT
 # section 3's t710-generated-no-base takes generated too, since FINFOLLOW at every sort with no hook
 # and no domain values: such a sort all of whose constructors take it has no finite term, so no
-# element, and the text no model (c2198); t710-one-step-taken's second edit makes it false.
+# element, and the text no model (c2198); t710-one-step-taken's second edit makes it false. Since
+# NOBASEFAM section 3's t710-generated-no-base-family takes generated across a family (t710 (1)):
+# a sort with no finite term at the least fixpoint of the sorts that have one, its constructors
+# taking each other with no base (c5105: s(U) : T, r(T) : U), so the text no model;
+# t710-one-step-taken's third edit makes it false, and t710-generated-no-base-family-dropped
+# reads generated one sort at a time (c5105).
 [[default]]
 entry = "kk:t710-ctor-terms-finite"
 parameter = "constructor-terms-finite"
 reading = "kk:t710-ctor-terms-finite#generated"
-labels = ["KORE-NATIVE.t710-generated-acyclic", "KORE-NATIVE.t710-generated-no-base", "KORE-NATIVE.t407-overload-equal-cycle-member"]
+labels = ["KORE-NATIVE.t710-generated-acyclic", "KORE-NATIVE.t710-generated-no-base", "KORE-NATIVE.t710-generated-no-base-family", "KORE-NATIVE.t407-overload-equal-cycle-member"]
 
 [[default]]
 entry = "kk:t711-ctor-cycle-through-inj"

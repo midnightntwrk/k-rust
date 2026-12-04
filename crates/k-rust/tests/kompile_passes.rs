@@ -4708,9 +4708,9 @@ module MAIN
 /// determined by AM-4 (cause: the hooks now ask the registry row at an inexact conversion).
 ///
 /// Moved: `rootFloat(NaN, 2)` folded, as determined by AM-11, and stays now (cause: AM-11
-/// narrowed 2026-12-01: no sentence states the root of a NaN, so `rootFloat`, a function not
-/// declared `total`, is kk:t468-rand-uuid-results's point there, row `random-and-uuid-results`,
-/// whose reading only a run records).
+/// narrowed 2026-12-01: no sentence states the root of a NaN; it is the point nan-operand of
+/// kk:t844-float-root-special-operands, row float-root-nan-operand, whose reading only a run
+/// records, and its `nan-propagates` names no NaN datum to fold to).
 ///
 /// Moved: `floorFloat(0.5)` and `ceilFloat(-0.5)` folded, to the zero of the operand's sign
 /// (AM-6), and stay now (cause: kk:t247-float-round-integral (4) states the value 0 and names
@@ -4719,8 +4719,9 @@ module MAIN
 ///
 /// Moved: `rootFloat(2.0, 2)`, `rootFloat(Infinity, 2)` and `rootFloat(-Infinity, 3)` folded
 /// (AM-4, AM-11) and stay now. The first is inexact, the point float-root-inexact-rounding of
-/// kk:t843-float-root-inexact, whose reading only a run records; at an infinity no entry states
-/// a root (kk:t522-float-root (6)), so it is the declaration's reading, as at a NaN. The exact
+/// kk:t843-float-root-inexact, whose reading only a run records; at an infinity the point is
+/// t844's infinite-operand, row float-root-infinite-operand, stated under row
+/// float-infinity-token-order, whose readings only a run records. The exact
 /// `rootFloat(-8.0, 3)` still folds to -2.0, reading nothing.
 #[test]
 fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() {
@@ -4825,13 +4826,18 @@ module MAIN
 /// and `false`), and the infinities the t143 and t144 points below read were that overflow;
 /// they are now `Infinity *Float 2.0` and `Infinity *Float -2.0`, exact products, so each point
 /// is still the one its comment names (cause: the hooks rounded an inexact result silently).
+///
+/// kk:t849-float-arith-infinite-operand: `+Float`, `-Float`, `*Float` and `/Float` at an
+/// infinite operand are its points, stated under t144's `ends`, which only a run records, so the
+/// fold leaves them as written. Moved (FLOATINF): `Infinity *Float 2.0`,
+/// `signFloat(Infinity *Float -2.0)` and `Infinity *Float 0.5` folded, IEEE 754's products
+/// resting on no row; the contrast for an argument spelled `Infinity` is now
+/// `precisionFloat(Infinity)`, which reads the format alone.
 #[test]
 fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
     let open = ["m2s(256p8)", "m2s(255p8)"];
     let determined = [
-        "Infinity *Float 2.0",
-        "signFloat(Infinity *Float -2.0)",
-        "Infinity *Float 0.5",
+        "precisionFloat(Infinity)",
         "1.0e308 *Float 1.5",
         "--Float 0.0",
     ];
@@ -4843,6 +4849,10 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
         "signFloat(1.0e308 *Float 10.0)",
         "0.1 +Float 0.2",
         "1.0 /Float 3.0",
+        // t849 float-arith-infinite-operand, under t144's `ends`: recorded only in a run.
+        "Infinity *Float 2.0",
+        "signFloat(Infinity *Float -2.0)",
+        "Infinity *Float 0.5",
         // t143 float-neg-infinity.
         "--Float (Infinity *Float 2.0)",
         // t143 float-abs-infinity.

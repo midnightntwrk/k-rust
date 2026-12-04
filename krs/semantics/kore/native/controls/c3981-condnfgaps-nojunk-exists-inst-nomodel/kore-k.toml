@@ -31,9 +31,11 @@
 #   {x1}, e2 = {x2}, and c3570's model on the run's sorts. So the strict end is open on t400 and the no
 #   model is the default end. Under one-value, D = {d}, inj{E, D}(x) = {d} at every x, and f(d) is {x1} and
 #   {x2}: written facts demand two subsets at one application, which no subset is, the no model
-#   kk:t836-written-facts-no-denotation states (its reason (3), the construct, and (4a'), the clauses its
-#   instances, not its boundary; the apartness written; the at-most part of a written one-value sentence
-#   at a symbol t400 selects needed, so under one-value only). kk:t192-sort-no-constructor states that a
+#   kk:t836-written-facts-no-denotation states (its clause (i), a carrier confined by a no-junk sentence,
+#   reason (6i)'s second form, through the at-most part, which names this control: the one t_i, a, is a
+#   ground constant whose written one-value sentence confines D to one element; the apartness written;
+#   that at-most part, at a symbol t400's test selects, needed, so under one-value only, as (6i)'s
+#   readings say). kk:t192-sort-no-constructor states that a
 #   carrier is not empty, and its (3) the disjunction's denotation, one step; it states no no model, so it
 #   is no id of this end.
 #   What kore.k answers since CONDNFDECIDE. Rule [t192-nojunk-one-collapse] decides the no model before the

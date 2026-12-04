@@ -1,0 +1,49 @@
+# The end the native kore.k must give the control c5130-floatinf-add-infinity-withheld (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5130-FLOATINF-ADD-INFINITY-WITHHELD"
+argument = '''
+The text: c1560-float-floor-infinity's shape (go and c K-shaped constructors, c of one argument), with
+op declared with hook{}("FLOAT.add") at (F, F) : F, F a sort hooked FLOAT.Float, function{}() and no
+total{}(), as K's text declares +Float (domains.md:1569), and no one-value axiom of op; the one rewrite
+axiom go => c(op(Infinity, 1.0)), each literal a \dv of F, both binary64 (no suffix, 1484-1486). No name
+is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+Absence read: the text writes the one-value axioms of go and of every c-term, and none of op.
+The operand. Under kk:t144-float-comparisons's reading ends (registry parameter
+float-infinity-token-order, decided ends) the token Infinity names binary64's infinite value, the end
+of the order above every other value; under its rest it names a value the interpretation gives. The
+value below rests on ends: kk:t849-float-arith-infinite-operand's points are stated under ends, and
+under rest they do not arise as stated ((4)). So t144 is open in the strict end and its default is
+recorded.
+The point. Infinity +Float 1.0 is two operands of one format, an infinity and a finite number, no NaN:
+kk:t849-float-arith-infinite-operand's point infinite-operand ((3): +Float of an infinity and a finite
+value; it is among the subject's examples). Its readings part: infinity-limit gives the limit of x + c
+as x tends to its end, the infinity of that sign of the operands' format, here Infinity of binary64;
+unnamed-or-none gives, per interpretation, no value or one Float the text does not name, +Float being a
+function and not total (1565-1570; t849 (1), (4)).
+The steps, per reading. Under infinity-limit op(Infinity, 1.0) is the one element Infinity of binary64,
+so go's one successor is c(Infinity), which no left side holds: final (kk:t06-final-configuration).
+Under unnamed-or-none, where the application is one Float v the one final is c(v); where it is none,
+go's right side denotes nothing (kk:t10-fn-innermost), and kk:t03-applied-rule-blocks decides: under
+applied-blocks no state is final, under undefined-rhs-does-not-block go is.
+The strict end. The not-total declaration still bears at this point under t849's unnamed-or-none,
+whose value there is some-or-none, so t03 still moves the end; the strict end is open on t144, t849
+and t03 (../SCHEMA.md 2.3, `open`).
+The default end. The registry decides t849's infinite-operand infinity-limit (parameter
+float-arith-infinite-operand) and t144's ends (parameter float-infinity-token-order): the application
+has the one value Infinity of binary64, so go's right side has a value and t03's point does not arise;
+its default is not recorded. The end is {c(Infinityp53x11)}, the token in its one spelling (as at
+c1560), the [default_end] below.
+What this control tells. A run that computes Infinity here meets the default end. A run that leaves
+op(Infinity, 1.0) unnamed (the conditioned final c(op(Infinity, 1.0))) or gives it no value ({}) answers
+unnamed-or-none, not the decided infinity-limit; a run that gives -Infinity, a NaN or a finite number
+gives a value no reading names.
+'''
+
+[[end]]
+open = ["kk:t144-float-comparisons", "kk:t849-float-arith-infinite-operand", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("Infinityp53x11"))']
+defaults = { float-arith-infinite-operand = "infinity-limit", float-infinity-token-order = "ends" }
