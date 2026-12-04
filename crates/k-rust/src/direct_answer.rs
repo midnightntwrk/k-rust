@@ -2145,8 +2145,10 @@ fn record_under<S: AsRef<str>>(
     // The sentences of the text's own that could leave it no model (`crate::whole_text`), read
     // once the text is loaded and the start is a state of its module, before anything the run
     // answers: they apply to every answer from here on ([`whole_text_record`]), the refusals
-    // before the search included.
-    let sentences = crate::whole_text::read_sentences(&definition, module_name, &loaded);
+    // before the search included. The start is read with them: a symbol it applies is applied as
+    // an axiom applies it.
+    let sentences =
+        crate::whole_text::read_sentences_from(&definition, module_name, &loaded, Some(&start));
     let record = run_record(
         &definition,
         module_name,

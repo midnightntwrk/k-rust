@@ -1722,6 +1722,69 @@ endmodule []
     }
 }
 
+/// NJONE-7 (1, KCore B "in the start"): the start applies as an axiom does. D = a | b, a 2-element
+/// enum, beside a constant h at D, no generator, applied ONLY by the start r(h()) (no sentence of
+/// the theory applies it, so the text alone finds nothing). With h undetermined, the run refuses
+/// naming h and the start (Default at the no-junk count, Strict at the open points its bound
+/// rests on); with h determined by the covered
+/// exempt equation h() = a(), the same run answers r(h()).
+#[test]
+fn a_no_junk_bound_reads_the_symbols_the_start_applies() {
+    let module = "NJONE-SEVEN-START";
+    let inputs = |extra: &str| {
+        let definition = format!(
+            r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblb{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblh{{}}() : SortD{{}} [function{{}}(), functional{{}}()]
+  symbol Lblr{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) [functional{{}}()]
+  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), Lblb{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+{extra}
+endmodule []
+"#
+        );
+        (definition, "Lblr{}(Lblh{}())".to_owned(), module.to_owned())
+    };
+    let undetermined = inputs("");
+    // The theory alone applies h nowhere: the start is what finds it.
+    assert!(
+        no_junk_bounds(&undetermined).is_empty(),
+        "{:?}",
+        no_junk_bounds(&undetermined)
+    );
+    // The bound rests on the generators' value-count readings: Default takes them and refuses at
+    // the count, Strict stops open at their points.
+    for (mode, expected) in [
+        (ReadingModeArg::Default, tickets::NOJUNK_COUNT),
+        (ReadingModeArg::Strict, tickets::STRICT_STOP),
+    ] {
+        match record(&undetermined, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, expected, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains("beside Lblh ") && cause.contains("which the start applies"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+    let determined = inputs(
+        r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lblh{}(), \and{SortD{}} (Lbla{}(), \top{SortD{}} ()))) []",
+    );
+    match record(&determined, ReadingModeArg::Default).answer {
+        DirectAnswer::Finals(finals) => {
+            let printed = format!("{finals:?}");
+            assert!(printed.contains("Lblr"), "{printed}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
 /// NJONE-4 (C), narrowed by NJONE-5 (2): a generator is tied only where a sentence equates a term
 /// it heads with another generator's term or a variable. D's no-junk sentence lists the
 /// constructors a, b and c, beside q : D -> D with q(a()) = V, q(b()) = V and q(c()) = c().

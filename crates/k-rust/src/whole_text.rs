@@ -1099,12 +1099,27 @@ pub fn undecided_sentences(
 
 /// The sentences of the theory of `module` in `definition`, as `loaded` reads it, that could
 /// leave the text no model and that krust does not show true, split into those it decides false
-/// of every model and the others (module documentation).
+/// of every model and the others (module documentation). No start is read: a route that runs from
+/// a start reads it with [`read_sentences_from`].
 #[must_use]
 pub fn read_sentences(
     definition: &Definition,
     module: &str,
     loaded: &BackendDefinition,
+) -> TextSentences {
+    read_sentences_from(definition, module, loaded, None)
+}
+
+/// [`read_sentences`], where a run starts from `start`: the start states that its pattern denotes
+/// the run's first state, so a symbol it applies is applied as an axiom applies it, and where the
+/// symbol is no generator at a finitely confined sort, the no-junk bound bears on it as on one a
+/// sentence applies ([`no_junk_bound_sentences`]).
+#[must_use]
+pub fn read_sentences_from(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+    start: Option<&Pattern>,
 ) -> TextSentences {
     let modules = closure(definition, module);
     let declarations = declarations(&modules);
@@ -1196,6 +1211,7 @@ pub fn read_sentences(
         loaded,
         &modules,
         &declarations,
+        start,
     ));
     // The forms found only where decided false, some naming an ingredient's entry.
     sentences
@@ -4259,12 +4275,18 @@ fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
 /// Every other symbol at `E` counts at every application, its own equations' left sides
 /// included.
 ///
-/// The start of a run is not read here: a symbol at `E` applied only by the start is not found.
+/// The start of a run, `start` where the route has one, applies as an axiom does (NJONE-7, KCore
+/// B "in the start"): it says the run's first state is the element its pattern denotes, so a
+/// symbol at `E` it applies, no generator and not determined, is carried onto some generator's
+/// element as one an axiom applies is, and the answer over that state rests on which. A symbol at
+/// `E` applied only by the start is found; one the start applies and exempt sentences determine
+/// is not.
 fn no_junk_bound_sentences(
     errata_declarations: &errata::Declarations<'_>,
     loaded: &BackendDefinition,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
+    start: Option<&Pattern>,
 ) -> Vec<UndecidedSentence> {
     // The written no-junk sentences of the theory: the axiom, its sort, its generators' heads and
     // its module's name.
@@ -4427,8 +4449,9 @@ fn no_junk_bound_sentences(
     // axioms included. A simplification is a claim, no sentence of the theory: it equates
     // nothing, so it applies nothing toward the bound (kk:t217-simp-ens, NJONE-5 (1)). A symbol
     // whose value exempt sentences determine at every argument is set apart below
-    // ([`determined_symbols`], NJONE-6 (B)).
+    // ([`determined_symbols`], NJONE-6 (B)). The start applies as an axiom does (NJONE-7).
     let determined = determined_symbols(errata_declarations, modules, declarations);
+    let started: BTreeSet<&str> = start.map(applied_symbols).unwrap_or_default();
     let applied: BTreeSet<&str> = modules
         .iter()
         .flat_map(|module| &module.sentences)
@@ -4452,6 +4475,16 @@ fn no_junk_bound_sentences(
         })
         .filter(|name| !determined.contains(name))
         .collect();
+    // What applies the symbol `name` toward the bound: an axiom first, else the start.
+    let applier = |name: &str| {
+        if applied.contains(name) {
+            Some("a sentence")
+        } else if started.contains(name) && !determined.contains(name) {
+            Some("the start")
+        } else {
+            None
+        }
+    };
     let at = |sort: &Sort, name: &str| matches!(sort, Sort::Application { name: own, arguments } if own == name && arguments.is_empty());
     let mut found = Vec::new();
     for (pattern, sort, heads, module) in &written {
@@ -4466,16 +4499,18 @@ fn no_junk_bound_sentences(
             if declared.result_sort != *sort
                 || declared.parametric
                 || heads.iter().any(|head| head.name == name)
-                || !applied.contains(name)
             {
                 continue;
             }
+            let Some(by) = applier(name) else {
+                continue;
+            };
             found.push(UndecidedSentence {
                 form: UndecidedForm::NoJunkBound(readings),
                 sentence: format!(
                     "the no-junk axiom {} of the module {module}, whose generators confine its \
-                     sort {sort} finitely, beside {name} at {sort}, no generator, which a \
-                     sentence applies",
+                     sort {sort} finitely, beside {name} at {sort}, no generator, which {by} \
+                     applies",
                     axiom()
                 ),
             });
@@ -4489,17 +4524,19 @@ fn no_junk_bound_sentences(
                     || declared.parametric
                     || attribute_string(declared.attributes, "hook")
                         .is_some_and(|own| own.starts_with(domain))
-                    || !applied.contains(name)
                 {
                     continue;
                 }
+                let Some(by) = applier(name) else {
+                    continue;
+                };
                 found.push(UndecidedSentence {
                     form: UndecidedForm::NoJunkBound(readings),
                     sentence: format!(
                         "the no-junk axiom {} of the module {module}, whose generators confine \
                          its sort {sort} finitely and so the elements of the collection sort \
                          {collection}{{}} hooked {hook}, beside {name} at {collection}{{}}, which \
-                         no hook of the collection gives and a sentence applies",
+                         no hook of the collection gives and {by} applies",
                         axiom()
                     ),
                 });

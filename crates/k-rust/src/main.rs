@@ -3442,10 +3442,12 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     {
         return Err(format!("the compiled text has no module {main_module} to read").into());
     }
-    let text = k_rust::backend::execution::TextAnswer::of(k_rust::whole_text::read_sentences(
+    // The start is read with them: a symbol it applies is applied as an axiom applies it.
+    let text = k_rust::backend::execution::TextAnswer::of(k_rust::whole_text::read_sentences_from(
         &syntax,
         &main_module,
         &backend,
+        Some(&initial.pattern),
     ))
     .in_mode(options.reading_mode, &granted_readings);
     // The theory's no model that rests on a reading, answered before the run whatever the
@@ -3740,10 +3742,13 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
     // The sentences of the text's own (the added modules' included) that could leave it no
     // model, read once at the load: one decided false answers "no model", and otherwise the run
     // refuses at the first not decided that refuses unless it decides that the text has no
-    // model (`execution::withheld`).
-    let text =
-        k_rust::backend::execution::TextAnswer::of(backend.text_sentences(Some(&options.module))?)
-            .in_mode(options.readings.mode(), &granted_readings);
+    // model (`execution::withheld`). The initial pattern is read with them, a symbol it applies
+    // applied as an axiom applies it; one that does not decode is refused after them, as before.
+    let initial = load_kore_syntax(&options.pattern, "initial");
+    let text = k_rust::backend::execution::TextAnswer::of(
+        backend.text_sentences_from(Some(&options.module), initial.as_ref().ok())?,
+    )
+    .in_mode(options.readings.mode(), &granted_readings);
     // The theory's no model that rests on a reading, answered before the run whatever the
     // pattern holds and before a granted reading the load contradicts, as the direct route
     // answers it (`execution::TextAnswer::over_theory`).
@@ -3765,7 +3770,7 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
     // it provides. The initial pattern is verified before the search pattern is read, as each
     // is needed.
     let too_deep = |error| format!("the input patterns are too deep for the backend: {error}");
-    let initial = load_kore_syntax(&options.pattern, "initial")?;
+    let initial = initial?;
     let zone = definition.operation_depth(&[&initial]);
     k_rust_backend::nesting::with_stack(zone, || -> Result<ExitCode, Box<dyn Error>> {
         let (initial, request_literals) =
