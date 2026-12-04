@@ -5142,6 +5142,7 @@ fn prove_claim_within(
                             origin: record.origin,
                             application: term(record.application, sort_hooks)?,
                             undefined: term(record.undefined, sort_hooks)?,
+                            one_value: record.one_value,
                         })
                     })
                     .transpose()?,

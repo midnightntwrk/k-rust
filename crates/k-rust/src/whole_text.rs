@@ -46,8 +46,9 @@
 //!   out) and is not decided: it is kk:t207-hook-result-sort [ruling.kore] (3)'s held-open
 //!   sentence, whose truth rests on t207's open point (5)
 //!   ([`UndecidedForm::CellSetIdempotence`], k-rust-a8's corrected ruling (2) of 2026-12-02).
-//! - **A no-junk sentence that counts** (kk:t192-sort-no-constructor (3)). `\or{D}(g1, .., gn,
-//!   \bottom{D}())` carrying `constructor{}()` states that every element of `D` is a generator's.
+//! - **A no-junk sentence that counts** (introduction-to-matching-logic.tex:732-741: a
+//!   disjunction denotes the union of its operands). `\or{D}(g1, .., gn, \bottom{D}())` carrying
+//!   `constructor{}()` states that every element of `D` is a generator's.
 //!   A symbol `c` at `D` that is neither a generator nor a function (nor hooked) then denotes a
 //!   generator's element; written apart from every generator, it denotes none, and the text has
 //!   no model. The narrow form names a symbol written apart from each generator
@@ -106,10 +107,11 @@
 //!   its variables at literals, have two values every model gives them
 //!   (kk:t398-hooked-algebraic-attribute (3); [`hooked_sentence_false`]).
 //! - A no-junk sentence beside a symbol whose existence sentence is written and which is written
-//!   apart from every generator at every argument (entry kk:t192-sort-no-constructor): its element
-//!   is a generator's and no generator's ([`no_junk_false`]). Where the existence sentence is not
+//!   apart from every generator at every argument (entry kk:t836-written-facts-no-denotation: the
+//!   written facts demand, at one application, a subset no subset is): its element is a
+//!   generator's and no generator's ([`no_junk_false`]). Where the existence sentence is not
 //!   written but kk:t400-ctor-functional's reader's test selects the symbol, the element is that
-//!   entry's shared at-least part, and the answer names t400 beside t192.
+//!   entry's shared at-least part, and the answer names t400 beside t836.
 //! - The same where a generator is an injection `inj{S', S}` and the symbol is apart from it by
 //!   kk:t401-inj-ctor-distinct's convention, which puts its sentence in the theory beside the
 //!   written ones ([ruling.kore] (6)), and the text then has no model by its (7)
@@ -191,10 +193,13 @@ mod never_paired;
 /// values at some argument leaves the text no model by (settled, form no-model).
 const HOOK_SENTENCE_ENTRY: &str = "kk:t340-hook-eq-values";
 
-/// The entry whose rulings a no-junk sentence leaves the text no model by where a symbol of its
-/// sort denotes an element apart from every generator's: a disjunction denotes the union of its
-/// operands, and every carrier is nonempty (settled, its (1)-(3)).
-const NO_JUNK_ENTRY: &str = "kk:t192-sort-no-constructor";
+/// The entry whose ruling a no-junk sentence leaves the text no model by where a symbol of its
+/// sort denotes an element apart from every generator's: the written facts demand, at one
+/// application, a subset no subset is (settled, its (3); KCore's ruling of 2026-12-04). The
+/// one-value sentence puts an element in the symbol's set, the no-junk sentence, a union
+/// (introduction-to-matching-logic.tex:732-741), puts it in some generator's, and the apart
+/// sentences put it in none, every carrier being non-empty (tex:704-713).
+const NO_JUNK_ENTRY: &str = "kk:t836-written-facts-no-denotation";
 
 /// The entry whose convention holds a symbol its scope test selects apart from an injection into
 /// the symbol's result sort ([ruling.kore] (6)), and by whose (7) a written sentence that
@@ -207,8 +212,10 @@ const INJECTION_APART_ENTRY: &str = "kk:t401-inj-ctor-distinct";
 /// named beside it ([`FalseSentence::ingredient`]).
 const VALUE_COUNT_ENTRY: &str = "kk:t400-ctor-functional";
 
-/// The entry whose ruling an equation giving no value to an application of a symbol whose
-/// existence sentence is written leaves the text no model by (settled, form no-model).
+/// The entry whose ruling an equation whose `ensures` gives an application of a symbol whose
+/// existence sentence is written no value leaves the text no model by (settled, form no-model),
+/// named beside [`WRITTEN_FACTS_ENTRY`]'s (c) for that sentence. Any other no value (a `\bottom`
+/// right side, an undefined term the result reaches) against the sentence is t836's alone.
 const EXISTENCE_ENTRY: &str = "kk:t190-eq-ens-total";
 
 /// The entry whose ruling written sentences that make two applications one set, beside a written
@@ -1841,7 +1848,18 @@ fn existence_sentences_with_causes(
             .then(|| existence_witness(loaded, rule, &variables, &exists, &mut evaluated))
             .flatten();
         match witness {
-            Some(witness) => found.push(((sentence, Some((EXISTENCE_ENTRY, witness))), None)),
+            // The written existence sentence and the no value no set satisfies together: t836
+            // (c); and t190 beside it where the no value is an equation's `ensures` refuted
+            // (KCore's NOMODELSET rulings of 2026-12-04). One finding per entry.
+            Some((witness, by_condition)) => {
+                if by_condition {
+                    found.push((
+                        (sentence.clone(), Some((EXISTENCE_ENTRY, witness.clone()))),
+                        None,
+                    ));
+                }
+                found.push(((sentence, Some((WRITTEN_FACTS_ENTRY, witness))), None));
+            }
             // Not refuted at the instances searched: the equation gives every instance a value
             // where the load shows its right side defined and its `ensures` true wherever its
             // `requires` holds ([`BackendDefinition::equation_gives_a_value`]); elsewhere it is
@@ -1864,14 +1882,15 @@ fn existence_sentences_with_causes(
 
 /// The witness at which the evaluation of an instance of `rule`'s left side, each variable at
 /// one of its two `literals`, gives an application of a symbol whose existence sentence is
-/// written (`exists`) no value, where one does ([`existence_sentences`]).
+/// written (`exists`) no value, where one does ([`existence_sentences`]), with whether that no
+/// value is an equation's `ensures` refuted (`NoValueSource::EquationCondition`).
 fn existence_witness(
     loaded: &BackendDefinition,
     rule: &k_rust_backend::rule::RewriteRule,
     variables: &[(BackendVariable, [Term; 2])],
     exists: &dyn Fn(&str) -> bool,
     evaluated: &mut BTreeSet<Term>,
-) -> Option<String> {
+) -> Option<(String, bool)> {
     let print =
         |term: &Term| Printer::compact().print_pattern(&k_rust_backend::externalize::term(term));
     (0..1_u32 << variables.len()).find_map(|bits| {
@@ -1894,13 +1913,16 @@ fn existence_witness(
             .into_iter()
             .find(|refuted| exists(refuted.symbol()))
             .map(|refuted| {
-                format!(
-                    "at {}, whose evaluation gives {} no value by {} against {}'s existence \
-                     sentence",
-                    print(&instance),
-                    print(&refuted.application),
-                    refuted.rule_id,
-                    refuted.symbol()
+                (
+                    format!(
+                        "at {}, whose evaluation gives {} no value by {} against {}'s existence \
+                         sentence",
+                        print(&instance),
+                        print(&refuted.application),
+                        refuted.rule_id,
+                        refuted.symbol()
+                    ),
+                    refuted.source == k_rust_backend::simplify::NoValueSource::EquationCondition,
                 )
             })
     })
@@ -3245,7 +3267,7 @@ fn no_junk_sentences(
 ///   written, `\exists Val. \equals(Val, symbol(V1, .., Vk))`, the `Vi` distinct element
 ///   variables; or, with none written, kk:t400-ctor-functional's reader's test selects it
 ///   (`selected`), and each of that entry's readings states the element (its at-least part, which
-///   both share; the at-most part is not used), so the entry is named beside t192 (KCore's ruling
+///   both share; the at-most part is not used), so the entry is named beside t836 (KCore's rulings
 ///   of 2026-12-04). `functional{}()` and `total{}()` are not read as the source: their entries
 ///   (kk:t397, kk:t464) are not settled, and t400's shared part suffices;
 /// - for each generator, which has no sort parameter, an apart sentence
@@ -3253,12 +3275,14 @@ fn no_junk_sentences(
 ///   distinct element variables, so that it holds at every pair of arguments.
 ///
 /// The no-junk sentence denotes the union of its operands, each existential the union over its
-/// variables' elements (kk:t192-sort-no-constructor (2), (3); kk:t745 (3)(a)), and an axiom holds
-/// only where it denotes the whole carrier: every element of the sort is a generator's at some
-/// argument. Every carrier is nonempty (t192 (1)), so `symbol` has an argument and, by its
-/// existence sentence, an element there; by the apart sentences that element is no generator's
-/// at any argument. It is one and not one: no model, under every reading, since only written
-/// sentences, and t400's at-least part where it gives the element, are read.
+/// variables' elements (introduction-to-matching-logic.tex:732-741; kk:t745 (3)(a)), and an
+/// axiom holds only where it denotes the whole carrier: every element of the sort is a
+/// generator's at some argument. Every carrier is nonempty (tex:704-713), so `symbol` has an
+/// argument and, by its existence sentence, an element there; by the apart sentences that element
+/// is no generator's at any argument. The written facts demand, at that application, a subset no
+/// subset is: no model, under every reading, since only written sentences, and t400's at-least
+/// part where it gives the element, are read (kk:t836-written-facts-no-denotation (3), KCore's
+/// ruling of 2026-12-04). No convention takes part: the no-junk and apart sentences are written.
 fn no_junk_false(
     theory: &[&Pattern],
     declarations: &BTreeMap<&str, Declared<'_>>,
@@ -3355,7 +3379,7 @@ fn element_stated_by(ingredient: Option<&str>) -> &'static str {
 /// non-empty, so `c` has an argument, and its one-value sentence, or t400's reading whichever it
 /// is, gives it an element `e` of `S` there. The no-junk sentence holds only where it denotes the whole carrier of `S`: an `\or` is
 /// the union of its operands, an existential the union over its variables' elements, `\bottom`
-/// nothing (kk:t192-sort-no-constructor (3)), and an injection applied to a set the union of its
+/// nothing (introduction-to-matching-logic.tex:728-741), and an injection applied to a set the union of its
 /// applications to the set's elements; so `e` is a generator's element at some argument. Each
 /// generator is apart from `c` at every argument, by the convention's sentence or a written one:
 /// `e` is no generator's. No model, and that is t401's (7): a written sentence contradicting the
