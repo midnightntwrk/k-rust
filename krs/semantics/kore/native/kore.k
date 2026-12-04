@@ -3769,21 +3769,21 @@ module KORE-NATIVE
   rule linvMemP(_, _) => .List [owise]
   rule linvMemPs(.List, _) => .List
   rule linvMemPs(ListItem(P:KorePattern) L, X:KoreId) => linvMemP(P, X) linvMemPs(L, X)
-  rule linvMemPs(ListItem(_) L, X) => linvMemPs(L, X) [owise]
+  rule linvMemPs(ListItem(_) L, X:KoreId) => linvMemPs(L, X) [owise]
   rule linvDet(Fa, Ims, `kore'ElemVar`(K:KoreId, _:KoreSort)) => linvHasAll(Ims, K) andBool linvInjAll(Fa, Ims, K)
   rule linvDet(_, _, _) => false [owise]
   rule linvHas(`kore'ElemVar`(Y:KoreId, _:KoreSort), K:KoreId) => Y ==K K
   rule linvHas(P:KorePattern, K:KoreId) => linvHasAll(subPatterns(P), K) [owise]
   rule linvHasAll(.List, _) => false
-  rule linvHasAll(ListItem(P:KorePattern) L, K) => linvHas(P, K) orBool linvHasAll(L, K)
-  rule linvHasAll(ListItem(_) L, K) => linvHasAll(L, K) [owise]
+  rule linvHasAll(ListItem(P:KorePattern) L, K:KoreId) => linvHas(P, K) orBool linvHasAll(L, K)
+  rule linvHasAll(ListItem(_) L, K:KoreId) => linvHasAll(L, K) [owise]
   rule linvInj(_, `kore'ElemVar`(_:KoreId, _:KoreSort), _) => true
   rule [t407-overload-equal-clean-left-inverse-injective]: linvInj(Fa, `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), K:KoreId) => linvInjAll(Fa, patList(Ps), K)
     requires linvInjSym(Fa, G, Ss)
   rule linvInj(_, P:KorePattern, K:KoreId) => notBool linvHas(P, K) [owise]
   rule linvInjAll(_, .List, _) => true
-  rule linvInjAll(Fa, ListItem(P:KorePattern) L, K) => linvInj(Fa, P, K) andBool linvInjAll(Fa, L, K)
-  rule linvInjAll(Fa, ListItem(_) L, K) => linvInjAll(Fa, L, K) [owise]
+  rule linvInjAll(Fa, ListItem(P:KorePattern) L, K:KoreId) => linvInj(Fa, P, K) andBool linvInjAll(Fa, L, K)
+  rule linvInjAll(Fa, ListItem(_) L, K:KoreId) => linvInjAll(Fa, L, K) [owise]
   rule linvInjSym(facts(_, _, In, _, _), G:KoreSymbolId, .KoreSorts) => G in In
   rule linvInjSym(facts(Fu, _, _, At, Sy), G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)))
     => injSym(Sy, At, G) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)
@@ -3796,22 +3796,22 @@ module KORE-NATIVE
   rule linvOthers(ListItem(stated(_, Q:KorePattern, As)) L, St, F:KoreSymbolId, Self:KorePattern, ImgL, Kp:KorePattern, Seen)
     => linvOther(St, F, Q, ImgL, Kp, Seen) andBool linvOthers(L, St, F, Self, ImgL, Kp, Seen)
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool Q =/=K Self andBool linvApplies(Q, F)
-  rule linvOthers(ListItem(_) L, St, F, Self, ImgL, Kp, Seen) => linvOthers(L, St, F, Self, ImgL, Kp, Seen) [owise]
+  rule linvOthers(ListItem(_) L, St, F:KoreSymbolId, Self, ImgL, Kp, Seen) => linvOthers(L, St, F, Self, ImgL, Kp, Seen) [owise]
   rule linvOther(St, F:KoreSymbolId, Q:KorePattern, ImgL, Kp:KorePattern, Seen)
     => ovlOneValue(Q) orBool linvDom(Q, F, ImgL, Kp, notBool linvAnyUse(St, F, Q)) orBool linvUse(St, F, Q, linvEqOf(Q), Seen)
   // A domain sentence of F, read under no premise but \top for the exact form (Ex: the exact form is read).
-  rule linvDom(\implies { _:KoreSort } ( \top { _:KoreSort } ( ) , E:KorePattern ), F, ImgL, Kp, Ex) => linvDom(E, F, ImgL, Kp, Ex)
+  rule linvDom(\implies { _:KoreSort } ( \top { _:KoreSort } ( ) , E:KorePattern ), F:KoreSymbolId, ImgL, Kp, Ex) => linvDom(E, F, ImgL, Kp, Ex)
   rule linvDom(\equals { _:KoreSort , _:KoreSort } ( \ceil { _:KoreSort , _:KoreSort } ( `kore'App`(F2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(I:KoreId, _:KoreSort), .KorePatterns)) ) , D:KorePattern ), F:KoreSymbolId, ImgL, Kp, Ex)
     => F2 ==K F andBool linvDomRhs(D, I, ImgL, Kp, Ex)
   rule linvDom(_, _, _, _, _) => false [owise]
   rule linvDomRhs(\top { _:KoreSort } ( ), _, _, _, _) => true
-  rule linvDomRhs(\or { _:KoreSort } ( Ps:KorePatterns ), I, ImgL, Kp, Ex) => linvDomAny(patList(Ps), I, ImgL, Kp, Ex)
+  rule linvDomRhs(\or { _:KoreSort } ( Ps:KorePatterns ), I:KoreId, ImgL, Kp, Ex) => linvDomAny(patList(Ps), I, ImgL, Kp, Ex)
   rule linvDomRhs(\exists { _:KoreSort } ( `kore'ElemVar`(K:KoreId, KS:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(I2:KoreId, _:KoreSort) , Img:KorePattern ) ), I:KoreId, ImgL, Kp, Ex)
     => Ex andBool I2 ==K I andBool I =/=K K andBool ImgL ==K ListItem(Img) andBool Kp ==K `kore'ElemVar`(K, KS)
   rule linvDomRhs(_, _, _, _, _) => false [owise]
   rule linvDomAny(.List, _, _, _, _) => false
-  rule linvDomAny(ListItem(D:KorePattern) L, I, ImgL, Kp, Ex) => linvDomRhs(D, I, ImgL, Kp, Ex) orBool linvDomAny(L, I, ImgL, Kp, Ex)
-  rule linvDomAny(ListItem(_) L, I, ImgL, Kp, Ex) => linvDomAny(L, I, ImgL, Kp, Ex) [owise]
+  rule linvDomAny(ListItem(D:KorePattern) L, I:KoreId, ImgL, Kp, Ex) => linvDomRhs(D, I, ImgL, Kp, Ex) orBool linvDomAny(L, I, ImgL, Kp, Ex)
+  rule linvDomAny(ListItem(_) L, I:KoreId, ImgL, Kp, Ex) => linvDomAny(L, I, ImgL, Kp, Ex) [owise]
   // A use of F: Q's equation h(Bs) = R with F in R alone, and h so applied in turn (no image: h's
   // exact domain is not read).
   rule linvUse(St, F:KoreSymbolId, Q:KorePattern, \equals { _:KoreSort , _:KoreSort } ( `kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns) , R:KorePattern ), Seen)
@@ -3830,7 +3830,7 @@ module KORE-NATIVE
   rule linvAnyUseIn(.List, _, _) => false
   rule linvAnyUseIn(ListItem(stated(_, Q:KorePattern, _)) L, F:KoreSymbolId, D:KorePattern)
     => (Q =/=K D andBool linvApplies(Q, F) andBool linvIsUseOf(linvEqOf(Q), F, Q)) orBool linvAnyUseIn(L, F, D)
-  rule linvAnyUseIn(ListItem(_) L, F, D) => linvAnyUseIn(L, F, D) [owise]
+  rule linvAnyUseIn(ListItem(_) L, F:KoreSymbolId, D) => linvAnyUseIn(L, F, D) [owise]
   syntax Bool ::= linvIsUseOf(KorePattern, KoreSymbolId, KorePattern) [function, total, symbol(linvIsUseOf)]
   rule linvIsUseOf(\equals { _:KoreSort , _:KoreSort } ( `kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns) , R:KorePattern ), F:KoreSymbolId, Q:KorePattern)
     => H =/=K F andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F) andBool notBool linvListHas(linvPremSyms(Q), F) andBool linvApplies(R, F)
