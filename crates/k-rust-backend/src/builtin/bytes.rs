@@ -2811,7 +2811,6 @@ endmodule []"#;
         };
         // The argument is the literal's body as KORE writes it, escapes included.
         let b = |body: &str| term(&format!(r#"\dv{{SortB{{}}}}("{body}")"#));
-        let s = |body: &str| term(&format!(r#"\dv{{SortS{{}}}}("{body}")"#));
         let int = |value: i64| term(&format!(r#"\dv{{SortInt{{}}}}("{value}")"#));
         let evaluate =
             |hook: &str, arguments: Vec<Term>, result: &str| match super::super::evaluate_declared(
@@ -2857,10 +2856,63 @@ endmodule []"#;
             evaluate("BYTES.get", vec![b(r"\xc3\xa9"), int(1)], "SortInt"),
             int(0xa9)
         );
-        assert_eq!(
-            evaluate("STRING.token2string", vec![b(r"\xc3\xa9")], "SortS"),
-            s(r"\xc3\xa9")
+        // Moved: `token2string` of a `SortB` literal gave the String of its code points; a sort
+        // with a hook is outside kk:t527-token2string (4), so the declared-total application
+        // is the one value no sentence names, left unevaluated and defined.
+        assert!(
+            matches!(
+                super::super::evaluate_declared(
+                    "STRING.token2string",
+                    &[b(r"\xc3\xa9")],
+                    &Sort::simple("SortS"),
+                    true,
+                    &definition,
+                    EvaluationMode::Execution,
+                    None,
+                ),
+                Ok(Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::Unspecified {
+                        defined: true,
+                        point: None,
+                        ..
+                    }
+                )))
+            ),
+            "token2string at a sort hooked BYTES.Bytes"
         );
+        // Not declared total, it is withheld the same way in both modes: no value, no reading
+        // recorded and no stop (no entry or registry row reads it), its definedness unknown,
+        // where the declared-total one above is defined (the one difference, the declaration).
+        for mode in [
+            crate::open_point::ReadingMode::Default,
+            crate::open_point::ReadingMode::Strict,
+        ] {
+            let scope = crate::open_point::ReadingScope::enter(mode);
+            let result = super::super::evaluate_declared(
+                "STRING.token2string",
+                &[b(r"\xc3\xa9")],
+                &Sort::simple("SortS"),
+                false,
+                &definition,
+                EvaluationMode::Execution,
+                None,
+            );
+            assert!(
+                matches!(
+                    result,
+                    Ok(Ok(BuiltinResult::Unsupported(
+                        UnsupportedHookReason::Unspecified {
+                            defined: false,
+                            defined_at_defined_arguments: false,
+                            point: None,
+                            ..
+                        }
+                    )))
+                ),
+                "token2string at a sort hooked BYTES.Bytes, not total, {mode:?}: {result:?}"
+            );
+            assert_eq!(scope.readings(), [], "{mode:?}");
+        }
         // The two bytes 0xc3 0xa9 are emitted and read back as those two bytes.
         let printed = k_rust_kore::kore::printer::Printer::compact()
             .print_pattern(&crate::externalize::term(&joined));

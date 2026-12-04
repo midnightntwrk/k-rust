@@ -845,10 +845,38 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
         }
         "FLOAT.neg" => unary(&|format, bits| negate(format, bits)),
         "FLOAT.abs" => unary(&|format, bits| bits & !format.sign_bit()),
-        "FLOAT.floor" => unary(&|format, bits| integral(format, bits, Ordering::Less)),
-        "FLOAT.ceil" => unary(&|format, bits| integral(format, bits, Ordering::Greater)),
-        "FLOAT.trunc" => unary(&|format, bits| integral(format, bits, Ordering::Equal)),
+        // A zero result (a zero operand included) is the value 0 with neither zero named
+        // (kk:t247-float-round-integral (4)): the hook leaves the application unevaluated,
+        // `Unspecified`. Every other result keeps the exact model.
+        "FLOAT.floor" | "FLOAT.ceil" | "FLOAT.trunc" => {
+            let direction = match hook {
+                "FLOAT.floor" => Ordering::Less,
+                "FLOAT.ceil" => Ordering::Greater,
+                _ => Ordering::Equal,
+            };
+            match arguments {
+                [Float(format, bits)]
+                    if integral(*format, *bits, direction) & !format.sign_bit() == 0 =>
+                {
+                    Spec::unspecified()
+                }
+                _ => unary(&|format, bits| integral(format, bits, direction)),
+            }
+        }
         "FLOAT.root" => match arguments {
+            // A negative nonzero operand (-Infinity included) at an even degree, where no real
+            // number is a root (kk:t819-float-root-off-domain (4)), and +Infinity (kk:t522-float-root
+            // (6)): no sentence states a value, the declaration reading.
+            [Float(format, bits), Int(degree)]
+                if *degree == BigInt::from(2)
+                    && match classify(*format, *bits) {
+                        Exact::Infinite(_) => true,
+                        Exact::Finite(negative, n, _) => negative && !n.is_zero(),
+                        Exact::Nan => false,
+                    } =>
+            {
+                Spec::unspecified()
+            }
             [Float(format, bits), Int(degree)] if *degree == BigInt::from(2) => {
                 Spec::value(float(*format, square_root(*format, *bits)))
             }

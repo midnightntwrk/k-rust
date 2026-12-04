@@ -294,14 +294,22 @@ pub enum UndecidedReason {
     /// `constructor{}()` alone states, no written sentence (`head::ConstructorGround::AttributeOnly`:
     /// a hand-written text without kompile's no-confusion sentences, or a constructor whose
     /// written one is an erratum), and the work took no reading of kk:t396-ctor-attribute-alone:
-    /// the scope stopped there or withholds the point.
+    /// the scope stopped there or withholds the point. The same where the match succeeds, or
+    /// leaves a remainder, only past a decomposition of a free constructor whose injectivity
+    /// rests on such a reading (`head::ConstructorGround::AttributeOnly`, or
+    /// `DefaultStatesNothing`, of which the default states no injectivity): the bindings, or the
+    /// remainder, are the only ones only by that injectivity.
     ConstructorAttribute,
     /// The match fails only at a free constructor's application against a root no sentence
     /// states apart from it and no reading of kk:t396-ctor-attribute-alone reaches
     /// (`head::ConstructorGround::Unstated`): a domain value or a collection (t396 (13)), an
     /// application of a symbol that does not carry `constructor{}()` (t396 (6)), or a term of
     /// another sort (t396 (6), nothing across sorts). The two may share an element, so the pair
-    /// refutes nothing, and nothing is asked.
+    /// refutes nothing, and nothing is asked. The same where the match succeeds, or leaves a
+    /// remainder, only past a decomposition of a free constructor whose injectivity no sentence
+    /// and no reading states (a member of an overload family no reading of
+    /// kk:t407-overload-uncovered rules, without a written sentence of its injectivity): its
+    /// bindings, or its remainder, need not be the only ones.
     UnstatedApartness,
     /// A range map's writing in the pattern against one in the subject (`.RangeMap`, `R r|-> V`
     /// and their concatenation), not the same ground term, whose maps are neither shown one nor
@@ -2836,6 +2844,31 @@ impl<'a> Matcher<'a> {
                 Bindings::Forced,
             );
         }
+        // A success whose bindings are the only ones, or a remainder whose pairs are the only
+        // condition, past a decomposition of a free constructor rests on that constructor's
+        // injectivity: without it `c(s̄)` may equal `c(t̄)` where `s̄` and `t̄` differ, so other
+        // bindings, or the remainder's failure, may still meet the subject. Where no written
+        // sentence states it and not every reading of kk:t396-ctor-attribute-alone gives it
+        // (t396 (4): every reading gives it where no sentence equates two `c`-terms), it is asked
+        // as a refutation below the decomposition asks it (`ConstructorGround::separates`), the
+        // unifier's ask at a solution (`unification::unify_term_pairs`): taken, the result
+        // stands; not taken, or where no reading states it (`ConstructorGround::Unstated`), the
+        // match is undecided, which holds in every reading. A success in `Implies` mode is a
+        // witness that one instance of the pattern is the subject, which every reading gives,
+        // and bindings that only suffice (`tentative_arguments`) claim no injectivity, so
+        // neither asks.
+        if !self.tentative_arguments
+            && !(self.mode == MatchMode::Implies && self.indeterminate.is_empty())
+            && !ConstructorGround::every_reading(self.constructor_decomposed)
+            && !ConstructorGround::separates(self.constructor_decomposed)
+        {
+            let reason = if self.constructor_decomposed == Some(ConstructorGround::Unstated) {
+                UndecidedReason::UnstatedApartness
+            } else {
+                UndecidedReason::ConstructorAttribute
+            };
+            return (MatchResult::Undecided(reason), Bindings::Forced);
+        }
         if self.indeterminate.is_empty() {
             let bindings = if self.tentative_arguments {
                 Bindings::Sufficient
@@ -3661,6 +3694,19 @@ impl<'a> Matcher<'a> {
                     )
                 {
                     self.tentative_arguments = true;
+                }
+                // kk:t764-array-sort's pair, `arr(.List, 2, 0)` against `arr(ListItem(0), 2, 0)`:
+                // apart only under `representations`, which the decided `rest` is not
+                // (`open_point::separates_array_pair`). The refutation the decomposition would
+                // make is kept for the end of the match, as one at two values apart only by a
+                // reading is, which asks the point there.
+                if crate::term::array_pair(&pattern, &subject) {
+                    self.reading_clash(
+                        FailReason::DifferentValues(pattern.clone(), subject.clone()),
+                        ReadingPair::ArrayRepresentations,
+                        Vec::new(),
+                    );
+                    return Ok(());
                 }
                 if pattern_arguments.len() != subject_arguments.len() {
                     return Err(FailReason::ArgumentLengthsDiffer(pattern, subject));
