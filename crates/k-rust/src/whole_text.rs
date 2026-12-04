@@ -1609,7 +1609,7 @@ fn closure<'a>(definition: &'a Definition, module: &str) -> Vec<&'a Module> {
 }
 
 /// A symbol's written declaration, as the forms read it.
-struct Declared<'a> {
+pub(crate) struct Declared<'a> {
     hooked: bool,
     parametric: bool,
     argument_sorts: &'a [Sort],
@@ -5890,7 +5890,7 @@ fn one_value_head(body: &Pattern) -> Option<&Symbol> {
     };
     let applied = match (left.as_ref(), right.as_ref()) {
         (Pattern::Variable(own), applied) | (applied, Pattern::Variable(own))
-            if own == variable =>
+            if *own == **variable =>
         {
             applied
         }
@@ -5903,7 +5903,7 @@ fn one_value_head(body: &Pattern) -> Option<&Symbol> {
     arguments
         .iter()
         .all(|argument| {
-            matches!(argument, Pattern::Variable(own) if own != variable && own.kind == VariableKind::Element && seen.insert(own.name.as_str()))
+            matches!(argument, Pattern::Variable(own) if *own != **variable && own.kind == VariableKind::Element && seen.insert(own.name.as_str()))
         })
         .then_some(symbol)
 }
@@ -5912,27 +5912,29 @@ fn one_value_head(body: &Pattern) -> Option<&Symbol> {
 /// an injectivity `\implies(\and(c(X1, ..), c(Y1, ..)), c(\and(X1, Y1), ..))`, each argument an
 /// element variable (an `\and` of two in the injectivity's conclusion).
 fn apartness_or_injectivity(body: &Pattern) -> bool {
-    let variables = |arguments: &[Pattern]| {
+    fn variables(arguments: &[Pattern]) -> bool {
         arguments
             .iter()
             .all(|argument| matches!(argument, Pattern::Variable(own) if own.kind == VariableKind::Element))
-    };
-    let pair = |pattern: &Pattern| match pattern {
-        Pattern::And { arguments, .. } => match arguments.as_slice() {
-            [
-                Pattern::Application {
-                    symbol: one,
-                    arguments: one_arguments,
-                },
-                Pattern::Application {
-                    symbol: other,
-                    arguments: other_arguments,
-                },
-            ] if variables(one_arguments) && variables(other_arguments) => Some((one, other)),
+    }
+    fn pair(pattern: &Pattern) -> Option<(&Symbol, &Symbol)> {
+        match pattern {
+            Pattern::And { arguments, .. } => match arguments.as_slice() {
+                [
+                    Pattern::Application {
+                        symbol: one,
+                        arguments: one_arguments,
+                    },
+                    Pattern::Application {
+                        symbol: other,
+                        arguments: other_arguments,
+                    },
+                ] if variables(one_arguments) && variables(other_arguments) => Some((one, other)),
+                _ => None,
+            },
             _ => None,
-        },
-        _ => None,
-    };
+        }
+    }
     match body {
         Pattern::Not { argument, .. } => pair(argument).is_some_and(|(one, other)| one != other),
         Pattern::Implies { left, right, .. } => match (pair(left), right.as_ref()) {
@@ -10402,7 +10404,7 @@ endmodule []
         let modules = closure(&definition, "M");
         let errata_declarations = errata::Declarations::indexed(&definition);
         let names = |set: BTreeSet<&str>| set.into_iter().map(str::to_owned).collect();
-        let declared = declarations(&modules);
+        let declared = super::declarations(&modules);
         (
             names(tied_generators(&definition, &errata_declarations, &modules, &declared).names()),
             names(tie_class(&definition, &errata_declarations, &modules)),
@@ -10441,7 +10443,9 @@ endmodule []
     /// Clause (a) (e1, 2026-12-05): a generator heading the left side of an equation is tied
     /// whatever the other side. `c(X) = h(X)` beside `h(c0()) = b()` gives `c(c0()) = b()`: two
     /// generator terms one, so `c` is no free generator, though a function heads the other side.
-    /// Before the clause `c` read as free.
+    /// Before the clause `c` read as free. Under the whitelist `b` is tied too: `c(X) = h(X)` is
+    /// no equation of a function, so it names `h` outside (d), `h` fails (d) and its right side's
+    /// `b` is tied, the other term of that same `c(c0()) = b()`.
     #[test]
     fn a_generator_heading_a_left_side_is_tied_opposite_a_function() {
         let h_at_c0 = r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lblc0{}()), \top{R} ())), \equals{SortS{}, R} (Lblh{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []"#;
@@ -10449,12 +10453,12 @@ endmodule []
             "{h_at_c0}\n{}",
             r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \top{R} ())), \equals{SortS{}, R} (Lblc{}(X0:SortS{}), \and{SortS{}} (Lblh{}(VarX:SortS{}), \top{SortS{}} ()))) []"#
         );
-        assert_eq!(tied(&kompiled), ["Lblc"]);
+        assert_eq!(tied(&kompiled), ["Lblb", "Lblc"]);
         let bare = format!(
             "{h_at_c0}\n{}",
             r#"  axiom{R} \equals{SortS{}, R} (Lblc{}(X:SortS{}), Lblh{}(X:SortS{})) []"#
         );
-        assert_eq!(tied(&bare), ["Lblc"]);
+        assert_eq!(tied(&bare), ["Lblb", "Lblc"]);
         // Without the equation at c, h's equation alone ties nothing: b heads its right side
         // opposite h, a function.
         assert!(tied(h_at_c0).is_empty());
@@ -10532,6 +10536,20 @@ endmodule []
                 Some(&BTreeSet::from(["LblinitGeneratedTopCell"])),
                 "{path}"
             );
+            // initKCell meets (d) through (ii-c)(1): its one caller, initGeneratedTopCell,
+            // meets (d) itself (KCore's question).
+            let axioms = equation_axioms(&errata_declarations, &modules);
+            let separators = Separators::with(
+                &definition,
+                &modules,
+                &declared,
+                free,
+                equated_generators(&errata_declarations, &modules),
+            );
+            let met = namings.met(&separators, &functions, &axioms);
+            for name in ["LblinitGeneratedTopCell", "LblinitKCell", "append"] {
+                assert!(met.contains(name), "{path}: {name} fails (d)");
+            }
         }
     }
 
@@ -10616,22 +10634,25 @@ endmodule []
         );
         assert_eq!(generators, ["Lblc", "Lbld"]);
         assert_eq!(class, ["Lblc", "Lbld"]);
-        // c5184's written unit law, the variable on the left: cc, on the right only, is tied.
+        // c5184's written unit law, the variable on the left: cc, on the right only, is tied,
+        // and under the whitelist so is e, which occurs in that unlisted sentence (it makes
+        // cc(K, e()) one element with K: e is cc's unit there, no free generator).
         let (generators, class) =
             ties(r#"  axiom{R} \equals{SortS{}, R} (K:SortS{}, Lblcc{}(K:SortS{}, Lble{}())) []"#);
-        assert_eq!(generators, ["Lblcc"]);
-        assert_eq!(class, ["Lblcc"]);
+        assert_eq!(generators, ["Lblcc", "Lble"]);
+        assert_eq!(class, ["Lblcc", "Lble"]);
         // A domain value on either side.
         let (generators, _) = ties(
             r#"  axiom{R} \equals{SortS{}, R} (Lblc{}(), \dv{SortS{}}("x")) []
   axiom{R} \equals{SortS{}, R} (\dv{SortS{}}("y"), Lbld{}()) []"#,
         );
         assert_eq!(generators, ["Lblc", "Lbld"]);
-        // A connective on the other side.
+        // A connective on the other side. Under the whitelist the \or's operands are tied too:
+        // c() and d() are one element each, so \or(c(), d()) = e() makes both one with e().
         let (generators, _) = ties(
             r#"  axiom{R} \equals{SortS{}, R} (\or{SortS{}} (Lblc{}(), Lbld{}()), Lble{}()) []"#,
         );
-        assert_eq!(generators, ["Lble"]);
+        assert_eq!(generators, ["Lblc", "Lbld", "Lble"]);
         // The prelude's append: kseq heads only right sides opposite append, a function, and
         // dotk only appears in append's argument, so neither is tied; append, heading the left
         // sides, is in the tie class.
