@@ -22591,8 +22591,9 @@ fn krun_answers_no_model_where_a_hook_contradicts_a_total_declaration() {
 /// contradicts the attribute on that input (KK-81 probe): the two axioms hold together in no
 /// model there, so `krun`'s answer is no model (`NO_MODEL_EXIT`, no final state printed, the
 /// error naming each claim), and its warning names the symbol by its K label, the equation and
-/// its position. `kprove` keeps its outcomes (a failed claim on the undefined step's `Trivial`
-/// leaf, and a symbolic claim still proven, since the attribute is trusted).
+/// its position. `kprove` answers the text's no model before any proof (THEORYROUTES-2 ruling
+/// 1; it printed a failed claim on the undefined step's `Trivial` leaf, and a symbolic claim
+/// still proven, since the attribute is trusted).
 /// A partial function, or an argument that is bottom before the equation fires, names nothing
 /// and the run prints its final state; a nested total application names the innermost equation,
 /// and a total function whose equation calls a partial one names its own.
@@ -22704,38 +22705,19 @@ fn a_contradicted_total_attribute_is_named_and_krun_answers_no_model() {
         .output()
         .unwrap();
     let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(!output.status.success(), "{stdout}");
-    // The report of one claim: its verdict line and the lines that follow up to the next claim.
-    let report = |claim: &str| {
-        let prefix = format!("claim CTOT-SPEC.{claim}: ");
-        let start = stdout
-            .find(&prefix)
-            .unwrap_or_else(|| panic!("no {claim} verdict in {stdout}"));
-        let rest = &stdout[start + prefix.len()..];
-        rest[..rest.find("\nclaim ").unwrap_or(rest.len())].to_owned()
-    };
-    assert!(report("sym").starts_with("proven"), "{stdout}");
-    for claim in ["gnd", "div"] {
-        let report = report(claim);
-        assert!(
-            report.starts_with("failed")
-                && report.contains("trivial at depth 1")
-                && report.contains("attribute of")
-                && report.contains("is contradicted on this input"),
-            "{claim}: {report}"
-        );
-    }
-    assert!(report("gnd").contains("CTOT.tadd-eq"), "{stdout}");
-    assert!(report("div").contains("CTOT.tdiv-eq"), "{stdout}");
-    for claim in ["psym", "pgnd", "pdiv"] {
-        let report = report(claim);
-        assert!(
-            report.starts_with("failed")
-                && report.contains("trivial at depth 1")
-                && !report.contains("attribute of"),
-            "{claim}: {report}"
-        );
-    }
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    // The text has no model by `tdiv-eq` at `tDiv(0)` (existence-no-value, as krun answers
+    // above), decided under every reading, so kprove answers "no model" before any proof, with
+    // status 3 and no claim line. Moved (THEORYROUTES-2 ruling 1, k-rust-a8, 2026-12-05): each
+    // claim printed its verdict (`sym` proven, the others failed, `gnd` and `div` naming the
+    // contradicted total attribute), which hold or fail in no model; the no model is the
+    // information.
+    assert_eq!(output.status.code(), Some(3), "{stdout}\n{stderr}");
+    assert!(!stdout.contains("claim "), "{stdout}\n{stderr}");
+    assert!(
+        stderr.contains("no model: ") && stderr.contains("(existence-no-value), false "),
+        "{stdout}\n{stderr}"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
