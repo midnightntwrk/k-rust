@@ -2041,13 +2041,38 @@ mod kink_tier {
     /// The held application denotes, in each model, that model's key, so the end claims no value
     /// the text leaves open. With that, no case here reaches a krust pick at a `rest` row: k-rust's
     /// own `proving::krust_picks_at_rest_rows_are_not_decided` names the one left,
-    /// `float-to-int-non-finite`'s `unspecified`, which this fixture does not reach. `pick(0)`
-    /// stays as a third control; the property the test exists for has no case until one is added.
+    /// `float-to-int-non-finite`'s `unspecified`. So the fixture gained `f2i`: `f2i(0)` applies
+    /// `Float2Int` to `Infinity`, takes krust's `unspecified`, and is an `Indeterminate` leaf, the
+    /// property's case; `f2i(3)` is its finite control, a `Stuck` end. `pick(0)` stays as a third
+    /// control.
     #[test]
     #[ignore = "kink"]
     fn krusts_picks_at_rest_rows_are_not_decided() {
         on_a_big_stack(|| {
             let (side, module) = fixture("restpicks");
+            // The case: `Float2Int(Infinity)` is at float-to-int-non-finite, decided `rest`, where
+            // krust picks `unspecified`. The pick is no decision, so the leaf is not an end.
+            let f2i = run(&side, &module, call("f2i", 0));
+            let [leaf] = f2i.leaves() else {
+                panic!("f2i(0): one leaf: {f2i:?}")
+            };
+            assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
+            assert_eq!(
+                leaf.readings,
+                [
+                    END_COUNT[0],
+                    "kk:t143-float-special-operands/float2int-non-finite#unspecified",
+                    END_COUNT[1],
+                ],
+                "{leaf:?}"
+            );
+            // Its control: a finite float's integer reads no row, a decided end.
+            let finite = run(&side, &module, call("f2i", 3));
+            let [leaf] = finite.leaves() else {
+                panic!("f2i(3): one leaf: {finite:?}")
+            };
+            assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
+            assert_eq!(leaf.readings, END_COUNT, "{leaf:?}");
             let pick = run(&side, &module, call("pick", 0));
             let [leaf] = pick.leaves() else {
                 panic!("pick(0): one leaf: {pick:?}")
