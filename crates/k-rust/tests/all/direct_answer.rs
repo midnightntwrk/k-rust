@@ -6095,3 +6095,76 @@ endmodule []
         );
     }
 }
+
+/// A text with two constructors `g1` and `g2`, the function `d` with the equation `d() = g2()`,
+/// and the total function `h` with the equation `h() = g2()` whose `ensures` is
+/// `\equals(g1(), d())`, all in kompile's equation form. `APART` is where a written sentence may
+/// state `g1` and `g2` apart. `h()` has a value (`total{}()`, its one-value sentence), so the
+/// equation states `g1() = d() = g2()`; the text has a model only where `g1` and `g2` may be one
+/// element.
+const ENSURES_AGAINST_CONSTRUCTORS: &str = r"[]
+module M
+  sort SortS{} []
+  symbol Lblg1{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblg2{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [function{}(), functional{}()]
+  symbol Lblh{}() : SortS{} [function{}(), functional{}(), total{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg1{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg2{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblh{}())) [functional{}()]
+APART
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortS{}, R} (Lbld{}(), \and{SortS{}} (Lblg2{}(), \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortS{}, R} (Lblh{}(), \and{SortS{}} (Lblg2{}(), \equals{SortS{}, SortS{}} (Lblg1{}(), Lbld{}())))) []
+endmodule []
+";
+
+/// [`ENSURES_AGAINST_CONSTRUCTORS`] with no apartness written: the no model needs `g1` and `g2`
+/// apart, which only `constructor{}()` states here, and the `ensures` itself equates `g1()` with
+/// `d()`'s value. Under kk:t396-ctor-attribute-alone's `stated-laws-only` the sentences hold and
+/// a one-element model satisfies them; under the default `constructors-unless-equated` (`g1` and
+/// `g2` head no equation's left side) they are apart and the text has no model. So a default run
+/// from `h()` answers nomodel of kk:t190-eq-ens-total and kk:t836-written-facts-no-denotation
+/// recording that default, and a strict run stops at `constructor-attribute-meaning`
+/// (`definition::ensures_side_heads`). The contrast differs only in the cause: with
+/// `\not(\and(g1(), g2()))` written, the apartness is the text's own, no reading, and both modes
+/// answer the same nomodel recording nothing.
+#[test]
+fn an_ensures_refuted_by_a_clash_only_the_attribute_states_rests_on_its_reading() {
+    const T396: &str = "kk:t396-ctor-attribute-alone#constructors-unless-equated";
+    let no_model = |record: &DirectRecord, context: &str| match &record.answer {
+        DirectAnswer::NoModel { entries, cause } => assert_eq!(
+            entries,
+            &BTreeSet::from([
+                "kk:t190-eq-ens-total",
+                "kk:t836-written-facts-no-denotation"
+            ]),
+            "{context}: {cause}"
+        ),
+        other => panic!("{context}: {other:?}"),
+    };
+    let unwritten = ENSURES_AGAINST_CONSTRUCTORS.replace("APART\n", "");
+    let (strict, default) = strict_and_default(&unwritten, "M", "Lblh{}()");
+    no_model(&default, "unwritten, default");
+    assert_eq!(default.readings, [T396]);
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(
+                cause.contains("strict stop at the parameter constructor-attribute-meaning"),
+                "{cause}"
+            );
+        }
+        other => panic!("unwritten, strict: {other:?}"),
+    }
+    assert!(strict.readings.is_empty(), "{:?}", strict.readings);
+    let written = ENSURES_AGAINST_CONSTRUCTORS.replace(
+        "APART\n",
+        "  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lblg1{}(), Lblg2{}())) []\n",
+    );
+    let (strict, default) = strict_and_default(&written, "M", "Lblh{}()");
+    for (record, mode) in [(&strict, "strict"), (&default, "default")] {
+        no_model(record, &format!("written, {mode}"));
+        assert!(record.readings.is_empty(), "{mode}: {:?}", record.readings);
+    }
+}

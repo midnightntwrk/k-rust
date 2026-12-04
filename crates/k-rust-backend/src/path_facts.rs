@@ -1300,6 +1300,24 @@ pub(crate) fn depends_since(from: Marker) -> bool {
     STATE.with_borrow(|state| state.depends_since(from))
 }
 
+/// [`depends_since`], except that a reading of `point` noted since `from` is no dependence: for
+/// a record that rests on that reading itself, taken inside the work rather than after it, so
+/// that the record holds under the reading, recorded on the path as a fact of its own
+/// ([`note_equation_tie`]'s ground; `simplify::found_root_bottom`'s refuted `ensures`).
+pub(crate) fn depends_since_beside(from: Marker, point: crate::open_point::OpenPoint) -> bool {
+    STATE.with_borrow(|state| {
+        state.stamps.iter().any(|(fact, stamp)| {
+            *stamp > from.0
+                && fact.makes_dependent()
+                && !matches!(
+                    fact,
+                    PathFact::ParameterReading(reading)
+                        if reading.parameter == point.parameter_name()
+                )
+        })
+    })
+}
+
 /// Note that two equations of one priority group both apply at `tie.application` with values
 /// that share no element, one of them non-empty ([`ContradictedTie`]): a contradicted claim,
 /// observed by the innermost rule whose work is under way ([`observed_by`]). It is [`ground`]
