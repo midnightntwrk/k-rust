@@ -476,8 +476,8 @@ fn replaced_at(
 /// default `no-value` gives the application no value: the run of `N` bytes from `INDEX` names a
 /// byte below 0, which `DEST` does not have, and no sentence states a value. The reading the
 /// parameter's default takes is read as `super::at_open_point` says: a default-mode run takes it
-/// and records it, a strict run stops, and at a symbol declared `total` the declaration
-/// excludes it.
+/// and records it, a strict run stops; beside a one value the symbol's declaration states, the
+/// no value meets it, as `super::at_open_point` says.
 fn negative_start(at: &Term) -> HookResult<BuiltinResult> {
     // Its readings are `no-value` and `rest` only
     // (t447-replaceat-memset-negative-start/entry.toml:72-80): none states nothing but `rest`.
