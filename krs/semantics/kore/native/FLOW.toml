@@ -155,6 +155,13 @@ kind = "accepts"
 [run]
 determinacy = true
 
+# Coverage depth (KINK-COVERAGE-REQUEST step 1, a8 2026-12-04): depth 2 sets syntax paths, rule
+# windows and equation windows (capped at 2) to 2. No family is refused since COVFAM; counts over the
+# old caps are warnings. Cached records hold no windows, so depth 2 is collected with base10's
+# baselines, not from the cache.
+[coverage]
+depth = 2
+
 [[program]]
 cases = "texts/*/kore-k.toml"
 
@@ -1974,7 +1981,10 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # memory_mb is 2048, about twice the peak kink measured over 36 fill jobs of this leg and
 # llvm-direct (whole process trees, kore-rpc and clang included: mostly 120-250 MB, peak 787 MB,
 # 2026-11-29). It only admits a run under `compare --jobs` and is in no key, so changing it re-keys
-# nothing; the adapter's own guard scope (MemoryMax 16 GiB) still caps an outlier.
+# nothing; the adapter's own guard scope (MemoryMax 16 GiB) still caps an outlier. calls.memory_mb,
+# the same 2048 on the same measurement, is one record conversation's peak, the adapter with every
+# backend it starts; KFILL-2's `--jobs auto` admits call jobs against free memory by it, and a leg
+# that declares none records one call at a time (a8, 2026-12-04).
 [[implementation]]
 name = "reference-k-direct"
 command = ["bun", "adapters/reference-k-direct.mts"]
@@ -1983,7 +1993,7 @@ time_ms = 300000
 memory_mb = 2048
 identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"] }
 answers = "answers-l2/"
-calls = { identity = { files = ["adapters/reference-k-direct-run.mts", "reference-k.pin"] } }
+calls = { memory_mb = 2048, identity = { files = ["adapters/reference-k-direct-run.mts", "reference-k.pin"] } }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # L3, krust run directly (adapters/krust-direct.mts): a case's own KORE text read, checked and run
@@ -2111,7 +2121,7 @@ time_ms = 600000
 memory_mb = 2048
 identity = { files = ["adapters/llvm-direct.mts", "adapters/finals-answer.mts", "llvm-direct.pin", "kore-syntax.k"] }
 answers = "answers-llvm/"
-calls = { identity = { files = ["adapters/llvm-direct-run.mts", "llvm-direct.pin"] } }
+calls = { memory_mb = 2048, identity = { files = ["adapters/llvm-direct-run.mts", "llvm-direct.pin"] } }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
 # KCore (../tools/kcore.mts, KCORE the oracle binary) answers under its own reading IDs: a refusal
