@@ -867,6 +867,9 @@ pub struct SortGraph {
     /// registry row `cell-below-its-collection` (decided `one-cell-collection`) makes `inj{C, Y}(c)`
     /// the collection of the one instance `c` ([`SortGraph::meets_cell_collection`]).
     cell_collections: BTreeSet<(Sort, Sort)>,
+    /// Whether the definition declares more than one symbol with `sortInjection{}()`
+    /// ([`SortGraph::several_sort_injections`]).
+    several_sort_injections: bool,
 }
 
 /// The closure `below` of a [`SortGraph`] as one bit row per node over dense indices of the
@@ -989,7 +992,26 @@ impl SortGraph {
             dense,
             builtin_readings: Vec::new(),
             cell_collections: BTreeSet::new(),
+            several_sort_injections: false,
         }
+    }
+
+    /// Records that the graph's definition declares more than one symbol with
+    /// `sortInjection{}()` ([`Self::several_sort_injections`]).
+    pub(crate) fn mark_several_sort_injections(&mut self) {
+        self.several_sort_injections = true;
+    }
+
+    /// Whether the graph's definition declares more than one symbol with `sortInjection{}()`.
+    /// Then which of them K's account of subsorts is about, the injection whose image of an Int
+    /// is that Int as a `KItem` for the hooks that read one, is unstated
+    /// (kk:t841-several-sort-injections [ruling] (4)): the attribute states no sentence of its
+    /// own, and no sentence says which. It has no reading ([ruling.kore] (2)), so a hook that
+    /// would read a builtin value through an injection reads none there and leaves the
+    /// application unevaluated; a sentence written with `inj` still states its fact of `inj`'s
+    /// terms ([ruling] (2), (5)).
+    pub(crate) fn several_sort_injections(&self) -> bool {
+        self.several_sort_injections
     }
 
     /// This graph, with `readings` the builtin-named sorts its definition hooks

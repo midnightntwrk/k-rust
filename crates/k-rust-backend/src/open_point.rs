@@ -3578,32 +3578,38 @@ pub(crate) fn marking_functional_axiom<R>(action: impl FnOnce() -> R) -> (R, boo
 /// Where the answer is no, the caller keeps the weaker statement, which holds in every reading:
 /// the application's definedness stays an obligation.
 pub(crate) fn rests_on_functional_axiom() -> bool {
+    functional_axiom_answer() == Answer::Read
+}
+
+/// How work answers [`rests_on_functional_axiom`]'s point, by the same rules: [`Answer::Read`]
+/// where it takes the reading, [`Answer::Open`] where the run stops there (a strict run), and
+/// [`Answer::Withhold`] where it takes none and stops nowhere. A site whose outcome a stop
+/// recorded inside a refutation would leave silent (the stop is withdrawn there, [`polled`])
+/// raises the point itself on [`Answer::Open`].
+pub(crate) fn functional_axiom_answer() -> Answer {
     let point = OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING;
     let reading = FUNCTIONAL_AXIOM;
     match load_dispatch() {
         Some((false, Some(run @ ReadingMode::Strict))) => {
             ANSWERED.set(ANSWERED.get().wrapping_add(1));
-            let answer = SCOPE.with_borrow_mut(|scope| {
+            SCOPE.with_borrow_mut(|scope| {
                 let record = scope.as_mut().expect("the scope just read");
                 let named = record.run_named.clone();
                 answer_in(record, run, true, point, true, &[reading], &named)
-            });
-            answer == Answer::Read
+            })
         }
         Some((false, None)) | None if MARKING_FUNCTIONAL.get() == 0 => {
             ANSWERED.set(ANSWERED.get().wrapping_add(1));
-            false
+            Answer::Withhold
         }
         Some((false, None)) | None => {
             ANSWERED.set(ANSWERED.get().wrapping_add(1));
             let (rested, answered) = RESTED.get();
             RESTED.set((rested, answered.wrapping_add(1)));
             FUNCTIONAL_RESTED.set(FUNCTIONAL_RESTED.get().wrapping_add(1));
-            true
+            Answer::Read
         }
-        Some((true, _) | (false, Some(ReadingMode::Default))) => {
-            answer(point, &[reading]) == Answer::Read
-        }
+        Some((true, _) | (false, Some(ReadingMode::Default))) => answer(point, &[reading]),
     }
 }
 

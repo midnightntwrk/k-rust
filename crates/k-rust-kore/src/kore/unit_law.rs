@@ -169,7 +169,7 @@ struct Declared<'a> {
 }
 
 /// The modules of `definition` that `module` imports, directly or not, `module` among them.
-fn closure<'a>(definition: &'a Definition, module: &str) -> Vec<&'a Module> {
+pub(crate) fn closure<'a>(definition: &'a Definition, module: &str) -> Vec<&'a Module> {
     let modules: BTreeMap<&str, &Module> = definition
         .modules
         .iter()
