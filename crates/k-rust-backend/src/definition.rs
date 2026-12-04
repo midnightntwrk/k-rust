@@ -1709,7 +1709,8 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 ///
 /// Two places claim nothing of a member's term, and an application there is not counted
 /// ([`claimed_applications`]): the premise of an `\implies` on the axiom's spine (the argument
-/// memberships and requires clause of kompile's equation), which only conditions the claim,
+/// memberships and requires clause of kompile's equation), which only conditions the claim
+/// where the claim is not empty at every valuation ([`surely_empty`]; a8's item 3, OVLTOP-4c),
 /// except a membership `X \in P` where the claim reaches `X`, which there claims of `P`'s term;
 /// and the arguments of a symbol `opaque` holds of, one injective in no reading: neither a
 /// constructor, an injection or a member, nor declaring `injective{}()` (a declared function,
@@ -1744,7 +1745,7 @@ fn overload_unclean_by(
     opaque: &dyn Fn(&str) -> bool,
     stops: &dyn Fn(&str) -> bool,
     members_below: &dyn Fn(SideSort<'_>) -> Vec<u32>,
-    total: &dyn Fn(&str) -> bool,
+    inert: Inertness<'_>,
     inverse: InverseRole,
     uses: &BTreeMap<Name, BTreeSet<u32>>,
     unclean: &mut BTreeSet<u32>,
@@ -1760,8 +1761,9 @@ fn overload_unclean_by(
         body = inner;
     }
     // A relation of states asserts nothing only where its next state is nonempty at every
-    // valuation (a8's ruling 2 of 2026-12-04, OVLTOP-4b); any other is read below.
-    if relates_states(body) && states_relation_inert(body, total) {
+    // valuation (a8's ruling 2 of 2026-12-04, OVLTOP-4b), and under the conditions of
+    // [`states_relation_inert`] (a8's item 1 of 2026-12-05); any other is read below.
+    if relates_states(body) && states_relation_inert(body, inert) {
         return;
     }
     let mut states_equality = false;
@@ -1772,7 +1774,7 @@ fn overload_unclean_by(
         );
     });
     // The forms that assert an equality or a sharing without `\equals` (KCore's ruling Q-O6).
-    asserted_pairs(body, total, &mut |_, _, _| states_equality = true);
+    asserted_pairs(body, inert, &mut |_, _, _| states_equality = true);
     if !states_equality {
         return;
     }
@@ -1800,7 +1802,7 @@ fn overload_unclean_by(
             unclean.extend(families.iter().copied());
         }
     });
-    asserted_pairs(body, total, &mut |left, right, stated| {
+    asserted_pairs(body, inert, &mut |left, right, stated| {
         match inverse {
             InverseRole::Equation if stated => return,
             InverseRole::ExactDomain => return,
@@ -1937,7 +1939,7 @@ fn carrying_candidates(
     sentences: &[(&kore::Pattern, &kore::Attributes)],
     candidate: &dyn Fn(&str) -> bool,
     counted: &dyn Fn(SideSort<'_>) -> bool,
-    total: &dyn Fn(&str) -> bool,
+    inert: Inertness<'_>,
 ) -> BTreeSet<Name> {
     // The candidate at the root of `side` (past kompile's ensures conjunct), with the root's
     // address, recorded in `read` as an occurrence read as a value.
@@ -1983,7 +1985,7 @@ fn carrying_candidates(
         // pairs as every sentence's, and an occurrence of a candidate in one at no pair's root
         // strikes it, as below. One that asserts nothing of terms ([`states_relation_inert`])
         // gives no symbol a value and is passed over, as the clean check passes it.
-        if relates_states(body) && states_relation_inert(body, total) {
+        if relates_states(body) && states_relation_inert(body, inert) {
             continue;
         }
         let mut read = BTreeSet::<usize>::new();
@@ -1992,7 +1994,7 @@ fn carrying_candidates(
         {
             read.insert(std::ptr::from_ref(value) as usize);
         }
-        asserted_pairs(body, total, &mut |left, right, stated| {
+        asserted_pairs(body, inert, &mut |left, right, stated| {
             let left_head = root_of(left, candidate, &mut read);
             let right = match right {
                 Paired::Pattern(right) => right,
@@ -2079,7 +2081,9 @@ fn carrying_candidates(
 /// (KCore's ruling Q-O1..3 of 2026-12-04, OVLTOP-2: every `\equals` and `\in` the theory asserts
 /// is read). Along the spine [`stated_equation`] reads, the premise of an `\implies` is passed
 /// over: a requires clause, and the arguments' memberships kompile writes there, condition the
-/// claim and assert nothing. Everything else is read at any depth: the conjuncts of a spine
+/// claim and assert nothing; but not beside a claim empty at every valuation ([`surely_empty`],
+/// a8's item 3 of 2026-12-05), where the sentence asserts the premise false and it is read as
+/// below. Everything else is read at any depth: the conjuncts of a spine
 /// `\and` but the first (kompile's ensures clause), and both sides of each `\equals` or `\in`
 /// reached, under `\not` too (reading one there as asserted is over-unclean, the sound
 /// direction). A nested `\equals` inside a predicate side holds wherever its context does:
@@ -2092,9 +2096,11 @@ fn carrying_candidates(
 ///
 /// Three more forms assert an equality or a sharing without `\equals` (KCore's ruling Q-O6 of
 /// 2026-12-04, OVLTOP-4), each visited as a pair the caller counts by its side rules:
-/// - `\ceil(\and(t1, .., tn))`, at any depth read, asserts that the operands share an element,
-///   exactly what kk:t407-overload-uncovered's apartness denies: every two operands are a pair
-///   (an operand that is an `\and` read through, so each is one);
+/// - `\ceil(\and(t1, .., tn))` asserts that the operands share an element, exactly what
+///   kk:t407-overload-uncovered's apartness denies, and so does an `\and` at any depth inside a
+///   `\ceil` argument or a side whose nonemptiness the sentence needs (a8's item 2 of
+///   2026-12-05, OVLTOP-4c): every `\and` at any depth is read so, every two of its operands
+///   that are no predicate a pair (an operand that is an `\and` read through, so each is one);
 /// - `\floor(t)` asserts `t = \top`: the pair `t`/[`Paired::Top`];
 /// - an axiom asserts that its pattern denotes the whole carrier, so the claim the spine reaches,
 ///   and each of its spine `\and`'s other conjuncts, that is no predicate ([`predicate_shaped`])
@@ -2103,12 +2109,13 @@ fn carrying_candidates(
 ///   (`\implies(c(X), d())` equates every `c(X)` with `d()`), so the whole `\implies` is such a
 ///   pair. A rewrite `\rewrites(φ, ψ)`, or a next claim `\implies(φ, \next(ψ))`, relates states
 ///   (a8's ruling 2 of 2026-12-04, OVLTOP-4b): it is no such pair only where it asserts nothing
-///   of terms, its next state nonempty at every valuation ([`states_relation_inert`], by the
-///   symbols `total` holds of). Any other is such a pair, and every equality nested in it, its
-///   premise's too, is read as above.
+///   of terms, its next state nonempty at every valuation, under the conditions `inert` carries
+///   ([`states_relation_inert`]). Any other is such a pair, and every equality nested in it, its
+///   premise's too, is read as above. Only the spine and its `\and`'s conjuncts, positive
+///   positions, are asked whether they are such a relation (a8's item 1 (a), OVLTOP-4c).
 fn asserted_pairs<'p>(
     body: &'p kore::Pattern,
-    total: &dyn Fn(&str) -> bool,
+    inert: Inertness<'_>,
     visit: &mut dyn FnMut(&'p kore::Pattern, Paired<'p>, bool),
 ) {
     fn nested<'p>(
@@ -2128,11 +2135,20 @@ fn asserted_pairs<'p>(
                 | kore::Pattern::In { left, right, .. } => {
                     visit(left, Paired::Pattern(right), false);
                 }
-                kore::Pattern::Ceil { argument, .. }
-                    if matches!(argument.as_ref(), kore::Pattern::And { .. }) =>
-                {
+                // An `\and` of terms at any depth (a8's item 2 of 2026-12-05, OVLTOP-4c): where
+                // the sentence needs it nonempty, its operands share an element. Below `\ceil`
+                // at any depth, `\ceil(go(\and(Z, done())))` asserted at every `Z` needs
+                // `\and(Z, done())` nonempty (an application over an empty argument is empty,
+                // whatever its head, an opaque one too), so `Z = done()` at every `Z`; the same
+                // below a side, `kb() = fo(\and(Z, done()))` with `kb()` one value. Every `\and`
+                // is read so, under `\or`, `\not` or `\exists` too, where its emptiness may be
+                // what the sentence states: over-unclean, the sound direction. Its predicate
+                // operands (a clause, kompile's `\top` conjunct) are no term; the equalities they
+                // assert are read on their own below.
+                kore::Pattern::And { .. } => {
                     let mut operands = Vec::new();
-                    flatten_and(argument, &mut operands);
+                    flatten_and(node, &mut operands);
+                    operands.retain(|operand| !predicate_shaped(operand));
                     for (index, one) in operands.iter().enumerate() {
                         for other in &operands[index + 1..] {
                             visit(one, Paired::Pattern(other), false);
@@ -2149,11 +2165,11 @@ fn asserted_pairs<'p>(
     // or a relation of states that asserts nothing (a8's ruling 2, OVLTOP-4b).
     fn whole<'p>(
         claim: &'p kore::Pattern,
-        total: &dyn Fn(&str) -> bool,
+        inert: Inertness<'_>,
         visit: &mut dyn FnMut(&'p kore::Pattern, Paired<'p>, bool),
     ) {
         if !predicate_shaped(claim)
-            && !(relates_states(claim) && states_relation_inert(claim, total))
+            && !(relates_states(claim) && states_relation_inert(claim, inert))
         {
             visit(claim, Paired::Top, false);
         }
@@ -2164,7 +2180,7 @@ fn asserted_pairs<'p>(
         // pair; any other is the pair with `\top`, and every equality nested in it is read, its
         // premise `φ` too, whose negation it states where the next state may be empty.
         if relates_states(spine) {
-            if !states_relation_inert(spine, total) {
+            if !states_relation_inert(spine, inert) {
                 visit(spine, Paired::Top, false);
                 nested(spine, visit);
             }
@@ -2173,13 +2189,22 @@ fn asserted_pairs<'p>(
         match spine {
             kore::Pattern::Implies { left, right, .. } => {
                 if !predicate_shaped(left) {
-                    whole(spine, total, visit);
+                    whole(spine, inert, visit);
+                }
+                // The premise conditions the claim only where the claim can hold (a8's item 3
+                // of 2026-12-05, OVLTOP-4c): a requires clause is exempt because a model can
+                // make its claim, an equation giving a head a value, true at every valuation.
+                // A claim empty at every valuation ([`surely_empty`]) makes the sentence
+                // `\not φ`: `\implies(\not(Z = c()), \bottom)` asserts `Z = c()` at every `Z`.
+                // There the premise is read as everything off the spine is.
+                if surely_empty(right) {
+                    nested(left, visit);
                 }
                 spine = right.as_ref();
             }
             kore::Pattern::And { arguments, .. } if !arguments.is_empty() => {
                 for conjunct in &arguments[1..] {
-                    whole(conjunct, total, visit);
+                    whole(conjunct, inert, visit);
                     nested(conjunct, visit);
                 }
                 spine = &arguments[0];
@@ -2191,11 +2216,38 @@ fn asserted_pairs<'p>(
                 return;
             }
             other => {
-                whole(other, total, visit);
+                whole(other, inert, visit);
                 nested(other, visit);
                 return;
             }
         }
+    }
+}
+
+/// Whether `pattern` is empty at every valuation in every model by its form alone (a8's item 3
+/// of 2026-12-05, OVLTOP-4c): `\bottom`, `\not \top`, an `\and` with such an operand, an `\or`
+/// whose every operand is one, a quantifier, `\ceil` or `\floor` over such a body, or an
+/// application with such an argument (an application over an empty argument is empty, whatever
+/// its head). An `\implies` whose claim is one states the negation of its premise.
+fn surely_empty(pattern: &kore::Pattern) -> bool {
+    match pattern {
+        kore::Pattern::Bottom { .. } => true,
+        kore::Pattern::Not { argument, .. } => {
+            matches!(argument.as_ref(), kore::Pattern::Top { .. })
+        }
+        kore::Pattern::And { arguments, .. }
+        | kore::Pattern::Application { arguments, .. }
+        | kore::Pattern::AssociativeApplication { arguments, .. } => {
+            arguments.iter().any(surely_empty)
+        }
+        kore::Pattern::Or { arguments, .. } => arguments.iter().all(surely_empty),
+        kore::Pattern::Exists { body, .. } | kore::Pattern::Forall { body, .. } => {
+            surely_empty(body)
+        }
+        kore::Pattern::Ceil { argument, .. } | kore::Pattern::Floor { argument, .. } => {
+            surely_empty(argument)
+        }
+        _ => false,
     }
 }
 
@@ -2245,7 +2297,31 @@ fn relates_states(pattern: &kore::Pattern) -> bool {
 /// satisfies the sentence whatever its terms are, and no other sentence the clean check reads
 /// constrains the transitions: the sentence asserts nothing. Any other relation of states is
 /// counted as every sentence is.
-fn states_relation_inert(pattern: &kore::Pattern, total: &dyn Fn(&str) -> bool) -> bool {
+///
+/// The argument, and the three conditions it holds under (a8's item 1 of 2026-12-05,
+/// OVLTOP-4c). Take any model of the theory's other sentences and replace its transition
+/// relation by the all-to-all one: then `\next ψ` is the whole carrier wherever `ψ` is nonempty,
+/// and every element has a successor in such a `ψ`, so the sentence holds, and no sentence that
+/// speaks of terms alone changes value. So the sentence excludes no model of the terms, and no
+/// equality of two terms rests on it.
+/// - (a) The relation sits in a positive position of its sentence: a rewrite's right side, an
+///   `\implies` conclusion, the spine of the axiom. Enlarging the transitions only enlarges
+///   `\next ψ` there, which keeps the sentence true. The caller asks only on the spine and its
+///   `\and`'s conjuncts ([`asserted_pairs`]), which are such positions; a relation anywhere else
+///   is read as part of its sentence, never passed over.
+/// - (b) No sentence of the text writes `\next` or `\rewrites` at a position that is not
+///   positive (under `\not`, in an `\implies` premise or a rewrite's left side, in an `\equals`,
+///   `\in` or `\iff`, under a fixpoint): such a sentence may be false of the all-to-all relation
+///   (`\not(\next(done()))` is), so replacing the relation would leave the theory's models, and
+///   the argument fails for the whole text ([`Inertness::negative_transition`]): every relation
+///   of states is counted.
+/// - (c) `ψ` is nonempty by form only through symbols whose applications have a value by a
+///   written sentence or by every reading of the entries that speak of them
+///   ([`Inertness::total`]); where that rests on one reading, the relation is counted.
+fn states_relation_inert(pattern: &kore::Pattern, inert: Inertness<'_>) -> bool {
+    if inert.negative_transition {
+        return false;
+    }
     let next = match pattern {
         kore::Pattern::Rewrites { right, .. } => right.as_ref(),
         kore::Pattern::Next { argument, .. } => argument.as_ref(),
@@ -2255,7 +2331,73 @@ fn states_relation_inert(pattern: &kore::Pattern, total: &dyn Fn(&str) -> bool) 
         },
         _ => return false,
     };
-    surely_nonempty(next, total)
+    surely_nonempty(next, inert.total)
+}
+
+/// What [`states_relation_inert`] reads of the whole text (a8's item 1 of 2026-12-05,
+/// OVLTOP-4c).
+#[derive(Clone, Copy)]
+struct Inertness<'a> {
+    /// The symbols whose application over arguments with values has a value, by a written
+    /// sentence or by every reading of the entries that speak of them (condition (c)).
+    total: &'a dyn Fn(&str) -> bool,
+    /// Some axiom of the theory writes `\next` or `\rewrites` at a position that is not positive
+    /// ([`transitions_positive`]; condition (b)): no relation of states is inert.
+    negative_transition: bool,
+}
+
+/// Whether every `\next` and `\rewrites` in `pattern`, an axiom's pattern, sits at a positive
+/// position ([`states_relation_inert`]'s condition (b)): the axiom itself, below `\forall`,
+/// `\exists`, `\and`, `\or`, an application, `\ceil` or `\floor` at a positive position, the
+/// conclusion of an `\implies` there, a rewrite's right side or `\next`'s argument there. Each of
+/// those is monotone in the operand, so a larger transition relation keeps a true sentence
+/// true. Everything else (`\not`, an `\implies` premise, a rewrite's left side, `\equals`, `\in`,
+/// `\iff`, a fixpoint, and every position below one of them) is not positive.
+fn transitions_positive(pattern: &kore::Pattern) -> bool {
+    let mut work = vec![(pattern, true)];
+    while let Some((node, positive)) = work.pop() {
+        match node {
+            kore::Pattern::Rewrites { left, right, .. } => {
+                if !positive {
+                    return false;
+                }
+                work.push((left, false));
+                work.push((right, true));
+            }
+            kore::Pattern::Next { argument, .. } => {
+                if !positive {
+                    return false;
+                }
+                work.push((argument, true));
+            }
+            kore::Pattern::Implies { left, right, .. } => {
+                work.push((left, false));
+                work.push((right, positive));
+            }
+            kore::Pattern::Forall { .. }
+            | kore::Pattern::Exists { .. }
+            | kore::Pattern::And { .. }
+            | kore::Pattern::Or { .. }
+            | kore::Pattern::Application { .. }
+            | kore::Pattern::AssociativeApplication { .. }
+            | kore::Pattern::Ceil { .. }
+            | kore::Pattern::Floor { .. } => {
+                work.extend(
+                    k_rust_kore::kore::walk::children(node)
+                        .into_iter()
+                        .map(|child| (child, positive)),
+                );
+            }
+            _ => {
+                work.extend(
+                    k_rust_kore::kore::walk::children(node)
+                        .into_iter()
+                        .map(|child| (child, false)),
+                );
+            }
+        }
+    }
+    true
 }
 
 /// Whether `pattern` is nonempty at every valuation in every model, by its form alone
@@ -2301,23 +2443,37 @@ fn surely_nonempty(pattern: &kore::Pattern, total: &dyn Fn(&str) -> bool) -> boo
 }
 
 /// Whether the axiom `pattern` is a no-junk sentence in kompile's exact shape (KCore's ruling
-/// Q-O6 (4) of 2026-12-04, OVLTOP-4): with no `\forall` prefix, an `\or{S}` whose last operand
-/// is `\bottom{S}()` and each of whose others is a generator, an application whose arguments are
+/// Q-O6 (4) of 2026-12-04, OVLTOP-4): with no `\forall` prefix, an `\or{S}` whose operands are
+/// `\bottom{S}()` and generators, each an application whose arguments are
 /// exactly the pairwise different element variables of its own `\exists{S}` prefix, in their
 /// order. It asserts coverage, every element of `S` in some generator's image, and no sharing:
 /// each generator ranges over all its arguments, so a term of its head is in its own image. The
 /// caller exempts it by form, beside a completeness check of its generators
 /// (`incomplete_no_junk`). Any other shape is counted: an alternative at a fixed argument
 /// (`l(X, c())`) or a bare variable makes every term outside it equal to some alternative's.
+///
+/// The `\or` is read through nested `\or`s at `S`, and `\bottom{S}()` operands are dropped
+/// wherever they stand (OVLTOP-4c, item 0): `\or` is associative with unit `\bottom`, so
+/// `\or(c(), \or(d(), \bottom))` denotes what kompile's flat `\or(c(), d(), \bottom)` does and
+/// asserts the same coverage. At least one generator is required.
 fn kompile_no_junk(pattern: &kore::Pattern) -> bool {
-    let kore::Pattern::Or { sort, arguments } = pattern else {
+    let kore::Pattern::Or { sort, .. } = pattern else {
         return false;
     };
-    let Some((kore::Pattern::Bottom { sort: last }, generators)) = arguments.split_last() else {
-        return false;
-    };
-    last == sort
-        && generators.iter().all(|generator| {
+    let mut generators = Vec::new();
+    let mut work = vec![pattern];
+    while let Some(node) = work.pop() {
+        match node {
+            kore::Pattern::Or {
+                sort: or_sort,
+                arguments,
+            } if or_sort == sort => work.extend(arguments.iter().rev()),
+            kore::Pattern::Bottom { sort: bottom_sort } if bottom_sort == sort => {}
+            other => generators.push(other),
+        }
+    }
+    !generators.is_empty()
+        && generators.into_iter().all(|generator| {
             let mut bound = Vec::<&kore::Variable>::new();
             let mut node = generator;
             while let kore::Pattern::Exists {
@@ -2790,7 +2946,14 @@ fn claimed_applications(
     let mut body = body;
     loop {
         match body {
-            kore::Pattern::Implies { right, .. } => body = right.as_ref(),
+            // A premise beside a claim empty at every valuation is asserted false, and read
+            // whole (a8's item 3 of 2026-12-05, [`asserted_pairs`]).
+            kore::Pattern::Implies { left, right, .. } => {
+                if surely_empty(right) {
+                    whole(left, &bound, &mut read, opaque, visit);
+                }
+                body = right.as_ref();
+            }
             kore::Pattern::And { arguments, .. } if !arguments.is_empty() => {
                 for conjunct in &arguments[1..] {
                     whole(conjunct, &bound, &mut read, opaque, visit);
@@ -6524,6 +6687,11 @@ impl BackendDefinition {
         // read: they restrict no model, as for the clean check (kompile's parametric `inj`
         // composition among them).
         let mut written_injections = BTreeSet::<(Option<Sort>, Option<Sort>)>::new();
+        // Whether some axiom of the theory (a simplification is a claim and restricts no model)
+        // writes `\next` or `\rewrites` at a position that is not positive: then no relation of
+        // states is inert ([`states_relation_inert`]'s condition (b), a8's item 1 of
+        // 2026-12-05, OVLTOP-4c).
+        let mut negative_transition = false;
         for module in ordered {
             for sentence in &module.sentences {
                 let kore::Sentence::Axiom {
@@ -6537,6 +6705,7 @@ impl BackendDefinition {
                 if attributes.has(KoreAttribute::Simplification) {
                     continue;
                 }
+                negative_transition |= !transitions_positive(pattern);
                 k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
                     if let kore::Pattern::Application { symbol, .. } = node
                         && sort_injections.contains(&Name::from(symbol.name.as_str()))
@@ -6642,10 +6811,46 @@ impl BackendDefinition {
         // The symbols of exactly one value at every argument, whose applications over nonempty
         // arguments are nonempty: a relation of states whose next state is built of them
         // asserts nothing ([`states_relation_inert`], a8's ruling 2 of 2026-12-04, OVLTOP-4b).
+        //
+        // Condition (c) (a8's item 1 of 2026-12-05, OVLTOP-4c): only the at least one value is
+        // used, and it comes from a written sentence or from what every reading states, never
+        // from one reading. `exactly_one_value` holds of a symbol whose written one-value
+        // sentence (form F1) states it; of `function{}()` beside `total{}()`
+        // (kk:t465-total-with-function, settled); and of a declared constructor or injection,
+        // whose application at arguments with values has at least one value under both readings
+        // of kk:t400-ctor-functional (its reason (2), the part (5) says both share), at every
+        // `constructor{}()` symbol under every reading of kk:t396-ctor-attribute-alone (its
+        // reason (5)) where no written no-claim sentence gives its term no value, and at a sort
+        // injection by its class, which embeds each element of its source sort as one element
+        // (`SymbolAttributes::one_value_without_instance_sentences`; kompile writes the subsort
+        // sentence `\exists V. V = inj{S1,S2}(X)` too).
+        //
+        // TODO(OVLTOP-4c, question to a8): under t396's `stated-laws-only` (its reason (7)) a
+        // written no-claim sentence that gives a constructor term no value takes that value
+        // away, so a constructor without a written one-value sentence is nonempty by every
+        // reading only where no such sentence stands; this check does not look for one. Kept
+        // rather than counted: counting constructors would make the fixture's `lift` rewrite and
+        // every kompiled next state over `kseq`/`dotk` (no written one-value sentence) counted.
+        // It
+        // does not hold where the one value rests on `functional{}()` alone
+        // (kk:t397-functional-attribute-alone's reading `functional-axiom`) or on
+        // `injective{}()` alone (kk:t493-injective-attribute-alone, a plain symbol here): a
+        // next state built of such a symbol is counted, its reading not taken. The mark
+        // `functional_axiom_alone` is set only after this check, so it is read here from the
+        // declaration ([`functional_attribute_alone`]); without that, a `functional{}()` symbol
+        // with no written one-value sentence took kk:t397's reading unrecorded.
+        let functionals = declared_with(KoreAttribute::Functional);
         let total = |name: &str| {
-            symbols
-                .get(&Name::from(name))
-                .is_some_and(|symbol| symbol.attributes.exactly_one_value())
+            let key = Name::from(name);
+            symbols.get(&key).is_some_and(|symbol| {
+                symbol.attributes.exactly_one_value()
+                    && !(functionals.contains(&key)
+                        && functional_attribute_alone(symbol, totals.contains(&key)))
+            })
+        };
+        let inert = Inertness {
+            total: &total,
+            negative_transition,
         };
         for module in ordered {
             for (index, sentence) in module.sentences.iter().enumerate() {
@@ -6664,7 +6869,7 @@ impl BackendDefinition {
                     while let kore::Pattern::Forall { body: inner, .. } = body {
                         body = inner;
                     }
-                    if !(relates_states(body) && states_relation_inert(body, &total)) {
+                    if !(relates_states(body) && states_relation_inert(body, inert)) {
                         let mut applied = BTreeSet::new();
                         k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
                             if let kore::Pattern::Application { symbol, .. }
@@ -6889,7 +7094,7 @@ impl BackendDefinition {
                 &clean_check,
                 &stop_candidate,
                 &|sort| !members_below(sort).is_empty(),
-                &total,
+                inert,
             )
         };
         let stops = |name: &str| stop_candidate(name) && !carrying.contains(&Name::from(name));
@@ -6930,7 +7135,7 @@ impl BackendDefinition {
                 &opaque,
                 &stops,
                 &members_below,
-                &total,
+                inert,
                 if left_inverses.contains(&position) {
                     InverseRole::Equation
                 } else if inverse_domains.contains(&position) {
