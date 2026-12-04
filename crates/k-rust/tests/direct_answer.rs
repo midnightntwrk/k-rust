@@ -323,15 +323,17 @@ endmodule []
 
 /// A `total` declaration against a hook's settled no value leaves the text no model
 /// (kk:t174-chr-off-range, with the declaration; a8's ruling): the run records a contradicted
-/// `total` claim of `totalChrChar` by its hook, and the answer is `nomodel` of the entry that
-/// gives a contradicted `total` claim no model (kk:t190-eq-ens-total), not the run's ends.
+/// `total` claim of `totalChrChar` by its hook, and the answer is `nomodel` of the entry of the
+/// fact that states the one value, `function{}()` with `total{}()` and no written sentence
+/// (kk:t465-total-with-function alone; KCore's ruling of 2026-12-04), not the run's ends. The no
+/// value is the hook's, no `ensures`, so kk:t190-eq-ens-total is not named (it was before).
 #[test]
 fn a_total_declaration_against_a_hooks_settled_no_value_answers_no_model() {
     match answer(TOTAL_CHR_OFF_RANGE, "M", "Lblgo{}()") {
         DirectAnswer::NoModel { entries, cause } => {
             assert_eq!(
                 entries,
-                BTreeSet::from([k_rust::direct_answer::TOTAL_CONTRADICTED]),
+                BTreeSet::from([k_rust::direct_answer::TOTAL_WITH_FUNCTION]),
                 "{cause}"
             );
             assert!(cause.contains("contradicted claim"), "{cause}");
@@ -361,7 +363,7 @@ endmodule []
 /// A no model whose derivation takes no reading pre-empts the count an end owes (ruling a8,
 /// 2026-12-02 ~03:50): the theory has no model under every reading, so no claim about a reached
 /// state is made and the count bears on nothing. At `-1`, off the code points, `chrChar` has no
-/// value (kk:t174-chr-off-range) against its `total` declaration (kk:t190-eq-ens-total), which
+/// value (kk:t174-chr-off-range) against its `total` declaration (kk:t465-total-with-function), which
 /// leaves the text no model, found with no reading taken, so a strict run answers that no model,
 /// not the stop at the count of the end `d` its other rule wrote. The contrast differs only in the
 /// argument: at `65`, a code point, the declaration holds, the text keeps its models, and the
@@ -380,7 +382,7 @@ fn a_reading_free_no_model_pre_empts_an_ends_count() {
             DirectAnswer::NoModel { entries, cause } => {
                 assert_eq!(
                     entries,
-                    &BTreeSet::from([k_rust::direct_answer::TOTAL_CONTRADICTED]),
+                    &BTreeSet::from([k_rust::direct_answer::TOTAL_WITH_FUNCTION]),
                     "{mode}: {cause}"
                 );
                 assert!(cause.contains("contradicted claim"), "{mode}: {cause}");

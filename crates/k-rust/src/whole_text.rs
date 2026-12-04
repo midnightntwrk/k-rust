@@ -193,8 +193,10 @@ const NO_JUNK_ENTRY: &str = "kk:t192-sort-no-constructor";
 /// contradicts the convention's sentence leaves the text no model (settled).
 const INJECTION_APART_ENTRY: &str = "kk:t401-inj-ctor-distinct";
 
-/// The entry whose ruling an equation giving no value to an application of a symbol whose
-/// existence sentence is written leaves the text no model by (settled, form no-model).
+/// The entry whose ruling an equation whose `ensures` gives an application of a symbol whose
+/// existence sentence is written no value leaves the text no model by (settled, form no-model),
+/// named beside [`WRITTEN_FACTS_ENTRY`]'s (c) for that sentence. Any other no value (a `\bottom`
+/// right side, an undefined term the result reaches) against the sentence is t836's alone.
 const EXISTENCE_ENTRY: &str = "kk:t190-eq-ens-total";
 
 /// The entry whose ruling written sentences that make two applications one set, beside a written
@@ -1773,7 +1775,18 @@ fn existence_sentences_with_causes(
             .then(|| existence_witness(loaded, rule, &variables, &exists, &mut evaluated))
             .flatten();
         match witness {
-            Some(witness) => found.push(((sentence, Some((EXISTENCE_ENTRY, witness))), None)),
+            // The written existence sentence and the no value no set satisfies together: t836
+            // (c); and t190 beside it where the no value is an equation's `ensures` refuted
+            // (KCore's NOMODELSET rulings of 2026-12-04). One finding per entry.
+            Some((witness, by_condition)) => {
+                if by_condition {
+                    found.push((
+                        (sentence.clone(), Some((EXISTENCE_ENTRY, witness.clone()))),
+                        None,
+                    ));
+                }
+                found.push(((sentence, Some((WRITTEN_FACTS_ENTRY, witness))), None));
+            }
             // Not refuted at the instances searched: the equation gives every instance a value
             // where the load shows its right side defined and its `ensures` true wherever its
             // `requires` holds ([`BackendDefinition::equation_gives_a_value`]); elsewhere it is
@@ -1796,14 +1809,15 @@ fn existence_sentences_with_causes(
 
 /// The witness at which the evaluation of an instance of `rule`'s left side, each variable at
 /// one of its two `literals`, gives an application of a symbol whose existence sentence is
-/// written (`exists`) no value, where one does ([`existence_sentences`]).
+/// written (`exists`) no value, where one does ([`existence_sentences`]), with whether that no
+/// value is an equation's `ensures` refuted (`NoValueSource::EquationCondition`).
 fn existence_witness(
     loaded: &BackendDefinition,
     rule: &k_rust_backend::rule::RewriteRule,
     variables: &[(BackendVariable, [Term; 2])],
     exists: &dyn Fn(&str) -> bool,
     evaluated: &mut BTreeSet<Term>,
-) -> Option<String> {
+) -> Option<(String, bool)> {
     let print =
         |term: &Term| Printer::compact().print_pattern(&k_rust_backend::externalize::term(term));
     (0..1_u32 << variables.len()).find_map(|bits| {
@@ -1826,13 +1840,16 @@ fn existence_witness(
             .into_iter()
             .find(|refuted| exists(refuted.symbol()))
             .map(|refuted| {
-                format!(
-                    "at {}, whose evaluation gives {} no value by {} against {}'s existence \
-                     sentence",
-                    print(&instance),
-                    print(&refuted.application),
-                    refuted.rule_id,
-                    refuted.symbol()
+                (
+                    format!(
+                        "at {}, whose evaluation gives {} no value by {} against {}'s existence \
+                         sentence",
+                        print(&instance),
+                        print(&refuted.application),
+                        refuted.rule_id,
+                        refuted.symbol()
+                    ),
+                    refuted.source == k_rust_backend::simplify::NoValueSource::EquationCondition,
                 )
             })
     })

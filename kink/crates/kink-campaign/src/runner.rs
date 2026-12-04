@@ -8736,6 +8736,7 @@ mod tests {
                     tie: None,
                     withheld_claim: false,
                     axiom: false,
+                    one_value: None,
                 };
                 let hook = |hook: &str| k_rust::backend::UnevaluatedHookOutput {
                     hook: hook.into(),

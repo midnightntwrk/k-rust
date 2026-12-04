@@ -3450,6 +3450,7 @@ mod tests {
                 origin: None,
                 application: kore(GROUND),
                 undefined: kore(BARE_BOTTOM),
+                one_value: None,
             });
             leaf
         };
@@ -3612,6 +3613,7 @@ mod tests {
                 tie: None,
                 withheld_claim,
                 axiom: false,
+                one_value: None,
             };
             contradicting.facts.contradicted_claims.push(record(false));
             assert_eq!(
