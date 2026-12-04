@@ -2092,9 +2092,11 @@ fn carrying_candidates(
 ///
 /// Three more forms assert an equality or a sharing without `\equals` (KCore's ruling Q-O6 of
 /// 2026-12-04, OVLTOP-4), each visited as a pair the caller counts by its side rules:
-/// - `\ceil(\and(t1, .., tn))`, at any depth read, asserts that the operands share an element,
-///   exactly what kk:t407-overload-uncovered's apartness denies: every two operands are a pair
-///   (an operand that is an `\and` read through, so each is one);
+/// - `\ceil(\and(t1, .., tn))` asserts that the operands share an element, exactly what
+///   kk:t407-overload-uncovered's apartness denies, and so does an `\and` at any depth inside a
+///   `\ceil` argument or a side whose nonemptiness the sentence needs (a8's item 2 of
+///   2026-12-05, OVLTOP-4c): every `\and` at any depth is read so, every two of its operands
+///   that are no predicate a pair (an operand that is an `\and` read through, so each is one);
 /// - `\floor(t)` asserts `t = \top`: the pair `t`/[`Paired::Top`];
 /// - an axiom asserts that its pattern denotes the whole carrier, so the claim the spine reaches,
 ///   and each of its spine `\and`'s other conjuncts, that is no predicate ([`predicate_shaped`])
@@ -2128,11 +2130,20 @@ fn asserted_pairs<'p>(
                 | kore::Pattern::In { left, right, .. } => {
                     visit(left, Paired::Pattern(right), false);
                 }
-                kore::Pattern::Ceil { argument, .. }
-                    if matches!(argument.as_ref(), kore::Pattern::And { .. }) =>
-                {
+                // An `\and` of terms at any depth (a8's item 2 of 2026-12-05, OVLTOP-4c): where
+                // the sentence needs it nonempty, its operands share an element. Below `\ceil`
+                // at any depth, `\ceil(go(\and(Z, done())))` asserted at every `Z` needs
+                // `\and(Z, done())` nonempty (an application over an empty argument is empty,
+                // whatever its head, an opaque one too), so `Z = done()` at every `Z`; the same
+                // below a side, `kb() = fo(\and(Z, done()))` with `kb()` one value. Every `\and`
+                // is read so, under `\or`, `\not` or `\exists` too, where its emptiness may be
+                // what the sentence states: over-unclean, the sound direction. Its predicate
+                // operands (a clause, kompile's `\top` conjunct) are no term; the equalities they
+                // assert are read on their own below.
+                kore::Pattern::And { .. } => {
                     let mut operands = Vec::new();
-                    flatten_and(argument, &mut operands);
+                    flatten_and(node, &mut operands);
+                    operands.retain(|operand| !predicate_shaped(operand));
                     for (index, one) in operands.iter().enumerate() {
                         for other in &operands[index + 1..] {
                             visit(one, Paired::Pattern(other), false);

@@ -1100,6 +1100,12 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
             ),
         ),
         ("ceil", ceil(r"\top{SortExp{}}()")),
+        // OVLTOP-4c (a8's item 2): `\ceil(go(Z))` holds at every `Z`, forcing nothing.
+        // Contrast: "ceil over an and below a constructor".
+        (
+            "ceil over a constructor",
+            ceil(r"\ceil{SortExp{}, SortExp{}}(go{}(Z:SortExp{}))"),
+        ),
         // OVLTOP-4b (item 4): `I = J` at `Other`, a sort that embeds no member's term.
         (
             "variables at a sort embedding no member",
@@ -1313,6 +1319,21 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
                 "{K_ALONE}{}",
                 ceil(r"\ceil{SortExp{}, SortExp{}}(\and{SortExp{}}(go{}(Z:SortExp{}), k{}()))")
             ),
+        ),
+        // OVLTOP-4c (a8's item 2): an `\and` at any depth inside a `\ceil` argument.
+        // `\ceil(go(\and(Z, done())))`, asserted at every `Z`, needs `\and(Z, done())` nonempty,
+        // so `Z = done()` at every `Z`. Was clean (only an `\and` at the `\ceil`'s root was
+        // read): a wrong value. Contrast: "ceil over a constructor" (no `\and`, clean).
+        (
+            "ceil over an and below a constructor",
+            ceil(r"\ceil{SortExp{}, SortExp{}}(go{}(\and{SortExp{}}(Z:SortExp{}, done{}())))"),
+        ),
+        // The same below a side whose walk stops: `kb() = fo(\and(Z, done()))`, `kb()` one
+        // value, needs the `\and` nonempty, though `fo` is opaque. Was clean: a wrong value.
+        // Contrast: "away opaque argument" (clean).
+        (
+            "away opaque argument over an and",
+            away_free(FO, r"fo{}(\and{SortExp{}}(Z:SortExp{}, done{}()))"),
         ),
         // OVLTOP-4 (Q-O6 (2)): `\floor(k())` asserts `k() = \top`, `Exp` one element. Was
         // clean: a wrong value.
