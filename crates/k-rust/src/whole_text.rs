@@ -102,6 +102,11 @@
 //! ([`UndecidedForm::EquationArgumentEquated`], lanes OVLAP and OVLAP-2): the pattern holds at
 //! arguments of other spellings, where the two may overlap at two values
 //! (kk:t836-written-facts-no-denotation (a)), and no check decides it.
+//! So does an equation that is not left-linear, its argument patterns repeating a variable,
+//! beside a sibling of its number no free constructor's head separates it from
+//! ([`UndecidedForm::EquationNonLeftLinear`], lane KLOPREF): whether the two meet turns on a
+//! unifier such as `X = g(X)`, which krust does not solve, and where they meet they may state
+//! two values (t836 (a)).
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -618,6 +623,31 @@ pub enum UndecidedForm {
     /// interim refusal is right; OVLAP-2: trigger by the tie closure and at function roots). Last
     /// in form order, so a text with another refusing sentence names that one as before.
     EquationArgumentEquated,
+    /// An equation axiom of a symbol `f`, no simplification, that is not left-linear: its
+    /// argument patterns (its head's arguments, and the patterns its memberships `\in(Xi, Pi)`
+    /// put an argument in) repeat an element variable, beside another equation axiom of `f` of
+    /// the same number (kk:t12-eq-priority-owise [ruling.kore]'s key; or a number not read) from
+    /// which no free constructor's head separates it ([`non_left_linear_sentences`], lane
+    /// KLOPREF).
+    ///
+    /// The axiom applies where the arguments at the repeated variable's positions are one
+    /// element. Its sibling applies where its own patterns hold. The two meet at an argument
+    /// tuple where both hold, and there each states its value, two values of one application
+    /// where they differ: the text has no model (kk:t836-written-facts-no-denotation, its clause
+    /// (a)). Whether they meet turns on the unification the repetition asks for: Klop's
+    /// `f(X, X) = a()` beside `f(X, g(X)) = b()` meet exactly where some element `u` is
+    /// `g(u)`, which a written `k() = g(k())` gives, and then `a = b` against their written
+    /// apartness. Deciding that no element solves such a unifier needs a check krust does not
+    /// have (its terms cycle), and the run matches a repeated variable by the spellings of its
+    /// arguments, so neither run nor load decides the meeting. The two are separated only
+    /// where at some position both patterns are applications headed, along a path of
+    /// applications of one free constructor, by two different free constructors
+    /// ([`free_generators`], declared `constructor{}()`): those are apart, and one free
+    /// constructor injective, under every reading of kk:t396-ctor-attribute-alone ((4): no
+    /// sentence equates their terms), whatever the repeated variable is. Refused in both modes
+    /// (k-rust-a8's ruling of 2026-12-05, KLOPREF). Last in form order, so a text with another
+    /// refusing sentence names that one as before.
+    EquationNonLeftLinear,
 }
 
 /// A sentence read as written that a written assoc or comm law may contradict at another
@@ -744,7 +774,8 @@ impl UndecidedForm {
             | Self::FiniteCarrierApart
             | Self::UnitLawUnread
             | Self::WrittenLawMeetsSpelling(..)
-            | Self::EquationArgumentEquated => true,
+            | Self::EquationArgumentEquated
+            | Self::EquationNonLeftLinear => true,
             // Where t493's unique-output is a generator's only ground, the default has no bound:
             // only a strict run, or one naming unique-output, opens it ([`strict_open_sentence`]).
             Self::NoJunkBound(readings) => !readings.unique_output_only,
@@ -847,6 +878,9 @@ impl UndecidedForm {
             // leaves undecided, is the step krust does not decide: of the class UNDECIDED, named
             // on its own so that step is counted apart (OVLAP-2).
             Self::EquationArgumentEquated => crate::direct_answer::tickets::EQ_ARG_EQUATED,
+            // The meeting of a non-left-linear pattern with its sibling's, which turns on a
+            // unifier krust does not solve, named on its own so that step is counted apart.
+            Self::EquationNonLeftLinear => crate::direct_answer::tickets::EQ_NON_LEFT_LINEAR,
         }
     }
 
@@ -897,6 +931,7 @@ impl UndecidedForm {
             Self::UnitLawUnread => "unit-law-unread",
             Self::WrittenLawMeetsSpelling(..) => "written-law-meets-spelling",
             Self::EquationArgumentEquated => "equation-argument-equated",
+            Self::EquationNonLeftLinear => "equation-non-left-linear",
         }
     }
 }
@@ -1192,6 +1227,11 @@ pub fn read_sentences(
         .chain(unit_law_unread(definition, module))
         .chain(hooked_unit_law_unread(definition, module))
         .chain(equated_argument_sentences(&errata_declarations, &modules))
+        .chain(non_left_linear_sentences(
+            &errata_declarations,
+            &modules,
+            &declarations,
+        ))
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -6118,6 +6158,185 @@ fn equated_argument_sentences(
         }
     }
     found
+}
+
+/// The equation axioms that are not left-linear beside a sibling of the same number they are not
+/// separated from ([`UndecidedForm::EquationNonLeftLinear`]), one sentence per axiom, naming the
+/// first such sibling; none decided false.
+///
+/// The axioms are [`equation_axioms`]' (no simplification, no erratum), and the sibling is
+/// [`equated_argument_sentences`]' (the same number, or a number not read: of different numbers
+/// the greater is restricted to where the smaller does not apply, kk:t12-eq-priority-owise
+/// [ruling.kore], so the two never both state a value). An axiom's pattern at the position of an
+/// argument is the right side of each membership `\in(Xi, Pi)` among the conjuncts (`\and`,
+/// nested) of its premise that binds that argument, a variable `Xi`, where kompile writes one, and
+/// the argument itself otherwise. The axiom is not left-linear where an element variable occurs
+/// twice among its patterns at all positions: kompile's `f(X0, X1)` with `\in(X0, X)` and
+/// `\in(X1, X)`, or a written `f(X, X)`. A requires is no pattern and repeats nothing.
+///
+/// Two axioms are separated where at some position a pattern of one and a pattern of the other
+/// are apart by their heads alone ([`heads_apart`]), which no value of the repeated variable
+/// changes. Nothing else separates them here: a variable at a position, a function's
+/// application, an injection, a domain value, or two patterns kept apart only by what the
+/// repeated variable is (`f(X, X)` beside `f(c(), d())`) leave the meeting to a unifier krust
+/// does not solve.
+fn non_left_linear_sentences<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+    declarations: &BTreeMap<&'m str, Declared<'m>>,
+) -> Vec<Found> {
+    let axioms = equation_axioms(errata_declarations, modules);
+    let constructors: BTreeSet<&str> = free_generators(errata_declarations, modules, declarations)
+        .into_iter()
+        .filter(|name| {
+            declarations
+                .get(name)
+                .is_some_and(|declared| has_attribute(declared.attributes, "constructor"))
+        })
+        .collect();
+    // The patterns at each argument position.
+    let positions = |equation: &EquationAxiom<'m>| -> Vec<Vec<&'m Pattern>> {
+        let mut memberships: Vec<(&Pattern, &Pattern)> = Vec::new();
+        let mut conjuncts = vec![equation.premise];
+        while let Some(conjunct) = conjuncts.pop() {
+            match conjunct {
+                Pattern::And { arguments, .. } => conjuncts.extend(arguments),
+                Pattern::In { left, right, .. } => {
+                    memberships.push((left.as_ref(), right.as_ref()));
+                }
+                _ => {}
+            }
+        }
+        equation
+            .arguments
+            .iter()
+            .map(|argument| {
+                let bound: Vec<&Pattern> = match argument {
+                    Pattern::Variable(variable) => memberships
+                        .iter()
+                        .filter(|(left, _)| {
+                            matches!(left, Pattern::Variable(member) if member == variable)
+                        })
+                        .map(|(_, right)| *right)
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                if bound.is_empty() {
+                    vec![argument]
+                } else {
+                    bound
+                }
+            })
+            .collect()
+    };
+    let mut found = Vec::new();
+    for (symbol, equations) in &axioms {
+        let patterns: Vec<Vec<Vec<&Pattern>>> = equations.iter().map(positions).collect();
+        for (index, equation) in equations.iter().enumerate() {
+            let mut occurrences: BTreeMap<String, usize> = BTreeMap::new();
+            for pattern in patterns[index].iter().flatten() {
+                k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+                    if let Pattern::Variable(variable) = node
+                        && variable.kind == k_rust_kore::kore::ast::VariableKind::Element
+                    {
+                        *occurrences.entry(variable.name.clone()).or_default() += 1;
+                    }
+                });
+            }
+            let Some(repeated) = occurrences
+                .into_iter()
+                .find(|(_, count)| *count > 1)
+                .map(|(name, _)| name)
+            else {
+                continue;
+            };
+            let number = equation.number();
+            let separated = |other: usize| {
+                patterns[index]
+                    .iter()
+                    .zip(&patterns[other])
+                    .any(|(one, two)| {
+                        one.iter()
+                            .any(|one| two.iter().any(|two| heads_apart(one, two, &constructors)))
+                    })
+            };
+            let Some(sibling) = equations
+                .iter()
+                .enumerate()
+                .find(|(other, sibling)| {
+                    *other != index
+                        && match (number, sibling.number()) {
+                            (Some(one), Some(other)) => one == other,
+                            _ => true,
+                        }
+                        && !separated(*other)
+                })
+                .map(|(_, sibling)| sibling)
+            else {
+                continue;
+            };
+            let print = |equation: &EquationAxiom<'_>| {
+                format!(
+                    "{} of the module {}",
+                    Printer::compact().print_pattern(equation.pattern),
+                    equation.module
+                )
+            };
+            found.push((
+                UndecidedSentence {
+                    form: UndecidedForm::EquationNonLeftLinear,
+                    sentence: format!(
+                        "the equation axiom {} of {symbol}, whose argument patterns repeat the \
+                         variable {repeated} (not left-linear), beside {} of the same number, \
+                         which no free constructor's head separates from it: whether the two \
+                         meet turns on a unifier of {repeated} no check solves",
+                        print(equation),
+                        print(sibling)
+                    ),
+                },
+                None,
+            ));
+        }
+    }
+    found
+}
+
+/// Whether the patterns `one` and `other` have no common element by their heads alone, under
+/// every reading: two applications of different symbols of `constructors` (free constructors:
+/// apart, kk:t396-ctor-attribute-alone (4), since no sentence equates their terms), or two
+/// applications of one such symbol, at the same sort parameters, apart at some argument (it is
+/// injective by the same clause). A conjunct of an `\and` apart from the other side makes the
+/// conjunction apart from it. A variable, or any other head, is apart from nothing here.
+fn heads_apart(one: &Pattern, other: &Pattern, constructors: &BTreeSet<&str>) -> bool {
+    match (one, other) {
+        (Pattern::And { arguments, .. }, _) => arguments
+            .iter()
+            .any(|one| heads_apart(one, other, constructors)),
+        (_, Pattern::And { arguments, .. }) => arguments
+            .iter()
+            .any(|other| heads_apart(one, other, constructors)),
+        (
+            Pattern::Application {
+                symbol: one,
+                arguments: one_arguments,
+            },
+            Pattern::Application {
+                symbol: other,
+                arguments: other_arguments,
+            },
+        ) if constructors.contains(one.name.as_str())
+            && constructors.contains(other.name.as_str()) =>
+        {
+            one.name != other.name
+                || (one == other
+                    && one_arguments.len() == other_arguments.len()
+                    && one_arguments
+                        .iter()
+                        .zip(other_arguments)
+                        .any(|(one, other)| heads_apart(one, other, constructors)))
+        }
+        _ => false,
+    }
 }
 
 /// The tie class of the theory of `modules`: the symbols whose applications an equation or a

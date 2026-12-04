@@ -8640,3 +8640,197 @@ module P1
   axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbld{}()))) []
 endmodule []
 "#;
+
+/// Klop's shape at three arguments (KLOPREF): `f`'s equation `f(X, X, c()) = a()`, in kompile's
+/// form, its first two argument patterns repeating `VarX`, beside `k() = g(k())`, with the
+/// sibling `SIBLING` stands in for (empty: none). `a` and `b` are written apart; `c`, `d` and `g`
+/// are free constructors. The start `check(a())` rewrites to `found()` without applying `f`.
+const NON_LEFT_LINEAR: &str = r"[]
+module M
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblk{}() : SortS{} [function{}()]
+  symbol Lblg{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortS{}, SortS{}, SortS{}) : SortS{} [function{}(), functional{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}(K0:SortS{}, K1:SortS{}, K2:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, VarX:SortS{}), \and{R} (\in{SortS{}, R} (X2:SortS{}, Lblc{}()), \top{R} ())))), \equals{SortS{}, R} (Lblf{}(X0:SortS{}, X1:SortS{}, X2:SortS{}), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) []
+  SIBLING
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortS{}, R} (Lblk{}(), \and{SortS{}} (Lblg{}(Lblk{}()), \top{SortS{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lbla{}()), Lblfound{}()) []
+endmodule []
+";
+
+/// [`NON_LEFT_LINEAR`] with the sibling `f(X, g(X), THIRD) = b()` carrying `ATTRIBUTES`.
+fn non_left_linear_inputs(sibling: Option<(&str, &str)>) -> (String, String, String) {
+    let sibling = sibling.map_or(String::new(), |(third, attributes)| {
+        r"axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, Lblg{}(VarX:SortS{})), \and{R} (\in{SortS{}, R} (X2:SortS{}, THIRD), \top{R} ())))), \equals{SortS{}, R} (Lblf{}(X0:SortS{}, X1:SortS{}, X2:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) [ATTRIBUTES]"
+            .replace("THIRD", third)
+            .replace("ATTRIBUTES", attributes)
+    });
+    (
+        NON_LEFT_LINEAR.replace("SIBLING", &sibling),
+        r"Lblcheck{}(Lbla{}())".to_owned(),
+        "M".to_owned(),
+    )
+}
+
+/// KLOPREF: an equation that is not left-linear (`f(X, X, c()) = a()`) beside a sibling of its
+/// number (`f(X, g(X), c()) = b()`) is refused in both modes (`equation-non-left-linear`): the
+/// two meet at `(u, u, c())` where `u` is `g(u)`, which `k() = g(k())` gives, and state `a` and
+/// `b` there, which are written apart: no model (kk:t836-written-facts-no-denotation (a)). The
+/// run gives `found()` without the refusal.
+///
+/// It does not fire, and the run's `found()` stands, where:
+/// - the equation stands alone: one equation at a repeated variable states one value wherever
+///   it applies;
+/// - the sibling's third argument is `d()`, apart from `c()` as two free constructors are, under
+///   every reading of kk:t396-ctor-attribute-alone, whatever `VarX` is: the two never meet;
+/// - the sibling carries `owise{}()`, a greater number: kk:t12-eq-priority-owise restricts it to
+///   where the first does not apply.
+#[test]
+fn a_non_left_linear_equation_beside_an_unseparated_sibling_refuses() {
+    let meets = non_left_linear_inputs(Some((r"Lblc{}()", "")));
+    refuses_inputs(
+        "meets",
+        &meets,
+        UndecidedForm::EquationNonLeftLinear,
+        tickets::EQ_NON_LEFT_LINEAR,
+    );
+    assert!(tickets::ALL.contains(&tickets::EQ_NON_LEFT_LINEAR));
+    // Both equations repeat VarX (the sibling at X0 and inside g(VarX) at X1), each beside the
+    // other.
+    let found = found_of_form(&meets, UndecidedForm::EquationNonLeftLinear);
+    assert!(
+        found.len() == 2
+            && found
+                .iter()
+                .all(|found| found.contains("repeat the variable VarX")),
+        "{found:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&meets, mode).answer {
+            DirectAnswer::Unsupported { cause, .. } => assert!(
+                cause.contains("(equation-non-left-linear)"),
+                "{mode:?}: {cause}"
+            ),
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+    for (name, inputs) in [
+        ("alone", non_left_linear_inputs(None)),
+        (
+            "separated by c() and d()",
+            non_left_linear_inputs(Some((r"Lbld{}()", ""))),
+        ),
+        (
+            "owise sibling",
+            non_left_linear_inputs(Some((r"Lblc{}()", r"owise{}()"))),
+        ),
+    ] {
+        assert!(
+            found_of_form(&inputs, UndecidedForm::EquationNonLeftLinear).is_empty(),
+            "{name}"
+        );
+        let answer = record(&inputs, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{name}: {answer:?}"
+        );
+    }
+}
+
+/// The kompiled texts of k2lean's fixtures, each with the prelude's `append` (its left sides
+/// linear, `append(kseq(K, KS), T)` beside `append(dotk(), T)`), hold no equation that is not
+/// left-linear beside an unseparated sibling.
+///
+/// OPEN (KLOPREF, for k-rust-a8): the form as ruled fires at most k2lean fixtures, so this pin
+/// fails and the branch must not land until it is decided. Two shapes, none through `append`:
+/// - the BOOL prelude's `B xorBool B = false` beside `false xorBool B = B` and the like (20
+///   fixtures): a hooked symbol whose equations the hook pair check shows true of BOOL.xor, or
+///   refuses, so where two apply they state one value;
+/// - a user function over a cell map, its item's key repeated in the item (`<id> I </id> |->
+///   <account> <id> I </id> .. </account>`), beside the sibling at the map's unit (escrow, fuel,
+///   freekey, drf, handoff), or `lev(inj{Id}(X), X |-> L M)` beside `lev(inj{Int}(_), _)`
+///   (contractsec): separated by a hooked collection's unit against a non-empty concatenation,
+///   or by injections from two sorts, which are no free constructors.
+#[test]
+#[ignore = "KLOPREF open: the form fires at most kompiled fixtures (xorBool, cell-map keys)"]
+fn kompiled_fixtures_hold_no_non_left_linear_sentence() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
+    let (scanned, hits) = non_left_linear_hits(&[root]);
+    assert!(scanned > 0);
+    assert!(hits.is_empty(), "{hits:#?}");
+}
+
+/// The same over kcore's f2-examples, kompiled texts of every library module (109 MB: run by
+/// hand).
+#[test]
+#[ignore = "a scan of kcore's f2-examples, run by hand"]
+fn f2_examples_hold_no_non_left_linear_sentence() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kcore/kcore-spec/f2-examples");
+    let (scanned, hits) = non_left_linear_hits(&[root]);
+    assert!(scanned > 0);
+    assert!(hits.is_empty(), "{hits:#?}");
+}
+
+/// The kompiled texts under `roots` (each `definition.kore`, or `*.kore` beside it) whose last
+/// module, kompile's main module, loads: how many, and the `equation-non-left-linear` sentences
+/// found in them.
+fn non_left_linear_hits(roots: &[PathBuf]) -> (usize, Vec<String>) {
+    let mut documents = Vec::new();
+    for root in roots {
+        for entry in fs::read_dir(root).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                let definition = path.join("definition.kore");
+                if definition.exists() {
+                    documents.push(definition);
+                }
+            } else if path
+                .extension()
+                .is_some_and(|extension| extension == "kore")
+            {
+                documents.push(path);
+            }
+        }
+    }
+    documents.sort();
+    let mut scanned = 0;
+    let mut hits = Vec::new();
+    for document in documents {
+        let text = fs::read_to_string(&document).unwrap();
+        let Ok(parsed) = parse_definition(&text) else {
+            continue;
+        };
+        let Some(module) = parsed.modules.last().map(|module| module.name.clone()) else {
+            continue;
+        };
+        let Ok(loaded) = BackendDefinition::internalize(&parsed, &module) else {
+            continue;
+        };
+        scanned += 1;
+        hits.extend(
+            undecided_sentences(&parsed, &module, &loaded)
+                .into_iter()
+                .filter(|found| found.form == UndecidedForm::EquationNonLeftLinear)
+                .map(|found| format!("{}: {}", document.display(), found.sentence)),
+        );
+    }
+    (scanned, hits)
+}
