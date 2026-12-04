@@ -1725,13 +1725,15 @@ mod tests {
     /// definedness is unknown at each. Application is pointwise: the list, and the `get` of it,
     /// denote nothing wherever the item does, and the declaration, which gives a value at
     /// arguments that have values (kk:t465's `function` and `total`), does not decide whether
-    /// it has one. The sites: a default-mode run, whose choice the declaration excludes (no
-    /// reading); work that withholds, at the exclusion and, answering `from-back-update` ("of
-    /// the other points the text states nothing", `Stated::Nothing`) in place of the choice, at
-    /// the withholding arm; and an evaluation that reads only the definedness (`path_facts::suspend`). Each case
-    /// asserts the arm that answered (its detail). Only the item differs
-    /// between the case and its contrast. Moved: over the residual item each was `defined:
-    /// true`.
+    /// it has one. The sites: a default-mode run, whose choice's no value meets the declaration's
+    /// one value and is withheld (no reading, no definedness claimed; a8's interim ruling,
+    /// 2026-12-05); work that withholds, at that withholding and, answering `from-back-update`
+    /// ("of the other points the text states nothing", `Stated::Nothing`) in place of the
+    /// choice, at the withholding arm; and an evaluation that reads only the definedness
+    /// (`path_facts::suspend`), withheld too. Each case asserts the arm that answered (its
+    /// detail). Only the item differs between the case and its contrast. Moved: over the
+    /// residual item each was `defined: true`; at LP7FIX the default, excluded and
+    /// definedness-read arms became the withholding (`defined: false` over either item).
     #[test]
     fn a_total_list_get_over_a_residual_item_leaves_its_definedness_unknown() {
         use crate::open_point::{FROM_BACK_UPDATE, ReadingMode, ReadingScope};
@@ -1770,23 +1772,28 @@ mod tests {
         // The arm that answered, by its detail, and the definedness it gives.
         #[derive(Debug, PartialEq)]
         enum Arm {
-            Excluded,
+            Withheld,
             Answered,
-            DefinednessRead,
         }
         let left = |result: HookResult<BuiltinResult>| match result {
+            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                defined,
+                point: None,
+                detail,
+                ..
+            })) if detail.contains(&format!("the open point {point}"))
+                && detail.contains(super::super::NO_VALUE_BESIDE_STATED_ONE_VALUE_TICKET) =>
+            {
+                Some((Arm::Withheld, defined))
+            }
             Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                 defined,
                 point: Some(at),
                 detail,
                 ..
             })) if at == point => {
-                let arm = if detail.contains("excludes the reading") {
-                    Arm::Excluded
-                } else if detail.contains("no reading taken here gives") {
+                let arm = if detail.contains("no reading taken here gives") {
                     Arm::Answered
-                } else if detail.contains("only its definedness is read") {
-                    Arm::DefinednessRead
                 } else {
                     panic!("{detail}")
                 };
@@ -1799,20 +1806,20 @@ mod tests {
                 let scope = ReadingScope::enter(ReadingMode::Default);
                 assert_eq!(
                     left(at_total(&item)),
-                    Some((Arm::Excluded, defined)),
+                    Some((Arm::Withheld, false)),
                     "default: {item:?}"
                 );
                 assert_eq!(scope.readings(), vec![], "default: {item:?}");
             }
             {
-                // The registry's choice gives no value, which the declaration excludes even in
-                // work that withholds; answering with `from-back-update` (which states nothing
-                // here) in its place reaches the withholding arm itself.
+                // The registry's choice gives no value, which meets the declaration's one value
+                // and is withheld in work that withholds too; answering with `from-back-update`
+                // (which states nothing here) in its place reaches the withholding arm itself.
                 let withholding = ReadingScope::withholding();
                 assert_eq!(
                     left(at_total(&item)),
-                    Some((Arm::Excluded, defined)),
-                    "withheld, excluded: {item:?}"
+                    Some((Arm::Withheld, false)),
+                    "withheld beside the one value: {item:?}"
                 );
                 ANSWERING.set(Some(FROM_BACK_UPDATE));
                 let withheld = at_total(&item);
@@ -1824,9 +1831,11 @@ mod tests {
                 );
                 assert_eq!(withholding.opened(), None, "withheld: {item:?}");
             }
+            // Reading only the definedness: some reading gives no value, and the declaration
+            // excludes none, so the point is answered as at a step that reads the value.
             assert_eq!(
                 left(crate::path_facts::suspend(|| at_total(&item))),
-                Some((Arm::DefinednessRead, defined)),
+                Some((Arm::Withheld, false)),
                 "definedness read: {item:?}"
             );
         }
