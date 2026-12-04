@@ -5265,9 +5265,13 @@ fn a_clean_overload_familys_decomposition_rests_on_its_injectivity() {
 /// [`g_p_overload_text`] with such a sentence the family {g, p} stays clean: a default run at
 /// `top(c())` separates `p(X)` from `c()` by `overload-equal` and answers the start as the final,
 /// as with no sentence at all ([`an_unclean_overload_family_never_answers_its_start_as_final`]'s
-/// contrast). So it does beside the projection's exact domain, `\ceil(project:Exp(I)) = \exists
-/// K. I = kseq(inj{Exp,KItem}(K), dotk)`, which k-rust's kompile writes beside it: the inverse
-/// defined on the image and nowhere else satisfies both.
+/// contrast). Beside the projection's exact domain, `\ceil(project:Exp(I)) = \exists K. I =
+/// kseq(inj{Exp,KItem}(K), dotk)`, which k-rust's kompile writes beside it, the inverse defined
+/// on the image and nowhere else satisfies both, but the family is unclean: moved (was clean;
+/// cause OVLTOP-4d item 1, KCore's premise rule of 2026-12-05): the domain sentence names
+/// `project:Exp` and is none of its equations, so `project:Exp` fails the rule's condition (1),
+/// and the premise membership `X0 \in kseq(inj(K), dotk)`, a symbol on one side, is read as a
+/// pair (a8's answer (a)). Undecided at kk:t407's point instead of a value: sound, imprecise.
 ///
 /// Each contrast differs in one cause and leaves the family unclean, so the run stays undecided
 /// at kk:t407's point with no `overload-equal` recorded:
@@ -5340,7 +5344,7 @@ fn a_projection_is_a_left_inverse_and_keeps_its_family_clean() {
     for (case, extra, clean) in [
         ("project:Exp", exp, true),
         ("project:KItem", kitem, true),
-        ("project:Exp beside its exact domain", with_domain, true),
+        ("project:Exp beside its exact domain", with_domain, false),
         (
             "project:Exp beside a narrower domain",
             with_narrower_domain,

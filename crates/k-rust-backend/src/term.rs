@@ -790,8 +790,9 @@ pub struct SymbolAttributes {
     /// of the declaration: it is read from the definition's axioms once every symbol is known.
     pub(crate) overload_family_clean: bool,
     /// The readings of kk:t400 [`Self::overload_family_clean`] rests on: a sentence's premise is
-    /// exempt only where its claim's right side denotes one element, which rests on them
-    /// (`definition::premise_exempt_heads`; a8's ruling (ii) of 2026-12-05, OVLTOP-4d). Asked
+    /// exempt only where its claim's right side denotes one element (at most one, beside a head
+    /// of at most one value), which rests on them (`definition::premise_exempt_heads`; a8's
+    /// ruling (ii) and answer (b) of 2026-12-05, OVLTOP-4d). Asked
     /// where the clean verdict is used, beside kk:t407's reading
     /// (`open_point::separates_overload_family`); none where it rests on no reading.
     pub(crate) overload_family_clean_rests: WrittenSelectedCount,

@@ -1271,6 +1271,23 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
                 premised("fz", "X0:SortExp{}", TOP_BINDS, "fb{}()", "owise{}()")
             ),
         ),
+        // a8's answer (b): `fz(X0) = \or(tb(), fb())` under a premise that only binds `X0`:
+        // `fz` is not exempt (two values at a head of at most one), its premise is read and
+        // asserts nothing, and its right side, at `B`, counts nothing: clean. So in "requires
+        // clause beside two values at an at-most-one head" the requires clause alone counts.
+        (
+            "binding beside two values at an at-most-one head",
+            format!(
+                "{PREMISED_HEADS}{}",
+                premised(
+                    "fz",
+                    "X0:SortExp{}",
+                    TOP_BINDS,
+                    r"\or{SortB{}}(tb{}(), fb{}())",
+                    NON_EXECUTABLE
+                )
+            ),
+        ),
         // OVLTOP-4c (a8's item 1 (c)): a next state built of `k`, whose one value a written
         // one-value sentence states: inert, as "rewrite equal to done". Contrast: "rewrite equal
         // to a functional-alone symbol".
