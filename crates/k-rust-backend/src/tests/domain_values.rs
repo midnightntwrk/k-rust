@@ -1136,8 +1136,8 @@ fn mint_and_float_hooks_read_no_token_of_a_sort_named_after_their_builtin() {
 /// [ruling.kore] (2): a hook states its value at arguments of the sorts it names). At a sort of
 /// that name with domain values and no hook, the same applications are not evaluated, and the
 /// outcome names that sort as the argument's without the hook's kind (`ArgumentSortUnhooked`);
-/// the definitions differ only in the hook. `STRING.token2string`, which K's text states at any
-/// token sort (kk:t405-hook-attribute A), reads the token's text at both.
+/// the definitions differ only in the hook. `STRING.token2string` reads the token's text at the
+/// sort with no hook (kk:t527-token2string) and states nothing at the hooked one (t527 (4)).
 ///
 /// The hooks are evaluated in a default-mode execution, which takes every value an evaluator
 /// gives and the decided readings, so the comparison reads the value each sort gives:
@@ -1180,6 +1180,30 @@ fn string_and_bytes_hooks_read_their_sorts_by_hook_only_in_an_execution() {
         let (hooked, unhooked) = (load(&definition(true)), load(&definition(false)));
         for pattern in patterns {
             let at_hooked = evaluated(&hooked, pattern);
+            if pattern.starts_with("tok2s") {
+                // Moved: `tok2s` gave the token's text at both sorts, one value. It is the
+                // String of the token's text only at the sort with no hook
+                // (kk:t527-token2string (2), (3)); at the sort with the hook t527 (4) states
+                // nothing, so the declared-total application is the one value no sentence names,
+                // left unevaluated and defined, its text not read.
+                assert!(
+                    matches!(
+                        at_hooked,
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                            defined: true,
+                            point: None,
+                            ..
+                        })
+                    ),
+                    "{pattern} at the hooked sort: {at_hooked:?}"
+                );
+                assert_eq!(
+                    evaluated(&unhooked, pattern),
+                    BuiltinResult::Value(term(&unhooked, r#"\dv{SortString{}}("abc")"#)),
+                    "{pattern} at the token sort"
+                );
+                continue;
+            }
             assert!(
                 matches!(
                     at_hooked,
@@ -1187,18 +1211,13 @@ fn string_and_bytes_hooks_read_their_sorts_by_hook_only_in_an_execution() {
                 ),
                 "{pattern} at the hooked sort: {at_hooked:?}"
             );
-            let at_unhooked = evaluated(&unhooked, pattern);
-            if pattern.starts_with("tok2s") {
-                assert_eq!(at_unhooked, at_hooked, "{pattern} at the token sort");
-            } else {
-                assert_eq!(
-                    at_unhooked,
-                    BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentSortUnhooked {
-                        sort: unhooked_sort.to_owned(),
-                    }),
-                    "{pattern} at the token sort"
-                );
-            }
+            assert_eq!(
+                evaluated(&unhooked, pattern),
+                BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentSortUnhooked {
+                    sort: unhooked_sort.to_owned(),
+                }),
+                "{pattern} at the token sort"
+            );
         }
     }
 }

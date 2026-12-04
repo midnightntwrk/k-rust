@@ -477,7 +477,10 @@ fn bytes_hooks_agree_with_a_byte_vector_model() {
 // ---------------------------------------------------------------------------------------------
 // STRING
 
-const STRING_HOOKS: [&str; 18] = [
+/// `STRING.token2string` is not modelled: it has a value only at a token of a sort with no hook
+/// (kk:t527-token2string), which the declarations say and these context-free evaluations lack;
+/// `tests::domain_values` pins it over loaded definitions.
+const STRING_HOOKS: [&str; 17] = [
     "STRING.eq",
     "STRING.ne",
     "STRING.lt",
@@ -495,7 +498,6 @@ const STRING_HOOKS: [&str; 18] = [
     "STRING.int2string",
     "STRING.chr",
     "STRING.ord",
-    "STRING.token2string",
 ];
 
 /// The code points of a stored string, each as its UTF-8 bytes.
@@ -614,10 +616,6 @@ fn string_case(draw: &mut Draw<'_>) -> Case {
             vec![draw.int(value, env)]
         }
         "STRING.ord" => vec![text(draw, env, 2)],
-        "STRING.token2string" => {
-            let value = text_value(draw, 3);
-            vec![encode(&Val::Token("SortId".into(), value))]
-        }
         _ => unreachable!(),
     };
     Case {
@@ -665,7 +663,7 @@ fn digits(value: &BigInt, base: u32) -> String {
 }
 
 fn string_model(hook: &str, arguments: &[Val]) -> Spec {
-    use Val::{Bool, Int, Str, Token};
+    use Val::{Bool, Int, Str};
     // A stored string outside UTF-8 has no numeral or character reading; the textual
     // conversions may decline it.
     let textual = |text: &[u8], spec: Spec| {
@@ -801,7 +799,6 @@ fn string_model(hook: &str, arguments: &[Val]) -> Spec {
             ))),
             _ => textual(text, Spec::bottom()),
         },
-        ("STRING.token2string", [Token(_, text)]) => Spec::value(Str(text.clone())),
         _ => panic!("no STRING model for {hook} on {arguments:?}"),
     }
 }

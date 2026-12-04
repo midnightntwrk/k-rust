@@ -27,6 +27,7 @@ and here each has one in every model: the condition is true, so the value is a i
 (kk:t32-keq-ite), and d steps to r(a). No left side holds r(a) (no r-term is d), so it is final
 (kk:t06-final-configuration): {r(a)}, the same in every model, and no condition on f(a) is needed,
 since f(a) has a value wherever the text has a model.
+FNMEET's whole-text check, case (C): as at c21 e and e' disagree at a and both written premises hold there, the tie's interpretations are no models, and in every ordered one f(a) has a value, b or c, which ite's value a does not read (it needs f(a)'s definedness only), so {r(a)} holds whichever equation wins and fmNum reads no tie at e's open number.
 What this control tells. Read a residual of decided definedness as one of unknown definedness at the
 value that drops it (mutation resid-defined-read-unknown), the end is KK-EQ-SILENT, though the end is
 {r(a)} in every model. It stands beside native/controls/c794-resid-dropped-by-ite, whose residual's
