@@ -1994,6 +1994,7 @@ fn a_one_point_run_keeps_its_bytes() {
             &k_rust::backend::SearchFailureOutput::<k_rust::kore::ast::Pattern>::OpenPoint {
                 parameter: Some(p.to_owned()),
                 parameters: None,
+                points_kind: None,
                 rule: None,
                 term: None,
                 at: None,
@@ -2077,6 +2078,7 @@ fn a_search_reports_every_parameter_its_states_stopped_at() {
     let open = |parameter: &str| SearchFailureOutput::OpenPoint {
         parameter: Some(parameter.to_owned()),
         parameters: None,
+        points_kind: None,
         rule: None,
         term: None,
         at: None,
@@ -2120,6 +2122,7 @@ fn a_search_reports_every_parameter_its_states_stopped_at() {
     let together = |parameters: &[&str]| SearchFailureOutput::OpenPoint {
         parameter: None,
         parameters: Some(parameters.iter().map(|&name| name.to_owned()).collect()),
+        points_kind: Some(k_rust::backend::OpenPointsKindOutput::Joint),
         rule: None,
         term: None,
         at: None,
@@ -2180,6 +2183,7 @@ fn open_cause(
     k_rust::backend::SearchFailureOutput::OpenPoint {
         parameter: parameter.map(str::to_owned),
         parameters: parameters.map(|names| names.iter().map(|&name| name.to_owned()).collect()),
+        points_kind: parameters.map(|_| k_rust::backend::OpenPointsKindOutput::Joint),
         rule: None,
         term: None,
         at: None,

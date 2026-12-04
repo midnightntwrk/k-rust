@@ -3589,14 +3589,16 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
             // `hook-carries` it has one and `go` applies, under the other reading it may have
             // none, and rule-blocks-with-undefined-result then decides the step. The step stops
             // at `go()` naming both points (re-recorded, a8 Q61; was
-            // rule-blocks-with-undefined-result alone, a8 Q50).
+            // rule-blocks-with-undefined-result alone, a8 Q50), jointly and so conditionally:
+            // the second only where the first is not `hook-carries` (re-recorded from
+            // alternatives, a8 2026-12-04).
             let expected = if operand_readings.is_empty() {
                 ended_at(unevaluated, ReadingMode::Strict, &[])
             } else {
                 (
                     printed(initial),
                     vec![],
-                    OpenPoints::of([
+                    OpenPoints::joint([
                         OpenPoint::HOOK_AT_DECLARED_SORT,
                         OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
                     ]),
@@ -8004,21 +8006,46 @@ mod set_overlap_readings {
         // right-hand side has a value at `A = B` differs between that point's readings
         // (re-recorded, a8 Q61; was rule-blocks-with-undefined-result alone). At the library's
         // Set below no reading of hook-at-declared-sort is asked.
+        let strict = run(&definition, initial, ReadingMode::Strict);
         assert_eq!(
-            run(&definition, initial, ReadingMode::Strict),
+            strict,
             [(
                 start,
                 vec![],
                 vec![],
                 Some((
                     "mk-i".to_owned(),
-                    k_rust_backend::open_point::OpenPoints::of([
+                    // Joint, and so conditional (re-recorded from alternatives, a8 2026-12-04).
+                    k_rust_backend::open_point::OpenPoints::joint([
                         POINT,
                         OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
                     ])
                     .expect("two points")
                 ))
             )]
+        );
+        // The stop is conditional (a8 2026-12-04, Q61): the step needs hook-at-declared-sort
+        // outright, listed first, and rule-blocks-with-undefined-result only where
+        // hook-at-declared-sort takes another reading than `hook-carries`, under which the set,
+        // and so `mk-i`'s right-hand side, is defined. Neither alternatives (a reading of
+        // rule-blocks-with-undefined-result alone does not decide the step) nor plain joint.
+        let (_, points) = strict[0].3.as_ref().expect("the strict run stops at mk-i");
+        assert_eq!(
+            points.kind(),
+            Some(k_rust_backend::open_point::OpenPointsKind::Conditional)
+        );
+        assert_eq!(
+            points.conditions().collect::<Vec<_>>(),
+            [(
+                OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
+                POINT,
+                "hook-carries"
+            )]
+        );
+        assert_eq!(points.needed_outright().collect::<Vec<_>>(), [POINT]);
+        assert_eq!(
+            points.iter().collect::<Vec<_>>(),
+            [POINT, OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT]
         );
 
         let library = "mkK{}(A:SortInt{}, B:SortInt{})";
@@ -8443,7 +8470,8 @@ mod set_overlap_readings {
                 &k_rust_backend::smt::NoSolver,
             ))
         };
-        let both = k_rust_backend::open_point::OpenPoints::of([
+        // Joint, and so conditional (re-recorded from alternatives, a8 2026-12-04).
+        let both = k_rust_backend::open_point::OpenPoints::joint([
             POINT,
             OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
         ])

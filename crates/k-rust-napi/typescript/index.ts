@@ -1797,6 +1797,15 @@ export type SearchSatisfiability =
   | { kind: 'unknown'; reason: string }
   | { kind: 'error'; error: SmtFailure }
 
+/**
+ * How a stop open at several parameters rests on them: 'alternatives', a reading of any one
+ * suffices; 'joint', the step needs a reading of every one; 'conditional', the step needs some
+ * outright and each other one only where a parameter it bears under takes another reading than a
+ * named one (a fixed relation of the registry, which the stop's message states). A stop at one
+ * parameter has none.
+ */
+export type OpenPointsKind = 'alternatives' | 'joint' | 'conditional'
+
 export type SearchFailure =
   | { kind: 'stack-exhausted' }
   /** A macro or alias survived preprocessing; no solver query is reported. */
@@ -1831,14 +1840,15 @@ export type SearchFailure =
    * The run stopped at a step depending on `parameter`, a parameter of KCore's registry, taking
    * no reading of it (`readingMode` 'strict', or an undecided parameter), and the step gives no
    * successors: `rule` is the rule whose attempt stopped there, `term` the term the step depends
-   * on, where known. A stop open at several parameters together (the step parts only where every
-   * one takes another reading than the one that restores it) names them in `parameters`, in the
-   * registry's row order, and has no `parameter`. `at` is 'end' where the stop stands at an end,
-   * not a step: the state is reached and reported (a final or bound leaf, a terminal, cut-point
-   * or branch leaf, a search's result, bound entry or witness), and only its claim to be reached
-   * rests on the parameters (the count its path owes); absent at a step.
+   * on, where known. A stop open at several parameters names them in `parameters`, a parameter
+   * after one it bears under, and has no `parameter`; `pointsKind` says how it rests on them
+   * (`OpenPointsKind`), so a joint or conditional stop is never read as alternatives. `at` is
+   * 'end' where the stop stands at an end, not a step: the state is reached and reported (a final
+   * or bound leaf, a terminal, cut-point or branch leaf, a search's result, bound entry or
+   * witness), and only its claim to be reached rests on the parameters (the count its path owes);
+   * absent at a step.
    */
-  | ({ kind: 'open-point'; rule?: string; term?: Kore; at?: 'end' } & ({ parameter: string } | { parameters: string[] }))
+  | ({ kind: 'open-point'; rule?: string; term?: Kore; at?: 'end' } & ({ parameter: string } | { parameters: string[]; pointsKind: OpenPointsKind }))
 
 export type SearchIncomplete =
   | { kind: 'result-bound' }
@@ -2144,6 +2154,8 @@ export interface ProofLeaf {
   openPoint?: string
   /** The parameters of an 'indeterminate' leaf that stopped at a step open at all of them together (it parts only where every one takes another reading than the one that restores it), taking no reading of any, in the registry's row order. Absent otherwise. */
   openPoints?: string[]
+  /** How a leaf at `openPoints` rests on them (`OpenPointsKind`). Present exactly where `openPoints` is. */
+  openPointsKind?: OpenPointsKind
 }
 
 export interface ProofResult {
