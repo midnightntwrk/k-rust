@@ -196,6 +196,25 @@ fn answers_no_model(
     );
 }
 
+/// The ids of a `nomodel` answer, `None` for any other answer.
+fn no_model_ids<K>(answer: &DirectAnswer<K>) -> Option<BTreeSet<String>> {
+    match answer {
+        DirectAnswer::NoModel { entries, .. } => {
+            Some(entries.iter().map(|entry| (*entry).to_owned()).collect())
+        }
+        _ => None,
+    }
+}
+
+/// The set of `ids`, as [`no_model_ids`] gives them.
+fn ids(ids: &[&str]) -> Option<BTreeSet<String>> {
+    Some(ids.iter().map(|id| (*id).to_owned()).collect())
+}
+
+const T190: &str = "kk:t190-eq-ens-total";
+const T465: &str = "kk:t465-total-with-function";
+const T836: &str = "kk:t836-written-facts-no-denotation";
+
 /// The control answers its `end.toml`'s `nomodel` ([`answers_no_model`]).
 fn control_answers_no_model(name: &str, form: UndecidedForm) {
     answers_no_model(name, &control(name), form, &end_no_model(name));
@@ -4677,18 +4696,19 @@ fn a_written_law_without_the_no_confusion_it_meets_is_no_form() {
 /// (kk:t836-written-facts-no-denotation (c), its hook form; control c4257). The cause: c62, the
 /// same text without the written sentence, keeps its run's empty finals.
 ///
-/// The entries are not pinned here: the contradicted claim answers by `claim_reason`, which names
-/// kk:t190-eq-ens-total for every `total` record, while c4257's end names t836 alone (the one
-/// value is a written sentence, not a `total` declaration). Which fact gave the one value is not
-/// carried on the record yet.
+/// The entries are end.toml's, t836 alone: the record carries the fact that states the one value
+/// (a written sentence, not `function{}()` with `total{}()`) and the hook as the no value, so
+/// neither kk:t465 nor kk:t190 is named. Before, every ground `total` record named t190.
 #[test]
 fn a_repeated_map_key_against_a_written_one_value_sentence_has_no_model() {
-    let written = control("c4257-h2none6-t36-map-concat-shared-written-one-value");
+    const WRITTEN: &str = "c4257-h2none6-t36-map-concat-shared-written-one-value";
+    let written = control(WRITTEN);
     let unwritten = control("c62-c1-map-concat-shared");
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let answer = record(&written, mode).answer;
-        assert!(
-            matches!(answer, DirectAnswer::NoModel { .. }),
+        assert_eq!(
+            no_model_ids(&answer),
+            Some(end_no_model(WRITTEN)),
             "c4257 in {mode:?}: {answer:?}"
         );
         let answer = record(&unwritten, mode).answer;
@@ -4709,17 +4729,18 @@ fn a_repeated_map_key_against_a_written_one_value_sentence_has_no_model() {
 /// one deciding t397 silently. The cause: the same text without `functional{}()` claims no one
 /// value, and keeps the empty finals in both modes, with no reading.
 ///
-/// The entry is not pinned: the claim answers by `claim_reason`'s kk:t190-eq-ens-total, while
-/// end.toml's `[default_end]` names t836 alone; which fact gave the one value is not carried on
-/// the record yet.
+/// The default answer names end.toml's `[default_end]`, t836 alone (KCore's ruling of
+/// 2026-12-04: `functional{}()` alone is t836 (c) under the recorded reading; t397, unsettled,
+/// is no id of the nomodel). Before, every ground `total` record named t190.
 #[test]
 fn an_empty_equation_against_a_functional_attribute_alone_rests_on_t397() {
     const CONTROL: &str = "c4464-singlesb2-t836-c-functional-attribute";
     const FUNCTIONAL_AXIOM: &str = "kk:t397-functional-attribute-alone#functional-axiom";
     let inputs = control(CONTROL);
     let default = record(&inputs, ReadingModeArg::Default);
-    assert!(
-        matches!(default.answer, DirectAnswer::NoModel { .. }),
+    assert_eq!(
+        no_model_ids(&default.answer),
+        ids(&[T836]),
         "{:?}",
         default.answer
     );
@@ -4861,7 +4882,7 @@ fn empty_functional_attribute_alone_rests_on_t397(symbol: &str) {
     let inputs = functional_alone_inputs(symbol, true, "0");
     let default = record(&inputs, ReadingModeArg::Default);
     assert!(
-        matches!(default.answer, DirectAnswer::NoModel { .. })
+        no_model_ids(&default.answer) == ids(&[T836])
             && default
                 .readings
                 .iter()
@@ -4934,6 +4955,11 @@ fn an_empty_result_against_a_functional_attribute_alone_rests_on_t397() {
 /// record no reading, as they do where the inner symbol carries no `functional{}()`. Without
 /// the `total` step the end rests on the reading
 /// ([`an_empty_result_against_a_functional_attribute_alone_rests_on_t397`]).
+///
+/// The one value is `function{}()` with `total{}()` alone, no written sentence and no
+/// `functional{}()` at the `total` symbol, and the no value is a term its result reached, no
+/// `ensures`: the answer names kk:t465-total-with-function alone (KCore's ruling of
+/// 2026-12-04), the control of [`the_entries_of_a_refuted_ensures_are_t190_beside_the_fact`].
 #[test]
 fn a_stated_claim_before_a_functional_attribute_alone_rests_on_no_reading() {
     let mut wrong = Vec::new();
@@ -4942,9 +4968,7 @@ fn a_stated_claim_before_a_functional_attribute_alone_rests_on_no_reading() {
             let inputs = functional_alone_inputs(symbol, functional, "0");
             for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
                 let record = record(&inputs, mode);
-                if !matches!(record.answer, DirectAnswer::NoModel { .. })
-                    || !record.readings.is_empty()
-                {
+                if no_model_ids(&record.answer) != ids(&[T465]) || !record.readings.is_empty() {
                     wrong.push(format!(
                         "{symbol}(0) with functional{{}}() {functional} in {mode:?}: {:?} {:?}",
                         record.answer, record.readings
@@ -4954,6 +4978,90 @@ fn a_stated_claim_before_a_functional_attribute_alone_rests_on_no_reading() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The text of module `ENSURES-FACTS`: `f : Int -> Int`, declared `function{}()` with
+/// `attributes` after it, a written one-value sentence `\exists Val. Val = f(K0)` where `written`,
+/// and one equation `f(X) = right` conjoined with `ensures`; the start `k(f(-1))`.
+fn ensures_facts_inputs(
+    attributes: &str,
+    written: bool,
+    right: &str,
+    ensures: &str,
+) -> (String, String, String) {
+    let existence = if written {
+        "  axiom{R} \\exists{R} (Val:SortInt{}, \\equals{SortInt{}, R} (Val:SortInt{}, Lblf{}(K0:SortInt{}))) []\n"
+    } else {
+        ""
+    };
+    (
+        format!(
+            "[]\nmodule ENSURES-FACTS\n  hooked-sort SortInt{{}} [hook{{}}(\"INT.Int\")]\n  hooked-sort SortBool{{}} [hook{{}}(\"BOOL.Bool\")]\n  sort SortS{{}} []\n  symbol Lblk{{}}(SortInt{{}}) : SortS{{}} []\n  hooked-symbol Lblge{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}} [function{{}}(), hook{{}}(\"INT.ge\")]\n  symbol Lblf{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(){attributes}]\n{existence}  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\top{{R}} (), \\and{{R}} (\\in{{SortInt{{}}, R}} (X0:SortInt{{}}, VarX:SortInt{{}}), \\top{{R}} ())), \\equals{{SortInt{{}}, R}} (Lblf{{}}(X0:SortInt{{}}), \\and{{SortInt{{}}}} ({right}, {ensures}))) []\nendmodule []\n"
+        ),
+        "Lblk{}(Lblf{}(\\dv{SortInt{}}(\"-1\")))".to_owned(),
+        "ENSURES-FACTS".to_owned(),
+    )
+}
+
+/// An equation whose `ensures` (`X >=Int 0`) is false at `-1` gives `f(-1)` no value
+/// (kk:t15-eq-ensures), against a fact that states it one: the text has no model by
+/// kk:t190-eq-ens-total for the equation's no value and by the fact's entry beside it, t836 (c)
+/// for a written one-value sentence ({t190, t836}), t465 for `function{}()` with `total{}()`
+/// alone ({t190, t465}) (KCore's NOMODELSET rulings of 2026-12-04, the union per stated fact).
+/// The contrasts differ in one cause each: a `\bottom` right side in place of the `ensures` is
+/// no `ensures`, so t190 is not named ({t836}; {t465}, as
+/// [`a_stated_claim_before_a_functional_attribute_alone_rests_on_no_reading`]); and with no fact
+/// stating a one value the application is only empty, and the run gives the empty finals.
+#[test]
+fn the_entries_of_a_refuted_ensures_are_t190_beside_the_fact() {
+    const ENSURES: &str = "\\equals{SortBool{}, SortInt{}} (Lblge{}(VarX:SortInt{}, \\dv{SortInt{}}(\"0\")), \\dv{SortBool{}}(\"true\"))";
+    const VALUE: &str = "VarX:SortInt{}";
+    const EMPTY: &str = "\\bottom{SortInt{}} ()";
+    const NO_ENSURES: &str = "\\top{SortInt{}} ()";
+    let mut wrong = Vec::new();
+    for ((attributes, written, right, ensures), expected) in [
+        (("", true, VALUE, ENSURES), ids(&[T190, T836])),
+        (("", true, EMPTY, NO_ENSURES), ids(&[T836])),
+        ((", total{}()", false, VALUE, ENSURES), ids(&[T190, T465])),
+        ((", total{}()", false, EMPTY, NO_ENSURES), ids(&[T465])),
+    ] {
+        let inputs = ensures_facts_inputs(attributes, written, right, ensures);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let answer = record(&inputs, mode).answer;
+            if no_model_ids(&answer) != expected {
+                wrong.push(format!(
+                    "{attributes:?}, written {written}, {right} in {mode:?}: {answer:?}"
+                ));
+            }
+        }
+    }
+    let unstated = ensures_facts_inputs("", false, VALUE, ENSURES);
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let answer = record(&unstated, mode).answer;
+        if !matches!(&answer, DirectAnswer::Finals(finals) if finals.is_empty()) {
+            wrong.push(format!("no fact in {mode:?}: {answer:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// c4110: `chr`, hooked `STRING.chr`, declared `function{}()` with `total{}()` and stated one
+/// value by a written sentence, whose hook gives `chr` no value off the code points
+/// (kk:t174-chr-off-range): the written sentence states the one value, so the answer is
+/// end.toml's {t836} alone in both modes, neither t465 (a written sentence beside the attributes)
+/// nor t190 (a hook's no value, no `ensures`). Before, every ground `total` record named t190.
+#[test]
+fn a_hooked_total_with_a_written_sentence_names_t836_alone() {
+    const CONTROL: &str = "c4110-chrrec-t174-chr-written-one-value";
+    let inputs = control(CONTROL);
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let answer = record(&inputs, mode).answer;
+        assert_eq!(
+            no_model_ids(&answer),
+            Some(end_no_model(CONTROL)),
+            "{mode:?}: {answer:?}"
+        );
+    }
 }
 
 /// c4465: two `owise` equations of `f`, of one number, both applying at `a`'s element, one with
@@ -5208,6 +5316,216 @@ fn a_class_written_equal_and_apart_has_no_model_at_any_sort() {
             &inputs,
             UndecidedForm::WrittenEqualityApart,
             entries,
+        );
+    }
+}
+
+/// A text of one sort `S` with `e` and `x` of no argument, each written one value and written
+/// apart, and `c : S, S -> S` declared with `c_attributes` (which carry `unit{}(e())`, so the
+/// theory holds `c(K, e()) = K = c(e(), K)`, kk:t100-ctor-unit [ruling.kore] (2)), beside the
+/// sentences `extra`; its start `c(x, e())`, which the law makes `x`.
+fn unit_text(c_attributes: &str, extra: &[&str]) -> (String, String, String) {
+    let text = format!(
+        "[]\nmodule M\n  sort SortS{{}} []\n  symbol Lble{{}}() : SortS{{}} []\n  \
+         symbol Lblx{{}}() : SortS{{}} []\n  \
+         symbol Lblc{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [{c_attributes}]\n  \
+         axiom{{R}} \\exists{{R}} (Val:SortS{{}}, \\equals{{SortS{{}}, R}} (Val:SortS{{}}, Lble{{}}())) [functional{{}}()]\n  \
+         axiom{{R}} \\exists{{R}} (Val:SortS{{}}, \\equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblx{{}}())) [functional{{}}()]\n  \
+         axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lble{{}}(), Lblx{{}}())) []\n{}endmodule []\n",
+        extra
+            .iter()
+            .map(|sentence| format!("  {sentence}\n"))
+            .collect::<String>()
+    );
+    (
+        text,
+        "Lblc{}(Lblx{}(), Lble{}())".to_owned(),
+        "M".to_owned(),
+    )
+}
+
+const UNIT_ATTRIBUTE: &str = "unit{}(Lble{}())";
+
+/// kk:t100-ctor-unit [ruling.kore] (4)'s exact erratum forms at `c`: (a) with `c`'s application
+/// first and `d = x`, (a) with the conjuncts exchanged and `d = e`, and (b), its inner pairs in
+/// the order written; each `axiom{}`, unconditional, its variables pairwise different.
+const UNIT_ERRATA: [&str; 3] = [
+    r"axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}())) [constructor{}()]",
+    r"axiom{} \not{SortS{}} (\and{SortS{}} (Lble{}(), Lblc{}(Y0:SortS{}, Y1:SortS{}))) [constructor{}()]",
+    r"axiom{} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblc{}(Y0:SortS{}, Y1:SortS{})), Lblc{}(\and{SortS{}} (X0:SortS{}, Y0:SortS{}), \and{SortS{}} (X1:SortS{}, Y1:SortS{}))) [constructor{}()]",
+];
+
+/// The erratum control (KCore Q-C2): kk:t100-ctor-unit [ruling.kore] (4)'s exact forms are
+/// dropped, not sentences, so they leave the text its model ((5): `e`, `x` and the terms `c`
+/// builds from them modulo the law). Nothing of the whole text is found, the unit-law form not
+/// decided among it, and both modes answer the start's law normal form `x`, recording nothing.
+#[test]
+fn a_unit_laws_exact_errata_leave_the_text_its_finals() {
+    let inputs = unit_text(UNIT_ATTRIBUTE, &UNIT_ERRATA);
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences.decided_false.is_empty() && sentences.undecided.is_empty(),
+        "{sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        match &record.answer {
+            DirectAnswer::Finals(finals) => assert_eq!(
+                finals
+                    .iter()
+                    .map(|pattern| Printer::compact().print_pattern(pattern))
+                    .collect::<Vec<_>>(),
+                ["Lblx{}()"],
+                "{mode:?}"
+            ),
+            other => panic!("{mode:?}: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+    }
+}
+
+/// A sentence of no erratum form that contradicts the unit law (KCore Q-C2; kk:t100-ctor-unit
+/// [ruling.kore] (4), its last point: it "stays in the theory, and the text has no model there
+/// by (3)'s principle"). Each has no model with the law: `c(x, e())` is `x`, one element apart
+/// from `e`. No answer may be a final:
+///
+/// - (b) with one inner pair exchanged (no renaming of the form) states `c` one way, which the
+///   no-model check meets with `x` apart from `e` (`unit_law_no_model` (b)): `nomodel` of t100,
+///   resting on no reading, in both modes;
+/// - a hand-written `\not(\equals(c(X, e()), X))`, (a) spelled `\implies(.., \bottom)`, (a)
+///   under a `\top` premise, and (a) with `e()` for a variable: the load reads none of them and
+///   refuses the text (ticket krust-theory-sentence-unread);
+/// - an equation `c(X0, X1) = X1` at `c` declared `function{}()` (so `c(x, e())` is `e` by it and
+///   `x` by the law), and (a) under `axiom{R}` (t100's sort-parameter silence, where the
+///   statement is open): the load reads both, and the whole text finds the law not decided
+///   ([`UndecidedForm::UnitLawUnread`]), so every answer that presumes a model refuses. Before
+///   that form, `kore-exec` answered `e` and `c(x, e())` as finals here.
+#[test]
+fn a_sentence_that_contradicts_a_unit_law_answers_no_final() {
+    let modes = [ReadingModeArg::Default, ReadingModeArg::Strict];
+    let one_pair_exchanged = unit_text(
+        UNIT_ATTRIBUTE,
+        &[
+            r"axiom{} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblc{}(Y0:SortS{}, Y1:SortS{})), Lblc{}(\and{SortS{}} (X0:SortS{}, Y0:SortS{}), \and{SortS{}} (Y1:SortS{}, X1:SortS{}))) [constructor{}()]",
+        ],
+    );
+    for mode in modes {
+        let record = record(&one_pair_exchanged, mode);
+        match &record.answer {
+            DirectAnswer::NoModel { entries, .. } => {
+                assert_eq!(entries, &BTreeSet::from(["kk:t100-ctor-unit"]), "{mode:?}");
+            }
+            other => panic!("one pair exchanged, {mode:?}: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+    }
+    for (context, sentence) in [
+        (
+            "not equals",
+            r"axiom{} \not{SortS{}} (\equals{SortS{}, SortS{}} (Lblc{}(X:SortS{}, Lble{}()), X:SortS{})) []",
+        ),
+        (
+            "implies bottom",
+            r"axiom{} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}()), \bottom{SortS{}}()) []",
+        ),
+        (
+            "top premise",
+            r"axiom{} \implies{SortS{}} (\top{SortS{}}(), \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}()))) []",
+        ),
+        (
+            "unit argument",
+            r"axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, Lble{}()), Lblx{}())) []",
+        ),
+    ] {
+        let inputs = unit_text(UNIT_ATTRIBUTE, &[sentence]);
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let load = BackendDefinition::internalize(&parsed, &inputs.2);
+        assert!(load.is_err(), "{context}: the load reads the sentence");
+        for mode in modes {
+            match record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { .. } | DirectAnswer::Refused { .. } => {}
+                other => panic!("{context}, {mode:?}: {other:?}"),
+            }
+        }
+    }
+    for (context, c_attributes, sentence, names) in [
+        (
+            "equation",
+            "function{}(), unit{}(Lble{}())",
+            r"axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortS{}, R} (X0:SortS{}, V0:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, V1:SortS{}), \top{R}()))), \equals{SortS{}, R} (Lblc{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (V1:SortS{}, \top{SortS{}}()))) []",
+            "function",
+        ),
+        (
+            "sort parameter",
+            UNIT_ATTRIBUTE,
+            r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}())) []",
+            "KK-ERRATUM-PARAMETRIC",
+        ),
+    ] {
+        let inputs = unit_text(c_attributes, &[sentence]);
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(
+            sentences.decided_false.is_empty(),
+            "{context}: {sentences:?}"
+        );
+        assert_eq!(
+            sentences
+                .undecided
+                .iter()
+                .map(|found| found.form)
+                .collect::<Vec<_>>(),
+            [UndecidedForm::UnitLawUnread],
+            "{context}: {sentences:?}"
+        );
+        assert!(UndecidedForm::UnitLawUnread.refuses());
+        for mode in modes {
+            match record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(ticket, tickets::DECLARATION, "{context}, {mode:?}: {cause}");
+                    assert!(
+                        cause.contains("(unit-law-unread)")
+                            && cause.contains("Lblc with Lble")
+                            && cause.contains(names),
+                        "{context}, {mode:?}: {cause}"
+                    );
+                }
+                other => panic!("{context}, {mode:?}: {other:?}"),
+            }
+        }
+    }
+}
+
+/// The unit-law form not decided is found only outside the fragments where the theory has a
+/// model and where the no-model check finds no meeting: not at c97 (a fragment, its finals
+/// `{x}`), c99 (a fragment, its run refused by the direct route alone, since a step may meet the
+/// law), c106 (decided false, [`UndecidedForm::UnitLaw`]) or c170 (a meeting resting on a
+/// reading, a run's).
+#[test]
+fn the_unit_law_form_is_found_only_where_nothing_decides_the_model() {
+    for name in [
+        "c97-kerr-t100-unit",
+        "c99-kerr-t100-unit-unruled",
+        "c106-kerr-t100-b-swapped",
+        "c170-nomodel-t396-unit-ctor",
+    ] {
+        let inputs = control(name);
+        assert!(
+            !found(&inputs.0, &inputs.2)
+                .iter()
+                .any(|found| found.form == UndecidedForm::UnitLawUnread),
+            "{name}"
         );
     }
 }

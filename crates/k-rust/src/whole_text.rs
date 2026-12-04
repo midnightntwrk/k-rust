@@ -216,8 +216,10 @@ const INJECTION_APART_ENTRY: &str = "kk:t401-inj-ctor-distinct";
 /// named beside it ([`FalseSentence::ingredient`]).
 const VALUE_COUNT_ENTRY: &str = "kk:t400-ctor-functional";
 
-/// The entry whose ruling an equation giving no value to an application of a symbol whose
-/// existence sentence is written leaves the text no model by (settled, form no-model).
+/// The entry whose ruling an equation whose `ensures` gives an application of a symbol whose
+/// existence sentence is written no value leaves the text no model by (settled, form no-model),
+/// named beside [`WRITTEN_FACTS_ENTRY`]'s (c) for that sentence. Any other no value (a `\bottom`
+/// right side, an undefined term the result reaches) against the sentence is t836's alone.
 const EXISTENCE_ENTRY: &str = "kk:t190-eq-ens-total";
 
 /// The entry whose ruling written sentences that make two applications one set, beside a written
@@ -434,6 +436,20 @@ pub enum UndecidedForm {
     /// [`crate::direct_answer::tickets::FINITE_APART`] (k-rust-a8's ruling, lane FINCARRIER: a
     /// sound fallback, not a complete solver). Last in form order.
     FiniteCarrierApart,
+    /// A unit law, `c(K, e()) = K = c(e(), K)` at an unhooked symbol declared with `unit{}(e())`
+    /// (kk:t100-ctor-unit [ruling.kore] (2)), or an unhooked `unit{}(..)` in no law's shape (an
+    /// open point there), in a theory that lies in neither fragment where krust knows the theory
+    /// has a model (`k_rust_kore::kore::unit_law::unit_law_fragment`) and where the no-model
+    /// check finds no meeting (`unit_law_no_model`; [`unit_law_unread`]). The law is a sentence
+    /// of the theory a convention adds; the load does not read it, so a sentence the fragments do
+    /// not read (an equation of the law's symbol, a hand-written negation of the law, a sentence
+    /// at t100's sort-parameter silence) is met with it by no check, and beside it the text may
+    /// have no model (t100 (3), (4): "A sentence of another form that states the negation of the
+    /// law ... stays in the theory, and the text has no model there"). Never decided here. A
+    /// theory where the check finds a meeting is answered by it: decided false where the meeting
+    /// rests on no reading ([`Self::UnitLaw`]), by a run's reading otherwise (`direct_answer`).
+    /// Last in form order, so a text with another refusing sentence names that one as before.
+    UnitLawUnread,
 }
 
 /// An algebraic law of a symbol `c : S, S -> S`. The first three are what a convention keyed on
@@ -520,7 +536,8 @@ impl UndecidedForm {
             | Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
             | Self::WrittenLawMeetsNoConfusion(_)
-            | Self::FiniteCarrierApart => true,
+            | Self::FiniteCarrierApart
+            | Self::UnitLawUnread => true,
             Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
@@ -594,6 +611,9 @@ impl UndecidedForm {
                 crate::direct_answer::tickets::UNREAD_CONVENTION_LAW
             }
             Self::FiniteCarrierApart => crate::direct_answer::tickets::FINITE_APART,
+            // The ticket a run refusing a unit law it does not read names
+            // (`direct_answer::unread_unit_law`), so both refusals of one text name one ticket.
+            Self::UnitLawUnread => crate::direct_answer::tickets::DECLARATION,
         }
     }
 
@@ -627,6 +647,7 @@ impl UndecidedForm {
             Self::ConstructorLawUnread(_) => "constructor-law-unread",
             Self::WrittenLawMeetsNoConfusion(_) => "written-law-meets-no-confusion",
             Self::FiniteCarrierApart => "finite-carrier-apart",
+            Self::UnitLawUnread => "unit-law-unread",
         }
     }
 }
@@ -877,6 +898,7 @@ pub fn read_sentences(
             &errata_declarations,
             &modules,
         ))
+        .chain(unit_law_unread(definition, module))
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -1597,6 +1619,54 @@ fn unit_law_sentences(definition: &Definition, module: &str) -> Option<FalseSent
     })
 }
 
+/// The unit-law form not decided ([`UndecidedForm::UnitLawUnread`]): a theory that carries an
+/// unhooked `unit{}(..)`, lies in neither of `unit_law::UnitFragment`'s fragments, and in which
+/// `unit_law_no_model` finds no meeting.
+///
+/// Where the theory lies in a fragment, it has a model with the laws (each fragment's argument),
+/// so the laws leave it one and nothing is found here; whether a route's run meets the law is the
+/// route's question (`direct_answer::unit_law_run`), not the text's. Where the check finds a
+/// meeting, the theory has no model under the facts it reads: decided false where they hold
+/// under every reading ([`unit_law_sentences`]), a run's reading otherwise. Elsewhere the law is
+/// a sentence of the theory that no check meets with the sentences outside the fragments, and a
+/// written sentence among them may contradict it (kk:t100-ctor-unit [ruling.kore] (4), its last
+/// point: a hand-written negation of the law stays in the theory, and the text has no model by
+/// (3)'s principle), so the text's model is not established. An unhooked `unit{}(..)` in no
+/// law's shape, or naming a symbol declared nowhere, is outside the fragments too: what it states
+/// is open ((2)), and nothing establishes the model either.
+fn unit_law_unread(definition: &Definition, module: &str) -> Option<Found> {
+    let outside = unit_law::unit_law_fragment(definition, module).err()?;
+    if unit_law::unit_law_no_model(definition, module).is_some() {
+        return None;
+    }
+    let laws = unit_law::unit_laws(definition, module)
+        .iter()
+        .map(|law| format!("{} with {}", law.symbol, law.unit))
+        .collect::<Vec<_>>();
+    let named = match &outside {
+        unit_law::Outside::UndeclaredUnit { .. } => " (the catalogue's KK-UNIT-UNDECLARED)",
+        unit_law::Outside::Silence(_) => " (the catalogue's KK-ERRATUM-PARAMETRIC)",
+        unit_law::Outside::Other(_) => "",
+    };
+    Some((
+        UndecidedSentence {
+            form: UndecidedForm::UnitLawUnread,
+            sentence: format!(
+                "the unit law{} {} ({}), in a theory that lies in neither fragment where krust \
+                 knows it has a model: {outside}{named}",
+                if laws.len() == 1 { "" } else { "s" },
+                if laws.is_empty() {
+                    "an unhooked unit{}(..) attribute states".to_owned()
+                } else {
+                    format!("of {}", laws.join(", "))
+                },
+                unit_law::UNIT_LAW_ENTRY
+            ),
+        },
+        None,
+    ))
+}
+
 /// The existence form decided false ([`UndecidedForm::ExistenceNoValue`]): an equation whose
 /// head's existence sentence is written and whose evaluation, at a ground instance of its left
 /// side, gives an application of a symbol whose existence sentence is written no value.
@@ -1875,7 +1945,18 @@ fn existence_sentences_with_causes(
             .then(|| existence_witness(loaded, rule, &variables, &exists, &mut evaluated))
             .flatten();
         match witness {
-            Some(witness) => found.push(((sentence, Some((EXISTENCE_ENTRY, witness))), None)),
+            // The written existence sentence and the no value no set satisfies together: t836
+            // (c); and t190 beside it where the no value is an equation's `ensures` refuted
+            // (KCore's NOMODELSET rulings of 2026-12-04). One finding per entry.
+            Some((witness, by_condition)) => {
+                if by_condition {
+                    found.push((
+                        (sentence.clone(), Some((EXISTENCE_ENTRY, witness.clone()))),
+                        None,
+                    ));
+                }
+                found.push(((sentence, Some((WRITTEN_FACTS_ENTRY, witness))), None));
+            }
             // Not refuted at the instances searched: the equation gives every instance a value
             // where the load shows its right side defined and its `ensures` true wherever its
             // `requires` holds ([`BackendDefinition::equation_gives_a_value`]); elsewhere it is
@@ -1898,14 +1979,15 @@ fn existence_sentences_with_causes(
 
 /// The witness at which the evaluation of an instance of `rule`'s left side, each variable at
 /// one of its two `literals`, gives an application of a symbol whose existence sentence is
-/// written (`exists`) no value, where one does ([`existence_sentences`]).
+/// written (`exists`) no value, where one does ([`existence_sentences`]), with whether that no
+/// value is an equation's `ensures` refuted (`NoValueSource::EquationCondition`).
 fn existence_witness(
     loaded: &BackendDefinition,
     rule: &k_rust_backend::rule::RewriteRule,
     variables: &[(BackendVariable, [Term; 2])],
     exists: &dyn Fn(&str) -> bool,
     evaluated: &mut BTreeSet<Term>,
-) -> Option<String> {
+) -> Option<(String, bool)> {
     let print =
         |term: &Term| Printer::compact().print_pattern(&k_rust_backend::externalize::term(term));
     (0..1_u32 << variables.len()).find_map(|bits| {
@@ -1928,13 +2010,16 @@ fn existence_witness(
             .into_iter()
             .find(|refuted| exists(refuted.symbol()))
             .map(|refuted| {
-                format!(
-                    "at {}, whose evaluation gives {} no value by {} against {}'s existence \
-                     sentence",
-                    print(&instance),
-                    print(&refuted.application),
-                    refuted.rule_id,
-                    refuted.symbol()
+                (
+                    format!(
+                        "at {}, whose evaluation gives {} no value by {} against {}'s existence \
+                         sentence",
+                        print(&instance),
+                        print(&refuted.application),
+                        refuted.rule_id,
+                        refuted.symbol()
+                    ),
+                    refuted.source == k_rust_backend::simplify::NoValueSource::EquationCondition,
                 )
             })
     })
