@@ -6238,6 +6238,83 @@ fn krsprobe_controls_and_tieprobe_meets_give_no_value() {
     }
 }
 
+/// KRS's c5322 (PROBEC-2's WRONG VALUE, fixed by lane WTONTO-K): a plain sort S with
+/// constructors `a` and `d`, each with a written one-value sentence, and the written no-junk
+/// `\or{S}(a, \bottom{S}())`, which omits `d`. kk:t396-ctor-attribute-alone parts `a` and `d`
+/// under every reading where no sentence equates their terms, so `d`'s element must be `a`'s and
+/// cannot be: end.toml's end is nomodel{kk:t396-ctor-attribute-alone,
+/// kk:t836-written-facts-no-denotation} in both modes. krust answered the start's final `{a}`;
+/// it now refuses in both modes at the no-junk count (a8's ruling of 2026-12-05: refuse first,
+/// deciding the no model with t396 is the later precision step), naming the form
+/// `nojunk-unlisted-constructor` and recording no reading. Named as PROBEC-2's pin on
+/// krust-probec, so the merge keeps one.
+#[test]
+fn c5322_unlisted_constructor_apart_by_t396_is_a_wrong_value() {
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = control_record("c5322-probec2-wtonto-ctor-omitted-apart-nomodel", mode);
+        match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains("(nojunk-unlisted-constructor)"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+    }
+}
+
+/// c5322's contrasts, which answer as before WTONTO-K: beside the same no-junk sentence of `a`,
+/// `d` is a function whose equation gives it `a`'s value (no sentence leaves the text without a
+/// model: `d`'s value is the generator's), or a symbol with neither `constructor{}()` nor
+/// `function{}()`, of which kk:t396-ctor-attribute-alone states nothing ((6)), so its element may
+/// be `a`'s under every reading (the broad no-junk form, measured, NMREFUSE (3)).
+#[test]
+fn c5322_contrasts_unlisted_function_and_plain_symbol_answer() {
+    let text = |declaration: &str, sentence: &str| {
+        format!(
+            r"[]
+module M
+  sort SortS{{}} []
+  symbol Lbla{{}}() : SortS{{}} [constructor{{}}()]
+  symbol Lbld{{}}() : SortS{{}} [{declaration}]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbla{{}}())) []
+  {sentence}
+  axiom{{}} \or{{SortS{{}}}} (Lbla{{}}(), \bottom{{SortS{{}}}}()) [constructor{{}}()]
+endmodule []
+"
+        )
+    };
+    let function = text(
+        r"function{}()",
+        r"axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortS{}, R} (Lbld{}(), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) []",
+    );
+    let plain = text(
+        "",
+        r"axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []",
+    );
+    for (name, text, start) in [
+        ("function", &function, "Lbld{}()"),
+        ("plain", &plain, "Lbla{}()"),
+    ] {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = direct_record(text, "M", start, BUDGET, mode).unwrap();
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(finals), ["Lbla{}()"], "{name} {mode:?}")
+                }
+                other => panic!("{name} {mode:?}: {other:?}"),
+            }
+        }
+    }
+}
+
 /// KRSPROBE: Klop's shape, native/controls/c5276-tieprobe-klop-nonlinear-tie-rewrite-nomodel,
 /// with `k() = g(k())` written as kompile's equation of the function k. The end is
 /// nomodel{kk:t836-written-facts-no-denotation} (c5276's end.toml: at k's element u both of f's
