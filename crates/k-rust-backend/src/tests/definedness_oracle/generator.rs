@@ -2508,6 +2508,77 @@ pub(super) fn rigid_contrasts() -> Vec<(&'static str, String, Definition)> {
     ]
 }
 
+/// `definition` with the equation heads `heads`, already declared, redeclared as functions
+/// (`function{}()`, no `anywhere{}()` on them or their equations), each of whose equations gets
+/// a priority of its own, in the order written: a clean contrast of an overload family template
+/// ([`overload_clean_contrasts`]). Such a head's equations are pairwise separated by their
+/// numbers (kk:t12-eq-priority-owise's restriction), and nothing else names it, so its premises
+/// are exempt (KCore's premise rule of 2026-12-05, OVLTOP-4d) where its right sides are at most
+/// one element, as `mk(n)` is.
+pub(super) fn clean_contrast(mut definition: Definition, heads: &[&str]) -> Definition {
+    for name in heads {
+        let symbol = definition
+            .symbols
+            .iter_mut()
+            .find(|symbol| symbol.name == *name)
+            .unwrap_or_else(|| panic!("{name} is declared"));
+        assert!(symbol.is_head(), "{name} is an equation head");
+        symbol.kind = Kind::Function { total: false };
+        definition.rigid_heads.retain(|rigid| rigid != name);
+        let mut priority = 10;
+        for equation in &mut definition.equations {
+            if equation.root() == *name && equation.overload.is_none() {
+                equation.priority = priority;
+                priority += 10;
+            }
+        }
+    }
+    definition
+}
+
+/// The clean contrasts of the overload family templates (a8's ruling 2 of 2026-12-05,
+/// OVLTOP-4d), each with a member of its family: [`family`], [`diamond`], [`lowered_family`]
+/// and [`injected_inner`] with their equation heads functions of distinct priorities
+/// ([`clean_contrast`]), and the rigid contrast family's (`rigid_contrasts`) the same with
+/// `nilE` rigid. Each family must be clean (`SymbolAttributes::overload_family_clean`), so a
+/// silent drift of the clean check fails. [`injected_inner`]'s contrast drops `lo(1) = lo(2)`
+/// besides: an equation of a member equating two of its terms keeps any family unclean.
+pub(super) fn overload_clean_contrasts() -> Vec<(&'static str, Definition, &'static str)> {
+    let base = || {
+        Definition::new(&["A"])
+            .constructor("c", &[], "A")
+            .constructor("d", &[], "A")
+            .constructor("k", &["A"], "A")
+            .constructor("m", &["Int"], "A")
+            .head("f", &["A"], "A")
+    };
+    let mut inner = clean_contrast(injected_inner(base(), true).0, &["use"]);
+    inner.equations.retain(|equation| equation.root() != "lo");
+    vec![
+        (
+            "clean contrast family",
+            clean_contrast(family(base(), true).0, &["len"]),
+            "consE",
+        ),
+        (
+            "clean contrast diamond",
+            clean_contrast(diamond(base(), true).0, &["run"]),
+            "sq",
+        ),
+        (
+            "clean contrast lowered family",
+            clean_contrast(lowered_family(base()).0, &["len", "len2", "len3"]),
+            "consE",
+        ),
+        ("clean contrast injected inner", inner, "go"),
+        (
+            "clean contrast rigid contrast family",
+            clean_contrast(family(base(), true).0, &["len"]).with_rigid_heads(&["nilE"]),
+            "consE",
+        ),
+    ]
+}
+
 /// A random definition of [`random_definition`], with some of the classes of [`axiom_templates`]
 /// added at random: two maximal common subsorts, maps and sets with self pairs, hooked
 /// equations, an overload family read through its lesser productions, an equation whose argument
