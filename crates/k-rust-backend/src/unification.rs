@@ -1555,6 +1555,48 @@ mod tests {
         );
     }
 
+    /// AUDIT396 (a8's ruling from KCore): a refutation by a cycle is a decision, so it reads the
+    /// whole generator set of kk:t396-ctor-attribute-alone's no junk (its (14)), the sort's
+    /// domain values among them wherever the sort has any: by a sort hook (`INT.Int`) or by
+    /// `hasDomainValues{}()` with no hook. No reading states a constructor apart from a domain
+    /// value (t396 (13)), so `g(v) = v` at a domain value `v` keeps everything the default
+    /// states and `X = v` solves `X = g(X)`: a default run withholds the refutation, recording
+    /// nothing, where it refuted before. The contrast: `SortS` with neither keeps the refutation
+    /// (`a_cycle_through_a_free_constructor_reads_constructor_terms_finite`).
+    #[test]
+    fn a_cycle_at_a_sort_with_domain_values_is_withheld() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let text = |attributes: &str| {
+            let syntax = parse_definition(&format!(
+                r#"[]
+                module MAIN
+                    sort SortS{{}} [{attributes}]
+                endmodule []"#
+            ))
+            .expect("definition should parse");
+            BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+        };
+        let refuted = |definition: &BackendDefinition| {
+            matches!(
+                unify_term_pairs(
+                    definition,
+                    Substitution::new(),
+                    [(var("X"), constructor("g", vec![var("X")]))],
+                ),
+                UnificationResult::Bottom(UnificationFailure::VariableRecursion(_))
+            )
+        };
+        for attributes in [r#"hook{}("INT.Int")"#, "hasDomainValues{}()"] {
+            let definition = text(attributes);
+            let default = ReadingScope::enter(ReadingMode::Default);
+            assert!(!refuted(&definition), "{attributes}");
+            assert!(default.readings().is_empty(), "{attributes}");
+            drop(default);
+        }
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert!(refuted(&text("")));
+    }
+
     /// A text over `SortS` with the constructors `a()` and `k(S)`, the binary
     /// constructor `g` declared with `g_attributes` beside `constructor{}(), functional{}()`,
     /// and `extra` sentences.

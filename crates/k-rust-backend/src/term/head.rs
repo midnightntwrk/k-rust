@@ -56,7 +56,7 @@ pub(crate) mod check;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use super::{HeadRole, InjectionComparison, Term, TermKind, Variable};
+use super::{HeadRole, InjectionComparison, SortNode, Term, TermKind, Variable};
 use crate::{
     confluence::{GateSite, UntaintedIndex},
     definition::{BackendDefinition, SelectionComplete},
@@ -2965,7 +2965,7 @@ impl RigidCycle {
 /// decided apart from them (CYCLEWITH; KCore Q-Y1, 2026-12-04). `generated`
 /// (kk:t710-ctor-terms-finite) makes every element a finite term of the sort's generators, and
 /// gives acyclicity only with the no confusion between each generator and the cycle's
-/// constructors (its (1)). Two kinds of generator lack it under the default:
+/// constructors (its (1)). Three kinds of generator lack it under the default:
 ///
 /// - a symbol of the sort that carries `constructor{}()` and heads an equation that is no claim:
 ///   `unit{}()` (kk:t100-ctor-unit [ruling.kore] (2)), a written equation's left side, or the
@@ -2985,7 +2985,10 @@ impl RigidCycle {
 ///   (`SymbolAttributes::apart_from_injection`; its [ruling.kore] (4) scope test). A member of
 ///   an overload family is left to kk:t407-overload-uncovered's row, which the cycle asks
 ///   ([`crate::open_point::separates_overload_family`]): its apartness from an injection is
-///   that row's point, not t401's.
+///   that row's point, not t401's;
+/// - a domain value of a sort that has them, by a sort hook or by `hasDomainValues{}()` with
+///   none (kk:t396 (13), (14); a8's ruling from KCore, AUDIT396): no reading states a
+///   constructor apart from a domain value.
 ///
 /// A constructor a written sentence equates with a variable of its sort
 /// (`SymbolAttributes::equated_with_variable`) heads no equation's left side: the default keeps
@@ -3008,6 +3011,20 @@ fn withheld_beside_unseparated_generators(
         .values()
         .any(|symbol| sorts.contains(&symbol.result_sort) && heads_no_claim_equation(symbol))
     {
+        return true;
+    }
+    // A sort with domain values (a sort hook, or `hasDomainValues{}()` without one) has them
+    // among its generators (kk:t396-ctor-attribute-alone (13), (14); a8's ruling from KCore,
+    // AUDIT396), and no reading states a constructor apart from a domain value (its (13)): at
+    // such a sort `g(v) = v` keeps everything the default states, and `Y = v` solves `Y = g(Y)`.
+    // A sort that is no application of a declared sort is not known to have none.
+    if sorts.iter().any(|sort| match sort.node() {
+        SortNode::Application { name, .. } => definition
+            .sorts()
+            .get(name)
+            .is_none_or(|info| info.hook.is_some() || info.has_domain_values),
+        SortNode::Variable(_) => true,
+    }) {
         return true;
     }
     constructors.iter().any(|symbol| {
