@@ -8272,11 +8272,11 @@ misunderstanding = "a state T that is one set with a left side L is taken to be 
 
 [[mutation]]
 id = "forcedeq-consistency-dropped"
-misunderstanding = "the forced equalities are recorded even where their closure makes one set of two terms the matcher finds apart, as if a text could equate apart terms and keep a model (against introduction-to-matching-logic.tex:767-786: such a text has no model, and no finals list is its end). The edit drops fcConsistent's test from forcedTerms (kore.k section 5). It acts only at a text with no model that kore.k's whole-text checks do not decide; there kore.k keeps the split gate's ticket, which no control's end states: survivor, needs killer (FORCEDEQ, 2026-12-02; not run, no control id block held)."
+misunderstanding = "the forced equalities are recorded even where their closure makes one set of two terms the matcher finds apart, as if a text could equate apart terms and keep a model (against introduction-to-matching-logic.tex:767-786: such a text has no model, and no finals list is its end). The edit drops fcConsistent's test from forcedTerms (kore.k section 5). It acts only at a text with no model that kore.k's whole-text checks do not decide; there kore.k keeps the split gate's ticket (FORCEDEQ, 2026-12-02). Killer since LAWGUARD3 (2026-12-05): native/controls/c5200-lawguard2-closure-third-head-rewrite-lhs-step, whose closure P(a()) = c() through d() the test refuses (t396's decided P apart from c), records the pair under the edit and answers its start's finals {found}, a value, where the end is nomodel{t396, t836} and kore.k answers KK-APART-TIED-BY-EQUATION (killed, measured by kink-flow --full --program c5200 at 6369108656)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule forcedTerms(Fa, U:List, R0:Set) => forcedPut(fcConsistent(Fa, U, U, fcClose(U, R0)), Fa, fcClose(U, R0))'''
-  replace = '''rule forcedTerms(Fa, U:List, R0:Set) => forcedPut(true, Fa, fcClose(U, R0))'''
+  find = '''rule forcedTerms(Fa, Fv, U:List, R0:Set) => forcedPut(fcConsistent(Fa, Fv, U, U, fcClose(U, R0)), Fa, fcClose(U, R0))'''
+  replace = '''rule forcedTerms(Fa, _, U:List, R0:Set) => forcedPut(true, Fa, fcClose(U, R0))'''
 
 # --- HOOKSUP3 (kore.k section 11, JSONK): kk:t834-json2string-object-non-entry's reading syntax, off the
 # registry's decided default converted (parameter json2string-object-non-entry).
@@ -9061,5 +9061,85 @@ id = "lawguard-tied-sides-dropped"
 misunderstanding = "LAWGUARD: a decided apart or one-way fact (t396's and t493's unless-equated defaults, whose criterion reads a left side's head only, t401's convention, which reads attributes only, a written apart sentence) is read by the run beside a stated no-claim equation that ties the pair or the symbol from either side, a variable side or another head, as if the equation could not contradict it. Against the matching-logic meaning of an axiom (every written axiom holds at every valuation, and an equality holds exactly where its two sides denote one set, introduction-to-matching-logic.tex:880-885) and k-rust-a8's ruling of 2026-12-04 (an interim withhold at every apartness source the matcher uses, unless a no model is decided): such a text may have no model, so a value read from the fact may be a wrong value. The edit makes the tie reader give no item, so no verdict is withheld: c5183 (g(inj(X), Y) = inj(X) beside t401) and c5184 (K = c(K, e()) beside t396's default) answer the start's finals, a value, where kore.k answers KK-APART-TIED-BY-EQUATION. [premise: ml-meaning, defaults, conventions]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) |Set tiedSide(B, A)'''
-  replace = '''  rule [lawguard-tied-sides]: tiedSides(_:KorePattern, _:KorePattern) => .Set'''
+  find = '''  rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) tiedSide(B, A)'''
+  replace = '''  rule [lawguard-tied-sides]: tiedSides(_:KorePattern, _:KorePattern) => .List'''
+
+[[mutation]]
+id = "lawguard2-tie-closure-dropped"
+misunderstanding = "LAWGUARD2 (1): two equations that speak of one element are read apart, so a tie through a third term (d = P(a()) and d = c(): P(a()), d and c one element) is not read and the run decides P apart from c from t396's default. Against the matching-logic meaning of the two axioms (each equality holds at every valuation, introduction-to-matching-logic.tex:880-885: d() is one term, so P(a())'s set is c()'s) and k-rust-a8's ruling of 2026-12-04 (guard on the closure of the ties): the default's P apart from c and the two equations leave no model, so the value read from the verdict is a wrong value. The edit makes the closure merge no two classes, LAWGUARD's pairwise ties alone. Killer: native/controls/c5200-lawguard2-closure-third-head-rewrite-lhs-step answers its start's finals {check(c())}, a value, where kore.k answers KK-APART-TIED-BY-EQUATION. [premise: ml-meaning, defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [lawguard2-tie-closure]: tiedStepWith(Pre, C, Mid, ListItem(D:TieCls) Rest, All) => tmerged(Pre Mid ListItem(tjoin(C, D)) Rest)'''
+  replace = '''  rule [lawguard2-tie-closure]: tiedStepWith(Pre, C, Mid, ListItem(D:TieCls) Rest, All) => tiedStepWith(Pre, C, Mid ListItem(D), Rest, All)'''
+
+[[mutation]]
+id = "lawguard2-one-element-carrier-dropped"
+misunderstanding = "LAWGUARD2 (2): an axiom X = Y of two different variables of sort S is read as stating nothing of S's symbols, so the run decides a() apart from b() from t396's default. Against its matching-logic meaning: at every valuation X's element is Y's, so S has at most one element and a() and b() (each one element by its one-value sentence) denote it both; with the default's apartness the text has no model (k-rust-a8's ruling of 2026-12-04, item 2). The edit makes the rule give no item. Killer: native/controls/c5201-lawguard2-two-variables-one-element-rewrite-lhs-step answers its start's finals {check(b())}, a value, where kore.k answers KK-APART-TIED-BY-EQUATION. [premise: ml-meaning, defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [lawguard2-one-element-carrier]: tiedTwoVars(`kore'ElemVar`(X:KoreId, S:KoreSort), `kore'ElemVar`(Y:KoreId, S2:KoreSort))
+    => SetItem(tiedSort(S)) SetItem(tiedSortSome)'''
+  replace = '''  rule [lawguard2-one-element-carrier]: tiedTwoVars(`kore'ElemVar`(X:KoreId, S:KoreSort), `kore'ElemVar`(Y:KoreId, S2:KoreSort))
+    => .Set'''
+
+[[mutation]]
+id = "lawguard2-connective-side-dropped"
+misunderstanding = "LAWGUARD2 (4): an equation whose side is a connective (\\or(a(), b()) = c()) is read as tying c with nothing, so the run decides a() apart from c() from t396's default (c heads no left side). Against its matching-logic meaning: c's one element is in a()'s set or b()'s, so c shares an element with a or with b, which the default's apartness denies: no model under the default (k-rust-a8's ruling of 2026-12-04, item 4: a connective side ties the other side's head to every head of the sort). The edit makes a connective side no variable-like side. Survivor, needs killer: the intended killer native/controls/c5202-lawguard2-connective-side-rewrite-lhs-step answers the evaluator's off-form ticket KK-EQ-OFF-FORM before the step's matcher decides (measured at caac2195f6), so it does not reach the rule; a killer needs a connective-sided equation the off-form gate passes. [premise: ml-meaning, defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [lawguard2-connective-side]: tAny(_) => true [owise]'''
+  replace = '''  rule [lawguard2-connective-side]: tAny(_) => false [owise]'''
+
+[[mutation]]
+id = "lawguard2-one-way-free-var-dropped"
+misunderstanding = "LAWGUARD2 (5): an equation d() = c(X) whose c-side has a variable the other side and the premise lack is read as leaving c one way, so the run decides c(a()) apart from c(b()) by c's one way (t396's default) and a apart from b. Against its matching-logic meaning: at every valuation of X c(X)'s set is d()'s, so c(a()) and c(b()) denote one element, which c's one way with a apart from b denies: no model under the default (k-rust-a8's ruling of 2026-12-04, item 5). The edit makes the rule give no item. Killer: native/controls/c5203-lawguard2-free-variable-one-way-rewrite-lhs-step answers its start's finals {check(c(b()))}, a value, where kore.k answers KK-APART-TIED-BY-EQUATION. [premise: ml-meaning, defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [lawguard2-one-way-free-var]: tiedEdgeOwn(`kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), _, Ws:Set)
+    => SetItem(tiedPair(F, F))'''
+  replace = '''  rule [lawguard2-one-way-free-var]: tiedEdgeOwn(`kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), _, Ws:Set)
+    => .Set'''
+
+[[mutation]]
+id = "lawguard2-inj-inj-tied-dropped"
+misunderstanding = "LAWGUARD2 (6): t401 (2)'s two injections apart is read at matchOther beside a written equation that ties the injection's terms (inj{A,S}(a()) = inj{B,S}(b())), as if the equation could not contradict the convention. Against the equation's matching-logic meaning: the two injections share the element, which the convention's apartness denies: no model under t401's convention (k-rust-a8's ruling of 2026-12-04, item 6). The edit makes the guard pass the verdict through. Survivor, needs killer (k-rust-a8's ruling of 2026-12-05: recorded so, no rush). Not measured yet. [premise: ml-meaning, conventions]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [lawguard2-inj-inj-tied]: injTiedMatch(facts(Fu, _, _, At, Sy), F:KoreSymbolId, apart) => undecided(unsupported(ticketApartTied()))'''
+  replace = '''  rule [lawguard2-inj-inj-tied]: injTiedMatch(facts(Fu, _, _, At, Sy), F:KoreSymbolId, apart) => apart'''
+
+[[mutation]]
+id = "lawguard2-dv-tied-dropped"
+misunderstanding = "LAWGUARD2 (3): an application against a literal decided apart (dvMatch's unnamed NaN and zero classes) beside a written equation whose \\dv side ties the application's head to domain values, as if the equation could not contradict the verdict. Against the equation's matching-logic meaning (the head's term denotes the literal's element at every valuation) and k-rust-a8's ruling of 2026-12-04, item 3. The edit makes the guard pass the verdict through. Survivor, needs killer (k-rust-a8's ruling of 2026-12-05: recorded so, no rush). Not measured yet. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [lawguard2-dv-tied]: dvTiedMatch(facts(Fu, _, _, At, Sy), G:KoreSymbolId, apart) => undecided(unsupported(ticketApartTied()))'''
+  replace = '''  rule [lawguard2-dv-tied]: dvTiedMatch(facts(Fu, _, _, At, Sy), G:KoreSymbolId, apart) => apart'''
+
+[[mutation]]
+id = "lawguard2-t332-tied-dropped"
+misunderstanding = "LAWGUARD2 (6): t332's terms-only verdict (an overload family's constructor Q against inj(n) apart) is read beside a written equation other than the overload axioms that ties Q's terms with the injection's, as if it could not contradict the verdict. Against the equation's matching-logic meaning and k-rust-a8's ruling of 2026-12-04, item 6. The edit makes the trigger false. Survivor, needs killer (k-rust-a8's ruling of 2026-12-05: recorded so, no rush). Not measured yet. [premise: ml-meaning, defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [lawguard2-t332-tied]: t332Tied(facts(Fu, _, _, At, Sy), G:KoreSymbolId, F:KoreSymbolId)
+    => tiedOther(G, F) in Fu'''
+  replace = '''  rule [lawguard2-t332-tied]: t332Tied(facts(Fu, _, _, At, Sy), G:KoreSymbolId, F:KoreSymbolId)
+    => false andBool tiedOther(G, F) in Fu'''
+
+[[mutation]]
+id = "lawguard2-rm-tied-dropped"
+misunderstanding = "LAWGUARD2 (6): RANGEMAP's element one way ([t469-element-apart-argument]) is read beside a written equation that ties two r|-> terms, as if it could not contradict the one way. Against the equation's matching-logic meaning and k-rust-a8's ruling of 2026-12-04, item 6. The edit makes the trigger false. Survivor, needs killer (k-rust-a8's ruling of 2026-12-05: recorded so, no rush). Not measured yet. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [lawguard2-rm-tied]: rmTied(facts(Fu, _, _, At, Sy), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
+    => oneWayTied(Fu, F)'''
+  replace = '''  rule [lawguard2-rm-tied]: rmTied(facts(Fu, _, _, At, Sy), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
+    => false andBool oneWayTied(Fu, F)'''
+
+[[mutation]]
+id = "fc-consistent-decided-dropped"
+misunderstanding = "LAWGUARD3: FORCEDEQ's consistency test (fcConsistentA) reads the matcher's verdict at a pair of the closure through LAWGUARD's tie guard and counts every verdict but apart as consistent, so a decided apart the guard withholds as KK-APART-TIED-BY-EQUATION, or an open reading point, is taken as evidence of a model and the forced pair is recorded. Against the meaning of the test (a recorded pair decides a match, so a value, and a text with no model has no value as its end) and of the guard (it withholds a decided apart because an equation may contradict it: then the text has no model, never a model), with k-rust-a8's ruling of 2026-12-05 (record only on a decided consistent verdict). The edit restores the rule before LAWGUARD3: the guarded facts, match(Fa, A, B) =/=K apart. Killer: native/controls/c5200-lawguard2-closure-third-head-rewrite-lhs-step, whose closure through d() makes P(a()) and c() one set beside t396's decided P apart from c (end nomodel{t396, t836}), records the pair and answers its start's finals {found}, a value, where kore.k answers KK-APART-TIED-BY-EQUATION (killed, measured by kink-flow --full --program c5200 at 6369108656). [premise: ml-meaning, defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => (notBool (forcedEq(A, B) in R) orBool fcNoClash(match(Fv, A, B))) andBool fcConsistentA(Fa, Fv, A, Bs, R)'''
+  replace = '''    => (notBool (forcedEq(A, B) in R) orBool match(Fa, A, B) =/=K apart) andBool fcConsistentA(Fa, Fv, A, Bs, R)'''
