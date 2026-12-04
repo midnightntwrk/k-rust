@@ -957,8 +957,8 @@ impl Text {
     }
 
     /// Whether the row of `point` (a registry entry's tag) can bear on this text: the sweep varies
-    /// a point only where it can. t03 and t409 to t425 bear only where two rewrite axioms stand
-    /// or an equation's number is read; t464 and t801 only at a symbol in their scope.
+    /// a point only where it can. t03 bears where a rewrite axiom stands, t409 to t425 where
+    /// a priority or owise mark is written; t464 and t801 only at a symbol in their scope.
     pub fn bears(&self, point: &str) -> bool {
         let marked = |attributes: &Attributes| {
             attributes.0.iter().any(|a| {
@@ -969,7 +969,7 @@ impl Text {
             self.rules.iter().any(|r| marked(&r.attributes)) || self.axioms.iter().any(|(_, _, a)| marked(a));
         match point {
             "t407" => !self.families.is_empty(),
-            "t03" => self.rules.len() > 1,
+            "t03" => !self.rules.is_empty(),
             "t409" | "t410" | "t424" | "t425" => any_marked,
             "t464" => self.decls.values().any(|d| d.attrs.total && !d.attrs.function),
             "t801" => self
