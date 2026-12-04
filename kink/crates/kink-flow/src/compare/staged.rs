@@ -160,10 +160,10 @@
 //! path it always took.
 
 use super::jobs::{Runs, peak_kib};
+use super::serve::{Next, Piped, Row, SERVE_LOST, Servers, Worker, row_end};
 use super::*;
 use crate::answer_records::KeyedReader;
-use std::collections::{BTreeMap, HashSet};
-use std::io::BufRead;
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::{Condvar, Mutex, PoisonError};
 
 /// The protocol of the call conversation (module documentation); in every call record's key.
@@ -297,6 +297,8 @@ pub(super) struct Stage<'a> {
     pub(super) root: &'a Path,
     pub(super) limit: Duration,
     pub(super) miss: Miss,
+    /// The compare's servers (`super::serve`), which a leg that declares `serve` converses with.
+    pub(super) servers: &'a Arc<Servers>,
 }
 
 /// What [`settle`] needs once the row has read the answer: the answer note's key, and what it
@@ -313,85 +315,69 @@ enum Line {
     Answer(Vec<u8>),
 }
 
-type Lines = mpsc::Receiver<Option<std::io::Result<Vec<u8>>>>;
-
-/// A running adapter: its stdin kept open, written by a thread of its own, and its stdout read
-/// line by line. Neither a write the adapter does not read nor a line it does not print holds
-/// kink past the clock: only [`Conversation::line`] waits, and only until the deadline.
-struct Conversation {
-    child: std::process::Child,
-    /// The lines the writer thread writes to the adapter's stdin, in order; dropped, the thread
-    /// ends and the stdin is closed.
-    stdin: Option<mpsc::Sender<Vec<u8>>>,
-    lines: Lines,
-    stderr: mpsc::Receiver<Vec<u8>>,
+/// A running adapter: a run of the leg's `command`, or a server of its `serve` asked one row
+/// (`super::serve`). Its stdin is written by a thread of its own and its stdout read line by
+/// line; neither a write the adapter does not read nor a line it does not print holds kink past
+/// the clock: only [`Conversation::line`] waits, and only until the deadline.
+struct Conversation<'s> {
+    adapter: Adapter<'s>,
     deadline: Instant,
     limit: Duration,
 }
 
-impl Conversation {
+enum Adapter<'s> {
+    /// A run of `command`: its stdout's end and its exit end the conversation.
+    Run(Piped),
+    /// A row of a server: its `{"row": ..}` line ends the conversation, its `stdout` read as the
+    /// rest of a run's stdout and its `status` and `stderr` as a run's exit.
+    Served(Served<'s>),
+}
+
+struct Served<'s> {
+    servers: &'s Servers,
+    /// `None` once killed.
+    worker: Option<Worker>,
+    /// The row's end, once read, and the lines of its `stdout` not yet read.
+    row: Option<(Row, VecDeque<Vec<u8>>)>,
+    /// kink ended the conversation (`unrecorded`, `stop`): the server answers the row anyway.
+    halted: bool,
+}
+
+impl Served<'_> {
+    fn kill(&mut self) {
+        if let Some(mut worker) = self.worker.take() {
+            worker.piped.kill();
+        }
+    }
+}
+
+impl Drop for Served<'_> {
+    /// A server whose row ended, and not as its last, is ready for the next row; any other is
+    /// killed (its row was cut, or it answered none).
+    fn drop(&mut self) {
+        match (self.worker.take(), &self.row) {
+            (Some(worker), Some((row, _))) if !row.restart => self.servers.give_back(worker),
+            (Some(mut worker), _) => worker.piped.kill(),
+            (None, _) => {}
+        }
+    }
+}
+
+/// The failure of a row a server gave no answer to ([`SERVE_LOST`]): asked again of `command`.
+fn lost(why: impl Into<String>) -> Failure {
+    Failure::new(SERVE_LOST, why)
+}
+
+impl<'s> Conversation<'s> {
+    /// A run of `command` in `root`, sent `request`.
     fn start(
         command: &[String],
         root: &Path,
         request: &[u8],
         limit: Duration,
     ) -> Result<Self, Failure> {
-        let (program, arguments) = command.split_first().expect("a command has a first word");
-        let mut child = Command::new(executable(program, root))
-            .args(arguments)
-            .current_dir(root)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|error| Failure::new("spawn", format!("cannot start `{program}`: {error}")))?;
-        let stdout = child.stdout.take().expect("stdout is piped");
-        let mut stderr = child.stderr.take().expect("stderr is piped");
-        let mut stdin = child.stdin.take().expect("stdin is piped");
-        // A write the adapter does not read (it never reads, or exited) blocks or fails here, on
-        // this thread, never on the one that keeps the clock; it ends once the sender is dropped,
-        // or at a failed write (the adapter killed at the deadline, say).
-        let (send_in, writes) = mpsc::channel::<Vec<u8>>();
-        std::thread::spawn(move || {
-            for line in writes {
-                if stdin.write_all(&line).and_then(|()| stdin.flush()).is_err() {
-                    return;
-                }
-            }
-        });
-        let (send, lines) = mpsc::channel();
-        std::thread::spawn(move || {
-            let mut reader = std::io::BufReader::new(stdout);
-            loop {
-                let mut line = Vec::new();
-                match reader.read_until(b'\n', &mut line) {
-                    Ok(0) => {
-                        let _ = send.send(None);
-                        return;
-                    }
-                    Ok(_) => {
-                        if send.send(Some(Ok(line))).is_err() {
-                            return;
-                        }
-                    }
-                    Err(error) => {
-                        let _ = send.send(Some(Err(error)));
-                        return;
-                    }
-                }
-            }
-        });
-        let (send_err, err) = mpsc::channel();
-        std::thread::spawn(move || {
-            let mut bytes = Vec::new();
-            let _ = stderr.read_to_end(&mut bytes);
-            let _ = send_err.send(bytes);
-        });
         let mut conversation = Self {
-            stdin: Some(send_in),
-            child,
-            lines,
-            stderr: err,
+            adapter: Adapter::Run(Piped::spawn(command, root)?),
             deadline: Instant::now() + limit,
             limit,
         };
@@ -399,11 +385,44 @@ impl Conversation {
         Ok(conversation)
     }
 
+    /// A row of a server of `serve` in `root`, sent `request` (one line); `None` where the leg
+    /// has no server ([`Servers::take`]) or the request is no line: the row is a run of
+    /// `command`. The clock starts when the request is sent.
+    fn served(
+        servers: &'s Servers,
+        serve: &[String],
+        root: &Path,
+        request: &[u8],
+        limit: Duration,
+    ) -> Option<Self> {
+        if request.iter().position(|byte| *byte == b'\n') != Some(request.len() - 1) {
+            return None;
+        }
+        let worker = servers.take(serve, root, limit)?;
+        let mut conversation = Self {
+            adapter: Adapter::Served(Served {
+                servers,
+                worker: Some(worker),
+                row: None,
+                halted: false,
+            }),
+            deadline: Instant::now() + limit,
+            limit,
+        };
+        conversation.send(request);
+        Some(conversation)
+    }
+
     /// Have `line` written to the adapter's stdin; a write it does not read is no failure here
     /// (its output says what it did), and never waits.
     fn send(&mut self, line: &[u8]) {
-        if let Some(stdin) = &self.stdin {
-            let _ = stdin.send(line.to_vec());
+        match &self.adapter {
+            Adapter::Run(piped) => piped.send(line.to_vec()),
+            Adapter::Served(served) => {
+                if let Some(worker) = &served.worker {
+                    worker.piped.send(line.to_vec());
+                }
+            }
         }
     }
 
@@ -411,6 +430,13 @@ impl Conversation {
         let mut line = canonical_json(reply).into_bytes();
         line.push(b'\n');
         self.send(&line);
+    }
+
+    /// Close a run's stdin, which ends its conversation; a server's stays open for its next row.
+    fn close(&mut self) {
+        if let Adapter::Run(piped) = &mut self.adapter {
+            piped.close();
+        }
     }
 
     /// Move the deadline `waited` later: kink, not the adapter, held the conversation that long
@@ -421,31 +447,61 @@ impl Conversation {
     }
 
     fn timeout(&mut self) -> Failure {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        Failure::new(
-            "timeout",
-            format!(
-                "the clock cancelled the run after {} ms (time_ms) before it closed its output: \
-                 it has no answer on this host",
-                self.limit.as_millis()
-            ),
-        )
+        match &mut self.adapter {
+            Adapter::Run(piped) => {
+                let _ = piped.child.kill();
+                let _ = piped.child.wait();
+            }
+            Adapter::Served(served) => served.kill(),
+        }
+        timeout_failure(self.limit)
     }
 
-    /// The next line of stdout, `None` at its end.
+    /// The next line of stdout, `None` at its end (a server's: once its row's `stdout` is read).
     fn line(&mut self) -> Result<Option<Vec<u8>>, Failure> {
-        match self
-            .lines
-            .recv_timeout(self.deadline.saturating_duration_since(Instant::now()))
-        {
-            Ok(Some(Ok(line))) => Ok(Some(line)),
-            Ok(Some(Err(error))) => Err(Failure::new(
+        let next = match &mut self.adapter {
+            Adapter::Run(piped) => piped.read(self.deadline),
+            Adapter::Served(served) => {
+                if let Some((_, rest)) = &mut served.row {
+                    return Ok(rest.pop_front());
+                }
+                let Some(worker) = &served.worker else {
+                    return Err(lost("the server was killed"));
+                };
+                match worker.piped.read(self.deadline) {
+                    Next::Line(line) => match row_end(&line) {
+                        None => return Ok(Some(line)),
+                        Some(Ok(row)) if !row.oneshot => {
+                            let mut rest = row.lines();
+                            let first = rest.pop_front();
+                            served.row = Some((row, rest));
+                            return Ok(first);
+                        }
+                        Some(Ok(_)) => {
+                            served.kill();
+                            return Err(lost("the server answered the row `oneshot`"));
+                        }
+                        Some(Err(why)) => {
+                            served.kill();
+                            return Err(lost(why));
+                        }
+                    },
+                    Next::Timeout => Next::Timeout,
+                    Next::End | Next::Error(_) => {
+                        served.kill();
+                        return Err(lost("the server ended before the row's end"));
+                    }
+                }
+            }
+        };
+        match next {
+            Next::Line(line) => Ok(Some(line)),
+            Next::Error(error) => Err(Failure::new(
                 "malformed",
                 format!("its stdout cannot be read: {error}"),
             )),
-            Ok(None) | Err(mpsc::RecvTimeoutError::Disconnected) => Ok(None),
-            Err(mpsc::RecvTimeoutError::Timeout) => Err(self.timeout()),
+            Next::End => Ok(None),
+            Next::Timeout => Err(self.timeout()),
         }
     }
 
@@ -478,7 +534,7 @@ impl Conversation {
 
     /// The answer: `first` and the rest of stdout, once the adapter exited 0.
     fn finish(mut self, first: Vec<u8>) -> Result<Vec<u8>, Failure> {
-        drop(self.stdin.take());
+        self.close();
         let mut stdout = first;
         while let Some(line) = self.line()? {
             stdout.extend(line);
@@ -489,33 +545,32 @@ impl Conversation {
         }
     }
 
-    /// The adapter's exit, once its stdout closed: `Some` failure where it did not exit 0.
+    /// The adapter's exit, once its stdout closed (a server's row: its `status` and `stderr`):
+    /// `Some` failure where it did not exit 0.
     fn exited(&mut self) -> Result<Option<Failure>, Failure> {
-        let status = self
+        let piped = match &mut self.adapter {
+            Adapter::Run(piped) => piped,
+            Adapter::Served(served) => {
+                return match &served.row {
+                    Some((row, _)) => Ok(row.failure()),
+                    None => Err(lost("the server ended before the row's end")),
+                };
+            }
+        };
+        let status = piped
             .child
             .wait()
             .map_err(|error| Failure::new("exit", format!("cannot wait for the run: {error}")))?;
         if status.success() {
             return Ok(None);
         }
-        let stderr = self
+        let stderr = piped
             .stderr
             .recv_timeout(Duration::from_secs(1))
             .ok()
             .filter(|bytes| !bytes.is_empty())
             .map(|bytes| quoted_end(&bytes));
-        Ok(Some(Failure {
-            exit_code: status.code(),
-            signal: signal(status),
-            stderr,
-            ..Failure::new(
-                "exit",
-                match status.code() {
-                    Some(code) => format!("it exited with status {code}"),
-                    None => "it was killed by a signal".to_owned(),
-                },
-            )
-        }))
+        Ok(Some(exit_failure(status.code(), signal(status), stderr)))
     }
 
     /// The line kink awaits after it answered a call (a replayed reply, or the call's reply).
@@ -525,7 +580,7 @@ impl Conversation {
         match self.line()? {
             Some(line) => Ok(Some(line)),
             None => {
-                drop(self.stdin.take());
+                self.close();
                 match self.exited()? {
                     Some(failure) => Err(failure),
                     None => Ok(None),
@@ -534,12 +589,40 @@ impl Conversation {
         }
     }
 
-    /// Stop the adapter: its stdin closed, its output drained to the deadline, then killed.
+    /// Send `reply`, which ends the conversation (`unrecorded`, `stop`), and [`Self::stop`]: a
+    /// server answers the row with no answer, and is ready for the next.
+    fn halt(mut self, reply: &Value) {
+        self.reply(reply);
+        if let Adapter::Served(served) = &mut self.adapter {
+            served.halted = true;
+        }
+        self.stop();
+    }
+
+    /// Stop the adapter. A run: its stdin closed, its output drained to the deadline, then
+    /// killed. A server: where its row ended or kink halted it, its output drained to the row's
+    /// end (to the deadline) and the server kept; else (kink stopped reading mid-conversation, so
+    /// the server's state is not known) killed.
     fn stop(mut self) {
-        drop(self.stdin.take());
-        while let Ok(Some(_)) = self.line() {}
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        let drain = match &mut self.adapter {
+            Adapter::Run(piped) => {
+                piped.close();
+                true
+            }
+            Adapter::Served(served) => {
+                if served.row.is_none() && !served.halted {
+                    served.kill();
+                }
+                served.worker.is_some()
+            }
+        };
+        if drain {
+            while let Ok(Some(_)) = self.line() {}
+        }
+        if let Adapter::Run(piped) = &mut self.adapter {
+            let _ = piped.child.kill();
+            let _ = piped.child.wait();
+        }
     }
 }
 
@@ -593,6 +676,16 @@ trait CallStore {
         key: &CallKey,
     ) -> String;
     fn write(&mut self, implementation: &str, program: &str, key: &CallKey, raw: &Value);
+    /// Where what the store keeps of a conversation stands now, for [`Self::rewind`].
+    fn mark(&self) -> usize {
+        0
+    }
+    /// Forget what the store kept of a conversation since `mark`: a server's row that gave no
+    /// answer, conversed again ([`converse`]). [`Records`] keeps nothing to forget: a read is a
+    /// set's, and a record written stays, served to the conversation that follows.
+    fn rewind(&mut self, mark: usize) {
+        let _ = mark;
+    }
 }
 
 impl CallStore for Records {
@@ -657,6 +750,14 @@ impl CallStore for Logged {
 
     fn write(&mut self, _: &str, _: &str, _: &CallKey, _: &Value) {
         unreachable!("a walk's misses are `stop`: it makes no call, so it writes no record")
+    }
+
+    fn mark(&self) -> usize {
+        self.log.len()
+    }
+
+    fn rewind(&mut self, mark: usize) {
+        self.log.truncate(mark);
     }
 }
 
@@ -763,6 +864,17 @@ impl CallStore for Claimed<'_> {
             name: key.name.clone(),
             written,
         });
+    }
+
+    fn mark(&self) -> usize {
+        self.log.len()
+    }
+
+    /// A record the lost row wrote stays in `Calls::written`, so the conversation that follows,
+    /// which reads it, is attributed it as the row's ([`Walked::attribute`]).
+    fn rewind(&mut self, mark: usize) {
+        self.release();
+        self.log.truncate(mark);
     }
 }
 
@@ -924,6 +1036,7 @@ pub(super) struct Walk {
     identity: String,
     root: PathBuf,
     limit: Duration,
+    servers: Arc<Servers>,
     reader: KeyedReader,
     program: String,
     request: Value,
@@ -948,6 +1061,7 @@ impl Walk {
             identity: stage.identity.to_owned(),
             root: stage.root.to_path_buf(),
             limit: stage.limit,
+            servers: Arc::clone(stage.servers),
             reader: records.keyed_reader(&stage.implementation.name),
             program: program.to_owned(),
             request: request.clone(),
@@ -980,6 +1094,7 @@ impl Walk {
             root: &self.root,
             limit: self.limit,
             miss,
+            servers: &self.servers,
         }
     }
 
@@ -1140,6 +1255,14 @@ fn noted(
 /// The conversation of `stage`'s adapter on `program`'s `request` under `miss`, reading and
 /// writing the call records through `store`; where `miss` lets a call be made live, admitted by
 /// `runs` first ([`answer`]).
+///
+/// Where the leg declares `serve`, the conversation is a row of one of its servers
+/// (`super::serve`). A row the server gave no answer to ([`SERVE_LOST`]: it ended, broke the
+/// framing, or marked the row `oneshot`) is conversed again with a run of `command`, as if the
+/// server's had not been: what the store kept of it is rewound ([`CallStore::rewind`]), and the
+/// run is given each call's reply from the record or by making it, as the conversation that
+/// follows another row's at N one is. A call the lost row made and recorded is then served from
+/// its record, so the row's source is `fill` still where the lost row filled it.
 fn converse(
     stage: &Stage<'_>,
     miss: Miss,
@@ -1147,6 +1270,41 @@ fn converse(
     runs: Option<&Runs>,
     program: &str,
     request: &Value,
+) -> Conversed {
+    let Some(serve) = stage.implementation.serve.as_deref() else {
+        return conversed(stage, miss, store, runs, program, request, None);
+    };
+    let mark = store.mark();
+    let served = conversed(
+        stage,
+        miss,
+        store,
+        runs,
+        program,
+        request,
+        Some((&**stage.servers, serve)),
+    );
+    if !matches!(&served.stdout, Err(failure) if failure.kind == SERVE_LOST) {
+        return served;
+    }
+    store.rewind(mark);
+    let mut run = conversed(stage, miss, store, runs, program, request, None);
+    if served.source == AnswerSource::Filled && run.source == AnswerSource::Calls {
+        run.source = AnswerSource::Filled;
+    }
+    run
+}
+
+/// [`converse`]'s conversation, a row of a server of `serve` where given and the leg has one
+/// ([`Conversation::served`]), else a run of the leg's `command`.
+fn conversed(
+    stage: &Stage<'_>,
+    miss: Miss,
+    store: &mut impl CallStore,
+    runs: Option<&Runs>,
+    program: &str,
+    request: &Value,
+    serve: Option<(&Servers, &[String])>,
 ) -> Conversed {
     let name = stage.implementation.name.as_str();
     let mut request = request.clone();
@@ -1164,11 +1322,19 @@ fn converse(
             runs.and_then(|runs| runs.permit(stage.implementation.memory_mb))
         }
     };
-    let mut conversation = match Conversation::start(
-        &stage.implementation.command,
-        stage.root,
-        &line,
-        stage.limit,
+    let served = serve.and_then(|(servers, serve)| {
+        Conversation::served(servers, serve, stage.root, &line, stage.limit)
+    });
+    let mut conversation = match served.map_or_else(
+        || {
+            Conversation::start(
+                &stage.implementation.command,
+                stage.root,
+                &line,
+                stage.limit,
+            )
+        },
+        Ok,
     ) {
         Ok(conversation) => conversation,
         Err(failure) => return failed(AnswerSource::Calls, failure),
@@ -1196,8 +1362,7 @@ fn converse(
             conversation.reply(&json!({"raw": raw}));
             raw
         } else if miss == Miss::Stop {
-            conversation.reply(&json!({"unrecorded": true}));
-            conversation.stop();
+            conversation.halt(&json!({"unrecorded": true}));
             let record = store.unrecorded(name, program, calls.len(), &key);
             return failed(
                 AnswerSource::Unrecorded,
@@ -1233,9 +1398,8 @@ fn converse(
                     conversation.reply(&json!({"continue": true}));
                     continue;
                 }
-                conversation.reply(&json!({"stop": REPLAY_DIVERGED}));
                 store.release();
-                conversation.stop();
+                conversation.halt(&json!({"stop": REPLAY_DIVERGED}));
                 return failed(
                     source,
                     Failure::new(

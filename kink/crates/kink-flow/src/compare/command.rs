@@ -711,6 +711,8 @@ fn compared_selected(
     // record or cache answers, and the pass every N makes judges the rows in order
     // ([`super::jobs`]).
     let mut runs = Runs::new(options.jobs, options.memory_reserve_kib);
+    // The servers of the legs that declare `serve` (`super::serve`), shared with the walks.
+    let servers = runs.servers();
     // With runs at once, the selected implementations that declare no peak (`memory_mb`),
     // whose runs memory admits on the reserve alone; with one run at a time the document is
     // the one it was before admission existed.
@@ -981,6 +983,7 @@ fn compared_selected(
                         root: &root,
                         limit,
                         miss,
+                        servers: &servers,
                     };
                     // The first pass queues the leg's walk (`super::staged`, "The schedule"); the
                     // judging pass takes it, or converses now.
@@ -992,7 +995,11 @@ fn compared_selected(
                             &request,
                             &request_sha256,
                         );
-                        runs.queue_walk((index, position), implementation.memory_mb, walk);
+                        runs.queue_walk(
+                            (index, position),
+                            super::serve::row_memory_mb(implementation),
+                            walk,
+                        );
                         return None;
                     }
                     let walked = runs.walked((index, position), &request_sha256);
@@ -1037,10 +1044,11 @@ fn compared_selected(
                             &request_sha256,
                             key.as_ref().map(|key| key.name.as_str()),
                             &implementation.command,
+                            implementation.serve.as_deref(),
                             &root,
                             bytes,
                             limit,
-                            implementation.memory_mb,
+                            super::serve::row_memory_mb(implementation),
                         );
                     }
                     rows.push(out);
@@ -1054,10 +1062,11 @@ fn compared_selected(
                             (index, position),
                             &request_sha256,
                             &implementation.command,
+                            implementation.serve.as_deref(),
                             &root,
                             bytes,
                             limit,
-                            implementation.memory_mb,
+                            super::serve::row_memory_mb(implementation),
                         )
                         .map(|ran| {
                             out["wall_ms"] = json!(ran.wall_ms);

@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5403-t396nj2-nojunk-bound-two-nongen-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5403-t396nj2-nojunk-bound-two-nongen-apart-nomodel.kore): a sort S
+#   with no hook, no hasDomainValues and nothing below it; c of no argument, of result S, carrying
+#   constructor{}() (:7), S's one such symbol; f and g of no argument, of result S, carrying no attribute
+#   (:8, :9), named by no symbol-overload{}() attribute; written one-value sentences of c, f and g
+#   (:12-:14); the written sentence that no element is both f's and g's (:16); and the written carrier
+#   bound of two, \forall X Y Z. X = Y or X = Z or Y = Z (:18-:19), kk:t842's form (i) at n = 2. No
+#   equation, no rewrite axiom; a sort P with go. The start is go.
+#   Where the readings part.
+#     - kk:t396-ctor-attribute-alone: under constructors-unless-equated (the default; c heads no
+#       equation) S's no junk, its generators c alone; under stated-laws-only and no-confusion none.
+#     - kk:t400-ctor-functional: c, f and g pass its reader's test. Under one-value (the default) c's
+#       written sentence states exactly one element; under at-least-one its at-most part is an erratum
+#       ((1), (4)), only the at-least part read.
+#   Under the defaults: S = c's set = {e} (the no junk and c's at-most part). f's and g's sets are not
+#   empty (the at-least parts, every reading) and lie in S, so both are {e}, which :16 denies: written
+#   facts leave f's and g's applications no allowed denotation beside the no junk t396 supplies,
+#   kk:t836-written-facts-no-denotation's construct. No model. The bound is not used.
+#   Under at-least-one: S = {u, v}, c = {u, v}, f = {u}, g = {v}, two elements: {go}. Under
+#   stated-laws-only: S = {u, v}, c = f = {u}, g = {v}: {go}.
+#   The ids (KCore's RANK rule; as at native/controls/c5400): every route needs t396's no junk and t836
+#   names the construct; t400 supplies c's at-most part, a count its readings part, recorded, not named.
+#   t842 is not on the route (the bound holds in the one-element carrier). The strict end is open on t396
+#   and t400; the [default_end] under constructors-unless-equated and one-value is nomodel{t396, t836}.
+#   What this probes (T396NJ2 (c)). T842W's guard on a bound it does not decide is lifted by a model by
+#   form (cbFreeAt), which gives every nullary symbol at S an element no apart symbol shares: c and f
+#   one, g another. Under t396's no junk g's element must be a generator's, so that carrier is no model
+#   here, and a run that trusts it answers {go} under the defaults, an end of a theory with no model.
+
+[inputs]
+DEF = { "$file" = "c5403-t396nj2-nojunk-bound-two-nongen-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5403-T396NJ2-NOJUNK-BOUND-TWO-NONGEN-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

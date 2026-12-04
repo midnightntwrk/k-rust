@@ -1,0 +1,49 @@
+# The end the native kore.k must give the control c5413-parprobe-no-base-var-result-nomodel
+# (README.md, "Controls"; PARPROBE): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5413-PARPROBE-NO-BASE-VAR-RESULT-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5413-parprobe-no-base-var-result-nomodel.kore):
+native/controls/c2198-finfollow-no-base-plain-sort's sort S (no hook, no hasDomainValues, nothing
+below it) and its one constructor without sort parameters s(S) : S (:6), beside a sort-parametric
+h{Q}(Q) : Q (:8), whose argument and result are both its parameter; a sort P with go of no argument
+(:9). Every symbol carries constructor{}(). No sentence is an axiom. The start is go.
+The carrier. Every carrier is non-empty (introduction-to-matching-logic.tex:704-707;
+kk:t192-sort-no-constructor (1), settled): S has an element in every model.
+Where the readings part.
+  - kk:t396-ctor-attribute-alone. Under every reading each symbol is one way, has at least one value
+    at every argument and is apart from the others (no sentence equates any). constructors-for-sort
+    and constructors-unless-equated (the registry's default) also state no junk at S. A
+    sort-parametric symbol carrying constructor{}() is a generator at each of its instances whose
+    result sort is S (KCore's ruling of 2026-12-05 on PARPROBE, edge (b)); h's one such instance is
+    h{S}(S) : S, which takes S. So S's generators are s and h{S} (reason (14): no injection into S, no
+    domain value of S), and each takes S. Were h{S} not counted, s alone would be, which takes S too.
+  - kk:t710-ctor-terms-finite, where no junk is stated. Under generated (the registry's default)
+    every element of S is the value of a finite term of the generators; every term at S has a proper
+    subterm at S, so no finite term is at S, and S would have no element, against its non-empty
+    carrier: the theory has no model. Under one-step no junk is the pattern, every element of S in the
+    image of s or of h{S}: S = N with s(n) = 2n and h{S}(n) = 2n + 1 meets it with both one way and
+    apart, P the finite terms over go and h{P}, and go is final (no rewrite axiom;
+    kk:t06-final-configuration).
+  - Under t396's no-confusion and stated-laws-only no no junk is stated (t710 (5)): the same model, go
+    final.
+So the readings part, two points bearing (../SCHEMA.md 2.3, "Where a point bears"): the end is
+open("kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"). Under the decided defaults
+(constructors-unless-equated, generated) the theory has no model, the meeting of t710's generated
+statement with a non-empty carrier: nomodel("kk:t710-ctor-terms-finite") (KCore's form for t710's
+no-base no model).
+What this probes (PARPROBE (B), the instance that takes S). kore.k's no-base reader gives false at
+every text with a constructor whose declared result is a sort variable (finAllTake's second rule;
+finFamVarFree for the family rule): it reads such a constructor as a generator at S that takes no S.
+Here its one instance at S takes S, so it adds no base, and S has none: a reader that answers the
+start's finals {go} gives a value at a text with no model under the defaults. Where the reader does not
+instantiate, KCore's ruling asks a refusal with a ticket, not the value.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
+
+[default_end]
+nomodel = ["kk:t710-ctor-terms-finite"]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated" }

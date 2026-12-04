@@ -2047,6 +2047,7 @@ mod tests {
             calls: None,
             time_ms: None,
             memory_mb: None,
+            serve: None,
             views: vec![view(true)],
             differences: Vec::new(),
         }
