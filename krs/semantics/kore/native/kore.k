@@ -5395,7 +5395,11 @@ module KORE-NATIVE
   //     finiteness (kk:t710-ctor-terms-finite (5)), so its in-place edit makes both t710 rules give
   //     false, t710-generated-acyclic and t710-generated-no-base: exactly t710-one-step-taken's two
   //     edits, a duplicate of that mutant, so it has no mutation of its own (native/UNMUTATED.toml;
-  //     since FINFOLLOW the edit is killed, at a sort with no hook, by native/controls/c2198).
+  //     since FINFOLLOW the edit is killed, at a sort with no hook, by native/controls/c2198). Since
+  //     T396NJ the reading's edit also makes rule t396nj-default-nojunk-apart give no id set (it
+  //     reads t396's no junk, which no-confusion does not state; stated-laws-only states none
+  //     either), which no mutation of a reading reaches: that is
+  //     t396nj-default-nojunk-apart-dropped's edit (c5325 open on t396 in strict mode).
   syntax Bool ::= ctorOneWay(Set, Map, KoreSymbolId)               [function, total, symbol(ctorOneWay)]   // the facts' first Set, attributes
                 | ctorApart(Set, Map, KoreSymbolId, KoreSymbolId)  [function, total, symbol(ctorApart)]
   rule [t396-one-way]: ctorOneWay(Fu, At, F:KoreSymbolId)
@@ -13032,16 +13036,16 @@ module KORE-NATIVE
     requires F in_keys(Sy)
   rule t396NjIn(Fa, ListItem(_) L) => t396NjIn(Fa, L) [owise]
   rule t396NjAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(.KoreSortVars, _:KoreSorts, S:KoreSort, _:Bool))
-    => F in Fu andBool notBool symHas(At, F, #token("constructor", "KoreId")) andBool notBool overloadNamed(F) in Fu
-       andBool finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu
-       andBool t396NjGens(facts(Fu, Di, In, At, Sy), F, S, symIds(At), false)
+    => (F in Fu andBool notBool symHas(At, F, #token("constructor", "KoreId")) andBool notBool overloadNamed(F) in Fu
+        andBool finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu)
+       andThenBool t396NjGens(facts(Fu, Di, In, At, Sy), F, S, symIds(At), false)   // guard first (WTCOST, cost only): the walk only past the cheap conjuncts
   rule t396NjAt(_, _, _) => false [owise]
   // every G a generator at S is written apart from f, and some constructor of result S is met (no
   // constructor at S, no no junk: t396 states it only at the symbols that carry the attribute)
   rule t396NjGens(_, _, _, .List, Met:Bool) => Met
   rule t396NjGens(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, S:KoreSort, ListItem(G:KoreSymbolId) L, Met:Bool)
     => t396NjGen(facts(Fu, Di, In, At, Sy), F, S, G)
-       andBool t396NjGens(facts(Fu, Di, In, At, Sy), F, S, L, Met orBool (symHas(At, G, #token("constructor", "KoreId")) andBool cycResIs(Sy, G, S)))
+       andThenBool t396NjGens(facts(Fu, Di, In, At, Sy), F, S, L, Met orBool (symHas(At, G, #token("constructor", "KoreId")) andBool cycResIs(Sy, G, S)))
     requires G in_keys(Sy)
   rule t396NjGens(Fa, F:KoreSymbolId, S:KoreSort, ListItem(_) L, Met:Bool) => t396NjGens(Fa, F, S, L, Met) [owise]
   // G is no generator at S, or f is written apart from it; a constructor whose result is a sort
