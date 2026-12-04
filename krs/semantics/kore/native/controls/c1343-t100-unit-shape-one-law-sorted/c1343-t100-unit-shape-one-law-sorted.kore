@@ -1,0 +1,17 @@
+[]
+module C1343-T100-UNIT-SHAPE-ONE-LAW-SORTED
+  sort SortS{} []
+  sort SortT{} []
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}()]
+  symbol Lble{}() : SortT{} [constructor{}()]
+  // c : S, T -> S carries unit{}(e()), e of sort T: c(K:S, e()) = K:S is well sorted, c(e(), K:S) is not
+  symbol Lblc{}(SortS{}, SortT{}) : SortS{} [constructor{}(), unit{}(Lble{}())]
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lble{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortT{}))) []
+  // go steps to c(a, e)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbla{}(), Lble{}())) []
+endmodule []
