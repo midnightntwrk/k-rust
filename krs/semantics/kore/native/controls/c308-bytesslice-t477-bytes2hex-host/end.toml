@@ -25,19 +25,26 @@ evaluates it.
 The count of the c-term (KDHOURS3, k-rust-a8's ruling 3 of 2026-11-30; a8's parting test: a point
 parts the end where some combination of its readings with the others' gives another end, not only
 under the decided defaults). c is selected by kk:t400-ctor-functional's test, and it carries
-functional{}() (the K shape's mark). Two points bear on whether c("1234") is one element:
+functional{}() (the K shape's mark). Three points bear on whether c("1234") is one element:
   - kk:t397-functional-attribute-alone. Under its decided default functional-axiom, functional{}()
     states c's one value at every argument, as though the sentence were written, whatever t400's
     reading. Under its alternative stated-laws-only the attribute states nothing.
   - t400. Under its decided default one-value c is one element. Under its at-least-one the written
     one-value axiom of c stands for its at-least part alone (t400 (1), (4)).
-Under stated-laws-only and at-least-one together nothing gives c's at-most part, and the generic
-at-least-one pair parts the end (as at native/controls/c131-kd400-t397-functional-unselected): one
-carrier, two models with the same symbols, c("1234") = {v1, v2}, go's step reaching v1 alone in one
-and v2 alone in the other, so the finals differ by models while every pattern without \next or
-\rewrites denotes one set in both. So the strict end is open on kk:t397-functional-attribute-alone and
-on t400, t400 parting only under t397's alternative. Under t397's default the end is {c("1234")}
-whichever t400 reading holds, and so under both decided defaults: the [default_end] below, the end
+  - kk:t493-injective-attribute-alone. c also carries injective{}() without function{}(), so it is in
+    t493's scope (its (9)): t493's unique-output states the functional pattern for c (its (6);
+    introduction-to-matching-logic.tex:960-964), whose at-most half is c's at-most part, and t493's
+    other readings state an injectivity or nothing, and no value count.
+Under stated-laws-only, at-least-one and a reading of t493 other than unique-output together nothing
+gives c's at-most part, and the generic at-least-one pair parts the end (as at
+native/controls/c131-kd400-t397-functional-unselected): one carrier, two models with the same
+symbols, c("1234") = {v1, v2}, go's step reaching v1 alone in one and v2 alone in the other, so the
+finals differ by models while every pattern without \next or \rewrites denotes one set in both. So
+the strict end is open on {t397, t400, t493}: the at-most part of c stands under t397's
+functional-axiom, t400's one-value, or t493's unique-output (the functional pattern), t400 and t493
+parting only under t397's alternative (a8 with KCore, 2026-12-05; the set {t397, t400} this paragraph
+held before is superseded here). Under t397's default the end is {c("1234")} whichever t400 and t493 readings
+hold, and so under both decided defaults: the [default_end] below, the end
 this control stated strictly before KDHOURS3 (functional-axiom then gave it alone; that argument
 read t400 at t397's default only, so missed the combination). c309, whose c carries no attribute, is
 open on t400 alone.
@@ -46,7 +53,7 @@ or the less significant digit first, moves the "1234".
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}("1234"))']

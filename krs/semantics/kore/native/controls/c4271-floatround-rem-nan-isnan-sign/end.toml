@@ -31,9 +31,15 @@ go's step reaches it alone; in the other it is two elements e1 and e2 (the injec
 no-junk sentences hold of both), and go's step reaches each, so no pattern list gives the finals in
 every model (T400REGEN; as at native/controls/c1340-floatnan-rem-nan-probes, whose c has the same
 declaration). Under t400's one-value, or under t397's functional-axiom, which restores the bound
-(k-rust-a8's ruling of 2026-12-02 07:15), c(true, b) is one element in every model. So t397 and t400
-part the end only together, and both are in the open set.
-The strict block is open on t809, t03, t397 and t400: their readings give the ends above. Under the
+(k-rust-a8's ruling of 2026-12-02 07:15), c(true, b) is one element in every model. c also carries
+injective{}() without function{}(), so it is in kk:t493-injective-attribute-alone's scope (its (9)):
+t493's unique-output states the functional pattern for c (its (6);
+introduction-to-matching-logic.tex:960-964), whose at-most half is c's at-most part, and t493's other
+readings state an injectivity or nothing, and no value count, so the two models stand under them. So
+the three part the end only together, and the end is open on {t397, t400, t493}: the at-most part of
+c stands under t397's functional-axiom, t400's one-value, or t493's unique-output (the functional
+pattern) (a8 with KCore, 2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded here).
+The strict block is open on t809, t03, t397, t400 and t493: their readings give the ends above. Under the
 decided defaults (nan-operand-nan; applied-blocks, which this end then does not use; one-value and
 functional-axiom) it is the one below.
 What this control tells. A kore.k that left isNaN unread at the unnamed NaN would answer a ticket or
@@ -42,7 +48,7 @@ c(true, true): each differs from the end by value.
 '''
 
 [[end]]
-open = ["kk:t809-float-rem-special-operands", "kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t809-float-rem-special-operands", "kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortB{}}("true"), Lblsg{}(Lblrm{}(\dv{SortF{}}("NaN"), \dv{SortF{}}("3.0p53x11"))))']

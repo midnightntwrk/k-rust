@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c5307-pairprobe-member-self-requires-equals
+# (README.md, "Controls"; PAIRPROBE): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C5307-PAIRPROBE-MEMBER-SELF-REQUIRES-EQUALS"
+argument = '''
+The text: native/controls/c5305-pairprobe-member-self-rule-lhs-apart-arg's, with r's left side
+\and(check(X), \equals(X, p(one, a))): check(X) under the requires X = p(one, a) (kk:t01-rule-applies,
+a requires as a predicate conjunct of the left side; kk:t234-lhs-and-pred). The start is
+check(p(one, b)).
+The point. check(X) matches the start at X := p(one, b) (check one way, written); the requires there
+is \equals(p(one, b), p(one, a)), which holds exactly where the two denote one set, each one element
+(their one-value sentences written): where they share it. c5305's point, the member p against itself
+at argument tuples that differ (a apart from b), here asked by the requires' equality.
+The default end. As at c5305: under the policy's pick kk:t407-overload-uncovered#overload-equal
+(T407SELF) p(one, a) and p(one, b) share no element, the requires does not hold, r does not apply, and
+the start is final (kk:t06-final-configuration): the finals check(p(one, b)), in c5305's model.
+The strict end. Under overload-equal-covered-only c5305's model with p(1, a) = p(1, b) keeps every
+written sentence; there the requires holds and r applies, the end {fin}. So the strict end is open on
+kk:t407-overload-uncovered.
+What this control tells (PAIRPROBE). kore.k judges the requires through sameSets and sameTerms
+(section 7), which compare the two values by match, so by the same-head rule of section 4 and its
+one-way ask: the expected answer is the unstated fact's (a ticket or a conditioned list), a precision
+loss; a value other than these finals would be a split that skipped that ask.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+finals = ['''check{}(p{}(one{}(), b{}()))''']
+defaults = { overload-uncovered-arguments = "overload-equal" }

@@ -6159,3 +6159,164 @@ module C1346-T836C-T397-FUNCTIONAL-GET-PAST-END
 endmodule []
 "#;
 const C1346_MODULE: &str = "C1346-T836C-T397-FUNCTIONAL-GET-PAST-END";
+
+/// The answer of a text the load refuses at a theory sentence it neither runs nor reads as a
+/// constraint (ticket krust-theory-sentence-unread): no value, sound whatever the end.
+fn assert_unread_sentence_refused(answer: &DirectAnswer, context: &str) {
+    match answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::AXIOM, "{context}: {cause}");
+            assert!(
+                cause.contains("krust-theory-sentence-unread"),
+                "{context}: {cause}"
+            );
+        }
+        other => panic!("{context}: {other:?}"),
+    }
+}
+
+/// The TIEPROBE probe A shape (native/controls/c5270-tieprobe-and-axiom-via-eq-nomodel) in a
+/// form the load takes but for `meet`: `d` a function whose one equation, in kompile's form, is
+/// `d() = g2()`, beside g1, g2 written apart where `apart`, and the sentence `meet` that makes
+/// g1()'s and d()'s sets meet with no top-level `\equals` (empty: none). `extra` is one more
+/// sentence.
+fn tieprobe_meet_text(apart: bool, meet: &str, extra: &str) -> String {
+    let apart = if apart {
+        r"axiom{} \not{SortS{}} (\and{SortS{}} (Lblg1{}(), Lblg2{}())) []"
+    } else {
+        ""
+    };
+    format!(
+        r"[]
+module M
+  sort SortS{{}} []
+  sort SortP{{}} []
+  symbol Lblg1{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblg2{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbld{{}}() : SortS{{}} [function{{}}(), functional{{}}()]
+  symbol Lblh{{}}() : SortS{{}} [function{{}}(), functional{{}}()]
+  symbol Lblcheck{{}}(SortS{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblfound{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblg1{{}}())) [functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblg2{{}}())) [functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbld{{}}())) [functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblh{{}}())) [functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblcheck{{}}(K0:SortS{{}}))) [functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblfound{{}}())) [functional{{}}()]
+  {apart}
+  axiom{{}} \not{{SortP{{}}}} (\and{{SortP{{}}}} (Lblcheck{{}}(X0:SortS{{}}), Lblfound{{}}())) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \top{{R}} ()), \equals{{SortS{{}}, R}} (Lbld{{}}(), \and{{SortS{{}}}} (Lblg2{{}}(), \top{{SortS{{}}}} ()))) []
+  {meet}
+  {extra}
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblcheck{{}}(Lblg1{{}}()), Lblfound{{}}()) []
+endmodule []
+"
+    )
+}
+
+/// The meet sentences of TIEPROBE probe A (native/controls/c5270 to c5275), each making g1()'s
+/// and d()'s sets meet with no `\equals` at the top.
+const TIEPROBE_MEETS: [&str; 6] = [
+    r"axiom{} \and{SortS{}} (Lblg1{}(), Lbld{}()) []",
+    r"axiom{R} \ceil{SortS{}, R} (\and{SortS{}} (Lblg1{}(), Lbld{}())) []",
+    r"axiom{R} \in{SortS{}, R} (Lblg1{}(), Lbld{}()) []",
+    r"axiom{R} \floor{SortS{}, R} (\and{SortS{}} (Lblg1{}(), Lbld{}())) []",
+    r"axiom{R} \implies{R} (\top{R} (), \in{SortS{}, R} (Lblg1{}(), Lbld{}())) []",
+    r"axiom{R} \implies{R} (\top{R} (), \ceil{SortS{}, R} (\and{SortS{}} (Lblg1{}(), Lbld{}()))) []",
+];
+
+/// KRS's KRSPROBE controls, where kore.k answered a wrong value (LINVLEFT c5230-c5232, ends
+/// nomodel{kk:t407-overload-uncovered} by default; TIEPROBE c5270-c5276, ends
+/// nomodel{kk:t836-written-facts-no-denotation}): krust gives no value at any of them in either
+/// mode. Each text writes a sentence the load neither runs nor reads as a constraint (a bare
+/// `\equals`: c5230/c5231's `f(X0) = K`, c5232's `X:T = Y:T`, c5270-c5275's `d() = g2()`, c5276's
+/// `k() = g(k())`), and the load refuses it before any run. So does FCTICKET's
+/// c5290-fcticket-unread-apart-pigeonhole-nomodel (end nomodel{kk:t842-carrier-bound-nomodel},
+/// kore.k answered {a}): its `u() = b()` and `\or(\not(u()), \not(v()))` are unread, so no pair
+/// left undecided by an unread sentence reaches a run's recorder. With `d() = g2()` in kompile's
+/// equation form, so that the load reaches the meet sentence itself, each of TIEPROBE's six meet
+/// forms is refused in its turn, with g1 and g2 written apart and without (the default-apart
+/// variant): the load reads no meet, and so the tie class never meets one.
+#[test]
+fn krsprobe_controls_and_tieprobe_meets_give_no_value() {
+    for control in [
+        "c5230-linvleft-function-free-value-and-top-nomodel",
+        "c5231-linvleft-function-free-value-bare-nomodel",
+        "c5232-linvleft-unreached-sort-variables-one-way-nomodel",
+        "c5270-tieprobe-and-axiom-via-eq-nomodel",
+        "c5271-tieprobe-ceil-and-via-eq-nomodel",
+        "c5272-tieprobe-in-via-eq-nomodel",
+        "c5273-tieprobe-floor-and-via-eq-nomodel",
+        "c5274-tieprobe-implies-in-via-eq-nomodel",
+        "c5275-tieprobe-implies-ceil-via-eq-nomodel",
+        "c5276-tieprobe-klop-nonlinear-tie-rewrite-nomodel",
+        "c5290-fcticket-unread-apart-pigeonhole-nomodel",
+    ] {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = control_record(control, mode);
+            assert_unread_sentence_refused(&record.answer, &format!("{control} {mode:?}"));
+        }
+    }
+    for meet in TIEPROBE_MEETS {
+        for apart in [true, false] {
+            let text = tieprobe_meet_text(apart, meet, "");
+            for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+                let record =
+                    direct_record(&text, "M", "Lblcheck{}(Lblg2{}())", BUDGET, mode).unwrap();
+                assert_unread_sentence_refused(
+                    &record.answer,
+                    &format!("{meet} apart={apart} {mode:?}"),
+                );
+            }
+        }
+    }
+}
+
+/// KRSPROBE: a wrong value krust gives in a form of TIEPROBE probe B's text the load takes
+/// (ignored until fixed; FREEGEN's whitelist is the fix's place). Klop's shape,
+/// native/controls/c5276-tieprobe-klop-nonlinear-tie-rewrite-nomodel, with `k() = g(k())`
+/// written as kompile's equation of the function k. The end is
+/// nomodel{kk:t836-written-facts-no-denotation} (c5276's end.toml: at k's element u both of f's
+/// equations apply at (u, u), so a's set is b's, which the written apartness denies). krust
+/// answers the start's finals check(b()) in either mode. By reading (not measured):
+/// `tied_generators` leaves g free, its one occurrence off the whitelist being the right side of
+/// k's equation, whose other side is a function's term, so e2's argument pattern `g(VarX)` beside
+/// its sibling e1 gives no `EquationArgumentEquated` sentence.
+#[test]
+#[ignore = "KRSPROBE wrong value, open: Klop's shape ties g only under the whitelist (FREEGEN)"]
+fn krsprobe_klop_in_equation_form_gives_no_value() {
+    let klop = r"[]
+module M
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblk{}() : SortS{} [function{}()]
+  symbol Lblg{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortS{}, SortS{}) : SortS{} [function{}(), functional{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, VarX:SortS{}), \top{R} ()))), \equals{SortS{}, R} (Lblf{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, Lblg{}(VarX:SortS{})), \top{R} ()))), \equals{SortS{}, R} (Lblf{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortS{}, R} (Lblk{}(), \and{SortS{}} (Lblg{}(Lblk{}()), \top{SortS{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lbla{}()), Lblfound{}()) []
+endmodule []
+";
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = direct_record(klop, "M", "Lblcheck{}(Lblb{}())", BUDGET, mode).unwrap();
+        assert!(
+            !matches!(record.answer, DirectAnswer::Finals(_)),
+            "Klop {mode:?}: {:?}",
+            record.answer
+        );
+    }
+}

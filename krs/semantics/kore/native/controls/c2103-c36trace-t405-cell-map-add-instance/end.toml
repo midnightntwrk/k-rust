@@ -26,7 +26,8 @@ that one binding, one element, and r of it one element by r's one-value axiom. S
 one successor r of that map (kk:t02-step-successors [ruling.kore] (2) and (3)), and no other. No
 r-term is an xs-term by the apart axiom, so it is final (kk:t06-final-configuration). The right side
 has a value, so kk:t03-applied-rule-blocks's point is not met, and no unsettled entry bears but
-kk:t397-functional-attribute-alone and kk:t400-ctor-functional (below).
+kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone
+(below).
 The end: the one final r(xbind(1, x(1))), the one-binding map written in ../SCHEMA.md 2.3's normal
 form of a collection (the concatenation's operands flattened, units dropped).
 The count of the right side (T400K, 2026-12-02; a8's t400 parting test 3(a), with
@@ -49,7 +50,8 @@ paragraph is the same in every cell control T400K opens.
 t400 together with t397 (k-rust-a8's ruling, 2026-12-02 07:15; T400K2). Under t400's at-least-one
 the at-most part of a written one-value axiom is set aside as the erratum (t400 [ruling.kore] (1),
 (4)), so the one sentence left that can bound a selected symbol's count from above is its
-functional{}() attribute, kk:t397-functional-attribute-alone's point. Here every symbol whose count
+functional{}() attribute, kk:t397-functional-attribute-alone's point (and its injective{}() under
+kk:t493-injective-attribute-alone's unique-output, below). Here every symbol whose count
 can part the end carries functional{}(). Under t397's decided reading functional-axiom (parameter
 functional-attribute-meaning) the attribute states that symbol's one value at every argument, as
 though that sentence were written, so with t400 at at-least-one the term is one element and the end
@@ -58,16 +60,22 @@ pair of models above parts the end. With t397 at stated-laws-only, moving t400 a
 the same way: one-value states the one value, at-least-one does not. So each point moves the end at
 some assignment of the other (the open-set test of
 native/controls/c126-kdefaults-t397-functional-value), the end parts only where both take their
-non-default readings, and the strict end is open on kk:t397-functional-attribute-alone and
-kk:t400-ctor-functional. Under the registry's decided defaults, functional-axiom and one-value, the
+non-default readings. r also carries injective{}() without function{}(), so it is in
+kk:t493-injective-attribute-alone's scope (its (9)): t493's unique-output states the functional
+pattern for r (its (6); introduction-to-matching-logic.tex:960-964), whose at-most half is r's
+at-most part, and t493's other readings state an injectivity or nothing, and no value count, so the
+pair stands under them. So the strict end is open on {t397, t400, t493}: the at-most part of r stands
+under t397's functional-axiom, t400's one-value, or t493's unique-output (the functional pattern) (a8
+with KCore, 2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded here). Under the registry's
+decided defaults, functional-axiom and one-value, the
 end is the [default_end] below. (An earlier reading here held that functional{}() beside a written
 one-value axiom is not t397's point; that holds under one-value only, where the written axiom bounds
 the count, and not under at-least-one.) This paragraph is the same in every control T400K2 opens on
-both points.
+both points, but for the sentences naming its symbol and t493 (ENDS493E).
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

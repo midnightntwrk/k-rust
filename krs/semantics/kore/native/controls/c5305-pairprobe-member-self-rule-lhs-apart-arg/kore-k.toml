@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5305-pairprobe-member-self-rule-lhs-apart-arg.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: an overload family {g, p} at SortExp{}, g at (Exp, Tag), p at (Int, Tag), Int below Exp by
+#   inj and its subsort axiom; the overload axiom g(inj(X), Z) = p(X, Z) carrying symbol-overload{}(g(),
+#   p()); g and p carry constructor{}() and nothing else (no injective{}()), and no sentence states p one
+#   way. Written: the one value of one, a, b, g, p, check and fin at every argument; a apart from b; check
+#   apart from fin; check one way (\implies(\and(check(X0), check(Y0)), check(\and(X0, Y0))), the form of
+#   a same-constructor no-confusion). One rewrite axiom r: check(p(one, a)) => fin. The start is
+#   check(p(one, b)).
+#   The point. r applies where some element of the start is in r's left side: check one way, so where
+#   p(one, a) and p(one, b) share an element. Their argument tuples differ (a apart from b), so they are
+#   apart exactly where p is injective there, and nothing written states that: p heads no sentence but its
+#   one-value sentence and the right side of the overload axiom. kk:t396-ctor-attribute-alone states no
+#   fact of an overload member (T396MEM, rule [t396-members-left-out]); kk:t493-injective-attribute-alone
+#   does not bear (no injective{}()). The only ground is kk:t407-overload-uncovered.
+#   The default end. The family is closed under meets (the meet of (Exp, Tag) and (Int, Tag) is (Int,
+#   Tag), p's), so the policy meet-closed-family (registry row overload-uncovered-arguments) picks
+#   overload-equal (kk:t407-overload-uncovered#overload-equal), which states, of one production against
+#   itself at arguments no more specific overload covers (T407SELF, KCore 2026-12-04): P(x) and P(y)
+#   share no element unless x is y. p is the least member, so no argument of p is covered: p(one, a) and
+#   p(one, b) share no element, r does not apply, and the start is final (kk:t06-final-configuration):
+#   the finals check(p(one, b)). The text has a model there: Int = {1}, Tag = {a, b}, Exp the finite
+#   terms over inj(1), p(1, a), p(1, b) and g at every argument, pairwise apart but g(inj(1), z) the term
+#   p(1, z); Top = {fin} and check of each element of Exp.
+#   The strict end. Under overload-equal-covered-only nothing is stated of p at uncovered arguments: the
+#   model above with p(1, a) = p(1, b) = e0 and g(inj(1), z) = e0 keeps every written sentence (one values,
+#   a apart from b, the overload axiom, check one way and apart from fin), and there r applies, the end
+#   {fin}. So the strict end is open on kk:t407-overload-uncovered; in default mode it is the finals
+#   check(p(one, b)). No other point bears: every one value is written (kk:t400-ctor-functional,
+#   kk:t397-functional-attribute-alone do not bear), and the harness's facts are written.
+#   What this control tells (PAIRPROBE). A reader that splits p(one, a) = p(one, b) into argument pairs
+#   by p's own injectivity without asking t407 (krust's PairFrame before 5959946b52) answers this end in
+#   default mode too, so the default end alone does not separate them; it separates a reader that never
+#   reads t407's P-against-itself statement, which answers the unstated fact (a ticket or a conditioned
+#   list) where the default end is these finals. kore.k's matcher splits an application of one symbol at
+#   one sort into argument pairs at one place, the same-head rule of match (section 4), and asks the
+#   head's one-way fact there (argsDone, oneWayBelow, oneWayAt, oneWayWhy); oneWayWhy gives no one-way
+#   fact to an overload member, so kore.k is expected to answer the unstated fact here: a precision loss,
+#   no wrong value.
+
+[inputs]
+DEF = { "$file" = "c5305-pairprobe-member-self-rule-lhs-apart-arg.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5305-PAIRPROBE-MEMBER-SELF-RULE-LHS-APART-ARG"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"check\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"p\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"one\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"b\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

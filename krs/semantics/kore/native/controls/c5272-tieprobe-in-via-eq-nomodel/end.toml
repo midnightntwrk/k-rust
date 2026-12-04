@@ -16,21 +16,24 @@ g2()'s sets is empty (tex:732-736: \not is complement, \and intersection). No se
 has no model, by :17, :20 and :22 and the carrier's non-emptiness alone (tex:704-713).
 Which entry. The written sentences make two applications share an element beside a written sentence that
 makes them share none: kk:t836-written-facts-no-denotation's construct, written value facts that leave an
-application no allowed denotation (its clause (f), "two applications that written sentences make one
-set", by the lane's brief: a written tie of apart values is t836 (f); here the written sentences make the
-two share an element, which the apart sentence denies just as it denies one set). The derivation uses no
+application no allowed denotation (its clause (f) as KCore widened it on 2026-12-05: written sentences
+make two applications one set, or assert that they share an element, by \ceil(\and(t1, t2)), \in(t1,
+t2), \and(t1, t2) or \floor(\and(t1, t2)), each asserted, each also under \implies(\top, ..); either,
+beside a written sentence that makes them share no element, gives no model). The derivation uses no
 one-value sentence and no reading of an unsettled entry: kk:t396-ctor-attribute-alone's readings add
 g1's and g2's apartness, which :17 already writes, and kk:t400-ctor-functional's at-least-one sets aside
 only at-most parts, which the derivation does not use. So no point parts the end, and it is settled at the
 KORE level: nomodel {kk:t836-written-facts-no-denotation} (ids by rank: the written route needs no
 reading, the inclusion-minimal set).
-What this probes. kore.k's tie reader (section 3, tiedBy) reads only an \equals at an axiom's top, under an
-\implies premise, as the first operand of the body's \and or under a \forall prefix, so :22 gives no item;
-:20 gives tiedPair(d, g2) only, which no verdict at g1 and g2 reads. No whole-text check reads :22. The
-matcher at r's left side meets g1() against the start's g2() and decides them apart from :17; the start
-is final. Measured (krust 75ce2b3a34 krun of the kcompile of caac2195f6): done({check(g2())}), a WRONG
-VALUE. With g2 in place of d at :22 (the brief's direct form) the run answers KK-EQ-OFF-FORM, no value:
-the sentence applies the start's constructor g2 and no reader takes it.
+What this probes. kore.k's tie reader (section 3, tiedBy) reads :22 as a written meet (MEETTIE, rule
+[meettie-meet-sides]): g1 tied with d; :20 ties d with g2, and LAWGUARD2's closure joins the two sides
+d() and ties g1 with g2. No whole-text check reads :22. The matcher at r's left side meets g1() against
+the start's g2() and decides them apart from :17; the tie withholds the verdict and kore.k answers
+KK-APART-TIED-BY-EQUATION, no value (a precision gap, FLOW.toml waiver). Before MEETTIE tiedBy read only
+\equals forms, :22 gave no item, and the run answered the start's finals done({check(g2())}), a WRONG
+VALUE (krust 75ce2b3a34 krun of the kcompile of caac2195f6). With g2 in place of d at :22 (the direct
+form) the run answers KK-EQ-OFF-FORM, no value: the sentence applies the start's constructor g2 and no
+reader takes it.
 '''
 
 [[end]]

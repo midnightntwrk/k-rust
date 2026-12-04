@@ -20,7 +20,16 @@
 #   that reading the text has no model. Under overload-equal-covered-only the end is the finals fin. The
 #   policy meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal, {g, p}
 #   being closed under meets. So the strict end is open on kk:t407-overload-uncovered, and in default mode
-#   the theory has no model. In no reading is top(inj{Int,Exp}(one())) the end.
+#   the theory has no model. The same no model is kk:t836-written-facts-no-denotation's clause (f), as
+#   KCore widened it (2026-12-05): written sentences make two applications one set, p(i) and
+#   inj{Int,Exp}(one()) (the sentence \and(X, \top) = \and(Y, \top) makes Exp's carrier at most one
+#   element, and p's and one's written one-value sentences with the subsort sentence give each an element
+#   of it), t407's overload-equal makes them share no element (the apartness t836 (6f) admits, narrowed as
+#   (4a'), on an unsettled entry's point), and a written one-value sentence (p's) gives one of them an
+#   element. Both routes need the one reading overload-equal and no other, so both are of the top rank,
+#   and the default end names both entries (t836's naming line: an entry whose reading supplies the
+#   apartness is named beside t836, in the default end where it is unsettled, its reading recorded among
+#   the defaults). In no reading is top(inj{Int,Exp}(one())) the end.
 #   What kore.k reached before OVLFIX7 (main at 4951553644, krust 75ce2b3a34): the start's finals
 #   done({top(inj{Int,Exp}(one()))}), a value no reading gives. OVLFIX6's variable-side reader took a side
 #   that is a variable, and an \and around one was no variable to it, so the family read clean and rule
@@ -36,4 +45,4 @@ MODULE = "C5021-OVLFIX7-AND-TOP-VARIABLE-SIDE-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
