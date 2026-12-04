@@ -158,9 +158,11 @@ fn program_rows_carry_the_declared_class_of_each_end() {
         json!(["refused", "failed", "\"fail 4\"", null]),
         "{document:#}"
     );
+    // `why` returns a `String`, so the reason's document is its string as well.
     assert_eq!(
         program_row(&document, "fail")["ends"][0]["reason"],
-        Value::Null
+        "fail 4",
+        "{document:#}"
     );
     let halt = program_row(&document, "halt");
     assert_eq!(
@@ -185,6 +187,76 @@ fn program_rows_carry_the_declared_class_of_each_end() {
     assert!(halt.get("declared_end").is_none(), "{document:#}");
     let counts = &document["families"]["rules"]["counts"];
     assert!(counts.get("declared_end").is_none(), "{counts:#}");
+}
+
+/// A definition whose refused ends give a `String` reason with a quote and a backslash in it
+/// (`failed`, by `why`) and an `Int` one (`trapped`, by `code`).
+const REASONS_K: &str = r#"
+module REASONS-SYNTAX
+  imports INT-SYNTAX
+  syntax Stmt ::= "fail" Int [symbol(fail)]
+                | "trap" Int [symbol(trap)]
+endmodule
+
+module REASONS
+  imports REASONS-SYNTAX
+  imports BASIC-K
+  imports INT
+  imports BOOL
+  imports STRING
+  configuration <T> <k> $PGM:Stmt </k> </T>
+
+  syntax Bool ::= failed(TCell) [function, total, symbol(failed)]
+  rule failed(<T> <k> fail _ </k> </T>) => true
+  rule failed(_) => false [owise]
+
+  syntax String ::= why(TCell) [function, symbol(why)]
+  rule why(<T> <k> fail I </k> </T>) => "KK-\"" +String Int2String(I) +String "\"\\end"
+
+  syntax Bool ::= trapped(TCell) [function, total, symbol(trapped)]
+  rule trapped(<T> <k> trap _ </k> </T>) => true
+  rule trapped(_) => false [owise]
+
+  syntax Int ::= code(TCell) [function, symbol(code)]
+  rule code(<T> <k> trap I </k> </T>) => I
+endmodule
+"#;
+
+/// A refused end's `reason` is the reason's document where its value is a string (a domain
+/// value of the sort hooked `STRING.String`): the string itself, decoded from the term, so the
+/// quote and the backslash `why` puts in it are characters of `reason`, and `reason_text` is its
+/// K text as before. A reason of any other value (`code`'s `Int`) has no such document:
+/// `reason` is null, and `reason_text` its K text.
+#[test]
+fn a_string_reason_is_its_document_and_any_other_reason_has_none() {
+    let dir = scratch("reasons");
+    write(&dir.join("reasons.k"), REASONS_K);
+    write(
+        &dir.join("FLOW.toml"),
+        &format!(
+            "[spec]\nentry = \"reasons.k\"\nmain_module = \"REASONS\"\n\
+             syntax_module = \"REASONS-SYNTAX\"\n\n\
+             [[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \"why\"\n\n\
+             [[end]]\nclass = \"refused\"\nfunction = \"trapped\"\nreason = \"code\"\n\n{}{}",
+            program("fail", "fail 4"),
+            program("trap", "trap 7"),
+        ),
+    );
+    let (document, _) = coverage(&dir);
+    let end = |id: &str| {
+        let end = &program_row(&document, id)["ends"][0];
+        json!([end["declared"], end["declared_by"], end["reason"], end["reason_text"]])
+    };
+    assert_eq!(
+        end("fail"),
+        json!(["refused", "failed", "KK-\"4\"\\end", "\"KK-\\\"4\\\"\\\\end\""]),
+        "{document:#}"
+    );
+    assert_eq!(
+        end("trap"),
+        json!(["refused", "trapped", null, "7"]),
+        "{document:#}"
+    );
 }
 
 /// Admission refuses a declaration the definition does not hold, stage `ends`: an unknown label,
@@ -804,7 +876,9 @@ fn an_incomplete_end_is_silence_under_a_view_and_a_check() {
         let entry = &compare_row(&document, implementation, program)["views"][0];
         json!([entry["verdict"], entry["incomplete"], entry["status"]])
     };
-    let (ticket, other) = ("\"KK-7\"", "\"KK-other\"");
+    // The definition's ticket is its reason's document, `ticket`'s `String` itself; an
+    // implementation's is its answer's `reason` as it states it (here K text).
+    let (ticket, other) = ("KK-7", "\"KK-other\"");
     assert_eq!(
         view("silent", "todo"),
         json!(["agree-incomplete", {"definition": ticket, "implementation": other}, 0]),

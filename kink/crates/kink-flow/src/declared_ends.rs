@@ -63,11 +63,12 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use k_rust::k_rust_backend::definition::BackendDefinition;
-use k_rust::k_rust_backend::term::Sort;
+use k_rust::k_rust_backend::term::{DomainKind, Sort};
 use k_rust::kore::ast::{Pattern, Variable, VariableKind};
 use k_rust::names::BuiltinSort;
 use kink_corpus::admission::AdmissionRefusal;
 use kink_native::invariant::{Invariant, Unvalued, UnvaluedCause, evaluate, evaluate_value};
+use serde_json::Value;
 
 use crate::evidence::{DeclaredEnd, EndReader, VALUE_CAP};
 use crate::manifest::{EndClass, EndDeclaration, FlowManifest, end_symbol};
@@ -554,7 +555,7 @@ impl KEnds {
         for declared in &held {
             let item = declared.item.clone();
             let Some(reason) = &declared.reason else {
-                refusals.push((item, None));
+                refusals.push((item, None, None));
                 continue;
             };
             let answer = self.reason_term(&end, reason);
@@ -565,8 +566,14 @@ impl KEnds {
                 // the end states no ticket, as one without a reason function would; the program
                 // row's finding says so (`crate::expect::UNTICKETED_END`). Each end that holds
                 // gives its own refusal, so this holds of each, however many hold.
-                Ok(value) if declared.incomplete && blank(&value) => refusals.push((item, None)),
-                Ok(value) => refusals.push((item, Some(self.printed(&value)))),
+                Ok(value) if declared.incomplete && blank(&value) => {
+                    refusals.push((item, None, None));
+                }
+                Ok(value) => refusals.push((
+                    item,
+                    string_document(&self.definition, &value),
+                    Some(self.printed(&value)),
+                )),
                 Err(why) => {
                     return (
                         DeclaredEnd::Undecided(format!(
@@ -579,14 +586,17 @@ impl KEnds {
             }
         }
         // Decoding gives each function one entry, so two ends that hold are two items, and two
-        // refusals: the definition gives several here, not one.
+        // refusals: the definition gives several here, not one. A `several-ends` entry carries
+        // its item and its reason's text alone ([`DeclaredEnd::Several`], whose shape krs's front
+        // end builds too), so its `reason` stays null.
         let class = match <[_; 1]>::try_from(refusals) {
-            Ok([(item, text)]) => DeclaredEnd::Refused {
-                item,
-                reason: None,
-                text,
+            Ok([(item, reason, text)]) => DeclaredEnd::Refused { item, reason, text },
+            Err(ends) => DeclaredEnd::Several {
+                ends: ends
+                    .into_iter()
+                    .map(|(item, _, text)| (item, text))
+                    .collect(),
             },
-            Err(ends) => DeclaredEnd::Several { ends },
         };
         (class, kept)
     }
@@ -758,6 +768,41 @@ fn under_decided_readings<T>(
     }
 }
 
+/// The document of a refused end's reason at its declared type, where `value`, the reason's
+/// value, is a string: a domain value of a sort `definition` hooks `STRING.String`, under any
+/// name (the hook states the sort's domain, never its name: kk:t405-hook-attribute D,
+/// [`BackendDefinition::has_domain`]), whose elements are strings and whose stored value is the
+/// string the domain value denotes, so its document is that string, as the backend's own
+/// string hooks read it. `None` for any other value: a domain value of another domain (or of a
+/// sort with no hook, whose texts are tokens, not strings), any term that is not a domain value
+/// as written (an injection of a string into a supersort is a value of that supersort), a
+/// value at a sort with a variable, or a payload that is no UTF-8 text. The string is the
+/// term's own, never read back from its K text.
+pub(crate) fn string_document(definition: &BackendDefinition, value: &Pattern) -> Option<Value> {
+    let Pattern::DomainValue { sort, value } = value else {
+        return None;
+    };
+    let sort = closed_sort(sort)?;
+    if !definition.has_domain(&sort, DomainKind::String) {
+        return None;
+    }
+    value
+        .as_utf8()
+        .ok()
+        .map(|text| Value::String(text.to_owned()))
+}
+
+/// `sort` as a backend sort, `None` where it holds a sort variable.
+fn closed_sort(sort: &k_rust::kore::ast::Sort) -> Option<Sort> {
+    match sort {
+        k_rust::kore::ast::Sort::Application { name, arguments } => Some(Sort::application(
+            name.as_str(),
+            arguments.iter().map(closed_sort).collect::<Option<_>>()?,
+        )),
+        k_rust::kore::ast::Sort::Variable(_) => None,
+    }
+}
+
 /// Whether `value`, the value of an incomplete end's reason, names no ticket: a domain value
 /// (a `String`'s, say) with no character but white space. Any other term, a constructor's
 /// application above all, states something, and so does a domain value with a character.
@@ -884,5 +929,55 @@ impl crate::admit::AdmittedSpec {
                     .as_ref()
                     .map(|declared| declared.classes(ends, not_compared))
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::string_document;
+    use k_rust::k_rust_backend::definition::BackendDefinition;
+    use k_rust::kore::parser::{parse_definition, parse_pattern};
+    use serde_json::json;
+
+    /// A refused end's reason is a string document exactly where its value is a domain value of
+    /// a sort hooked `STRING.String`, whatever the sort's name: `SortText` hooked so is one, and
+    /// its document is the string the domain value denotes (a quote and a backslash in it are
+    /// characters of the string, not of its spelling); `SortString` declared without the hook is
+    /// a sort of tokens, not strings, so its domain value is no string; nor is an integer, an
+    /// injection of a string into a supersort, or a constructor's application.
+    #[test]
+    fn a_reason_is_a_string_document_exactly_at_a_sort_hooked_string() {
+        let definition = BackendDefinition::internalize(
+            &parse_definition(
+                r#"[]
+                module MAIN
+                    hooked-sort SortText{} [hook{}("STRING.String"), hasDomainValues{}()]
+                    sort SortString{} [hasDomainValues{}()]
+                    hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                    sort SortKItem{} []
+                    sort SortReason{} []
+                    symbol inj{From, To}(From) : To []
+                    symbol Lblwhy{}() : SortReason{} [constructor{}(), functional{}()]
+                endmodule []"#,
+            )
+            .expect("the fixture parses"),
+            "MAIN",
+        )
+        .expect("the fixture loads");
+        let document = |text: &str| {
+            string_document(&definition, &parse_pattern(text).expect("the term parses"))
+        };
+        assert_eq!(
+            document(r#"\dv{SortText{}}("KK-1 \"quoted\" back\\slash")"#),
+            Some(json!("KK-1 \"quoted\" back\\slash"))
+        );
+        assert_eq!(document(r#"\dv{SortText{}}("")"#), Some(json!("")));
+        assert_eq!(document(r#"\dv{SortString{}}("KK-1")"#), None);
+        assert_eq!(document(r#"\dv{SortInt{}}("7")"#), None);
+        assert_eq!(
+            document(r#"inj{SortText{}, SortKItem{}}(\dv{SortText{}}("KK-1"))"#),
+            None
+        );
+        assert_eq!(document("Lblwhy{}()"), None);
     }
 }
