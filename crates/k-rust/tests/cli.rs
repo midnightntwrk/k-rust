@@ -6632,6 +6632,10 @@ fn krun_halts_instead_of_narrowing_a_variable_free_configuration_modulo_algebrai
     // the pair is left undecided and binds neither `I` nor `B`. Narrowing that pair restates the
     // configuration's own value as fresh unknowns at every step; the variable-free configuration
     // halts instead.
+    //
+    // Moved: the `&` fixtures (bag, owise, ground) no longer declare `unit(bagNil)`; `nil` is a
+    // plain constant (cause: UNITCONTRA, an unread unit law refuses the text). No answer here
+    // read the unit law: each pins matching by identity modulo `assoc` and `comm`.
     let (root, _) = fixture();
     let bag = compiled_for_execution(
         &root,
@@ -6641,7 +6645,7 @@ module BAG-RW-SYNTAX
   imports INT-SYNTAX
   syntax Bag ::= "nil" [symbol(bagNil)]
                | Int
-               | Bag "&" Bag [left, assoc, comm, unit(bagNil), symbol(bagCat)]
+               | Bag "&" Bag [left, assoc, comm, symbol(bagCat)]
   syntax Pgm ::= sum(Bag) [symbol(sum)]
 endmodule
 
@@ -6703,7 +6707,7 @@ module P3-SYNTAX
   imports INT-SYNTAX
   syntax Bag ::= "nil" [symbol(bagNil)]
                | Int
-               | Bag "&" Bag [left, assoc, comm, unit(bagNil), symbol(bagCat)]
+               | Bag "&" Bag [left, assoc, comm, symbol(bagCat)]
   syntax Pgm ::= h(Bag) [symbol(h)] | "a" [symbol(a)] | "b" [symbol(b)]
                | r(Bag) [symbol(r)] | w(Int) [symbol(w)]
 endmodule
@@ -6720,14 +6724,23 @@ endmodule
         "P3",
         "P3-SYNTAX",
     );
-    // `3` is no application of `&`, so the pattern `_:Int & _:Bag` meets it undecided and the
-    // rule could apply only by narrowing: the run halts, naming the pattern against `3`.
+    // `&` is a constructor production with `assoc` and `comm` and without `unit`, so no element
+    // it builds is an injected `Int` (kk:t401-inj-ctor-distinct [ruling] (1)): `3` is apart from
+    // every instance of `_:Int & _:Bag`, the first rule applies nowhere, and the `owise` rule
+    // gives `b`, exactly.
+    //
+    // Moved: this run halted undecided at the pair `_:Int & _:Bag = 3` while `&` declared
+    // `unit(bagNil)` (cause: UNITCONTRA, an unread unit law refuses the text). That halt rested on
+    // the unit law, under which `3` is `3 & nil`, an instance of the pattern (t401 (3)); without
+    // the law the convention of t401 (1) decides the pair.
     let output = bounded_krun(&owise, "Pgm", "h(3)", &[]);
-    assert_halts_undecided(
-        &output,
-        0,
-        None,
-        r#"inj{SortInt{}, SortBag{}}(\dv{SortInt{}}("3"))"#,
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout)
+            .split_whitespace()
+            .collect::<String>(),
+        unconstrained_final("inj{SortPgm{},SortKItem{}}(Lblb{}())"),
+        "{output:?}"
     );
     // `h(1 & 2)` is an instance of `h(_:Int & _:Bag)`, so the rule applies by it and `owise` does
     // not. Another instance binds only the two anonymous variables otherwise, which the rule
@@ -6763,7 +6776,7 @@ module ROWISE2-SYNTAX
   imports INT-SYNTAX
   syntax Bag ::= "nil" [symbol(bagNil)]
                | Int
-               | Bag "&" Bag [left, assoc, comm, unit(bagNil), symbol(bagCat)]
+               | Bag "&" Bag [left, assoc, comm, symbol(bagCat)]
   syntax Pgm ::= h(Bag) [symbol(h)] | g(Bag) [symbol(g)]
                | "a" [symbol(a)] | "b" [symbol(b)] | "done" [symbol(done)]
 endmodule
@@ -6799,9 +6812,11 @@ endmodule
     fs::remove_dir_all(root).unwrap();
 }
 
-/// An unhooked bag operation with `assoc`, `comm` and `unit`, with programs that compare,
-/// collect and look up two of its ground applications equal by `comm`, and a rule whose ground
-/// pattern shares the constant `1` with its right-hand side.
+/// An unhooked bag operation with `assoc` and `comm`, with programs that compare, collect and
+/// look up two of its ground applications equal by `comm`, and a rule whose ground pattern
+/// shares the constant `1` with its right-hand side. `nil` is a plain constant: the operation
+/// declares no `unit`, whose law krust does not read in this theory (UNITCONTRA refuses such a
+/// text; none of the answers pinned over this fixture read the unit law).
 const ALGEBRAIC_GROUND_TERMS: &str = r#"
 module ALG
   imports INT
@@ -6811,7 +6826,7 @@ module ALG
   imports K-EQUAL
   syntax Bag ::= "nil" [symbol(bagNil)]
                | Int
-               | Bag "&" Bag [left, assoc, comm, unit(bagNil), symbol(bagCat)]
+               | Bag "&" Bag [left, assoc, comm, symbol(bagCat)]
   syntax Pgm ::= "eqk" [symbol(eqk)] | "setsize" [symbol(setsize)] | "mapsize" [symbol(mapsize)]
                | g(Bag) [symbol(g)]
   configuration <k> $PGM:Pgm </k> <out> .K </out>
@@ -6827,44 +6842,67 @@ endmodule
 const NOT_BAG_SWAP_EQUAL: &str = r#"\not{SortGeneratedTopCell{}}(\equals{SortBag{},SortGeneratedTopCell{}}(LblbagCat{}(inj{SortInt{},SortBag{}}(\dv{SortInt{}}("1")),inj{SortInt{},SortBag{}}(\dv{SortInt{}}("2"))),LblbagCat{}(inj{SortInt{},SortBag{}}(\dv{SortInt{}}("2")),inj{SortInt{},SortBag{}}(\dv{SortInt{}}("1")))))"#;
 
 /// The backend decides a pair rooted at an unhooked algebraic symbol only by identity, so two
-/// ground applications equal by `comm` are not identified: `==K` stays unevaluated, and a set
-/// or map holding both is built under the condition that they differ (the map then has two
-/// entries).
+/// ground applications equal by `comm` are not identified: `==K` stays unevaluated, a sound
+/// answer that states no value.
+///
+/// Moved: `ALGEBRAIC_GROUND_TERMS` no longer declares `unit(bagNil)` (cause: UNITCONTRA, an
+/// unread unit law refuses the text); the answer pins `comm`, not the unit law. The `setsize`
+/// and `mapsize` pins left this test for the ignored one below: they pinned a wrong value
+/// (KCore 2026-12-04).
 #[test]
 fn ground_terms_equal_by_unhooked_algebraic_axioms_are_not_identified() {
     let (root, _) = fixture();
     let compiled = compiled_for_execution(&root, "alg", ALGEBRAIC_GROUND_TERMS, "ALG", "ALG");
-    let run = |program: &str| {
-        let output = bounded_krun(&compiled, "Pgm", program, &[]);
-        assert!(output.status.success(), "{program}: {output:?}");
-        String::from_utf8(output.stdout)
-            .unwrap()
-            .split_whitespace()
-            .collect::<String>()
-    };
-    let eqk = run("eqk");
+    let output = bounded_krun(&compiled, "Pgm", "eqk", &[]);
+    assert!(output.status.success(), "{output:?}");
+    let eqk = String::from_utf8(output.stdout)
+        .unwrap()
+        .split_whitespace()
+        .collect::<String>();
     assert!(
         eqk.starts_with("Lbl'-LT-'generatedTop'-GT-'{}(")
             && eqk.contains("Lbl'UndsEqlsEqls'K'Unds'{}(")
             && !eqk.contains(r"\dv{SortBool{}}"),
         "{eqk}"
     );
-    let set_size = run("setsize");
-    assert!(
-        set_size.starts_with(r"\and{SortGeneratedTopCell{}}(")
-            && set_size.contains("Lblsize'LParUndsRParUnds'SET'Unds'Int'Unds'Set{}(")
-            && set_size.ends_with(&format!("{NOT_BAG_SWAP_EQUAL})")),
-        "{set_size}"
-    );
-    let map_size = run("mapsize");
-    assert!(
-        map_size.starts_with(r"\and{SortGeneratedTopCell{}}(")
-            && map_size.contains(
-                r#"Lbl'-LT-'out'-GT-'{}(kseq{}(inj{SortInt{},SortKItem{}}(\dv{SortInt{}}("2")),dotk{}()))"#
-            )
-            && map_size.ends_with(&format!("{NOT_BAG_SWAP_EQUAL})")),
-        "{map_size}"
-    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A set or map built of `1 & 2` and `2 & 1`, two ground applications of an unhooked `comm`
+/// symbol. By `comm` they are one element in every model, so `\not(1 & 2 = 2 & 1)` holds in none:
+/// a final conditioned on it alone is vacuous, and the answer that reports only that branch
+/// leaves out every final the text has. Under the law the set is `SetItem(1 & 2)`, of size `1`.
+/// A sound answer either refuses the text or reports the branch where the two are equal.
+///
+/// Today krust answers each with one final under `\not(1 & 2 = 2 & 1)` (`setsize` an
+/// unevaluated `size(..)`, `mapsize` `2`) and no complementary branch: a wrong value (KCore
+/// 2026-12-04), which this test pins as wrong until lane ACREFUSE fixes it.
+#[test]
+#[ignore = "wrong value: complementary branch missing (KCore 2026-12-04); ACREFUSE"]
+fn a_collection_of_two_ground_terms_equal_by_comm_is_not_answered_only_where_they_differ() {
+    let (root, _) = fixture();
+    let compiled = compiled_for_execution(&root, "alg", ALGEBRAIC_GROUND_TERMS, "ALG", "ALG");
+    for program in ["setsize", "mapsize"] {
+        let output = bounded_krun(&compiled, "Pgm", program, &[]);
+        let stdout = String::from_utf8_lossy(&output.stdout)
+            .split_whitespace()
+            .collect::<String>();
+        let refused = output.status.code() == Some(6) && stdout.is_empty();
+        let only_where_they_differ = stdout.starts_with(r"\and{SortGeneratedTopCell{}}(")
+            && stdout.ends_with(&format!("{NOT_BAG_SWAP_EQUAL})"));
+        assert!(
+            refused || (output.status.success() && !only_where_they_differ),
+            "{program}: {output:?}"
+        );
+        if program == "setsize" && !refused {
+            assert!(
+                stdout.contains(
+                    r#"Lbl'-LT-'out'-GT-'{}(kseq{}(inj{SortInt{},SortKItem{}}(\dv{SortInt{}}("1")),dotk{}()))"#
+                ),
+                "{program}: {stdout}"
+            );
+        }
+    }
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -6874,6 +6912,9 @@ fn ground_terms_equal_by_unhooked_algebraic_axioms_are_not_identified() {
 /// `_Gen` to `1` (another value gives the conjunction none), so the rule applies by it as by a
 /// forced match: the variable-free run ends with `1` in `<out>`. Contrast: `g(2 & 1)` is no
 /// instance as written, the pair stays undecided, and the run halts instead of narrowing it.
+///
+/// Moved: `ALGEBRAIC_GROUND_TERMS` no longer declares `unit(bagNil)` (cause: UNITCONTRA, an
+/// unread unit law refuses the text); neither answer reads the unit law.
 #[test]
 fn a_ground_algebraic_pattern_with_a_shared_constant_applies_to_the_term_it_spells() {
     let (root, _) = fixture();
@@ -6906,13 +6947,14 @@ fn a_ground_algebraic_pattern_with_a_shared_constant_applies_to_the_term_it_spel
     fs::remove_dir_all(root).unwrap();
 }
 
-/// Function equations over an unhooked bag operation, each beside an `owise` equation.
+/// Function equations over an unhooked bag operation (`assoc`, `comm`, no `unit`; `nil` is a
+/// plain constant), each beside an `owise` equation.
 const ALGEBRAIC_EQUATIONS: &str = r#"
 module ALG-EQ
   imports INT
   syntax Bag ::= "nil" [symbol(bagNil)]
                | Int
-               | Bag "&" Bag [left, assoc, comm, unit(bagNil), symbol(bagCat)]
+               | Bag "&" Bag [left, assoc, comm, symbol(bagCat)]
   syntax Int ::= f(Bag) [function, symbol(f)]
                | g(Bag) [function, symbol(g)]
                | k(Bag) [function, symbol(k)]
@@ -6936,6 +6978,18 @@ endmodule
 /// stays unevaluated. No argument of the sort is shown apart from the pattern, so each `owise`
 /// equation's premise is undecided on every argument applying no function symbol, `nil` and `3`
 /// included, and a run stops there.
+///
+/// Moved: `ALGEBRAIC_EQUATIONS` no longer declares `unit(bagNil)` (cause: UNITCONTRA, an unread
+/// unit law refuses the text); the answers pin matching modulo `assoc` and `comm` by identity.
+/// The text with the unit law is pinned refused below.
+///
+/// This pins what krust shows today, not answers known right. KCore (2026-12-04) ruled that a
+/// function equation whose left-hand side applies an unhooked `assoc`/`comm` symbol is to be
+/// refused: by `comm`, `1 & 2` and `2 & 1` are one argument, so `k(I:Int & _) => I` states both
+/// `1` and `2` of it and is many-valued, and the `k` values here are wrong values. Lane ACREFUSE
+/// moves this test to that refusal. Without `unit`, `3` is apart from every application of `&`
+/// (kk:t401-inj-ctor-distinct [ruling] (1)), so the `owise` premise at `f(3)` and `k(3)` is
+/// decidable; the run still stops there, which states no value.
 #[test]
 fn a_function_equation_over_an_unhooked_algebraic_argument_applies_only_at_an_instance_of_its_pattern()
  {
@@ -6987,6 +7041,33 @@ fn a_function_equation_over_an_unhooked_algebraic_argument_applies_only_at_an_in
             "{program}: {output:?}"
         );
     }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// `ALGEBRAIC_EQUATIONS` with `unit(bagNil)` on `&`: the unit law (kk:t100-ctor-unit) is a
+/// sentence of the theory, in a theory outside the fragments where krust knows it has a model
+/// (the text imports hooked sorts), and no check meets it with the other sentences. The text's
+/// model is not established, so `f(1 & 2)` is refused (exit 6, no final), naming the ticket and
+/// the law (UNITCONTRA).
+#[test]
+fn the_algebraic_equations_with_an_unread_unit_law_are_refused() {
+    let with_unit = ALGEBRAIC_EQUATIONS.replace(
+        "[left, assoc, comm, symbol(bagCat)]",
+        "[left, assoc, comm, unit(bagNil), symbol(bagCat)]",
+    );
+    assert_ne!(with_unit, ALGEBRAIC_EQUATIONS);
+    let (root, _) = fixture();
+    let compiled = compiled_for_execution(&root, "alg-eq-unit", &with_unit, "ALG-EQ", "ALG-EQ");
+    let output = bounded_krun(&compiled, "Int", "f(1 & 2)", &[]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(6), "{output:?}");
+    assert!(
+        output.stdout.is_empty()
+            && stderr.contains("(KK-KRUST-L3-DECLARATION)")
+            && stderr.contains("the unit law of LblbagCat with LblbagNil")
+            && stderr.contains("(unit-law-unread)"),
+        "{stderr}"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 

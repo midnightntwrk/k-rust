@@ -77,7 +77,7 @@ pub const fn exit_status(stake: Stake, determination: Determination) -> u8 {
 ///
 /// # Panics
 ///
-/// When the table does not decode as the header describes it, which tests/reference.rs rules
+/// When the table does not decode as the header describes it, which tests/all/reference.rs rules
 /// out.
 pub fn checks() -> &'static BTreeMap<String, Check> {
     static CHECKS: OnceLock<BTreeMap<String, Check>> = OnceLock::new();
