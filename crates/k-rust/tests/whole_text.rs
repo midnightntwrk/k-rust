@@ -1015,6 +1015,138 @@ fn a_no_junk_sentence_listing_every_symbol_leaves_the_finals() {
     finals_stand("c3570-condnfnarrow-cell-nojunk-apart-splits");
 }
 
+/// c4883 (NJWRONG): initOne, declared `function{}()` in kompile's initializer shape, is written
+/// one value and written apart from T's one generator c at every argument, beside T's no-junk
+/// sentence: its element is some c(n)'s and none's, so the text has no model by its written
+/// sentences alone (kk:t836-written-facts-no-denotation; KCore's ruling of 2026-12-04: reading-free,
+/// t745 a premise not named), `nomodel {t836}` in both modes. Until NJWRONG the no-junk form
+/// skipped every function symbol, and the run answered d (default) or stopped open (strict). The
+/// standing control: without the whole-text step the default run gives finals.
+///
+/// The contrast: the same text without the apart sentence. initOne is then a function no
+/// written sentence holds apart, which the form does not find (a function's value is commonly a
+/// generator's), and the finals stand.
+#[test]
+fn a_no_junk_sentence_beside_a_function_written_one_value_and_apart_answers_no_model() {
+    let name = "c4883-njinit-unknown-value-nomodel";
+    answers_no_model(
+        name,
+        &control(name),
+        UndecidedForm::NoJunkApart,
+        &no_junk_no_model(),
+    );
+    let inputs = edited(name, |definition| {
+        remove_axioms(definition, 1, |pattern| {
+            matches!(pattern, Pattern::Not { argument, .. }
+                if matches!(argument.as_ref(), Pattern::And { arguments, .. }
+                    if arguments.iter().any(|argument| matches!(argument,
+                        Pattern::Application { symbol, .. } if symbol.name == "LblinitOne"))))
+        });
+    });
+    let refused: Vec<UndecidedSentence> = found(&inputs.0, &inputs.2)
+        .into_iter()
+        .filter(|found| found.form.refuses())
+        .collect();
+    assert!(refused.is_empty(), "{name} without the apart: {refused:?}");
+    let answer = record(&inputs, ReadingModeArg::Default).answer;
+    assert!(
+        matches!(answer, DirectAnswer::Finals(_)),
+        "{name} without the apart: {answer:?}"
+    );
+}
+
+/// c4500 (NJWRONG): S's no-junk sentence lists a and inj{E, S}, not inj{F, S}, beside the
+/// written pair F < S and three elements of F written apart. Whether the text has a model is a
+/// count, S's at most two elements against inj{F, S}'s three (kk:t399-inj-coherence-convention's
+/// injectivity), whose upper side rests on the at-most parts of a's and e's one-value sentences
+/// (KCore's ruling of 2026-12-04: not reading-free, the c4591 situation). krust does not make the
+/// count (kk:t842's construct is not wired for it), so it withholds: the default refuses with
+/// the no-junk count's ticket, recording the two readings the no model would rest on; the strict
+/// run stops open at their two points. Never the final a, which the run alone gives (the standing
+/// control).
+///
+/// The contrast: without the pair F < S the text has a model (S = {a, inj(e)}), nothing is
+/// found, and the finals stand.
+#[test]
+fn a_no_junk_sentence_beside_an_unlisted_injection_withholds_in_both_modes() {
+    let name = "c4500-ovlinj-nojunk-unlisted-inj-nomodel";
+    let inputs = control(name);
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(sentences.decided_false.is_empty(), "{name}: {sentences:?}");
+    assert!(
+        sentences
+            .undecided
+            .iter()
+            .any(|found| found.form == UndecidedForm::NoJunkInjectionUnlisted),
+        "{name}: {sentences:?}"
+    );
+    let default = record(&inputs, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Unsupported { ticket, .. } => assert_eq!(*ticket, tickets::NOJUNK_COUNT),
+        other => panic!("{name} in Default: {other:?}"),
+    }
+    let recorded: BTreeSet<String> = [
+        ("constructor-term-value-count", "one-value"),
+        ("functional-attribute-meaning", "functional-axiom"),
+    ]
+    .into_iter()
+    .map(|(parameter, reading)| k_rust::direct_answer::reading_id(parameter, reading).unwrap())
+    .collect();
+    assert_eq!(
+        default.readings.iter().cloned().collect::<BTreeSet<_>>(),
+        recorded,
+        "{name} in Default"
+    );
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{name} in Strict: {cause}");
+            assert!(
+                cause.contains("functional-attribute-meaning")
+                    && cause.contains("constructor-term-value-count"),
+                "{name} in Strict: {cause}"
+            );
+        }
+        other => panic!("{name} in Strict: {other:?}"),
+    }
+    let (definition, start, module) = &inputs;
+    let unrefused = direct_record_unrefused(
+        definition,
+        module,
+        start,
+        BUDGET,
+        ReadingModeArg::Default,
+        &[] as &[&str],
+    )
+    .unwrap();
+    assert!(
+        matches!(unrefused.answer, DirectAnswer::Finals(_)),
+        "{name} without the whole-text step: {:?}",
+        unrefused.answer
+    );
+    let without_pair = edited(name, |definition| {
+        remove_axioms(definition, 1, |pattern| {
+            matches!(pattern, Pattern::Exists { body, .. }
+                if matches!(body.as_ref(), Pattern::Equals { right, .. }
+                    if matches!(right.as_ref(), Pattern::Application { symbol, .. }
+                        if symbol.name == "inj"
+                            && matches!(symbol.sort_parameters.first(),
+                                Some(Sort::Application { name, .. }) if name == "SortF"))))
+        });
+    });
+    let refused: Vec<UndecidedSentence> = found(&without_pair.0, &without_pair.2)
+        .into_iter()
+        .filter(|found| found.form.refuses())
+        .collect();
+    assert!(refused.is_empty(), "{name} without F < S: {refused:?}");
+    let answer = record(&without_pair, ReadingModeArg::Default).answer;
+    assert!(
+        matches!(answer, DirectAnswer::Finals(_)),
+        "{name} without F < S: {answer:?}"
+    );
+}
+
 /// The text of the control c5080-soundprobe-onto-one-inj-apart, with the no-junk sentence's
 /// operands `generators` and `c`'s attributes `c_attributes`, and the sentences `extra` added:
 /// sorts A < T by a written subsort sentence, the one `sortInjection{}()` symbol `inj`, `a1` of A
@@ -5615,5 +5747,189 @@ endmodule []
             "kk:t405-hook-attribute".to_owned(),
             "kk:t836-written-facts-no-denotation".to_owned(),
         ]),
+    );
+}
+
+/// The set a no model names where two literals' values (kk:t405-hook-attribute D) take part.
+fn t405_t836() -> BTreeSet<String> {
+    BTreeSet::from([
+        "kk:t405-hook-attribute".to_owned(),
+        "kk:t836-written-facts-no-denotation".to_owned(),
+    ])
+}
+
+/// A text whose constant `a`, declared `function{}()` at a sort hooked `hook`, is given the
+/// literals `one` and `other` by two unconditional equation axioms, which make the three one set;
+/// no apartness is written. The start is `go`, of another sort, which no rewrite axiom moves.
+fn literal_class_text(hook: &str, one: &str, other: &str) -> (String, String, String) {
+    let equation = |literal: &str| {
+        format!(
+            r#"axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()), \equals{{SortX{{}}, R}}(Lbla{{}}(), \and{{SortX{{}}}}(\dv{{SortX{{}}}}("{literal}"), \top{{SortX{{}}}}()))) []"#
+        )
+    };
+    (
+        format!(
+            r#"[]
+module LITERAL-CLASS
+  hooked-sort SortX{{}} [hook{{}}("{hook}")]
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortX{{}} [function{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}()]
+  {}
+  {}
+endmodule []
+"#,
+            equation(one),
+            equation(other)
+        ),
+        "Lblgo{}()".to_owned(),
+        "LITERAL-CLASS".to_owned(),
+    )
+}
+
+/// Two literals that kk:t405-hook-attribute D gives different values, made one set by written
+/// equation axioms, leave the text no model with no written apartness: D states each literal one
+/// element and the two apart, so `nomodel{t405, t836}` in both modes (KCore, 2026-12-04, lane
+/// FINCARRIER-3), at Int, String, Bytes, Bool and a Float pair whose values K's text states.
+/// Before, these texts answered go's finals. The cause ([`answers_no_model`]): without the
+/// whole-text step the runs give their finals; and `7` with `07` at Int, one integer by D, keep
+/// the run.
+#[test]
+fn literals_of_different_values_made_one_set_are_apart_with_no_model() {
+    for (hook, one, other) in [
+        ("INT.Int", "1", "2"),
+        ("STRING.String", "ab", "ac"),
+        ("BYTES.Bytes", "ab", "ac"),
+        ("BOOL.Bool", "true", "false"),
+        ("FLOAT.Float", "1.0", "2.0"),
+    ] {
+        answers_no_model(
+            &format!("{hook}: a = {one}, a = {other}"),
+            &literal_class_text(hook, one, other),
+            UndecidedForm::WrittenEqualityApart,
+            &t405_t836(),
+        );
+    }
+    carrier_finals_stand(
+        "INT.Int: a = 7, a = 07",
+        &literal_class_text("INT.Int", "7", "07"),
+    );
+}
+
+/// FINCARRIER-2's refusal of true and false merged moves: on the cycle of four, `a` written
+/// apart from `b` and `d`, `a = true` and `a = false` by equation axioms make the two literals one
+/// set, which kk:t405-hook-attribute D states are two elements: `nomodel{t405, t836}` in both
+/// modes, not the carrier's ticket (before, it refused with `KK-KRUST-L3-FINITE-APART`).
+#[test]
+fn bool_literals_merged_on_an_apart_cycle_have_no_model() {
+    answers_no_model(
+        "a = true, a = false on the cycle of four",
+        &even_cycle(&[
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(\dv{SortB{}}("true"), \top{SortB{}}())))"#,
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(\dv{SortB{}}("false"), \top{SortB{}}())))"#,
+        ]),
+        UndecidedForm::WrittenEqualityApart,
+        &t405_t836(),
+    );
+}
+
+/// A class written equal and apart whose members are declared `function{}()` beside `total{}()`,
+/// with no one-value sentence written: kk:t465-total-with-function states each one value at every
+/// argument, so the class has an element and the text no model, `nomodel{t465, t836}` in both
+/// modes (KCore, 2026-12-04, lane FINCARRIER-3). Before, it answered go's finals. The cause:
+/// `function{}()` alone states no element and keeps the run
+/// ([`a_class_written_equal_and_apart_with_no_element_keeps_its_run`]).
+#[test]
+fn a_class_written_equal_and_apart_of_total_functions_names_t465() {
+    answers_no_model(
+        "a = b, a apart from b, function and total",
+        &apart_class_text(
+            "function{}(), total{}()",
+            false,
+            A_EQUATION_B,
+            ("Lbla", "Lblb"),
+        ),
+        UndecidedForm::WrittenEqualityApart,
+        &BTreeSet::from([
+            "kk:t465-total-with-function".to_owned(),
+            "kk:t836-written-facts-no-denotation".to_owned(),
+        ]),
+    );
+}
+
+/// `inputs`' no model rests on the reading `reading` (its id holds `reading_name`) and no other:
+/// no sentence of the text is decided false under every reading; a default run answers
+/// `nomodel(entries)` recording the reading, and a strict run stops at its point.
+fn no_model_rests_on(
+    context: &str,
+    inputs: &(String, String, String),
+    entries: &BTreeSet<String>,
+    reading_name: &str,
+) {
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences.decided_false.is_empty(),
+        "{context}: {sentences:?}"
+    );
+    let default = record(inputs, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::NoModel { entries: given, .. } => {
+            let given: BTreeSet<String> = given.iter().map(|entry| (*entry).to_owned()).collect();
+            assert_eq!(&given, entries, "{context}");
+        }
+        other => panic!("{context} in default mode: {other:?}"),
+    }
+    assert!(
+        default.readings.iter().any(|id| id.ends_with(reading_name)),
+        "{context}: {default:?}"
+    );
+    match record(inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{context}: {cause}");
+        }
+        other => panic!("{context} in strict mode: {other:?}"),
+    }
+}
+
+/// A class written equal and apart whose members are declared `function{}()` and
+/// `functional{}()`, with no one-value sentence written: their element rests on
+/// kk:t397-functional-attribute-alone's `functional-axiom` (unsettled), so a default run answers
+/// `nomodel{t836}` recording that reading, and a strict run stops at
+/// functional-attribute-meaning (KCore, 2026-12-04, lane FINCARRIER-3). Before, both modes
+/// answered go's finals. The cause: `function{}()` alone keeps the run
+/// ([`a_class_written_equal_and_apart_with_no_element_keeps_its_run`]).
+#[test]
+fn a_class_written_equal_and_apart_of_functional_alone_rests_on_t397() {
+    no_model_rests_on(
+        "a = b, a apart from b, function and functional",
+        &apart_class_text(
+            "function{}(), functional{}()",
+            false,
+            A_EQUATION_B,
+            ("Lbla", "Lblb"),
+        ),
+        &BTreeSet::from(["kk:t836-written-facts-no-denotation".to_owned()]),
+        "functional-axiom",
+    );
+}
+
+/// The two zero tokens of binary64 made one set: two elements only under `written-sign` of
+/// float-zero-literal-sign (kk:t290-float-literal-neg-zero), so a default run answers
+/// `nomodel{t405, t836}` recording it and a strict run stops at the point (KCore, 2026-12-04,
+/// lane FINCARRIER-3). The cause: two NaN literals of two formats, whose identity
+/// kk:t90-float-literal-forms leaves unruled, state nothing and keep the run.
+#[test]
+fn float_zeros_made_one_set_are_apart_under_written_sign() {
+    no_model_rests_on(
+        "FLOAT.Float: a = 0.0, a = -0.0",
+        &literal_class_text("FLOAT.Float", "0.0", "-0.0"),
+        &t405_t836(),
+        "written-sign",
+    );
+    carrier_finals_stand(
+        "FLOAT.Float: a = NaN, a = NaNf",
+        &literal_class_text("FLOAT.Float", "NaN", "NaNf"),
     );
 }
