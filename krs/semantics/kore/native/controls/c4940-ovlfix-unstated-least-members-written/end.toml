@@ -1,0 +1,50 @@
+# The end the native kore.k must give the control c4940-ovlfix-unstated-least-members-written
+# (README.md, "Controls"; OVLREC: e1's OVERREC fixtures, committed unrecorded by OVLFIX): the module
+# whose theory is read, the end, and the argument for it from the entries' rulings. Written by hand;
+# it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4940-OVLFIX-UNSTATED-LEAST-MEMBERS-WRITTEN"
+argument = '''
+The text: e1's unstated fixture (crates/k-rust-backend/tests/fixtures/overload-members-unstated.kore),
+its sentences verbatim. Sorts Int, Key and Exp, Int and Key each below Exp (the two subsort axioms),
+neither below the other, no sort below either; constants one of Int, key of Key, c and done of Exp.
+An overload family of result sort Exp (kk:t407-overload-uncovered [ruling.kore] (2)): g at Exp, p at
+Int, s at Key, with the overload axioms g(inj{Int,Exp}(X)) = p(X) and g(inj{Key,Exp}(X)) = s(X), each
+with its symbol-overload{}() attribute. Every symbol but inj carries constructor{}() and functional{}();
+no one-value sentence is written. Written: c and done apart; g, p and s each one way (the
+same-constructor no-confusion). No sentence states a member apart from anything. The harness: top of
+Exp and fin, of sort Top, written apart, top written one way. One rewrite axiom r = top(p(X:Int)) =>
+fin. The start is top(s(key)).
+The family is closed under meets: g and p meet at Int, where p stands, g and s at Key, where s
+stands, and Int and Key share no lower sort. The policy meet-closed-family (registry row
+overload-uncovered-arguments) picks overload-equal.
+The point. r applies where s(key)'s element is some p(x). The written overload axioms lift both:
+s(key) is the set g(inj{Key,Exp}(key)) and p(x) the set g(inj{Int,Exp}(x)). g's written one way states
+that g(a) and g(b) share an element only within g(a and b), so the two share one only where
+inj{Key,Exp}(key) and inj{Int,Exp}(x) do; Int and Key have no common lower sort, so by settled
+kk:t401-inj-ctor-distinct (2) these are different elements at every x. So s(key) shares no element
+with any p-term by written sentences and a settled entry alone: no reading of t407 is used. r does not
+apply, and the start is final (kk:t06-final-configuration). No step is taken, so no value count
+enters the end: the finals top(s(key)).
+A model under the defaults: Exp the terms built freely by g over c, done, inj(one) and inj(key), with
+p(x) := g(inj(x)) and s(x) := g(inj(x)); Top the terms top(e) and fin. Every written sentence holds
+(the overload axioms by definition, the one ways by freeness and inj's injectivity), overload-equal's
+distinctness holds, and t396's no junk at Exp, Int and Key holds, the members and the injections among
+the generators (kk:t396-ctor-attribute-alone (14)).
+The strict end. No no-confusion of a member pair is written, at covered arguments or elsewhere, so the
+text is in kk:t197-overload-ctor's scope as in kk:t407-overload-uncovered's (KCore, 2026-12-05).
+Under t197's distinct and t407's distinct the members share no element at any argument, covered ones
+included, while the written overload axiom at X = key makes g(inj(key)) the set s(key), which has an
+element under every reading: kk:t400-ctor-functional's test ([ruling.kore] (3)) selects s and key
+(constructor{}() and functional{}(), none of the attributes it excludes), and both its readings state
+their at-least-one value ([ruling.kore] (4)); inj gives key's element one element (the subsort axiom). So under either distinct the text has no model, as at
+c4531-t197written-twin-covered-lower and c4930-wholeinjae-rhs-noconf-covered-value, and both points
+move the end: the strict end is open on t197 and t407. The default end is under the registry's
+overload-equal at covered arguments and meet-closed-family's pick overload-equal.
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = ['''top{}(s{}(key{}()))''']
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

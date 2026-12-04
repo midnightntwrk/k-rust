@@ -688,6 +688,17 @@ impl fmt::Display for UndecidedText {
                 points.join(" and "),
                 points.join(", ")
             )?;
+        } else if let Some(points) = &self.strict_stop
+            && self.sentence.form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors
+        {
+            write!(
+                formatter,
+                "in-process backend halted before the run's finals: that the sort's elements are \
+                 its constructors' rests on the no junk the reading constructors-unless-equated \
+                 of {} states, which a strict run does not take (open-point halt open({})): ",
+                points.join(" and "),
+                points.join(", ")
+            )?;
         } else if let Some(points) = &self.strict_stop {
             write!(
                 formatter,
@@ -791,6 +802,12 @@ pub struct TextAnswer {
     /// the symbol and it refuses in the run's mode (the bool: its form refuses, or, a bound
     /// resting on t493's unique-output alone, [`Self::in_mode`] opens it as [`Self::strict_open`]).
     pub run_met: Vec<(String, UndecidedText, bool)>,
+    /// The no-junk coverages that bear on a symbol the run may compute only where the run meets
+    /// an application of it at a covered position (`crate::whole_text::CoverageWatch`,
+    /// NJCOV-2 (1)), each with the strict stop a refusal by it takes and whether it records
+    /// t396's default reading ([`Self::in_mode`]): [`met_in`] refuses with one once the run is
+    /// done.
+    pub coverage_met: Vec<CoverageMet>,
     /// The readings this answer took where no request named one ([`Self::in_mode`]: t396's
     /// constructors-unless-equated in a default run), each once, in the order taken; empty as
     /// read ([`Self::of`]). A route that reports the readings its answer rests on lists these
@@ -798,6 +815,15 @@ pub struct TextAnswer {
     /// also records them for its report (`super::readings`).
     pub readings: Vec<k_rust_backend::open_point::ParameterReading>,
 }
+
+/// A no-junk coverage the run may meet ([`TextAnswer::coverage_met`]): the watch, the strict
+/// stop its refusal takes, and whether it records kk:t396-ctor-attribute-alone's
+/// constructors-unless-equated where it refuses.
+pub type CoverageMet = (
+    crate::whole_text::CoverageWatch,
+    Option<Vec<&'static str>>,
+    bool,
+);
 
 /// The strict stop of the refusal `undecided` for a run in `mode` under the named readings
 /// `named` ([`TextAnswer::in_mode`]): where its sentence is a no-junk bound whose count rests on
@@ -900,6 +926,11 @@ impl TextAnswer {
                     )
                 })
                 .collect(),
+            coverage_met: sentences
+                .coverage_met
+                .into_iter()
+                .map(|watch| (watch, None, false))
+                .collect(),
             unit_key: sentences
                 .unit_key_absent
                 .into_iter()
@@ -992,6 +1023,34 @@ impl TextAnswer {
                         && mode == k_rust_backend::open_point::ReadingMode::Strict);
             }
             value_count_stop(met, mode, named, constructor_opened);
+        }
+        // A coverage whose no junk is t396's default reading's (NJCOV-2 (2)): a strict run naming
+        // no reading of the point stops open there; a default run refuses recording the reading;
+        // a run naming a reading refuses as named.
+        let by_constructors = |form| {
+            (form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors
+                && named.reading_of(constructor_point).is_none())
+            .then_some(mode == k_rust_backend::open_point::ReadingMode::Strict)
+        };
+        for (watch, stop, records) in &mut self.coverage_met {
+            match by_constructors(watch.form) {
+                Some(true) => *stop = Some(vec![constructor_point]),
+                Some(false) => *records = true,
+                None => {}
+            }
+        }
+        if let Some(undecided) = &mut self.undecided {
+            match by_constructors(undecided.sentence.form) {
+                Some(true) => undecided.strict_stop = Some(vec![constructor_point]),
+                Some(false) => {
+                    let reading = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED;
+                    super::readings::take(reading);
+                    if !self.readings.contains(&reading) {
+                        self.readings.push(reading);
+                    }
+                }
+                None => {}
+            }
         }
         // A default run naming no reading of the point answers under the registry's
         // constructors-unless-equated and records it, as the direct record does (k-rust-a8,
@@ -2874,8 +2933,48 @@ fn run_backend_with_solver(
 /// only where the run meets it (KCore's demand route, NJONE-9 (2); [`TextAnswer::met_by`]) refuses
 /// where a state holds an application of the symbol, in its term or its constraints, which the
 /// run left unevaluated: nothing determined it there.
+///
+/// A no-junk coverage at a symbol the run may compute ([`TextAnswer::coverage_met`],
+/// NJCOV-2 (1)) refuses likewise where a state holds an application of the symbol at a covered
+/// position, read over the state's term and constraints as KORE patterns.
 pub fn met_in<'a>(text: &TextAnswer, states: impl IntoIterator<Item = &'a Pattern>) -> TextAnswer {
-    let text = text.clone();
+    let mut text = text.clone();
+    if text.run_met.is_empty() && (text.coverage_met.is_empty() || text.undecided.is_some()) {
+        return text;
+    }
+    let states: Vec<&Pattern> = states.into_iter().collect();
+    if text.undecided.is_none() && !text.coverage_met.is_empty() {
+        let mut externalized = Vec::new();
+        for state in &states {
+            externalized.push(k_rust_backend::externalize::term(&state.term));
+            for predicate in &state.constraints {
+                predicate.visit_terms(&mut |term| {
+                    externalized.push(k_rust_backend::externalize::term(term));
+                });
+            }
+        }
+        let met = text.coverage_met.iter().find_map(|(watch, stop, records)| {
+            watch
+                .met_in(&externalized)
+                .map(|sentence| (sentence, stop.clone(), *records))
+        });
+        if let Some((sentence, strict_stop, records)) = met {
+            if records {
+                let reading = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED;
+                super::readings::take(reading);
+                if !text.readings.contains(&reading) {
+                    text.readings.push(reading);
+                }
+            }
+            text.undecided = Some(UndecidedText {
+                sentence,
+                over: None,
+                strict_stop,
+                value_count: Vec::new(),
+            });
+            return text;
+        }
+    }
     if text.run_met.is_empty() {
         return text;
     }
