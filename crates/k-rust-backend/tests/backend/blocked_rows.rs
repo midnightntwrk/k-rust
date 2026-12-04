@@ -9007,10 +9007,14 @@ fn exp_rule(label: &str, left: &str, right: &str) -> String {
 ///   same pairs below `go`: never stuck reading nothing, never stepped. A rule left out by the
 ///   index's head filtering without the row asked would leave the default run stuck reading
 ///   nothing.
-/// Measured on the bare family (main 16cdd73343): with no solver every such default decision is
-/// left undecided (`Indeterminate`), none taken silently. Not covered here: the matcher's success
-/// at one member against itself (`go(p(X))` against `go(p(one()))`, `X = one()`) records nothing
-/// in either mode; its binding is the only one only by `p`'s injectivity at an uncovered argument.
+/// A negative control only: it shows no silent decision, and no site asking. At `g(c())` on the
+/// bare family (main 16cdd73343) the matcher defers, the unifier keeps a constraint, `==K` leaves
+/// the application and the run ends `Indeterminate` (no solver), none recording the reading or
+/// opening the row; the `inj(one())` and below-`go` cases were not inspected. That differs from
+/// the pins on [`overload_family_text`] (stuck recording `overload-equal` with no solver), so
+/// whether this family is clean, and ruled, is not established here (its general member `g` is a
+/// constructor, theirs `q` an `anywhere` production). The constructor outside every family is not
+/// controlled: the loader writes its apartness from the members (`c` left out above).
 /// `extra` sentences that make the family no less clean leave every answer as it is.
 fn assert_every_site_asks_the_overload_row(extra: &str, case: &str) {
     use k_rust_backend::builtin::{BuiltinResult, evaluate_hook};
