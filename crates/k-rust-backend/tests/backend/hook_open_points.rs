@@ -2589,7 +2589,8 @@ fn a_contradicted_total_hook_cites_the_entry_that_settles_its_no_value() {
 /// `functional-axiom` of kk:t397-functional-attribute-alone, which a default-mode run takes.
 /// The same hook at the same argument, `chrChar(-1)` (kk:t174-chr-off-range), under each set of
 /// facts; the record's other fields do not tell them apart. The record that rests on t397's
-/// reading is not ground: the reading is a value the definition leaves open.
+/// reading is not ground here: observed, not argued, and unlike the equation route's record
+/// (c4464, whose default run answers no model).
 #[test]
 fn a_contradicted_total_names_the_facts_that_state_its_one_value() {
     let symbols = r#"

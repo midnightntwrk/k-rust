@@ -244,8 +244,9 @@ fn contradicted_attribute(contradicted: &ContradictedTotal) -> String {
 /// kk:t397's reading `functional-axiom`. Not the `total` attribute of a symbol that carries
 /// none, nor of a hooked symbol whose one value a written sentence states: there the hooked
 /// symbol's `total` is not read as stating its value, the written sentence is
-/// (kk:t836-written-facts-no-denotation's hook form, its control c4110, after a8's ruling on
-/// kk:t495-bytes-foreign-enum-value's existence, 2026-11-30).
+/// (kk:t836-written-facts-no-denotation's hook form, its control c4110). Where no sentence is
+/// written, a hooked symbol's `total` is named (control c35 names kk:t465-total-with-function).
+/// That split is this message's reading of the two controls, pending a8's confirmation.
 fn one_value_fact(contradicted: &ContradictedTotal) -> &'static str {
     let facts = contradicted.one_value;
     if facts.total_attribute && !(facts.written_sentence && contradicted.symbol_hooked()) {
