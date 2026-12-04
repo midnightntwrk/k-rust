@@ -54,6 +54,11 @@
 #   law that the no model uses is named beside t836, and t493 here supplies an injectivity; the only route
 #   to the no model needs that reading, so the ids are its rank's: nomodel(["kk:t493-injective-attribute-alone",
 #   "kk:t836-written-facts-no-denotation"]), the [default_end] below (nomodel {t836} alone before ENDS493B).
+#   That route uses no count of values (DEFREC, KCore's rule Q-K2, a8 2026-12-05): e applies at each
+#   element of a, whatever a's count (its \in premise binds X0 to each), so f(a) and j(a) are one set; q makes f(a) and j(b) one set; and j's no confusion
+#   with itself puts j(a) and j(b) apart, since a and b share no element, at every count of j's values.
+#   j(a) and j(b) need only an element each, which every reading of t400 gives. So the [default_end]
+#   records no t400 reading: t400 bears only under attribute-only, a difference between ends there.
 #   What kore.k reaches. Since T465 (2026-12-01) kore.k gives h(go) t465's one value (rule
 #   t465-total-function-one-value), no ticket stands beside the no model, and it answers the
 #   [default_end], nomodel(["kk:t836-written-facts-no-denotation"]) (krust krun of the kore.k of kdt465
