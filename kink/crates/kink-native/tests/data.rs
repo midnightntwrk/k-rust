@@ -898,6 +898,12 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// (two lists of known length unified element by element, no reading). Each decides from a row or
 /// a written sentence, or asks a reading the rulings name (kk:t207, t217, t405); none answers
 /// `true` where it asked. The probes answer as before.
+/// Then, over main 7ebe5f6436: `ground_defined`, `value_production_ceil_equations` and
+/// `ceil_theory_instance` by MAINFIX (a8 Q-M3): a `simplification` ceil claim at an unhooked head,
+/// conditional or not, is withheld in every mode and set aside before its literals are read at
+/// every ceil site (kk:t217: a claim, not a sentence of the theory). Each now decides from the
+/// written axioms and the host rows alone and asks nothing more; none answers `true` where it
+/// asked. The probes answer as before.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1176,7 +1182,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "86ccf96027c2740ed8ec03cdce5b331fa539aadc04e60901cfa4a8e7668a92fc"
+                "1b038acda344555f7179538676db0d8bb52c52b5912061a43f1297401b9d94a2"
             ),
             (
                 "only_top",
@@ -1204,7 +1210,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "value_production_ceil_equations",
-                "f1e932de5e1c9ae8f27c6e0b26a2784ca8322dbbdafea42a44da990bd951f804"
+                "55c0292f290954a4811e3d05d7e531fb22aa0b5e883ed6bb8c8e1bfdec4f0563"
             ),
             (
                 "ceil_theory_condition",
@@ -1212,7 +1218,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_theory_instance",
-                "71a028d0dd1b43d6d0dc2bd2815347d1e5997cc8c8eccbb673639fc97ce8e8f1"
+                "361476d2f51c119706be09e0777178542fa91f730973d83b2b88492c5cb44219"
             ),
             (
                 "irreducible_application_is_defined",
