@@ -1138,6 +1138,16 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # ruling of 2026-12-04) a settled no model dominates every ticket beside it (rule
 # worseev-text-nomodel-rank, rank 6) and worseev-other-id-not-text decides no rank, so such a ticket
 # would not stand beside the no model either.
+# Since ENDS493B (t836's naming line by role, KCore 2026-12-05) its [default_end] names t493 beside
+# t836, t493's injectivity-unless-equated supplying the apartness of j(a) and j(b); kore.k names t836
+# alone: a precision waiver.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2206-worseev-t12-default-nomodel-beside-ticket/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED"
+reason = "precision; measured (ENDS493B, krust 75ce2b3a34 krun of the lawguard3 kcompile, answer.ts --expect: nomodel{kk:t836-written-facts-no-denotation}). e gives f(a) = j(a) and the bare equality q gives f(a) = j(b); a and b are written apart, and j(a) and j(b) are apart only by t493's decided injectivity-unless-equated (j heads no equation's left side); attribute-only leaves the text a model. So the no model's apartness is supplied by t493's convention, and by t836's naming line by role (KCore, 2026-12-05) the end names {t493, t836}. kore.k's rule t836-equality-against-equations decides the no model and names t836 alone: a decided id set, a strict subset of the end's, withholding the apartness supplier's id, never a value. Closed forward by carrying the apartness entry (here t493's one-way fact) out of that check and naming it beside t836"
 
 # c80-h1-unhooked-sortint had an expectation waiver here (INTEG-D, ticket KK-WAVE0-S2-DV: the gate
 # read out a \dv of a sort with no hook), and h1-domain-sort-by-name a mutation waiver tied to it
