@@ -22243,7 +22243,8 @@ const CEIL_CDIV_CONDITIONAL: &str =
 /// only unconditional ceil equations, so the axiom is never read, and an answer beside it would
 /// claim it judged consistent. `krun ce(5)`, with or without `--search`, prints no final and
 /// answers the undecided text with status 6 (`UNDECIDED_TEXT_EXIT`), naming the ticket, the form
-/// and the axiom; the text still loads. The cause contrast: the same compiled text with the
+/// and the axiom (by its unique id, as the whole-text forms name an equation, and its head); the
+/// text still loads. The cause contrast: the same compiled text with the
 /// attribute kept (a claim, which the gate handles) prints `rc(2)` with status 0. The
 /// unconditional axiom of the test above answers no such ticket at `ce(5)`.
 #[test]
@@ -22270,8 +22271,10 @@ fn krun_answers_the_ticket_of_a_conditional_ceil_axiom_written_in_kore() {
         assert!(
             stderr.contains("error: undecided text: ")
                 && stderr.contains(k_rust::direct_answer::tickets::UNREAD_CEIL_AXIOM)
-                && stderr.contains("the ceil axiom NOMODEL.ceil-cdiv")
-                && stderr.contains("(ceil-axiom-conditional)"),
+                && stderr.contains("the ceil axiom ")
+                && stderr.contains(
+                    " at LblcDiv'LParUndsRParUnds'NOMODEL'Unds'Int'Unds'Int, whose requires no check reads (ceil-axiom-conditional)"
+                ),
             "{context}: {stderr}"
         );
         let (status, stdout, stderr) = no_model_krun(&claim, "ce(5)", search);
