@@ -909,19 +909,28 @@ mod tests {
         assert!(!clean(&path("unconstrained")));
     }
 
-    /// A map of an unhooked `SortId`, whose literals are hookless (`crate::hookless`), in a
-    /// constructor cell.
+    /// A map whose keys are literals of an unhooked `SortId`, which are hookless
+    /// (`crate::hookless`), in a constructor cell. The map is the library's Map, its element at
+    /// `(KItem, KItem)` (kk:t405-hook-attribute [ruling.kore] (2)), whose binding and
+    /// concatenation K's text states (kk:t36-map-concat): keys and values are injected into
+    /// `KItem`, so the map's existence is its keys' apartness alone, which the test is about.
     fn hookless_map_definition() -> BackendDefinition {
         let syntax = k_rust_kore::kore::parser::parse_definition(
             r#"[]
             module MAIN
+                sort SortKItem{} []
                 sort SortId{} [hasDomainValues{}()]
                 sort SortV{} []
                 sort SortCfg{} []
+                symbol inj{From, To}(From) : To [sortInjection{}()]
+                axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortId{}, SortKItem{}}(X:SortId{})))
+                    [subsort{SortId{}, SortKItem{}}()]
+                axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortV{}, SortKItem{}}(X:SortV{})))
+                    [subsort{SortV{}, SortKItem{}}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
-                hooked-symbol mapItem{}(SortId{}, SortV{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
+                hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
                 hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
                 symbol v{}() : SortV{} [constructor{}(), functional{}()]
                 symbol cfg{}(SortMap{}) : SortCfg{} [constructor{}(), functional{}()]
@@ -956,11 +965,14 @@ mod tests {
         use crate::open_point::{DISTINCT_ELEMENTS, ReadingScope};
 
         let definition = hookless_map_definition();
-        let key = |name: &str| format!(r#"\dv{{SortId{{}}}}("{name}")"#);
+        let key = |name: &str| {
+            format!(r#"inj{{SortId{{}}, SortKItem{{}}}}(\dv{{SortId{{}}}}("{name}"))"#)
+        };
+        let value = "inj{SortV{}, SortKItem{}}(v{}())";
         let state = decided(
             &definition,
             &format!(
-                "cfg{{}}(mapConcat{{}}(mapItem{{}}({}, v{{}}()), mapItem{{}}({}, v{{}}())))",
+                "cfg{{}}(mapConcat{{}}(mapItem{{}}({}, {value}), mapItem{{}}({}, {value})))",
                 key("x"),
                 key("y")
             ),
@@ -968,7 +980,7 @@ mod tests {
         let target = decided(
             &definition,
             &format!(
-                "cfg{{}}(mapConcat{{}}(mapItem{{}}({}, V:SortV{{}}), R:SortMap{{}}))",
+                "cfg{{}}(mapConcat{{}}(mapItem{{}}({}, inj{{SortV{{}}, SortKItem{{}}}}(V:SortV{{}})), R:SortMap{{}}))",
                 key("x")
             ),
         );

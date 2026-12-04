@@ -1162,20 +1162,23 @@ mod tests {
     #[test]
     fn explicit_map_contexts_preserve_equal_computed_remainders_without_base_extensionality() {
         use super::super::Validity;
-        let text = source().replace(
+        // The library's Map, its element at `(KItem, KItem)` (kk:t405-hook-attribute
+        // [ruling.kore] (2)), whose concatenation K's text states (kk:t36-map-concat): the test
+        // is about the remainders' equality, not about a map of a sort of the text's own.
+        let text = typed_source().replace(
             "endmodule",
             "symbol context{}(SortMap{}) : SortInt{} [function{}()] endmodule",
         );
         let definition = definition(&text);
-        let left_rest = term(&definition, "remove{}(M:SortMap{},K:SortInt{})");
-        let right_rest = term(&definition, "remove{}(N:SortMap{},K:SortInt{})");
+        let left_rest = term(&definition, "remove{}(M:SortMap{},K:SortKItem{})");
+        let right_rest = term(&definition, "remove{}(N:SortMap{},K:SortKItem{})");
         let a = term(
             &definition,
-            "context{}(concat{}(item{}(K:SortInt{},V:SortInt{}),remove{}(M:SortMap{},K:SortInt{})))",
+            "context{}(concat{}(item{}(K:SortKItem{},V:SortKItem{}),remove{}(M:SortMap{},K:SortKItem{})))",
         );
         let b = term(
             &definition,
-            "context{}(concat{}(item{}(K:SortInt{},V:SortInt{}),remove{}(N:SortMap{},K:SortInt{})))",
+            "context{}(concat{}(item{}(K:SortKItem{},V:SortKItem{}),remove{}(N:SortMap{},K:SortKItem{})))",
         );
         let known = [
             Predicate::Equals(left_rest, right_rest),
@@ -1214,22 +1217,24 @@ mod tests {
     #[test]
     fn finite_map_equality_compares_final_presence_values_and_preserved_bases() {
         use super::super::Validity;
-        let text = source().replace(
+        // The library's Map, as in
+        // `explicit_map_contexts_preserve_equal_computed_remainders_without_base_extensionality`.
+        let text = typed_source().replace(
             "endmodule",
             "symbol context{}(SortMap{}) : SortInt{} [function{}()] endmodule",
         );
         let definition = definition(&text);
         let a = term(
             &definition,
-            "put{}(put{}(M:SortMap{},K:SortInt{},V:SortInt{}),J:SortInt{},W:SortInt{})",
+            "put{}(put{}(M:SortMap{},K:SortKItem{},V:SortKItem{}),J:SortKItem{},W:SortKItem{})",
         );
         let b = term(
             &definition,
-            "put{}(put{}(M:SortMap{},J:SortInt{},W:SortInt{}),K:SortInt{},V:SortInt{})",
+            "put{}(put{}(M:SortMap{},J:SortKItem{},W:SortKItem{}),K:SortKItem{},V:SortKItem{})",
         );
         let different = Predicate::Not(Arc::new(Predicate::Equals(
-            term(&definition, "K:SortInt{}"),
-            term(&definition, "J:SortInt{}"),
+            term(&definition, "K:SortKItem{}"),
+            term(&definition, "J:SortKItem{}"),
         )));
         assert_eq!(
             check(
@@ -1254,7 +1259,7 @@ mod tests {
             Validity::Valid
         );
         let map = term(&definition, "M:SortMap{}");
-        let key = term(&definition, "K:SortInt{}");
+        let key = term(&definition, "K:SortKItem{}");
         let ops = definition.map_operations(&map.sort()).unwrap();
         let read = ops.lookup(&definition, map.clone(), &key).unwrap();
         let put_back = Term::application(
