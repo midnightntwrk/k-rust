@@ -7232,3 +7232,86 @@ module P1
   axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbla{}()))) []
 endmodule []
 "#;
+
+/// OVLAP-2's probe at a function root: `a` a function constant with no equation, one element
+/// by its written one-value sentence, beside the constructor `b`, and `f`'s two equations of one
+/// number at `\in(X0, a())` (value 1) and `\in(X0, b())` (value 2), `go => box(f(a()))`.
+///
+/// - [`OVERLAP_FUNCTION_ROOT`]: no sentence fixes `a`'s element. In a model where it is `b`'s,
+///   both equations apply at it and state 1 and 2, so that interpretation is no model
+///   (kk:t836-written-facts-no-denotation (a)); in every model `a()` is apart from `b()`, only
+///   the first equation applies at `a()`, and the answer is `box(1)`.
+/// - [`OVERLAP_FUNCTION_ROOT_NO_JUNK`]: the same with the no-junk sentence `\or(b(), \bottom)`.
+///   Every element of `D` is then `b`'s, so `a()` is `b()` in every interpretation, both
+///   equations apply there and state two values: no model under every reading (t836 (a)).
+///
+/// The run matches `\in(X0, a())` against `a()` as written and leaves `\in(X0, b())` against
+/// `a()` neither matched nor refuted, so the first equation applied alone: `box(1)` in default
+/// mode for both texts (kore-exec run and search give the same), a WRONG VALUE for the no-junk
+/// one; a strict run stopped at functional-attribute-meaning, which misstates what the no-junk
+/// text's answer rests on. No sentence of the whole-text step is found. This pins the answers as
+/// they stand before the fix.
+#[test]
+fn an_equation_overlap_through_a_function_root_argument() {
+    for (name, text) in [
+        ("function root", OVERLAP_FUNCTION_ROOT),
+        ("function root, no-junk", OVERLAP_FUNCTION_ROOT_NO_JUNK),
+    ] {
+        let inputs = (text.to_owned(), "Lblgo{}()".to_owned(), "P1".to_owned());
+        assert!(found(&inputs.0, &inputs.2).is_empty(), "{name}");
+        match record(&inputs, ReadingModeArg::Default).answer {
+            DirectAnswer::Finals(finals) => assert_eq!(
+                finals,
+                [parse_pattern(r#"Lblbox{}(\dv{SortInt{}}("1"))"#).unwrap()],
+                "{name}"
+            ),
+            other => panic!("{name}: {other:?}"),
+        }
+        match record(&inputs, ReadingModeArg::Strict).answer {
+            DirectAnswer::Unsupported { cause, .. } => assert!(
+                cause.contains("functional-attribute-meaning"),
+                "{name}: {cause}"
+            ),
+            other => panic!("{name} strict: {other:?}"),
+        }
+    }
+}
+
+/// [`OVERLAP_P1`] with `a` a function constant with no equation and no no-junk sentence.
+const OVERLAP_FUNCTION_ROOT: &str = r#"[]
+module P1
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblb{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblbox{}(SortInt{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortD{}) : SortInt{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbla{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("1"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblb{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("2"), \top{SortInt{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbla{}()))) []
+endmodule []
+"#;
+
+/// [`OVERLAP_FUNCTION_ROOT`] with the no-junk sentence of `D` listing `b` alone.
+const OVERLAP_FUNCTION_ROOT_NO_JUNK: &str = r#"[]
+module P1
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblb{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblbox{}(SortInt{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortD{}) : SortInt{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []
+  axiom{} \or{SortD{}} (Lblb{}(), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbla{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("1"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblb{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("2"), \top{SortInt{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbla{}()))) []
+endmodule []
+"#;
