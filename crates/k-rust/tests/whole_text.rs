@@ -939,9 +939,14 @@ fn a_no_junk_sentence_listing_every_symbol_leaves_the_finals() {
 
 /// The text of the control c5080-soundprobe-onto-one-inj-apart (written inline until the control
 /// lands on main), with the no-junk sentence's operands `generators` and `c`'s attributes
-/// `c_attributes`: sorts A < T by a written subsort sentence, the one `sortInjection{}()` symbol
-/// `inj`, `a1` of A and `c` of T each written one value, T's no-junk sentence, and a run go => done.
-fn onto_one_injection(generators: &str, c_attributes: &str) -> (String, String, String) {
+/// `c_attributes`, and the sentences `extra` added: sorts A < T by a written subsort sentence, the
+/// one `sortInjection{}()` symbol `inj`, `a1` of A and `c` of T each written one value, T's no-junk
+/// sentence, and a run go => done.
+fn onto_one_injection(
+    generators: &str,
+    c_attributes: &str,
+    extra: &str,
+) -> (String, String, String) {
     let module = "C5080-SOUNDPROBE-ONTO-ONE-INJ-APART";
     let definition = format!(
         r"[]
@@ -960,6 +965,7 @@ module {module}
   axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lblc{{}}())) []
   axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, inj{{SortA{{}}, SortT{{}}}} (From:SortA{{}}))) [subsort{{SortA{{}}, SortT{{}}}}()]
   axiom{{}} \or{{SortT{{}}}} ({generators}) [constructor{{}}()]
+{extra}
   axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lbldone{{}}()) []
 endmodule []
 "
@@ -978,7 +984,7 @@ const ONTO_INJECTION: &str =
 /// reading (t401 is settled). The cause: without the whole-text step the run gives its finals.
 #[test]
 fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_apart_from_it_answers_no_model() {
-    let inputs = onto_one_injection(ONTO_INJECTION, "");
+    let inputs = onto_one_injection(ONTO_INJECTION, "", "");
     answers_no_model(
         "c5080",
         &inputs,
@@ -994,6 +1000,38 @@ fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_apart_from_it_answers_no
     }
 }
 
+/// A second generator b of T, one value, beside inj{A,T}: c's element is b's or the injection's.
+const ONTO_B_AND_INJECTION: &str = r"Lblb{}(), \exists{SortT{}} (V:SortA{}, inj{SortA{}, SortT{}} (V:SortA{})), \bottom{SortT{}}()";
+
+/// b's declaration and one-value sentence.
+const B_DECLARED: &str = r"  symbol Lblb{}() : SortT{} []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblb{}())) []";
+
+/// c5080 with a second generator b that the text writes apart from c: c is apart from b by the
+/// written sentence and from inj{A,T}'s image by t401's convention, so the text has no model by
+/// t401's (7) as before, in both modes. The contrast, differing only in the cause: without the
+/// written apartness of c and b, c's element may be b's, and nothing is decided false.
+#[test]
+fn a_no_junk_sentence_onto_an_injection_and_a_symbol_written_apart_answers_no_model() {
+    let apart = format!(
+        "{B_DECLARED}\n  axiom{{}} \\not{{SortT{{}}}} (\\and{{SortT{{}}}} (Lblc{{}}(), Lblb{{}}())) []"
+    );
+    answers_no_model(
+        "c5080 with b written apart",
+        &onto_one_injection(ONTO_B_AND_INJECTION, "", &apart),
+        UndecidedForm::NoJunkInjectionApart,
+        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned()]),
+    );
+    let inputs = onto_one_injection(ONTO_B_AND_INJECTION, "", B_DECLARED);
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences.decided_false.is_empty(),
+        "c5080 with b not written apart: {sentences:?}"
+    );
+}
+
 /// The contrasts, each differing from c5080 only in the cause: the no-junk sentence also lists c,
 /// so c's element is c's own generator's; or c is declared `function{}()`, which takes it out of
 /// t401's scope test, so its element may be inj{A,T}'s. Either has a model, and the run's finals
@@ -1002,10 +1040,10 @@ fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_apart_from_it_answers_no
 fn a_no_junk_sentence_onto_an_injection_without_the_conventions_apartness_keeps_the_run() {
     let listed = format!(r"Lblc{{}}(), {ONTO_INJECTION}");
     for (context, inputs) in [
-        ("c5080 listing c", onto_one_injection(&listed, "")),
+        ("c5080 listing c", onto_one_injection(&listed, "", "")),
         (
             "c5080 with c a function",
-            onto_one_injection(ONTO_INJECTION, r"function{}()"),
+            onto_one_injection(ONTO_INJECTION, r"function{}()", ""),
         ),
     ] {
         let parsed = parse_definition(&inputs.0).unwrap();
