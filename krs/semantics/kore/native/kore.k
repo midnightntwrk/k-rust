@@ -3590,7 +3590,7 @@ module KORE-NATIVE
   syntax Bool ::= ovlVarAbove(Set, List)                     [function, total, symbol(ovlVarAbove)]
   rule [t407-overload-equal-clean-variable-side]: ovlVarsOf(P:KorePattern) => #if ovlStatesNoEq(P) #then .List #else ovlVarSides(P) #fi
   rule ovlVarSides(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) , \equals { S1:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ))
-    => ovlVarSortBut(A, V, S) ovlVarSortBut(B, V, S) ovlWholeSide(A, S1) ovlWholeSide(B, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
+    => ovlVarSortBut(A, V, S) ovlVarSortBut(B, V, S) ovlWholeSideBut(A, B, V, S, S1) ovlWholeSideBut(B, A, V, S, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
   rule ovlVarSides(\equals { S1:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
     => ovlVarSort(A) ovlVarSort(B) ovlWholeSide(A, S1) ovlWholeSide(B, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
   rule ovlVarSides(\in { S1:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
@@ -3630,23 +3630,58 @@ module KORE-NATIVE
   // t407's overload-equal itself, the reading the clean test is asked to license. The exemptions (a8's
   // ruling via KCore, 2026-12-04): (1) a side at a sort no member's result sort reaches: ovlVarAbove
   // reads ovlVarAt(S1) only at a member's result cone; (3) \exists Val. Val = t, by its form
-  // (ovlOneValue, and ovlVarSortBut's bound variable). Not read yet (TOPSIDEFIX-2): an application side
-  // still carries its symbols alone (the collector above, as before), where the ruling's exemption (2)
-  // is a function equation's head application under the refined use test only; so a constructor side
-  // c() outside the family, a whole-sort pattern below an application's argument,
-  // inj{Int,Exp}(\top{Int}()), and a function application's value are not counted. \and{S}(P,
-  // \top{S}()) reads as P (andTop), so kompile's right sides \and(t, \top) stay on that path. Counting a
-  // side that holds no member's term only leaves a ticket where a value was, never a value.
+  // (ovlOneValue, and ovlVarSortBut's bound variable). \and{S}(P, \top{S}()) reads as P (andTop), so
+  // kompile's right sides \and(t, \top) are read as t. Counting a side that holds no member's term only
+  // leaves a ticket where a value was, never a value.
   // Alternative (MUTATIONS.toml topsidefix-whole-side-unread): rule
   // [t407-overload-equal-clean-whole-side] .List, a side no variable and no application read as no
   // variable side, as before TOPSIDEFIX.
+  // TOPSIDEFIX-2 (k-rust-a8's ruling of 2026-12-04 with KCore's Q-O answers): an application side
+  // counts as well, at its operand sort (rule [t407-overload-equal-clean-application-side]). Before it
+  // an application side carried its symbols alone (the collector above), so a side headed by a symbol
+  // that is no member was read member-free by its head. A head says nothing of which elements the side
+  // holds: c2(Y:Exp) holds c2's image of p(i) at the valuation Y = p(i), inj{Int,Exp}(\top{Int}()) every
+  // injected integer, a function's application whatever element its equations give, and the \equals
+  // makes that side one set with the other, which reaches the member's terms wherever a sentence
+  // relates the two (a written one way of c2 does: h() = c2(Y:Exp) beside it makes c2 constant, so Exp
+  // one element, and p(i) inj{Int,Exp}(one())'s; native/controls/c5147-topsidefix2-function-equals-
+  // constructor-application-nomodel, whose default end is nomodel{t407}, where kduseaudit at f077ab0d87
+  // answered the start's finals). That a constructor outside the family is apart from the members is
+  // t407's overload-equal itself, the reading the clean test is asked to license, so exempting a side by
+  // its head consumes that reading without a record (KCore: a constructor head consumes t407). So every
+  // application side counts, whatever its head, nested pairs at every depth (ovlVarSidesAll), under
+  // \not as elsewhere. The ruling's three exemptions, as kore.k reads them:
+  //   (1) a side whose sort no member's result sort reaches: ovlVarAbove reads ovlVarAt(S1) only at a
+  //       member's result cone, so kompile's requires \equals{Bool, R}(cond, \dv true) count only where
+  //       a member's result sort is Bool or below it;
+  //   (2) a function equation's head application, under the refined use test (an opaque function head,
+  //       every other equation of the head clashing, a constructor-pattern left side binding every right
+  //       side variable, an overlap test closed over the heads reaching a member). kore.k reads no such
+  //       test (the backend's OVLCLEAN-7 is Rust's, crates/k-rust-backend), so here (2) exempts nothing:
+  //       a function equation at a sort a member reaches leaves the family not clean, a ticket where a
+  //       value was. That is the strict side, a precision limit, never a value;
+  //   (3) \exists V. V = t, by its form: the bound V (ovlVarSortBut), and t where it is an application
+  //       whose arguments are distinct element variables other than V (ovlWholeSideBut): t is then one
+  //       element at each valuation, which every model of overload-equal over the family keeps (the
+  //       one-value argument above, ovlOneValue's form with sort arguments allowed, so kompile's subsort
+  //       sentence \exists V:S. V = inj{A,S}(F) is read). Any other t counts: \exists V. V =
+  //       inj{Int,Exp}(\top{Int}()) states Int one element.
+  // Alternative (MUTATIONS.toml topsidefix2-application-side-unread): rule
+  // [t407-overload-equal-clean-application-side] .List, an application side read by its symbols alone,
+  // as before TOPSIDEFIX-2.
   syntax List ::= ovlWholeSide(KorePattern, KoreSort)       [function, total, symbol(ovlWholeSide)]   // a side, the operand sort of its \equals or \in
+                | ovlWholeSideBut(KorePattern, KorePattern, KoreId, KoreSort, KoreSort) [function, total, symbol(ovlWholeSideBut)]   // a side, the other side, the variable \exists binds around them, its sort, the operand sort
+  syntax Bool ::= ovlOneTerm(KorePattern, KoreId)            [function, total, symbol(ovlOneTerm)]   // an application of distinct element variables, none the bound one
   rule ovlWholeSide(`kore'ElemVar`(_:KoreId, _:KoreSort), _:KoreSort) => .List
   rule ovlWholeSide(`kore'SetVar`(_:KoreSetVarId, _:KoreSort), _:KoreSort) => .List
-  rule ovlWholeSide(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns), _:KoreSort) => .List
+  rule [t407-overload-equal-clean-application-side]: ovlWholeSide(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns), S:KoreSort) => ListItem(S)
   rule ovlWholeSide(P:KorePattern, S:KoreSort) => ovlWholeSide(andTop(P), S)
     requires andTop(P) =/=K P
   rule [t407-overload-equal-clean-whole-side]: ovlWholeSide(_:KorePattern, S:KoreSort) => ListItem(S) [owise]
+  rule ovlWholeSideBut(A:KorePattern, B:KorePattern, V:KoreId, S:KoreSort, S1:KoreSort)
+    => #if B ==K `kore'ElemVar`(V, S) andBool ovlOneTerm(A, V) #then .List #else ovlWholeSide(A, S1) #fi
+  rule ovlOneTerm(`kore'App`(_:KoreSymbolId, _:KoreSorts, Xs:KorePatterns), V:KoreId) => distinctVars(Xs, SetItem(V))
+  rule ovlOneTerm(_, _) => false [owise]
   rule ovlVarSortBut(P:KorePattern, V:KoreId, S:KoreSort) => #if P ==K `kore'ElemVar`(V, S) #then .List #else ovlVarSort(P) #fi
   rule ovlVarTag(.List) => .Set
   rule ovlVarTag(ListItem(S:KoreSort) L) => SetItem(ovlVarAt(S)) |Set ovlVarTag(L)
