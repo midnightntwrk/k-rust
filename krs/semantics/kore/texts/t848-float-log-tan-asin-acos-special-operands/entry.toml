@@ -1,0 +1,121 @@
+id = "t848-float-log-tan-asin-acos-special-operands"
+kind = "text"
+family = "float"
+subject = "logFloat, tanFloat, asinFloat and acosFloat (FLOAT.log, FLOAT.tan, FLOAT.asin, FLOAT.acos, each function and not total) at a NaN or an infinite operand of binary64, which kk:t531-float-log-tan-asin-acos (6) and kk:t824-float-log-tan-asin-acos-operands (9) leave unruled. A NaN operand (point nan-operand): here logFloat(NaN), tanFloat(NaN), asinFloat(NaN) and acosFloat(NaN). logFloat at Infinity (point log-infinity): here logFloat(Infinity). Recorded as silences with no reading: logFloat(-Infinity), tanFloat(Infinity), tanFloat(-Infinity), asinFloat(Infinity), asinFloat(-Infinity), acosFloat(Infinity) and acosFloat(-Infinity)."
+rests_on = ["kk:t140-float-ieee-references", "kk:t531-float-log-tan-asin-acos", "kk:t824-float-log-tan-asin-acos-operands", "kk:t143-float-special-operands", "kk:t144-float-comparisons", "kk:t837-float-arith-nan-operand", "kk:t844-float-root-special-operands", "kk:t809-float-rem-special-operands", "kk:t174-chr-off-range", "kk:t405-hook-attribute", "kk:t468-rand-uuid-results"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1614-1619 (K 7.1.337)", quote = "logFloat(Float) [function, hook(FLOAT.log)] | sinFloat(Float) [function, total, hook(FLOAT.sin)] | cosFloat(Float) [function, total, hook(FLOAT.cos)] | tanFloat(Float) [function, hook(FLOAT.tan)] | asinFloat(Float) [function, hook(FLOAT.asin)] | acosFloat(Float) [function, hook(FLOAT.acos)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+hook = ["FLOAT.log", "FLOAT.tan", "FLOAT.asin", "FLOAT.acos"]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+What is stated, under every reading.
+(1) The sentences and the declarations are kk:t531-float-log-tan-asin-acos (1)'s. "Compute the natural logarithm `logFloat` of a float." and its fellows for the tangent, the arcsine and the arccosine (1590, 1593-1595). The hooks are FLOAT.log, FLOAT.tan, FLOAT.asin and FLOAT.acos, function and not total (1614-1619): at most one value at each argument (manual:540-544), and no sentence asks for one at every argument. As kk:t531-float-log-tan-asin-acos (2) reads them, each sentence names the mathematical function's real value at the operand's value. kk:t531-float-log-tan-asin-acos and kk:t824-float-log-tan-asin-acos-operands rule the finite operands of binary64, and both leave an infinite or NaN operand unruled (kk:t531-float-log-tan-asin-acos (6), kk:t824-float-log-tan-asin-acos-operands (9)). This entry takes those operands, at binary64, as they keep to binary64.
+(2) The operands, and the silence. A Float value can be Not-a-Number (1541): a NaN compares unequal to every value, itself included (1636-1638), and the token NaN writes one (1497). A Float value can also be infinite (1541), and the tokens Infinity and -Infinity write such values (1496). Which value each token names is kk:t144-float-comparisons's point. Under its reading ends, Infinity names the value above every other value of binary64 and -Infinity the value below every other; under its rest, each names a value that the interpretation gives. The sentences name the function's real value at a real operand. A NaN is no number (1541), and an end of the order is no real value, so no sentence names a value of the four at these operands. The section's generic naming of IEEE 754 states no value (kk:t140-float-ieee-references (2), (7), settled), so the standard's values of these functions at a NaN or an infinity are no sentence of K's text. Nor does any sentence write that the four have no value there: FLOAT writes no #False at these operands, where INT writes that division by zero is #False (1233-1234). So at every operand of this entry the text states neither a value nor its absence.
+Where the readings part: the value at a NaN operand (point nan-operand, (3)), and logFloat's value at Infinity (point log-infinity, (4)).
+(3) nan-operand: logFloat(NaN), tanFloat(NaN), asinFloat(NaN) and acosFloat(NaN). Each sentence names a function of a number, and the operand is "a float" (1590, 1593-1595), which a NaN is (1541, 1497), but it is no number. Two readings each have a ground in those sentences, the two of kk:t837-float-arith-nan-operand (3):
+  - nan-no-value. Read with the operand as a number, a NaN is outside what the sentence describes. A function that is not total is "not defined" at an input outside its domain (14-15), which reads as no value (kk:t174-chr-off-range (3), settled). So the four have no value at a NaN operand.
+  - nan-propagates. Read with the operand as a Float, a NaN is inside: FLOAT keeps a NaN among its values (1541, 1497), and binary64 is represented like an IEEE754 floating-point type (1481-1490), in which the NaN data are the values that no number is. Read so, a function of a value that is no number gives a value that is no number: a NaN of binary64. The reading leaves open which NaN datum, since no sentence tells two NaN data apart by value (1636-1638).
+  This differs from the silences of kk:t824-float-log-tan-asin-acos-operands (5). There the operand is a number at which the function has no real value, and no sentence brings a value that is no number into the result. Here the operand is itself no number, and nan-propagates carries that on, as kk:t837-float-arith-nan-operand's reading does.
+(4) log-infinity: logFloat(Infinity). Under kk:t144-float-comparisons's reading ends, the operand is the top of the order, and no sentence states its logarithm ((2)). The readings:
+  - infinity-limit. The natural logarithm is strictly increasing and unbounded on the positive reals: ln x exceeds any value M at every x above e^M. So as the operand rises toward the top of the order, its logarithm rises past every value. The reading takes the logarithm at the top as that limit, the top of the order: logFloat(Infinity) is Infinity. This is the limit reasoning that kk:t844-float-root-special-operands's reading infinity-limit applies to rootFloat at Infinity. Its own choice is to extend a function stated of reals to an end of the order by continuity, which no sentence states.
+  - unnamed-or-none. What the text alone gives there. Where the prose states no value, the application stands as kk:t405-hook-attribute (14) places one of a symbol whose hook no sentence describes: only the declaration's other attributes constrain it. logFloat is function and not total, so the application has at most one value. Whether it has one is the point kk:t468-rand-uuid-results rules of a hooked symbol that is not total and has no stated value. The reading takes it in the sense of that entry's reading rest: in each interpretation, no value or one Float, the same at every occurrence, which the text does not name.
+  Under kk:t144-float-comparisons's reading rest, the token's value is each interpretation's, and the point does not arise as stated (as kk:t809-float-rem-special-operands (5)).
+(5) The other infinite operands, recorded as silences with no reading. Under kk:t144-float-comparisons's reading ends:
+  - logFloat(-Infinity). -Infinity is below every value, 0 included, and the logarithm has no real value below 0. So near the bottom of the order the function has no values whose limit could be taken.
+  - asinFloat and acosFloat at Infinity and -Infinity. Each end lies beyond every value of absolute value above 1, where the arcsine and the arccosine have no real value, so near either end those functions have no values whose limit could be taken.
+  - tanFloat at Infinity and -Infinity. The tangent is periodic and takes every real value on every interval of length π, so as the operand rises (falls) through the reals its tangent has no limit, and infinity-limit's argument names nothing.
+  At each of these the sentence names no value, and no limit gives a candidate. A value that is no number would have to be brought into the result, and no sentence of FLOAT brings a value that is no number into a result at an operand that is not itself a NaN (kk:t824-float-log-tan-asin-acos-operands (5)). So each is the silence of a function that is not total at an argument outside its domain: the text states neither a value nor its absence. kk:t824-float-log-tan-asin-acos-operands (5) records the same silence at logFloat(-3.0), asinFloat(-2.0) and acosFloat(1.5), and kk:t844-float-root-special-operands (6) at rootFloat(-Infinity, 2), and this entry records it the same way, with no reading.
+(6) Which point an application is. A NaN operand is nan-operand at each of the four. logFloat(Infinity) is log-infinity. The other infinite operands are (5)'s silences.
+(7) Consistency. This entry is the non-finite half of the four's binary64 operands, which kk:t531-float-log-tan-asin-acos and kk:t824-float-log-tan-asin-acos-operands leave unruled. It is written apart, so that neither entry's ruling changes. Its readings add no statement to the text.
+(8) Not ruled here. Finite operands, which are those two entries' (and kk:t820-float-log-zero's at a zero operand of logFloat). Operands of formats other than binary64, which those entries also leave. expFloat, sinFloat, cosFloat and atanFloat, which are declared total (1613-1620). Which NaN datum a result is, and its sign as signFloat observes it. A KORE text: the entry has no [ruling.kore].
+(9) Coverage. Read: domains.md 1461-1676 (FLOAT whole), 14-17 and 1233-1234.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1590 (K 7.1.337)"
+quote = "* Compute the natural logarithm `logFloat` of a float."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1593-1595 (K 7.1.337)"
+quote = "* Compute the tangent `tanFlooat` of a float. * Compute the arcsine `asinFloat` of a float. * Compute the arccosine `acosFloat` of a float."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1614-1619 (K 7.1.337)"
+quote = "                 | logFloat(Float)              [function, hook(FLOAT.log)] | tanFloat(Float)              [function, hook(FLOAT.tan)] | asinFloat(Float)             [function, hook(FLOAT.asin)] | acosFloat(Float)             [function, hook(FLOAT.acos)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1541 (K 7.1.337)"
+quote = "You can check whether a `Float` value is infinite or Not-a-Number."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1496-1497 (K 7.1.337)"
+quote = 'syntax Float ::= r"[\\+\\-]?Infinity([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)] syntax Float ::= r"NaN([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1631-1638 (K 7.1.337)"
+quote = "Compute whether a float is less than or equasl to, less than, greater than or equal to, greater than, equal, or unequal to another float. Note that `X ==Float Y` and `X ==K Y` might yield different values. The latter should be used in cases where you want to compare whether two values of sort `Float` contain the same term. The former should be used when you want to implement the `==` operator of a programming language. In particular, `NaN =/=Float NaN` is true, because `NaN` compares unequal to all values, including itself, in IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1233-1234 (K 7.1.337)"
+quote = "* Compute the quotient `/Int` or modulus `%Int` of two integers using t-division, which rounds towards zero. Division by zero is `#False`."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when this happens, interpreters generated by the K LLVM backend may crash."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[reading]]
+name = "nan-propagates"
+points = ["nan-operand"]
+statement = "Of nan-operand only. At a NaN operand of binary64, each of logFloat, tanFloat, asinFloat and acosFloat gives a NaN of binary64: a function of a number at a value that is no number (domains.md:1541) gives a value that is no number. Which NaN datum is not said."
+answer = "logFloat(NaN), tanFloat(NaN), asinFloat(NaN) and acosFloat(NaN) are each a NaN of binary64; which NaN datum is not named."
+consequence = "A NaN operand propagates through the four: isNaN holds of the result."
+value = { "nan-operand" = "some" }
+
+[[reading]]
+name = "nan-no-value"
+points = ["nan-operand"]
+statement = "Of nan-operand only. At a NaN operand, none of logFloat, tanFloat, asinFloat and acosFloat has a value: each sentence names a function of a number, a NaN is not one (domains.md:1541), and a function that is not total is not defined at an input outside what its sentence describes (domains.md:14-15; kk:t174-chr-off-range (3))."
+answer = "logFloat(NaN), tanFloat(NaN), asinFloat(NaN) and acosFloat(NaN) denote nothing."
+consequence = "A rule whose right side holds such an application has no successor there."
+value = { "nan-operand" = "none" }
+
+[[reading]]
+name = "infinity-limit"
+points = ["log-infinity"]
+statement = "Of log-infinity only, under kk:t144-float-comparisons's reading ends. logFloat(Infinity) is Infinity: the natural logarithm is strictly increasing and unbounded on the positive reals, so as the operand rises toward the top of the order its logarithm rises past every value, and the reading takes the logarithm at the top as that limit. The reading extends a function stated of reals to an end of the order by continuity, which no sentence states."
+answer = "logFloat(Infinity) is Infinity."
+consequence = "logFloat carries the top of the order to itself: isInfinite holds of logFloat(Infinity)."
+value = { "log-infinity" = "some" }
+
+[[reading]]
+name = "unnamed-or-none"
+points = ["log-infinity"]
+statement = "Of log-infinity only. What the text alone gives at a hook whose prose states no value there, logFloat being function and not total (kk:t405-hook-attribute (14); kk:t468-rand-uuid-results's point, in the sense of its reading rest). In each interpretation logFloat(Infinity) has no value or one Float, the same at every occurrence, which the text does not name. The text holds of it only what holds under every interpretation."
+answer = "logFloat(Infinity) is, per interpretation, nothing or one Float, the same at every occurrence; the text names no value."
+consequence = "A consumer may not compute logFloat at Infinity from the text; a value it computes there is one interpretation's, not the text's."
+value = { "log-infinity" = "some-or-none" }
+
+[[note]]
+implementation = "llvm"
+text = "Read from source, not measured. In K 7.1.337's checkout, llvm-backend/src/main/native/llvm-backend/runtime/arithmetic/float.cpp:149-155, 181-187, 189-195 and 446-452, hook_FLOAT_tan, hook_FLOAT_asin, hook_FLOAT_acos and hook_FLOAT_log call mpfr_tan, mpfr_asin, mpfr_acos and mpfr_log at the operand's format, rounding MPFR_RNDN. The MPFR manual of the pin mpfr-manual-4.2.2 (specs/SPECS.toml) states that a NaN input gives NaN (mpfr.info 698-699); that a point outside the domain but in its closure in the extended reals, where the function extends by continuity, gives the limit (671-674), which at logFloat(Infinity) is +Inf; and that a point not in the closure of the domain gives NaN (694-695), which covers logFloat(-Infinity) and asinFloat and acosFloat at either infinity. So that implementation takes nan-propagates at nan-operand and infinity-limit at log-infinity, and gives a NaN at those silences of (5). tanFloat at an infinity, where neither general rule applies as quoted, is not read here. Evidence only: the standard's values are no sentence of K's text (kk:t140-float-ieee-references)."
+
+[[note]]
+implementation = "haskell"
+text = "The Haskell backend has no FLOAT builtin (haskell-backend kore/src/Kore/Builtin/ holds no Float module), so it gives no evidence at any point of this entry."
