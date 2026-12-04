@@ -6005,7 +6005,10 @@ const TIEPROBE_MEETS: [&str; 6] = [
 /// nomodel{kk:t836-written-facts-no-denotation}): krust gives no value at any of them in either
 /// mode. Each text writes a sentence the load neither runs nor reads as a constraint (a bare
 /// `\equals`: c5230/c5231's `f(X0) = K`, c5232's `X:T = Y:T`, c5270-c5275's `d() = g2()`, c5276's
-/// `k() = g(k())`), and the load refuses it before any run. With `d() = g2()` in kompile's
+/// `k() = g(k())`), and the load refuses it before any run. So does FCTICKET's
+/// c5290-fcticket-unread-apart-pigeonhole-nomodel (end nomodel{kk:t842-carrier-bound-nomodel},
+/// kore.k answered {a}): its `u() = b()` and `\or(\not(u()), \not(v()))` are unread, so no pair
+/// left undecided by an unread sentence reaches a run's recorder. With `d() = g2()` in kompile's
 /// equation form, so that the load reaches the meet sentence itself, each of TIEPROBE's six meet
 /// forms is refused in its turn, with g1 and g2 written apart and without (the default-apart
 /// variant): the load reads no meet, and so the tie class never meets one.
@@ -6022,6 +6025,7 @@ fn krsprobe_controls_and_tieprobe_meets_give_no_value() {
         "c5274-tieprobe-implies-in-via-eq-nomodel",
         "c5275-tieprobe-implies-ceil-via-eq-nomodel",
         "c5276-tieprobe-klop-nonlinear-tie-rewrite-nomodel",
+        "c5290-fcticket-unread-apart-pigeonhole-nomodel",
     ] {
         for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
             let record = control_record(control, mode);
