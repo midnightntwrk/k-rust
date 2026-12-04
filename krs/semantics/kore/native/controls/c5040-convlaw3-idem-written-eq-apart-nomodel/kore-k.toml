@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5040-convlaw3-idem-written-eq-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5040-convlaw3-idem-written-eq-apart-nomodel.kore): one sort S;
+#   constants a and b with constructor{}() and functional{}() (:4, :5); c : S, S -> S with idem{}() and
+#   no other attribute (:6); one-value sentences of a and b (:7, :8); c(a, a) = b written (:9); a and b
+#   written apart (:10); a => b (:11). No idempotency axiom is written, and c has no written
+#   no-confusion sentence. The start is a.
+#   What idem{}() states. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on the
+#   attribute alone, at a declaration c : S, S -> S, adds \ceil(c(K, K)) -> c(K, K) = K as a sentence of
+#   the theory, whatever axioms the text writes.
+#   The theory has no model. a denotes exactly one element u and b exactly one element v (:7, :8, both
+#   parts of each one-value sentence), and u is not v (:10). By :9, c(a, a), which is c(u, u) (application
+#   is extended pointwise, introduction-to-matching-logic.tex:728-730), denotes {v}, so \ceil(c(u, u))
+#   holds and the convention's law at K = u gives c(u, u) = u. So {v} = {u}, against :10.
+#   Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: its
+#   clauses ask for written sentences, and the written sentences alone have a model (c(x, y) = v at every
+#   x, y, with a, b denoting u, v: :9 and :10 hold). t406's convention law is an ingredient no named
+#   clause admits, and with the rest of the text it suffices, so t406 is named, and only t406. Every
+#   sentence used besides the law is written and holds at every valuation (k-rust-a8's ruling 3 of
+#   2026-12-03); a reading of any point reaching the text (kk:t396-ctor-attribute-alone at a and b,
+#   kk:t400-ctor-functional, kk:t397-functional-attribute-alone) only adds sentences, so none gives it a
+#   model. The end is nomodel {t406}.
+#   What main answered before CONVLAW3: done({b}), the run's final, a value no model supports: the
+#   whole-text check read the law's instances only at constants c is written apart from, never beside
+#   the written equality :9.
+
+[inputs]
+DEF = { "$file" = "c5040-convlaw3-idem-written-eq-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5040-CONVLAW3-IDEM-WRITTEN-EQ-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }]

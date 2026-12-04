@@ -8811,7 +8811,10 @@ misunderstanding = "C5006: the whole-text check of written equalities reads the 
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [t406-wie-conv-laws]: wclVerdicts(facts(Fu, Di, In, At, Sy), St)
-    => wieOf(facts(Fu, Di, In, At, Sy), wclRead(facts(Fu, Di, In, At, Sy), wclSens(facts(Fu, Di, In, At, Sy), St, symIds(At)), 0, wieAcc(.List, .Set)))'''
+    => wieOf(facts(Fu, Di, In, At, Sy), wclRead(facts(Fu, Di, In, At, Sy), wclSens(facts(Fu, Di, In, At, Sy), St, symIds(At)), 0, wieAcc(.List, .Set)))
+       |Set wclChain(facts(Fu, Di, In, At, Sy), wclConvLaws(facts(Fu, Di, In, At, Sy), symIds(At)),
+                     wclWrLaws(facts(Fu, Di, In, At, Sy), St, symIds(At), wclRepl()),
+                     wclEqs(wieRead(facts(Fu, Di, In, At, Sy), wovMark(facts(Fu, Di, In, At, Sy), St, St), 0, wieAcc(.List, .Set))))'''
   replace = '''  rule [t406-wie-conv-laws]: wclVerdicts(facts(_, _, _, _, _), _)
     => .Set'''
 
@@ -8824,3 +8827,19 @@ misunderstanding = "WTONTO: the rule t401-nojunk-inj-apart-term is removed: a wr
     => njInjApartIn(facts(Fu, Di, In, At, Sy), S, Ds, symIds(At))'''
   replace = '''  rule [t401-nojunk-inj-apart-term]: njInjApartAt(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
     => false andBool njInjApartIn(facts(Fu, Di, In, At, Sy), S, Ds, symIds(At))'''
+
+[[mutation]]
+id = "convlaw3-written-terms-unread"
+misunderstanding = "CONVLAW3: the whole-text check reads t406 (5)'s convention laws only at constants c is written apart from (or two constants written apart), never at the terms of the written decided-form equalities, so a law instance meets a written fact only through an instance of its own. Against what the sentences state together: an instance of the law and a written equality each state that two terms denote one set, so a law instance at a written equality's side joins the terms that equality joins, and two of them that conflict by written facts while the class has an element give no model. The edit drops the written sentences' terms from the terms the laws are read at (rule [convlaw3-written-terms], wclTerms(E) removed). Killer: native/controls/c5040-convlaw3-idem-written-eq-apart-nomodel (idem{}() at c, c(a, a) = b written, a and b written apart and one-valued; end nomodel(t406)): the head answers nomodel {t406} through c(a, a) = a at the written side c(a, a); taken, the run answers the value done({b}), a wrong value."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [convlaw3-written-terms]: wclChain(Fa, La, Lb, E) => wclChainT(Fa, La, Lb, E, wclTerms(E) wclSeeds(Fa, La Lb))'''
+  replace = '''  rule [convlaw3-written-terms]: wclChain(Fa, La, Lb, E) => wclChainT(Fa, La, Lb, E, wclSeeds(Fa, La Lb))'''
+
+[[mutation]]
+id = "convlaw3-convention-replaces-written-dropped"
+misunderstanding = "CONVLAW3 item 2: a law that a written sentence states in the convention's exact form, at a symbol whose attribute adds that law, is read as the written sentence only, so a no model the convention's law gives with the rest of the text is t836's alone. Against the naming of nomodel ids (KCore, through a8): a nomodel names every entry with a clause stating the contradiction (t836's, for the written law) and every entry whose stated fact is an ingredient no named clause admits and which with the rest of the text suffices; t406's convention law is such an ingredient, keyed on the attribute alone whatever axioms the text writes (kk:t406-ctor-algebraic-attribute [ruling.kore] (5)). The edit makes rule [convlaw3-convention-replaces-written] false, so the written law stays in the base of t406's check and every pair it joins is left to t836. Killer: native/controls/c5003-krustport-written-idem-meets-apart-nomodel (idem{}() at c and c(K, K) = K written, c written apart from a, a and every c-term one-valued; end nomodel {t836, t406}): the head answers nomodel {t836, t406}; taken, nomodel {t836}, a different decided id set."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [convlaw3-convention-replaces-written]: wclRepl() => true'''
+  replace = '''  rule [convlaw3-convention-replaces-written]: wclRepl() => false'''

@@ -698,6 +698,7 @@ fn min_max_two_formats(
             ),
             defined: true,
             defined_at_defined_arguments: true,
+            at_a_silence: false,
             point: None,
         });
     };
@@ -743,6 +744,7 @@ fn min_max_one_format<V: Datum>(
                 ),
                 defined: true,
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point: None,
             },
         ));
@@ -3687,6 +3689,7 @@ fn zero_of_unstated_sign(hook: &str, source: &str) -> BuiltinResult {
         ),
         defined: true,
         defined_at_defined_arguments: true,
+        at_a_silence: false,
         point: None,
     })
 }
@@ -4287,6 +4290,7 @@ fn at_two_formats(
                 detail,
                 defined: super::arguments_defined(),
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point: Some(point),
             },
         )))
@@ -4850,6 +4854,7 @@ fn nan_operand_at_one_format<V: Datum>(
                     ),
                     defined: super::arguments_defined(),
                     defined_at_defined_arguments: true,
+                    at_a_silence: false,
                     point: Some(point),
                 })
             } else {
@@ -5311,6 +5316,7 @@ fn remainder_undecided(detail: String) -> BuiltinResult {
         detail,
         defined: false,
         defined_at_defined_arguments: false,
+        at_a_silence: false,
         point: None,
     })
 }
@@ -6659,14 +6665,15 @@ mod tests {
                 // is read as defined, `super::super::arguments_defined`.)
                 None => assert!(
                     matches!(
-                        &result,
-                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                            defined: false,
-                            defined_at_defined_arguments: true,
-                            point: Some(at),
-                            ..
-                        }) if *at == point
-                    ),
+                                            &result,
+                                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                                defined: false,
+                                                defined_at_defined_arguments: true,
+                    at_a_silence: false,
+                                                point: Some(at),
+                                                ..
+                                            }) if *at == point
+                                        ),
                     "{left} % {right} default: {result:?}"
                 ),
             }
@@ -6829,13 +6836,14 @@ mod tests {
         let point = OpenPoint::FLOAT_ARITH_MIXED_FORMATS;
         let some_value = |result: &BuiltinResult| {
             matches!(
-                result,
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    point: Some(found),
-                    defined_at_defined_arguments: true,
-                    ..
-                }) if *found == point
-            )
+                            result,
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                point: Some(found),
+                                defined_at_defined_arguments: true,
+            at_a_silence: false,
+                                ..
+                            }) if *found == point
+                        )
         };
         let granted =
             NamedReadings::from_ids(&["kk:t145-float-arith-two-formats#some-value"]).unwrap();
@@ -6962,6 +6970,7 @@ mod tests {
                 BuiltinResult::Value(_)
                     | BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                         defined_at_defined_arguments: true,
+                        at_a_silence: false,
                         ..
                     })
             )
@@ -7147,13 +7156,14 @@ mod tests {
             if expected.contains(&format) {
                 assert!(
                     matches!(
-                        result,
-                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                            defined_at_defined_arguments: true,
-                            point: Some(found),
-                            ..
-                        }) if found == OpenPoint::FLOAT_ARITH_MIXED_FORMATS
-                    ),
+                                            result,
+                                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                                defined_at_defined_arguments: true,
+                    at_a_silence: false,
+                                                point: Some(found),
+                                                ..
+                                            }) if found == OpenPoint::FLOAT_ARITH_MIXED_FORMATS
+                                        ),
                     "{hook}({left}, {right}): {result:?}"
                 );
             }
@@ -7254,6 +7264,7 @@ mod tests {
                 result,
                 BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                     defined_at_defined_arguments: true,
+                    at_a_silence: false,
                     ..
                 })
             ),
@@ -7307,13 +7318,14 @@ mod tests {
         readings.sort();
         assert!(
             matches!(
-                result,
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    point: Some(found),
-                    defined_at_defined_arguments: true,
-                    ..
-                }) if found == point
-            ),
+                            result,
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                point: Some(found),
+                                defined_at_defined_arguments: true,
+            at_a_silence: false,
+                                ..
+                            }) if found == point
+                        ),
             "{hook}{two:?}: {result:?}"
         );
         assert_eq!(readings, expected, "{hook}{two:?}");
@@ -7575,13 +7587,14 @@ mod tests {
         assert_ne!(result, &datum(nan), "{label}");
         assert!(
             matches!(
-                result,
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    defined_at_defined_arguments: true,
-                    point: Some(found),
-                    ..
-                }) if *found == OpenPoint::FLOAT_ARITH_NAN_OPERAND
-            ),
+                            result,
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                defined_at_defined_arguments: true,
+            at_a_silence: false,
+                                point: Some(found),
+                                ..
+                            }) if *found == OpenPoint::FLOAT_ARITH_NAN_OPERAND
+                        ),
             "{label}: {result:?}"
         );
     }
@@ -7792,13 +7805,14 @@ mod tests {
         let format_point = OpenPoint::FLOAT_ARITH_MIXED_FORMATS;
         let unnamed = |result: &BuiltinResult| {
             matches!(
-                result,
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    point: Some(found),
-                    defined_at_defined_arguments: true,
-                    ..
-                }) if *found == format_point
-            )
+                            result,
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                point: Some(found),
+                                defined_at_defined_arguments: true,
+            at_a_silence: false,
+                                ..
+                            }) if *found == format_point
+                        )
         };
         let mut both = vec![
             ParameterReading::of(point, NAN_PROPAGATES),
@@ -8091,13 +8105,14 @@ mod tests {
         );
         assert!(
             matches!(
-                result,
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    defined_at_defined_arguments: false,
-                    point: Some(found),
-                    ..
-                }) if found == point
-            ),
+                            result,
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                defined_at_defined_arguments: false,
+            at_a_silence: false,
+                                point: Some(found),
+                                ..
+                            }) if found == point
+                        ),
             "{hook}{operands:?}: {result:?}"
         );
         assert_eq!(
@@ -8581,6 +8596,7 @@ mod tests {
             BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                 defined: true,
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point: None,
                 ..
             })
@@ -8714,13 +8730,14 @@ mod tests {
             );
             assert!(
                 matches!(
-                    result,
-                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                        defined_at_defined_arguments: false,
-                        point: Some(found),
-                        ..
-                    }) if found == declaration
-                ),
+                                    result,
+                                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                        defined_at_defined_arguments: false,
+                at_a_silence: false,
+                                        point: Some(found),
+                                        ..
+                                    }) if found == declaration
+                                ),
                 "{hook}(0.0p1x1): {result:?}"
             );
             assert_eq!(
@@ -9156,6 +9173,7 @@ mod tests {
                     BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                         defined: false,
                         defined_at_defined_arguments: true,
+                        at_a_silence: false,
                         point: Some(at),
                         ..
                     }),
@@ -9295,17 +9313,18 @@ mod tests {
         });
         assert!(
             matches!(
-                &maximum,
-                Ok((
-                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                        defined_at_defined_arguments: true,
-                        point: Some(point),
-                        ..
-                    }),
-                    readings,
-                )) if *point == thin
-                    && *readings == [ParameterReading::of(thin, IEEE_ENCODING)]
-            ),
+                            &maximum,
+                            Ok((
+                                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                    defined_at_defined_arguments: true,
+            at_a_silence: false,
+                                    point: Some(point),
+                                    ..
+                                }),
+                                readings,
+                            )) if *point == thin
+                                && *readings == [ParameterReading::of(thin, IEEE_ENCODING)]
+                        ),
             "maxValueFloat(1, 1) default: {maximum:?}"
         );
         assert_eq!(
@@ -10420,6 +10439,7 @@ mod tests {
                 Ok(BuiltinResult::Unsupported(
                     UnsupportedHookReason::Unspecified {
                         defined_at_defined_arguments: true,
+                        at_a_silence: false,
                         point: None,
                         ..
                     }
@@ -10490,6 +10510,7 @@ mod tests {
                         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                             defined: true,
                             defined_at_defined_arguments: true,
+                            at_a_silence: false,
                             point: None,
                             ..
                         }),
@@ -10584,13 +10605,14 @@ mod tests {
             if nan_datum(&arguments[0]) {
                 assert!(
                     matches!(
-                        &result,
-                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                            defined_at_defined_arguments: true,
-                            point: Some(at),
-                            ..
-                        }) if *at == OpenPoint::FLOAT_ABS_NAN
-                    ),
+                                            &result,
+                                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                                defined_at_defined_arguments: true,
+                    at_a_silence: false,
+                                                point: Some(at),
+                                                ..
+                                            }) if *at == OpenPoint::FLOAT_ABS_NAN
+                                        ),
                     "{arguments:?}: {result:?}"
                 );
             } else {
