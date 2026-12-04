@@ -30,7 +30,9 @@ t' a smaller term of y (inj{A,B} one to one); inj{M,B}(t_M), apart from inj{A,B}
 (t831 (1)); or inj{D,B}(t_D), which is inj{A,B}(inj{D,A}(t_D)) by the triangle
 (kk:t399-inj-coherence-convention), so y would be inj{D,A}(t_D)'s element, apart from c's terms.
 Either way the least t is not least: no y is c(inj(y)), under t396's, t710's and t711's defaults, in
-every model. D has no symbol carrying constructor{}(), so the attribute states no no junk at D, and
+every model. D has no symbol carrying constructor{}(), so the attribute states no no junk at D
+(KCore's ruling of 2026-12-05: (14)'s generator set applies only at a sort with a constructor{}()
+symbol of that result sort, a sort without one need only be non-empty; nor at B), and
 any non-empty D (one element δ, inj{D,A}(δ) apart from z's and c's terms) gives a model, so the text
 has models and the end is not nomodel.
 What kore.k answers, and why the end is the list. CYCSIB's rule [t711-sibling-sorts-parted] tests M,
