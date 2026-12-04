@@ -35,10 +35,16 @@ stated-laws-only together, take two models alike in every symbol's interpretatio
 elements d1 and d2, in which c(v)'s element steps to d1 alone in one and to both in the other
 (c(X) => d asks a successor in d, not every element of it). Their finals are {d1} and {d1, d2},
 while every pattern without \next, \rewrites or \mu denotes one set in both, so no pattern list
-gives the finals in both: t423 (7)'s pair. Under one-value, or under functional-axiom, d is one
-element and the end is {d}. So the strict end is open on kk:t400-ctor-functional and
-kk:t397-functional-attribute-alone (by c126's test: they part it only together), and their decided
-defaults one-value and functional-axiom are the [default_end]'s. t468 and t03 are not open:
+gives the finals in both: t423 (7)'s pair. d also carries injective{}() without function{}(), so
+it is in kk:t493-injective-attribute-alone's scope (its (9)): t493's unique-output states the
+functional pattern for d (its (6); introduction-to-matching-logic.tex:960-964), whose at-most half is
+d's at-most part, and t493's other readings state an injectivity or nothing, and no value count, so
+the pair stands under them. Under one-value, under functional-axiom, or under unique-output, d is one
+element and the end is {d}. So the strict end is open on {t397, t400, t493}: the at-most part of d
+stands under t397's functional-axiom, t400's one-value, or t493's unique-output (the functional
+pattern) (by c126's test: the three part it only together; a8 with KCore, 2026-12-05; a8's
+2026-12-01 set {t397, t400} is superseded here), and their decided defaults one-value and
+functional-axiom are the [default_end]'s. t468 and t03 are not open:
 m2b(1p64)'s existence is t465's, settled.
 The end under t400's one-value and t397's functional-axiom: {d}.
 What this control tells. Read with no basis for m2b's value (the reading before a8's basis (e):
@@ -52,7 +58,7 @@ default (a8's existence ruling as worded at 2026-12-01 23:50); HOURSLAND2 follow
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t397-functional-attribute-alone"]
+open = ["kk:t400-ctor-functional", "kk:t397-functional-attribute-alone", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 finals = ['Lbld{}()']
