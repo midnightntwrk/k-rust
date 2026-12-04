@@ -6286,3 +6286,318 @@ endmodule []
         );
     }
 }
+
+/// A text with two constructors `g1` and `g2`, the function `d` with the equation `d() = g2()`,
+/// and the total function `h` with the equation `h() = g2()` whose `ensures` is
+/// `\equals(g1(), d())`, all in kompile's equation form. `APART` is where a written sentence may
+/// state `g1` and `g2` apart. `h()` has a value (`total{}()`, its one-value sentence), so the
+/// equation states `g1() = d() = g2()`; the text has a model only where `g1` and `g2` may be one
+/// element.
+const ENSURES_AGAINST_CONSTRUCTORS: &str = r"[]
+module M
+  sort SortS{} []
+  symbol Lblg1{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblg2{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [function{}(), functional{}()]
+  symbol Lblh{}() : SortS{} [function{}(), functional{}(), total{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg1{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg2{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblh{}())) [functional{}()]
+APART
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortS{}, R} (Lbld{}(), \and{SortS{}} (Lblg2{}(), \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortS{}, R} (Lblh{}(), \and{SortS{}} (Lblg2{}(), \equals{SortS{}, SortS{}} (Lblg1{}(), Lbld{}())))) []
+endmodule []
+";
+
+/// [`ENSURES_AGAINST_CONSTRUCTORS`] with no apartness written: the no model needs `g1` and `g2`
+/// apart, which only `constructor{}()` states here, and the `ensures` itself equates `g1()` with
+/// `d()`'s value. Under kk:t396-ctor-attribute-alone's `stated-laws-only` the sentences hold and
+/// a one-element model satisfies them; under the default `constructors-unless-equated` (`g1` and
+/// `g2` head no equation's left side) they are apart and the text has no model. So a default run
+/// from `h()` answers nomodel of kk:t190-eq-ens-total and kk:t836-written-facts-no-denotation
+/// recording that default, and a strict run stops at `constructor-attribute-meaning`
+/// (`definition::ensures_side_heads`): the theory's no model, answered before the search
+/// (`whole_text::existence_no_model_resting`). The contrast differs only in the cause: with
+/// `\not(\and(g1(), g2()))` written, the apartness is the text's own, no reading, and both modes
+/// answer the same nomodel recording nothing.
+#[test]
+fn an_ensures_refuted_by_a_clash_only_the_attribute_states_rests_on_its_reading() {
+    const T396: &str = "kk:t396-ctor-attribute-alone#constructors-unless-equated";
+    let no_model = |record: &DirectRecord, context: &str| match &record.answer {
+        DirectAnswer::NoModel { entries, cause } => assert_eq!(
+            entries,
+            &BTreeSet::from([
+                "kk:t190-eq-ens-total",
+                "kk:t836-written-facts-no-denotation"
+            ]),
+            "{context}: {cause}"
+        ),
+        other => panic!("{context}: {other:?}"),
+    };
+    let unwritten = ENSURES_AGAINST_CONSTRUCTORS.replace("APART\n", "");
+    let (strict, default) = strict_and_default(&unwritten, "M", "Lblh{}()");
+    no_model(&default, "unwritten, default");
+    assert_eq!(default.readings, [T396]);
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(
+                cause.contains("stops at the open point constructor-attribute-meaning"),
+                "{cause}"
+            );
+        }
+        other => panic!("unwritten, strict: {other:?}"),
+    }
+    assert!(strict.readings.is_empty(), "{:?}", strict.readings);
+    let written = ENSURES_AGAINST_CONSTRUCTORS.replace(
+        "APART\n",
+        "  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lblg1{}(), Lblg2{}())) []\n",
+    );
+    let (strict, default) = strict_and_default(&written, "M", "Lblh{}()");
+    for (record, mode) in [(&strict, "strict"), (&default, "default")] {
+        no_model(record, &format!("written, {mode}"));
+        assert!(record.readings.is_empty(), "{mode}: {:?}", record.readings);
+    }
+}
+
+/// [`ENSURES_AGAINST_CONSTRUCTORS`] with no apartness written, from the start `g1()`, which
+/// evaluates no `h()`: the no model is the theory's, not the run's, so it holds from every start.
+/// Each run reads the existence check in its own mode before the search
+/// (`whole_text::existence_no_model_resting`, `direct_answer::theory_no_model`): a default run
+/// answers nomodel recording `constructors-unless-equated`, a strict run stops at
+/// `constructor-attribute-meaning`, as from `h()`. Before, the check withheld the reading and both
+/// modes answered the finals `g1()`: in default a wrong value, in strict a silent pick. With the
+/// apartness written both modes answer the no model recording nothing.
+#[test]
+fn ensures_against_constructors_from_another_start_takes_the_reading() {
+    let unwritten = ENSURES_AGAINST_CONSTRUCTORS.replace("APART\n", "");
+    let (strict, default) = strict_and_default(&unwritten, "M", "Lblg1{}()");
+    match &default.answer {
+        DirectAnswer::NoModel { entries, .. } => assert_eq!(
+            entries,
+            &BTreeSet::from([
+                "kk:t190-eq-ens-total",
+                "kk:t836-written-facts-no-denotation"
+            ])
+        ),
+        other => panic!("default: {other:?}"),
+    }
+    assert_eq!(
+        default.readings,
+        ["kk:t396-ctor-attribute-alone#constructors-unless-equated"]
+    );
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(
+                cause.contains("stops at the open point constructor-attribute-meaning"),
+                "{cause}"
+            );
+        }
+        other => panic!("strict: {other:?}"),
+    }
+    assert!(strict.readings.is_empty(), "{:?}", strict.readings);
+    let written = ENSURES_AGAINST_CONSTRUCTORS.replace(
+        "APART\n",
+        "  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lblg1{}(), Lblg2{}())) []\n",
+    );
+    let (strict, default) = strict_and_default(&written, "M", "Lblg1{}()");
+    for (record, mode) in [(&strict, "strict"), (&default, "default")] {
+        assert!(
+            matches!(record.answer, DirectAnswer::NoModel { .. }),
+            "written, {mode}: {:?}",
+            record.answer
+        );
+        assert!(record.readings.is_empty(), "{mode}: {:?}", record.readings);
+    }
+}
+
+/// ENSURESNC (b), open: [`ENSURES_AGAINST_CONSTRUCTORS`]'s text with the `ensures` spelled
+/// `\equals(d1(), d())`, `d1() = g1()`: the same meaning, but no constructor heads a side, so
+/// `definition::ensures_side_heads` marks nothing and the clash of `g1` and `g2` the refutation
+/// rests on reads as no reading's. Measured 2026-12-05: both modes answer nomodel of
+/// kk:t190-eq-ens-total and kk:t836-written-facts-no-denotation recording nothing; a strict run
+/// owes a stop at `constructor-attribute-meaning` and a default one the record of
+/// `constructors-unless-equated`. The fix's place is the refutation itself: a clash an `ensures`'
+/// refutation rests on asks kk:t396 wherever no written sentence states it, whatever its spelling.
+#[test]
+#[ignore = "ENSURESNC (b) open: an ensures with no constructor side takes no reading"]
+fn ensures_against_constructors_through_functions_takes_the_reading() {
+    let through_d1 = ENSURES_AGAINST_CONSTRUCTORS
+        .replace(
+            "APART\n",
+            "  symbol Lbld1{}() : SortS{} [function{}(), functional{}()]\n  \
+             axiom{R} \\exists{R} (Val:SortS{}, \\equals{SortS{}, R} (Val:SortS{}, Lbld1{}())) [functional{}()]\n  \
+             axiom{R} \\implies{R} (\\and{R} (\\top{R} (), \\top{R} ()), \\equals{SortS{}, R} (Lbld1{}(), \\and{SortS{}} (Lblg1{}(), \\top{SortS{}} ()))) []\n",
+        )
+        .replace(
+            "(Lblg1{}(), Lbld{}())))) []",
+            "(Lbld1{}(), Lbld{}())))) []",
+        );
+    let (strict, default) = strict_and_default(&through_d1, "M", "Lblh{}()");
+    assert!(
+        matches!(&strict.answer, DirectAnswer::Unsupported { ticket, .. } if *ticket == tickets::STRICT_STOP),
+        "strict: {:?}",
+        strict.answer
+    );
+    assert!(
+        matches!(&default.answer, DirectAnswer::NoModel { .. }),
+        "default: {:?}",
+        default.answer
+    );
+    assert_eq!(
+        default.readings,
+        ["kk:t396-ctor-attribute-alone#constructors-unless-equated"]
+    );
+}
+
+/// KDIFF28's controls: those where kore.k's end was `nomodel` and krust answered a value at
+/// base11 (e5's KDIFF-a9f8eb9fb8: the kind-difference group, c380's reading-difference group,
+/// c180 and c5103).
+const KDIFF28_CONTROLS: &[&str] = &[
+    "c1616-kdt493ctl-t330-plusexp-overload",
+    "c171-nomodel-t396-unit-near-miss",
+    "c173-nomodel-unit-c-unvalued",
+    "c1810-kdoverload-t330-capgas-overload",
+    "c1811-kdoverload-t330-capn-not-redefined",
+    "c1812-kdoverload-t330-capgas-uncovered",
+    "c2198-finfollow-no-base-plain-sort",
+    "c2251-finfollow-apart-cycle-bool",
+    "c4180-nomodelset2-t836-tie-nonexec-axiom",
+    "c4257-h2none6-t36-map-concat-shared-written-one-value",
+    "c4462-singlesb3-t465-hook-no-value-unapplied",
+    "c4464-singlesb2-t836-c-functional-attribute",
+    "c4465-singlesb2-t210-owise-empty-tie",
+    "c4511-t330fix-plusexp-injective-nomodel",
+    "c4543-wholeinj-plusexp-injective-unreached-nomodel",
+    "c4831-whole836-owise-unapplied-nomodel",
+    "c4850-fnmeet-ctor-values-unapplied-nomodel",
+    "c4882-njnest-cycle-no-joint-base",
+    "c4895-t332ovl-zero-factor-unapplied-nomodel",
+    "c5001-krustport-written-comm-meets-noconf-nomodel",
+    "c5003-krustport-written-idem-meets-apart-nomodel",
+    "c5042-convlaw3-written-idem-unvalued-t836-only",
+    "c5080-soundprobe-onto-one-inj-apart",
+    "c5101-probe2-onto-c-unvalued",
+    "c5102-probe2-onto-c-functional",
+    "c5105-probe2-no-base-mutual",
+    "c5110-port2-c-equals-inj-apart-nomodel",
+    "c623-keqite-instance-two-params",
+    "c380-ovl-covered-lower",
+    "c381-ovl-uncovered-ticket",
+    "c4134-keysorder5-two-injections-overload",
+    "c4135-keysorder6-inj2-term-inj-rule",
+    "c4136-keysorder6-ovldown-inj2",
+    "c4514-t330fix2-t197-written-noconf-nomodel",
+    "c641-ovl-covered-down",
+    "c180-tie-empty-beside-value",
+    "c5103-probe2-onto-c-total",
+];
+
+/// The end end.toml states for `control` in `mode`, as one line: the `[[end]]`'s keys where it
+/// is decided (or in strict mode), else `[default_end]`'s in default mode. Finals are counted,
+/// never read.
+fn kdiff28_end(control: &str, mode: ReadingModeArg) -> String {
+    let end: toml::Table =
+        fs::read_to_string(catalogue().join(format!("native/controls/{control}/end.toml")))
+            .unwrap()
+            .parse()
+            .unwrap();
+    let describe = |table: &toml::Value| {
+        let mut parts = Vec::new();
+        for (key, value) in table.as_table().unwrap() {
+            match (key.as_str(), value) {
+                ("finals", toml::Value::Array(finals)) => {
+                    parts.push(format!("finals({})", finals.len()))
+                }
+                ("defaults" | "argument", _) => {}
+                (key, value) => parts.push(format!("{key}={value}")),
+            }
+        }
+        parts.join(" ")
+    };
+    let decided = &end["end"].as_array().unwrap()[0];
+    let open = decided.get("open").is_some();
+    match (mode, open, end.get("default_end")) {
+        (ReadingModeArg::Default, true, Some(default)) => {
+            format!("[default_end] {}", describe(default))
+        }
+        _ => format!("[[end]] {}", describe(decided)),
+    }
+}
+
+/// KDIFF28's measurement (not a pin): for each control of [`KDIFF28_CONTROLS`] and each mode,
+/// krust's direct answer kind, the readings it records, and end.toml's end in that mode. A row
+/// marked `WRONG-VALUE` answers finals where the end is `nomodel`. Run with
+/// `-- --ignored --nocapture kdiff28_measure`.
+#[test]
+#[ignore = "measurement for KDIFF28; prints, asserts nothing"]
+fn kdiff28_measure() {
+    let short = |cause: &str| {
+        cause
+            .chars()
+            .take(240)
+            .collect::<String>()
+            .replace('\n', " ")
+    };
+    let mut wrong = [0usize; 2];
+    for control in KDIFF28_CONTROLS {
+        let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
+        let (text, start, module) = case_inputs(&document);
+        for (index, mode) in [ReadingModeArg::Default, ReadingModeArg::Strict]
+            .into_iter()
+            .enumerate()
+        {
+            let end = kdiff28_end(control, mode);
+            let (kind, readings) = match direct_record(&text, &module, &start, BUDGET, mode) {
+                Err(failure) => (format!("FAILURE {}", short(&failure.0)), Vec::new()),
+                Ok(record) => {
+                    let kind = match &record.answer {
+                        DirectAnswer::Finals(finals) => format!("finals({})", finals.len()),
+                        DirectAnswer::NoModel { entries, cause } => {
+                            format!("nomodel {entries:?} [{}]", short(cause))
+                        }
+                        DirectAnswer::Unsupported { ticket, cause } => {
+                            let stop = if *ticket == tickets::STRICT_STOP {
+                                "strict-stop "
+                            } else {
+                                ""
+                            };
+                            format!("{stop}unsupported {ticket} [{}]", short(cause))
+                        }
+                        DirectAnswer::Refused { entry, cause } => {
+                            format!("refused {entry} [{}]", short(cause))
+                        }
+                        DirectAnswer::Exhausted { cause } => {
+                            format!("exhausted [{}]", short(cause))
+                        }
+                        DirectAnswer::CouldNotApply { points, cause } => {
+                            format!("could-not-apply {points:?} [{}]", short(cause))
+                        }
+                        DirectAnswer::Unwritable { entry, cause, .. } => {
+                            format!("unwritable {entry} [{}]", short(cause))
+                        }
+                        DirectAnswer::Undetermined { entry, cause } => {
+                            format!("undetermined {entry} [{}]", short(cause))
+                        }
+                    };
+                    (kind, record.readings)
+                }
+            };
+            let flag = if kind.starts_with("finals") && end.contains("nomodel=") {
+                wrong[index] += 1;
+                "WRONG-VALUE "
+            } else {
+                ""
+            };
+            println!(
+                "KDIFF28 {flag}{control} {mode:?}: krust {kind}; readings {readings:?}; end {end}"
+            );
+        }
+    }
+    println!(
+        "KDIFF28 wrong values: Default {}, Strict {}",
+        wrong[0], wrong[1]
+    );
+}

@@ -4299,10 +4299,15 @@ module KORE-NATIVE
   rule linvUse(St, F:KoreSymbolId, Q:KorePattern, \equals { _:KoreSort , _:KoreSort } ( `kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns) , R:KorePattern ), Seen)
     => linvUseHead(St, F, Q, `kore'App`(H, Hs, Bs), R, Seen)
   rule linvUse(_, _, _, _, _) => false [owise]
+  // H not in Seen is the requires, not a conjunct of the right side: the right side builds
+  // Seen SetItem(H), a concatenation with no value where H is in Seen (kk:t35-set-concat-overlap),
+  // and an andBool of no value has none, whatever its other conjunct (SETAUDIT). Where H is in
+  // Seen the [owise] rule gives false, the conjunction's value there.
   rule linvUseHead(St, F:KoreSymbolId, Q:KorePattern, `kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns), R:KorePattern, Seen)
-    => H =/=K F andBool notBool H in Seen andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F)
+    => H =/=K F andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F)
        andBool notBool linvListHas(linvPremSyms(Q), F) andBool linvApplies(R, F)
        andBool linvOthers(St, St, H, Q, .List, R, Seen SetItem(H))
+    requires notBool H in Seen
   rule linvUseHead(_, _, _, _, _, _) => false [owise]
   rule linvAnyUse(St, F:KoreSymbolId, Q:KorePattern) => linvAnyUseIn(St, F, Q)
   syntax List ::= linvPremSyms(KorePattern) [function, total, symbol(linvPremSyms)]
@@ -8266,13 +8271,13 @@ module KORE-NATIVE
   // a written no-junk sentence of \bottom alone at a sort (t840, rule t192-nojunk-empty; NJIDS2), a written
   // no-junk sentence of nullary generators beside a valued term written apart from each (t836, rule
   // t192-nojunk-apart-term; KCore's ruling of 2026-12-04, NJIDS), a written no-junk sentence of injections only beside a valued term
-  // t401's convention sets apart from each (t401 alone, rule t401-nojunk-inj-apart-term,
-  // WTONTO; KCore's ruling of 2026-12-04; t400 beside it where the term's element is t400's under
-  // every reading, no written one-value sentence stating it, rule t400-nojunk-inj-apart-unvalued,
-  // C5101), a written equation of a valued term t401's convention sets apart from an injection to
+  // t401's convention sets apart from each (t401, and t836 (i) at a sentence with no free variable,
+  // rule t401-nojunk-inj-apart-term, WTONTO, NAMEPREC; the same ids where the term's element is
+  // t400's under every reading, no written one-value sentence stating it, t400 recorded, not named,
+  // rule t400-nojunk-inj-apart-unvalued, C5101), a written equation of a valued term t401's convention sets apart from an injection to
   // that injection's term (t401 alone, rule t401-written-eq-inj-apart, WREQINJ, t401 [ruling.kore]
   // (7)), and a total function hooked INT.add at an argument sort of no integer
-  // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model), a written equation of an
+  // (t465 alone, t836 (c) leaving it to t465, rule t465-hook-no-value-no-model), a written equation of an
   // element variable to a c-term beside c apart from a valued symbol of its sort (t836, and t396
   // beside it where t396's default states the apartness, rules lawfix2-written-var-eq-apart and
   // lawfix2-written-var-eq-default-apart, LAWFIX2), and a written \next sentence
@@ -8346,13 +8351,14 @@ module KORE-NATIVE
          ListItem(wholeIf(cbNoModel(Sy, St), cbBoundEntry()))
          ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
          ListItem(wholeIf(njApartNoModelIn(cxFa(Cx), cxSens(Cx)), njApartEntry()))       // NJIDS: nullary generators against a term written apart from each, t836 (KCore 2026-12-04)
-         ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))   // WTONTO: injections only against a term t401's convention sets apart; t401 alone (KCore 2026-12-04)
-         ListItem(njInjCtorIds(cxFa(Cx), cxSens(Cx)))                                 // C5101: the same, the term's element t400's under every reading; t400 and t401 (KCore 2026-12-04)
+         ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))   // WTONTO: injections only against a term t401's convention sets apart; t401 (7)
+         ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), njClosed(cxSens(Cx))), writtenFactsNoDen()))       // NAMEPREC: the same at a closed no-junk sentence, t836 (i) beside t401 (KCore 2026-12-04)
+         ListItem(wholeIf(njInjCtorNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))               // C5101: the same, the term's element t400's under every reading; t401, t400 recorded (NAMEPREC)
+         ListItem(wholeIf(njInjCtorNoModelIn(cxFa(Cx), njClosed(cxSens(Cx))), writtenFactsNoDen()))   // NAMEPREC: the same at a closed no-junk sentence, t836 (i) beside t401
          ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), njInjApartEntry()))          // WREQINJ: a written c(..) = inj(t), c t401-selected, one side valued; t401 (7)
          ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), writtenFactsNoDen()))        // WREQINJ: the same, t836 (f) beside t401 at equal rank (KCore 2026-12-04, LAWFIX1)
          ListItem(wevIds(cxFa(Cx), St))                                               // LAWFIX2: a written V = c(..) beside c apart from a valued d; t836, t396 beside it where t396's default parts them
-         ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
-         ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
+         ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))              // SINGLESB3: t465 alone, t836 (c) leaving it to t465 (NAMEPREC)
          ListItem(itePNoModel(cxFa(Cx)))                                              // C623: KEQUAL.ite's written one-value schema at a failing instance, t836 (c)
          ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(wieNm in wclVerdicts(cxFa(Cx), St), convLawEntry()))           // C5006: a convention law of t406 (5) against written sentences
@@ -8391,14 +8397,16 @@ module KORE-NATIVE
   // there t465's exactly one and the graph's none are both demanded: no interpretation satisfies
   // both, and the theory has no model whatever its rules and start. t465's statement (its reason
   // (5): a fact giving the symbol no value at some argument leaves the text no model) is the entry
-  // that states it. kk:t836-written-facts-no-denotation's clause (c) (no value beside a one-value
-  // fact, the empty value stated by K's text through the symbol's hook) states it too: t836 (c)
-  // covers existence basis (e), function{}() together with total{}() (k-rust-a8's ruling of
-  // 2026-12-02 08:30, SINGLESB3 (1)). t465 reads those attributes as stating existence, and
-  // function{}() adds at most one, so the one-value fact is stated by t465's reading, as t397's
-  // reading states it for basis (d). Both entries' statements deny the text a model, so the id set
-  // is their union (NOMODELSET; AUDIT13): the same check gives t465's id and t836's
-  // (writtenFactsNoDen) in wholeNoModel. Read only at INT.add
+  // that states it, and the id set is t465's alone (NAMEPREC; k-rust-a8, 2026-12-05, citing KCore's
+  // ruling): kk:t836-written-facts-no-denotation's clause (c) (no value beside a one-value fact)
+  // takes a written one-value sentence or the one value t397's functional-axiom states, and leaves
+  // a no value beside the one value function{}() beside total{}() states to t465 (t836 reason (6),
+  // "Narrowed (the hook form)":
+  // "(c) does not reach a no value beside it; ... the no model is the entry's that states the one
+  // value"), so t836 is not named (before NAMEPREC the check named t836 too, by SINGLESB3 (1)'s
+  // reading of basis (e), which that carve-out replaces). The hook's no value is t207's
+  // hook-carries, recorded in the end (its strict end open on t207, hook-at-declared-sort among the
+  // default end's defaults). Read only at INT.add
   // with INT.add's arity, two arguments (HOOK-PLAN section 1, rule 3, addGate's symbol); every other
   // signature and hook keeps its answer. The alternative (mutation t465-hook-no-value-unread): the
   // check never holds, and the run goes on to the gate's KK-WAVE0-S2-ADD-SIG.
@@ -12738,22 +12746,39 @@ module KORE-NATIVE
   // so e lies in no image of the disjuncts: no model. A written sentence that contradicts the
   // convention's leaves the convention in the theory and the text no model (t401 [ruling.kore]
   // (7)). Only written sentences and t401's settled convention are read, so the check holds under
-  // every reading of every entry (Strict included), and the id is t401's alone (njInjApartEntry):
-  // its clause (7) states the contradiction, and the other ingredients are written sentences
-  // (KCore's ruling of 2026-12-04). kk:t192-sort-no-constructor is not named: it states only that a
-  // sort with no constructor has an element, and here c supplies S's element; t836 does not cover a
-  // convention, so it is not named either. With two or more sortInjection{}()
+  // every reading of every entry (Strict included). The ids (NAMEPREC; the naming line by role,
+  // k-rust-a8 with KCore, 2026-12-05): t401's (njInjApartEntry), whose convention supplies the
+  // apartness, its clause (7) the contradiction; and, where the no-junk sentence has no free
+  // variable (njClosed), kk:t836-written-facts-no-denotation's (writtenFactsNoDen), whose clause
+  // (i) ([ruling] (6i), the first form, the membership alone) states this no model exactly: a written
+  // no-junk sentence \or{S}(t_1, .., t_k), each t_i with no free variable (a \bottom{S}() among them
+  // denotes the empty set), puts every element of S in some t_i's set; c's application into S has an
+  // element; it shares none with any t_i's set (\bottom's is empty, an injection's lies in inj{A, S}'s
+  // image, which t401's settled convention keeps apart from c, the apartness (6i)'s narrowing admits
+  // as settled by an entry's convention, naming that entry beside t836): a non-empty subset of S
+  // apart from S's whole carrier, a subset no subset is. The check reads exactly those ingredients
+  // and no count or at-most part, the clause's first form. At a sentence with a free variable the
+  // no model stands (the axiom holds at every valuation, so the membership holds at each), but (6i)
+  // takes no such sentence, so t401 alone is named there. kk:t192-sort-no-constructor is not named:
+  // it states only that a sort with no constructor has an element, and here c supplies S's element.
+  // Control c5080: nomodel {t401, t836}, its end. With two or more sortInjection{}()
   // symbols the check does not hold: which one t401's convention speaks of is unstated
   // (kk:t841-several-sort-injections (4)), so no convention sentence is read there.
   // Control native/controls/c5080-soundprobe-onto-one-inj-apart: c of T with its one-value sentence
-  // only, A < T, \or{T}(\exists V:A. inj{A,T}(V), \bottom{T}()): nomodel of t401 alone. Without
+  // only, A < T, \or{T}(\exists V:A. inj{A,T}(V), \bottom{T}()): nomodel of t401 and t836. Without
   // the check the count let c through as a symbol defined onto the generators (wtOnto, rule
   // wt-nojunk-count-onto, which reads the gate's List, where t401's convention sentence is not),
   // and the run answered {done}. Alternative (MUTATIONS.toml t401-nojunk-inj-apart-term-dropped):
   // the check never holds. Where c has no written one-value sentence its element is t400's, and the
-  // rule t400-nojunk-inj-apart-unvalued below answers (C5101).
+  // rule t400-nojunk-inj-apart-unvalued below answers (C5101). njClosed keeps the stated sentences
+  // with no free variable (freeVars), the sentences t836 (6i) takes.
   syntax String ::= njInjApartEntry() [function, total, symbol(njInjApartEntry)]
   rule njInjApartEntry() => "kk:t401-inj-ctor-distinct"
+  syntax List ::= njClosed(List)                                              [function, total, symbol(njClosed)]
+  rule njClosed(.List) => .List
+  rule njClosed(ListItem(stated(W:KoreSortVars, P:KorePattern, As)) L) => ListItem(stated(W, P, As)) njClosed(L)
+    requires freeVars(P, .Set) ==K .Set
+  rule njClosed(ListItem(_) L) => njClosed(L) [owise]
   syntax Bool ::= njInjNoModelIn(Facts, List)                                 [function, total, symbol(njInjNoModelIn)]
                 | njInjApartAt(Facts, KorePattern)                            [function, total, symbol(njInjApartAt)]
                 | njInjOne(MaybeSym)                                          [function, total, symbol(njInjOne)]
@@ -12785,7 +12810,7 @@ module KORE-NATIVE
   // The same sentence beside a term whose element no written sentence states (C5101; KCore's ruling
   // of 2026-12-04 on PROBE2's c5101-c5103). Let \or{S}(D1, .., Dn) be as above, the text declaring
   // one sortInjection{}() symbol, and c a symbol of result S with NO written one-value sentence
-  // (notBool C in Fu: where one is written, the rule above reads c and names t401 alone) that
+  // (notBool C in Fu: where one is written, the rule above reads c and names t401 and t836) that
   // kk:t400-ctor-functional [ruling.kore] (3)'s reader's test selects (ctorSelected, section 3: a
   // symbol sentence of result other than SortK{}, none of function{}(), sortInjection{}(),
   // anywhere{}(), macro{}(), macro-rec{}(), alias{}(), alias-rec{}()) and t401's scope test selects
@@ -12793,33 +12818,36 @@ module KORE-NATIVE
   // c's term has an element ([ruling.kore] (4): one-value's \exists Val. Val = c(..), at-least-one's
   // \ceil{S}(c(..)); the at-least part is reason (2)'s, which both share), at arguments that have
   // values, and every carrier is non-empty: so c's term has an element e of S under every reading,
-  // and the argument above leaves no model. The contradiction is t401 [ruling.kore] (7)'s; c's
-  // element is an ingredient no clause of t401 admits (t836 takes written one-value facts only), and
-  // it is t400's under every reading, so t400 is NAMED beside t401 (njInjCtorIds), and no default is
-  // read or recorded: the test is ctorSelected itself, never oneValueStated, oneValueWhy, valuedAt
-  // or someIn, whose rules are the labelled defaults of t400, t397 and t464 (and
-  // t400-at-least-one-taken rewrites oneValueStated, though the fact read here is both readings').
-  // functional{}() (c5102) or total{}() (c5103) on c would give the value by t397's functional-axiom
-  // or t464's readings too; those are not shared by every reading and t400 suffices without them, so
-  // neither is named. ctorSelected is implied by t401's selection (t401Decl and t401Excluded are
-  // stricter than ctorDecl and ctorExcluded); it is kept as the test t400's naming rests on.
+  // and the argument above leaves no model. The ids, by role (NAMEPREC; k-rust-a8 with KCore,
+  // 2026-12-05, kk:t836-written-facts-no-denotation's naming line): t401's, whose convention
+  // supplies the apartness, its clause (7) the contradiction; and, at a no-junk sentence with no
+  // free variable (njClosed), t836's, whose clause (i), (6i)'s first form, states this no model as
+  // above, c's element being the at-least part every reading of t400 gives ((6i): the first form
+  // uses no at-most part, so it holds under each reading of t400). t400 supplies only c's element,
+  // a value count, so it is recorded, not named: the end opens its strict form on t400 (unsettled)
+  // and lists its default one-value (constructor-term-value-count) among the default end's
+  // defaults. kore.k has no channel that records a reading in the answer (<readings> holds the
+  // hypotheses and is never rewritten; the answer cell holds the id set only), so the record is the
+  // end's, and dropping t400's id loses nothing the answer carries. The test reads no labelled
+  // default: it is ctorSelected itself, never oneValueStated, oneValueWhy, valuedAt or someIn, whose
+  // rules are the labelled defaults of t400, t397 and t464 (and t400-at-least-one-taken rewrites
+  // oneValueStated, though the fact read here is both readings'), so under Strict the answer is the
+  // same no model, where the strict end is open on t400 (the open form for an unsettled recorded
+  // value count; the no model itself holds under each reading). functional{}() (c5102) or total{}()
+  // (c5103) on c would give the value by t397's functional-axiom or t464's readings too; those are
+  // value counts as well, and t400's shared at-least part suffices without them, so neither is
+  // read. ctorSelected is implied by t401's selection (t401Decl and t401Excluded are stricter than
+  // ctorDecl and ctorExcluded); it is kept as the test that c's element rests on.
   // Controls: native/controls/c5101-probe2-onto-c-unvalued (c5080 without c's one-value sentence),
-  // c5102 (c with functional{}()), c5103 (with total{}()): nomodel of t400 and t401. c5104 (c with
+  // c5102 (c with functional{}()), c5103 (with total{}()): nomodel of t401 and t836. c5104 (c with
   // function{}() and total{}()) is selected by neither test and ends {done}; c5100 (two
   // sortInjection{}() symbols, kk:t841-several-sort-injections (4)) ends {done}. Without the rule the
   // count let c through vacuously (wtOnto: no sentence of the List applies c) and the run answered
   // {done}. Alternative (MUTATIONS.toml t400-nojunk-inj-apart-unvalued-dropped): the check never
   // holds.
-  syntax String ::= njInjCtorEntry() [function, total, symbol(njInjCtorEntry)]
-  rule njInjCtorEntry() => "kk:t400-ctor-functional"
-  syntax Set ::= njInjCtorIds(Facts, List)                                    [function, total, symbol(njInjCtorIds)]
-               | njInjCtorIdsBy(Bool)                                         [function, total, symbol(njInjCtorIdsBy)]
   syntax Bool ::= njInjCtorNoModelIn(Facts, List)                             [function, total, symbol(njInjCtorNoModelIn)]
                 | njInjCtorAt(Facts, KorePattern)                             [function, total, symbol(njInjCtorAt)]
                 | njInjCtorIn(Facts, KoreSort, KorePatterns, List)            [function, total, symbol(njInjCtorIn)]     // .., S, the disjuncts, the declared symbols
-  rule njInjCtorIds(Fa, L:List) => njInjCtorIdsBy(njInjCtorNoModelIn(Fa, L))
-  rule njInjCtorIdsBy(true) => SetItem(njInjCtorEntry()) SetItem(njInjApartEntry())
-  rule njInjCtorIdsBy(false) => .Set
   rule njInjCtorNoModelIn(_, .List) => false
   rule njInjCtorNoModelIn(Fa, ListItem(stated(_, P:KorePattern, As)) L) => njInjCtorAt(Fa, P) orElseBool njInjCtorNoModelIn(Fa, L)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
@@ -12860,7 +12888,7 @@ module KORE-NATIVE
   // written sentence makes one set, apart by an entry's settled convention, (6f) narrowed as (4a'),
   // c's element given by its written one-value sentence), at equal rank, so both are named (KCore,
   // 2026-12-04, LAWFIX1; its earlier "t401 alone" predates t836's naming).
-  // Not read here: a c with no written one-value sentence (its element t400's, which would name
+  // Not read here: a c with no written one-value sentence (its element t400's, which would record
   // t400 beside t401 as at C5101; not read below either), and a c with arguments, which the rule
   // t401-written-eq-inj-apart-arg below reads where the injection's side is valued. Control
   // native/controls/c5110-port2-c-equals-inj-apart-nomodel (c5080's text, its no-junk sentence
@@ -15756,11 +15784,17 @@ module KORE-NATIVE
 
   // The split, or the verdict's ticket. Terms the search holds bare when the first split is made
   // were reached under no condition (condQueue); from then on the states seen are states under
-  // conditions alone (condSeen).
+  // conditions alone (condSeen). A split's states are queued and seen as a step's successors are
+  // (stepped): those not seen yet, each once (unseen), added to the states seen by |Set. Nothing
+  // makes a split's state apart from every state seen (two states under conditions that differ
+  // only where condCut, condTake, condUnder and condUnderAll overwrite them are one state after the split),
+  // and a Set concatenation of overlapping operands has no value (kk:t35-set-concat-overlap), so
+  // the states seen are a union, as the search means them: a state seen is spared a second visit
+  // (SETAUDIT).
   rule [t423-condnf-ticket]: <k> undecidedAt(noSplit, A:Answer, _, _, _, _, _, _, _, _) => ended(stopEnd(A)) ... </k>
   rule [t423-condnf-split]: <k> undecidedAt(split(L:KorePattern, S:KoreSort, A:Answer), _, Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
-        => explore(Cx, Rs, Sg, ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A)) condQueue(S, A, Q),
-                   condSeen(Sg, Seen, condQueue(S, A, Q)) SetItem(condCut(condsOf(Sg), S, L, T, A)) SetItem(condTake(condsOf(Sg), S, L, T, A)), Fs, FL) ... </k>
+        => explore(Cx, Rs, Sg, unseen(ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A)), condSeen(Sg, Seen, condQueue(S, A, Q))) condQueue(S, A, Q),
+                   condSeen(Sg, Seen, condQueue(S, A, Q)) |Set listSet(ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A))), Fs, FL) ... </k>
   syntax CState ::= condCut(CondSet, KoreSort, KorePattern, KorePattern, Answer)  [function, total, symbol(condCut)]
                   | condTake(CondSet, KoreSort, KorePattern, KorePattern, Answer) [function, total, symbol(condTake)]
   rule condCut(conds(_, Ps, Ns, _), S:KoreSort, L:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, Ps, Ns ListItem(L), A))
@@ -15769,8 +15803,8 @@ module KORE-NATIVE
   rule condTake(_, S:KoreSort, L:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, ListItem(condMeet(S, L, T)), .List, A)) [owise]
   // W3: T under \not{S}(P), where the requires does not hold, and T under P, where it does.
   rule [t14-condreq-split]: <k> undecidedAt(splitReq(P:KorePattern, S:KoreSort, A:Answer), _, Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
-        => explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) ListItem(condUnder(condsOf(Sg), S, P, T, A)) condQueue(S, A, Q),
-                   condSeen(Sg, Seen, condQueue(S, A, Q)) SetItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) SetItem(condUnder(condsOf(Sg), S, P, T, A)), Fs, FL) ... </k>
+        => explore(Cx, Rs, Sg, unseen(ListItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) ListItem(condUnder(condsOf(Sg), S, P, T, A)), condSeen(Sg, Seen, condQueue(S, A, Q))) condQueue(S, A, Q),
+                   condSeen(Sg, Seen, condQueue(S, A, Q)) |Set listSet(ListItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) ListItem(condUnder(condsOf(Sg), S, P, T, A))), Fs, FL) ... </k>
   syntax CState ::= condUnder(CondSet, KoreSort, KorePattern, KorePattern, Answer) [function, total, symbol(condUnder)]
   rule condUnder(conds(_, Ps, Ns, B:Answer), S:KoreSort, P:KorePattern, T:KorePattern, _) => cst(T, conds(S, condAdd(P, Ps), Ns, B))
   rule condUnder(_, S:KoreSort, P:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, ListItem(P), .List, A)) [owise]
@@ -15813,10 +15847,10 @@ module KORE-NATIVE
      andBool notBool premFailsIn(C, S, condPremAt(S, Ls))
   rule eqCondBy(_, _, _, _) => noSplit [owise]
   rule [t423-eq-premise-split]: <k> eqCondAt(splitEq(Ps, S:KoreSort), Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
-        => explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
-                               ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())) condQueue(S, silentAnswer(), Q),
-                   condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) SetItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
-                     SetItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())), Fs, FL) ... </k>
+        => explore(Cx, Rs, Sg, unseen(ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
+                                      ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())), condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q))) condQueue(S, silentAnswer(), Q),
+                   condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) |Set listSet(ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
+                     ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer()))), Fs, FL) ... </k>
   rule <k> eqCondAt(noSplit, _, _, _, _, _, _, _, _) => ended(endOfEv(evStop(silentAnswer()))) ... </k>
   syntax CState ::= condUnderAll(CondSet, KoreSort, List, KorePattern, Answer) [function, total, symbol(condUnderAll)]
   rule condUnderAll(conds(_, Ps0, Ns, B:Answer), S:KoreSort, Ps, T:KorePattern, _) => cst(T, conds(S, condAddAll(Ps, Ps0), Ns, B))
@@ -15906,8 +15940,8 @@ module KORE-NATIVE
   rule [t03-rhs-undefined-split]: <k> rhsUndefAt(rhsSplit(Cs, U:KorePattern, S:KoreSort), Cx, Rs, Sg, T:KorePattern, Res, I, Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg [ pCond <- condsWith(condsOf(Sg), S, ListItem(\not { S } ( condAnd(noKey, S, Cs) ))) ], T,
                    judgeReqs(Cx, Sg [ pCond <- condsWith(condsOf(Sg), S, ListItem(\not { S } ( condAnd(noKey, S, Cs) ))) ], dropAt(Res, I)),
-                   ListItem(condUnderAll(condCarry(condsOf(Sg), T), S, Cs, U, silentAnswer())) condQueue(S, silentAnswer(), Q),
-                   condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) SetItem(condUnderAll(condCarry(condsOf(Sg), T), S, Cs, U, silentAnswer())), Fs, FL) ... </k>
+                   unseen(ListItem(condUnderAll(condCarry(condsOf(Sg), T), S, Cs, U, silentAnswer())), condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q))) condQueue(S, silentAnswer(), Q),
+                   condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) |Set SetItem(condUnderAll(condCarry(condsOf(Sg), T), S, Cs, U, silentAnswer())), Fs, FL) ... </k>
   rule <k> rhsUndefAt(rhsNot, Cx, Rs, Sg, T:KorePattern, Res, I, Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, dropAt(Res, I)), Q, Seen, Fs, FL) ... </k>
   rule <k> rhsUndefAt(noRhsSplit, _, _, _, _, _, _, _, _, _, _) => ended(endOfEv(evStop(silentAnswer()))) ... </k>   // not reached: both callers require a split
@@ -16247,8 +16281,13 @@ module KORE-NATIVE
   rule alphaId(_, X:KoreId) => X [owise]
   rule canonState(canonOk(P:KorePattern), _) => P
   rule canonState(_, T:KorePattern) => T [owise]
+  // The final is added to the finals by |Set: two states seen apart can have one final (condBody
+  // reads no answer, canonState writes one form), and a term explored before the first split and
+  // explored once more under no condition reaches its final again (condSeen); a Set concatenation
+  // of overlapping operands has no value (kk:t35-set-concat-overlap), and the finals are a set
+  // (SETAUDIT). The List keeps the order they are reached in, a final reached again listed again.
   rule [t423-condnf-final]: <k> judged(Cx, Rs, Sg, St:KorePattern, Res, noLeast, Q, Seen, Fs, FL)
-        => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St))) ... </k>
+        => explore(Cx, Rs, Sg, Q, Seen, Fs |Set SetItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St))) ... </k>
        <symbols> Sy </symbols> <attrs> At </attrs> <start> P0:KorePattern </start>
     requires relevantWhy(Res, noLeast) ==K noWhy andBool reqStopsAt(Res,noLeast) ==K vals(.List) andBool pCond in_keys(Sg)
      andBool freeVars(condBody(freeNames(P0, .Set), Sy, At, condsOf(Sg), St), .Set) <=Set freeVars(P0, .Set)
