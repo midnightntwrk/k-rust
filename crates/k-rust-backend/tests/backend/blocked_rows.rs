@@ -8924,3 +8924,292 @@ fn keq_at_the_array_pair_reads_array_value_identity() {
         }
     }
 }
+
+/// A clean meet-closed overload family for the per-decision controls of
+/// [`every_decision_on_a_clean_familys_member_terms_asks_the_overload_row`]: sorts `Int < Exp`,
+/// both below `KItem`; the constants `one` of `Int` and `c`, `done` of `Exp`; the constructors
+/// `go(Exp)` and `wrap(Exp)` of `Exp`; the members `g` at `Exp` and `p` at `Int`, constructors,
+/// with the overload axiom `g(inj(X)) = p(X)` (kk:t407-overload-uncovered [ruling.kore] (2): the
+/// family {g, p} is closed under meets, `Int` below `Exp`, so the policy picks `overload-equal`);
+/// `K` with `kseq`, `dotk` and `eqK` hooked `KEQUAL.eq`; and the rewrite axioms `rules`. No
+/// member's no confusion is written (`load_members_unstated`): only kk:t407 separates a member's
+/// terms. `extra` is added as written.
+fn clean_family_text(rules: &str, extra: &str) -> BackendDefinition {
+    let subsort = |sub: &str, sup: &str| {
+        format!(
+            r#"
+  axiom{{R}} \exists{{R}}(Val:Sort{sup}{{}},
+      \equals{{Sort{sup}{{}}, R}}(Val:Sort{sup}{{}}, inj{{Sort{sub}{{}}, Sort{sup}{{}}}}(From:Sort{sub}{{}})))
+      [subsort{{Sort{sub}{{}}, Sort{sup}{{}}}}()]"#
+        )
+    };
+    load_members_unstated(&format!(
+        r#"
+  sort SortInt{{}} []
+  sort SortExp{{}} []
+  sort SortKItem{{}} []
+  sort SortK{{}} []
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}(), injective{{}}()]
+  {}
+  {}
+  {}
+  symbol one{{}}() : SortInt{{}} [constructor{{}}(), functional{{}}()]
+  symbol c{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol done{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol go{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol wrap{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol g{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol p{{}}(SortInt{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{R}} \equals{{SortExp{{}}, R}}(
+      g{{}}(inj{{SortInt{{}}, SortExp{{}}}}(X:SortInt{{}})),
+      p{{}}(X:SortInt{{}})
+  ) [symbol-overload{{}}(g{{}}(), p{{}}())]
+  symbol kseq{{}}(SortKItem{{}}, SortK{{}}) : SortK{{}} [constructor{{}}(), functional{{}}()]
+  symbol dotk{{}}() : SortK{{}} [constructor{{}}(), functional{{}}()]
+  hooked-symbol eqK{{}}(SortK{{}}, SortK{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("KEQUAL.eq")]
+{rules}
+{extra}
+"#,
+        subsort("Int", "Exp"),
+        subsort("Exp", "KItem"),
+        subsort("Int", "KItem"),
+    ))
+}
+
+/// The rewrite axiom `left => right` at sort `Exp`, labelled `label`.
+fn exp_rule(label: &str, left: &str, right: &str) -> String {
+    format!(
+        "  axiom{{}} \\rewrites{{SortExp{{}}}}(\n      \\and{{SortExp{{}}}}({left}, \\top{{SortExp{{}}}}()),\n      \\and{{SortExp{{}}}}({right}, \\top{{SortExp{{}}}}())\n  ) [label{{}}(\"{label}\")]\n"
+    )
+}
+
+/// The soundness precondition of OVLCLEAN-6 (KCore's ruling of 2026-12-04, (b)): kk:t407-
+/// overload-uncovered is consumed per decision. Wherever an outcome turns on a member's term at
+/// arguments no more specific production covers being apart from, or equal to, another member's
+/// term, a constructor's outside every family, or an injection into the family's sort, the
+/// decision asks the row overload-uncovered-arguments, or is not made: a default-mode scope that
+/// decides records `overload-equal`, a strict scope never decides there and takes no reading. No
+/// site decides silently. Shown at each site on [`clean_family_text`], whose family is clean
+/// (`SymbolAttributes::overload_family_clean`):
+/// - the matcher, a success: `go(g(E))` against `go(p(one()))` binds `E = inj(one())` through the
+///   overload axiom, and that binding is the only one only where `g` at the uncovered arguments
+///   (`E` no injection from `Int`) is apart from `p(one())`; the matcher leaves the lifted pair to
+///   the unifier, and the run never answers the successor without the reading;
+/// - the matcher, failures where the heads differ: `go(p(X))` against `go(g(c()))` (another
+///   member at an uncovered argument) and `go(inj(one()))` (an injection into `Exp`);
+/// - the unifier, at the same failing pairs (it keeps the clash as a constraint);
+/// - `==K` (`KEQUAL.eq`) at `p(one())` against `g(c())` and `inj(one())`, each under `kseq` (it
+///   leaves the application);
+/// - the rule index: a rule whose left side is rooted at the member `p`, run at a subject rooted
+///   at `g` or `inj` (the only rule of its text, so no other rule's failure asks for it), and the
+///   same pairs below `go`: never stuck reading nothing, never stepped. A rule left out by the
+///   index's head filtering without the row asked would leave the default run stuck reading
+///   nothing.
+/// Measured on the bare family (main 16cdd73343): with no solver every such default decision is
+/// left undecided (`Indeterminate`), none taken silently. Not covered here: the matcher's success
+/// at one member against itself (`go(p(X))` against `go(p(one()))`, `X = one()`) records nothing
+/// in either mode; its binding is the only one only by `p`'s injectivity at an uncovered argument.
+/// `extra` sentences that make the family no less clean leave every answer as it is.
+fn assert_every_site_asks_the_overload_row(extra: &str, case: &str) {
+    use k_rust_backend::builtin::{BuiltinResult, evaluate_hook};
+
+    let names_row = |opened: Option<OpenPoints>| {
+        opened.is_some_and(|points| {
+            points
+                .iter()
+                .any(|point| point.parameter_name() == "overload-uncovered-arguments")
+        })
+    };
+    let definition = clean_family_text(
+        &exp_rule("lift", "go{}(g{}(E:SortExp{}))", "wrap{}(E:SortExp{})"),
+        extra,
+    );
+    let inj = |term: &str| format!("inj{{SortInt{{}}, SortExp{{}}}}({term})");
+    // Not `c()`: the loader writes `c`'s no confusion against every constructor of `Exp` that
+    // shares no family with it, the members among them, so that pair is apart by a written
+    // sentence, in every reading.
+    let apart_subjects = ["g{}(c{}())".to_owned(), inj("one{}()")];
+
+    // The matcher, a success. The matcher alone may leave the lifted pair to the unifier
+    // (`Indeterminate` with a remainder, deciding nothing and reading nothing); where it answers
+    // a success it asks the row. The run, which resolves the remainder, does: its one successor
+    // `wrap(inj(one()))` is the only one only under `overload-equal`.
+    let pattern = internal_term(&definition, "go{}(g{}(E:SortExp{}))");
+    let subject = internal_term(&definition, "go{}(p{}(one{}()))");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let scope = ReadingScope::enter(mode);
+        let result = match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject);
+        let asked = scope.readings().contains(&OVERLOAD_EQUAL) || names_row(scope.opened());
+        assert!(
+            match &result {
+                MatchResult::Success(_) => mode == ReadingMode::Default && asked,
+                MatchResult::Indeterminate { .. } => asked || scope.readings().is_empty(),
+                _ => false,
+            },
+            "{case}: success, {mode:?}: {result:?} {:?} {:?}",
+            scope.readings(),
+            scope.opened()
+        );
+    }
+    let start = "go{}(p{}(one{}()))";
+    let lifted = internal_term(&definition, "wrap{}(inj{SortInt{}, SortExp{}}(one{}()))");
+    let leaves = run(&definition, start, ReadingMode::Default);
+    assert!(
+        leaves.iter().all(|leaf| {
+            matches!(leaf.halt_reason, HaltReason::Indeterminate(_))
+                || leaf.pattern.term == lifted && leaf.readings().contains(&OVERLOAD_EQUAL)
+        }),
+        "{case}: success run, Default: {leaves:#?}"
+    );
+    let leaves = run(&definition, start, ReadingMode::Strict);
+    assert!(
+        !leaves.iter().any(|leaf| leaf.pattern.term == lifted)
+            && leaves.iter().all(|leaf| leaf.readings().is_empty()),
+        "{case}: success run, Strict: {leaves:#?}"
+    );
+
+    let pattern = internal_term(&definition, "go{}(p{}(X:SortInt{}))");
+    for apart in &apart_subjects {
+        let subject = internal_term(&definition, &format!("go{{}}({apart})"));
+        // The matcher, a failure: it fails the pair only asking the row (a default scope
+        // recording `overload-equal`, never a strict one), or leaves it to the unifier, deciding
+        // nothing (`Indeterminate` with the pair as its remainder); the run below then decides.
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            let result =
+                match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject);
+            assert!(
+                match &result {
+                    MatchResult::Failed(_) => {
+                        mode == ReadingMode::Default && scope.readings().contains(&OVERLOAD_EQUAL)
+                    }
+                    MatchResult::Indeterminate { .. } => {
+                        mode == ReadingMode::Default || scope.readings().is_empty()
+                    }
+                    _ => false,
+                },
+                "{case}: {apart} failure, {mode:?}: {result:?} {:?} {:?}",
+                scope.readings(),
+                scope.opened()
+            );
+        }
+
+        // The unifier: it refutes the pair only asking the row, or keeps the clash as a
+        // constraint, deciding nothing (whose simplification the run below decides); it never
+        // unifies the pair outright.
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            let result = unify_term_pairs(
+                &definition,
+                Substitution::new(),
+                [(pattern.clone(), subject.clone())],
+            );
+            assert!(
+                match &result {
+                    UnificationResult::Bottom(_) => {
+                        mode == ReadingMode::Default && scope.readings().contains(&OVERLOAD_EQUAL)
+                    }
+                    UnificationResult::Unified(unification) => {
+                        !unification.constraints.is_empty()
+                            && (mode == ReadingMode::Default || scope.readings().is_empty())
+                    }
+                    UnificationResult::Unsupported { .. } => {
+                        mode == ReadingMode::Default || scope.readings().is_empty()
+                    }
+                },
+                "{case}: {apart} unification, {mode:?}: {result:?} {:?} {:?}",
+                scope.readings(),
+                scope.opened()
+            );
+        }
+
+        // `==K`.
+        let k = |term: &str| {
+            internal_term(
+                &definition,
+                &format!("kseq{{}}(inj{{SortExp{{}}, SortKItem{{}}}}({term}), dotk{{}}())"),
+            )
+        };
+        let arguments = [k("p{}(one{}())"), k(apart)];
+        let falsity = internal_term(&definition, r#"\dv{SortBool{}}("false")"#);
+        // It answers `false` only asking the row, or leaves the application, deciding nothing;
+        // it never answers `true`.
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            let result = evaluate_hook("KEQUAL.eq", &arguments);
+            assert!(
+                match &result {
+                    Ok(Ok(BuiltinResult::Value(value))) => {
+                        *value == falsity
+                            && mode == ReadingMode::Default
+                            && scope.readings().contains(&OVERLOAD_EQUAL)
+                    }
+                    Ok(Ok(BuiltinResult::NotApplicable)) => {
+                        mode == ReadingMode::Default || scope.readings().is_empty()
+                    }
+                    _ => mode == ReadingMode::Strict && names_row(scope.opened()),
+                },
+                "{case}: {apart} ==K, {mode:?}: {result:?} {:?} {:?}",
+                scope.readings(),
+                scope.opened()
+            );
+        }
+    }
+
+    // Runs: the rule index, at a rule rooted at the member `p` (its text's only rule), and the
+    // match below `go` (the matcher's deferred failures above, decided).
+    let rooted = clean_family_text(&exp_rule("root", "p{}(X:SortInt{})", "done{}()"), extra);
+    let below = clean_family_text(
+        &exp_rule("below", "go{}(p{}(X:SortInt{}))", "done{}()"),
+        extra,
+    );
+    let runs = apart_subjects
+        .iter()
+        .map(|apart| (&rooted, apart.clone()))
+        .chain(
+            apart_subjects
+                .iter()
+                .map(|apart| (&below, format!("go{{}}({apart})"))),
+        );
+    for (rooted, apart) in runs {
+        let apart = &apart;
+        let subject = internal_term(rooted, apart);
+        let leaves = run(rooted, apart, ReadingMode::Default);
+        // Stuck at the subject only recording the reading, or left undecided (with no solver,
+        // the kept clash constraint is `Indeterminate`): never stuck reading nothing, never
+        // stepped.
+        assert!(
+            !leaves.is_empty()
+                && leaves.iter().all(|leaf| {
+                    leaf.pattern.term == subject
+                        && match &leaf.halt_reason {
+                            HaltReason::Stuck => leaf.readings().contains(&OVERLOAD_EQUAL),
+                            HaltReason::Indeterminate(_) => true,
+                            _ => false,
+                        }
+                }),
+            "{case}: {apart} run, Default: {leaves:#?}"
+        );
+        let leaves = run(rooted, apart, ReadingMode::Strict);
+        assert!(
+            !leaves.is_empty()
+                && leaves.iter().all(|leaf| {
+                    leaf.pattern.term == subject
+                        && leaf.readings().is_empty()
+                        && matches!(
+                            leaf.halt_reason,
+                            HaltReason::Indeterminate(_) | HaltReason::Simplification(_)
+                        )
+                }),
+            "{case}: {apart} run, Strict: {leaves:#?}"
+        );
+    }
+}
+
+/// [`assert_every_site_asks_the_overload_row`] on the family with no other sentence.
+#[test]
+fn every_decision_on_a_clean_familys_member_terms_asks_the_overload_row() {
+    assert_every_site_asks_the_overload_row("", "bare");
+}

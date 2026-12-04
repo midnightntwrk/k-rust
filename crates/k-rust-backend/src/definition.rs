@@ -5571,6 +5571,11 @@ impl BackendDefinition {
             let kore::Pattern::Or { sort, .. } = body else {
                 return None;
             };
+            // TODO(OVLCLEAN-6, a8 2026-12-04: kept, a precision gap): a no-junk at a sort with
+            // a sort variable is counted incomplete without its generators being checked, so it
+            // makes unclean every family with a member at some sort (`members_below` of a
+            // variable). Checking the generators per instance of the parameter would keep a
+            // complete parametric no-junk from making any family unclean.
             let Some(closed) = closed_kore_sort(sort) else {
                 return Some(sort.clone());
             };
