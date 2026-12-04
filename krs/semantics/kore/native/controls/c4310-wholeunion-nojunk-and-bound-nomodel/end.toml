@@ -24,7 +24,9 @@ axiom keeps them from sharing one (\not(\and(e1, e2)) holds where they share non
 in e2's are two distinct elements of E, which the bound denies. The derivation reads only written
 sentences, no attribute, and of the one-value axioms only the at-least part, so it holds under both
 readings of kk:t400-ctor-functional (t842's holds_under).
-(2) kk:t836-written-facts-no-denotation, as at c4190 (its end.toml states the argument): the no-junk
+(2) kk:t836-written-facts-no-denotation, its clause (i), reason (6i)'s second form, through the
+at-most part, as at c4190 (its end.toml states the argument; (6i)'s Relation names this control, its
+no-junk collapse at D t836's): the no-junk
 sentence makes every element of D a's, one element by a's one-value axiom's at-most part, d; the
 equation, which holds at every valuation, makes inj{E, D}(x) a nonempty set of D's elements at every x
 of E (a symbol applied to the empty set denotes the empty set, tex:704-715), so {d}, and f(d) is {x1}
