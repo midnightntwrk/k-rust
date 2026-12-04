@@ -15,9 +15,13 @@
 #   kk:t728-float-exponent (6) lists a NaN as not ruled under either reading, and the sentence (1524)
 #   names none (k-rust-a8's ruling of 2026-11-30). So only the declaration's attributes constrain the
 #   application, as at a hook described nowhere (t405 reason (14)): expo is a function, so expo(NaN) is
-#   one integer or nothing, the same at every occurrence; no one-value fact is written. Whether it has a
-#   value is the point kk:t468-rand-uuid-results rules of a hooked symbol that is not total and has no
-#   stated value (t405 (14)), with its readings closure-none, any-member and rest.
+#   one integer or nothing, the same at every occurrence; no one-value fact is written. exponentFloat is a
+#   hook K's text describes (1524), so kk:t468-rand-uuid-results is not this point (KCore's ruling of
+#   2026-12-04: t468 only at a hook no sentence describes). Nor is kk:t296-total-silent-hook: KCore's
+#   FLOATROWS list (2026-12-04, item (3)) puts exponent at t296 because K declares it total, and t296 is
+#   stated at a total hook; this text's own declaration is not total, and it is what constrains the
+#   application (k-rust-a8's ruling of 2026-11-30, as at c3686). So the silence is one of a described hook
+#   that is not total here: the value and its existence are withheld, and nothing is recorded.
 #   The steps, per interpretation. Where expo(NaN) is one integer v, go's rule gives go the one successor
 #   c(v), one element by its one-value axiom; c(X) => d gives c(v) the successor d; no left side holds d
 #   (d is apart from go and from every c-term), so d is final (kk:t06-final-configuration): the finals are
@@ -25,20 +29,22 @@
 #   final is kk:t03-applied-rule-blocks's point: under applied-blocks go's rule applies and gives no
 #   successor, and go is no final configuration (t06), so no state is final; under
 #   undefined-rhs-does-not-block go is final.
-#   The strict end. Under any-member the finals are {d}; under closure-none {}, or {go} under
-#   undefined-rhs-does-not-block. No one end follows from the text, and both points bear (../SCHEMA.md
-#   2.3, "Where a point bears"): the end is open on kk:t468-rand-uuid-results and
-#   kk:t03-applied-rule-blocks.
-#   The end under the registry's decided defaults, random-and-uuid-results's rest (kcore/open-points.toml)
-#   and rule-blocks-with-undefined-result's applied-blocks: in every model the finals are exactly what d
+#   The strict end. Where expo(NaN) has a value the finals are {d}; where it has none, {} or {go} under
+#   undefined-rhs-does-not-block. Under applied-blocks every interpretation's finals are what the
+#   conditioned final below denotes, so the silence parts no reading and adds no id: the end is open on
+#   kk:t03-applied-rule-blocks (../SCHEMA.md 2.3, "Where a point bears").
+#   The end under the registry's decided default rule-blocks-with-undefined-result's applied-blocks: in
+#   every model the finals are exactly what d
 #   conjoined with the predicate \ceil(expo(NaN)) denotes; d does not hold expo(NaN), so the condition is
 #   not absorbed (../SCHEMA.md 2.3, CONDNF): the one conditioned final
 #   \and{SortS{}}(Lbld{}(), \ceil{SortN{}, SortS{}}(Lblexpo{}(\dv{SortF{}}("NaN")))), as at c2310.
 #   The count of d (as at c2310): under kk:t400-ctor-functional's at-least-one d may denote two elements,
 #   so t400 joins the open set; under one-value, the registry's decided default, the end is the one above.
 #   What this control tells. Read as if every text declared expo as K does (t468-any-member-taken-exponent:
-#   the unnamed application whatever the declaration) the run gives {d}, which is not this end; c3489,
-#   whose text writes expo's one-value fact, ends {c(expo(NaN))} by kk:t296-total-silent-hook.
+#   the unnamed application whatever the declaration) the run gives {d}, a value where this text withholds
+#   one, which is not this end; c3489, whose text writes expo's one-value fact, ends {c(expo(NaN))} by
+#   kk:t296-total-silent-hook. FLOATRELABEL (2026-12-04) moved the end's citation, not its finals: the open
+#   set loses t468 and the defaults its random-and-uuid-results.
 
 [inputs]
 DEF = { "$file" = "c3682-floatnan2-exponent-nan-not-total.kore" }

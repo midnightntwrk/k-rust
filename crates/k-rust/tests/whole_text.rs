@@ -980,6 +980,22 @@ fn one_injection_text(
     c_attributes: &str,
     sentences: &str,
 ) -> (String, String, String) {
+    one_injection_text_of(module, c_attributes, true, sentences)
+}
+
+/// [`one_injection_text`], with `c`'s one-value sentence written only where `c_valued` holds.
+fn one_injection_text_of(
+    module: &str,
+    c_attributes: &str,
+    c_valued: bool,
+    sentences: &str,
+) -> (String, String, String) {
+    let c_one_value = if c_valued {
+        r"  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}())) []
+"
+    } else {
+        ""
+    };
     let definition = format!(
         r"[]
 module {module}
@@ -994,8 +1010,7 @@ module {module}
   axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblgo{{}}())) []
   axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbldone{{}}())) []
   axiom{{R}} \exists{{R}} (Val:SortA{{}}, \equals{{SortA{{}}, R}} (Val:SortA{{}}, Lbla1{{}}())) []
-  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lblc{{}}())) []
-  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, inj{{SortA{{}}, SortT{{}}}} (From:SortA{{}}))) [subsort{{SortA{{}}, SortT{{}}}}()]
+{c_one_value}  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, inj{{SortA{{}}, SortT{{}}}} (From:SortA{{}}))) [subsort{{SortA{{}}, SortT{{}}}}()]
 {sentences}
   axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lbldone{{}}()) []
 endmodule []
@@ -1179,6 +1194,121 @@ fn a_no_junk_sentence_onto_an_injection_without_the_conventions_apartness_keeps_
             "{context}: {answer:?}"
         );
     }
+}
+
+/// The entries of a no model whose contradiction is kk:t401-inj-ctor-distinct's (7) and whose
+/// other ingredient, `c`'s element, is kk:t400-ctor-functional's under each of its readings.
+fn count_and_injection_entries() -> BTreeSet<String> {
+    BTreeSet::from([
+        "kk:t400-ctor-functional".to_owned(),
+        "kk:t401-inj-ctor-distinct".to_owned(),
+    ])
+}
+
+/// c5080's text with no sentence stating c's element, c carrying `c_attributes` and the
+/// sentences `extra` added (the controls c5101-c5104).
+fn onto_one_injection_unvalued(c_attributes: &str, extra: &str) -> (String, String, String) {
+    one_injection_text_of(
+        "ONTO-ONE-INJECTION-C-UNVALUED",
+        c_attributes,
+        false,
+        &format!("  axiom{{}} \\or{{SortT{{}}}} ({ONTO_INJECTION}) [constructor{{}}()]\n{extra}"),
+    )
+}
+
+/// The given texts answer `nomodel` of t400 and t401 in both modes, recording no reading: the
+/// contradiction is t401's (7), and c's element, stated by no written sentence, is
+/// kk:t400-ctor-functional's under each of its readings ([ruling.kore] (2), (4): `one-value` and
+/// `at-least-one` share the at-least part), so it rests on no reading and the entry is named as a
+/// convention ingredient no clause of t401 admits.
+fn answers_no_model_of_count_and_injection(
+    cases: &[(&str, (String, String, String))],
+    form: UndecidedForm,
+) {
+    for (context, inputs) in cases {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = record(inputs, mode);
+            assert!(
+                matches!(record.answer, DirectAnswer::NoModel { .. })
+                    && record.readings.is_empty()
+                    && record.picks.is_empty(),
+                "{context} in {mode:?}: {record:?}"
+            );
+        }
+        answers_no_model(context, inputs, form, &count_and_injection_entries());
+    }
+}
+
+/// The controls c5101 (c carrying no attribute), c5102 (c `functional{}()` alone) and c5103 (c
+/// `total{}()` alone): c5080 with no written sentence stating c's element. kk:t400-ctor-functional
+/// [ruling.kore] (3)'s reader's test selects c in each (it reads neither attribute), and both of
+/// its readings give c an element; t401's convention holds c apart from inj{A,T}'s image, onto
+/// which the no-junk sentence puts every element of T. No model: `nomodel{t400, t401}`, in both
+/// modes, recording nothing. The cause: without the whole-text step the run gives finals {done}.
+#[test]
+fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_the_count_reader_values_answers_no_model() {
+    answers_no_model_of_count_and_injection(
+        &[
+            ("c5101", onto_one_injection_unvalued("", "")),
+            ("c5102", onto_one_injection_unvalued(r"functional{}()", "")),
+            ("c5103", onto_one_injection_unvalued(r"total{}()", "")),
+        ],
+        UndecidedForm::NoJunkInjectionApart,
+    );
+}
+
+/// The contrasts, each differing from c5101 or c5080 only in the cause: c5104, c declared
+/// `function{}()` and `total{}()`, which takes it out of both t400's and t401's tests; and c5100,
+/// c5080 beside a second, unused `sortInjection{}()` symbol, where which injection the convention
+/// names is kk:t841-several-sort-injections's matter. Nothing is decided false, and the default
+/// run's finals stand; the strict run stops at the readings go and done's step rests on, as at
+/// c5080's other contrasts, and answers no model in neither mode.
+#[test]
+fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_out_of_both_tests_keeps_the_run() {
+    for (context, inputs) in [
+        (
+            "c5104",
+            onto_one_injection_unvalued(r"function{}(), total{}()", ""),
+        ),
+        (
+            "c5100",
+            onto_one_injection(ONTO_INJECTION, "", SECOND_INJECTION),
+        ),
+    ] {
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(
+            sentences.decided_false.is_empty(),
+            "{context}: {sentences:?}"
+        );
+        let answer = record(&inputs, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{context}: {answer:?}"
+        );
+        let answer = record(&inputs, ReadingModeArg::Strict).answer;
+        assert!(
+            !matches!(answer, DirectAnswer::NoModel { .. }),
+            "{context} in Strict: {answer:?}"
+        );
+    }
+}
+
+/// The equation c() = inj{A,T}(a1()) of
+/// [`an_equation_of_a_symbol_apart_from_an_injection_to_an_injected_element_answers_no_model`]
+/// with no sentence stating c's element. The equation makes c()'s whole set inj{A,T}(a1)'s, and
+/// both of t400's readings make it non-empty: an element of it is c's and inj{A,T}'s, which t401's
+/// convention denies. `nomodel{t400, t401}` in both modes, recording nothing.
+#[test]
+fn an_equation_of_a_symbol_the_count_reader_values_to_an_injected_element_answers_no_model() {
+    answers_no_model_of_count_and_injection(
+        &[(
+            "c = inj(a1), c unvalued",
+            one_injection_text_of(EQUATED_MODULE, "", false, C_EQUALS_INJECTED),
+        )],
+        UndecidedForm::EquatedInjectionApart,
+    );
 }
 
 /// The controls of an overload family whose three written sentences have no common model

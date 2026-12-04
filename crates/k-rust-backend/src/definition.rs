@@ -1593,6 +1593,12 @@ fn load_readings(
                 })
         })
     });
+    // TODO(OVLREC-4924 a): a default run lists this reading before its first step
+    // (`open_point::take_load_readings`), so a run that takes no step through an overload
+    // equation at covered arguments still records it (native control
+    // c4924-ovlctrl-member-unwritten-cycle-conditioned, whose answer rests on kk:t407 at uncovered
+    // arguments only, and whose overload equation is written). Recording it only where a run's
+    // work rests on it is ticket krust-load-claims-carry-readings.
     if covered_constructor_overload {
         readings.push(crate::open_point::OVERLOAD_COVERED_EQUAL);
     }
@@ -5387,7 +5393,8 @@ impl BackendDefinition {
         // default of kk:t396 states no no confusion of it (`SymbolAttributes::unit_law`). At a
         // declaration of another shape than that law's `c : S, S -> S` the law's form is open
         // (the same paragraph); the symbol is marked too, so that no step reads its no
-        // confusion as the default's.
+        // confusion as the default's, except where no argument sort is at or below the result's
+        // (no unit law of any form is well sorted there, below).
         let unit_declared = declared_with(KoreAttribute::Unit);
         // Every equation carrying `anywhere{}()`, and the left heads of the theory's other
         // equations but the `assoc{}()` and `comm{}()` laws, which keep their symbol's root
@@ -5684,7 +5691,28 @@ impl BackendDefinition {
                 && symbol.attributes.is_constructed()
                 && unit_declared.contains(name)
             {
-                Arc::make_mut(symbol).attributes.unit_law = true;
+                // A unit is an operand that leaves the other operand as it is, so a unit law
+                // equates an application of the symbol with one of its operands, of a sort at or
+                // below the result's. Where no argument sort is, as at an optional cell's
+                // `<c> : CCell's children -> CCell` with `unit{}(.CCell)`, no sentence of the
+                // concept is well sorted, and the convention heads none at the symbol: the
+                // default of kk:t396 keeps its no confusion, which it alone gives there (the
+                // written no-confusion sentences of a symbol with `unit{}()` are errata,
+                // kk:t100-ctor-unit [ruling.kore] (4)), so a step that rests on it asks the row
+                // (`equated_with_variable`'s ground). A parametric declaration is read as
+                // possibly heading one.
+                let operand_sorted = !symbol.sort_variables.is_empty()
+                    || symbol.argument_sorts.iter().any(|argument| {
+                        sort_graph
+                            .check_subsort(argument, &symbol.result_sort)
+                            .unwrap_or(true)
+                    });
+                let attributes = &mut Arc::make_mut(symbol).attributes;
+                if operand_sorted {
+                    attributes.unit_law = true;
+                } else {
+                    attributes.equated_with_variable = true;
+                }
             }
         }
         // Before the classes' sources, which ask whether a member's one value rests on
