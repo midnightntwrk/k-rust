@@ -2868,6 +2868,90 @@ fn a_ceil_claim_or_an_unconditional_ceil_axiom_gives_no_ceil_ticket() {
     }
 }
 
+/// A theory with a list sort whose role symbols carry their roles' hooks, its keys `keys`, and a
+/// constant `Lblb{}()` of another sort, at which no rewrite axiom applies.
+fn list_sort_keys_text(keys: &str) -> String {
+    format!(
+        r#"[]
+module M
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  sort SortS{{}} []
+  hooked-sort SortLI{{}} [hook{{}}("LIST.List"), {keys}]
+  hooked-symbol dotLI{{}}() : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.unit")]
+  hooked-symbol liItem{{}}(SortInt{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.element")]
+  hooked-symbol liConcat{{}}(SortLI{{}}, SortLI{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.concat")]
+  symbol Lblb{{}}() : SortS{{}} [constructor{{}}()]
+endmodule []
+"#
+    )
+}
+
+/// A list sort declared with no `unit{}()` key is a valid text that loads, its unit taken by the
+/// hook (kk:t794-collection-sort-keys), and the library answer names
+/// `KK-KRUST-L3-COLLECTION-UNIT` in both modes (k-rust-a8's ruling A(i), 2026-12-04), read from
+/// the loaded declarations, not from the start, which holds no list. The cause: the same run
+/// without the whole-text step gives its finals, and the text with the key written answers its
+/// finals; the two texts differ in the key alone. The finding is no sentence: none of the
+/// refusing forms is found in either text.
+#[test]
+fn a_collection_sort_without_a_unit_key_answers_its_ticket() {
+    let without = (
+        list_sort_keys_text("element{}(liItem{}()), concat{}(liConcat{}())"),
+        "Lblb{}()".to_owned(),
+        "M".to_owned(),
+    );
+    let with_key = (
+        list_sort_keys_text("unit{}(dotLI{}()), element{}(liItem{}()), concat{}(liConcat{}())"),
+        "Lblb{}()".to_owned(),
+        "M".to_owned(),
+    );
+    let parsed = parse_definition(&without.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, "M").unwrap();
+    let sentences = read_sentences(&parsed, "M", &loaded);
+    assert_eq!(
+        sentences
+            .unit_key_absent
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>(),
+        [
+            "the collection sort SortLI names its element and concatenation and no unit{}() (its \
+          unit by the hook is dotLI)"
+        ]
+    );
+    assert!(
+        sentences.decided_false.is_empty()
+            && sentences
+                .undecided
+                .iter()
+                .all(|found| !found.form.refuses()),
+        "{sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        assert_eq!(
+            summary(&record(&without, mode).answer),
+            format!("unsupported({})", tickets::COLLECTION_UNIT),
+            "{mode:?}"
+        );
+        assert_eq!(
+            summary(&record(&with_key, mode).answer),
+            "finals (1)",
+            "{mode:?}"
+        );
+    }
+    let unrefused = direct_record_unrefused(
+        &without.0,
+        &without.2,
+        &without.1,
+        BUDGET,
+        ReadingModeArg::Default,
+        &[] as &[&str],
+    )
+    .unwrap();
+    assert_eq!(summary(&unrefused.answer), "finals (1)");
+    assert!(tickets::ALL.contains(&tickets::COLLECTION_UNIT));
+}
+
 fn summary(answer: &DirectAnswer) -> String {
     match answer {
         DirectAnswer::Finals(finals) => format!("finals ({})", finals.len()),
