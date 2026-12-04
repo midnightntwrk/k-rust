@@ -4003,6 +4003,12 @@ pub(crate) fn apply_ceil_equation(
 /// beyond its arguments' ([`apply_ceil_equation`]), and the simplifier reads a known `\ceil` of
 /// the application as it (`simplify`'s `with_stated_comparisons`): the row is an equivalence, so
 /// the obligation and the known fact are one predicate, in one form.
+///
+/// A conjunct holding the deferred definedness `Predicate::Defined` of the application (a span
+/// of an open point, `builtin::DomainAtom::OutsideOpenSpan`) is given as it is: simplified here,
+/// with no path condition, its open span would be met feasible and a default-mode run would take
+/// the point's reading for a step that may not rest on it. The predicate simplifier decides it
+/// where the condition is read, with the path's facts (`simplify::defined_arm`).
 pub(crate) fn exact_hook_domain(
     definition: &BackendDefinition,
     term: &Term,
@@ -4012,10 +4018,14 @@ pub(crate) fn exact_hook_domain(
     else {
         return None;
     };
+    let (deferred, stated): (Vec<Predicate>, Vec<Predicate>) = condition
+        .into_iter()
+        .partition(|predicate| matches!(predicate, Predicate::Or(disjuncts) if disjuncts.iter().any(|disjunct| matches!(disjunct, Predicate::Defined(_)))));
     Some(
-        simplified_ceil_condition(definition, condition)
+        simplified_ceil_condition(definition, stated)
             .into_iter()
             .filter(|predicate| predicate != &Predicate::True)
+            .chain(deferred)
             .collect(),
     )
 }
@@ -4736,7 +4746,9 @@ pub(crate) struct OpenRegion {
 /// The open region of `term`, a symbolic application at an open point: an application of `^Int`
 /// or `^%Int` at an exponent that may be negative whose head's ceil equations are k-rust's own
 /// alone (AM-12, [`power_region`]), or `L[i]` or `range(L, k, 0)` that may be past the end of
-/// `L` (`observation::lists::open_region`). `None` for every other term, a ground one included,
+/// `L` (`observation::lists::open_region`), or an application of a backend hook whose row states
+/// a span of an open point (`builtin::open_span_region`: `chrChar(N)` where `N` may be a
+/// surrogate's number). `None` for every other term, a ground one included,
 /// whose evaluation answers the point.
 pub(crate) fn open_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegion> {
     if term.attributes().variables.is_empty() {
@@ -4744,6 +4756,7 @@ pub(crate) fn open_region(definition: &BackendDefinition, term: &Term) -> Option
     }
     power_region(definition, term)
         .or_else(|| crate::observation::lists::open_region(definition, term))
+        .or_else(|| crate::builtin::open_span_region(definition, term))
 }
 
 /// Whether the ceil equations at `term`'s head are k-rust's own ceil equations of `^Int` or
@@ -8090,6 +8103,367 @@ mod tests {
             };
             assert_eq!(reported, why, "{head}");
         }
+    }
+
+    /// The String hooks of [`HOOK_DOMAIN_TEXT`]'s companions: `chrChar`, `ordChar` and
+    /// `Base2String`, none `total`, with the total `lengthString` and `<Int` their rows' conditions
+    /// are read by.
+    const STRING_HOOKS: &str = r#"
+        hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+        hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+            [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+        hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+            [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
+        hooked-symbol chrChar{}(SortInt{}) : SortString{}
+            [function{}(), hook{}("STRING.chr")]
+        hooked-symbol ordChar{}(SortString{}) : SortInt{}
+            [function{}(), hook{}("STRING.ord")]
+        hooked-symbol base2String{}(SortInt{}, SortInt{}) : SortString{}
+            [function{}(), hook{}("STRING.base2string")]
+        hooked-symbol lengthString{}(SortString{}) : SortInt{}
+            [function{}(), total{}(), hook{}("STRING.length")]"#;
+
+    /// What [`BackendDefinition::equation_value_not_shown`] reports of `rule`: `-` for nothing,
+    /// each obligation's symbol, hook and why its `requires` does not show it, or the reason's
+    /// name.
+    fn not_shown_report(definition: &BackendDefinition, rule: &RewriteRule) -> String {
+        match definition.equation_value_not_shown(rule) {
+            None => "-".to_owned(),
+            Some(ValueNotShown::Owed(owed)) => owed
+                .iter()
+                .map(|owed| {
+                    let (symbol, hook) = owed.owed_by.clone().unwrap_or_default();
+                    format!(
+                        "owed {symbol} {} {}",
+                        hook.unwrap_or_default(),
+                        owed.requires.name()
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("; "),
+            Some(other) => other.name().to_owned(),
+        }
+    }
+
+    /// The rows of `STRING.chr`, `STRING.ord` and `STRING.base2string` are read by the existence
+    /// walk. `chrChar(X)` has a value at every code point's number, 0 to 1114111, and none
+    /// elsewhere (kk:t174-chr-off-range), with a surrogate's number, 55296 to 57343, open
+    /// (kk:t712-chrchar-surrogate): under `0 <= X < 128` it owes nothing, and no reading is taken,
+    /// the path being off the surrogates; under `X >= 0` alone it stays owed, as it does under
+    /// `0 <= X < 1114112`, which reaches the surrogates. `chrChar(65)` owes nothing, and
+    /// `chrChar(-1)`, a number that is no code point's, has no value. `ordChar(S)` has a value
+    /// exactly at a string of length 1 (t174 (4), kk:t713-string-code-point-above-255): owed with
+    /// no `requires`, shown under `lengthString(S) ==Int 1`, nothing owed at `"a"` and no value
+    /// at `"ab"`. `Base2String(I, N)` has a value at every `I`, a negative one included, exactly
+    /// at a radix `2 <= N < 37` (kk:t466-string-int-conversions-off-syntax (6), (7)): shown
+    /// under that bound, owed under `N >= 2` alone, no value at radix 1 and none owed at radix 2.
+    /// Each verdict is the same in a default-mode run and in a strict one, and neither takes or
+    /// stops at a reading.
+    #[test]
+    fn the_string_conversion_rows_are_read_by_the_existence_walk() {
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let both = |left: String, right: String| format!(r"\and{{R}}({left}, {right})");
+        let top = r"\top{R}()".to_owned();
+        let x_from = |low: &str| holds(&format!("geInt{{}}(X:SortInt{{}}, {})", int(low)));
+        let x_below = |high: &str| holds(&format!("ltInt{{}}(X:SortInt{{}}, {})", int(high)));
+        let y_from = holds(&format!("geInt{{}}(Y:SortInt{{}}, {})", int("2")));
+        let y_below = holds(&format!("ltInt{{}}(Y:SortInt{{}}, {})", int("37")));
+        let one_long = holds(&format!(
+            "eqInt{{}}(lengthString{{}}(X:SortString{{}}), {})",
+            int("1")
+        ));
+        let chr = |requires: &str, rhs: &str, gives: bool, why: &'static str| {
+            (
+                sorted_equation("HEAD", "SortInt", "SortString", requires, rhs),
+                gives,
+                why,
+            )
+        };
+        let ord = |requires: &str, rhs: &str, gives: bool, why: &'static str| {
+            (
+                sorted_equation("HEAD", "SortString", "SortInt", requires, rhs),
+                gives,
+                why,
+            )
+        };
+        let x_chr = "chrChar{}(X:SortInt{})";
+        let x_ord = "ordChar{}(X:SortString{})";
+        let radix = |n: &str| format!("base2String{{}}(X:SortInt{{}}, {n})");
+        let cases = [
+            (
+                "ca",
+                chr(&both(x_from("0"), x_below("128")), x_chr, true, "-"),
+            ),
+            (
+                "cb",
+                chr(
+                    &x_from("0"),
+                    x_chr,
+                    false,
+                    "owed chrChar STRING.chr requires-does-not-imply",
+                ),
+            ),
+            (
+                "cc",
+                chr(
+                    &both(x_from("0"), x_below("1114112")),
+                    x_chr,
+                    false,
+                    "owed chrChar STRING.chr requires-does-not-imply",
+                ),
+            ),
+            (
+                "cd",
+                chr(&top, &format!("chrChar{{}}({})", int("65")), true, "-"),
+            ),
+            (
+                "ce",
+                chr(
+                    &top,
+                    &format!("chrChar{{}}({})", int("-1")),
+                    false,
+                    "WHY-CE",
+                ),
+            ),
+            ("oa", ord(&one_long, x_ord, true, "-")),
+            (
+                "ob",
+                ord(&top, x_ord, false, "owed ordChar STRING.ord no-requires"),
+            ),
+            (
+                "oc",
+                ord(&top, r#"ordChar{}(\dv{SortString{}}("a"))"#, true, "-"),
+            ),
+            (
+                "od",
+                ord(
+                    &top,
+                    r#"ordChar{}(\dv{SortString{}}("ab"))"#,
+                    false,
+                    "WHY-OD",
+                ),
+            ),
+            (
+                "ba",
+                chr(
+                    &both(y_from.clone(), y_below),
+                    &radix("Y:SortInt{}"),
+                    true,
+                    "-",
+                ),
+            ),
+            (
+                "bb",
+                chr(
+                    &y_from,
+                    &radix("Y:SortInt{}"),
+                    false,
+                    "owed base2String STRING.base2string requires-does-not-imply",
+                ),
+            ),
+            ("bc", chr(&top, &radix(&int("1")), false, "WHY-BC")),
+            ("bd", chr(&top, &radix(&int("2")), true, "-")),
+        ];
+        let equations = cases
+            .iter()
+            .map(|(head, (equation, _, _))| equation.replace("HEAD", head))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &format!("{STRING_HOOKS}\n{equations}"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let run = ReadingScope::enter(mode);
+            for (head, (_, gives, why)) in &cases {
+                let rule = definition
+                    .function_theory()
+                    .values()
+                    .flat_map(std::collections::BTreeMap::values)
+                    .flatten()
+                    .find(|rule| {
+                        matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == *head)
+                    })
+                    .unwrap_or_else(|| panic!("{head}'s equation is loaded"));
+                assert_eq!(
+                    definition.equation_gives_a_value(rule),
+                    *gives,
+                    "{head} {mode:?}"
+                );
+                assert_eq!(not_shown_report(&definition, rule), *why, "{head} {mode:?}");
+            }
+            assert_eq!(run.readings(), Vec::new(), "{mode:?}");
+            assert_eq!(run.opened(), None, "{mode:?}");
+        }
+    }
+
+    /// An obligation splits over the equations of its function down to a leaf whose `chrChar`
+    /// the row decides. `f1(X)` is `chrChar(X)` where `0 <= X < 128` and `"a"` otherwise
+    /// (`owise`): in the guarded case the row's condition holds, off the surrogates, so
+    /// `h1(X) = f1(X)` gives a value. `f2`, its twin, guards by `X >= 0` alone: its leaf
+    /// `chrChar(X)` may be above 1114111 or at a surrogate's number, and `h2`'s obligation stays
+    /// owed.
+    #[test]
+    fn a_split_leaf_at_a_code_point_is_decided_by_the_chr_row() {
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let from = holds(&format!("geInt{{}}(X0:SortInt{{}}, {})", int("0")));
+        let below = holds(&format!("ltInt{{}}(X0:SortInt{{}}, {})", int("128")));
+        let case = |head: &str, requires: &str, rhs: &str, id: &str, attributes: &str| {
+            format!(
+                r#"axiom{{R}} \implies{{R}}(
+                    \and{{R}}({requires}, \and{{R}}(
+                        \in{{SortInt{{}}, R}}(X0:SortInt{{}}, X:SortInt{{}}), \top{{R}}())),
+                    \equals{{SortString{{}}, R}}(
+                        {head}{{}}(X0:SortInt{{}}),
+                        \and{{SortString{{}}}}({rhs}, \top{{SortString{{}}}}())))
+                    [UNIQUE'Unds'ID{{}}("{id}"){attributes}]"#
+            )
+        };
+        let mut extra = vec![STRING_HOOKS.to_owned()];
+        for (n, guard) in [
+            ("1", format!(r"\and{{R}}({from}, {below})")),
+            ("2", from.clone()),
+        ] {
+            extra.push(format!(
+                "symbol f{n}{{}}(SortInt{{}}) : SortString{{}} [function{{}}()]
+                symbol h{n}{{}}(SortInt{{}}) : SortString{{}} [function{{}}(), total{{}}()]"
+            ));
+            extra.push(case(
+                &format!("f{n}"),
+                &guard,
+                "chrChar{}(X0:SortInt{})",
+                &format!("f{n}-chr"),
+                "",
+            ));
+            extra.push(case(
+                &format!("f{n}"),
+                r"\top{R}()",
+                r#"\dv{SortString{}}("a")"#,
+                &format!("f{n}-owise"),
+                ", owise{}()",
+            ));
+            extra.push(case(
+                &format!("h{n}"),
+                r"\top{R}()",
+                &format!("f{n}{{}}(X0:SortInt{{}})"),
+                &format!("h{n}-eq"),
+                "",
+            ));
+        }
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let row = |id: &str| {
+            definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| rule.attributes.unique_id == id)
+                .unwrap_or_else(|| panic!("{id} is loaded"))
+                .clone()
+        };
+        let h1 = row("h1-eq");
+        assert_eq!(not_shown_report(&definition, &h1), "-");
+        assert!(definition.equation_gives_a_value(&h1));
+        let h2 = row("h2-eq");
+        assert_eq!(not_shown_report(&definition, &h2), "WHY-H2");
+        assert!(!definition.equation_gives_a_value(&h2));
+    }
+
+    /// The deferred definedness of `chrChar(X)` at a surrogate's number is the point
+    /// string-surrogate-code-points' (kk:t712-chrchar-surrogate, kk:t802-string-surrogate-characters),
+    /// asked only where the path reaches the surrogates. Under `0 <= X < 128` its `\ceil` is
+    /// `\top` in both modes, no reading taken. Under `55296 <= X < 57344` a default-mode run takes
+    /// `scalar-values-only`, records it, and the `\ceil` is `\bottom`; a strict run takes none
+    /// and keeps the definedness undecided. A literal at a surrogate's number gives the row no
+    /// domain: the evaluator answers the point there.
+    #[cfg(feature = "z3")]
+    #[test]
+    fn a_symbolic_code_point_asks_the_surrogate_point_only_where_its_path_reaches_it() {
+        use crate::simplify::{SimplificationOptions, simplify_predicates_with_solver};
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", STRING_HOOKS);
+        let syntax = parse_definition(&source).expect("the text parses");
+        let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("the text loads");
+        let term = |text: &str| {
+            definition
+                .internalize_term(&parse_pattern(text).unwrap(), &[])
+                .unwrap()
+        };
+        let x = term("X:SortInt{}");
+        let chr = term("chrChar{}(X:SortInt{})");
+        let solver = crate::smt::Z3Solver::new(&definition).expect("Z3 should initialize");
+        let within = |low: &str, high: &str| {
+            vec![
+                int_at_least(&definition, &x, low).unwrap(),
+                int_below(&definition, &x, high).unwrap(),
+            ]
+        };
+        let ceil = vec![Predicate::Ceil(chr.clone())];
+        let surrogate = ParameterReading::at(
+            OpenPoint::STRING_SURROGATE_CODE_POINTS,
+            crate::open_point::SCALAR_VALUES_ONLY,
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let run = ReadingScope::enter(mode);
+            let simplified = simplify_predicates_with_solver(
+                &definition,
+                &ceil,
+                &within("0", "128"),
+                SimplificationOptions::default(),
+                &solver,
+            );
+            assert!(
+                matches!(&simplified, Ok(Ok(left)) if left.is_empty()),
+                "{mode:?}: {simplified:?}"
+            );
+            assert_eq!(run.readings(), Vec::new(), "{mode:?}");
+        }
+        {
+            let run = ReadingScope::enter(ReadingMode::Default);
+            let simplified = simplify_predicates_with_solver(
+                &definition,
+                &ceil,
+                &within("55296", "57344"),
+                SimplificationOptions::default(),
+                &solver,
+            );
+            assert!(
+                matches!(&simplified, Ok(Ok(left)) if left == &[Predicate::False]),
+                "{simplified:?}"
+            );
+            assert_eq!(run.readings(), vec![surrogate]);
+        }
+        {
+            let run = ReadingScope::enter(ReadingMode::Strict);
+            let simplified = simplify_predicates_with_solver(
+                &definition,
+                &ceil,
+                &within("55296", "57344"),
+                SimplificationOptions::default(),
+                &solver,
+            );
+            assert!(
+                matches!(&simplified, Ok(Ok(left)) if !left.is_empty() && left != &[Predicate::False]),
+                "{simplified:?}"
+            );
+            assert_eq!(run.readings(), Vec::new());
+            assert_eq!(run.opened(), None);
+        }
+        let at_surrogate = term(r#"chrChar{}(\dv{SortInt{}}("55296"))"#);
+        assert_eq!(
+            crate::builtin::host_hook_domain(&definition, &at_surrogate),
+            None
+        );
+        let at_a = term(r#"chrChar{}(\dv{SortInt{}}("65"))"#);
+        assert!(crate::builtin::host_hook_domain(&definition, &at_a).is_some());
     }
 
     /// An equation `head(A, B) = rhs` of a head of `result` over `SortInt`, `total` where

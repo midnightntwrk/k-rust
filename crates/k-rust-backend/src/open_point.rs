@@ -687,7 +687,9 @@ open_points! {
 
     /// kk:t802-string-surrogate-characters: whether the surrogate code points U+D800 to U+DFFF
     /// are characters of a String. krust reads it at `chrChar(N)` of a surrogate's number,
-    /// `0xD800 <= N <= 0xDFFF` (`builtin::string`), kk:t712-chrchar-surrogate, whose readings
+    /// `0xD800 <= N <= 0xDFFF` (`builtin::string`), and at a symbolic `N` the path does not keep
+    /// off those numbers (`STRING.chr`'s row of `builtin::HOST_HOOK_DOMAINS`,
+    /// `builtin::open_span_region`), kk:t712-chrchar-surrogate, whose readings
     /// are this entry's (same_as). Its default is `scalar-values-only`, under which no character
     /// has that number; at a symbol not declared `total` (the library's `chrChar`) a
     /// default-mode run takes it and records it.
