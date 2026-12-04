@@ -1740,6 +1740,53 @@ fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
     }
 }
 
+/// The unit law's entries named by which elements the meeting uses (KCore's ruling of 2026-12-04):
+/// c106 as written meets `x` apart from `.E`, `x` one element by its written sentence and `.E`'s
+/// element the law's, so the no model is kk:t100-ctor-unit's alone ([`answers_unit_law_no_model`],
+/// the control of that kind). Without `x`'s one-value sentence, `x`, which carries no attribute, has
+/// its element by kk:t400-ctor-functional's reader's test alone, the at-least part both readings
+/// share: the meeting still rests on no reading and is decided false, and the answer names t400
+/// beside t100, in both modes, recording no reading. The cause: with the sentence written, t400 is
+/// not named.
+#[test]
+fn a_unit_law_meeting_names_t400_where_it_uses_an_element_only_t400_gives() {
+    let inputs = edited("c106-kerr-t100-b-swapped", |definition| {
+        remove_axioms(definition, 1, |pattern| one_value_of(pattern, "Lblx"));
+    });
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences
+            .decided_false
+            .iter()
+            .any(|found| found.form == UndecidedForm::UnitLaw
+                && found.entry == "kk:t100-ctor-unit"
+                && found.ingredient == Some("kk:t400-ctor-functional")),
+        "{sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert_eq!(
+            no_model_entries(&format!("{mode:?}"), &record.answer),
+            BTreeSet::from([
+                "kk:t100-ctor-unit".to_owned(),
+                "kk:t400-ctor-functional".to_owned()
+            ]),
+            "{mode:?}"
+        );
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+    }
+    answers_unit_law_no_model(
+        "c106-kerr-t100-b-swapped",
+        &control("c106-kerr-t100-b-swapped"),
+    );
+}
+
 /// A sentence decided false in a text whose run is refused before the search (c99's: its unit
 /// law lies outside every fragment krust reads it in, kk:t100-ctor-unit): the text has no model
 /// under every reading, so the answer is that `nomodel`, not the refusal, in both modes; the

@@ -123,7 +123,8 @@
 //!   the written facts of the theory's symbols and their existence in one of the ways that leave
 //!   the theory no model (entry kk:t100-ctor-unit [ruling.kore] (2), (3);
 //!   `k_rust_kore::kore::unit_law::unit_law_no_model`), where the meeting rests on no reading
-//!   ([`unit_law_sentences`], [`UndecidedForm::UnitLaw`]). A meeting that reads a fact of
+//!   ([`unit_law_sentences`], [`UndecidedForm::UnitLaw`]); where it uses an element only
+//!   kk:t400-ctor-functional's existence gives, the answer names t400 beside t100. A meeting that reads a fact of
 //!   `constructor{}()` or kk:t400's `one-value` holds under some readings only, so it is no
 //!   whole-text fact; a run reads it by its mode and named readings (`direct_answer`).
 //! - A written equality of two applications with no premise, as an overload axiom
@@ -825,7 +826,6 @@ pub fn read_sentences(
             &declarations,
         ))
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
-        .chain(unit_law_sentences(definition, module))
         .chain(written_equality_sentences(&errata_declarations, &modules))
         .chain(equation_tie_sentences(&errata_declarations, &modules))
         .chain(written_injectivity_sentences(
@@ -857,6 +857,9 @@ pub fn read_sentences(
         }
     }
     // The forms found only where decided false, some naming an ingredient's entry.
+    sentences
+        .decided_false
+        .extend(unit_law_sentences(definition, module));
     sentences.decided_false.extend(no_junk_injection_sentences(
         &errata_declarations,
         loaded,
@@ -1503,23 +1506,34 @@ const HOOK_VARIABLES: usize = 6;
 /// readings, that the theory has no model ((3)). Where it reads nothing else, every fact it
 /// reads holds under every reading, so the text has no model under every reading, whichever
 /// program a run is given: a whole-text fact, as the other forms decided false are. The law is
-/// the sentence, the meeting its witness, and kk:t100-ctor-unit the entry.
-fn unit_law_sentences(definition: &Definition, module: &str) -> Option<Found> {
+/// the sentence, the meeting its witness, and kk:t100-ctor-unit the entry. Where the meeting uses
+/// an element only kk:t400's existence gives, a symbol its reader's test selects with no written
+/// one-value sentence, that entry is named beside it (`UnitNoModel::ingredient`; KCore's ruling of
+/// 2026-12-04): the at-least part both readings share, an ingredient no written sentence states.
+/// The elements the law supplies itself (`e()` not empty, `c(a, e())` an element) name none.
+fn unit_law_sentences(definition: &Definition, module: &str) -> Option<FalseSentence> {
     let found = unit_law::unit_law_no_model(definition, module)?;
     if !found.rests_on_no_reading() {
         return None;
     }
     let unit_law::UnitLaw { symbol, unit, .. } = found.law;
-    Some((
-        UndecidedSentence {
-            form: UndecidedForm::UnitLaw,
-            sentence: format!("the unit law of {symbol} with {unit}"),
-        },
-        Some((
-            unit_law::UNIT_LAW_ENTRY,
-            format!("where it meets {}", found.meeting()),
-        )),
-    ))
+    let ingredient = found.ingredient();
+    Some(FalseSentence {
+        form: UndecidedForm::UnitLaw,
+        entry: unit_law::UNIT_LAW_ENTRY,
+        ingredient,
+        sentence: format!("the unit law of {symbol} with {unit}"),
+        witness: format!(
+            "where it meets {}{}",
+            found.meeting(),
+            if ingredient.is_some() {
+                ", an element of which kk:t400-ctor-functional's readings each state, no \
+                 sentence of it written"
+            } else {
+                ""
+            }
+        ),
+    })
 }
 
 /// The existence form decided false ([`UndecidedForm::ExistenceNoValue`]): an equation whose

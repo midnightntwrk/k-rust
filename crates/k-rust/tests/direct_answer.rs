@@ -1617,7 +1617,9 @@ fn a_functions_value_the_rule_did_not_write_rests_on_no_count() {
 
 /// kk:t100-ctor-unit's meeting (c) with `e` one element by kk:t400-ctor-functional's `one-value`
 /// alone (`c` one way by a written sentence and unvalued, `x` and `r` apart): a default run
-/// answers nomodel recording `one-value`, and a strict run stops at its point.
+/// answers nomodel recording `one-value`, and a strict run stops at its point. `x`'s and `r`'s
+/// elements are t400's existence alone (no one-value sentence of either is written), so the set
+/// names t400 beside t100 (KCore's ruling of 2026-12-04, `UnitNoModel::ingredient`).
 #[test]
 fn a_no_model_that_rests_on_t400s_one_value_records_it() {
     let text = "[]\nmodule M\n  sort SortS{} []\n  symbol Lble{}() : SortS{} []\n  \
@@ -1630,7 +1632,10 @@ fn a_no_model_that_rests_on_t400s_one_value_records_it() {
     let default = direct_record(text, "M", "Lblx{}()", BUDGET, ReadingModeArg::Default).unwrap();
     match &default.answer {
         DirectAnswer::NoModel { entries, .. } => {
-            assert_eq!(entries, &BTreeSet::from(["kk:t100-ctor-unit"]));
+            assert_eq!(
+                entries,
+                &BTreeSet::from(["kk:t100-ctor-unit", "kk:t400-ctor-functional"])
+            );
         }
         other => panic!("{other:?}"),
     }
