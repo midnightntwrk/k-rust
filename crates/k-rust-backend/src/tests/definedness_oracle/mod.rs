@@ -871,19 +871,25 @@ fn the_map_hooks_at_a_map_sort_of_the_texts_own_rest_on_hook_carries() {
 
 /// Default and Strict may differ only where a reading is taken: Default records it, Strict stops
 /// at its point. Over the bare-variable template (`generator::variable_indexed_head`, `mv` plain
-/// and rigid, with and without `seed_heads_only`), the MvMap terms the template's instances
-/// evaluate are simplified in both modes: each gives the same outcome in both, with nothing
-/// recorded and no stop, or Default records `hook-carries` of hook-at-declared-sort (the MAP
-/// hooks at `MvMap`, kk:t207-hook-result-sort (7)) and Strict stops there. Under
-/// `seed_heads_only` `mvmUpdate(0 |-> mv(1), 0, mv(2))` once gave no constraint in Default and
-/// one in Strict with nothing recorded in either: a default taken silently, at the hook.
+/// and rigid, with and without `seed_heads_only`), the terms of the set of `Mv` elements the
+/// template's instances evaluate (its element, unit, concatenation and size, and the template's
+/// own left-hand side at a ground set) are simplified in both modes: each gives the same outcome
+/// in both, with nothing recorded and no stop, or Default records `hook-carries` of
+/// hook-at-declared-sort (the SET hooks at a set whose element sort is `Mv`, a sort of kind
+/// Other, kk:t207-hook-result-sort (7)) and Strict either stops there, where the hook decides a
+/// value (`size(.Set)`), or gives the same outcome with the point held open, where only the
+/// set's definedness rests on it (an opaque `\ceil`, which holds in every reading). The pin first stood over the
+/// template's earlier map of `Mv` values, where under `seed_heads_only`
+/// `mvmUpdate(0 |-> mv(1), 0, mv(2))` once gave no constraint in Default and one in Strict with
+/// nothing recorded in either: a default taken silently, at the hook.
 #[test]
-fn the_modes_differ_over_mvmap_only_where_hook_carries_is_recorded() {
+fn the_modes_differ_over_the_set_of_mv_only_where_hook_carries_is_recorded() {
     use crate::confluence::switches::{self, Switches};
     use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
-    use language::{app, cons, int, pattern_kore, var};
+    use language::{app, cons, int, int_equals, pattern_kore, var};
     on_large_stack(|| {
-        let mut differing = std::collections::BTreeSet::new();
+        let mut stopped = std::collections::BTreeSet::new();
+        let mut held_open = std::collections::BTreeSet::new();
         let (plain, _) =
             generator::variable_indexed_head(Definition::new(&["A"]).constructor("c", &[], "A"));
         let rigid = plain.clone().with_rigid_heads(&["mv"]);
@@ -904,17 +910,21 @@ fn the_modes_differ_over_mvmap_only_where_hook_carries_is_recorded() {
                             )
                             .expect("internalizes")
                     };
-                    let item = |i| app("mvmItem", vec![int(0), app("mv", vec![int(i)])]);
+                    let item = |i| app("setItem", vec![app("mv", vec![int(i)])]);
+                    let concat = |left, right| app("setConcat", vec![left, right]);
+                    let size = |set| app("setSize", vec![set]);
                     let patterns = [
                         app("mv", vec![int(2)]),
                         item(2),
-                        app("mvmUpdate", vec![item(1), int(0), app("mv", vec![int(2)])]),
-                        app(
-                            "mvmUpdate",
-                            vec![var("VarM", "MvMap"), int(0), app("mv", vec![int(2)])],
-                        ),
-                        app("mvmInKeys", vec![int(0), item(1)]),
-                        app("mvmConcat", vec![item(1), cons("mvmUnit")]),
+                        cons("setUnit"),
+                        concat(item(1), cons("setUnit")),
+                        concat(item(1), item(2)),
+                        concat(var("VarS", "Set"), item(2)),
+                        size(cons("setUnit")),
+                        size(item(1)),
+                        size(concat(item(1), item(2))),
+                        int_equals(size(concat(item(1), item(2))), int(1)),
+                        concat(item(0), concat(item(2), item(3))),
                     ];
                     for pattern in patterns {
                         let term = term(pattern);
@@ -956,29 +966,70 @@ fn the_modes_differ_over_mvmap_only_where_hook_carries_is_recorded() {
                         if default == (strict.0.clone(), Vec::new(), None) {
                             continue;
                         }
+                        // Default records `hook-carries` and nothing else, and stops nowhere.
                         assert_eq!(
-                            (default.1.clone(), default.2, strict.0.clone(), strict.2),
-                            (
-                                vec!["hook-at-declared-sort/hook-carries".to_owned()],
-                                None,
-                                None,
-                                Some(OpenPoint::HOOK_AT_DECLARED_SORT)
-                            ),
+                            (default.1.clone(), default.2),
+                            (vec!["hook-at-declared-sort/hook-carries".to_owned()], None),
                             "{shown}: the modes differ with nothing recorded, or at another \
                              point: default {default:?}, strict {strict:?}"
                         );
-                        differing.insert(shown);
+                        // Strict either stops at that point, or gives Default's outcome with
+                        // the point held open: a set's definedness that rests on the point stays
+                        // one opaque `\ceil` there, which holds in every reading, and the
+                        // outcome does not depend on it.
+                        match strict.2 {
+                            Some(point) => {
+                                assert_eq!(
+                                    (strict.0.clone(), point),
+                                    (None, OpenPoint::HOOK_AT_DECLARED_SORT),
+                                    "{shown}: strict stops elsewhere: {strict:?}"
+                                );
+                                stopped.insert(shown);
+                            }
+                            None => {
+                                assert_eq!(
+                                    strict.0, default.0,
+                                    "{shown}: the outcomes differ with no stop in strict"
+                                );
+                                held_open.insert(shown);
+                            }
+                        }
                     }
                 });
             }
         }
-        // The case found under `seed_heads_only`: `mvmUpdate(0 |-> mv(1), 0, mv(2))` differs
-        // between the modes, and only through the point.
+        // `size(.Set)` is a SET hook at the set's sort that decides a value, `0`: Default takes
+        // `hook-carries` and records it, Strict stops there, plain or rigid, with or without the
+        // switch. Nothing else stops.
+        let heads = [
+            ("plain", false),
+            ("plain", true),
+            ("rigid", false),
+            ("rigid", true),
+        ];
+        assert_eq!(
+            stopped,
+            heads
+                .iter()
+                .map(|(label, heads_only)| format!(
+                    "{label}, seed_heads_only {heads_only}: setSize{{}}(setUnit{{}}())"
+                ))
+                .collect(),
+        );
+        // A set of two elements a rigid `mv` keeps apart is defined under `hook-carries` (its
+        // concatenation's point), which Default records where it reads the set's definedness;
+        // Strict leaves that definedness one opaque `\ceil` and gives the same outcome. With a
+        // plain `mv` the elements are not known apart and neither mode reads the point.
+        let two = r#"setConcat{}(setItem{}(mv{}(\dv{SortInt{}}("1"))), setItem{}(mv{}(\dv{SortInt{}}("2"))))"#;
+        for heads_only in [false, true] {
+            assert!(
+                held_open.contains(&format!("rigid, seed_heads_only {heads_only}: {two}")),
+                "{held_open:#?}"
+            );
+        }
         assert!(
-            differing.contains(
-                r#"plain, seed_heads_only true: mvmUpdate{}(mvmItem{}(\dv{SortInt{}}("0"), mv{}(\dv{SortInt{}}("1"))), \dv{SortInt{}}("0"), mv{}(\dv{SortInt{}}("2")))"#
-            ),
-            "{differing:#?}"
+            held_open.iter().all(|shown| shown.starts_with("rigid")),
+            "{held_open:#?}"
         );
     });
 }
