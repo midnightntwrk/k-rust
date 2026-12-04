@@ -19,8 +19,11 @@
 #   side has none either (a shift by a negative amount, kk:t200-int-shift-log2; an application at an
 #   argument with none, kk:t30-hooks-strict), and two sides with no value are equal; 1 <<Int LEN is never 0.
 #   So the text has models; go steps to done and to nothing else (kk:t02-step-successors), and done is final
-#   (kk:t06-final-configuration). The end: done alone, open on kk:t397-functional-attribute-alone and
-#   kk:t400-ctor-functional as in c4600 (T400-END), done under their decided defaults.
+#   (kk:t06-final-configuration). The end: done alone, open on {t397, t400, t493} as in c4600
+#   (T400-END; ENDS493D): the at-most part of done, which carries injective{}() without function{}(), stands
+#   under kk:t397-functional-attribute-alone's functional-axiom, kk:t400-ctor-functional's one-value, or
+#   kk:t493-injective-attribute-alone's unique-output (the functional pattern); done under t397's and t400's
+#   decided defaults.
 #   What this control isolates. The end is a value only through both plTab rows: Int's carrier is infinite,
 #   no hook reader decides either sentence, and without either row that sentence stays kept and the text
 #   answers KK-WHOLETEXT-HOOK-KEPT or KK-WHOLETEXT-HOOK-UNREAD (a ticket, so no mutant is killed by value).

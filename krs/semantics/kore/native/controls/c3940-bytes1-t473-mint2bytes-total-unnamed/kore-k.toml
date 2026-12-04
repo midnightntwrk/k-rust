@@ -31,7 +31,7 @@
 #   the test selects them (it does not read constructor{}()). Their one-value axioms are written too,
 #   but at a selected symbol the at-most part stands under t400's one-value only, and under
 #   at-least-one it is set aside as the erratum (t400 [ruling.kore] (4)). go, c and d also carry
-#   functional{}() (the text's symbol sentences), the one source of an at-most left under
+#   functional{}() (the text's symbol sentences), beside injective{}() (below), a source of an at-most left under
 #   at-least-one: under t397's decided functional-axiom the attribute states one value at every
 #   argument and restores the bound, and under its stated-laws-only it states none (k-rust-a8's ruling
 #   on t400 with t397, 2026-12-02 07:15). Whether the two part the end: under at-least-one and
@@ -39,10 +39,16 @@
 #   elements d1 and d2, in which c(v)'s element steps to d1 alone in one and to both in the other
 #   (c(X) => d asks a successor in d, not every element of it). Their finals are {d1} and {d1, d2},
 #   while every pattern without \next, \rewrites or \mu denotes one set in both, so no pattern list
-#   gives the finals in both: t423 (7)'s pair. Under one-value, or under functional-axiom, d is one
-#   element and the end is {d}. So the strict end is open on kk:t400-ctor-functional and
-#   kk:t397-functional-attribute-alone (by c126's test: they part it only together), and under their
-#   decided defaults one-value and functional-axiom it is {d}, the [default_end] below.
+#   gives the finals in both: t423 (7)'s pair. d also carries injective{}() without function{}(), so
+#   it is in kk:t493-injective-attribute-alone's scope (its (9)): t493's unique-output states the
+#   functional pattern for d (its (6); introduction-to-matching-logic.tex:960-964), whose at-most half is
+#   d's at-most part, and t493's other readings state an injectivity or nothing, and no value count, so
+#   the pair stands under them. Under one-value, under functional-axiom, or under unique-output, d is one
+#   element and the end is {d}. So the strict end is open on {t397, t400, t493}: the at-most part of d
+#   stands under t397's functional-axiom, t400's one-value, or t493's unique-output (the functional
+#   pattern) (by c126's test: the three part it only together; a8 with KCore, 2026-12-05; a8's
+#   2026-12-01 set {t397, t400} is superseded here), and under their decided defaults one-value and
+#   functional-axiom it is {d}, the [default_end] below.
 #   What this control tells. The point no sentence describes read as having no value even where the
 #   one-value axiom is written (t296-declared-none-unread; BYTES1's t296-silent-none-unread) gives go no
 #   successor under kk:t03-applied-rule-blocks's decided applied-blocks, {}. c3941 is the same text

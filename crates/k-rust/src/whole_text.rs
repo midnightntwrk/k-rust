@@ -184,7 +184,10 @@
 //!   value with an element, by the text's equations and the hooks' values, while some `Ti` takes
 //!   two values apart (entry kk:t836-written-facts-no-denotation, its clause (g)): the element is
 //!   in `k` applied to the empty set ([`written_injectivity_sentences`],
-//!   [`UndecidedForm::WrittenInjectivityShared`]).
+//!   [`UndecidedForm::WrittenInjectivityShared`]). The two values are apart by
+//!   kk:t405-hook-attribute's domain values, and by kk:t399-inj-coherence-convention's one-to-one
+//!   injection where they are injected, and the answer names those entries beside t836
+//!   ([`FalseSentence::apartness`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -981,6 +984,14 @@ pub struct FalseSentence {
     /// kk:t400-ctor-functional where a symbol's element is its reader's rather than a written
     /// sentence's. `None` where `entry`'s ruling and the written sentences give every ingredient.
     pub ingredient: Option<&'static str>,
+    /// The entries whose conventions state the apartness this sentence's witness uses, beyond
+    /// the form's own ([`UndecidedForm::convention`]), each named beside `entry` (t836's naming
+    /// line, KCore with k-rust-a8, 2026-12-05: an entry that supplies an apartness the no model
+    /// uses is named): for [`UndecidedForm::WrittenInjectivityShared`],
+    /// kk:t405-hook-attribute where the witness's two arguments are two domain values of a
+    /// hooked sort, and kk:t399-inj-coherence-convention where they are such values under an
+    /// injection. Empty where the written sentences and `entry`'s ruling give every apartness.
+    pub apartness: &'static [&'static str],
     pub sentence: String,
     pub witness: String,
 }
@@ -1004,11 +1015,13 @@ impl fmt::Display for FalseSentence {
 
 impl FalseSentence {
     /// The entries the answer names for this sentence: `entry`, then the entry whose convention
-    /// supplies its no junk or apartness ([`UndecidedForm::convention`]), then its ingredient's
+    /// supplies its no junk or apartness ([`UndecidedForm::convention`]), then those that supply
+    /// its witness's apartness ([`Self::apartness`]), then its ingredient's
     /// ([`Self::ingredient`]), each where there is one.
     pub fn entries(&self) -> impl Iterator<Item = &'static str> {
         std::iter::once(self.entry)
             .chain(self.form.convention())
+            .chain(self.apartness.iter().copied())
             .chain(self.ingredient)
     }
 }
@@ -1167,6 +1180,7 @@ pub fn refuted_ceil_axiom(
         form: UndecidedForm::CeilAxiomRefuted,
         entry: crate::direct_answer::CEIL_AXIOM_REFUTED,
         ingredient: None,
+        apartness: &[],
         sentence: format!("the ceil axiom {}{label}{head}", ceil.rule_id),
         witness: format!(
             "at {}, which the text's equations and hooks reduce to bottom (undefined at {}){observed}",
@@ -1254,11 +1268,6 @@ pub fn read_sentences_from(
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
         .chain(written_equality_sentences(&errata_declarations, &modules))
         .chain(equation_tie_sentences(&errata_declarations, &modules))
-        .chain(written_injectivity_sentences(
-            &errata_declarations,
-            loaded,
-            &modules,
-        ))
         .chain(unread_ceil_axioms(loaded))
         .chain(convention_laws(
             loaded,
@@ -1284,6 +1293,7 @@ pub fn read_sentences_from(
                 form: found.form,
                 entry,
                 ingredient: None,
+                apartness: &[],
                 sentence: found.sentence,
                 witness,
             }),
@@ -1298,6 +1308,7 @@ pub fn read_sentences_from(
                 form: found.form,
                 entry: NO_JUNK_ENTRY,
                 ingredient,
+                apartness: &[],
                 sentence: found.sentence,
                 witness,
             }),
@@ -1334,6 +1345,13 @@ pub fn read_sentences_from(
         &modules,
         &declarations,
     ));
+    sentences
+        .decided_false
+        .extend(written_injectivity_sentences(
+            &errata_declarations,
+            loaded,
+            &modules,
+        ));
     sentences
         .decided_false
         .extend(finite_carrier::written_class_apart_sentences(
@@ -2107,6 +2125,7 @@ fn unit_law_sentences(definition: &Definition, module: &str) -> Vec<FalseSentenc
                 form: UndecidedForm::UnitLaw,
                 entry: unit_law::UNIT_LAW_ENTRY,
                 ingredient,
+                apartness: &[],
                 sentence: format!("the unit law of {symbol} with {unit}"),
                 witness: format!(
                     "where it meets {}{}",
@@ -2152,6 +2171,7 @@ fn unit_law_variant_sentences(definition: &Definition, module: &str) -> Option<F
         form: UndecidedForm::UnitLaw,
         entry: unit_law::PARAMETRIC_VARIANT_ENTRY,
         ingredient,
+        apartness: &[],
         sentence: found.to_string(),
         witness: format!(
             "where an application of {other} has an element{apart_from_unit}{}",
@@ -4243,6 +4263,7 @@ fn no_junk_injection_sentences(
                     form: UndecidedForm::NoJunkInjectionApart,
                     entry: NO_JUNK_ENTRY,
                     ingredient,
+                    apartness: &[],
                     sentence: format!(
                         "the no-junk axiom {} of the module {}, beside {name}",
                         Printer::compact().print_pattern(pattern),
@@ -6283,6 +6304,7 @@ fn equated_injection_sentences(
                 form: UndecidedForm::EquatedInjectionApart,
                 entry: INJECTION_APART_ENTRY,
                 ingredient,
+                apartness: &[],
                 sentence: format!(
                     "the equation {} of the module {}",
                     Printer::compact().print_pattern(equation.pattern),
@@ -6948,6 +6970,17 @@ const PROBE_LITERALS: [(&str, &[&str]); 3] = [
 /// The most valuations [`written_injectivity_sentences`] tries at one equality.
 const PROBE_VALUATIONS: usize = 64;
 
+/// The entries [`written_injectivity_sentences`] names beside [`WRITTEN_FACTS_ENTRY`] where its
+/// witness's two arguments are two domain values of a hooked sort, which kk:t405-hook-attribute
+/// states apart ([ruling.kore] (3)), written alone.
+const HOOKED_VALUES_APART: &[&str] = &["kk:t405-hook-attribute"];
+
+/// As [`HOOKED_VALUES_APART`], where the two values are each under the injection of a subsort the
+/// text writes, which kk:t399-inj-coherence-convention states one-to-one ([ruling] (3)), so the
+/// two injected values are apart by both entries.
+const INJECTED_VALUES_APART: &[&str] =
+    &["kk:t399-inj-coherence-convention", "kk:t405-hook-attribute"];
+
 /// The written equalities that leave the text no model against a written injectivity sentence
 /// (kk:t836-written-facts-no-denotation, its clause (g) and reason (6g)).
 ///
@@ -6980,11 +7013,18 @@ const PROBE_VALUATIONS: usize = 64;
 /// injection along a written subsort is one-to-one (kk:t399-inj-coherence-convention [ruling]
 /// (3), a settled convention). A valuation that would need anything else is not tried, so the
 /// sentence is found only where decided false; a probe that finds no pair says nothing.
+///
+/// The ids. The two arguments' apartness is no written sentence but those conventions', so the
+/// answer names them beside t836 (t836's naming line, KCore with k-rust-a8, 2026-12-05: an entry
+/// that supplies an apartness the no model uses is named): kk:t405-hook-attribute for two domain
+/// values of a hooked sort, and kk:t399-inj-coherence-convention as well where the witness's
+/// argument at the apart position is those values under an injection
+/// ([`FalseSentence::apartness`]).
 fn written_injectivity_sentences(
     errata_declarations: &errata::Declarations<'_>,
     loaded: &BackendDefinition,
     modules: &[&Module],
-) -> Vec<Found> {
+) -> Vec<FalseSentence> {
     let theory = theory_axioms(errata_declarations, modules);
     let claims = claim_ids(loaded);
     let mut found = Vec::new();
@@ -7033,20 +7073,21 @@ fn written_injectivity_sentences(
                 }
                 probe.shared_value_apart(applied, value)
             });
-            let Some(witness) = witness else {
+            let Some((witness, apartness)) = witness else {
                 continue;
             };
-            found.push((
-                UndecidedSentence {
-                    form: UndecidedForm::WrittenInjectivityShared,
-                    sentence: format!(
-                        "the written equality {} of the module {}",
-                        Printer::compact().print_pattern(pattern),
-                        module.name
-                    ),
-                },
-                Some((WRITTEN_FACTS_ENTRY, witness)),
-            ));
+            found.push(FalseSentence {
+                form: UndecidedForm::WrittenInjectivityShared,
+                entry: WRITTEN_FACTS_ENTRY,
+                ingredient: None,
+                apartness,
+                sentence: format!(
+                    "the written equality {} of the module {}",
+                    Printer::compact().print_pattern(pattern),
+                    module.name
+                ),
+                witness,
+            });
         }
     }
     found
@@ -7063,8 +7104,14 @@ struct Probe<'a> {
 impl Probe<'_> {
     /// Two valuations at which `value` takes one value with an element while an argument of
     /// `applied`, an application of a symbol with a written injectivity sentence, is apart at
-    /// them ([`written_injectivity_sentences`]), described; `None` where the probe finds none.
-    fn shared_value_apart(&self, applied: &Pattern, value: &Pattern) -> Option<String> {
+    /// them ([`written_injectivity_sentences`]), described, with the entries that state the two
+    /// arguments apart ([`HOOKED_VALUES_APART`] or [`INJECTED_VALUES_APART`]); `None` where the
+    /// probe finds none.
+    fn shared_value_apart(
+        &self,
+        applied: &Pattern,
+        value: &Pattern,
+    ) -> Option<(String, &'static [&'static str])> {
         let Pattern::Application { symbol, arguments } = applied else {
             return None;
         };
@@ -7090,8 +7137,9 @@ impl Probe<'_> {
                 .filter(|count| *count <= PROBE_VALUATIONS)
         })?;
         // Each valuation where `value` has a shared value, with that value's parts and each
-        // argument's apart value.
-        let mut probed: Vec<(Substitution, Vec<Term>, Vec<Option<Term>>)> = Vec::new();
+        // argument's apart value and whether it is under an injection.
+        type Probed = (Substitution, Vec<Term>, Vec<Option<(Term, bool)>>);
+        let mut probed: Vec<Probed> = Vec::new();
         for index in 0..count {
             let mut rest = index;
             let valuation: Substitution = variables
@@ -7124,28 +7172,48 @@ impl Probe<'_> {
                         if parts != other_parts {
                             return None;
                         }
-                        let position = apart.iter().zip(other_apart).position(|pair| {
-                            matches!(pair, (Some(first), Some(second))
-                            if first.structurally_distinct_after_normalization(second))
-                        })?;
+                        let (position, apartness) = apart
+                            .iter()
+                            .zip(other_apart)
+                            .enumerate()
+                            .find_map(|(position, pair)| match pair {
+                                (Some((first, injected)), Some((second, _)))
+                                    if first.structurally_distinct_after_normalization(second) =>
+                                {
+                                    // One argument pattern, so injected at both valuations or
+                                    // at neither.
+                                    Some((
+                                        position,
+                                        if *injected {
+                                            INJECTED_VALUES_APART
+                                        } else {
+                                            HOOKED_VALUES_APART
+                                        },
+                                    ))
+                                }
+                                _ => None,
+                            })?;
                         let (applied_one, applied_other) = (
                             substitute(&applied_term, one),
                             substitute(&applied_term, other),
                         );
                         let (value_one, value_other) =
                             (substitute(&value_term, one), substitute(&value_term, other));
-                        Some(format!(
-                            "at {} = {} and {} = {}, one value with an element by the text's \
-                         equations, the hooks' values and written one-value sentences, while \
-                         argument {} of {} takes two values apart, so the written injectivity of \
-                         {} puts that element into an application to the empty set",
-                            print(&applied_one),
-                            print(&value_one),
-                            print(&applied_other),
-                            print(&value_other),
-                            position + 1,
-                            symbol.name,
-                            symbol.name,
+                        Some((
+                            format!(
+                                "at {} = {} and {} = {}, one value with an element by the text's \
+                             equations, the hooks' values and written one-value sentences, while \
+                             argument {} of {} takes two values apart, so the written injectivity \
+                             of {} puts that element into an application to the empty set",
+                                print(&applied_one),
+                                print(&value_one),
+                                print(&applied_other),
+                                print(&value_other),
+                                position + 1,
+                                symbol.name,
+                                symbol.name,
+                            ),
+                            apartness,
                         ))
                     })
             })
@@ -7180,8 +7248,9 @@ impl Probe<'_> {
     /// The value `argument` takes at `valuation` that two valuations are apart by where they give
     /// two such values the backend proves different: a domain value of a hooked sort
     /// [`ground_value`] gives it, or the one it gives the argument of an injection whose subsort
-    /// the text writes, which is one-to-one (kk:t399-inj-coherence-convention [ruling] (3)).
-    fn apart_value(&self, argument: &Pattern, valuation: &Substitution) -> Option<Term> {
+    /// the text writes, which is one-to-one (kk:t399-inj-coherence-convention [ruling] (3)); with
+    /// whether it is the latter, the apartness then resting on that convention too.
+    fn apart_value(&self, argument: &Pattern, valuation: &Substitution) -> Option<(Term, bool)> {
         match argument {
             Pattern::Application { symbol, arguments } if symbol.is(WellKnownSymbol::Inj) => {
                 let ([lesser, greater], [inner]) =
@@ -7192,8 +7261,11 @@ impl Probe<'_> {
                 written_subsort(self.modules, lesser, greater)
                     .then(|| self.hooked_value(inner, valuation))
                     .flatten()
+                    .map(|value| (value, true))
             }
-            other => self.hooked_value(other, valuation),
+            other => self
+                .hooked_value(other, valuation)
+                .map(|value| (value, false)),
         }
     }
 
