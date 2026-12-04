@@ -3126,6 +3126,10 @@ fn is_collection_law(
     a != b && b != c && a != c && a == a2 && b == b2 && c == c2
 }
 
+/// A no-junk sentence's verdict where decided false ([`no_junk_false`]): the witness, and the
+/// entry of the symbol's element where it is no written sentence's ([`element_by`]).
+type NoJunkVerdict = (String, Option<&'static str>);
+
 /// The no-junk form: a sentence `\or{D}(g1, .., gn, \bottom{D}())` carrying `constructor{}()`,
 /// each `gi` an application under existential binders, beside a symbol declared at `D` without
 /// sort parameters that is no generator, not hooked and no function or anywhere symbol. Each is
@@ -3136,7 +3140,7 @@ fn no_junk_sentences(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
-) -> Vec<(UndecidedSentence, Option<(String, Option<&'static str>)>)> {
+) -> Vec<(UndecidedSentence, Option<NoJunkVerdict>)> {
     let axioms: Vec<&Pattern> = modules
         .iter()
         .flat_map(|module| &module.sentences)
@@ -3245,7 +3249,7 @@ fn no_junk_false(
     generators: &BTreeSet<&str>,
     symbol: &str,
     selected: bool,
-) -> Option<(String, Option<&'static str>)> {
+) -> Option<NoJunkVerdict> {
     if generators.iter().any(|generator| {
         declarations
             .get(generator)
