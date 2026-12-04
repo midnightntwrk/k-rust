@@ -1362,10 +1362,12 @@ fn check_served(
         served.replayed.undecided,
         served.replayed.budget.for_budget(budget),
     );
+    let equal = fresh == served.simplification;
     assert!(
-        fresh == served.simplification && !emitted && !noted && replayed == Some(expected),
+        equal && !emitted && !noted && replayed == Some(expected),
         "a served simplification differs from a new one, or the new one is not clean \
-         (emitted under a collector: {emitted}, noted a fact: {noted}, counters moved and \
+         (result equal: {equal}, emitted under a collector: {emitted}, noted a fact: {noted}, \
+         counters moved and \
          budget left and least read: {replayed:?}, replayed from {budget}: {expected:?}, \
          recorded: {:?}):\nserved: {:#?}\nnew: {fresh:#?}",
         served.replayed,
