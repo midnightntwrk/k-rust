@@ -2076,14 +2076,9 @@ reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-uncovered-clean], ovlUncov
 # against its end nomodel(kk:t406-ctor-algebraic-attribute) until C5006, where the whole-text check
 # reads t406 (5)'s convention laws beside the written sentences (kore.k rule [t406-wie-conv-laws])
 # and answers that end.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5001-krustport-written-comm-meets-noconf-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c no constructor with c's comm law written, c one value and one way written, a and b written apart; by meaning no model (c(u, v) = c(v, u) at apart u, v puts c(u, v)'s element in c applied to the empty set), end nomodel(t836). The law's sides carry variables, a written equality not of the check's decided form, so the check leaves it open: a ticket, no value. Closed forward by a check that decides a written law against the written one way"
-
+# c5001, c5003 and c5007 have no waiver since CONVLAW3: the whole-text check reads the written law's
+# instances at the terms of written equations (kore.k wclChain) and the convention law beside the
+# written one (wlwVerdicts, rule [convlaw3-convention-replaces-written]), and answers each end (c5003: nomodel{t836, t406}).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5002-krustport-written-assoc-meets-noconf-nomodel/kore-k.toml"
@@ -2091,14 +2086,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c5001's text with c's assoc law written in place of comm; by meaning no model (assoc with c one way puts x and y in c(x, y), so a's element is in c(u, v) and c(v, u)), end nomodel(t836). The law's sides carry variables, so the check leaves it open: a ticket, no value. Closed forward as c5001"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5003-krustport-written-idem-meets-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c no constructor with idem{}() and c(K, K) = K written, c written apart from a; by meaning no model (a's element is c(u, u)'s), end nomodel(t836). The law's sides carry a variable, so the check leaves the apart sentence's pair open: a ticket, no value. Closed forward by a check that decides a written law against a written apart sentence"
 
 [[waiver]]
 check = "expectation"
@@ -2115,14 +2102,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c5004's text with the assoc law written in place of comm; by meaning no model, end nomodel(t396, t836). The check answers its ticket, which pair it leaves open not traced: a ticket, no value. Closed forward as c5004"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5007-krustport-written-comm-at-ctor-noconf-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c5001's text with c declared constructor{}() (no comm{}()); by meaning no model from the written sentences, end nomodel(t836). The check leaves the law with variables open: a ticket, no value. Closed forward as c5001"
 
 # OVLFIX6 (a8, 2026-12-04): main 1d04e55f83 (kore.k 29753d3ddf's) answered the start's finals here; measured
 # at 8d50678c24 (krust 75ce2b3a34 desk-kc, answer.ts --expect).
