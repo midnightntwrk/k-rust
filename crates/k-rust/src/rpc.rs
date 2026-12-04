@@ -145,6 +145,12 @@ pub(super) struct RpcService {
     /// model ran over, read once per definition (`backend::execution::TextAnswer`,
     /// [`Self::text_answer`]).
     text_answers: BTreeMap<usize, k_rust::backend::execution::TextAnswer>,
+    /// What the theory of each definition (by address) answers in each reading mode before any
+    /// request's own work, read once per definition and mode ([`Self::theory_answer`]).
+    theory_answers: std::collections::HashMap<
+        (usize, k_rust::k_rust_backend::open_point::ReadingMode),
+        Option<k_rust::direct_answer::DirectRecord>,
+    >,
     /// The floor of the reading mode of an `execute` request: the server's `--strict-readings`
     /// makes every request strict, whatever its `reading-mode` names.
     reading_mode: k_rust::backend::ReadingModeArg,
@@ -652,6 +658,7 @@ impl RpcService {
             backend,
             warned: BTreeSet::new(),
             text_answers: BTreeMap::new(),
+            theory_answers: std::collections::HashMap::new(),
             reading_mode: k_rust::backend::ReadingModeArg::Default,
         }
     }
@@ -716,6 +723,64 @@ impl RpcService {
             mode,
             &k_rust::k_rust_backend::open_point::NamedReadings::default(),
         ))
+    }
+
+    /// What the theory of `definition` (the definition of `module` [`Self::ensure_module`]
+    /// selected) answers in the request's reading mode `mode` before any work of the request's
+    /// own (`Backend::theory_no_model`), read once per definition and mode. The protocol names
+    /// no readings, so none is granted.
+    fn theory_answer(
+        &mut self,
+        module: Option<&str>,
+        definition: &Arc<BackendDefinition>,
+        mode: k_rust::k_rust_backend::open_point::ReadingMode,
+    ) -> Result<Option<k_rust::direct_answer::DirectRecord>, RpcFault> {
+        let key = (Arc::as_ptr(definition).addr(), mode);
+        if let Some(found) = self.theory_answers.get(&key) {
+            return Ok(found.clone());
+        }
+        let found = self
+            .backend
+            .theory_no_model(
+                module,
+                mode,
+                &k_rust::k_rust_backend::open_point::NamedReadings::default(),
+            )
+            .map_err(|error| RpcFault::runtime(error.to_string(), None))?;
+        self.theory_answers.insert(key, found.clone());
+        Ok(found)
+    }
+
+    /// The answer of a request over `definition` in the reading mode `mode` by the theory, before
+    /// the request's own work and whatever that work would answer, as `krun`'s run answers it
+    /// (`execution::TextAnswer::over_theory`): where the theory's no model rests on a reading
+    /// ([`Self::theory_answer`]) every claim holds vacuously and no model exists, so an
+    /// `execute` state, an `invalid` implication or a `Sat` model there is a wrong value, and a
+    /// `valid` implication or an `Unsat` predicate loses the record of the readings that no model
+    /// rests on (k-rust-a8, THEORYROUTES, 2026-12-05). The protocol has no answer that says "no
+    /// model", so the response is the runtime error a text's no model has in `execute`, and a
+    /// strict request's is the stop's. `text` is the text's answer in `mode`, read only where
+    /// the theory answers.
+    fn over_theory(
+        &mut self,
+        module: Option<&str>,
+        definition: &Arc<BackendDefinition>,
+        mode: k_rust::k_rust_backend::open_point::ReadingMode,
+        text: Option<&k_rust::backend::execution::TextAnswer>,
+    ) -> Result<(), RpcFault> {
+        let Some(theory) = self.theory_answer(module, definition, mode)? else {
+            return Ok(());
+        };
+        let read;
+        let text = match text {
+            Some(text) => text,
+            None => {
+                read = self.text_answer(module, definition, mode)?;
+                &read
+            }
+        };
+        text.over_theory(Some(theory))
+            .map_err(|answer| RpcFault::runtime(answer.to_string(), None))
     }
 
     /// Handle one complete JSON-RPC message. Notifications intentionally produce no response.
@@ -903,6 +968,14 @@ impl RpcService {
         let _booster_only = booster_only;
         let selected = self.ensure_module(module.as_deref())?;
         let text = self.text_answer(module.as_deref(), &selected, reading_mode.into())?;
+        // The theory's no model that rests on a reading answers before the run, whatever the
+        // state holds ([`Self::over_theory`]).
+        self.over_theory(
+            module.as_deref(),
+            &selected,
+            reading_mode.into(),
+            Some(&text),
+        )?;
         let syntax = state.0;
         // The run validates and internalizes the state with its builtin collections associated
         // and is sized for that form; a fault locates its pattern in the state as received.
@@ -1437,6 +1510,12 @@ impl RpcService {
         let _booster_only = params.booster_only;
         let _haskell_logging = params.haskell_logging;
         let selected = self.ensure_module(params.module.as_deref())?;
+        // `get-model` names no reading mode of its own, so it is answered in the server's: a
+        // server started with `--strict-readings` answers it strictly, as every request. The
+        // theory's no model that rests on a reading answers before the search, whatever its
+        // answer would be ([`Self::over_theory`]).
+        let mode = self.request_reading_mode(None);
+        self.over_theory(params.module.as_deref(), &selected, mode, None)?;
         let syntax = params.state.0;
         // Internalized with its builtin collections associated, the form the stack is sized
         // for; a fault locates its pattern in the state as received.
@@ -1472,11 +1551,9 @@ impl RpcService {
         )?;
         // A `Sat` answer claims a model of the text in which the predicate holds: the text's
         // "no model" or its refusal withholds it (`execution::TextAnswer`), with the runtime
-        // error `execute` gives them. `Unsat` and `Unknown` presume no model. `get-model` names
-        // no reading mode of its own, so it is answered in the server's: a server started with
-        // `--strict-readings` answers it strictly, as every request.
+        // error `execute` gives them. `Unsat` and `Unknown` presume no model, and stand over a
+        // sentence decided false.
         if answer.get("satisfiable").and_then(Value::as_str) == Some("Sat") {
-            let mode = self.request_reading_mode(None);
             self.text_answer(params.module.as_deref(), &selected, mode)?
                 .presuming_a_model()
                 .map_err(|withheld| RpcFault::runtime(withheld.to_string(), None))?;
@@ -1492,6 +1569,9 @@ impl RpcService {
         let _haskell_logging = params.haskell_logging;
         let mode = self.request_reading_mode(params.reading_mode);
         let selected = self.ensure_module(params.module.as_deref())?;
+        // The theory's no model that rests on a reading answers before the check, whatever its
+        // verdict would be ([`Self::over_theory`]).
+        self.over_theory(params.module.as_deref(), &selected, mode, None)?;
         let antecedent = params.antecedent.0;
         let consequent = params.consequent.0;
         // The backend's passes (the request's validation, admission and internalization) read
@@ -1537,7 +1617,7 @@ impl RpcService {
         // model of the text: the text's "no model" or its refusal withholds it
         // (`execution::TextAnswer`), with the runtime error `execute` gives them. A valid
         // implication holds in every model, vacuously where there is none, and an indeterminate
-        // one claims nothing.
+        // one claims nothing: both stand over a sentence decided false.
         if invalid {
             self.text_answer(params.module.as_deref(), &selected, mode)?
                 .presuming_a_model()
@@ -4578,6 +4658,137 @@ endmodule []
                 model,
             ),
             "get-model",
+        );
+    }
+
+    /// A class of `function{}()`, `functional{}()` constants written equal and apart: the theory
+    /// has no model by kk:t397-functional-attribute-alone's `functional-axiom` reading
+    /// (`direct_answer::theory_no_model`), the default of functional-attribute-meaning, which is
+    /// the form `cli`'s `kore_exec_answers_a_no_model_that_rests_on_a_reading` pins on
+    /// `kore-exec`. Without `apart`, the apart sentence, it is the control, which has a model.
+    fn theory_class_text(apart: bool) -> String {
+        format!(
+            "[]\nmodule APART-CLASS\n  sort SortS{{}} []\n  sort SortP{{}} []\n  \
+             symbol Lbla{{}}() : SortS{{}} [function{{}}(), functional{{}}()]\n  \
+             symbol Lblb{{}}() : SortS{{}} [function{{}}(), functional{{}}()]\n  \
+             symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]\n  \
+             symbol Lbldone{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]\n  \
+             axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\top{{R}}()), \
+             \\equals{{SortS{{}}, R}}(Lbla{{}}(), \\and{{SortS{{}}}}(Lblb{{}}(), \\top{{SortS{{}}}}()))) []\n\
+             {}endmodule []\n",
+            if apart {
+                "  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lbla{}(), Lblb{}())) []\n"
+            } else {
+                ""
+            }
+        )
+    }
+
+    /// THEORYROUTES (k-rust-a8, 2026-12-05): every request answers the theory's no model that
+    /// rests on a reading before its own work, whatever that work would answer
+    /// (`RpcService::over_theory`). Over [`theory_class_text`], a default `execute`, an
+    /// `implies` whose verdict would be `valid`, and a `get-model` whose answer would be `Sat`
+    /// each give the runtime error of "no model", naming kk:t836 and the reading
+    /// `functional-axiom` it rests on; a strict request (or any request to a strict server)
+    /// stops at functional-attribute-meaning. The control without the apart sentence answers
+    /// all three. A no model resting on no reading (c1840's hook sentence, decided false) answers
+    /// an `invalid` implication "no model" by the text's sentences, as `execute` and `get-model`
+    /// are pinned to elsewhere.
+    #[test]
+    fn every_request_answers_the_theory_s_no_model_resting_on_a_reading() {
+        let service = |text: &str, mode: k_rust::backend::ReadingModeArg| {
+            RpcService::with_backend(
+                Backend::new(text, "APART-CLASS".to_owned(), BackendOptions::DEFAULT).unwrap(),
+            )
+            .with_reading_mode(mode)
+        };
+        let pattern = |text: &str| encode_kore(&parse_pattern(text).unwrap()).unwrap();
+        let requests = |mode: &str| {
+            [
+                (
+                    "execute",
+                    json!({ "state": pattern("Lblgo{}()"), "reading-mode": mode }),
+                ),
+                (
+                    "implies",
+                    json!({
+                        "antecedent": pattern("Lblgo{}()"),
+                        "consequent": pattern("Lblgo{}()"),
+                        "reading-mode": mode,
+                    }),
+                ),
+                (
+                    "get-model",
+                    json!({
+                        "state": pattern(r"\equals{SortP{}, SortP{}}(Lblgo{}(), Lblgo{}())"),
+                    }),
+                ),
+            ]
+        };
+        let default = k_rust::backend::ReadingModeArg::Default;
+        let strict = k_rust::backend::ReadingModeArg::Strict;
+        let error = |response: &Value, context: &str| -> String {
+            assert!(response.get("result").is_none(), "{context}: {response:#}");
+            assert_eq!(response["error"]["code"], -32002, "{context}: {response:#}");
+            response["error"]["data"]["error"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let apart = theory_class_text(true);
+        for (method, params) in requests("default") {
+            let response = request(&mut service(&apart, default), 1, method, params);
+            let error = error(&response, method);
+            assert!(
+                error.starts_with("no model: ")
+                    && error.contains("kk:t836-written-facts-no-denotation")
+                    && error.contains("kk:t397-functional-attribute-alone#functional-axiom"),
+                "{method}: {error}"
+            );
+        }
+        for (method, params) in requests("strict") {
+            // `get-model` names no mode: the strict server's answers it strictly.
+            let response = request(&mut service(&apart, strict), 1, method, params);
+            let error = error(&response, method);
+            assert!(
+                error.contains("a strict run stops at the open point functional-attribute-meaning")
+                    && !error.starts_with("no model"),
+                "{method}, strict: {error}"
+            );
+        }
+        let control = theory_class_text(false);
+        let [execute, implies, model] = requests("default")
+            .map(|(method, params)| request(&mut service(&control, default), 1, method, params));
+        assert!(execute["result"]["state"].is_object(), "{execute:#}");
+        assert_eq!(implies["result"]["status"], "valid", "{implies:#}");
+        assert_eq!(model["result"]["satisfiable"], "Sat", "{model:#}");
+
+        let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../krs/semantics/kore/native/controls/c1840-hookeqb-t340-bool-eq-false");
+        let decided =
+            std::fs::read_to_string(directory.join("c1840-hookeqb-t340-bool-eq-false.kore"))
+                .unwrap();
+        let mut service = RpcService::with_backend(
+            Backend::new(
+                &decided,
+                "C1840-HOOKEQB-T340-BOOL-EQ-FALSE".to_owned(),
+                BackendOptions::DEFAULT,
+            )
+            .unwrap(),
+        );
+        let response = request(
+            &mut service,
+            1,
+            "implies",
+            json!({
+                "antecedent": pattern("Lblgo{}()"),
+                "consequent": pattern(r#"Lblc{}(\dv{SortB{}}("true"))"#),
+            }),
+        );
+        let error = error(&response, "c1840 implies");
+        assert!(
+            error.starts_with("no model: ") && error.contains("no model (kk:t340-hook-eq-values)"),
+            "{error}"
         );
     }
 
