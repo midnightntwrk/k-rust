@@ -9136,7 +9136,10 @@ mod tests {
         // A datum of the target format converts to itself under every reading.
         let cases = [
             ("0.1f", 53, 11, "1.0000000149011612e-01p53x11"),
-            ("Infinity", 24, 8, "Infinityp24x8"),
+            // Moved (FLOATROWS-6): roundFloat(Infinity, 24, 8) is kk:t847's
+            // float-round-infinite-operand, whose `infinity-kept` value a run takes only under that
+            // reading; with no reading taken it is the open point
+            // (an_infinite_operand_reads_the_max_min_round_and_log_rows).
             // Moved: roundFloat(NaN, 24, 8) was IEEE 754's NaN; the declaration reading now.
         ];
         for (value, precision, exponent_bits, expected) in cases {
