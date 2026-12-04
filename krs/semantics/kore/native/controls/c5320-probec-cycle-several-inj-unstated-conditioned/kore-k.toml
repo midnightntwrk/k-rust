@@ -41,13 +41,15 @@
 #   at-least-one s(y) may be several elements, found and other then both reached at one valuation), so
 #   the strict end is open on t400, and the [default_end] is the list under t400's decided default
 #   one-value.
-#   What this control tells. kore.k's cycle reader (cycFam, rule [t710-generated-acyclic]) takes s for a
-#   constructor of a family at T: s carries constructor{}() and heads no equation (ctorOneWayAt), T is
-#   clean (cycSortClean asks only of the symbols of T that carry constructor{}() or are overload members)
-#   and carries no hook (cycUnhooked). Its acyclicity rests on s's terms sharing no element with any other
-#   generator of T, and the injection into T is one ((14)); cycSortClean does not ask about it, as
-#   cycOvlFree does for a member (sortHasBelow, severalSyms). A reader that refutes y = s(y) here gives
-#   {other}, an end the fixed point denies.
+#   What this control tells. kore.k's cycle reader (cycFam, rule [t710-generated-acyclic]) rests its
+#   acyclicity on s's terms sharing no element with any other generator of T, and the injection into T is
+#   one ((14)). Before CYCINJ it took s for a constructor of a family at T asking only that s carry
+#   constructor{}() and head no equation (ctorOneWayAt), that T be clean (cycSortClean) and carry no hook
+#   (cycUnhooked), refuted y = s(y), and answered {other}, an end the fixed point denies. Since CYCINJ
+#   cycFam also asks rule [t710-injections-parted] of s: T has a sort below it, and with two
+#   sortInjection{}() symbols t401's convention parts s from neither (cycOneInj), s is no overload member
+#   (cycOvlFree), so the reader decides nothing and section 4b splits on the unstated fact: the
+#   conditioned list.
 
 [inputs]
 DEF = { "$file" = "c5320-probec-cycle-several-inj-unstated-conditioned.kore" }
