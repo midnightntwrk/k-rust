@@ -4076,10 +4076,49 @@ module KORE-NATIVE
   rule linvEqOf(E:KorePattern) => E [owise]
   // After factsOf: each sentence whose variable sides hold a linvAt(S) is read as a left inverse or not.
   rule ovlLinvRecord(.List, _, Fa) => Fa
-  rule ovlLinvRecord(ListItem(stated(_, P:KorePattern, As)) Ls, St, facts(Fu, Di, In, At, Sy))
-    => ovlLinvRecord(Ls, St, linvPut(facts(Fu, Di, In, At, Sy), ovlPosSorts(Sy, ovlVarsOf(P)), linvOk(facts(Fu, Di, In, At, Sy), St, P)))
+  rule ovlLinvRecord(ListItem(stated(_, P:KorePattern, As)) Ls, St, Fa) => ovlLinvRecord(Ls, St, linvRead(Fa, P, linvOk(Fa, St, P)))
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool linvShape(linvEqOf(P)) andBool notBool ovlStatesNoEq(P)
   rule ovlLinvRecord(ListItem(_) Ls, St, Fa) => ovlLinvRecord(Ls, St, Fa) [owise]
+  // LINVLEFT: a sentence read as no left inverse is an equation like any other, so all its sides
+  // count, the left side's positions among them. linvSide records of an equation f(A1, .., An) = K
+  // the side linvAt(S) at K's sort S and the nested \equals and \in below the left side
+  // (ovlVarSidesAll), not the left side's own positions: the arguments Ai and every position in them.
+  // That is right only where the sentence is a left inverse: two of its instances at one argument
+  // then agree on K, so it relates no two elements the arguments range over, and its one claim is the
+  // value at K's sort, the exemption ovlLinvCounts reads. Where it is none, nothing holds the
+  // arguments apart: f(X0:Exp) = K:T with K free (not determined by X0) states at every valuation that
+  // f(x) is every element k of T, so T is one element; with a constructor c2 from Exp into T whose one
+  // way is written (any written sentence carrying T back to Exp) Exp is one element, and the members'
+  // terms in Exp are one with every injected term, which overload-equal denies
+  // (native/controls/c5230-linvleft-function-free-value-and-top-nomodel, f(X0:Exp) = \and(K:T,
+  // \top{T}()), and c5231, the bare K:T; main at 7b1de56910 read the sentence bad, counted only
+  // linvAt(T) at T, which no member's cone holds, read the family clean and answered the start's
+  // finals there, a wrong value). As at TOPSIDEFIX-3 the test is syntactic: a position at a sort a
+  // member's result cone holds counts, whether or not a written sentence carries the equality there
+  // (a reach that follows such sentences is not read yet: native/controls/c5232, whose positions are
+  // all at T, is the ticket KK-OVL-REACH-ONE-WAY's wrong value). So a sentence read bad records, beside its ovlLinvBad(S), every side
+  // ovlVarSides(\equals ..) records of any other equation (ovlVarSides(P), the premise's and both
+  // operands', each position at its sort, ovlPosSorts as ovlEqRecord resolves them): the left side's
+  // positions count unless THIS sentence is read good. A sentence read good keeps them exempt, as
+  // before: kompile's projections project:S(X0:SortK{}) = \and(K:S, \top) under X0 \in kseq(inj(K),
+  // dotk) are left inverses, and X0's position at SortK is no claim about the members' terms beyond
+  // the inverse's. The record is per sentence, made once the facts are complete (ctxWith); the one
+  // other caller of factsOf (t833StepBy) reads no item of Fu. A clean test asked of facts before
+  // ovlLinvRecord (none is known; the recorders inside factsOf were not traced for one) would count
+  // linvAt(S) but not the left side's positions. Counting more only turns a value into a ticket.
+  // Alternative (MUTATIONS.toml linvleft-bad-left-positions-unread): rule
+  // [t407-overload-equal-clean-left-inverse-bad-sides] linvPut alone, the left side's positions
+  // unread at a bad sentence, as before LINVLEFT.
+  // Both readings hand linvPut the tagged positions through ovlPosSorts (LINVPREM: a premise position
+  // linvPrem(..) is resolved to linvAt(S) at its application sort there), so a bad sentence records
+  // ovlLinvBad at its premise's sorts too, and its premise positions are among ovlVarSides(P) as well.
+  syntax Facts ::= linvRead(Facts, KorePattern, Bool) [function, total, symbol(linvRead)]   // the facts, the sentence, whether it is read as a left inverse
+                 | linvSidesPut(Facts, List)          [function, total, symbol(linvSidesPut)]
+  rule linvRead(facts(Fu, Di, In, At, Sy), P:KorePattern, true) => linvPut(facts(Fu, Di, In, At, Sy), ovlPosSorts(Sy, ovlVarsOf(P)), true)
+  rule [t407-overload-equal-clean-left-inverse-bad-sides]: linvRead(facts(Fu, Di, In, At, Sy), P:KorePattern, false) => linvSidesPut(linvPut(facts(Fu, Di, In, At, Sy), ovlPosSorts(Sy, ovlVarsOf(P)), false), ovlVarSides(P))
+  rule linvRead(Fa, _, _) => Fa [owise]
+  rule linvSidesPut(facts(Fu, Di, In, At, Sy), L) => facts(Fu |Set ovlVarTag(ovlPosSorts(Sy, L)), Di, In, At, Sy)
+  rule linvSidesPut(Fa, _) => Fa [owise]
   rule linvPut(Fa, .List, _) => Fa
   // |Set, not concatenation: since LINVPREM one sentence records a sort as often as it has positions there
   rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, true) => linvPut(facts(Fu |Set SetItem(ovlLinvGood(S)), Di, In, At, Sy), L, true)
@@ -4100,9 +4139,16 @@ module KORE-NATIVE
   rule linvClosure(St) => ListItem(linvBelow(subClosure(supersOf(subPairs(St), .Map), subPairs(St))))
   rule linvAug(facts(Fu, Di, In, At, Sy), ListItem(linvBelow(B:Set)) _) => facts(Fu |Set B, Di, In, At, Sy)
   rule linvAug(Fa, _) => Fa [owise]
+  // LINVLEFT: f carrying constructor{}() is no left inverse. The argument above builds a model in
+  // which f is the inverse defined on the image, its values the elements K the image is made of. A
+  // constructor's terms are what the constructor conventions read (kk:t401-inj-ctor-distinct's
+  // separation from the other constructors and injections of its sort, the no-junk counting of its
+  // generators), so that inverse, whose values are other constructors' terms, need not satisfy them:
+  // the sentence may then state an equality the clean test must count. Read bad: the strict side.
   rule linvOkEq(facts(Fu, Di, In, At, Sy), St, P:KorePattern, PrL,
                 \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, .KoreSorts, Args:KorePatterns) , B:KorePattern ))
     => notBool overloadNamed(F) in Fu
+       andBool notBool symHas(At, F, #token("constructor", "KoreId"))
        andBool linvDet(facts(Fu, Di, In, At, Sy), linvIms(Args, PrL), andTop(B))
        andBool linvOthers(St, St, F, P, linvImg(Args, PrL), andTop(B), SetItem(F))
     requires linvIsVar(andTop(B))
@@ -5330,7 +5376,9 @@ module KORE-NATIVE
   // read from the stated sentences that are no claim (tiedOf, at the context's facts), in pairedBy's forms (an \equals at the top, under an \implies
   // premise whatever the premise, as the first operand of the body's \and, through a top-level
   // \forall prefix; each side read up to \and(_, \top)), so an equation under a premise or a \forall
-  // is read too. The attributes' conventions (the unit law, t406 (5)'s laws, the hook conventions) add
+  // is read too, and so is a written meet, a sentence that holds only where two patterns share an
+  // element with no \equals (MEETTIE, below: \in, \ceil(\and), \and and \floor(\and) asserted, bare
+  // or under an \implies premise; native/controls/c5270-c5275). The attributes' conventions (the unit law, t406 (5)'s laws, the hook conventions) add
   // no item: they are no stated sentences, and their readers withhold or decide already (equatedSym
   // through unitEquated and convEquated; NOMODEL's unit-law meetings; t401's scope test leaves out
   // unit{}() and idem{}()). An overload axiom Q(.., inj(K), ..) = P(..) gives tiedPair(Q, P), whose
@@ -5400,7 +5448,14 @@ module KORE-NATIVE
   //       clause (equatedSym) they already read, so no tie withdraws them (the argument at rule
   //       lawHeads); ccDeclOk and ccClashPair likewise.
   // Not read (gaps): one way through a third term in the free-variable form (d() = e(Y), e(Z) =
-  // c(Z)), two \dv literals equated, a premise's disjointness.
+  // c(Z)), two \dv literals equated, a premise's disjointness; a meet sentence after the first
+  // operand of an \and that starts with an \equals, a conjunction nested in a \ceil(\and(..))'s
+  // operands, a bare application asserted, and any sentence form not listed (the safe reading
+  // would tie every head of an unlisted form: a whitelist of the forms known to state no meet).
+  // Not read either: kk:t396-ctor-attribute-alone's and t493's unless-equated criterion (equatedOf,
+  // equatedSym) reads \equals forms only, so a meet leaves its constructors free there (ctorApart,
+  // ctorOneWay, njOneWayFree, cycSortClean, ovlOutside); the matcher's apart verdict is withheld
+  // by the meet's tie item instead.
   // The edit of mutation lawguard-tied-sides-dropped (rule [lawguard-tied-sides] gives no item) is
   // the guard removed; killers c5183 and c5184.
   syntax EqItem ::= tiedVar(KoreSymbolId)                  [symbol(tiedVar)]
@@ -5428,7 +5483,84 @@ module KORE-NATIVE
     => tiedPrem(Q, tiedSides(A, B))
   rule tiedBy(\and { S:KoreSort } ( Ps:KorePatterns )) => tiedBy(closedSen(\and { S } ( Ps )))
     requires notBool firstIsEquality(Ps) andBool closedSen(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  // MEETTIE: the sentences that hold only where two patterns share an element, no \equals (above,
+  // "a written meet"). Each gives its pairs through tiedMeet, the one site.
+  rule tiedBy(\and { S:KoreSort } ( Ps:KorePatterns )) => tiedAsserted(S, Ps)
+    requires notBool firstIsEquality(Ps) andBool closedSen(\and { S } ( Ps )) ==K \and { S } ( Ps )
+  rule tiedBy(\in { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => tiedMeet(A, B)
+  rule tiedBy(\ceil { _:KoreSort , _:KoreSort } ( \and { _:KoreSort } ( Ps:KorePatterns ) )) => tiedMeets(Ps)
+  rule tiedBy(\floor { _:KoreSort , _:KoreSort } ( P:KorePattern )) => tiedBy(P)
+  rule tiedBy(\implies { _:KoreSort } ( Q:KorePattern , P:KorePattern )) => tiedPrem(Q, tiedBy(P))
+    requires tMeetForm(P)
   rule tiedBy(_) => .List [owise]
+  // A written meet (MEETTIE; KCore's t836 (f) as widened on 2026-12-05: written sentences make two
+  // applications one set, or assert that they share an element, by \ceil(\and(t1, t2)), \in(t1,
+  // t2), \and(t1, t2) or \floor(\and(t1, t2)), each asserted, each also under \implies(\top, ..)).
+  // A tie item states only that two heads' terms MAY share an element, which is what withholds an
+  // apart verdict; it never decides a match. An \equals is one such sentence; so is every sentence
+  // that holds only where the two patterns meet, and by the meaning of each form
+  // (introduction-to-matching-logic.tex:704-736, 880-885: an axiom holds where it denotes the whole
+  // carrier, \and is intersection, \ceil(P) is the whole carrier where P is non-empty and empty
+  // elsewhere, \floor(P) = \not(\ceil(\not(P))), \in(A, B) = \ceil(\and(A, B))):
+  //   - \in(A, B) and \ceil(\and(A1, .., An)) hold exactly where the operands' sets meet: every two
+  //     operands share an element, a pairwise tie (tiedMeets; an operand that is a predicate,
+  //     tPred, has no element of the sort's to share and pairs nothing);
+  //   - \and{S}(A1, .., An) asserted holds where the intersection is S's whole carrier, so each
+  //     operand that is no predicate IS the whole carrier: its head's terms share an element with
+  //     every head of S, the strength of a variable side (tiedVar), read as a tie with \top{S}()
+  //     (a connective side, rule [lawguard2-connective-side]); a predicate operand is a sentence
+  //     asserted on its own and is read as one (tiedBy). A pairwise tie would be too weak:
+  //     \and(g1(), d()) beside g1, g2 apart and g2 one element has no model without any d = g2;
+  //   - \floor(P) asserted holds where P is the whole carrier, so it states what P states;
+  //   - under an \implies premise, whatever the premise (only the conclusion is read, never the
+  //     premise: a kompiled premise holds \in(X0, ..), and the one-way sentence's premise is the
+  //     \and of two c-terms), a meet that may hold is a tie that may hold: conservative, as an
+  //     equation's premise is read (tiedPrem).
+  // Never read: anything under \not (the written apart sentence \not(\and(g1(), g2())) is the
+  // denial of a meet), \or (no-junk), \exists (kompile's one-value sentence), a premise, a bare
+  // application as an axiom or an \implies conclusion (the one-way sentence's conclusion), and the
+  // operands after the first of an \and whose first operand is an \equals (kompile's ensures
+  // \equals(cond, \dv(..)) would tie hooked heads to literals corpus-wide; a gap, below).
+  // Tying more only turns a decided apart into the ticket, never a value into another value, so
+  // where a form is unsure the operands are tied (the safe direction). The readers see the items as
+  // they see an equation's: apartAt, oneWayAt, cycFam, fmApart, ovlCaseN, ovlInvDecides,
+  // meetPairOf, wieRhsPartners, t332Tied, rmTied, injTiedMatch and dvTiedMatch read the facts'
+  // first Set, which ctxWith fills from tiedOf alone. fcUntied (section 5, FORCEDEQ) takes all of
+  // tiedOf out, meet items too: they are of the same kinds, and the untied facts only add apart
+  // verdicts, so the consistency test records less (a meet tie kept visible there would withhold
+  // the very apart verdict that is the reason not to record).
+  // Mutation meettie-meet-sides-dropped (the rule gives no item) is the meet reading dropped;
+  // killer native/controls/c5270-tieprobe-and-axiom-via-eq-nomodel.
+  syntax List ::= tiedMeet(KorePattern, KorePattern)       [function, total, symbol(tiedMeet)]
+                | tiedMeets(KorePatterns)                  [function, total, symbol(tiedMeets)]
+                | tiedMeetWith(KorePattern, KorePatterns)  [function, total, symbol(tiedMeetWith)]
+                | tiedAsserted(KoreSort, KorePatterns)     [function, total, symbol(tiedAsserted)]
+  syntax Bool ::= tPred(KorePattern)                       [function, total, symbol(tPred)]
+                | tMeetForm(KorePattern)                   [function, total, symbol(tMeetForm)]
+  rule [meettie-meet-sides]: tiedMeet(A:KorePattern, B:KorePattern) => tiedSides(A, B)
+  rule tiedMeets(`kore'Patterns`(A:KorePattern, As:KorePatterns)) => tiedMeetWith(A, As) tiedMeets(As)
+    requires notBool tPred(A)
+  rule tiedMeets(`kore'Patterns`(_:KorePattern, As:KorePatterns)) => tiedMeets(As) [owise]
+  rule tiedMeets(.KorePatterns) => .List
+  rule tiedMeetWith(A:KorePattern, `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
+    => #if tPred(B) #then .List #else tiedMeet(A, B) #fi tiedMeetWith(A, Bs)
+  rule tiedMeetWith(_, .KorePatterns) => .List
+  rule tiedAsserted(S:KoreSort, `kore'Patterns`(A:KorePattern, As:KorePatterns))
+    => #if tPred(A) #then tiedBy(A) #else tiedMeet(A, \top { S } ( )) #fi tiedAsserted(S, As)
+  rule tiedAsserted(_, .KorePatterns) => .List
+  rule tPred(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule tPred(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule tPred(\ceil { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule tPred(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule tPred(\top { _:KoreSort } ( )) => true
+  rule tPred(\bottom { _:KoreSort } ( )) => true
+  rule tPred(\and { _:KoreSort } ( _:KorePatterns )) => true   // a nested conjunction: asserted, read by tiedBy
+  rule tPred(_) => false [owise]
+  rule tMeetForm(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule tMeetForm(\ceil { _:KoreSort , _:KoreSort } ( \and { _:KoreSort } ( _:KorePatterns ) )) => true
+  rule tMeetForm(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule tMeetForm(\and { _:KoreSort } ( Ps:KorePatterns )) => notBool firstIsEquality(Ps)
+  rule tMeetForm(_) => false [owise]
   rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) tiedSide(B, A)
   rule tiedSide(\and { S:KoreSort } ( Ps:KorePatterns ), B:KorePattern) => tiedSide(andTop(\and { S } ( Ps )), B)
     requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
@@ -6889,7 +7021,8 @@ module KORE-NATIVE
   // step's definedness: T has exactly one value (valuesIn, each symbol's one-value fact), so T is not
   // the empty set and the step's fact "T is L's element" is not vacuous (k-rust-a8's ruling G1b of
   // 2026-12-02: a true \equals(T, L) makes T meet L only with the set non-empty). The pair is
-  // recorded only where the matcher without it finds the two not apart (fcConsistent), and it is
+  // recorded only where the matcher without it finds no pair of the closure apart or undecided
+  // (fcConsistent, rules [fc-consistent-decided] and [fc-consistent-theory-silent]), and it is
   // apart from the collection, buffer and range-map rules above, which read hooked symbols, which no
   // recorded term holds; it is tried before them (priority 28) and decides only where the pair is
   // recorded.
@@ -12832,7 +12965,9 @@ module KORE-NATIVE
   //   it, finds apart, the text has no model under the facts kore.k reads; nothing is recorded then,
   //   and the run goes on as before (the split gate's ticket), never to a value. The matcher reads
   //   the facts without LAWGUARD's tie items, and a verdict that is no evidence of a model (an open
-  //   point, a construct not read) records nothing either (LAWGUARD3, rule [fc-consistent-decided]).
+  //   point, a construct not read) records nothing either (LAWGUARD3, rule [fc-consistent-decided]);
+  //   since FCTICKET no undecided verdict does, a missing fact's ticket included (rule
+  //   [fc-consistent-theory-silent]).
   // Not read: equalities under a premise or with variables, terms holding a hooked symbol or a \dv,
   // a no-junk sentence of two generators or more, t842's class (ii), an apartness not written.
   syntax DPair ::= forcedEq(KorePattern, KorePattern) [symbol(forcedEq)]
@@ -12994,14 +13129,49 @@ module KORE-NATIVE
   //       LAWGUARD. The guard's own reason (an equation may contradict a decided fact) is no reason
   //       to record here; it is the reason not to. Reading the untied facts can only add apart
   //       verdicts (the guard turns noWhy into a ticket, never the reverse), so it records less.
-  //   (2) an undecided verdict whose ticket names no missing fact: a reading point open (openAt:
-  //       one reading decides apart, and under it the text has no model) or a construct not read
-  //       (no evidence either way). A verdict undecided only because a fact is unstated or the
-  //       value unnamed (factTicket: ticketUnstated, ticketSilent) states no clash: no reading
-  //       decides the two apart, so the closure may hold in a model; those record, as before.
+  //   (2) an undecided verdict: a reading point open (openAt: one reading decides apart, and under
+  //       it the text has no model), a construct not read (no evidence either way), and, since
+  //       FCTICKET (k-rust-a8's ruling of 2026-12-05), a missing fact's ticket too. A ticket would
+  //       show no clash only where it certified the theory silent at the pair: every sentence that
+  //       bears on it read, and no reading of them deciding it apart; then models exist with the
+  //       two one set. Where it reflects what kore.k does not read or compute, a sentence it does
+  //       not read may make the two apart, and the text has no model. The two tickets LAWGUARD3
+  //       took as a missing fact's (factTicket), by the rules that answer them at two ground plain
+  //       terms (the closure's: fcPlain, no hook, no \dv, no variable), are both of that second
+  //       kind:
+  //       - KK-WAVE0-L3-UNSTATED: apartWhy's and oneWayWhy's second rules (section 3, through
+  //         apartAt and argsDone, section 4), ovlNoConfAt's unstated pair (section 3b) and
+  //         [t841-other-injection-unstated]. Each says that no fact kore.k's readers record (an
+  //         apart, one-way or no-confusion sentence of a read form, a decided default) decides the
+  //         pair, and each answers without a look at the sentences no reader takes. That is why
+  //         section 5b reads the same ticket as the theory's silence only after its own test that
+  //         no unread sentence bears ([t423-condnf-unread], [t423-condnf-read]): the ticket alone
+  //         does not tell an unstated fact from one an unread sentence states. Here no such test
+  //         is made, and the unread sentences are the context's, built after the facts (ctxSens).
+  //         native/controls/c5290-fcticket-unread-apart-pigeonhole-nomodel: the pigeonhole makes b
+  //         and e one, and the written u = b, v = e with \or(\not(u), \not(v)), a form no reader
+  //         takes, make them apart; the matcher answers the unstated fact at (u, v), and recording
+  //         gave a value where the end is no model.
+  //       - KK-EQ-SILENT (silentAnswer): at a closure pair it comes from unnamedApart and sameHead
+  //         (section 4), at a function symbol's head. In a run such a term is a value, left
+  //         unnamed by the evaluation after it read the symbol's equations (kk:t14-total-no-
+  //         equation's shape); the closure's terms are the text's, unevaluated, and the matcher
+  //         reads no equation, so the head's equations, which may decide the pair, are not read
+  //         (a text whose function equations make two such terms apart answers
+  //         KK-WHOLETEXT-FN-MEET-UNDECIDED before the start is read, not measured as a control).
+  //         Both rules also drop the Why below them, which may be a construct's ticket.
+  //       So no undecided verdict records (rule [fc-consistent-theory-silent]): a ticket that
+  //       certified the theory silent would be the place for one, and none answers at this site.
+  //       A recorded pair is then one the matcher, without it, does not find apart and does not
+  //       leave open, and the closure records nothing the facts did not decide but where the
+  //       one-value guard of forcedeq-meet reads it; c1221 and c3572, which FORCEDEQ moved to a
+  //       value, answer the split gate's ticket again (FLOW.toml precision waivers; c1222 keeps
+  //       {c} by another decision).
   // Where nothing is recorded the run goes on to the split gate's ticket, never to a value
   // (support removal only). The mutation fc-consistent-decided-dropped reads the guarded facts and
-  // counts every verdict but apart as consistent (the rule before LAWGUARD3); killer c5200.
+  // counts every verdict but apart as consistent (the rule before LAWGUARD3); killer c5200. The
+  // mutation fc-consistent-fact-ticket-taken takes a missing fact's ticket as no clash (the rule
+  // of LAWGUARD3); killer c5290.
   rule fcConsistent(_, _, _, .List, _) => true
   rule fcConsistent(Fa, Fv, U:List, ListItem(A:KorePattern) As:List, R:Set) => fcConsistentA(Fa, Fv, A, U, R) andThenBool fcConsistent(Fa, Fv, U, As, R)
   rule fcConsistent(Fa, Fv, U:List, ListItem(_) As:List, R:Set) => fcConsistent(Fa, Fv, U, As, R) [owise]
@@ -13012,7 +13182,7 @@ module KORE-NATIVE
   rule fcNoClash(apart) => false
   rule fcNoClash(undecided(W:Answer)) => fcFactOnly(W)
   rule fcNoClash(_) => true [owise]
-  rule fcFactOnly(unsupported(T:String)) => factTicket(T)
+  rule [fc-consistent-theory-silent]: fcFactOnly(unsupported(_:String)) => false
   rule fcFactOnly(_) => false [owise]
   rule <k> finOpenBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketFinCarrier()) </answer>

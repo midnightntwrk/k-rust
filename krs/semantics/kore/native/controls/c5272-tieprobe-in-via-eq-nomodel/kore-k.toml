@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5272-tieprobe-in-via-eq-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5272-tieprobe-in-via-eq-nomodel.kore): sorts S and P; at S the constants g1 and g2, each with
+#   constructor{}() and functional{}() (:5, :6), and the constant d with no attribute (:8); at P check : S -> P
+#   and the constant found, each with constructor{}() and functional{}() (:9, :10); one-value sentences of g1,
+#   g2, every check-term and found (:12-:15); g1 and g2 written apart, \not(\and(g1(), g2())) (:17); found
+#   written apart from every check-term (:18); d and g2 written equal, the bare \equals d() = g2() (:20); the
+#   meet, \in{SortS{}, R}(g1(), d()) (:22), with no attribute; one rewrite axiom r, check(g1()) => found (:24). The start is
+#   check(g2()).
+#   The no model. Every written axiom holds at every valuation. \in(P, Q) is \ceil(\and(P, Q)) (membership is the definedness of the meet), so it holds exactly where g1()'s and d()'s sets meet. :20 holds,
+#   so d()'s set is g2()'s (tex:880-885): g1()'s and g2()'s sets meet. :17 holds where the meet of g1()'s and
+#   g2()'s sets is empty (tex:732-736: \not is complement, \and intersection). No set is both, so the text
+#   has no model, by :17, :20 and :22 and the carrier's non-emptiness alone (tex:704-713).
+#   Which entry. The written sentences make two applications share an element beside a written sentence that
+#   makes them share none: kk:t836-written-facts-no-denotation's construct, written value facts that leave an
+#   application no allowed denotation (its clause (f) as KCore widened it on 2026-12-05: written sentences
+#   make two applications one set, or assert that they share an element, by \ceil(\and(t1, t2)), \in(t1,
+#   t2), \and(t1, t2) or \floor(\and(t1, t2)), each asserted, each also under \implies(\top, ..); either,
+#   beside a written sentence that makes them share no element, gives no model). The derivation uses no
+#   one-value sentence and no reading of an unsettled entry: kk:t396-ctor-attribute-alone's readings add
+#   g1's and g2's apartness, which :17 already writes, and kk:t400-ctor-functional's at-least-one sets aside
+#   only at-most parts, which the derivation does not use. So no point parts the end, and it is settled at the
+#   KORE level: nomodel {kk:t836-written-facts-no-denotation} (ids by rank: the written route needs no
+#   reading, the inclusion-minimal set).
+#   What this probes. kore.k's tie reader (section 3, tiedBy) reads :22 as a written meet (MEETTIE, rule
+#   [meettie-meet-sides]): g1 tied with d; :20 ties d with g2, and LAWGUARD2's closure joins the two sides
+#   d() and ties g1 with g2. No whole-text check reads :22. The matcher at r's left side meets g1() against
+#   the start's g2() and decides them apart from :17; the tie withholds the verdict and kore.k answers
+#   KK-APART-TIED-BY-EQUATION, no value (a precision gap, FLOW.toml waiver). Before MEETTIE tiedBy read only
+#   \equals forms, :22 gave no item, and the run answered the start's finals done({check(g2())}), a WRONG
+#   VALUE (krust 75ce2b3a34 krun of the kcompile of caac2195f6). With g2 in place of d at :22 (the direct
+#   form) the run answers KK-EQ-OFF-FORM, no value: the sentence applies the start's constructor g2 and no
+#   reader takes it.
+
+[inputs]
+DEF = { "$file" = "c5272-tieprobe-in-via-eq-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5272-TIEPROBE-IN-VIA-EQ-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

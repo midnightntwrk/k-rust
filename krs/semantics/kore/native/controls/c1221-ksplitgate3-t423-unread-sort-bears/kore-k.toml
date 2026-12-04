@@ -18,20 +18,27 @@
 #   The step at e. e is b's element, so b => a applies (kk:t02-step-successors [ruling.kore] (1) and
 #   (2)) and e steps to a's element. At a no rule applies: a is apart from b (written). So a is final,
 #   and the end is {a} in every model.
-#   What kore.k does here. Since FORCEDEQ kore.k reads the \forall axiom as t842's check reads a
-#   carrier bound (n = 2) and derives the pigeonhole above (rule [forcedeq-pigeonhole]: {a}, n - 1
-#   symbols written apart from both b and e, makes e and b one set); rule [forcedeq-meet] then takes e,
-#   which has one value, as b's element at the match, so no split is asked and the answer is {a}.
-#   Before FORCEDEQ kore.k took no reader of the axiom, and rule [t423-condnf-unread] kept the ticket
-#   where a sentence no reader takes may bear on the fact the split rests on, here the \forall axiom,
-#   written at S, the sort of b's and e's terms: kore.k answered the interim
-#   unsupported("KK-WAVE0-L3-UNSTATED") under a FLOW.toml waiver. The mutation
-#   t423-condnf-unread-sort-dropped (MUTATIONS.toml) drops that clause; this control told it apart
-#   until FORCEDEQ (taken, the split was made and the answer was the conditioned list of e cut by b and
-#   a under their meet), and since FORCEDEQ the split gate is not reached here. The mutations
-#   forcedeq-meet-dropped and forcedeq-pigeonhole-dropped move this control back to that ticket. Without
-#   the \forall axiom the text has the model {0, 1, 2}, a = {0}, b = {1}, e = {2}, where e is final,
-#   and the end is that conditioned list.
+#   What kore.k does here. Since FCTICKET (k-rust-a8's ruling of 2026-12-05) kore.k answers the
+#   interim unsupported("KK-WAVE0-L3-UNSTATED") under a FLOW.toml precision waiver (measured: krust
+#   krun of the kcompile of FCTICKET's kore.k, answer.ts --expect). Rule [forcedeq-pigeonhole] still
+#   reads the \forall axiom as t842's check reads a carrier bound (n = 2) and makes e and b one set ({a},
+#   n - 1 symbols written apart from both), but FORCEDEQ's consistency test (fcConsistent) asks the
+#   matcher at (b, e) without that fact, and its verdict is the unstated fact's ticket, which the
+#   matcher answers from the read facts alone; since FCTICKET no undecided verdict counts as no clash
+#   (rule [fc-consistent-theory-silent]), so nothing is recorded, rule [forcedeq-meet] does not apply,
+#   and the run reaches the split gate on whether e is b's element. There rule [t423-condnf-unread]
+#   keeps the ticket where a sentence no reader takes may bear on the fact the split rests on, here the
+#   \forall axiom, written at S, the sort of b's and e's terms. The history: before FORCEDEQ kore.k took
+#   no reader of the axiom and answered the same ticket at the same gate, waived; from FORCEDEQ to
+#   FCTICKET the pair was recorded, rule [forcedeq-meet] took e, which has one value, as b's element at
+#   the match, no split was asked and the answer was {a}, the end. The mutation
+#   t423-condnf-unread-sort-dropped (MUTATIONS.toml) drops the gate's clause; this control told it
+#   apart until FORCEDEQ (taken, the split was made and the answer was the conditioned list of e cut by
+#   b and a under their meet, SPLITGATE3's measure), and since FCTICKET the gate is reached here again
+#   (not re-run). The mutations forcedeq-meet-dropped and forcedeq-pigeonhole-dropped moved this control
+#   to that ticket from FORCEDEQ to FCTICKET; since FCTICKET kore.k answers it itself and they leave the
+#   answer unchanged (by the rules, not run). Without the \forall axiom the text has the model
+#   {0, 1, 2}, a = {0}, b = {1}, e = {2}, where e is final, and the end is that conditioned list.
 
 [inputs]
 DEF = { "$file" = "c1221-ksplitgate3-t423-unread-sort-bears.kore" }

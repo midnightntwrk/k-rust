@@ -1387,6 +1387,8 @@ topsidefix-whole-side-unread = ["ml-meaning"]
 topsidefix2-application-side-unread = ["ml-meaning"]
 # TOPSIDEFIX-3 (kore.k section 3b, rule [t407-overload-equal-clean-side-positions]): exemption (1) read at a side's operand sort alone, as if a side whose operand no member reaches held no member's term through its positions.
 topsidefix3-operand-sort-only = ["ml-meaning"]
+# LINVLEFT (kore.k section 3b, rule [t407-overload-equal-clean-left-inverse-bad-sides]): a sentence of a left inverse's shape read as none counted at its value's sort alone, as if its left side's positions said nothing of the elements they range over.
+linvleft-bad-left-positions-unread = ["ml-meaning"]
 # LINVPREM (kore.k section 3b, rule [t407-overload-equal-clean-left-inverse-premise]): a left inverse's premise positions counted whatever the sentence is read, as if an \implies's premise stated what its positions denote on its own.
 linvprem-premise-counted = ["ml-meaning"]
 # WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever P's terms are against Q's written partners.
@@ -1439,8 +1441,12 @@ lawguard2-dv-tied-dropped = ["ml-meaning"]
 lawguard2-t332-tied-dropped = ["ml-meaning", "defaults"]
 # LAWGUARD2 (rule [lawguard2-rm-tied]): RANGEMAP's element one way read beside an equation that ties two r|-> terms.
 lawguard2-rm-tied-dropped = ["ml-meaning"]
+# MEETTIE (kore.k section 3, rule [meettie-meet-sides]): a written sentence that holds only where two patterns share an element (\in, \ceil(\and), \and or \floor(\and) asserted) read as tying nothing, as if only an equality could make two applications meet.
+meettie-meet-sides-dropped = ["ml-meaning"]
 # LAWGUARD3 (kore.k section 5, rule [fc-consistent-decided]): FORCEDEQ's consistency test reads the guarded verdict and counts a withheld apart or an open point as evidence of a model, so a forced pair is recorded in a text whose decided facts and equations leave no model.
 fc-consistent-decided-dropped = ["ml-meaning", "defaults"]
+# FCTICKET (kore.k section 5, rule [fc-consistent-theory-silent]): FORCEDEQ's consistency test takes a missing fact's ticket as no clash, as if the matcher's ticket certified the theory silent at the pair, so a forced pair is recorded where a sentence kore.k does not read makes it apart and the text has no model.
+fc-consistent-fact-ticket-taken = ["ml-meaning"]
 # LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-default-apart]): a written V = c(..) beside c apart from a valued d of its sort by t396's default constructors-unless-equated, read without the default's apart fact, as if the equation could hold beside it (against the default reading and the equality's matching-logic meaning).
 lawfix2-written-var-eq-default-apart-dropped = ["defaults", "ml-meaning"]
 # LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-apart]): the same equation beside a written apart sentence of c and d, read as if the two written facts could hold together (against the equality's matching-logic meaning).
