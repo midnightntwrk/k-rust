@@ -19,16 +19,18 @@
 #   - unnamed, t725's other reading: no sentence names the value, and t725 reads its one value from K's
 #     declaration, total. The evaluated text's own declaration is what constrains the application then
 #     (k-rust-a8's ruling (1) of 2026-12-01, on the premise of its ruling (b); t405 reason (14)): ex is a
-#     function and not total here, so ex(1.0) is one Float or nothing, and whether it has a value is
-#     kk:t468-rand-uuid-results's point. Under any-member {d}; under closure-none {}, or {go}
-#     (kk:t03-applied-rule-blocks); under rest the one conditioned final
-#     \and{SortS{}}(d, \ceil{SortF{}, SortS{}}(ex(1.0))), d not holding the application (../SCHEMA.md 2.3,
-#     CONDNF).
-#   The readings give different ends, so the strict end is open on t725, and on t468 and t03, which bear
-#   under unnamed; t400 joins the open set for the count of d, decided one-value (as at c3936). Under the
-#   registry's decided defaults, nearest-even first, the end is {d}, the [default_end] below; t468 and t03
-#   are not met under nearest-even, and their decided defaults are named as every open id with a default
-#   is.
+#     function and not total here, so ex(1.0) is, per interpretation, one Float or nothing: a silence of a
+#     described hook that is not total in this text, withheld, with nothing recorded (KCore's ruling of
+#     2026-12-04: kk:t468-rand-uuid-results only at a hook no sentence describes, and expFloat's sentence
+#     describes it). Where it has a value {d}; where none, {} or {go} (kk:t03-applied-rule-blocks); under
+#     applied-blocks the one conditioned final \and{SortS{}}(d, \ceil{SortF{}, SortS{}}(ex(1.0))), d not
+#     holding the application (../SCHEMA.md 2.3, CONDNF).
+#   The readings give different ends, so the strict end is open on t725, and on t03, which bears under
+#   unnamed; t400 joins the open set for the count of d, decided one-value (as at c3936). Under the
+#   registry's decided defaults, nearest-even first, the end is {d}, the [default_end] below; t03 is not
+#   met under nearest-even, and its decided default is named as every open id with a default is.
+#   FLOATRELABEL (2026-12-04) dropped t468 from the open set and random-and-uuid-results from the
+#   defaults; the finals do not move.
 #   What this control tells. Before lane FLOATNAN4 kore.k gave the unnamed application here whatever the
 #   text declared (rule t725-total-unnamed), {d}. Under t725-total-builtin-total-taken, which restores that
 #   answer (unnamed, its existence read from K's declaration, which no basis carries to this text: k-rust-a8's
