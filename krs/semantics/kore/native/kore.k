@@ -7228,6 +7228,26 @@ module KORE-NATIVE
   // Two bare equalities with no equation axiom at a point are read, but there the walk's own answer
   // is the bare evNoModel (rule agreed(jFails, _, false), no named entry), which WHOLE836's mapping
   // leaves undecided, so they answer the ticket.
+  // Two facts settle a pair before any point is sought (FNMEETPREM, 2026-12-04), in both classes:
+  //   - an open number (numOpen: a priority attribute of kk:t409-priority-not-numeral's form, its
+  //     decided default unstated, DEFAULTS.toml's row priority-not-a-numeral) is no number shared with
+  //     the sibling (fmNum). Under unstated each interpretation gives that equation a natural number
+  //     no sentence names (rule [t409-unstated]); in each where it differs from the sibling's, one of
+  //     the two enters restricted by the other (t12, above) and the pair never applies together. A
+  //     number other than the sibling's always exists, so the pair at most rules out the tie's
+  //     interpretations and never denies the text every model (native/controls/c21-t409-equation and
+  //     c795-resid-defined-kept-by-ite: f(a) = b at priority{}("-1") beside f(a) = c at 50).
+  //   - the premises hold together nowhere (fmPremApart): a conjunct \bottom on either side, which
+  //     denotes nothing, or a conjunct C on one side and \not(C) on the other, C a predicate (isPred's
+  //     forms) whose terms, operand sorts and binder sorts hold no sort variable (fmPredFlat) and each
+  //     of whose free variables is shared (fmShared: the whole argument at one position on both
+  //     sides). An equation's premise P makes it state its conclusion where P's set is not empty;
+  //     a predicate is the whole carrier or empty at a valuation (t745 (2)), the same at every
+  //     instance of the axiom's sort variables where no sort variable stands inside it, and at a
+  //     common argument the two valuations agree on the shared variables, so C and \not(C) are never
+  //     both non-empty there (native/controls/c4020-smalli3-nu-identity-premise, \top beside
+  //     \not(\top) after t690's reading of \nu at the identity; c4021, \bottom; c4022, an alias's
+  //     expansion X = Y beside its negation).
   // The other right sides (FNMEET2; k-rust-a8's ruling of 2026-12-04). A pair that passes the
   // numbers and owise (fmNum) and is not one sentence twice (one place, one tag: an equality listed
   // under f once per side that applies f states nothing beside itself), at least one of whose right
@@ -7253,7 +7273,8 @@ module KORE-NATIVE
   //       distinct elements); or MAP's unit beside a non-empty map pattern (fmMapApart, below). Any
   //       other pair of patterns (a variable, an injection or other parametric application, an
   //       application whose apartness is not read) is not shown apart.
-  //   (ii) the two premises hold together nowhere, by INT's comparisons (fmReqApart, below).
+  //   (ii) the two premises hold together nowhere, by INT's comparisons (fmReqApart, below), or as
+  //       FNMEETPREM's fmPremApart shows (above).
   //   (iii) the two right sides agree (fmAgree): one pattern as written, each of whose free variables
   //       stands as the whole argument at one position on both sides (fmShared). There each such
   //       variable denotes that argument's value in both sentences, so the two right sides denote one
@@ -7306,7 +7327,17 @@ module KORE-NATIVE
                  | fmWith(Ctx, KoreSymbolId, FmS, List, W836R)     [function, total, symbol(fmWith)]
                  | fmPair(Bool, Ctx, KoreSymbolId, FmS, FmS, W836R) [function, total, symbol(fmPair)]   // read, ..
                  | fmPts(Ctx, KoreSymbolId, W836P, W836P, W836R)   [function, total, symbol(fmPts)]
+                 | fmPtsBy(Bool, Ctx, KoreSymbolId, W836P, W836P, W836R) [function, total, symbol(fmPtsBy)]   // premises apart, ..
   syntax List ::= fmTag(List, Bool)                                [function, total, symbol(fmTag)]
+  syntax Bool ::= fmPremApart(List, List, Set)                     [function, total, symbol(fmPremApart)]   // each side's conjuncts, the shared variables
+                | fmCompl(List, List, Set)                         [function, total, symbol(fmCompl)]
+                | fmNegIn(KorePattern, List)                       [function, total, symbol(fmNegIn)]
+                | fmIsNot(KorePattern, KorePattern)                [function, total, symbol(fmIsNot)]
+                | fmPredFlat(KorePattern)                          [function, total, symbol(fmPredFlat)]
+                | fmPredFlats(KorePatterns)                        [function, total, symbol(fmPredFlats)]
+                | fmSortFlat(KoreSort)                             [function, total, symbol(fmSortFlat)]
+                | fmPatFlat(KorePattern)                           [function, total, symbol(fmPatFlat)]
+                | fmNowhere(List)                                  [function, total, symbol(fmNowhere)]
   syntax Bool ::= fmRead(Facts, FmS, FmS)                          [function, total, symbol(fmRead)]
                 | fmBear(Facts, KorePattern, KorePattern)          [function, total, symbol(fmBear)]
                 | fmNum(Bool, EqAx, EqAx)                          [function, total, symbol(fmNum)]   // both equation axioms, ..
@@ -7344,9 +7375,12 @@ module KORE-NATIVE
   rule fmBear(_, _, _) => false [owise]
   rule fmNum(false, _, _) => true
   rule fmNum(true, E1:EqAx, E2:EqAx) => eqNumber(E1, .Map) ==Int eqNumber(E2, .Map) andBool notBool (owiseOnly(E1) andBool owiseOnly(E2))
+                                        andBool notBool (numOpen(E1) orBool numOpen(E2))
   rule fmPair(false, Cx, _, S1:FmS, S2:FmS, R) => fmGap(fmGapRead(S1, S2, cxAt(Cx), cxSy(Cx)), Cx, S1, S2, R)
   rule [fnmeet-pair-at-point]: fmPair(true, Cx, F:KoreSymbolId, fmS(_, eqn(_, _, Ts1:KorePatterns, P1:KorePattern, _, _)), fmS(_, eqn(_, _, Ts2:KorePatterns, P2:KorePattern, _, _)), R)
-    => fmPts(Cx, F, w836Point(cxFa(Cx), Ts1, conjOf(P1)), w836Point(cxFa(Cx), Ts2, conjOf(P2)), R)
+    => fmPtsBy(fmPremApart(conjOf(P1), conjOf(P2), fmShared(Ts1, Ts2)), Cx, F, w836Point(cxFa(Cx), Ts1, conjOf(P1)), w836Point(cxFa(Cx), Ts2, conjOf(P2)), R)
+  rule fmPtsBy(true, _, _, _, _, R) => R
+  rule fmPtsBy(false, Cx, F:KoreSymbolId, W1:W836P, W2:W836P, R) => fmPts(Cx, F, W1, W2, R)
   rule fmPair(true, _, _, _, _, R) => R [owise]   // not reached: fmRead holds of eqn items only
   rule fmPts(Cx, F:KoreSymbolId, w836Pt(V1:KorePatterns), w836Pt(V2:KorePatterns), R) => w836At(Cx, F, w836Pt(V1), R)
     requires V1 ==K V2
@@ -7356,6 +7390,38 @@ module KORE-NATIVE
   rule fmPts(Cx, F:KoreSymbolId, w836NoPt, w836Pt(V2:KorePatterns), R) => w836At(Cx, F, w836Pt(V2), R)
   rule [fnmeet-no-point]: fmPts(_, _, w836NoPt, w836NoPt, R) => w836Und(R)
   rule fmPts(_, _, _, _, R) => R [owise]   // not reached: w836Point ends at w836Pt or w836NoPt
+  // The premises apart (FNMEETPREM; the comment above): a \bottom conjunct, or a predicate conjunct
+  // C on one side, flat and over shared variables only, beside a conjunct \not(C) on the other.
+  rule [fnmeet-prem-apart]: fmPremApart(C1, C2, Sh) => fmNowhere(C1) orElseBool fmNowhere(C2) orElseBool fmCompl(C1, C2, Sh) orElseBool fmCompl(C2, C1, Sh)
+  rule fmNowhere(ListItem(\bottom { _:KoreSort } ( )) _) => true
+  rule fmNowhere(ListItem(_) L) => fmNowhere(L) [owise]
+  rule fmNowhere(.List) => false
+  rule fmCompl(ListItem(C:KorePattern) Cs, C2, Sh)
+    => (fmPredFlat(C) andThenBool (freeVars(C, .Set) -Set Sh) ==K .Set andThenBool fmNegIn(C, C2)) orElseBool fmCompl(Cs, C2, Sh)
+  rule fmCompl(_, _, _) => false [owise]
+  rule fmNegIn(C:KorePattern, ListItem(P:KorePattern) L) => fmIsNot(C, P) orElseBool fmNegIn(C, L)
+  rule fmNegIn(_, _) => false [owise]
+  rule fmIsNot(C:KorePattern, \not { _:KoreSort } ( P:KorePattern )) => P ==K C
+  rule fmIsNot(_, _) => false [owise]
+  // isPred's predicates (section 7) whose terms, operand sorts and binder sorts hold no sort variable
+  rule fmPredFlat(\top { _:KoreSort } ( )) => true
+  rule fmPredFlat(\bottom { _:KoreSort } ( )) => true
+  rule fmPredFlat(\equals { S:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => fmSortFlat(S) andBool fmPatFlat(A) andBool fmPatFlat(B)
+  rule fmPredFlat(\in { S:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => fmSortFlat(S) andBool fmPatFlat(A) andBool fmPatFlat(B)
+  rule fmPredFlat(\ceil { S:KoreSort , _:KoreSort } ( A:KorePattern )) => fmSortFlat(S) andBool fmPatFlat(A)
+  rule fmPredFlat(\floor { S:KoreSort , _:KoreSort } ( A:KorePattern )) => fmSortFlat(S) andBool fmPatFlat(A)
+  rule fmPredFlat(\not { _:KoreSort } ( P:KorePattern )) => fmPredFlat(P)
+  rule fmPredFlat(\and { _:KoreSort } ( Ps:KorePatterns )) => fmPredFlats(Ps)
+  rule fmPredFlat(\or { _:KoreSort } ( Ps:KorePatterns )) => fmPredFlats(Ps)
+  rule fmPredFlat(\implies { _:KoreSort } ( P:KorePattern , Q:KorePattern )) => fmPredFlat(P) andBool fmPredFlat(Q)
+  rule fmPredFlat(\iff { _:KoreSort } ( P:KorePattern , Q:KorePattern )) => fmPredFlat(P) andBool fmPredFlat(Q)
+  rule fmPredFlat(\exists { _:KoreSort } ( `kore'ElemVar`(_:KoreId, S:KoreSort) , P:KorePattern )) => fmSortFlat(S) andBool fmPredFlat(P)
+  rule fmPredFlat(\forall { _:KoreSort } ( `kore'ElemVar`(_:KoreId, S:KoreSort) , P:KorePattern )) => fmSortFlat(S) andBool fmPredFlat(P)
+  rule fmPredFlat(_) => false [owise]
+  rule fmPredFlats(.KorePatterns) => true
+  rule fmPredFlats(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => fmPredFlat(P) andBool fmPredFlats(Ps)
+  rule fmSortFlat(S:KoreSort) => sortVarsOf(S) ==K .Set
+  rule fmPatFlat(P:KorePattern) => patSortVars(P) ==K .Set
   // FNMEET2: the pairs whose right sides are not both ground constructor terms (the comment above).
   syntax FmIv ::= fmIv(Bool, Int, Bool, Int)                       [symbol(fmIv)]   // has a lower bound, it, has an upper bound, it (inclusive)
                 | fmBounds(Map, Map, List, KorePattern, FmIv)      [function, total, symbol(fmBounds)]   // attributes, symbols, a side's conjuncts, the argument, ..
@@ -7395,7 +7461,8 @@ module KORE-NATIVE
                conjOf(P1), conjOf(P2), andTop(Q1), andTop(Q2), R)
   rule fmGap(true, _, _, _, R) => w836Und(R) [owise]   // not reached: fmGapRead holds of eqn items only
   rule fmGapAt(Fa, At, Sy, A1:KorePatterns, A2:KorePatterns, C1:List, C2:List, Q1:KorePattern, Q2:KorePattern, R)
-    => fmGapBy(fmArgsApart(Fa, At, Sy, A1, A2) orElseBool fmReqApart(At, Sy, C1, C2, A1, A2) orElseBool fmAgree(fmShared(A1, A2), Q1, Q2), R)
+    => fmGapBy(fmArgsApart(Fa, At, Sy, A1, A2) orElseBool fmReqApart(At, Sy, C1, C2, A1, A2) orElseBool fmPremApart(C1, C2, fmShared(A1, A2))
+               orElseBool fmAgree(fmShared(A1, A2), Q1, Q2), R)
   rule fmGapBy(true, R) => R
   rule [fnmeet-gap-undecided]: fmGapBy(false, R) => w836Und(R)
   rule fmIns(.List, M) => M
