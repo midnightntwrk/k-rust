@@ -124,6 +124,12 @@
 //!   argument and `s`'s written one-value sentence (entry kk:t836-written-facts-no-denotation,
 //!   its clause (f)): the one set is not empty and shares no element with itself
 //!   ([`written_equality_sentences`], [`UndecidedForm::WrittenEqualityApart`]).
+//! - A written equality with no premise, `k(T1, .., Tn) = R` as an overload axiom, beside `k`'s
+//!   written injectivity sentence, where two valuations of its variables at literals give `R` one
+//!   value with an element, by the text's equations and the hooks' values, while some `Ti` takes
+//!   two values apart (entry kk:t836-written-facts-no-denotation, its clause (g)): the element is
+//!   in `k` applied to the empty set ([`written_injectivity_sentences`],
+//!   [`UndecidedForm::WrittenInjectivityShared`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -142,7 +148,7 @@ use k_rust_backend::term::{
     Sort as BackendSort, SortNode, Term, TermKind, Variable as BackendVariable,
 };
 use k_rust_kore::kore::ast::{
-    Attributes, Definition, Module, Pattern, Sentence, Sort, Variable, VariableKind,
+    Attributes, Definition, Module, Pattern, Sentence, Sort, Symbol, Variable, VariableKind,
 };
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::errata;
@@ -150,6 +156,7 @@ use k_rust_kore::kore::printer::Printer;
 use k_rust_kore::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
 use k_rust_kore::kore::stated_facts::{StatedFacts, stated_facts_of};
 use k_rust_kore::kore::unit_law;
+use k_rust_kore::names::{KoreAttribute, WellKnownSymbol};
 
 mod never_paired;
 
@@ -276,6 +283,13 @@ pub enum UndecidedForm {
     /// Found only where decided false: an equality not decided says nothing of the model. So no
     /// refusal names it.
     WrittenEqualityApart,
+    /// A written equality with no premise, `k(T1, .., Tn) = R` as an overload axiom, beside `k`'s
+    /// written injectivity sentence, where two valuations of its variables at literals give `R`
+    /// one value with an element while some `Ti` takes two values apart
+    /// (kk:t836-written-facts-no-denotation (g); [`written_injectivity_sentences`]). Found only
+    /// where decided false: a probe that finds no such pair says nothing of the model. So no
+    /// refusal names it.
+    WrittenInjectivityShared,
     /// A ceil axiom, `\ceil(l) = C` carrying no `simplification` (module documentation), that the
     /// claim check and the definedness walk do not read, with the first of their clauses it fails
     /// (`definedness::ceil_equation_unread`): a `requires`, a variable of its right side its left
@@ -410,7 +424,8 @@ impl UndecidedForm {
             | Self::ExistenceNoValue
             | Self::CeilAxiomRefuted
             | Self::UnitLaw
-            | Self::WrittenEqualityApart => false,
+            | Self::WrittenEqualityApart
+            | Self::WrittenInjectivityShared => false,
         }
     }
 
@@ -451,6 +466,9 @@ impl UndecidedForm {
             // Found only where decided false ([`Self::WrittenEqualityApart`]): no refusal names
             // it, and it has no ticket of its own.
             Self::WrittenEqualityApart => crate::direct_answer::tickets::UNDECIDED,
+            // Found only where decided false ([`Self::WrittenInjectivityShared`]): no refusal
+            // names it, and it has no ticket of its own.
+            Self::WrittenInjectivityShared => crate::direct_answer::tickets::UNDECIDED,
             Self::CeilAxiomUnread(_) => crate::direct_answer::tickets::UNREAD_CEIL_AXIOM,
             Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
@@ -480,6 +498,7 @@ impl UndecidedForm {
             Self::CeilAxiomRefuted => "ceil-axiom-refuted",
             Self::UnitLaw => "unit-law",
             Self::WrittenEqualityApart => "written-equality-apart",
+            Self::WrittenInjectivityShared => "written-injectivity-shared",
             Self::CeilAxiomUnread(_) => "ceil-axiom-unread",
             Self::ConventionLawUnread(_) => "convention-law-unread",
             Self::ConstructorLawUnread(_) => "constructor-law-unread",
@@ -711,6 +730,11 @@ pub fn read_sentences(
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
         .chain(unit_law_sentences(definition, module))
         .chain(written_equality_sentences(&errata_declarations, &modules))
+        .chain(written_injectivity_sentences(
+            &errata_declarations,
+            loaded,
+            &modules,
+        ))
         .chain(unread_ceil_axioms(loaded))
         .chain(convention_laws(
             loaded,
@@ -919,17 +943,7 @@ fn hook_sentences(
             verdict,
         ));
     }
-    // The ids of the claims among the loaded axioms, which an evaluation read as every model's
-    // value must not apply (kk:t217-simp-ens).
-    let claims: BTreeSet<&str> = loaded
-        .classified_axioms()
-        .iter()
-        .filter_map(|axiom| match axiom {
-            ClassifiedAxiom::Simplification { attributes, .. }
-            | ClassifiedAxiom::Ceil { attributes, .. } => Some(attributes.unique_id.as_str()),
-            ClassifiedAxiom::Rewrite { .. } | ClassifiedAxiom::Function { .. } => None,
-        })
-        .collect();
+    let claims = claim_ids(loaded);
     for axiom in loaded.classified_axioms() {
         let (lhs, attributes, kind) = match axiom {
             ClassifiedAxiom::Simplification {
@@ -1802,17 +1816,7 @@ fn algebraic_sentences(
     declarations: &BTreeMap<&str, Declared<'_>>,
 ) -> Vec<Found> {
     let mut found = Vec::new();
-    // The ids of the claims among the loaded axioms: an evaluation that applies one reads a claim
-    // as true, so its value is not what every model gives (kk:t217-simp-ens).
-    let claims: BTreeSet<&str> = loaded
-        .classified_axioms()
-        .iter()
-        .filter_map(|axiom| match axiom {
-            ClassifiedAxiom::Simplification { attributes, .. }
-            | ClassifiedAxiom::Ceil { attributes, .. } => Some(attributes.unique_id.as_str()),
-            ClassifiedAxiom::Rewrite { .. } | ClassifiedAxiom::Function { .. } => None,
-        })
-        .collect();
+    let claims = claim_ids(loaded);
     for module in modules {
         for sentence in &module.sentences {
             let Sentence::Axiom {
@@ -3148,11 +3152,16 @@ fn no_junk_false(
 /// a sort injection among them, any of which might rest on a reading. So the answer is `nomodel`
 /// in both modes, and it records nothing.
 ///
-/// Narrowed to what is written. An equality under a premise is not read here, nor one reached
-/// through a chain of equation axioms (kk:t836 (6f): `capGas(inj(z))` is `capN(z)` by the
-/// overload axiom and `inf` by `capN`'s equation, beside the no-confusion of `capGas` and `inf`).
-/// Neither is an apartness that an entry's convention settles rather than a written sentence, nor
-/// a value that rests on `functional{}()` alone (kk:t397-functional-attribute-alone).
+/// The `s` side may also be reached through `s`'s equation axiom ([`equation_value_apart`]), in
+/// place of `s`'s one-value sentence and its no-confusion with `g`: kk:t836 (6f)'s chain,
+/// `capGas(inj(z))` is `capN(z)` by the overload axiom and `inf` by `capN`'s equation, beside the
+/// no-confusion of `capGas` and `inf` and `inf`'s one-value sentence. There the valuation is one
+/// at which the equation applies, and `s(V1, .., Vk)` is the equation's right side, one element.
+///
+/// Narrowed to what is written. An equality under a premise is not read here, nor a chain of more
+/// than one equation axiom. Neither is an apartness that an entry's convention settles rather than
+/// a written sentence, nor a value that rests on `functional{}()` alone
+/// (kk:t397-functional-attribute-alone).
 fn written_equality_sentences(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
@@ -3185,7 +3194,7 @@ fn written_equality_sentences(
                 (left.as_ref(), right.as_ref()),
                 (right.as_ref(), left.as_ref()),
             ];
-            let Some((general, valued)) = sides.into_iter().find_map(|(other, valued)| {
+            let Some((general, valued, through)) = sides.into_iter().find_map(|(other, valued)| {
                 let (
                     Pattern::Application {
                         symbol: general, ..
@@ -3198,19 +3207,38 @@ fn written_equality_sentences(
                 else {
                     return None;
                 };
-                (general.name != valued.name
-                    && general.sort_parameters.is_empty()
-                    && valued.sort_parameters.is_empty()
-                    && distinct_variables(arguments, &mut BTreeSet::new())
+                if general.name == valued.name
+                    || !general.sort_parameters.is_empty()
+                    || !valued.sort_parameters.is_empty()
+                    || !distinct_variables(arguments, &mut BTreeSet::new())
+                {
+                    return None;
+                }
+                let (general, valued) = (general.name.as_str(), valued.name.as_str());
+                if theory.iter().any(|axiom| written_existence(axiom, valued))
                     && theory
                         .iter()
-                        .any(|axiom| written_existence(axiom, &valued.name))
-                    && theory
-                        .iter()
-                        .any(|axiom| apart_everywhere(axiom, &general.name, &valued.name)))
-                .then_some((general.name.as_str(), valued.name.as_str()))
+                        .any(|axiom| apart_everywhere(axiom, general, valued))
+                {
+                    return Some((general, valued, None));
+                }
+                equation_value_apart(errata_declarations, modules, &theory, valued, general)
+                    .map(|through| (general, valued, Some(through)))
             }) else {
                 continue;
+            };
+            let reason = match through {
+                None => format!(
+                    "at every valuation, where {valued}'s written one-value sentence gives its \
+                     side an element and the written no-confusion of {general} and {valued} at \
+                     every argument makes the other side share none with it"
+                ),
+                Some(through) => format!(
+                    "at a valuation where {valued}'s one equation axiom applies and makes its side \
+                     an application of {through}, given one element by written one-value \
+                     sentences, and the written no-confusion of {general} and {through} at every \
+                     argument makes the other side share none with it"
+                ),
             };
             found.push((
                 UndecidedSentence {
@@ -3221,18 +3249,571 @@ fn written_equality_sentences(
                         module.name
                     ),
                 },
-                Some((
-                    WRITTEN_FACTS_ENTRY,
-                    format!(
-                        "at every valuation, where {valued}'s written one-value sentence gives \
-                         its side an element and the written no-confusion of {general} and \
-                         {valued} at every argument makes the other side share none with it"
-                    ),
-                )),
+                Some((WRITTEN_FACTS_ENTRY, reason)),
             ));
         }
     }
     found
+}
+
+/// The head `t` of the right side of `symbol`'s one equation axiom, where that axiom applies at
+/// some valuation, its right side is one element there, and the no-confusion of `general` and `t`
+/// is written at every argument ([`written_equality_sentences`]'s chain).
+///
+/// The equation is the theory's only axiom `\implies(P, \equals(symbol(X1, .., Xk), R))`, with:
+/// - no `priority`, `owise`, `simplification`, `concrete` or `symbolic` attribute, so that no
+///   restriction of equation axioms by their numbers (kk:t12-eq-priority-owise) narrows it, and
+///   it is a sentence of the theory rather than a claim (kk:t217-simp-ens);
+/// - the `Xi` pairwise distinct element variables;
+/// - `P` a conjunction (`\and`, nested) of `\top` and of memberships `\in(Xi, Pi)`, one at most
+///   for each `Xi`, each `Pi` free of the `Xi` and one element at every valuation of its own
+///   variables ([`written_one_element`]): the arguments' memberships kompile writes, with no
+///   requires and no ensures;
+/// - `R` the right side, alone or as `\and(R, \top)`, an application of `t` that is one element
+///   at every valuation ([`written_one_element`]).
+///
+/// At a valuation of `P`'s other variables (every carrier is non-empty), each `Pi` is one
+/// element, and taking each `Xi` with a membership to be that element makes `P` the whole
+/// carrier. The implication holds at every valuation, so there `symbol(X1, .., Xk)` is `R`'s set,
+/// one element. That valuation is the one the overload axiom's `Vi` take: they are pairwise
+/// distinct variables, so it is one of its valuations.
+fn equation_value_apart<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+    theory: &[&Pattern],
+    symbol: &str,
+    general: &str,
+) -> Option<&'m str> {
+    let mut equations = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter(|sentence| errata::matching_in(errata_declarations, sentence).is_none())
+        .filter_map(|sentence| {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                return None;
+            };
+            let Pattern::Implies { left, right, .. } = pattern.as_ref() else {
+                return None;
+            };
+            let Pattern::Equals {
+                left: applied,
+                right: value,
+                ..
+            } = right.as_ref()
+            else {
+                return None;
+            };
+            let Pattern::Application {
+                symbol: head,
+                arguments,
+            } = applied.as_ref()
+            else {
+                return None;
+            };
+            (head.name == symbol).then_some((
+                attributes,
+                left.as_ref(),
+                head,
+                arguments,
+                value.as_ref(),
+            ))
+        });
+    let (attributes, premise, head, arguments, value) = equations.next()?;
+    if equations.next().is_some()
+        || [
+            "priority",
+            "owise",
+            "simplification",
+            "concrete",
+            "symbolic",
+        ]
+        .iter()
+        .any(|key| has_attribute(attributes, key))
+        || !head.sort_parameters.is_empty()
+    {
+        return None;
+    }
+    let mut bound = BTreeSet::new();
+    if !distinct_variables(arguments, &mut bound) {
+        return None;
+    }
+    let mut conjuncts = vec![premise];
+    let mut members = BTreeSet::new();
+    while let Some(conjunct) = conjuncts.pop() {
+        match conjunct {
+            Pattern::Top { .. } => {}
+            Pattern::And {
+                arguments: inner, ..
+            } => conjuncts.extend(inner),
+            Pattern::In { left, right, .. } => {
+                let Pattern::Variable(member) = left.as_ref() else {
+                    return None;
+                };
+                if !bound.contains(member)
+                    || !members.insert(member)
+                    || mentions(right, &bound)
+                    || !written_one_element(theory, right)
+                {
+                    return None;
+                }
+            }
+            _ => return None,
+        }
+    }
+    let value = match value {
+        Pattern::And {
+            arguments: parts, ..
+        } => match parts.as_slice() {
+            [value, Pattern::Top { .. }] => value,
+            _ => return None,
+        },
+        value => value,
+    };
+    let Pattern::Application {
+        symbol: through, ..
+    } = value
+    else {
+        return None;
+    };
+    (written_one_element(theory, value)
+        && theory
+            .iter()
+            .any(|axiom| apart_everywhere(axiom, general, &through.name)))
+    .then_some(through.name.as_str())
+}
+
+/// The literals [`written_injectivity_sentences`] values a variable of a hooked sort at, by the
+/// sort's hook: elements of the sort (kk:t405-hook-attribute D), each two of them different
+/// values ([ruling.kore] (3)). The integers include a negative one, so that two roots of one
+/// square are among them.
+const PROBE_LITERALS: [(&str, &[&str]); 3] = [
+    ("INT.Int", &["0", "1", "-1", "2"]),
+    ("BOOL.Bool", &["true", "false"]),
+    ("STRING.String", &["a", "b"]),
+];
+
+/// The most valuations [`written_injectivity_sentences`] tries at one equality.
+const PROBE_VALUATIONS: usize = 64;
+
+/// The written equalities that leave the text no model against a written injectivity sentence
+/// (kk:t836-written-facts-no-denotation, its clause (g) and reason (6g)).
+///
+/// It applies to an axiom of the theory that carries no simplification attribute and is, under
+/// any `\forall` prefix, `\equals(k(T1, .., Tn), R)` in either orientation, where:
+/// - `k`'s injectivity sentence is written ([`written_injectivity`]):
+///   `\implies(\and(k(X1, .., Xn), k(Y1, .., Yn)), k(\and(X1, Y1), .., \and(Xn, Yn)))`;
+/// - every variable of the equality is at a sort hooked to a builtin domain with probe literals
+///   ([`PROBE_LITERALS`], at most [`PROBE_VALUATIONS`] valuations);
+/// - at two valuations `v` and `w` at those literals, `R` takes one value with an element
+///   ([`shared_value`]): the same domain values, under the same symbols, each of which has a
+///   written one-value sentence at its sort parameters;
+/// - and at some position `i`, `Ti` at `v` and at `w` are apart ([`apart_value`]): two domain
+///   values of a hooked sort the backend proves different, alone or each under the injection of
+///   a subsort the text writes.
+///
+/// Why no model satisfies them. The equality holds at every valuation, so `k(T[v])` and `k(T[w])`
+/// are the one set `R` denotes at both, which has an element `x`. `k(T[v])` is the union of
+/// `k(u)` over the tuples `u` of elements of the `Tj[v]` (an application is its symbol's
+/// interpretation extended pointwise to sets), so `x` is in `k(u)` for some such `u`, and in
+/// `k(u')` for some `u'` of the `Tj[w]`. At position `i` the two elements lie in two sets that
+/// share none, so they differ, and their meet is empty. The injectivity sentence at `X = u`,
+/// `Y = u'` puts `x` into `k` applied with the empty set at position `i`, which is empty.
+///
+/// Each premise is a fact every model has, so no reading is taken. The equality, the injectivity
+/// sentence and the one-value sentences are written sentences. A domain value [`ground_value`]
+/// gives is reached by the text's equations and the hooks' values alone, with no claim
+/// (kk:t405-hook-attribute A, D; kk:t217-simp-ens). Two domain values of a hooked sort the
+/// backend proves different are two elements (kk:t405-hook-attribute [ruling.kore] (3)). An
+/// injection along a written subsort is one-to-one (kk:t399-inj-coherence-convention [ruling]
+/// (3), a settled convention). A valuation that would need anything else is not tried, so the
+/// sentence is found only where decided false; a probe that finds no pair says nothing.
+fn written_injectivity_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+) -> Vec<Found> {
+    let theory = theory_axioms(errata_declarations, modules);
+    let claims = claim_ids(loaded);
+    let mut found = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if has_attribute(attributes, "simplification")
+                || errata::matching_in(errata_declarations, sentence).is_some()
+            {
+                continue;
+            }
+            let mut body = pattern.as_ref();
+            while let Pattern::Forall { body: inner, .. } = body {
+                body = inner;
+            }
+            let Pattern::Equals { left, right, .. } = body else {
+                continue;
+            };
+            let probe = Probe {
+                loaded,
+                claims: &claims,
+                theory: &theory,
+                modules,
+            };
+            let witness = [
+                (left.as_ref(), right.as_ref()),
+                (right.as_ref(), left.as_ref()),
+            ]
+            .into_iter()
+            .find_map(|(applied, value)| {
+                let Pattern::Application { symbol, .. } = applied else {
+                    return None;
+                };
+                if !theory
+                    .iter()
+                    .any(|axiom| written_injectivity(axiom, symbol))
+                {
+                    return None;
+                }
+                probe.shared_value_apart(applied, value)
+            });
+            let Some(witness) = witness else {
+                continue;
+            };
+            found.push((
+                UndecidedSentence {
+                    form: UndecidedForm::WrittenInjectivityShared,
+                    sentence: format!(
+                        "the written equality {} of the module {}",
+                        Printer::compact().print_pattern(pattern),
+                        module.name
+                    ),
+                },
+                Some((WRITTEN_FACTS_ENTRY, witness)),
+            ));
+        }
+    }
+    found
+}
+
+/// What [`written_injectivity_sentences`] reads a valuation's values by.
+struct Probe<'a> {
+    loaded: &'a BackendDefinition,
+    claims: &'a BTreeSet<&'a str>,
+    theory: &'a [&'a Pattern],
+    modules: &'a [&'a Module],
+}
+
+impl Probe<'_> {
+    /// Two valuations at which `value` takes one value with an element while an argument of
+    /// `applied`, an application of a symbol with a written injectivity sentence, is apart at
+    /// them ([`written_injectivity_sentences`]), described; `None` where the probe finds none.
+    fn shared_value_apart(&self, applied: &Pattern, value: &Pattern) -> Option<String> {
+        let Pattern::Application { symbol, arguments } = applied else {
+            return None;
+        };
+        let (Some(applied_term), Some(value_term)) = (self.internal(applied), self.internal(value))
+        else {
+            return None;
+        };
+        let mut variables: Vec<(BackendVariable, Vec<Term>)> = Vec::new();
+        for variable in applied_term
+            .attributes()
+            .variables
+            .union(&value_term.attributes().variables)
+            .iter()
+        {
+            variables.push((
+                variable.clone(),
+                probe_literals(self.loaded, &variable.sort)?,
+            ));
+        }
+        let count = variables.iter().try_fold(1_usize, |count, (_, literals)| {
+            count
+                .checked_mul(literals.len())
+                .filter(|count| *count <= PROBE_VALUATIONS)
+        })?;
+        // Each valuation where `value` has a shared value, with that value's parts and each
+        // argument's apart value.
+        let mut probed: Vec<(Substitution, Vec<Term>, Vec<Option<Term>>)> = Vec::new();
+        for index in 0..count {
+            let mut rest = index;
+            let valuation: Substitution = variables
+                .iter()
+                .map(|(variable, literals)| {
+                    let literal = literals[rest % literals.len()].clone();
+                    rest /= literals.len();
+                    (variable.clone(), literal)
+                })
+                .collect();
+            let Some(parts) = self.shared_value(value, &valuation) else {
+                continue;
+            };
+            let apart = arguments
+                .iter()
+                .map(|argument| self.apart_value(argument, &valuation))
+                .collect();
+            probed.push((valuation, parts, apart));
+        }
+        let print = |term: &Term| {
+            Printer::compact().print_pattern(&k_rust_backend::externalize::term(term))
+        };
+        probed
+            .iter()
+            .enumerate()
+            .find_map(|(at, (one, parts, apart))| {
+                probed[at + 1..]
+                    .iter()
+                    .find_map(|(other, other_parts, other_apart)| {
+                        if parts != other_parts {
+                            return None;
+                        }
+                        let position = apart.iter().zip(other_apart).position(|pair| {
+                            matches!(pair, (Some(first), Some(second))
+                            if first.structurally_distinct_after_normalization(second))
+                        })?;
+                        let (applied_one, applied_other) = (
+                            substitute(&applied_term, one),
+                            substitute(&applied_term, other),
+                        );
+                        let (value_one, value_other) =
+                            (substitute(&value_term, one), substitute(&value_term, other));
+                        Some(format!(
+                            "at {} = {} and {} = {}, one value with an element by the text's \
+                         equations, the hooks' values and written one-value sentences, while \
+                         argument {} of {} takes two values apart, so the written injectivity of \
+                         {} puts that element into an application to the empty set",
+                            print(&applied_one),
+                            print(&value_one),
+                            print(&applied_other),
+                            print(&value_other),
+                            position + 1,
+                            symbol.name,
+                            symbol.name,
+                        ))
+                    })
+            })
+    }
+
+    /// The parts of the one value with an element `pattern` takes at `valuation`, where it has
+    /// one: a domain value of a hooked sort [`ground_value`] gives it, or an application of a
+    /// symbol, at its sort parameters, whose one-value sentence is written, to such values. Two
+    /// valuations with equal parts give `pattern` one value: the same elements under the same
+    /// symbols, each of which has exactly one element at elements.
+    fn shared_value(&self, pattern: &Pattern, valuation: &Substitution) -> Option<Vec<Term>> {
+        if let Some(value) = self.hooked_value(pattern, valuation) {
+            return Some(vec![value]);
+        }
+        let Pattern::Application { symbol, arguments } = pattern else {
+            return None;
+        };
+        if !self
+            .theory
+            .iter()
+            .any(|axiom| existence_head(axiom) == Some(symbol))
+        {
+            return None;
+        }
+        let mut parts = Vec::new();
+        for argument in arguments {
+            parts.extend(self.shared_value(argument, valuation)?);
+        }
+        Some(parts)
+    }
+
+    /// The value `argument` takes at `valuation` that two valuations are apart by where they give
+    /// two such values the backend proves different: a domain value of a hooked sort
+    /// [`ground_value`] gives it, or the one it gives the argument of an injection whose subsort
+    /// the text writes, which is one-to-one (kk:t399-inj-coherence-convention [ruling] (3)).
+    fn apart_value(&self, argument: &Pattern, valuation: &Substitution) -> Option<Term> {
+        match argument {
+            Pattern::Application { symbol, arguments } if symbol.is(WellKnownSymbol::Inj) => {
+                let ([lesser, greater], [inner]) =
+                    (symbol.sort_parameters.as_slice(), arguments.as_slice())
+                else {
+                    return None;
+                };
+                written_subsort(self.modules, lesser, greater)
+                    .then(|| self.hooked_value(inner, valuation))
+                    .flatten()
+            }
+            other => self.hooked_value(other, valuation),
+        }
+    }
+
+    /// The domain value of a hooked sort [`ground_value`] gives `pattern` at `valuation`.
+    fn hooked_value(&self, pattern: &Pattern, valuation: &Substitution) -> Option<Term> {
+        let term = substitute(&self.internal(pattern)?, valuation);
+        let value = ground_value(self.loaded, self.claims, &term)?;
+        let TermKind::DomainValue { sort, .. } = value.kind() else {
+            return None;
+        };
+        let SortNode::Application { name, .. } = sort.node() else {
+            return None;
+        };
+        self.loaded
+            .sorts()
+            .get(name)?
+            .hook
+            .is_some()
+            .then_some(value)
+    }
+
+    fn internal(&self, pattern: &Pattern) -> Option<Term> {
+        self.loaded
+            .admit_unverified(pattern, &[])
+            .internalize_term()
+            .ok()
+    }
+}
+
+/// The literals of `sort`, a sort declared with a builtin domain's hook, that
+/// [`written_injectivity_sentences`] probes ([`PROBE_LITERALS`]), each two of them proved
+/// different values.
+fn probe_literals(loaded: &BackendDefinition, sort: &BackendSort) -> Option<Vec<Term>> {
+    let SortNode::Application { name, .. } = sort.node() else {
+        return None;
+    };
+    let hook = loaded.sorts().get(name)?.hook.as_deref()?;
+    let texts = PROBE_LITERALS.iter().find(|(domain, _)| *domain == hook)?.1;
+    let mut literals: Vec<Term> = Vec::new();
+    for &text in texts {
+        let literal = loaded.domain_value(*sort, text).ok()?;
+        if !literals
+            .iter()
+            .all(|other| other.structurally_distinct_after_normalization(&literal))
+        {
+            return None;
+        }
+        literals.push(literal);
+    }
+    Some(literals)
+}
+
+/// Whether some axiom of `modules` carries `subsort{lesser, greater}()`: the text writes the
+/// subsort.
+fn written_subsort(modules: &[&Module], lesser: &Sort, greater: &Sort) -> bool {
+    modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .any(|sentence| {
+            let Sentence::Axiom { attributes, .. } = sentence else {
+                return false;
+            };
+            attributes.0.iter().any(|attribute| {
+                matches!(attribute, Pattern::Application { symbol, arguments }
+                    if symbol.name == KoreAttribute::Subsort.as_str()
+                        && arguments.is_empty()
+                        && matches!(symbol.sort_parameters.as_slice(),
+                            [one, other] if one == lesser && other == greater))
+            })
+        })
+}
+
+/// Whether `axiom` is `symbol`'s injectivity sentence,
+/// `\implies(\and(k(X1, .., Xn), k(Y1, .., Yn)), k(\and(X1, Y1), .., \and(Xn, Yn)))` with `k`
+/// `symbol` at its sort parameters and the `Xi` and `Yi` pairwise distinct element variables: at
+/// every two argument tuples, what `k` gives both it gives their meet.
+fn written_injectivity(axiom: &Pattern, symbol: &Symbol) -> bool {
+    let Pattern::Implies { left, right, .. } = axiom else {
+        return false;
+    };
+    let Pattern::And {
+        arguments: both, ..
+    } = left.as_ref()
+    else {
+        return false;
+    };
+    let (
+        [
+            Pattern::Application {
+                symbol: first,
+                arguments: ones,
+            },
+            Pattern::Application {
+                symbol: second,
+                arguments: others,
+            },
+        ],
+        Pattern::Application {
+            symbol: meet,
+            arguments: meets,
+        },
+    ) = (both.as_slice(), right.as_ref())
+    else {
+        return false;
+    };
+    let mut seen = BTreeSet::new();
+    first == symbol
+        && second == symbol
+        && meet == symbol
+        && ones.len() == others.len()
+        && meets.len() == ones.len()
+        && distinct_variables(ones, &mut seen)
+        && distinct_variables(others, &mut seen)
+        && meets
+            .iter()
+            .zip(ones.iter().zip(others))
+            .all(|(meet, (one, other))| {
+                matches!(meet, Pattern::And { arguments, .. }
+                    if matches!(arguments.as_slice(),
+                        [x, y] if (x == one && y == other) || (x == other && y == one)))
+            })
+}
+
+/// The ids of the claims among the loaded axioms: an evaluation that applies one reads a claim
+/// as true, so its value is not what every model gives (kk:t217-simp-ens).
+fn claim_ids(loaded: &BackendDefinition) -> BTreeSet<&str> {
+    loaded
+        .classified_axioms()
+        .iter()
+        .filter_map(|axiom| match axiom {
+            ClassifiedAxiom::Simplification { attributes, .. }
+            | ClassifiedAxiom::Ceil { attributes, .. } => Some(attributes.unique_id.as_str()),
+            ClassifiedAxiom::Rewrite { .. } | ClassifiedAxiom::Function { .. } => None,
+        })
+        .collect()
+}
+
+/// Whether `pattern` is one element at every valuation by written sentences alone: an element
+/// variable, or an application of a symbol without sort parameters whose one-value sentence is
+/// written ([`written_existence`]) to such patterns. A symbol's interpretation is extended to sets
+/// pointwise, so at one-element arguments its one-value sentence leaves it one element.
+fn written_one_element(theory: &[&Pattern], pattern: &Pattern) -> bool {
+    match pattern {
+        Pattern::Variable(variable) => variable.kind == VariableKind::Element,
+        Pattern::Application { symbol, arguments } => {
+            symbol.sort_parameters.is_empty()
+                && theory
+                    .iter()
+                    .any(|axiom| written_existence(axiom, &symbol.name))
+                && arguments
+                    .iter()
+                    .all(|argument| written_one_element(theory, argument))
+        }
+        _ => false,
+    }
+}
+
+/// Whether `pattern` holds an occurrence of one of `variables`, at any depth.
+fn mentions(pattern: &Pattern, variables: &BTreeSet<&Variable>) -> bool {
+    match pattern {
+        Pattern::Variable(variable) => variables.contains(variable),
+        Pattern::Application { arguments, .. } => arguments
+            .iter()
+            .any(|argument| mentions(argument, variables)),
+        // Only an element variable or an application reaches here ([`written_one_element`] is
+        // asked after); any other form counts as mentioning, so it is never taken.
+        _ => true,
+    }
 }
 
 /// The element variables `arguments` are, where each is one, pairwise distinct among themselves
@@ -3245,34 +3826,41 @@ fn distinct_variables<'a>(arguments: &'a [Pattern], seen: &mut BTreeSet<&'a Vari
 }
 
 /// Whether `axiom` is `\exists Val. \equals(Val, symbol(V1, .., Vk))`, in either orientation,
-/// `Val` and the `Vi` distinct element variables: `symbol` has exactly one element at every
-/// argument.
+/// `Val` and the `Vi` distinct element variables, at a `symbol` without sort parameters: `symbol`
+/// has exactly one element at every argument.
 fn written_existence(axiom: &Pattern, symbol: &str) -> bool {
+    existence_head(axiom).is_some_and(|head| head.name == symbol && head.sort_parameters.is_empty())
+}
+
+/// The symbol, with its sort parameters, whose one-value sentence `axiom` is,
+/// `\exists Val. \equals(Val, symbol(V1, .., Vk))` in either orientation, `Val` and the `Vi`
+/// distinct element variables.
+fn existence_head(axiom: &Pattern) -> Option<&Symbol> {
     let Pattern::Exists { variable, body, .. } = axiom else {
-        return false;
+        return None;
     };
     let Pattern::Equals { left, right, .. } = body.as_ref() else {
-        return false;
+        return None;
     };
-    let one = |value: &Pattern, application: &Pattern| {
+    let one = |value: &Pattern, application: &'_ Pattern| {
         let Pattern::Variable(value) = value else {
             return false;
         };
-        let Pattern::Application {
-            symbol: head,
-            arguments,
-        } = application
-        else {
+        let Pattern::Application { arguments, .. } = application else {
             return false;
         };
         let mut seen = BTreeSet::from([value]);
         value == variable.as_ref()
             && value.kind == VariableKind::Element
-            && head.name == symbol
-            && head.sort_parameters.is_empty()
             && distinct_variables(arguments, &mut seen)
     };
-    one(left, right) || one(right, left)
+    [(left, right), (right, left)]
+        .into_iter()
+        .find(|(value, application)| one(value, application))
+        .and_then(|(_, application)| match application.as_ref() {
+            Pattern::Application { symbol, .. } => Some(symbol),
+            _ => None,
+        })
 }
 
 /// Whether `axiom` is `\not(\and(x, y))` with `x` and `y` applications of `one` and `other`, in

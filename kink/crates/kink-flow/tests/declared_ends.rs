@@ -219,6 +219,22 @@ module REASONS
 
   syntax Int ::= code(TCell) [function, symbol(code)]
   rule code(<T> <k> trap I </k> </T>) => I
+
+  syntax String ::= kindOf(TCell) [function, total, symbol(kindOf)]
+  rule kindOf(_) => "refusal"
+
+  syntax Int ::= countOf(TCell) [function, symbol(countOf)]
+  rule countOf(<T> <k> fail I </k> </T>) => I *Int 1000000000000000000000
+  rule countOf(<T> <k> trap I </k> </T>) => 0 -Int I
+
+  syntax Bool ::= isFail(TCell) [function, total, symbol(isFail)]
+  rule isFail(T) => failed(T)
+
+  syntax Stmt ::= pointOf(TCell) [function, symbol(pointOf)]
+  rule pointOf(<T> <k> S </k> </T>) => S
+
+  syntax Int ::= onlySeven(TCell) [function, symbol(onlySeven)]
+  rule onlySeven(<T> <k> trap 7 </k> </T>) => 1
 endmodule
 "#;
 
@@ -255,6 +271,80 @@ fn a_string_reason_is_its_document_and_any_other_reason_has_none() {
     assert_eq!(
         end("trap"),
         json!(["refused", "trapped", null, "7"]),
+        "{document:#}"
+    );
+}
+
+/// An end's facts are its fact functions' values where it holds, each by its name: a string is
+/// the string (`kindOf`), an integer a JSON integer where every JSON reader reads it exactly
+/// (`countOf` at `trap 7`, -7) and else the string of its digits (at `fail 4`, 4 * 10^21), a
+/// Boolean a JSON Boolean (`isFail`), and any other value its K text (`pointOf`'s statement).
+/// A fact that does not evaluate where its end holds (`onlySeven` at `trap 9`) is reported as
+/// `{"undecided": why}` and leaves the class alone: a fact is reported, never compared, so it
+/// decides nothing, its failure included. The program row's ticket at an incomplete end is its reason's document, the string,
+/// as `reason` is. A fact function the definition does not declare is refused at admission, as a
+/// reason's is.
+#[test]
+fn an_end_reports_its_facts_by_name() {
+    let dir = scratch("facts");
+    write(&dir.join("reasons.k"), REASONS_K);
+    let manifest = |facts: &str| {
+        format!(
+            "[spec]\nentry = \"reasons.k\"\nmain_module = \"REASONS\"\n\
+             syntax_module = \"REASONS-SYNTAX\"\n\n\
+             [[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \"why\"\n\
+             incomplete = true\n\
+             facts = {{ kind = \"kindOf\", count = \"countOf\", failing = \"isFail\", \
+             point = \"pointOf\" }}\n\n\
+             [[end]]\nclass = \"refused\"\nfunction = \"trapped\"\nreason = \"code\"\n\
+             facts = {facts}\n\n{}{}{}",
+            program("fail", "fail 4"),
+            program("trap", "trap 7"),
+            program("trap9", "trap 9"),
+        )
+    };
+    write(
+        &dir.join("FLOW.toml"),
+        &manifest("{ count = \"countOf\", failing = \"isFail\", seven = \"onlySeven\" }"),
+    );
+    let (document, _) = coverage(&dir);
+    let row = |id: &str| program_row(&document, id);
+    assert_eq!(
+        row("fail")["ends"][0]["facts"],
+        json!({"count": "4000000000000000000000", "failing": true, "kind": "refusal",
+               "point": {"text": "fail 4"}}),
+        "{document:#}"
+    );
+    assert_eq!(
+        row("fail")["incomplete"],
+        json!({"end": "failed", "ticket": "KK-\"4\"\\end"}),
+        "{document:#}"
+    );
+    assert_eq!(
+        row("trap")["ends"][0]["facts"],
+        json!({"count": -7, "failing": false, "seven": 1}),
+        "{document:#}"
+    );
+    let trap9 = &row("trap9")["ends"][0];
+    assert_eq!(trap9["declared"], "refused", "{document:#}");
+    assert_eq!(trap9["facts"]["count"], -9, "{document:#}");
+    assert!(
+        trap9["facts"]["seven"]["undecided"].is_string(),
+        "{document:#}"
+    );
+
+    write(
+        &dir.join("FLOW.toml"),
+        &manifest("{ count = \"noSuchFact\" }"),
+    );
+    let (document, status) = command(&dir, "check", CommandFiles::default(), &[]);
+    assert_ne!(status, EXIT_YES, "{document:#}");
+    assert_eq!(document["spec"]["stage"], "ends", "{document:#}");
+    assert_eq!(document["spec"]["reason"], "unknown-function", "{document:#}");
+    assert!(
+        document["spec"]["detail"]
+            .as_str()
+            .is_some_and(|detail| detail.contains("end[1].facts.count `noSuchFact`")),
         "{document:#}"
     );
 }
@@ -876,9 +966,9 @@ fn an_incomplete_end_is_silence_under_a_view_and_a_check() {
         let entry = &compare_row(&document, implementation, program)["views"][0];
         json!([entry["verdict"], entry["incomplete"], entry["status"]])
     };
-    // The definition's ticket is its reason's document, `ticket`'s `String` itself; an
-    // implementation's is its answer's `reason` as it states it (here K text).
-    let (ticket, other) = ("KK-7", "\"KK-other\"");
+    // Each side's ticket is its reason's document where the reason is a `String`: the
+    // definition's `ticket`'s value, and the implementation's answer's reason read as a term.
+    let (ticket, other) = ("KK-7", "KK-other");
     assert_eq!(
         view("silent", "todo"),
         json!(["agree-incomplete", {"definition": ticket, "implementation": other}, 0]),
@@ -891,7 +981,7 @@ fn an_incomplete_end_is_silence_under_a_view_and_a_check() {
     );
     assert_eq!(
         view("answers", "print"),
-        json!(["incomplete", {"implementation": "\"KK-1\""}, 0]),
+        json!(["incomplete", {"implementation": "KK-1"}, 0]),
         "{document:#}"
     );
     assert_eq!(view("silent", "print")[0], "equal", "{document:#}");
@@ -1013,7 +1103,7 @@ fn an_incomplete_end_covers_nothing() {
     assert!(document["refusal"].is_null(), "{document:#}");
     assert_eq!(
         program_row(&document, "todo")["incomplete"],
-        json!({"end": "unsupported", "ticket": "\"KK-7\""}),
+        json!({"end": "unsupported", "ticket": "KK-7"}),
         "{document:#}"
     );
     assert!(program_row(&document, "print").get("incomplete").is_none());
@@ -2016,16 +2106,16 @@ fn several_refused_ends_that_hold_at_one_end_are_several_ends() {
     assert_eq!(
         several(program_row(&document, "both")),
         json!(["several-ends", null,
-               [{"declared_by": "failed", "reason": null, "reason_text": "\"both 1\""},
-                {"declared_by": "lost", "reason": null, "reason_text": "\"lost 1\""}],
+               [{"declared_by": "failed", "reason": "both 1", "reason_text": "\"both 1\""},
+                {"declared_by": "lost", "reason": "lost 1", "reason_text": "\"lost 1\""}],
                null]),
         "{document:#}"
     );
     assert_eq!(
         several(program_row(&document, "twin")),
         json!(["several-ends", null,
-               [{"declared_by": "failed", "reason": null, "reason_text": "\"twin 2\""},
-                {"declared_by": "gone", "reason": null, "reason_text": "\"twin 2\""}],
+               [{"declared_by": "failed", "reason": "twin 2", "reason_text": "\"twin 2\""},
+                {"declared_by": "gone", "reason": "twin 2", "reason_text": "\"twin 2\""}],
                null]),
         "{document:#}"
     );
@@ -2196,7 +2286,7 @@ fn several_refusals_at_incomplete_ends_follow_the_rules_of_incomplete_ends() {
             todo["incomplete"],
             todo["declared_end"]
         ]),
-        json!(["several-ends", {"end": "unsupported", "ticket": "\"KK-7\""}, null]),
+        json!(["several-ends", {"end": "unsupported", "ticket": "KK-7"}, null]),
         "{document:#}"
     );
     let mixed = program_row(&document, "mixed");
@@ -2225,7 +2315,7 @@ fn several_refusals_at_incomplete_ends_follow_the_rules_of_incomplete_ends() {
     let entry = &compare_row(&document, "answers", "todo")["views"][0];
     assert_eq!(
         json!([entry["verdict"], entry["incomplete"], entry["status"]]),
-        json!(["incomplete", {"definition": ["\"KK-7\"", "\"PP-7\""]}, 0]),
+        json!(["incomplete", {"definition": ["KK-7", "PP-7"]}, 0]),
         "{document:#}"
     );
     let entry = &compare_row(&document, "answers", "mixed")["views"][0];
@@ -2270,7 +2360,7 @@ fn several_refusals_at_incomplete_ends_follow_the_rules_of_incomplete_ends() {
         ]),
         json!([
             [{"declared_by": "unsupported", "reason": null, "reason_text": null},
-             {"declared_by": "pending", "reason": null, "reason_text": "\"PP-0\""}],
+             {"declared_by": "pending", "reason": "PP-0", "reason_text": "\"PP-0\""}],
             {"end": "unsupported", "ticket": null},
             "unticketed-end"
         ]),
@@ -2324,7 +2414,7 @@ mod kink_tier {
         );
         assert_eq!(
             program_row(&document, "todo")["incomplete"],
-            json!({"end": "unsupported", "ticket": "\"KK-7\""}),
+            json!({"end": "unsupported", "ticket": "KK-7"}),
             "{document:#}"
         );
         let row = mutation_row(&document, "todo-answers");
@@ -2472,7 +2562,7 @@ mod kink_tier {
         );
         assert_eq!(
             program_row(&document, "cases/todo.toml")["incomplete"],
-            json!({"end": "unsupported", "ticket": "\"KK-7\""}),
+            json!({"end": "unsupported", "ticket": "KK-7"}),
             "{document:#}"
         );
         let cell = |id: &str| {

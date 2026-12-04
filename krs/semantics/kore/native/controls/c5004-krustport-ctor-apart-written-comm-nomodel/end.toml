@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c5004-krustport-ctor-apart-written-comm-nomodel
+# (README.md, "Controls"; KRUSTPORT, from krust's T406CONV-4): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5004-KRUSTPORT-CTOR-APART-WRITTEN-COMM-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5004-krustport-ctor-apart-written-comm-nomodel.kore): one sort S;
+constants a and b, each with constructor{}() and functional{}() (:4, :5), written apart by no
+sentence; c : S, S -> S with functional{}() alone (:6); one-value sentences of a, b and every c-term
+(:7, :8, :10); c's commutativity written, c(X, Y) = c(Y, X) (:9); c written one way (:11); a => b
+(:12). The start is a. This is krust's constructors_apart_by_their_attribute_meet_a_written_law, its
+comm case (crates/k-rust/tests/whole_text.rs, main fa273837cc).
+a and b are apart under every reading of kk:t396-ctor-attribute-alone. Both carry constructor{}();
+no sentence of the theory equates an a-term or a b-term with another term (:9 equates c-terms, c no
+constructor; :12's rewrite axiom is no equation), and neither is an argument of a symbol-overload{}()
+attribute. Its no confusion at a symbol whose terms no sentence equates is stated by K's text and
+holds under every reading ([ruling] reason (11); reason (4), the bridge; each reading's statement:
+stated-laws-only "where no sentence stands against it", no-confusion and constructors-for-sort at
+every carrier, constructors-unless-equated where the symbol heads no equation). So no element is
+both a's and b's, in every model of every reading.
+The theory then has no model. a has an element u and b an element v (:7, :8, their at-least parts),
+u not v by the apartness above. c(u, v) has an element w (:10, at-least part); by :9 w is in
+c(v, u); by :11 w is in c(u and v, v and u), c applied to the empty set, which is empty
+(introduction-to-matching-logic.tex:704-713). Written value facts beside an apartness an entry
+settles that demand a subset no subset is: kk:t836-written-facts-no-denotation's construct, its
+apartness "settled by an entry" (its reason (4a')), here kk:t396-ctor-attribute-alone under every
+reading, so the end is not open on t396.
+Without the apartness the text has a model (one element, every symbol denoting it), so the no model
+rests on t396's statement, which holds under all four readings. Only at-least parts are used, so both
+readings of kk:t400-ctor-functional keep it; every other point can only add sentences. The end is
+nomodel {t396, t836}.
+What krust answered before T406CONV-4: its Default mode the finals of the run (finals (1), b), a
+value against this no-model end; since T406CONV-4 the ticket of written-law-meets-no-confusion.
+'''
+
+[[end]]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]
