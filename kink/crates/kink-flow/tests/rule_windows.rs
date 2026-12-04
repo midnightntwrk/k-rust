@@ -210,7 +210,9 @@ mod kink_tier {
             .unwrap_or_else(|| panic!("{target:#}"));
         assert!(pattern.contains("c1"), "{pattern}");
         assert!(
-            targets.iter().all(|target| target["item"] != seq_id.as_str()),
+            targets
+                .iter()
+                .all(|target| target["item"] != seq_id.as_str()),
             "{document:#}"
         );
         // A longer frontier window names the programs that took its prefix.
@@ -367,11 +369,17 @@ mod kink_tier {
         assert_eq!(listed, 5, "{family:#}");
         let unlisted = family["counts"]["unlisted_frontier"].as_u64().unwrap();
         assert!(unlisted > 0, "{family:#}");
-        let warning = family["warning"].as_str().unwrap_or_else(|| panic!("{family:#}"));
+        let warning = family["warning"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{family:#}"));
         assert!(warning.contains("max_obligations = 5"), "{warning}");
         // The same corpus under the default bound: the same status, measure and counts, every
         // frontier window listed.
-        let unbounded = corpus("unbounded", "[coverage]\ndepth = 2\n", &[("diamond", "start()")]);
+        let unbounded = corpus(
+            "unbounded",
+            "[coverage]\ndepth = 2\n",
+            &[("diamond", "start()")],
+        );
         let (whole, whole_status) = run(&unbounded, &CoverageOptions::default());
         assert_eq!(status, whole_status, "{document:#}");
         let all = &whole["families"]["rule_windows"];
@@ -390,7 +398,7 @@ mod kink_tier {
 
     /// `[coverage.rule_windows]` sets the family apart: its own depth computes it while the
     /// shorthand leaves the syntax paths at depth 1, and its scope keeps the windows whose first
-    /// rule it selects, in the universe and in the covered set alike. `label:*a?` selects `a1`
+    /// rule it selects, in the universe and in the covered set alike. `label:a?` selects `a1`
     /// and `a2` alone, so the universe is `a1, l` and `a2, r`, both covered; the chain's covered
     /// windows start outside the scope and are neither listed, counted nor outside the universe.
     #[test]
@@ -398,7 +406,7 @@ mod kink_tier {
     fn a_family_depth_and_scope_restrict_its_universe_and_covered_set() {
         let manifest = corpus(
             "scoped",
-            "[coverage.rule_windows]\ndepth = 2\nscope = [\"label:*a?\"]\n",
+            "[coverage.rule_windows]\ndepth = 2\nscope = [\"label:a?\"]\n",
             &[("diamond", "start()"), ("chain", "c1()")],
         );
         let document = document(&manifest);
@@ -410,7 +418,12 @@ mod kink_tier {
             .as_array()
             .unwrap()
             .iter()
-            .map(|item| (item["id"].as_str().unwrap(), item["status"].as_str().unwrap()))
+            .map(|item| {
+                (
+                    item["id"].as_str().unwrap(),
+                    item["status"].as_str().unwrap(),
+                )
+            })
             .collect::<Vec<_>>();
         let (a1, a2) = (window_id(&["a1", "l"]), window_id(&["a2", "r"]));
         assert_eq!(
@@ -426,12 +439,12 @@ mod kink_tier {
         assert_eq!(family["outside_universe"], json!([]), "{family:#}");
         assert_eq!(
             document["settings"]["families"]["rule_windows"],
-            json!({"depth": 2, "max_obligations": 100_000, "scope": ["label:*a?"],
+            json!({"depth": 2, "max_obligations": 100_000, "scope": ["label:a?"],
                    "declared": true}),
         );
         let verdicts = kink_flow::verdicts::verdicts(&document).unwrap();
         assert!(
-            verdicts.contains("rule_windows = { depth = 2, scope = [\"label:*a?\"] }"),
+            verdicts.contains("rule_windows = { depth = 2, scope = [\"label:a?\"] }"),
             "{verdicts}"
         );
     }

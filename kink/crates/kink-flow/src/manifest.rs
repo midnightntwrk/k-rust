@@ -435,7 +435,8 @@ pub enum ScopeKey {
     /// `sort:<glob>`: the sort of the root production (syntax paths only: a rule has no sort of
     /// its own).
     Sort,
-    /// `label:<glob>`: the root's label (a rule's `label` attribute, a production's K label).
+    /// `label:<glob>`: the root's label (a rule's `label` attribute, as written or without the
+    /// `<module>.` the compile puts before it; a production's K label).
     Label,
 }
 
@@ -470,7 +471,10 @@ impl ScopePattern {
     /// Whether the glob matches the whole of `name`.
     #[must_use]
     pub fn matches(&self, name: &str) -> bool {
-        glob_matches(&self.glob.chars().collect::<Vec<_>>(), &name.chars().collect::<Vec<_>>())
+        glob_matches(
+            &self.glob.chars().collect::<Vec<_>>(),
+            &name.chars().collect::<Vec<_>>(),
+        )
     }
 }
 
@@ -500,17 +504,15 @@ fn glob_matches(glob: &[char], name: &[char]) -> bool {
 
 impl DeepFamily {
     /// Whether the family's scope selects a root whose module, sort (`None`: the root has none)
-    /// and label (`None`: it has none) are these: some pattern matches, or there is no pattern.
+    /// and labels (the spellings of its label, none where it has none) are these: some pattern
+    /// matches, a label pattern matching any spelling, or there is no pattern.
     #[must_use]
-    pub fn selects(&self, module: &str, sort: Option<&str>, label: Option<&str>) -> bool {
+    pub fn selects(&self, module: &str, sort: Option<&str>, labels: &[&str]) -> bool {
         self.scope.is_empty()
-            || self.scope.iter().any(|pattern| {
-                let name = match pattern.key {
-                    ScopeKey::Module => Some(module),
-                    ScopeKey::Sort => sort,
-                    ScopeKey::Label => label,
-                };
-                name.is_some_and(|name| pattern.matches(name))
+            || self.scope.iter().any(|pattern| match pattern.key {
+                ScopeKey::Module => pattern.matches(module),
+                ScopeKey::Sort => sort.is_some_and(|sort| pattern.matches(sort)),
+                ScopeKey::Label => labels.iter().any(|label| pattern.matches(label)),
             })
     }
 
@@ -548,9 +550,7 @@ impl CoverageSection {
     /// family's own `depth`, else `[coverage] depth`.
     #[must_use]
     pub fn depth_of(&self, kind: DeepKind, asked: Option<NonZeroU64>) -> NonZeroU64 {
-        asked
-            .or(self.family(kind).depth)
-            .unwrap_or(self.depth)
+        asked.or(self.family(kind).depth).unwrap_or(self.depth)
     }
 
     /// The most items the deep family `kind` lists: its own `max_obligations`, else `[coverage]
@@ -2729,7 +2729,11 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
         None => DeepFamily::default(),
         Some(value) => {
             let key = "coverage.rule_windows";
-            known_keys(table(value, key)?, key, &["depth", "max_obligations", "scope"])?;
+            known_keys(
+                table(value, key)?,
+                key,
+                &["depth", "max_obligations", "scope"],
+            )?;
             deep_family(value, "rule_windows", false, depth)?
         }
     };
@@ -2737,7 +2741,11 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
         None => DeepFamily::default(),
         Some(value) => {
             let key = "coverage.syntax_paths";
-            known_keys(table(value, key)?, key, &["depth", "max_obligations", "scope"])?;
+            known_keys(
+                table(value, key)?,
+                key,
+                &["depth", "max_obligations", "scope"],
+            )?;
             deep_family(value, "syntax_paths", true, depth)?
         }
     };
@@ -2745,7 +2753,11 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
         None => None,
         Some(value) => {
             let key = "coverage.equation_windows";
-            known_keys(table(value, key)?, key, &["depth", "max_obligations", "scope"])?;
+            known_keys(
+                table(value, key)?,
+                key,
+                &["depth", "max_obligations", "scope"],
+            )?;
             Some(deep_family(value, "equation_windows", false, depth)?)
         }
     };
@@ -2801,7 +2813,9 @@ fn deep_family(
                 let Some(text) = entry.as_str() else {
                     return Err(ManifestError::new(
                         &key,
-                        format!("entry {index} is not a string: write `module:`, `sort:` or `label:` and a glob"),
+                        format!(
+                            "entry {index} is not a string: write `module:`, `sort:` or `label:` and a glob"
+                        ),
                     ));
                 };
                 let parsed = text.split_once(':').and_then(|(head, glob)| {
@@ -3886,15 +3900,18 @@ mod tests {
         .unwrap();
         for kind in [DeepKind::RuleWindows, DeepKind::SyntaxPaths] {
             for asked in [None, NonZeroU64::new(2)] {
-                assert_eq!(shorthand.depth_of(kind, asked), spelled.depth_of(kind, asked));
+                assert_eq!(
+                    shorthand.depth_of(kind, asked),
+                    spelled.depth_of(kind, asked)
+                );
             }
             assert_eq!(shorthand.depth_of(kind, None).get(), 3);
             assert_eq!(
                 shorthand.max_obligations_of(kind),
                 spelled.max_obligations_of(kind)
             );
-            assert!(shorthand.family(kind).selects("M", Some("S"), Some("l")));
-            assert!(spelled.family(kind).selects("M", Some("S"), Some("l")));
+            assert!(shorthand.family(kind).selects("M", Some("S"), &["l"]));
+            assert!(spelled.family(kind).selects("M", Some("S"), &["l"]));
         }
         assert_eq!(
             shorthand.collection_depth(None),
@@ -3920,21 +3937,28 @@ mod tests {
         assert_eq!(coverage.depth_of(DeepKind::SyntaxPaths, asked).get(), 3);
         assert_eq!(coverage.collection_depth(asked).get(), 3);
         let paths = coverage.family(DeepKind::SyntaxPaths);
-        assert!(paths.selects("WHILE", Some("Pattern"), None));
-        assert!(paths.selects("IMP-SYNTAX", Some("Stmt"), None));
-        assert!(!paths.selects("WHILE", Some("Patterns"), None));
-        assert!(!paths.selects("WHILE", None, Some("Pattern")));
+        assert!(paths.selects("WHILE", Some("Pattern"), &[]));
+        assert!(paths.selects("IMP-SYNTAX", Some("Stmt"), &[]));
+        assert!(!paths.selects("WHILE", Some("Patterns"), &[]));
+        assert!(!paths.selects("WHILE", None, &["Pattern"]));
+        let labelled =
+            section("[coverage.rule_windows]\ndepth = 2\nscope = [\"label:t407-*\"]\n").unwrap();
+        let windows = labelled.family(DeepKind::RuleWindows);
+        assert!(windows.selects("M", None, &["M.t407-a", "t407-a"]));
+        assert!(!windows.selects("M", None, &["M.t408-a", "t408-a"]));
+        assert!(!windows.selects("M", None, &[]));
         // A family may be turned off by its own depth while the shorthand computes the other.
         let off = section("[coverage]\ndepth = 3\n[coverage.rule_windows]\ndepth = 1\n").unwrap();
         assert_eq!(off.depth_of(DeepKind::RuleWindows, None).get(), 1);
         assert_eq!(off.depth_of(DeepKind::SyntaxPaths, None).get(), 3);
         // `equation_windows` is decoded; the coverage command refuses it.
-        let equations = section(
-            "[coverage.equation_windows]\ndepth = 2\nscope = [\"label:t407-*\"]\n",
-        )
-        .unwrap();
+        let equations =
+            section("[coverage.equation_windows]\ndepth = 2\nscope = [\"label:t407-*\"]\n")
+                .unwrap();
         assert_eq!(
-            equations.equation_windows.map(|family| family.scope[0].text()),
+            equations
+                .equation_windows
+                .map(|family| family.scope[0].text()),
             Some("label:t407-*".to_owned())
         );
     }

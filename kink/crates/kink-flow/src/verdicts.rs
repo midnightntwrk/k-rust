@@ -351,10 +351,17 @@ pub const FAMILIES_LEGEND: &[&str] = &[
     "waiver of FLOW.toml ([[waiver]] check = \"obligation\") stands in for, each with the",
     "`standing` it rests on (text: its text alone; connected, checked-on-runs or proved: its",
     "invariant's checks hold; unchecked: a check did not decide); `undecided`, those the records",
-    "cannot decide. A family of depth above 1 counts its universe without listing it: its `open`",
-    "lists the frontier (an open item whose shorter prefix is covered) and the open items a waiver",
-    "names, `covered` the items some program covers, and `unlisted_frontier` the open frontier",
-    "items max_obligations left out of the listing.",
+    "cannot decide.",
+];
+
+/// The comment before a deep family's table (`[coverage.rule_windows]`,
+/// `[coverage.syntax_paths]`): what its `open`, `covered` and `unlisted_frontier` list. A
+/// rendering without a deep family has none, so it is the rendering it was.
+pub const DEEP_LEGEND: &[&str] = &[
+    "A family of depth above 1 counts its universe without listing it: `open` lists the frontier",
+    "(an open item whose shorter prefix is covered) and the open items a waiver names, `covered`",
+    "the items some program covers, and `unlisted_frontier` the open frontier items",
+    "max_obligations left out of the listing.",
 ];
 
 /// The comment before `[coverage.flips]` where the flips ran: what a `[[coverage.flip]]` is and what each status
@@ -735,6 +742,9 @@ fn coverage(text: &mut String, document: &Value) {
             text.push('\n');
         }
         first = false;
+        if matches!(family, "rule_windows" | "syntax_paths") {
+            comment(text, DEEP_LEGEND);
+        }
         let _ = writeln!(text, "[coverage.{family}]");
         line(text, "open", &strings(&open));
         // Each waived item once, with the standing its waiver rests on.

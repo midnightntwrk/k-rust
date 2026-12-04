@@ -122,7 +122,8 @@ impl Universe {
                     let Some(after) = rest.strip_prefix('/') else {
                         return false;
                     };
-                    let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+                    let digits =
+                        after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
                     let (Ok(position), Some(after)) = (
                         after[..digits].parse::<usize>(),
                         after[digits..].strip_prefix('/'),
@@ -409,6 +410,7 @@ pub(super) fn derive(
     syntax: &[Value],
     waived: &BTreeMap<String, Value>,
     open: &std::collections::BTreeSet<String>,
+    named: &BTreeSet<String>,
 ) -> Derived {
     let none = Derived {
         counts: None,
@@ -637,7 +639,7 @@ pub(super) fn derive(
             "fuzz": null,
         }));
     }
-    let truncated = super::truncate(items, targets, waived, &listing);
+    let truncated = super::truncate(items, targets, named, &listing);
     let targets = truncated.targets;
     // The frontier items this derivation counted, those it left out included, and those an
     // earlier one left out.
@@ -650,7 +652,9 @@ pub(super) fn derive(
         let count = universe.entry(length).or_default();
         *count = count.saturating_add(1);
     }
-    let obligations = universe.values().fold(0_usize, |sum, n| sum.saturating_add(*n));
+    let obligations = universe
+        .values()
+        .fold(0_usize, |sum, n| sum.saturating_add(*n));
     let mut lengths = Map::new();
     for (length, obligations) in &universe {
         let covered = by_length.get(length).map_or(0, |counts| counts[1]);

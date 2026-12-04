@@ -161,7 +161,11 @@ mod kink_tier {
                 .any(|item| item["id"] == id)
         };
         assert!(!listed(&document, "path:wrap/0/mov"), "{family:#}");
-        assert!(targets.iter().all(|target| target["item"] != "path:wrap/0/mov"));
+        assert!(
+            targets
+                .iter()
+                .all(|target| target["item"] != "path:wrap/0/mov")
+        );
         // Two registers at each of `mov`'s arguments and at `neg`'s, three operations at
         // `wrap`'s and `exec`'s and at `run`'s; `batch`'s list holds no production of its own.
         let obligations = family["obligations"].as_u64().unwrap();
@@ -288,7 +292,9 @@ mod kink_tier {
         assert_eq!(family["items"].as_array().unwrap().len(), 4, "{family:#}");
         assert_eq!(family["counts"]["frontier"], 4, "{family:#}");
         assert_eq!(family["counts"]["unlisted_frontier"], 3, "{family:#}");
-        let warning = family["warning"].as_str().unwrap_or_else(|| panic!("{family:#}"));
+        let warning = family["warning"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{family:#}"));
         assert!(warning.contains("max_obligations = 4"), "{warning}");
         assert_eq!(path_targets(&document).len(), 1, "{document:#}");
         assert_eq!(

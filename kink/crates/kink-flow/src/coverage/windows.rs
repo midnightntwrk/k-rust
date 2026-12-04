@@ -133,7 +133,9 @@ impl Universe {
                     .collect(),
             };
             for at in candidates {
-                let Some(after) = names.get(at).and_then(|name| rest.strip_prefix(name.as_str()))
+                let Some(after) = names
+                    .get(at)
+                    .and_then(|name| rest.strip_prefix(name.as_str()))
                 else {
                     continue;
                 };
@@ -291,9 +293,7 @@ pub(super) fn family(
         if window.len() == 1 {
             fired.contains(&window[0])
         } else {
-            taken
-                .get(window)
-                .is_some_and(|lists| !lists[0].is_empty())
+            taken.get(window).is_some_and(|lists| !lists[0].is_empty())
         }
     };
     // The listed windows by their key, the length then the rules' positions: the order in which
@@ -437,6 +437,7 @@ pub(super) fn derive(
     family: &mut Value,
     rules: &[Value],
     waived: &BTreeMap<String, Value>,
+    named: &BTreeSet<String>,
 ) -> Derived {
     let none = Derived {
         counts: None,
@@ -620,14 +621,16 @@ pub(super) fn derive(
             target
         })
         .collect::<Vec<_>>();
-    let truncated = super::truncate(items, targets, waived, &listing);
+    let truncated = super::truncate(items, targets, named, &listing);
     let targets = truncated.targets;
     // The frontier items this derivation counted, those it left out included, and those an
     // earlier one left out.
     let frontier_count = frontier_count + truncated.prior;
     let waived_count = items.iter().filter(|item| item["status"] == WAIVED).count();
     let universe = super::universe_lengths(&family_lengths);
-    let obligations = universe.values().fold(0_usize, |sum, n| sum.saturating_add(*n));
+    let obligations = universe
+        .values()
+        .fold(0_usize, |sum, n| sum.saturating_add(*n));
     let mut lengths = Map::new();
     for (length, obligations) in &universe {
         let covered = by_length.get(length).map_or(0, |counts| counts[1]);
