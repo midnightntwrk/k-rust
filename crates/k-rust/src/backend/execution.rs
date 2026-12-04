@@ -278,10 +278,17 @@ pub const NO_MODEL_EXIT: u8 = 3;
 pub const POSSIBLY_NO_MODEL_EXIT: u8 = 4;
 
 /// The process status of a `krun` or `kore-exec` run whose answer is "a ceil lemma is
-/// contradicted" ([`NoModelAnswer::ContradictedCeilLemma`]): distinct from [`NO_MODEL_EXIT`] and
-/// [`POSSIBLY_NO_MODEL_EXIT`], since it says nothing of whether the definition has a model, and
-/// from `1`, `2` and `111` as those are. As there, what tells such a run apart is the status
+/// contradicted" ([`NoModelAnswer::ContradictedCeilLemma`]): distinct from [`POSSIBLY_NO_MODEL_EXIT`],
+/// and for now from [`NO_MODEL_EXIT`] too, though on its one live path it means the same (below),
+/// and from `1`, `2` and `111` as those are. As there, what tells such a run apart is the status
 /// together with an empty standard output and the `error: contradicted ceil lemma` line.
+///
+/// Its one live path is a ceil axiom, a ceil sentence without `simplification` (a claim carrying
+/// it is withheld and answers nothing, `k_rust_backend::definedness::ceil_claim_gate`). There,
+/// status 5 means the text has no model: an axiom holds in every model, so a sound refutation of
+/// one of its instances shows that no model exists (a8 ruling Q-M5, interim). Answering it in the
+/// whole-text form, [`NO_MODEL_EXIT`], is a planned follow-up, once a record marks an axiom apart
+/// from a claim; until then the status and its pin stay.
 pub const CONTRADICTED_CEIL_LEMMA_EXIT: u8 = 5;
 
 /// What a run answers for a contradicted claim on its path, in order of precedence: where the
@@ -328,6 +335,18 @@ pub fn claim_answer(
     } else if let Some(ceil) = claim.ceil_equation() {
         // A withheld claim (`withheld_claim`) is no sentence and no step applied it: its record
         // is a diagnostic of the text and answers nothing (a8 ruling A, 2026-12-04).
+        //
+        // A record that is not withheld is of one of three equations (`ceil_claim_gate`):
+        // - a claim a row decides (`DecidedBy`): the row states the claim's condition from the
+        //   hook's settled entry, so where the claim states the application defined the hook
+        //   gives it a value, and no record of it arises while the row is sound;
+        // - k-rust's own power equation (`OpenPointReading`): it states the application defined
+        //   where the reading it is read under gives the power a value, so likewise;
+        // - an axiom (no `simplification`), which K source cannot write but KORE can: a sentence
+        //   of the theory a step rests on, so its refutation reaches this answer
+        //   (`krun_answers_a_contradicted_ceil_axiom_written_in_kore` in tests/cli.rs).
+        // That last is the live path (MAINFIX-5). a8's ruling 1 of 2026-12-04 reads it as the
+        // whole text's no-model question; the record carries no axiom mark to answer it so.
         (!ceil.withheld_claim).then_some(NoModelAnswer::ContradictedCeilLemma)
     } else {
         None
@@ -675,6 +694,11 @@ pub fn withheld(
 /// models of the definition (the state's variables, an assumption that may hold nowhere, a value
 /// the definition leaves open), so it shows no inconsistency and is worded as a contradiction
 /// where that holds only.
+///
+/// A ceil-equation record of a withheld claim
+/// ([`withheld_claim`](k_rust_backend::path_facts::ContradictedCeilEquation::withheld_claim)),
+/// ground or not, says so instead: no step applied the claim, so no result rests on it, and the
+/// record answers nothing ([`claim_answer`]; a8 ruling A, 2026-12-04).
 pub fn contradicted_claim_message(claim: &k_rust_backend::path_facts::ContradictedClaim) -> String {
     let (attribute, finding, claimant) = if let Some(total) = claim.total() {
         (
@@ -694,7 +718,23 @@ pub fn contradicted_claim_message(claim: &k_rust_backend::path_facts::Contradict
     } else {
         unreachable!("every claim kind of this backend is printed")
     };
-    let message = if claim.ground && claim.ceil_equation().is_some() {
+    let withheld = claim
+        .ceil_equation()
+        .is_some_and(|ceil| ceil.withheld_claim);
+    let message = if withheld {
+        // The claim carries `simplification` and no decider proves it at its head
+        // (`definedness::ceil_claim_gate`): no step applied it, so nothing rests on it.
+        let withheld = "the ceil equation is a `simplification` claim no decider proves at its head, so it is withheld: no step applied it and no result rests on it";
+        if claim.ground {
+            format!(
+                "{attribute} on this input: {finding}; the claim is false at this input under k-rust's order of console effects; {withheld}"
+            )
+        } else {
+            format!(
+                "{attribute}: {finding}; the refutation is not ground (it rests on the state's variables, an assumption or a value the definition leaves open), so the claim is contradicted only where those hold, which may be nowhere; {withheld}"
+            )
+        }
+    } else if claim.ground && claim.ceil_equation().is_some() {
         format!(
             "{attribute} on this input: {finding}; the ceil equation is false at this input under k-rust's order of console effects; it restricts none of the equations' models, but no result that rests on it is established"
         )
@@ -1085,20 +1125,26 @@ pub fn value_claim_findings(definition: &BackendDefinition) -> Vec<ValueClaimFin
 /// result format, and a machine-integer literal its width cannot hold, which the literal rule
 /// gives no element. Nothing is refused: a run reads the open point the use is at
 /// (float-arith-mixed-formats, mint-literal-out-of-range), and every other evaluation withholds
-/// its value.
+/// its value. A use in a withheld ceil claim
+/// ([`Sentence::WithheldCeilClaim`](k_rust_backend::ill_formed::Sentence::WithheldCeilClaim))
+/// is named too, but no run attempts the claim, so its finding says the claim is withheld and
+/// that no reading of it is taken.
 pub fn ill_formed_use_findings(definition: &BackendDefinition) -> Vec<ValueClaimFinding> {
     use k_rust_backend::ill_formed::{IllFormed, Sentence, ill_formed_uses};
     /// The characters of the application a warning prints before it cuts it short.
     const APPLICATION_CHARACTERS: usize = 240;
+    /// What a withheld ceil claim's finding says in place of the run's reading.
+    const WITHHELD: &str = "the equation is a `simplification` ceil claim no decider proves at its head, so it is withheld and never attempted: no run reads it or takes a reading of it";
     ill_formed_uses(definition)
         .into_iter()
         .map(|found| {
+            let (kind, withheld) = match found.sentence {
+                Sentence::Rule => ("rule", false),
+                Sentence::Equation => ("equation", false),
+                Sentence::WithheldCeilClaim => ("equation", true),
+            };
             let sentence = format!(
-                "the {} {}",
-                match found.sentence {
-                    Sentence::Rule => "rule",
-                    Sentence::Equation => "equation",
-                },
+                "the {kind} {}",
                 found.attributes.diagnostic_name(k_label)
             );
             let (reason, message) = match &found.found {
@@ -1117,24 +1163,33 @@ pub fn ill_formed_use_findings(definition: &BackendDefinition) -> Vec<ValueClaim
                     // The load names only the hooks of `MIXED_FORMAT_HOOKS`
                     // (`builtin::evident_mixed_formats`): `minFloat` and `maxFloat` take every
                     // pair, their value one operand (kk:t523-float-max-min (2)).
-                    let consequence = "the registry decides the open point float-arith-mixed-formats (kk:t145-float-arith-two-formats) some-value, a Float of a format no text names: a run takes and records that reading and leaves the application unevaluated, defined, --strict-readings stops at open(float-arith-mixed-formats), and every other evaluation leaves it unevaluated";
+                    let consequence = if withheld {
+                        format!("; {WITHHELD}")
+                    } else {
+                        ", so the registry decides the open point float-arith-mixed-formats (kk:t145-float-arith-two-formats) some-value, a Float of a format no text names: a run takes and records that reading and leaves the application unevaluated, defined, --strict-readings stops at open(float-arith-mixed-formats), and every other evaluation leaves it unevaluated".to_owned()
+                    };
                     (
                         format!("`{hook}` over the formats p{}x{} and p{}x{}", left.precision, left.exponent_bits, right.precision, right.exponent_bits),
                         format!(
-                            "{sentence} applies `{hook}` to Floats of the formats {left} and {right} ({text}): domains.md gives the operation over one format and names no result format for two, so {consequence}"
+                            "{sentence} applies `{hook}` to Floats of the formats {left} and {right} ({text}): domains.md gives the operation over one format and names no result format for two{consequence}"
                         ),
                     )
                 }
-                IllFormed::WideLiteral(literal) => (
-                    format!("the machine-integer literal `{literal}` outside its width"),
-                    format!(
-                        "{sentence} holds the machine-integer literal `{literal}`, whose value its width `W` cannot hold (it is outside [-2^(W-1), 2^W)): domains.md gives it no element (mint-literal-out-of-range), so a run takes the reading residue, the value modulo 2^W, and records it at every attempt of the {}, and --strict-readings and every other evaluation stop such an attempt at open(mint-literal-out-of-range); Int2MInt of the integer is that element in every model",
-                        match found.sentence {
-                            Sentence::Rule => "rule",
-                            Sentence::Equation => "equation",
-                        }
-                    ),
-                ),
+                IllFormed::WideLiteral(literal) => {
+                    let consequence = if withheld {
+                        format!("; {WITHHELD}")
+                    } else {
+                        format!(
+                            ", so a run takes the reading residue, the value modulo 2^W, and records it at every attempt of the {kind}, and --strict-readings and every other evaluation stop such an attempt at open(mint-literal-out-of-range); Int2MInt of the integer is that element in every model"
+                        )
+                    };
+                    (
+                        format!("the machine-integer literal `{literal}` outside its width"),
+                        format!(
+                            "{sentence} holds the machine-integer literal `{literal}`, whose value its width `W` cannot hold (it is outside [-2^(W-1), 2^W)): domains.md gives it no element (mint-literal-out-of-range){consequence}"
+                        ),
+                    )
+                }
             };
             ValueClaimFinding {
                 code: ValueClaimFindingCode::IllFormedUse,
