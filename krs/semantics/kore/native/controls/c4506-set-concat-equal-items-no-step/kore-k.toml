@@ -10,7 +10,7 @@
 #   () : KItem, a constructor with its one-value axiom; f at () : KItem with function{}() and its one-value
 #   axiom, and no other sentence applying it; the no-junk sentence \or{KItem}(d, \bottom{KItem}()); the
 #   rewrite axiom a => b(concat(elem(f), elem(d))). The start is a. No name is read.
-#   The values. A disjunction denotes the union of its disjuncts (kk:t192-sort-no-constructor (3)) and an
+#   The values. A disjunction denotes the union of its disjuncts (introduction-to-matching-logic.tex:732-736) and an
 #   axiom holds only where it denotes the whole carrier, so every element of KItem is d's: KItem has one
 #   element, d. f's one-value axiom gives f one element of KItem, so f is d in every model. T's elements
 #   are the finite sets of KItem's elements, elem the set of one item, concat the set of both operands'
