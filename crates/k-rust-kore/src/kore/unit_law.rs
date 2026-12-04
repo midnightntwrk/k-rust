@@ -56,7 +56,7 @@ use super::ast::{Attributes, Definition, Module, Pattern, Sentence, Sort, Variab
 use super::errata::{Declarations, matching_in};
 use super::query::attribute;
 use super::silence::Silence;
-use super::stated_facts::{StatedFacts, passed_silence, stated_fact, stated_facts};
+use super::stated_facts::{StatedFact, StatedFacts, passed_silence, stated_fact, stated_facts};
 
 /// The entry that rules the unit law, the id of a no model it gives.
 pub const UNIT_LAW_ENTRY: &str = "kk:t100-ctor-unit";
@@ -265,7 +265,8 @@ fn declared<'a>(modules: &[&'a Module]) -> BTreeMap<&'a str, Declared<'a>> {
 }
 
 /// The unit laws of the theory of `module`: each symbol declared by a symbol sentence (not
-/// hooked: a hooked collection's unit is the backend's) as `c : S, S -> S`, without sort
+/// hooked: a hooked symbol's law is read through the hook's computation, and a sentence beside it
+/// that is not is found by [`hooked_unit_laws_unread`]) as `c : S, S -> S`, without sort
 /// parameters, with exactly one `unit{}(..)`, whose argument is `e()`, `e` applied with no sort
 /// arguments and declared once without sort parameters at no argument and result sort `S`. At a
 /// declaration of another shape K's text states no form of the law (kk:t100-ctor-unit
@@ -283,11 +284,17 @@ pub fn unit_laws_in<'a>(modules: &[&'a Module]) -> Vec<UnitLaw<'a>> {
 }
 
 fn unit_laws_of<'a>(declarations: &BTreeMap<&'a str, Declared<'a>>) -> Vec<UnitLaw<'a>> {
+    laws_of(declarations, false)
+}
+
+/// The unit laws of `declarations`' symbols in the law's shape ([`unit_laws`]) that are hooked
+/// where `hooked` holds, and unhooked otherwise.
+fn laws_of<'a>(declarations: &BTreeMap<&'a str, Declared<'a>>, hooked: bool) -> Vec<UnitLaw<'a>> {
     declarations
         .iter()
         .filter_map(|(&symbol, declaration)| {
             let sort = declaration.result_sort;
-            if declaration.hooked
+            if declaration.hooked != hooked
                 || declaration.argument_sorts != [sort.clone(), sort.clone()].as_slice()
             {
                 return None;
@@ -564,6 +571,93 @@ pub fn unread_unit_laws<'a>(
         unmet,
         shapeless,
     })
+}
+
+/// A unit law at a hooked symbol beside a written sentence that may contradict it and that krust
+/// does not read with it ([`hooked_unit_laws_unread`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HookedUnitUnread<'a> {
+    /// The law, its symbol hooked.
+    pub law: UnitLaw<'a>,
+    /// The module that writes the sentence, and the sentence's pattern.
+    pub module: &'a str,
+    pub pattern: &'a Pattern,
+    /// The named silence the sentence stands at, where it stands at one; otherwise it states a
+    /// fact of apartness or one way.
+    pub silence: Option<Silence>,
+}
+
+/// Each unit law of the theory of `module` at a hooked symbol, in [`unit_laws`]' shape, with the
+/// first written sentence (in module and sentence order) that may contradict it and that krust
+/// does not read with it; laws with no such sentence are left out.
+///
+/// The law: kk:t100-ctor-unit [ruling.kore] (2) states it at a symbol or hooked-symbol sentence
+/// carrying `unit{}(e())` (KCore's Q-T3 of 2026-12-04: hooked symbols included), and it is a
+/// sentence of the theory like the unhooked law. krust reads a hooked symbol's law only through
+/// the hook's computation: a run matches and evaluates the rules the load classifies (rewrites,
+/// equations, simplifications, ceil axioms) at the hook's values, where the law holds. A sentence
+/// the load reads as no rule is not read with the law, and where it applies the law's symbol or
+/// its unit it may contradict the law, leaving the theory no model by (3)'s principle (its (4),
+/// last point). The sentences found are those:
+/// - a sentence at a named silence ([`passed_silence`]): kk:t100-ctor-unit (4)'s erratum form
+///   written with sort parameters, at the silence kk:t833-erratum-parametric-variant names, which
+///   stays in the theory and states its pattern;
+/// - a written fact of apartness or one way ([`stated_fact`]'s F2 and F3), which the load reads
+///   as a fact and not with the law.
+///
+/// Not found, each by its own ruling or reader: the erratum forms of kk:t100-ctor-unit (4),
+/// which reach a hooked symbol too and are out of the theory ([`matching_in`]); a one-value
+/// fact (F1), which the law, stating which element an application is, leaves a model for (the
+/// free monoid over the other elements, each application one element); the hook's own laws
+/// written as equations (`assoc{}()`, `comm{}()`, `idem{}()`, `unit{}()`), the whole-text
+/// collection form's; and every sentence the load reads otherwise or refuses itself. Deciding
+/// whether a sentence found does contradict the law (kk:t405-hook-attribute (D) for the hook's
+/// values) is not done here.
+#[must_use]
+pub fn hooked_unit_laws_unread<'a>(
+    definition: &'a Definition,
+    module: &str,
+) -> Vec<HookedUnitUnread<'a>> {
+    let modules = closure(definition, module);
+    let laws = laws_of(&declared(&modules), true);
+    if laws.is_empty() {
+        return Vec::new();
+    }
+    let index = Declarations::indexed(definition);
+    laws.into_iter()
+        .filter_map(|law| {
+            modules.iter().find_map(|written| {
+                written.sentences.iter().find_map(|sentence| {
+                    let Sentence::Axiom { pattern, .. } = sentence else {
+                        return None;
+                    };
+                    let silence = passed_silence(&index, sentence);
+                    if silence.is_none()
+                        && !matches!(
+                            stated_fact(&index, sentence),
+                            Some(StatedFact::Apart(..) | StatedFact::OneWay(_))
+                        )
+                    {
+                        return None;
+                    }
+                    let mut applies = false;
+                    super::walk::for_each_post_order(pattern, |node| {
+                        if let Pattern::Application { symbol, .. }
+                        | Pattern::AssociativeApplication { symbol, .. } = node
+                        {
+                            applies |= symbol.name == law.symbol || symbol.name == law.unit;
+                        }
+                    });
+                    applies.then(|| HookedUnitUnread {
+                        law: law.clone(),
+                        module: written.name.as_str(),
+                        pattern,
+                        silence,
+                    })
+                })
+            })
+        })
+        .collect()
 }
 
 /// The first of [`NoModelCase`]'s meetings of `law` with `facts`, in its order.
@@ -1585,5 +1679,94 @@ mod tests {
              symbol Lble{}() : SortT{} [constructor{}()]\n  \
              symbol Lblc{}(SortT{}, SortT{}) : SortT{} [constructor{}(), unit{}(Lble{}())]\nendmodule []\n";
         assert_eq!(no_model(text), None);
+    }
+
+    /// A list sort hooked `LIST.List` whose concatenation, hooked, carries `unit{}(dotLI())`,
+    /// beside `extra`.
+    fn hooked_list(extra: &str) -> String {
+        format!(
+            "[]\nmodule M\n  hooked-sort SortInt{{}} [hook{{}}(\"INT.Int\")]\n  \
+             hooked-sort SortLI{{}} [hook{{}}(\"LIST.List\"), unit{{}}(dotLI{{}}()), element{{}}(liItem{{}}()), concat{{}}(liConcat{{}}())]\n  \
+             hooked-symbol dotLI{{}}() : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}(\"LIST.unit\")]\n  \
+             hooked-symbol liItem{{}}(SortInt{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}(\"LIST.element\")]\n  \
+             hooked-symbol liConcat{{}}(SortLI{{}}, SortLI{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}(\"LIST.concat\"), unit{{}}(dotLI{{}}())]\n  \
+             {extra}\nendmodule []\n"
+        )
+    }
+
+    fn hooked_unread(text: &str) -> Vec<(String, Option<Silence>)> {
+        let definition = parse_definition(text).unwrap();
+        hooked_unit_laws_unread(&definition, "M")
+            .into_iter()
+            .map(|found| (found.law.symbol.to_owned(), found.silence))
+            .collect()
+    }
+
+    /// At a hooked unit law (kk:t100-ctor-unit (2), hooked included by KCore's Q-T3): the
+    /// parametric variants of (4)(a) and (4)(b) stand at the silence and are found; a written
+    /// one way of the concatenation and a written apartness of the unit are found as facts read
+    /// without the law. Not found: (4)(a)'s exact erratum form, out of the theory by (4); a
+    /// one-value fact at the concatenation; kompile's unit and assoc laws; a rewrite axiom whose
+    /// sides apply the concatenation; and the text with no sentence beside the declarations.
+    #[test]
+    fn a_hooked_unit_law_beside_a_sentence_read_without_it_is_found() {
+        let found_at_silence = [(
+            "liConcat".to_owned(),
+            Some(Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS),
+        )];
+        let found_as_fact = [("liConcat".to_owned(), None)];
+        for (extra, expected) in [
+            (
+                r"axiom{R} \not{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), dotLI{}())) []",
+                found_at_silence.as_slice(),
+            ),
+            (
+                r"axiom{R} \implies{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), liConcat{}(Y0:SortLI{}, Y1:SortLI{})), liConcat{}(\and{SortLI{}} (X0:SortLI{}, Y0:SortLI{}), \and{SortLI{}} (X1:SortLI{}, Y1:SortLI{}))) []",
+                found_at_silence.as_slice(),
+            ),
+            (
+                r"axiom{} \implies{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), liConcat{}(Y0:SortLI{}, Y1:SortLI{})), liConcat{}(\and{SortLI{}} (X0:SortLI{}, Y0:SortLI{}), \and{SortLI{}} (Y1:SortLI{}, X1:SortLI{}))) []",
+                found_as_fact.as_slice(),
+            ),
+            (
+                r"axiom{} \not{SortLI{}} (\and{SortLI{}} (dotLI{}(), liItem{}(Y:SortInt{}))) []",
+                found_as_fact.as_slice(),
+            ),
+            (
+                r"axiom{} \not{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), dotLI{}())) []",
+                [].as_slice(),
+            ),
+            (
+                r"axiom{R} \exists{R} (Val:SortLI{}, \equals{SortLI{}, R} (Val:SortLI{}, liConcat{}(K0:SortLI{}, K1:SortLI{}))) [functional{}()]",
+                [].as_slice(),
+            ),
+            (
+                r"axiom{R}\equals{SortLI{}, R} (liConcat{}(K:SortLI{},dotLI{}()),K:SortLI{}) [unit{}()]",
+                [].as_slice(),
+            ),
+            (
+                r"axiom{R} \equals{SortLI{}, R} (liConcat{}(liConcat{}(K1:SortLI{},K2:SortLI{}),K3:SortLI{}),liConcat{}(K1:SortLI{},liConcat{}(K2:SortLI{},K3:SortLI{}))) [assoc{}()]",
+                [].as_slice(),
+            ),
+            (
+                r"axiom{} \rewrites{SortLI{}} (liConcat{}(liItem{}(K:SortInt{}), M:SortLI{}), liConcat{}(M:SortLI{}, dotLI{}())) []",
+                [].as_slice(),
+            ),
+            ("", [].as_slice()),
+        ] {
+            assert_eq!(hooked_unread(&hooked_list(extra)), expected, "{extra}");
+        }
+        // The exact erratum form is the erratum at the hooked symbol too.
+        let erratum = hooked_list(
+            r"axiom{} \not{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), dotLI{}())) []",
+        );
+        let definition = parse_definition(&erratum).unwrap();
+        let index = Declarations::indexed(&definition);
+        assert!(
+            definition.modules[0]
+                .sentences
+                .iter()
+                .any(|sentence| matching_in(&index, sentence).is_some())
+        );
     }
 }
