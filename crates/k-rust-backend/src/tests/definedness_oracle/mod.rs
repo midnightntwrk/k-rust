@@ -644,15 +644,214 @@ fn every_axiom_instance_holds_in_the_backends_evaluation() {
 /// equation head (`generator::variable_indexed_head`): every model makes `mv(1)` and `mv(2)` one
 /// element, so a kept claim on `mv` is contradicted by an instance, and the load must withdraw
 /// it.
+///
+/// Every right-hand side holds `mv(2)`, so an instance is compared exactly where `mv(2)` is a
+/// claimed value: `mv` rigid and left untainted. The four runs show each cause apart, at each of
+/// three seeds (at the fourth, `DEFAULT_SEED + 3`, the rigid run without the switch stops
+/// outside P0: the equation applies again to its own right-hand side's value, so evaluation
+/// need not end). The constructed instance `0 |-> mv(1)` is judged or counted undecided in every
+/// run (with `mv` unclaimed the backend may leave its `requires` undecided):
+///
+/// - plain `mv`, load as is: `mv` tainted, nothing compared, no failure;
+/// - plain `mv`, `seed_heads_only` (the closure seeds no equation not rooted at a symbol, so `mv`
+///   stays untainted): still nothing compared, since a plain head's normal forms are claimed by
+///   no sentence (kk:t490-anywhere-symbol-attribute);
+/// - rigid `mv`, load as is: `mv` tainted, nothing compared, no failure. This is the template's
+///   verdict, and the withdrawal is its cause;
+/// - rigid `mv`, `seed_heads_only`: `mv` kept, the constructed instance is compared, and the
+///   harness reports its contradiction.
+///
+/// Where the load is right no instance of this equation is compared. The pin is that the
+/// harness compares and fails as soon as the claim is kept.
 #[test]
 fn an_equation_indexed_at_a_bare_variable_keeps_no_claim_on_the_heads_its_sort_holds() {
+    use crate::confluence::switches::{self, Switches};
     on_large_stack(|| {
-        let mut rng = Rng(DEFAULT_SEED);
-        let (definition, _) =
+        let (plain, _) =
             generator::variable_indexed_head(Definition::new(&["A"]).constructor("c", &[], "A"));
-        let tally = axioms::check_definition("variable-indexed head", &definition, &mut rng);
-        eprintln!("{}", tally.summary("variable-indexed head"));
-        assert!(tally.failures.is_empty(), "{}", tally.failures.join("\n"));
+        let rigid = plain.clone().with_rigid_heads(&["mv"]);
+        let kept = Switches {
+            seed_heads_only: true,
+            ..Switches::default()
+        };
+        let constructed =
+            r#"the instance mvmItem{}(\dv{SortInt{}}("0"), mv{}(\dv{SortInt{}}("1"))) of eq0"#;
+        for seed in (0..3).map(|offset| DEFAULT_SEED + offset) {
+            for (is_rigid, keeps_claim) in
+                [(false, false), (false, true), (true, false), (true, true)]
+            {
+                let definition = if is_rigid { &rigid } else { &plain };
+                let label = format!(
+                    "variable-indexed head (rigid {is_rigid}, claim kept {keeps_claim}, seed {seed:#x})"
+                );
+                let switches = if keeps_claim {
+                    kept
+                } else {
+                    Switches::default()
+                };
+                let (tally, tainted) = switches::with(switches, || {
+                    let tally = axioms::check_definition(&label, definition, &mut Rng(seed));
+                    let tainted = checks::backend(definition)
+                        .expect("the template loads")
+                        .value_claims()
+                        .tainted_symbols()
+                        .iter()
+                        .any(|symbol| symbol.as_ref() == "mv");
+                    (tally, tainted)
+                });
+                let summary = tally.summary(&label);
+                assert_eq!(tainted, !keeps_claim, "{summary}");
+                assert_eq!(
+                    (tally.rejected, tally.without_model, tally.outside_totality),
+                    (0, 0, 0),
+                    "{summary}"
+                );
+                assert!(
+                    tally.instances + tally.undecided >= 1,
+                    "the constructed instance: {summary}"
+                );
+                let compares = is_rigid && keeps_claim;
+                assert_eq!(tally.compared > 0, compares, "{summary}");
+                if compares {
+                    assert!(
+                        tally
+                            .failures
+                            .iter()
+                            .any(|failure| failure.contains(constructed)),
+                        "{summary}\n{}",
+                        tally.failures.join("\n")
+                    );
+                } else {
+                    assert!(
+                        tally.failures.is_empty(),
+                        "{summary}\n{}",
+                        tally.failures.join("\n")
+                    );
+                }
+            }
+        }
+    });
+}
+
+/// `MAP.in_keys` and `MAP.update` at `MvMap`, a `MAP.Map` sort of the text's own whose element
+/// takes `Int` and `Mv` ([`Definition::with_own_map`]): K's text does not state the MAP hooks
+/// there (kk:t207-hook-result-sort (7); kk:t405-hook-attribute [ruling.kore] (2) states them at
+/// the library's sort, element at `KItem, KItem`). Their values rest on hook-at-declared-sort's
+/// default `hook-carries`. A default run should take that reading and record it, and a strict run
+/// should stop there.
+///
+/// Today the backend decides both at `MvMap` with nothing recorded, in both modes: that is
+/// over-claiming, and [`OWN_MAP_HOOKS_TODAY`] states it in one place. The library Map is the
+/// contrast. It is the same terms at the sort where K's text states the hooks, decided with
+/// nothing recorded in both modes, rightly.
+#[test]
+fn the_map_hooks_at_a_map_sort_of_the_texts_own_are_decided_unrecorded() {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    use crate::term::{CollectionSortKind, TermKind};
+    use language::{app, cons, int, kitem, map_item, pattern_kore};
+    /// What a run in each mode gives at `MvMap` today: decided, with the readings recorded.
+    /// Rests on kk:t207 (hook-carries); unrecorded today (backend lane OTHERHOOKS). Once the
+    /// hooks ask the point, Default is `(true, &["hook-at-declared-sort/hook-carries"])` and
+    /// Strict `(false, &[])`.
+    const OWN_MAP_HOOKS_TODAY: [(ReadingMode, bool, &[&str]); 2] = [
+        (ReadingMode::Default, true, &[]),
+        (ReadingMode::Strict, true, &[]),
+    ];
+    on_large_stack(|| {
+        let definition = Definition::new(&["A"])
+            .constructor("c", &[], "A")
+            .with_own_map();
+        let backend = checks::backend(&definition).expect("the definition loads");
+        let term = |pattern| {
+            backend
+                .internalize_term(
+                    &k_rust_kore::kore::parser::parse_pattern(&pattern_kore(&pattern))
+                        .expect("parses"),
+                    &[],
+                )
+                .expect("internalizes")
+        };
+        let own = app("mvmItem", vec![int(0), cons("mv0")]);
+        let library = map_item(int(0), cons("mv0"));
+        let map_kind = |map: &crate::term::Term| match map.kind() {
+            TermKind::Map { definition, .. } => definition.map_kind,
+            other => panic!("not a map: {other:?}"),
+        };
+        assert_eq!(
+            map_kind(&term(own.clone())),
+            CollectionSortKind::Other {
+                element_value_written: true
+            }
+        );
+        assert_eq!(
+            map_kind(&term(library.clone())),
+            CollectionSortKind::Library
+        );
+        let cases = [
+            (
+                true,
+                app("mvmInKeys", vec![int(0), own.clone()]),
+                r#"\dv{SortBool{}}("true")"#.to_owned(),
+            ),
+            (
+                true,
+                app("mvmUpdate", vec![own.clone(), int(0), cons("mv0")]),
+                axioms::show(&term(own.clone())),
+            ),
+            (
+                false,
+                app("mapInKeys", vec![kitem("Int", int(0)), library.clone()]),
+                r#"\dv{SortBool{}}("true")"#.to_owned(),
+            ),
+            (
+                false,
+                app(
+                    "mapUpdate",
+                    vec![
+                        library.clone(),
+                        kitem("Int", int(0)),
+                        kitem("Mv", cons("mv0")),
+                    ],
+                ),
+                axioms::show(&term(library.clone())),
+            ),
+        ];
+        for (at_own_sort, pattern, value) in cases {
+            let term = term(pattern);
+            for (mode, decided_today, recorded_today) in OWN_MAP_HOOKS_TODAY {
+                let (decided, recorded) = if at_own_sort {
+                    (decided_today, recorded_today.to_vec())
+                } else {
+                    (true, Vec::new())
+                };
+                let scope = ReadingScope::enter(mode);
+                let result = crate::simplify::simplify(
+                    &backend,
+                    &term,
+                    crate::simplify::SimplificationOptions {
+                        max_iterations: 64,
+                        ..Default::default()
+                    },
+                );
+                let readings = scope
+                    .readings()
+                    .iter()
+                    .map(|reading| format!("{}/{}", reading.parameter, reading.reading))
+                    .collect::<Vec<_>>();
+                let shown = axioms::show(&term);
+                let Ok(Ok(result)) = result else {
+                    panic!("{shown} in {mode:?}: the simplification stopped or failed");
+                };
+                let is_value = result.constraints().is_empty()
+                    && result.undefined_term.is_none()
+                    && axioms::show(&result.term) == value;
+                assert_eq!(
+                    (is_value, readings),
+                    (decided, recorded.iter().map(|r| (*r).to_owned()).collect()),
+                    "{shown} in {mode:?}"
+                );
+            }
+        }
     });
 }
 

@@ -1232,8 +1232,9 @@ fn instances(
 
 /// The constructed valuations of `rule`'s equation in the backend's terms: each binds the
 /// variables of `sampled` (the left-hand side's, aliases aside) to the values its bindings give
-/// them by name. A binding that names no variable, a variable no binding names, and a value the
-/// backend does not internalize are a template's error, not a finding, and panic.
+/// them by name, each taken as the backend evaluates it, as a drawn value is. A binding that
+/// names no variable, a variable no binding names, and a value the backend does not internalize
+/// are a template's error, not a finding, and panic.
 fn constructed_valuations(
     backend: &BackendDefinition,
     rule: &RewriteRule,
@@ -1271,6 +1272,24 @@ fn constructed_valuations(
                     let term = backend
                         .internalize_term(&pattern, &[])
                         .expect("a constructed value internalizes");
+                    // As a drawn value is ([`values`]): the backend's claimed value of the term, or
+                    // its normal form where it discharges the `\ceil`. Read from text, the term
+                    // carries none of the marks its evaluation puts on it, so a collection
+                    // instance built from it would never be a claimed value ([`left_value`]). A
+                    // collection is the collection of its separately evaluated parts
+                    // ([`collection_value`]), so that an equation indexed at its sort, the one a
+                    // template constructs the instance for, is not applied to it.
+                    let evaluated = if collection(&term) {
+                        collection_value(backend, &term, &mut Run::default())
+                    } else {
+                        evaluate(backend, &term)
+                    };
+                    let term = match evaluated {
+                        Outcome::Value(value) => value,
+                        Outcome::Bottom => term,
+                        Outcome::Open if collection(&term) => term,
+                        Outcome::Open => defined_normal_form(backend, &term).unwrap_or(term),
+                    };
                     (variable.clone(), term)
                 })
                 .collect()

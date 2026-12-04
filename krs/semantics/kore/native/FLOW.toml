@@ -2038,6 +2038,33 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
 reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-outside-family], ovlOutsideUndecided; OVLFIX3): the meet-closed family g(Exp), p(Int) with g(inj(X)) = p(X) and a written g(Y) = c, r = top(p(X)) => fin, the start top(c()). p heads no equation, but its family is not clean (g heads another equation), so apartWhy(p, c) is not apart and, the family being closed (the pick overload-equal), not the unstated fact either: the ticket. By meaning every p(i) is c's element in every model of the written text, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written equations leave overload-equal a model"
 
+# OVLFIX5 (a8, 2026-12-04): main 1727f5ae43 answered the value top(c()) at c4956 and the start's finals at
+# c4958; c4957 answers the same ticket on main and since. Measured at the OVLFIX5 head (krust 75ce2b3a34
+# desk-kc, answer.ts --expect).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4956-ovlfix5-member-right-side-equated-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-occurs], ovlOutsideUndecided; OVLFIX5): the meet-closed family g(Exp), p(Int) with g(inj(X)) = p(X), the written d() = p(one()) and d() = c(), r = top(p(X)) => fin, the start top(c()). No member heads an equation, but p occurs in d's equation, so the family is not clean, apartWhy(p, c) is not apart and, the family being closed (the pick overload-equal), not the unstated fact either: the ticket. By meaning p(one()) is c's element in every model of the written text, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written equations leave overload-equal a model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4957-ovlfix5-member-heads-equation-closed-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "KK-WAVE0-L3-UNSTATED (ovlOutside's own guard, as before T396MEM; OVLFIX2's ruling): the meet-closed family g(Exp), p(Int) with g(inj(X)) = p(X) and a written p(Y) = c, r = top(p(X)) => fin, the start top(c()). p heads an equation, so ovlOutside does not read p apart from c and apartWhy(p, c) is the unstated fact; section 5b does not split on it here. By meaning every p(i) is c's element, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written equations leave overload-equal a model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4958-ovlfix5-uncovered-member-equated-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-uncovered-clean], ovlUncoveredMatch(false); OVLFIX5): the meet-closed family g(Exp), p(Int) with g(inj(X)) = p(X) and a written p(Y) = g(inj{Key,Exp}(key())), r = top(p(X)) => fin, the start top(g(inj{Key,Exp}(key()))). The P-pattern against the Q-term at an uncovered argument is apart only at a clean family; p's equation makes it not clean, and the family being closed (the pick overload-equal) the verdict is the ticket, not the unstated fact. By meaning every p(i) is the start's subject in every model of the written text, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written equations leave overload-equal a model"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,

@@ -48,11 +48,11 @@
 //! It is never `open(..)`, and no other `nomodel(..)`: krust stops at the first open point a
 //! strict run meets, so it cannot tell whether the readings' ends differ; a `total` claim
 //! contradicted on a condition no fact shows satisfiable (a non-ground record) does not decide
-//! that the theory has no model; and a contradicted ceil equation, ground or not, restricts no
-//! model of the equations (kk:t243-ceil-lemma-fn-undecided), so it shows only that a lemma the
-//! run may rest on is false. Each of those answers `unsupported` with a ticket of its own
-//! ([`tickets::STRICT_STOP`], [`tickets::POSSIBLY_NO_MODEL`],
-//! [`tickets::CONTRADICTED_CEIL_LEMMA`]).
+//! that the theory has no model, nor does a ceil axiom's record that is not ground. Each of
+//! those answers `unsupported` with a ticket of its own ([`tickets::STRICT_STOP`],
+//! [`tickets::POSSIBLY_NO_MODEL`]). A ground record of a ceil axiom (no `simplification`) is a
+//! sentence of the text refuted at an input that exists, so the text has no model:
+//! `nomodel({kk:t217-simp-ens})` ([`CEIL_AXIOM_REFUTED`], [`claim_reason`]).
 //!
 //! **The table.** Every refusal krust gives, at load or in the search, has exactly one
 //! [`Reason`] here, by an exhaustive match over the types that carry it: a refusal kind added to
@@ -203,21 +203,6 @@ pub mod tickets {
     /// only once krust checks whether the path's condition has an instance
     /// ([`PATH_INSTANCE_CHECK`]).
     pub const POSSIBLY_NO_MODEL: &str = "KK-KRUST-L3-POSSIBLY-NO-MODEL";
-    /// The run found an unconditional ceil equation (a `#Ceil` simplification) contradicted, at a
-    /// ground input or where the path's condition holds: an equation or a hook reduces to
-    /// `\bottom` an application the lemma states defined. The lemma is a sentence about the
-    /// models of the equations, true in some and false in others, and restricts none
-    /// (kk:t243-ceil-lemma-fn-undecided), so the definition keeps its models; but the run's work
-    /// may rest on the false lemma, so no final is established
-    /// ([`crate::backend::execution::NoModelAnswer::ContradictedCeilLemma`]). A sound answer
-    /// would come from the equations without the lemma, which krust does not compute. Proposed
-    /// spelling, for k-rust-a8.
-    ///
-    /// Since a `simplification` ceil claim no decider proves is withheld (no site applies it, and
-    /// its record answers nothing), the one record that reaches this ticket is a ceil axiom's,
-    /// one without `simplification`, which only KORE writes (MAINFIX-5; a8's ruling 1 of
-    /// 2026-12-04 reads that one as the whole text's no-model question, open).
-    pub const CONTRADICTED_CEIL_LEMMA: &str = "KK-KRUST-L3-CONTRADICTED-CEIL-LEMMA";
     /// The check krust lacks: whether a path's condition has an instance, by a witness or a
     /// decided `sat` of an exact translation. An execution never asks it
     /// (`SuccessorSatisfiability::NotAsked`), so a contradiction a non-ground record shows is
@@ -257,6 +242,14 @@ pub mod tickets {
     /// (k-rust-a8's rulings Q-M6 and CONDAXTICKET-2 (1), (2), 2026-12-04, which keep this
     /// spelling).
     pub const UNREAD_CEIL_AXIOM: &str = "KK-KRUST-L3-UNREAD-CEIL-AXIOM";
+    /// The text declares a `LIST.List`, `SET.Set` or `MAP.Map` collection sort that names its
+    /// element and concatenation and carries no `unit{}()` key
+    /// (`crate::whole_text::UnitKeyAbsent`). The text is valid and loads: the key states no
+    /// sentence, and the load takes the unit as the symbol at the sort hooked with its domain's
+    /// unit hook (kk:t794-collection-sort-keys [ruling] and its (3)). krust answers no final
+    /// over it at any route until a run over such a sort is checked (k-rust-a8's ruling A(i),
+    /// 2026-12-04). Proposed spelling, for k-rust-a8.
+    pub const COLLECTION_UNIT: &str = "KK-KRUST-L3-COLLECTION-UNIT";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
     /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
@@ -281,7 +274,6 @@ pub mod tickets {
         CHOSEN_VALUE,
         NO_MODEL,
         POSSIBLY_NO_MODEL,
-        CONTRADICTED_CEIL_LEMMA,
         PATH_INSTANCE_CHECK,
         SHORT_CIRCUIT,
         EFFECTS,
@@ -290,6 +282,7 @@ pub mod tickets {
         COLLECTION_SENTENCE,
         NOJUNK_COUNT,
         UNREAD_CEIL_AXIOM,
+        COLLECTION_UNIT,
     ];
 }
 
@@ -387,15 +380,22 @@ pub const EQUATION_TIE: &str = "kk:t836-written-facts-no-denotation";
 /// native/controls/c129-t409-nomodel-ids-differ).
 pub const OWISE_TIE: &str = "kk:t210-eq-several-owise";
 
+/// The settled entry that rules a ceil axiom (a ceil sentence without `simplification`) that an
+/// equation or a hook refutes at an instance: read without the attribute, the ceil sentence and
+/// the equations are axioms of one theory, which has no model where they disagree
+/// (kk:t217-simp-ens [ruling.kore]; `crate::whole_text::refuted_ceil_axiom`).
+pub const CEIL_AXIOM_REFUTED: &str = "kk:t217-simp-ens";
+
 /// What a contradicted claim of the search answers, by the gate `krun` answers by
-/// ([`crate::backend::execution::claim_means_no_model`]): a ground `total` record is a
-/// refutation at an input, so `nomodel(<entry>)` ([`TOTAL_CONTRADICTED`]); a non-ground `total`
-/// record rests on a condition no fact shows satisfiable, so it answers
-/// [`tickets::POSSIBLY_NO_MODEL`]; a ceil-equation record, ground or not, shows a lemma false
-/// where it holds, which restricts no model of the equations (an unconditional `#Ceil`
-/// simplification is a sentence about the equations' models, kk:t243-ceil-lemma-fn-undecided),
-/// so it answers [`tickets::CONTRADICTED_CEIL_LEMMA`], as `krun` does
-/// (`backend::execution::NoModelAnswer`). A `preserves-definedness` record answers nothing: the
+/// ([`crate::backend::execution::claim_answer`]): a ground `total` record is a refutation at an
+/// input, so `nomodel(<entry>)` ([`TOTAL_CONTRADICTED`]); a non-ground `total` record rests on a
+/// condition no fact shows satisfiable, so it answers [`tickets::POSSIBLY_NO_MODEL`]. A ground
+/// record of a ceil axiom (`axiom`) is a sentence of the text refuted at an input that exists,
+/// so `nomodel(<entry>)` ([`CEIL_AXIOM_REFUTED`]), where `krun` answers "no model" naming the
+/// sentence; a non-ground one rests on the path's condition as a `total` one does. Any other
+/// ceil-equation record that is not withheld is a claim a decider applied, which arises only
+/// where that decider is unsound, and answers [`tickets::POSSIBLY_NO_MODEL`] as `krun` does
+/// (`backend::execution::claim_answer`). A `preserves-definedness` record answers nothing: the
 /// attribute is no axiom, its refutation leaves every axiom satisfiable, and the step that
 /// applied the rule gave the instance no successor, so the finals stand. Nor does a
 /// ceil-equation record of a withheld claim (`withheldClaim`): no step applied it and it is no
@@ -409,8 +409,11 @@ pub fn claim_reason<K>(claim: &ContradictedClaimOutput<K>) -> Option<Reason> {
         (ContradictedClaimKind::Total, false) => {
             Some(Reason::Unsupported(tickets::POSSIBLY_NO_MODEL))
         }
+        (ContradictedClaimKind::CeilEquation, true) if claim.axiom => {
+            Some(Reason::NoModel(CEIL_AXIOM_REFUTED))
+        }
         (ContradictedClaimKind::CeilEquation, _) => {
-            Some(Reason::Unsupported(tickets::CONTRADICTED_CEIL_LEMMA))
+            Some(Reason::Unsupported(tickets::POSSIBLY_NO_MODEL))
         }
         (ContradictedClaimKind::PreservesDefinedness, _) => None,
         // Two written equations no interpretation satisfies together at a ground input: no
@@ -2165,6 +2168,27 @@ fn whole_text_record(
             picks: Vec::new(),
         };
     }
+    // A collection sort declared with no unit key: valid and loaded, its unit taken by the hook
+    // (kk:t794-collection-sort-keys), and no final answered over it (k-rust-a8's ruling A(i),
+    // 2026-12-04), after the two above as at every route (`execution::TextAnswer`).
+    if let Some(found) = sentences.unit_key_absent.first()
+        && !matches!(record.answer, DirectAnswer::NoModel { .. })
+    {
+        return DirectRecord {
+            answer: DirectAnswer::Unsupported {
+                ticket: tickets::COLLECTION_UNIT,
+                cause: std::iter::once(format!(
+                    "{found}; krust does not run a collection sort whose declaration names no \
+                     unit, so no final is established"
+                ))
+                .chain(own_refusal(&record.answer))
+                .collect::<Vec<_>>()
+                .join("; "),
+            },
+            readings: named_ids(named),
+            picks: Vec::new(),
+        };
+    }
     record
 }
 
@@ -2609,6 +2633,49 @@ fn unread_unit_law(definition: &Definition) -> Option<&str> {
 mod tests {
     use super::*;
     use k_rust_backend::open_point::{Choice, Parameter, RowKind};
+
+    /// A ceil-equation record answers by its mark: a ground axiom's is a sentence of the text
+    /// refuted at an input that exists, `nomodel` by kk:t217-simp-ens; the same record not ground
+    /// rests on the path's condition, "possibly no model"; a withheld claim's answers nothing; a
+    /// record of any other claim a site applies (no mark either way) rests on its decider,
+    /// "possibly no model". The cause of each answer is the one field the record differs in.
+    #[test]
+    fn a_ceil_equation_record_answers_by_its_axiom_mark() {
+        let record = |ground: bool, withheld_claim: bool, axiom: bool| ContradictedClaimOutput {
+            claim: ContradictedClaimKind::CeilEquation,
+            symbol: None,
+            k_label: None,
+            rule_id: "ceil-g".into(),
+            rule_label: None,
+            origin: None,
+            application: serde_json::Value::Null,
+            undefined: serde_json::Value::Null,
+            rewrite_rule_id: None,
+            rewrite_rule_label: None,
+            rewrite_rule_origin: None,
+            ground,
+            observed_in: crate::backend::ObservedInOutput::Run,
+            tie: None,
+            withheld_claim,
+            axiom,
+        };
+        let possibly = Some(Reason::Unsupported(tickets::POSSIBLY_NO_MODEL));
+        for ((ground, withheld, axiom), expected) in [
+            (
+                (true, false, true),
+                Some(Reason::NoModel(CEIL_AXIOM_REFUTED)),
+            ),
+            ((false, false, true), possibly),
+            ((true, true, false), None),
+            ((true, false, false), possibly),
+        ] {
+            assert_eq!(
+                claim_reason(&record(ground, withheld, axiom)),
+                expected,
+                "ground {ground}, withheld {withheld}, axiom {axiom}"
+            );
+        }
+    }
 
     /// A result beyond any of the build's three resource bounds (`MAX_INT_RESULT_BITS`, the
     /// `Bytes` allowance, `MAX_FLOAT_CANONICAL_BITS`) is a value that exists: wherever a run
