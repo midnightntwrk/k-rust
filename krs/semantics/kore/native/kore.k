@@ -7645,7 +7645,8 @@ module KORE-NATIVE
   // a constructor of a family (cycFam) or an injection along the written subsort relation (cycInj),
   // at least one a constructor, no constructor's result sort or injection's target sort on it has
   // domain values (cycUnhooked, below), and each such symbol's terms are parted from the injections
-  // into that sort (cycInjParted, cycInjFree, below). Then Y = T has no solution:
+  // into that sort, at an injection inj{A,B} at B and at each sort strictly between A and B
+  // (cycInjParted, cycInjFree, cycMidFree, below). Then Y = T has no solution:
   //   - kk:t710-ctor-terms-finite, parameter constructor-terms-finite, default generated (KCore's
   //     registry): every element of each sort of a family is the value of a finite term of the
   //     family's constructors, and with no confusion no element is a proper subterm of itself, so an
@@ -7709,6 +7710,7 @@ module KORE-NATIVE
   rule cycInj(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
     => injSym(Sy, At, F) andBool subBelow(A, B) in Fu andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), B)
        andBool cycUnhooked(At, B) andBool cycInjFree(facts(Fu, Di, In, At, Sy), B)
+       andBool cycMidFree(facts(Fu, Di, In, At, Sy), A, B, writtenPairs(At))
   rule cycInj(_, _, _) => false [owise]
   // The injections into a sort on the path (CYCINJ, 2026-12-05, from PROBEC's finding). The
   // acyclicity above rests on a least term argument: a least y with y = T, Y held properly in T, is
@@ -7739,15 +7741,39 @@ module KORE-NATIVE
   //     inj{A,B}(w) must have no term headed by another generator of B, so every symbol of result B
   //     carrying constructor{}() is one t401's scope test selects at B, or a member t407 states apart
   //     (cycOvlFree), with one sortInjection{}() symbol and B not below itself; B's members and
-  //     equated constructors are cycSortClean's, B's domain values cycUnhooked's. Another injection
-  //     inj{A',B}(v') meeting inj{A,B}(w) is, under kk:t711-ctor-cycle-through-inj's
-  //     injection-inclusion, one element of A and A', a finite term at a sort below both, read at
-  //     that sort by the same least-term argument. In c2091's text with a constant b of B carrying
-  //     anywhere{}() (native/controls/c5363), b = inj(e) and c(inj(e)) = e is a model (e = c(b()) a
-  //     finite term), so y = c(inj(y)) has a solution there.
-  // Where neither holds the reader decides nothing and section 4b splits on the unstated fact, the
-  // conditioned list every model satisfies. Alternatives (MUTATIONS.toml): the rules give true
-  // (cycinj-ctor-injections-unparted, cycinj-inj-target-unparted).
+  //     equated constructors are cycSortClean's, B's domain values cycUnhooked's. In c2091's text
+  //     with a constant b of B carrying anywhere{}() (native/controls/c5363), b = inj(e) and
+  //     c(inj(e)) = e is a model (e = c(b()) a finite term), so y = c(inj(y)) has a solution there;
+  //   - at each sort M strictly between A and B in the closed written relation (cycMidFree, rule
+  //     [t711-mid-sorts-parted]; CYCMID, 2026-12-05, from CYCINJ's finding): inj{M,B} is a generator
+  //     of B too (t396 (14)), and by the triangle at A < M < B (kk:t399-inj-coherence-convention)
+  //     inj{A,B}(w) is inj{M,B}(m) with m = inj{A,M}(w), the one such m (under t711's
+  //     injection-inclusion inj{M,B}(m) is m taken as an element of B). So m, too, must have no term
+  //     headed by another generator of M, and M is tested as B is: every symbol of result M carrying
+  //     constructor{}() selected by t401's scope test at M (kk:t401-inj-ctor-distinct (1) at the pair
+  //     A < M: one sortInjection{}() symbol, which cycInjFree asks, and M not below itself, so not
+  //     below A) or a member t407 states apart (cycOvlFree), M clean (cycSortClean) and with no
+  //     domain values (cycUnhooked). A sort strictly between A and M is strictly between A and B,
+  //     tested by the same rule, so the injections into M along the path are read there. In c2091's
+  //     text with A < M < B and a constant d of M carrying anywhere{}() (native/controls/c5364),
+  //     d = inj{A,M}(e) and c(inj{A,B}(e)) = e is a model (e = c(inj{M,B}(d())) a finite term,
+  //     every sentence, the no junk and generated kept), so y = c(inj(y)) has a solution there.
+  //     The mid sorts are read from the written pairs (writtenPairs): each M above A is the upper
+  //     sort of a written pair (section 18's sortHasBelow), so no M is missed, a symbol-less one
+  //     with domain values included.
+  // Of the other injections into B, inj{A',B}(v') with A' not A, the rules read no more than this.
+  // A' strictly between A and B is cycMidFree's. A' below A gives inj{A,B}(inj{A',A}(v')) by the
+  // triangle, an injected element at A, which the tests at the path's symbol of result A read (a
+  // constructor's cycInjParted). A' with no sort at or below both A and A' is parted from A by
+  // kk:t401-inj-ctor-distinct (2) (one sortInjection{}() symbol, which cycInjFree asks; section 16's
+  // rule [t401-inj-inj-apart]). Not tested: A' neither below nor above A with a sort below both,
+  // where t401 says nothing of the two injections (its (3)); kk:t831-inj-ctor-common-lower parts
+  // inj{A',B}(g(..)) from inj{A,B}(w) only at a g t401's scope test selects at A', so a generator of
+  // A' outside that scope (anywhere{}(), a member, a domain value) is unparted there and no rule
+  // here asks it (an open point, not probed: TICKETS.toml KK-CYCLE-INJ-UNPARTED's prose).
+  // Where these do not hold the reader decides nothing and section 4b splits on the unstated fact,
+  // the conditioned list every model satisfies. Alternatives (MUTATIONS.toml): the rules give true
+  // (cycinj-ctor-injections-unparted, cycinj-inj-target-unparted, cycmid-mid-sorts-unparted).
   syntax Bool ::= cycInjParted(Facts, KoreSymbolId, KoreSort)   [function, total, symbol(cycInjParted)]       // .., c, S
                 | cycInjFree(Facts, KoreSort)                    [function, total, symbol(cycInjFree)]         // .., B
                 | cycCtorsSelected(Facts, KoreSort, List)        [function, total, symbol(cycCtorsSelected)]   // .., B, the symbols
@@ -7767,6 +7793,20 @@ module KORE-NATIVE
   rule cycCtorsSelected(Fa:Facts, B:KoreSort, ListItem(_) L) => cycCtorsSelected(Fa, B, L) [owise]
   rule cycOneInj(someSym(_:KoreSymbolId)) => true
   rule cycOneInj(_) => false [owise]
+  // The sorts M strictly between A and B (CYCMID, the comment above): each written pair's upper
+  // sort M with A < M and M < B in the closed relation is tested; a sort met at several pairs is
+  // tested at each, the same Bool.
+  syntax Bool ::= cycMidFree(Facts, KoreSort, KoreSort, List)   [function, total, symbol(cycMidFree)]   // .., A, B, the written pairs
+                | cycMidAt(Facts, KoreSort)                      [function, total, symbol(cycMidAt)]     // .., M
+  rule cycMidFree(_:Facts, _:KoreSort, _:KoreSort, .List) => true
+  rule cycMidFree(facts(Fu, Di, In, At, Sy), A:KoreSort, B:KoreSort, ListItem(subPair(_:KoreSort, M:KoreSort)) L:List)
+    => (notBool (subBelow(A, M) in Fu andBool subBelow(M, B) in Fu) orBool cycMidAt(facts(Fu, Di, In, At, Sy), M))
+       andThenBool cycMidFree(facts(Fu, Di, In, At, Sy), A, B, L)
+  rule cycMidFree(Fa:Facts, A:KoreSort, B:KoreSort, ListItem(_) L:List) => cycMidFree(Fa, A, B, L) [owise]
+  rule [t711-mid-sorts-parted]: cycMidAt(facts(Fu, Di, In, At, Sy), M:KoreSort)
+    => notBool subBelow(M, M) in Fu andBool cycUnhooked(At, M)
+       andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), M)
+       andBool cycCtorsSelected(facts(Fu, Di, In, At, Sy), M, symIds(At))
   // A sort with a sort hook is outside both rules, at a constructor's result sort (cycFam) and at an
   // injection's target sort (cycInj) (FINFOLLOW2, k-rust-a8's ruling Q2 of 2026-11-30, on
   // kk:t396-ctor-attribute-alone (13)). The acyclicity above rests on every element of each sort on
