@@ -35886,18 +35886,25 @@ fn kprove_answers_a_disproof_the_text_s_no_model_or_refusal() {
 }
 
 /// NJCOV-2 (1)'s run-time coverage at `kore-exec`, through a sort injection: D = z | s(D)
-/// written, D < T, f : T -> P with `f(inj(z())) = \bottom` and `f(inj(s(X))) = \bottom`, h : E ->
-/// D a function with the one equation h(a()) = z(), and go => f(inj(h(b()))). The run leaves
-/// h(b()) unevaluated at the argument of inj within f's, which f's equations cover, so the final
-/// it reaches is the wrong value f(inj(h(b()))) (the no junk makes h(b()) z's or an s-term's,
-/// where f is empty). The leaf is read as KORE, its injection spelled as the equations write it:
-/// refused as an undecided text in both modes (a written no-junk sentence: no reading).
+/// written, D < T, f : T -> P with one value and `f(inj(z())) = done()` and
+/// `f(inj(s(X))) = done()`, h : E -> D a function with the one equation h(a()) = z(), and
+/// go => out(f(inj(h(b())))), go and out constructors of Q. The run leaves h(b()) unevaluated at
+/// the argument of inj within f's, which f's equations cover, so the final it reaches is the
+/// wrong value out(f(inj(h(b())))) (the no junk makes h(b()) z's or an s-term's, where f is
+/// done()). The leaf is read as KORE, its injection spelled as the equations write it: refused as
+/// an undecided text in both modes (a written no-junk sentence: no reading).
+///
+/// Moved (NJCOV-2b): the rule's right side was f(inj(..)) itself, at the sort of go, which was no
+/// constructor: the unevaluated function application may be go(), so the rule applied again by
+/// narrowing at every step and the run never ended (the 23 GB runaway). Under the constructor
+/// out the final is apart from go(), and the run ends at it.
 const MET_COVERAGE_INJ_TEXT: &str = r#"[]
 module NJCOV2-INJ
   sort SortD{} []
   sort SortT{} []
   sort SortE{} []
   sort SortP{} []
+  sort SortQ{} []
   symbol inj{From, To}(From) : To [sortInjection{}()]
   symbol Lblz{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
   symbol Lbls{}(SortD{}) : SortD{} [constructor{}(), functional{}(), injective{}()]
@@ -35905,15 +35912,17 @@ module NJCOV2-INJ
   symbol Lblb{}() : SortE{} [constructor{}(), functional{}(), injective{}()]
   symbol Lblh{}(SortE{}) : SortD{} [function{}()]
   symbol Lblf{}(SortT{}) : SortP{} [function{}()]
-  symbol Lblgo{}() : SortP{} []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblf{}(K0:SortT{}))) []
+  symbol Lbldone{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgo{}() : SortQ{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblout{}(SortP{}) : SortQ{} [constructor{}(), functional{}(), injective{}()]
   axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortD{}, SortT{}} (From:SortD{}))) [subsort{SortD{}, SortT{}}()]
   axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblh{}(K0:SortE{}))) []
-  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblgo{}())) []
   axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortE{}, R} (X0:SortE{}, Lbla{}()), \top{R} ())), \equals{SortD{}, R} (Lblh{}(X0:SortE{}), \and{SortD{}} (Lblz{}(), \top{SortD{}} ()))) []
   axiom{} \or{SortD{}} (Lblz{}(), \exists{SortD{}} (X:SortD{}, Lbls{}(X:SortD{})), \bottom{SortD{}}()) [constructor{}()]
-  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortT{}, R} (X0:SortT{}, inj{SortD{}, SortT{}} (Lblz{}())), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortT{}), \and{SortP{}} (\bottom{SortP{}} (), \top{SortP{}} ()))) []
-  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortT{}, R} (X0:SortT{}, inj{SortD{}, SortT{}} (Lbls{}(X:SortD{}))), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortT{}), \and{SortP{}} (\bottom{SortP{}} (), \top{SortP{}} ()))) []
-  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblf{}(inj{SortD{}, SortT{}} (Lblh{}(Lblb{}())))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortT{}, R} (X0:SortT{}, inj{SortD{}, SortT{}} (Lblz{}())), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortT{}), \and{SortP{}} (Lbldone{}(), \top{SortP{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortT{}, R} (X0:SortT{}, inj{SortD{}, SortT{}} (Lbls{}(X:SortD{}))), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortT{}), \and{SortP{}} (Lbldone{}(), \top{SortP{}} ()))) []
+  axiom{} \rewrites{SortQ{}} (Lblgo{}(), Lblout{}(Lblf{}(inj{SortD{}, SortT{}} (Lblh{}(Lblb{}()))))) []
 endmodule []
 "#;
 

@@ -9546,8 +9546,14 @@ fn a_cover_under_conditions_that_are_exhaustive_together_refuses() {
 
 /// NJCOV-2 (1)'s text (k-rust-a8, 2026-12-05): D = z | s(D) written, so infinite (no no-junk
 /// bound bears on D), a and b constructors of E, h : E -> D a function with the one equation
-/// h(a()) = z() and a one-value sentence, f : D -> P with f(z()) = \bottom and f(s(X)) = \bottom,
-/// and the rules `rules`.
+/// h(a()) = z() and a one-value sentence, f : D -> P with a one-value sentence and
+/// f(z()) = done() and f(s(X)) = done(), go, other, fin and out : P -> Q constructors of Q, and
+/// the rules `rules`.
+///
+/// Moved (NJCOV-2b): f's equations stated `\bottom`, and the rules rewrote go, no constructor, to
+/// f(..) at go's own sort: the unevaluated function application may be go(), so the rule applied
+/// again by narrowing and the run never ended. Now the stuck application sits under the
+/// constructor out, apart from go(), and f has one value (done()) at every generator.
 fn met_coverage_text(module: &str, rules: &[&str]) -> (String, String, String) {
     let definition = format!(
         r"[]
@@ -9555,22 +9561,24 @@ module {module}
   sort SortD{{}} []
   sort SortE{{}} []
   sort SortP{{}} []
+  sort SortQ{{}} []
   symbol Lblz{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
   symbol Lbls{{}}(SortD{{}}) : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
   symbol Lbla{{}}() : SortE{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
   symbol Lblb{{}}() : SortE{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
   symbol Lblh{{}}(SortE{{}}) : SortD{{}} [function{{}}()]
   symbol Lblf{{}}(SortD{{}}) : SortP{{}} [function{{}}()]
-  symbol Lblgo{{}}() : SortP{{}} []
-  symbol Lblother{{}}() : SortP{{}} []
   symbol Lbldone{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblgo{{}}() : SortQ{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblother{{}}() : SortQ{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblfin{{}}() : SortQ{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblout{{}}(SortP{{}}) : SortQ{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
   axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}(K0:SortE{{}}))) []
-  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
-  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblother{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblf{{}}(K0:SortD{{}}))) []
   axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortE{{}}, R}} (X0:SortE{{}}, Lbla{{}}()), \top{{R}} ())), \equals{{SortD{{}}, R}} (Lblh{{}}(X0:SortE{{}}), \and{{SortD{{}}}} (Lblz{{}}(), \top{{SortD{{}}}} ()))) []
 {COVERAGE_NO_JUNK}
-{COVERAGE_F_AT_Z}
-{COVERAGE_F_AT_S}
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lblz{{}}()), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (Lbldone{{}}(), \top{{SortP{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lbls{{}}(X:SortD{{}})), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (Lbldone{{}}(), \top{{SortP{{}}}} ()))) []
 {}
 endmodule []
 ",
@@ -9582,16 +9590,17 @@ endmodule []
 /// NJCOV-2 (1), the run-time coverage (k-rust-a8, 2026-12-05): h has an equation, so the static
 /// form does not count it, and h(b()) is an application the run leaves unevaluated (h's one
 /// equation is at a()). The run reaches f(h(b())): the no junk makes h(b()) z's or some s-term's
-/// element, at each of which f is `\bottom`, so f(h(b())) is empty and the final the run gives
-/// without the refusal is the wrong value. Found once the run met it, refused in both modes by
-/// the written no-junk sentence (a reading-free refusal, named before t396's). The contrast: the
-/// run never meets it (f(h(b())) is only the right side of a rule for `other`, which the run from
-/// go never reaches), so the watch finds nothing and the run's final stands.
+/// element, at each of which f is done(), so f(h(b())) is done() and the final the run gives
+/// without the refusal, out(f(h(b()))), is the wrong value. Found once the run met it, refused in
+/// both modes by the written no-junk sentence (a reading-free refusal; t396 bears nowhere at D,
+/// whose no junk is written, ruling (B)). The contrast: the run never meets it (out(f(h(b()))) is
+/// only the right side of a rule for `other`, which the run from go never reaches), so the watch
+/// finds nothing and the run's final stands.
 #[test]
 fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
     let met = met_coverage_text(
         "NJCOV2-MET",
-        &[r"  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblf{}(Lblh{}(Lblb{}()))) []"],
+        &[r"  axiom{} \rewrites{SortQ{}} (Lblgo{}(), Lblout{}(Lblf{}(Lblh{}(Lblb{}())))) []"],
     );
     let forms = found_forms(&met);
     assert!(
@@ -9635,8 +9644,8 @@ fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
     let unmet = met_coverage_text(
         "NJCOV2-UNMET",
         &[
-            r"  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lbldone{}()) []",
-            r"  axiom{} \rewrites{SortP{}} (Lblother{}(), Lblf{}(Lblh{}(Lblb{}()))) []",
+            r"  axiom{} \rewrites{SortQ{}} (Lblgo{}(), Lblfin{}()) []",
+            r"  axiom{} \rewrites{SortQ{}} (Lblother{}(), Lblout{}(Lblf{}(Lblh{}(Lblb{}())))) []",
         ],
     );
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
@@ -9648,17 +9657,26 @@ fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
     }
 }
 
-/// NJCOV-2 (2), both confinements (k-rust-a8, 2026-12-05): the written no-junk sentence of D lists
-/// a, b and g, g a function with no equation, so f's equations at a() and b() do not cover it;
-/// but under kk:t396-ctor-attribute-alone's default reading constructors-unless-equated D's
-/// elements are its constructors' too, a's and b's alone, which they cover. f(g()) is then
-/// empty, and the final f(g()) is the wrong value. Found by t396's route: a default run refuses
-/// recording that reading, a strict run naming no reading of constructor-attribute-meaning stops
-/// open there, and a run naming the reading refuses. The contrast: g a constructor, so neither
-/// confinement is covered, the form is not found, and the run's answer stands.
+/// t396's confinement at a coverage (NJCOV-2 (2) under k-rust-a8's ruling (B), 2026-12-05): with
+/// no no-junk sentence written at D, under kk:t396-ctor-attribute-alone's default reading
+/// constructors-unless-equated D's elements are its constructors', a's and b's (g a function
+/// with no equation is none), which f's equations cover. f(g()) is then empty, and the final
+/// f(g()) is the wrong value. Found by t396's route: a default run refuses recording that
+/// reading, a strict run naming no reading of constructor-attribute-meaning stops open there.
+///
+/// Moved (ruling (B), as AUDIT396-4 reads it): where a no-junk sentence listing a, b and g is
+/// written, it alone confines D, g among its generators, and t396 bears nowhere at D; f's
+/// equations do not cover g, so neither form is found and the run's answer stands (it was
+/// refused by t396's route beside the written sentence, NJCOV-2's superseded ruling 2). So it
+/// stands with g a constructor too.
 #[test]
-fn a_coverage_of_t396s_confinement_beside_a_weaker_written_one_refuses_by_that_reading() {
+fn a_coverage_of_t396s_confinement_bears_only_where_no_no_junk_is_written() {
     let text = |module: &str, g_attributes: &str| {
+        let no_junk = if module.ends_with("UNWRITTEN") {
+            ""
+        } else {
+            r"  axiom{} \or{SortD{}} (Lbla{}(), Lblb{}(), Lblg{}(), \bottom{SortD{}}()) [constructor{}()]"
+        };
         let definition = format!(
             r"[]
 module {module}
@@ -9670,7 +9688,7 @@ module {module}
   symbol Lblf{{}}(SortD{{}}) : SortP{{}} [function{{}}()]
   symbol Lblgo{{}}() : SortP{{}} []
   axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
-  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), Lblb{{}}(), Lblg{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+{no_junk}
   axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lbla{{}}()), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (\bottom{{SortP{{}}}} (), \top{{SortP{{}}}} ()))) []
   axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lblb{{}}()), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (\bottom{{SortP{{}}}} (), \top{{SortP{{}}}} ()))) []
   axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblf{{}}(Lblg{{}}())) []
@@ -9679,7 +9697,32 @@ endmodule []
         );
         (definition, "Lblgo{}()".to_owned(), module.to_owned())
     };
-    let function = text("NJCOV2-BOTH", "function{}()");
+    let answers_as_run = |text: &(String, String, String), name: &str| {
+        let forms = found_forms(text);
+        assert!(
+            !forms.contains(&UndecidedForm::NoJunkCoverage)
+                && !forms.contains(&UndecidedForm::NoJunkCoverageByConstructors),
+            "{name}: {:?}",
+            found(&text.0, &text.2)
+        );
+        let (definition, start, module) = text;
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let unrefused =
+                direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                    .unwrap()
+                    .answer;
+            assert_eq!(
+                summary(&record(text, mode).answer),
+                summary(&unrefused),
+                "{name} in {mode:?}"
+            );
+        }
+    };
+    answers_as_run(
+        &text("NJCOV2-BOTH", "function{}()"),
+        "g a function, written",
+    );
+    let function = text("NJCOV2-BOTH-UNWRITTEN", "function{}()");
     let forms = found(&function.0, &function.2);
     assert!(
         forms.iter().any(|found| {
@@ -9720,29 +9763,13 @@ endmodule []
         }
         other => panic!("Strict: {other:?}"),
     }
-    let constructor = text(
-        "NJCOV2-BOTH-CTOR",
-        "constructor{}(), functional{}(), injective{}()",
+    answers_as_run(
+        &text(
+            "NJCOV2-BOTH-CTOR",
+            "constructor{}(), functional{}(), injective{}()",
+        ),
+        "g a constructor, written",
     );
-    let forms = found_forms(&constructor);
-    assert!(
-        !forms.contains(&UndecidedForm::NoJunkCoverage)
-            && !forms.contains(&UndecidedForm::NoJunkCoverageByConstructors),
-        "{:?}",
-        found(&constructor.0, &constructor.2)
-    );
-    let (definition, start, module) = &constructor;
-    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-        let unrefused =
-            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
-                .unwrap()
-                .answer;
-        assert_eq!(
-            summary(&record(&constructor, mode).answer),
-            summary(&unrefused),
-            "g a constructor in {mode:?}"
-        );
-    }
 }
 
 /// c5184's shape (native control c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step)

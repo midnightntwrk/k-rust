@@ -706,10 +706,10 @@ pub enum UndecidedForm {
     /// sentence, a sentence of the theory under every reading.
     NoJunkCoverage,
     /// [`Self::NoJunkCoverage`] where the no junk is the one kk:t396-ctor-attribute-alone's
-    /// default reading constructors-unless-equated states at `D` by its `constructor{}()` symbols
-    /// that head no equation axiom, whether or not a no-junk sentence is written at `D` (both
-    /// confinements hold under the default, and t396's may be stronger than a written one that
-    /// lists a function symbol; k-rust-a8, NJCOV-2 (2)). It rests on that reading: a default run
+    /// default reading constructors-unless-equated states at `D` over its full generator set (every
+    /// `constructor{}()` symbol at `D` and the injections from the sorts below), only where no
+    /// no-junk sentence is written at `D` (k-rust-a8's ruling (B): a written one is the
+    /// confinement on its own). It rests on that reading: a default run
     /// refuses recording it, a strict run naming no reading of the point stops open there, and a
     /// run naming another reading refuses as well (refusing is sound; precision only).
     NoJunkCoverageByConstructors,
@@ -1239,10 +1239,19 @@ pub struct CoverageWatch {
     /// The covered positions: the patterns' kind, the path from the covering pattern's head
     /// down (each step a symbol and the argument taken), and the symbols the patterns write at
     /// the position, matched as written there.
-    pub covers: Vec<(&'static str, Vec<(Symbol, usize)>, BTreeSet<String>)>,
+    pub covers: Vec<WatchedCover>,
     /// The symbols at `D` watched, by their KORE names.
     pub symbols: BTreeSet<String>,
 }
+
+/// A covered position of a [`CoverageWatch`]: the patterns' kind, the path from the covering
+/// pattern's head down (each step a symbol and the argument taken), and the symbols the patterns
+/// write at the position.
+pub type WatchedCover = (&'static str, Vec<(Symbol, usize)>, BTreeSet<String>);
+
+/// An item of [`CoverageWatch::met_in`]'s walk: a node with the step that reaches it, or (`None`)
+/// the end of a step's subtree.
+type WatchItem<'p> = Option<(&'p Pattern, Option<(&'p Symbol, usize)>)>;
 
 impl CoverageWatch {
     /// The sentence found where one of `states` holds an application of a watched symbol at a
@@ -1255,7 +1264,7 @@ impl CoverageWatch {
         states: impl IntoIterator<Item = &'p Pattern>,
     ) -> Option<UndecidedSentence> {
         // The work: a node with the step that reaches it, or the end of a step's subtree.
-        let mut work: Vec<Option<(&Pattern, Option<(&Symbol, usize)>)>> = states
+        let mut work: Vec<WatchItem<'_>> = states
             .into_iter()
             .map(|state| Some((state, None)))
             .collect();
@@ -7464,10 +7473,126 @@ fn equated_argument_sentences(
     found
 }
 
+/// kk:t396-ctor-attribute-alone's default no junk at a sort with constructors
+/// ([`default_no_junks`]): the sort and its generators.
+struct DefaultNoJunk<'m> {
+    sort: Sort,
+    /// The symbols of result sort `sort` that carry `constructor{}()`, those heading an equation
+    /// and those with sort parameters included.
+    constructors: Vec<&'m Symbol>,
+    /// The sorts below `sort` along the written subsort relation, closed under transitivity: each
+    /// injection `inj{S', sort}` from one is a generator.
+    sources: Vec<Sort>,
+}
+
+/// The default no junks of the theory of `modules`: at each sort with constructors, the no junk
+/// kk:t396-ctor-attribute-alone's default `constructors-unless-equated` states, over the
+/// generators its reason (14) reads: every symbol of that result sort carrying
+/// `constructor{}()`, those heading an equation included, and the injections `inj{S', S}` from
+/// the sorts below along the written subsort sentences (`subsort{S', S}()`, closed under
+/// transitivity), no erratum's ruling leaving one out. A sort with a written no-junk sentence is
+/// returned too, and its caller drops it (a8's ruling (B): t396 bears only where no written
+/// sentence decides the fact, t816 (3)).
+///
+/// Given up, and so no sort's here, where a sort's generators are not counted:
+/// - a sort with domain values (a sort hook, or `hasDomainValues{}()`): its domain values are
+///   generators too (t396 (13), (14)), of a number krust does not count;
+/// - a sort with sort parameters, or one declared nowhere;
+/// - every sort, where a constructor's result sort is a sort variable, which builds elements at
+///   every sort.
+fn default_no_junks<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+) -> Vec<DefaultNoJunk<'m>> {
+    let sentences = || modules.iter().flat_map(|module| &module.sentences);
+    // The sorts declared with no sort parameter, no sort hook and no domain values.
+    let counted: BTreeSet<&str> = sentences()
+        .filter_map(|sentence| match sentence {
+            Sentence::SortDeclaration {
+                hooked,
+                name,
+                parameters,
+                attributes,
+            } if !*hooked
+                && parameters.is_empty()
+                && attribute_string(attributes, "hook").is_none()
+                && !has_attribute(attributes, "hasDomainValues") =>
+            {
+                Some(name.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    let mut constructors: BTreeMap<&Sort, Vec<&'m Symbol>> = BTreeMap::new();
+    for sentence in sentences() {
+        let Sentence::SymbolDeclaration {
+            symbol,
+            result_sort,
+            attributes,
+            ..
+        } = sentence
+        else {
+            continue;
+        };
+        if !has_attribute(attributes, "constructor") || has_attribute(attributes, "sortInjection") {
+            continue;
+        }
+        if matches!(result_sort, Sort::Variable(_)) {
+            return Vec::new();
+        }
+        constructors.entry(result_sort).or_default().push(symbol);
+    }
+    // The written subsort pairs, lesser to greater.
+    let pairs: BTreeSet<(&Sort, &Sort)> = sentences()
+        .filter(|sentence| errata::matching_in(errata_declarations, sentence).is_none())
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom { attributes, .. } => Some(attributes),
+            _ => None,
+        })
+        .flat_map(|attributes| &attributes.0)
+        .filter_map(|attribute| match attribute {
+            Pattern::Application { symbol, arguments }
+                if symbol.name == KoreAttribute::Subsort.as_str() && arguments.is_empty() =>
+            {
+                match symbol.sort_parameters.as_slice() {
+                    [lesser, greater] => Some((lesser, greater)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        })
+        .collect();
+    constructors
+        .into_iter()
+        .filter_map(|(sort, constructors)| {
+            let Sort::Application { name, arguments } = sort else {
+                return None;
+            };
+            if !arguments.is_empty() || !counted.contains(name.as_str()) {
+                return None;
+            }
+            let mut sources: BTreeSet<&Sort> = BTreeSet::new();
+            let mut frontier = vec![sort];
+            while let Some(greater) = frontier.pop() {
+                for (lesser, target) in &pairs {
+                    if *target == greater && *lesser != sort && sources.insert(*lesser) {
+                        frontier.push(*lesser);
+                    }
+                }
+            }
+            Some(DefaultNoJunk {
+                sort: sort.clone(),
+                constructors,
+                sources: sources.into_iter().cloned().collect(),
+            })
+        })
+        .collect()
+}
+
 /// What states a no junk ([`no_junk_coverage_sentences`]): its description, its sort, its
 /// generators, each a name with its sort parameters, and the form a coverage it grounds is found
 /// in.
-type Confinement<'m> = (String, &'m Sort, Vec<(&'m str, &'m [Sort])>, UndecidedForm);
+type Confinement<'m> = (String, &'m Sort, Vec<(&'m str, Vec<Sort>)>, UndecidedForm);
 
 /// The patterns that may cover every generator of a no-junk sort at one position
 /// ([`no_junk_coverage_sentences`]), in the order a found sentence names them.
@@ -7578,10 +7703,10 @@ fn covers_every_form(
     covers: &BTreeMap<(Cover, CoverPath<'_>), BTreeSet<&Symbol>>,
     cover: Cover,
     path: &[(&Symbol, usize)],
-    generators: &[(&str, &[Sort])],
+    generators: &[(&str, Vec<Sort>)],
 ) -> bool {
-    let is = |symbol: &Symbol, (name, parameters): &(&str, &[Sort])| {
-        symbol.name == *name && symbol.sort_parameters.as_slice() == *parameters
+    let is = |symbol: &Symbol, (name, parameters): &(&str, Vec<Sort>)| {
+        symbol.name == *name && symbol.sort_parameters == *parameters
     };
     generators.iter().all(|generator| {
         covers
@@ -7613,11 +7738,12 @@ impl Cover {
 ///
 /// The no-junk sentence is a written axiom of the theory (no erratum's ruling leaves it out)
 /// carrying `constructor{}()`, `\or{D}(g1, .., gn, \bottom{D}())` ([`no_junk_heads`], the
-/// generators with their sort parameters); or, written or not, the no junk
-/// kk:t396-ctor-attribute-alone's default reading constructors-unless-equated states at `D`: every
-/// element built by a symbol at `D` carrying `constructor{}()` and heading no equation axiom, those
-/// symbols its generators (c5222, KCore 2026-12-05: there the run's final is the same wrong value),
-/// whether or not a no-junk sentence is written at `D`. The
+/// generators with their sort parameters); or, at a sort `D` with no written no-junk sentence, the
+/// no junk kk:t396-ctor-attribute-alone's default reading constructors-unless-equated states at
+/// `D` over its full generator set ([`default_no_junks`]: every `constructor{}()` symbol at `D`,
+/// and the injections from the sorts below; c5222, KCore 2026-12-05: there the run's final is the
+/// same wrong value). Where a no-junk sentence is written at `D`, it alone confines `D`, its
+/// listed generators included (k-rust-a8's ruling (B)). The
 /// symbol `h` is declared at `D` with no sort parameter, is no generator, not hooked, no anywhere,
 /// alias or macro symbol (each rewritten or expanded at its application), no symbol heading a
 /// pattern of the cover (matched as written there), and is no function symbol, or
@@ -7647,9 +7773,9 @@ impl Cover {
 /// sort): each such symbol is returned in a [`CoverageWatch`] per confinement, found only where
 /// the run meets it there (k-rust-a8, NJCOV-2 (1)).
 ///
-/// Both confinements are read at every sort: a written no-junk sentence's
-/// ([`UndecidedForm::NoJunkCoverage`]) and t396's default reading's
-/// ([`UndecidedForm::NoJunkCoverageByConstructors`]), the latter resting on that reading.
+/// A written no-junk sentence's coverage is [`UndecidedForm::NoJunkCoverage`]; t396's default
+/// reading's, at a sort with none written, is [`UndecidedForm::NoJunkCoverageByConstructors`],
+/// resting on that reading.
 fn no_junk_coverage_sentences(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
@@ -7748,51 +7874,78 @@ fn no_junk_coverage_sentences(
                 sort,
                 generators
                     .iter()
-                    .map(|generator| {
-                        (
-                            generator.name.as_str(),
-                            generator.sort_parameters.as_slice(),
-                        )
-                    })
+                    .map(|generator| (generator.name.as_str(), generator.sort_parameters.clone()))
                     .collect(),
                 UndecidedForm::NoJunkCoverage,
             ));
         }
     }
     // Then the no junk kk:t396-ctor-attribute-alone's default reading constructors-unless-equated
-    // states at every sort: every element is built by a symbol of the sort that carries
-    // `constructor{}()` and heads no equation axiom (KCore's rel53; c5222). At a sort whose
-    // no-junk sentence is written too: under the default both confinements hold, and this one
-    // may be the stronger, where the written sentence also lists a function symbol (k-rust-a8,
-    // NJCOV-2 (2)). Its generators here are fewer than the set KCore settled for the reading
-    // (every `constructor{}()` symbol, equation-heading ones included, the injections along the
-    // written subsorts, and the domain values): a cover of fewer generators is found more often,
-    // and this form only refuses, never decides (NJCOV-2 (3)).
-    let mut attributed: Vec<(&Sort, Vec<&str>)> = Vec::new();
-    for (&name, declared) in declarations {
-        if !has_attribute(declared.attributes, "constructor")
-            || declared.parametric
-            || equations.contains_key(name)
-        {
+    // states, only at a sort with no written no-junk sentence (k-rust-a8's ruling (B), as
+    // AUDIT396-4 reads it: t396 bears only where no written sentence decides the fact, t816 (3);
+    // a written one is the confinement on its own, its listed generators included). Its
+    // generators are the full set KCore settled for the reading ([`default_no_junks`]): every
+    // symbol of the sort carrying `constructor{}()`, equation-heading and sort-parametric ones
+    // included, and each injection `inj{S', S}` from a sort below along the written subsorts. A
+    // sort with domain values is given up there. A sort-parametric constructor, written at its
+    // sort variables, is a generator no pattern at concrete sorts covers, and so is each
+    // injection where the text declares several `sortInjection{}()` symbols (each is listed).
+    let written: Vec<Sort> = confinements
+        .iter()
+        .map(|(_, sort, _, _)| (*sort).clone())
+        .collect();
+    let injections: Vec<&str> = declarations
+        .iter()
+        .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
+        .map(|(&name, _)| name)
+        .collect();
+    for default in default_no_junks(errata_declarations, modules) {
+        if written.contains(&default.sort) {
             continue;
         }
-        match attributed
-            .iter_mut()
-            .find(|(sort, _)| *sort == declared.result_sort)
-        {
-            Some((_, names)) => names.push(name),
-            None => attributed.push((declared.result_sort, vec![name])),
+        let names: Vec<&str> = default
+            .constructors
+            .iter()
+            .map(|symbol| symbol.name.as_str())
+            .collect();
+        let sort = declarations
+            .values()
+            .map(|declared| declared.result_sort)
+            .find(|sort| **sort == default.sort);
+        let Some(sort) = sort else {
+            continue;
+        };
+        let mut generators: Vec<(&str, Vec<Sort>)> = default
+            .constructors
+            .iter()
+            .map(|symbol| (symbol.name.as_str(), symbol.sort_parameters.clone()))
+            .collect();
+        for source in &default.sources {
+            for injection in &injections {
+                generators.push((injection, vec![source.clone(), default.sort.clone()]));
+            }
         }
-    }
-    for (sort, names) in attributed {
         confinements.push((
             format!(
                 "the no junk kk:t396-ctor-attribute-alone's default reading \
-                 constructors-unless-equated states at {sort} by its constructors {}",
-                names.join(", ")
+                 constructors-unless-equated states at {sort} by its constructors {}{}",
+                names.join(", "),
+                if default.sources.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        " and the injections from {}",
+                        default
+                            .sources
+                            .iter()
+                            .map(ToString::to_string)
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                }
             ),
             sort,
-            names.into_iter().map(|name| (name, &[][..])).collect(),
+            generators,
             UndecidedForm::NoJunkCoverageByConstructors,
         ));
     }
