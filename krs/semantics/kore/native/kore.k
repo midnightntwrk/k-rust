@@ -7560,12 +7560,18 @@ module KORE-NATIVE
   // with a sentence reaching Q's covered terms through a binder, \exists Y. z \in Q(inj(v), Y), so
   // no model by E and L apart from z: wieRhsAlone fails and the ticket stays). The alternative, the
   // shared condition dropped (mutation wholeinj-ae-alone-dropped), answers a value there.
-  // Form A (Q written apart from an outside constructor, right side a member P) is NOT decided
-  // here: its construction re-values Q at uncovered tuples, and the value there must be apart from
-  // every written partner of Q and, by [t407-overload-equal-uncovered], from every P-term, so it
-  // needs an element a model of the rest may not have; adding one enlarges Q's sort, and copying an
-  // existing element into it breaks a one-way fact of a symbol with an argument of that sort
-  // (c4531's sumEI, one-way by t493's default). That step is not argued, so form A stays (iv)'s.
+  // Form A (Q written apart from an outside constructor, right side a member P) is not built yet,
+  // so it stays (iv)'s. The construction a8's wording suggests, re-valuing Q at uncovered tuples,
+  // does not close: the value there must be apart from Q's written partners and, by
+  // [t407-overload-equal-uncovered], from every P-term, an element a model of the rest may not
+  // have, and copying one into an enlarged sort breaks a one-way fact of a symbol with an argument
+  // of that sort (c4531's sumEI, one-way by t493's default). Form E's construction appears to carry
+  // over instead (open, for the next lane): from a model of the text without E, Q's apart sentences
+  // kept, re-value Q at covered tuples from P; carriers are unchanged, E and Q's one-value sentence
+  // (P's written) hold, and Q's apart sentence against G holds at covered tuples where P's terms are
+  // apart from G's (apartWhy(P, G), resting on t407's pick at a meet-closed family, recorded). It
+  // matches a unary N only (k-rust-a8's refinement (a)): Q's written injectivity would fail at mixed
+  // covered and uncovered pairs.
   syntax Bool ::= wieRhsOk(Facts, List, KorePattern, List)                    [function, total, symbol(wieRhsOk)]     // the facts, the stated List, the sentence, its attributes
                 | wieRhsBy(Facts, List, KorePattern, KorePattern, KorePattern) [function, total, symbol(wieRhsBy)]     // .., the sentence, its left side, its right side
                 | wieRhsInjs(List, KorePatterns)                               [function, total, symbol(wieRhsInjs)]   // the stated List, Q's argument patterns
