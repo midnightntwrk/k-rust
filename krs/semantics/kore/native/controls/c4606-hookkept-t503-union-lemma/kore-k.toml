@@ -17,8 +17,10 @@
 #   of two sets with no item in common and has the items of both (kk:t35-set-concat-overlap [ruling]); t503
 #   (4) works this lemma. [concrete] narrows nothing. So the text has models; go steps to done and to nothing
 #   else (kk:t02-step-successors), and done is final (kk:t06-final-configuration). The end: done alone, open
-#   on kk:t397-functional-attribute-alone and kk:t400-ctor-functional as in c4600 (T400-END), done under
-#   their decided defaults.
+#   on {t397, t400, t493} as in c4600 (T400-END; ENDS493D): the at-most part of done, which carries
+#   injective{}() without function{}(), stands under kk:t397-functional-attribute-alone's functional-axiom,
+#   kk:t400-ctor-functional's one-value, or kk:t493-injective-attribute-alone's unique-output (the functional
+#   pattern); done under t397's and t400's decided defaults.
 #   What this control isolates. The end is a value only through plTab's SET.union row: Set's carrier is
 #   infinite, no hook reader decides the sentence, and without the row it stays kept and the text answers
 #   KK-WHOLETEXT-HOOK-KEPT or KK-WHOLETEXT-HOOK-UNREAD (a ticket, so no mutant is killed by value here).

@@ -1441,8 +1441,12 @@ lawguard2-dv-tied-dropped = ["ml-meaning"]
 lawguard2-t332-tied-dropped = ["ml-meaning", "defaults"]
 # LAWGUARD2 (rule [lawguard2-rm-tied]): RANGEMAP's element one way read beside an equation that ties two r|-> terms.
 lawguard2-rm-tied-dropped = ["ml-meaning"]
+# MEETTIE (kore.k section 3, rule [meettie-meet-sides]): a written sentence that holds only where two patterns share an element (\in, \ceil(\and), \and or \floor(\and) asserted) read as tying nothing, as if only an equality could make two applications meet.
+meettie-meet-sides-dropped = ["ml-meaning"]
 # LAWGUARD3 (kore.k section 5, rule [fc-consistent-decided]): FORCEDEQ's consistency test reads the guarded verdict and counts a withheld apart or an open point as evidence of a model, so a forced pair is recorded in a text whose decided facts and equations leave no model.
 fc-consistent-decided-dropped = ["ml-meaning", "defaults"]
+# FCTICKET (kore.k section 5, rule [fc-consistent-theory-silent]): FORCEDEQ's consistency test takes a missing fact's ticket as no clash, as if the matcher's ticket certified the theory silent at the pair, so a forced pair is recorded where a sentence kore.k does not read makes it apart and the text has no model.
+fc-consistent-fact-ticket-taken = ["ml-meaning"]
 # LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-default-apart]): a written V = c(..) beside c apart from a valued d of its sort by t396's default constructors-unless-equated, read without the default's apart fact, as if the equation could hold beside it (against the default reading and the equality's matching-logic meaning).
 lawfix2-written-var-eq-default-apart-dropped = ["defaults", "ml-meaning"]
 # LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-apart]): the same equation beside a written apart sentence of c and d, read as if the two written facts could hold together (against the equality's matching-logic meaning).
