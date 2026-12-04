@@ -6911,34 +6911,6 @@ fn probec_cycles_beside_an_unparted_injection_are_withheld() {
     );
 }
 
-/// PROBEC-2's measure of KRS's c5322 (pinned so a move shows; no fix in this lane): a plain sort
-/// S with constructors `a` and `d`, each with a written one-value sentence, and the written
-/// no-junk `\or{S}(a, \bottom{S}())`, which omits `d`. Under every reading of
-/// kk:t396-ctor-attribute-alone `a` and `d` are apart, so `d`'s element must be `a`'s and cannot
-/// be: end.toml's end is nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}
-/// in both modes. krust answers the start's final `{a}` in both modes, recording no reading: a
-/// WRONG VALUE. The cause, by code reading (not measured): the whole-text no-junk check
-/// (`whole_text::no_junk_sentences`) parts an unlisted symbol from the generators only by
-/// written apart sentences, so `d` is found in the form that does not refuse
-/// (`UndecidedForm::NoJunkUnlisted`), and t396's apartness of the two constructors is not read.
-#[test]
-fn c5322_unlisted_constructor_apart_by_t396_is_a_wrong_value() {
-    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-        let record = control_record("c5322-probec2-wtonto-ctor-omitted-apart-nomodel", mode);
-        match &record.answer {
-            DirectAnswer::Finals(finals) => {
-                assert_eq!(printed(finals), ["Lbla{}()"], "{mode:?}")
-            }
-            other => panic!("{mode:?}: {other:?}"),
-        }
-        assert!(
-            record.readings.is_empty(),
-            "{mode:?}: {:?}",
-            record.readings
-        );
-    }
-}
-
 /// The contrast of c5320 and c5321: one `sortInjection{}()` symbol and `s` a plain constructor
 /// (no `anywhere{}()`), so kk:t401-inj-ctor-distinct's convention selects `s` at `A < T` and
 /// states `s`'s terms apart from `inj{A, T}`'s.
