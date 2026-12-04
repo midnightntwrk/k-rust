@@ -196,11 +196,12 @@ use k_rust_backend::confluence::{CheckScope, UnjoinedPair, UnjoinedReason, Value
 use k_rust_backend::definedness::{CeilEquationUnread, ValueNotShown, ceil_equation_unread};
 use k_rust_backend::definition::{AttributeApartness, BackendDefinition};
 use k_rust_backend::open_point::{
-    OpenPoints, Parameter, ParameterReading, ReadingMode, ReadingScope,
+    NamedReadings, OpenPoints, Parameter, ParameterReading, ReadingMode, ReadingScope,
 };
 use k_rust_backend::rule::{
     ClassifiedAxiom, Concreteness, Predicate, RewriteRule, RuleAttributes, RuleRhs,
 };
+use k_rust_backend::simplify::ContradictedTotal;
 use k_rust_backend::substitution::{Substitution, substitute};
 use k_rust_backend::term::{
     Sort as BackendSort, SortNode, Term, TermKind, Variable as BackendVariable,
@@ -2577,14 +2578,16 @@ fn existence_sentences_with_causes(
                 None => valued = false,
             }
         }
+        let reading_free =
+            |instance: &Term| (loaded.ground_total_refutations(instance), Vec::new());
         let witness = (valued && variables.len() <= HOOK_VARIABLES)
-            .then(|| existence_witness(loaded, rule, &variables, &exists, &mut evaluated))
+            .then(|| existence_witness(rule, &variables, &exists, &reading_free, &mut evaluated))
             .flatten();
         match witness {
             // The written existence sentence and the no value no set satisfies together: t836
             // (c); and t190 beside it where the no value is an equation's `ensures` refuted
             // (KCore's NOMODELSET rulings of 2026-12-04). One finding per entry.
-            Some((witness, by_condition)) => {
+            Some((witness, by_condition, _)) => {
                 if by_condition {
                     found.push((
                         (sentence.clone(), Some((EXISTENCE_ENTRY, witness.clone()))),
@@ -2598,9 +2601,10 @@ fn existence_sentences_with_causes(
             // `requires` holds ([`BackendDefinition::equation_gives_a_value`]); elsewhere it is
             // not decided. It opens no scope, and its callers read the whole text outside every
             // run's scope: a decision resting on a reading is withheld, so not decided. That
-            // feeds no answer (an
-            // undecided existence equation refuses nothing, [`UndecidedForm::refuses`]); the
-            // census in a reading mode is [`existence_census`].
+            // feeds no answer (an undecided existence equation refuses nothing,
+            // [`UndecidedForm::refuses`]); a refutation resting on readings is a run's, in its
+            // mode ([`existence_no_model_resting`]), and the census in a reading mode is
+            // [`existence_census`].
             None if causes => {
                 if let Some(cause) = loaded.equation_value_not_shown(rule) {
                     found.push(((sentence, None), Some(cause)));
@@ -2616,14 +2620,17 @@ fn existence_sentences_with_causes(
 /// The witness at which the evaluation of an instance of `rule`'s left side, each variable at
 /// one of its two `literals`, gives an application of a symbol whose existence sentence is
 /// written (`exists`) no value, where one does ([`existence_sentences`]), with whether that no
-/// value is an equation's `ensures` refuted (`NoValueSource::EquationCondition`).
+/// value is an equation's `ensures` refuted (`NoValueSource::EquationCondition`), and the readings
+/// the refutation rests on. `refute` gives an instance's refutations and the readings they rest
+/// on: [`BackendDefinition::ground_total_refutations`], resting on none, for the whole text's
+/// reading ([`existence_sentences`]); a run's mode for [`existence_no_model_resting`].
 fn existence_witness(
-    loaded: &BackendDefinition,
     rule: &k_rust_backend::rule::RewriteRule,
     variables: &[(BackendVariable, [Term; 2])],
     exists: &dyn Fn(&str) -> bool,
+    refute: &dyn Fn(&Term) -> (Vec<ContradictedTotal>, Vec<ParameterReading>),
     evaluated: &mut BTreeSet<Term>,
-) -> Option<(String, bool)> {
+) -> Option<(String, bool, Vec<ParameterReading>)> {
     let print =
         |term: &Term| Printer::compact().print_pattern(&k_rust_backend::externalize::term(term));
     (0..1_u32 << variables.len()).find_map(|bits| {
@@ -2641,8 +2648,8 @@ fn existence_witness(
         if !evaluated.insert(instance.clone()) {
             return None;
         }
-        loaded
-            .ground_total_refutations(&instance)
+        let (refutations, readings) = refute(&instance);
+        refutations
             .into_iter()
             .find(|refuted| exists(refuted.symbol()))
             .map(|refuted| {
@@ -2656,9 +2663,128 @@ fn existence_witness(
                         refuted.symbol()
                     ),
                     refuted.source == k_rust_backend::simplify::NoValueSource::EquationCondition,
+                    readings,
                 )
             })
     })
+}
+
+/// An existence sentence of the text's own decided false only under readings of KCore's
+/// parameters ([`existence_no_model_resting`]): the theory has no model under them.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExistenceResting {
+    /// The sentence and its witness, as the whole text's answer names a sentence decided false,
+    /// one finding per entry as there ([`existence_sentences`]): kk:t836-written-facts-no-denotation
+    /// (c), and kk:t190-eq-ens-total beside it where the no value is an `ensures` refuted.
+    pub sentences: Vec<FalseSentence>,
+    /// The readings the witness rests on, sorted, each once; never empty.
+    pub readings: Vec<ParameterReading>,
+}
+
+impl ExistenceResting {
+    /// The entries of the no model: each finding's.
+    #[must_use]
+    pub fn entries(&self) -> BTreeSet<&'static str> {
+        self.sentences
+            .iter()
+            .flat_map(FalseSentence::entries)
+            .collect()
+    }
+}
+
+impl fmt::Display for ExistenceResting {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (index, sentence) in self.sentences.iter().enumerate() {
+            if index > 0 {
+                write!(formatter, "; ")?;
+            }
+            write!(formatter, "{sentence}")?;
+        }
+        Ok(())
+    }
+}
+
+/// The first existence sentence of the theory of `module` in `definition`, as `loaded` reads it,
+/// that the evaluation of an instance decides false only under readings: the instance is
+/// searched as [`existence_sentences`] searches it, and evaluated reading KCore's parameters as a
+/// default-mode run under `named` reads them
+/// ([`BackendDefinition::total_refutations_by_default`]). The witness rests on the readings that
+/// evaluation took, so a run under them answers the theory's no model, and a strict run that
+/// names them not stops at their points (`crate::direct_answer::theory_no_model`).
+///
+/// `None` where no instance is refuted so, and where some instance of an existence equation is
+/// refuted resting on no reading: that no model is the whole text's under every reading
+/// ([`read_sentences`]), not one resting on a reading. An `ensures` refuted by a clash that only
+/// `constructor{}()` states, at a constructor the `ensures` equates
+/// (`definition::ensures_side_heads`), is found here, resting on kk:t396's
+/// `constructors-unless-equated`.
+#[must_use]
+pub fn existence_no_model_resting(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+    named: &NamedReadings,
+) -> Option<ExistenceResting> {
+    let modules = closure(definition, module);
+    let errata_declarations = errata::Declarations::indexed(definition);
+    let theory = theory_axioms(&errata_declarations, &modules);
+    let exists = |symbol: &str| theory.iter().any(|axiom| written_existence(axiom, symbol));
+    let refute = |instance: &Term| {
+        let free = loaded.ground_total_refutations(instance);
+        if free.iter().any(|refuted| exists(refuted.symbol())) {
+            return (free, Vec::new());
+        }
+        loaded.total_refutations_by_default(instance, named.clone())
+    };
+    let mut evaluated = BTreeSet::<Term>::new();
+    let mut resting = None;
+    for (rule, symbol) in existence_equations(loaded, &exists) {
+        let variables: Option<Vec<(BackendVariable, [Term; 2])>> = rule
+            .lhs
+            .attributes()
+            .variables
+            .iter()
+            .map(|variable| Some((variable.clone(), hook_literals(loaded, &variable.sort)?)))
+            .collect();
+        let Some(variables) = variables.filter(|variables| variables.len() <= HOOK_VARIABLES)
+        else {
+            continue;
+        };
+        let Some((witness, by_condition, readings)) =
+            existence_witness(rule, &variables, &exists, &refute, &mut evaluated)
+        else {
+            continue;
+        };
+        // A refutation resting on no reading is the whole text's no model.
+        if readings.is_empty() {
+            return None;
+        }
+        if resting.is_some() {
+            continue;
+        }
+        let sentence = format!(
+            "the equation {} at {}",
+            axiom_name(&rule.attributes),
+            symbol
+        );
+        let finding = |entry| FalseSentence {
+            form: UndecidedForm::ExistenceNoValue,
+            entry,
+            ingredient: None,
+            apartness: &[],
+            sentence: sentence.clone(),
+            witness: witness.clone(),
+        };
+        resting = Some(ExistenceResting {
+            sentences: by_condition
+                .then(|| finding(EXISTENCE_ENTRY))
+                .into_iter()
+                .chain([finding(WRITTEN_FACTS_ENTRY)])
+                .collect(),
+            readings,
+        });
+    }
+    resting
 }
 
 /// Two literals of `sort`, a sort declared with a builtin domain's hook, that the backend proves
