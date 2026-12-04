@@ -28,11 +28,12 @@ The theory has a model under every reading. Take S the finite terms over s, g an
     one element per term.
 go is final there (no rewrite axiom; kk:t06-final-configuration), so the end is {go} under every
 reading.
-What this probes (PROBEC3, note (b)). kore.k's no-base reader (finNoBase, rule
-[t710-generated-no-base]) reads S's generators as the symbols that carry constructor{}()
-(finAllTake: s alone, and it takes S) and does not count a member that carries no constructor{}().
-A reader that takes s for S's only generator finds no finite term at S and answers
-nomodel(kk:t710-ctor-terms-finite), an end of a theory that has models: g is a base.
+What this probes (PROBEC3, note (b); NOBASE). kore.k's no-base readers (finNoBase, rule
+[t710-generated-no-base], and finFamNoBase, rule [t710-generated-no-base-family]) read S's
+generators through finGen (rule [t396-nojunk-member-generator]): the symbols that carry
+constructor{}() and the members, so g and m are generators that take no S and g is a base. A reader
+that takes s for S's only generator finds no finite term at S and answers
+nomodel(kk:t710-ctor-terms-finite), an end of a theory that has models, as kore.k did before NOBASE.
 '''
 
 [[end]]

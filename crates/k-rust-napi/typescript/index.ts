@@ -2088,25 +2088,53 @@ export interface TextUndecidedSentence {
 /**
  * The whole text's answer to a request whose answer presumes a model (a final state, a
  * countermodel, a model of a predicate), as `krun`, `kprove` and the RPC server apply it
- * (`k_rust::backend::execution::TextAnswer`). `noModel`: a sentence of the text's own is decided
- * false of every model, so the text has no model under every reading and no such answer stands.
- * `refused`: no sentence is decided false, but one not decided may deny every model, so every
- * such answer is refused, unless the run itself decides that the text has no model (a ground
- * `total` or equation-tie contradicted claim), which stands before the refusal. `none`: the text
- * answers nothing, and the request's own answer stands. An answer that holds in every model (a
- * valid implication, a proved claim, a simplification) holds vacuously where there is none and is
- * not withheld. `message` is the error `krun` prints after `error: `, `exit` its process status
- * (3 for no model, 6 for the refusal), `ticket` the ticket the message names.
+ * (`k_rust::backend::execution::TextAnswer`), in the request's reading mode. `noModel`: a
+ * sentence of the text's own is decided false of every model, so the text has no model under
+ * every reading and no such answer stands; or, where none is, the theory has no model under the
+ * readings `readings` names (`k_rust::direct_answer::theory_no_model`), which a default request
+ * takes. `stopped`: a strict request stops at a reading the theory's no model rests on (or the
+ * theory refuses the request before any run), and the text has no refusal of its own to stand
+ * over it. `refused`: no sentence is decided false, but one not decided may deny every model, so
+ * every such answer is refused, unless the run itself decides that the text has no model (a
+ * ground `total` or equation-tie contradicted claim), which stands before the refusal. `none`:
+ * the text answers nothing, and the request's own answer stands. An answer that holds in every
+ * model (a valid implication, a proved claim, a simplification) holds vacuously where there is
+ * none and is not withheld. `message` is the error `krun` prints after `error: `, `exit` its
+ * process status (3 for no model, 6 for the refusal, 1 for a stop), `ticket` the ticket the
+ * message names. `readings` (every kind): the readings the answer took, as full reading ids (as
+ * the CLI's direct record prints them), sorted. A theory's `noModel` lists those it rests on; a
+ * decided `noModel` none, since it holds under every reading; every other kind those the text's
+ * answer took in the request's mode, naming no readings and no start, so a default `none`
+ * resting on t396's no confusion lists `constructors-unless-equated`, and a strict answer none.
  */
 export type TextAnswer =
-  | { kind: 'none' }
+  | { kind: 'none'; readings: string[] }
   | {
       kind: 'noModel'
       ticket: string
       exit: number
       message: string
-      /** Never empty, in form order. */
+      /**
+       * The sentences decided false, in form order; empty where the no model is the theory's,
+       * resting on `readings`.
+       */
       sentences: TextFalseSentence[]
+      /** The catalogue entries (`kk:...`) the no model is by, sorted. */
+      entries: string[]
+      /**
+       * The ids (`kk:<entry>#<reading>`) of the readings the no model rests on; empty for a
+       * sentence decided false, which rests on none.
+       */
+      readings: string[]
+    }
+  | {
+      kind: 'stopped'
+      /** The strict stop's ticket, or the entry or ticket the theory's refusal names. */
+      ticket?: string
+      exit: number
+      message: string
+      /** The readings the text's answer took in the request's mode; none in strict mode. */
+      readings: string[]
     }
   | {
       kind: 'refused'
@@ -2115,6 +2143,7 @@ export type TextAnswer =
       message: string
       /** The first sentence not decided whose form refuses, in form order. */
       sentence: TextUndecidedSentence
+      readings: string[]
     }
 
 export interface ProveOptions {
@@ -3178,12 +3207,13 @@ export class Backend {
 
   /**
    * The whole text's answer of `moduleName` (the main module when absent) to a request whose
-   * answer presumes a model, as `krun`, `kprove` and the RPC server apply it; see `TextAnswer`.
-   * Read once per module definition. Throws where the backend holds no text of the module: its
-   * sentences are not read, which is not that none stands.
+   * answer presumes a model, as `krun`, `kprove` and the RPC server apply it, in `readingMode`
+   * (`'default'` when absent); see `TextAnswer`. Read once per module definition and mode. Throws
+   * where the backend holds no text of the module: its sentences are not read, which is not that
+   * none stands.
    */
-  textAnswer(moduleName?: string): TextAnswer {
-    return JSON.parse(this.#native.textAnswer(moduleName)) as TextAnswer
+  textAnswer(moduleName?: string, options: { readingMode?: ReadingMode } = {}): TextAnswer {
+    return JSON.parse(this.#native.textAnswer(moduleName, options.readingMode)) as TextAnswer
   }
 
   addModule(module: string, options: { nameAsId?: boolean } = {}): string {

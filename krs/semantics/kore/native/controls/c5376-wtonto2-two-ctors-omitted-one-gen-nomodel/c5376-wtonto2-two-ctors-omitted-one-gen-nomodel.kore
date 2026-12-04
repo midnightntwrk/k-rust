@@ -1,0 +1,14 @@
+[]
+module C5376-WTONTO2-TWO-CTORS-OMITTED-ONE-GEN-NOMODEL
+  sort SortS{} []
+  // a: a symbol of S with no attribute; d1 and d2: constructors of S, neither heading an equation
+  symbol Lbla{}() : SortS{} []
+  symbol Lbld1{}() : SortS{} [constructor{}()]
+  symbol Lbld2{}() : SortS{} [constructor{}()]
+  // each denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld1{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld2{}())) []
+  // n: every element of S is a's (the no-junk form), d1 and d2 not listed
+  axiom{} \or{SortS{}} (Lbla{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
