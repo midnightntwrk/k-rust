@@ -4302,3 +4302,163 @@ fn an_equation_tie_with_one_empty_side_has_no_model() {
         UndecidedForm::EquationTieApart,
     );
 }
+
+/// The control of five constants at a sort hooked `BOOL.Bool`, each written one element, written
+/// apart around a cycle a, b, c, d, e, a.
+const APART_CYCLE: &str = "c2251-finfollow-apart-cycle-bool";
+
+/// Whether `pattern` is `\not(\and(x(), y()))` of the constants `one` and `other`, in either
+/// order.
+fn constants_apart(pattern: &Pattern, one: &str, other: &str) -> bool {
+    let Pattern::Not { argument, .. } = pattern else {
+        return false;
+    };
+    let Pattern::And { arguments, .. } = argument.as_ref() else {
+        return false;
+    };
+    let names: Vec<&str> = arguments
+        .iter()
+        .filter_map(|argument| match argument {
+            Pattern::Application { symbol, .. } => Some(symbol.name.as_str()),
+            _ => None,
+        })
+        .collect();
+    names == [one, other] || names == [other, one]
+}
+
+/// Whether `pattern` is the one-value sentence of the constant `name`.
+fn one_value_of(pattern: &Pattern, name: &str) -> bool {
+    let Pattern::Exists { body, .. } = pattern else {
+        return false;
+    };
+    matches!(body.as_ref(), Pattern::Equals { right, .. }
+        if matches!(right.as_ref(), Pattern::Application { symbol, .. } if symbol.name == name))
+}
+
+/// Adds the written axiom `text` to the only module of `definition`.
+fn add_axiom(definition: &mut Definition, text: &str) {
+    let [module] = definition.modules.as_mut_slice() else {
+        panic!("one module");
+    };
+    module.sentences.push(Sentence::Axiom {
+        parameters: vec!["R".to_owned()],
+        pattern: Box::new(parse_pattern(text).unwrap()),
+        attributes: Attributes::default(),
+    });
+}
+
+/// c2251 with the cycle cut to four: e's one-value sentence and its two apart sentences dropped,
+/// d written apart from a; then the `extra` written axioms.
+fn even_cycle(extra: &[&str]) -> (String, String, String) {
+    edited(APART_CYCLE, |definition| {
+        remove_axioms(definition, 3, |pattern| {
+            one_value_of(pattern, "Lble")
+                || constants_apart(pattern, "Lbld", "Lble")
+                || constants_apart(pattern, "Lble", "Lbla")
+        });
+        add_axiom(
+            definition,
+            r"\not{SortB{}}(\and{SortB{}}(Lbld{}(), Lbla{}()))",
+        );
+        for text in extra {
+            add_axiom(definition, text);
+        }
+    })
+}
+
+/// The inputs hold no sentence of the finite-carrier form, and give finals with no reading in
+/// both modes.
+fn carrier_finals_stand(context: &str, inputs: &(String, String, String)) {
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences.decided_false.is_empty()
+            && !sentences
+                .undecided
+                .iter()
+                .any(|found| found.form == UndecidedForm::FiniteCarrierApart),
+        "{context}: {sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(inputs, mode);
+        assert!(
+            matches!(&record.answer, DirectAnswer::Finals(finals) if !finals.is_empty())
+                && record.readings.is_empty(),
+            "{context} in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// c2251: a sort hooked `BOOL.Bool` is exactly true and false (kk:t405-hook-attribute D), and
+/// five constants each written one element and written apart around a cycle of five need a value
+/// that changes at each of five steps and ends where it started: no model, in both modes, with
+/// no reading (end.toml's set, t405 alone). Before, both modes answered go's finals. The cause:
+/// the same constants apart around a cycle of four, two-coloured, keep their run; so does that
+/// cycle with an unconditional equation axiom `a() = c()`, a merge of two constants on one side,
+/// which the colouring meets. (A bare `\equals` axiom is no sentence the load runs.)
+#[test]
+fn an_odd_cycle_of_apart_constants_at_bool_has_no_model() {
+    control_answers_no_model(APART_CYCLE, UndecidedForm::FiniteCarrierApart);
+    carrier_finals_stand("the cycle of four", &even_cycle(&[]));
+    carrier_finals_stand(
+        "a = c on the cycle of four",
+        &even_cycle(&[
+            r"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(Lblc{}(), \top{SortB{}}())))",
+        ]),
+    );
+}
+
+/// The literals are vertices, each its value: on the cycle of four, a written true and c written
+/// false put the two values on one side of an even path, a cycle of three with the literals'
+/// own apartness, so the text has no model (t405 D: two values, distinct, and no other). The
+/// cause: c written true too keeps the run.
+#[test]
+fn constants_written_at_bool_literals_are_coloured_by_them() {
+    let entries = BTreeSet::from(["kk:t405-hook-attribute".to_owned()]);
+    answers_no_model(
+        "a true, c false",
+        &even_cycle(&[
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(\dv{SortB{}}("true"), \top{SortB{}}())))"#,
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lblc{}(), \and{SortB{}}(\dv{SortB{}}("false"), \top{SortB{}}())))"#,
+        ]),
+        UndecidedForm::FiniteCarrierApart,
+        &entries,
+    );
+    carrier_finals_stand(
+        "a and c true",
+        &even_cycle(&[
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(\dv{SortB{}}("true"), \top{SortB{}}())))"#,
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lblc{}(), \and{SortB{}}(\dv{SortB{}}("true"), \top{SortB{}}())))"#,
+        ]),
+    );
+}
+
+/// Where krust does not establish a colouring meets the written sentences, every answer that
+/// presumes a model refuses with the form's ticket, in both modes, never the run's finals
+/// (k-rust-a8's ruling, lane FINCARRIER): a and b written equal and written apart, which no
+/// entry of the carrier names; and a written apart from e, which no written sentence makes one
+/// element, a sentence the check does not read. The cause ([`refuses_inputs`]): the run without
+/// the refusal gives its finals.
+#[test]
+fn an_apart_graph_at_bool_not_decided_refuses_with_its_ticket() {
+    assert!(tickets::ALL.contains(&tickets::FINITE_CARRIER_APART));
+    assert!(UndecidedForm::FiniteCarrierApart.refuses());
+    for (context, extra) in [
+        (
+            "a = b",
+            r"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(Lblb{}(), \top{SortB{}}())))",
+        ),
+        (
+            "a apart from e",
+            r"\not{SortB{}}(\and{SortB{}}(Lbla{}(), Lble{}()))",
+        ),
+    ] {
+        refuses_inputs(
+            context,
+            &even_cycle(&[extra]),
+            UndecidedForm::FiniteCarrierApart,
+            tickets::FINITE_CARRIER_APART,
+        );
+    }
+}
