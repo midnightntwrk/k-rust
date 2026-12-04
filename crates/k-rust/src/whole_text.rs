@@ -321,7 +321,13 @@ pub enum UndecidedForm {
     /// A written equality of two applications, `g(T1, .., Tn) = s(V1, .., Vk)` with no premise,
     /// beside `s`'s written one-value sentence and the written no-confusion of `g` and `s` at
     /// every argument (kk:t836-written-facts-no-denotation (f); [`written_equality_sentences`]):
-    /// an overload axiom beside the no-confusion of its two symbols, as kompile writes both.
+    /// an overload axiom beside the no-confusion of its two symbols, as kompile writes both. Also
+    /// a class of constants, at any sort, that written equalities or unranked equation axioms
+    /// with a `\top` premise make one set, two of whose members (or one, with itself) are written
+    /// apart, beside an element of a member: its written one-value sentence, a literal at a sort
+    /// hooked `BOOL.Bool` (kk:t405-hook-attribute D, named beside t836), or
+    /// kk:t400-ctor-functional's reader's (named beside t836)
+    /// (`finite_carrier::written_class_apart_sentences`).
     /// Found only where decided false: an equality not decided says nothing of the model. So no
     /// refusal names it.
     WrittenEqualityApart,
@@ -869,6 +875,13 @@ pub fn read_sentences(
         &modules,
         &declarations,
     ));
+    sentences
+        .decided_false
+        .extend(finite_carrier::written_class_apart_sentences(
+            &errata_declarations,
+            loaded,
+            &modules,
+        ));
     sentences
         .decided_false
         .sort_by(|left, right| (left.form, &left.sentence).cmp(&(right.form, &right.sentence)));

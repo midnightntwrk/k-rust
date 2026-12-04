@@ -4860,29 +4860,117 @@ fn constants_written_at_bool_literals_are_coloured_by_them() {
 
 /// Where krust does not establish a colouring meets the written sentences, every answer that
 /// presumes a model refuses with the form's ticket, in both modes, never the run's finals
-/// (k-rust-a8's ruling, lane FINCARRIER): a and b written equal and written apart, which no
-/// entry of the carrier names; and a written apart from e, which no written sentence makes one
-/// element, a sentence the check does not read. The cause ([`refuses_inputs`]): the run without
-/// the refusal gives its finals.
+/// (k-rust-a8's ruling, lane FINCARRIER): a written apart from e, which no written sentence makes
+/// one element, a sentence the check does not read. The cause ([`refuses_inputs`]): the run
+/// without the refusal gives its finals. Two constants written equal and written apart are
+/// decided instead ([`a_class_written_equal_and_apart_has_no_model_at_any_sort`]).
 #[test]
 fn an_apart_graph_at_bool_not_decided_refuses_with_its_ticket() {
     assert!(tickets::ALL.contains(&tickets::FINITE_CARRIER_APART));
     assert!(UndecidedForm::FiniteCarrierApart.refuses());
-    for (context, extra) in [
+    refuses_inputs(
+        "a apart from e",
+        &even_cycle(&[r"\not{SortB{}}(\and{SortB{}}(Lbla{}(), Lble{}()))"]),
+        UndecidedForm::FiniteCarrierApart,
+        tickets::FINITE_CARRIER_APART,
+    );
+}
+
+/// The unconditional equation axiom `a() = b()` at the plain sort of [`apart_class_text`].
+const A_EQUATION_B: &str = r"\implies{R}(\and{R}(\top{R}(), \top{R}()), \equals{SortS{}, R}(Lbla{}(), \and{SortS{}}(Lblb{}(), \top{SortS{}}())))";
+
+/// A text of two constants `a` and `b` of a plain sort `S` (no hook), each declared with
+/// `attributes`, made one set by the written axiom `merge`, `one` written apart from `other`,
+/// beside `b`'s one-value sentence where `one_value`; the start is `go`, of another sort, which
+/// no rewrite axiom moves.
+fn apart_class_text(
+    attributes: &str,
+    one_value: bool,
+    merge: &str,
+    (one, other): (&str, &str),
+) -> (String, String, String) {
+    let existence = if one_value {
+        r"axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []"
+    } else {
+        ""
+    };
+    (
+        format!(
+            r"[]
+module APART-CLASS
+  sort SortS{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortS{{}} [{attributes}]
+  symbol Lblb{{}}() : SortS{{}} [{attributes}]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}()]
+  {existence}
+  axiom{{R}} {merge} []
+  axiom{{}} \not{{SortS{{}}}} (\and{{SortS{{}}}} ({one}{{}}(), {other}{{}}())) []
+endmodule []
+"
+        ),
+        "Lblgo{}()".to_owned(),
+        "APART-CLASS".to_owned(),
+    )
+}
+
+/// A class of constants written equal and written apart, one of which has an element, has no
+/// model at any sort, by kk:t836-written-facts-no-denotation (f) (KCore, 2026-12-04, lane
+/// FINCARRIER-2): the merges make the class one set, the apartness makes that set share no element
+/// with itself, so it is empty, against the element. At a plain sort, with `b`'s one-value
+/// sentence written, `a = b` by an equation axiom and `a` apart from `b`: `nomodel{t836}` in both
+/// modes. (A constant written apart from itself, and `a = b` as a bare `\equals`, are sentences
+/// the load refuses as unread, `krust-theory-sentence-unread`, before the whole text is read; the
+/// form decides them where a load reads them.) At a sort hooked `BOOL.Bool`,
+/// on the cycle of four, `a = b` with the two written apart: `nomodel{t836}`, not the carrier's
+/// ticket (before, it refused; the carrier's size takes no part). Where no sentence of `a` or `b`
+/// is written and kk:t400-ctor-functional's reader's test selects them (no attribute), each of
+/// its readings states an element: t400 is named beside t836 (ruling a8 NOMODELSET (ii)). Before,
+/// the plain-sort texts answered go's finals. The cause ([`answers_no_model`]): without the
+/// whole-text step the runs give their finals.
+#[test]
+fn a_class_written_equal_and_apart_has_no_model_at_any_sort() {
+    let t836 = BTreeSet::from(["kk:t836-written-facts-no-denotation".to_owned()]);
+    let with_t400 = BTreeSet::from([
+        "kk:t400-ctor-functional".to_owned(),
+        "kk:t836-written-facts-no-denotation".to_owned(),
+    ]);
+    for (context, inputs, entries) in [
         (
-            "a = b",
-            r"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(Lblb{}(), \top{SortB{}}())))",
+            "a = b, a apart from b",
+            apart_class_text("function{}()", true, A_EQUATION_B, ("Lbla", "Lblb")),
+            &t836,
         ),
         (
-            "a apart from e",
-            r"\not{SortB{}}(\and{SortB{}}(Lbla{}(), Lble{}()))",
+            "a = b at Bool on the cycle of four",
+            even_cycle(&[
+                r"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(Lblb{}(), \top{SortB{}}())))",
+            ]),
+            &t836,
+        ),
+        (
+            "a = b, a apart from b, elements t400's",
+            apart_class_text("", false, A_EQUATION_B, ("Lbla", "Lblb")),
+            &with_t400,
         ),
     ] {
-        refuses_inputs(
+        answers_no_model(
             context,
-            &even_cycle(&[extra]),
-            UndecidedForm::FiniteCarrierApart,
-            tickets::FINITE_CARRIER_APART,
+            &inputs,
+            UndecidedForm::WrittenEqualityApart,
+            entries,
         );
     }
+}
+
+/// With no element stated for `a` or `b` (each declared `function{}()`, which t400's reader's
+/// test leaves out, and no one-value sentence written), `a` and `b` may both denote the empty
+/// set, which meets `a = b` and their apartness: not a no model, and the run's finals stand in
+/// both modes.
+#[test]
+fn a_class_written_equal_and_apart_with_no_element_keeps_its_run() {
+    carrier_finals_stand(
+        "a = b, a apart from b, no element",
+        &apart_class_text("function{}()", false, A_EQUATION_B, ("Lbla", "Lblb")),
+    );
 }
