@@ -1918,7 +1918,8 @@ pub(super) fn chain_across_priorities(definition: Definition) -> (Definition, Ve
 }
 
 /// One self pair over a map with nothing else that fails to join: `pick(K |-> V M) = hv(K)`,
-/// with the value production `hv : Int -> S`. A map with two entries matches the left-hand side
+/// with the value production `hv : Int -> S` and `V` at the map's value sort `KItem`, so that
+/// it matches every value the map holds. A map with two `Int` keys matches the left-hand side
 /// in two ways, with `hv` of each key, two values a rigid `hv` keeps apart unless the self pair
 /// withdraws them; with `ensures`, `pick(K |-> V M) = hv(1) ensures K <Int 3`, which is `hv(1)`
 /// on one matching of `1 |-> V 5 |-> V'` and `\bottom` on the other (a bound rather than one
@@ -1953,7 +1954,21 @@ pub(super) fn isolated_self_pair_at_a_rigid_head(
 
 fn isolated_self_pair_with(definition: Definition, ensures: bool) -> Definition {
     let definition = definition.head("pick", &["Map"], "S");
-    let lhs = app("pick", vec![map_entry(int_var("VarK"), var("VarV", "Mv"))]);
+    // `V` is at the map's value sort `KItem`, not an injected `Mv`: the right-hand side does not
+    // read it, and a two-entry map matches in two ways only if every value matches `V`.
+    let lhs = app(
+        "pick",
+        vec![app(
+            "mapConcat",
+            vec![
+                app(
+                    "mapItem",
+                    vec![kitem("Int", int_var("VarK")), var("VarV", "KItem")],
+                ),
+                var("VarM", "Map"),
+            ],
+        )],
+    );
     if ensures {
         definition.full(
             lhs,
