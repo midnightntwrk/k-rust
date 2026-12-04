@@ -475,6 +475,20 @@ pub fn execution_digest(
     Ok(ExecutionDigest(hasher.finalize().into()))
 }
 
+/// How `constructor{}()` states two symbols apart where no written sentence does
+/// ([`BackendDefinition::constructors_apart_by_attribute`]).
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum AttributeApartness {
+    /// Under every reading of kk:t396-ctor-attribute-alone: two free constructors no sentence
+    /// equates with another term (reason (4), "Where no sentence stands against it, it holds";
+    /// (11)). No reading is taken.
+    EveryReading,
+    /// Only under its default `constructors-unless-equated`, where the readings part: a free
+    /// constructor a written sentence equates with a variable of its sort, which heads no left
+    /// side, so the default keeps its no confusion.
+    DefaultReading,
+}
+
 /// A collection sort whose key names a symbol that carries no hook, so that the sort has no
 /// symbol of that role ([`BackendDefinition::unwritten_collection_roles`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -3920,6 +3934,34 @@ impl BackendDefinition {
 
     pub fn symbols(&self) -> &BTreeMap<Name, Arc<Symbol>> {
         &self.symbols
+    }
+
+    /// Whether `constructor{}()` states the two loaded symbols `left` and `right` apart where no
+    /// written sentence does, and on what ground: the clash ground the matcher reads for two of
+    /// their applications (`head::ConstructorGround::of_clash`), so that a reader outside a run
+    /// asks the load's own classification rather than recomputing it. `None` where the symbols
+    /// are one, where either is not loaded or neither is a free constructor, where a written
+    /// sentence states them apart (the text's own fact, read from its sentences), or where the
+    /// attribute states them apart under no reading of kk:t396-ctor-attribute-alone (a symbol
+    /// heading a no-claim equation, an overload family's member, a symbol that does not carry
+    /// the attribute).
+    #[must_use]
+    pub fn constructors_apart_by_attribute(
+        &self,
+        left: &str,
+        right: &str,
+    ) -> Option<AttributeApartness> {
+        use crate::term::{HeadRole, head::ConstructorGround};
+        let (left, right) = (self.symbols.get(left)?, self.symbols.get(right)?);
+        let free = |symbol: &Symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor;
+        if left.name == right.name || !(free(left) || free(right)) {
+            return None;
+        }
+        match ConstructorGround::of_clash(left, right) {
+            ConstructorGround::ReadingFree => Some(AttributeApartness::EveryReading),
+            ConstructorGround::AttributeOnly => Some(AttributeApartness::DefaultReading),
+            _ => None,
+        }
     }
 
     /// The one symbol whose declaration's `symbol'Kywd'` attribute holds `label`, the K label
