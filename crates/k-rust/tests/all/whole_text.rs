@@ -1470,6 +1470,112 @@ endmodule []
     }
 }
 
+/// AUDIT396-2, a8's ruling G1: NJONE reads kk:t396-ctor-attribute-alone's default no junk beside
+/// the written sentences. F has the constructors a and b and no written no-junk sentence; E's
+/// written one lists g(F); h at E, a function with no equation, is applied by the start r(h()).
+/// Under the default F is a or b (t396 (14)), so E is finite and h's value is among g(a), g(b):
+/// a count krust does not make, refused in both modes (`nojunk-default-bound`, the no-junk
+/// count's ticket). The written sentences alone confine nothing, and the run answers r(h()).
+/// - F's own no junk, no sentence written anywhere: k at F, a function with no equation, applied
+///   by the start p(k()), refuses alike at F.
+/// - F also written as `a | b | k(F)`, k a function generator: t396's no junk holds beside it
+///   (both hold under the default), so F is still a or b and the case refuses by the same rule.
+/// - F declared `hasDomainValues{}()`: its domain values are generators too, of no count, so F is
+///   not confined and the run answers r(h()) as before; so does F with a recursive constructor
+///   s(F), where the seeding confines nothing.
+#[test]
+fn a_no_junk_bound_reads_t396s_default_no_junk_beside_the_written_ones() {
+    let module = "AUDIT396-TWO-DEFAULT";
+    let text = |f_attributes: &str, f_symbols: &str, e_written: bool, start: &str| {
+        let e_no_junk = if e_written {
+            r"  axiom{} \or{SortE{}} (\exists{SortE{}} (X0:SortF{}, Lblg{}(X0:SortF{})), \bottom{SortE{}}()) [constructor{}()]"
+        } else {
+            ""
+        };
+        (
+            format!(
+                r#"[]
+module {module}
+  sort SortF{{}} [{f_attributes}]
+  sort SortE{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortF{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblb{{}}() : SortF{{}} [constructor{{}}(), functional{{}}()]
+{f_symbols}
+  symbol Lblg{{}}(SortF{{}}) : SortE{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblh{{}}() : SortE{{}} [function{{}}()]
+  symbol Lblk{{}}() : SortF{{}} [function{{}}()]
+  symbol Lblr{{}}(SortE{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblp{{}}(SortF{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+{e_no_junk}
+endmodule []
+"#
+            ),
+            start.to_owned(),
+            module.to_owned(),
+        )
+    };
+    let refused = |name: &str, inputs: &(String, String, String), beside: &str| {
+        refuses_inputs(
+            name,
+            inputs,
+            UndecidedForm::NoJunkDefaultBound,
+            tickets::NOJUNK_COUNT,
+        );
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let DirectAnswer::Unsupported { cause, .. } = record(inputs, mode).answer else {
+                unreachable!()
+            };
+            assert!(
+                cause.contains("(nojunk-default-bound)") && cause.contains(beside),
+                "{name} in {mode:?}: {cause}"
+            );
+        }
+    };
+    let answers = |name: &str, inputs: &(String, String, String), value: &str| {
+        assert!(
+            !found_forms(inputs).contains(&UndecidedForm::NoJunkDefaultBound),
+            "{name}: {:?}",
+            found(&inputs.0, &inputs.2)
+        );
+        match record(inputs, ReadingModeArg::Default).answer {
+            DirectAnswer::Finals(finals) => {
+                assert!(format!("{finals:?}").contains(value), "{name}: {finals:?}");
+            }
+            other => panic!("{name}: {other:?}"),
+        }
+    };
+    let example = text("", "", true, "Lblr{}(Lblh{}())");
+    refused("F and E", &example, "beside Lblh at SortE{}");
+    refused(
+        "F alone",
+        &text("", "", false, "Lblp{}(Lblk{}())"),
+        "beside Lblk at SortF{}",
+    );
+    let function_generator = r"  symbol Lblkk{}(SortF{}) : SortF{} [function{}()]
+  axiom{} \or{SortF{}} (Lbla{}(), Lblb{}(), \exists{SortF{}} (X0:SortF{}, Lblkk{}(X0:SortF{})), \bottom{SortF{}}()) [constructor{}()]";
+    refused(
+        "F written with a function generator",
+        &text("", function_generator, true, "Lblr{}(Lblh{}())"),
+        "beside Lblh at SortE{}",
+    );
+    answers(
+        "F with domain values",
+        &text("hasDomainValues{}()", "", true, "Lblr{}(Lblh{}())"),
+        "Lblh",
+    );
+    answers(
+        "F recursive",
+        &text(
+            "",
+            "  symbol Lbls{}(SortF{}) : SortF{} [constructor{}(), functional{}()]",
+            true,
+            "Lblr{}(Lblh{}())",
+        ),
+        "Lblh",
+    );
+}
+
 /// NJONE-3 (3): two generators a and b of D's no-junk sentence forced equal by a written
 /// equality, beside f(a()) = 1 and f(b()) = 2 and the run go => box(f(a())). f at the one element
 /// a() and b() denote is 1 and 2, which the domain tells apart: no model (kk:t836's clause (a), two
