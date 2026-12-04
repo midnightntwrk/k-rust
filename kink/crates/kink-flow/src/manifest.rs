@@ -2861,24 +2861,23 @@ fn deep_family(
             ));
         }
     }
-    if depth.unwrap_or(shorthand) == NonZeroU64::MIN {
-        if let Some(stated) = ["scope", "max_obligations"]
+    if depth.unwrap_or(shorthand) == NonZeroU64::MIN
+        && let Some(stated) = ["scope", "max_obligations"]
             .into_iter()
             .find(|k| section.contains_key(*k))
-        {
-            return Err(ManifestError::new(
-                join(&prefix, stated),
-                format!(
-                    "the family is computed at depth 1 ({}), where it lists nothing, so its \
-                     `{stated}` states nothing: give the family a depth above 1, or remove the key",
-                    if depth.is_some() {
-                        format!("[coverage.{name}] depth")
-                    } else {
-                        "[coverage] depth, which it does not override".to_owned()
-                    }
-                ),
-            ));
-        }
+    {
+        return Err(ManifestError::new(
+            join(&prefix, stated),
+            format!(
+                "the family is computed at depth 1 ({}), where it lists nothing, so its \
+                 `{stated}` states nothing: give the family a depth above 1, or remove the key",
+                if depth.is_some() {
+                    format!("[coverage.{name}] depth")
+                } else {
+                    "[coverage] depth, which it does not override".to_owned()
+                }
+            ),
+        ));
     }
     Ok(DeepFamily {
         depth,
