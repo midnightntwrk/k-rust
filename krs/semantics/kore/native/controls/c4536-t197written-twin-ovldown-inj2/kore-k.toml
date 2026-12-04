@@ -20,6 +20,9 @@
 #   the start final where it is no instance of \exists X Y. sumEI(X, Y), and c final where it is one (c and
 #   sumEI apart under kk:t396-ctor-attribute-alone's default constructors-unless-equated: sumEI heads no
 #   equation's left side).
+#   Superseded (k-rust-a8, 2026-12-04, T396MEM): t396 does not reach sumEI, a least member, and c against
+#   sumEI is unwritten, so that apartness is t407's point; this default end must be re-argued when its
+#   KK-WHOLETEXT-INJ-EQ-UNDECIDED ticket clears, and until then it is not to be trusted.
 #   The strict end. Under distinct the start is apart from every sumEI term; under distinct
 #   the members share no element at covered arguments, and :29, written, with :23 makes sumEE(e, inj(i))
 #   the non-empty set sumEI(e, i): no model. The readings that give no model are thus t197's distinct and
