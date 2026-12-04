@@ -2740,3 +2740,74 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-UNIT-FN\\\
 cites = "kk:t100-ctor-unit"
 ticket = "KK-UNIT-FN"
 reason = "precision; e1's UNITCONTRA text: c declared function{}() and unit{}(e()), a written equation c(X0, X1) = X1, e and x written one value and apart. The unit law makes c(k, e) = k and the equation makes it e at every k, so x's element is e's, against the written apartness: no model, nomodel{kk:t100-ctor-unit} (t100 (2), (3), (4) last point). kore.k answers KK-UNIT-FN at the start c(x, e) (evFnUnit: the equation slice does not read the law beside c's equations), neither {e} nor {x}: a ticket, no value. Closed forward by a whole-text check that meets the unit law with a written equation of its symbol (krust's UNITCONTRA, unit_law_no_model), answering nomodel"
+
+# LAWPROBE (2026-12-04; a8): the three shapes ACFIX's comment lists as not covered (kore.k section 7, lawApply),
+# each probed for a decided wrong value: (1) a comm law written as an axiom at a symbol without comm{}() (c5170),
+# (2) the unit law (kk:t100-ctor-unit (2)'s form) met by a function equation's left side (c5171, c5172, c5175),
+# (3) a rewrite axiom's left side applying a comm symbol (c5173, c5176, c5177; c5174 the law written). None
+# decides a wrong value: six tickets and two conditioned lists true in every model, precision all.
+# `reaches` by krust 75ce2b3a34 krun of main 3291d8dc65's kore.k kcompile (acfix2/kc, nice 19, desktop), the
+# answer cell printed by the binding (answer.ts's reader).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5170-lawprobe-comm-written-function-eq-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CYCLE\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-CYCLE"
+reason = "precision; LAWPROBE (1): c's commutativity written as an axiom (c(K1, K2) = c(K2, K1), no attribute) at a symbol with no comm{}() and no constructor{}(), the equation first(X0) = X where X0 is in c(X, Y), a and b one element each and written apart, the start first(c(a, b)). The written law makes c(a, b) and c(b, a) one element w, and the equation gives first(w) both a and b: nomodel{kk:t836-written-facts-no-denotation}, every fact written. kore.k reads the written law as an equation of c and answers the cycle ticket KK-EQ-CYCLE, neither {a} nor {b}: a ticket, no value. Closed forward by a reader that takes a written comm law at c : S, S -> S as the law lawApply enumerates, answering nomodel"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5171-lawprobe-unit-lhs-function-eq-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-UNIT-MATCH\\\"\",\"String\"))" } }] }
+cites = "kk:t100-ctor-unit"
+ticket = "KK-UNIT-MATCH"
+reason = "precision; LAWPROBE (2): c carries unit{}(e()) at t100 (2)'s form c : S, S -> S, no symbol carries constructor{}(), e1 f(X0) = r1 where X0 is in c(X, e()), e2 f(X0) = r2 where X0 is in a(), both of one number, r1 and r2 written apart, the start f(a). The right unit law puts a's element u in c(u, e()), so e1 and e2 both apply at u: nomodel{kk:t100-ctor-unit, kk:t836-written-facts-no-denotation} (ids by analogy with KCore's ACPROBE ruling, to be confirmed). kore.k answers KK-UNIT-MATCH (a variable under a unit symbol in e1's left side), not e2's {r2}: a ticket, no value. Closed forward by a matcher that reads a left side under the unit law (c(X, e()) matching every element, at X := it)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5172-lawprobe-unit-lhs-function-eq-priority-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-UNIT-MATCH\\\"\",\"String\"))" } }] }
+cites = "kk:t100-ctor-unit"
+ticket = "KK-UNIT-MATCH"
+reason = "precision; LAWPROBE (2): c5171's text with e1 (f(X0) = r1 where X0 is in c(X, e())) of priority 40 and e2 f(X0) = r2 at every X0, of 50, the start f(a). The unit law makes e1 apply at every element, so e2 states nothing and f(a) is r1's set: finals {r1}, decided. kore.k answers KK-UNIT-MATCH, not the fall-through {r2}: a ticket, no value. Closed forward with c5171's matcher"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5173-lawprobe-comm-attr-rewrite-lhs-step/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t406-ctor-algebraic-attribute"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "precision; LAWPROBE (3): comm{}() at c : S, S -> S (no constructor{}()), the rewrite axiom c(a, b) => done, a and b written apart, done written apart from every c-term, the start c(b, a). t406 (5)'s law makes the start's element c(a, b)'s, so it steps to done: finals {done}. kore.k answers the whole-text ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (its whole-text check leaves a point of the written sentences undecided; which one is not read here), not c(b, a) final: a ticket, no value. The step's matcher is not reached here; c5176 and c5177 reach it. Closed forward by a whole-text check that finds the law consistent with the written apart sentences"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5174-lawprobe-comm-written-rewrite-lhs-step/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CYCLE\\\"\",\"String\"))" } }] }
+cites = "kk:t02-step-successors"
+ticket = "KK-EQ-CYCLE"
+reason = "precision; LAWPROBE (3), the law written: c5173's text with c's commutativity written as an axiom at a symbol with no attribute. The written law makes the start c(b, a)'s element c(a, b)'s, so it steps to done: finals {done}. kore.k reads the written law as an equation of c and answers KK-EQ-CYCLE, not c(b, a) final: a ticket, no value. Closed forward with c5170's reader, in the step's matcher"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5175-lawprobe-unit-ground-lhs-function-eq-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t100-ctor-unit"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "precision; LAWPROBE (2), ground: c5171's text with e1's left side c(a(), e()), no variable under c. The unit law makes c(a, e()) a's set, so e1 and e2 both apply at a: nomodel{kk:t100-ctor-unit, kk:t836-written-facts-no-denotation} (ids as at c5171). kore.k answers the unstated-fact ticket KK-WAVE0-L3-UNSTATED (no written sentence states whether a's element is c(a, e())'s), not e2's {r2}: a ticket, no value. Closed forward by a matcher that reads a left side's unit term by the law (c(a, e()) as a), as evUnit reads an evaluated argument"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5176-lawprobe-comm-attr-rewrite-lhs-under-wrapper-step/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }] }
+cites = "kk:t406-ctor-algebraic-attribute"
+ticket = "KK-LAWPROBE-REWRITE-LHS"
+reason = "precision; LAWPROBE (3) under a wrapper: comm{}() at c : S, S -> S (no constructor{}()), the rewrite axiom check(c(a, b)) => found, a and b written apart, found written apart from every check-term, the start check(c(b, a)). t406 (5)'s law makes check(c(b, a)) and check(c(a, b)) one element, so the start steps to found: finals {found}. kore.k answers the conditioned list {check(c(b, a)) and not check(c(a, b)), found where check(c(a, b)) and check(c(b, a)) meet}: the step's matcher leaves c(a, b) against c(b, a) undecided, c being no constructor. The law makes the first item empty and the second's condition hold in every model, so the list is true in every model: no missing successor, a conditioned answer, no value decided. Closed forward by a step matcher that enumerates the law-equal variants of a configuration as lawApply does an equation's arguments"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5177-lawprobe-comm-ctor-rewrite-lhs-under-wrapper-step/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }] }
+cites = "kk:t406-ctor-algebraic-attribute"
+ticket = "KK-LAWPROBE-REWRITE-LHS"
+reason = "precision; LAWPROBE (3) at K's _&_: c5176's text with c carrying comm{}(), constructor{}() and functional{}(). Strict open on t396 (no-confusion and constructors-for-sort state c injective, which the law contradicts: no model); under the default constructors-unless-equated c heads the law's equation (the label KORE-NATIVE.t406-conv-law-equated), its no confusion is withheld, and the start steps to found: default finals {found}. kore.k answers c5176's conditioned list: it does not read c's constructor{}() as injectivity past the law's label, so c(a, b) against c(b, a) stays undecided, and the list is true in every model of the default: no missing successor, no value decided. Closed forward with c5176's step matcher"
