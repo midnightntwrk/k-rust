@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c5090-ovlfix8-projection-left-inverse-clean
+# (README.md, "Controls"; OVLFIX8 item 1a): the module whose theory is read, the end, and the argument
+# for it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C5090-OVLFIX8-PROJECTION-LEFT-INVERSE-CLEAN"
+argument = '''
+The text: the two-member family g at Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X),
+Int below Exp, closed under meets; Exp and Int below KItem; the constant one of Int; kseq : KItem, K ->
+K and dotk : K as kompile declares them, kseq written one way and apart from dotk (its no-confusion
+sentences, which hold at every valuation); one-value sentences of one, g, p, kseq and dotk written; a
+function projectExp : K -> Exp with the projection as kompile writes it, X0 \in kseq(inj{Exp,KItem}(K),
+dotk) implies projectExp(X0) = \and(K, \top), and no domain sentence; the harness top and fin, apart
+and top one way, both written; the rewrite axiom r: top(p(X:Int)) => fin. The start is
+top(inj{Int,Exp}(one())).
+The projection. Its right side ranges over Exp, the members' terms among them, but K is determined by
+projectExp's argument: kseq is one way by a written sentence and inj{Exp,KItem} is injective at its
+licensed pair (kk:t399-inj-coherence-convention (1)), so two instances at one argument agree on K, and
+the sentence only gives projectExp a value at each sequence of the image (KCore's and a8's ruling,
+2026-12-04, OVLFIX8 item 1a). Every model of the other sentences extends to one of this one
+(projectExp the inverse on the image, anything elsewhere), so it narrows no model and states no
+equality of members' terms: the family is clean.
+The end. Under kk:t407-overload-uncovered's reading overload-equal (the pick of the policy
+meet-closed-family, registry row overload-uncovered-arguments, {g, p} being closed under meets) p(x)
+shares no element with inj{Int,Exp}(v), so r does not apply to the start, and the start is the one
+final. Under overload-equal-covered-only nothing is stated of the pair, and the end is conditioned on
+it. So the strict end is open on kk:t407-overload-uncovered, and the default end is the start (rows:
+READINGS.toml kk:t407-overload-uncovered#overload-equal; DEFAULTS.toml kk:t407-overload-uncovered,
+overload-uncovered-arguments, meet-closed-family).
+What kore.k reached before OVLFIX8: the right side \and(K, \top) read as a variable side at Exp
+(OVLFIX6, OVLFIX7), the family not clean, and KK-OVL-UNCOVERED, a ticket where the end is a value.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+finals = ['''top{}(inj{SortInt{}, SortExp{}}(one{}()))''']
+defaults = { overload-uncovered-arguments = "overload-equal" }
