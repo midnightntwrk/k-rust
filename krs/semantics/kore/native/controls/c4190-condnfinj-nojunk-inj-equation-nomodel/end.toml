@@ -15,7 +15,7 @@ declared with sortInjection{}(), with no subsort attribute written for any pair;
 \not(\and(e1, e2)); and the no-junk sentence axiom{} \or{D}(a, \bottom{D}()) [constructor{}()]. The
 start is ys(z).
 The theory has no model. A disjunction denotes the union of what its disjuncts denote
-(introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled), and an axiom
+(introduction-to-matching-logic.tex:732-736), and an axiom
 holds in a model only where it denotes the whole carrier, so every element of D is in a's, and a's is
 one element (its one-value axiom): D has exactly one element, call it d. No sentence states how many
 values inj{E, D} has at an element of E, and the argument needs none: a symbol applied to the empty
@@ -42,8 +42,8 @@ clause (i), a carrier confined by a no-junk sentence, reason (6i)'s second form,
 part, which names this control: the one t_i, a, is a ground constant whose written one-value sentence
 confines D to one element; the apartness written, as its narrowing asks; that at-most part, at a
 symbol t400's test selects, needed, so under one-value only, as (6i)'s readings say). kk:t192-sort-no-constructor states that a carrier is
-not empty, and its (3) the disjunction's denotation, one step of the argument; it states no no model,
-so it is no id of this end (ids are part of the value, NOMODELSET).
+not empty; it states no no model (the disjunction's denotation, one step of the argument, is the
+matching-logic introduction's, introduction-to-matching-logic.tex:732-736), so it is no id of this end (ids are part of the value, NOMODELSET).
 What kore.k answers since CONDNFDECIDE. Rule [t192-nojunk-one-collapse] (kore.k, the nomodel checks
 before the start is read) decides this no model by value and answers
 nomodel(kk:t836-written-facts-no-denotation), the default end, before the split gate is reached. The

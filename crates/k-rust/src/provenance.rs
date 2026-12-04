@@ -4,7 +4,7 @@
 //! sites = ["record_generated_origins", "sentence_counterparts", "annotate_term", "term_origin_links", "insert_link", "CarrierOrigins::origins"]
 //! variable = "N = sentences and changed term nodes; L = links of the sentence-level origin sets the pass reads or builds; M = modules; D = total size of the local sentences cloned and compared; s = maximum semantic sentence size"
 //! counters = ["ProvenanceSetNodesBuilt", "ProvenanceSetPartsBuilt", "ProvenanceLinksSteps", "ProvenanceNonflatFlattens", "ProvenanceAnchorPathSteps", "KompileSentenceCopies"]
-//! tests = ["crates/k-rust/tests/provenance_linearity.rs"]
+//! tests = ["crates/k-rust/tests/all/provenance_linearity.rs"]
 //!
 //! [[cost]]
 //! mode = "one order-preserving generating pass with distinct fallback bucket keys"

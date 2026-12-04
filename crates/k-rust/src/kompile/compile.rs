@@ -16,7 +16,7 @@
 //!
 //! The host-independent pass driver applies 34 named stages and preserves two checked-definition checkpoints.
 //! Complexity: O(sum of the named stage work).
-//! `tests/phase_timings.rs` pins stage names and `tests/provenance_manifest.rs` pins the transformation source; `KompileSentencesTransformed` measures output volume.
+//! `tests/all/phase_timings.rs` pins stage names and `tests/all/provenance_manifest.rs` pins the transformation source; `KompileSentencesTransformed` measures output volume.
 //!
 //! Host-independent orchestration of the ordered K frontend compilation pipeline.
 
@@ -378,8 +378,8 @@ pub fn compile_loaded_definition(
 /// [`compile_loaded_definition`] that also returns the wall-clock duration of every pipeline
 /// stage in execution order, with the call's wall-clock span.
 ///
-/// The stage names are the pipeline's documented order; `crates/k-rust/tests/phase_timings.rs`
-/// pins the list. A failed compile returns no timings here; use
+/// The stage names are the pipeline's documented order;
+/// `crates/k-rust/tests/all/phase_timings.rs` pins the list. A failed compile returns no timings here; use
 /// [`compile_loaded_definition_with_timings`] to keep the timings of the stages that ran.
 ///
 /// Like [`compile_loaded_definition`], it may run on several threads at once over one shared

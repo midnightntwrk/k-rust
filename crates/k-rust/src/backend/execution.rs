@@ -344,7 +344,7 @@ pub fn claim_answer(
     // ground record leaves the text no model, the text's own answer
     // (`crate::whole_text::refuted_ceil_axiom`, which [`withheld`] reads), and a non-ground one
     // rests on the path's condition as a `total` record does
-    // (`krun_answers_a_contradicted_ceil_axiom_written_in_kore` in tests/cli.rs).
+    // (`krun_answers_a_contradicted_ceil_axiom_written_in_kore` in tests/all/cli.rs).
     let axiom = claim.ceil_equation().is_some_and(|ceil| ceil.axiom);
     if claim.total().is_some() || claim.equation_tie().is_some() || axiom {
         Some(if claim.ground {

@@ -858,6 +858,11 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
 ///   failed: a wrong value). The executable `\or` side loads too; it and the executable variable
 ///   side leave the match open naming no point (their equation's right side holds a variable its
 ///   left side does not bind).
+/// - KCore's ruling Q-O6 (OVLTOP-4): equalities asserted without `\equals` count.
+///   `\ceil(\and(go(Z), k()))` is the pair `go(Z)`/`k()`, `\floor(k())` the pair `k()`/`\top`, and
+///   a top-level `\or(k(), done())` the pair `\or(k(), done())`/`\top`: unclean. A no-junk
+///   sentence in kompile's exact shape is exempt by form (clean); the same sentence listing `l`
+///   at a fixed argument is not (unclean; a wrong value before, clean).
 /// - A strict match is left open at `functional-attribute-meaning` in every case, clean or not,
 ///   taking nothing: it does not tell the family's cleanliness apart.
 /// - The shapes the probe named that never load: a bare `\equals(c(), \top{Exp}())` is a theory
@@ -929,6 +934,20 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
 "
         )
     };
+    // OVLTOP-4b (item 4): kompile's `K` and `KItem`, `Exp` below `KItem` by a subsort sentence,
+    // so `K` embeds the members' terms through `kseq` and `inj{Exp,KItem}`; and a sort `Other`
+    // that embeds none.
+    const KSEQ: &str = r"  sort SortK{} []
+  sort SortKItem{} []
+  sort SortOther{} []
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(Val:SortKItem{},
+      \equals{SortKItem{}, R}(Val:SortKItem{}, inj{SortExp{}, SortKItem{}}(From:SortExp{})))
+      [subsort{SortExp{}, SortKItem{}}()]
+";
+    // A nested `\equals` of the ceil sentence beside `KSEQ`.
+    let kseq_ceil = |equals: &str| format!("{KSEQ}{}", ceil(equals));
     const AWAY: &str = r#"
   sort SortAway{} []
   symbol away{}() : SortAway{} [constructor{}(), functional{}()]
@@ -944,12 +963,13 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
     // OVLTOP-3 (KCore's ruling TOPSIDEFIX-2): `away`'s equation with its argument at `Exp`,
     // `kb() = R` with `c2` injective from `Exp` into `Away`, beside `extra`: the declarations of
     // `fo : Exp -> Away` and `hop : Away -> Away` the case reads, and their equations.
-    let away_argument = |extra: &str, right: &str| {
+    // OVLTOP-4 (KCore's ruling Q-O10): `away_free` declares no `c2`, so that no one-way symbol
+    // reaches `Exp` from `Away`, and `Away` reaches no member.
+    let away_free = |extra: &str, right: &str| {
         format!(
             r#"
   sort SortAway{{}} []
   symbol away{{}}() : SortAway{{}} [constructor{{}}(), functional{{}}()]
-  symbol c2{{}}(SortExp{{}}) : SortAway{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
   symbol c3{{}}() : SortAway{{}} [constructor{{}}(), functional{{}}()]
   symbol kb{{}}() : SortAway{{}} [function{{}}(), functional{{}}()]
   axiom{{R}} \exists{{R}}(Y:SortAway{{}}, \equals{{SortAway{{}}, R}}(Y:SortAway{{}}, kb{{}}())) [functional{{}}()]
@@ -958,6 +978,29 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
 {extra}"#
         )
     };
+    let away_argument = |extra: &str, right: &str| {
+        away_free(
+            &format!(
+                "  symbol c2{{}}(SortExp{{}}) : SortAway{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]\n{extra}"
+            ),
+            right,
+        )
+    };
+    // OVLTOP-4 (KCore's ruling Q-O11): `hu : Away, Away -> Away` with `attributes`, the
+    // constructor `eu`, and the function `gc : Exp -> Away`, which a ceil sentence names
+    // inside `\ceil`, at no pair's root.
+    let hu = |attributes: &str| {
+        format!(
+            r#"  symbol eu{{}}() : SortAway{{}} [constructor{{}}(), functional{{}}()]
+  symbol hu{{}}(SortAway{{}}, SortAway{{}}) : SortAway{{}} {attributes}
+  symbol gc{{}}(SortExp{{}}) : SortAway{{}} [function{{}}()]
+  axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{SortAway{{}}, R}}(
+      \ceil{{SortAway{{}}, SortAway{{}}}}(gc{{}}(V:SortExp{{}})),
+      \and{{SortAway{{}}}}(\top{{SortAway{{}}}}(), \top{{SortAway{{}}}}()))) []
+"#
+        )
+    };
+    const HU_GC_Y: &str = "hu{}(gc{}(Y:SortExp{}), eu{}())";
     const FO: &str = "  symbol fo{}(SortExp{}) : SortAway{} [function{}()]\n";
     const FO_HOOKED: &str =
         "  hooked-symbol fo{}(SortExp{}) : SortAway{} [function{}(), hook{}(\"TEST.fo\")]\n";
@@ -990,9 +1033,112 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
             head_equation("g", sort, &format!("{callee}{{}}(X:{sort})"))
         )
     };
+    // OVLTOP-4 (KCore's ruling Q-O6): `k` with its one-value sentence alone, no equation.
+    const K_ALONE: &str = r"  symbol k{}() : SortExp{} [function{}(), functional{}()]
+  axiom{R} \exists{R}(Y:SortExp{}, \equals{SortExp{}, R}(Y:SortExp{}, k{}())) [functional{}()]
+";
+    // A no-junk sentence at `Exp` listing every constructor and member there and the injection
+    // from `Int`, in kompile's shape but for `l`'s alternative, `LALT`.
+    const NO_JUNK: &str = r"  axiom{} \or{SortExp{}}(
+      c{}(),
+      done{}(),
+      \exists{SortExp{}}(X0:SortExp{}, go{}(X0:SortExp{})),
+      \exists{SortExp{}}(X0:SortExp{}, \exists{SortExp{}}(X1:SortExp{}, q{}(X0:SortExp{}, X1:SortExp{}))),
+      LALT,
+      \exists{SortExp{}}(X0:SortExp{}, \exists{SortExp{}}(X1:SortInt{}, r{}(X0:SortExp{}, X1:SortInt{}))),
+      \exists{SortExp{}}(X0:SortInt{}, \exists{SortExp{}}(X1:SortInt{}, m{}(X0:SortInt{}, X1:SortInt{}))),
+      \exists{SortExp{}}(Val:SortInt{}, inj{SortInt{}, SortExp{}}(Val:SortInt{})),
+      \bottom{SortExp{}}()
+    ) [constructor{}()]
+";
+    let no_junk = |l_alternative: &str| NO_JUNK.replace("LALT", l_alternative);
+    // OVLTOP-4b (a8's ruling 2): a rewrite at `Exp` whose left side holds the equality
+    // `l(X, E) = c()` over a member's term, with the right side `right`.
+    let rewrite_equal = |right: &str| {
+        format!(
+            r"  axiom{{}} \rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(done{{}}(), \equals{{SortExp{{}}, SortExp{{}}}}(l{{}}(X:SortInt{{}}, E:SortExp{{}}), c{{}}())),
+      {right}) []
+"
+        )
+    };
+    // The same left side under a next claim `\implies(φ, \next(right))`.
+    let next_equal = |right: &str| {
+        format!(
+            r"  axiom{{}} \implies{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(done{{}}(), \equals{{SortExp{{}}, SortExp{{}}}}(l{{}}(X:SortInt{{}}, E:SortExp{{}}), c{{}}())),
+      \next{{SortExp{{}}}}({right})) []
+"
+        )
+    };
+    // OVLTOP-4c (a8's item 3): `\implies(\not(Z = c()), claim)` on the spine, written
+    // `constructor{}()`, which the load needs to read an `\implies` axiom with no equation claim.
+    let premise_implies = |claim: &str| {
+        format!(
+            r"  axiom{{}} \implies{{SortExp{{}}}}(
+      \not{{SortExp{{}}}}(\equals{{SortExp{{}}, SortExp{{}}}}(Z:SortExp{{}}, c{{}}())),
+      {claim}) [constructor{{}}()]
+"
+        )
+    };
+    const DONE_TOP: &str = r"\and{SortExp{}}(done{}(), \top{SortExp{}}())";
+    const BOTTOM: &str = r"\bottom{SortExp{}}()";
+    // A rewrite at `Away` naming `fo` in its left side, with the right side `right`.
+    let fo_rewrite = |right: &str| {
+        format!(
+            r"  axiom{{}} \rewrites{{SortAway{{}}}}(
+      \and{{SortAway{{}}}}(fo{{}}(c{{}}()), \top{{SortAway{{}}}}()),
+      {right}) []
+"
+        )
+    };
+    const AWAY_TOP: &str = r"\and{SortAway{}}(away{}(), \top{SortAway{}}())";
+    // OVLTOP-4b (a8's ruling 3): an inert rewrite writing `inj{Exp,Away}`, an injection no
+    // subsort licenses.
+    const INJ_REWRITE: &str = r"  axiom{} \rewrites{SortAway{}}(
+      \and{SortAway{}}(inj{SortExp{}, SortAway{}}(c{}()), \top{SortAway{}}()),
+      \and{SortAway{}}(away{}(), \top{SortAway{}}())) []
+";
+    // OVLTOP-4c (a8's item 1 (a)): the rewrite of `rewrite_equal(DONE_TOP)` under `\not`
+    // (written `constructor{}()`, which the load needs to read a `\not` axiom).
+    let rewrite_under_not = format!(
+        r"  axiom{{}} \not{{SortExp{{}}}}(\rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(done{{}}(), \equals{{SortExp{{}}, SortExp{{}}}}(l{{}}(X:SortInt{{}}, E:SortExp{{}}), c{{}}())),
+      {DONE_TOP})) [constructor{{}}()]
+"
+    );
+    // OVLTOP-4c (a8's item 1 (b)): a `\next` under `\not` at `Away`, a sort no member's term
+    // reaches without `c2`: the sentence itself counts nothing.
+    const NOT_NEXT_AWAY: &str = r"  axiom{} \not{SortAway{}}(\next{SortAway{}}(
+      \and{SortAway{}}(away{}(), \top{SortAway{}}()))) [constructor{}()]
+";
+    // OVLTOP-4c (a8's item 1 (c)): `kf`, whose one value rests on `functional{}()` alone
+    // (kk:t397's reading `functional-axiom`), no one-value sentence written.
+    const KF: &str = "  symbol kf{}() : SortExp{} [function{}(), functional{}()]\n";
+    const KF_TOP: &str = r"\and{SortExp{}}(kf{}(), \top{SortExp{}}())";
+    const K_TOP: &str = r"\and{SortExp{}}(k{}(), \top{SortExp{}}())";
     let clean = [
         ("family alone", String::new()),
+        // OVLTOP-4 (KCore's ruling Q-O6 (4)): kompile's no-junk sentence, every generator over
+        // all its arguments, asserts coverage and no sharing: exempt by form.
+        (
+            "kompile no-junk",
+            no_junk(
+                r"\exists{SortExp{}}(X0:SortInt{}, \exists{SortExp{}}(X1:SortExp{}, l{}(X0:SortInt{}, X1:SortExp{})))",
+            ),
+        ),
         ("ceil", ceil(r"\top{SortExp{}}()")),
+        // OVLTOP-4c (a8's item 2): `\ceil(go(Z))` holds at every `Z`, forcing nothing.
+        // Contrast: "ceil over an and below a constructor".
+        (
+            "ceil over a constructor",
+            ceil(r"\ceil{SortExp{}, SortExp{}}(go{}(Z:SortExp{}))"),
+        ),
+        // OVLTOP-4b (item 4): `I = J` at `Other`, a sort that embeds no member's term.
+        (
+            "variables at a sort embedding no member",
+            kseq_ceil(r"\equals{SortOther{}, SortExp{}}(I:SortOther{}, J:SortOther{})"),
+        ),
         // OVLTOP-2: `f(c()) = go(c())` is a use (`f` an opaque function, one equation, a
         // constructor pattern on the left, no variable on the right), so neither side counts;
         // `f(c()) = go(Z)`, below, is none and counts.
@@ -1003,21 +1149,61 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         // equations carry no equality down (KCore Q-O8), `kb() = fo(Y)` states only that `fo`
         // takes one value at every `Y`, equating no two of them: `Y` is not counted, `fo(Y)`
         // counts at `Away` alone. So with `fo` free, with `fo(X) = c3()`, and below a free
-        // opaque `hop`.
-        ("away opaque argument", away_argument(FO, FO_Y)),
+        // opaque `hf : Far -> Away` over `cf`, injective from `Exp` into `Far`. Moved (cause:
+        // OVLTOP-4, KCore Q-O10): written beside `c2`, injective from `Exp` into `Away`, each is
+        // unclean, `Away` reaching `Exp` through `c2`, and `fo(Y)`'s own position at `Away`
+        // counting there; so these are written without `c2` (`away_free`), and the depth-2 case
+        // through a sort `Far` that `hf`, opaque, does not make `Away` reach.
+        ("away opaque argument", away_free(FO, FO_Y)),
         (
             "away opaque argument, constant equation",
-            away_argument(&with_fo("c3{}()"), FO_Y),
+            away_free(&with_fo("c3{}()"), FO_Y),
         ),
-        ("away opaque argument depth 2", away_argument(HOP, HOP_C2_Y)),
+        (
+            "away opaque argument depth 2",
+            away_free(
+                r"  sort SortFar{} []
+  symbol cf{}(SortExp{}) : SortFar{} [constructor{}(), functional{}(), injective{}()]
+  symbol hf{}(SortFar{}) : SortAway{} [function{}()]
+",
+                "hf{}(cf{}(Y:SortExp{}))",
+            ),
+        ),
         // OVLTOP-3b: `g(X) = fo(X)` with `fo(X) = c3()` and `kb() = g(Y)`: `g`'s one value
         // is `fo(X)`, below which nothing is counted, so `g` stops too.
         (
             "away opaque argument through a caller",
-            away_argument(
+            away_free(
                 &format!("{}{}", with_fo("c3{}()"), caller("SortExp{}", "fo")),
                 "g{}(Y:SortExp{})",
             ),
+        ),
+        // OVLTOP-4 (KCore's ruling Q-O11): `kb() = hu(gc(Y), eu())`, `hu` a free function:
+        // `hu` stops, so `gc(Y)` is not walked, though `gc` does not stop (its ceil sentence
+        // names it outside a pair's root).
+        (
+            "away unit contrast",
+            away_free(&hu("[function{}()]"), HU_GC_Y),
+        ),
+        // OVLTOP-4b (a8's ruling 2): a rewrite or next claim whose next state, `done()`, is
+        // nonempty at every valuation is satisfied by a transition relation taking every element
+        // to every element, whatever its left side's equality: it asserts nothing.
+        ("rewrite equal to done", rewrite_equal(DONE_TOP)),
+        // OVLTOP-4b (a8's ruling 3): `kb() = W` makes `Away` one element, which reaches no
+        // member without `c2`. Contrast: "away variable side beside a written injection".
+        (
+            "away variable side without c2",
+            away_free("", "W:SortAway{}"),
+        ),
+        // A rewrite that asserts nothing gives `fo` no value and does not strike it.
+        (
+            "away opaque argument named in an inert rewrite",
+            away_free(&format!("{FO}{}", fo_rewrite(AWAY_TOP)), FO_Y),
+        ),
+        // A next axiom loads only beside a rewrite of its sides (`NextNotEntailed`).
+        (
+            "next equal to done",
+            rewrite_equal(DONE_TOP) + &next_equal(DONE_TOP),
         ),
         // OVLTOP-2: a nested one-value form `\exists V. V = done()` states a count, exempt by
         // form (`V` would count at `Exp` otherwise).
@@ -1026,6 +1212,16 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
             ceil(
                 r"\exists{SortExp{}}(V:SortExp{}, \equals{SortExp{}, SortExp{}}(V:SortExp{}, done{}()))",
             ),
+        ),
+        // OVLTOP-4c (a8's item 3): a premise beside a claim that can hold conditions it and
+        // asserts nothing. Contrast: "implies bottom".
+        ("implies top", premise_implies(r"\top{SortExp{}}()")),
+        // OVLTOP-4c (a8's item 1 (c)): a next state built of `k`, whose one value a written
+        // one-value sentence states: inert, as "rewrite equal to done". Contrast: "rewrite equal
+        // to a functional-alone symbol".
+        (
+            "rewrite equal to a written one value",
+            format!("{K_ALONE}{}", rewrite_equal(K_TOP)),
         ),
     ];
     let unclean = [
@@ -1061,6 +1257,12 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         // constructor head no member shares too; `k` is no use (`Z` is free on the right).
         ("application", equation("go{}(Z:SortExp{})", NON_EXECUTABLE)),
         ("no use", unary("go{}(Z:SortExp{})")),
+        // OVLTOP-4b (a8's ruling 1): an `\and` side is read at every operand.
+        // `f(c()) = \and(go(c()), done(), \top)` equates `f(c())` with `done()` too, so
+        // `go(c())` with `done()`; the use reads its first operand alone, and the second
+        // counts at `Exp`. Was clean (only the first operand was read): a wrong value. Its
+        // contrast without the second operand is "use" (clean).
+        ("use and", unary("go{}(c{}()), done{}()")),
         // Moved: clean before (cause: OVLTOP-2). `k` takes no argument, so it is one way by
         // its form (`StatedSymbolFacts::one_way`), injective under a reading, and no use by
         // item (i): its application `k()` counts at `Exp`, as every application side does.
@@ -1071,6 +1273,34 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         (
             "ceil nested equals",
             ceil(r"\equals{SortExp{}, SortExp{}}(Z:SortExp{}, done{}())"),
+        ),
+        // OVLTOP-4b (item 4): `I = J`, universal at `K`, makes `K` one element, and `K` embeds
+        // the members' terms through `kseq(inj{Exp,KItem}(..), ..)`: `K` reaches `KItem` through
+        // `kseq` (Q-O10's closure), and `Exp` is below `KItem`. Unclean already at 0f1a6bb757:
+        // the hole is closed by Q-O10 and the per-position rule.
+        (
+            "variables at a sort embedding members",
+            kseq_ceil(r"\equals{SortK{}, SortExp{}}(I:SortK{}, J:SortK{})"),
+        ),
+        // OVLTOP-4b (KCore's ruling (d)): `\exists K. I = kseq(inj(K), dotk)`, `I` universal at
+        // `K`, a member-reached sort: the pair `I`/`kseq(..)` counts `I` (and the `\exists`-bound
+        // `K` at `Exp`). Unclean before too: no exemption reached it.
+        (
+            "exists kseq",
+            kseq_ceil(
+                r"\exists{SortExp{}}(K:SortExp{}, \equals{SortK{}, SortExp{}}(I:SortK{}, kseq{}(inj{SortExp{}, SortKItem{}}(K:SortExp{}), dotk{}())))",
+            ),
+        ),
+        // KCore's ruling (d): the one-value form `\exists V. V = t` is exempt only where `t` is a
+        // head over pairwise different element variables. `\exists V. V = go(\and(Z, done()))`
+        // states that `Z` and `done()` share an element; `V` now counts at `Exp`. Was clean
+        // (any application `t` was exempt, and only `t`'s nested equalities read): a wrong
+        // value. Contrast: "ceil one value" (`\exists V. V = done()`, clean).
+        (
+            "exists one value over an and",
+            ceil(
+                r"\exists{SortExp{}}(V:SortExp{}, \equals{SortExp{}, SortExp{}}(V:SortExp{}, go{}(\and{SortExp{}}(Z:SortExp{}, done{}()))))",
+            ),
         ),
         // OVLTOP-3 (KCore's ruling TOPSIDEFIX-2): `kb() = c2(Y)` holds at every `Y` only where
         // `Exp` is one element (`c2` injective), equating the members' terms, though `Away`, the
@@ -1115,6 +1345,155 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
                     head_equation("g", "SortAway{}", "X:SortAway{}")
                 ),
                 HOP_C2_Y,
+            ),
+        ),
+        // OVLTOP-4 (KCore's ruling Q-O6 (1)): `\ceil(\and(go(Z), k()))` asserts that `go(Z)`
+        // and `k()` share an element, the pair `go(Z)`/`k()`, in the ceil sentence's predicate
+        // pair, which is itself not counted. Was clean, the match failing recording
+        // overload-equal: a wrong value.
+        (
+            "ceil and",
+            format!(
+                "{K_ALONE}{}",
+                ceil(r"\ceil{SortExp{}, SortExp{}}(\and{SortExp{}}(go{}(Z:SortExp{}), k{}()))")
+            ),
+        ),
+        // OVLTOP-4c (a8's item 2): an `\and` at any depth inside a `\ceil` argument.
+        // `\ceil(go(\and(Z, done())))`, asserted at every `Z`, needs `\and(Z, done())` nonempty,
+        // so `Z = done()` at every `Z`. Was clean (only an `\and` at the `\ceil`'s root was
+        // read): a wrong value. Contrast: "ceil over a constructor" (no `\and`, clean).
+        (
+            "ceil over an and below a constructor",
+            ceil(r"\ceil{SortExp{}, SortExp{}}(go{}(\and{SortExp{}}(Z:SortExp{}, done{}())))"),
+        ),
+        // The same below a side whose walk stops: `kb() = fo(\and(Z, done()))`, `kb()` one
+        // value, needs the `\and` nonempty, though `fo` is opaque. Was clean: a wrong value.
+        // Contrast: "away opaque argument" (clean).
+        (
+            "away opaque argument over an and",
+            away_free(FO, r"fo{}(\and{SortExp{}}(Z:SortExp{}, done{}()))"),
+        ),
+        // OVLTOP-4c (a8's item 3): `\implies(\not(Z = c()), \bottom)` is `Z = c()` at every
+        // `Z`: the premise is exempt as a requires clause only beside a claim that can hold.
+        // Was clean (every spine premise was passed over): a wrong value. Contrast: "implies
+        // top" (clean).
+        ("implies bottom", premise_implies(r"\bottom{SortExp{}}()")),
+        // OVLTOP-4c (a8's item 1), one case per condition of the inert-rewrite carve-out, each
+        // beside its clean contrast "rewrite equal to done".
+        // (a) The relation in a negative position: `\not(φ => done())` states that some element
+        // of `φ` has no successor in `done()`, false of the all-to-all relation. It is not on the
+        // spine, so no carve-out is asked: read whole, as before (unclean before too).
+        ("rewrite under not", rewrite_under_not.clone()),
+        // (b) A `\next` under `\not` anywhere in the text, here at `Away`, where it counts
+        // nothing itself: the all-to-all relation no longer satisfies the theory, so every
+        // relation of states is counted, the family's own `go(l(X, E)) => done()` among them.
+        // Was clean: a wrong value by the ruling.
+        (
+            "negative next beside the rewrites",
+            away_free(NOT_NEXT_AWAY, "away{}()"),
+        ),
+        // (c) A next state whose nonemptiness rests on a reading (kk:t397's
+        // `functional-axiom` at `kf`): counted, the reading not taken. Was clean (the clean
+        // check ran before `kf`'s one value was marked as resting on that reading, so it was
+        // read as stated): a wrong value.
+        (
+            "rewrite equal to a functional-alone symbol",
+            format!("{KF}{}", rewrite_equal(KF_TOP)),
+        ),
+        // OVLTOP-4 (Q-O6 (2)): `\floor(k())` asserts `k() = \top`, `Exp` one element. Was
+        // clean: a wrong value.
+        (
+            "floor",
+            format!("{K_ALONE}{}", ceil(r"\floor{SortExp{}, SortExp{}}(k{}())")),
+        ),
+        // OVLTOP-4 (Q-O6 (3)): an axiom asserts its pattern is the whole carrier, so the
+        // top-level `\or(k(), done())` (written `constructor{}()`, which the load needs to read
+        // an `\or` axiom) is the pair `\or(k(), done())`/`\top`. Unclean before too, as an
+        // incomplete no-junk (OVLCLEAN-5): its generators leave out `c`, `go` and the members.
+        (
+            "or k done",
+            format!(
+                "{K_ALONE}  axiom{{}} \\or{{SortExp{{}}}}(k{{}}(), done{{}}()) [constructor{{}}()]\n"
+            ),
+        ),
+        // OVLTOP-4 (Q-O6 (4)): the same no-junk with `l` listed at the fixed argument `c()`:
+        // complete by its generators' names, but not kompile's shape, and it equates every
+        // `l(I, E)` with `E` other than `c()` with some alternative's term. Was clean (every
+        // `constructor{}()` axiom passed over): a wrong value.
+        (
+            "no-junk at a fixed argument",
+            no_junk(r"\exists{SortExp{}}(X0:SortInt{}, l{}(X0:SortInt{}, c{}()))"),
+        ),
+        // OVLTOP-4 (KCore's ruling Q-O10): `kb() = W`, `W` at `Away`, makes `Away` one
+        // element; `c2`, injective from `Exp` into `Away`, then makes `Exp` one element,
+        // equating the members' terms, though no position of the sentence is at `Exp`. A sort
+        // is member-reached through the one-way symbols into it.
+        ("away variable side", away_argument("", "W:SortAway{}")),
+        // OVLTOP-4b (a8's ruling 3): an injection `inj{Exp,Away}` written in a sentence (an
+        // inert rewrite), though no subsort licenses it, is injective: `Away` one element makes
+        // `Exp` one element. Was clean (injections were not followed): a wrong value.
+        (
+            "away variable side beside a written injection",
+            away_free(INJ_REWRITE, "W:SortAway{}"),
+        ),
+        // OVLTOP-4 (KCore's ruling Q-O11): a symbol stops only where every sentence naming it
+        // reads it at a pair's root (or is its own one-value sentence). `gc`'s ceil sentence
+        // names it inside `\ceil`, so `gc` does not stop, and `kb() = gc(Y)` counts `Y` at
+        // `Exp`. Was clean (`gc` stopped): a wrong value by the ruling.
+        (
+            "away named outside a root",
+            away_free(&hu("[function{}()]"), "gc{}(Y:SortExp{})"),
+        ),
+        // Q-O11: `unit{}()` relates `hu`'s application to its argument, `hu(Y1, e) =
+        // hu(Y2, e)` giving `Y1 = Y2`: `hu` does not stop, `gc(Y)` is walked, `Y` counts. Was
+        // clean (`hu` stopped): a wrong value.
+        (
+            "away unit",
+            away_free(&hu("[function{}(), unit{}(eu{}())]"), HU_GC_Y),
+        ),
+        // Q-O11: a mirrored equation `K = hu(K, eu())` gives `hu` the value `K`, which varies:
+        // `hu` does not stop.
+        (
+            "away mirrored",
+            away_free(
+                &format!(
+                    "{}{}",
+                    hu("[function{}()]"),
+                    r"  axiom{R} \implies{R}(\top{R}(), \equals{SortAway{}, R}(
+      \ceil{SortAway{}, SortAway{}}(away{}()),
+      \and{SortAway{}}(\equals{SortAway{}, SortAway{}}(K:SortAway{}, hu{}(K:SortAway{}, eu{}())), \top{SortAway{}}()))) []
+"
+                ),
+                HU_GC_Y,
+            ),
+        ),
+        // OVLTOP-4b (a8's ruling 2): `\rewrites(φ, \bottom)` and `\implies(φ, \next \bottom)`
+        // state `¬φ`, and `φ` holds `l(X, E) = c()`: counted, as every sentence. Was clean (every
+        // rewrite passed over): a wrong value by the ruling. Contrast: "rewrite equal to done".
+        // (`\implies(φ, \next \bottom)` itself never loads: `NextNotEntailed`, its next state
+        // not shown defined.)
+        ("rewrite equal to bottom", rewrite_equal(BOTTOM)),
+        // Ruling 2 on Q-O11: an occurrence of a stop candidate inside a rewrite that asserts
+        // something, at no pair's root, strikes it. `fo(c()) => \bottom` names `fo` at no pair's
+        // root, so `fo` does not stop, and `kb() = fo(Y)` counts `Y` at `Exp`. Contrast: "away
+        // opaque argument named in an inert rewrite" (clean).
+        (
+            "away opaque argument named in a rewrite",
+            away_free(
+                &format!("{FO}{}", fo_rewrite(r"\bottom{SortAway{}}()")),
+                FO_Y,
+            ),
+        ),
+        // The depth-2 clean case's contrast: `hf` injective, the walk enters `cf(Y)` at `Far`,
+        // which reaches `Exp` through `cf`.
+        (
+            "away argument depth 2 through a far sort",
+            away_free(
+                r"  sort SortFar{} []
+  symbol cf{}(SortExp{}) : SortFar{} [constructor{}(), functional{}(), injective{}()]
+  symbol hf{}(SortFar{}) : SortAway{} [function{}(), injective{}()]
+",
+                "hf{}(cf{}(Y:SortExp{}))",
             ),
         ),
     ];

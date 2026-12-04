@@ -1,0 +1,29 @@
+[]
+module C5221-COVERAGE-PLAIN-GENERATORS-FN-JUNK-RESIDUAL
+  sort SortD{} []
+  sort SortP{} []
+  // z and s: constants and terms of D carrying no attribute
+  symbol Lblz{}() : SortD{} []
+  symbol Lbls{}(SortD{}) : SortD{} []
+  // h: a constant of D carrying no attribute
+  symbol Lblh{}() : SortD{} []
+  // f: a function from D to P, no constructor
+  symbol Lblf{}(SortD{}) : SortP{} [function{}()]
+  // go: the harness constant of P, carrying no attribute
+  symbol Lblgo{}() : SortP{} []
+  // z, every s-term, h and go denote exactly one element
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbls{}(K0:SortD{}))) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblh{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblgo{}())) []
+  // no element is both z and an s-term; s is one way
+  axiom{} \not{SortD{}} (\and{SortD{}} (Lblz{}(), Lbls{}(X0:SortD{}))) []
+  axiom{} \implies{SortD{}} (\and{SortD{}} (Lbls{}(X0:SortD{}), Lbls{}(Y0:SortD{})), Lbls{}(\and{SortD{}} (X0:SortD{}, Y0:SortD{}))) []
+  // no sentence states that every element of D is z's or some s-term's
+  // e1: f(X0) = \bottom where X0 is z
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblz{}()), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortD{}), \and{SortP{}} (\bottom{SortP{}} (), \top{SortP{}} ()))) []
+  // e2: f(X0) = \bottom where X0 is s(X)
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbls{}(X:SortD{})), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortD{}), \and{SortP{}} (\bottom{SortP{}} (), \top{SortP{}} ()))) []
+  // go steps to f(h); the start is go
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblf{}(Lblh{}())) []
+endmodule []

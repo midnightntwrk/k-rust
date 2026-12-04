@@ -11,7 +11,7 @@ Runtime Verification's pyk test data, crates/k-rust/tests/fixtures/kore/LICENSE.
   lines k-rust changed in them end with `// k-rust: AM-<n>`, naming the entry
   of docs/amendments.md that states the change.
 - Test fixtures under `crates/k-rust/tests/fixtures/` that say so in their
-  README, and the tests `crates/k-rust/tests/lexer.rs` ports from pyk, come
+  README, and the tests `crates/k-rust/tests/all/lexer.rs` ports from pyk, come
   from the same commit.
 - The test fixture `crates/k-rust-fuzz/tests/data/imp/imp.k` is the K Team's IMP
   definition, unchanged, with its copyright line.

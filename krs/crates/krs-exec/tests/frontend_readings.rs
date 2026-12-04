@@ -25,10 +25,10 @@
 //! told apart where one of its vectors is
 //! no other hypothesis's: a parser whose outcomes are that vector implements it and no other. Such a
 //! vector is a distinguishing control, and showing it exists covers nothing: a hypothesis is covered
-//! only where KCore's registry decides it and a test asserts that krs computes its outcome on the
+//! only where `KCore`'s registry decides it and a test asserts that krs computes its outcome on the
 //! control.
 //!
-//! Each test asserts the state of KCore's registry (`kcore/open-points.toml`) at its point
+//! Each test asserts the state of `KCore`'s registry (`kcore/open-points.toml`) at its point
 //! ([`registry_is_as_stated`]): no row, or the one decided row the point states, and it fails
 //! once that state changes, until it is rewritten to assert what the change calls for. Every
 //! literal point here is decided (rel51): `kk:t430-literal-two-prec` by the row
@@ -145,6 +145,10 @@ struct Point {
     entry: &'static str,
     /// The point's name where the entry has several (a registry row's `point`, the `/<point>` of
     /// its reading ids), `None` where it has one.
+    #[expect(
+        clippy::struct_field_names,
+        reason = "A registry row's `point` column, named as the registry names it."
+    )]
     point: Option<&'static str>,
     /// The entry's committed K text.
     text: &'static str,
@@ -159,7 +163,7 @@ struct Point {
     families: &'static [Family],
     /// Each reading that is a family's member, as `(reading, family, member)`: one hypothesis.
     identified: &'static [(&'static str, &'static str, &'static str)],
-    /// The registry row the point states KCore's registry has, `(name, default)`, decided; `None`
+    /// The registry row the point states `KCore`'s registry has, `(name, default)`, decided; `None`
     /// where the registry has no row for the entry.
     decided: Option<(&'static str, &'static str)>,
     /// krs's outcomes now, one per input.
@@ -519,7 +523,9 @@ fn one_path(claim: &mut Pattern) {
         InternalLabel::WeakAlwaysFinally.as_str(),
         "the route's modality"
     );
-    *modality = InternalLabel::WeakExistsFinally.as_str().to_owned();
+    InternalLabel::WeakExistsFinally
+        .as_str()
+        .clone_into(modality);
 }
 
 /// The mutant that writes the unmentioned counter unchanged: the right side's counter, which
@@ -1330,7 +1336,7 @@ fn same_vectors(a: &[&[Outcome]], b: &[&[Outcome]]) -> bool {
     a.iter().all(|vector| b.contains(vector)) && b.iter().all(|vector| a.contains(vector))
 }
 
-/// KCore's registry, `kcore/open-points.toml`, read as TOML.
+/// `KCore`'s registry, `kcore/open-points.toml`, read as TOML.
 fn registry() -> toml::Table {
     toml::from_str(include_str!("../../../../kcore/open-points.toml"))
         .expect("kcore/open-points.toml parses")
@@ -1956,6 +1962,10 @@ fn index_rows(index: &toml::Table, key: &str, subject: Option<&str>) -> Vec<(Vec
 /// has such a row (a8's rule (a)), so for each start-builder point the rows name exactly its
 /// alternatives, never its default, and no other row names a reading of it.
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "One index read against every point: its rows, each start-builder point's alternatives, and no stray row."
+)]
 fn the_index_names_exactly_the_tests_here() {
     let index: toml::Table =
         toml::from_str(include_str!("../../../semantics/kore/FRONTEND-TESTS.toml"))
