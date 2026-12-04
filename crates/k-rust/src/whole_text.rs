@@ -351,9 +351,13 @@ pub enum UndecidedForm {
     /// a class of constants, at any sort, that written equalities or unranked equation axioms
     /// with a `\top` premise make one set, two of whose members (or one, with itself) are written
     /// apart, beside an element of a member: its written one-value sentence, a literal at a sort
-    /// hooked `BOOL.Bool` (kk:t405-hook-attribute D, named beside t836), or
-    /// kk:t400-ctor-functional's reader's (named beside t836)
-    /// (`finite_carrier::written_class_apart_sentences`).
+    /// with a builtin domain's hook (kk:t405-hook-attribute D, named beside t836),
+    /// `function{}()` beside `total{}()` (kk:t465-total-with-function, named beside t836), or
+    /// kk:t400-ctor-functional's reader's (named beside t836); and such a class holding two
+    /// literals D gives different values, with no written apartness (t405 named beside t836)
+    /// (`finite_carrier::written_class_apart_sentences`). One whose element rests on
+    /// `functional{}()` alone, or whose two literals are Float zeros of two signs, rests on a
+    /// reading and is a run's ([`written_class_apart_resting`]).
     /// Found only where decided false: an equality not decided says nothing of the model. So no
     /// refusal names it.
     WrittenEqualityApart,
@@ -5097,6 +5101,25 @@ fn written_apart(axiom: &Pattern, one: &str, other: &str) -> bool {
         .collect();
     heads.len() == 2
         && ((heads[0] == one && heads[1] == other) || (heads[0] == other && heads[1] == one))
+}
+
+/// The sentence of the theory of `module` in `definition` that the class form
+/// ([`UndecidedForm::WrittenEqualityApart`]) decides false under one reading alone, with that
+/// reading, where the form decides none under every reading (`finite_carrier::class_verdicts`):
+/// a class written equal and apart whose element rests on `functional{}()` alone
+/// (kk:t397-functional-attribute-alone's `functional-axiom`), or two zero tokens of one Float
+/// format made one set (`written-sign` of float-zero-literal-sign). Not among
+/// [`read_sentences`]'s, which hold under every reading: a run answers it by the reading it
+/// takes (`direct_answer`).
+#[must_use]
+pub fn written_class_apart_resting(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+) -> Option<(FalseSentence, ParameterReading)> {
+    let modules = closure(definition, module);
+    let errata_declarations = errata::Declarations::indexed(definition);
+    finite_carrier::written_class_apart_resting(&errata_declarations, loaded, &modules)
 }
 
 /// The entry that states a symbol's one value at every argument from `function{}()` together

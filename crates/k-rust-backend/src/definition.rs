@@ -3364,6 +3364,24 @@ fn match_declaration_sort(
     }
 }
 
+/// Whether two literals of a sort with a builtin domain's hook denote one element
+/// ([`BackendDefinition::literal_pair`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LiteralPair {
+    /// One element: the two texts write one value.
+    One,
+    /// Two elements in every reading: K's text states both values, and they differ.
+    Apart,
+    /// The two zero tokens of one Float format: two elements under `written-sign`, the default
+    /// of `float-zero-literal-sign` (kk:t290-float-literal-neg-zero), and possibly one under its
+    /// `rest`.
+    ZeroSigns,
+    /// A Float pair one of whose values K's text does not state in every reading: a NaN literal
+    /// (kk:t90-float-literal-forms (3), its identity across formats unruled) or an above-range
+    /// one (`float-literal-above-range`, under whose `rest` it names no value).
+    Unstated,
+}
+
 /// Why a definition, module, or pattern was refused.
 ///
 /// An error outlives the operation that found it, and so the stack that operation was given
@@ -7564,6 +7582,56 @@ impl BackendDefinition {
         let value = value.into();
         let kind = self.validate_domain_value(&sort, &value)?;
         Ok(Term::domain_value_of(kind, sort, value))
+    }
+
+    /// Whether the two literals `one` and `other` of `sort` denote one element or two, by the
+    /// domain the sort's hook states it is (kk:t405-hook-attribute D: each literal denotes the
+    /// value it writes, literals of one value one element, of different values different
+    /// elements). Read only at a sort of `INT.Int`'s, `BOOL.Bool`'s, `STRING.String`'s,
+    /// `BYTES.Bytes`'s or `FLOAT.Float`'s kind; `None` at any other sort and where either text
+    /// names no element of the sort ([`Self::domain_value`]).
+    ///
+    /// The values are compared as the definition stores them, in their kind's canonical text, so
+    /// `7` and `07` at a sort hooked `INT.Int` are [`LiteralPair::One`]. At a Float sort a pair
+    /// is [`LiteralPair::Apart`] only where K's text states both values and they differ; two zero
+    /// tokens of one format are [`LiteralPair::ZeroSigns`], and a pair with a NaN or an
+    /// above-range side is [`LiteralPair::Unstated`].
+    pub fn literal_pair(
+        &self,
+        sort: Sort,
+        one: &kore::KoreString,
+        other: &kore::KoreString,
+    ) -> Option<LiteralPair> {
+        let kind = self.domain_kind(&sort)?;
+        if !matches!(
+            kind,
+            DomainKind::Int
+                | DomainKind::Bool
+                | DomainKind::String
+                | DomainKind::Bytes
+                | DomainKind::Float
+        ) {
+            return None;
+        }
+        let one = self.domain_value(sort, one.clone()).ok()?;
+        let other = self.domain_value(sort, other.clone()).ok()?;
+        let (
+            crate::term::TermKind::DomainValue { value: one, .. },
+            crate::term::TermKind::DomainValue { value: other, .. },
+        ) = (one.kind(), other.kind())
+        else {
+            return None;
+        };
+        if one == other {
+            return Some(LiteralPair::One);
+        }
+        if kind != DomainKind::Float {
+            return Some(LiteralPair::Apart);
+        }
+        let (Ok(one), Ok(other)) = (one.as_utf8(), other.as_utf8()) else {
+            return Some(LiteralPair::Unstated);
+        };
+        Some(crate::term::float_class::literal_pair(one, other))
     }
 
     /// The kind of the domain value `value` of `sort` when it names an element of the sort;
