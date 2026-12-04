@@ -737,7 +737,9 @@ fn a_simplified_predicate_reads_back_as_the_same_predicate() {
     let kore = compile(&source("rule [p]: <k> go(X) => done(X) ... </k>", ""));
     let mut backend = Backend::new(&kore, MAIN, BackendOptions::DEFAULT).expect("it loads");
     let simplify = |backend: &mut Backend, pattern: &KorePattern| {
-        backend.simplify_kore(None, pattern, Admission::Verified)
+        backend
+            .simplify_kore(None, pattern, Admission::Verified)
+            .map(|simplified| simplified.value)
     };
     let mut wrong = Vec::new();
     for sort in ["SortBool{}", "SortInt{}"] {

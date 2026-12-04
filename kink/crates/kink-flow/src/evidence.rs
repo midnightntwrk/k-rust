@@ -119,10 +119,14 @@
 //! `refused`, `none` where no declared end holds, `undecided`, `overlap` where ends of both
 //! classes hold, or `several-ends` where refused ends that give different refusals hold),
 //! `declared_by` (the item of the declared end that holds), `reason` and `reason_text` (a
-//! refused end's reason, as the front end writes it; both null for an end without a reason
-//! function, which states none), `declared_ends` (each refusal of a `several-ends` end, as
-//! `{declared_by, reason, reason_text}`) and `declared_detail` (why it is undecided, of both
-//! classes, or of several refusals).
+//! refused end's reason, as the front end writes it: a document at the reason's declared type,
+//! null where the front end writes none, and its K text; a K flow's document is the string of a
+//! reason whose value is a string, `crate::declared_ends::string_document`; both null for an end
+//! without a reason function, which states none), `declared_ends` (each refusal of a
+//! `several-ends` end, as `{declared_by, reason, reason_text}`, its `reason` null but where a K
+//! flow's report gives its document) and `declared_detail` (why it is undecided, of both classes,
+//! or of several refusals); a K flow's `[[end]]` adds `facts` beside them
+//! (`crate::declared_ends::EndReport`).
 //! The ends a front end is given are the slot's: where the slot leaves a cell out, that cell's
 //! content is not known, and a class that depends on it is undecided.
 //! The class is computed again by every command, from the ends a result record holds: it is in no
@@ -385,8 +389,9 @@ pub enum DeclaredEnd {
     /// A declared `finished` end holds, the first in the definition's order: its item.
     Finished { item: String },
     /// A declared `refused` end holds: its item, and its reason's document (`None` where the
-    /// value has none) and text (`None` where the end has no reason function: no reason is
-    /// stated there, which is not a reason of empty text).
+    /// value has none the front end writes: for a K flow, any value but a string,
+    /// `crate::declared_ends::string_document`) and text (`None` where the end has no reason
+    /// function: no reason is stated there, which is not a reason of empty text).
     Refused {
         item: String,
         reason: Option<Value>,
@@ -401,7 +406,9 @@ pub enum DeclaredEnd {
     Overlap { finished: String, refused: String },
     /// Declared `refused` ends that give different refusals hold, and no `finished` one: the
     /// definition gives several refusal answers there, each its end's item and its reason's text
-    /// (`None` where the end has no reason function), in the definition's order. The class is
+    /// (`None` where the end has no reason function), in the definition's order; no entry holds
+    /// its reason's document (a K flow's is in its report beside the class,
+    /// `crate::declared_ends::EndReport`, so a krs entry's `reason` is null). The class is
     /// `refused` (every end that holds rejects the program), but no one refusal is the
     /// definition's: compare and checks read it as several ends (`several-ends`).
     Several { ends: Vec<(String, Option<String>)> },

@@ -1,0 +1,48 @@
+# The end the native kore.k must give the control c5010-choicenonint-t716-range-below-string (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5010-CHOICENONINT-T716-RANGE-BELOW-STRING"
+argument = '''
+Lane CHOICENONINT: RANGEMAP.choice at a range map binding two keys, compared with a String that lies
+above the Range sort.
+The text: c2130-choicekeys-t716-unbound-key-apart's (Int (N) and RangeMap (R) by their sort hooks,
+Range by its KORE name with the constructor both of whose marks name RangeMap:Range, ch declared as
+K's library declares choice, constructors t and u), with String (Str) by its sort hook, the subsort
+pairs N < KItem, Range < Str, Str < KItem and Range < KItem, and one rewrite axiom t("x") => u, "x"
+under the injection from Str into KItem.
+The map. ([10, 11) r|-> 2) ([0, 1) r|-> 1) binds 10 to 2 and 0 to 1, two keys (c1415's argument).
+"x" is no Int: Str and N are both below KItem and no sort lies at or below both (Range is below Str
+only), so inj{Str,KItem}("x") is no inj{N,KItem}(n) (kk:t401-inj-ctor-distinct (2)), and it is in no
+range map (kk:t806-rangemap-non-int-arguments).
+The strict end. Under kk:t469-rangemap-element-choice-writings's choice-key, choice(M) is a key M binds
+under each reading of kk:t716-rangemap-choice-which-key (value-order, least-first and rest, t716
+(5)-(7)): 0 or 10, an Int, never inj{Str,KItem}("x") (t401 (2), as above). So t("x") => u applies under
+no such reading and the start is final, t(0) under least-first and t(ch(M)) under rest (c1415). Under
+choice-range choice(M) is one of M's ranges, [0, 1) or [10, 11), under the injection from Range into
+KItem; by coherence (kk:t399-inj-coherence-convention) at Range < Str < KItem that is
+inj{Str,KItem}(inj{Range,Str}([0, 1))), or the same at [10, 11), and no sentence of the text or K's
+text names inj{Range,Str}'s value at a range or parts it from the String "x": "x" is an element of Str
+and the injection's value at a range is some element of Str. So in some models ch(M) is
+inj{Str,KItem}("x") and the rule applies, giving u, and in others it does not. Under t469's rest both.
+The readings give different ends: open on kk:t469-rangemap-element-choice-writings and
+kk:t716-rangemap-choice-which-key.
+The end under the registry's decided defaults choice-key (parameter rangemap-choice-key-or-range) and
+rest (parameter rangemap-choice-which-key). The start evaluates to t(ch(M)), the unnamed application
+(c1415). Whether the rule applies there asks whether ch(M) is inj{Str,KItem}("x")'s element
+(kk:t02-step-successors; t a constructor, one way). Under choice-key ch(M) is an Int key in every
+interpretation (t716 (7)), so it is "x" in none: apart, the rule applies in no model, and the start is
+final (kk:t06-final-configuration). That apart is choice-key's: where the String side lies above Range
+choice-range lets the two meet, so kore.k's rule t716-choice-non-int-key-apart, which gives it, is a
+label of the registry row rangemap-choice-key-or-range, and the mutation
+t469-choice-key-or-range-choice-range-taken-non-int, which leaves the verdict open there, gives the end
+conditioned on which range is chosen.
+The end: the one final t(ch(([10, 11) r|-> 2) ([0, 1) r|-> 1))).
+'''
+
+[[end]]
+open = ["kk:t469-rangemap-element-choice-writings", "kk:t716-rangemap-choice-which-key"]
+
+[default_end]
+finals = ['''Lblt{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))))))''']
+defaults = { rangemap-choice-key-or-range = "choice-key", rangemap-choice-which-key = "rest" }

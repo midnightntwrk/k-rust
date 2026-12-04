@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5001-krustport-written-comm-meets-noconf-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5001-krustport-written-comm-meets-noconf-nomodel.kore): one sort S;
+#   constants a and b, each with constructor{}() and functional{}() (:4, :5); c : S, S -> S with
+#   functional{}() alone, no constructor{}() (:6); the one-value sentences of a, b and every c-term (:7,
+#   :8, :10); c's commutativity written as an axiom, c(X, Y) = c(Y, X) (:9); a and b written apart
+#   (:11); c written one way, c(X1, X2) and c(Y1, Y2) sharing only what c(X1 and Y1, X2 and Y2) holds
+#   (:12); the rewrite axiom a => b (:13). The start is a. This is krust's
+#   a_written_law_meeting_written_no_confusion_answers_its_ticket, its comm case
+#   (crates/k-rust/tests/whole_text.rs: convention_inputs("functional{}()", WRITTEN_COMM, C_ONE_VALUE,
+#   A_B_APART, C_ONE_WAY)).
+#   The theory has no model, from the written sentences alone. a has an element u and b an element v
+#   (:7, :8, their at-least parts), and u is not v (:11: no element is in both). c(u, v) has an element
+#   w (:10, its at-least part). By :9 at X = u, Y = v, w is in c(v, u). By :12 at X1 = u, X2 = v, Y1 = v,
+#   Y2 = u, w is in c(u and v, v and u), c applied to the empty set (two different elements meet in no
+#   element), which is empty (a symbol's interpretation extends pointwise to sets:
+#   introduction-to-matching-logic.tex:704-713). No interpretation satisfies :7-:12 together: written
+#   value facts that demand at one application a subset no subset is, the construct of
+#   kk:t836-written-facts-no-denotation (its clause (g)'s shape: a written injectivity sentence of c
+#   beside written sentences that make c(u, v) and c(v, u) share an element at apart arguments, the
+#   element given by a written one-value sentence).
+#   No reading of any point gives it a model. Every step uses only the at-least part of the one-value
+#   sentences, so the end holds under both readings of kk:t400-ctor-functional (whose test selects a, b
+#   and c: no function{}()); the law, the apartness and the one way are written axioms, which hold at
+#   every valuation (k-rust-a8's ruling 3 of 2026-12-03), so kk:t396-ctor-attribute-alone,
+#   kk:t397-functional-attribute-alone and kk:t406-ctor-algebraic-attribute can only add sentences. The
+#   end is nomodel {t836}.
+#   What krust answered before T406CONV-3: Finals([b]), the run's final, a value no model supports;
+#   since T406CONV-3 the ticket of written-law-meets-no-confusion.
+
+[inputs]
+DEF = { "$file" = "c5001-krustport-written-comm-meets-noconf-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5001-KRUSTPORT-WRITTEN-COMM-MEETS-NOCONF-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

@@ -6,7 +6,9 @@
 //! function of the configuration, `reason` (a `refused` end only) the K label of its reason
 //! function, `incomplete` (a `refused` end only, with a `reason`, which gives the end's ticket)
 //! whether a run that ends there states that the definition gives the program no value yet, and
-//! no function is the end function of two entries.
+//! no function is the end function of two entries. `facts` (either class) names further
+//! functions of the configuration by free names (`[a-z_][a-z0-9_]*`), each evaluated where the
+//! end holds and reported beside the class, as a reason is; no verdict reads them.
 //!
 //! `incomplete` is a fact about the end, stated once on it, so every reader reads it alike: a
 //! subject that ends there gives no value of a projection, so it splits no `[[check]]`
@@ -19,7 +21,7 @@
 use super::{ManifestError, join, known_keys, optional_string, required_string, table};
 use k_rust::kast::Label;
 use k_rust::kompile::encode_kore_label;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use toml::Value;
 
 /// The class of a declared end ([`EndDeclaration::class`]).
@@ -58,6 +60,11 @@ pub struct EndDeclaration {
     /// every `finished` end. Read by the checks between subjects, the views and `coverage`, never
     /// by a run.
     pub incomplete: bool,
+    /// `facts`: further functions of the configuration, each by a free name of the flow's
+    /// (`[a-z_][a-z0-9_]*`) and its K label, evaluated where the end holds and reported beside the
+    /// class (`facts` of an end summary), as a reason is; empty by default. A fact is reported,
+    /// never compared: no verdict, lock or digest reads it.
+    pub facts: BTreeMap<String, String>,
 }
 
 /// `[[end]]`, in the order written.
@@ -72,7 +79,7 @@ pub(super) fn ends(value: &Value) -> Result<Vec<EndDeclaration>, ManifestError> 
         known_keys(
             entry,
             &prefix,
-            &["class", "function", "reason", "incomplete"],
+            &["class", "function", "reason", "incomplete", "facts"],
         )?;
         let class = match required_string(entry, &prefix, "class")?.as_str() {
             "finished" => EndClass::Finished,
@@ -120,6 +127,10 @@ pub(super) fn ends(value: &Value) -> Result<Vec<EndDeclaration>, ManifestError> 
                  value yet, and says which work would",
             ));
         }
+        let facts = match entry.get("facts") {
+            None => BTreeMap::new(),
+            Some(value) => facts(value, &prefix)?,
+        };
         if let Some(first) = declared.iter().position(|end| end.function == function) {
             return Err(ManifestError::new(
                 join(&prefix, "function"),
@@ -134,15 +145,63 @@ pub(super) fn ends(value: &Value) -> Result<Vec<EndDeclaration>, ManifestError> 
             function,
             reason,
             incomplete,
+            facts,
         });
     }
     Ok(declared)
 }
 
-/// The KORE symbols of every function `ends` names, each end's function and its reason's.
+/// `end[..].facts`: a table of free names, each the K label of a function (a non-empty string).
+/// A name is the member of the summary's `facts` that reports the function's value, so it is a
+/// word a reader can write unquoted: a lower-case letter or `_`, then lower-case letters, digits
+/// and `_`.
+fn facts(value: &Value, prefix: &str) -> Result<BTreeMap<String, String>, ManifestError> {
+    let at = join(prefix, "facts");
+    let Value::Table(entries) = value else {
+        return Err(ManifestError::new(
+            at,
+            "expected a table of names, each the K label of a function of the configuration",
+        ));
+    };
+    let mut facts = BTreeMap::new();
+    for (name, label) in entries {
+        let named = join(&at, name);
+        let mut characters = name.chars();
+        let free = characters
+            .next()
+            .is_some_and(|first| first.is_ascii_lowercase() || first == '_')
+            && characters.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+        if !free {
+            return Err(ManifestError::new(
+                named,
+                "a fact's name is a lower-case letter or `_`, then lower-case letters, digits and \
+                 `_`",
+            ));
+        }
+        match label {
+            Value::String(label) if !label.is_empty() => {
+                facts.insert(name.clone(), label.clone());
+            }
+            _ => {
+                return Err(ManifestError::new(
+                    named,
+                    "expected the K label of a function of the configuration, a non-empty string",
+                ));
+            }
+        }
+    }
+    Ok(facts)
+}
+
+/// The KORE symbols of every function `ends` names, each end's function, its reason's and its
+/// facts'.
 pub(super) fn functions(ends: &[EndDeclaration]) -> BTreeSet<String> {
     ends.iter()
-        .flat_map(|end| std::iter::once(&end.function).chain(&end.reason))
+        .flat_map(|end| {
+            std::iter::once(&end.function)
+                .chain(&end.reason)
+                .chain(end.facts.values())
+        })
         .map(|label| symbol(label))
         .collect()
 }
@@ -156,6 +215,7 @@ pub fn symbol(label: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{EndClass, EndDeclaration, ends};
+    use std::collections::BTreeMap;
 
     fn decoded(text: &str) -> Result<Vec<EndDeclaration>, String> {
         let top: toml::Table = toml::from_str(text).unwrap();
@@ -179,18 +239,21 @@ mod tests {
                     function: "isDone".into(),
                     reason: None,
                     incomplete: false,
+                    facts: BTreeMap::new(),
                 },
                 EndDeclaration {
                     class: EndClass::Refused,
                     function: "isStuck".into(),
                     reason: Some("why".into()),
                     incomplete: false,
+                    facts: BTreeMap::new(),
                 },
                 EndDeclaration {
                     class: EndClass::Refused,
                     function: "isOut".into(),
                     reason: Some("ticket".into()),
                     incomplete: true,
+                    facts: BTreeMap::new(),
                 },
             ])
         );
@@ -229,5 +292,36 @@ mod tests {
             "end[0].reason",
         );
         refused("end = 1\n", "end");
+    }
+
+    /// `facts`, on an end of either class, names functions by free names; a name that is no
+    /// such word, a label that is no non-empty string, and a `facts` that is no table are
+    /// refused at their key.
+    #[test]
+    fn facts_name_functions_by_free_names() {
+        let written = decoded(
+            "[[end]]\nclass = \"finished\"\nfunction = \"isDone\"\n\
+             facts = { kind = \"answerKind\", final_count2 = \"answerCount\" }\n",
+        )
+        .unwrap();
+        assert_eq!(
+            written[0].facts,
+            BTreeMap::from([
+                ("final_count2".to_owned(), "answerCount".to_owned()),
+                ("kind".to_owned(), "answerKind".to_owned()),
+            ])
+        );
+        let refused = |facts: &str, key: &str| {
+            let error = decoded(&format!(
+                "[[end]]\nclass = \"refused\"\nfunction = \"f\"\nfacts = {facts}\n"
+            ))
+            .unwrap_err();
+            assert!(error.starts_with(key), "{error}");
+        };
+        refused("{ Kind = \"k\" }", "end[0].facts.Kind");
+        refused("{ 2kind = \"k\" }", "end[0].facts.2kind");
+        refused("{ kind = \"\" }", "end[0].facts.kind");
+        refused("{ kind = 1 }", "end[0].facts.kind");
+        refused("\"kind\"", "end[0].facts");
     }
 }

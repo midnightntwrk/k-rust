@@ -422,6 +422,16 @@ pub trait Vocabulary {
         self.read_refusal(refused)
     }
 
+    /// The document of the reason of `canonical`, a canonical refusal ([`Self::read_refusal`]),
+    /// for a reader of the row, where the front end writes its reason as text and the reason's
+    /// value has a document (kink-flow's own: a string's, `crate::declared_ends::string_document`);
+    /// `None` by default, where the canonical reason is already the document. It is reported,
+    /// never compared: the canonical document, which a lock row holds, is unchanged.
+    fn refusal_reason_document(&self, canonical: &Value) -> Option<Value> {
+        let _ = canonical;
+        None
+    }
+
     /// Compare the definition's ends with a mutant's ends of one program under one `end`
     /// projection of the flow ([`EndsQuestion`]), for `run`'s judgement of a kill under it
     /// ([`crate::projected`]): equal when the two sets of ends are equal under the projection's

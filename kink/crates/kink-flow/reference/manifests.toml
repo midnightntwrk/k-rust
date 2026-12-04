@@ -315,8 +315,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "end[]"
-meaning = "A declared end: its class and the function that recognises it, and for a refusal its reason and whether it says the definition gives the program no value yet."
-keys = ["class", "function", "reason", "incomplete"]
+meaning = "A declared end: its class and the function that recognises it, for a refusal its reason and whether it says the definition gives the program no value yet, and the named facts reported where it holds."
+keys = ["class", "function", "reason", "incomplete", "facts"]
 refused_at = "end[0].zz_unknown"
 probe = '''
 [spec]

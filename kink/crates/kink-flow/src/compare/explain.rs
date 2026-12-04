@@ -226,7 +226,7 @@ impl<'a> Explainer<'a> {
             &spec.result,
             manifest.stop.is_some(),
             finished,
-            |ends| spec.declared_ends(&manifest.end_renderer, ends, &spec.result.not_compared),
+            |ends| spec.reported_ends(&manifest.end_renderer, ends, &spec.result.not_compared),
         )?;
         let words = if manifest.stop.is_none() {
             BTreeSet::from([EndWord::Final.as_str()])

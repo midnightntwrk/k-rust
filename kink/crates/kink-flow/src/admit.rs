@@ -1326,7 +1326,7 @@ impl<'a> InputSession<'a> {
         let not_compared = &self.spec.result.not_compared;
         crate::expect::with_declared(
             self.renderer,
-            &|ends| self.spec.declared_ends(self.renderer, ends, not_compared),
+            &|ends| self.spec.reported_ends(self.renderer, ends, not_compared),
             self.spec.ends.as_deref(),
             program,
             &mut row,
