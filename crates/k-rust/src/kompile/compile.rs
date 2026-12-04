@@ -378,8 +378,8 @@ pub fn compile_loaded_definition(
 /// [`compile_loaded_definition`] that also returns the wall-clock duration of every pipeline
 /// stage in execution order, with the call's wall-clock span.
 ///
-/// The stage names are the pipeline's documented order; `crates/k-rust/tests/phase_timings.rs`
-/// pins the list. A failed compile returns no timings here; use
+/// The stage names are the pipeline's documented order;
+/// `crates/k-rust/tests/all/phase_timings.rs` pins the list. A failed compile returns no timings here; use
 /// [`compile_loaded_definition_with_timings`] to keep the timings of the stages that ran.
 ///
 /// Like [`compile_loaded_definition`], it may run on several threads at once over one shared
