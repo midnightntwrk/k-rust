@@ -816,21 +816,23 @@ pub struct SymbolAttributes {
     /// the place that discharges an application's definedness asks the reading there
     /// (`definedness::apply_ceil_equation`, `open_point::rests_on_functional_axiom`): a
     /// default-mode run records it on the result that rests on it, a strict run stops there.
-    /// Not part of the declaration: it is read from the definition's sentences once every
-    /// symbol is known, so it is false until then.
+    /// Not a field of the declaration, but read from it alone (its attributes and the written
+    /// sentences' stated facts): the load sets it where it builds the attributes
+    /// (`definition::symbol_attributes`), so no reader sees a loaded symbol without it.
     pub(crate) functional_axiom_alone: bool,
     /// The symbol is declared `constructor{}()` beside `functional{}()` (the prelude's `kseq`
     /// and `dotk`): where no written sentence states its one value, its at most one value rests
     /// on kk:t400-ctor-functional's `one-value` and on kk:t397's `functional-axiom` both, and a
     /// step that uses it records both ([`Self::one_value_rests_on_constructor_reading`]). Read
-    /// from the definition's sentences as `functional_axiom_alone` is, false until then.
+    /// from the declaration and set where the attributes are built, as `functional_axiom_alone`
+    /// is.
     pub(crate) functional_constructor: bool,
     /// The symbol is declared `function{}()` beside `total{}()`: its attributes state exactly
     /// one value at every argument (kk:t465-total-with-function), whatever else states it. It
     /// tells that fact apart from `functional{}()` and from a written one-value sentence, which
     /// give the same symbol type: a record of the one value contradicted names the facts that
-    /// state it ([`Self::total_declared_with_function`]). Read from the declarations once every
-    /// symbol is known, as `functional_axiom_alone` is, false until then.
+    /// state it ([`Self::total_declared_with_function`]). Read from the declaration and set where
+    /// the attributes are built, as `functional_axiom_alone` is.
     pub(crate) total_with_function: bool,
     /// The symbol carries `injective{}()` and heads the left side of no equation of the theory
     /// (`definition::equation_left_heads`). Read by
