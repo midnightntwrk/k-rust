@@ -57,7 +57,11 @@
 //!   one-value sentence and the apart sentences decide it false (NJWRONG). A written subsort pair
 //!   `F < S` whose injection the sentence at `S` does not list puts `F`'s elements in `S` beyond
 //!   the listed generators', a count krust does not make: refused
-//!   ([`UndecidedForm::NoJunkInjectionUnlisted`]).
+//!   ([`UndecidedForm::NoJunkInjectionUnlisted`]). A sentence whose constant generators bound
+//!   the element sort of a hooked collection bounds the collection's sort too
+//!   (kk:t34-collection-values), by at-most parts that rest on kk:t400-ctor-functional's
+//!   reading, a count krust does not make where a symbol at the collection's sort no hook gives
+//!   is applied: refused ([`UndecidedForm::NoJunkCollectionCount`]).
 //!
 //! Every sentence of the text is judged, and one the checks cannot read is not judged
 //! consistent: so the fourth form, **a ceil axiom no check reads** (k-rust-a8's rulings Q-M6 and
@@ -193,7 +197,9 @@ use k_rust_kore::kore::ast::{
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::errata;
 use k_rust_kore::kore::printer::Printer;
-use k_rust_kore::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
+use k_rust_kore::kore::query::{
+    applied_symbols, attribute, attribute_string, cell_collection_sort, library_collection_sort,
+};
 use k_rust_kore::kore::stated_facts::{StatedFacts, stated_facts_of};
 use k_rust_kore::kore::unit_law;
 use k_rust_kore::names::{
@@ -333,6 +339,21 @@ pub enum UndecidedForm {
     /// direct record spells a strict run's refusal as the stop at those two points
     /// (`direct_answer`).
     NoJunkInjectionUnlisted,
+    /// A no-junk sentence at a sort `E` all of whose generators are constants, one of them
+    /// selected by kk:t400-ctor-functional's reader's test, where `E` is an argument sort of the
+    /// element symbol of a sort `C` hooked `LIST.List`, `SET.Set` or `MAP.Map`, beside a symbol
+    /// at `C` that no hook of the collection's domain gives and that a sentence other than its
+    /// own one-value sentence applies ([`no_junk_collection_sentences`], LISTHOLE, lane NJONE).
+    /// `C`'s elements are the collections over `E`'s (kk:t34-collection-values [ruling.kore]
+    /// (2), (3)), so the sentence bounds `C` too, by the at-most parts of the generators'
+    /// one-value sentences: under t400's `one-value` a lone generator makes `E` one element and
+    /// every two lists of one length one list, and the symbol's sentences may then state two
+    /// values of one application (c4503, c4581). Under `at-least-one` `E` may be larger, and the
+    /// text has a model there. So whether it has one rests on those readings (k-rust-a8's ruling
+    /// with e5 and KCore, NJONE), a count krust does not make: refused, as
+    /// [`Self::NoJunkInjectionUnlisted`] is, the direct record and a strict `kore-exec` or
+    /// `krun` spelling a strict run's refusal as the stop at the points the count rests on.
+    NoJunkCollectionCount,
     /// An equation (a function's or an `anywhere` one) at a symbol whose existence sentence is
     /// written, `\exists Val. Val = f(V1, .., Vk)`, that may give an application of it no value:
     /// its right side may be undefined, or its `ensures` false, at an instance where it applies
@@ -580,7 +601,9 @@ impl UndecidedForm {
     /// (kk:t398-hooked-algebraic-attribute (1), (3); a8's principle of 2026-12-03, lane
     /// HOOKTICKET-2), a no-junk sentence beside a symbol written apart from its generators, and
     /// one beside a written subsort pair whose injection it does not list
-    /// ([`Self::NoJunkInjectionUnlisted`], NJWRONG).
+    /// ([`Self::NoJunkInjectionUnlisted`], NJWRONG), and one that bounds an element sort of a
+    /// hooked collection beside a symbol at the collection's sort no hook gives
+    /// ([`Self::NoJunkCollectionCount`], NJONE).
     /// So is a ceil axiom no check reads ([`Self::CeilAxiomUnread`], whatever the clause it
     /// fails): an answer beside it would claim it judged consistent, which nothing did (a8's
     /// rulings Q-M6 and CONDAXTICKET-2 of 2026-12-04). So is a law a convention adds where no
@@ -609,6 +632,7 @@ impl UndecidedForm {
             | Self::HookAlgebraic
             | Self::NoJunkApart
             | Self::NoJunkInjectionUnlisted
+            | Self::NoJunkCollectionCount
             | Self::CeilAxiomUnread(_)
             | Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
@@ -629,6 +653,20 @@ impl UndecidedForm {
             | Self::EquationTieApart
             | Self::WrittenInjectivityShared => false,
         }
+    }
+
+    /// Whether the no model a sentence of this form may give is a count whose upper side goes
+    /// through the at-most parts of one-value sentences, kk:t400-ctor-functional's `one-value`
+    /// and kk:t397-functional-attribute-alone's `functional-axiom` (KCore's ruling of 2026-12-04
+    /// on c4500; k-rust-a8's NJONE ruling): the forms refused in both modes whose refusal the
+    /// direct record spells by those readings (`direct_answer`), a strict run's as the stop at
+    /// their points.
+    #[must_use]
+    pub const fn rests_on_value_counts(self) -> bool {
+        matches!(
+            self,
+            Self::NoJunkInjectionUnlisted | Self::NoJunkCollectionCount
+        )
     }
 
     /// The open point whose readings decide a sentence of this form, where one does: the form is
@@ -655,9 +693,10 @@ impl UndecidedForm {
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
             | Self::HookAlgebraic => crate::direct_answer::tickets::COLLECTION_SENTENCE,
-            Self::NoJunkApart | Self::NoJunkUnlisted | Self::NoJunkInjectionUnlisted => {
-                crate::direct_answer::tickets::NOJUNK_COUNT
-            }
+            Self::NoJunkApart
+            | Self::NoJunkUnlisted
+            | Self::NoJunkInjectionUnlisted
+            | Self::NoJunkCollectionCount => crate::direct_answer::tickets::NOJUNK_COUNT,
             // Found only where decided false ([`Self::NoJunkInjectionApart`]): no refusal names
             // it; the ticket of its family is the no-junk count's.
             Self::NoJunkInjectionApart => crate::direct_answer::tickets::NOJUNK_COUNT,
@@ -714,6 +753,7 @@ impl UndecidedForm {
             Self::NoJunkUnlisted => "nojunk-unlisted",
             Self::NoJunkInjectionApart => "nojunk-injection-apart",
             Self::NoJunkInjectionUnlisted => "nojunk-injection-unlisted",
+            Self::NoJunkCollectionCount => "nojunk-collection-count",
             Self::ExistenceNoValue => "existence-no-value",
             Self::CeilAxiomRefuted => "ceil-axiom-refuted",
             Self::UnitLaw => "unit-law",
@@ -1017,6 +1057,12 @@ pub fn read_sentences(
             &modules,
             &declarations,
         ));
+    sentences.undecided.extend(no_junk_collection_sentences(
+        &errata_declarations,
+        loaded,
+        &modules,
+        &declarations,
+    ));
     // The forms found only where decided false, some naming an ingredient's entry.
     sentences
         .decided_false
@@ -3895,6 +3941,157 @@ fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
         }
     }
     (bottom && !heads.is_empty()).then_some((sort, heads))
+}
+
+/// The no-junk sentences that bound an element sort of a hooked collection beside a symbol at
+/// the collection's sort no hook gives ([`UndecidedForm::NoJunkCollectionCount`]), each found
+/// and not decided.
+///
+/// The no-junk sentence is a written axiom of the theory (no erratum's ruling leaves it out)
+/// carrying `constructor{}()`, `\or{E}(g1, .., gn, \bottom{E}())` ([`no_junk`]), every `gi` a
+/// constant (no argument, no sort parameter) and at least one selected by
+/// kk:t400-ctor-functional's reader's test. `E` is an argument sort of the element symbol a sort
+/// `C` hooked `LIST.List`, `SET.Set` or `MAP.Map` names (`element{}(..)`). Beside it a symbol
+/// whose result sort is `C`, no sort parameter, not hooked in the collection's own domain
+/// (`LIST.`, `SET.`, `MAP.`), applied by an axiom of the theory other than its own one-value
+/// sentence ([`existence_head`]).
+///
+/// Why it bears on the model. The sentence holds only where every element of `E` is a
+/// generator's (introduction-to-matching-logic.tex:732-741), and `C`'s elements are the
+/// collections over `E`'s (kk:t34-collection-values [ruling.kore] (2), (3)), so it bounds `C`
+/// too. The model of the other sentences the whole text's checks presume is one where `E` may
+/// hold more elements than the generators denote: it keeps the no-junk sentence only where
+/// every symbol at `C` keeps its values among the collections over the generators' elements.
+/// A hook of the collection's domain computes its value from its arguments, so it does. The
+/// symbol found need not: under t400's `one-value` the generators' one-value sentences state
+/// at most one element each (the at-most part; under `at-least-one` they state the at-least
+/// part alone, [ruling.kore] (1), (4)), so with one generator `E` is one element `e`, every
+/// list is `e^n`, and two concatenations of the symbol's values in two orders are one list, at
+/// which its sentences may state two values (c4503, c4581: `nomodel {t34, t836}` under
+/// `one-value`, a model and the end `d` under `at-least-one`, k-rust-a8's ruling with e5 and
+/// KCore, NJONE). Whether the text has a model is a count over those at-most parts, which krust
+/// does not make: the sentence is not decided, and every answer that presumes a model refuses.
+///
+/// A world hook at `C` applied by no sentence but its one-value sentence is not found: no
+/// sentence tells its values apart, so it takes them among the restricted collections (c4580).
+/// Not found either: a sort `E` some generator of which has arguments (its bound is the
+/// argument sorts', a count of its own), or whose generators no reader selects (their at-most
+/// parts rest on no reading).
+fn no_junk_collection_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<UndecidedSentence> {
+    // The hooked collection sorts: the sort's name, its hook, the hook's domain and the argument
+    // sorts of its element symbol.
+    let collections: Vec<(&str, &str, &str, &[Sort])> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| {
+            let Sentence::SortDeclaration {
+                name,
+                parameters,
+                attributes,
+                ..
+            } = sentence
+            else {
+                return None;
+            };
+            if !parameters.is_empty() {
+                return None;
+            }
+            let hook = attribute_string(attributes, "hook")?;
+            let domain = match hook {
+                "LIST.List" => "LIST.",
+                "SET.Set" => "SET.",
+                "MAP.Map" => "MAP.",
+                _ => return None,
+            };
+            let Pattern::Application { arguments, .. } = attribute(attributes, "element")? else {
+                return None;
+            };
+            let [Pattern::Application { symbol, .. }] = arguments.as_slice() else {
+                return None;
+            };
+            let element = declarations.get(symbol.name.as_str())?;
+            Some((name.as_str(), hook, domain, element.argument_sorts))
+        })
+        .collect();
+    if collections.is_empty() {
+        return Vec::new();
+    }
+    let theory = theory_axioms(errata_declarations, modules);
+    let at = |sort: &Sort, name: &str| matches!(sort, Sort::Application { name: own, arguments } if own == name && arguments.is_empty());
+    let mut found = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if !has_attribute(attributes, "constructor")
+                || errata::matching_in(errata_declarations, sentence).is_some()
+            {
+                continue;
+            }
+            let Some((sort, generators)) = no_junk(pattern) else {
+                continue;
+            };
+            let constants = generators.iter().all(|generator| {
+                declarations.get(generator).is_some_and(|declared| {
+                    declared.argument_sorts.is_empty() && !declared.parametric
+                })
+            });
+            let selected = generators.iter().any(|generator| {
+                loaded
+                    .symbols()
+                    .get(*generator)
+                    .is_some_and(|symbol| symbol.attributes.value_count_reader_selects())
+            });
+            if !constants || !selected {
+                continue;
+            }
+            for (collection, hook, domain, element_sorts) in &collections {
+                if !element_sorts.contains(sort) {
+                    continue;
+                }
+                for (&name, declared) in declarations {
+                    if !at(declared.result_sort, collection)
+                        || declared.parametric
+                        || attribute_string(declared.attributes, "hook")
+                            .is_some_and(|own| own.starts_with(domain))
+                    {
+                        continue;
+                    }
+                    let applied = theory.iter().any(|axiom| {
+                        existence_head(axiom).is_none_or(|head| head.name != name)
+                            && applied_symbols(axiom).contains(name)
+                    });
+                    if !applied {
+                        continue;
+                    }
+                    found.push(UndecidedSentence {
+                        form: UndecidedForm::NoJunkCollectionCount,
+                        sentence: format!(
+                            "the no-junk axiom {} of the module {}, whose constant generators \
+                             bound the element sort {sort} of the collection sort {collection}{{}} \
+                             hooked {hook}, beside {name} at {collection}{{}}, which no hook of \
+                             the \
+                             collection gives and a sentence applies",
+                            Printer::compact().print_pattern(pattern),
+                            module.name
+                        ),
+                    });
+                }
+            }
+        }
+    }
+    found
 }
 
 /// The no-junk sentences beside a written subsort pair whose injection they do not list

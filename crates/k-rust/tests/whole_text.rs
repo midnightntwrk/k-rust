@@ -1224,6 +1224,102 @@ fn a_no_junk_sentence_beside_an_unlisted_injection_withholds_in_both_modes() {
     );
 }
 
+/// c4503 and c4581 (LISTHOLE, NJCOUNT; lane NJONE): KItem's no-junk sentence lists the one
+/// constant a, which kk:t400-ctor-functional's reader selects, and KItem is the element sort of
+/// the List hooked LIST.List, beside List values no hook gives (k1 and k2; w(k1) and w(k2) of a
+/// world hook) that p's two equations apply. Under t400's one-value KItem is one element, so the
+/// concatenations in both orders are one list and p's equations tie apart values there
+/// (nomodel {t34, t836}); under at-least-one the text has a model and the end is d (k-rust-a8's
+/// ruling with e5 and KCore). krust does not make the count, so it withholds: the default
+/// refuses with the no-junk count's ticket, recording the readings the no model rests on, and
+/// the strict run stops open at their two points. Never the final d, which the run alone gives
+/// (the wrong value lane NJONE fixed).
+///
+/// The contrasts: without the no-junk sentence the text has a model, nothing is found and d
+/// stands; c4580's world hook at List is applied by no sentence, so nothing is found either.
+#[test]
+fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes() {
+    let recorded: BTreeSet<String> = [
+        ("constructor-term-value-count", "one-value"),
+        ("functional-attribute-meaning", "functional-axiom"),
+    ]
+    .into_iter()
+    .map(|(parameter, reading)| k_rust::direct_answer::reading_id(parameter, reading).unwrap())
+    .collect();
+    for name in [
+        "c4503-listhole-nojunk-list-commute-nomodel",
+        "c4581-njcount-world-list-commute-nomodel",
+    ] {
+        let inputs = control(name);
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(sentences.decided_false.is_empty(), "{name}: {sentences:?}");
+        let first = sentences
+            .undecided
+            .iter()
+            .find(|found| found.form.refuses());
+        assert!(
+            first.is_some_and(|found| found.form == UndecidedForm::NoJunkCollectionCount
+                && found.sentence.contains("hooked LIST.List")),
+            "{name}: {sentences:?}"
+        );
+        let default = record(&inputs, ReadingModeArg::Default);
+        match &default.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{name} in Default: {cause}");
+                assert!(
+                    cause.contains("nojunk-collection-count"),
+                    "{name} in Default: {cause}"
+                );
+            }
+            other => panic!("{name} in Default: {other:?}"),
+        }
+        assert_eq!(
+            default.readings.iter().cloned().collect::<BTreeSet<_>>(),
+            recorded,
+            "{name} in Default"
+        );
+        match record(&inputs, ReadingModeArg::Strict).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::STRICT_STOP, "{name} in Strict: {cause}");
+                assert!(
+                    cause.contains("functional-attribute-meaning")
+                        && cause.contains("constructor-term-value-count"),
+                    "{name} in Strict: {cause}"
+                );
+            }
+            other => panic!("{name} in Strict: {other:?}"),
+        }
+        let without_no_junk = edited(name, |definition| {
+            remove_axioms(definition, 1, |pattern| {
+                matches!(pattern, Pattern::Or { .. })
+            });
+        });
+        let refused: Vec<UndecidedSentence> = found(&without_no_junk.0, &without_no_junk.2)
+            .into_iter()
+            .filter(|found| found.form.refuses())
+            .collect();
+        assert!(refused.is_empty(), "{name} without no-junk: {refused:?}");
+        let answer = record(&without_no_junk, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{name} without no-junk: {answer:?}"
+        );
+    }
+    let name = "c4580-njcount-world-list-unapplied-consistent";
+    let inputs = control(name);
+    assert!(
+        found_of_form(&inputs, UndecidedForm::NoJunkCollectionCount).is_empty(),
+        "{name}"
+    );
+    let answer = record(&inputs, ReadingModeArg::Default).answer;
+    assert!(
+        matches!(answer, DirectAnswer::Finals(_)),
+        "{name}: {answer:?}"
+    );
+}
+
 /// The text of the control c5080-soundprobe-onto-one-inj-apart, with the no-junk sentence's
 /// operands `generators` and `c`'s attributes `c_attributes`, and the sentences `extra` added:
 /// sorts A < T by a written subsort sentence, the one `sortInjection{}()` symbol `inj`, `a1` of A
