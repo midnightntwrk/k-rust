@@ -27,10 +27,13 @@ stated, and both interpretations keep it (z_0 is no e).
 The end under one value is c5320's (and c2094's) list: found under the predicate that the start meets
 \exists X. check(X, X), other under its \not; kk:t400-ctor-functional parts it as there, so the strict
 end is open on t400 and the [default_end] is the list under t400's decided default one-value.
-What this control tells. This is c5320's site with one injection symbol: kore.k's cycle reader takes s
-for a constructor of a family at T (ctorOneWayAt, cycSortClean, cycUnhooked) without asking that s's
-terms be apart from the injected elements, which t401 does not state at s. A reader that refutes
-y = s(y) here gives {other}, an end the fixed point denies.
+What this control tells. This is c5320's site with one injection symbol. Before CYCINJ kore.k's cycle
+reader took s for a constructor of a family at T (ctorOneWayAt, cycSortClean, cycUnhooked) without
+asking that s's terms be apart from the injected elements, refuted y = s(y), and answered {other}, an
+end the fixed point denies. Since CYCINJ cycFam also asks rule [t710-injections-parted] of s: T has a
+sort below it, t401's scope test does not select s (anywhere{}()), and s is no overload member
+(cycOvlFree), so the reader decides nothing and section 4b splits on the unstated fact: the
+conditioned list.
 '''
 
 [[end]]

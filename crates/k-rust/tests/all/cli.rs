@@ -33041,33 +33041,56 @@ fn reference_proof_corpus_trivial_proof_verdicts() {
 fn kore_exec_search_final_keeps_symbolic_anywhere_remainder_constrained() {
     // wrap(s(z)) denotes wrap(z), so X = z gives the symbolic state a successor.
     // A final remainder may contain wrap(s(X)) only under a constraint excluding that instance.
+    //
+    // The text writes no no-junk sentence at SortW, so kk:t396-ctor-attribute-alone's default no
+    // junk confines SortW to its constructor done's element; wrap, anywhere{}() and no
+    // constructor{}(), is no generator of it (a8's ruling (B), AUDIT396-2 G1), and krust does
+    // not decide which element of SortW each functional wrap(n) is: every start refuses with
+    // NOJUNK-COUNT (AUDIT396-5, re-pinned; a refusal gained, no value). With the unused
+    // constructor more : SortW -> SortW, SortW is infinite under the default and the remainder
+    // pin stands as before.
     let (root, definition) = fixture();
+    for more in [
+        "",
+        "  symbol more{}(SortW{}) : SortW{} [constructor{}(), functional{}(), injective{}()]\n",
+    ] {
+        kore_exec_search_final_anywhere_remainder(&root, &definition, more);
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// [`kore_exec_search_final_keeps_symbolic_anywhere_remainder_constrained`]'s text with the
+/// declarations `more` written after wrap's, run from each start.
+#[cfg(feature = "z3-inference")]
+fn kore_exec_search_final_anywhere_remainder(root: &Path, definition: &Path, more: &str) {
     fs::write(
-        &definition,
-        r#"[]
+        definition,
+        format!(
+            r#"[]
 module MAIN
-  sort SortNat{} []
-  sort SortW{} []
-  symbol z{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]
-  symbol s{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
-  symbol done{}() : SortW{} [constructor{}(), functional{}(), injective{}()]
-  symbol wrap{}(SortNat{}) : SortW{} [anywhere{}(), functional{}(), injective{}()]
-  axiom{R} \implies{R}(
-    \and{R}(
-      \top{R}(),
-      \and{R}(\in{SortNat{}, R}(X0:SortNat{}, s{}(z{}())), \top{R}())
+  sort SortNat{{}} []
+  sort SortW{{}} []
+  symbol z{{}}() : SortNat{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol s{{}}(SortNat{{}}) : SortNat{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol done{{}}() : SortW{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol wrap{{}}(SortNat{{}}) : SortW{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+{more}  axiom{{R}} \implies{{R}}(
+    \and{{R}}(
+      \top{{R}}(),
+      \and{{R}}(\in{{SortNat{{}}, R}}(X0:SortNat{{}}, s{{}}(z{{}}())), \top{{R}}())
     ),
-    \equals{SortW{}, R}(
-      wrap{}(X0:SortNat{}),
-      \and{SortW{}}(wrap{}(z{}()), \top{SortW{}}())
+    \equals{{SortW{{}}, R}}(
+      wrap{{}}(X0:SortNat{{}}),
+      \and{{SortW{{}}}}(wrap{{}}(z{{}}()), \top{{SortW{{}}}}())
     )
-  ) [label{}("collapse"), anywhere{}()]
-  axiom{} \rewrites{SortW{}}(
-    \and{SortW{}}(wrap{}(z{}()), \top{SortW{}}()),
-    done{}()
-  ) [label{}("finish")]
+  ) [label{{}}("collapse"), anywhere{{}}()]
+  axiom{{}} \rewrites{{SortW{{}}}}(
+    \and{{SortW{{}}}}(wrap{{}}(z{{}}()), \top{{SortW{{}}}}()),
+    done{{}}()
+  ) [label{{}}("finish")]
 endmodule []
-"#,
+"#
+        ),
     )
     .unwrap();
     let initial = root.join("initial.kore");
@@ -33078,17 +33101,31 @@ endmodule []
     ] {
         fs::write(&initial, state).unwrap();
         let output = watchdog::output(watchdog::Request::KoreExec {
-            definition: &definition,
+            definition,
             module: "MAIN",
             pattern: &initial,
             search_final: true,
         });
+        if more.is_empty() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert_eq!(output.status.code(), Some(6), "{state}: {output:?}");
+            assert!(output.stdout.is_empty(), "{state}: {output:?}");
+            assert!(
+                stderr.contains("(KK-KRUST-L3-NOJUNK-COUNT)")
+                    && stderr.contains(
+                        "kk:t396-ctor-attribute-alone's default no junk at SortW{}, whose \
+                         generators done confine"
+                    )
+                    && stderr.contains("beside wrap at SortW{}, no generator"),
+                "{state}: {stderr}"
+            );
+            continue;
+        }
         assert!(output.status.success(), "{state}: {output:?}");
         let final_states = String::from_utf8(output.stdout).unwrap();
         assert!(final_states.contains("done{}()"), "{state}: {final_states}");
         assert!(final_states.contains("\\not{"), "{state}: {final_states}");
     }
-    fs::remove_dir_all(root).unwrap();
 }
 
 /// Run `krust krun` on `source`, written as the definition of a fresh fixture, with `arguments`
