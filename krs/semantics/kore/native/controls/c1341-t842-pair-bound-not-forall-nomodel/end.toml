@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c1341-t842-pair-bound-not-forall-nomodel (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file. kk:t842-carrier-bound-nomodel's class, a written bound (i) beside a lower side
+# that is no set of apart patterns (a8's ruling, 2026-12-04).
+module = "C1341-T842-PAIR-BOUND-NOT-FORALL-NOMODEL"
+argument = '''
+The text. A bare line number is a line of c1341-t842-pair-bound-not-forall-nomodel.kore. A plain sort D
+with one constant a and a's one-value axiom (:11); the bound
+axiom{} \forall{D}(X:D, \forall{D}(Y:D, \equals{D, D}(X, Y))) (:13), with no attribute; the sentence
+axiom{} \not{D}(\forall{D}(X:D, \equals{D, D}(X, a()))) (:15), with no attribute; and a run sort S with
+constructors go and d, their one-value and no-confusion axioms, S's no-junk sentence, and go => d. No
+other sentence names D or a. The start is go.
+The theory has no model, by kk:t842-carrier-bound-nomodel's class. :13 is its bound (i) at n = 1, the
+bare \equals with no \or: \forall binds as the intersection over the carrier
+(kk:t745-propositional-connectives-quantifiers (2)), and \equals(X, Y) is the whole carrier where X's
+element is Y's and empty elsewhere, so :13 holds exactly where D's carrier has at most one element.
+:15 is a lower side of t842's widened class: a written sentence that holds in no carrier of at most one
+element. In a carrier {e}, a's set has an element by the at-least part of :11 (kk:t842 reason (3)), so
+it is {e}; \equals(X, a()) at X valued e is then the whole carrier, the \forall is the whole carrier,
+and the \not is empty, while a sentence holds only where it denotes the whole carrier, never empty
+(introduction-to-matching-logic.tex:704-707, 767-768). So :15 fails wherever :13 holds. The derivation
+reads :11's at-least part, :13 and :15, each entering the theory as written (no attribute, no rewrite
+or equation axiom), and no reading of any entry restricts them: kk:t400-ctor-functional's test selects
+a, but under both its readings the at-least part of :11 stands, and no other sentence the derivation
+reads rests on a reading (kk:t842 reason (5)). The end is settled: nomodel {t842}.
+Without :15 the text has a model (D = {e}), and so does it without :13 (D = {e, x}); the run's end
+would then be d. A value end d is a wrong end.
+'''
+
+[[end]]
+nomodel = ["kk:t842-carrier-bound-nomodel"]

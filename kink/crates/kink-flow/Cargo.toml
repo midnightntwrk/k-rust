@@ -70,9 +70,9 @@ name = "choice_sampling"
 required-features = ["choice-sampling"]
 
 [dev-dependencies]
-# The input-grammar build counter, for `tests/check.rs` `programs_share_one_input_grammar`.
+# The input-grammar build counter, for `tests/all/check.rs` `programs_share_one_input_grammar`.
 kink-corpus = { workspace = true, features = ["measure"] }
-# The hand-made hook module of `tests/hook_modules.rs` (hook-modules HM-41c): its manifest and
+# The hand-made hook module of `tests/all/hook_modules.rs` (hook-modules HM-41c): its manifest and
 # outcome in the ABI's encoding, and its text in WAT.
 k-rust-hooks.workspace = true
 k-rust-hooks-abi.workspace = true
