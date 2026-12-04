@@ -9055,3 +9055,11 @@ misunderstanding = "ACFIX: an equation's left side is matched against the term w
   find = '''  rule [acfix-law-at-lhs]: lawSymsOf(Cx, F:KoreSymbolId, Es, H:Bool)
     => lawSymsEqs(cxSy(Cx), cxAt(Cx), H, Es cxEqualities(Cx, F))'''
   replace = '''  rule [acfix-law-at-lhs]: lawSymsOf(_, _, _, _) => .Set'''
+
+[[mutation]]
+id = "lawguard-tied-sides-dropped"
+misunderstanding = "LAWGUARD: a decided apart or one-way fact (t396's and t493's unless-equated defaults, whose criterion reads a left side's head only, t401's convention, which reads attributes only, a written apart sentence) is read by the run beside a stated no-claim equation that ties the pair or the symbol from either side, a variable side or another head, as if the equation could not contradict it. Against the matching-logic meaning of an axiom (every written axiom holds at every valuation, and an equality holds exactly where its two sides denote one set, introduction-to-matching-logic.tex:880-885) and k-rust-a8's ruling of 2026-12-04 (an interim withhold at every apartness source the matcher uses, unless a no model is decided): such a text may have no model, so a value read from the fact may be a wrong value. The edit makes the tie reader give no item, so no verdict is withheld: c5183 (g(inj(X), Y) = inj(X) beside t401) and c5184 (K = c(K, e()) beside t396's default) answer the start's finals, a value, where kore.k answers KK-APART-TIED-BY-EQUATION. [premise: ml-meaning, defaults, conventions]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) |Set tiedSide(B, A)'''
+  replace = '''  rule [lawguard-tied-sides]: tiedSides(_:KorePattern, _:KorePattern) => .Set'''

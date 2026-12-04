@@ -4560,7 +4560,7 @@ module KORE-NATIVE
     => ovlInvDecides(Fa, invHit(Q, I, S1, S2, C, true)) andBool ovlGenOne(P, Q, I, S1, S2)
   rule ovlGenBy(_, _, _) => false [owise]
   rule ovlInvDecides(Fa, invHit(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, _:Int, true))
-    => oneWayWhy(Fa, Q) ==K noWhy andBool oneWayAt(Fa, I, `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts))) ==K noWhy
+    => tiedOneWayWhy(Fa, Q, oneWayWhy(Fa, Q)) ==K noWhy andBool oneWayAt(Fa, I, `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts))) ==K noWhy
   rule ovlInvDecides(_, _) => false [owise]
 
   // OVLSLICE increment 2: overload-equal's distinctness at uncovered arguments, read where the
@@ -4971,7 +4971,7 @@ module KORE-NATIVE
   syntax Bool ::= unitEquates(UnitLaw)        [function, total, symbol(unitEquates)]
   rule equatedOf(.List, Sy, At) => unitEquated(Sy, At, symIds(At)) |Set convEquated(Sy, At, symIds(At))
                                    |Set unitPaired(Sy, At, symIds(At)) |Set convPaired(Sy, At, symIds(At))
-  rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At) => equatedBy(P) |Set pairedBy(At, P) |Set equatedOf(L, Sy, At)
+  rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At) => equatedBy(P) |Set pairedBy(At, P) |Set tiedBy(P) |Set equatedOf(L, Sy, At)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equatedOf(ListItem(_) L, Sy, At) => equatedOf(L, Sy, At) [owise]
   rule [t493-unless-equated-equation]: equatedBy(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ))
@@ -5259,6 +5259,100 @@ module KORE-NATIVE
   rule [t396-members-left-out]: t396Reaches(Fu, F:KoreSymbolId) => notBool overloadNamed(F) in Fu
   rule ctorOneWayAt(Fu, At, F:KoreSymbolId) => t396Reaches(Fu, F) andBool ctorOneWay(Fu, At, F)
   rule ctorApartAt(Fu, At, F:KoreSymbolId, G:KoreSymbolId) => t396Reaches(Fu, F) andBool t396Reaches(Fu, G) andBool ctorApart(Fu, At, F, G)
+  //
+  // ---- apartness tied by a written equation (LAWGUARD; k-rust-a8's ruling of 2026-12-04: an
+  //      interim withhold, its own soundness land)
+  //
+  // The run decides "apart, so no match" or "one way, so the arguments decide" from a fact some
+  // source states: a written sentence, kk:t396-ctor-attribute-alone's apart and one-way facts,
+  // kk:t493-injective-attribute-alone's and kk:t801-injective-function-symbol's one-way facts,
+  // kk:t401-inj-ctor-distinct's convention sentence, kk:t407-overload-uncovered's overload-equal. The
+  // unless-equated defaults withhold their facts at a symbol heading the LEFT side of a no-claim
+  // equation (equatedOf, above); t401's scope test reads attributes only; a written fact and t407's
+  // pick read no equation. A written equation can contradict each of them, and where it does the
+  // text has no model and any value the run answers from the fact is a wrong value
+  // (native/controls/c5183: g(inj(X), Y) = inj(X) beside t401's g apart from inj; c5184: K = c(K, e())
+  // beside t396's c apart from a). Every written axiom holds at every valuation, and an equality
+  // holds exactly where its two sides denote one set (introduction-to-matching-logic.tex:880-885). So
+  // where a stated no-claim equation has a side headed by F and the other side
+  //   - a variable (tiedVar(F)): at each valuation of the variable F's term denotes that element, so
+  //     every element of the sort may be an F-term's: F's apartness from any symbol of the sort, and
+  //     F's one way (c(a, e()) and c(e(), a) both a's element under the two unit-shaped laws), may be
+  //     contradicted;
+  //   - headed by G (tiedPair(F, G)): an F-term and a G-term share an element, so F apart from G may
+  //     be contradicted, and where G is F, F's one way.
+  // The trigger is pairwise, so a verdict is withheld only where an equation speaks of its own pair:
+  // a function's equation f(X) = c(X) gives tiedPair(f, c) and tiedPair(c, f), which no verdict at
+  // c and a third symbol reads (it gives f's terms c's values and narrows no model at c's facts:
+  // in every model of the rest f may be interpreted by its equations, as a function symbol is),
+  // and a written comm-shaped c(X, Y) = c(Y, X) gives tiedPair(c, c), which withholds c's one way and
+  // leaves c's t401 apartness from the injections, which the law cannot contradict. The items are read
+  // from the sentences equatedOf reads, in pairedBy's forms (an \equals at the top, under an \implies
+  // premise whatever the premise, as the first operand of the body's \and, through a top-level
+  // \forall prefix; each side read up to \and(_, \top)), so an equation under a premise or a \forall
+  // is read too. The attributes' conventions (the unit law, t406 (5)'s laws, the hook conventions) add
+  // no item: they are no stated sentences, and their readers withhold or decide already (equatedSym
+  // through unitEquated and convEquated; NOMODEL's unit-law meetings; t401's scope test leaves out
+  // unit{}() and idem{}()). An overload axiom Q(.., inj(K), ..) = P(..) gives tiedPair(Q, P), whose
+  // verdict is never apart (two members, rule [t407-family-apart-uncovered]).
+  // The guard: a verdict of the run that the facts decide (noWhy) at a tied pair (apartTied) or a tied
+  // symbol of one argument or more (oneWayTied: one way at no argument is no claim) is withheld as
+  // KK-APART-TIED-BY-EQUATION (tiedApartWhy, tiedOneWayWhy); a verdict already undecided passes
+  // through unchanged, so section 5b's splits on the unstated fact stay. It is read at the matcher's
+  // entries (apartAt, section 18, for two heads: written, t396, t407 and t401 alike; oneWayAt, section
+  // 16, at no sort argument; cycFam, section 4's cycle reader, which needs its constructor one way),
+  // and at the readers that take a decided fact as a reason to go on: the function-meet gap (fmApart),
+  // the overload preimage (ovlCaseN, ovlInvDecides), the meet pair of a conditioned end (meetPairOf)
+  // and WHOLEINJ-A's partner test (wieRhsPartners). The whole-text no-model checks (NOMODEL, FINCARRIER,
+  // t833's, GATEREAD2's, the closure's clash) read the facts unguarded: the facts are what the decided
+  // readings state, so a meeting they find is a no model of the text, and they run before any step
+  // (modelOf), so a decided no model takes precedence over this ticket.
+  // Not read (gaps): a tie through a third head (d = P(a, v) and d = c join P's terms with c's through
+  // d; native/controls/c4983), which a closure over function heads would read as tying everything a
+  // function's equations reach; an equation of two variables (X = Y, a carrier of one element); a
+  // side that is a \dv or a connective. The edit of mutation lawguard-tied-sides-dropped
+  // (rule [lawguard-tied-sides] gives no item) is the guard removed; killers c5183 and c5184.
+  syntax EqItem ::= tiedVar(KoreSymbolId)                  [symbol(tiedVar)]
+                  | tiedPair(KoreSymbolId, KoreSymbolId)   [symbol(tiedPair)]
+  syntax Set ::= tiedBy(KorePattern)                       [function, total, symbol(tiedBy)]      // a stated axiom's body
+               | tiedSides(KorePattern, KorePattern)       [function, total, symbol(tiedSides)]
+               | tiedSide(KorePattern, KorePattern)        [function, total, symbol(tiedSide)]    // a side, the other side
+               | tiedTo(KoreSymbolId, KorePattern)         [function, total, symbol(tiedTo)]      // the side's head, the other side
+  rule tiedBy(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => tiedSides(A, B)
+  rule tiedBy(\implies { _:KoreSort } ( _:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) )) => tiedSides(A, B)
+  rule tiedBy(\forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => tiedBy(P)
+  rule tiedBy(\and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) )) => tiedSides(A, B)
+  rule tiedBy(\implies { _:KoreSort } ( _:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ) ))
+    => tiedSides(A, B)
+  rule tiedBy(\and { S:KoreSort } ( Ps:KorePatterns )) => tiedBy(closedSen(\and { S } ( Ps )))
+    requires notBool firstIsEquality(Ps) andBool closedSen(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  rule tiedBy(_) => .Set [owise]
+  rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) |Set tiedSide(B, A)
+  rule tiedSide(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), B:KorePattern) => tiedTo(F, B)
+  rule tiedSide(\and { S:KoreSort } ( Ps:KorePatterns ), B:KorePattern) => tiedSide(andTop(\and { S } ( Ps )), B)
+    requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  rule tiedSide(_, _) => .Set [owise]
+  rule tiedTo(F:KoreSymbolId, _:KoreElemVar) => SetItem(tiedVar(F))
+  rule tiedTo(F:KoreSymbolId, _:KoreSetVar) => SetItem(tiedVar(F))
+  rule tiedTo(F:KoreSymbolId, `kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => SetItem(tiedPair(F, G))
+  rule tiedTo(F:KoreSymbolId, \and { S:KoreSort } ( Ps:KorePatterns )) => tiedTo(F, andTop(\and { S } ( Ps )))
+    requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  rule tiedTo(_, _) => .Set [owise]
+  syntax Bool ::= apartTied(Set, KoreSymbolId, KoreSymbolId)  [function, total, symbol(apartTied)]    // the facts' first Set
+                | oneWayTied(Set, KoreSymbolId)               [function, total, symbol(oneWayTied)]
+  rule apartTied(Fu, F:KoreSymbolId, G:KoreSymbolId)
+    => tiedVar(F) in Fu orBool tiedVar(G) in Fu orBool tiedPair(F, G) in Fu orBool tiedPair(G, F) in Fu
+  rule oneWayTied(Fu, F:KoreSymbolId) => tiedVar(F) in Fu orBool tiedPair(F, F) in Fu
+  syntax Why ::= tiedApartWhy(Facts, KoreSymbolId, KoreSymbolId, Why)  [function, total, symbol(tiedApartWhy)]
+               | tiedOneWayWhy(Facts, KoreSymbolId, Why)               [function, total, symbol(tiedOneWayWhy)]
+  rule [lawguard-apart-tied]: tiedApartWhy(facts(Fu, _, _, _, _), F:KoreSymbolId, G:KoreSymbolId, noWhy) => why(unsupported(ticketApartTied()))
+    requires apartTied(Fu, F, G)
+  rule tiedApartWhy(_, _, _, W:Why) => W [owise]
+  rule [lawguard-one-way-tied]: tiedOneWayWhy(facts(Fu, _, _, _, Sy), F:KoreSymbolId, noWhy) => why(unsupported(ticketApartTied()))
+    requires oneWayTied(Fu, F) andBool symArity(Sy, F) >Int 0
+  rule tiedOneWayWhy(_, _, W:Why) => W [owise]
+  syntax String ::= ticketApartTied() [function, total, symbol(ticketApartTied)]
+  rule ticketApartTied() => "KK-APART-TIED-BY-EQUATION"
   //
   // ---- no model under the unit law (NOMODEL)
   //
@@ -6356,7 +6450,7 @@ module KORE-NATIVE
     requires F ==K I andBool T1 ==K S1 andBool T2 ==K S2 andBool S ==K S1
   rule ovlCaseBy(_, _, _) => invOff [owise]
   rule ovlCaseN(Fa, invHit(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, C:Int, _), dvLitInt(N:Int)) => invPre(I, S1, S2, N /Int C)
-    requires N %Int C ==Int 0 andBool oneWayWhy(Fa, Q) ==K noWhy
+    requires N %Int C ==Int 0 andBool tiedOneWayWhy(Fa, Q, oneWayWhy(Fa, Q)) ==K noWhy
   rule ovlCaseN(Fa, invHit(_, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, C:Int, true), dvLitInt(N:Int)) => invNone
     requires N %Int C =/=Int 0 andBool oneWayAt(Fa, I, `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts))) ==K noWhy
   rule ovlCaseN(_, _, _) => invOff [owise]
@@ -7076,6 +7170,7 @@ module KORE-NATIVE
   rule cycFam(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
     => (ctorOneWayAt(Fu, At, F) orBool (ctorOneWay(Fu, At, F)
                                          andBool (F in In orBool cycOvlFree(facts(Fu, Di, In, At, Sy), F, resultIn(Sy:Map [ F ] orDefault F)))))
+       andBool notBool oneWayTied(Fu, F)
        andBool ctorDecl(Sy:Map [ F ] orDefault F)
        andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), resultIn(Sy:Map [ F ] orDefault F))
        andBool cycUnhooked(At, resultIn(Sy:Map [ F ] orDefault F))
@@ -8365,8 +8460,8 @@ module KORE-NATIVE
     => fmApart(Fa, At, Sy, A, B) orElseBool fmArgsApart(Fa, At, Sy, As, Bs)
   rule fmArgsApart(_, _, _, _, _) => false [owise]
   rule fmApart(Fa, At, Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, .KoreSorts, Bs:KorePatterns))
-    => #if F ==K G #then (oneWayWhy(Fa, F) ==K noWhy andThenBool fmArgsApart(Fa, At, Sy, As, Bs))
-       #else (apartWhy(Fa, F, G) ==K noWhy
+    => #if F ==K G #then (tiedOneWayWhy(Fa, F, oneWayWhy(Fa, F)) ==K noWhy andThenBool fmArgsApart(Fa, At, Sy, As, Bs))
+       #else (tiedApartWhy(Fa, F, G, apartWhy(Fa, F, G)) ==K noWhy
               orElseBool fmMapApart(At, Sy, `kore'App`(F, .KoreSorts, As), `kore'App`(G, .KoreSorts, Bs))) #fi
   rule fmApart(_, At, _, \dv { S:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ))
     => S ==K S2 andBool fmLitApart(litOf(At, S, L1), litOf(At, S2, L2))
@@ -9470,7 +9565,7 @@ module KORE-NATIVE
   rule wieRhsBareA(At, Q:KoreSymbolId) => wieRhsBare(At, Q) [owise]
   rule wieRhsPartners(_, _, _, .List) => true
   rule wieRhsPartners(facts(Fu, Di, In, At, Sy), Q:KoreSymbolId, P:KoreSymbolId, ListItem(G:KoreSymbolId) Gs)
-    => (notBool dpair(Q, G) in Di orBool apartWhy(facts(Fu, Di, In, At, Sy), P, G) ==K noWhy)
+    => (notBool dpair(Q, G) in Di orBool tiedApartWhy(facts(Fu, Di, In, At, Sy), P, G, apartWhy(facts(Fu, Di, In, At, Sy), P, G)) ==K noWhy)
        andBool wieRhsPartners(facts(Fu, Di, In, At, Sy), Q, P, Gs)
   rule wieRhsPartners(Fa, Q:KoreSymbolId, P:KoreSymbolId, ListItem(_) Gs) => wieRhsPartners(Fa, Q, P, Gs) [owise]
   // The points (WHOLEINJ-PREC; k-rust-a8's ruling of 2026-12-04 on NONHOLD6: decide "consistent"
@@ -15334,7 +15429,7 @@ module KORE-NATIVE
                     | meetSorts(CondSort, CondSort, KorePattern, KorePattern)                  [function, total, symbol(meetSorts)]
   rule [t423-meet-pair-below]: meetPairOf(Fa, `kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns))
     => meetWhole(Fa, `kore'App`(F, Fs, As), `kore'App`(G, Gs, Bs), meetArgs(Fa, As, Bs, pairNone))
-    requires F ==K G andBool Fs ==K Gs andBool oneWayWhy(Fa, F) ==K noWhy
+    requires F ==K G andBool Fs ==K Gs andBool tiedOneWayWhy(Fa, F, oneWayWhy(Fa, F)) ==K noWhy   // LAWGUARD's guard (section 3)
   rule [t423-meet-pair-heads]: meetPairOf(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns))
     => meetSorts(stateSort(Sy, `kore'App`(F, Fs, As)), stateSort(Sy, `kore'App`(G, Gs, Bs)), `kore'App`(F, Fs, As), `kore'App`(G, Gs, Bs))
     requires F =/=K G andBool apartAt(facts(Fu, Di, In, At, Sy), G, Gs, F, Fs) ==K why(unsupported(ticketUnstated()))
@@ -33960,7 +34055,7 @@ module KORE-NATIVE
                | oneValueAt(Facts, KoreSymbolId, KoreSorts)                 [function, total, symbol(oneValueAt)]
                | headValueAt(Facts, KoreSymbolId, KoreSorts, KorePatterns)  [function, total, symbol(headValueAt)]
                | someAt(KoreSorts, Bool, Facts, KoreSymbolId, KorePatterns) [function, total, symbol(someAt)]
-  rule oneWayAt(Fa, F:KoreSymbolId, .KoreSorts) => oneWayWhy(Fa, F)
+  rule oneWayAt(Fa, F:KoreSymbolId, .KoreSorts) => tiedOneWayWhy(Fa, F, oneWayWhy(Fa, F))   // withheld where a written equation ties F (LAWGUARD, section 3)
   rule oneWayAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
     requires injLink(Fa, F, `kore'Sorts`(S, Ss))
   rule oneWayAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => injUnread(Fa, F)
@@ -35065,9 +35160,10 @@ module KORE-NATIVE
                 | t401Selected(Map, Map, Set, KoreSymbolId, KoreSort) [function, total, symbol(t401Selected)]   // symbols, attributes, facts, c, S
                 | t401Decl(KItem, KoreSort)                         [function, total, symbol(t401Decl)]
                 | t401Excluded(Map, Set, KoreSymbolId)                [function, total, symbol(t401Excluded)]
+  // The verdict is withheld where a written equation ties the pair (tiedApartWhy, section 3, LAWGUARD).
   rule apartAt(Fa, F:KoreSymbolId, Fs:KoreSorts, G:KoreSymbolId, Gs:KoreSorts)
-    => apartInjBy(Fa, F, G, injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs)
-                            orBool injOvlApart(Fa, F, Fs, G, Gs) orBool injOvlApart(Fa, G, Gs, F, Fs))
+    => tiedApartWhy(Fa, F, G, apartInjBy(Fa, F, G, injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs)
+                                                   orBool injOvlApart(Fa, F, Fs, G, Gs) orBool injOvlApart(Fa, G, Gs, F, Fs)))
   rule apartInjBy(Fa, F:KoreSymbolId, G:KoreSymbolId, false) => apartWhy(Fa, F, G)
   rule apartInjBy(Fa, F:KoreSymbolId, G:KoreSymbolId, true)
     => apartInjSym(Fa, F, G, injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))))

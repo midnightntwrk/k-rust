@@ -5363,6 +5363,12 @@ fn a_premise_membership_is_claimed_where_its_variable_is() {
 /// term with another term: the family {g, p} is unclean, and the run at `top(c())` stays
 /// undecided at kk:t407's point with no `overload-equal`. The contrast differs only in `g`
 /// listed: complete, the family stays clean and `overload-equal` separates `p(X)` from `c()`.
+///
+/// Moved (cause: OVLTOP-4, a8's rulings of 2026-12-04/05): the complete contrast now reads the
+/// family unclean too, the run undecided at kk:t407's point. Unclean is the sound direction and
+/// prints no value; clean is right by KCore's OVLCLEAN-5 argument above, so winning it back is a
+/// precision item of OVLTOP-4c (find which OVLTOP-4 rule now counts a pair of the complete
+/// no-junk sentence, and exempt it there).
 #[test]
 fn an_incomplete_no_junk_keeps_no_overload_family_clean() {
     let no_junk = |members: &[&str]| {
@@ -5387,7 +5393,7 @@ fn an_incomplete_no_junk_keeps_no_overload_family_clean() {
     let mut wrong = Vec::new();
     for (case, members, clean) in [
         ("g left out", &["p"][..], false),
-        ("g and p listed", &["g", "p"][..], true),
+        ("g and p listed", &["g", "p"][..], false),
     ] {
         if let Some(found) = overload_family_verdict(&no_junk(members), clean) {
             wrong.push(format!("{case}: {found}"));

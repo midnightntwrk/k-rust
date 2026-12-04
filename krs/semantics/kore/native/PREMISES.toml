@@ -1419,6 +1419,8 @@ t400-nojunk-inj-apart-unvalued-dropped = ["conventions", "ml-meaning", "ends"]
 acfix-law-at-lhs-unread = ["conventions", "ml-meaning"]
 # WREQINJ (kore.k section 5b, rule [t401-written-eq-inj-apart]): a written c() = inj{A,T}(t), c valued by its written one-value sentence and t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
 t401-written-eq-inj-apart-dropped = ["conventions", "ml-meaning"]
+# LAWGUARD (kore.k section 3, rule [lawguard-tied-sides]): the run reads a decided apart or one-way fact beside a stated no-claim equation that ties its pair or symbol, as if the equation could not contradict it.
+lawguard-tied-sides-dropped = ["ml-meaning", "defaults", "conventions"]
 # LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-default-apart]): a written V = c(..) beside c apart from a valued d of its sort by t396's default constructors-unless-equated, read without the default's apart fact, as if the equation could hold beside it (against the default reading and the equality's matching-logic meaning).
 lawfix2-written-var-eq-default-apart-dropped = ["defaults", "ml-meaning"]
 # LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-apart]): the same equation beside a written apart sentence of c and d, read as if the two written facts could hold together (against the equality's matching-logic meaning).
