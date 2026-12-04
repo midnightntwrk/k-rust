@@ -819,7 +819,9 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
 /// equated with `R`: `k() = R`. With `R` `\top{Exp}()` the sentence states that `Exp` has one
 /// element, `k()`, so every member's term at `Exp` is `k()` while the sentence names no member;
 /// `\not{Exp}(\bottom{Exp}())` and `\exists{Exp}(Z, Z)` denote the same, and `\or{Exp}(Z, done())`
-/// equates `k()` with every `Z`. The query is `l(X, E)` against `r(c(), one())`, which
+/// equates `k()` with every `Z`; `\not(done())`, `\or(done(), \top)` and `\exists Z. \and(Z, \top)`
+/// may hold members' terms too, and are counted as every side is that the check does not show to
+/// hold none (k-rust-a8's direction of 2026-12-04). The query is `l(X, E)` against `r(c(), one())`, which
 /// lifts to `q` and is refuted only by decomposing `q` at uncovered arguments: kk:t407's
 /// `overload-equal`, which holds of a clean family alone.
 ///
@@ -903,6 +905,24 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         ("exists", equation(EXISTS, NON_EXECUTABLE)),
         ("or", equation(OR, NON_EXECUTABLE)),
         ("executable or", equation(OR, "")),
+        (
+            "not done",
+            equation(r"\not{SortExp{}}(done{}())", NON_EXECUTABLE),
+        ),
+        (
+            "or done top",
+            equation(
+                r"\or{SortExp{}}(done{}(), \top{SortExp{}}())",
+                NON_EXECUTABLE,
+            ),
+        ),
+        (
+            "exists and",
+            equation(
+                r"\exists{SortExp{}}(Z:SortExp{}, \and{SortExp{}}(Z:SortExp{}, \top{SortExp{}}()))",
+                NON_EXECUTABLE,
+            ),
+        ),
     ];
     for (name, extra) in &clean {
         let (result, readings, opened) = matching(extra, ReadingMode::Default);

@@ -1688,9 +1688,9 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 /// application can be a side of what the axiom claims, and, where a side of its equation
 /// ([`stated_equation`], kompile's ensures conjunct `\and(R, \top)` read as `R`) is a bare
 /// variable, the family of every member whose result sort is the variable's or below it
-/// (`members_below`): such a side ranges over each member's terms. So does a side that denotes
-/// the whole sort, `\top{S}()` among them, and any side but an application or a domain value
-/// that the check does not classify ([`side_ranging_sort`]).
+/// (`members_below`): such a side ranges over each member's terms. So does every other side the
+/// check does not show to hold no member's term it does not name ([`side_ranging_sort`]), a
+/// side that denotes the whole sort, `\top{S}()`, among them.
 ///
 /// Two places claim nothing of a member's term, and an application there is not counted
 /// ([`claimed_applications`]): the premise of an `\implies` on the axiom's spine (the argument
@@ -1745,51 +1745,51 @@ fn overload_unclean_by(
         unclean.extend(member_family(symbol));
     });
     if let Some((left, right)) = stated_equation(pattern) {
-        let sides: &[&kore::Pattern] = if left_inverse {
-            &[left]
+        let sides: &[(&kore::Pattern, &kore::Pattern)] = if left_inverse {
+            &[(left, right)]
         } else {
-            &[left, right]
+            &[(left, right), (right, left)]
         };
-        let predicate_equation = matches!(left, kore::Pattern::Ceil { .. });
-        for &side in sides {
+        for &(side, other) in sides {
             let side = match side {
                 kore::Pattern::And { arguments, .. } => arguments.first().unwrap_or(side),
                 _ => side,
             };
-            if let Some(sort) = side_ranging_sort(side, predicate_equation) {
+            if let Some(sort) = side_ranging_sort(side, other) {
                 unclean.extend(members_below(sort));
             }
         }
     }
 }
 
-/// The sort over whose terms `side`, a side of an equation [`overload_unclean_by`] reads (past
-/// kompile's ensures conjunct), may range, so that the equation may equate a member's term at
-/// that sort or below with its other side; `None` where the side names its terms itself.
+/// The sort at which `side`, a side of an equation [`overload_unclean_by`] reads (past kompile's
+/// ensures conjunct; an `\and` denotes a subset of its first operand), may hold a member's term
+/// the side does not name, so that the equation may equate that term with its other side,
+/// `other`; `None` only where the check shows the side holds no such term (k-rust-a8's direction
+/// of 2026-12-04 on the soundness probe OVLTOP: a side counts unless it is shown not to).
 ///
-/// An application or a domain value names its terms, and [`claimed_applications`] counts the
-/// members it applies. A bare variable ranges over every term of its sort. `\top{S}` denotes
-/// every element of `S` at once, so `k() = \top{S}()` with `k()` one element states that `S` has
-/// one element, every member's term at `S` equal to it, while naming no member (k-rust-a8's
-/// soundness probe OVLTOP, 2026-12-04);
-/// `\not{S}(\bottom{S}())` and `\exists{S}(Z, Z)` denote the same, and `\or{S}(Z, d())` equates
-/// the other side with every `Z`. No other shape is classified here, so every other side counts
-/// at its sort (a sort variable reaching every member's), whether or not it denotes the whole
-/// carrier: what the check cannot read keeps the family unclean.
+/// Shown not to: an application, whose members [`claimed_applications`] counts (an equation of
+/// a symbol no member gives it a value, which is read where a member's term is: on another
+/// sentence's side); and a side that is a predicate (`\ceil`, `\floor`, `\equals`, `\in`, `\top`,
+/// `\bottom`, and connectives and binders of predicates) beside another predicate, such as a
+/// `\ceil` equation's two sides: each is the whole carrier or empty at a valuation, so the
+/// equation states that the two hold together, an equality of no two terms by its sides.
 ///
-/// A `\ceil` equation (`predicate_equation`, `\ceil(t) = P`) is the exception: its sides are
-/// predicates, each the whole carrier or empty at a valuation, and it states that `t` is defined
-/// exactly where `P` holds, an equality of no two terms by its sides; only a bare variable side
-/// counts there. `P`'s and `t`'s applications are counted as anywhere else.
-fn side_ranging_sort(side: &kore::Pattern, predicate_equation: bool) -> Option<&kore::Sort> {
+/// Everything else counts at its sort (a sort variable reaching every member's): a bare variable
+/// ranges over every term of its sort; a domain value counts where a member's result sort is at
+/// its sort or below; and a predicate beside a term, or any other shape, may hold every element
+/// of its sort. So `k() = \top{S}()`, with `k()` one element, states that `S` has one element,
+/// every member's term at `S` equal to it, though it names no member; `\not(\bottom)`,
+/// `\exists Z. Z`, `\or(d(), Z)`, `\not(c())` and `\or(d(), \top)` hold members' terms too.
+fn side_ranging_sort<'p>(side: &'p kore::Pattern, other: &kore::Pattern) -> Option<&'p kore::Sort> {
     match side {
         kore::Pattern::Variable(variable) => Some(&variable.sort),
         kore::Pattern::Application { .. }
         | kore::Pattern::AssociativeApplication { .. }
-        | kore::Pattern::DomainValue { .. }
         | kore::Pattern::String(_) => None,
-        _ if predicate_equation => None,
-        kore::Pattern::Top { sort }
+        _ if predicate_shaped(side) && predicate_shaped(other) => None,
+        kore::Pattern::DomainValue { sort, .. }
+        | kore::Pattern::Top { sort }
         | kore::Pattern::Bottom { sort }
         | kore::Pattern::And { sort, .. }
         | kore::Pattern::Or { sort, .. }
@@ -1816,6 +1816,36 @@ fn side_ranging_sort(side: &kore::Pattern, predicate_equation: bool) -> Option<&
             Some(&variable.sort)
         }
     }
+}
+
+/// Whether `pattern` is a predicate by its shape ([`side_ranging_sort`]): `\ceil`, `\floor`,
+/// `\equals`, `\in`, `\top` or `\bottom`, or a connective or quantifier every operand of which
+/// is one. Each is the whole carrier of its sort or empty at every valuation.
+fn predicate_shaped(pattern: &kore::Pattern) -> bool {
+    let mut work = vec![pattern];
+    while let Some(node) = work.pop() {
+        match node {
+            kore::Pattern::Ceil { .. }
+            | kore::Pattern::Floor { .. }
+            | kore::Pattern::Equals { .. }
+            | kore::Pattern::In { .. }
+            | kore::Pattern::Top { .. }
+            | kore::Pattern::Bottom { .. } => {}
+            kore::Pattern::And { arguments, .. } | kore::Pattern::Or { arguments, .. } => {
+                work.extend(arguments);
+            }
+            kore::Pattern::Not { argument, .. } => work.push(argument),
+            kore::Pattern::Implies { left, right, .. } | kore::Pattern::Iff { left, right, .. } => {
+                work.push(left);
+                work.push(right);
+            }
+            kore::Pattern::Exists { body, .. } | kore::Pattern::Forall { body, .. } => {
+                work.push(body);
+            }
+            _ => return false,
+        }
+    }
+    true
 }
 
 /// Whether the axiom `pattern` gives its head only a left inverse's values (KCore's ruling,
