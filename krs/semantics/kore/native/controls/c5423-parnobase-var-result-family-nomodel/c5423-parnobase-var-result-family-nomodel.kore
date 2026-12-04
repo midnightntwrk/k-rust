@@ -1,0 +1,12 @@
+[]
+module C5423-PARNOBASE-VAR-RESULT-FAMILY-NOMODEL
+  // T and U have no hook and no domain values and nothing lies below either; s and r, their constructors without sort parameters, take each other's sort
+  sort SortT{} []
+  sort SortU{} []
+  sort SortP{} []
+  symbol Lbls{}(SortU{}) : SortT{} [constructor{}()]
+  symbol Lblr{}(SortT{}) : SortU{} [constructor{}()]
+  // h: sort-parametric, its argument and its result both the parameter
+  symbol Lblh{Q}(Q) : Q [constructor{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+endmodule []

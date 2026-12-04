@@ -1,0 +1,54 @@
+# The end the native kore.k must give the control c5368-cycsib-sibling-lower-inj-t401-acyclic
+# (README.md, "Controls"; CYCSIB): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5368-CYCSIB-SIBLING-LOWER-INJ-T401-ACYCLIC"
+argument = '''
+The text (a bare :N is a line of c5368-cycsib-sibling-lower-inj-t401-acyclic.kore):
+native/controls/c5367-cycsib-sibling-lower-inj-anywhere-conditioned's with d (:12) carrying
+constructor{}() alone. z and c(B) of D, d of M, and check(A, A), found and other of P carry
+constructor{}() and have one value at every argument by written sentences (:23-:28); D < A, D < M,
+A < B, M < B and D < B by the written subsort axioms (:17-:21), the text's one sortInjection{}() symbol
+inj (:8); A and B have no symbol of their own; r1 check(X, X) => found of priority 40, r2 check(X, Z)
+=> other of priority 50. No sentence is an equation. The start is check(Y, inj{D,A}(c(inj{A,B}(Y)))),
+Y an element variable of A.
+The strict end is c2091's (native/controls/c2091-nonground-t711-occurs-inj): r1 holds the start's
+element exactly where y = inj{D,A}(c(inj{A,B}(y))), which the readings of
+kk:t396-ctor-attribute-alone, kk:t710-ctor-terms-finite and kk:t711-ctor-cycle-through-inj other than
+their defaults leave possible (t711 (3)'s model); so it is open on the three.
+The default end. Under t396's constructors-unless-equated the no junk at D has the generators z and c
+(no sort below D), and at M (kk:t396-ctor-attribute-alone (14)) d and inj{D, M}; no sort has domain
+values (no hook, no hasDomainValues{}()). t396 states z apart from c and c one way. d is in
+kk:t401-inj-ctor-distinct (1)'s scope (it carries constructor{}(), of result M, with no anywhere{}(),
+function, macro, alias, idem or unit attribute, and is no overload member), and the text declares
+exactly one sortInjection{}() symbol (kk:t841-several-sort-injections [ruling] (4) leaves the
+convention in place there). So t401 (1), settled, states d apart from inj{D, M}(v), and
+kk:t831-inj-ctor-common-lower (1), settled, at S = B, S1 = M, S2 = A (M not below or equal to A) states
+inj{M, B}(d()) apart from inj{A, B}(w) for every w. Under t710's generated every element is the value of
+a finite term of the generators, and under t711's injection-inclusion inj(v) is v taken as an element
+of the supersort; the injections are one to one and meet along the triangle
+(kk:t399-inj-coherence-convention): inj{A,B}(inj{D,A}(x)) = inj{M,B}(inj{D,M}(x)) = inj{D,B}(x). Were
+some y inj{D,A}(c(inj{A,B}(y))), y is inj{D,A}(x) with x = c(inj{A,B}(y)), so x = c(inj{D,B}(x)) by
+the triangle. Take a least term t whose value is such an x: t is not z (z apart from c), so
+t = c(t_B) with t_B a term of inj{D,B}(x) by c's one way. t_B is headed by a symbol of result B, an
+injection (B has no symbol of its own): inj{A,B}(t_A) or inj{D,B}(t'), each giving a smaller term of
+x (t_A a term of inj{D,A}(x), headed by A's one symbol inj{D,A}, so inj{D,A}(t') with t' of x); or
+inj{M,B}(t_M) with t_M not d() (t831 (1)), so inj{D,M}(t') with t' a smaller term of x. Either way
+the least t is not least, so no y meets the cycle (t711's consequence). r1 applies at no valuation, r2 does, and
+every element of the start steps to other alone; other is apart from check's terms and final
+(kk:t06-final-configuration). The end holds no variable: the [default_end] is {other}.
+What this control tells. CYCSIB keeps the cycle reader at an injection inj{A,B} with a sort M below B
+beside A, a sort below both, only where M's generators are parted from inj{A,B}(w) (rule
+[t711-sibling-sorts-parted], with rule [t711-mid-sorts-parted]'s test at M: every constructor{}()
+symbol of M selected by t401's scope test at M, M clean, with no domain values, not below itself).
+This is that case: a guard that refused at every sort beside A would give c5367's conditioned list
+here, true but weaker than the default end; one that asked nothing beside A gives {other} at c5367
+too.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite", "kk:t711-ctor-cycle-through-inj"]
+
+[default_end]
+finals = ['Lblother{}()']
+defaults = { constructor-cycle-through-injection = "injection-inclusion", constructor-terms-finite = "generated", constructor-attribute-meaning = "constructors-unless-equated" }
