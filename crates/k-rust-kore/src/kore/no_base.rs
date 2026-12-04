@@ -8,7 +8,7 @@
 //! a sort's constructors ((5)): kk:t396-ctor-attribute-alone's `constructors-for-sort` and its
 //! default `constructors-unless-equated` state it at every sort with a symbol that carries
 //! `constructor{}()` (the readings' statements), the two others state none. At a sort with a sort
-//! hook the domain values are generators too (t396 (13)), and at every sort the members of an
+//! hook the domain values are generators too (t396 (13)), and at each such sort the members of an
 //! overload family of that result are, whether or not they carry the attribute (t396
 //! [ruling.kore] (4), the member test: the arguments of a `symbol-overload{}(..)` attribute).
 //!
@@ -110,6 +110,9 @@ pub fn no_base_sort<'a>(definition: &'a Definition, module: &str) -> Option<NoBa
     let mut grounded: BTreeSet<&str> = BTreeSet::new();
     let mut injections: BTreeSet<&str> = BTreeSet::new();
     let mut generators: BTreeMap<&str, Vec<(&str, &'a [Sort])>> = BTreeMap::new();
+    // The members that carry no `constructor{}()`, by result sort: generators only at a sort
+    // where a symbol carries the attribute, the sorts where a reading states the no junk.
+    let mut member_generators: BTreeMap<&str, Vec<(&str, &'a [Sort])>> = BTreeMap::new();
     for sentence in sentences() {
         match sentence {
             Sentence::SortDeclaration {
@@ -137,14 +140,14 @@ pub fn no_base_sort<'a>(definition: &'a Definition, module: &str) -> Option<NoBa
                 if attribute(attributes, "sortInjection").is_some() {
                     injections.insert(symbol.name.as_str());
                 }
-                if attribute(attributes, "constructor").is_none()
-                    && !members.contains(symbol.name.as_str())
-                {
+                let carries = attribute(attributes, "constructor").is_some();
+                if !carries && !members.contains(symbol.name.as_str()) {
                     continue;
                 }
                 let Some(result) = plain(result_sort) else {
                     if matches!(result_sort, Sort::Variable(_)) {
-                        // A constructor at a sort variable may be a generator of any sort.
+                        // A constructor or member at a sort variable may be a generator of any
+                        // sort.
                         return None;
                     }
                     continue;
@@ -152,10 +155,12 @@ pub fn no_base_sort<'a>(definition: &'a Definition, module: &str) -> Option<NoBa
                 if *hooked || !symbol.sort_parameters.is_empty() {
                     grounded.insert(result);
                 } else {
-                    generators
-                        .entry(result)
-                        .or_default()
-                        .push((symbol.name.as_str(), argument_sorts.as_slice()));
+                    let generator = (symbol.name.as_str(), argument_sorts.as_slice());
+                    if carries {
+                        generators.entry(result).or_default().push(generator);
+                    } else {
+                        member_generators.entry(result).or_default().push(generator);
+                    }
                 }
             }
             Sentence::Axiom { attributes, .. } => {
@@ -172,6 +177,11 @@ pub fn no_base_sort<'a>(definition: &'a Definition, module: &str) -> Option<NoBa
             Sentence::Import { .. }
             | Sentence::AliasDeclaration { .. }
             | Sentence::Claim { .. } => {}
+        }
+    }
+    for (sort, members) in member_generators {
+        if let Some(found) = generators.get_mut(sort) {
+            found.extend(members);
         }
     }
     // A sort an injection's application lands in lies above another.
@@ -292,7 +302,8 @@ mod tests {
     /// carries `constructor{}()` (kk:t396-ctor-attribute-alone [ruling.kore] (4)): a ground member
     /// grounds T, alone (PROBEC3's c5323) and through a mutual family (c5324), where its axiom is
     /// a bare `\top` or an overload equation. A symbol a `symbol-overload{}(..)` axiom applies
-    /// without naming it among the attribute's arguments is no member.
+    /// without naming it among the attribute's arguments is no member, and members count only at
+    /// a sort where a symbol carries the attribute.
     #[test]
     fn an_overload_member_is_a_generator_with_or_without_the_attribute() {
         let members = "symbol Lblg{}() : SortT{} [] symbol Lblm{}() : SortT{} []";
@@ -313,5 +324,14 @@ mod tests {
             found(&format!("{STEP} {unnamed_only}")),
             Some(vec!["SortT".to_owned()])
         );
+        // At a sort where no symbol carries `constructor{}()` no reading states the no junk, so
+        // members alone make it no family sort: it stays a leaf, and grounds the sorts above it.
+        let members_only = "sort SortV{} [] \
+            symbol Lblq{}(SortV{}) : SortV{} [] symbol Lbln{}(SortV{}) : SortV{} [] \
+            axiom{R} \\equals{SortV{}, R}(Lblq{}(X:SortV{}), Lbln{}(X:SortV{})) \
+            [symbol-overload{}(Lblq{}(), Lbln{}())]";
+        assert_eq!(found(members_only), None);
+        let above = "symbol Lblv{}(SortV{}) : SortT{} [constructor{}()]";
+        assert_eq!(found(&format!("{STEP} {members_only} {above}")), None);
     }
 }
