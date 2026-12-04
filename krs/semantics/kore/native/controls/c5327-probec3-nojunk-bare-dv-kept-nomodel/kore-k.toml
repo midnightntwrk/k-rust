@@ -31,7 +31,9 @@
 #   sentences' classifier (wtCl's \dv rule) gives it class 2, its denotation kept. At a sort that passed
 #   finPlainSort a \dv is no generator (kk:t396-ctor-attribute-alone (14) counts domain values only at a
 #   sort with domain values) and no count reads it, so its set may lie outside C, and cutting S to C
-#   empties it: e2 is not kept. A reader that passes n as consistent by form answers {b} at a text with
+#   empties it: e2 is not kept. Here g's result is T, so the count's wtOnto is not asked of g: the
+#   site this text drives is the classifier; wtIn takes such a \dv alike by form, which no control here
+#   drives. A reader that passes n as consistent by form answers {b} at a text with
 #   no model under the default.
 
 [inputs]
