@@ -299,6 +299,18 @@ pub enum UndecidedForm {
     /// convention ([ruling.kore] (6)), from each other generator by a written sentence
     /// ([`no_junk_injection_sentences`]). Found only where decided false: no refusal names it.
     NoJunkInjectionApart,
+    /// A no-junk sentence at a sort `S` beside a written subsort pair `F < S` whose injection
+    /// `inj{F, S}` it does not list, at no listed injection's source reachable from `F` along
+    /// the written pairs ([`no_junk_unlisted_injection_sentences`]). The subsort sentence gives
+    /// `inj{F, S}` an element of `S` at each element of `F`, and kk:t399-inj-coherence-convention
+    /// keeps them apart where `F`'s are: the sentence holds only where `S`'s generators supply as
+    /// many elements as `F` has, a count krust does not make (NJWRONG, c4500; KCore's ruling of
+    /// 2026-12-04: the upper side goes through the at-most parts of the generators' one-value
+    /// sentences, so the no model rests on kk:t400-ctor-functional's and
+    /// kk:t397-functional-attribute-alone's readings). Refused in both modes, never a final; the
+    /// direct record spells a strict run's refusal as the stop at those two points
+    /// (`direct_answer`).
+    NoJunkInjectionUnlisted,
     /// An equation (a function's or an `anywhere` one) at a symbol whose existence sentence is
     /// written, `\exists Val. Val = f(V1, .., Vk)`, that may give an application of it no value:
     /// its right side may be undefined, or its `ensures` false, at an instance where it applies
@@ -492,6 +504,7 @@ impl UndecidedForm {
             | Self::CollectionLaw
             | Self::HookAlgebraic
             | Self::NoJunkApart
+            | Self::NoJunkInjectionUnlisted
             | Self::CeilAxiomUnread(_)
             | Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
@@ -536,7 +549,9 @@ impl UndecidedForm {
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
             | Self::HookAlgebraic => crate::direct_answer::tickets::COLLECTION_SENTENCE,
-            Self::NoJunkApart | Self::NoJunkUnlisted => crate::direct_answer::tickets::NOJUNK_COUNT,
+            Self::NoJunkApart | Self::NoJunkUnlisted | Self::NoJunkInjectionUnlisted => {
+                crate::direct_answer::tickets::NOJUNK_COUNT
+            }
             // Found only where decided false ([`Self::NoJunkInjectionApart`]): no refusal names
             // it; the ticket of its family is the no-junk count's.
             Self::NoJunkInjectionApart => crate::direct_answer::tickets::NOJUNK_COUNT,
@@ -588,6 +603,7 @@ impl UndecidedForm {
             Self::NoJunkApart => "nojunk-apart",
             Self::NoJunkUnlisted => "nojunk-unlisted",
             Self::NoJunkInjectionApart => "nojunk-injection-apart",
+            Self::NoJunkInjectionUnlisted => "nojunk-injection-unlisted",
             Self::ExistenceNoValue => "existence-no-value",
             Self::CeilAxiomRefuted => "ceil-axiom-refuted",
             Self::UnitLaw => "unit-law",
@@ -876,6 +892,13 @@ pub fn read_sentences(
             None => sentences.undecided.push(found),
         }
     }
+    sentences
+        .undecided
+        .extend(no_junk_unlisted_injection_sentences(
+            &errata_declarations,
+            &modules,
+            &declarations,
+        ));
     // The forms found only where decided false, some naming an ingredient's entry.
     sentences
         .decided_false
@@ -3148,9 +3171,10 @@ type NoJunkVerdict = (String, Option<&'static str>);
 
 /// The no-junk form: a sentence `\or{D}(g1, .., gn, \bottom{D}())` carrying `constructor{}()`,
 /// each `gi` an application under existential binders, beside a symbol declared at `D` without
-/// sort parameters that is no generator, not hooked and no function or anywhere symbol. Each is
-/// found with its verdict where decided false ([`no_junk_false`]): the witness, and the entry of
-/// the symbol's element where kk:t400-ctor-functional's readings state it ([`element_by`]).
+/// sort parameters that is no generator, not hooked and no anywhere symbol, and no function
+/// symbol unless decided false by its written one-value sentence. Each is found with its verdict
+/// where decided false ([`no_junk_false`]): the witness, and the entry of the symbol's element
+/// where kk:t400-ctor-functional's readings state it ([`element_by`]).
 fn no_junk_sentences(
     loaded: &BackendDefinition,
     errata_declarations: &errata::Declarations<'_>,
@@ -3200,11 +3224,11 @@ fn no_junk_sentences(
                     || declared.parametric
                     || declared.hooked
                     || generators.contains(name)
-                    || has_attribute(declared.attributes, "function")
                     || has_attribute(declared.attributes, "anywhere")
                 {
                     continue;
                 }
+                let function = has_attribute(declared.attributes, "function");
                 let apart = generators.iter().all(|generator| {
                     axioms
                         .iter()
@@ -3218,6 +3242,15 @@ fn no_junk_sentences(
                     && errata::matching_in(errata_declarations, sentence).is_none())
                 .then(|| no_junk_false(&theory, declarations, &generators, name, selected))
                 .flatten();
+                // A function symbol is found only where decided false by its written one-value
+                // sentence: beside a no-junk sentence a function's value is commonly a
+                // generator's by its equations, so one not decided says nothing of the model,
+                // while the derivation of [`no_junk_false`] reads only the written one-value
+                // sentence, the no-junk sentence and the apart sentences, none of which a
+                // function's equations can weaken (NJWRONG, c4883).
+                if function && !matches!(verdict, Some((_, None))) {
+                    continue;
+                }
                 found.push((
                     UndecidedSentence {
                         form: if apart {
@@ -3375,43 +3408,6 @@ fn no_junk_injection_sentences(
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
 ) -> Vec<FalseSentence> {
-    /// The sort and the generators' heads of a no-junk sentence, sort parameters kept: an `\or`
-    /// (nested `\or`s at one sort flattened) of a `\bottom` and applications under existential
-    /// binders, at least one of them.
-    fn generators(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
-        fn operands<'a>(pattern: &'a Pattern, sort: &Sort, output: &mut Vec<&'a Pattern>) {
-            match pattern {
-                Pattern::Or {
-                    sort: own,
-                    arguments,
-                } if own == sort => {
-                    for argument in arguments {
-                        operands(argument, sort, output);
-                    }
-                }
-                other => output.push(other),
-            }
-        }
-        let Pattern::Or { sort, .. } = pattern else {
-            return None;
-        };
-        let mut flat = Vec::new();
-        operands(pattern, sort, &mut flat);
-        let mut bottom = false;
-        let mut heads = Vec::new();
-        for operand in flat {
-            let mut body = operand;
-            while let Pattern::Exists { body: inner, .. } = body {
-                body = inner;
-            }
-            match body {
-                Pattern::Bottom { sort: own } if own == sort => bottom = true,
-                Pattern::Application { symbol, .. } => heads.push(symbol),
-                _ => return None,
-            }
-        }
-        (bottom && !heads.is_empty()).then_some((sort, heads))
-    }
     let injections: Vec<&str> = declarations
         .iter()
         .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
@@ -3437,7 +3433,7 @@ fn no_junk_injection_sentences(
             {
                 continue;
             }
-            let Some((sort, heads)) = generators(pattern) else {
+            let Some((sort, heads)) = no_junk_heads(pattern) else {
                 continue;
             };
             for (&name, declared) in declarations {
@@ -3508,6 +3504,163 @@ fn no_junk_injection_sentences(
                          convention holds apart from {injection} at every element of {}{written}",
                         element_stated_by(ingredient),
                         by_convention.into_iter().collect::<Vec<_>>().join(", ")
+                    ),
+                });
+            }
+        }
+    }
+    found
+}
+
+/// The sort and the generators' heads of a no-junk sentence, sort parameters kept: an `\or`
+/// (nested `\or`s at one sort flattened) of a `\bottom` and applications under existential
+/// binders, at least one of them.
+fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
+    fn operands<'a>(pattern: &'a Pattern, sort: &Sort, output: &mut Vec<&'a Pattern>) {
+        match pattern {
+            Pattern::Or {
+                sort: own,
+                arguments,
+            } if own == sort => {
+                for argument in arguments {
+                    operands(argument, sort, output);
+                }
+            }
+            other => output.push(other),
+        }
+    }
+    let Pattern::Or { sort, .. } = pattern else {
+        return None;
+    };
+    let mut flat = Vec::new();
+    operands(pattern, sort, &mut flat);
+    let mut bottom = false;
+    let mut heads = Vec::new();
+    for operand in flat {
+        let mut body = operand;
+        while let Pattern::Exists { body: inner, .. } = body {
+            body = inner;
+        }
+        match body {
+            Pattern::Bottom { sort: own } if own == sort => bottom = true,
+            Pattern::Application { symbol, .. } => heads.push(symbol),
+            _ => return None,
+        }
+    }
+    (bottom && !heads.is_empty()).then_some((sort, heads))
+}
+
+/// The no-junk sentences beside a written subsort pair whose injection they do not list
+/// ([`UndecidedForm::NoJunkInjectionUnlisted`]), each found and not decided.
+///
+/// The no-junk sentence is a written axiom of the theory (no erratum's ruling leaves it out)
+/// carrying `constructor{}()`, `\or{S}(g1, .., gn, \bottom{S}())` with each `gi` an application
+/// under existential binders ([`no_junk_heads`]). The written pairs are the theory's subsort
+/// sentences `\exists Val. \equals(Val, inj{F, T}(From))` at the text's one symbol declared
+/// `sortInjection{}()` ([`existence_head`]). A pair `F < S` is found where no listed injection
+/// `inj{L, S}` has a source `L` that `F` reaches along the written pairs (`F` itself, or `F < X`
+/// written and `X` reaching `L`).
+///
+/// Why it bears on the model. The subsort sentence gives `inj{F, S}` exactly one element of `S`
+/// at each element of `F` (kk:t399-inj-coherence-convention [ruling.kore] (2)), and the
+/// convention adds the injection's injectivity along the written pair ((3)), so `S` holds as many
+/// distinct elements as `F` has. The no-junk sentence holds only where every element of `S` is
+/// a listed generator's (introduction-to-matching-logic.tex:732-736: a disjunction is the union of
+/// its disjuncts, an existential the union over its variable's carrier). So the text has a model
+/// only where the generators supply enough elements, a count krust does not make: the sentence
+/// is not decided, and every answer that presumes a model refuses. Where `F` reaches a listed
+/// source the elements are that injection's (its source's under coherence), and nothing is
+/// found, as before.
+///
+/// Narrowed to one `sortInjection{}()` symbol in the text, as [`no_junk_injection_sentences`] is:
+/// with several, which of them the pair and the sentence name is
+/// kk:t841-several-sort-injections's matter, and the form is not read.
+fn no_junk_unlisted_injection_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<UndecidedSentence> {
+    let injections: Vec<&str> = declarations
+        .iter()
+        .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
+        .map(|(&name, _)| name)
+        .collect();
+    let [injection] = injections.as_slice() else {
+        return Vec::new();
+    };
+    let theory = theory_axioms(errata_declarations, modules);
+    // The written pairs, source to target.
+    let pairs: BTreeSet<(&Sort, &Sort)> = theory
+        .iter()
+        .filter_map(|axiom| existence_head(axiom))
+        .filter(|head| head.name == *injection)
+        .filter_map(|head| match head.sort_parameters.as_slice() {
+            [from, to] => Some((from, to)),
+            _ => None,
+        })
+        .collect();
+    if pairs.is_empty() {
+        return Vec::new();
+    }
+    // Whether `from` reaches a sort of `listed` along the written pairs.
+    let reaches = |from: &Sort, listed: &BTreeSet<&Sort>| {
+        let mut seen: BTreeSet<&Sort> = BTreeSet::new();
+        let mut frontier = vec![from];
+        while let Some(sort) = frontier.pop() {
+            if listed.contains(sort) {
+                return true;
+            }
+            if !seen.insert(sort) {
+                continue;
+            }
+            frontier.extend(
+                pairs
+                    .iter()
+                    .filter(|(source, _)| *source == sort)
+                    .map(|(_, target)| *target),
+            );
+        }
+        false
+    };
+    let mut found = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if !has_attribute(attributes, "constructor")
+                || errata::matching_in(errata_declarations, sentence).is_some()
+            {
+                continue;
+            }
+            let Some((sort, heads)) = no_junk_heads(pattern) else {
+                continue;
+            };
+            let listed: BTreeSet<&Sort> = heads
+                .iter()
+                .filter(|head| head.name == *injection)
+                .filter_map(|head| match head.sort_parameters.as_slice() {
+                    [source, target] if target == sort => Some(source),
+                    _ => None,
+                })
+                .collect();
+            for (from, _) in pairs.iter().filter(|(_, to)| *to == sort) {
+                if reaches(from, &listed) {
+                    continue;
+                }
+                found.push(UndecidedSentence {
+                    form: UndecidedForm::NoJunkInjectionUnlisted,
+                    sentence: format!(
+                        "the no-junk axiom {} of the module {}, which lists no injection from \
+                         {from} or a sort above it, beside the written subsort pair {from} < {sort} \
+                         of {injection}",
+                        Printer::compact().print_pattern(pattern),
+                        module.name
                     ),
                 });
             }
