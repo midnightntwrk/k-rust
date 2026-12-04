@@ -3611,18 +3611,18 @@ reason = "KK-NOBASE-VAR-RESULT-UNREAD (PARNOBASE): a plain S whose one construct
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5415-parprobe-nojunk-sort-arg-instance-valued-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-NOJUNK-READS"
-reason = "precision; PARPROBE, measured: a and h{Q}(Q) : S constructors, n = \\or{S}(a, \\exists X:A. h{A}(X)), and a written one-value sentence of h at the instance B, start a. h{B}'s element is a's or some h{A}(x)'s, against t396's apartness of distinct constructors of S (every reading): nomodel{t396, t836}. The whole-text count passes (njGenOf lists h at every instance, KK-NOJUNK-SORT-ARG-INSTANCE), but h{B}'s one-value sentence is a sentence at S that the reads test does not take, so the run stops at the ticket, never the value {a}. Closed forward by a model check that decides the no model"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "precision; PARPROBE, NJINST (measured on the kcompiles of 14de317b1e and of its merge with main 47fd2f5e30, krust 75ce2b3a34): a and h{Q}(Q) : S constructors, n = \\or{S}(a, \\exists X:A. h{A}(X)), and a written one-value sentence of h at the instance B, start a. h{B}'s element is a's or some h{A}(x)'s, against t396's apartness of distinct constructors of S (every reading; kk:t396-ctor-attribute-alone (14), one generator per instance, and (4)): nomodel{t396, t836}. The disjunct lists the instance h{A} only (rule njinst-nojunk-lists-instance), so h, parametric, is a symbol of result S not listed whole and the whole-text count stops at the ticket, never the value {a}. Before NJINST the count passed (njGenOf listed h by its id) and the reads test stopped the run at KK-WHOLETEXT-NOJUNK-READS. Closed forward by a model check that decides the no model"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5416-parprobe-nojunk-sort-arg-instance-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-NOJUNK-SORT-ARG-INSTANCE"
-reason = "WRONG VALUE; PARPROBE: a and h{Q}(Q) : S constructors of a plain S beside the written no-junk sentence \\or{S}(a, \\exists X:A. h{A}(X)), which lists h at the instance A only; no sentence names h{B}, start a. h{B}(q)'s element (t396 (5), every reading) is a's or some h{A}(x)'s, and t396 (every reading) parts h{B} from a and from h{A}, distinct constructors of S (KCore's ruling of 2026-12-05, edge (b)): no model, nomodel{t396, t836}. njGenOf lists h by its id whatever the disjunct's sort arguments, so the count passes, no other sentence at S is unread, and the run answers {a}. Closed forward by KK-NOJUNK-SORT-ARG-INSTANCE"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "precision; NJINST (measured on the kcompiles of 14de317b1e and of its merge with main 47fd2f5e30, krust 75ce2b3a34): a and h{Q}(Q) : S constructors of a plain S beside the written no-junk sentence \\or{S}(a, \\exists X:A. h{A}(X)), which lists h at the instance A only; no sentence names h{B}, start a. h{B}(q)'s element (t396 (5), every reading) is a's or some h{A}(x)'s, and t396 (every reading) parts h{B} from a and from h{A}, distinct constructors of S (kk:t396-ctor-attribute-alone (14) \"Sort-parametric constructors\", one generator per instance, and (4)): no model, nomodel{t396, t836}. The disjunct lists the instance h{A}, never the id h (rule njinst-nojunk-lists-instance), so h is a symbol of result S not listed whole and the whole-text count stops at the ticket, never a value. Before NJINST (PARPROBE, KK-NOJUNK-SORT-ARG-INSTANCE) njGenOf listed h by its id, the count passed, and the run answered {a}, a wrong value; mutation njinst-nojunk-lists-instance-dropped restores that. Closed forward by a model check that decides the no model (no existing apartness rule reads an unlisted instance with arguments beside a generator under \\exists)"
 
 [[waiver]]
 check = "expectation"
