@@ -3530,23 +3530,9 @@ reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => 
 # PROBEC3 (2026-12-05): kore.k's no-junk readers against kk:t396-ctor-attribute-alone (14)'s generator
 # set. Five wrong values, each waived under a NOT BUILT ticket of TICKETS.toml. `reaches` by krust
 # 75ce2b3a34 krun of the kcompile of c105affa2c (nice 19, desktop), the answer cell printed by the
-# binding (answer.ts's reader).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5323-probec3-no-base-member-ground-value/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t710-ctor-terms-finite\\\"\",\"String\")))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-NOBASE-MEMBER-UNCOUNTED"
-reason = "WRONG VALUE; PROBEC3: a plain S whose one constructor{}() symbol s takes S, beside two valued ground symbols g and m of result S without constructor{}(), members of an overload family by a symbol-overload{}() attribute. t396 (14) and [ruling.kore] (4) count members among the no junk's generators, so g is a base: the free terms over s, g and m are a model under every reading and the end is {go}. The no-base reader (finAllTake, rule [t710-generated-no-base]) counts the constructor{}() symbols only and answers nomodel(t710). Closed forward by KK-NOBASE-MEMBER-UNCOUNTED"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5324-probec3-no-base-family-member-ground-value/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t710-ctor-terms-finite\\\"\",\"String\")))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-NOBASE-MEMBER-UNCOUNTED"
-reason = "WRONG VALUE; PROBEC3: c5105's family s(U) : T, r(T) : U beside two valued ground members g and m of result T without constructor{}(). The members are generators of T (t396 (14), [ruling.kore] (4)), a base of the family: the end is {go} under every reading. The family no-base reader (finFamPass, rule [t710-generated-no-base-family]) builds its fixpoint from constructor{}() symbols only and answers nomodel(t710). Closed forward by KK-NOBASE-MEMBER-UNCOUNTED"
-
+# binding (answer.ts's reader). NOBASE (2026-12-05) closed two of them, c5323 and c5324
+# (KK-NOBASE-MEMBER-UNCOUNTED: the no-base readers count overload members among the generators);
+# their waivers are dropped.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5325-probec3-t396-nojunk-fn-apart-nomodel/kore-k.toml"
