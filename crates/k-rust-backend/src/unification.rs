@@ -1816,6 +1816,37 @@ mod tests {
         );
     }
 
+    /// PROBEC-2: the subsorted text of [`a_cycle_beside_an_equation_head_of_its_sort_is_withheld`]
+    /// with a second symbol declared `sortInjection{}()`, `inj2`, which no sentence names. Which
+    /// of the two kk:t401-inj-ctor-distinct's convention is about is unstated, with no reading
+    /// (kk:t841-several-sort-injections [ruling] (4)), so the convention adds no sentence and
+    /// nothing parts `k`'s terms from the injected elements of `SortB`: an injected element
+    /// that is its own `k`-value keeps every other sentence, whatever t396 and t710 read (the
+    /// cycle passes no injection, but its element may be one). `Y = k(Y)` is withheld in a
+    /// default run, recording nothing, where with `inj` alone it is refuted.
+    #[test]
+    fn a_cycle_beside_several_sort_injections_is_withheld() {
+        use crate::open_point::ReadingMode;
+        let several = cycle_text(
+            "",
+            r"sort SortB{} []
+            symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+            symbol inj2{From, To}(From) : To [sortInjection{}()]
+            axiom{R} \exists{R}(Value:SortS{}, \equals{SortS{}, R}(Value:SortS{}, inj{SortB{}, SortS{}}(From:SortB{}))) [subsort{SortB{}, SortS{}}()]",
+        );
+        assert!(several.sort_graph().several_sort_injections());
+        assert!(
+            !several.symbols()[&Name::from("k")]
+                .attributes
+                .apart_from_injection(&Sort::simple("SortB"))
+        );
+        assert_eq!(
+            cycle_any_bottom_in(&several, "k", vec![var("Y")], ReadingMode::Default),
+            (false, Vec::new(), None)
+        );
+        assert!(!cycle_any_bottom_in(&several, "k", vec![var("Y")], ReadingMode::Strict).0);
+    }
+
     /// `Y = k(Y)` where a written sentence equates `k` with a variable of its sort (no loaded
     /// text writes one yet, so the mark is built,
     /// `BackendDefinition::with_constructors_equated_with_variable`): `k`'s no confusion is

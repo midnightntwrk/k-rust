@@ -6676,34 +6676,16 @@ fn kdiff28_measure() {
     );
 }
 
-/// KRS's REACH probes c5297 and c5298 and t842's probe c1342, each with the sentence the load
-/// refuses (its index in the module, counting sorts and symbols): c5297's and c5298's membership
-/// `X:T \in Y:T`, c1342's bound `\forall X. X = a()`.
+/// KRS's REACH probes c5297 and c5298 and t842's probes c1342 and c5315, each with the sentence
+/// the load refuses (its index in the module, counting sorts and symbols): c5297's and c5298's
+/// membership `X:T \in Y:T`, c1342's bound `\forall X. X = a()`, c5315's
+/// `\forall X. \forall Y. X \in Y`.
 const REACH_PROBES: &[(&str, usize)] = &[
     ("c5297-reach-non-injective-map-value", 14),
     ("c5298-reach-membership-collapse-nomodel", 15),
     ("c1342-t842-term-bound-exists-apart-nomodel", 7),
+    ("c5315-t842w-in-bound-not-forall-in-nomodel", 7),
 ];
-
-/// KRS's control c5315-t842w-in-bound-not-forall-in-nomodel (branch kdt842w, 7d096a1d45, not yet
-/// on main), its text as written there; start `Lblgo{}()`, end nomodel{kk:t842-carrier-bound-nomodel}.
-const C5315_TEXT: &str = r"[]
-module C5315-T842W-IN-BOUND-NOT-FORALL-IN-NOMODEL
-  sort SortS{} []
-  sort SortD{} []
-  symbol Lbla{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
-  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
-  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
-  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
-  axiom{R} \exists{R}(Val:SortD{}, \equals{SortD{}, R}(Val:SortD{}, Lbla{}())) [functional{}()]
-  axiom{} \forall{SortD{}}(X:SortD{}, \forall{SortD{}}(Y:SortD{}, \in{SortD{}, SortD{}}(X:SortD{}, Y:SortD{}))) []
-  axiom{} \not{SortD{}}(\forall{SortD{}}(X:SortD{}, \in{SortD{}, SortD{}}(X:SortD{}, Lbla{}()))) []
-  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
-  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}())) [constructor{}()]
-  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbld{}())) [functional{}()]
-  axiom{} \or{SortS{}}(Lblgo{}(), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
-endmodule []
-";
 
 /// REACHPROBE: krust's answer at KRS's REACH probes and t842 probes, pinned so a move shows. Each
 /// text writes a sentence the load neither runs nor reads as a constraint (c5297's and c5298's
@@ -6726,17 +6708,6 @@ fn reach_probes_answer_the_unread_sentence_refusal() {
             ));
         }
     }
-    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-        let record = direct_record(
-            C5315_TEXT,
-            "C5315-T842W-IN-BOUND-NOT-FORALL-IN-NOMODEL",
-            "Lblgo{}()",
-            BUDGET,
-            mode,
-        )
-        .unwrap();
-        records.push((format!("c5315 {mode:?}"), 7, record));
-    }
     for (context, sentence, record) in records {
         assert_unread_sentence_refused(&record.answer, &context);
         let DirectAnswer::Unsupported { cause, .. } = &record.answer else {
@@ -6754,3 +6725,144 @@ fn reach_probes_answer_the_unread_sentence_refusal() {
         assert!(record.picks.is_empty(), "{context}: {:?}", record.picks);
     }
 }
+
+/// PROBEC-2: KRS's c5320 and c5321 start at `check(Y, s(Y))`, where r1 `check(X, X) => found`
+/// holds exactly where `y = s(y)`, and an injection `inj{A, T}` of a subsort `A < T` is one of
+/// T's generators. Nothing parts `s`'s terms from the injected elements: at c5320 the text
+/// declares two `sortInjection{}()` symbols, so which of them kk:t401-inj-ctor-distinct's
+/// convention is about is unstated, with no reading (kk:t841-several-sort-injections [ruling]
+/// (4)), and the convention adds no sentence; at c5321 `s` carries `anywhere{}()`, which t401's
+/// scope test leaves out. A model with an injected element its own `s`-value keeps every
+/// sentence (end.toml's fixed point), so the cycle `y = s(y)` is not refuted: the default run
+/// withholds, ending at the list of `found` under the cycle's condition and `other` under its
+/// negation, recording t400's one-value only (end.toml's `[default_end]`, in its form), and a
+/// strict run stops. Before the fix c5320 refuted the cycle by t401's convention and answered
+/// `{other}` in the default run, an end the fixed point denies. The contrast, one injection and
+/// `s` a plain constructor, is parted by the convention and still refutes to `{other}`.
+#[test]
+fn probec_cycles_beside_an_unparted_injection_are_withheld() {
+    // A strict run stops before the end: c5320 at the cycle's points (as the CYCLEWITH unit pin
+    // `a_cycle_beside_a_unit_constructor_of_its_sort_is_withheld` does), c5321 at t400's.
+    for (control, stop) in [
+        (
+            "c5320-probec-cycle-several-inj-unstated-conditioned",
+            "strict stop at the parameters constructor-attribute-meaning, \
+             constructor-terms-finite together",
+        ),
+        (
+            "c5321-probec-cycle-anywhere-ctor-inj-conditioned",
+            "strict stop at the parameter constructor-term-value-count",
+        ),
+    ] {
+        let record = control_record(control, ReadingModeArg::Default);
+        match &record.answer {
+            DirectAnswer::Finals(finals) => assert_eq!(
+                printed(finals),
+                [
+                    r"\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Y:SortT{}), Lblcheck{}(Y:SortT{}, Lbls{}(Y:SortT{})))))",
+                    r"\and{SortP{}}(Lblother{}(), \not{SortP{}}(\equals{SortT{}, SortP{}}(Y:SortT{}, Lbls{}(Y:SortT{}))))",
+                ],
+                "{control}"
+            ),
+            other => panic!("{control}: {other:?}"),
+        }
+        assert_eq!(
+            record.readings,
+            ["kk:t400-ctor-functional#one-value"],
+            "{control}"
+        );
+        let strict = control_record(control, ReadingModeArg::Strict);
+        match &strict.answer {
+            DirectAnswer::Unsupported { cause, .. } => {
+                assert!(cause.contains(stop), "{control} strict: {cause}")
+            }
+            other => panic!("{control} strict: {other:?}"),
+        }
+    }
+
+    let parted = |mode| {
+        direct_record(
+            PROBEC_PARTED_TEXT,
+            PROBEC_PARTED_MODULE,
+            PROBEC_START,
+            BUDGET,
+            mode,
+        )
+        .unwrap()
+    };
+    let record = parted(ReadingModeArg::Default);
+    match &record.answer {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(finals), ["Lblother{}()"]),
+        other => panic!("parted: {other:?}"),
+    }
+    assert_eq!(
+        record.readings,
+        [
+            "kk:t396-ctor-attribute-alone#constructors-unless-equated",
+            "kk:t400-ctor-functional#one-value",
+            "kk:t710-ctor-terms-finite#generated",
+        ]
+    );
+    let strict = parted(ReadingModeArg::Strict);
+    assert!(
+        matches!(strict.answer, DirectAnswer::Unsupported { .. }),
+        "parted strict: {:?}",
+        strict.answer
+    );
+}
+
+/// PROBEC-2's measure of KRS's c5322 (pinned so a move shows; no fix in this lane): a plain sort
+/// S with constructors `a` and `d`, each with a written one-value sentence, and the written
+/// no-junk `\or{S}(a, \bottom{S}())`, which omits `d`. Under every reading of
+/// kk:t396-ctor-attribute-alone `a` and `d` are apart, so `d`'s element must be `a`'s and cannot
+/// be: end.toml's end is nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}
+/// in both modes. krust answers the start's final `{a}` in both modes, recording no reading: a
+/// WRONG VALUE. The cause, by code reading (not measured): the whole-text no-junk check
+/// (`whole_text::no_junk_sentences`) parts an unlisted symbol from the generators only by
+/// written apart sentences, so `d` is found in the form that does not refuse
+/// (`UndecidedForm::NoJunkUnlisted`), and t396's apartness of the two constructors is not read.
+#[test]
+fn c5322_unlisted_constructor_apart_by_t396_is_a_wrong_value() {
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = control_record("c5322-probec2-wtonto-ctor-omitted-apart-nomodel", mode);
+        match &record.answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(finals), ["Lbla{}()"], "{mode:?}")
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+    }
+}
+
+/// The contrast of c5320 and c5321: one `sortInjection{}()` symbol and `s` a plain constructor
+/// (no `anywhere{}()`), so kk:t401-inj-ctor-distinct's convention selects `s` at `A < T` and
+/// states `s`'s terms apart from `inj{A, T}`'s.
+const PROBEC_PARTED_TEXT: &str = r#"[]
+module PROBEC-PARTED
+  sort SortA{} []
+  sort SortT{} []
+  sort SortP{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblz{}() : SortT{} [constructor{}()]
+  symbol Lbls{}(SortT{}) : SortT{} [constructor{}()]
+  symbol Lblcheck{}(SortT{}, SortT{}) : SortP{} [constructor{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}()]
+  symbol Lblother{}() : SortP{} [constructor{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortA{}, SortT{}} (From:SortA{}))) [subsort{SortA{}, SortT{}}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbls{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortT{}, K1:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblother{}())) []
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, X:SortT{}), Lblfound{}()) [priority{}("40")]
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, Z:SortT{}), Lblother{}()) []
+endmodule []
+"#;
+const PROBEC_PARTED_MODULE: &str = "PROBEC-PARTED";
+/// The start of c5320, c5321 and their contrast: `check(Y, s(Y))`.
+const PROBEC_START: &str = "Lblcheck{}(Y:SortT{}, Lbls{}(Y:SortT{}))";
