@@ -3547,9 +3547,12 @@ reason = "precision; T842W2: the bound (iii) by membership at k = 1, \\forall X.
 # 0e2b4add35 run --only t842-lower-exists-apart-dropped --full --program c1342: undecided-on-selection,
 # reason differs-only-at-tickets): taken, (gamma) bounds nothing, the \exists sentence is unread at D, so
 # the guard KK-WHOLETEXT-CARRIER-BOUND stands and the run ends in it, where kore.k answers nomodel{t842}.
+# The whole-text checks' answer is the union of the checks that hold, and the guard rewrites value ends
+# only, so a killer is c1342's D beside a no model another whole-text check decides (c4310's shape):
+# kore.k nomodel{that check's id, t842}, the mutant nomodel{that id} (derived, no such control yet).
 [[waiver]]
 check = "mutation"
 mutation = "t842-lower-exists-apart-dropped"
 cites = "kk:t842-carrier-bound-nomodel"
 ticket = "KK-WHOLETEXT-CARRIER-BOUND"
-reason = "no killer by construction (T842W2, measured at c1342): the mutant drops the lower side (gamma) only, and wherever a (gamma) sentence stands beside a bound (i) or (ii) at its sort, the sentence is of no form the guard allows (cbAllowed: a bound, a one-value sentence, an apart sentence), so the guard KK-WHOLETEXT-CARRIER-BOUND (rule t842-bound-unread-ticket) holds and the mutant's run ends in that ticket, never a value: a ticket answer is never a kill. At c1342 kore.k answers nomodel(kk:t842-carrier-bound-nomodel) and the mutant the guard's ticket, a precision loss and no wrong value. A killer needs a (gamma) text the guard does not hold, which no text of the rule's scope is"
+reason = "survivor, needs killer (T842W2, measured at c1342): the mutant drops the lower side (gamma) only, and wherever a (gamma) sentence stands beside a bound (i) or (ii) at its sort, the sentence is of no form the guard allows (cbAllowed: a bound, a one-value sentence, an apart sentence), so the guard KK-WHOLETEXT-CARRIER-BOUND (rule t842-bound-unread-ticket) holds and where no other whole-text check holds the mutant's run ends in that ticket: a ticket answer is never a kill. At c1342 kore.k answers nomodel(kk:t842-carrier-bound-nomodel) and the mutant the guard's ticket, a precision loss and no wrong value. Killer: c1342's D beside a no model another whole-text check decides (c4310's shape), where kore.k answers the union nomodel{that check's id, t842} and the mutant nomodel{that id}, two ends that are no ticket (derived, not measured)"
