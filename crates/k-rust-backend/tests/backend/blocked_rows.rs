@@ -858,6 +858,11 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
 ///   failed: a wrong value). The executable `\or` side loads too; it and the executable variable
 ///   side leave the match open naming no point (their equation's right side holds a variable its
 ///   left side does not bind).
+/// - KCore's ruling Q-O6 (OVLTOP-4): equalities asserted without `\equals` count.
+///   `\ceil(\and(go(Z), k()))` is the pair `go(Z)`/`k()`, `\floor(k())` the pair `k()`/`\top`, and
+///   a top-level `\or(k(), done())` the pair `\or(k(), done())`/`\top`: unclean. A no-junk
+///   sentence in kompile's exact shape is exempt by form (clean); the same sentence listing `l`
+///   at a fixed argument is not (unclean; a wrong value before, clean).
 /// - A strict match is left open at `functional-attribute-meaning` in every case, clean or not,
 ///   taking nothing: it does not tell the family's cleanliness apart.
 /// - The shapes the probe named that never load: a bare `\equals(c(), \top{Exp}())` is a theory
@@ -990,8 +995,35 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
             head_equation("g", sort, &format!("{callee}{{}}(X:{sort})"))
         )
     };
+    // OVLTOP-4 (KCore's ruling Q-O6): `k` with its one-value sentence alone, no equation.
+    const K_ALONE: &str = r"  symbol k{}() : SortExp{} [function{}(), functional{}()]
+  axiom{R} \exists{R}(Y:SortExp{}, \equals{SortExp{}, R}(Y:SortExp{}, k{}())) [functional{}()]
+";
+    // A no-junk sentence at `Exp` listing every constructor and member there and the injection
+    // from `Int`, in kompile's shape but for `l`'s alternative, `LALT`.
+    const NO_JUNK: &str = r"  axiom{} \or{SortExp{}}(
+      c{}(),
+      done{}(),
+      \exists{SortExp{}}(X0:SortExp{}, go{}(X0:SortExp{})),
+      \exists{SortExp{}}(X0:SortExp{}, \exists{SortExp{}}(X1:SortExp{}, q{}(X0:SortExp{}, X1:SortExp{}))),
+      LALT,
+      \exists{SortExp{}}(X0:SortExp{}, \exists{SortExp{}}(X1:SortInt{}, r{}(X0:SortExp{}, X1:SortInt{}))),
+      \exists{SortExp{}}(X0:SortInt{}, \exists{SortExp{}}(X1:SortInt{}, m{}(X0:SortInt{}, X1:SortInt{}))),
+      \exists{SortExp{}}(Val:SortInt{}, inj{SortInt{}, SortExp{}}(Val:SortInt{})),
+      \bottom{SortExp{}}()
+    ) [constructor{}()]
+";
+    let no_junk = |l_alternative: &str| NO_JUNK.replace("LALT", l_alternative);
     let clean = [
         ("family alone", String::new()),
+        // OVLTOP-4 (KCore's ruling Q-O6 (4)): kompile's no-junk sentence, every generator over
+        // all its arguments, asserts coverage and no sharing: exempt by form.
+        (
+            "kompile no-junk",
+            no_junk(
+                r"\exists{SortExp{}}(X0:SortInt{}, \exists{SortExp{}}(X1:SortExp{}, l{}(X0:SortInt{}, X1:SortExp{})))",
+            ),
+        ),
         ("ceil", ceil(r"\top{SortExp{}}()")),
         // OVLTOP-2: `f(c()) = go(c())` is a use (`f` an opaque function, one equation, a
         // constructor pattern on the left, no variable on the right), so neither side counts;
@@ -1116,6 +1148,41 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
                 ),
                 HOP_C2_Y,
             ),
+        ),
+        // OVLTOP-4 (KCore's ruling Q-O6 (1)): `\ceil(\and(go(Z), k()))` asserts that `go(Z)`
+        // and `k()` share an element, the pair `go(Z)`/`k()`, in the ceil sentence's predicate
+        // pair, which is itself not counted. Was clean, the match failing recording
+        // overload-equal: a wrong value.
+        (
+            "ceil and",
+            format!(
+                "{K_ALONE}{}",
+                ceil(r"\ceil{SortExp{}, SortExp{}}(\and{SortExp{}}(go{}(Z:SortExp{}), k{}()))")
+            ),
+        ),
+        // OVLTOP-4 (Q-O6 (2)): `\floor(k())` asserts `k() = \top`, `Exp` one element. Was
+        // clean: a wrong value.
+        (
+            "floor",
+            format!("{K_ALONE}{}", ceil(r"\floor{SortExp{}, SortExp{}}(k{}())")),
+        ),
+        // OVLTOP-4 (Q-O6 (3)): an axiom asserts its pattern is the whole carrier, so the
+        // top-level `\or(k(), done())` (written `constructor{}()`, which the load needs to read
+        // an `\or` axiom) is the pair `\or(k(), done())`/`\top`. Unclean before too, as an
+        // incomplete no-junk (OVLCLEAN-5): its generators leave out `c`, `go` and the members.
+        (
+            "or k done",
+            format!(
+                "{K_ALONE}  axiom{{}} \\or{{SortExp{{}}}}(k{{}}(), done{{}}()) [constructor{{}}()]\n"
+            ),
+        ),
+        // OVLTOP-4 (Q-O6 (4)): the same no-junk with `l` listed at the fixed argument `c()`:
+        // complete by its generators' names, but not kompile's shape, and it equates every
+        // `l(I, E)` with `E` other than `c()` with some alternative's term. Was clean (every
+        // `constructor{}()` axiom passed over): a wrong value.
+        (
+            "no-junk at a fixed argument",
+            no_junk(r"\exists{SortExp{}}(X0:SortInt{}, l{}(X0:SortInt{}, c{}()))"),
         ),
     ];
     for (name, extra) in &clean {
