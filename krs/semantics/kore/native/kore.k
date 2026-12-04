@@ -3636,8 +3636,8 @@ module KORE-NATIVE
                 | ovlVarSidesAll(List)                       [function, total, symbol(ovlVarSidesAll)]
                 | ovlVarSort(KorePattern)                    [function, total, symbol(ovlVarSort)]
                 | ovlVarSortBut(KorePattern, KoreId, KoreSort) [function, total, symbol(ovlVarSortBut)]   // a side, the variable \exists binds around it
-                | ovlResultCone(Map, Map, KoreSymbolId)      [function, total, symbol(ovlResultCone)]   // symbols, attributes, a member: its result sort and every sort above it
-                | ovlConeOf(List, KoreSorts)                 [function, total, symbol(ovlConeOf)]       // the written pairs, the result sort (one item) or none
+                | ovlResultCone(Map, Map, Set, KoreSymbolId) [function, total, symbol(ovlResultCone)]   // symbols, attributes, the one-way symbols, a member: every sort its terms reach
+                | ovlConeOf(Map, KoreSorts)                  [function, total, symbol(ovlConeOf)]       // the edges, the result sort (one item) or none
   syntax Set ::= ovlVarTag(List)                             [function, total, symbol(ovlVarTag)]
   syntax KoreSorts ::= ovlResultOf(KItem)                    [function, total, symbol(ovlResultOf)]    // F's entry: its result sort, one item, or none
   syntax Bool ::= ovlVarAbove(Set, List)                     [function, total, symbol(ovlVarAbove)]
@@ -3748,16 +3748,19 @@ module KORE-NATIVE
   // default end is nomodel{t407}; kdtopside2 at fcdd23b45b answered the start's finals there, the side
   // exempt by its operand sort T). So a side is exempt by (1) only if no position in it, the operand
   // itself, a variable or a subterm at any depth, has a sort a member's result sort reaches
-  // (ovlVarAbove's cone, the written subsort pairs' closure upward). ovlSideAt reads the operand at its
+  // (ovlVarAbove's cone, ovlResultCone: since REACH the closure upward of the written subsort pairs and
+  // of the symbols that carry a reached sort one way into another). ovlSideAt reads the operand at its
   // \equals's or \in's operand sort (ovlWholeSide) and every position below it (ovlInner): a variable
   // at its written sort, an application at its declaration's result sort at its sort arguments (resolved
   // with the symbols where the record is made, ovlPosSorts), \top, \bottom, \dv and every connective at
   // its sort parameter, a nested \ceil, \floor, \equals or \in at its own sort (its operands are
   // positions in turn). A position whose sort kore.k does not read (an undeclared head, another number
   // of sort arguments, a string literal) is counted as reaching every member (ovlAnyPos): the strict
-  // side. The test is syntactic: whether a written sentence carries T back to Exp (a one way, an
-  // injectivity) is not asked, since a semantic exemption is the reading the clean test is asked to
-  // license. Exemption (3), \exists V. V = t with t's head applied to distinct element variables none of
+  // side. The test is syntactic: no exemption reads what a sentence states, since a semantic exemption
+  // is the reading the clean test is asked to license. Whether a symbol carries T back to Exp (a written
+  // one way, constructor{}(), injective{}()) is asked since REACH, but only to count more: it widens the
+  // cone (ovlResultCone, below), never exempts. Exemption (3), \exists V. V = t with t's head applied
+  // to distinct element variables none of
   // them V (ovlOneTerm, distinctVars from SetItem(V): \exists V. V = p(V) states a fixed point and
   // counts), exempts its side's positions with it.
   // A sort variable is reached (rule [t407-overload-equal-clean-sort-variable]): an operand or a
@@ -3825,13 +3828,89 @@ module KORE-NATIVE
   rule ovlVarTag(ListItem(linvAt(S:KoreSort)) L) => SetItem(ovlVarLinv(S)) |Set ovlVarTag(L)
   rule ovlVarTag(ListItem(_) L) => ovlVarTag(L) [owise]
   // The sorts a member's terms inhabit: its result sort and the cone above it in the written pairs'
-  // closure (coneList, section 18, the cone kore.k reads for commonBelow), read where ovlFamClean is
-  // asked, after the pairs are recorded (writtenPairs).
-  rule ovlResultCone(Sy, At, X:KoreSymbolId) => ovlConeOf(writtenPairs(At), ovlResultOf(Sy:Map [ X ] orDefault X))
+  // closure (supersOf, section 18, the relation kore.k reads for commonBelow), read where ovlFamClean
+  // is asked, after the pairs are recorded (writtenPairs).
+  // REACH: the cone is every sort where an equality can force one between a member's terms and other
+  // elements, and a member's terms reach further than the sorts above their result sort. Let f carry
+  // elements of a reached sort A into a sort T one way (f(a) and f(b) meet only in f(a and b)), with a
+  // value at every argument. A sentence at T that makes f(a) and f(b) one element (X:T = Y:T, all of T
+  // one element, does so at every a and b) makes them meet, so f(a and b) is not empty, so a and b
+  // meet: being elements, a = b. So an equality at T forces one at A, and through A at the member's
+  // terms: with g(inj{Int,Exp}(X)) = p(X), c2 a constructor from Exp into T with its one way written,
+  // and X:T \in Y:T (every two elements of T one), T is one element, c2's values meet, so Exp is one
+  // element and p(i) is inj{Int,Exp}(one())'s element in every model, which overload-equal denies
+  // (native/controls/c5298-reach-membership-collapse-nomodel, whose default end is nomodel{t407}; main
+  // at 1735bc7efa read T outside g's cone, the family clean, and answered the start's finals there, a
+  // wrong value; c5232, the same with X:T = Y:T, answered them at 7b1de56910, and since LAWGUARD2 that
+  // equation ties the pair). The direction matters: the map runs from the reached sort A
+  // into T. A map h from A into T that is not one way carries nothing back: T one element makes h
+  // constant, which every A allows (native/controls/c5297-reach-non-injective-map-value, whose end is
+  // the start's finals); and a
+  // map from T into A is a function of T's elements, so equal elements of T give equal values whatever
+  // the map, which says nothing of A's other elements. The arguments of f are read alike: f(a, c) and
+  // f(b, c) one element forces a = b too, so T is reached where any argument of f is at a reached
+  // sort. The closure is transitive (T reached, a one-way symbol from T into U reaches U, and so do
+  // T's written supersorts: an injection at a written pair is one way with a value at every argument),
+  // and it terminates: the walk (ovlReachList) visits each sort once, and the text declares finitely
+  // many. The symbols read as one way: one whose one way is written (the facts' third Set, the form
+  // factOf records, exactly the form ovlOneWaySen leaves out of the count, so a sentence the count
+  // exempts as stating no equality is the one followed here), one carrying constructor{}() (kk:t396's
+  // constructors-unless-equated reads its one way), one carrying injective{}() (kk:t493's
+  // injectivity-unless-equated, kk:t801's at a function symbol). Each is read by the attribute's name
+  // alone, equated or not, its value stated or not (a one way with no value at a forces nothing at
+  // a): counting a sort no equality reaches through f only leaves a ticket where a value was, never a
+  // value, and the test stays syntactic as TOPSIDEFIX-3's is. A symbol with sort parameters is read at
+  // every instance: an argument sort with a sort variable is instantiated at a reached sort, so its
+  // result is reached from every cone (ovlAnySrc), and a result sort with a sort variable is every sort
+  // (ovlConeAll, which ovlVarAbove counts at once: the strict side). sortInjection{}() symbols are left
+  // to the written pairs, the subsort edges above; an injection at a pair no subsort sentence writes
+  // is no function there (kk:t413-inj-no-subsort-pair (2)), and one whose value a written sentence
+  // states at such a pair is not followed (a limit of REACH). The fold visits symIds(At) (KEYSORDER2);
+  // the cone is read by membership alone (ovlVarAbove's orBool), so the visit order changes nothing.
+  // Alternative (MUTATIONS.toml reach-closure-dropped): rule [t407-overload-equal-clean-reach-closure]
+  // M, the written pairs alone, as before REACH.
+  syntax KItem ::= "ovlAnySrc"  [symbol(ovlAnySrc)]    // the edges' key of a symbol's argument at a sort variable: from every sort
+                 | "ovlConeAll" [symbol(ovlConeAll)]   // a cone item: every sort reached
+  syntax Map  ::= ovlReachEdges(Map, Map, Set, List, Map) [function, total, symbol(ovlReachEdges)]   // symbols, attributes, the one-way symbols, symIds, the written supersorts
+                | ovlReachFold(Map, Map, Set, List, Map)  [function, total, symbol(ovlReachFold)]
+                | ovlReachPut(Map, List, KItem)           [function, total, symbol(ovlReachPut)]    // edges, the sources, the target
+  syntax Bool ::= ovlReachSym(Map, Set, KoreSymbolId)     [function, total, symbol(ovlReachSym)]
+  syntax List ::= ovlReachSrcs(KItem)                     [function, total, symbol(ovlReachSrcs)]   // F's entry: a source per argument
+                | ovlReachSrcsOf(KoreSorts)               [function, total, symbol(ovlReachSrcsOf)]
+                | ovlReachList(Map, List, Set)            [function, total, symbol(ovlReachList)]   // edges, to visit, seen
+  syntax KItem ::= ovlReachDst(KItem)                     [function, total, symbol(ovlReachDst)]    // F's entry: its result sort, or every sort
+  rule ovlResultCone(Sy, At, In, X:KoreSymbolId)
+    => ovlConeOf(ovlReachEdges(Sy, At, In, symIds(At), supersOf(writtenPairs(At), .Map)), ovlResultOf(Sy:Map [ X ] orDefault X))
   rule ovlResultOf(sym(_, _, R:KoreSort, _)) => `kore'Sorts`(R, .KoreSorts)
   rule ovlResultOf(_) => .KoreSorts [owise]
-  rule ovlConeOf(Ps, `kore'Sorts`(R:KoreSort, .KoreSorts)) => ListItem(R) coneList(supersOf(Ps, .Map), supersAt(supersOf(Ps, .Map), R), SetItem(R))
+  rule ovlConeOf(M, `kore'Sorts`(R:KoreSort, .KoreSorts)) => ovlReachList(M, ListItem(R) listOr(M:Map [ ovlAnySrc ] orDefault .List, .List), .Set)
   rule ovlConeOf(_, _) => .List [owise]
+  rule [t407-overload-equal-clean-reach-closure]: ovlReachEdges(Sy, At, In, Ids, M) => ovlReachFold(Sy, At, In, Ids, M)
+  rule ovlReachFold(_, _, _, .List, M) => M
+  rule ovlReachFold(Sy, At, In, ListItem(F:KoreSymbolId) L, M)
+    => ovlReachFold(Sy, At, In, L, ovlReachPut(M, ovlReachSrcs(Sy:Map [ F ] orDefault F), ovlReachDst(Sy:Map [ F ] orDefault F)))
+    requires ovlReachSym(At, In, F)
+  rule ovlReachFold(Sy, At, In, ListItem(_) L, M) => ovlReachFold(Sy, At, In, L, M) [owise]
+  rule ovlReachSym(At, In, F:KoreSymbolId)
+    => notBool symHasNamed(At, F, #token("sortInjection", "KoreId"))
+       andBool (F in In orBool symHasNamed(At, F, #token("constructor", "KoreId")) orBool symHasNamed(At, F, #token("injective", "KoreId")))
+  rule ovlReachSrcs(sym(_, As:KoreSorts, _, _)) => ovlReachSrcsOf(As)
+  rule ovlReachSrcs(_) => .List [owise]
+  rule ovlReachSrcsOf(.KoreSorts) => .List
+  rule ovlReachSrcsOf(`kore'Sorts`(A:KoreSort, As:KoreSorts)) => ListItem(A) ovlReachSrcsOf(As)
+    requires sortVarsOf(A) ==K .Set
+  rule ovlReachSrcsOf(`kore'Sorts`(_:KoreSort, As:KoreSorts)) => ListItem(ovlAnySrc) ovlReachSrcsOf(As) [owise]
+  rule ovlReachDst(sym(_, _, R:KoreSort, _)) => R requires sortVarsOf(R) ==K .Set
+  rule ovlReachDst(_) => ovlConeAll [owise]
+  rule ovlReachPut(M, .List, _) => M
+  rule ovlReachPut(M, ListItem(A) L, D) => ovlReachPut(M:Map [ A <- ListItem(D) listOr(M:Map [ A ] orDefault .List, .List) ], L, D)
+  rule ovlReachList(_, .List, _) => .List
+  rule ovlReachList(M, ListItem(B:KoreSort) Ws, Sn) => ovlReachList(M, Ws, Sn) requires B in Sn
+  rule ovlReachList(M, ListItem(B:KoreSort) Ws, Sn) => ListItem(B) ovlReachList(M, Ws listOr(M:Map [ B ] orDefault .List, .List), Sn SetItem(B))
+    requires notBool B in Sn
+  rule ovlReachList(_, ListItem(ovlConeAll) _, _) => ListItem(ovlConeAll)
+  rule ovlReachList(M, ListItem(_) Ws, Sn) => ovlReachList(M, Ws, Sn) [owise]
+  rule ovlVarAbove(_, ListItem(ovlConeAll) _) => true   // every sort reached (REACH): the strict side
   rule ovlVarAbove(Fu, .List) => ovlVarAny in Fu   // a position at a sort variable reaches every member's cone
   rule ovlVarAbove(Fu, ListItem(S:KoreSort) L) => ovlVarAt(S) in Fu orBool ovlLinvCounts(Fu, S) orBool ovlVarAbove(Fu, L)
   rule ovlVarAbove(Fu, ListItem(_) L) => ovlVarAbove(Fu, L) [owise]
@@ -3839,7 +3918,7 @@ module KORE-NATIVE
   rule ovlAllClean(_, .List) => true
   rule ovlAllClean(facts(Fu, Di, In, At, Sy), ListItem(X:KoreSymbolId) L)
     => notBool ovlOtherEq(X) in Fu andBool notBool unitEquates(unitOf(Sy, At, X))
-       andBool notBool ovlVarAbove(Fu, ovlResultCone(Sy, At, X))
+       andBool notBool ovlVarAbove(Fu, ovlResultCone(Sy, At, In, X))
        andBool notBool ovlNjCounts(facts(Fu, Di, In, At, Sy), X, listOr(At:Map [ ovlNjKey ] orDefault .List, .List))
        andBool notBool (symHasNamed(At, X, #token("idem", "KoreId")) orBool symHasNamed(At, X, #token("assoc", "KoreId"))
                         orBool symHasNamed(At, X, #token("comm", "KoreId")))
@@ -4095,8 +4174,9 @@ module KORE-NATIVE
   // linvAt(T) at T, which no member's cone holds, read the family clean and answered the start's
   // finals there, a wrong value). As at TOPSIDEFIX-3 the test is syntactic: a position at a sort a
   // member's result cone holds counts, whether or not a written sentence carries the equality there
-  // (a reach that follows such sentences is not read yet: native/controls/c5232, whose positions are
-  // all at T, is the ticket KK-OVL-REACH-ONE-WAY's wrong value). So a sentence read bad records, beside its ovlLinvBad(S), every side
+  // (since REACH the cone follows the symbols that carry a reached sort one way into another, c2
+  // among them: ovlResultCone; native/controls/c5232, whose positions are all at T, was its wrong
+  // value). So a sentence read bad records, beside its ovlLinvBad(S), every side
   // ovlVarSides(\equals ..) records of any other equation (ovlVarSides(P), the premise's and both
   // operands', each position at its sort, ovlPosSorts as ovlEqRecord resolves them): the left side's
   // positions count unless THIS sentence is read good. A sentence read good keeps them exempt, as
@@ -5376,7 +5456,9 @@ module KORE-NATIVE
   // read from the stated sentences that are no claim (tiedOf, at the context's facts), in pairedBy's forms (an \equals at the top, under an \implies
   // premise whatever the premise, as the first operand of the body's \and, through a top-level
   // \forall prefix; each side read up to \and(_, \top)), so an equation under a premise or a \forall
-  // is read too. The attributes' conventions (the unit law, t406 (5)'s laws, the hook conventions) add
+  // is read too, and so is a written meet, a sentence that holds only where two patterns share an
+  // element with no \equals (MEETTIE, below: \in, \ceil(\and), \and and \floor(\and) asserted, bare
+  // or under an \implies premise; native/controls/c5270-c5275). The attributes' conventions (the unit law, t406 (5)'s laws, the hook conventions) add
   // no item: they are no stated sentences, and their readers withhold or decide already (equatedSym
   // through unitEquated and convEquated; NOMODEL's unit-law meetings; t401's scope test leaves out
   // unit{}() and idem{}()). An overload axiom Q(.., inj(K), ..) = P(..) gives tiedPair(Q, P), whose
@@ -5446,7 +5528,14 @@ module KORE-NATIVE
   //       clause (equatedSym) they already read, so no tie withdraws them (the argument at rule
   //       lawHeads); ccDeclOk and ccClashPair likewise.
   // Not read (gaps): one way through a third term in the free-variable form (d() = e(Y), e(Z) =
-  // c(Z)), two \dv literals equated, a premise's disjointness.
+  // c(Z)), two \dv literals equated, a premise's disjointness; a meet sentence after the first
+  // operand of an \and that starts with an \equals, a conjunction nested in a \ceil(\and(..))'s
+  // operands, a bare application asserted, and any sentence form not listed (the safe reading
+  // would tie every head of an unlisted form: a whitelist of the forms known to state no meet).
+  // Not read either: kk:t396-ctor-attribute-alone's and t493's unless-equated criterion (equatedOf,
+  // equatedSym) reads \equals forms only, so a meet leaves its constructors free there (ctorApart,
+  // ctorOneWay, njOneWayFree, cycSortClean, ovlOutside); the matcher's apart verdict is withheld
+  // by the meet's tie item instead.
   // The edit of mutation lawguard-tied-sides-dropped (rule [lawguard-tied-sides] gives no item) is
   // the guard removed; killers c5183 and c5184.
   syntax EqItem ::= tiedVar(KoreSymbolId)                  [symbol(tiedVar)]
@@ -5474,7 +5563,84 @@ module KORE-NATIVE
     => tiedPrem(Q, tiedSides(A, B))
   rule tiedBy(\and { S:KoreSort } ( Ps:KorePatterns )) => tiedBy(closedSen(\and { S } ( Ps )))
     requires notBool firstIsEquality(Ps) andBool closedSen(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  // MEETTIE: the sentences that hold only where two patterns share an element, no \equals (above,
+  // "a written meet"). Each gives its pairs through tiedMeet, the one site.
+  rule tiedBy(\and { S:KoreSort } ( Ps:KorePatterns )) => tiedAsserted(S, Ps)
+    requires notBool firstIsEquality(Ps) andBool closedSen(\and { S } ( Ps )) ==K \and { S } ( Ps )
+  rule tiedBy(\in { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => tiedMeet(A, B)
+  rule tiedBy(\ceil { _:KoreSort , _:KoreSort } ( \and { _:KoreSort } ( Ps:KorePatterns ) )) => tiedMeets(Ps)
+  rule tiedBy(\floor { _:KoreSort , _:KoreSort } ( P:KorePattern )) => tiedBy(P)
+  rule tiedBy(\implies { _:KoreSort } ( Q:KorePattern , P:KorePattern )) => tiedPrem(Q, tiedBy(P))
+    requires tMeetForm(P)
   rule tiedBy(_) => .List [owise]
+  // A written meet (MEETTIE; KCore's t836 (f) as widened on 2026-12-05: written sentences make two
+  // applications one set, or assert that they share an element, by \ceil(\and(t1, t2)), \in(t1,
+  // t2), \and(t1, t2) or \floor(\and(t1, t2)), each asserted, each also under \implies(\top, ..)).
+  // A tie item states only that two heads' terms MAY share an element, which is what withholds an
+  // apart verdict; it never decides a match. An \equals is one such sentence; so is every sentence
+  // that holds only where the two patterns meet, and by the meaning of each form
+  // (introduction-to-matching-logic.tex:704-736, 880-885: an axiom holds where it denotes the whole
+  // carrier, \and is intersection, \ceil(P) is the whole carrier where P is non-empty and empty
+  // elsewhere, \floor(P) = \not(\ceil(\not(P))), \in(A, B) = \ceil(\and(A, B))):
+  //   - \in(A, B) and \ceil(\and(A1, .., An)) hold exactly where the operands' sets meet: every two
+  //     operands share an element, a pairwise tie (tiedMeets; an operand that is a predicate,
+  //     tPred, has no element of the sort's to share and pairs nothing);
+  //   - \and{S}(A1, .., An) asserted holds where the intersection is S's whole carrier, so each
+  //     operand that is no predicate IS the whole carrier: its head's terms share an element with
+  //     every head of S, the strength of a variable side (tiedVar), read as a tie with \top{S}()
+  //     (a connective side, rule [lawguard2-connective-side]); a predicate operand is a sentence
+  //     asserted on its own and is read as one (tiedBy). A pairwise tie would be too weak:
+  //     \and(g1(), d()) beside g1, g2 apart and g2 one element has no model without any d = g2;
+  //   - \floor(P) asserted holds where P is the whole carrier, so it states what P states;
+  //   - under an \implies premise, whatever the premise (only the conclusion is read, never the
+  //     premise: a kompiled premise holds \in(X0, ..), and the one-way sentence's premise is the
+  //     \and of two c-terms), a meet that may hold is a tie that may hold: conservative, as an
+  //     equation's premise is read (tiedPrem).
+  // Never read: anything under \not (the written apart sentence \not(\and(g1(), g2())) is the
+  // denial of a meet), \or (no-junk), \exists (kompile's one-value sentence), a premise, a bare
+  // application as an axiom or an \implies conclusion (the one-way sentence's conclusion), and the
+  // operands after the first of an \and whose first operand is an \equals (kompile's ensures
+  // \equals(cond, \dv(..)) would tie hooked heads to literals corpus-wide; a gap, below).
+  // Tying more only turns a decided apart into the ticket, never a value into another value, so
+  // where a form is unsure the operands are tied (the safe direction). The readers see the items as
+  // they see an equation's: apartAt, oneWayAt, cycFam, fmApart, ovlCaseN, ovlInvDecides,
+  // meetPairOf, wieRhsPartners, t332Tied, rmTied, injTiedMatch and dvTiedMatch read the facts'
+  // first Set, which ctxWith fills from tiedOf alone. fcUntied (section 5, FORCEDEQ) takes all of
+  // tiedOf out, meet items too: they are of the same kinds, and the untied facts only add apart
+  // verdicts, so the consistency test records less (a meet tie kept visible there would withhold
+  // the very apart verdict that is the reason not to record).
+  // Mutation meettie-meet-sides-dropped (the rule gives no item) is the meet reading dropped;
+  // killer native/controls/c5270-tieprobe-and-axiom-via-eq-nomodel.
+  syntax List ::= tiedMeet(KorePattern, KorePattern)       [function, total, symbol(tiedMeet)]
+                | tiedMeets(KorePatterns)                  [function, total, symbol(tiedMeets)]
+                | tiedMeetWith(KorePattern, KorePatterns)  [function, total, symbol(tiedMeetWith)]
+                | tiedAsserted(KoreSort, KorePatterns)     [function, total, symbol(tiedAsserted)]
+  syntax Bool ::= tPred(KorePattern)                       [function, total, symbol(tPred)]
+                | tMeetForm(KorePattern)                   [function, total, symbol(tMeetForm)]
+  rule [meettie-meet-sides]: tiedMeet(A:KorePattern, B:KorePattern) => tiedSides(A, B)
+  rule tiedMeets(`kore'Patterns`(A:KorePattern, As:KorePatterns)) => tiedMeetWith(A, As) tiedMeets(As)
+    requires notBool tPred(A)
+  rule tiedMeets(`kore'Patterns`(_:KorePattern, As:KorePatterns)) => tiedMeets(As) [owise]
+  rule tiedMeets(.KorePatterns) => .List
+  rule tiedMeetWith(A:KorePattern, `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
+    => #if tPred(B) #then .List #else tiedMeet(A, B) #fi tiedMeetWith(A, Bs)
+  rule tiedMeetWith(_, .KorePatterns) => .List
+  rule tiedAsserted(S:KoreSort, `kore'Patterns`(A:KorePattern, As:KorePatterns))
+    => #if tPred(A) #then tiedBy(A) #else tiedMeet(A, \top { S } ( )) #fi tiedAsserted(S, As)
+  rule tiedAsserted(_, .KorePatterns) => .List
+  rule tPred(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule tPred(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule tPred(\ceil { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule tPred(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule tPred(\top { _:KoreSort } ( )) => true
+  rule tPred(\bottom { _:KoreSort } ( )) => true
+  rule tPred(\and { _:KoreSort } ( _:KorePatterns )) => true   // a nested conjunction: asserted, read by tiedBy
+  rule tPred(_) => false [owise]
+  rule tMeetForm(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule tMeetForm(\ceil { _:KoreSort , _:KoreSort } ( \and { _:KoreSort } ( _:KorePatterns ) )) => true
+  rule tMeetForm(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule tMeetForm(\and { _:KoreSort } ( Ps:KorePatterns )) => notBool firstIsEquality(Ps)
+  rule tMeetForm(_) => false [owise]
   rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) tiedSide(B, A)
   rule tiedSide(\and { S:KoreSort } ( Ps:KorePatterns ), B:KorePattern) => tiedSide(andTop(\and { S } ( Ps )), B)
     requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )

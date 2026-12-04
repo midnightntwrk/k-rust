@@ -30,10 +30,14 @@ The steps. go's one successor is c(v); c(X) => d gives c(v) the successor d, fin
 d): the finals are {d}. go's right side always has a value, so kk:t03-applied-rule-blocks does not part
 the end, and d does not hold the application, so no condition stands beside it.
 The counts of go, c and d are c4261-hoursland3-t465-mint2bytes-instance-total's: kk:t400-ctor-functional's
-test selects them, and they carry functional{}(), so the end parts only where t400's at-least-one and
-kk:t397-functional-attribute-alone's stated-laws-only are both taken (a t423 (7) pair: d two elements,
-finals {d1} against {d1, d2}; k-rust-a8's ruling on t400 with t397, 2026-12-02 07:15; c126's test). So
-the strict end is open on kk:t400-ctor-functional and kk:t397-functional-attribute-alone. t441, t468
+test selects them, and they carry functional{}() and injective{}() without function{}(), so the end
+parts only where t400's at-least-one, kk:t397-functional-attribute-alone's stated-laws-only and a
+reading of kk:t493-injective-attribute-alone other than unique-output (the functional pattern, its
+(6), whose at-most half is d's at-most part; d is in its scope by its (9)) are all taken (a t423 (7)
+pair: d two elements, finals {d1} against {d1, d2}; k-rust-a8's ruling on t400 with t397, 2026-12-02
+07:15; c126's test). So the strict end is open on {t397, t400, t493}: the at-most part of d stands
+under t397's functional-axiom, t400's one-value, or t493's unique-output (the functional pattern) (a8
+with KCore, 2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded here). t441, t468
 and t03 are not open: udiv{SixtyFour}(7p64, 0p64)'s existence is t465's, settled.
 The end under t400's one-value and t397's functional-axiom: {d}.
 What this control tells. Keeping t441's decided no value against the declared total{}() (mutation
@@ -44,7 +48,7 @@ is {} too. The same text less total{}() ends in {} (t441's default, the declarat
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t397-functional-attribute-alone"]
+open = ["kk:t400-ctor-functional", "kk:t397-functional-attribute-alone", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 finals = ['Lbld{}()']

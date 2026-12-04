@@ -9253,8 +9253,15 @@ fn asked_claim(
     from: crate::path_facts::Marker,
     assumptions: &TermAssumptions<'_>,
 ) -> SimplifyResult<Option<Box<ContradictedTotal>>> {
-    // Read only where a note would be kept (`note_contradicted_total_depending`).
-    let depends = crate::path_facts::checking_claims() && crate::path_facts::depends_since(from);
+    // Read only where a note would be kept (`note_contradicted_total_depending`). A hook's no
+    // value may be the one a reading of its own open point states, taken in the work read here:
+    // the record holds under that reading, recorded on the path, and it is no dependence.
+    let depends = crate::path_facts::checking_claims()
+        && if matches!(contradicted.axiom, ContradictingAxiom::Hook(_)) {
+            crate::path_facts::depends_since_beside_stating_readings(from)
+        } else {
+            crate::path_facts::depends_since(from)
+        };
     if matches!(
         contradicted.application.kind(),
         TermKind::Application { .. }
@@ -10876,9 +10883,10 @@ fn root_builtin(
             // declared `total`: two axioms of the definition contradict each other here
             // (`ContradictingAxiom::Hook`). An `Undescribed` `\bottom` never reaches a `total`
             // symbol (`builtin::evaluate_declared` leaves it unevaluated), nor does a reading's
-            // no value, which the declaration excludes. Where the one value rests on
-            // `functional{}()` alone the record is a candidate: the lineage asks the reading
-            // after reading what the step's work depended on (`asked_claim`).
+            // no value beside a `total{}()` or a written one-value sentence, which is withheld
+            // (`builtin::at_open_point`); beside `functional{}()` alone it does. Where the one
+            // value rests on `functional{}()` alone the record is a candidate: the lineage asks
+            // the reading after reading what the step's work depended on (`asked_claim`).
             let stated_at_total = builtin
                 == BuiltinResult::Bottom(crate::builtin::Undefinedness::Stated)
                 && may_claim_one_value(term);

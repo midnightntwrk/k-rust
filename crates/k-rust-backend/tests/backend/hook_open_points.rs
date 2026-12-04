@@ -6580,14 +6580,17 @@ fn a_discarded_replacement_at_an_open_point_is_read_as_at_a_dependent_step() {
 /// krust's pick `letter`, which the declaration excluded (the `total` rule), and left the
 /// application unevaluated, recording the pick `unspecified`; before that it recorded `rest`
 /// there, and stopped too, recording nothing, when DECIDE4 first landed (cause of the last move:
-/// KCore's rel44a, a8's value change of 2026-11-29). At bytes-negative-start the declaration
-/// excludes the default `no-value`: the application is a defined value left unevaluated, and no
-/// run stops or records a reading. Discarded by a decided `#if`, only the operand's definedness is read, and
-/// a discarded operand records a reading exactly where some reading the instance admits gives it
-/// no value: the declaration excludes every such reading, so every reading left gives the
-/// operand a value, the conditional's value is the taken branch in each, and no run stops or
-/// records a reading, at either point (moved: at replaceat-empty-off-range the default-mode run
-/// recorded `rest` there before every discarded operand followed that rule). The contrasts are
+/// KCore's rel44a, a8's value change of 2026-11-29). At bytes-negative-start the default
+/// `no-value` meets the declaration's one value, which excludes no reading: the application is
+/// withheld (`builtin::withheld_beside_stated_one_value`, a8's interim ruling of 2026-12-05),
+/// left as written, no run stops or records a reading, and the run's answer refuses on the
+/// unsupported application (moved at LP7FIX: the declaration was read as excluding `no-value`,
+/// the application left defined). Discarded by a decided `#if`, only the operand's definedness
+/// is read, and a discarded operand records a reading exactly where some reading the instance
+/// admits gives it no value; the declaration excludes none, so at replaceat-empty-off-range,
+/// where `letter` gives none, the discarded operand is read as the value is: a strict run stops
+/// and a default-mode run records `description` (moved at LP7FIX: no run stopped or recorded
+/// there; before that the default-mode run recorded `rest`). The contrasts are
 /// the same operands at the partial `replaceAtBytes`, where `letter` and `no-value` give none
 /// and the discarded operand is read
 /// (`a_discarded_replacement_at_an_open_point_is_read_as_at_a_dependent_step`), and a discarded
@@ -6609,7 +6612,8 @@ fn a_total_replacement_at_an_open_point_stops_only_where_its_value_is_read() {
 /// [`a_total_replacement_at_an_open_point_stops_only_where_its_value_is_read`] at
 /// `totalReplaceAtBytes(abcde, index, source)`, where a strict run that reads the value stops at
 /// `stop` and a default-mode one records `readings` and gives `value` (the application left as
-/// written where `None`); discarded, no run stops or records.
+/// written where `None`); discarded, the same stop and readings, at the conditional's taken
+/// branch.
 fn total_replacement_at(
     index: i64,
     source: &str,
@@ -6656,16 +6660,20 @@ fn total_replacement_at(
             [expected],
             "{application} {mode:?}"
         );
+        // Discarded, only the operand's definedness is read, which differs between the readings
+        // wherever one of them gives no value: the declaration excludes none (LP7FIX), so the
+        // operand is read as the value is.
+        let end = format!(
+            "{:?}",
+            internal_term(&discarded, &format!("doneI{{}}({})", int(7)))
+        );
+        let expected = match (mode, stop) {
+            (ReadingMode::Strict, Some(stop)) => (end, vec![], Some(stop)),
+            _ => ended_at(end, mode, readings),
+        };
         assert_eq!(
             strict_leaves(&run(&discarded, "go{}()", mode)),
-            [ended_at(
-                format!(
-                    "{:?}",
-                    internal_term(&discarded, &format!("doneI{{}}({})", int(7)))
-                ),
-                mode,
-                &[]
-            )],
+            [expected],
             "{conditional} {mode:?}"
         );
     }

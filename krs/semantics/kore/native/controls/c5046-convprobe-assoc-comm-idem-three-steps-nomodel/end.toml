@@ -22,16 +22,19 @@ introduction-to-matching-logic.tex:728-730), so c(d, d) = {u}, and likewise c(g,
 associativity and commutativity laws hold at every valuation, so at any patterns: c(c(a, b), e) =
 c(a, c(b, e)) (assoc) = c(c(b, e), a) (comm) = c(b, c(e, a)) (assoc). By :16 and :17, {u} = {v},
 against :18.
-Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: the
-written sentences alone have a model (the ground terms over a, b, e, d, g, c with the two written
-equalities oriented right to left, c(c(a, b), e) to c(d, d) and c(b, c(e, a)) to c(g, g), a
+Which entries the no model names. The construct is kk:t836-written-facts-no-denotation's clause (f):
+two applications, d and g, made one set beside a written sentence that makes them share no element
+(:18), d given an element by its written one-value sentence (:13). (f)'s "written sentences" cover a
+sentence added by a convention the naming line names (a law), KCore's ruling of 2026-12-05: here the one
+set comes of the written equalities :16 and :17 and t406's idempotency, associativity and commutativity
+laws. The written sentences alone have a model (the ground terms over a, b, e, d, g, c with the two
+written equalities oriented right to left, c(c(a, b), e) to c(d, d) and c(b, c(e, a)) to c(g, g), a
 terminating system whose left sides do not overlap, so its normal forms are a model; d and g are
-different normal forms and :18 holds). t406's convention laws are the ingredients no named clause
-admits, and with the rest of the text they suffice, so the end names t406 alone. The one-value
+different normal forms and :18 holds), so t406 is needed beside t836. t406 is settled. The one-value
 sentences are written and hold at every valuation (k-rust-a8's ruling 3 of 2026-12-03); a reading of
 any point reaching the text (kk:t396-ctor-attribute-alone at the constants, kk:t400-ctor-functional,
-kk:t397-functional-attribute-alone) only adds sentences. The end is nomodel {t406}.
+kk:t397-functional-attribute-alone) only adds sentences. The end is nomodel {t406, t836}.
 '''
 
 [[end]]
-nomodel = ["kk:t406-ctor-algebraic-attribute"]
+nomodel = ["kk:t406-ctor-algebraic-attribute", "kk:t836-written-facts-no-denotation"]
