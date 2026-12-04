@@ -3909,8 +3909,16 @@ fn kore_get_model(options: KoreGetModelArgs) -> Result<(), Box<dyn Error>> {
     // A `Sat` answer claims a model of the text in which the predicate holds: a sentence of the
     // text's own decided false of every model makes the answer "no model", and one not decided
     // that refuses refuses it (`execution::TextAnswer`). `Unsat` and `Unknown` presume no model.
+    // `kore-get-model` takes no reading mode and names no readings (no `--strict-readings`, no
+    // `--reading`, and `KRUST_READING_MODE` is not read): its search for a model is a default
+    // one by its contract, so the text answers it in default mode, as `TextAnswer::in_mode` reads
+    // it there.
     if matches!(model.0, ModelResult::Sat(_)) {
         k_rust::backend::execution::TextAnswer::of(backend.text_sentences(None)?)
+            .in_mode(
+                k_rust_backend::open_point::ReadingMode::Default,
+                &k_rust_backend::open_point::NamedReadings::default(),
+            )
             .presuming_a_model()
             .map_err(|withheld| -> Box<dyn Error> { withheld })?;
     }
@@ -4042,12 +4050,18 @@ fn kore_implies_inner(options: KoreImpliesArgs) -> Result<(), Box<dyn Error>> {
     // consequent in a model of the text. A sentence of the text's own decided false of every
     // model makes the answer "no model", and one not decided that refuses refuses it
     // (`execution::TextAnswer`). A valid implication holds in every model, vacuously where there
-    // is none, and an indeterminate one claims nothing, so both stand.
+    // is none, and an indeterminate one claims nothing, so both stand. The text answers in the
+    // check's own reading mode (`TextAnswer::in_mode`): a strict check stops where the text's
+    // answer rests on a reading it does not take. `kore-implies` names no readings.
     if matches!(
         verdict,
         k_rust_backend::implication::ImplicationVerdict::Invalid { .. }
     ) {
         k_rust::backend::execution::TextAnswer::of(backend.text_sentences(None)?)
+            .in_mode(
+                options.readings.mode(),
+                &k_rust_backend::open_point::NamedReadings::default(),
+            )
             .presuming_a_model()
             .map_err(|withheld| -> Box<dyn Error> { withheld })?;
     }
@@ -4617,12 +4631,15 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
     // answer says more than the conflict. It is not a matter of soundness: in matching logic a
     // text with no model entails every claim, so a claim proved there is true, and a proved
     // answer on such a text is a missing "no model", not a wrong verdict.
+    // The text answers in the proofs' reading mode under their granted readings
+    // (`TextAnswer::in_mode`), as at a disproof below.
     granted_readings_apply(&granted_readings, definition.load_readings(), || {
         k_rust::backend::execution::TextAnswer::of(k_rust::whole_text::read_sentences(
             &syntax,
             &options.module,
             &definition,
         ))
+        .in_mode(options.reading_mode, &granted_readings)
     })?;
     if options.load_only {
         return timings.write(options.timings.as_deref());
@@ -4921,15 +4938,24 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         // refuses refuses it (`execution::TextAnswer`); its leaves are not printed, since they
         // rest on the model. The text is read once, at the first disproof. A proved claim holds
         // in every model, vacuously where there is none, and the other statuses claim nothing,
-        // so they stand.
+        // so they stand. The text answers in the proofs' reading mode under their granted
+        // readings (`TextAnswer::in_mode`): a strict proof stops where the text's answer rests on
+        // a reading it does not take.
         if result.status == ProofStatus::Disproved {
             let text = match &text_answer {
                 Some(text) => text,
                 None => {
                     let definition = backend.select_definition(None)?;
-                    text_answer.insert(k_rust::backend::execution::TextAnswer::of(
-                        k_rust::whole_text::read_sentences(&syntax, &options.module, &definition),
-                    ))
+                    text_answer.insert(
+                        k_rust::backend::execution::TextAnswer::of(
+                            k_rust::whole_text::read_sentences(
+                                &syntax,
+                                &options.module,
+                                &definition,
+                            ),
+                        )
+                        .in_mode(options.reading_mode, &granted_readings),
+                    )
                 }
             };
             if let Err(withheld) = text.presuming_a_model() {
