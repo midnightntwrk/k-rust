@@ -1611,6 +1611,13 @@ fn ceil_equation(
     );
     for (_, rules) in selection.groups() {
         for rule in rules {
+            // A withheld ceil claim (`definedness::ceil_claim_gate`: a claim at an unhooked head,
+            // or at a hooked head no row decides) is no sentence of the theory: it decides
+            // nothing. It is set aside before anything of it is read, so a literal it holds takes
+            // no reading (kk:t217-simp-ens).
+            if crate::definedness::ceil_claim_gate(definition, rule).withheld() {
+                continue;
+            }
             // A ceil equation holding an out-of-range machine-integer literal is used with the
             // reading `residue` in a default-mode run, which records it, and not used otherwise
             // (`crate::literal`): the definedness stays a condition of the state, which states
@@ -1621,11 +1628,6 @@ fn ceil_equation(
             // k-rust's own ceil equation of a power states an open point's reading, read only
             // where the scope takes it (`builtin::ceil_equation_may_state`).
             if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
-                continue;
-            }
-            // A ceil claim at a hooked head that no row decides is no sentence of the theory
-            // (`definedness::ceil_claim_gate`): it decides nothing.
-            if crate::definedness::ceil_claim_gate(definition, rule).withheld() {
                 continue;
             }
             if let Some(decision) = ceil_equation_decision(definition, term, arguments, rule)? {

@@ -4982,6 +4982,13 @@ fn value_production_ceil_equations(
         crate::simplify::scan::equation_probe(definition, term),
     );
     for rule in selection.groups().flat_map(|(_, rules)| rules) {
+        // A withheld ceil claim ([`ceil_claim_gate`]: a claim at an unhooked head, or at a
+        // hooked head no row decides) is no sentence of the theory: it is not offered. It is set
+        // aside before anything of it is read, so a literal it holds opens no point and takes no
+        // reading (kk:t217-simp-ens).
+        if ceil_claim_gate(definition, rule).withheld() {
+            continue;
+        }
         // A ceil equation holding an out-of-range machine-integer literal is taken with the
         // reading `residue` in a default-mode run, which records it, and otherwise leaves the
         // existence opaque, as an undecided matching does (`crate::literal`).
@@ -4992,11 +4999,6 @@ fn value_production_ceil_equations(
         // (`builtin::ceil_equation_may_state`): unread, it leaves the existence opaque.
         if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
             return None;
-        }
-        // A ceil claim at a hooked head that no row decides is no sentence of the theory
-        // ([`ceil_claim_gate`]): it is not offered.
-        if ceil_claim_gate(definition, rule).withheld() {
-            continue;
         }
         let (rule, instances) = equation_instances(definition, rule, term, &[]);
         let instances = match instances {
@@ -5190,6 +5192,14 @@ fn ceil_theory_instance(
     );
     for (_, rules) in selection.groups() {
         for rule in rules {
+            // A withheld ceil claim ([`ceil_claim_gate`]: a claim at an unhooked head, or at a
+            // hooked head no row decides) is no sentence of the theory: not used, and the walk
+            // reads the rows as without it (`exact_hook_domain`). It is set aside before
+            // anything of it is read, so a literal it holds takes no reading
+            // (kk:t217-simp-ens).
+            if ceil_claim_gate(definition, rule).withheld() {
+                continue;
+            }
             // A ceil equation holding an out-of-range machine-integer literal is used with the
             // reading `residue` in a default-mode run, which records it, and not used otherwise
             // (`crate::literal`): the obligation stays, stated under every reading. Each ceil
@@ -5200,12 +5210,6 @@ fn ceil_theory_instance(
             // k-rust's own ceil equation of a power states an open point's reading, read only
             // where the scope takes it (`builtin::ceil_equation_may_state`).
             if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
-                continue;
-            }
-            // A ceil claim at a hooked head that no row decides is no sentence of the theory
-            // ([`ceil_claim_gate`]): not used, and the walk reads the rows as without it
-            // (`exact_hook_domain`).
-            if ceil_claim_gate(definition, rule).withheld() {
                 continue;
             }
             let written = rule;
