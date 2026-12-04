@@ -922,7 +922,10 @@ reason = "measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9
 # precision, not soundness (a8; the coordinator confirmed the ranking), never the wrong value {done}.
 # `reaches` is c5080's expectation before T836I, which kore.k met; the ticket is TICKETS.toml's
 # KK-NOMODEL-CONVENTION-T836-UNNAMED (NOT BUILT). c5101, c5102 and c5103 (c5080's text with c's
-# element t400's) follow, waived the same way.
+# element t400's) follow. Since T400UNNAME (k-rust-a8's ruling with KCore's naming line by role,
+# 2026-12-05) their ends record t400, a value-count supplier, and name {t401, t836} (strict open on
+# t400, default one-value), while kore.k names {t400, t401}: an id the end does not name, and t836
+# withheld. They are waived under KK-NOMODEL-VALUE-COUNT-NAMED (NOT BUILT), which names both.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5080-soundprobe-onto-one-inj-apart/kore-k.toml"
@@ -936,24 +939,24 @@ check = "expectation"
 program = "native/controls/c5101-probe2-onto-c-unvalued/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t400-ctor-functional\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\"))))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (T836I, krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect: nomodel{kk:t400-ctor-functional, kk:t401-inj-ctor-distinct}). c5080's text with c's element stated by no written sentence, t400's at-least part under every reading. The written no-junk sentence puts c's element in inj{A,T}'s image and t401's settled convention keeps c apart from it: no model, under every reading. t836 (i), (6i)'s first form, states the same no model, t401's convention supplying the apartness (named beside t836, settled), so the end is nomodel{t400, t401, t836}. kore.k names t400 and t401 only: a decided id set, a strict subset of the end's, ranked precision, not soundness (a8), never the value {done}. Closed forward by naming t836 in that check's id set"
+ticket = "KK-NOMODEL-VALUE-COUNT-NAMED"
+reason = "precision (naming); measured (T400UNNAME, krust 75ce2b3a34 krun of the linvmain definition, whose kore.k is main 326f15e38e's, answer.ts --expect: nomodel{kk:t400-ctor-functional, kk:t401-inj-ctor-distinct}, as at T836I). c5080's text with c's element stated by no written sentence, t400's at-least part under every reading. The written no-junk sentence puts c's element in inj{A,T}'s image and t401's settled convention keeps c apart from it: no model, under every reading. t836 (i), (6i)'s first form, states the same no model, t401's convention supplying the apartness (named beside t836). t400 supplies only c's element, a value count, so by the naming line by role (a8 with KCore, 2026-12-05) it is recorded, not named: strict open on t400, default end (constructor-term-value-count = one-value) nomodel{t401, t836}. kore.k names t400, which the end records only, and withholds t836 (KK-NOMODEL-CONVENTION-T836-UNNAMED's difference): a decided no model with another id set, precision, never the value {done}. Closed forward by njInjCtorIdsBy naming {t401, t836} without t400"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5102-probe2-onto-c-functional/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t400-ctor-functional\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\"))))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (T836I, krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect: nomodel{kk:t400-ctor-functional, kk:t401-inj-ctor-distinct}). c5080's text with c declared with functional{}() alone, its element t400's at-least part under every reading. The written no-junk sentence puts c's element in inj{A,T}'s image and t401's settled convention keeps c apart from it: no model, under every reading. t836 (i), (6i)'s first form, states the same no model, t401's convention supplying the apartness (named beside t836, settled), so the end is nomodel{t400, t401, t836}. kore.k names t400 and t401 only: a decided id set, a strict subset of the end's, ranked precision, not soundness (a8), never the value {done}. Closed forward by naming t836 in that check's id set"
+ticket = "KK-NOMODEL-VALUE-COUNT-NAMED"
+reason = "precision (naming); measured (T400UNNAME, krust 75ce2b3a34 krun of the linvmain definition, whose kore.k is main 326f15e38e's, answer.ts --expect: nomodel{kk:t400-ctor-functional, kk:t401-inj-ctor-distinct}, as at T836I). c5080's text with c declared with functional{}() alone, its element t400's at-least part under every reading. The written no-junk sentence puts c's element in inj{A,T}'s image and t401's settled convention keeps c apart from it: no model, under every reading. t836 (i), (6i)'s first form, states the same no model, t401's convention supplying the apartness (named beside t836). t400 supplies only c's element, a value count, so by the naming line by role (a8 with KCore, 2026-12-05) it is recorded, not named: strict open on t400, default end (constructor-term-value-count = one-value) nomodel{t401, t836}; t397's point does not bear. kore.k names t400, which the end records only, and withholds t836 (KK-NOMODEL-CONVENTION-T836-UNNAMED's difference): a decided no model with another id set, precision, never the value {done}. Closed forward by njInjCtorIdsBy naming {t401, t836} without t400"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5103-probe2-onto-c-total/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t400-ctor-functional\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\"))))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (T836I, krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect: nomodel{kk:t400-ctor-functional, kk:t401-inj-ctor-distinct}). c5080's text with c declared with total{}() alone, its element t400's at-least part under every reading. The written no-junk sentence puts c's element in inj{A,T}'s image and t401's settled convention keeps c apart from it: no model, under every reading. t836 (i), (6i)'s first form, states the same no model, t401's convention supplying the apartness (named beside t836, settled), so the end is nomodel{t400, t401, t836}. kore.k names t400 and t401 only: a decided id set, a strict subset of the end's, ranked precision, not soundness (a8), never the value {done}. Closed forward by naming t836 in that check's id set"
+ticket = "KK-NOMODEL-VALUE-COUNT-NAMED"
+reason = "precision (naming); measured (T400UNNAME, krust 75ce2b3a34 krun of the linvmain definition, whose kore.k is main 326f15e38e's, answer.ts --expect: nomodel{kk:t400-ctor-functional, kk:t401-inj-ctor-distinct}, as at T836I). c5080's text with c declared with total{}() alone, its element t400's at-least part under every reading. The written no-junk sentence puts c's element in inj{A,T}'s image and t401's settled convention keeps c apart from it: no model, under every reading. t836 (i), (6i)'s first form, states the same no model, t401's convention supplying the apartness (named beside t836). t400 supplies only c's element, a value count, so by the naming line by role (a8 with KCore, 2026-12-05) it is recorded, not named: strict open on t400, default end (constructor-term-value-count = one-value) nomodel{t401, t836}; t464's point does not bear. kore.k names t400, which the end records only, and withholds t836 (KK-NOMODEL-CONVENTION-T836-UNNAMED's difference): a decided no model with another id set, precision, never the value {done}. Closed forward by njInjCtorIdsBy naming {t401, t836} without t400"
 
 # KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED (NOT BUILT; T836NAME, t836's naming line, KCore with k-rust-a8,
 # 2026-12-05). The clause (g) controls whose collision's apartness is t399's one-to-one inj over
