@@ -2492,8 +2492,24 @@ id = "t836-hook-no-value-no-model-unread"
 misunderstanding = "A hook's no value that the text states (kk:t174-chr-off-range, settled, through kk:t405-hook-attribute [ruling] (B)), at a symbol whose one value a written one-value sentence states too, is read as no value: the application denotes nothing and the rule that holds it gives no successor. Against the model definition (introduction-to-matching-logic.tex:704-713, 960-964) as kk:t836-written-facts-no-denotation rules it: the hook's stated absence leaves chr(-1) the empty set and the written sentence requires exactly one element, no subset is both, so the text has no model (t836's construct, written value facts that leave an application no allowed denotation, its reason (4a'); its clause (c) is the shape with an equation's empty right side). The edit is at rule t836-hook-no-value-no-model (kore.k section 9, hookNoValueBy), whose right side becomes the no value's. native/controls/c4110-chrrec-t174-chr-written-one-value kills it: chr declared function{}(), total{}() and hook{}(\"STRING.chr\") with its one-value sentence written, go => c(chr(-1)), nomodel(kk:t836-written-facts-no-denotation); taken, {} (measured by krust krun of the mutant's own kcompile and answer.ts --expect, CHRREC)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t836-hook-no-value-no-model]: hookNoValueBy(true) => evNoModelAt(SetItem(writtenFactsNoDen()))'''
-  replace = '''rule [t836-hook-no-value-no-model]: hookNoValueBy(true) => vals(.List)'''
+  find = '''rule [t836-hook-no-value-no-model]: hookNoValueBy(true, false) => evNoModelAt(SetItem(writtenFactsNoDen()))'''
+  replace = '''rule [t836-hook-no-value-no-model]: hookNoValueBy(true, false) => vals(.List)'''
+
+[[mutation]]
+id = "t465-hook-no-value-total-named-t836"
+misunderstanding = "A hook's no value that the text states (a settled entry's, through kk:t405-hook-attribute [ruling] (B)), at a total function symbol (function{}() beside total{}()), is named by kk:t836-written-facts-no-denotation's clause (c), as before HOOKNV, whatever supplies the one value. Against the naming by role (k-rust-a8 relaying KCore's ruling, 2026-12-05; NAMEPREC's carve-out): kk:t465-total-with-function (settled) states the symbol's exactly one value at every argument under every reading, and its reason (5) states that a fact giving it no value at some argument leaves the text no model, so t465 is the entry that states this no model, and t836 (c) leaves a no value beside the one value function{}() beside total{}() states to t465 (t836 reason (6), \"Narrowed (the hook form)\"). The edit is at rule t465-hook-no-value-total-no-model (kore.k section 9, hookNoValueBy), whose right side names t836. native/controls/c5340-hooknv-t465-total-get-past-end kills it: get declared function{}(), total{}() and hook{}(\"BYTES.get\"), no one-value sentence written, go => c(get(i2b(2, 0, bigEndianBytes), 5)), nomodel(kk:t465-total-with-function); taken, nomodel(kk:t836-written-facts-no-denotation), a different decided id set"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t465-hook-no-value-total-no-model]: hookNoValueBy(true, true) => evNoModelAt(SetItem(totalWithFnEntry()))'''
+  replace = '''rule [t465-hook-no-value-total-no-model]: hookNoValueBy(true, true) => evNoModelAt(SetItem(writtenFactsNoDen()))'''
+
+[[mutation]]
+id = "hooknv-written-sentence-unread"
+misunderstanding = "A hook's no value that the text states, at a total function symbol (function{}() beside total{}()) whose one-value sentence is written too, is named by kk:t465-total-with-function as where no sentence is written: the naming keyed on the declaration alone. Against kk:t836-written-facts-no-denotation's clause (c), whose shape is exactly a hook's stated absence beside a written one-value sentence, so the written sentence's no model is t836's whatever attributes stand beside it (t836 reason (6), \"Narrowed (the hook form)\": t465 takes the one value function{}() beside total{}() states, which is no written sentence; k-rust-a8 relaying KCore's ruling by role, 2026-12-05, (3)). The edit is at rule hooknv-total-unwritten (kore.k section 9), whose right side drops the written-sentence test. native/controls/c4110-chrrec-t174-chr-written-one-value kills it: chr declared function{}(), total{}(), functional{}() and hook{}(\"STRING.chr\") with its one-value sentence written, go => c(chr(-1)), nomodel(kk:t836-written-facts-no-denotation); taken, nomodel(kk:t465-total-with-function), a different decided id set"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => totalFunction(Sy, At, F) andBool notBool F in Fu'''
+  replace = '''    => totalFunction(Sy, At, F) andBool notBool F in (Fu -Set SetItem(F))'''
 
 [[mutation]]
 id = "t802-decided-no-value-unnamed-unread"

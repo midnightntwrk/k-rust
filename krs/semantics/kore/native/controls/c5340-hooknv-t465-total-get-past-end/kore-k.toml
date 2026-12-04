@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5340-hooknv-t465-total-get-past-end.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c1346-t836c-t397-functional-get-past-end's, with get declared with
+#   function{}(), total{}() and hook{}("BYTES.get"), no functional{}(), and no one-value sentence of get
+#   written. B a sort hooked BYTES.Bytes, N one hooked INT.Int, E a plain sort with the one constructor
+#   bigEndianBytes; i2b declared total with hook{}("BYTES.int2bytes") and its one-value sentence; go and
+#   c(N) constructors, each one element by a written sentence, apart. go's one rewrite axiom is
+#   go => c(get(i2b(2, 0, bigEndianBytes), 5)). No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+#   to (3)).
+#   The no value. i2b(2, 0, bigEndianBytes) is two bytes, each 0. get is BYTES.get
+#   (kk:t405-hook-attribute [ruling] (A)), and K's text states that a Bytes is read only at a valid index,
+#   0 up to its length less one (kk:t177-bytes-valid-index, settled), and 5 is past a length of 2, so the
+#   application has no value there (t405 [ruling] (B)): it is the empty set.
+#   The one value. get carries function{}() and total{}() and no sort parameter, so
+#   kk:t465-total-with-function (settled, form means) gives it exactly one value at every argument,
+#   total{}() the lower bound and function{}() the upper, read through kk:t405-hook-attribute
+#   [ruling.kore] (1)'s bridge, hooked or not (k-rust-a8's existence basis (e), 2026-12-02). No subset of
+#   N's carrier is both empty and one element, so no interpretation of get satisfies both: the text has
+#   no model, by the model definition alone (introduction-to-matching-logic.tex:704-713). The entry that
+#   states it is t465, its reason (5): a fact giving its symbol no value at some argument leaves the text
+#   no model. t465 supplies the one value, so it is named alone (k-rust-a8 relaying KCore's ruling by
+#   role, 2026-12-05, as NAMEPREC at native/controls/c4462-singlesb3-t465-hook-no-value-unapplied):
+#   kk:t836-written-facts-no-denotation's clause (c) leaves a no value beside the one value function{}()
+#   beside total{}() states to t465 (t836 reason (6), "Narrowed (the hook form)"), so t836 is not named.
+#   t177 supplies the premise and is not named either.
+#   No reading parts the end: t177 and t465 are settled, no functional{}() is declared on get (so
+#   kk:t397-functional-attribute-alone is not read), and the no model holds whatever the rules do, so
+#   kk:t03-applied-rule-blocks's readings change nothing. The strict end is the no model.
+#   What this control kills. t465-hook-no-value-total-named-t836: the no model named by t836, as before
+#   HOOKNV, nomodel(kk:t836-written-facts-no-denotation), a different decided id set.
+
+[inputs]
+DEF = { "$file" = "c5340-hooknv-t465-total-get-past-end.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5340-HOOKNV-T465-TOTAL-GET-PAST-END"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t465-total-with-function\\\"\",\"String\")))" } }]
