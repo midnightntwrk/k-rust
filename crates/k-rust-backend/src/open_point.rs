@@ -7333,6 +7333,54 @@ mod tests {
         }
     }
 
+    /// [`functional_axiom_would_stop`] says, asking nothing, where [`functional_axiom_answer`]
+    /// stops: a strict run's own scope, unless its named readings take `functional-axiom`; and
+    /// asks built by [`PendingReads::of_point`] stop such a run once, jointly, at t397's point and
+    /// t03's (`rewrite::apply`'s `functional_axiom_joint_stop`), taking no reading.
+    #[test]
+    fn a_strict_run_that_would_stop_at_the_functional_axiom_stops_jointly_beside_it() {
+        let meaning = OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING;
+        let blocks = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+        let applied =
+            parameter_reading!(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT, APPLIED_BLOCKS);
+        let asks = || {
+            let mut asks = PendingReads::of_point(meaning, &[FUNCTIONAL_AXIOM]);
+            asks.absorb(PendingReads::of_point(blocks, &[applied]));
+            asks
+        };
+        {
+            let before = stops();
+            let run = ReadingScope::enter(ReadingMode::Strict);
+            assert!(functional_axiom_would_stop());
+            assert_eq!(stopped_since(&before), None);
+            assert_eq!(run.opened(), None);
+            assert!(asks().stop_jointly());
+            let joint = OpenPoints::joint([meaning, blocks]).unwrap();
+            assert!(joint.is_joint());
+            assert_eq!(run.opened(), Some(joint));
+            assert_eq!(run.readings(), Vec::new());
+        }
+        {
+            let run = ReadingScope::enter_named(
+                ReadingMode::Strict,
+                NamedReadings::from_ids(&["kk:t397-functional-attribute-alone#functional-axiom"])
+                    .unwrap(),
+            );
+            assert!(!functional_axiom_would_stop());
+            assert_eq!(run.opened(), None);
+        }
+        {
+            let _run = ReadingScope::enter(ReadingMode::Default);
+            assert!(!functional_axiom_would_stop());
+            assert!(!asks().stop_jointly());
+        }
+        {
+            let _work = ReadingScope::withholding();
+            assert!(!functional_axiom_would_stop());
+        }
+        assert!(!functional_axiom_would_stop());
+    }
+
     /// A stop open at a point and at one that bears only under a reading of it ([`BEARS_UNDER`])
     /// lists the first before the second, against the registry's row order
     /// (rule-blocks-with-undefined-result's row precedes hook-at-declared-sort's), and names it
