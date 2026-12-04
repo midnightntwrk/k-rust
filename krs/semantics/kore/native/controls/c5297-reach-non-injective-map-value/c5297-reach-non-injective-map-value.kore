@@ -1,6 +1,6 @@
 []
 module C5297-REACH-NON-INJECTIVE-MAP-VALUE
-  // c5232's text with c2 replaced by h, a symbol from Exp into T with no attribute and no one-way sentence, its one-value sentence written: X:T = Y:T makes T one element and h constant, which says nothing of Exp
+  // c5232's text with c2 replaced by h, a symbol from Exp into T with no attribute and no one-way sentence, its one-value sentence written, and c5298's membership X:T \in Y:T: it makes T one element and h constant, which says nothing of Exp
   sort SortInt{} []
   sort SortExp{} []
   sort SortT{} []
@@ -18,8 +18,8 @@ module C5297-REACH-NON-INJECTIVE-MAP-VALUE
   axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, h{}(K0:SortExp{}))) [functional{}()]
   axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortExp{}}(X:SortInt{})), p{}(X:SortInt{}))
       [symbol-overload{}(g{}(), p{}())]
-  // the written sentence: T is one element and h constant on Exp; nothing carries T back to Exp
-  axiom{R} \equals{SortT{}, R}(X:SortT{}, Y:SortT{}) []
+  // the written sentence, a membership as c5298's (no \equals at T): T is one element and h constant on Exp; nothing carries T back to Exp
+  axiom{R} \in{SortT{}, R}(X:SortT{}, Y:SortT{}) []
   // the harness: top wraps the subject, fin is the rule's right side; both outside SortExp, apart and one way by written sentences
   sort SortTop{} []
   symbol top{}(SortExp{}) : SortTop{} [constructor{}(), functional{}()]

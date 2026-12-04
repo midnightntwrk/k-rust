@@ -10,11 +10,12 @@ The text: native/controls/c5232-linvleft-unreached-sort-variables-one-way-nomode
 constructor c2 and its written one way replaced by h, a symbol from Exp into a sort T with no attribute
 and no one-way sentence, its one-value sentence written. The rest as c5232's: the two-member family g at
 Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X), Int below Exp, closed under meets; the
-constant one of Int; one-value sentences of one, g and p written; the sentence X:T = Y:T; the harness
-top and fin with their apart and one-way sentences written; the rewrite axiom r: top(p(X:Int)) => fin.
-The start is top(inj{Int,Exp}(one())). Every position of the sentence is at T.
-Every written axiom holds at every valuation (k-rust-a8's ruling 3 of 2026-12-03), so T is one element
-and h is constant on Exp. That states nothing of Exp: every constant map satisfies it, whatever Exp's
+constant one of Int; one-value sentences of one, g and p written; the sentence X:T \in Y:T (as
+native/controls/c5298-reach-membership-collapse-nomodel's: no \equals at T, so no equation ties a
+pair); the harness top and fin with their apart and one-way sentences written; the rewrite axiom r:
+top(p(X:Int)) => fin. The start is top(inj{Int,Exp}(one())). Every position of the sentence is at T.
+Every written axiom holds at every valuation (k-rust-a8's ruling 3 of 2026-12-03); X \in Y with X and Y
+element variables holds exactly where X's element is Y's, so T is one element and h is constant on Exp. That states nothing of Exp: every constant map satisfies it, whatever Exp's
 elements, and no sentence, attribute or entry makes h one way (h carries neither constructor{}() nor
 injective{}(), so neither kk:t396 nor kk:t493 speaks of it). The text has models with Exp of many
 elements: Int = {1}, Exp the terms over inj(1), p(1), g (g(inj(1)) = p(1)), T = {k} with h constant k,

@@ -2479,16 +2479,45 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
 reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-left-inverse-bad-sides], then rule [t407-overload-equal-injection-unclean]; LINVLEFT): c5230's text with the sentence's right side the bare variable K:T, f(X0:Exp) = K:T. Read as no left inverse (K is not determined by X0), it counts its left side's position X0 at Exp, which p's result cone holds: the family is not clean and the injection pair is the ticket. By meaning, as at c5230, Exp is one element and p(i) is inj{Int,Exp}(one())'s element in every model, which overload-equal contradicts: the default end is nomodel (end.toml); a ticket, no value. Before LINVLEFT (main 7b1de56910) kore.k answered the start's finals here, a wrong value. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
 
-# LINVLEFT (2026-12-05): the reach of a member's result sort read through the written subsort pairs alone.
-# Measured at main 7b1de56910's section 3 (krust 75ce2b3a34 krun of the kcompile of kdtopside3's 8a93fa6c46;
-# answer.ts --expect); LINVLEFT leaves the path as it is.
+# REACH (2026-12-05): a member's result cone follows the symbols that carry a reached sort one way into another
+# (a written one way, constructor{}(), injective{}(); kore.k ovlResultCone, rule
+# [t407-overload-equal-clean-reach-closure]). Measured in the guard (krust 75ce2b3a34 krun of aa8c081cc9's
+# kcompile, nice 19, answer.ts --expect with these waivers). Before REACH main's section 3 answered the start's
+# finals at c5232 (measured at main 7b1de56910, the waiver KK-OVL-REACH-ONE-WAY) and at c5298 (measured at main
+# 1735bc7efa's kcompile): a wrong value. Since LAWGUARD2 main answers c5232 with KK-APART-TIED-BY-EQUATION, the
+# equation X:T = Y:T tying the pair; c5298 writes no \equals at T, so no tie masks the gap there. c5297, the
+# negative probe (a symbol into T that is not one way), answers the start's finals, equal to its end.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5232-linvleft-unreached-sort-variables-one-way-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"one\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
 cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-REACH-ONE-WAY"
-reason = "a wrong value: kore.k answers the start's finals {top(inj{Int,Exp}(one()))} where the end is open on t407 and the default end is nomodel{kk:t407-overload-uncovered}. c5148's text with h dropped and its sentence written X:T = Y:T: every position of the sentence is at T, which no member's result sort reaches through the written subsort pairs, while c2, a constructor from Exp into T, has its one way written. By meaning T is one element, so c2 is constant on Exp, by its one way Exp is one element and p(i) is inj{Int,Exp}(one())'s element in every model, which overload-equal contradicts: fin under overload-equal-covered-only, no model under overload-equal, never the start. Exemption (1) (ovlVarAbove over ovlResultCone, the written subsort pairs' closure upward) leaves the sentence's sides at T uncounted: the reach test does not follow a written one-way sentence or an injective symbol from T back to Exp, so the family reads clean and rule [t407-overload-equal-injection] reads p apart from the injection. Closed forward by a reach closure over the written one-way sentences and the injective symbols (a sort reached where an injective symbol or one with a written one way maps a reached sort into it), its own lane"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-reach-closure], then rule [t407-overload-equal-injection-unclean]; REACH): c5148's text with h dropped and its sentence written X:T = Y:T, every position of it at T. c2, a constructor from Exp into T with its one way written, carries g's result sort Exp into T, so T is in g's and p's result cones and the sentence's sides count: the family is not clean, and, closed (the pick overload-equal), the injection pair is the ticket. By meaning T is one element, so c2 is constant on Exp, by its one way Exp is one element and p(i) is inj{Int,Exp}(one())'s element in every model, which overload-equal contradicts: the default end is nomodel (end.toml); a ticket, no value. Before REACH the cone read the written subsort pairs alone and kore.k answered the start's finals here (main 7b1de56910), a wrong value. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5295-reach-injective-attribute-sort-variables-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-reach-closure], then rule [t407-overload-equal-injection-unclean]; REACH): c5232's text with c2 replaced by h, a symbol from Exp into T carrying injective{}() alone, its one value written and no one way written. h carries Exp into T, so T is in the members' result cones and X:T = Y:T counts: the family is not clean and the injection pair is the ticket. By meaning T is one element, h constant on Exp, under kk:t493's injectivity-unless-equated h is one way so Exp is one element and p(i) is inj{Int,Exp}(one())'s element in every model, which overload-equal contradicts: the default end is nomodel{t407, t493} (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5296-reach-constructor-attribute-sort-variables-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-reach-closure], then rule [t407-overload-equal-injection-unclean]; REACH): c5232's text with c2's written one way dropped, c2 a constructor heading no equation. c2 carries Exp into T by its attribute, so T is in the members' result cones and X:T = Y:T counts: the family is not clean and the injection pair is the ticket. By meaning T is one element, c2 constant on Exp, under kk:t396's constructors-unless-equated c2 is one way so Exp is one element and p(i) is inj{Int,Exp}(one())'s element in every model, which overload-equal contradicts: the default end is nomodel{t396, t407} (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5298-reach-membership-collapse-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-reach-closure], then rule [t407-overload-equal-injection-unclean]; REACH): c5232's text with its sentence written as the membership X:T \\in Y:T, so no equation ties a pair. c2, a constructor from Exp into T with its one way written, carries Exp into T, so T is in the members' result cones and the membership's sides count: the family is not clean and the injection pair is the ticket. By meaning T is one element, c2 constant on Exp, by its one way Exp is one element and p(i) is inj{Int,Exp}(one())'s element in every model, which overload-equal contradicts: the default end is nomodel (end.toml); a ticket, no value. main at 1735bc7efa (krust 75ce2b3a34 krun of its kcompile) answers the start's finals done({top(inj{Int,Exp}(one()))}) here, a wrong value through the reach gap. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
 
 # KRUSTPORT2 (2026-12-04): probes of krust's WRITTENNOMODEL-5 (bd54f29921) and ANSWERKIND-D (38dcae82fa)
 # at main 637044a835's kore.k. `reaches` by krust 75ce2b3a34 krun of that kore.k's kcompile (nice 19,
