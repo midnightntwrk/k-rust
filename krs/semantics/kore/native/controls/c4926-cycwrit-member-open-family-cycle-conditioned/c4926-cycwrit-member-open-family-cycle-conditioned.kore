@@ -25,6 +25,11 @@ module C4926-CYCWRIT-MEMBER-OPEN-FAMILY-CYCLE-CONDITIONED
   // written: L one way, and L apart from z (T's other symbol carrying constructor{}())
   axiom{}\implies{SortT{}} (\and{SortT{}} (LblL{}(X0:SortV{}, X1:SortT{}), LblL{}(Y0:SortV{}, Y1:SortT{})), LblL{}(\and{SortV{}} (X0:SortV{}, Y0:SortV{}), \and{SortT{}} (X1:SortT{}, Y1:SortT{}))) [constructor{}()]
   axiom{} \not{SortT{}} (\and{SortT{}} (LblL{}(X0:SortV{}, X1:SortT{}), Lblz{}())) [constructor{}()]
+  // written: Q and R, which carry no constructor{}(), each apart from z and from L (T's symbols carrying constructor{}())
+  axiom{} \not{SortT{}} (\and{SortT{}} (LblQ{}(X0:SortT{}, X1:SortT{}), Lblz{}())) [constructor{}()]
+  axiom{} \not{SortT{}} (\and{SortT{}} (LblQ{}(X0:SortT{}, X1:SortT{}), LblL{}(Y0:SortV{}, Y1:SortT{}))) [constructor{}()]
+  axiom{} \not{SortT{}} (\and{SortT{}} (LblR{}(X0:SortT{}, X1:SortV{}), Lblz{}())) [constructor{}()]
+  axiom{} \not{SortT{}} (\and{SortT{}} (LblR{}(X0:SortT{}, X1:SortV{}), LblL{}(Y0:SortV{}, Y1:SortT{}))) [constructor{}()]
   // L and R named by symbol-overload attributes (the member test reads the attribute's arguments only)
   axiom{R} \top{R}() [symbol-overload{}(LblQ{}(), LblL{}())]
   axiom{R} \top{R}() [symbol-overload{}(LblQ{}(), LblR{}())]

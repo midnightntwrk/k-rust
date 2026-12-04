@@ -1,0 +1,19 @@
+// llvm-direct.test.mts's text for a traced term holding a sort-parametric symbol (a8's ruling (b),
+// 2026-12-05): w{S} is a constructor with a sort parameter, tr is IO.traceTerm at (KItem) : K, and
+// go rewrites to c(tr(w{S}(kseq(w{S}(dotk), dotk)))), whose value is c(dotk) (kk:t740-io-logtofile-trace-unit
+// (3)); kseq is applied so that the backend compiles it (a symbol no rule applies has no tag at the run).
+// The interpreter prints w{S}(kseq(..)) to stderr with the printer, which aborts on a symbol with no format.
+[]
+module TRACE-PARAMETRIC
+  sort SortS{} []
+  sort SortK{} []
+  sort SortKItem{} []
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblw{S}(SortK{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortK{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lbltr{}(SortKItem{}) : SortK{} [function{}(), total{}(), hook{}("IO.traceTerm"), functional{}()]
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, Lbltr{}(K0:SortKItem{}))) [functional{}()]
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbltr{}(Lblw{SortS{}}(kseq{}(Lblw{SortS{}}(dotk{}()), dotk{}()))))) []
+endmodule []

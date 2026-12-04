@@ -1,0 +1,26 @@
+[
+ {
+  "call": "build",
+  "reply": {
+   "matching": {
+    "exit": 0,
+    "log": ""
+   },
+   "codegen": {
+    "exit": 0,
+    "log": ""
+   },
+   "built": true
+  }
+ },
+ {
+  "call": "run",
+  "reply": {
+   "exit": 0,
+   "output": "\\or{SortGeneratedTopCell{}}(Lblc{}(dotk{}()))",
+   "log": "Lblw(kseq{}(Lblw(dotk{}()), dotk{}()))\n",
+   "guard": "systemd-scope",
+   "stack": "1048576"
+  }
+ }
+]

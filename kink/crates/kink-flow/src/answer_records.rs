@@ -210,6 +210,37 @@ impl Records {
                 .directories
                 .get(implementation)
                 .map(|directory| (directory.path.clone(), directory.written_as.clone())),
+            writes: self.mode == RecordMode::Write,
+        }
+    }
+
+    /// Whether this run writes the records (`compare` without `--locked`, and `compare --fill`).
+    pub(crate) fn writes(&self) -> bool {
+        self.mode == RecordMode::Write
+    }
+
+    /// `implementation`'s record named `name` (a key's digest) was written for `program` off this
+    /// thread ([`KeyedReader::write`]), or could not be (`Err`, why): listed as
+    /// [`Self::write_keyed`] lists the write it makes, in `written` or `unwritten`.
+    pub(crate) fn wrote(
+        &mut self,
+        implementation: &str,
+        program: &str,
+        name: &str,
+        written: Result<(), String>,
+    ) {
+        let Some(directory) = self.directories.get(implementation) else {
+            return;
+        };
+        let record = format!("{}/{name}.json", directory.written_as);
+        let mut entry =
+            json!({"implementation": implementation, "program": program, "record": record});
+        match written {
+            Ok(()) => self.written.push(entry),
+            Err(error) => {
+                entry["detail"] = json!(format!("{record} cannot be written: {error}"));
+                self.unwritten.push(entry);
+            }
         }
     }
 
@@ -279,9 +310,7 @@ impl Records {
         }
         let record = format!("{}/{name}", directory.written_as);
         let entry = json!({"implementation": implementation, "program": program, "record": record});
-        let mut text = key.record.clone();
-        text[payload(&key.record)] = value.clone();
-        let text = format!("{}\n", canonical_json(&text));
+        let text = keyed_text(key, value);
         match self.mode {
             RecordMode::Read => {}
             RecordMode::Locked => self.missing.push(entry),
@@ -420,18 +449,42 @@ impl Records {
     }
 }
 
-/// One implementation's call records and notes, read only: where they are and how the document
-/// names them ([`Records::keyed_reader`]). A record is only ever added, whole (a temporary file
-/// linked at its name), and never written over, so what a reader finds there is what the same
-/// read on the command's thread finds then, or later.
+/// One implementation's call records and notes: where they are and how the document names them
+/// ([`Records::keyed_reader`]), read off the command's thread, and written there by a record
+/// pass ([`Self::write`]). A record is only ever added, whole (a temporary file linked at its
+/// name), and never written over, so what a reader finds there is what the same read on the
+/// command's thread finds then, or later.
 #[derive(Clone)]
 pub(crate) struct KeyedReader {
     /// The directory, and its `answers` as written; `None` where the implementation declares no
     /// `answers`, where no record is read.
     directory: Option<(PathBuf, String)>,
+    /// Whether the run writes records ([`Records::writes`]).
+    writes: bool,
 }
 
 impl KeyedReader {
+    /// The file of the record named `name` (a key's digest), where a directory is declared.
+    pub(crate) fn path(&self, name: &str) -> Option<PathBuf> {
+        let (path, _) = self.directory.as_ref()?;
+        Some(path.join(format!("{name}.json")))
+    }
+
+    /// Write the record of `key` with its payload `value` only where no file is there, as
+    /// [`Records::write_keyed`] writes it, but listing nothing (the command's thread lists it
+    /// with [`Records::wrote`]): `None` where no directory is declared or the run writes no
+    /// record, else whether it was written (`Ok(false)`: a file was there, left as it is) or why
+    /// not. The file is linked whole at its name, so two writers of one record, threads or
+    /// processes, leave one of their files, whole, and the other writes nothing.
+    pub(crate) fn write(&self, key: &CallKey, value: &Value) -> Option<std::io::Result<bool>> {
+        let (directory, _) = self.directory.as_ref().filter(|_| self.writes)?;
+        let path = directory.join(format!("{}.json", key.name));
+        if path.symlink_metadata().is_ok() {
+            return Some(Ok(false));
+        }
+        Some(write_new(directory, &path, &keyed_text(key, value)))
+    }
+
     /// The payload of the record of `key`, where there is one that reads.
     pub(crate) fn read(&self, key: &CallKey) -> Option<Value> {
         let (path, _) = self.directory.as_ref()?;
@@ -450,6 +503,14 @@ impl KeyedReader {
 
 fn file_name(key: &AnswerKey) -> String {
     format!("{}.json", key.name)
+}
+
+/// A call record's or answer note's bytes: canonical JSON of its key with its payload `value`
+/// ([`payload`]), and one newline.
+fn keyed_text(key: &CallKey, value: &Value) -> String {
+    let mut text = key.record.clone();
+    text[payload(&key.record)] = value.clone();
+    format!("{}\n", canonical_json(&text))
 }
 
 /// A record's bytes: canonical JSON of its key and its answer, and one newline.
