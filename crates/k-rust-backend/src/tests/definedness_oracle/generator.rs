@@ -1825,41 +1825,46 @@ pub(super) fn hooked_equations(definition: Definition) -> (Definition, Vec<Pat>)
 }
 
 /// An equation indexed at a bare variable whose sort holds an equation head:
-/// `M mvmConcat .MvMap = mvmUpdate(M, 0, mv(2)) requires mvmInKeys(0, M)` over the map of `Mv`
-/// values ([`Definition::with_own_map`]), whose left-hand side the collection laws normalize to
-/// the bare variable `M`. A map with the key `0` equals itself with that key's value replaced by
-/// `mv(2)`, and a map's values are fixed by the map, so every `Mv` value is `mv(2)` in every
-/// model: `mv(1)` and `mv(2)` are one element, and `mv` keeps no claim. Over the library Map,
-/// whose values range over `KItem`, the same equation would equate `inj{Int, KItem}(3)` (the
-/// value of `0 |-> 3`) with `inj{Mv, KItem}(mv(2))`, which no model does
-/// (kk:t401-inj-ctor-distinct (2)). Over `MvMap` the definition has a model, `Mv` with the one
-/// element `mv0` (every `mv(I)` is `mv0`; `mv` is no constructor).
+/// `S setConcat .Set = S setConcat SetItem(mv(2)) setConcat SetItem(mv(3))
+/// requires size(S) ==Int 1` over the set of `Mv` elements ([`Definition::with_collections`]),
+/// whose left-hand side the collection laws normalize to the bare variable `S`. A set of one
+/// element equals itself with `mv(2)` and `mv(3)` added, so in every model both are that
+/// element: every `Mv` value is one element, `mv(1)`, `mv(2)` and `mv(3)` among them, and `mv`
+/// keeps no claim. The definition has a model, `Mv` with the one element `mv0` (every `mv(I)` is
+/// `mv0`; `mv` is no constructor), whose sets are `{mv0}` and the empty set.
 ///
-/// Every right-hand side holds `mv(2)`, so an instance is compared only where `mv(2)` is a
-/// claimed value. That takes two things: `mv` rigid (`Definition::with_rigid_heads`; a plain
-/// head's normal forms are claimed by no sentence, kk:t490-anywhere-symbol-attribute), and `mv`
-/// left untainted by the load. Where the load withdraws `mv`, as it must, no instance is
-/// compared. The constructed valuation `M := 0 |-> mv(1)` gives the instance that contradicts a
-/// kept claim on a rigid `mv` (`0 |-> mv(1)` against `0 |-> mv(2)`), whatever the draw. The
-/// `requires` and the right-hand side are `MAP.in_keys` and `MAP.update` at `MvMap`, where K's
-/// text does not state the MAP hooks: their values rest on the reading `hook-carries` of
-/// hook-at-declared-sort (kk:t207-hook-result-sort (7)), which the backend leaves unrecorded
-/// today (`mod.rs`' `the_map_hooks_at_a_map_sort_of_the_texts_own_are_decided_unrecorded`).
+/// The `requires` reads the elements' values, so the evaluator never decides it of the
+/// right-hand side's value: where `mv` is claimed, `mv(2)` and `mv(3)` are two values and the
+/// set holds two elements or more; where it is not, its size is left undecided. The equation
+/// thus never applies again to its own right-hand side's value; one that did would test whether
+/// evaluation ends (P0), which is not this template's subject. A `requires` on what a value
+/// holds regardless of its elements' values (a map's keys, say) would not do: it holds of the
+/// right-hand side's value in every model, so the evaluator decides it there too. Nor would one
+/// added element: from `S := {mv(2)}` the value is `S` again.
+///
+/// Every right-hand side holds `mv(2)` and `mv(3)`, so an instance is compared only where they
+/// are claimed values. That takes two things: `mv` rigid (`Definition::with_rigid_heads`; a
+/// plain head's normal forms are claimed by no sentence, kk:t490-anywhere-symbol-attribute), and
+/// `mv` left untainted by the load. Where the load withdraws `mv`, as it must, no instance is
+/// compared. The constructed valuation `S := {mv0}` gives the instance that contradicts a kept
+/// claim on a rigid `mv` (`{mv0}` against `{mv0, mv(2), mv(3)}`), whatever the draw. The set's
+/// element is at `Mv`, not `KItem`, so it is no library sort and its value rests on the reading
+/// `hook-carries` of hook-at-declared-sort (kk:t207-hook-result-sort (7)), which the harness does
+/// not judge.
 pub(super) fn variable_indexed_head(definition: Definition) -> (Definition, Vec<Pat>) {
+    let set = || var("VarS", "Set");
+    let item = |value| app("setItem", vec![app("mv", vec![int(value)])]);
     let definition = definition
-        .with_own_map()
+        .with_collections()
         .conditional(
-            app("mvmConcat", vec![var("VarM", "MvMap"), cons("mvmUnit")]),
+            app("setConcat", vec![set(), cons("setUnit")]),
             app(
-                "mvmUpdate",
-                vec![var("VarM", "MvMap"), int(0), app("mv", vec![int(2)])],
+                "setConcat",
+                vec![set(), app("setConcat", vec![item(2), item(3)])],
             ),
-            Some(app("mvmInKeys", vec![int(0), var("VarM", "MvMap")])),
+            Some(int_equals(app("setSize", vec![set()]), int(1))),
         )
-        .valuation(&[(
-            "VarM",
-            app("mvmItem", vec![int(0), app("mv", vec![int(1)])]),
-        )]);
+        .valuation(&[("VarS", app("setItem", vec![cons("mv0")]))]);
     (definition, Vec::new())
 }
 

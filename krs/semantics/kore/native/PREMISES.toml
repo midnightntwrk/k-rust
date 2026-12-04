@@ -1350,3 +1350,5 @@ wholeinj-a-p-alone-dropped = ["ml-meaning"]
 wholeinj-a2-p-laws-dropped = ["ml-meaning"]
 # WHOLEINJ-A2 (kore.k section 5, rule [wholeinj-ovl-rhs-apart-injective]): form A's Q carrying injective{}() left open, against t493's decided default injectivity-unless-equated, which states nothing at a symbol heading an overload axiom's left side.
 wholeinj-a2-injective-refused = ["defaults"]
+# WHOLEINJ-E2 (kore.k section 5, rule [wholeinj-ovl-rhs-noconf-injective]): form E's Q carrying injective{}() left open, against t493's decided default injectivity-unless-equated, which states nothing at a symbol heading an overload axiom's left side.
+wholeinj-e2-injective-refused = ["defaults"]

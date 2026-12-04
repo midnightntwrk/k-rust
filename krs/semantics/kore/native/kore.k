@@ -7861,17 +7861,38 @@ module KORE-NATIVE
   //     along the relation the text writes and states nothing off it. Without the pair, a model of
   //     the rest may have inj(k) = inj(k') at k /= k', where Q's covered tuple would take both
   //     L(.., k, ..) and L(.., k', ..), different elements where L is written injective;
-  //   - Q carries none of unit{}(..), idem{}(), assoc{}(), comm{}(), constructor{}() and
-  //     injective{}() (wieRhsBare, by name, any form; WHOLEINJ-AE2). Such an attribute states a
+  //   - Q carries none of unit{}(..), idem{}(), assoc{}(), comm{}() and constructor{}()
+  //     (wieRhsBareE; wieRhsBare, by name, any form; WHOLEINJ-AE2), and injective{}() only as
+  //     below (WHOLEINJ-E2). Such an attribute states a
   //     sentence that applies Q by a convention, which <stated> does not hold (classify keeps the
   //     written axioms only), so wieRhsAlone cannot see it: the unit law (kk:t100-ctor-unit (2), read
   //     by unitOf), idempotency, associativity and commutativity apply Q at covered and uncovered
   //     tuples at once, and re-valuing Q at the covered tuples alone may break them (Q(inj(k), e)
-  //     := L(k, e) against the unit law's inj(k)). constructor{}() and injective{}() state nothing
-  //     of Q here only under t396's and t493's unless-equated defaults (Q heads E); under their
-  //     alternatives they state Q one way and apart, sentences the construction would have to keep,
-  //     so they are left out rather than rested on silently. functional{}() and total{}() need no
-  //     test: at a covered tuple Q's value is L(k), one element by L's written one-value sentence;
+  //     := L(k, e) against the unit law's inj(k)). constructor{}() states nothing of Q here only
+  //     under t396's unless-equated default (Q heads E); under its alternatives it states Q one
+  //     way and apart, sentences the construction would have to keep, so it is left out rather
+  //     than rested on silently;
+  //   - injective{}() on Q is let through, the attribute alone (rule
+  //     [wholeinj-ovl-rhs-noconf-injective]; k-rust-a8's ruling of 2026-12-04, WHOLEINJ-E2): with
+  //     it Q still carries none of the five above (wieRhsLaws, constructor{}()). What the attribute
+  //     states is kk:t493-injective-attribute-alone's point. Under its default,
+  //     injectivity-unless-equated, it states Q one way only where Q heads the left side of no
+  //     equation of the theory, and Q heads E's left side, so at Q the attribute states no
+  //     sentence: the run reads no one-way fact of Q from it (injectiveOneWay, equatedSym), the
+  //     no-confusion the construction must keep gains no part at Q (the first condition leaves Q
+  //     none written), and the construction below goes through unchanged. Under t493's other
+  //     readings the attribute states Q one way at every pair of tuples, a covered one against an
+  //     uncovered one among them, so the re-valued Q(.., inj(k), ..) = L(k..) would have to share no
+  //     element with Q's unchanged values at uncovered tuples: injectivity at the covered tuples
+  //     moves through E onto L's terms, which nothing the run holds keeps apart from those values,
+  //     and the step is undecided there. So where Q carries injective{}() the "consistent" rests on
+  //     t493's default as well as t197's and t407's: a control records defaults
+  //     injective-attribute-meaning = "injectivity-unless-equated" beside the two overload rows,
+  //     its strict end open on all three points jointly, and t493's DEFAULTS.toml row cites this
+  //     label (its hypothesis kk:t493-injective-attribute-alone#injectivity-unless-equated is
+  //     READINGS.toml's). The same relaxation as form A's [wholeinj-ovl-rhs-apart-injective];
+  //   - functional{}() and total{}() on Q need no test: at a covered tuple Q's value is L(k), one
+  //     element by L's written one-value sentence;
 
   //   - E is Q's only sentence (wieRhsAlone, the shared condition): every other stated sentence
   //     that is no claim (no simplification attribute) applies no Q (symIn, through every
@@ -7920,6 +7941,10 @@ module KORE-NATIVE
   // Q(inj(v), e): the unit law makes it inj(v), E makes it L(v, e), and t407's overload-equal holds
   // L's terms apart from inj's, so no model by the default; wieRhsBare fails and the ticket stays).
   // The alternative, wieRhsBare dropped (mutation wholeinj-ae2-bare-dropped), goes on to a value.
+  // c4987-wholeinje2-rhs-noconf-injective-value (c4930's with Q carrying injective{}(): the value
+  // end {z} under t197's, t407's and t493's defaults, strict open on all three). The relaxation
+  // dropped (mutation wholeinj-e2-injective-refused) leaves the axiom (iv)'s and answers the
+  // ticket there, never a value: refusing the attribute can only keep the axiom open.
   // wieRhsInjs' subsort pair has no control that tells it apart: with the pair unwritten a wrong
   // value needs a sentence making inj(k) and inj(k') one at k /= k', and no sentence of that kind is
   // of a form the readers take (CTORPREM3's gate answers KK-EQ-OFF-FORM first).
@@ -7943,6 +7968,7 @@ module KORE-NATIVE
                 | wieRhsPartners(Facts, KoreSymbolId, KoreSymbolId, List)    [function, total, symbol(wieRhsPartners)]   // the facts, Q, P, the symbols
                 | wieRhsLaws(Map, KoreSymbolId)                                [function, total, symbol(wieRhsLaws)]   // the attributes, a symbol
                 | wieRhsBareA(Map, KoreSymbolId)                               [function, total, symbol(wieRhsBareA)]  // the attributes, Q
+                | wieRhsBareE(Map, KoreSymbolId)                               [function, total, symbol(wieRhsBareE)]  // the attributes, Q
   rule wovMark(Fa, St, ListItem(stated(_, P:KorePattern, As:List)) L) => ListItem(wovOk) wovMark(Fa, St, L)
     requires wieRhsOk(Fa, St, P, As)
   rule wieRhsOk(Fa, St, \equals { S:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), As)
@@ -7952,9 +7978,13 @@ module KORE-NATIVE
   rule [wholeinj-ovl-rhs-noconf]: wieRhsBy(facts(Fu, Di, In, At, Sy), St, P:KorePattern,
                 `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns), `kore'App`(L:KoreSymbolId, .KoreSorts, _:KorePatterns))
     => notBool ctorConfWritten(facts(Fu, Di, In, At, Sy), Q) andBool L in Fu andBool wieRhsInjs(Fu, St, As)
-       andBool wieRhsBare(At, Q)
+       andBool wieRhsBareE(At, Q)
        andBool wieRhsAlone(Q, P, St)
   rule wieRhsBy(_, _, _, _, _) => false [owise]
+  rule [wholeinj-ovl-rhs-noconf-injective]: wieRhsBareE(At, Q:KoreSymbolId)
+    => notBool symHasNamed(At, Q, #token("constructor", "KoreId")) andBool wieRhsLaws(At, Q)
+    requires symHasNamed(At, Q, #token("injective", "KoreId"))
+  rule wieRhsBareE(At, Q:KoreSymbolId) => wieRhsBare(At, Q) [owise]
   rule wieRhsInjs(_, _, .KorePatterns) => true
   rule wieRhsInjs(Fu, St, `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(S1:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), _:KorePatterns), As:KorePatterns))
     => wieRhsSub(St, I, S1, S2) andBool subBelow(S1, S2) in Fu andBool wieRhsInjs(Fu, St, As)
@@ -8031,7 +8061,8 @@ module KORE-NATIVE
   //     defaults injective-attribute-meaning = "injectivity-unless-equated" beside the two overload
   //     rows, its strict end open on all three points jointly, and t493's DEFAULTS.toml row cites
   //     this label (its hypothesis kk:t493-injective-attribute-alone#injectivity-unless-equated is
-  //     READINGS.toml's). Form E's wieRhsBare is not relaxed;
+  //     READINGS.toml's). Form E takes the same attribute alone the same way (rule
+  //     [wholeinj-ovl-rhs-noconf-injective], WHOLEINJ-E2);
   //   - P bare of the attribute laws unit, idem, assoc and comm (wieRhsLaws(P); WHOLEINJ-A2). The
   //     construction never re-values P, so a fact of P alone holds in M' as in M; the one fact of P
   //     the rule consumes is the partner test's apartness of P's terms from G's, a reading where it

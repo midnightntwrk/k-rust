@@ -4728,6 +4728,12 @@ impl CeilClaimGate {
         matches!(self, Self::Withheld)
     }
 
+    /// Whether the equation is an axiom of the text and no claim ([`Self::Axiom`]): a sentence
+    /// of the theory, true in every model, whose refutation leaves the text no model.
+    pub(crate) fn axiom(self) -> bool {
+        matches!(self, Self::Axiom)
+    }
+
     /// Whether the site that would apply the equation now leaves it unapplied: where it is
     /// [`Self::withheld`], and where it is [`Self::Validated`] by a proof whose readings the
     /// work's scope does not take, asked here together (`claim_validation::Proof::read`: a
@@ -5807,8 +5813,10 @@ pub(crate) fn may_state_defined(rule: &RewriteRule) -> bool {
 }
 
 /// Why the definedness analysis and the claim check do not read a ceil equation: the first clause
-/// of [`may_state_defined`] it fails, in that clause's order. Each is the negation of one clause
-/// on the loaded rule, so a ceil equation is read by them exactly where it has none.
+/// of [`may_state_defined`] it fails, in that clause's order. Each of the first three is the
+/// negation of one clause on the loaded rule, so a loaded ceil equation is read by them exactly
+/// where it has none ([`ceil_equation_unread`]). The last is the load's: a ceil axiom it keeps no
+/// rule of, which no reader sees, so [`ceil_equation_unread`] never gives it.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum CeilEquationUnread {
     /// Its `requires` is not empty: the analysis uses only an instance with no condition left to
@@ -5822,6 +5830,14 @@ pub enum CeilEquationUnread {
     /// with one (`rule::internalize_axiom`), so no loaded text has this today; the clause is the
     /// readers', and is negated with the others.
     RightSideNotPredicate,
+    /// Its left-hand side holds an injection `inj{A, B}` at a pair `A`, `B` the text writes no
+    /// subsort for, and the load keeps no rule of it
+    /// ([`BackendDefinition::unlicensed_ceil_axioms`](crate::definition::BackendDefinition::unlicensed_ceil_axioms)).
+    /// The text states nothing of such an injection (kk:t413-inj-no-subsort-pair [ruling] (2)):
+    /// it is a relation from `A` to sets of `B`, so `inj{A, B}(x)` may denote any element of `B`,
+    /// and the axiom constrains its head there, a sentence of the text's models that no check
+    /// reads.
+    UnlicensedInjection,
 }
 
 /// The clause of [`may_state_defined`] that `rule`, a ceil equation, fails first, or `None` where
@@ -9291,6 +9307,45 @@ mod tests {
             assert!(left.is_empty(), "{shown}");
             assert_eq!(run.readings(), Vec::new(), "{mode:?}");
             assert_eq!(run.opened(), None, "{mode:?}");
+        }
+        {
+            // The contrast, under `0 <= X < 2000000`, which implies neither bound: both are left,
+            // the span's complement `X < 55296 ∨ X >= 57344` once, as the negated span. Each of
+            // its two disjuncts simplifies to that negation, and a repeated disjunct is dropped.
+            let run = ReadingScope::enter(ReadingMode::Default);
+            let simplified = simplify_predicates_with_solver(
+                &definition,
+                &ceil,
+                &within("0", "2000000"),
+                SimplificationOptions::default(),
+                &solver,
+            );
+            let shown = format!(
+                "{:?}",
+                simplified.as_ref().map(|left| left
+                    .as_ref()
+                    .map(|left| left.iter().map(shape).collect::<Vec<_>>()))
+            );
+            let Ok(Ok(left)) = &simplified else {
+                panic!("{shown}");
+            };
+            let span = Predicate::And(
+                vec![
+                    int_at_least(&definition, &x, "55296").unwrap(),
+                    int_below(&definition, &x, "57344").unwrap(),
+                ]
+                .into(),
+            );
+            assert_eq!(
+                *left,
+                vec![
+                    int_below(&definition, &x, "1114112").unwrap(),
+                    Predicate::Not(std::sync::Arc::new(span)),
+                ],
+                "{shown}"
+            );
+            // The path reaches the surrogates, so the default run takes the point's reading.
+            assert_eq!(run.readings(), vec![surrogate]);
         }
         {
             let run = ReadingScope::enter(ReadingMode::Default);

@@ -501,6 +501,11 @@ pub struct SortInfo {
     /// argument sorts of the symbol its `element{}()` key names are its element sorts
     /// (kk:t794-collection-sort-keys (3)), hooked or not.
     collection_description: Option<CollectionMetadata>,
+    /// At a collection sort whose declaration names its element and concatenation but carries
+    /// no `unit{}()` key, the symbol that plays the unit by its hook
+    /// ([`resolve_unnamed_units`]); `None` at every other sort
+    /// ([`BackendDefinition::collection_sorts_without_unit_key`]).
+    unit_by_hook: Option<Name>,
     /// At a sort hooked `RANGEMAP.RangeMap`, the unit, element and concatenation symbols its
     /// `unit`, `element` and `concat` attributes name ([`BackendDefinition::range_map_symbols`]).
     /// A range map has no other term: it is written with these symbols, its normal form.
@@ -2506,6 +2511,10 @@ pub struct BackendDefinition {
     /// to `\bottom` can contradict a ceil equation's claim
     /// (`crate::path_facts::ContradictedCeilEquation`). Set by `internalize`.
     ceil_claim_heads: BTreeSet<TermIndex>,
+    /// The ceil axioms the load keeps no rule of, their left-hand sides holding an injection at a
+    /// pair the text writes no subsort for, in load order (`rule::UnlicensedCeilAxiom`). Set by
+    /// `internalize`; see [`Self::unlicensed_ceil_axioms`].
+    unlicensed_ceil_axioms: Vec<crate::rule::UnlicensedCeilAxiom>,
     /// The anywhere equations' sides one level below their roots, by which the matcher tells two
     /// terms in one class of side roots apart (`anywhere_steps`; k-rust-a8's ruling of
     /// 2026-12-03, congruence-apart-one-level). Set by `internalize`.
@@ -4015,6 +4024,16 @@ impl BackendDefinition {
         &self.ceil_theory
     }
 
+    /// The ceil axioms the load keeps no rule of, so that no reader of [`Self::ceil_theory`] sees
+    /// them: each left-hand side holds an injection at a pair the text writes no subsort for.
+    /// Such an axiom still states something of the text's models
+    /// ([`crate::definedness::CeilEquationUnread::UnlicensedInjection`]), and the whole-text
+    /// answer names it unread.
+    #[inline]
+    pub fn unlicensed_ceil_axioms(&self) -> &[crate::rule::UnlicensedCeilAxiom] {
+        &self.unlicensed_ceil_axioms
+    }
+
     /// Whether the definition declares `symbol` `impure`: its applications are effects, which
     /// must be performed in order, not values that may be computed whenever they are needed.
     pub(crate) fn is_impure(&self, symbol: &Name) -> bool {
@@ -4405,6 +4424,7 @@ impl BackendDefinition {
         let aliases = collect_aliases(ordered, alias_heights)?;
 
         let mut sorts = BTreeMap::new();
+        let mut unnamed_units = BTreeMap::new();
         for module in ordered {
             for sentence in &module.sentences {
                 let kore::Sentence::SortDeclaration {
@@ -4417,7 +4437,11 @@ impl BackendDefinition {
                     continue;
                 };
                 reject_duplicates(parameters)?;
-                let collection = collection_sort(attributes)?;
+                let (collection, unnamed_unit) = match collection_sort(attributes)? {
+                    DeclaredCollection::None => (None, None),
+                    DeclaredCollection::Named(collection) => (Some(collection), None),
+                    DeclaredCollection::UnitUnnamed(unnamed) => (None, Some(unnamed)),
+                };
                 let range_map = range_map_sort(attributes)?;
                 let info = SortInfo {
                     parameters: parameters.iter().cloned().map(Into::into).collect(),
@@ -4426,11 +4450,16 @@ impl BackendDefinition {
                     collection,
                     range_map,
                     collection_description: None,
+                    unit_by_hook: None,
                     cell_collection: None,
                     instance_of: None,
                 };
-                if sorts.insert(sort_name(name.as_str()), info).is_some() {
+                let sort = sort_name(name.as_str());
+                if sorts.insert(sort.clone(), info).is_some() {
                     return Err(DefinitionError::DuplicateSort(name.clone()));
+                }
+                if let Some(unnamed) = unnamed_unit {
+                    unnamed_units.insert(sort, unnamed);
                 }
             }
         }
@@ -4576,6 +4605,7 @@ impl BackendDefinition {
             }
         }
 
+        resolve_unnamed_units(unnamed_units, &mut sorts, &symbols)?;
         attach_collection_metadata(definition, &mut sorts, &mut symbols)?;
         attach_cell_collections(definition, &mut sorts, &mut symbols);
         // Before any axiom is internalized through a role symbol, which builds a value of the
@@ -4944,6 +4974,24 @@ impl BackendDefinition {
                 }
             }
         }
+        // A declaration carrying `assoc{}()`, `comm{}()` or `idem{}()`, a symbol or hooked-symbol
+        // sentence, is the key of a convention that adds the law to the theory, whatever axioms
+        // the text writes (kk:t406-ctor-algebraic-attribute [ruling.kore] (5)): at `c : S, S -> S`
+        // `c(c(K1, K2), K3) = c(K1, c(K2, K3))`, `c(K1, K2) = c(K2, K1)` and
+        // `\ceil(c(K, K)) -> c(K, K) = K`, each with an application of the symbol as its left
+        // side. So the symbol heads an equation of the theory, as a written law's does. At a
+        // declaration of another shape the law's form is open (the same paragraph); the symbol
+        // is counted too, so that no step reads its no confusion or its injectivity as a default
+        // that rests on its heading none.
+        equated.extend(
+            [
+                KoreAttribute::Assoc,
+                KoreAttribute::Comm,
+                KoreAttribute::Idem,
+            ]
+            .into_iter()
+            .flat_map(declared_with),
+        );
         let anywhere_roots =
             anywhere_root_classes(&anywhere_equations, &symbols, &other_equation_heads);
         for (name, symbol) in &mut symbols {
@@ -5086,6 +5134,7 @@ impl BackendDefinition {
             term_equation_in_predicate_theory: false,
             declares_claims: false,
             ceil_claim_heads: BTreeSet::new(),
+            unlicensed_ceil_axioms: Vec::new(),
             anywhere_steps,
             deepest,
             #[cfg(feature = "check-normal-forms")]
@@ -5206,6 +5255,9 @@ impl BackendDefinition {
                     insert_theory(theory, rule);
                 }
                 InternalizedRule::Predicate(rule) => predicate_rules.push(rule),
+                InternalizedRule::UnlicensedCeil(axiom) => {
+                    result.unlicensed_ceil_axioms.push(axiom);
+                }
             }
         }
         result.ceil_claim_heads = result
@@ -5561,6 +5613,19 @@ impl BackendDefinition {
                     _ => None,
                 },
             )
+    }
+
+    /// The `LIST.List`, `SET.Set` and `MAP.Map` collection sorts whose declaration names their
+    /// element and concatenation and carries no `unit{}()` key, each with the symbol that plays
+    /// its unit by its hook, in the sorts' order. Read from the loaded declarations' keys, not
+    /// from any pattern. The key states nothing (kk:t794-collection-sort-keys), so the load
+    /// takes the unit by the hook (`resolve_unnamed_units`); a host decides what it answers of
+    /// such a text.
+    pub fn collection_sorts_without_unit_key(&self) -> Vec<(Name, Name)> {
+        self.sorts
+            .iter()
+            .filter_map(|(sort, info)| Some((sort.clone(), info.unit_by_hook.clone()?)))
+            .collect()
     }
 
     /// The `LIST.List`, `SET.Set` and `MAP.Map` collection sorts with a role that no symbol
@@ -7308,12 +7373,21 @@ fn symbol_attributes(
             algebraic = algebraic.union(fact);
         }
     }
-    if constructor && !algebraic.is_empty() {
-        let claim = if attributes.has(KoreAttribute::SortInjection) {
-            "sortInjection"
-        } else {
-            "constructor"
-        };
+    // A constructor with an algebraic fact loads: the laws an attribute's convention adds
+    // (kk:t406-ctor-algebraic-attribute [ruling.kore] (5)) or a written law states head the
+    // symbol, so kk:t396-ctor-attribute-alone's default `constructors-unless-equated` states no
+    // no confusion of it and the theory keeps a model (`SymbolAttributes::constructor_equated`;
+    // the role is no free constructor's, `SymbolAttributes::head_role`). A sort injection with
+    // one is refused as before: an injection is unary, a shape at which t406 (5) states no form
+    // of the law and leaves the point open.
+    //
+    // Follow-up (k-rust-a8, 2026-12-04, lane T406CONV-2): KORE's validity names no attribute
+    // (kk:t396-ctor-attribute-alone (1)), so this text is valid, and a load refusal of a valid
+    // text refuses before any step depends on the open point. It should become an unsupported
+    // answer naming the point, at the steps (or the whole-text sentence) that read it; kept a
+    // load refusal here until then.
+    if attributes.has(KoreAttribute::SortInjection) && !algebraic.is_empty() {
+        let claim = "sortInjection";
         let facts = [
             ("assoc", AlgebraicAxioms::assoc()),
             ("comm", AlgebraicAxioms::comm()),
@@ -7443,9 +7517,28 @@ fn validate_binder_attribute(
     Ok(())
 }
 
-fn collection_sort(
-    attributes: &kore::Attributes,
-) -> Result<Option<CollectionSort>, DefinitionError> {
+/// What a sort declaration's `element`, `concat`, `unit` and `hook` keys declare of a collection
+/// ([`collection_sort`]).
+enum DeclaredCollection {
+    /// No collection: none of the three keys, or all three at a hook that is no `LIST.List`,
+    /// `SET.Set` or `MAP.Map`.
+    None,
+    /// A collection whose three keys are all written.
+    Named(CollectionSort),
+    /// A `LIST.List`, `SET.Set` or `MAP.Map` sort whose `element` and `concat` keys are written
+    /// and whose `unit` key is not.
+    UnitUnnamed(UnitUnnamed),
+}
+
+/// A collection sort declared with its `element` and `concat` keys and no `unit` key: its unit
+/// is the symbol at the sort hooked with its domain's unit hook ([`resolve_unnamed_units`]).
+struct UnitUnnamed {
+    kind: crate::builtin::CollectionKind,
+    element: Name,
+    concat: Name,
+}
+
+fn collection_sort(attributes: &kore::Attributes) -> Result<DeclaredCollection, DefinitionError> {
     let element = attributes
         .nullary_symbol(KoreAttribute::Element)?
         .map(str::to_owned);
@@ -7457,7 +7550,7 @@ fn collection_sort(
         .map(str::to_owned);
     let hook = attributes.string(KoreAttribute::Hook)?.map(str::to_owned);
     match (element, concat, unit, hook.as_deref()) {
-        (None, None, None, _) => Ok(None),
+        (None, None, None, _) => Ok(DeclaredCollection::None),
         (Some(element), Some(concat), Some(unit), Some(hook)) => {
             let symbols = CollectionSymbols {
                 unit: unit.into(),
@@ -7465,16 +7558,85 @@ fn collection_sort(
                 concat: concat.into(),
             };
             match hook {
-                "MAP.Map" => Ok(Some(CollectionSort::Map(symbols))),
-                "LIST.List" => Ok(Some(CollectionSort::List(symbols))),
-                "SET.Set" => Ok(Some(CollectionSort::Set(symbols))),
-                _ => Ok(None),
+                "MAP.Map" => Ok(DeclaredCollection::Named(CollectionSort::Map(symbols))),
+                "LIST.List" => Ok(DeclaredCollection::Named(CollectionSort::List(symbols))),
+                "SET.Set" => Ok(DeclaredCollection::Named(CollectionSort::Set(symbols))),
+                _ => Ok(DeclaredCollection::None),
             }
+        }
+        // The key unit{}() states no sentence of its own, and the collection's unit is the
+        // symbol at the sort hooked with its domain's unit hook, not the symbol the key names
+        // (kk:t794-collection-sort-keys [ruling] and its (3)): a text without the key is a
+        // valid text that means what it means with it, so it is no load refusal.
+        (Some(element), Some(concat), None, Some(hook))
+            if let Some(kind) = crate::builtin::CollectionKind::of_sort_hook(hook) =>
+        {
+            Ok(DeclaredCollection::UnitUnnamed(UnitUnnamed {
+                kind,
+                element: element.into(),
+                concat: concat.into(),
+            }))
         }
         _ => Err(DefinitionError::MalformedCollection(
             "collection sorts require unit, element, concat, and a collection hook".into(),
         )),
     }
+}
+
+/// Gives each collection sort declared with no `unit{}()` key (`unnamed`, [`collection_sort`])
+/// its collection, its unit the one symbol whose result sort is the sort and whose hook is its
+/// domain's unit hook: the unit kk:t34-collection-values [ruling.kore] (2) and
+/// kk:t405-hook-attribute [ruling.kore] (5) take, by the hook, whatever symbol a key names
+/// (kk:t794-collection-sort-keys (3)). The sort keeps that symbol
+/// ([`BackendDefinition::collection_sorts_without_unit_key`]). Where no symbol, or more than
+/// one, is so hooked, the load still refuses the sort: it has no one symbol to build its unit
+/// with, and its description needs one.
+fn resolve_unnamed_units(
+    unnamed: BTreeMap<Name, UnitUnnamed>,
+    sorts: &mut BTreeMap<Name, SortInfo>,
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+) -> Result<(), DefinitionError> {
+    for (
+        sort,
+        UnitUnnamed {
+            kind,
+            element,
+            concat,
+        },
+    ) in unnamed
+    {
+        let hook = format!("{}.{}", kind.namespace(), CollectionRole::Unit.name());
+        let mut hooked = symbols.iter().filter(|(_, symbol)| {
+            symbol.attributes.hook.as_deref() == Some(hook.as_str())
+                && matches!(
+                    symbol.result_sort.node(),
+                    SortNode::Application { name, .. } if *name == sort
+                )
+        });
+        let unit = match (hooked.next(), hooked.next()) {
+            (Some((name, _)), None) => name.clone(),
+            _ => {
+                return Err(DefinitionError::MalformedCollection(format!(
+                    "collection sort {sort} names no unit{{}}() and has no one symbol hooked \
+                     {hook} to build its unit with"
+                )));
+            }
+        };
+        let symbols = CollectionSymbols {
+            unit: unit.clone(),
+            element,
+            concat,
+        };
+        if let Some(info) = sorts.get_mut(&sort) {
+            info.collection = Some(match kind {
+                crate::builtin::CollectionKind::List => CollectionSort::List(symbols),
+                crate::builtin::CollectionKind::Set => CollectionSort::Set(symbols),
+                crate::builtin::CollectionKind::Map => CollectionSort::Map(symbols),
+            });
+            info.unit_by_hook = Some(unit);
+        }
+    }
+    Ok(())
 }
 
 /// The unit, element and concatenation symbols a sort hooked `RANGEMAP.RangeMap` names in its
@@ -8700,40 +8862,58 @@ mod tests {
     ) [comm{}()]";
 
     #[test]
-    fn algebraic_facts_refuse_constructor_and_sort_injection_claims() {
-        for (attributes, axiom, claim, tag) in [
-            (
-                "constructor{}(), functional{}(), assoc{}()",
-                "",
-                "constructor",
-                "assoc",
-            ),
-            (
-                "constructor{}(), functional{}()",
-                COMM_AXIOM,
-                "constructor",
-                "comm",
-            ),
-            ("sortInjection{}(), comm{}()", "", "sortInjection", "comm"),
-            (
-                "constructor{}(), functional{}(), assoc{}(), comm{}(), idem{}()",
-                r"axiom{R} \equals{SortS{}, R}(g{}(X:SortS{}, c{}()), X:SortS{}) [unit{}()]",
-                "constructor",
-                "assoc, comm, idem, unit",
-            ),
+    fn algebraic_facts_refuse_sort_injection_claims() {
+        for (attributes, axiom, tag) in [
+            ("sortInjection{}(), comm{}()", "", "comm"),
+            ("sortInjection{}()", COMM_AXIOM, "comm"),
         ] {
             let error = algebraic_symbol_definition(attributes, axiom)
-                .expect_err("no-confusion claims contradict algebraic application identities");
+                .expect_err("an algebraic fact at a sort injection is refused");
             let DefinitionError::MalformedAttribute(message) = error else {
-                panic!("expected a constructor/algebraic contradiction, got {error}");
+                panic!("expected a sort-injection/algebraic refusal, got {error}");
             };
             assert_eq!(
                 message,
                 format!(
-                    "symbol g is declared {claim} but algebraic axioms identify its applications: {tag}"
+                    "symbol g is declared sortInjection but algebraic axioms identify its applications: {tag}"
                 )
             );
         }
+    }
+
+    /// A constructor with an algebraic fact loads (kk:t406-ctor-algebraic-attribute
+    /// [ruling.kore] (5)): the law, an attribute's convention or a written axiom, heads the
+    /// symbol, so kk:t396's default states no no confusion of it, and the symbol is no free
+    /// constructor. Before t406 (5) the load refused these texts, though they have a model under
+    /// that default. The contrast is the same declaration without the fact: a free constructor
+    /// no equation heads.
+    #[test]
+    fn a_constructor_with_algebraic_facts_loads_as_equated() {
+        for (attributes, axiom) in [
+            ("constructor{}(), functional{}(), assoc{}()", ""),
+            ("constructor{}(), functional{}(), comm{}()", ""),
+            ("constructor{}(), functional{}(), idem{}()", ""),
+            ("constructor{}(), functional{}()", COMM_AXIOM),
+            (
+                "constructor{}(), functional{}(), assoc{}(), comm{}(), idem{}()",
+                r"axiom{R} \equals{SortS{}, R}(g{}(X:SortS{}, c{}()), X:SortS{}) [unit{}()]",
+            ),
+        ] {
+            let definition = algebraic_symbol_definition(attributes, axiom)
+                .unwrap_or_else(|error| panic!("{attributes} {axiom}: loads: {error}"));
+            let g = &definition.symbols[&Name::from("g")].attributes;
+            assert!(g.constructor_equated(), "{attributes} {axiom}");
+            assert_eq!(
+                g.head_role(),
+                HeadRole::Uninterpreted,
+                "{attributes} {axiom}"
+            );
+        }
+        let definition = algebraic_symbol_definition("constructor{}(), functional{}()", "")
+            .expect("a constructor without algebraic facts loads");
+        let g = &definition.symbols[&Name::from("g")].attributes;
+        assert!(!g.constructor_equated());
+        assert_eq!(g.head_role(), HeadRole::FreeConstructor);
     }
 
     #[test]
