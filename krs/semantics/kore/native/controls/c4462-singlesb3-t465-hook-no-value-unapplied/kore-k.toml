@@ -22,21 +22,23 @@
 #     and total{}() and no sort parameter, so kk:t465-total-with-function (settled) gives it exactly one
 #     value at every argument. L's carrier is not empty (introduction-to-matching-logic.tex:704-707), so
 #     at some x both are demanded, and no interpretation of plus satisfies both: the theory has no model,
-#     whatever the rules and the start. The entries that state that no model are t465 (its statement
-#     and reason (5): a fact giving its symbol no value at some argument leaves the text no model) and
-#     kk:t836-written-facts-no-denotation's clause (c), no value (here K's text through the hook)
-#     beside a one-value fact, which covers existence basis (e), function{}() together with total{}():
-#     t465's reading states the one value as t397's states it for basis (d) (k-rust-a8's ruling of
-#     2026-12-02 08:30, SINGLESB3 (1); c35's argument). Both statements deny the model, so the id set
-#     is their union (NOMODELSET; AUDIT13).
+#     whatever the rules and the start. The entry that states that no model is t465 (its statement
+#     and reason (5): a fact giving its symbol no value at some argument leaves the text no model),
+#     named alone (NAMEPREC; k-rust-a8, 2026-12-05, citing KCore's ruling).
+#     kk:t836-written-facts-no-denotation's clause (c), no value beside a one-value fact, leaves this
+#     case to t465: a one value that function{}() beside total{}() states is no written sentence, and
+#     (c) does not reach a no value beside it; the no model is the entry's that states the one value
+#     (t836 reason (6), "Narrowed (the hook form)"; c35's argument). So t836 is not named. The hook's
+#     no value is t207's hook-carries, recorded: the strict end is open on t207, hook-carries among the
+#     default end's defaults. (From SINGLESB3, k-rust-a8's ruling of 2026-12-02 08:30, to NAMEPREC the
+#     ids were t465 and t836, (c) read as covering existence basis (e); the carve-out replaces that.)
 #   - rest: the hook states nothing at (7); plus is an ordinary total function, which has models; go
 #     steps to done (kk:t02-step-successors's conventions), which has no successor (kk:t06-final-
 #     configuration): the end is {done}.
 #   So t207's readings part the end: the strict end is open on kk:t207-hook-result-sort. No other point
 #   bears: no \dv of L is written (c35's kk:t815-dv-outside-domain does not arise), and go's right side
 #   done always has a value, so kk:t03-applied-rule-blocks does not part the end.
-#   The [default_end], under hook-carries: the no model of the ids kk:t465-total-with-function and
-#   kk:t836-written-facts-no-denotation.
+#   The [default_end], under hook-carries: the no model of the id kk:t465-total-with-function.
 #   What this control tells. The no model is a fact of the whole text, read before the rules and the
 #   start (wholeNoModel, rule t465-hook-no-value-no-model): it holds though no sentence applies plus, so
 #   a reading that finds it only where a run meets plus answers {done} here. The mutation
@@ -50,4 +52,4 @@ MODULE = "C4462-SINGLESB3-T465-HOOK-NO-VALUE-UNAPPLIED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t465-total-with-function\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t465-total-with-function\\\"\",\"String\")))" } }]

@@ -5915,6 +5915,231 @@ endmodule []
 const UNIT_THROUGH_INJECTION_CYCLE: &str = "Lblcheck{}(Y:SortT{}, Lblc{}(inj{SortT{}, SortU{}}(Y:SortT{}), inj{SortT{}, SortU{}}(Lble{}())))";
 const UNIT_THROUGH_INJECTION_STEP: &str = "Lblgo{}()";
 
+/// The entry of a stated one value against a no value, which c1345's and c1346's default ends
+/// name (kk:t836-written-facts-no-denotation, clause (c)).
+const T836: &str = "kk:t836-written-facts-no-denotation";
+
+/// A strict run of c1345 or c1346 stops at kk:t397-functional-attribute-alone's point, the one
+/// value of a hooked function that only `functional{}()` states, taking no reading. Each
+/// control's strict end is open on t397 (and on t03, and c1345's on t447 too), so the stop is at
+/// one of the points the end opens on: a sound answer that names one point of the set.
+#[track_caller]
+fn assert_strict_stops_at_functional_meaning(record: &DirectRecord, context: &str) {
+    match &record.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{context}: {cause}");
+            assert!(
+                cause.contains(&format!(
+                    "strict stop at the parameter {FUNCTIONAL_MEANING})"
+                )),
+                "{context}: {cause}"
+            );
+        }
+        other => panic!("{context}: {other:?}"),
+    }
+    assert!(
+        record.readings.is_empty(),
+        "{context}: {:?}",
+        record.readings
+    );
+}
+
+/// KRS's LP7 control c1346 (t836 (c) widened to a one value `functional{}()` alone states): `get`
+/// is `BYTES.get` declared `function{}()`, `functional{}()`, no `total{}()`, no one-value
+/// sentence written, applied at index 5 of two bytes, past the end, where it has no value
+/// (kk:t177-bytes-valid-index, settled). Under t397's `functional-axiom` the attribute states one
+/// value there, so the text has no model: the default end is nomodel {t836} recording
+/// `functional-axiom`, and krust answers exactly that. The strict end is open on t03 and t397;
+/// krust stops at t397 ([`assert_strict_stops_at_functional_meaning`]).
+#[test]
+fn lawprobe7_c1346_a_functional_hooks_settled_no_value_answers_nomodel_by_default() {
+    let (strict, default) = strict_and_default(C1346_TEXT, C1346_MODULE, "Lblgo{}()");
+    match &default.answer {
+        DirectAnswer::NoModel { entries, cause } => {
+            assert_eq!(entries, &BTreeSet::from([T836]), "{cause}");
+            assert!(cause.contains("contradicted claim"), "{cause}");
+        }
+        other => panic!("default: {other:?}"),
+    }
+    assert_eq!(default.readings, [FUNCTIONAL_AXIOM]);
+    assert_strict_stops_at_functional_meaning(&strict, "c1346 strict");
+}
+
+/// c1345's strict run (`rat` is `BYTES.replaceAt` declared `function{}()`, `functional{}()`, no
+/// `total{}()`, at a negative start whose end is an index): krust stops at t397's point, one of
+/// the three (t03, t397, t447) the strict end is open on. Its default run is pinned apart, as a
+/// wrong value ([`lawprobe7_c1345_a_functional_hooks_negative_start_answers_nomodel_by_default`]).
+#[test]
+fn lawprobe7_c1345_strict_stops_at_the_functional_attributes_meaning() {
+    let (strict, _) = strict_and_default(C1345_TEXT, C1345_MODULE, "Lblgo{}()");
+    assert_strict_stops_at_functional_meaning(&strict, "c1345 strict");
+}
+
+/// KRS's LP7 control c1345: `rat(i2b(5, 0, BE), -1, i2b(2, 0, BE))`, a negative start whose end
+/// is an index, has no value under bytes-negative-start's decided default `no-value`
+/// (kk:t447-replaceat-memset-negative-start), and one value under t397's `functional-axiom`: no
+/// subset of B's carrier is both, so the default end is nomodel {t836} recording both readings.
+///
+/// Fixed (LP7FIX): at main d039610350 the default run answered the final `c(len(rat(..)))`,
+/// recording `functional-axiom` and t400's `one-value` but not `no-value`, a wrong value where the
+/// end has no model: `k-rust-backend/src/builtin.rs`, `at_open_points`, read the one value
+/// `functional{}()` states as excluding the no-value reading. In a default-mode run the
+/// parameter's default is taken, not excluded, so the stated one value and the default's no value
+/// meet, as c1346's settled no value does.
+#[test]
+fn lawprobe7_c1345_a_functional_hooks_negative_start_answers_nomodel_by_default() {
+    let (_, default) = strict_and_default(C1345_TEXT, C1345_MODULE, "Lblgo{}()");
+    match &default.answer {
+        DirectAnswer::NoModel { entries, cause } => {
+            assert_eq!(entries, &BTreeSet::from([T836]), "{cause}");
+        }
+        other => panic!("default: {other:?}"),
+    }
+    assert!(
+        default
+            .readings
+            .iter()
+            .any(|reading| reading == FUNCTIONAL_AXIOM)
+            && default
+                .readings
+                .iter()
+                .any(|reading| reading == "kk:t447-replaceat-memset-negative-start#no-value"),
+        "{:?}",
+        default.readings
+    );
+}
+
+/// c1345-t836c-t397-functional-replaceat-negative-start's text, verbatim (KRS, main).
+const C1345_TEXT: &str = r#"[]
+module C1345-T836C-T397-FUNCTIONAL-REPLACEAT-NEGATIVE-START
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes"), functional{}(), injective{}()]
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes"), functional{}()]
+  hooked-symbol Lbllen{}(SortB{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.length"), functional{}()]
+  // rat is BYTES.replaceAt, by its hook, declared here with functional{}() and no total{}(); no one-value sentence of rat is written
+  hooked-symbol Lblrat{}(SortB{}, SortN{}, SortB{}) : SortB{} [function{}(), hook{}("BYTES.replaceAt"), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblbigEndianBytes{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // replaceAt of two bytes at -1 in five: the start below zero, the end 1 a valid index
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllen{}(Lblrat{}(Lbli2b{}(\dv{SortN{}}("5"), \dv{SortN{}}("0"), LblbigEndianBytes{}()), \dv{SortN{}}("-1"), Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("0"), LblbigEndianBytes{}()))))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbli2b{}(K0:SortN{}, K1:SortN{}, K2:SortE{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lbllen{}(K0:SortB{}))) [functional{}()]
+  axiom{} \or{SortE{}}(LblbigEndianBytes{}(), \bottom{SortE{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, Lblc{}(X0:SortN{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
+"#;
+const C1345_MODULE: &str = "C1345-T836C-T397-FUNCTIONAL-REPLACEAT-NEGATIVE-START";
+
+/// c1345's text with `rat` declared `function{}()` beside `total{}()` (and `functional{}()`):
+/// its one value is the one kk:t465-total-with-function states, under every reading of t397.
+const C1345_TOTAL_TEXT: &str = r#"[]
+module C1345-TOTAL
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes"), functional{}(), injective{}()]
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes"), functional{}()]
+  hooked-symbol Lbllen{}(SortB{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.length"), functional{}()]
+  hooked-symbol Lblrat{}(SortB{}, SortN{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.replaceAt"), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblbigEndianBytes{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllen{}(Lblrat{}(Lbli2b{}(\dv{SortN{}}("5"), \dv{SortN{}}("0"), LblbigEndianBytes{}()), \dv{SortN{}}("-1"), Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("0"), LblbigEndianBytes{}()))))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbli2b{}(K0:SortN{}, K1:SortN{}, K2:SortE{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lbllen{}(K0:SortB{}))) [functional{}()]
+  axiom{} \or{SortE{}}(LblbigEndianBytes{}(), \bottom{SortE{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, Lblc{}(X0:SortN{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
+"#;
+
+/// c1345 with `rat` declared `total{}()` ([`C1345_TOTAL_TEXT`]): the one value t465 states meets
+/// bytes-negative-start's default `no-value`. Which entry rules that meeting is not settled
+/// (kk:t836-written-facts-no-denotation (c) leaves t465's one value to t465, its reason (6) and
+/// (8); KCore decides whether t465, or kk:t468 and kk:t296, governs a ruled no-value row), so by
+/// a8's interim ruling (2026-12-05) krust withholds the application in both modes, taking and
+/// recording nothing of bytes-negative-start, and never answers a value there. Before LP7FIX the
+/// declaration was read as excluding the no-value reading and the application was left defined.
+///
+/// The default run refuses on the withheld application, naming the ticket; the readings it
+/// records (t397's `functional-axiom`, t400's `one-value`) are the final `c(..)`'s end count's,
+/// not the hook's. A strict run takes no reading and stops at that end count first (t397 and t400
+/// together, which `c(..)`'s count is open on): an unsupported answer, no value, as the ruling
+/// asks, though its cause names the end count's points and not the withheld application.
+#[test]
+fn lawprobe7_c1345_total_declared_withholds_in_both_modes() {
+    let (strict, default) = strict_and_default(C1345_TOTAL_TEXT, "C1345-TOTAL", "Lblgo{}()");
+    match &default.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::HOOK, "default: {cause}");
+            assert!(
+                cause.contains(
+                    "BYTES.replaceAt: the definition does not determine its value: the \
+                     application is at the open point bytes-negative-start"
+                ) && cause.contains("ticket KK-KRUST-L3-NO-VALUE-BESIDE-STATED-ONE-VALUE"),
+                "default: {cause}"
+            );
+        }
+        other => panic!("default: {other:?}"),
+    }
+    assert!(
+        !default
+            .readings
+            .iter()
+            .any(|reading| reading.starts_with("kk:t447-replaceat-memset-negative-start")),
+        "default: {:?}",
+        default.readings
+    );
+    assert!(
+        matches!(&strict.answer, DirectAnswer::Unsupported { ticket, .. } if *ticket == tickets::STRICT_STOP),
+        "strict: {:?}",
+        strict.answer
+    );
+    assert!(strict.readings.is_empty(), "strict: {:?}", strict.readings);
+}
+
+/// c1346-t836c-t397-functional-get-past-end's text, verbatim (KRS, main).
+const C1346_TEXT: &str = r#"[]
+module C1346-T836C-T397-FUNCTIONAL-GET-PAST-END
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes"), functional{}(), injective{}()]
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes"), functional{}()]
+  // get is BYTES.get, by its hook, declared here with functional{}() and no total{}(); no one-value sentence of get is written
+  hooked-symbol Lblget{}(SortB{}, SortN{}) : SortN{} [function{}(), hook{}("BYTES.get"), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblbigEndianBytes{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // get at index 5 of two bytes, past the end
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblget{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("0"), LblbigEndianBytes{}()), \dv{SortN{}}("5")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbli2b{}(K0:SortN{}, K1:SortN{}, K2:SortE{}))) [functional{}()]
+  axiom{} \or{SortE{}}(LblbigEndianBytes{}(), \bottom{SortE{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, Lblc{}(X0:SortN{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
+"#;
+const C1346_MODULE: &str = "C1346-T836C-T397-FUNCTIONAL-GET-PAST-END";
+
 /// The answer of a text the load refuses at a theory sentence it neither runs nor reads as a
 /// constraint (ticket krust-theory-sentence-unread): no value, sound whatever the end.
 fn assert_unread_sentence_refused(answer: &DirectAnswer, context: &str) {
@@ -6074,4 +6299,154 @@ endmodule []
             record.answer
         );
     }
+}
+
+/// KDIFF28's controls: those where kore.k's end was `nomodel` and krust answered a value at
+/// base11 (e5's KDIFF-a9f8eb9fb8: the kind-difference group, c380's reading-difference group,
+/// c180 and c5103).
+const KDIFF28_CONTROLS: &[&str] = &[
+    "c1616-kdt493ctl-t330-plusexp-overload",
+    "c171-nomodel-t396-unit-near-miss",
+    "c173-nomodel-unit-c-unvalued",
+    "c1810-kdoverload-t330-capgas-overload",
+    "c1811-kdoverload-t330-capn-not-redefined",
+    "c1812-kdoverload-t330-capgas-uncovered",
+    "c2198-finfollow-no-base-plain-sort",
+    "c2251-finfollow-apart-cycle-bool",
+    "c4180-nomodelset2-t836-tie-nonexec-axiom",
+    "c4257-h2none6-t36-map-concat-shared-written-one-value",
+    "c4462-singlesb3-t465-hook-no-value-unapplied",
+    "c4464-singlesb2-t836-c-functional-attribute",
+    "c4465-singlesb2-t210-owise-empty-tie",
+    "c4511-t330fix-plusexp-injective-nomodel",
+    "c4543-wholeinj-plusexp-injective-unreached-nomodel",
+    "c4831-whole836-owise-unapplied-nomodel",
+    "c4850-fnmeet-ctor-values-unapplied-nomodel",
+    "c4882-njnest-cycle-no-joint-base",
+    "c4895-t332ovl-zero-factor-unapplied-nomodel",
+    "c5001-krustport-written-comm-meets-noconf-nomodel",
+    "c5003-krustport-written-idem-meets-apart-nomodel",
+    "c5042-convlaw3-written-idem-unvalued-t836-only",
+    "c5080-soundprobe-onto-one-inj-apart",
+    "c5101-probe2-onto-c-unvalued",
+    "c5102-probe2-onto-c-functional",
+    "c5105-probe2-no-base-mutual",
+    "c5110-port2-c-equals-inj-apart-nomodel",
+    "c623-keqite-instance-two-params",
+    "c380-ovl-covered-lower",
+    "c381-ovl-uncovered-ticket",
+    "c4134-keysorder5-two-injections-overload",
+    "c4135-keysorder6-inj2-term-inj-rule",
+    "c4136-keysorder6-ovldown-inj2",
+    "c4514-t330fix2-t197-written-noconf-nomodel",
+    "c641-ovl-covered-down",
+    "c180-tie-empty-beside-value",
+    "c5103-probe2-onto-c-total",
+];
+
+/// The end end.toml states for `control` in `mode`, as one line: the `[[end]]`'s keys where it
+/// is decided (or in strict mode), else `[default_end]`'s in default mode. Finals are counted,
+/// never read.
+fn kdiff28_end(control: &str, mode: ReadingModeArg) -> String {
+    let end: toml::Table =
+        fs::read_to_string(catalogue().join(format!("native/controls/{control}/end.toml")))
+            .unwrap()
+            .parse()
+            .unwrap();
+    let describe = |table: &toml::Value| {
+        let mut parts = Vec::new();
+        for (key, value) in table.as_table().unwrap() {
+            match (key.as_str(), value) {
+                ("finals", toml::Value::Array(finals)) => {
+                    parts.push(format!("finals({})", finals.len()))
+                }
+                ("defaults" | "argument", _) => {}
+                (key, value) => parts.push(format!("{key}={value}")),
+            }
+        }
+        parts.join(" ")
+    };
+    let decided = &end["end"].as_array().unwrap()[0];
+    let open = decided.get("open").is_some();
+    match (mode, open, end.get("default_end")) {
+        (ReadingModeArg::Default, true, Some(default)) => {
+            format!("[default_end] {}", describe(default))
+        }
+        _ => format!("[[end]] {}", describe(decided)),
+    }
+}
+
+/// KDIFF28's measurement (not a pin): for each control of [`KDIFF28_CONTROLS`] and each mode,
+/// krust's direct answer kind, the readings it records, and end.toml's end in that mode. A row
+/// marked `WRONG-VALUE` answers finals where the end is `nomodel`. Run with
+/// `-- --ignored --nocapture kdiff28_measure`.
+#[test]
+#[ignore = "measurement for KDIFF28; prints, asserts nothing"]
+fn kdiff28_measure() {
+    let short = |cause: &str| {
+        cause
+            .chars()
+            .take(240)
+            .collect::<String>()
+            .replace('\n', " ")
+    };
+    let mut wrong = [0usize; 2];
+    for control in KDIFF28_CONTROLS {
+        let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
+        let (text, start, module) = case_inputs(&document);
+        for (index, mode) in [ReadingModeArg::Default, ReadingModeArg::Strict]
+            .into_iter()
+            .enumerate()
+        {
+            let end = kdiff28_end(control, mode);
+            let (kind, readings) = match direct_record(&text, &module, &start, BUDGET, mode) {
+                Err(failure) => (format!("FAILURE {}", short(&failure.0)), Vec::new()),
+                Ok(record) => {
+                    let kind = match &record.answer {
+                        DirectAnswer::Finals(finals) => format!("finals({})", finals.len()),
+                        DirectAnswer::NoModel { entries, cause } => {
+                            format!("nomodel {entries:?} [{}]", short(cause))
+                        }
+                        DirectAnswer::Unsupported { ticket, cause } => {
+                            let stop = if *ticket == tickets::STRICT_STOP {
+                                "strict-stop "
+                            } else {
+                                ""
+                            };
+                            format!("{stop}unsupported {ticket} [{}]", short(cause))
+                        }
+                        DirectAnswer::Refused { entry, cause } => {
+                            format!("refused {entry} [{}]", short(cause))
+                        }
+                        DirectAnswer::Exhausted { cause } => {
+                            format!("exhausted [{}]", short(cause))
+                        }
+                        DirectAnswer::CouldNotApply { points, cause } => {
+                            format!("could-not-apply {points:?} [{}]", short(cause))
+                        }
+                        DirectAnswer::Unwritable { entry, cause, .. } => {
+                            format!("unwritable {entry} [{}]", short(cause))
+                        }
+                        DirectAnswer::Undetermined { entry, cause } => {
+                            format!("undetermined {entry} [{}]", short(cause))
+                        }
+                    };
+                    (kind, record.readings)
+                }
+            };
+            let flag = if kind.starts_with("finals") && end.contains("nomodel=") {
+                wrong[index] += 1;
+                "WRONG-VALUE "
+            } else {
+                ""
+            };
+            println!(
+                "KDIFF28 {flag}{control} {mode:?}: krust {kind}; readings {readings:?}; end {end}"
+            );
+        }
+    }
+    println!(
+        "KDIFF28 wrong values: Default {}, Strict {}",
+        wrong[0], wrong[1]
+    );
 }
