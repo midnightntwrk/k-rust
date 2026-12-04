@@ -324,13 +324,24 @@ pub mod tickets {
     /// its own so the deciding steps (a check that such a unifier has no solution in any model,
     /// or that a critical pair is one value) are counted apart. Proposed spelling, for k-rust-a8.
     pub const EQ_NON_LEFT_LINEAR: &str = "KK-KRUST-L3-EQ-NON-LEFT-LINEAR";
+    /// The text states an axiom carrying `constructor{}()` that the load sets aside
+    /// (`k_rust_backend::rule::constructor_axiom_set_aside`: an `\or`, a `\bottom`, a `\not`, or
+    /// an `\implies` whose conclusion is no `\equals`) and that no whole-text reader reads
+    /// (`crate::whole_text`, the `constructor-axiom-unread` form): a no-junk sentence one of whose
+    /// operands is no generator listing (an application whose arguments are distinct variables
+    /// its own `\exists` binders bind, each once), or with no `\bottom`; a `\not` or `\implies`
+    /// of no no-confusion, injectivity or no-value shape; a lone `\bottom`. Nothing meets what
+    /// it states with the text's other sentences, so whether it leaves the text no model krust
+    /// does not decide, and no answer that presumes a model is reported beside it (lane
+    /// NJUNREAD, control c5326). Proposed spelling, for k-rust-a8.
+    pub const UNREAD_CONSTRUCTOR_AXIOM: &str = "KK-KRUST-L3-UNREAD-CONSTRUCTOR-AXIOM";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
     /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 32] = [
+    pub const ALL: [&str; 33] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -363,6 +374,7 @@ pub mod tickets {
         EQ_ARG_EQUATED,
         NOJUNK_DOMAIN_VALUES,
         EQ_NON_LEFT_LINEAR,
+        UNREAD_CONSTRUCTOR_AXIOM,
     ];
 }
 
@@ -2205,9 +2217,13 @@ fn record_under<S: AsRef<str>>(
     // A no-junk bound that bears on a symbol only where the run meets it (KCore's demand route,
     // NJONE-9 (2)) is found where a final the run reached holds an application of the symbol it
     // left unevaluated: no sentence determined it there.
+    // So is a no-junk coverage at a symbol the run may compute, where a final holds an
+    // application of it at a covered position (NJCOV-2 (1)).
     let sentences = if let DirectAnswer::Finals(finals) = &record.answer {
         let met = crate::whole_text::applied_in(finals);
-        sentences.met_by(|name| met.contains(name))
+        sentences
+            .met_by(|name| met.contains(name))
+            .coverage_met_in(&finals.iter().collect::<Vec<_>>())
     } else {
         sentences
     };
@@ -2377,12 +2393,42 @@ fn whole_text_record(
         if let Some(readings) = found.form.value_count_readings() {
             return unlisted_injection_refusal(cause, mode, named, readings, also_open);
         }
+        let mut ids = named_ids(named);
+        // A coverage whose no junk is the one t396's default reading states (NJCOV-2 (2)): a
+        // strict run naming no reading of the point stops open there; a default run refuses,
+        // recording the reading it rests on; a run naming a reading refuses as named.
+        if found.form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors
+            && constructor_asked.is_none()
+        {
+            if mode == ReadingModeArg::Strict {
+                return Ok(DirectRecord {
+                    answer: DirectAnswer::Unsupported {
+                        ticket: tickets::STRICT_STOP,
+                        cause: format!(
+                            "a strict run stops at the open point(s) {}: {cause}; that the \
+                             sort's elements are its constructors' rests on the no junk the \
+                             reading constructors-unless-equated states, which a strict run does \
+                             not take",
+                            CONSTRUCTORS_UNLESS_EQUATED.parameter
+                        ),
+                    },
+                    readings: ids,
+                    picks: Vec::new(),
+                });
+            }
+            ids.push(reading_id(
+                CONSTRUCTORS_UNLESS_EQUATED.parameter,
+                CONSTRUCTORS_UNLESS_EQUATED.reading,
+            )?);
+            ids.sort();
+            ids.dedup();
+        }
         return Ok(DirectRecord {
             answer: DirectAnswer::Unsupported {
                 ticket: found.form.ticket(),
                 cause,
             },
-            readings: named_ids(named),
+            readings: ids,
             picks: Vec::new(),
         });
     }
