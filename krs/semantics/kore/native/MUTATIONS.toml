@@ -1085,8 +1085,8 @@ id = "t423-condnf-cut-dropped"
 misunderstanding = "where the match is undecided as at t423-condnf-interim-taken, the run goes on only where the left side is met (W2's branch, the successor under \\ceil of the left side met with the state), and the complementary branch, the state where it lies outside the left side, gives nothing (against kk:t423-unstated-fact-conditional-end, settled: the finals are the union of the two branches', the start cut by the left side, \\and(b, \\not(a)), where it is not a's element, beside c under \\ceil(\\and(a, b)) where it is; ../SCHEMA.md 2.3, CONDNF's W1). The edit drops the cut state from the split (rule t423-condnf-split, kore.k section 5b). texts/t423-unstated-fact-conditional-end kills it (taken, its one final c under the predicate), and native/controls/c13-t13-uncovered, c24-self-equation, c14-t14-silent and c85-kplain-apart-unstated (taken, the met branch steps to the same state under the same predicate, endlessly, finals none), krust krun of the mutant's own kcompile (KDCONDEND)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> explore(Cx, Rs, Sg, ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A)) condQueue(S, A, Q),"
-  replace = "=> explore(Cx, Rs, Sg, ListItem(condTake(condsOf(Sg), S, L, T, A)) condQueue(S, A, Q),"
+  find = "=> explore(Cx, Rs, Sg, unseen(ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A)), condSeen(Sg, Seen, condQueue(S, A, Q))) condQueue(S, A, Q),"
+  replace = "=> explore(Cx, Rs, Sg, unseen(ListItem(condTake(condsOf(Sg), S, L, T, A)), condSeen(Sg, Seen, condQueue(S, A, Q))) condQueue(S, A, Q),"
 
 [[mutation]]
 id = "t13-condnf-cut-carry-dropped"
@@ -1125,8 +1125,8 @@ id = "t14-condreq-not-taken-dropped"
 misunderstanding = "where the requires is undecided as at t14-condreq-interim-taken, the run goes on only where the requires holds (the successor under the requires instantiated), and where it does not hold the state gives nothing (against kk:t01-rule-applies, settled: where the requires does not evaluate to true the rule does not apply and the rules of the next number are tried, here go(X) => no(X) of priority 200, kk:t04-rule-priority-owise; the finals are the union of the two branches', ../SCHEMA.md 2.3, CONDNF's W3: no(3) under the requires' \\not beside yes(3) under the requires). The edit drops the state under \\not from the split (rule t14-condreq-split, kore.k section 5b). native/controls/c1890-condreq-unnamed-literal kills it (taken, its one final yes(3) under the requires), krust krun of the mutant's own kcompile (KDCONDEND2)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, \\not { S } ( P ), T, A)) ListItem(condUnder(condsOf(Sg), S, P, T, A)) condQueue(S, A, Q),"
-  replace = "=> explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, P, T, A)) condQueue(S, A, Q),"
+  find = "=> explore(Cx, Rs, Sg, unseen(ListItem(condUnder(condsOf(Sg), S, \\not { S } ( P ), T, A)) ListItem(condUnder(condsOf(Sg), S, P, T, A)), condSeen(Sg, Seen, condQueue(S, A, Q))) condQueue(S, A, Q),"
+  replace = "=> explore(Cx, Rs, Sg, unseen(ListItem(condUnder(condsOf(Sg), S, P, T, A)), condSeen(Sg, Seen, condQueue(S, A, Q))) condQueue(S, A, Q),"
 
 [[mutation]]
 id = "t14-condreq-lookup-dropped"
@@ -3998,9 +3998,9 @@ id = "eq-premise-not-taken-dropped"
 misunderstanding = "where a step's right side applies a function symbol whose equation's premise rests on an unnamed value (an equality at kk:t14-total-no-equation's or kk:t465-total-with-function's one value, which no sentence names), the run goes on only where the premise holds (the successor under the premise's equalities), and where it does not hold the state gives nothing (against kk:t11-eq-applies and kk:t13-fn-no-equation: where the premise fails no equation applies and the application is t13's residual, which the state steps to; the finals are the union of the two branches', kk:t423-unstated-fact-conditional-end (5), ../SCHEMA.md 2.3, CONDNF's W3). The edit drops the state under \\not of the premise from the split (rule t423-eq-premise-split, kore.k section 5b). native/controls/c2200-fnargs-string-total kills it by value (default end b under \\equals(b, h(a)) and k(a) cut by d under its \\not; taken, {b under the equality} alone), and so do c27-and-silent-first and c28-and-total-first (taken, {b under both equalities}): krust krun 48414cea98 of the mutant's own kcompile over 40a268475a and answer.ts (EQSILENT3; the edit's find re-spelled for the branch order, \\not{S}(P) first again since PRESID, which the edit does not read) [premise: silent]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''        => explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
-                               ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())) condQueue(S, silentAnswer(), Q),'''
-  replace = '''        => explore(Cx, Rs, Sg, ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())) condQueue(S, silentAnswer(), Q),'''
+  find = '''        => explore(Cx, Rs, Sg, unseen(ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
+                                      ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())), condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q))) condQueue(S, silentAnswer(), Q),'''
+  replace = '''        => explore(Cx, Rs, Sg, unseen(ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())), condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q))) condQueue(S, silentAnswer(), Q),'''
 
 [[mutation]]
 id = "presid-mark-outlives-branch"
@@ -4018,9 +4018,9 @@ misunderstanding = "under kk:t03-applied-rule-blocks's undefined-rhs-does-not-bl
   find = '''T:KorePattern, Res, I, Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg [ pCond <- condsWith(condsOf(Sg), S, ListItem(\not { S } ( condAnd(noKey, S, Cs) ))) ], T,
                    judgeReqs(Cx, Sg [ pCond <- condsWith(condsOf(Sg), S, ListItem(\not { S } ( condAnd(noKey, S, Cs) ))) ], dropAt(Res, I)),
-                   ListItem('''
+                   unseen(ListItem('''
   replace = '''T:KorePattern, _, _, Q, Seen, Fs, FL)
-        => explore(Cx, Rs, Sg, ListItem('''
+        => explore(Cx, Rs, Sg, unseen(ListItem('''
 
 [[mutation]]
 id = "resid-defined-read-unknown"
@@ -9204,3 +9204,56 @@ misunderstanding = "T842W: a written \\exists X1 .. \\exists Xm over the \\and o
   file = "kore.k"
   find = '''    => size(Ns) >Int N andBool cbNeqsOk(cbConj(B), Ns, D, .Set, size(Ns))'''
   replace = '''    => false andBool size(Ns) >Int N andBool cbNeqsOk(cbConj(B), Ns, D, .Set, size(Ns))'''
+
+[[mutation]]
+id = "setaudit-linv-use-seen-built"
+misunderstanding = "SETAUDIT (kore.k section 3b, linvUseHead): the symbols seen are extended by Seen SetItem(H) on the right side whatever H is, with notBool H in Seen a conjunct beside it, as if a Set concatenation of overlapping operands had a value or a conjunction had the value false where one conjunct is false and another has no value. Against kk:t35-set-concat-overlap (a concatenation of two Sets that share an item has no value) and the matching-logic meaning of a symbol application (it is empty where an argument is): where H is in Seen the equation states that linvUseHead, declared total, has no value at those arguments, so kore.k's own definition has no model. The edit restores the rule before SETAUDIT (the conjunct on the right side, no requires). Survivor, needs killer (SETAUDIT, 2026-12-05): no known control reaches linvUseHead with H already seen, and where it does an evaluator that does not evaluate the conjunction's other operands after a false one answers false under the head and the mutant alike; only a checker of the definition's consistency, or an evaluator that is strict in andBool's operands, tells the two apart. Not measured yet. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => H =/=K F andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F)
+       andBool notBool linvListHas(linvPremSyms(Q), F) andBool linvApplies(R, F)
+       andBool linvOthers(St, St, H, Q, .List, R, Seen SetItem(H))
+    requires notBool H in Seen'''
+  replace = '''    => H =/=K F andBool notBool H in Seen andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F)
+       andBool notBool linvListHas(linvPremSyms(Q), F) andBool linvApplies(R, F)
+       andBool linvOthers(St, St, H, Q, .List, R, Seen SetItem(H))'''
+
+[[mutation]]
+id = "setaudit-cond-split-seen-concat"
+misunderstanding = "SETAUDIT (kore.k section 5b, rules [t423-condnf-split], [t14-condreq-split], [t423-eq-premise-split], [t03-rhs-undefined-split]): a split's states are queued whether seen or not and added to the states seen by Set concatenation, as if each were apart from every state seen. Against kk:t35-set-concat-overlap (a concatenation of two Sets that share an item has no value) and the matching-logic meaning of a rewrite rule (its right side of no value states that the configuration it rewrites from has no element): nothing makes a split's state apart from the states seen, since condCut, condTake, condUnder and condUnderAll overwrite a state's sort and answer and condAdd adds a predicate held already once, so two states seen apart can be one after the split; where one is seen already the rule's right side has no value. The search means Seen as the states seen, a state seen spared a second visit: a union, the split's states queued as unseen queues a step's successors (stepped). The edit restores the four rules before SETAUDIT. Survivor, needs killer (SETAUDIT, 2026-12-05): no known control splits a state into one seen already; a killer is a text whose search reaches one term under two condition sets that a split makes one. Not measured yet. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''        => explore(Cx, Rs, Sg, unseen(ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A)), condSeen(Sg, Seen, condQueue(S, A, Q))) condQueue(S, A, Q),
+                   condSeen(Sg, Seen, condQueue(S, A, Q)) |Set listSet(ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A))), Fs, FL) ... </k>'''
+  replace = '''        => explore(Cx, Rs, Sg, ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A)) condQueue(S, A, Q),
+                   condSeen(Sg, Seen, condQueue(S, A, Q)) SetItem(condCut(condsOf(Sg), S, L, T, A)) SetItem(condTake(condsOf(Sg), S, L, T, A)), Fs, FL) ... </k>'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''        => explore(Cx, Rs, Sg, unseen(ListItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) ListItem(condUnder(condsOf(Sg), S, P, T, A)), condSeen(Sg, Seen, condQueue(S, A, Q))) condQueue(S, A, Q),
+                   condSeen(Sg, Seen, condQueue(S, A, Q)) |Set listSet(ListItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) ListItem(condUnder(condsOf(Sg), S, P, T, A))), Fs, FL) ... </k>'''
+  replace = '''        => explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) ListItem(condUnder(condsOf(Sg), S, P, T, A)) condQueue(S, A, Q),
+                   condSeen(Sg, Seen, condQueue(S, A, Q)) SetItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) SetItem(condUnder(condsOf(Sg), S, P, T, A)), Fs, FL) ... </k>'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''        => explore(Cx, Rs, Sg, unseen(ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
+                                      ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())), condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q))) condQueue(S, silentAnswer(), Q),
+                   condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) |Set listSet(ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
+                     ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer()))), Fs, FL) ... </k>'''
+  replace = '''        => explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
+                               ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())) condQueue(S, silentAnswer(), Q),
+                   condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) SetItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
+                     SetItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())), Fs, FL) ... </k>'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''                   unseen(ListItem(condUnderAll(condCarry(condsOf(Sg), T), S, Cs, U, silentAnswer())), condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q))) condQueue(S, silentAnswer(), Q),
+                   condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) |Set SetItem(condUnderAll(condCarry(condsOf(Sg), T), S, Cs, U, silentAnswer())), Fs, FL) ... </k>'''
+  replace = '''                   ListItem(condUnderAll(condCarry(condsOf(Sg), T), S, Cs, U, silentAnswer())) condQueue(S, silentAnswer(), Q),
+                   condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) SetItem(condUnderAll(condCarry(condsOf(Sg), T), S, Cs, U, silentAnswer())), Fs, FL) ... </k>'''
+
+[[mutation]]
+id = "setaudit-condnf-final-concat"
+misunderstanding = "SETAUDIT (kore.k section 5b, rule [t423-condnf-final]): a final under conditions is added to the finals by Set concatenation, as if it were apart from every final reached. Against kk:t35-set-concat-overlap (a concatenation of two Sets that share an item has no value) and the matching-logic meaning of a rewrite rule (its right side of no value states that the configuration it rewrites from has no element): two states seen apart can have one final (condBody reads no state's answer, canonState writes one form of the term), and a term explored before the first split and explored once more under no condition reaches its final again, which condSeen's own account (the finals are the same Set) reads as a set. The edit restores the rule before SETAUDIT (Fs SetItem(..)). Survivor, needs killer (SETAUDIT, 2026-12-05): no known control reaches one final twice after a split; a killer is a text whose search reaches a final before its first split and again from a state the split queues. Not measured yet. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''        => explore(Cx, Rs, Sg, Q, Seen, Fs |Set SetItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St))) ... </k>'''
+  replace = '''        => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St))) ... </k>'''
