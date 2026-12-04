@@ -610,6 +610,25 @@ open_points! {
     /// itself, a negative zero; `exact-value-sign` gives the positive zero of the format.
     pub const FLOAT_ROOT_ZERO_SIGN: Self = Self::at("float-root-zero-sign");
 
+    /// kk:t846-float-max-min-special-operands, point nan-operand: `maxFloat` and `minFloat` at
+    /// two operands of one format, one at least a NaN (`builtin::float`). The registry decides
+    /// the row's default [`NAN_PROPAGATES`], a NaN of the operands' format, which datum not
+    /// named: the application stays, a NaN; [`NAN_NO_VALUE`] gives no value; `number-operand`
+    /// the operand that is a number, which krust does not compute.
+    pub const FLOAT_MAX_MIN_NAN_OPERAND: Self = Self::at("float-max-min-nan-operand");
+
+    /// kk:t847-float-round-special-operands, point nan-operand: `roundFloat(F, P, E)` at a NaN
+    /// `F` and positive fields (`builtin::float`). The registry decides the row's default
+    /// [`NAN_PROPAGATES`], a NaN of the target format, which datum not named: the application
+    /// stays, a NaN; [`NAN_NO_VALUE`] gives no value.
+    pub const FLOAT_ROUND_NAN_OPERAND: Self = Self::at("float-round-nan-operand");
+
+    /// kk:t848-float-log-tan-asin-acos-special-operands, point nan-operand: `logFloat`,
+    /// `tanFloat`, `asinFloat` and `acosFloat` at a NaN of binary64 (`builtin::float`). The
+    /// registry decides the row's default [`NAN_PROPAGATES`], a NaN of binary64, which datum not
+    /// named: the application stays, a NaN; [`NAN_NO_VALUE`] gives no value.
+    pub const FLOAT_TRANSCENDENTAL_NAN_OPERAND: Self = Self::at("float-transcendental-nan-operand");
+
     /// kk:t849-float-arith-infinite-operand, point infinite-operand: `+Float`, `-Float`,
     /// `*Float` or `/Float` over two operands of one format, no NaN, an infinity among them,
     /// where the real operation tends to an end of the order (`Infinity +Float 1.0`,
