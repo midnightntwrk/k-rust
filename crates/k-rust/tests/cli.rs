@@ -17868,7 +17868,10 @@ endmodule
 /// 2026-12-01, the root of a NaN no longer its: no sentence states it, so `rootFloat(NaN, 2)`, a
 /// function not declared `total`, is kk:t468-rand-uuid-results's point, row
 /// `random-and-uuid-results`, decided `rest`, recorded, the application kept, so the claim's
-/// `NaN` is one value among those the definition admits).
+/// `NaN` is one value among those the definition admits). Its cause now: row
+/// float-root-nan-operand (kk:t844-float-root-special-operands), decided `nan-propagates`,
+/// recorded, a NaN of binary64 whose datum the row does not name, so the claim's literal `NaN`
+/// is still not shown to be it (moved: the cause was t468's `rest`).
 ///
 /// `rtf-inexact` stays proven, now by the recorded reading
 /// `float-root-inexact-rounding=nearest-even` (kk:t843-float-root-inexact), the registry's
@@ -17982,13 +17985,14 @@ endmodule
         "disproved",
         "{output}"
     );
-    // `random-and-uuid-results=rest`: the cause of `rtf-nan`'s verdict;
+    // `float-root-nan-operand=nan-propagates`: the cause of `rtf-nan`'s verdict (a NaN of
+    // binary64 whose datum it does not name);
     // `float-root-inexact-rounding=nearest-even`: the ground of `rtf-inexact`'s.
     for reading in [
         "base2string-letter-case=lowercase",
         "float-inexact-conversion=nearest-even",
         "float-root-inexact-rounding=nearest-even",
-        "random-and-uuid-results=rest",
+        "float-root-nan-operand=nan-propagates",
     ] {
         assert!(
             readings.iter().any(|taken| taken == reading),
