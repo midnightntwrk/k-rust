@@ -2516,12 +2516,20 @@ fn own_refusal(answer: &DirectAnswer) -> Option<String> {
 /// - `kprove`, in the proofs' mode under their `--reading` grants, before any proof (a
 ///   `--load-only` run answers no claim and does not read it);
 /// - `kore-rpc`'s `execute`, `implies` and `get-model`, in the request's mode under the server's
-///   floor, no readings, before the request's work, answering with the runtime error.
+///   floor, no readings, before the request's work, answering with the runtime error;
+/// - the napi binding's `textAnswer`, in the mode its host names (default where none), no
+///   readings, its document recording the readings the no model rests on.
+///
+/// A sentence of the text's own decided false is not this function's: it rests on no reading,
+/// and the text's sentences answer it (`TextAnswer::decided_no_model`). `kore-implies`,
+/// `kore-get-model`, `kprove` and `kore-rpc`'s `implies` answer it before their own work too,
+/// whatever their verdict (k-rust-a8's THEORYROUTES-2 ruling 1); `kore-rpc`'s `get-model`
+/// keeps `Unsat` there (ruling 2), and the runs answer it after the run, joining their own
+/// records.
 ///
 /// Not read: `kore-simplify`, `kore-match-disjunction` and `kore-rpc`'s `simplify`, which
 /// consult no answer of the text (whether a no model should stand over a simplification is
-/// open, THEORYROUTES hand-back); and the napi binding's `textAnswer`, which reads the text's
-/// sentences only and takes no mode or readings (a gap stated there).
+/// open, queued by k-rust-a8 as low-priority precision).
 ///
 /// # Errors
 ///

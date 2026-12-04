@@ -35797,9 +35797,12 @@ fn whole_text_claims(
 /// each a model of the text: over c1840's text, whose hook sentence is decided false of every
 /// model (kk:t340-hook-eq-values), `kore-implies` and `kore-get-model` answer no model; over
 /// [`UNDECIDED_HOOK_TEXT`], which differs only in the sentence not being decided, they refuse at
-/// the text. A valid implication holds in every model, vacuously where there is none, and a
-/// simplification states an equality of every model, so both stand over either text. The
-/// contrast c1841, whose sentence is true of the hook, answers `invalid` and `Sat`.
+/// the text. A valid implication holds in every model, vacuously where there is none, so it
+/// stands over the refusal; over c1840 it answers no model too, the information the vacuous
+/// verdict drops (k-rust-a8, THEORYROUTES-2 ruling 1; it stood before that ruling). A
+/// simplification states an equality of every model, so it stands over either text
+/// (`kore-simplify` reads no answer of the text). The contrast c1841, whose sentence is true of
+/// the hook, answers `invalid` and `Sat`.
 #[test]
 fn kore_implies_and_get_model_answer_the_text_s_no_model_or_refusal() {
     let (root, undecided, _) = undecided_hook_files();
@@ -35812,7 +35815,13 @@ fn kore_implies_and_get_model_answer_the_text_s_no_model_or_refusal() {
         "C1840-HOOKEQB-T340-BOOL-EQ-FALSE",
         one_item,
     );
-    for (output, context) in [(&invalid, "c1840 invalid"), (&sat, "c1840 sat")] {
+    // The valid implication answers no model too (k-rust-a8, THEORYROUTES-2 ruling 1,
+    // 2026-12-05): it holds vacuously, and the no model is the information.
+    for (output, context) in [
+        (&invalid, "c1840 invalid"),
+        (&valid, "c1840 valid"),
+        (&sat, "c1840 sat"),
+    ] {
         assert_no_model(
             output,
             &[
@@ -35822,10 +35831,13 @@ fn kore_implies_and_get_model_answer_the_text_s_no_model_or_refusal() {
             context,
         );
     }
-    for (output, context) in [(&valid, "c1840 valid"), (&simplified, "c1840 simplify")] {
-        assert_eq!(output.0, Some(0), "{context}: {}{}", output.1, output.2);
-    }
-    assert!(valid.1.contains("\"valid\""), "{}", valid.1);
+    assert_eq!(
+        simplified.0,
+        Some(0),
+        "c1840 simplify: {}{}",
+        simplified.1,
+        simplified.2
+    );
     let [invalid, valid, sat, simplified] =
         whole_text_claims(&root, &undecided, "UNDECIDED", one_item);
     for (output, context) in [(&invalid, "h(B) invalid"), (&sat, "h(B) sat")] {
@@ -35984,10 +35996,11 @@ fn krun_answers_the_whole_text_no_model_before_its_refusal() {
 
 /// A disproved claim claims a counterexample, an instance reaching a state outside its
 /// destination in a model of the text. Beside `[or-own]` false of the hook (decided false of
-/// every model, kk:t340-hook-eq-values) `kprove` answers the claim that `go(1)` reaches `no` no
-/// model, its leaves unprinted, and exits with the no-model status; beside `[or-own]` undecided
-/// it refuses that claim at the text, with the refusal's status. The claim that `go(1)` reaches
-/// `yes` is proven over both: it holds in every model, vacuously where there is none. The
+/// every model, kk:t340-hook-eq-values) `kprove` answers no model before any proof, naming no
+/// claim, and exits with the no-model status (THEORYROUTES-2; before it, the proof of `reaches-yes`
+/// stood and only the disproof answered no model); beside `[or-own]` undecided it refuses the
+/// claim that `go(1)` reaches `no` at the text, with the refusal's status, and the claim that
+/// `go(1)` reaches `yes` is proven: it holds in every model, vacuously where there is none. The
 /// contrast, `[or-own]` true of the hook, differs only in the sentence: the claim is disproved.
 /// `tDiv` is defined everywhere ([`WHOLETEXT_NEVER_ZERO`]), so the sentence alone decides.
 #[test]
@@ -36010,6 +36023,9 @@ fn kprove_answers_a_disproof_the_text_s_no_model_or_refusal() {
             .map(|(_, verdict)| verdict.to_owned())
             .unwrap_or_else(|| panic!("no claim {label} in {stdout}"))
     };
+    // Beside a sentence decided false the run answers no model before any proof, naming no
+    // claim (k-rust-a8, THEORYROUTES-2 rulings 1 and 3, 2026-12-05): the proof of `reaches-yes`
+    // held vacuously, and the no model is the information.
     let (status, stdout, stderr) = run("B");
     assert_eq!(
         status,
@@ -36017,15 +36033,14 @@ fn kprove_answers_a_disproof_the_text_s_no_model_or_refusal() {
         "{stdout}{stderr}"
     );
     assert!(
-        claim(&stdout, "reaches-yes").starts_with("proven"),
+        !stdout.lines().any(|line| line.starts_with("claim ")),
         "{stdout}"
     );
-    let answer = claim(&stdout, "reaches-no");
     assert!(
-        answer.starts_with("no model: the text states a sentence of its own")
-            && answer.contains("KK-KRUST-L3-NO-MODEL")
-            && answer.contains("no model (kk:t340-hook-eq-values)"),
-        "{stdout}"
+        stderr.contains("error: no model: the text states a sentence of its own")
+            && stderr.contains("KK-KRUST-L3-NO-MODEL")
+            && stderr.contains("no model (kk:t340-hook-eq-values)"),
+        "{stderr}"
     );
     assert!(!stdout.contains("Lblno'Unds'WHOLETEXT"), "{stdout}");
     let (status, stdout, stderr) = run("h(B)");
