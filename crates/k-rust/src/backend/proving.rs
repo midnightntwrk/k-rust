@@ -1420,7 +1420,9 @@ mod tests {
     #[test]
     fn krust_picks_at_rest_rows_are_not_decided() {
         for (parameter, pick) in [
-            ("rangemap-choice-which-key", "least-first"),
+            // Moved: rangemap-choice-which-key's `least-first` was one, and is no pick since
+            // a8's ruling of 2026-12-04 (T716REST): an entry reading the row's `rest` does not
+            // admit, which a default-mode run no longer takes.
             // krust's answer at a `total` symbol, the value the declaration gives, none named.
             ("float-to-int-non-finite", "unspecified"),
             // Moved: krust's own pick `sign-kept` at float-nan-sign-after-negation (`--Float` of

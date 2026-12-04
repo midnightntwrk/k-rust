@@ -1498,8 +1498,8 @@ impl Parameter {
     /// [`RowKind::Departure`]).
     ///
     /// At a row whose choice gives `rest` ([`Self::gives_rest`]), a departure row's own column
-    /// mutant ids are recordable too: they are the names of the values krust picks for itself
-    /// there ([`Self::krust_pick`]), each naming an existing mutant and claiming no reading of the
+    /// mutant ids are recordable too: they are names of values krust may pick for itself there
+    /// ([`Self::krust_pick`]), each naming an existing mutant and claiming no reading of the
     /// entry.
     pub fn records(&self, reading: &str) -> bool {
         self.readings.contains(&reading) || self.column_mutant(reading)
@@ -1516,17 +1516,22 @@ impl Parameter {
     }
 
     /// Whether `reading` names a value krust picks for itself where this row's choice gives
-    /// `rest` (owner ruling, relayed by a8, 2026-11-28): a name the row records
-    /// ([`Self::records`]) that its choice does not admit, or a name of krust's own at the row
-    /// ([`KRUST_OWN_PICKS`]: [`UNSPECIFIED`] at every such row), at a row whose choice gives
-    /// `rest`. A default-mode run
+    /// `rest` (owner ruling, relayed by a8, 2026-11-28): a departure row's column mutant id its
+    /// choice does not admit, or a name of krust's own at the row ([`KRUST_OWN_PICKS`]:
+    /// [`UNSPECIFIED`] at every such row), at a row whose choice gives `rest`. A default-mode run
     /// takes such a pick and records it ([`answer`]); being no registry decision, it is not
     /// decided (`k_rust::backend::proving::is_decided`). A strict run stops there, and work that
     /// must hold in every reading withholds, as at any `rest`.
+    ///
+    /// A reading of the entry other than the ones the choice admits is no pick: it is an
+    /// alternative reading, whose models the `rest` row's own include, and a value it alone
+    /// gives is falsified by some model of the default reading, so a default-mode run that took
+    /// it would answer a wrong value (a8's ruling, 2026-12-04, at rangemap-choice-which-key's
+    /// `least-first`). Such a reading is recorded only where a run names it.
     pub fn krust_pick(&self, reading: &str) -> bool {
         self.gives_rest()
             && !self.choice.admits(reading)
-            && (self.records(reading) || self.own_pick(reading))
+            && (self.column_mutant(reading) || self.own_pick(reading))
     }
 
     /// Whether `reading` is a name of krust's own at this row ([`KRUST_OWN_PICKS`]): no reading
@@ -6340,8 +6345,16 @@ mod tests {
     fn a_request_answer_is_decided_only_on_decided_readings() {
         let functional = FUNCTIONAL_AXIOM;
         // Moved: the pick here was string-count-overlapping-occurrences' `left-to-right`, now
-        // that row's default (cause: KCore's rel64).
-        let pick = parameter_reading!(OpenPoint::RANGEMAP_CHOICE_WHICH_KEY, "least-first");
+        // that row's default (cause: KCore's rel64), then rangemap-choice-which-key's
+        // `least-first`, no pick since a8's ruling of 2026-12-04 (an entry reading the `rest`
+        // row does not admit, so undecided as well). krust's own `unspecified` at a `total`
+        // symbol's `rest` row is one, a name of krust's own and so a literal.
+        let pick = ParameterReading {
+            parameter: "float-to-int-non-finite",
+            reading: UNSPECIFIED,
+        };
+        let alternative = parameter_reading!(OpenPoint::RANGEMAP_CHOICE_WHICH_KEY, "least-first");
+        assert!(!alternative.is_decided());
         // A literal on purpose: no registry row has this name.
         let unknown = ParameterReading {
             parameter: "no-such-parameter",
@@ -6386,15 +6399,28 @@ mod tests {
     /// decided `rest` with krust's picks `letter` and `unspecified`, is decided `description`
     /// and has no pick (cause: KCore's rel44a). Moved: string-count-overlapping-occurrences,
     /// decided `rest` with krust's pick `left-to-right`, is decided `left-to-right`, admitted
-    /// and no pick (cause: KCore's rel64). The recorded pick at a `rest` row that remains is
-    /// rangemap-choice-which-key's `least-first`.
+    /// and no pick (cause: KCore's rel64). Moved: rangemap-choice-which-key's `least-first`, the
+    /// last recorded pick at a `rest` row, is an entry reading the row's `rest` does not admit,
+    /// and a value it alone gives (the least key) is falsified by a model of `rest`: no pick, so
+    /// a default-mode run takes `rest` there as any decided default (cause: a8's ruling,
+    /// 2026-12-04, T716REST). No entry reading is krust's pick at any row: the rows decided
+    /// `rest` with a recorded pick are none.
     #[test]
-    fn krust_picks_at_rest_rows_are_recorded_and_not_admitted() {
+    fn no_entry_reading_is_krusts_pick_at_a_rest_row() {
         let row = Parameter::named("rangemap-choice-which-key").expect("a registry row");
-        assert!(row.krust_pick("least-first"));
+        assert!(!row.krust_pick("least-first"));
         assert!(row.records("least-first"));
         assert!(!row.choice.admits("least-first"));
         assert!(!row.krust_pick(REST));
+        for row in PARAMETERS {
+            for reading in row.readings {
+                assert!(
+                    !row.krust_pick(reading) || row.column_mutant(reading),
+                    "{} {reading}",
+                    row.name
+                );
+            }
+        }
         for (parameter, default) in [
             ("rfind-below-zero", "bound-at-or-before"),
             ("search-at-length", "occurs-at-length"),
@@ -6443,10 +6469,9 @@ mod tests {
     fn a_recorded_reading_is_a_pick_only_where_a_default_scope_took_krusts_value() {
         let reading = |parameter, reading| ParameterReading { parameter, reading };
         let default = ReadingMode::Default;
-        for pick in [
-            reading("rangemap-choice-which-key", "least-first"),
-            reading("float-to-int-non-finite", UNSPECIFIED),
-        ] {
+        // Moved: rangemap-choice-which-key's `least-first` was a pick here, and is none since
+        // a8's ruling of 2026-12-04 (T716REST); it is among the no-picks below.
+        for pick in [reading("float-to-int-non-finite", UNSPECIFIED)] {
             let ParameterReading { parameter, reading } = pick;
             assert!(
                 is_recorded_krust_pick(default, parameter, reading),
@@ -6469,6 +6494,8 @@ mod tests {
             // Moved: krust's pick here before KCore's rel64 made it the row's default.
             reading("string-count-overlapping-occurrences", "left-to-right"),
             reading("mint-literal-out-of-range", "residue"),
+            // An entry reading a `rest` row does not admit (T716REST).
+            reading("rangemap-choice-which-key", "least-first"),
             TOTAL_ALONE_STATES_NOTHING,
             INJECTIVITY_UNLESS_EQUATED,
             reading(OpenPoint::ANYWHERE_PRODUCTION_VALUE.parameter, IS_VALUE),

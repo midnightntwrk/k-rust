@@ -834,7 +834,8 @@ pub enum HookOutcome<'a> {
 ///   carries no count. `choice(M)` of a ground range map that binds two or more keys is likewise
 ///   some key `M` binds, which the text does not select (rangemap-choice-which-key, decided
 ///   `rest`), and k-rust's is the least (`rangemap::chooses_among_several_keys`); an execution
-///   answers it at the evaluator, recording krust's pick `least-first`, and notes no mark.
+///   takes the row's `rest` at the evaluator, leaving the application unevaluated and defined,
+///   and notes no mark.
 ///
 ///   Both are the open point collection-member-order (kk:t451-collection-member-order,
 ///   kk:t206-collection-order-choice (3) and (5)): an execution leaves them unevaluated before

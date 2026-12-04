@@ -2263,11 +2263,11 @@ fn a_record_without_readings_does_not_read() {
     let error = RecordDocument::from_json(&without.to_string()).unwrap_err();
     assert!(error.to_string().contains("readings"), "{error}");
     let picked = json!({"answer": "exhausted", "cause": "the depth bound", "readings": [],
-        "picks": [{"row": "rangemap-choice-which-key", "pick": "least-first"}]});
+        "picks": [{"row": "float-to-int-non-finite", "pick": "unspecified"}]});
     let document = RecordDocument::from_json(&picked.to_string()).unwrap();
     assert_eq!(
         document.picks,
-        [pick("rangemap-choice-which-key", "least-first")]
+        [pick("float-to-int-non-finite", "unspecified")]
     );
 }
 
@@ -3274,8 +3274,8 @@ fn a_remainder_at_a_nan_is_a_nan_no_sentence_names() {
 /// text's `M`, which `removeRng` computes with no reading in both modes).
 ///
 /// Not pinned: c1413's default run lists `keys_list` and `values` in krust's order (class
-/// `rangemap-order`), refused as a chosen value; c1415's default run takes krust's pick
-/// `least-first` (`t(0)`), where end.toml's `[default_end]` keeps the application under `rest`.
+/// `rangemap-order`), refused as a chosen value. c1415 is pinned with the other controls of
+/// rangemap-choice-which-key (`t716_rangemap_choice_controls_keep_the_unnamed_choice`).
 #[test]
 fn rangemap_controls_reach_their_ends() {
     let both = [ReadingModeArg::Strict, ReadingModeArg::Default];
@@ -3453,30 +3453,93 @@ fn float_inexact_conversion_controls_stop_strict_and_record_the_default() {
     }
 }
 
-/// c1415's default run answers by krust's own pick `least-first` at rangemap-choice-which-key, a
-/// row whose choice gives `rest`: `choice` of `([10, 11) r|-> 2) ([0, 1) r|-> 1)`, which binds two
-/// keys, is its least key 0, so the one final is `t(0)` (end.toml's argument: "Under
-/// t716-least-first-taken it is t(0)"), where `[default_end]` keeps the application under
-/// `rest`. The answer is krust's, not the registry's, so the record names the pick by its row and
-/// name, and lists its reading.
+/// The configuration term of a final: the first conjunct of its top-level `\and`, the final
+/// itself where it is no conjunction, printed compactly.
+fn final_term(final_: &Pattern) -> String {
+    match final_ {
+        Pattern::And { arguments, .. } if !arguments.is_empty() => {
+            Printer::compact().print_pattern(&arguments[0])
+        }
+        other => Printer::compact().print_pattern(other),
+    }
+}
+
+/// The native controls of kk:t716-rangemap-choice-which-key at a range map binding two or more
+/// keys, in both modes. The row is decided `rest`: in each interpretation `choice(M)` is one key
+/// `M` binds, the same at every writing, and no sentence names which, so a default-mode run takes
+/// `rest` as any decided default, records it, takes no pick, and computes no key. Every final
+/// keeps the application `ch(M)`, which denotes the right key in every model:
+///
+/// - c1415 (`t(ch(M))`) and c2182 (`c(eqk([ch(M)], [10]))`) end at `[default_end]` exactly.
+/// - c2131 (`t(10) => u`, 10 a key `M` binds) ends at `[default_end]`'s two branches, `t(ch(M))`
+///   where `ch(M)` is not 10 and `u` where it is: the `u` branch the least key 0 lost.
+/// - c2130 (`t(5) => u`, 5 bound by no map) and c2133 (`p(X, X) => same` at two maps of
+///   disjoint keys) end at `[default_end]`'s term and also at a branch whose condition equates
+///   `ch(M)` with a key `M` does not bind, or the two choices: unsatisfiable in every model, so
+///   sound, and coarser than `[default_end]`, since krust's matcher does not read that `ch(M)` is
+///   one of `M`'s keys (pinned as it stands, so that reading it shows here).
+///
+/// A strict run stops at rangemap-choice-which-key, the strict end being open on the row.
+///
+/// Moved: c1415's, c2130's, c2131's and c2133's default runs answered `t(0)` or `p(0, 20)`, and
+/// c2182's `c(false)`, by krust's pick `least-first`, the least key, a value models of `rest`
+/// choosing another key falsify (c2131 then steps to `u`, c2182 gives `c(true)`) (cause: a8's
+/// ruling of 2026-12-04, T716REST).
 #[test]
-fn c1415_default_run_names_krusts_least_first_pick() {
-    let (row, name) = ("rangemap-choice-which-key", "least-first");
-    let record = control_record("c1415-range5-t716-choice-rest", ReadingModeArg::Default);
-    assert_eq!(record.picks, [pick(row, name)], "{record:?}");
-    let id = k_rust_backend::open_point::Parameter::named(row)
+fn t716_rangemap_choice_controls_keep_the_unnamed_choice() {
+    let rest = k_rust_backend::open_point::Parameter::named("rangemap-choice-which-key")
         .unwrap()
-        .reading_id(name);
-    assert!(record.readings.contains(&id), "{record:?}");
-    match &record.answer {
-        DirectAnswer::Finals(finals) => assert_eq!(
-            printed(finals),
-            [compact(
-                r#"Lblt{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")))"#
-            )],
-            "{record:?}"
+        .reading_id("rest");
+    for (control, exact, extra) in [
+        ("c1415-range5-t716-choice-rest", true, None),
+        ("c2182-choiceeq2-t716-keq-bound-key", true, None),
+        ("c2131-choicekeys-t716-bound-key-open", false, None),
+        (
+            "c2130-choicekeys-t716-unbound-key-apart",
+            false,
+            Some("Lblu{}()"),
         ),
-        other => panic!("{other:?}"),
+        (
+            "c2133-choicekeys-t716-disjoint-maps-apart",
+            false,
+            Some("Lblsame{}()"),
+        ),
+    ] {
+        let expected = control_default_mode_finals(control);
+        let record = control_record(control, ReadingModeArg::Default);
+        assert!(record.picks.is_empty(), "{control}: {record:?}");
+        assert!(record.readings.contains(&rest), "{control}: {record:?}");
+        let DirectAnswer::Finals(finals) = &record.answer else {
+            panic!("{control} default: {record:?}");
+        };
+        if exact {
+            assert_eq!(printed(finals), expected, "{control}");
+        } else {
+            let mut terms: BTreeSet<String> = finals.iter().map(final_term).collect();
+            let wanted: BTreeSet<String> = expected
+                .iter()
+                .map(|final_| final_term(&parse_pattern(final_).unwrap()))
+                .collect();
+            if let Some(extra) = extra {
+                assert!(terms.remove(&compact(extra)), "{control}: {terms:?}");
+            }
+            assert_eq!(terms, wanted, "{control}");
+            assert_eq!(finals.len(), expected.len() + usize::from(extra.is_some()));
+        }
+        match control_record(control, ReadingModeArg::Strict).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                assert!(
+                    cause.contains("rangemap-choice-which-key"),
+                    "{control}: {cause}"
+                );
+            }
+            other => panic!("{control} strict: {other:?}"),
+        }
+        assert!(
+            control_open_entries(control).contains(&"kk:t716-rangemap-choice-which-key".to_owned()),
+            "{control}"
+        );
     }
 }
 
