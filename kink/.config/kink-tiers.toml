@@ -281,3 +281,7 @@ paths = [
   "kink/crates/*/Cargo.toml",
 ]
 light = ["binary_id(kink-campaign::identity)"]
+
+# The kink-flow test files that stay binaries of their own beside `all`, each with why.
+[separate-tests.kink-flow]
+choice_sampling = "required-features = [\"choice-sampling\"]: it builds only with k-rust's seeded chooser, which no shipped crate enables, so it cannot be a module of `all`"
