@@ -1706,7 +1706,7 @@ program = "native/controls/c1810-kdoverload-t330-capgas-overload/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
 cites = "kk:t330-ovl-fun-ctor"
 ticket = "KK-OVL-FN-NOCONF"
-reason ="KK-OVL-FN-NOCONF since T330FIX (measured at kdt330fix c3a4b18fa7, answer.ts --expect; KK-WHOLETEXT-NOJUNK-ALONE before): capGas's written injectivity (:90) and apartness from inf (:92) beside the read overload equality (:132) at the start capGas(inj(z)), which kore.k does not decide. The end is nomodel(kk:t836-written-facts-no-denotation) since C1810END, so the ticket stands against a no-model end, no value answered"
+reason ="KK-OVL-FN-NOCONF since T330FIX (measured at kdt330fix c3a4b18fa7, answer.ts --expect; KK-WHOLETEXT-NOJUNK-ALONE before; re-measured unchanged by COVFIX, 2026-12-04, on main c17bc5d09a, desktop kcompile, krust 75ce2b3a34 krun, answer.ts --expect): capGas's written injectivity (:90) and apartness from inf (:92) beside the read overload equality (:132) at the start capGas(inj(z)), which kore.k does not decide. The end is nomodel(kk:t836-written-facts-no-denotation) since C1810END, so the ticket stands against a no-model end, no value answered"
 
 [[waiver]]
 check = "expectation"
