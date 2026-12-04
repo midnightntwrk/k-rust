@@ -74,7 +74,7 @@ use crate::{
 use super::{
     Bindings, Instances, MatchFailed, MatchMode, MatchResult, OverloadedDecomposition, SortGraph,
     TakenInstance, UndecidedReason, Unforced, match_terms_with_context,
-    match_terms_with_context_reporting_bindings,
+    match_terms_with_context_reporting_bindings, refuted_in_every_instance,
 };
 /// One solution for a set of deferred collection pairs.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -2416,20 +2416,11 @@ fn item_subject_expansion(
     pattern: &Term,
     subject: &Term,
 ) -> Option<Vec<Vec<(Term, Term)>>> {
-    let may_equal = |pattern: &Term, subject: &Term| {
-        !matches!(
-            match_terms_with_context(
-                MatchMode::Implies,
-                definition.sort_graph(),
-                Some(definition),
-                pattern,
-                subject,
-                // A collection element is never the root an equation is tried on.
-                false,
-            ),
-            MatchResult::Failed(_)
-        )
-    };
+    // Only a refutation drops a placement, so nothing that parts the other outcomes is asked
+    // ([`refuted_in_every_instance`]). A collection element is never the root an equation is
+    // tried on.
+    let may_equal =
+        |pattern: &Term, subject: &Term| !refuted_in_every_instance(definition, pattern, subject);
     let mut branches = Vec::new();
     match (pattern.kind(), subject.kind()) {
         (
@@ -2913,17 +2904,13 @@ impl ListImplicationProblem<'_> {
         if let Some(found) = self.matched.get(&(block, offset, position)) {
             return *found;
         }
-        let found = !matches!(
-            match_terms_with_context(
-                MatchMode::Implies,
-                self.definition.sort_graph(),
-                Some(self.definition),
-                &self.blocks[block][offset],
-                self.subject.item(position),
-                // A collection element is never the root an equation is tried on.
-                false,
-            ),
-            MatchResult::Failed(_)
+        // Only a refutation answers no, so nothing that parts the other outcomes is asked
+        // ([`refuted_in_every_instance`]). A collection element is never the root an equation is
+        // tried on.
+        let found = !refuted_in_every_instance(
+            self.definition,
+            &self.blocks[block][offset],
+            self.subject.item(position),
         );
         self.matched.insert((block, offset, position), found);
         found

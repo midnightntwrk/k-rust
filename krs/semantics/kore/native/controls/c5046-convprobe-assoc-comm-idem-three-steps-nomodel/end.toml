@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c5046-convprobe-assoc-comm-idem-three-steps-nomodel
+# (README.md, "Controls"; CONVPROBE P2): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5046-CONVPROBE-ASSOC-COMM-IDEM-THREE-STEPS-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5046-convprobe-assoc-comm-idem-three-steps-nomodel.kore): one sort
+S; constants a, b, e, d and g with constructor{}() and functional{}() (:4-:8); c : S, S -> S with
+assoc{}(), comm{}() and idem{}() and no other attribute (:9); one-value sentences of a, b, e, d, g and
+every c-term (:10-:15); c(d, d) = c(c(a, b), e) (:16) and c(g, g) = c(b, c(e, a)) (:17) written; d
+and g written apart (:18); a => b (:19). No law is written, and c has no written no-confusion
+sentence. The start is a. c(c(a, b), e) and c(b, c(e, a)) are three law steps apart, each at the
+term's head, so a second instance must apply to a term the first one gives.
+What the attributes state. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): conventions keyed on
+the attributes alone, at a declaration c : S, S -> S, add c(c(K1, K2), K3) = c(K1, c(K2, K3)),
+c(K1, K2) = c(K2, K1) and \ceil(c(K, K)) -> c(K, K) = K as sentences of the theory, whatever axioms
+the text writes.
+The theory has no model. d denotes exactly one element u and g exactly one element v (:13, :14), and
+u is not v (:18). c(u, u) has an element (:15), so the idempotency law's premise holds at K = u and
+c(u, u) = u; c(d, d) is c(u, u) (application is extended pointwise,
+introduction-to-matching-logic.tex:728-730), so c(d, d) = {u}, and likewise c(g, g) = {v}. The
+associativity and commutativity laws hold at every valuation, so at any patterns: c(c(a, b), e) =
+c(a, c(b, e)) (assoc) = c(c(b, e), a) (comm) = c(b, c(e, a)) (assoc). By :16 and :17, {u} = {v},
+against :18.
+Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: the
+written sentences alone have a model (the ground terms over a, b, e, d, g, c with the two written
+equalities oriented right to left, c(c(a, b), e) to c(d, d) and c(b, c(e, a)) to c(g, g), a
+terminating system whose left sides do not overlap, so its normal forms are a model; d and g are
+different normal forms and :18 holds). t406's convention laws are the ingredients no named clause
+admits, and with the rest of the text they suffice, so the end names t406 alone. The one-value
+sentences are written and hold at every valuation (k-rust-a8's ruling 3 of 2026-12-03); a reading of
+any point reaching the text (kk:t396-ctor-attribute-alone at the constants, kk:t400-ctor-functional,
+kk:t397-functional-attribute-alone) only adds sentences. The end is nomodel {t406}.
+'''
+
+[[end]]
+nomodel = ["kk:t406-ctor-algebraic-attribute"]
