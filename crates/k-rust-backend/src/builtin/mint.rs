@@ -259,6 +259,7 @@ pub(super) fn no_width(operation: &str) -> BuiltinResult {
         ),
         defined: false,
         defined_at_defined_arguments: false,
+        at_a_silence: false,
         point: None,
     })
 }
@@ -726,6 +727,7 @@ fn unnamed(detail: String, total: bool) -> BuiltinResult {
         detail,
         defined: total && super::arguments_defined(),
         defined_at_defined_arguments: total,
+        at_a_silence: false,
         point: None,
     })
 }

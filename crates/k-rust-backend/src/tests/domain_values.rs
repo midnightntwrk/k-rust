@@ -237,8 +237,9 @@ fn string_to_token_of_no_element_takes_unnamed_element_or_stops_strict() {
         assert!(readings.is_empty(), "{pattern}: strict: {readings:?}");
         // A strict run granted the default takes it there and goes on, as a default-mode run.
         let granted = {
-            let named = NamedReadings::from_ids(&["kk:t529-string2token-hooked-sort#unnamed-element"])
-                .expect("the default is a reading krust's code takes");
+            let named =
+                NamedReadings::from_ids(&["kk:t529-string2token-hooked-sort#unnamed-element"])
+                    .expect("the default is a reading krust's code takes");
             let scope = ReadingScope::enter_named(ReadingMode::Strict, named);
             let result = with_evaluation(EvaluationMode::Execution, || {
                 evaluate_in_definition(&term(&definition, &pattern), &definition)
@@ -291,7 +292,11 @@ fn string_to_kvar_of_a_text_that_is_no_identifier_is_string_to_token_no_element(
                 ReadingScope::enter(mode),
                 &string_to("LblString2KVar", text),
             );
-            assert_eq!(result, Ok(BuiltinResult::Value(named.clone())), "{text}: {mode:?}");
+            assert_eq!(
+                result,
+                Ok(BuiltinResult::Value(named.clone())),
+                "{text}: {mode:?}"
+            );
             assert!(readings.is_empty(), "{text}: {mode:?}: {readings:?}");
         }
     }
@@ -326,8 +331,9 @@ fn string_to_kvar_of_a_text_that_is_no_identifier_is_string_to_token_no_element(
                 "{pattern}: strict: {strict:?}"
             );
             assert!(readings.is_empty(), "{pattern}: strict: {readings:?}");
-            let named = NamedReadings::from_ids(&["kk:t529-string2token-hooked-sort#unnamed-element"])
-                .expect("the default is a reading krust's code takes");
+            let named =
+                NamedReadings::from_ids(&["kk:t529-string2token-hooked-sort#unnamed-element"])
+                    .expect("the default is a reading krust's code takes");
             let granted = in_scope(
                 ReadingScope::enter_named(ReadingMode::Strict, named),
                 &pattern,
@@ -463,7 +469,10 @@ fn a_builtin_value_at_a_sort_of_another_kind_is_not_applicable() {
     };
     assert_eq!(
         value,
-        term(&definition, r#"\dv{SortMyFloat{}}("3.0000000000000000e+00p53x11")"#)
+        term(
+            &definition,
+            r#"\dv{SortMyFloat{}}("3.0000000000000000e+00p53x11")"#
+        )
     );
 }
 
@@ -1066,8 +1075,7 @@ fn mint_and_float_hooks_read_no_token_of_a_sort_named_after_their_builtin() {
     );
     // `widthW` over a variable reads its sort's width by the sort's name, mint-kore-width's
     // `by-name` (kk:t800-mint-kore-width (5)), which a default-mode scope takes.
-    let _default =
-        crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+    let _default = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
     let refused = |pattern: &str| {
         matches!(
             unhooked.internalize_term(&parse_pattern(pattern).expect("pattern should parse"), &[]),
@@ -1717,6 +1725,67 @@ fn a_range_map_with_bounds_at_a_sort_hooked_int_is_read() {
         evaluated(&definition, &format!("Lblrsize{{}}({two})")),
         BuiltinResult::Value(term(&definition, r#"\dv{SortN{}}("2")"#))
     );
+}
+
+/// [`HOOKED_INT_DEFINITION`] with a second symbol declared with `sortInjection{}()`, `inj2`, of
+/// the prelude's shape, which no other sentence names: the definitions differ in that alone.
+fn two_sort_injections_definition() -> String {
+    let inj = "symbol inj{From, To}(From) : To [sortInjection{}()]";
+    assert!(HOOKED_INT_DEFINITION.contains(inj));
+    HOOKED_INT_DEFINITION.replacen(
+        inj,
+        &format!("{inj}\n        symbol inj2{{From, To}}(From) : To [sortInjection{{}}()]"),
+        1,
+    )
+}
+
+/// Where the definition declares two symbols with `sortInjection{}()`, which of them K's account
+/// of subsorts is about, the one whose image of an Int the RANGEMAP hooks read as that Int, is
+/// unstated (kk:t841-several-sort-injections [ruling] (4)), and the point has no reading
+/// ([ruling.kore] (2)). So a bound or a key written `inj{SortN{}, SortKItem{}}(n)` is no Int the
+/// hooks read: `[0, 5) r|-> 9` is left unevaluated (not a standing range map), and `in_keys`,
+/// `lookupOrDefault` and `size` over it are too, each a value the definition leaves open at no
+/// registry row, its definedness unknown. The contrast is the same patterns in
+/// [`HOOKED_INT_DEFINITION`], which declares `inj` alone: the map stands, `in_keys` holds at 0,
+/// and `size` is 1.
+#[test]
+fn a_range_map_is_not_read_through_one_of_several_sort_injections() {
+    let map = n_range(0, 5, 9);
+    let key = format!("Lblink{{}}({}, {map})", n_item(0));
+    let lookup = format!("Lbllod{{}}({map}, {}, {})", n_item(3), n_item(7));
+    let size = format!("Lblrsize{{}}({map})");
+    let single = load(HOOKED_INT_DEFINITION);
+    assert!(!single.sort_graph().several_sort_injections());
+    assert_eq!(evaluated(&single, &map), BuiltinResult::Stands);
+    assert_eq!(
+        evaluated(&single, &key),
+        BuiltinResult::Value(term(&single, r#"\dv{SortB{}}("true")"#))
+    );
+    assert_eq!(
+        evaluated(&single, &lookup),
+        BuiltinResult::Value(term(&single, &n_item(9)))
+    );
+    assert_eq!(
+        evaluated(&single, &size),
+        BuiltinResult::Value(term(&single, r#"\dv{SortN{}}("1")"#))
+    );
+    let several = load(&two_sort_injections_definition());
+    assert!(several.sort_graph().several_sort_injections());
+    for pattern in [&map, &key, &lookup, &size] {
+        assert!(
+            matches!(
+                evaluated(&several, pattern),
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    defined: false,
+                    defined_at_defined_arguments: false,
+                    point: None,
+                    at_a_silence: true,
+                    ..
+                })
+            ),
+            "{pattern}"
+        );
+    }
 }
 
 /// `size` of `[0, 2) r|-> 9` and `[2, 5) r|-> 9`, two contiguous ranges of one value, rests on

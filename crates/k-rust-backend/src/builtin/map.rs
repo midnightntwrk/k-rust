@@ -2256,6 +2256,7 @@ mod tests {
             Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                 defined,
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point,
                 detail,
             })) => Some((point, defined, detail)),
@@ -2330,6 +2331,7 @@ mod tests {
             Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                 defined,
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 ..
             })) => defined,
             other => panic!("{map:?}: {other:?}"),
