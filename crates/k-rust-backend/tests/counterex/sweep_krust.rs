@@ -392,7 +392,30 @@ fn classify(case: &Case) -> (&'static str, String) {
     }
 }
 
+/// A Default finals row recording t397 or t400 (KCore's count-recording question).
+fn counts_recorded(row: &KRow) -> bool {
+    row.mode == "default"
+        && row.kind == "finals"
+        && row.ids.iter().any(|i| {
+            matches!(
+                Point::of_entry(i),
+                Some(Point::Functional | Point::ValueCount)
+            )
+        })
+}
+
 fn run_control(dir: &str, rows: &[KRow], registry: &Registry) -> Vec<Out> {
+    let mut outs = run_rows(dir, rows, registry);
+    // A count-recording row the engine could not run is NOT CHECKABLE there too.
+    for (out, row) in outs.iter_mut().zip(rows) {
+        if counts_recorded(row) && out.countrec.is_none() {
+            out.countrec = Some(("NOT CHECKABLE", out.detail.clone()));
+        }
+    }
+    outs
+}
+
+fn run_rows(dir: &str, rows: &[KRow], registry: &Registry) -> Vec<Out> {
     let max_combos = env_num("ENDCHECK_MAX_COMBOS", 8192) as usize;
     let row_budget = Duration::from_secs(env_num("ENDCHECK_ROW_SECS", 600));
     let blank = |row: &KRow| Out {
@@ -483,14 +506,7 @@ fn run_control(dir: &str, rows: &[KRow], registry: &Registry) -> Vec<Out> {
         }
         if row.mode == "default" {
             // KCore's count-recording question: is the at-most part krust recorded needed?
-            if row.kind == "finals"
-                && row.ids.iter().any(|i| {
-                    matches!(
-                        Point::of_entry(i),
-                        Some(Point::Functional | Point::ValueCount)
-                    )
-                })
-            {
+            if counts_recorded(row) {
                 let mut weak = base;
                 Point::ValueCount.apply(&mut weak, "at-least-one");
                 Point::Functional.apply(&mut weak, "stated-laws-only");
@@ -557,7 +573,12 @@ fn run_control(dir: &str, rows: &[KRow], registry: &Registry) -> Vec<Out> {
             let through = if (done as u128) == total {
                 axes.len()
             } else {
-                combos.get(done).map_or(0, |c| c.1.saturating_sub(1))
+                // The first combination not checked, or past the cap the last one listed, is of
+                // a level not complete.
+                combos
+                    .get(done)
+                    .or(combos.last())
+                    .map_or(0, |c| c.1.saturating_sub(1))
             };
             let tally = format!(
                 "{done}/{total} combinations (complete through {through}-point moves; {} points: {}), {distinct} distinct searches; {counts:?}; NOT CHECKABLE {nc:?}",
