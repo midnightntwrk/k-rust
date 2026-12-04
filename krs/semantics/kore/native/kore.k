@@ -22647,8 +22647,14 @@ module KORE-NATIVE
   //   the Int variant's shape. One reading puts another value in such a list: argOf's constant rule
   //   (kk:t790-hook-constant-recognition, enumArg) reads a nullary application whose symbol'Kywd' or id
   //   names an Endianness or Signedness constant as that constant at any sort, so a text declaring
-  //   such a constant at Bytes or Int and passing it to one of these hooks reaches these rules. No
-  //   text of the corpus does, and no mutant is written for them.
+  //   such a constant at Bytes or Int and passing it to one of these hooks reaches these rules.
+  //   native/controls/c4900-covctrl-bytesowise-get-enum-index reaches bGetDom's [owise] so, through
+  //   enumArg: a constant declared LblbigEndianBytes at a sort hooked INT.Int and passed as get's
+  //   index, bGetDom(ListItem(hBytes(..)) ListItem(hEnum("bigEndianBytes"))) (COVCTRL). Mutant
+  //   bytesowise-get-owise-dropped (that [owise] narrowed to .List) is recorded in MUTATIONS.toml as a
+  //   precision-only survivor: the narrowed rule leaves a stuck run where kore.k answers the ticket,
+  //   both no value. No text of the corpus reaches the other five predicates' [owise], and no mutant
+  //   is written for them.
   // bSubstrDom: its two rules above, at (hBytes, hInt, hInt), partition B, E and S's length.
   rule bSubstrDom(_) => h2Open(ticketUnbuilt()) [owise]
   rule bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2In requires 0 <=Int I andBool I <Int lengthBytes(S)
