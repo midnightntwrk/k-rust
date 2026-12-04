@@ -146,6 +146,11 @@ pub(super) struct Equation {
     pub(super) overload: Option<(String, String)>,
     /// `symbolic`: an axiom the evaluator never applies to a ground term (precondition P4).
     pub(super) symbolic: bool,
+    /// Constructed valuations ([`Definition::valuation`]): each binds every variable of the
+    /// left-hand side, by name, to a ground value. The axiom-instance harness judges each beside
+    /// the valuations it draws, so that an instance a template is about is reached whatever the
+    /// draw; the oracle's other checks do not read them.
+    pub(super) valuations: Vec<Vec<(String, Pat)>>,
 }
 
 impl Equation {
@@ -172,6 +177,9 @@ pub(super) struct Definition {
     /// constructor `wrap : Mv -> S`. The oracle's engine has no maps or sets: such a definition
     /// is for the axiom-instance harness only (`axioms`).
     pub(super) collections: bool,
+    /// Whether the hooked sort `MvMap` is declared ([`Definition::with_own_map`]), a `MAP.Map`
+    /// sort of the text's own from `Int` to `Mv`, beside the collections.
+    pub(super) own_map: bool,
     /// Whether the hooked function `hf : A -> S` is declared, with a hook no evaluator implements
     /// ([`OPAQUE_FUNCTION_HOOK`]): the evaluator never applies a builtin at it, so its value is
     /// given by its equations alone, which are its meaning (an equation at a hook the evaluator
@@ -220,6 +228,7 @@ type CollectionHook = (
 /// text states (kk:t36-map-concat); at a Map sort of the text's own its value would rest on the
 /// reading `hook-carries` of hook-at-declared-sort (kk:t207-hook-result-sort (6), (7)), which the
 /// harness does not judge. Keys are injected `Int`s and values injected `Mv`s ([`map_item`]).
+/// A template whose pair needs the map's values to be `Mv`s writes the map of [`OWN_MAP_HOOKS`].
 const COLLECTION_HOOKS: [CollectionHook; 10] = [
     ("mapUnit", &[], "Map", "MAP.unit", true, ""),
     (
@@ -266,6 +275,42 @@ const COLLECTION_HOOKS: [CollectionHook; 10] = [
         "assoc{}(), comm{}(), idem{}(), unit{}(setUnit{}())",
     ),
     ("setSize", &["Set"], "Int", "SET.size", true, ""),
+];
+
+/// The hooked symbols of [`Definition::with_own_map`]: a `MAP.Map` sort of the text's own,
+/// `MvMap`, whose keys are `Int`s and whose values are `Mv`s, written without injections. It is
+/// no library sort (kk:t405-hook-attribute [ruling.kore] (2) asks for the element at `KItem,
+/// KItem`), so K's text states neither its element nor its concatenation
+/// (kk:t207-hook-result-sort (7)); the element's value is stated by its written F1 sentence
+/// (kk:t397 reason (2)), and a map with two entries or more rests on the reading `hook-carries`
+/// of hook-at-declared-sort.
+const OWN_MAP_HOOKS: [CollectionHook; 5] = [
+    ("mvmUnit", &[], "MvMap", "MAP.unit", true, ""),
+    ("mvmItem", &["Int", "Mv"], "MvMap", "MAP.element", true, ""),
+    (
+        "mvmInKeys",
+        &["Int", "MvMap"],
+        "Bool",
+        "MAP.in_keys",
+        true,
+        "",
+    ),
+    (
+        "mvmUpdate",
+        &["MvMap", "Int", "Mv"],
+        "MvMap",
+        "MAP.update",
+        true,
+        "",
+    ),
+    (
+        "mvmConcat",
+        &["MvMap", "MvMap"],
+        "MvMap",
+        "MAP.concat",
+        false,
+        "assoc{}(), comm{}(), unit{}(mvmUnit{}())",
+    ),
 ];
 
 /// The prelude's hooked operations: `divInt` (`INT.tdiv`), `addInt`, the six comparisons of
@@ -373,6 +418,25 @@ impl Definition {
             .constructor("mv0", &[], "Mv")
             .head("mv", &["Int"], "Mv")
             .constructor("wrap", &["Mv"], "S")
+    }
+
+    /// Declares the collections ([`Self::with_collections`]) and the hooked sort `MvMap` of
+    /// [`OWN_MAP_HOOKS`], a map of `Mv` values at a sort of the text's own.
+    pub(super) fn with_own_map(self) -> Self {
+        let mut definition = self.with_collections();
+        if definition.own_map {
+            return definition;
+        }
+        definition.own_map = true;
+        for (name, arguments, result, _, _, _) in OWN_MAP_HOOKS {
+            definition.symbols.push(Symbol {
+                name: name.into(),
+                arguments: arguments.iter().map(|sort| (*sort).into()).collect(),
+                result: result.into(),
+                kind: Kind::Hook,
+            });
+        }
+        definition
     }
 
     pub(super) fn symbol(
@@ -504,6 +568,7 @@ impl Definition {
             priority,
             overload: None,
             symbolic: false,
+            valuations: Vec::new(),
         });
         self
     }
@@ -514,6 +579,21 @@ impl Definition {
             .last_mut()
             .expect("an equation to mark")
             .symbolic = true;
+        self
+    }
+
+    /// Adds a constructed valuation ([`Equation::valuations`]) to the last equation.
+    pub(super) fn valuation(mut self, bindings: &[(&str, Pat)]) -> Self {
+        self.equations
+            .last_mut()
+            .expect("an equation to give a valuation")
+            .valuations
+            .push(
+                bindings
+                    .iter()
+                    .map(|(name, value)| ((*name).to_owned(), value.clone()))
+                    .collect(),
+            );
         self
     }
 
@@ -560,6 +640,7 @@ impl Definition {
             priority: DEFAULT_PRIORITY,
             overload: Some((greater.into(), lesser.into())),
             symbolic: false,
+            valuations: Vec::new(),
         });
         self
     }
@@ -634,12 +715,16 @@ impl Definition {
         if self.collections {
             sorts.extend(["Map".to_owned(), "Set".to_owned()]);
         }
+        if self.own_map {
+            sorts.push("MvMap".to_owned());
+        }
         sorts
     }
 
     /// The sorts that have an element in every model of the definition, computed in the
     /// oracle's own language: the least set that holds the hooked sorts (`Int` and `Bool`, whose
-    /// literals are elements, and the collection sorts `List`, `Map` and `Set`, whose units are),
+    /// literals are elements, and the collection sorts `List`, `Map`, `Set` and `MvMap`, whose
+    /// units are),
     /// the result sort of every constructor and every symbol declared total
     /// ([`Symbol::total`]) whose argument sorts it holds, and every supersort of a sort it holds.
     /// A symbol's application to elements is an element in every model when it is a free
@@ -648,7 +733,7 @@ impl Definition {
     /// builds an element.
     pub(super) fn surely_inhabited(&self) -> BTreeSet<String> {
         let known = self.all_sorts();
-        let mut inhabited = ["Int", "Bool", "List", "Map", "Set"]
+        let mut inhabited = ["Int", "Bool", "List", "Map", "Set", "MvMap"]
             .into_iter()
             .filter(|sort| known.iter().any(|name| name == sort))
             .map(str::to_owned)
@@ -748,7 +833,16 @@ impl Definition {
                 "hooked-sort SortMap{} [hook{}(\"MAP.Map\"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]\n",
                 "hooked-sort SortSet{} [hook{}(\"SET.Set\"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]\n",
             ));
-            for (name, arguments, result, hook, total, laws) in COLLECTION_HOOKS {
+            let own: &[CollectionHook] = if self.own_map {
+                source.push_str(
+                    "hooked-sort SortMvMap{} [hook{}(\"MAP.Map\"), unit{}(mvmUnit{}()), element{}(mvmItem{}()), concat{}(mvmConcat{}())]\n",
+                );
+                &OWN_MAP_HOOKS
+            } else {
+                &[]
+            };
+            for &(name, arguments, result, hook, total, laws) in COLLECTION_HOOKS.iter().chain(own)
+            {
                 let attributes = if total { "total{}()" } else { laws };
                 let result = sort_kore(result);
                 writeln!(
