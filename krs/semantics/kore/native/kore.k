@@ -27245,8 +27245,20 @@ module KORE-NATIVE
   //     holds k, ch(M) is k in no interpretation, so apart ([t716-choice-unbound-key-apart]); where one
   //     does, k is ch(M) in some interpretations and not in others (M binds a second key), so the
   //     verdict rests on which key is chosen ([t716-choice-bound-key-open]: undecided, silentAnswer, as
-  //     at an unnamed value; section 5b writes the end conditioned on it). Against a value that is no
-  //     Int (rmKey's rkNonInt, kk:t806's test) it is apart ([t716-choice-non-int-apart]).
+  //     at an unnamed value; section 5b writes the end conditioned on it).
+  //   - Against a value that is no Int (rmKey's rkNonInt, kk:t806's test), inj{S,T}(\dv{S}(L)) with
+  //     one sortInjection{}() symbol: under choice-key ch(M) is an Int key, so apart (lane CHOICENONINT,
+  //     2026-12-04). Under t469's choice-range (and its rest, "a range or a key") ch(M) is one of M's
+  //     ranges, inj{R,T}(G(A, B)), R the result sort of M's range constructor G. Where no sort lies at
+  //     or below both R and S, the injections share no element (kk:t401-inj-ctor-distinct (2), the
+  //     matcher's injInjApart), so apart under every reading ([t716-choice-non-int-apart]). Elsewhere,
+  //     as at Range < S with S hooked STRING.String, coherence (kk:t399) makes the range
+  //     inj{S,T}(inj{R,S}(G(A, B))), and no sentence parts inj{R,S}'s value at a range from \dv{S}(L):
+  //     under choice-range the two meet in some models. There the apart reads choice-key
+  //     ([t716-choice-non-int-key-apart], a label of DEFAULTS.toml's row rangemap-choice-key-or-range;
+  //     mutant t469-choice-key-or-range-choice-range-taken-non-int, killer
+  //     native/controls/c5010-choicenonint-t716-range-below-string). t716's readings do not bear on it:
+  //     each gives a key M binds, an Int, under choice-key.
   //   - Against ch(M2), M2 a second such map (t716's readings part here, at how the choices at two
   //     maps relate): where no key is bound by both, apart under every reading
   //     ([t716-choice-maps-apart]); where M1 and M2 are one range map (each binds every key the other
@@ -27267,7 +27279,8 @@ module KORE-NATIVE
   // (rmStand; a hook a sentence applies answers its ticket before any such term stands), so it is not
   // evaluated again. The key side is read by rmKey with the same facts (rmFactsCx).
   syntax RmChSide ::= rmChApp(List) [symbol(rmChApp)]   // ch(M) at M of these entries, two or more keys
-                    | rmChKey(RKey) [symbol(rmChKey)]   // a key: rk(I), or rkNonInt
+                    | rmChKey(RKey) [symbol(rmChKey)]   // a key: rk(I)
+                    | rmChNonInt(KorePattern) [symbol(rmChNonInt)]   // a value rmKey reads as rkNonInt, as written
                     | "rmChOther"   [symbol(rmChOther)]
   syntax RmChSame ::= "rmChSame" [symbol(rmChSame)] | "rmChDiffer" [symbol(rmChDiffer)] | rmChUnknown(Answer) [symbol(rmChUnknown)]
   syntax RmChHit ::= rmChUpTo(Int) [symbol(rmChUpTo)] | "rmChNoHit" [symbol(rmChNoHit)]
@@ -27280,10 +27293,11 @@ module KORE-NATIVE
                 | rmChCoversAll(List, List)                            [function, total, symbol(rmChCoversAll)]
                 | rmChCovers(Int, Int, List)                           [function, total, symbol(rmChCovers)]
                 | rmChCoversFrom(RmChHit, Int, List)                   [function, total, symbol(rmChCoversFrom)]
+                | rmChRangeApart(Facts, List, KorePattern)             [function, total, symbol(rmChRangeApart)]
   syntax RmChSide ::= rmChSide(Facts, KorePattern)                     [function, total, symbol(rmChSide)]
                     | rmChSideBy(Bool, Facts, KorePattern)             [function, total, symbol(rmChSideBy)]
                     | rmChAppOf(Dec)                                   [function, total, symbol(rmChAppOf)]
-                    | rmChKeyOf(RKey)                                  [function, total, symbol(rmChKeyOf)]
+                    | rmChKeyOf(RKey, KorePattern)                     [function, total, symbol(rmChKeyOf)]
   syntax Match ::= rmChMatch(Facts, RmChSide, RmChSide)                [function, total, symbol(rmChMatch)]
                  | rmChMaps(Bool, Bool, RmChSame)                      [function, total, symbol(rmChMaps)]
   syntax RmChSame ::= rmChSameMap(Facts, List, List)                   [function, total, symbol(rmChSameMap)]
@@ -27297,21 +27311,25 @@ module KORE-NATIVE
   rule rmChBoth(true, Fa, P:KorePattern, T:KorePattern) => rmChPairOf(rmChSide(Fa, P), rmChSide(Fa, T))
   rule rmChPairOf(rmChApp(_), rmChKey(_)) => true
   rule rmChPairOf(rmChKey(_), rmChApp(_)) => true
+  rule rmChPairOf(rmChApp(_), rmChNonInt(_)) => true
+  rule rmChPairOf(rmChNonInt(_), rmChApp(_)) => true
   rule rmChPairOf(rmChApp(_), rmChApp(_)) => true
   rule rmChPairOf(_, _) => false [owise]
   rule rmChSide(Fa, P:KorePattern) => rmChSideBy(rmChHead(Fa, P), Fa, P)
   rule rmChSideBy(true, Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(M:KorePattern, .KorePatterns))) => rmChAppOf(rmShown(noWhy, Fa, M))
-  rule rmChSideBy(false, Fa, P:KorePattern) => rmChKeyOf(rmKey(rmFactsCx(Fa), P))
+  rule rmChSideBy(false, Fa, P:KorePattern) => rmChKeyOf(rmKey(rmFactsCx(Fa), P), P)
   rule rmChSideBy(_, _, _) => rmChOther [owise]   // rmChHead holds of a one-argument application only: none reaches it
   rule rmChAppOf(decItems(L)) => rmChApp(L) requires rmKeyCount(L) >Int 1
   rule rmChAppOf(_) => rmChOther [owise]
-  rule rmChKeyOf(rk(I)) => rmChKey(rk(I))
-  rule rmChKeyOf(rkNonInt) => rmChKey(rkNonInt)
-  rule rmChKeyOf(_) => rmChOther [owise]
+  rule rmChKeyOf(rk(I), _) => rmChKey(rk(I))
+  rule rmChKeyOf(rkNonInt, P:KorePattern) => rmChNonInt(P)
+  rule rmChKeyOf(_, _) => rmChOther [owise]
   rule rmChMatch(Fa, rmChKey(K:RKey), rmChApp(L)) => rmChMatch(Fa, rmChApp(L), rmChKey(K))
+  rule rmChMatch(Fa, rmChNonInt(P:KorePattern), rmChApp(L)) => rmChMatch(Fa, rmChApp(L), rmChNonInt(P))
   rule [t716-choice-unbound-key-apart]: rmChMatch(_, rmChApp(L), rmChKey(rk(I))) => apart requires notBool rmChHolds(L, I)
   rule [t716-choice-bound-key-open]: rmChMatch(_, rmChApp(L), rmChKey(rk(I))) => undecided(silentAnswer()) requires rmChHolds(L, I)
-  rule [t716-choice-non-int-apart]: rmChMatch(_, rmChApp(_), rmChKey(rkNonInt)) => apart
+  rule [t716-choice-non-int-apart]: rmChMatch(Fa, rmChApp(L), rmChNonInt(P:KorePattern)) => apart requires rmChRangeApart(Fa, L, P)
+  rule [t716-choice-non-int-key-apart]: rmChMatch(Fa, rmChApp(L), rmChNonInt(P:KorePattern)) => apart requires notBool rmChRangeApart(Fa, L, P)
   rule rmChMatch(Fa, rmChApp(L1), rmChApp(L2)) => rmChMaps(rmMeetAny(L1, L2), rmChSameKeys(L1, L2), rmChSameMap(Fa, L1, L2))
   rule rmChMatch(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]   // rmChPair admits the three pairs above: none reaches it
   rule [t716-choice-maps-apart]: rmChMaps(false, _, _) => apart
@@ -27344,6 +27362,16 @@ module KORE-NATIVE
   rule rmChCovers(A, B, L) => rmChCoversFrom(rmChHolder(A, L), B, L) requires A <Int B
   rule rmChCoversFrom(rmChUpTo(D), B, L) => rmChCovers(D, B, L)
   rule rmChCoversFrom(rmChNoHit, _, _) => false
+  // A value no Int, inj{S,T}(..), is apart from every range of M under the injection from its
+  // constructor's result sort R where injInjApart holds at R and S into T (kk:t401-inj-ctor-distinct
+  // (2): both pairs of the closed written relation, R not S, no sort at or below both), read at each
+  // entry's constructor. Anything else is false, and the apart is then choice-key's.
+  rule rmChRangeApart(_, .List, _) => true
+  rule rmChRangeApart(facts(Fu, Di, In, At, Sy), ListItem(ri(_, _, _, _, _, G:KoreSymbolId)) L,
+                      `kore'App`(F:KoreSymbolId, `kore'Sorts`(S:KoreSort, `kore'Sorts`(T:KoreSort, .KoreSorts)), Ps:KorePatterns))
+    => injInjApart(facts(Fu, Di, In, At, Sy), F, resultAt(Sy, G), S, T)
+       andBool rmChRangeApart(facts(Fu, Di, In, At, Sy), L, `kore'App`(F, `kore'Sorts`(S, `kore'Sorts`(T, .KoreSorts)), Ps))
+  rule rmChRangeApart(_, _, _) => false [owise]
 
   // ================================================================ 12 (e). BUFFER (lane BUFFER)
   //
