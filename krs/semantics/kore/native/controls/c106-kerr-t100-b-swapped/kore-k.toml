@@ -18,13 +18,20 @@
 #   symbol applied to the empty set, which is empty. t100 (4): "A sentence of another form that states the
 #   negation of the law ... stays in the theory, and the text has no model there by (3)'s principle."
 #   The end. The theory has no model, so no start has a final configuration in a model of it. The no
-#   model is ruled by kk:t100-ctor-unit ((3), (4)), a settled entry: the end is
-#   nomodel("kk:t100-ctor-unit") (README.md, "Controls": an end is argued from the entries; a8's ruling
-#   of 2026-11-27 on KERR-3's question).
+#   model is ruled by kk:t100-ctor-unit ((3), (4)), a settled entry (README.md, "Controls": an end is
+#   argued from the entries; a8's ruling of 2026-11-27 on KERR-3's question). Its construct is also
+#   kk:t836-written-facts-no-denotation's clause (g): a written injectivity sentence of plus (the exchanged
+#   sentence, which states what (b) states), plus at (x, .E) and at (.E, x) stated one set, x, x and .E
+#   written apart (:20), and x given an element by its written one-value sentence (:30). (g)'s "written
+#   sentences" that state the two applications, as (f)'s, cover a sentence added by a convention the naming
+#   line names (a law), KCore's ruling of 2026-12-05: here t100's unit law. Without the law the written
+#   sentences have a model (the ground terms), so t100 is needed beside t836, and the end is nomodel
+#   {t100, t836}.
 #   What kore.k reaches. It reads the sentence as a one-way fact of plus (section 3), and since NOMODEL
 #   (2026-11-28) its check "no model under the unit law", case (b), meets that fact with the law at plus,
 #   x being apart from .E (written) and one element (written): nomodel("kk:t100-ctor-unit") before any
-#   step. Before NOMODEL it decided no model only at an application the run evaluates and answered c99's
+#   step, a decided id set that names t100 alone, short of this end's (a precision waiver in
+#   native/FLOW.toml, ticket KK-NOMODEL-CONVENTION-T836-UNNAMED). Before NOMODEL it decided no model only at an application the run evaluates and answered c99's
 #   interim KK-WAVE0-L3-UNSTATED at plus(x, x) against the left side x, under an expectation waiver in
 #   native/FLOW.toml (ticket KK-NOMODEL-UNIT-FACT), which NOMODEL drops.
 #   The departing implementation, weighed. The measured llvm-direct leg computes the final plus(x, x)
@@ -40,4 +47,4 @@ MODULE = "C106-KERR-T100-B-SWAPPED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

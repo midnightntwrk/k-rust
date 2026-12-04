@@ -21,10 +21,16 @@
 #   c(x, t') for a t' of c(x, y), and :11 makes t' y. Now take u of a and v of b (:7, :8), different by
 #   :10. u is in c(u, v) and in c(v, u), so by :11 u is in c(u and v, v and u), c applied to the empty
 #   set, which is empty (introduction-to-matching-logic.tex:704-713).
-#   Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: the
-#   written sentences alone have a model (the ground terms over a, b, c: c one way and total on terms, a
-#   and b different). t406's convention law is an ingredient no named clause admits, and with the rest of
-#   the text it suffices, so the end names t406 alone. Only at-least parts are used, so both readings of
+#   Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it, even
+#   with (f)'s and (g)'s "written sentences" covering a sentence a convention the naming line names adds (a
+#   law; KCore's ruling of 2026-12-05, under which c5006-krustport-comm-attr-ctor-written-noconf-nomodel
+#   names t836): no sentence, written or the law, makes two applications at apart arguments one set. The
+#   law's instances join c-terms whose arguments, c(x, y) beside x and y beside c(y, y), nothing writes
+#   apart, and the shared value u of c(u, v) and c(v, u) that meets the one way at a and b is derived
+#   through the one way itself, not stated. The written sentences alone have a model (the ground terms
+#   over a, b, c: c one way and total on terms, a and b different). t406's convention law is an
+#   ingredient no named clause admits, and with the rest of the text it suffices, so the end names t406
+#   alone. Only at-least parts are used, so both readings of
 #   kk:t400-ctor-functional keep it; the one way and the apartness are written, and every other point
 #   reaching the text (kk:t396-ctor-attribute-alone at a and b, kk:t397-functional-attribute-alone) only
 #   adds sentences. The end is nomodel {t406}.
