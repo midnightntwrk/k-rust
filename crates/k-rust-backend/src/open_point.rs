@@ -3717,6 +3717,12 @@ pub(crate) fn value_count_reading(facts: WrittenCountFacts) -> Option<ValueCount
         one_value_written,
         functional_written,
     } = facts;
+    // TODO(OVLREC-4924 c): KCore's ruling of 2026-12-04 on native control
+    // c4924-ovlctrl-member-unwritten-cycle-conditioned reads a written one-value sentence as
+    // stating the at most one value whatever kk:t400's reading (no reading narrows a written
+    // sentence), so a selected symbol with one written would rest on no reading here; this branch
+    // still asks `one-value` there, after kk:t400 [ruling.kore] (1), (4). Changing it moves every
+    // kompiled text's record, so it waits for a8's word.
     if one_value_written {
         return selected.then_some(ValueCountReading::ConstructorOneValue);
     }
