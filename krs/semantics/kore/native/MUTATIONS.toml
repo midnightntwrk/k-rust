@@ -968,6 +968,14 @@ misunderstanding = "the clash of kk:t465-total-with-function's exactly one value
     => false andBool hookIs(At, F, "INT.add") andBool totalFunction(Sy, At, F) andBool t465AddSig(Fu, At, Sy:Map [ F ] orDefault F)'''
 
 [[mutation]]
+id = "t190-ite-instance-total-unread"
+misunderstanding = "a symbol hooked KEQUAL.ite with two sort parameters at (B, X, Y) : X, declared total{}() and written one value at every instance, has at a failing instance (X and Y two sorts, kk:t454-sort-parametric-hook-signature [ruling.kore] (2)) no value under kk:t207-hook-result-sort (7)'s decided hook-carries, and only the written one-value sentence is read as contradicted there: the no model is kk:t836-written-facts-no-denotation's alone. Against KCore's ruling on native/controls/c623-keqite-instance-two-params (2026-12-04): total{}()'s existence is contradicted at that instance too, so kk:t190-eq-ens-total states the no model beside t836 (NOMODELSET: the union of the entries stating it). The edit makes rule t190-ite-instance-total-no-value (section 5, itePNoModel beside t465HookNoValue) give no id. Killer native/controls/c623-keqite-instance-two-params: its default end nomodel(kk:t190-eq-ens-total, kk:t836-written-facts-no-denotation); the mutant answers nomodel(kk:t836-written-facts-no-denotation), a different decided id set [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t190-ite-instance-total-no-value]: itePTotal(true) => SetItem(eqEnsTotalEntry())'''
+  replace = '''rule [t190-ite-instance-total-no-value]: itePTotal(true) => .Set'''
+
+[[mutation]]
 id = "eq-simplification-read"
 misunderstanding = "a simplification axiom of the equation form is an equation axiom of its function (against kk:t217-simp-ens and kk:t12-eq-priority-owise [ruling.kore]: a claim, neither restricted nor a competitor). native/controls/c15-simplification-claim kills it"
   [[mutation.edit]]
