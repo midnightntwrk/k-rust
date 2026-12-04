@@ -329,8 +329,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "implementation[]"
-meaning = "An implementation subject: its command, inputs, identity and views, and where its answer is a sequence of backend calls, the identity of what shapes each call."
-keys = ["name", "command", "given", "omits", "identity", "answers", "time_ms", "memory_mb", "views", "calls"]
+meaning = "An implementation subject: its command, inputs, identity and views, the server that may answer its rows in place of runs of its command, and where its answer is a sequence of backend calls, the identity of what shapes each call."
+keys = ["name", "command", "given", "omits", "identity", "answers", "time_ms", "memory_mb", "serve", "views", "calls"]
 refused_at = "implementation[0].zz_unknown"
 probe = '''
 [spec]

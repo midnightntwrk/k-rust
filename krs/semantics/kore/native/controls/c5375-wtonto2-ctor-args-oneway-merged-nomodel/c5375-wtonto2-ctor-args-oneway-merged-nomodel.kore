@@ -1,0 +1,20 @@
+[]
+module C5375-WTONTO2-CTOR-ARGS-ONEWAY-MERGED-NOMODEL
+  sort SortS{} []
+  sort SortT{} []
+  // a: a symbol of S with no attribute; d: a constructor of S taking a T, heading no equation
+  symbol Lbla{}() : SortS{} []
+  symbol Lbld{}(SortT{}) : SortS{} [constructor{}()]
+  // t1 and t2: symbols of T with no attribute
+  symbol Lblt1{}() : SortT{} []
+  symbol Lblt2{}() : SortT{} []
+  // a, t1 and t2 denote exactly one element each, d one at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblt1{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblt2{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}(X:SortT{}))) []
+  // t1 and t2 share no element
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblt1{}(), Lblt2{}())) []
+  // n: every element of S is a's (the no-junk form), d not listed
+  axiom{} \or{SortS{}} (Lbla{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
