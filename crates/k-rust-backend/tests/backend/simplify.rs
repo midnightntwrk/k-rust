@@ -2758,7 +2758,8 @@ const IDENTITY: &str = r#"
     "#;
 
 /// `discard` is a total function whose equation discards its argument; the ceil theory decides
-/// `\ceil(f("undefined"))` as `\bottom` and `\ceil(f("defined"))` as `\top`.
+/// `\ceil(f("undefined"))` as `\bottom` and `\ceil(f("defined"))` as `\top`, by two ceil axioms
+/// (a `simplification` ceil claim at the unhooked `f` is withheld, kk:t217-simp-ens).
 fn discard_definition() -> BackendDefinition {
     definition(
         r#"
@@ -2768,10 +2769,10 @@ fn discard_definition() -> BackendDefinition {
             )) [label{}("discard"), simplification{}()]
             axiom{R} \implies{R}(\top{R}(), \equals{R, R}(
                 \ceil{SortS{}, R}(f{}(\dv{SortS{}}("undefined"))), \and{R}(\bottom{R}(), \top{R}())
-            )) [simplification{}()]
+            )) []
             axiom{R} \implies{R}(\top{R}(), \equals{R, R}(
                 \ceil{SortS{}, R}(f{}(\dv{SortS{}}("defined"))), \and{R}(\top{R}(), \top{R}())
-            )) [simplification{}()]
+            )) []
             "#,
     )
 }
