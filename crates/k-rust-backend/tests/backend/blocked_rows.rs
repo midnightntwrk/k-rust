@@ -4866,8 +4866,10 @@ fn overloading_constructor_text_with(extra: &str) -> BackendDefinition {
 /// the departing backends' answer, which a refutation by roots would give. `dblExp` here has
 /// its one value from `functional{}()` alone (no written one-value sentence), and reading its
 /// application as a value's root takes kk:t397's `functional-axiom`: a default run takes it and
-/// then stops at the point, open(overloading-constructor-in-left-side); a strict run stops first
-/// at `functional-attribute-meaning`. Neither takes a reading of the overload rows.
+/// then stops at the point, open(overloading-constructor-in-left-side); a strict run stops at
+/// that same point, which it meets first now that a functional-alone claim is asked where it is
+/// used (ANSWERKIND-D): a correct stop, since the match turns on the point, and the leaf is the
+/// subject, nothing derived. Neither takes a reading of the overload rows.
 #[test]
 fn an_overloading_constructor_in_a_left_side_gives_no_value() {
     let definition = overloading_constructor_text();
@@ -4885,7 +4887,7 @@ fn an_overloading_constructor_in_a_left_side_gives_no_value() {
             (
                 ReadingMode::Strict,
                 Vec::new(),
-                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+                OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE,
             ),
         ] {
             let leaves = run(&definition, subject, mode);
@@ -7746,7 +7748,10 @@ fn set_difference_of_the_two_zeros_reads_written_sign() {
 /// where `s`'s terms are finite (under `one-step` an element `e = s(e)` satisfies every written
 /// pattern). A default-mode run takes `generated`, records it, and finds the rule does not
 /// apply; a strict run stops at the attempt. Moved: the occurs check refuted the equation with
-/// no record and a strict run went on (ticket krust-constructor-attribute-sites).
+/// no record and a strict run went on (ticket krust-constructor-attribute-sites). `SortT` writes
+/// no no junk, which `generated` restricts (kk:t710-ctor-terms-finite (5)), so the refutation
+/// rests on kk:t396-ctor-attribute-alone's `constructors-unless-equated` too: a default run
+/// records both, a strict run stops at both together (OVLREC-4924).
 #[test]
 fn the_occurs_check_records_constructor_terms_finite() {
     let definition = load(
@@ -7769,17 +7774,23 @@ fn the_occurs_check_records_constructor_terms_finite() {
         "constructor-terms-finite".to_owned(),
         "generated".to_owned(),
     );
+    let no_junk = (
+        "constructor-attribute-meaning".to_owned(),
+        "constructors-unless-equated".to_owned(),
+    );
     let initial = internal_term(&definition, start);
     let default = read_leaves(&definition, start, ReadingMode::Default);
     assert!(
         matches!(default.as_slice(), [(term, readings, None)]
-            if *term == initial && readings.contains(&generated)),
+            if *term == initial && readings.contains(&generated) && readings.contains(&no_junk)),
         "{default:#?}"
     );
     let strict = read_leaves(&definition, start, ReadingMode::Strict);
     assert!(
         matches!(strict.as_slice(), [(term, readings, Some(point))]
-            if *term == initial && readings.is_empty() && point == "constructor-terms-finite"),
+            if *term == initial
+                && readings.is_empty()
+                && point == "constructor-attribute-meaning, constructor-terms-finite"),
         "{strict:#?}"
     );
 }
@@ -7790,6 +7801,9 @@ fn the_occurs_check_records_constructor_terms_finite() {
 /// and every element of `K` a finite sequence (kk:t104-kseq-attributes (c), `free-sequences`).
 /// A default-mode run takes both, records both, and finds the rule does not apply; a strict run
 /// stops at constructor-terms-finite. A cycle through `kseq` alone reads `free-sequences` only.
+/// `s`'s sort `SortKItem` writes no no junk, so the refutation rests on kk:t396's
+/// `constructors-unless-equated` too, recorded beside them and joint with
+/// constructor-terms-finite in a strict stop (OVLREC-4924).
 #[test]
 fn a_cycle_through_kseq_and_a_constructor_records_both_readings() {
     let definition = load(
@@ -7821,15 +7835,21 @@ fn a_cycle_through_kseq_and_a_constructor_records_both_readings() {
     let default = read_leaves(&definition, start, ReadingMode::Default);
     assert!(
         matches!(default.as_slice(), [(term, readings, None)]
-            if *term == initial
-                && readings.contains(&generated)
-                && readings.contains(&free_sequences)),
+        if *term == initial
+            && readings.contains(&generated)
+            && readings.contains(&free_sequences)
+            && readings.contains(&(
+                "constructor-attribute-meaning".to_owned(),
+                "constructors-unless-equated".to_owned(),
+            ))),
         "{default:#?}"
     );
     let strict = read_leaves(&definition, start, ReadingMode::Strict);
     assert!(
         matches!(strict.as_slice(), [(term, readings, Some(point))]
-            if *term == initial && readings.is_empty() && point == "constructor-terms-finite"),
+            if *term == initial
+                && readings.is_empty()
+                && point == "constructor-attribute-meaning, constructor-terms-finite"),
         "{strict:#?}"
     );
 }

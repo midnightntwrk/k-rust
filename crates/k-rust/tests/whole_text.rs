@@ -937,17 +937,30 @@ fn a_no_junk_sentence_listing_every_symbol_leaves_the_finals() {
     finals_stand("c3570-condnfnarrow-cell-nojunk-apart-splits");
 }
 
-/// The text of the control c5080-soundprobe-onto-one-inj-apart (written inline until the control
-/// lands on main), with the no-junk sentence's operands `generators` and `c`'s attributes
-/// `c_attributes`, and the sentences `extra` added: sorts A < T by a written subsort sentence, the
-/// one `sortInjection{}()` symbol `inj`, `a1` of A and `c` of T each written one value, T's no-junk
-/// sentence, and a run go => done.
+/// The text of the control c5080-soundprobe-onto-one-inj-apart, with the no-junk sentence's
+/// operands `generators` and `c`'s attributes `c_attributes`, and the sentences `extra` added:
+/// sorts A < T by a written subsort sentence, the one `sortInjection{}()` symbol `inj`, `a1` of A
+/// and `c` of T each written one value, T's no-junk sentence, and a run go => done.
 fn onto_one_injection(
     generators: &str,
     c_attributes: &str,
     extra: &str,
 ) -> (String, String, String) {
-    let module = "C5080-SOUNDPROBE-ONTO-ONE-INJ-APART";
+    one_injection_text(
+        "C5080-SOUNDPROBE-ONTO-ONE-INJ-APART",
+        c_attributes,
+        &format!("  axiom{{}} \\or{{SortT{{}}}} ({generators}) [constructor{{}}()]\n{extra}"),
+    )
+}
+
+/// The text of the module `module`: sorts A < T by a written subsort sentence, the one
+/// `sortInjection{}()` symbol `inj`, `a1` of A and `c` of T (attributes `c_attributes`) each
+/// written one value, the sentences `sentences`, and a run go => done.
+fn one_injection_text(
+    module: &str,
+    c_attributes: &str,
+    sentences: &str,
+) -> (String, String, String) {
     let definition = format!(
         r"[]
 module {module}
@@ -964,8 +977,7 @@ module {module}
   axiom{{R}} \exists{{R}} (Val:SortA{{}}, \equals{{SortA{{}}, R}} (Val:SortA{{}}, Lbla1{{}}())) []
   axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lblc{{}}())) []
   axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, inj{{SortA{{}}, SortT{{}}}} (From:SortA{{}}))) [subsort{{SortA{{}}, SortT{{}}}}()]
-  axiom{{}} \or{{SortT{{}}}} ({generators}) [constructor{{}}()]
-{extra}
+{sentences}
   axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lbldone{{}}()) []
 endmodule []
 "
@@ -984,20 +996,109 @@ const ONTO_INJECTION: &str =
 /// reading (t401 is settled). The cause: without the whole-text step the run gives its finals.
 #[test]
 fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_apart_from_it_answers_no_model() {
-    let inputs = onto_one_injection(ONTO_INJECTION, "", "");
+    let name = "c5080-soundprobe-onto-one-inj-apart";
+    control_answers_no_model(name, UndecidedForm::NoJunkInjectionApart);
+    let inputs = control(name);
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert!(
+            record.readings.is_empty() && record.picks.is_empty(),
+            "{name} in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// The module of the texts that equate c with an injected element ([`one_injection_text`]).
+const EQUATED_MODULE: &str = "EQUATED-WITH-INJECTION";
+
+/// The equation c() = inj{A,T}(a1()) as kompile writes an equation of a constant: an `\implies`
+/// whose premise is `\and(\top, \top)` and whose value is conjoined with `\top`.
+const C_EQUALS_INJECTED: &str = r"  axiom{R} \implies{R} (\and{R} (\top{R}(), \top{R}()), \equals{SortT{}, R} (Lblc{}(), \and{SortT{}} (inj{SortA{}, SortT{}} (Lbla1{}()), \top{SortT{}}()))) []";
+
+/// The same equation under the premise `\and(\bottom, \top)`, which holds at no valuation.
+const C_EQUALS_INJECTED_NEVER: &str = r"  axiom{R} \implies{R} (\and{R} (\bottom{R}(), \top{R}()), \equals{SortT{}, R} (Lblc{}(), \and{SortT{}} (inj{SortA{}, SortT{}} (Lbla1{}()), \top{SortT{}}()))) []";
+
+/// A second symbol declared `sortInjection{}()`.
+const SECOND_INJECTION: &str = r"  symbol inj2{From, To}(From) : To [sortInjection{}()]";
+
+/// A written equation c() = inj{A,T}(a1()), applying at every valuation, beside c's and a1's
+/// one-value sentences and the written subsort sentence A < T, at a c that carries none of the
+/// attributes kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope test reads (the test reads no
+/// equation of c, this one included: its (7)). The convention's sentence ((6)) holds c apart from
+/// inj{A,T} at every element of A, and the equation makes c's one element inj{A,T}(a1)'s: no
+/// model by t401's (7), in both modes, recording no reading (t401 is settled, the rest written).
+/// The cause: without the whole-text step the default run gives its finals {done}, a wrong value.
+#[test]
+fn an_equation_of_a_symbol_apart_from_an_injection_to_an_injected_element_answers_no_model() {
+    let inputs = one_injection_text(EQUATED_MODULE, "", C_EQUALS_INJECTED);
     answers_no_model(
-        "c5080",
+        "c = inj(a1)",
         &inputs,
-        UndecidedForm::NoJunkInjectionApart,
+        UndecidedForm::EquatedInjectionApart,
         &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned()]),
     );
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = record(&inputs, mode);
         assert!(
             record.readings.is_empty() && record.picks.is_empty(),
-            "c5080 in {mode:?}: {record:?}"
+            "c = inj(a1) in {mode:?}: {record:?}"
         );
     }
+}
+
+/// The contrasts, each differing from the case above only in the cause: c declared
+/// `function{}()`, which takes it out of t401's scope test, so its element may be inj{A,T}'s; or
+/// the equation under a premise that holds at no valuation, so it states nothing. Either has a
+/// model, nothing is decided false, and the run's finals stand.
+#[test]
+fn an_equation_to_an_injected_element_without_the_conventions_apartness_keeps_the_run() {
+    for (context, inputs) in [
+        (
+            "c = inj(a1) with c a function",
+            one_injection_text(EQUATED_MODULE, r"function{}()", C_EQUALS_INJECTED),
+        ),
+        (
+            "c = inj(a1) under bottom",
+            one_injection_text(EQUATED_MODULE, "", C_EQUALS_INJECTED_NEVER),
+        ),
+    ] {
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(
+            sentences.decided_false.is_empty(),
+            "{context}: {sentences:?}"
+        );
+        let answer = record(&inputs, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{context}: {answer:?}"
+        );
+    }
+}
+
+/// The contrast with a second `sortInjection{}()` symbol, differing only in it: which injection
+/// the convention names is kk:t841-several-sort-injections's matter, so the form is not read and
+/// nothing is decided false of it.
+#[test]
+fn an_equation_to_an_injected_element_beside_two_injections_is_not_read() {
+    let inputs = one_injection_text(
+        EQUATED_MODULE,
+        "",
+        &format!("{C_EQUALS_INJECTED}\n{SECOND_INJECTION}"),
+    );
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences.decided_false.is_empty(),
+        "two injections: {sentences:?}"
+    );
+    let answer = record(&inputs, ReadingModeArg::Default).answer;
+    assert!(
+        matches!(answer, DirectAnswer::Finals(_)),
+        "two injections: {answer:?}"
+    );
 }
 
 /// A second generator b of T, one value, beside inj{A,T}: c's element is b's or the injection's.
@@ -4282,6 +4383,199 @@ fn an_empty_equation_against_a_functional_attribute_alone_rests_on_t397() {
             "without functional{{}}() in {mode:?}: {record:?}"
         );
     }
+}
+
+/// The text of module `FUNCTIONAL-ALONE` in which `symbol`, whose one value rests on
+/// `functional{}()` alone when `functional` is that attribute (and on nothing when it is empty),
+/// reaches the empty set at `0` by its own route, with nothing else in the text making a claim:
+///
+/// - `Lbllog2`, hooked `INT.log2`, whose hook gives `log2(0)` no value (`domains.md`: `log2Int`
+///   is undefined off the positive integers), and which has no equation;
+/// - `Lblf`, whose one equation states `f(X) = plog2(X)` with `plog2` the same hook as a partial
+///   function, so `f(0)`'s result reaches an undefined hook application;
+/// - `Lblg`, whose one equation states `g(X) = h(X)`, with `h` a partial function whose one
+///   equation states `h(X)` the empty set (kk:t128-eq-rhs-bottom), so `g(0)`'s result is found
+///   `\bottom` a step after `g`'s equation;
+/// - `Lblt`, declared `total{}()` beside `function{}()`, whose one equation states
+///   `t(X) = g(X)`, with `g` and `h` as for `Lblg`: here a stated claim is made too;
+/// - `Lbltlog2`, declared so, whose one equation states `tlog2(X) = log2(X)`, with `log2` as for
+///   `Lbllog2`;
+/// - `Lbltg`, declared so, whose one equation states `tg(X) = g(X)`, with `g`'s own one equation
+///   stating `g(X)` the empty set.
+///
+/// No sentence states the one value of any symbol.
+fn functional_alone_route(symbol: &str, functional: &str) -> String {
+    let equation = |left: &str, right: &str| {
+        format!(
+            "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\top{{R}} (), \\and{{R}} (\\in{{SortInt{{}}, R}} (X0:SortInt{{}}, VarX:SortInt{{}}), \\top{{R}} ())), \\equals{{SortInt{{}}, R}} ({left}{{}}(X0:SortInt{{}}), \\and{{SortInt{{}}}} ({right}, \\top{{SortInt{{}}}} ()))) []\n"
+        )
+    };
+    let declaration = |name: &str, attributes: &str| {
+        format!("  symbol {name}{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(){attributes}]\n")
+    };
+    let hooked = |name: &str, attributes: &str| {
+        format!(
+            "  hooked-symbol {name}{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(){attributes}, hook{{}}(\"INT.log2\")]\n"
+        )
+    };
+    let sentences = match symbol {
+        "Lbllog2" => hooked("Lbllog2", functional),
+        "Lblf" => [
+            hooked("Lblplog2", ""),
+            declaration("Lblf", functional),
+            equation("Lblf", "Lblplog2{}(VarX:SortInt{})"),
+        ]
+        .concat(),
+        "Lblg" => [
+            declaration("Lblh", ""),
+            declaration("Lblg", functional),
+            equation("Lblg", "Lblh{}(VarX:SortInt{})"),
+            equation("Lblh", "\\bottom{SortInt{}} ()"),
+        ]
+        .concat(),
+        "Lblt" => [
+            declaration("Lblh", ""),
+            declaration("Lblg", functional),
+            declaration("Lblt", ", total{}()"),
+            equation("Lblt", "Lblg{}(VarX:SortInt{})"),
+            equation("Lblg", "Lblh{}(VarX:SortInt{})"),
+            equation("Lblh", "\\bottom{SortInt{}} ()"),
+        ]
+        .concat(),
+        "Lbltlog2" => [
+            hooked("Lbllog2", functional),
+            declaration("Lbltlog2", ", total{}()"),
+            equation("Lbltlog2", "Lbllog2{}(VarX:SortInt{})"),
+        ]
+        .concat(),
+        "Lbltg" => [
+            declaration("Lblg", functional),
+            declaration("Lbltg", ", total{}()"),
+            equation("Lbltg", "Lblg{}(VarX:SortInt{})"),
+            equation("Lblg", "\\bottom{SortInt{}} ()"),
+        ]
+        .concat(),
+        other => panic!("no route for {other}"),
+    };
+    format!(
+        "[]\nmodule FUNCTIONAL-ALONE\n  hooked-sort SortInt{{}} [hook{{}}(\"INT.Int\")]\n  sort SortS{{}} []\n  symbol Lblk{{}}(SortInt{{}}) : SortS{{}} []\n{sentences}endmodule []\n"
+    )
+}
+
+/// The start `k(symbol(at))` in [`functional_alone_route`]'s text for `symbol`, with
+/// `functional{}()` or without it.
+fn functional_alone_inputs(symbol: &str, functional: bool, at: &str) -> (String, String, String) {
+    (
+        functional_alone_route(symbol, if functional { ", functional{}()" } else { "" }),
+        format!("Lblk{{}}({symbol}{{}}(\\dv{{SortInt{{}}}}(\"{at}\")))"),
+        "FUNCTIONAL-ALONE".to_owned(),
+    )
+}
+
+/// `symbol`'s route of [`functional_alone_route`] at `0` is c4464's text by another road: under
+/// the default reading `functional-axiom` of kk:t397-functional-attribute-alone the application
+/// is one element and the empty set, which no set is, so a default run records the reading and
+/// answers no model; under the other it is only empty, so the end is open on t397 and a strict
+/// run stops at its parameter. The cause: the same text without `functional{}()` claims no one
+/// value and keeps the empty finals in both modes, with no reading.
+fn empty_functional_attribute_alone_rests_on_t397(symbol: &str) {
+    const FUNCTIONAL_AXIOM: &str = "kk:t397-functional-attribute-alone#functional-axiom";
+    let inputs = functional_alone_inputs(symbol, true, "0");
+    let default = record(&inputs, ReadingModeArg::Default);
+    assert!(
+        matches!(default.answer, DirectAnswer::NoModel { .. })
+            && default
+                .readings
+                .iter()
+                .any(|reading| reading == FUNCTIONAL_AXIOM),
+        "{symbol} in Default: {default:?}"
+    );
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{symbol}: {cause}");
+            assert!(
+                cause.contains("functional-attribute-meaning"),
+                "{symbol}: {cause}"
+            );
+        }
+        other => panic!("{symbol} in Strict: {other:?}"),
+    }
+    let inputs = functional_alone_inputs(symbol, false, "0");
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert!(
+            matches!(&record.answer, DirectAnswer::Finals(finals) if finals.is_empty())
+                && record.readings.is_empty(),
+            "{symbol} without functional{{}}() in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// `k(symbol(1))` gives the finals `k(0)` in both modes and records no reading: its one value is
+/// used by no step, so the end rests on no reading of kk:t397.
+fn functional_attribute_alone_value_rests_on_nothing(symbol: &str) {
+    let inputs = functional_alone_inputs(symbol, true, "1");
+    let expected = vec![parse_pattern(r#"Lblk{}(\dv{SortInt{}}("0"))"#).unwrap()];
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert!(
+            record.answer == DirectAnswer::Finals(expected.clone()) && record.readings.is_empty(),
+            "{symbol}(1) in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// A hooked symbol whose one value rests on `functional{}()` alone, whose hook gives
+/// `log2(0)` no value. Before, the claim was not checked at such a hooked symbol, and the hook's
+/// record asked the reading before the step's dependence was read: a default run answered
+/// "possibly no model", and a strict one gave the empty finals, deciding t397 silently.
+#[test]
+fn an_empty_hook_against_a_functional_attribute_alone_rests_on_t397() {
+    empty_functional_attribute_alone_rests_on_t397("Lbllog2");
+    functional_attribute_alone_value_rests_on_nothing("Lbllog2");
+}
+
+/// An equation's result that reaches `\bottom` a step after the equation, at an undefined hook
+/// application (`f`) or at an equation's own empty right side (`g`). Before, the lineage asked
+/// the reading where it took the equation's step, before the work's dependence was read when
+/// the record was made: a default run answered "possibly no model", and a strict one gave the
+/// empty finals, deciding t397 silently; and at `f(1)`, whose value rests on no reading, a
+/// default run recorded the reading and a strict one stopped at it.
+#[test]
+fn an_empty_result_against_a_functional_attribute_alone_rests_on_t397() {
+    for symbol in ["Lblf", "Lblg"] {
+        empty_functional_attribute_alone_rests_on_t397(symbol);
+    }
+    functional_attribute_alone_value_rests_on_nothing("Lblf");
+}
+
+/// A symbol declared `total{}()` reaches `\bottom` at `0` through a symbol whose one value rests
+/// on `functional{}()` alone, by each route: `t(0)` a step after `g`'s equation, `tlog2(0)` at
+/// `log2`'s hook, `tg(0)` at `g`'s own empty equation. The `total` claim is contradicted in
+/// every reading of kk:t397-functional-attribute-alone, so both modes answer no model and
+/// record no reading, as they do where the inner symbol carries no `functional{}()`. Without
+/// the `total` step the end rests on the reading
+/// ([`an_empty_result_against_a_functional_attribute_alone_rests_on_t397`]).
+#[test]
+fn a_stated_claim_before_a_functional_attribute_alone_rests_on_no_reading() {
+    let mut wrong = Vec::new();
+    for symbol in ["Lblt", "Lbltlog2", "Lbltg"] {
+        for functional in [true, false] {
+            let inputs = functional_alone_inputs(symbol, functional, "0");
+            for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+                let record = record(&inputs, mode);
+                if !matches!(record.answer, DirectAnswer::NoModel { .. })
+                    || !record.readings.is_empty()
+                {
+                    wrong.push(format!(
+                        "{symbol}(0) with functional{{}}() {functional} in {mode:?}: {:?} {:?}",
+                        record.answer, record.readings
+                    ));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 /// c4465: two `owise` equations of `f`, of one number, both applying at `a`'s element, one with

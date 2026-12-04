@@ -10,32 +10,38 @@ F a sort hooked FLOAT.Float, function{}() and no total{}(), as K's text declares
 go => c(log(NaN)) and c(X) => d, NaN a \dv of F. No name is read (kk:t405-hook-attribute
 [ruling.kore] (1) to (3)).
 Absence read: the text writes the one-value axioms of go, of every c-term and of d, and none of log.
-The value of log(NaN). No sentence of K's text states logFloat's value at a NaN operand:
-kk:t531-float-log-tan-asin-acos (6) and kk:t824-float-log-tan-asin-acos-operands (9) list it as not
-ruled. So only the declaration's attributes constrain the application (k-rust-a8's ruling of
-2026-11-30; t405 reason (14)): log is a function and not total, so log(NaN) is one Float or nothing, the
-same at every occurrence, and whether it has a value is kk:t468-rand-uuid-results's point, with its
-readings closure-none, any-member and rest. tanFloat, asinFloat and acosFloat are read so too (one
-rule, kore.k's t531-nan-declared).
-The steps, per interpretation. Where log(NaN) is one Float v, go's one successor is c(v), and c(v)'s is
-d, which no left side holds: the finals are {d}. Where log(NaN) is none, go's right side denotes
-nothing (kk:t10-fn-innermost): under kk:t03-applied-rule-blocks's applied-blocks no state is final;
-under undefined-rhs-does-not-block go is final.
-The strict end. Under any-member {d}; under closure-none {}, or {go}. The end is open on
-kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks.
-The end under the registry's decided defaults, random-and-uuid-results's rest and
-rule-blocks-with-undefined-result's applied-blocks: the one conditioned final
-\and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lbllog{}(\dv{SortF{}}("NaN")))), d not holding
-log(NaN), so the condition is not absorbed (../SCHEMA.md 2.3, CONDNF), as at c2310. The count of d
-(as at c2310): t400 joins the open set; under one-value, the decided default, the end is the one above.
-What this control tells. Before lane FLOATNAN2 kore.k answered KK-WAVE0-S2-FLOAT-NAN here. Under
-t468-any-member-taken-fpart (the unnamed application) the run gives {d}; under
-t468-closure-none-taken-declared (no value) {}.
+The value of log(NaN). logFloat is a hook K's text describes (domains.md:1590), and no sentence states
+its value at a NaN operand: kk:t531-float-log-tan-asin-acos (6) and
+kk:t824-float-log-tan-asin-acos-operands (9) list it as not ruled, and
+kk:t848-float-log-tan-asin-acos-special-operands takes it as its point nan-operand. Its readings:
+  - nan-propagates, the registry's decided default (parameter float-transcendental-nan-operand):
+    log(NaN) is a NaN of binary64, which datum not said. go's one successor is that c-term, and c(X) => d
+    gives it d, which no left side holds: {d}, whichever NaN it is.
+  - nan-no-value: log(NaN) denotes nothing, go's right side is undefined (kk:t10-fn-innermost); under
+    kk:t03-applied-rule-blocks's applied-blocks go has no successor and no state is final, {}; under
+    undefined-rhs-does-not-block go is final, {go}.
+kk:t468-rand-uuid-results is not this point: KCore's ruling of 2026-12-04 (FLOATROWS scope) takes t468
+only at a hook no sentence describes, and logFloat's sentence describes it.
+The strict end. The readings part, so the end is open on t848 and on t03, which bears under
+nan-no-value; the count of d (as at c2310) adds kk:t400-ctor-functional.
+The end under the registry's decided defaults, float-transcendental-nan-operand's nan-propagates and
+constructor-term-value-count's one-value: {d}, the [default_end] below (t03 is not met there: the right
+side has a value).
+kore.k today. It reads the point by the declaration (rule t531-nan-declared into section 9's
+declSilentEv, no one-value fact written: rule t468-declared-none-rest, the residual), so it answers the
+conditioned final \and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lbllog{}(\dv{SortF{}}("NaN")))), d
+where log(NaN) is defined. That is true under the row (a NaN is defined), but it withholds what the row
+decides: imprecise, never a wrong value, held by a FLOW.toml expectation waiver (precision) until
+kore.k reads t848's row (FLOATRELABEL, 2026-12-04; until then this end was that conditioned final, read
+at t468's rest).
+What this control tells. Under t468-any-member-taken-fpart (the unnamed application) the run gives
+{d}, this end's finals (a precision-only survivor here: it names no NaN where the row names one); under
+t468-closure-none-taken-declared (no value, nan-no-value's answer) {}, apart from this end.
 '''
 
 [[end]]
-open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t848-float-log-tan-asin-acos-special-operands", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
 
 [default_end]
-finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lbllog{}(\dv{SortF{}}("NaN"))))']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+finals = ['Lbld{}()']
+defaults = { float-transcendental-nan-operand = "nan-propagates", constructor-term-value-count = "one-value" }

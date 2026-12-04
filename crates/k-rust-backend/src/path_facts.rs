@@ -1241,28 +1241,17 @@ fn ground(application: &Term, unassumed: bool, depends: bool) -> bool {
     unassumed && !depends && application.attributes().variables.is_empty()
 }
 
-/// Note that an equation reduced `total`, an application of a symbol declared `total` to
-/// defined arguments, to bottom: a contradicted claim, observed by the innermost rule whose work
-/// is under way ([`observed_by`]). The work that found it began at `from`, just before the
-/// equation was selected for the application, and `unconditional` says whether it ran under no
-/// assumption other than `\top` (no known predicate and no path condition); the record is
-/// [`ground`] by them. The arguments' own evaluation is no part of that work: the claim is about
-/// the application as it is, whatever built it.
-pub(crate) fn note_contradicted_total(
-    total: &ContradictedTotal,
-    unconditional: bool,
-    from: Marker,
-) {
-    if !checking_claims() {
-        return;
-    }
-    note_contradicted_total_depending(total, unconditional, depends_since(from));
-}
-
-/// [`note_contradicted_total`] where whether the work depended on something that may differ
-/// between models (`depends`) was read before the claim's own value count was asked: a reading
-/// the one value rests on (kk:t397's `functional-axiom`) is recorded on the path, and the record
-/// holds under it, as a tie's record holds under the readings its decision rests on
+/// Note that an equation or a hook reduced `total`, an application of a symbol declared `total`
+/// (or one whose one value rests on `functional{}()` alone) to defined arguments, to bottom: a
+/// contradicted claim, observed by the innermost rule whose work is under way
+/// ([`observed_by`]). `depends` says whether the work that found it, from just before the
+/// equation was selected for the application, depended on something that may differ between
+/// models ([`depends_since`]), and `unconditional` whether it ran under no assumption other than
+/// `\top` (no known predicate and no path condition); the record is [`ground`] by them. The
+/// arguments' own evaluation is no part of that work: the claim is about the application as it
+/// is, whatever built it. `depends` is read before the claim's own value count is asked: a
+/// reading the one value rests on (kk:t397's `functional-axiom`) is recorded on the path, and
+/// the record holds under it, as a tie's record holds under the readings its decision rests on
 /// ([`note_equation_tie`]).
 pub(crate) fn note_contradicted_total_depending(
     total: &ContradictedTotal,
@@ -1284,7 +1273,7 @@ pub(crate) fn note_contradicted_total_depending(
 /// Note that an equation reduced `ceil.application`, an application an unconditional ceil
 /// equation states defined, to bottom: a contradicted claim, observed by the innermost rule whose
 /// work is under way ([`observed_by`]), and [`ground`] by the same test as a `total` record
-/// ([`note_contradicted_total`]): the work from `from`, just before the equation was selected for
+/// ([`note_contradicted_total_depending`]): the work from `from`, just before the equation was selected for
 /// the application, and `unconditional`, whether it ran under no assumption other than `\top`.
 pub(crate) fn note_contradicted_ceil_equation(
     ceil: ContradictedCeilEquation,
