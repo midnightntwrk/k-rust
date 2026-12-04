@@ -100,13 +100,14 @@ pub fn parse_with_comments(
             _ => None,
         })
         .collect();
+    // The bubbles are disjoint and in source order, so the one that could hold a comment is the
+    // last that starts at or before it.
     let recorded = sink.borrow();
     let comments = recorded
         .iter()
         .filter(|(start, _)| {
-            !bubbles
-                .iter()
-                .any(|(bubble_start, bubble_end)| bubble_start <= *start && *start < bubble_end)
+            let before = bubbles.partition_point(|(bubble_start, _)| bubble_start <= *start);
+            before == 0 || bubbles[before - 1].1 <= **start
         })
         .map(|(&start, &end)| parser.comment(start, end))
         .collect();
