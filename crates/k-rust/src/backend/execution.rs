@@ -756,6 +756,12 @@ pub struct TextAnswer {
     /// the symbol and it refuses in the run's mode (the bool: its form refuses, or, a bound
     /// resting on t493's unique-output alone, [`Self::in_mode`] opens it as [`Self::strict_open`]).
     pub run_met: Vec<(String, UndecidedText, bool)>,
+    /// The readings this answer took where no request named one ([`Self::in_mode`]: t396's
+    /// constructors-unless-equated in a default run), each once, in the order taken; empty as
+    /// read ([`Self::of`]). A route that reports the readings its answer rests on lists these
+    /// beside its own (the RPC server's `readings`, the napi binding's `textAnswer`); a command
+    /// also records them for its report (`super::readings`).
+    pub readings: Vec<k_rust_backend::open_point::ParameterReading>,
 }
 
 /// The strict stop of the refusal `undecided` for a run in `mode` under the named readings
@@ -839,6 +845,7 @@ impl TextAnswer {
                 .into_iter()
                 .next()
                 .map(|found| UnitKeyUnsupported { found, over: None }),
+            readings: Vec::new(),
         }
     }
 
@@ -901,7 +908,11 @@ impl TextAnswer {
             && self.undecided.is_none()
             && named.reading_of(constructor_point).is_none()
         {
-            super::readings::take(crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED);
+            let reading = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED;
+            super::readings::take(reading);
+            if !self.readings.contains(&reading) {
+                self.readings.push(reading);
+            }
         }
         if self.undecided.is_none()
             && let Some(open) = constructor_open
