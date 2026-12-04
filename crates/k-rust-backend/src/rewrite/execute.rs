@@ -1810,7 +1810,17 @@ impl<'a> Execution<'a> {
             if let ExecutionStateKind::Rewritable = state.kind {
                 self.match_state(&mut state);
             }
-            let pattern = state.pattern.clone();
+            // The end is the state on its instances where it is defined: a start the run does
+            // not assume defined and cuts before its step carries the obligations its own
+            // definedness left open (`defined_where`), as a stuck start does (`stuck_subject`),
+            // since showing it bare would claim that every instance denotes a configuration,
+            // which the run has not shown. Every other state's definedness was discharged by the
+            // step or normalization that produced it, so it carries none.
+            let pattern = if state.defined_where.is_empty() {
+                state.pattern.clone()
+            } else {
+                super::restricted_to(&state.pattern, &state.defined_where)
+            };
             // An end: each element of its pattern is claimed a reached state.
             let halt_reason = end_halt(&mut state, HaltReason::DepthBound { open: None });
             return Err(Box::new(externalise_leaf(
