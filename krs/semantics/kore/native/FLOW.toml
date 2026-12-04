@@ -1842,13 +1842,10 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
 reason = "KK-WHOLETEXT-NOJUNK-ALONE: S's sentence keeps the unlisted pair's guard and answers KK-WHOLETEXT-NOJUNK-COUNT; it is at E through its listed inj{E, S}, so E's no-junk sentence is not consistent on its own and the answer is KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02); the end nomodel is not reached, closed forward"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c623-keqite-instance-two-params/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: an unread no-junk sentence whose over-count the whole-text check does not exclude (WTCOUNT's onto form does not cover it), so the value end is held at the ticket; closed forward (BASE/ALONE/COUNT rest)"
+# C623 (2026-12-04): c623-keqite-instance-two-params's KK-WHOLETEXT-NOJUNK-COUNT waiver removed; its
+# default end is nomodel {t190, t836} under t207's hook-carries (KCore's ruling), which the
+# whole-text check itePNoModel answers before the no-junk count (kdc623 156b802092; desktop krust
+# 75ce2b3a34 kcompile and krun, answer.ts --expect: equal).
 
 # MULTISORT5 (2026-12-04): c1320, c4170 and c4319's KK-WHOLETEXT-NOJUNK-ALONE waivers removed; each
 # answers its end on kdmultisort's merged head 75039bd310 (kore.k unchanged on main 974608ba5f; desktop
