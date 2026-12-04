@@ -11,9 +11,9 @@
 //!
 //! ```sh
 //! BUILD_AGREEMENT_RECORD=/tmp/native.tsv cargo test -p k-rust --no-default-features \
-//!   --features z3-inference --test build_agreement -- --ignored
+//!   --features z3-inference --test all -- --ignored build_agreement::
 //! BUILD_AGREEMENT_COMPARE=/tmp/native.tsv cargo test -p k-rust --no-default-features \
-//!   --test build_agreement -- --ignored
+//!   --test all -- --ignored build_agreement::
 //! ```
 //!
 //! Each run fails on every case it did not compile that the manifest expects to compile (an

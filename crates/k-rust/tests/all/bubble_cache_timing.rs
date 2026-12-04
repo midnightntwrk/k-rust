@@ -4,7 +4,7 @@
 //!
 //! ```sh
 //! cargo test --release -p k-rust --no-default-features --features z3-inference,cli \
-//!     --test bubble_cache_timing -- --ignored --nocapture
+//!     --test all -- --ignored --nocapture bubble_cache_timing::
 //! ```
 //!
 //! `BUBBLE_CACHE_TIMING_DEFINITION`, `_MAIN` and `_SYNTAX` choose another definition (default
