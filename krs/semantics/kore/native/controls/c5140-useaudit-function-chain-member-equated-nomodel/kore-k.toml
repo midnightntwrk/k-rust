@@ -30,7 +30,16 @@
 #   text's, and the end is the finals fin. The policy meet-closed-family (registry row
 #   overload-uncovered-arguments) picks overload-equal, the family {g, p} being closed under meets (Int
 #   below Exp). So the strict end is open on kk:t407-overload-uncovered, and in default mode the theory
-#   has no model. In no reading is top(c()) the end.
+#   has no model. The same no model is kk:t836-written-facts-no-denotation's clause (f): written
+#   sentences make two applications one set, p(one()) and c() (the chain f() = d(), f() = c(),
+#   d() = p(one()), equation axioms with no mark and no sibling of a smaller number, so each enters as
+#   written, kk:t12-eq-priority-owise), t407's overload-equal makes
+#   them share no element (the apartness t836 (6f) admits, narrowed as (4a'), on an unsettled entry's
+#   point), and a written one-value sentence (c's) gives one of them an element. Both routes need the one
+#   reading overload-equal and no other, so both are of the top rank, and the default end names both
+#   entries (KCore, 2026-12-05; t836's naming line: an entry whose reading supplies the apartness is named
+#   beside t836, in the default end where it is unsettled, its reading recorded among the defaults). In no
+#   reading is top(c()) the end.
 #   Why the family is not clean (KCore's ruling of 2026-12-04, refining "an equation's right side is a
 #   use"). d() = p(one()) applies the member p on its right side. Its head d is an opaque function
 #   (condition (i): no overload member, injective in no reading, not hooked); d heads no other equation,
@@ -58,4 +67,4 @@ MODULE = "C5140-USEAUDIT-FUNCTION-CHAIN-MEMBER-EQUATED-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

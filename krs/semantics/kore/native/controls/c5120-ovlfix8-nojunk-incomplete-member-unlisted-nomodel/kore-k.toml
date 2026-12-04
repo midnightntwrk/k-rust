@@ -26,7 +26,14 @@
 #   kk:t228-ctor-distinct's scope holds), or with inj{Int,Exp}(i) and inj{Key,Exp}(k) (Int and Key below
 #   Exp, Exp below neither). The no-junk makes it one of exactly those. So under overload-equal the text
 #   has no model, whatever kk:t396-ctor-attribute-alone and kk:t710-ctor-terms-finite read: the
-#   contradiction uses neither.
+#   contradiction uses neither. The same no model is kk:t836-written-facts-no-denotation's clause (i), its
+#   first form, the membership alone (KCore, 2026-12-05): the written no-junk sentence puts
+#   g(p(one()))'s element, given by g's and p's written one-value sentences, in some listed generator's
+#   set, and t407's overload-equal makes that application apart from every generator (the apartness t836
+#   (6i) admits, narrowed as (4a'), on an unsettled entry's point). Both routes need the one reading
+#   overload-equal and no other, so both are of the top rank, and the default end names both entries
+#   (t836's naming line: an entry whose reading supplies the apartness is named beside t836, in the
+#   default end where it is unsettled, its reading recorded among the defaults).
 #   The strict end. Under overload-equal-covered-only nothing is stated of the members at uncovered
 #   arguments, and the written text has models both ways: Int = {1}, Key = {k}, Exp = {c, done, i1, k1}
 #   with g every argument to c and p(1) = c (the no-junk holds, every element listed; c and done apart, as
@@ -48,4 +55,4 @@ MODULE = "C5120-OVLFIX8-NOJUNK-INCOMPLETE-MEMBER-UNLISTED-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

@@ -30,7 +30,16 @@ inj{Int,Exp}(one())'s element: under that reading the text has no model. Under
 overload-equal-covered-only nothing is stated of p against the injection, every model is one of the
 written text's, and the end is the finals fin. The policy meet-closed-family (registry row
 overload-uncovered-arguments) picks overload-equal, {g, p} being closed under meets. So the strict end
-is open on kk:t407-overload-uncovered, and in default mode the theory has no model. No other entry
+is open on kk:t407-overload-uncovered, and in default mode the theory has no model. The same no model
+is kk:t836-written-facts-no-denotation's clause (f), as KCore widened it (2026-12-05): written sentences
+make two applications one set, p(i) and inj{Int,Exp}(one()) (the sentence h() = \top{Exp}() with h's
+written one-value sentence makes Exp's carrier one element, and p's and one's written one-value
+sentences with the subsort sentence give each an element of it), t407's overload-equal makes them
+share no element (the apartness t836 (6f) admits, narrowed as (4a'), on an unsettled entry's point),
+and a written one-value sentence (p's) gives one of them an element. Both routes need the one reading
+overload-equal and no other, so both are of the top rank, and the default end names both entries
+(t836's naming line: an entry whose reading supplies the apartness is named beside t836, in the
+default end where it is unsettled, its reading recorded among the defaults). No other entry
 separates two elements of Exp here: g and p are members (kk:t396's members left out, and named by
 symbol-overload{}(), outside kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope), h carries
 function{}(), also outside that scope, the one injection into Exp is into it from one sort, and no
@@ -59,5 +68,5 @@ ticket: a ticket, no value.
 open = "kk:t407-overload-uncovered"
 
 [default_end]
-nomodel = ["kk:t407-overload-uncovered"]
+nomodel = ["kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]
 defaults = { overload-uncovered-arguments = "overload-equal" }
