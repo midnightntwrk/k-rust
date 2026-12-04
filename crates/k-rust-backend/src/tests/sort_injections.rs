@@ -349,7 +349,7 @@ fn rewrite_keeps_original_live_alternative_index() {
 
 #[test]
 fn dead_simplification_and_ceil_patterns_do_not_read_written_positions() {
-    for axiom in [
+    for (index, axiom) in [
         r#"axiom{R} \implies{R}(\top{R}(),
             \equals{SortB{},R}(inj{SortA{},SortB{}}(X:SortA{}),
                 \and{SortB{}}(inj{SortA{},SortB{}}(a{}()), \top{SortB{}}())))
@@ -362,11 +362,27 @@ fn dead_simplification_and_ceil_patterns_do_not_read_written_positions() {
         r#"axiom{R} \implies{R}(\top{R}(),
             \equals{R,R}(\ceil{SortB{},R}(inj{SortA{},SortB{}}(X:SortA{})),
                 \and{R}(\equals{SortB{},R}(inj{SortA{},SortB{}}(a{}()), b{}()), \top{R}()))) []"#,
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let definition = load(&source(axiom)).expect("dead matched pattern should drop its axiom");
         assert!(definition.simplification_theory().is_empty());
         assert!(definition.predicate_simplification_theory().is_empty());
         assert!(definition.ceil_theory().is_empty());
+        // The ceil axiom is a sentence of every model, which the injection's having no subsort
+        // does not make vacuous (kk:t413-inj-no-subsort-pair [ruling] (2)): the load keeps no
+        // rule of it but records it, for the whole-text answer to name unread, with the
+        // injection it found unlicensed. The two simplifications (the first two) are not.
+        let recorded = definition.unlicensed_ceil_axioms();
+        if index == 2 {
+            assert_eq!(recorded.len(), 1, "{recorded:?}");
+            assert_eq!(recorded[0].head.as_deref(), Some("inj"));
+            assert_eq!(recorded[0].source.to_string(), "SortA{}");
+            assert_eq!(recorded[0].target.to_string(), "SortB{}");
+        } else {
+            assert!(recorded.is_empty(), "{recorded:?}");
+        }
     }
 }
 

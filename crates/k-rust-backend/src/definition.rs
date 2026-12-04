@@ -2511,6 +2511,10 @@ pub struct BackendDefinition {
     /// to `\bottom` can contradict a ceil equation's claim
     /// (`crate::path_facts::ContradictedCeilEquation`). Set by `internalize`.
     ceil_claim_heads: BTreeSet<TermIndex>,
+    /// The ceil axioms the load keeps no rule of, their left-hand sides holding an injection at a
+    /// pair the text writes no subsort for, in load order (`rule::UnlicensedCeilAxiom`). Set by
+    /// `internalize`; see [`Self::unlicensed_ceil_axioms`].
+    unlicensed_ceil_axioms: Vec<crate::rule::UnlicensedCeilAxiom>,
     /// The anywhere equations' sides one level below their roots, by which the matcher tells two
     /// terms in one class of side roots apart (`anywhere_steps`; k-rust-a8's ruling of
     /// 2026-12-03, congruence-apart-one-level). Set by `internalize`.
@@ -4020,6 +4024,16 @@ impl BackendDefinition {
         &self.ceil_theory
     }
 
+    /// The ceil axioms the load keeps no rule of, so that no reader of [`Self::ceil_theory`] sees
+    /// them: each left-hand side holds an injection at a pair the text writes no subsort for.
+    /// Such an axiom still states something of the text's models
+    /// ([`crate::definedness::CeilEquationUnread::UnlicensedInjection`]), and the whole-text
+    /// answer names it unread.
+    #[inline]
+    pub fn unlicensed_ceil_axioms(&self) -> &[crate::rule::UnlicensedCeilAxiom] {
+        &self.unlicensed_ceil_axioms
+    }
+
     /// Whether the definition declares `symbol` `impure`: its applications are effects, which
     /// must be performed in order, not values that may be computed whenever they are needed.
     pub(crate) fn is_impure(&self, symbol: &Name) -> bool {
@@ -5120,6 +5134,7 @@ impl BackendDefinition {
             term_equation_in_predicate_theory: false,
             declares_claims: false,
             ceil_claim_heads: BTreeSet::new(),
+            unlicensed_ceil_axioms: Vec::new(),
             anywhere_steps,
             deepest,
             #[cfg(feature = "check-normal-forms")]
@@ -5240,6 +5255,9 @@ impl BackendDefinition {
                     insert_theory(theory, rule);
                 }
                 InternalizedRule::Predicate(rule) => predicate_rules.push(rule),
+                InternalizedRule::UnlicensedCeil(axiom) => {
+                    result.unlicensed_ceil_axioms.push(axiom);
+                }
             }
         }
         result.ceil_claim_heads = result
