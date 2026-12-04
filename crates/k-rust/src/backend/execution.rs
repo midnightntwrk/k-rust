@@ -433,9 +433,22 @@ pub struct NoModel {
     /// Each sentence of the text's own decided false of every model, with its entry
     /// (`crate::whole_text::FalseSentence`'s rendering); empty for an answer of the run's alone.
     pub sentences: Vec<String>,
+    /// The theory's no model that rests on readings the run takes
+    /// (`crate::direct_answer::theory_no_model`, [`TextAnswer::over_theory`]), answered before
+    /// any run; `None` for an answer of the run's or of the text's sentences.
+    pub theory: Option<TheoryNoModel>,
     /// The request's own refusal this answer stands over, kept as secondary information
     /// ([`TextAnswer::over_refusal`]); `None` where the request refused nothing.
     pub over: Option<String>,
+}
+
+/// A no model of the theory that rests on readings ([`NoModel::theory`]): the entries it names,
+/// the ids of the readings it rests on and the run takes, and its derivation.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TheoryNoModel {
+    pub entries: Vec<String>,
+    pub readings: Vec<String>,
+    pub cause: String,
 }
 
 impl NoModel {
@@ -461,6 +474,7 @@ impl NoModel {
             answer,
             claims,
             sentences: Vec::new(),
+            theory: None,
             over: None,
         })
     }
@@ -490,6 +504,15 @@ impl fmt::Display for NoModel {
                     self.claims.join("; ")
                 )?;
             }
+        } else if let Some(theory) = &self.theory {
+            write!(
+                formatter,
+                "no model: the theory has no model under the readings the run takes ({}), so no answer that presumes one is reported ({}): nomodel({}): {}",
+                theory.readings.join(", "),
+                crate::direct_answer::tickets::NO_MODEL,
+                theory.entries.join(", "),
+                theory.cause
+            )?;
         } else {
             self.claim_answer(formatter)?;
         }
@@ -803,8 +826,71 @@ impl TextAnswer {
             answer: NoModelAnswer::NoModel,
             claims,
             sentences,
+            theory: None,
             over: None,
         })
+    }
+
+    /// The answer of a request whose answer presumes a model, by the theory's answer before any
+    /// run under the request's mode and named readings, `theory`
+    /// (`crate::direct_answer::theory_no_model`), as the direct route answers it: `Ok` where the
+    /// theory answers nothing, and the run goes on. Otherwise a sentence of the text decided false
+    /// stands first: it leaves the text no model under every reading, so that no model replaces
+    /// the theory's, naming no reading. Then the theory's `nomodel` stands, its readings taken
+    /// for the run's report ([`NoModel::theory`]); any other answer of the theory's (a strict
+    /// stop at a reading it rests on, a hypothesis not applied) is a refusal of the request's own,
+    /// which the text's refusals answer over ([`Self::over_refusal`]).
+    ///
+    /// # Errors
+    ///
+    /// The answer that withholds every final, as above.
+    pub fn over_theory(
+        &self,
+        theory: Option<crate::direct_answer::DirectRecord>,
+    ) -> Result<(), Box<dyn Error + Send + Sync>> {
+        let Some(record) = theory else {
+            return Ok(());
+        };
+        if let Some(no_model) = self.no_model_with(Vec::new(), &[]) {
+            return Err(no_model.into());
+        }
+        match record.answer {
+            crate::direct_answer::DirectAnswer::NoModel { entries, cause } => {
+                let taken = k_rust_backend::open_point::NamedReadings::from_ids(&record.readings)
+                    .map_err(|error| -> Box<dyn Error + Send + Sync> {
+                    format!("the theory's no model names a reading krust cannot take: {error}")
+                        .into()
+                })?;
+                for reading in taken.readings() {
+                    super::readings::take(*reading);
+                }
+                Err(NoModel {
+                    answer: NoModelAnswer::NoModel,
+                    claims: Vec::new(),
+                    sentences: Vec::new(),
+                    theory: Some(TheoryNoModel {
+                        entries: entries.into_iter().map(str::to_owned).collect(),
+                        readings: record.readings,
+                        cause,
+                    }),
+                    over: None,
+                }
+                .into())
+            }
+            crate::direct_answer::DirectAnswer::Refused { entry, cause } => {
+                Err(self.over_refusal(format!("refused ({entry}): {cause}")))
+            }
+            crate::direct_answer::DirectAnswer::Unsupported { ticket, cause } => {
+                Err(self.over_refusal(format!("unsupported ({ticket}): {cause}")))
+            }
+            crate::direct_answer::DirectAnswer::CouldNotApply { cause, .. } => {
+                Err(self.over_refusal(format!("could not apply: {cause}")))
+            }
+            crate::direct_answer::DirectAnswer::Finals(_)
+            | crate::direct_answer::DirectAnswer::Exhausted { .. }
+            | crate::direct_answer::DirectAnswer::Unwritable { .. }
+            | crate::direct_answer::DirectAnswer::Undetermined { .. } => Ok(()),
+        }
     }
 }
 
