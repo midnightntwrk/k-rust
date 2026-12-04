@@ -4172,7 +4172,11 @@ fn an_empty_equation_against_a_functional_attribute_alone_rests_on_t397() {
 ///   equation states `h(X)` the empty set (kk:t128-eq-rhs-bottom), so `g(0)`'s result is found
 ///   `\bottom` a step after `g`'s equation;
 /// - `Lblt`, declared `total{}()` beside `function{}()`, whose one equation states
-///   `t(X) = g(X)`, with `g` and `h` as for `Lblg`: here a stated claim is made too.
+///   `t(X) = g(X)`, with `g` and `h` as for `Lblg`: here a stated claim is made too;
+/// - `Lbltlog2`, declared so, whose one equation states `tlog2(X) = log2(X)`, with `log2` as for
+///   `Lbllog2`;
+/// - `Lbltg`, declared so, whose one equation states `tg(X) = g(X)`, with `g`'s own one equation
+///   stating `g(X)` the empty set.
 ///
 /// No sentence states the one value of any symbol.
 fn functional_alone_route(symbol: &str, functional: &str) -> String {
@@ -4211,6 +4215,19 @@ fn functional_alone_route(symbol: &str, functional: &str) -> String {
             equation("Lblt", "Lblg{}(VarX:SortInt{})"),
             equation("Lblg", "Lblh{}(VarX:SortInt{})"),
             equation("Lblh", "\\bottom{SortInt{}} ()"),
+        ]
+        .concat(),
+        "Lbltlog2" => [
+            hooked("Lbllog2", functional),
+            declaration("Lbltlog2", ", total{}()"),
+            equation("Lbltlog2", "Lbllog2{}(VarX:SortInt{})"),
+        ]
+        .concat(),
+        "Lbltg" => [
+            declaration("Lblg", functional),
+            declaration("Lbltg", ", total{}()"),
+            equation("Lbltg", "Lblg{}(VarX:SortInt{})"),
+            equation("Lblg", "\\bottom{SortInt{}} ()"),
         ]
         .concat(),
         other => panic!("no route for {other}"),
@@ -4307,23 +4324,33 @@ fn an_empty_result_against_a_functional_attribute_alone_rests_on_t397() {
     functional_attribute_alone_value_rests_on_nothing("Lblf");
 }
 
-/// `t(0)`, `t` declared `total{}()`, reaches `\bottom` through `g(0)`, whose one value rests on
-/// `functional{}()` alone: `t`'s claim is contradicted in every reading of
-/// kk:t397-functional-attribute-alone, so both modes answer no model and record no reading, as
-/// they do where `g` carries no `functional{}()`. Without `t`'s step the end rests on the
-/// reading ([`an_empty_result_against_a_functional_attribute_alone_rests_on_t397`]'s `g`).
+/// A symbol declared `total{}()` reaches `\bottom` at `0` through a symbol whose one value rests
+/// on `functional{}()` alone, by each route: `t(0)` a step after `g`'s equation, `tlog2(0)` at
+/// `log2`'s hook, `tg(0)` at `g`'s own empty equation. The `total` claim is contradicted in
+/// every reading of kk:t397-functional-attribute-alone, so both modes answer no model and
+/// record no reading, as they do where the inner symbol carries no `functional{}()`. Without
+/// the `total` step the end rests on the reading
+/// ([`an_empty_result_against_a_functional_attribute_alone_rests_on_t397`]).
 #[test]
 fn a_stated_claim_before_a_functional_attribute_alone_rests_on_no_reading() {
-    for functional in [true, false] {
-        let inputs = functional_alone_inputs("Lblt", functional, "0");
-        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-            let record = record(&inputs, mode);
-            assert!(
-                matches!(record.answer, DirectAnswer::NoModel { .. }) && record.readings.is_empty(),
-                "t(0) with functional{{}}() {functional} in {mode:?}: {record:?}"
-            );
+    let mut wrong = Vec::new();
+    for symbol in ["Lblt", "Lbltlog2", "Lbltg"] {
+        for functional in [true, false] {
+            let inputs = functional_alone_inputs(symbol, functional, "0");
+            for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+                let record = record(&inputs, mode);
+                if !matches!(record.answer, DirectAnswer::NoModel { .. })
+                    || !record.readings.is_empty()
+                {
+                    wrong.push(format!(
+                        "{symbol}(0) with functional{{}}() {functional} in {mode:?}: {:?} {:?}",
+                        record.answer, record.readings
+                    ));
+                }
+            }
         }
     }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 /// c4465: two `owise` equations of `f`, of one number, both applying at `a`'s element, one with

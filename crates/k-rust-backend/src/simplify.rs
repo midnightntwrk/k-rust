@@ -8724,6 +8724,14 @@ impl Lineage {
                 None => {
                     // Observed here, as an equation's record is below.
                     let contradicted = match hook_contradicted {
+                        // An earlier step's stated claim is contradicted in every reading: it is
+                        // named below instead (`TotalStep::stated`).
+                        Some(contradicted)
+                            if contradicted.rests_on_functional_attribute()
+                                && TotalStep::stated(self.total_step.as_ref()) =>
+                        {
+                            None
+                        }
                         Some(contradicted) => asked_claim(contradicted, before_root, assumptions)?,
                         None => None,
                     };
@@ -8817,10 +8825,7 @@ impl Lineage {
             && let Some(rule) = root_equation
             && may_claim_one_value(&children.term)
             && !(rests_on_functional_attribute(&children.term)
-                && self
-                    .total_step
-                    .as_ref()
-                    .is_some_and(|step| !rests_on_functional_attribute(&step.application)))
+                && TotalStep::stated(self.total_step.as_ref()))
         {
             self.total_step = Some(TotalStep {
                 application: children.term.clone(),
@@ -9070,6 +9075,11 @@ fn found_root_bottom(
     let Some(rule) = equation else {
         return found_bottom(&found, total_step, assumptions);
     };
+    // An earlier step's stated claim is contradicted in every reading, and is named instead
+    // (`TotalStep::stated`).
+    if rests_on_functional_attribute(subject) && TotalStep::stated(total_step) {
+        return found_bottom(&found, total_step, assumptions);
+    }
     let depends = crate::path_facts::depends_since(before_root);
     if !claimed_one_value(subject)? {
         return found_bottom(&found, total_step, assumptions);
@@ -9183,6 +9193,17 @@ struct TotalStep {
     application: Term,
     rule: Arc<RewriteRule>,
     from: crate::path_facts::Marker,
+}
+
+impl TotalStep {
+    /// Whether `step` is a step whose claim of one value is stated (a `total` declaration or a
+    /// written sentence), not resting on `functional{}()` alone. `\bottom` found after it
+    /// contradicts that claim in every reading of kk:t397-functional-attribute-alone, so an
+    /// inner application whose one value rests on that reading is not named in its place: the
+    /// record then rests on no reading.
+    fn stated(step: Option<&Self>) -> bool {
+        step.is_some_and(|step| !rests_on_functional_attribute(&step.application))
+    }
 }
 
 /// An application a lineage applied an equation to, before anything in the lineage was
