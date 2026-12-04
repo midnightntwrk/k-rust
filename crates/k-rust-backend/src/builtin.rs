@@ -8856,7 +8856,9 @@ mod tests {
     /// (`0.1 +Float 0.2`, a tie) is float-inexact-arithmetic-rounding's default `nearest-even`,
     /// which a default-mode run takes; the exact ones hold in no scope. Moved: `0.1 +Float 0.2`
     /// was evaluated in no scope, which now withholds it (cause: the hooks rounded an inexact
-    /// result without asking the row).
+    /// result without asking the row). Moved: `Infinityf *Float 0.0f` was IEEE 754's NaN token,
+    /// a datum no sentence names (kk:t849's float-zero-times-infinity states only some NaN of
+    /// the format); it is withheld now (`float::tests`, FLOATROWS-4 item 0).
     #[test]
     fn float_arithmetic_hooks_match_native_ieee_results() {
         {
@@ -8881,7 +8883,6 @@ mod tests {
                 "0.0f",
                 "1.40129846e-45p24x8",
             ),
-            ("FLOAT.mul", "Infinityf", "0.0f", "NaNp24x8"),
         ];
 
         for (hook, left, right, expected) in cases {
@@ -8894,14 +8895,10 @@ mod tests {
         // `/Float` at a zero divisor is the point zero-divisor of
         // kk:t143-float-special-operands, whose policy `per-case` picks `signed-limits` at a
         // nonzero dividend and `nan-and-negative-zero` at a zero one: a strict run stops there,
-        // and only a default-mode run takes the pick. `0.0 /Float 0.0` is NaN at either zero
-        // the one token names, so it reads no zero's sign.
-        open_point_scopes::assert_reads(
-            crate::open_point::OpenPoint::FLOAT_ZERO_DIVISOR,
-            crate::open_point::NAN_AND_NEGATIVE_ZERO,
-            &BuiltinResult::Value(float_term("NaNp53x11")),
-            || float::evaluate("FLOAT.div", &[float_term("0.0"), float_term("0.0")]),
-        );
+        // and only a default-mode run takes the pick. Moved: `0.0 /Float 0.0` was the token
+        // `NaN` under `nan-and-negative-zero`; that reading states a NaN and names no datum, so
+        // the application stays unevaluated, defined (pinned in `float::tests` beside the other
+        // NaNs, FLOATROWS-4 item 0).
         // 1/+0 is +inf and 1/-0 is -inf under `signed-limits`: the quotient also rests on which
         // zero `0.0` names, so the run reads float-zero-literal-sign beside zero-divisor.
         {
