@@ -5659,17 +5659,20 @@ module KORE-NATIVE
   // (rule [lawguard2-connective-side], which stays the reading of every other \and, \or, \not, ..).
   // This is kompile's shape of an equation's right side under an ensures, \and(rhs, ensures)
   // (native/controls/c19-two-open-points: f(X0) = \and(c, a = b) beside f(X0) = b joined b with
-  // every head of the sort). P itself is no stated sentence, it holds only where the side is not
-  // empty; its ties are still read as a sentence's (tiedBy(P): a may-share item, the safe
-  // direction), so a = b under an ensures ties a with b as it would written alone. \and(T, \top)
-  // is the case P = \top, which ties nothing (andTop's reading, kept).
+  // every head of the sort). P itself is no stated sentence: the equation holds at a valuation
+  // where P fails by the side's being empty, so P states nothing alone, and its pairs are not read
+  // as ties (read as one, c12's ensures a = b tied a with b and withheld the very apart verdict
+  // that decides the ensures false). A gap, the one the body's operands after an \equals are left
+  // at (below, "Never read"): where another sentence forces the side not empty (f functional, or a
+  // second equation of f at the same arguments read without its restriction), P is forced, and a
+  // pair it equates may share an element. \and(T, \top) is the case P = \top (andTop's reading).
   // Mutation lawguard2-condition-side-dropped (the side read as a connective again) reaches c19,
   // where it answers the ticket against {b}: precision-only, survivor, needs killer.
   rule [lawguard2-condition-side]: tiedSide(\and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(P:KorePattern, .KorePatterns)) ), B:KorePattern)
-    => tiedSide(T, B) tiedBy(P)
+    => tiedSide(T, B)
     requires tSideCond(P) andBool notBool tSideCond(T)
   rule tiedSide(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(T:KorePattern, .KorePatterns)) ), B:KorePattern)
-    => tiedBy(P) tiedSide(T, B)
+    => tiedSide(T, B)
     requires tSideCond(P) andBool notBool tSideCond(T)
   rule tiedSide(A:KorePattern, B:KorePattern) => ListItem(tside(A, tSideCore(B), freeVars(B, .Set))) [owise]
   syntax KorePattern ::= tSideCore(KorePattern)            [function, total, symbol(tSideCore)]   // the other side, read as tiedSide reads a side
