@@ -263,7 +263,10 @@ pub struct ContradictedClaim {
     pub rule: Option<ObservingRule>,
     /// Whether the record refutes the claim at a ground input (`ground`): the contradicted
     /// application is variable-free, the work that found it `\bottom` noted no path fact of any
-    /// kind but ground records, and it assumed nothing but `\top`. For a `total` claim, and for a
+    /// kind but ground records, and it assumed nothing but `\top`; a reading the record itself
+    /// rests on (a tie's apartness, a refuted `ensures`' clash under kk:t396's
+    /// `constructors-unless-equated`, [`depends_since_beside`]) is recorded on the path and the
+    /// record holds under it. For a `total` claim, and for a
     /// ceil-equation claim, that work is the evaluation of the application from its equation's
     /// selection on, under no known predicate and no path condition but `\top`. For a
     /// `preserves-definedness` claim it is the
@@ -1312,6 +1315,24 @@ pub(crate) fn note_contradicted_ceil_equation(
 /// record itself rests on is taken ([`note_equation_tie`]).
 pub(crate) fn depends_since(from: Marker) -> bool {
     STATE.with_borrow(|state| state.depends_since(from))
+}
+
+/// [`depends_since`], except that a reading of `point` noted since `from` is no dependence: for
+/// a record that rests on that reading itself, taken inside the work rather than after it, so
+/// that the record holds under the reading, recorded on the path as a fact of its own
+/// ([`note_equation_tie`]'s ground; `simplify::found_root_bottom`'s refuted `ensures`).
+pub(crate) fn depends_since_beside(from: Marker, point: crate::open_point::OpenPoint) -> bool {
+    STATE.with_borrow(|state| {
+        state.stamps.iter().any(|(fact, stamp)| {
+            *stamp > from.0
+                && fact.makes_dependent()
+                && !matches!(
+                    fact,
+                    PathFact::ParameterReading(reading)
+                        if reading.parameter == point.parameter_name()
+                )
+        })
+    })
 }
 
 /// [`depends_since`], where a reading taken since `from` that states the outcome it gives

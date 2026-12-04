@@ -2587,6 +2587,24 @@ fn theory_no_model_under(
             (mode, named, ids),
         );
     }
+    // An existence sentence of the text's own that the evaluation of an instance decides false
+    // only under readings (`crate::whole_text::existence_no_model_resting`): a total `h()` whose
+    // `ensures` equates two constructors the text writes no apartness of, which only
+    // kk:t396-ctor-attribute-alone's default `constructors-unless-equated` keeps apart. The
+    // theory's no model, not the start's, so it is answered before the search, whatever the
+    // start holds: a default run records the readings it rests on, a strict run stops at their
+    // points. The same sentence decided false resting on no reading is the whole text's answer
+    // ([`whole_text_record`]), so none is found here.
+    if let Some(found) =
+        crate::whole_text::existence_no_model_resting(definition, module_name, loaded, named)
+    {
+        return no_model_resting_on(
+            found.entries(),
+            format!("{found}: under the readings its witness rests on the theory has no model"),
+            found.readings.iter().copied(),
+            (mode, named, ids),
+        );
+    }
     Ok(None)
 }
 

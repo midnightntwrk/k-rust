@@ -6301,6 +6301,171 @@ endmodule []
     }
 }
 
+/// A text with two constructors `g1` and `g2`, the function `d` with the equation `d() = g2()`,
+/// and the total function `h` with the equation `h() = g2()` whose `ensures` is
+/// `\equals(g1(), d())`, all in kompile's equation form. `APART` is where a written sentence may
+/// state `g1` and `g2` apart. `h()` has a value (`total{}()`, its one-value sentence), so the
+/// equation states `g1() = d() = g2()`; the text has a model only where `g1` and `g2` may be one
+/// element.
+const ENSURES_AGAINST_CONSTRUCTORS: &str = r"[]
+module M
+  sort SortS{} []
+  symbol Lblg1{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblg2{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [function{}(), functional{}()]
+  symbol Lblh{}() : SortS{} [function{}(), functional{}(), total{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg1{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg2{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblh{}())) [functional{}()]
+APART
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortS{}, R} (Lbld{}(), \and{SortS{}} (Lblg2{}(), \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortS{}, R} (Lblh{}(), \and{SortS{}} (Lblg2{}(), \equals{SortS{}, SortS{}} (Lblg1{}(), Lbld{}())))) []
+endmodule []
+";
+
+/// [`ENSURES_AGAINST_CONSTRUCTORS`] with no apartness written: the no model needs `g1` and `g2`
+/// apart, which only `constructor{}()` states here, and the `ensures` itself equates `g1()` with
+/// `d()`'s value. Under kk:t396-ctor-attribute-alone's `stated-laws-only` the sentences hold and
+/// a one-element model satisfies them; under the default `constructors-unless-equated` (`g1` and
+/// `g2` head no equation's left side) they are apart and the text has no model. So a default run
+/// from `h()` answers nomodel of kk:t190-eq-ens-total and kk:t836-written-facts-no-denotation
+/// recording that default, and a strict run stops at `constructor-attribute-meaning`
+/// (`definition::ensures_side_heads`): the theory's no model, answered before the search
+/// (`whole_text::existence_no_model_resting`). The contrast differs only in the cause: with
+/// `\not(\and(g1(), g2()))` written, the apartness is the text's own, no reading, and both modes
+/// answer the same nomodel recording nothing.
+#[test]
+fn an_ensures_refuted_by_a_clash_only_the_attribute_states_rests_on_its_reading() {
+    const T396: &str = "kk:t396-ctor-attribute-alone#constructors-unless-equated";
+    let no_model = |record: &DirectRecord, context: &str| match &record.answer {
+        DirectAnswer::NoModel { entries, cause } => assert_eq!(
+            entries,
+            &BTreeSet::from([
+                "kk:t190-eq-ens-total",
+                "kk:t836-written-facts-no-denotation"
+            ]),
+            "{context}: {cause}"
+        ),
+        other => panic!("{context}: {other:?}"),
+    };
+    let unwritten = ENSURES_AGAINST_CONSTRUCTORS.replace("APART\n", "");
+    let (strict, default) = strict_and_default(&unwritten, "M", "Lblh{}()");
+    no_model(&default, "unwritten, default");
+    assert_eq!(default.readings, [T396]);
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(
+                cause.contains("stops at the open point constructor-attribute-meaning"),
+                "{cause}"
+            );
+        }
+        other => panic!("unwritten, strict: {other:?}"),
+    }
+    assert!(strict.readings.is_empty(), "{:?}", strict.readings);
+    let written = ENSURES_AGAINST_CONSTRUCTORS.replace(
+        "APART\n",
+        "  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lblg1{}(), Lblg2{}())) []\n",
+    );
+    let (strict, default) = strict_and_default(&written, "M", "Lblh{}()");
+    for (record, mode) in [(&strict, "strict"), (&default, "default")] {
+        no_model(record, &format!("written, {mode}"));
+        assert!(record.readings.is_empty(), "{mode}: {:?}", record.readings);
+    }
+}
+
+/// [`ENSURES_AGAINST_CONSTRUCTORS`] with no apartness written, from the start `g1()`, which
+/// evaluates no `h()`: the no model is the theory's, not the run's, so it holds from every start.
+/// Each run reads the existence check in its own mode before the search
+/// (`whole_text::existence_no_model_resting`, `direct_answer::theory_no_model`): a default run
+/// answers nomodel recording `constructors-unless-equated`, a strict run stops at
+/// `constructor-attribute-meaning`, as from `h()`. Before, the check withheld the reading and both
+/// modes answered the finals `g1()`: in default a wrong value, in strict a silent pick. With the
+/// apartness written both modes answer the no model recording nothing.
+#[test]
+fn ensures_against_constructors_from_another_start_takes_the_reading() {
+    let unwritten = ENSURES_AGAINST_CONSTRUCTORS.replace("APART\n", "");
+    let (strict, default) = strict_and_default(&unwritten, "M", "Lblg1{}()");
+    match &default.answer {
+        DirectAnswer::NoModel { entries, .. } => assert_eq!(
+            entries,
+            &BTreeSet::from([
+                "kk:t190-eq-ens-total",
+                "kk:t836-written-facts-no-denotation"
+            ])
+        ),
+        other => panic!("default: {other:?}"),
+    }
+    assert_eq!(
+        default.readings,
+        ["kk:t396-ctor-attribute-alone#constructors-unless-equated"]
+    );
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(
+                cause.contains("stops at the open point constructor-attribute-meaning"),
+                "{cause}"
+            );
+        }
+        other => panic!("strict: {other:?}"),
+    }
+    assert!(strict.readings.is_empty(), "{:?}", strict.readings);
+    let written = ENSURES_AGAINST_CONSTRUCTORS.replace(
+        "APART\n",
+        "  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lblg1{}(), Lblg2{}())) []\n",
+    );
+    let (strict, default) = strict_and_default(&written, "M", "Lblg1{}()");
+    for (record, mode) in [(&strict, "strict"), (&default, "default")] {
+        assert!(
+            matches!(record.answer, DirectAnswer::NoModel { .. }),
+            "written, {mode}: {:?}",
+            record.answer
+        );
+        assert!(record.readings.is_empty(), "{mode}: {:?}", record.readings);
+    }
+}
+
+/// ENSURESNC (b), open: [`ENSURES_AGAINST_CONSTRUCTORS`]'s text with the `ensures` spelled
+/// `\equals(d1(), d())`, `d1() = g1()`: the same meaning, but no constructor heads a side, so
+/// `definition::ensures_side_heads` marks nothing and the clash of `g1` and `g2` the refutation
+/// rests on reads as no reading's. Measured 2026-12-05: both modes answer nomodel of
+/// kk:t190-eq-ens-total and kk:t836-written-facts-no-denotation recording nothing; a strict run
+/// owes a stop at `constructor-attribute-meaning` and a default one the record of
+/// `constructors-unless-equated`. The fix's place is the refutation itself: a clash an `ensures`'
+/// refutation rests on asks kk:t396 wherever no written sentence states it, whatever its spelling.
+#[test]
+#[ignore = "ENSURESNC (b) open: an ensures with no constructor side takes no reading"]
+fn ensures_against_constructors_through_functions_takes_the_reading() {
+    let through_d1 = ENSURES_AGAINST_CONSTRUCTORS
+        .replace(
+            "APART\n",
+            "  symbol Lbld1{}() : SortS{} [function{}(), functional{}()]\n  \
+             axiom{R} \\exists{R} (Val:SortS{}, \\equals{SortS{}, R} (Val:SortS{}, Lbld1{}())) [functional{}()]\n  \
+             axiom{R} \\implies{R} (\\and{R} (\\top{R} (), \\top{R} ()), \\equals{SortS{}, R} (Lbld1{}(), \\and{SortS{}} (Lblg1{}(), \\top{SortS{}} ()))) []\n",
+        )
+        .replace(
+            "(Lblg1{}(), Lbld{}())))) []",
+            "(Lbld1{}(), Lbld{}())))) []",
+        );
+    let (strict, default) = strict_and_default(&through_d1, "M", "Lblh{}()");
+    assert!(
+        matches!(&strict.answer, DirectAnswer::Unsupported { ticket, .. } if *ticket == tickets::STRICT_STOP),
+        "strict: {:?}",
+        strict.answer
+    );
+    assert!(
+        matches!(&default.answer, DirectAnswer::NoModel { .. }),
+        "default: {:?}",
+        default.answer
+    );
+    assert_eq!(
+        default.readings,
+        ["kk:t396-ctor-attribute-alone#constructors-unless-equated"]
+    );
+}
+
 /// KDIFF28's controls: those where kore.k's end was `nomodel` and krust answered a value at
 /// base11 (e5's KDIFF-a9f8eb9fb8: the kind-difference group, c380's reading-difference group,
 /// c180 and c5103).
