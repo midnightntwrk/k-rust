@@ -2617,6 +2617,10 @@ fn existence_sentences_with_causes(
     found
 }
 
+/// The `total` claims the evaluation of a ground instance refutes, with the readings the
+/// evaluation took ([`existence_witness`]'s `refute`).
+type Refutations = (Vec<ContradictedTotal>, Vec<ParameterReading>);
+
 /// The witness at which the evaluation of an instance of `rule`'s left side, each variable at
 /// one of its two `literals`, gives an application of a symbol whose existence sentence is
 /// written (`exists`) no value, where one does ([`existence_sentences`]), with whether that no
@@ -2628,7 +2632,7 @@ fn existence_witness(
     rule: &k_rust_backend::rule::RewriteRule,
     variables: &[(BackendVariable, [Term; 2])],
     exists: &dyn Fn(&str) -> bool,
-    refute: &dyn Fn(&Term) -> (Vec<ContradictedTotal>, Vec<ParameterReading>),
+    refute: &dyn Fn(&Term) -> Refutations,
     evaluated: &mut BTreeSet<Term>,
 ) -> Option<(String, bool, Vec<ParameterReading>)> {
     let print =
