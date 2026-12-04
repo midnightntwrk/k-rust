@@ -4403,25 +4403,36 @@ fn tie_text(marks: [&str; 2]) -> String {
 }
 
 /// Two equations of one priority that both apply at a and state b and c, written apart, leave
-/// f(a) no allowed denotation: the answer is `nomodel` of the entry that rules the tie, in either
-/// mode and with no reading, kk:t836-written-facts-no-denotation for unmarked equations (its
-/// clause (a)) and kk:t210-eq-several-owise for `owise` equations alone (k-rust-a8's ruling of
-/// 2026-12-01 at c129). Contrast: the equations at two numbers (40 and 50) restrict one another,
-/// and the run ends at the first one's value, b.
+/// f(a) no allowed denotation: the answer is `nomodel` of the entries that rule the tie, in
+/// either mode and with no reading, kk:t836-written-facts-no-denotation for unmarked equations
+/// (its clause (a)), and for `owise` equations alone kk:t210-eq-several-owise beside it
+/// (k-rust-a8's rulings of 2026-12-01 at c129 and SINGLESB3 of 2026-12-02: the owise tie of two
+/// apart values is ruled by both; the whole-text check, `whole_text::equation_tie_sentences`,
+/// names both). Contrast: the equations at two numbers (40 and 50) restrict one another, and the
+/// run ends at the first one's value, b.
 #[test]
 fn a_tie_of_apart_values_answers_nomodel_of_its_entry() {
-    for (marks, entry) in [
-        ("", k_rust::direct_answer::EQUATION_TIE),
-        ("owise{}()", k_rust::direct_answer::OWISE_TIE),
+    for (marks, entries) in [
+        ("", vec![k_rust::direct_answer::EQUATION_TIE]),
+        (
+            "owise{}()",
+            vec![
+                k_rust::direct_answer::OWISE_TIE,
+                k_rust::direct_answer::EQUATION_TIE,
+            ],
+        ),
     ] {
         let text = tie_text([marks, marks]);
         for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
             let record = direct_record(&text, "M", "Lbld{}()", BUDGET, mode).unwrap();
             match &record.answer {
-                DirectAnswer::NoModel { entries, cause } => {
+                DirectAnswer::NoModel {
+                    entries: given,
+                    cause,
+                } => {
                     assert_eq!(
-                        entries,
-                        &BTreeSet::from([entry]),
+                        given,
+                        &entries.iter().copied().collect::<BTreeSet<_>>(),
                         "{marks} {mode:?}: {cause}"
                     );
                 }

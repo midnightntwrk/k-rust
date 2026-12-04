@@ -1101,6 +1101,103 @@ fn an_overload_axiom_whose_equation_does_not_reach_an_apart_value_keeps_the_run(
     }
 }
 
+/// The controls of two equation axioms of one function symbol, of one number and none of a
+/// smaller one, that both apply at one argument and state two values written one element each
+/// and written apart (kk:t836-written-facts-no-denotation, its clause (a)): the application is
+/// both values' one element, which share none, so the text has no model, whatever the run
+/// applies. c4180's run reaches the tie, but one member carries `non-executable{}()`, which the
+/// run does not apply and which is a sentence of the theory all the same (its run alone gives
+/// `b`); c4831's owise tie (kk:t210-eq-several-owise too) and c4850's unmarked one sit where no
+/// run applies `g` (their runs alone give `d`). Both modes, no reading recorded.
+#[test]
+fn an_equation_tie_of_apart_values_answers_no_model_wherever_it_sits() {
+    for name in [
+        "c4180-nomodelset2-t836-tie-nonexec-axiom",
+        "c4831-whole836-owise-unapplied-nomodel",
+        "c4850-fnmeet-ctor-values-unapplied-nomodel",
+    ] {
+        control_answers_no_model(name, UndecidedForm::EquationTieApart);
+        let inputs = control(name);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = record(&inputs, mode);
+            assert!(
+                record.readings.is_empty() && record.picks.is_empty(),
+                "{name} in {mode:?}: {record:?}"
+            );
+        }
+    }
+}
+
+/// The contrasts, each c4850's or c4180's text with one cause taken away: c4851 writes no
+/// apartness of the two values; c4852's premises put the argument in two different constants;
+/// c4181's second member is a `simplification` claim, no sentence of the theory; and c4850 with
+/// `owise{}()` on its second equation, which then has 200 against the first's 50 and is
+/// restricted wherever the first applies (kk:t12-eq-priority-owise [ruling.kore]). In none is a
+/// tie decided false, and each mode keeps the run's own answer.
+#[test]
+fn an_equation_pair_missing_a_premise_of_the_tie_keeps_the_run() {
+    let ranked = edited("c4850-fnmeet-ctor-values-unapplied-nomodel", |definition| {
+        let mut marked = 0;
+        for sentence in &mut definition.modules[0].sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            let Pattern::Implies { right, .. } = pattern.as_ref() else {
+                continue;
+            };
+            let Pattern::Equals { right: value, .. } = right.as_ref() else {
+                continue;
+            };
+            let Pattern::And { arguments, .. } = value.as_ref() else {
+                continue;
+            };
+            if matches!(&arguments[0], Pattern::Application { symbol, .. } if symbol.name == "Lble")
+            {
+                attributes.0.push(parse_pattern("owise{}()").unwrap());
+                marked += 1;
+            }
+        }
+        assert_eq!(marked, 1);
+    });
+    for (context, inputs) in [
+        ("c4851", control("c4851-fnmeet-ctor-values-not-apart-value")),
+        ("c4852", control("c4852-fnmeet-requires-differ-value")),
+        (
+            "c4181",
+            control("c4181-nomodelset2-t836-tie-simplification-claim"),
+        ),
+        ("c4850 with owise on its second equation", ranked),
+    ] {
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(
+            sentences
+                .decided_false
+                .iter()
+                .all(|found| found.form != UndecidedForm::EquationTieApart),
+            "{context}: {sentences:?}"
+        );
+        let (definition, start, module) = &inputs;
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let answer = record(&inputs, mode).answer;
+            assert!(
+                !matches!(answer, DirectAnswer::NoModel { .. }),
+                "{context} in {mode:?}: {answer:?}"
+            );
+            let unrefused =
+                direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                    .unwrap();
+            assert_eq!(answer, unrefused.answer, "{context} in {mode:?}");
+        }
+    }
+}
+
 /// The control's inputs with c3573's sentences at its sort `D` added to its module: three
 /// constants of `D`, each denoting one element, pairwise apart, beside a no-junk sentence of two
 /// of them. That sentence is decided false (kk:t192-sort-no-constructor, c3573's end), and `D`
