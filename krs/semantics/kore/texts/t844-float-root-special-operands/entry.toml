@@ -82,6 +82,20 @@ source = "manual"
 locator = "docs/user_manual.md:540-544 (K 7.1.337)"
 quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
 
+[[default]]
+parameter = "float-root-nan-operand"
+point = "nan-operand"
+reading = "nan-propagates"
+decided_by = "KCore"
+reason = '''A NaN is Not-a-Number (domains.md:1541) and compares unequal to every value, itself included (1636-1638): it is the value a Float takes where there is no number. So rootFloat at a NaN operand has no number to take the root of, and a value that is no number carries that on to where isNaN can test it. The registry reads a NaN so at every neighbour: +Float, -Float, *Float, /Float and ^Float (row float-arith-nan-operand), %Float (row float-rem-nan-operand), absFloat and --Float (rows float-abs-nan, float-neg-nan). nan-no-value would make rootFloat and sqrtFloat the operations that stop at a NaN where those carry it, and a K user implementing a language's square or cube root with them expects the NaN back. N = 1 is no point apart: the first root of a value is that value, here a NaN (kk:t844-float-root-special-operands (4)). sqrtFloat(NaN) is rootFloat(NaN, 2) (domains.md:1671), so it is a NaN too. An index N <= 0 is taken first and stays a silence (kk:t844-float-root-special-operands (3)). LLVM, read from source and not measured, gives a NaN (MPFR's rule for a NaN input; kk:t844-float-root-special-operands [[note]] llvm), as evidence only.'''
+
+[[default]]
+parameter = "float-root-infinite-operand"
+point = "infinite-operand"
+reading = "infinity-limit"
+decided_by = "KCore"
+reason = '''Under row float-infinity-token-order, Infinity is the end beyond every finite value and -Infinity the end below every one. The Nth root at N >= 1 is strictly increasing and unbounded on the positive reals, and at an odd N strictly increasing and unbounded below on all the reals (kk:t844-float-root-special-operands (5)): every operand nearer the top gives a larger root, past every finite value. So rootFloat(Infinity, N) is Infinity of the operand's format, and rootFloat(-Infinity, N) at an odd N is -Infinity, what the roots of the operands near that end approach. That is the limit reasoning rows float-zero-divisor and float-rem-infinite-divisor apply to /Float at a zero divisor and to %Float at an infinite divisor. unnamed-or-none would leave sqrtFloat(Infinity) nothing or one Float no sentence names, at an argument whose answer every nearby argument agrees on, and a NaN would be a value no operand near that end gives. A K user implementing a language's square root expects the root of +Infinity to be +Infinity. The default holds under kk:t144-float-comparisons's reading ends; under its rest the point does not arise as stated. -Infinity at an even N, where no real near that end has a real root, stays a silence (kk:t844-float-root-special-operands (6)), and so does an index N <= 0 ((3)). LLVM, read from source and not measured, gives the limit (MPFR's rule for a point in the closure of the domain; kk:t844-float-root-special-operands [[note]] llvm), as evidence only.'''
+
 [[reading]]
 name = "nan-propagates"
 points = ["nan-operand"]
