@@ -56,7 +56,7 @@ pub(super) fn evaluate(
         "STRING.int2string" => int_to_string(arguments),
         "STRING.chr" => chr(arguments),
         "STRING.ord" => ord(arguments),
-        "STRING.token2string" => token_to_string(arguments),
+        "STRING.token2string" => token_to_string(arguments, declaration),
         "STRING.string2token" => string_to_token(arguments, declaration),
         // The conversions between a `Float` and its literal text (`builtin::float`).
         "STRING.string2float" | "STRING.float2string" => super::float::evaluate(hook, arguments),
@@ -917,11 +917,38 @@ fn ord(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// name (`kore::string::LiteralEncoding::of_domain_value`): one byte per code point at
 /// `SortBytes`, their UTF-8 at every other name, a sort hooked `BYTES.Bytes` under another name
 /// included. So the encoding is read off the name here, not the hook.
-fn token_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
+///
+/// kk:t527-token2string states the value at a token of a sort with no hook only, where each
+/// element is given by one text, its name (t527 (2), (3)): the declaration's facts say which
+/// sort that is, its kind [`DomainKind::Token`]. At a sort with a hook (`INT.Int`, and every
+/// other) two texts may write one element, so the text is no function of the element, and t527
+/// (4) states nothing there, nor does another entry or registry row: the application is
+/// withheld, no value given and no reading recorded in either mode, the token's text not read.
+/// (Bool is the one hooked sort whose elements each have one text, but no entry states its
+/// value either, so it is withheld too.)
+/// Without a definition's facts the sort's hook is not known, so the application is not
+/// evaluated.
+fn token_to_string(arguments: &[Term], declaration: Declaration<'_>) -> HookResult<BuiltinResult> {
     expect_arity("STRING.token2string", arguments, 1)?;
     let TermKind::DomainValue { sort, value } = arguments[0].kind() else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    let Some(facts) = declaration.facts else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    match facts.domain_kind(sort) {
+        Some(DomainKind::Token) => {}
+        Some(_) => {
+            // Withheld: no value, and nothing read or recorded, no entry or registry row giving
+            // a reading here.
+            return Ok(super::withheld_at_a_silence(
+                "STRING.token2string at a token of a sort with a hook, at which no sentence \
+                 states the String (kk:t527-token2string (4))"
+                    .to_owned(),
+            ));
+        }
+        None => return Ok(BuiltinResult::NotApplicable),
+    }
     let value = if sort.is_builtin(BuiltinSort::Bytes) {
         KoreString::from(
             value
@@ -2557,12 +2584,16 @@ mod tests {
         }
     }
 
-    /// `Id2String` (`STRING.token2string`) reads a token's text back as a `String`. Without a
-    /// definition the result sort of `String2Id` (`STRING.string2token`) has no kind, so the
-    /// application is not decided, nor on a string the hook cannot read; with one, the token is
-    /// built by the kind of its sort (`tests::domain_values` of the crate).
+    /// Without a definition neither conversion is decided. `Id2String` (`STRING.token2string`)
+    /// has a value only at a token of a sort with no hook (kk:t527-token2string), and without the
+    /// declarations whether `SortId` carries a hook is not known. The result sort of `String2Id`
+    /// (`STRING.string2token`) has no kind, so the application is not decided, nor on a string
+    /// the hook cannot read. With a definition, `Id2String` reads the token's text and the token
+    /// of `String2Id` is built by the kind of its sort (`tests::domain_values` of the crate).
+    /// Moved: `Id2String` gave the token's text without a definition (cause: a sort with a hook
+    /// is outside t527, and only the declarations say which sorts carry one).
     #[test]
-    fn token2string_reads_a_token_and_string2token_needs_a_definition() {
+    fn token2string_and_string2token_need_a_definition() {
         let id = Sort::simple("SortId");
         for text in ["x", "_42"] {
             assert_eq!(
@@ -2570,8 +2601,8 @@ mod tests {
                     "STRING.token2string",
                     vec![Term::raw_domain_value(id, text)]
                 ),
-                BuiltinResult::Value(string_term(text)),
-                "Id2String({text:?})"
+                BuiltinResult::NotApplicable,
+                "Id2String({text:?}) without a definition"
             );
             assert_eq!(
                 super::evaluate(
