@@ -1478,6 +1478,14 @@ labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-do
 # sentence whose generators are complete keeps the family clean; one whose generators are not counts
 # through its symbols) reads the same pick; controls c5120 (nomodel by default) and c5121 (the start
 # by default) stop at this row.
+# USEAUDIT (KCore's ruling of 2026-12-04 via a8, an equation's right side a use only under its
+# conditions (i), (ii), (b) and (c)): rule [t407-overload-equal-clean-occurs] reads no right side as a
+# use, stricter than the ruling; its control c5140 (f() = d(), f() = c(), d() = p(one()): (i), (ii)
+# and (b) hold of d, (c) fails at f) stops at this row (nomodel by default, kore.k a ticket).
+# TOPSIDE: a sentence side that denotes the whole sort and is no variable (\top, \exists X. X,
+# \not(\bottom)) is read by no collector of ovlFamClean. Controls c5141 to c5145 stop at this row
+# (nomodel by default); c5141 to c5143 answer KK-EQ-OFF-FORM before the clean test, c5144 and c5145
+# answer the start's finals, a wrong value (KK-TOPSIDE in FLOW.toml).
 [[default]]
 entry = "kk:t407-overload-uncovered"
 parameter = "overload-uncovered-arguments"
@@ -1786,12 +1794,17 @@ labels = ["KORE-NATIVE.t815-no-sentence-held", "KORE-NATIVE.t815-no-sentence-bar
 # (t711-injection-leaf-taken), each leaving the verdict undecided (c2090, c2091). Since FINCOUNT
 # section 3's t710-generated-no-base takes generated too, since FINFOLLOW at every sort with no hook
 # and no domain values: such a sort all of whose constructors take it has no finite term, so no
-# element, and the text no model (c2198); t710-one-step-taken's second edit makes it false.
+# element, and the text no model (c2198); t710-one-step-taken's second edit makes it false. Since
+# NOBASEFAM section 3's t710-generated-no-base-family takes generated across a family (t710 (1)):
+# a sort with no finite term at the least fixpoint of the sorts that have one, its constructors
+# taking each other with no base (c5105: s(U) : T, r(T) : U), so the text no model;
+# t710-one-step-taken's third edit makes it false, and t710-generated-no-base-family-dropped
+# reads generated one sort at a time (c5105).
 [[default]]
 entry = "kk:t710-ctor-terms-finite"
 parameter = "constructor-terms-finite"
 reading = "kk:t710-ctor-terms-finite#generated"
-labels = ["KORE-NATIVE.t710-generated-acyclic", "KORE-NATIVE.t710-generated-no-base"]
+labels = ["KORE-NATIVE.t710-generated-acyclic", "KORE-NATIVE.t710-generated-no-base", "KORE-NATIVE.t710-generated-no-base-family"]
 
 [[default]]
 entry = "kk:t711-ctor-cycle-through-inj"

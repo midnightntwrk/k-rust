@@ -789,7 +789,17 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
             }
         }
         let (format, left, right) = common();
-        Spec::value(float(format, operation(format, left, right)))
+        let result = operation(format, left, right);
+        // A NaN result with no NaN operand: two infinities that cancel, a zero times an
+        // infinity, two infinities divided (kk:t849's `indeterminate-nan`, a NaN whose datum is
+        // not named; at t849's other pairs IEEE 754's values are the rows' defaults,
+        // `infinity-limit` and `limit-signed-zero`), or a zero divisor under
+        // `nan-and-negative-zero` (a NaN no datum of which is named, the application kept):
+        // `Unspecified` either way, never the token `NaN` (KCore's ruling 2026-12-04).
+        if matches!(classify(format, result), Exact::Nan) {
+            return Spec::unspecified();
+        }
+        Spec::value(float(format, result))
     };
     let comparison = |holds: &dyn Fn(Ordering) -> bool| {
         let (format, left, right) = common();
@@ -865,12 +875,13 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
         }
         "FLOAT.root" => match arguments {
             // A negative nonzero operand (-Infinity included) at an even degree, where no real
-            // number is a root (kk:t819-float-root-off-domain (4)), and +Infinity (kk:t522-float-root
-            // (6)): no sentence states a value, the declaration reading.
+            // number is a root (kk:t819-float-root-off-domain (4), kk:t844 (6)): no sentence
+            // states a value, withheld. +Infinity is row float-root-infinite-operand's
+            // `infinity-limit`, the default: +Infinity, which the square root model gives.
             [Float(format, bits), Int(degree)]
                 if *degree == BigInt::from(2)
                     && match classify(*format, *bits) {
-                        Exact::Infinite(_) => true,
+                        Exact::Infinite(negative) => negative,
                         Exact::Finite(negative, n, _) => negative && !n.is_zero(),
                         Exact::Nan => false,
                     } =>

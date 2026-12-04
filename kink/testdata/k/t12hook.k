@@ -34,6 +34,10 @@ module T12HOOK
   // `kk:t143-float-special-operands`, class `signed-zero`) and a quotient by a zero (point
   // zero-divisor, class `outside-domain`) are marked, so both baselines were refused. Each
   // computation below is the element it was, in every model.
+  // Since k-rust FLOATROWS-4 (`d15e88a970`) and FLOATINF (`395ad750f9`) `nan`'s two NaNs are the
+  // points zero-times-infinity and indeterminate of kk:t849-float-arith-infinite-operand, whose
+  // `indeterminate-nan` gives a NaN of the format and leaves which datum open: k-rust names
+  // neither, `==K` of them is undecided, and the `nan` baseline is refused (no kill).
   rule [nan]: nan(I) => done(alike((Int2Float(I +Int 1, 53, 11) *Float 0.0) *Float ((Int2Float(I +Int 1, 53, 11) *Float 1.0e200) *Float 1.0e200), ((Int2Float(I +Int 1, 53, 11) *Float 1.0e200) *Float 1.0e200) -Float ((Int2Float(I +Int 1, 53, 11) *Float 1.0e200) *Float 1.0e200))) requires I ==Int 0
   rule [negzero]: negzero(I) => done(alike(--Float (Int2Float(I +Int 1, 53, 11) *Float 0.0), (Int2Float(I +Int 1, 53, 11) *Float 0.0) *Float Int2Float(I -Int 1, 53, 11))) requires I ==Int 0
 endmodule

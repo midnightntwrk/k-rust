@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c1342-t842-term-bound-exists-apart-nomodel (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file. kk:t842-carrier-bound-nomodel's class, a written bound (ii) beside a lower side
+# that names no symbol (a8's ruling, 2026-12-04).
+module = "C1342-T842-TERM-BOUND-EXISTS-APART-NOMODEL"
+argument = '''
+The text. A bare line number is a line of c1342-t842-term-bound-exists-apart-nomodel.kore. A plain sort
+D with one constant a and a's one-value axiom (:11); the bound
+axiom{} \forall{D}(X:D, \equals{D, D}(X, a())) (:13), with no attribute; the sentence
+axiom{} \exists{D}(X:D, \exists{D}(Y:D, \not{D}(\equals{D, D}(X, Y)))) (:15), with no attribute; and a
+run sort S with constructors go and d, their one-value and no-confusion axioms, S's no-junk sentence,
+and go => d. No other sentence names D or a. The start is go.
+The theory has no model, by kk:t842-carrier-bound-nomodel's class. :13 is its bound (ii) at k = 1, the
+bare \equals with no \or, a() a pattern with no free variable: it holds exactly where every element e
+of D has {e} as a's set, and a's set is fixed in the model, so D's carrier has at most one element
+(kk:t842 reason (4), (ii); the step uses no count of a's set). :15 is a lower side of t842's widened
+class: it holds exactly where two elements x and y of D have {x} not {y}, that is where the carrier has
+at least two elements (\exists binds as the union over the carrier, introduction-to-matching-logic.tex
+:737-742; \not and \equals as at kk:t842 reason (3)). No carrier is both, so no model. The derivation
+reads :13 and :15 only, not :11 nor any attribute, each entering the theory as written, so no reading of
+any entry parts it (kk:t400-ctor-functional's readings bear only on :11, which it does not read). The
+end is settled: nomodel {t842}.
+Without :15 the text has a model (D = {e}, a = {e}), and so does it without :13 (D = {e, x}); the
+run's end would then be d. A value end d is a wrong end.
+'''
+
+[[end]]
+nomodel = ["kk:t842-carrier-bound-nomodel"]

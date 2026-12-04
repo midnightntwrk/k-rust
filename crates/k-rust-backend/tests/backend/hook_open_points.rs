@@ -5078,8 +5078,8 @@ const DECLARATION_READINGS: &str = r#"
 /// ([`assert_withheld_at_a_silence`]). Re-pinned (cause: KCore's ruling 2026-12-04, (b2): t468's
 /// point is a hook's described nowhere; and its answer 1c at two formats): each read
 /// kk:t468-rand-uuid-results's `rest` (after float-arith-mixed-formats at two formats), and a
-/// strict run stopped there. `partialRoot(NaN, 2)` still reads `rest` until t844's row
-/// float-root-nan-operand is read. Moved before that:
+/// strict run stopped there. `partialRoot(NaN, 2)` and `partialRoot(Infinity, 2)` read t844's
+/// rows (below). Moved before that:
 /// before, krust gave IEEE 754's value at a NaN (a NaN for floor, round, max and min), and
 /// refused the hooks it has no evaluator for (exp, log, atan2), at any declaration.
 ///
@@ -5105,7 +5105,6 @@ const DECLARATION_READINGS: &str = r#"
 /// (`an_irrational_float_value_reads_its_rounding_row`).
 #[test]
 fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading() {
-    let point = OpenPoint::RANDOM_AND_UUID_RESULTS;
     let int = |value: i64| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
     let definition_of = |application: &str| {
         definition(&format!(
@@ -5150,7 +5149,6 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
             int(8)
         ),
         format!("partialRound{{}}({}, {}, {})", float("NaN"), int(1), int(8)),
-        format!("partialRoot{{}}({}, {})", float("NaN"), int(2)),
         format!("partialMax{{}}({}, {})", float("NaN"), float("1.0")),
         format!("partialAtan2{{}}({}, {})", float("1.0"), float("NaN")),
         format!("partialExp{{}}({})", float("-Infinity")),
@@ -5162,60 +5160,42 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
     ];
     for application in &partial {
         let definition = definition_of(application);
-        if !application.starts_with("partialRoot") {
-            assert_withheld_at_a_silence(&definition, application);
-            continue;
-        }
-        let two_formats = false;
-        // The application is `rest`'s answer, recorded: no unsupported hook is reported, and its
-        // definedness, which `rest` leaves to each interpretation, is the condition the step
-        // carries, so the run splits on it as at every partial application
-        // ([`assert_splits_on_definedness`]): the successor `doneF(app)` under `\ceil(app)`, and
-        // the instances under `\not \ceil(app)`, where the right side has no value and the step
-        // records kk:t03-applied-rule-blocks's default; with no solver nothing shows those
-        // exist, so their leaf is undecided, no final. The successor's leaf writes its condition
-        // in the normal form of a conditioned end (krs/semantics/kore/SCHEMA.md, CONDNF law 5,
-        // absorption): the state holds `app` under the constructor `doneF` alone and an
-        // application whose argument denotes nothing denotes nothing, so
-        // `\and(doneF(app), \ceil(app))` is `doneF(app)` in every model. The control c3682's end
-        // keeps its `\ceil` only because its final `d` does not hold the application.
-        let default = run(&definition, "go{}()", ReadingMode::Default);
-        for leaf in &default.leaves {
-            assert!(
-                !reports_an_unevaluated_hook(leaf),
-                "{application} default: {:?}",
-                leaf.diagnostics
-            );
-        }
-        let mut readings = Vec::new();
-        if two_formats {
-            readings.push(("float-arith-mixed-formats", "some-value"));
-        }
-        readings.extend([("random-and-uuid-results", "rest"), APPLIED_BLOCKS]);
-        assert_splits_in(
-            &definition,
-            "go{}()",
-            "doneF",
-            application,
-            ReadingMode::Default,
-            &readings,
-        );
-        let strict = strict_leaves(&run(&definition, "go{}()", ReadingMode::Strict));
-        assert!(!strict.is_empty(), "{application}");
-        // At two formats the format's question comes first.
-        let first = if two_formats {
-            OpenPoint::FLOAT_ARITH_MIXED_FORMATS
-        } else {
-            point
-        };
-        for (_, readings, stop) in strict {
-            assert_eq!(readings, [], "{application} strict");
-            assert_eq!(stop, Some(first.into()), "{application} strict");
-        }
+        assert_withheld_at_a_silence(&definition, application);
     }
+    // `rootFloat` at a NaN and N >= 1 is kk:t844-float-root-special-operands's row
+    // float-root-nan-operand: `nan-propagates`, a NaN of the operand's format, which datum not
+    // named, the application kept, defined: a default-mode run records the row and ends at
+    // `doneF(app)`, no split; a strict run stops at the row. At `Infinity`, row
+    // float-root-infinite-operand's `infinity-limit` gives the operand, stated under row
+    // float-infinity-token-order's `ends`: both recorded, a strict run stopping at the premise
+    // first. Moved (cause: t844's rows read, FLOATROWS-4 item 3): `partialRoot(NaN, 2)` read
+    // kk:t468-rand-uuid-results's `rest`, split on its definedness, and a strict run stopped
+    // at t468's point; `partialRoot(Infinity, 2)` was the declaration reading too.
+    let declarations = format!("{SCALARS}\n{DECLARATION_READINGS}");
+    let root_at_nan = format!("partialRoot{{}}({}, {})", float("NaN"), int(2));
+    assert_reads_with_beside(
+        &declarations,
+        "doneF",
+        &root_at_nan,
+        OpenPoint::FLOAT_ROOT_NAN_OPERAND,
+        vec![("float-root-nan-operand", "nan-propagates")],
+        Pick::Value(root_at_nan.clone()),
+    );
+    assert_reads_with_beside(
+        &declarations,
+        "doneF",
+        &format!("partialRoot{{}}({}, {})", float("Infinity"), int(2)),
+        OpenPoint::FLOAT_INFINITY_TOKEN_ORDER,
+        vec![
+            ("float-infinity-token-order", "ends"),
+            ("float-root-infinite-operand", "infinity-limit"),
+        ],
+        Pick::Value(float("Infinity")),
+    );
     // The contrast, differing only in that no reading is taken: work outside every run's scope
-    // withholds the point, and the same application, its definedness unknown, is warned.
-    let application = format!("partialRoot{{}}({}, {})", float("NaN"), int(2));
+    // withholds the point, and the same application is warned.
+    let point = OpenPoint::FLOAT_ROOT_NAN_OPERAND;
+    let application = root_at_nan;
     let definition = definition_of(&application);
     let term = internal_term(&definition, &application);
     let (simplified, diagnostics) = k_rust_backend::diagnostic::collect(|| {
@@ -5743,6 +5723,13 @@ fn float_infinities_and_nans_at_unary_hooks_read_their_points() {
     }
 }
 
+/// The value [`float_zero_divisors_and_zero_results_read_the_per_case_pick`] pins where the
+/// reading gives a NaN and names no datum (`nan-and-negative-zero` at a zero or NaN dividend,
+/// "a zero divisor ... give[s] NaN"): the quotient stays, a NaN of the operands' format, not the
+/// token `NaN`, whose datum and sign are the literal's (KCore's ruling 2026-12-04). Moved: these
+/// quotients were the token `NaN` (`NaNf`).
+const UNNAMED_NAN: &str = "the application";
+
 /// The points zero-divisor and zero-result-sign of kk:t143-float-special-operands, at the
 /// partial `/Float`, `-Float` and `+Float`, whose policy `per-case` picks per instance. A strict
 /// run stops at the point before the step; a default-mode run takes the case's pick and records
@@ -5785,23 +5772,24 @@ fn float_zero_divisors_and_zero_results_read_the_per_case_pick() {
             "signed-limits",
             "-Infinity",
         ),
+        // A NaN no datum of which the reading names ([`UNNAMED_NAN`]).
         (
             float_binary("divFloat", "0.0", "0.0"),
             OpenPoint::FLOAT_ZERO_DIVISOR,
             "nan-and-negative-zero",
-            "NaN",
+            UNNAMED_NAN,
         ),
         (
             float_binary("divFloat", "0.0f", "-0.0f"),
             OpenPoint::FLOAT_ZERO_DIVISOR,
             "nan-and-negative-zero",
-            "NaNf",
+            UNNAMED_NAN,
         ),
         (
             float_binary("divFloat", "NaN", "-0.0"),
             OpenPoint::FLOAT_ZERO_DIVISOR,
             "nan-and-negative-zero",
-            "NaN",
+            UNNAMED_NAN,
         ),
         (
             float_binary("subFloat", "1.0", "1.0"),
@@ -5874,7 +5862,11 @@ fn float_zero_divisors_and_zero_results_read_the_per_case_pick() {
             &application,
             point,
             readings.clone(),
-            Pick::Value(float(value)),
+            Pick::Value(if value == UNNAMED_NAN {
+                application.clone()
+            } else {
+                float(value)
+            }),
         );
         // The execution's end, which `go` wrote, also records its count (re-pinned, ruling a8).
         readings.insert(0, END_COUNT);
@@ -5884,14 +5876,15 @@ fn float_zero_divisors_and_zero_results_read_the_per_case_pick() {
             "{application}: execution"
         );
     }
-    // Off the points: a nonzero divisor, a nonzero result, binary64's `0.0 -Float 0.0`, which
-    // `domains.md`:1553 states positive zero, and infinite operands, whose result is no zero.
+    // Off the points: a nonzero divisor, a nonzero result, and binary64's `0.0 -Float 0.0`, which
+    // `domains.md`:1553 states positive zero. (Moved, FLOATINF: `Infinity +Float 1.0` was here,
+    // read nowhere; it is kk:t849-float-arith-infinite-operand's point infinite-operand now,
+    // pinned in `builtin::float`'s tests.)
     for (application, value) in [
         (float_binary("divFloat", "1.0", "2.0"), "0.5"),
         (float_binary("subFloat", "2.0", "1.0"), "1.0"),
         (float_binary("subFloat", "0.0", "0.0"), "0.0"),
         (float_binary("addFloat", "1.0f", "2.0f"), "3.0f"),
-        (float_binary("addFloat", "Infinity", "1.0"), "Infinity"),
     ] {
         let definition = definition(&format!(
             "{declarations}\n{}",

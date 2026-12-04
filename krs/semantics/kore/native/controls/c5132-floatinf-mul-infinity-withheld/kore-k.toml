@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5132-floatinf-mul-infinity-withheld.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c5130-floatinf-add-infinity-withheld's, with op declared with hook{}("FLOAT.mul"), function{}()
+#   and no total{}(), as K's text declares *Float (domains.md:1563-1570), and no one-value axiom of op; the
+#   one rewrite axiom go => c(op(Infinity, 2.0)), both literals binary64. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   Absence read: the text writes the one-value axioms of go and of every c-term, and none of op.
+#   The operand: as at c5130. The value below rests on kk:t144-float-comparisons's reading ends (registry
+#   parameter float-infinity-token-order), under which Infinity is binary64's end above every other value;
+#   under its rest kk:t849-float-arith-infinite-operand's points do not arise as stated ((4)). So t144 is
+#   open in the strict end and its default is recorded.
+#   The point. Infinity *Float 2.0 is *Float of an infinity and a nonzero finite value, one format, no NaN:
+#   kk:t849-float-arith-infinite-operand's point infinite-operand ((3)), not zero-times-infinity (2.0 is no
+#   zero) and not kk:t143-float-special-operands's zero-product-sign (finite operands only). Under
+#   infinity-limit the value is the limit of x * c as x tends to its end, the end of the sign of the
+#   product of the end's sign and c's: both positive, so Infinity of binary64. Under unnamed-or-none it is,
+#   per interpretation, no value or one Float the text does not name, *Float being a function and not
+#   total (1565-1570; t849 (1), (4)).
+#   The steps and the strict end: as at c5130. Under infinity-limit the one final is c(Infinity); under
+#   unnamed-or-none, c(v) where op(Infinity, 2.0) is one Float v, and where it is none
+#   kk:t03-applied-rule-blocks decides (applied-blocks: no final; undefined-rhs-does-not-block: go). The
+#   not-total declaration still bears under unnamed-or-none (some-or-none at infinite-operand), so the
+#   strict end is open on t144, t849 and t03.
+#   The default end. Under the registry's float-arith-infinite-operand = infinity-limit and
+#   float-infinity-token-order = ends the application is the one element Infinity of binary64, go's right
+#   side has a value, and t03's point does not arise (its default not recorded): {c(Infinityp53x11)}, the
+#   token in its one spelling (as at c1560).
+#   What this control tells. A run that computes Infinity meets the default end; one that leaves the
+#   application unnamed or gives it no value answers unnamed-or-none; one that gives -Infinity (a sign
+#   lost) or a NaN (the zero-times-infinity answer at a nonzero factor) gives a value no reading names.
+
+[inputs]
+DEF = { "$file" = "c5132-floatinf-mul-infinity-withheld.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5132-FLOATINF-MUL-INFINITY-WITHHELD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

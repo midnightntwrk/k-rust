@@ -136,7 +136,7 @@ use crate::step_events::{ObservationDecider, StepObservation, StepPresence, cano
 /// T-UNSAT while k-rust's solver read an atom without its operands' definedness. Since
 /// k-rust's GAP K15 it reads each atom with them, an equality of two possibly undefined sides
 /// included (`docs/compatibility.md` "Solver decisions over partial operations", pinned by
-/// kink-native `tests/trust_base.rs`), so the solver's answers are sound for such a state too.
+/// kink-native `tests/all/trust_base.rs`), so the solver's answers are sound for such a state too.
 /// The two refusals are kept as a fail-closed narrowing of what a test may state, which no
 /// current test needs widened.
 /// Free set variables are refused explicitly; local set binders remain local (TB-02).
@@ -3450,6 +3450,7 @@ mod tests {
                 origin: None,
                 application: kore(GROUND),
                 undefined: kore(BARE_BOTTOM),
+                one_value: None,
             });
             leaf
         };
@@ -3612,6 +3613,7 @@ mod tests {
                 tie: None,
                 withheld_claim,
                 axiom: false,
+                one_value: None,
             };
             contradicting.facts.contradicted_claims.push(record(false));
             assert_eq!(

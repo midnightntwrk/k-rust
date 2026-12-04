@@ -19,7 +19,7 @@
 //! `\ceil(t)` as D(t)), so under every valuation its translation holds exactly where the
 //! predicate does, and it refuses to translate a term that may denote several elements
 //! (`docs/compatibility.md` "Solver decisions over partial operations", pinned by
-//! `tests/trust_base.rs`). What remains trusted is the definition's SMT reading: each
+//! `tests/all/trust_base.rs`). What remains trusted is the definition's SMT reading: each
 //! `smt-hook` exact where its symbol is defined, the `smt-lemma` axioms and the prelude (kink-patch
 //! `TRUSTED_CLAIMS`, withdrawn from a mutant whose edit they rest on). This is trust-base item
 //! T-UNSAT (variable-identity README 16.4, D-B), pinned by TB-01. Until k-rust's GAP K15 the

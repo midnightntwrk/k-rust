@@ -1,0 +1,40 @@
+# The end the native kore.k must give the control c5153-cycunit-hartsres2-unit-sort-fits-no-argument-acyclic
+# (README.md, "Controls"; CYCUNIT, the shape of krust's HARTSRES-2, 2611ee20ce): the module whose theory
+# is read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5153-CYCUNIT-HARTSRES2-UNIT-SORT-FITS-NO-ARGUMENT-ACYCLIC"
+argument = '''
+The text: sorts T, U and P, no subsort between them. z of T, u of U, c at (T, T) : T carrying
+unit{}(u()); check(T, T), found and other of P. Every symbol carries constructor{}() and has one value at
+every argument by a written sentence. No sentence is an equation. r1 check(X, X) => found of priority 40,
+r2 check(X, Z) => other of priority 50 (native/controls/c2090-nonground-t710-occurs's rules). The start
+is check(Y, c(Y, z)), Y an element variable of T.
+No unit law. A unit law equates c applied with its unit at one argument to the operand at another. The
+unit u is of sort U, which fits no argument of c (both of sort T): c(K, u) is no well-sorted pattern, so
+no sentence of the law's form is, and the attribute states none (KCore's ruling of 2026-12-04, relayed
+with HARTSRES-2: a unit whose sort fits no argument heads no law). kk:t100-ctor-unit [ruling.kore] (2)'s
+convention needs e of result sort S, c : S, S -> S; here the unit's sort is not c's, and its "other
+shapes ... open" point does not arise where no form is well sorted. So c heads no equation.
+The default end. Under kk:t396-ctor-attribute-alone's default constructors-unless-equated every symbol
+carries constructor{}() and heads no equation: each is a constructor of its sort, with no confusion and
+no junk (T: z or a c-term). Under kk:t710-ctor-terms-finite's default generated every element of T is the
+value of a finite term of z and c. y = c(y, z) then has no solution: c is one way, so y would be a
+proper subterm of itself. r1 applies at no valuation; r2 does, and the start steps to other, final
+(kk:t06-final-configuration): the default end is {other}, the same at every valuation.
+The strict end, by c2090's argument with c(-, z) in place of s. Under t710's one-step (or t396's
+stated-laws-only and no-confusion, which state no no junk) a model with an element a = c(a, z) beside the
+finite terms keeps every written sentence and the no confusion, and r1 applies at y = a; t400 parts the
+end at one-step as at c2090. So the strict end is open on t396, t400 and t710; the [default_end] names
+their decided defaults.
+What this control tells. Here the generated refutation stands: a cycle reader that keeps c in T's
+acyclic family gives {other}. One that drops every unit{}() constructor from the family, or that reads a
+law c(K, u) = K across sorts, gives the conditioned list or {found}: the first a precision loss, the
+second a wrong value.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional", "kk:t710-ctor-terms-finite"]
+
+[default_end]
+finals = ['Lblother{}()']
+defaults = { constructor-terms-finite = "generated", constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value" }

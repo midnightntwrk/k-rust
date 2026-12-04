@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5105-probe2-no-base-mutual.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c2198-finfollow-no-base-plain-sort's with the recursion mutual. Sorts T and
+#   U declared with no attribute (no hook, no hasDomainValues); T's one symbol is s(U) : T and U's one is
+#   r(T) : U, each carrying constructor{}(); a sort P with go of no argument, carrying constructor{}(). No
+#   sentence is an axiom, so no sort lies below T or U and no domain value is of either. The start is go.
+#   The carriers. Every carrier is non-empty (introduction-to-matching-logic.tex:704-707;
+#   kk:t192-sort-no-constructor (1), settled): T and U have elements in every model.
+#   Where the readings part.
+#     - kk:t396-ctor-attribute-alone. Under every reading s and r are one way and have at least one value
+#       at every argument (reasons (4), (5)); constructors-for-sort and constructors-unless-equated (the
+#       registry's default; no sentence equates a term of s or r) also state no junk: every element of T
+#       is built by s, the one symbol of T that carries the attribute, and every element of U by r.
+#     - kk:t710-ctor-terms-finite, where no junk is stated. Under generated (the registry's default)
+#       every element of each sort of the family is the value of a finite term of the family's
+#       constructors, whose leaves are elements of argument sorts outside the family. s takes U and r
+#       takes T, so T and U are one family, whose generators are s and r alone (no domain value, no
+#       injection into either). Every term at T is s of a term at U, and every term at U is r of a term at
+#       T: each has a proper subterm at T or U, so no finite term is at T or at U, and both would have no
+#       element, against their non-empty carriers: the theory has no model.
+#       Under one-step no junk is the pattern, every element of T in the image of s and of U in that of r:
+#       T = {t}, U = {u}, s(u) = t, r(t) = u meets it, s's and r's no confusion with themselves and their
+#       values, a model, where go is final (no rewrite axiom; kk:t06-final-configuration).
+#     - Under t396's no-confusion and stated-laws-only no no junk is stated (t710 (5)): the same model,
+#       go final.
+#   So the readings part, two points bearing (../SCHEMA.md 2.3, "Where a point bears"): the end is
+#   open("kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"), as at c2198. Under the decided
+#   defaults (constructors-unless-equated, generated) the theory has no model, the meeting of t710's
+#   generated statement with non-empty carriers: nomodel("kk:t710-ctor-terms-finite").
+#   The question this control asks (PROBE2 (3)). kore.k's check of a sort with no hook and no domain
+#   values all of whose constructors take it (section 3, finNoBase, rule t710-generated-no-base) reads one
+#   sort at a time: T's one constructor takes U, not T, so it does not fire at T, nor at U. A reader with
+#   no check of the family as a whole answers go's finals, an end of one-step's models, where the default
+#   end is no model.
+
+[inputs]
+DEF = { "$file" = "c5105-probe2-no-base-mutual.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5105-PROBE2-NO-BASE-MUTUAL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t710-ctor-terms-finite\\\"\",\"String\")))" } }]
