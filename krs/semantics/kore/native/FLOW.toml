@@ -755,37 +755,14 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "c and Q written apart (:21) beside the overload axioms Q(inj(K0), K1) = L(K0, K1) and Q(K0, inj(K1)) = R(K0, K1) (:23, :24), equalities with variables a side of which applies Q: the whole-text check leaves them open ((iv)) and the value end {c} becomes the ticket; closed forward"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4531-t197written-twin-covered-lower/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "sumEE and c written apart (:21) beside the overload axiom sumEE(K0, inj(K1)) = sumEI(K0, K1) (:24), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end becomes the ticket; closed forward"
+# c4531-t197written-twin-covered-lower had a KK-WHOLETEXT-INJ-EQ-UNDECIDED waiver here. WHOLEINJ-A2 (rule
+# [wholeinj-ovl-rhs-apart-injective], k-rust-a8's ruling of 2026-12-04) lets form A take its sumEE with
+# injective{}() under t493's default; measured at 0f78dfa87f (kink-flow 8b98f27edf baseline: finished,
+# expectation holds, the waiver lapsed), so the waiver is removed and its end records t493's default.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4534-t197written-twin-two-injections/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "c4134's twin: sumEE and c written apart (:23) beside the overload axiom (:26), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end {c} becomes the ticket; closed forward"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4535-t197written-twin-inj2-term/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "c4135's twin: sumEE and c written apart (:26) beside the overload axiom (:29), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end (t423's conditioned list) becomes the ticket; closed forward"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4536-t197written-twin-ovldown-inj2/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "c4136's twin: sumEE and c written apart (:26) beside the overload axiom (:29), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end (t423's conditioned list) becomes the ticket; closed forward"
+# c4534-t197written-twin-two-injections, c4535-t197written-twin-inj2-term and c4536-t197written-twin-ovldown-inj2
+# had KK-WHOLETEXT-INJ-EQ-UNDECIDED waivers here: as at c4531 above, measured equal to their default ends at
+# 0f78dfa87f (desk-kc, answer.ts --expect), so the waivers are removed and their ends record t493's default.
 
 # WHOLEINJ-AE form E's negative (measured at 5afd5ee667; the gate's ticket, not INJ-EQ's, so it does not yet kill wholeinj-ae-alone-dropped):
 # the overload axiom's no-confusion is on L only, but a sentence reaches Q's covered terms through a
@@ -835,6 +812,25 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "measured (WHOLEINJ-A, 46f09c0642 desk-kc): d = sumEI(a, v) (:28) and d = c (:29) with the overload axiom (:31) make sumEE(a, inj(v)) the element c, which sumEE is written apart from (:26): no model (t836 (f)); sumEI heads neither equation, so the partner test passes on t407's outside reading, but sumEI is in other sentences and form A's alone test at P fails: the axiom stays open ((iv)) and the ticket stands, never a value (the rule without that test answered done({w}) on a scratch copy of the text, e79d51dfef); the end nomodel is reached once a check joins :28, :29 and :31 against :26; closed forward"
+
+# WHOLEINJ-A2 form A's negatives: P carrying idem{}() (the test of P's attribute laws, wieRhsLaws(P)), and
+# a partner no reading parts from P while a written no-junk sentence forces P's terms onto it (the partner
+# test with P and Q alone).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4984-wholeinja2-rhs-apart-p-idem-ticket/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t406-ctor-algebraic-attribute"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "measured (WHOLEINJ-A2, 0f78dfa87f, kink-flow 8b98f27edf baseline): sumEE carries idem{}() (:13), whose law (t406 (1)) makes sumEE(c, c) c's element, so the overload axiom (:24) puts it into sumET(c, inj(c)), which sumET is written apart from (:22): no model under the law; rule [wholeinj-ovl-rhs-apart] takes no P carrying an attribute law, the axiom stays open ((iv)) and the ticket stands, never a value; whether idem{}() alone states the law in a KORE text is ruled by no entry (end.toml); closed forward"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "measured (WHOLEINJ-A2, 0f78dfa87f, kink-flow 8b98f27edf baseline): the overload axiom (:26) makes q(inj(v)) the element p(v) (:19), which SortR's no-junk sentence (:22) makes g's, and q is written apart from g (:24): no model (t836 (f)); g carries no constructor{}(), so no reading parts p from g, form A's partner test fails, the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check joins :26 and :22 against :24; closed forward"
 
 # The mutants those twins killed (MUTATIONS.toml's T197WRITTEN notes): t197-distinct-taken and
 # t197-as-written-taken (c4531), t841-strip-any-injection-taken and t841-several-injections-ticket-taken

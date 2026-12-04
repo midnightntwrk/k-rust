@@ -26,11 +26,24 @@ and those have no model. So both points move the end,
 and the strict end is open on both, as c380's was before T197WRITTEN. This twin carries c380's
 killing of the readings' mutants (t197-distinct-taken, t407-distinct-taken; the end {sumEI(a, v)}
 taken) where the written no-confusion no longer lets them reach rule [t197-overload-equal].
+t493's point (WHOLEINJ-A2, k-rust-a8's ruling of 2026-12-04). sumEE carries injective{}() and heads
+the overload axiom's left side. Under kk:t493-injective-attribute-alone's default
+injectivity-unless-equated the attribute states sumEE one way only where sumEE heads the left side of
+no equation of the theory, so here it states nothing beyond the written sentences: sumEE's only
+written no-confusion is its apart sentence from c, unary in sumEE, and kore.k's whole-text check
+decides the overload axiom consistent (rules [wholeinj-ovl-rhs-apart] and
+[wholeinj-ovl-rhs-apart-injective]) by the construction c4980-wholeinja-rhs-apart-covered-value's end
+gives. Under t493's other readings the attribute states sumEE one way at every pair of tuples: the
+construction's re-valued sumEE(k0, inj(k1)) = sumEI(k0, k1) must then share no element with sumEE's
+values at uncovered tuples, which nothing written or read gives, so whether the text has a model is
+undecided there. The default end below rests on the three decided defaults together, and the strict
+end is open on t493 jointly with t197 and t407. Until WHOLEINJ-A2 the run answered the ticket
+KK-WHOLETEXT-INJ-EQ-UNDECIDED here under a FLOW.toml waiver.
 '''
 
 [[end]]
-open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 finals = ["Lblc{}()"]
-defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal", injective-attribute-meaning = "injectivity-unless-equated" }
