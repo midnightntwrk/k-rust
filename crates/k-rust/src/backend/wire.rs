@@ -126,6 +126,47 @@ pub struct ContradictedTotalOutput<K = Value> {
     pub application: K,
     /// The undefined term the equation's result reached (KORE JSON).
     pub undefined: K,
+    /// The facts of the text that state the application exactly one value, and what gives it
+    /// none ([`OneValueFactsOutput`]). Absent only from a producer that does not write it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub one_value: Option<OneValueFactsOutput>,
+}
+
+/// The two halves of a contradicted `total` claim, as `k_rust_backend::simplify::ContradictedTotal`
+/// records them: which facts of the text state the application exactly one value
+/// (`k_rust_backend::simplify::OneValueFacts`; each by itself, with the no value, leaves the text
+/// no model), and whether the no value is an equation's condition refuted
+/// (`k_rust_backend::simplify::NoValueSource::EquationCondition`). A reader names the entries of
+/// the no model by them (`crate::direct_answer::claim_reason`).
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct OneValueFactsOutput {
+    /// `function{}()` beside `total{}()` (kk:t465-total-with-function).
+    pub total_attribute: bool,
+    /// A written one-value sentence at the application's instance
+    /// (kk:t836-written-facts-no-denotation (c)).
+    pub written_sentence: bool,
+    /// `functional{}()` alone, under kk:t397-functional-attribute-alone's `functional-axiom`,
+    /// which the step that concluded the one value took and recorded on the path.
+    pub functional_axiom: bool,
+    /// The no value is the equation's condition, its `ensures`, false at the instance
+    /// (kk:t190-eq-ens-total): not a `\bottom` right side, a term the result reached, or a hook.
+    /// Carried here, beside the facts, so that the record's shape stays one optional field.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_condition: bool,
+}
+
+impl From<&ContradictedTotal> for OneValueFactsOutput {
+    fn from(contradicted: &ContradictedTotal) -> Self {
+        let facts = contradicted.one_value;
+        Self {
+            total_attribute: facts.total_attribute,
+            written_sentence: facts.written_sentence,
+            functional_axiom: facts.functional_axiom,
+            by_condition: contradicted.source
+                == k_rust_backend::simplify::NoValueSource::EquationCondition,
+        }
+    }
 }
 
 pub(super) fn contradicted_total_output<K: WireKore>(
@@ -141,6 +182,7 @@ pub(super) fn contradicted_total_output<K: WireKore>(
         origin: contradicted.origin.as_ref().map(Into::into),
         application: encode_term(&contradicted.application)?,
         undefined: encode_term(&contradicted.undefined_term)?,
+        one_value: Some(contradicted.into()),
     })
 }
 
@@ -277,6 +319,10 @@ pub struct ContradictedClaimOutput<K = Value> {
     /// otherwise.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub axiom: bool,
+    /// For a `total` record, what states the application one value and what gives it none
+    /// ([`OneValueFactsOutput`]); absent for every other kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub one_value: Option<OneValueFactsOutput>,
 }
 
 pub(super) fn contradicted_claim_output<K: WireKore>(
@@ -295,6 +341,7 @@ pub(super) fn contradicted_claim_output<K: WireKore>(
         })),
         None => None,
     };
+    let one_value = claim.total().map(OneValueFactsOutput::from);
     let (kind, symbol, k_label, rule_id, rule_label, origin, application, undefined) =
         match &claim.claim {
             k_rust_backend::path_facts::Claim::Total(total) => {
@@ -306,6 +353,7 @@ pub(super) fn contradicted_claim_output<K: WireKore>(
                     origin,
                     application,
                     undefined,
+                    one_value: _,
                 } = contradicted_total_output(total)?;
                 (
                     ContradictedClaimKind::Total,
@@ -379,6 +427,7 @@ pub(super) fn contradicted_claim_output<K: WireKore>(
             .ceil_equation()
             .is_some_and(|ceil| ceil.withheld_claim),
         axiom: claim.ceil_equation().is_some_and(|ceil| ceil.axiom),
+        one_value,
     })
 }
 
@@ -4954,6 +5003,11 @@ mod tests {
             tie: None,
             withheld_claim: false,
             axiom: false,
+            one_value: Some(OneValueFactsOutput {
+                written_sentence: true,
+                by_condition: true,
+                ..OneValueFactsOutput::default()
+            }),
         });
         let value = serde_json::to_value(&output).unwrap();
         assert_eq!(
@@ -4970,7 +5024,13 @@ mod tests {
                 "rewriteRuleId": "r",
                 "rewriteRuleLabel": "MAIN.r",
                 "ground": true,
-                "observedIn": "run"
+                "observedIn": "run",
+                "oneValue": {
+                    "totalAttribute": false,
+                    "writtenSentence": true,
+                    "functionalAxiom": false,
+                    "byCondition": true
+                }
             })
         );
         assert_eq!(
@@ -5000,6 +5060,7 @@ mod tests {
                 tie: None,
                 withheld_claim: false,
                 axiom: false,
+                one_value: None,
             });
         let preservation_value = serde_json::to_value(&preservation).unwrap();
         assert_eq!(
@@ -5040,6 +5101,7 @@ mod tests {
             tie: None,
             withheld_claim: false,
             axiom: true,
+            one_value: None,
         });
         let ceil_value = serde_json::to_value(&ceil).unwrap();
         // An axiom's record carries the mark (`axiom`), which reads back.
