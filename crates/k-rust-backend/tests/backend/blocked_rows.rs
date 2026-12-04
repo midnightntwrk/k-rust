@@ -825,14 +825,26 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
 /// lifts to `q` and is refuted only by decomposing `q` at uncovered arguments: kk:t407's
 /// `overload-equal`, which holds of a clean family alone.
 ///
-/// - The family alone, and beside `k() = done()` or the ceil sentence `\ceil(go(c())) = \top`
-///   (whose sides are predicates and equate no two terms): clean, so a default match fails,
-///   recording overload-equal (and `functional-axiom`, `l` and `r` being rigid by
-///   `functional{}()` alone).
+/// KCore's ruling Q-O1..3 of 2026-12-04 (OVLTOP-2) closes the two exemptions OVLTOP left: an
+/// application side counts at its result sort (`k() = go(Z)`, `go` an injective constructor no
+/// member shares), unless it is a use equation's (`f(c()) = go(c())`, not `f(c()) = go(Z)`),
+/// and a nested `\equals` in a predicate side is its own pair of sides
+/// (`\ceil(go(c())) = \and(\equals(Z, done()), \top)` states `Z = done()`). Both were wrong
+/// values before: clean, the match failing. `k() = done()` moved to unclean: `k`, of no
+/// argument, is one way by its form, so no use.
+///
+/// - The family alone, and beside the use `f(c()) = go(c())`, the ceil sentence
+///   `\ceil(go(c())) = \top` (whose sides are predicates and equate no two terms), the one with
+///   the nested one-value form `\exists V. V = done()` (a count, exempt by form), or the
+///   application and nested shapes at `Away`, a sort no member's result sort reaches: clean, so
+///   a default match fails, recording overload-equal (and `functional-axiom`, `l` and `r` being
+///   rigid by `functional{}()` alone).
 /// - Beside a variable side `k() = Z`, or `R` any of the whole-sort shapes above (written
 ///   `non-executable{}()`, since the load refuses an executable equation whose right side is
-///   `\top`, `TopFunctionEquation`, and reads `\exists{Exp}(Z, Z)` there as no predicate): the
-///   family is unclean, and the default match is left open, recording no overload-equal, at the
+///   `\top`, `TopFunctionEquation`, and reads `\exists{Exp}(Z, Z)` there as no predicate), or
+///   the application sides `k() = go(Z)`, `f(c()) = go(Z)` and `k() = done()`, or the nested
+///   `\equals(Z, done())`: the family is
+///   unclean, and the default match is left open, recording no overload-equal, at the
 ///   overload row (before the fix the whole-sort sides left the family clean and the match
 ///   failed: a wrong value). The executable `\or` side loads too; it and the executable variable
 ///   side leave the match open naming no point (their equation's right side holds a variable its
@@ -855,6 +867,18 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
   axiom{{R}} \exists{{R}}(Y:SortExp{{}}, \equals{{SortExp{{}}, R}}(Y:SortExp{{}}, k{{}}())) [functional{{}}()]
   axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()),
       \equals{{SortExp{{}}, R}}(k{{}}(), \and{{SortExp{{}}}}({right}, \top{{SortExp{{}}}}()))) [{attributes}]
+"#
+        )
+    };
+    // A function `f` of one argument, one value at each, with the one equation `f(c()) = R`.
+    let unary = |right: &str| {
+        format!(
+            r#"
+  symbol f{{}}(SortExp{{}}) : SortExp{{}} [function{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}}(Y:SortExp{{}}, \equals{{SortExp{{}}, R}}(Y:SortExp{{}}, f{{}}(K0:SortExp{{}}))) [functional{{}}()]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, c{{}}()), \top{{R}}())),
+      \equals{{SortExp{{}}, R}}(f{{}}(X0:SortExp{{}}), \and{{SortExp{{}}}}({right}, \top{{SortExp{{}}}}()))) [non-executable{{}}()]
 "#
         )
     };
@@ -886,16 +910,44 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
     const NOT_BOTTOM: &str = r"\not{SortExp{}}(\bottom{SortExp{}}())";
     const EXISTS: &str = r"\exists{SortExp{}}(Z:SortExp{}, Z:SortExp{})";
     const OR: &str = r"\or{SortExp{}}(Z:SortExp{}, done{}())";
+    // A ceil sentence `\ceil(go(c())) = \and(R, \top)` at `Exp`, and one whose sides and nested
+    // `\equals` are at `Away`, a sort no member's result sort reaches.
+    let ceil = |right: &str| {
+        format!(
+            r"  axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{SortExp{{}}, R}}(
+      \ceil{{SortExp{{}}, SortExp{{}}}}(go{{}}(c{{}}())),
+      \and{{SortExp{{}}}}({right}, \top{{SortExp{{}}}}()))) []
+"
+        )
+    };
+    const AWAY: &str = r#"
+  sort SortAway{} []
+  symbol away{}() : SortAway{} [constructor{}(), functional{}()]
+  symbol hop{}(SortAway{}) : SortAway{} [constructor{}(), functional{}(), injective{}()]
+  symbol ka{}() : SortAway{} [function{}(), functional{}()]
+  axiom{R} \exists{R}(Y:SortAway{}, \equals{SortAway{}, R}(Y:SortAway{}, ka{}())) [functional{}()]
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \top{R}()),
+      \equals{SortAway{}, R}(ka{}(), \and{SortAway{}}(hop{}(W:SortAway{}), \top{SortAway{}}()))) [non-executable{}()]
+  axiom{R} \implies{R}(\top{R}(), \equals{SortAway{}, R}(
+      \ceil{SortAway{}, SortAway{}}(hop{}(away{}())),
+      \and{SortAway{}}(\equals{SortAway{}, SortAway{}}(W:SortAway{}, away{}()), \top{SortAway{}}()))) []
+"#;
     let clean = [
         ("family alone", String::new()),
-        ("k() = done()", equation("done{}()", "")),
+        ("ceil", ceil(r"\top{SortExp{}}()")),
+        // OVLTOP-2: `f(c()) = go(c())` is a use (`f` an opaque function, one equation, a
+        // constructor pattern on the left, no variable on the right), so neither side counts;
+        // `f(c()) = go(Z)`, below, is none and counts.
+        ("use", unary("go{}(c{}())")),
+        // OVLTOP-2: the same shapes as the application and nested sides below, at `Away`.
+        ("away", AWAY.to_owned()),
+        // OVLTOP-2: a nested one-value form `\exists V. V = done()` states a count, exempt by
+        // form (`V` would count at `Exp` otherwise).
         (
-            "ceil",
-            r"  axiom{R} \implies{R}(\top{R}(), \equals{SortExp{}, R}(
-      \ceil{SortExp{}, SortExp{}}(go{}(c{}())),
-      \and{SortExp{}}(\top{SortExp{}}(), \top{SortExp{}}()))) []
-"
-            .to_owned(),
+            "ceil one value",
+            ceil(
+                r"\exists{SortExp{}}(V:SortExp{}, \equals{SortExp{}, SortExp{}}(V:SortExp{}, done{}()))",
+            ),
         ),
     ];
     let unclean = [
@@ -926,6 +978,21 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
                 r"\exists{SortExp{}}(Z:SortExp{}, \and{SortExp{}}(Z:SortExp{}, \top{SortExp{}}()))",
                 NON_EXECUTABLE,
             ),
+        ),
+        // OVLTOP-2 (KCore's ruling Q-O1..3): an application side counts at its sort, a
+        // constructor head no member shares too; `k` is no use (`Z` is free on the right).
+        ("application", equation("go{}(Z:SortExp{})", NON_EXECUTABLE)),
+        ("no use", unary("go{}(Z:SortExp{})")),
+        // Moved: clean before (cause: OVLTOP-2). `k` takes no argument, so it is one way by
+        // its form (`StatedSymbolFacts::one_way`), injective under a reading, and no use by
+        // item (i): its application `k()` counts at `Exp`, as every application side does.
+        // Over-unclean: the sentence only gives `k` a value.
+        ("k() = done()", equation("done{}()", "")),
+        // OVLTOP-2: the nested `\equals(Z, done())` states `Z = done()` wherever `go(c())` has
+        // a value; its variable side counts.
+        (
+            "ceil nested equals",
+            ceil(r"\equals{SortExp{}, SortExp{}}(Z:SortExp{}, done{}())"),
         ),
     ];
     for (name, extra) in &clean {
