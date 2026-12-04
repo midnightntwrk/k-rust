@@ -5147,14 +5147,18 @@ type Confinement<'m> = (String, &'m Sort, Vec<(&'m str, &'m [Sort])>);
 /// ([`no_junk_coverage_sentences`]), in the order a found sentence names them.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum Cover {
-    /// The left sides of equation axioms ([`equation_axioms`]) whose premise is a conjunction of
-    /// `\top` and memberships `\in(Xi, Pi)` of the head's variable arguments: the head applied to
-    /// its arguments, each `Xi` read as its `Pi`. A premise with another conjunct (a `requires`,
-    /// an `owise` negation) states the value only where that conjunct holds, so the equation
-    /// covers nothing.
+    /// The left sides of equation axioms ([`equation_axioms`]): the head applied to its
+    /// arguments, each variable `Xi` with a membership `\in(Xi, Pi)` among the conjuncts of the
+    /// premise read as its `Pi` (the first, where several are written). Every other conjunct of
+    /// the premise (a `requires`, an `owise` negation) is set aside: the equation is counted as
+    /// covering its pattern's instances although it states a value only where its condition holds.
+    /// Conditions written beside one another are often exhaustive together (`requires P` beside
+    /// `owise`), which krust does not decide, and counting more covers only refuses more, so a
+    /// cover is never missed for its conditions; one whose conditions are not exhaustive is
+    /// refused though its run's answer may stand (e1, 2026-12-05, lane NJCOV-LAND).
     Equations,
-    /// The left sides of rewrite axioms: one application beside `\top` conjuncts only, for the
-    /// same reason.
+    /// The left sides of rewrite axioms: each application among the conjuncts of the left side,
+    /// every other conjunct (a `requires`) set aside for the same reason.
     RuleLeftSides,
 }
 
@@ -5294,8 +5298,8 @@ impl Cover {
 /// one that heads no equation axiom ([`equation_axioms`]): nothing the run applies computes its
 /// application to a generator's form, so the run leaves it as written. The cover: at one position
 /// of [`Cover`]'s patterns of one kind, those patterns match every form of every generator `gi`
-/// ([`covered_forms`], [`covers_every_form`]: heads alone are no cover, and a pattern under a
-/// condition covers nothing; a variable written there is no generator's form and covers none).
+/// ([`covered_forms`], [`covers_every_form`]: heads alone are no cover, a pattern's conditions are
+/// set aside, and a variable written there is no generator's form and covers none).
 ///
 /// Why it bears on the answer. The sentence holds only where every element of `D` is a
 /// generator's (introduction-to-matching-logic.tex:732-741), so `h`'s application, whatever it
@@ -5321,32 +5325,34 @@ fn no_junk_coverage_sentences(
 ) -> Vec<Found> {
     let equations = equation_axioms(errata_declarations, modules);
     let mut heads: BTreeMap<(Cover, CoverPath<'_>), BTreeSet<&Symbol>> = BTreeMap::new();
-    'equations: for equation in equations.values().flatten() {
+    for equation in equations.values().flatten() {
         let mut conjuncts = vec![equation.premise];
         let mut members: Vec<(&Pattern, &Pattern)> = Vec::new();
         while let Some(conjunct) = conjuncts.pop() {
             match conjunct {
                 Pattern::And { arguments, .. } => conjuncts.extend(arguments),
-                Pattern::Top { .. } => {}
-                Pattern::In { left, right, .. }
-                    if matches!(left.as_ref(), Pattern::Variable(_))
-                        && equation.arguments.contains(left) =>
-                {
+                Pattern::In { left, right, .. } => {
                     members.push((left.as_ref(), right.as_ref()));
                 }
-                _ => continue 'equations,
+                // A condition, set aside ([`Cover::Equations`]).
+                _ => {}
             }
         }
-        // Each argument as the premise puts it: a variable's membership pattern, if it has one.
-        let mut arguments = Vec::new();
-        for argument in equation.arguments {
-            let mut put = members.iter().filter(|(member, _)| *member == argument);
-            match (put.next(), put.next()) {
-                (None, _) => arguments.push(argument),
-                (Some((_, pattern)), None) => arguments.push(*pattern),
-                (Some(_), Some(_)) => continue 'equations,
-            }
-        }
+        // Each argument as the premise puts it: a variable's first membership pattern, if it has
+        // one. Several memberships put the argument in their meet, which the first contains, so
+        // reading the first counts more covers, never fewer.
+        let arguments = equation
+            .arguments
+            .iter()
+            .map(|argument| {
+                members
+                    .iter()
+                    .find(|(member, _)| {
+                        matches!(member, Pattern::Variable(_)) && *member == argument
+                    })
+                    .map_or(argument, |(_, pattern)| *pattern)
+            })
+            .collect();
         covered_forms(&mut heads, Cover::Equations, equation.head, arguments);
     }
     for module in modules {
@@ -5361,25 +5367,18 @@ fn no_junk_coverage_sentences(
             while let Some(node) = work.pop() {
                 if let Pattern::Rewrites { left, .. } = node {
                     let mut conjuncts = vec![left.as_ref()];
-                    let mut applications = Vec::new();
-                    let mut conditioned = false;
                     while let Some(conjunct) = conjuncts.pop() {
                         match conjunct {
                             Pattern::And { arguments, .. } => conjuncts.extend(arguments),
-                            Pattern::Top { .. } => {}
-                            Pattern::Application { symbol, arguments } => {
-                                applications.push((symbol, arguments));
-                            }
-                            _ => conditioned = true,
+                            Pattern::Application { symbol, arguments } => covered_forms(
+                                &mut heads,
+                                Cover::RuleLeftSides,
+                                symbol,
+                                arguments.iter().collect(),
+                            ),
+                            // A condition, set aside ([`Cover::RuleLeftSides`]).
+                            _ => {}
                         }
-                    }
-                    if let (false, [(symbol, arguments)]) = (conditioned, applications.as_slice()) {
-                        covered_forms(
-                            &mut heads,
-                            Cover::RuleLeftSides,
-                            symbol,
-                            arguments.iter().collect(),
-                        );
                     }
                 } else {
                     work.extend(k_rust_kore::kore::walk::children(node));

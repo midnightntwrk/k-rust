@@ -7460,6 +7460,14 @@ const COVERAGE_G_AT_Z: &str = r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lblz{}()), 
 /// The rule `g(s(X)) => b()`.
 const COVERAGE_G_AT_S: &str =
     r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lbls{}(X:SortD{})), Lblb{}()) []";
+/// A hooked `Bool` and a condition `c()` on it, which no equation computes.
+const COVERAGE_CONDITION: &str = r#"  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  symbol Lblc{}() : SortBool{} [function{}(), functional{}()]"#;
+/// f's equation at z() under the condition: `f(z()) = \bottom requires c()`.
+const COVERAGE_F_AT_Z_REQUIRES: &str = r#"  axiom{R} \implies{R} (\and{R} (\equals{SortBool{}, R} (Lblc{}(), \dv{SortBool{}}("true")), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblz{}()), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortD{}), \and{SortP{}} (\bottom{SortP{}} (), \top{SortP{}} ()))) []"#;
+/// f's equation at z() otherwise: `f(z()) = \bottom [owise]`, its premise the negation of the
+/// other's beside its own membership.
+const COVERAGE_F_AT_Z_OWISE: &str = r#"  axiom{R} \implies{R} (\and{R} (\not{R} (\or{R} (\and{R} (\equals{SortBool{}, R} (Lblc{}(), \dv{SortBool{}}("true")), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblz{}()), \top{R} ())), \bottom{R} ())), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblz{}()), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortD{}), \and{SortP{}} (\bottom{SortP{}} (), \top{SortP{}} ()))) [owise{}()]"#;
 /// The rule `g(s(z())) => b()`.
 const COVERAGE_G_AT_S_Z: &str =
     r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lbls{}(Lblz{}())), Lblb{}()) []";
@@ -7764,6 +7772,28 @@ fn a_rule_coverage_by_heads_alone_is_no_cover() {
         "Lblg{}(Lblh{}())",
     );
     refuses_at_coverage("g at z(), s(z()) and s(s(X))", &nested);
+}
+
+/// Conditions are set aside, never a reason to miss a cover (e1, 2026-12-05, lane NJCOV-LAND):
+/// `f(z()) = \bottom requires c()` beside its `owise` twin states `\bottom` at z() whatever c()
+/// is, and with `f(s(X)) = \bottom` every form of D at f's argument is covered, so f(h()) is
+/// empty and the final f(h()) a wrong value. krust does not decide that the two conditions are
+/// exhaustive together; it counts both, and the text refuses at the coverage in both modes.
+#[test]
+fn a_cover_under_conditions_that_are_exhaustive_together_refuses() {
+    let inputs = coverage_probe(
+        "NJCOV-OWISE",
+        &[
+            COVERAGE_CONDITION,
+            COVERAGE_NO_JUNK,
+            COVERAGE_F_AT_Z_REQUIRES,
+            COVERAGE_F_AT_Z_OWISE,
+            COVERAGE_F_AT_S,
+            COVERAGE_GO,
+        ],
+        "Lblgo{}()",
+    );
+    refuses_at_coverage("f at z() requires c() and owise, and at s(X)", &inputs);
 }
 
 /// c5184's shape (native control c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step)
