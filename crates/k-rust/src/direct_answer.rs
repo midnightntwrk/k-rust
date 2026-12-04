@@ -273,8 +273,9 @@ pub mod tickets {
     /// is reported beside it (k-rust-a8's ruling, lane FINCARRIER). Decided instead: an odd cycle
     /// of apart pairs (no model, kk:t405-hook-attribute), and a class written equal and written
     /// apart, at any sort (no model, kk:t836-written-facts-no-denotation (f); KCore 2026-12-04,
-    /// lane FINCARRIER-2). Not read, so never this ticket: other finite carriers (MINT.MInt) and
-    /// an apartness written as `\not(\equals(x, y))`. kore.k's counterpart is
+    /// lane FINCARRIER-2). The ticket also belongs to other finite carriers (MINT.MInt) and to an
+    /// apartness written as `\not(\equals(x, y))`, which krust does not read yet: such a text is
+    /// not refused today (open, KCore 2026-12-04). kore.k's counterpart is
     /// KK-NOMODEL-FINITE-APART (krs/semantics/kore/native/TICKETS.toml), which it answers at a
     /// written apart pair at a Bool or MInt sort it does not decide.
     pub const FINITE_APART: &str = "KK-KRUST-L3-FINITE-APART";

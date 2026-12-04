@@ -4975,3 +4975,37 @@ fn a_class_written_equal_and_apart_with_no_element_keeps_its_run() {
         &apart_class_text("function{}()", false, A_EQUATION_B, ("Lbla", "Lblb")),
     );
 }
+
+/// At a sort hooked `BOOL.Bool`, `a = true` and `b = a` by equation axioms and `a` written apart
+/// from `b`, with no one-value sentence written and `a`, `b` declared `function{}()` (which
+/// t400's reader's test leaves out): the class's element is the literal's, one value by
+/// kk:t405-hook-attribute D, so t405 is named beside t836 (an ingredient t836 (f) does not
+/// admit), in both modes.
+#[test]
+fn a_class_written_equal_and_apart_with_a_bool_literal_names_t405() {
+    let text = r#"[]
+module APART-CLASS-BOOL
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  sort SortP{} []
+  symbol Lbla{}() : SortB{} [function{}()]
+  symbol Lblb{}() : SortB{} [function{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \top{R}()), \equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(\dv{SortB{}}("true"), \top{SortB{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \top{R}()), \equals{SortB{}, R}(Lblb{}(), \and{SortB{}}(Lbla{}(), \top{SortB{}}()))) []
+  axiom{} \not{SortB{}} (\and{SortB{}} (Lbla{}(), Lblb{}())) []
+endmodule []
+"#;
+    answers_no_model(
+        "a = true, b = a, a apart from b",
+        &(
+            text.to_owned(),
+            "Lblgo{}()".to_owned(),
+            "APART-CLASS-BOOL".to_owned(),
+        ),
+        UndecidedForm::WrittenEqualityApart,
+        &BTreeSet::from([
+            "kk:t405-hook-attribute".to_owned(),
+            "kk:t836-written-facts-no-denotation".to_owned(),
+        ]),
+    );
+}

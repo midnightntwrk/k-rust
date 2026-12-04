@@ -273,11 +273,12 @@ type ClassElement = (String, Option<&'static str>, &'static str);
 ///   states an element (its [ruling.kore] (4), as [`super::element_by`] reads it): t400 named
 ///   beside t836.
 ///
-/// With none of these the members may all denote the empty set, which meets both the merges and
-/// the apartness: nothing is found. Narrowed to what is read: an element that rests on
+/// Where nothing states an element the members may all denote the empty set, which meets both
+/// the merges and the apartness. Narrowed to what is read: an element that rests on
 /// `functional{}()` alone is kk:t397-functional-attribute-alone's point (t836 (6f): the strict
-/// end is open on t397), and one stated by `function{}()` beside `total{}()` is no basis t836
-/// (6f) names; neither is read, nor an apartness written as `\not(\equals(x, y))`.
+/// end is open on t397), and one stated by `function{}()` beside `total{}()` is not read here
+/// (which ids its no model names is not settled here); in both cases nothing is found. Nor is an
+/// apartness written as `\not(\equals(x, y))` read.
 pub(super) fn written_class_apart_sentences(
     errata_declarations: &errata::Declarations<'_>,
     loaded: &BackendDefinition,
