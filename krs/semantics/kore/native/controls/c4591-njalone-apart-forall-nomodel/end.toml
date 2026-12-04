@@ -23,14 +23,21 @@ one-value axiom's at-least part, is then that element). T's carrier is one eleme
 is: the at-most part of a's one-value axiom. kk:t400-ctor-functional's reader's test selects a (a symbol
 sentence at T, with none of the attributes the test excludes), so under its one-value that part stands
 and under at-least-one it is set aside; a declares functional{}(), and kk:t397-functional-attribute-alone's
-functional-axiom restores it under either t400 reading (a8's ruling, 2026-12-01). Under one-value, or
-under functional-axiom, T's carrier is {e}, the \not sentence fails, and the text has no model: the end
-is nomodel, named by t842 (kk:t842-carrier-bound-nomodel (5a)). Under at-least-one with t397's
-stated-laws-only the text has a model: T = {e1, e2} with a's set {e1, e2} satisfies the no-junk
-sentence, a's at-least part and the \not sentence (at X valued e1, {e1} is not a's set), and S's
-sentences hold with go = {1} and d = {2}; the run then ends at d. So t397 and t400 part the end
-together, and the strict end is open on both. kk:t396-ctor-attribute-alone and
-kk:t493-injective-attribute-alone state no count of a's values and do not join (KCore, 2026-12-04).
+functional-axiom restores it under either t400 reading (a8's ruling, 2026-12-01). a also declares
+injective{}() without function{}(), so it is in kk:t493-injective-attribute-alone's scope (its (9)),
+and t493's unique-output states the functional pattern for a (its (6); introduction-to-matching-logic.tex:960-964),
+which restores the at-most part too. Under one-value, under functional-axiom, or under unique-output,
+T's carrier is {e}, the \not sentence fails, and the text has no model: the end is nomodel, named by
+t842 (kk:t842-carrier-bound-nomodel (5a)). Under at-least-one with t397's stated-laws-only and any
+t493 reading but unique-output the text has a model: T = {e1, e2} with a's set {e1, e2} satisfies the
+no-junk sentence, a's at-least part and the \not sentence (at X valued e1, {e1} is not a's set); a is
+nullary, so the injectivity pattern of t493's other readings holds in every model (t493 (7)); and S's
+sentences hold with go = {1} and d = {2}; the run then ends at d. So t397, t400 and t493 part the end
+together, and the strict end is open on the three. kk:t396-ctor-attribute-alone states no at-most
+part of a's values under any reading and does not join (KCore, 2026-12-04). With t400 at one-value or
+t397 at functional-axiom, their defaults, the end is nomodel under every t493 reading, so the default
+records no t493 reading. (Revised 2026-12-04, T400ENDS3, KCore's correction on t493: t493 was held
+not to join.)
 Under the decided defaults (one-value; functional-axiom) the end is nomodel {t842}.
 (Revised 2026-12-04: this end was nomodel {t192, t745}, settled; its argument used a's at-most part,
 which holds only under the readings above.)
@@ -45,7 +52,7 @@ sentence, answers d.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 nomodel = ["kk:t842-carrier-bound-nomodel"]
