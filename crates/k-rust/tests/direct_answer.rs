@@ -5761,3 +5761,95 @@ endmodule []
 "#;
 const C5200_MODULE: &str = "C5200-LAWGUARD2-CLOSURE-THIRD-HEAD-REWRITE-LHS-STEP";
 const C5200_START: &str = "Lblcheck{}(Lblc{}())";
+
+/// kk:t100-ctor-unit [ruling.kore] (2) parts the `unit{}()` shapes not of the law's form
+/// `c : S, S -> S`: (i) no form of the law is well sorted and the attribute states nothing
+/// (c5152: `c : U, U -> T` with `e : T`, no subsort), (ii) some form is, open under
+/// KK-UNIT-SHAPE (c1343, and, by KCore's second read of 2026-12-05, `c : U, U -> T` with
+/// `e : T` and `T < U`, operand and unit reaching an argument by injection:
+/// [`UNIT_THROUGH_INJECTION_TEXT`], started at `check(Y, c(inj(Y), inj(e)))`, which c5152's
+/// rules step to `found` exactly where the right law holds, and at `go => c(inj(a), inj(e))`,
+/// whose successor is `a` exactly there). krust's answer does not part them: its whole-text gate reads unit laws
+/// only in (2)'s shape, so every text here, the (i) shape among them, is refused before the run,
+/// in both modes, taking no reading (`unit-law-unread`). Sound at (ii); at (i) a precision gap,
+/// the end being c5152's {other} under the defaults. The backend's own mark parts the shapes
+/// (`deferred_definedness::a_unit_constructor_whose_operand_reaches_an_argument_by_injection`).
+#[test]
+fn unit_shapes_outside_the_laws_form_are_refused_at_the_unit_law_gate() {
+    let mut records = Vec::new();
+    for control in [
+        "c5152-cycunit-hartsres-no-operand-sort-acyclic",
+        "c1343-t100-unit-shape-one-law-sorted",
+    ] {
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            records.push((format!("{control} {mode:?}"), control_record(control, mode)));
+        }
+    }
+    for (name, start) in [
+        ("cycle", UNIT_THROUGH_INJECTION_CYCLE),
+        ("step", UNIT_THROUGH_INJECTION_STEP),
+    ] {
+        let (strict, default) = strict_and_default(
+            UNIT_THROUGH_INJECTION_TEXT,
+            UNIT_THROUGH_INJECTION_MODULE,
+            start,
+        );
+        records.push((format!("T < U {name} strict"), strict));
+        records.push((format!("T < U {name} default"), default));
+    }
+    for (context, record) in &records {
+        match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::DECLARATION, "{context}: {cause}");
+                assert!(
+                    cause.contains("(unit-law-unread)")
+                        && cause.contains("the symbol Lblc carries unit{}(..)"),
+                    "{context}: {cause}"
+                );
+            }
+            other => panic!("{context}: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "{context}: {:?}",
+            record.readings
+        );
+    }
+}
+
+/// c5152's text with the subsort `T < U`: `c : U, U -> T` carrying `unit{}(e())`, `e : T`, the
+/// shape kk:t100-ctor-unit [ruling.kore] (2)(ii) names; `go => c(inj(a), inj(e))` beside c5152's
+/// rules.
+const UNIT_THROUGH_INJECTION_MODULE: &str = "UNIT-THROUGH-INJECTION";
+const UNIT_THROUGH_INJECTION_TEXT: &str = r#"[]
+module UNIT-THROUGH-INJECTION
+  sort SortT{} []
+  sort SortU{} []
+  sort SortP{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lble{}() : SortT{} [constructor{}()]
+  symbol Lbla{}() : SortT{} [constructor{}()]
+  symbol Lblgo{}() : SortT{} [constructor{}()]
+  symbol Lblc{}(SortU{}, SortU{}) : SortT{} [constructor{}(), unit{}(Lble{}())]
+  symbol Lblw{}(SortT{}) : SortU{} [constructor{}()]
+  symbol Lblk{}() : SortU{} [constructor{}()]
+  symbol Lblcheck{}(SortT{}, SortT{}) : SortP{} [constructor{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}()]
+  symbol Lblother{}() : SortP{} [constructor{}()]
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, inj{SortT{}, SortU{}} (From:SortT{}))) [subsort{SortT{}, SortU{}}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lble{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}(K0:SortU{}, K1:SortU{}))) []
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, Lblw{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, Lblk{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortT{}, K1:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblother{}())) []
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, X:SortT{}), Lblfound{}()) [priority{}("40")]
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, Z:SortT{}), Lblother{}()) []
+  axiom{} \rewrites{SortT{}} (Lblgo{}(), Lblc{}(inj{SortT{}, SortU{}} (Lbla{}()), inj{SortT{}, SortU{}} (Lble{}()))) []
+endmodule []
+"#;
+const UNIT_THROUGH_INJECTION_CYCLE: &str = "Lblcheck{}(Y:SortT{}, Lblc{}(inj{SortT{}, SortU{}}(Y:SortT{}), inj{SortT{}, SortU{}}(Lble{}())))";
+const UNIT_THROUGH_INJECTION_STEP: &str = "Lblgo{}()";
