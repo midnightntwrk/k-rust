@@ -1,0 +1,12 @@
+[]
+module C5040-CONVLAW3-IDEM-WRITTEN-EQ-APART-NOMODEL
+  sort SortS{} []
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol b{}() : SortS{} [constructor{}(), functional{}()]
+  symbol c{}(SortS{}, SortS{}) : SortS{} [idem{}()]
+  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, a{}())) []
+  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, b{}())) []
+  axiom{R} \equals{SortS{}, R}(c{}(a{}(), a{}()), b{}()) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(a{}(), b{}())) []
+  axiom{} \rewrites{SortS{}}(a{}(), b{}()) []
+endmodule []

@@ -264,13 +264,22 @@ pub mod tickets {
     /// unit with (k-rust-a8's rulings A(i) and CLIREDS-9, 2026-12-04). Proposed spelling, for
     /// k-rust-a8.
     pub const COLLECTION_UNIT: &str = "KK-KRUST-L3-COLLECTION-UNIT";
+    /// The text writes constants of no argument at a sort hooked `BOOL.Bool`, each one element
+    /// by a written sentence, written apart from one another (`crate::whole_text`, the
+    /// `finite-carrier-apart` form), where krust does not establish that the sort's two values
+    /// (kk:t405-hook-attribute D) can be shared among them: two of them merged by a written
+    /// equality and written apart, or a sentence of one of them that the check does not read.
+    /// Whether the text has a model krust does not decide, so no answer that presumes one is
+    /// reported beside it (k-rust-a8's ruling, lane FINCARRIER). An odd cycle of apart pairs is
+    /// decided instead: no model. Proposed spelling, for k-rust-a8.
+    pub const FINITE_CARRIER_APART: &str = "KK-KRUST-L3-FINITE-CARRIER-APART";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
     /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 27] = [
+    pub const ALL: [&str; 28] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -298,6 +307,7 @@ pub mod tickets {
         UNREAD_CEIL_AXIOM,
         UNREAD_CONVENTION_LAW,
         COLLECTION_UNIT,
+        FINITE_CARRIER_APART,
     ];
 }
 
@@ -2273,6 +2283,15 @@ fn run_record(
     {
         return Ok(record);
     }
+    // A hooked symbol whose hook gives it no value at some argument under `hook-carries`, beside
+    // a fact that gives it one value at every argument (`crate::whole_text::hook_silence`): no
+    // model of the theory under that reading, whatever the start holds and whether or not a
+    // sentence applies the symbol, so it is answered before the search ([`hook_silence_answer`]).
+    if let Some(found) = crate::whole_text::hook_silence(definition, module_name)
+        && let Some(record) = hook_silence_answer(&found, mode, named, ids.clone())?
+    {
+        return Ok(record);
+    }
     // A theory that carries `unit{}(..)` unhooked is run only inside a fragment where it has a
     // model and where the run never meets the law ([`unit_law_run`]); elsewhere it is refused
     // before the search, whatever the start holds.
@@ -2453,17 +2472,70 @@ fn unit_law_answer(
     found: &UnitNoModel<'_>,
     mode: ReadingModeArg,
     named: &NamedReadings,
-    mut ids: Vec<String>,
+    ids: Vec<String>,
 ) -> Result<Option<DirectRecord>, DirectFailure> {
-    let cause = format!("{found}: the theory has no model");
     let rested_on = [
         (found.one_value_reading, ONE_VALUE),
         (found.constructor_facts, CONSTRUCTORS_FOR_SORT),
-    ];
-    for reading in rested_on
-        .into_iter()
-        .filter_map(|(rests, reading)| rests.then_some(reading))
+    ]
+    .into_iter()
+    .filter_map(|(rests, reading)| rests.then_some(reading));
+    no_model_resting_on(
+        BTreeSet::from([UNIT_LAW_ENTRY]),
+        format!("{found}: the theory has no model"),
+        rested_on,
+        (mode, named, ids),
+    )
+}
+
+/// kk:t207-hook-result-sort's reading `hook-carries` of hook-at-declared-sort, the registry's
+/// decided default, checked against the registry at compile time: the reading under which a
+/// hooked symbol is its hook's operation at its declared sorts, with no value where the
+/// operation gives none there ([`hook_silence_answer`]).
+const HOOK_CARRIES: ParameterReading =
+    ParameterReading::at(OpenPoint::HOOK_AT_DECLARED_SORT, "hook-carries");
+
+/// The answer of a request whose theory has a hooked symbol whose hook gives it no value at some
+/// argument under [`HOOK_CARRIES`] while a fact of the text gives it one value at every argument
+/// (`crate::whole_text::hook_silence`): `nomodel` of the entries that each state it, resting on
+/// that reading ([`no_model_resting_on`]). A request that names the point's other reading
+/// (`rest`, under which the hook states nothing at that argument and the symbol keeps its
+/// models) is not answered here: `None`, and the run goes on as where nothing is found.
+fn hook_silence_answer(
+    found: &crate::whole_text::HookSilence,
+    mode: ReadingModeArg,
+    named: &NamedReadings,
+    ids: Vec<String>,
+) -> Result<Option<DirectRecord>, DirectFailure> {
+    if named
+        .reading_of(HOOK_CARRIES.parameter)
+        .is_some_and(|asked| asked != HOOK_CARRIES.reading)
     {
+        return Ok(None);
+    }
+    no_model_resting_on(
+        found.entries.clone(),
+        format!("{found}: under the reading hook-carries the theory has no model"),
+        [HOOK_CARRIES],
+        (mode, named, ids),
+    )
+}
+
+/// `nomodel(entries)` with `cause`, where the derivation rests on the readings `rested_on`, under
+/// the request's mode, named readings and their ids: each reading is recorded where it is taken.
+/// A default run takes a reading that is its row's decided default, as at every decided point,
+/// and a run whose named readings name it takes it in either mode. A default run that names it
+/// not takes no reading that is not its row's default: the derivation does not hold under the
+/// run's readings, so the answer is `None` and the caller goes on as where nothing is found. A
+/// strict run that names it not takes no reading, so it stops at the point, `unsupported` as at
+/// every strict stop ([`tickets::STRICT_STOP`]).
+fn no_model_resting_on(
+    entries: BTreeSet<&'static str>,
+    cause: String,
+    rested_on: impl IntoIterator<Item = ParameterReading>,
+    (mode, named, mut ids): (ReadingModeArg, &NamedReadings, Vec<String>),
+) -> Result<Option<DirectRecord>, DirectFailure> {
+    for reading in rested_on {
         let parameter = reading.parameter;
         let id = reading_id(parameter, reading.reading)?;
         match named.reading_of(parameter) {
@@ -2502,10 +2574,7 @@ fn unit_law_answer(
         ids.dedup();
     }
     Ok(Some(DirectRecord {
-        answer: DirectAnswer::NoModel {
-            entries: BTreeSet::from([UNIT_LAW_ENTRY]),
-            cause,
-        },
+        answer: DirectAnswer::NoModel { entries, cause },
         readings: ids,
         picks: Vec::new(),
     }))

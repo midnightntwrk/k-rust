@@ -4977,7 +4977,6 @@ fn a_clean_overload_familys_decomposition_rests_on_its_injectivity() {
 ///   terms with another's; `g` is read whole on the right of an `\equals`.
 #[test]
 fn a_projection_is_a_left_inverse_and_keeps_its_family_clean() {
-    const T407_OVERLOAD_EQUAL: &str = "kk:t407-overload-uncovered#overload-equal";
     const K_SORTS: &str = "  sort SortKItem{} []\n  sort SortK{} []\n  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]\n  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]\n  axiom{R} \\exists{R}(V:SortKItem{}, \\equals{SortKItem{}, R}(V:SortKItem{}, inj{SortExp{}, SortKItem{}}(F:SortExp{}))) [subsort{SortExp{}, SortKItem{}}()]\n  symbol projectExp{}(SortK{}) : SortExp{} [function{}()]\n  symbol projectKItem{}(SortK{}) : SortKItem{} [function{}()]\n";
     let projection = |sort: &str, premise: &str| {
         format!(
@@ -5024,7 +5023,6 @@ fn a_projection_is_a_left_inverse_and_keeps_its_family_clean() {
   axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, p{}(Y:SortInt{})), \top{R}())), \equals{SortExp{}, R}(fg{}(X0:SortExp{}), \and{SortExp{}}(c{}(), \top{SortExp{}}()))) []
   axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, fg{}(X:SortExp{})), \top{R}())), \equals{SortExp{}, R}(hh{}(X0:SortExp{}), \and{SortExp{}}(g{}(X:SortExp{}), \top{SortExp{}}()))) []
 ";
-    let start = "top{}(c{}())";
     let mut wrong = Vec::new();
     for (case, extra, clean) in [
         ("project:Exp", exp, true),
@@ -5046,22 +5044,283 @@ fn a_projection_is_a_left_inverse_and_keeps_its_family_clean() {
         } else {
             extra
         };
-        let text = g_p_overload_text(&extra, &[]);
-        let record = direct_record(&text, "M", start, BUDGET, ReadingModeArg::Default).unwrap();
-        let separated = matches!(&record.answer, DirectAnswer::Finals(finals) if printed(finals) == [compact(start)])
-            && record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL);
-        let undecided_at_t407 = matches!(
-            &record.answer,
-            DirectAnswer::Unsupported { ticket, cause }
-                if *ticket == tickets::STRICT_STOP
-                    && cause.contains("strict stop at the parameter overload-uncovered-arguments)")
-        ) && !record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL);
-        if !(if clean { separated } else { undecided_at_t407 }) {
-            wrong.push(format!(
-                "{case}: {:?}, reading {:?}",
-                record.answer, record.readings
-            ));
+        if let Some(found) = overload_family_verdict(&extra, clean) {
+            wrong.push(format!("{case}: {found}"));
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// Run [`g_p_overload_text`] with `extra` at `top(c())` in a default run and check the family
+/// {g, p} is clean as `clean` says: clean, kk:t407's `overload-equal` separates `p(X)` from `c()`
+/// and the start is the final; unclean, the run stays undecided at kk:t407's point with no
+/// `overload-equal` recorded. `None` where it is so, the record otherwise.
+fn overload_family_verdict(extra: &str, clean: bool) -> Option<String> {
+    const T407_OVERLOAD_EQUAL: &str = "kk:t407-overload-uncovered#overload-equal";
+    let start = "top{}(c{}())";
+    let text = g_p_overload_text(extra, &[]);
+    let record = direct_record(&text, "M", start, BUDGET, ReadingModeArg::Default).unwrap();
+    let separated = matches!(&record.answer, DirectAnswer::Finals(finals) if printed(finals) == [compact(start)])
+        && record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL);
+    let undecided_at_t407 = matches!(
+        &record.answer,
+        DirectAnswer::Unsupported { ticket, cause }
+            if *ticket == tickets::STRICT_STOP
+                && cause.contains("strict stop at the parameter overload-uncovered-arguments)")
+    ) && !record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL);
+    (!(if clean { separated } else { undecided_at_t407 }))
+        .then(|| format!("{:?}, reading {:?}", record.answer, record.readings))
+}
+
+/// A premise membership is read where the claim reaches its variable (OVLCLEAN-5):
+/// `\implies(X0 \in p(Y), fi(X0) = c())` is `fi(p(Y)) = c()`. With `fi` declared
+/// `injective{}()`, two instances at `Y = 1` and `Y = 2` give `fi(p(1)) = fi(p(2))`, so
+/// `p(1) = p(2)`: the sentence equates two members' terms, and the family {g, p} is unclean, the
+/// run undecided at kk:t407's point with no `overload-equal`. The contrast differs only in `fi`'s
+/// attributes: a function with no `injective{}()` is injective in no reading, its equation gives
+/// it a value at `p(Y)` and equates no argument of it with anything, and the family stays clean
+/// (`overload-equal` separates `p(X)` from `c()`, the start the final).
+#[test]
+fn a_premise_membership_is_claimed_where_its_variable_is() {
+    const FI_ONE_WAY: &str = "  axiom{} \\implies{SortExp{}}(\\and{SortExp{}}(fi{}(X0:SortExp{}), fi{}(Y0:SortExp{})), fi{}(\\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]\n";
+    let text = |attributes: &str, one_way: &str| {
+        format!(
+            "  symbol fi{{}}(SortExp{{}}) : SortExp{{}} [{attributes}]\n{one_way}  axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\and{{R}}(\\in{{SortExp{{}}, R}}(X0:SortExp{{}}, p{{}}(Y:SortInt{{}})), \\top{{R}}())), \\equals{{SortExp{{}}, R}}(fi{{}}(X0:SortExp{{}}), \\and{{SortExp{{}}}}(c{{}}(), \\top{{SortExp{{}}}}()))) []\n"
+        )
+    };
+    let mut wrong = Vec::new();
+    for (case, attributes, one_way, clean) in [
+        ("an injective fi", "function{}(), injective{}()", "", false),
+        // Injective in every model by a written sentence (form F3), with no attribute declaring
+        // it (OVLCLEAN-5 item 3): no more opaque than a declared `injective{}()`.
+        ("fi stated one way", "function{}()", FI_ONE_WAY, false),
+        ("an opaque fi", "function{}()", "", true),
+    ] {
+        if let Some(found) = overload_family_verdict(&text(attributes, one_way), clean) {
+            wrong.push(format!("{case}: {found}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// A no-junk sentence keeps an overload family clean only where its generators are complete
+/// (KCore's ruling, 2026-12-04, OVLCLEAN-5): its `\or` lists every `constructor{}()` symbol of
+/// the sort, the members among them, every injection into it from a declared subsort, and the
+/// sort's domain values where it is hooked. Such a sentence states that every element of the
+/// sort is a generator's, which every term of the sort already is, so it equates nothing.
+/// [`g_p_overload_text`]'s `SortExp` has the constructors `c`, `done`, the members `g`, `p`
+/// (each one value at every argument by its functional sentence) and the injections from
+/// `SortInt` and `SortKey`. A hand-written no-junk of `SortExp` leaving out the general member
+/// `g` states that each `g(t)` is one of the listed generators' terms, an equation of a member's
+/// term with another term: the family {g, p} is unclean, and the run at `top(c())` stays
+/// undecided at kk:t407's point with no `overload-equal`. The contrast differs only in `g`
+/// listed: complete, the family stays clean and `overload-equal` separates `p(X)` from `c()`.
+#[test]
+fn an_incomplete_no_junk_keeps_no_overload_family_clean() {
+    let no_junk = |members: &[&str]| {
+        let mut alternatives = vec![
+            "c{}()".to_owned(),
+            "done{}()".to_owned(),
+            r"\exists{SortExp{}}(X0:SortInt{}, inj{SortInt{}, SortExp{}}(X0:SortInt{}))".to_owned(),
+            r"\exists{SortExp{}}(X0:SortKey{}, inj{SortKey{}, SortExp{}}(X0:SortKey{}))".to_owned(),
+        ];
+        for member in members {
+            alternatives.push(match *member {
+                "g" => r"\exists{SortExp{}}(X0:SortExp{}, g{}(X0:SortExp{}))".to_owned(),
+                _ => r"\exists{SortExp{}}(X0:SortInt{}, p{}(X0:SortInt{}))".to_owned(),
+            });
+        }
+        let mut or = r"\bottom{SortExp{}}()".to_owned();
+        for alternative in alternatives.iter().rev() {
+            or = format!(r"\or{{SortExp{{}}}}({alternative}, {or})");
+        }
+        format!("  axiom{{}} {or} [constructor{{}}()]\n")
+    };
+    let mut wrong = Vec::new();
+    for (case, members, clean) in [
+        ("g left out", &["p"][..], false),
+        ("g and p listed", &["g", "p"][..], true),
+    ] {
+        if let Some(found) = overload_family_verdict(&no_junk(members), clean) {
+            wrong.push(format!("{case}: {found}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The parameter kk:t207-hook-result-sort's readings of a hooked symbol at sorts at which K's
+/// text does not state its hook are read at.
+const HOOK_AT_DECLARED_SORT: &str = "hook-at-declared-sort";
+
+/// The id of [`HOOK_AT_DECLARED_SORT`]'s decided default, `hook-carries`.
+fn hook_carries_id() -> String {
+    k_rust::direct_answer::reading_id(HOOK_AT_DECLARED_SORT, "hook-carries").unwrap()
+}
+
+/// The control `control`'s ends where a hooked symbol's hook gives it no value at some argument
+/// under `hook-carries` and a fact of the text gives it one value at every argument
+/// (`k_rust::whole_text::hook_silence`): a default run answers `nomodel` of `nomodel`, recording
+/// `hook-carries` alone; a strict run, taking no reading, stops at the point the no model rests
+/// on, recording none.
+#[track_caller]
+fn assert_hook_silence_ends(control: &str, nomodel: &[&str]) {
+    let (text, start, module) =
+        case_inputs(&catalogue().join(format!("native/controls/{control}/kore-k.toml")));
+    let (strict, default) = strict_and_default(&text, &module, &start);
+    match &default.answer {
+        DirectAnswer::NoModel { entries, cause } => {
+            assert_eq!(
+                entries,
+                &nomodel.iter().copied().collect::<BTreeSet<_>>(),
+                "{control}: {cause}"
+            );
+            assert!(
+                cause.contains("under the reading hook-carries the theory has no model"),
+                "{control}: {cause}"
+            );
+        }
+        other => panic!("{control}, default: {other:?}"),
+    }
+    assert_eq!(default.readings, [hook_carries_id()], "{control}");
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{control}: {cause}");
+            assert!(
+                cause.contains(&format!("the open point {HOOK_AT_DECLARED_SORT}:")),
+                "{control}: {cause}"
+            );
+        }
+        other => panic!("{control}, strict: {other:?}"),
+    }
+    assert!(
+        strict.readings.is_empty(),
+        "{control}: {:?}",
+        strict.readings
+    );
+}
+
+/// The ends of `text`'s run from `go` where its hook gives a value at every argument of its
+/// declared sorts: no no model, nothing recorded of [`HOOK_AT_DECLARED_SORT`], and a default
+/// run's finals `finals`.
+#[track_caller]
+fn assert_hook_valued_ends(text: &str, module: &str, finals: &[&str]) {
+    let (strict, default) = strict_and_default(text, module, "Lblgo{}()");
+    for (record, mode) in [(&strict, "strict"), (&default, "default")] {
+        assert!(
+            !matches!(record.answer, DirectAnswer::NoModel { .. }),
+            "{mode}: {:?}",
+            record.answer
+        );
+        assert!(
+            !record.readings.contains(&hook_carries_id()),
+            "{mode}: {:?}",
+            record.readings
+        );
+    }
+    match &default.answer {
+        DirectAnswer::Finals(found) => assert_eq!(
+            printed(found),
+            finals.iter().copied().map(compact).collect::<Vec<_>>()
+        ),
+        other => panic!("default: {other:?}"),
+    }
+}
+
+/// c4462: `plus`, hooked `INT.add`, declared at `(L, N) : N` with `function{}()` and `total{}()`,
+/// `L` with no sort hook and in no subsort pair, and applied by no sentence. Under `hook-carries`
+/// `plus` is `INT.add` at its declared sorts, and no element of `L` is an integer, so `plus` has
+/// no value at any argument whose first is in `L`, which is not empty; kk:t465-total-with-function
+/// gives it one value there: no model, though the run never meets `plus` (the control's
+/// end.toml). The ends are read from that end.toml: `[default_end]`'s ids, and the strict end
+/// open on kk:t207-hook-result-sort alone. The contrast differs only in `plus`'s first argument
+/// sort, `N`, hooked `INT.Int`: `INT.add` has a value at every argument, and the run ends at
+/// `done`.
+#[test]
+fn a_hook_with_no_value_at_its_declared_sorts_beside_a_one_value_fact_answers_no_model_unapplied() {
+    let control = "c4462-singlesb3-t465-hook-no-value-unapplied";
+    let end: toml::Table =
+        fs::read_to_string(catalogue().join(format!("native/controls/{control}/end.toml")))
+            .unwrap()
+            .parse()
+            .unwrap();
+    let strings = |value: &toml::Value| -> Vec<String> {
+        value
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item.as_str().unwrap().to_owned())
+            .collect()
+    };
+    let ends = end["end"].as_array().unwrap();
+    assert_eq!(ends.len(), 1, "{control}");
+    assert_eq!(strings(&ends[0]["open"]), ["kk:t207-hook-result-sort"]);
+    let default_end = &end["default_end"];
+    assert_eq!(
+        default_end["defaults"][HOOK_AT_DECLARED_SORT].as_str(),
+        Some("hook-carries")
+    );
+    let nomodel = strings(&default_end["nomodel"]);
+    assert_hook_silence_ends(
+        control,
+        &nomodel.iter().map(String::as_str).collect::<Vec<_>>(),
+    );
+    assert_hook_valued_ends(PLUS_AT_ITS_DOMAIN, "M", &["Lbldone{}()"]);
+}
+
+/// c4462's text with `plus` declared at `(N, N) : N`, `N` hooked `INT.Int`.
+const PLUS_AT_ITS_DOMAIN: &str = r#"
+[]
+module M
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortL{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lbldone{}() : SortS{} []
+  hooked-symbol Lblplus{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.add")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbldone{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbldone{}())) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbldone{}()) []
+endmodule []
+"#;
+
+/// c623: `pick{X, Y}`, hooked `KEQUAL.ite`, declared at `(B, X, Y) : X` with a written one-value
+/// sentence at every instance, `B` hooked `BOOL.Bool`. At the instance `pick{S, N}`, `S` and `N`
+/// in no subsort order, the operation's value at a false condition is its third argument, an
+/// element of `N` and none of `S`: under `hook-carries` no value there, against the one-value
+/// sentence, so no model, whatever the run's own instance `pick{N, N}` computes.
+///
+/// The ends are KCore's (KRS's correction of c623's end.toml, which still states the finals
+/// `c(2)` of the run alone, has not landed): under the default, `nomodel` of
+/// kk:t836-written-facts-no-denotation alone (the written one-value sentence; `pick` has no
+/// equation, so kk:t190-eq-ens-total, an equation's ensures-false against `total`, does not
+/// bear), recording `hook-carries`; strict, open on kk:t207-hook-result-sort. Under `rest` a model
+/// exists and the end is `{c(2)}`. When the end.toml correction lands, read these from it as the
+/// c4462 pin does. The contrast declares `pick` with one sort parameter at `(B, X, X) : X`, at
+/// whose every instance both branches are of the result sort: the run ends at `c(2)`.
+#[test]
+fn an_ite_whose_branch_lies_outside_its_result_sort_at_an_instance_answers_no_model() {
+    assert_hook_silence_ends(
+        "c623-keqite-instance-two-params",
+        &["kk:t836-written-facts-no-denotation"],
+    );
+    assert_hook_valued_ends(ITE_AT_ONE_PARAMETER, "M", &[r#"Lblc{}(\dv{SortN{}}("2"))"#]);
+}
+
+/// c623's hand-written sentences with `pick` declared with one sort parameter at `(B, X, X) : X`.
+const ITE_AT_ONE_PARAMETER: &str = r#"
+[]
+module M
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblpick{SortX}(SortB{}, SortX, SortX) : SortX [function{}(), total{}(), hook{}("KEQUAL.ite"), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblpick{SortN{}}(\dv{SortB{}}("false"), \dv{SortN{}}("1"), \dv{SortN{}}("2")))) []
+  axiom{R, SortX} \exists{R}(Val:SortX, \equals{SortX, R}(Val:SortX, Lblpick{SortX}(K0:SortB{}, K1:SortX, K2:SortX))) [functional{}()]
+endmodule []
+"#;

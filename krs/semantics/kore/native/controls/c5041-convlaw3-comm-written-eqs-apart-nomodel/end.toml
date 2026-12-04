@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c5041-convlaw3-comm-written-eqs-apart-nomodel
+# (README.md, "Controls"; CONVLAW3): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5041-CONVLAW3-COMM-WRITTEN-EQS-APART-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5041-convlaw3-comm-written-eqs-apart-nomodel.kore): one sort S;
+constants a, b, d and e with constructor{}() and functional{}() (:4-:7); c : S, S -> S with comm{}()
+and no other attribute (:8); one-value sentences of a, b, d and e (:9-:12); c(a, b) = d (:13) and
+c(b, a) = e (:14) written; d and e written apart (:15); a => b (:16). No commutativity axiom is
+written, and c has no written no-confusion sentence. The start is a.
+What comm{}() states. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on the
+attribute alone, at a declaration c : S, S -> S, adds c(K1, K2) = c(K2, K1) as a sentence of the
+theory, whatever axioms the text writes.
+The theory has no model. d has an element w (:11, its at-least part). By :13 w is in c(a, b); by the
+convention's law, which holds at every valuation and so at the patterns a and b (application is
+extended pointwise, introduction-to-matching-logic.tex:728-730), c(a, b) = c(b, a), so w is in
+c(b, a), which is e by :14. So w is in d and in e, against :15.
+Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: the
+written sentences alone have a model (c(a, b) and c(b, a) different elements). t406's convention law
+is an ingredient no named clause admits, and with the rest of the text it suffices, so the end names
+t406 alone. Only at-least parts of the one-value sentences are used, so both readings of
+kk:t400-ctor-functional keep it; the other points reaching the text only add sentences. The end is
+nomodel {t406}.
+What main answered before CONVLAW3: the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (the written sentences'
+pair d, e joined through two different c-terms, a chain the written check leaves open), no value.
+'''
+
+[[end]]
+nomodel = ["kk:t406-ctor-algebraic-attribute"]
