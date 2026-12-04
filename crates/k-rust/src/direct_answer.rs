@@ -252,7 +252,10 @@ pub mod tickets {
     /// leaves the text no model krust does not decide, and no answer that presumes a model is
     /// reported beside it. The same for a written law at a constructor (`constructor-law-unread`)
     /// and a written law beside written no-confusion sentences it meets
-    /// (`written-law-meets-no-confusion`). Proposed spelling, for k-rust-a8.
+    /// (`written-law-meets-no-confusion`), and a written assoc or comm law beside a sentence read
+    /// as written that its other spellings may contradict, an equation whose left side applies
+    /// the symbol among them (`written-law-meets-spelling`, lane ACNOMODEL). Proposed spelling,
+    /// for k-rust-a8.
     pub const UNREAD_CONVENTION_LAW: &str = "KK-KRUST-L3-UNREAD-CONVENTION-LAW";
     /// The text declares a `LIST.List`, `SET.Set` or `MAP.Map` collection sort that names its
     /// element and concatenation, carries no `unit{}()` key, and has no one symbol hooked with

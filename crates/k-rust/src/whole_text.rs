@@ -83,6 +83,12 @@
 //! law ([`UndecidedForm::WrittenLawMeetsNoConfusion`]: the symbol written one way beside two
 //! valued symbols written apart, or, for idem, the symbol written apart from a valued one), the
 //! answer refuses too. Kompile writes no no-confusion sentence of a symbol whose law it writes.
+//! So does a written assoc or comm law beside a sentence the load reads as written, which the
+//! law's other spellings may contradict ([`UndecidedForm::WrittenLawMeetsSpelling`], lane
+//! ACNOMODEL): an equation whose left side applies the symbol (kompile writes these), a
+//! sentence stating it one way, or `injective{}()` at it. Rewrite rules and configurations over
+//! the symbol are no such sentence: the backend decides its pairs by identity, leaving pairs of
+//! two spellings undecided, which a run halts or branches at.
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -418,6 +424,62 @@ pub enum UndecidedForm {
     /// rests on no reading ([`Self::UnitLaw`]), by a run's reading otherwise (`direct_answer`).
     /// Last in form order, so a text with another refusing sentence names that one as before.
     UnitLawUnread,
+    /// A written assoc or comm law at an unhooked symbol `c` no `constructor{}()` marks, beside a
+    /// sentence the load reads as written that the law's other spellings may contradict
+    /// ([`LawSpelling`]; [`law_meets_spelling`]): an equation whose left side applies `c`, a
+    /// written sentence stating `c` one way, or `injective{}()` at `c`'s declaration.
+    ///
+    /// The law equates an application of `c` with the same operands rearranged
+    /// (kk:t406-ctor-algebraic-attribute [ruling] (2)). The backend decides a pair rooted at `c`
+    /// by identity alone, which is sound for runs: identical terms are equal, and a pair of
+    /// different spellings is left undecided (a match halts or branches, never fails), never held
+    /// apart. A sentence read as written is not: an equation applies at the spelling its left side
+    /// writes, though the law gives the same element other spellings at which the equation may
+    /// state another value (`first(c(X, B)) = X` with comm: `first(c(a, b))` is both `a` and `b`),
+    /// and one way at `c` holds two of its spellings apart where their operands differ. No check
+    /// meets the law with such a sentence, so the text may have no model: every answer that
+    /// presumes one refuses (KCore's ruling of 2026-12-04, lane ACNOMODEL). Not found where the
+    /// symbol stands only in rewrite rules, in a right side, or in configurations, where the
+    /// identity reading is sound. Kompile writes `c` one way and `injective{}()` at no symbol
+    /// whose law it writes (kk:t406 [ruling.kore] (1)), so of a kompiled text only the equation
+    /// holds this form. Last in form order, so a text with another refusing sentence names that
+    /// one as before.
+    WrittenLawMeetsSpelling(ConventionLaw, LawSpelling),
+}
+
+/// A sentence read as written that a written assoc or comm law may contradict at another
+/// spelling ([`UndecidedForm::WrittenLawMeetsSpelling`]), in the order they are asked.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum LawSpelling {
+    /// `injective{}()` at the symbol's declaration: under kk:t493-injective-attribute-alone's
+    /// reading injectivity-axiom it states the symbol one way, so `c(a, b) = c(b, a)` gives
+    /// `a = b`, and the text has no model where the symbol has a value at two apart operands;
+    /// under its other readings it states no injectivity there (the law is an equation headed by
+    /// the symbol, which injectivity-unless-equated reads as narrowing it). The readings part
+    /// whether the text has a model, and the whole-text forms record no reading yet.
+    Injective,
+    /// A written sentence stating the symbol one way (form F3): the law's two sides at different
+    /// operands are one element, which one way puts in the symbol's application to the meets of
+    /// the operands, empty where they are apart (a domain value injected into the sort among
+    /// them, which [`UndecidedForm::WrittenLawMeetsNoConfusion`] does not read).
+    OneWay,
+    /// An equation, no simplification, whose left side (its head's arguments, or the patterns its
+    /// memberships bind) applies the symbol: matched as written, it applies at one spelling of an
+    /// element the law gives other spellings, at which another instance of the equation, or
+    /// another equation, may state another value.
+    Equation,
+}
+
+impl LawSpelling {
+    /// The spelling's name in a form's sentence.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Injective => "injective",
+            Self::OneWay => "one-way",
+            Self::Equation => "equation",
+        }
+    }
 }
 
 /// An algebraic law of a symbol `c : S, S -> S`. The first three are what a convention keyed on
@@ -502,7 +564,8 @@ impl UndecidedForm {
             | Self::ConstructorLawUnread(_)
             | Self::WrittenLawMeetsNoConfusion(_)
             | Self::FiniteCarrierApart
-            | Self::UnitLawUnread => true,
+            | Self::UnitLawUnread
+            | Self::WrittenLawMeetsSpelling(..) => true,
             Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
@@ -570,7 +633,8 @@ impl UndecidedForm {
             Self::CeilAxiomUnread(_) => crate::direct_answer::tickets::UNREAD_CEIL_AXIOM,
             Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
-            | Self::WrittenLawMeetsNoConfusion(_) => {
+            | Self::WrittenLawMeetsNoConfusion(_)
+            | Self::WrittenLawMeetsSpelling(..) => {
                 crate::direct_answer::tickets::UNREAD_CONVENTION_LAW
             }
             Self::FiniteCarrierApart => crate::direct_answer::tickets::FINITE_CARRIER_APART,
@@ -610,6 +674,7 @@ impl UndecidedForm {
             Self::WrittenLawMeetsNoConfusion(_) => "written-law-meets-no-confusion",
             Self::FiniteCarrierApart => "finite-carrier-apart",
             Self::UnitLawUnread => "unit-law-unread",
+            Self::WrittenLawMeetsSpelling(..) => "written-law-meets-spelling",
         }
     }
 }
@@ -1260,7 +1325,9 @@ pub fn unread_ceil_axiom(rule: &RewriteRule) -> Option<UndecidedSentence> {
 /// ([`UndecidedForm::ConstructorLawUnread`]), which the load accepted only with these forms
 /// (a8, 2026-12-04). And each assoc, comm or idem law such an axiom writes at another unhooked
 /// symbol, where written no-confusion sentences meet it ([`written_law_meets_no_confusion`],
-/// [`UndecidedForm::WrittenLawMeetsNoConfusion`]). None is decided false.
+/// [`UndecidedForm::WrittenLawMeetsNoConfusion`]), and otherwise each assoc or comm law such an
+/// axiom writes there beside a sentence read as written that its other spellings may contradict
+/// ([`law_meets_spelling`], [`UndecidedForm::WrittenLawMeetsSpelling`]). None is decided false.
 fn convention_laws(
     loaded: &BackendDefinition,
     errata_declarations: &errata::Declarations<'_>,
@@ -1337,6 +1404,17 @@ fn convention_laws(
                 (
                     UndecidedForm::WrittenLawMeetsNoConfusion(law),
                     format!("the written {key} law of {name}, met by no check with {meeting}"),
+                )
+            } else if let Some((spelling, sentence)) = written
+                .then(|| law_meets_spelling(law, name, declared, &facts, loaded))
+                .flatten()
+            {
+                (
+                    UndecidedForm::WrittenLawMeetsSpelling(law, spelling),
+                    format!(
+                        "the written {key} law of {name}, which gives an application of it other \
+                         spellings, met by no check with {sentence}, read as written"
+                    ),
                 )
             } else {
                 continue;
@@ -1442,6 +1520,90 @@ fn written_law_meets_no_confusion(
             .flatten(),
         ConventionLaw::Unit => None,
     }
+}
+
+/// The first sentence read as written that the written assoc or comm `law` of the unhooked
+/// symbol `name` (`declared`), no constructor, may contradict at another spelling
+/// ([`UndecidedForm::WrittenLawMeetsSpelling`]), with its description: `injective{}()` at the
+/// declaration, a written sentence stating `name` one way (form F3, read from `facts`), or an
+/// equation `loaded` classifies as a function's (`ClassifiedAxiom::Function`: no simplification
+/// and no ceil axiom, which are claims or read apart) whose left side, or a pattern one of its memberships
+/// binds, applies `name`. Idempotency and the unit law equate an application with an operand
+/// and are other forms' ([`UndecidedForm::ConventionLawUnread`], [`UndecidedForm::UnitLaw`],
+/// [`UndecidedForm::UnitLawUnread`]).
+///
+/// What is not asked, and why the identity reading is sound there: the symbol in a rewrite rule
+/// (an undecided match at a rule halts or branches the run), on a right side (an equation
+/// states a value of its left side, whatever term spells it), in a `requires` (evaluated at each
+/// application, undecided where it compares two spellings), or in a configuration; a written
+/// no-confusion sentence (form F2) between `name` and another symbol, which the law, relating
+/// `name`'s applications only to applications of `name`, does not reach.
+fn law_meets_spelling(
+    law: ConventionLaw,
+    name: &str,
+    declared: &Declared<'_>,
+    facts: &StatedFacts,
+    loaded: &BackendDefinition,
+) -> Option<(LawSpelling, String)> {
+    if !matches!(law, ConventionLaw::Assoc | ConventionLaw::Comm) {
+        return None;
+    }
+    if has_attribute(declared.attributes, "injective") {
+        return Some((
+            LawSpelling::Injective,
+            format!(
+                "injective{{}}() at {name}'s declaration, which under \
+                 kk:t493-injective-attribute-alone's reading injectivity-axiom states {name} one \
+                 way"
+            ),
+        ));
+    }
+    if facts.one_way(name) {
+        return Some((
+            LawSpelling::OneWay,
+            format!("a written sentence stating {name} one way"),
+        ));
+    }
+    let applies = |pattern: &Pattern| {
+        let mut applies = false;
+        k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+            if let Pattern::Application { symbol, .. }
+            | Pattern::AssociativeApplication { symbol, .. } = node
+            {
+                applies |= symbol.name == name;
+            }
+        });
+        applies
+    };
+    let equations: Vec<&RuleAttributes> = loaded
+        .classified_axioms()
+        .iter()
+        .filter_map(|axiom| match axiom {
+            ClassifiedAxiom::Function {
+                lhs,
+                binders,
+                attributes,
+                ..
+            } if applies(lhs) || binders.iter().any(|binder| applies(&binder.pattern)) => {
+                Some(attributes)
+            }
+            _ => None,
+        })
+        .collect();
+    let first = equations.first()?;
+    let others = match equations.len() {
+        1 => String::new(),
+        2 => " and one other".to_owned(),
+        count => format!(" and {} others", count - 1),
+    };
+    Some((
+        LawSpelling::Equation,
+        format!(
+            "the equation {}{}{others} whose left side applies {name}",
+            axiom_name(first),
+            distinct_label(first)
+        ),
+    ))
 }
 
 /// Where the hook pair `pair` shows its equation false of the hook's values: the overlap and the
