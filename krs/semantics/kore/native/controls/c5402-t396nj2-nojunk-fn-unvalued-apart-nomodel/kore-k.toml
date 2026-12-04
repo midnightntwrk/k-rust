@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5402-t396nj2-nojunk-fn-unvalued-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5402-t396nj2-nojunk-fn-unvalued-apart-nomodel.kore):
+#   native/controls/c5325's without f's one-value sentence. A sort S with no hook, no hasDomainValues and
+#   nothing below it; c of no argument, of result S, carrying constructor{}() (:7), S's one such symbol,
+#   with a written one-value sentence (:11); f of no argument, of result S, carrying no attribute (:8),
+#   named by no symbol-overload{}() attribute, with no written sentence of its value; the written sentence
+#   that no element is both c's and f's (:13). A sort P with go; the start is go.
+#   f's element. f passes kk:t400-ctor-functional [ruling.kore] (3)'s reader's test (a symbol sentence of
+#   result S, not SortK, with none of the attributes it reads), and under each of its readings f's term
+#   has an element: one-value states \exists Val. Val = f(), at-least-one \ceil{S}(f()) ((4); the at-least
+#   part is reason (2)'s, which both share). So f's element rests on no reading.
+#   Where the readings part, kk:t396-ctor-attribute-alone alone bearing.
+#     - Under constructors-for-sort and constructors-unless-equated (the default) the attribute states
+#       S's no junk, its generators c alone. f's element is c's element, which :13 denies: written facts
+#       leave f's application no allowed denotation beside the no junk t396 supplies,
+#       kk:t836-written-facts-no-denotation's construct. No model.
+#     - Under stated-laws-only and no-confusion: S = {e1, e2}, c = e1, f = e2: {go}.
+#   The ids (KCore's RANK rule; T400UNNAME, as at native/controls/c5101-probe2-onto-c-unvalued): every
+#   route needs t396's no junk and t836 names the construct; t400 supplies f's element, a count every
+#   reading gives, so it is neither named nor recorded. The strict end is open on t396; the
+#   [default_end] under constructors-unless-equated is nomodel{t396, t836}.
+#   What this probes (T396NJ2 (b)). T396NJ's reader takes f only where a one-value sentence of f is
+#   written (f in the facts' one-value set); a reader that does not read t400's element answers {go}
+#   under the default, an end of a theory with no model there.
+
+[inputs]
+DEF = { "$file" = "c5402-t396nj2-nojunk-fn-unvalued-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5402-T396NJ2-NOJUNK-FN-UNVALUED-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
