@@ -32,17 +32,18 @@
 //! apart from itself, leave the text no model at any sort, by written sentences alone and not
 //! the carrier's size: kk:t836-written-facts-no-denotation (f), decided by
 //! [`written_class_apart_sentences`], which reads the same shapes among every constant of any
-//! sort (KCore, 2026-12-04, lane FINCARRIER-2). The colouring leaves such a component to it.
+//! sort (KCore, 2026-12-04, lane FINCARRIER-2). So do two literals of different values made one
+//! set, true and false merged among them: kk:t405-hook-attribute D states each literal one value
+//! and the two apart, so t405 and t836 (f) decide it (KCore, 2026-12-04, lane FINCARRIER-3). The
+//! colouring leaves every such component to that form.
 //!
-//! What refuses. A component whose class holds the two literals with no written apartness inside
-//! it (true and false merged), and a 2-colourable component one of whose constants heads a
-//! sentence of these shapes that is not read (an equation axiom with a premise or a rank, an
-//! apartness from or an equality with a pattern that is no vertex): the colouring found need not
-//! meet it, and krust does not establish that a model exists (k-rust-a8's ruling, lane
-//! FINCARRIER: a sound fallback, not a complete solver), with the ticket
-//! `KK-KRUST-L3-FINITE-APART` (kore.k's KK-NOMODEL-FINITE-APART,
-//! krs/semantics/kore/native/TICKETS.toml). A 2-colourable component with nothing unread is a
-//! model of the sentences read, and the run stands.
+//! What refuses. A 2-colourable component one of whose constants heads a sentence of these shapes
+//! that is not read (an equation axiom with a premise or a rank, an apartness from or an equality
+//! with a pattern that is no vertex): the colouring found need not meet it, and krust does not
+//! establish that a model exists (k-rust-a8's ruling, lane FINCARRIER: a sound fallback, not a
+//! complete solver), with the ticket `KK-KRUST-L3-FINITE-APART` (kore.k's
+//! KK-NOMODEL-FINITE-APART, krs/semantics/kore/native/TICKETS.toml). A 2-colourable component
+//! with nothing unread is a model of the sentences read, and the run stands.
 //!
 //! Narrowed to what is written. `\not(\equals(x, y))` is not read as apartness (no form of this
 //! module reads it). Other finite carriers are not read: MINT.MInt's carrier is settled at a width
@@ -56,12 +57,30 @@ use k_rust_kore::kore::errata;
 use k_rust_kore::kore::printer::Printer;
 use k_rust_kore::kore::query::attribute_string;
 
-use k_rust_backend::definition::BackendDefinition;
+use k_rust_backend::definition::{BackendDefinition, LiteralPair};
+use k_rust_backend::open_point::{OpenPoint, ParameterReading};
+use k_rust_backend::term::Sort as BackendSort;
+use k_rust_kore::kore::ast::KoreString;
 
 use super::{
-    FalseSentence, Found, UndecidedForm, UndecidedSentence, VALUE_COUNT_ENTRY, WRITTEN_FACTS_ENTRY,
-    has_attribute, written_existence,
+    FalseSentence, Found, TOTAL_FUNCTION_ENTRY, UndecidedForm, UndecidedSentence,
+    VALUE_COUNT_ENTRY, WRITTEN_FACTS_ENTRY, has_attribute, written_existence,
 };
+
+/// The sort hooks whose literals [`written_class_apart_sentences`] reads beside `BOOL.Bool`'s,
+/// each a domain kk:t405-hook-attribute D states (its values, each its literals', different
+/// values different elements).
+const LITERAL_DOMAINS: [&str; 4] = ["INT.Int", "STRING.String", "BYTES.Bytes", "FLOAT.Float"];
+
+/// kk:t397-functional-attribute-alone's default `functional-axiom` of
+/// `functional-attribute-meaning`: `functional{}()` states its symbol's one-value sentence.
+const FUNCTIONAL_AXIOM: ParameterReading =
+    ParameterReading::at(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING, "functional-axiom");
+
+/// kk:t290-float-literal-neg-zero's default `written-sign` of `float-zero-literal-sign`: a zero
+/// token names the zero of its written sign, so `0.0` and `-0.0` are two elements.
+const WRITTEN_SIGN: ParameterReading =
+    ParameterReading::at(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, "written-sign");
 
 /// The entry whose carrier the written sentences meet: a sort hooked `BOOL.Bool` is exactly true
 /// and false (its D, settled, form no-model).
@@ -77,11 +96,14 @@ const BOOL_VALUES: [&str; 2] = ["true", "false"];
 /// one this module does not read.
 const RANKING_KEYS: [&str; 4] = ["priority", "owise", "concrete", "symbolic"];
 
-/// A vertex of a sort's graph: a literal, by its index in [`BOOL_VALUES`], or a constant.
+/// A vertex of a sort's graph: a literal of a sort hooked [`BOOL_DOMAIN`], by its index in
+/// [`BOOL_VALUES`], a constant, or a literal of a sort hooked with one of [`LITERAL_DOMAINS`], by
+/// its text.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum Node<'a> {
     Value(usize),
     Constant(&'a str),
+    Literal(&'a KoreString),
 }
 
 impl Node<'_> {
@@ -89,7 +111,19 @@ impl Node<'_> {
         match self {
             Self::Value(index) => format!("\\dv{{{sort}{{}}}}(\"{}\")", BOOL_VALUES[index]),
             Self::Constant(name) => name.to_owned(),
+            Self::Literal(value) => Printer::compact().print_pattern(&Pattern::DomainValue {
+                sort: Sort::Application {
+                    name: sort.to_owned(),
+                    arguments: Vec::new(),
+                },
+                value: value.clone(),
+            }),
         }
+    }
+
+    /// Whether the node is a literal.
+    fn is_literal(self) -> bool {
+        matches!(self, Self::Value(_) | Self::Literal(_))
     }
 }
 
@@ -105,9 +139,11 @@ struct SortGraph<'a> {
     unread: Vec<(Node<'a>, usize)>,
 }
 
-/// The sorts hooked [`BOOL_DOMAIN`] and their vertices' constants, by name.
+/// The sorts hooked [`BOOL_DOMAIN`], the sorts hooked with one of [`LITERAL_DOMAINS`] whose
+/// literals are vertices, and the vertices' constants, by name.
 struct Vertices<'a> {
     sorts: BTreeSet<&'a str>,
+    literal_sorts: BTreeSet<&'a str>,
     constants: BTreeMap<&'a str, &'a str>,
 }
 
@@ -129,6 +165,12 @@ impl<'a> Vertices<'a> {
                 .iter()
                 .position(|literal| literal.as_bytes() == value.as_bytes())
                 .map(|index| (name.as_str(), Node::Value(index))),
+            Pattern::DomainValue {
+                sort: Sort::Application { name, arguments },
+                value,
+            } if arguments.is_empty() && self.literal_sorts.contains(name.as_str()) => {
+                Some((name.as_str(), Node::Literal(value)))
+            }
             _ => None,
         }
     }
@@ -180,7 +222,11 @@ pub(super) fn finite_carrier_sentences(
     if constants.is_empty() {
         return Vec::new();
     }
-    let vertices = Vertices { sorts, constants };
+    let vertices = Vertices {
+        sorts,
+        literal_sorts: BTreeSet::new(),
+        constants,
+    };
     let graphs = read_graphs(&vertices, &axioms);
     let mut found = Vec::new();
     for (sort, graph) in &graphs {
@@ -219,6 +265,11 @@ fn theory<'a>(
 
 /// The sorts of `modules` declared with no sort parameter and hooked [`BOOL_DOMAIN`].
 fn bool_sorts<'a>(modules: &[&'a Module]) -> BTreeSet<&'a str> {
+    sorts_hooked(modules, &[BOOL_DOMAIN])
+}
+
+/// The sorts of `modules` declared with no sort parameter and hooked with one of `domains`.
+fn sorts_hooked<'a>(modules: &[&'a Module], domains: &[&str]) -> BTreeSet<&'a str> {
     modules
         .iter()
         .flat_map(|module| &module.sentences)
@@ -229,7 +280,8 @@ fn bool_sorts<'a>(modules: &[&'a Module]) -> BTreeSet<&'a str> {
                 attributes,
                 ..
             } if parameters.is_empty()
-                && attribute_string(attributes, "hook") == Some(BOOL_DOMAIN) =>
+                && attribute_string(attributes, "hook")
+                    .is_some_and(|hook| domains.contains(&hook)) =>
             {
                 Some(name.as_str())
             }
@@ -238,10 +290,53 @@ fn bool_sorts<'a>(modules: &[&'a Module]) -> BTreeSet<&'a str> {
         .collect()
 }
 
-/// What gives a class of constants an element ([`written_class_apart_sentences`]): the member
-/// whose element it is, the entry beside kk:t836-written-facts-no-denotation that states it, if
-/// any (ruling a8 NOMODELSET (ii)), and the phrase naming it in a witness.
-type ClassElement = (String, Option<&'static str>, &'static str);
+/// What gives a class of constants an element ([`class_verdicts`]).
+struct ClassElement {
+    /// The member whose element it is.
+    member: String,
+    /// The entry beside kk:t836-written-facts-no-denotation that states it, if any (ruling a8
+    /// NOMODELSET (ii)).
+    ingredient: Option<&'static str>,
+    /// The phrase naming it in a witness.
+    stated: &'static str,
+    /// The reading it rests on, if any.
+    resting: Option<ParameterReading>,
+}
+
+/// A class's no model ([`class_verdicts`]): the sentence decided false, and the reading the
+/// decision rests on, `None` where it rests on none.
+type ClassVerdict = (FalseSentence, Option<ParameterReading>);
+
+/// The no models of [`class_verdicts`] that rest on no reading: each holds under every reading,
+/// so the text has none ([`super::read_sentences`]).
+pub(super) fn written_class_apart_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+) -> Vec<FalseSentence> {
+    class_verdicts(errata_declarations, loaded, modules)
+        .into_iter()
+        .filter_map(|(sentence, resting)| resting.is_none().then_some(sentence))
+        .collect()
+}
+
+/// The first no model of [`class_verdicts`] that rests on a reading, with that reading, where
+/// none of them rests on no reading (one that does answers under every reading,
+/// [`written_class_apart_sentences`]): a run that takes the reading answers it, and a strict run
+/// stops at its point (`direct_answer::run_record`).
+pub(super) fn written_class_apart_resting(
+    errata_declarations: &errata::Declarations<'_>,
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+) -> Option<(FalseSentence, ParameterReading)> {
+    let verdicts = class_verdicts(errata_declarations, loaded, modules);
+    if verdicts.iter().any(|(_, resting)| resting.is_none()) {
+        return None;
+    }
+    verdicts
+        .into_iter()
+        .find_map(|(sentence, resting)| resting.map(|reading| (sentence, reading)))
+}
 
 /// The classes of constants written equal and written apart that leave the text no model, at
 /// any sort, each decided false by kk:t836-written-facts-no-denotation (f)
@@ -269,21 +364,38 @@ type ClassElement = (String, Option<&'static str>, &'static str);
 /// - a literal `\dv{S}("true")` or `\dv{S}("false")` at a sort hooked `BOOL.Bool`, one value by
 ///   kk:t405-hook-attribute D (settled): t405 named beside t836, an ingredient no clause of t836
 ///   admits;
+/// - a member constant declared `function{}()` beside `total{}()`, which states its one value at
+///   every argument (kk:t465-total-with-function, settled): t465 named beside t836 (KCore,
+///   2026-12-04, lane FINCARRIER-3);
 /// - a member constant kk:t400-ctor-functional's reader's test selects, each of whose readings
 ///   states an element (its [ruling.kore] (4), as [`super::element_by`] reads it): t400 named
-///   beside t836.
+///   beside t836;
+/// - a member constant declared `functional{}()` whose one value nothing above states: it rests
+///   on kk:t397-functional-attribute-alone's `functional-axiom` (unsettled), so the no model is
+///   t836's under that reading, recorded where a run takes it and a strict run's stop
+///   ([`written_class_apart_resting`]).
 ///
 /// Where nothing states an element the members may all denote the empty set, which meets both
-/// the merges and the apartness. Narrowed to what is read: an element that rests on
-/// `functional{}()` alone is kk:t397-functional-attribute-alone's point (t836 (6f): the strict
-/// end is open on t397), and one stated by `function{}()` beside `total{}()` is not read here
-/// (which ids its no model names is not settled here); in both cases nothing is found. Nor is an
-/// apartness written as `\not(\equals(x, y))` read.
-pub(super) fn written_class_apart_sentences(
+/// the merges and the apartness.
+///
+/// Two literals made one set. Where a class holds two literals that kk:t405-hook-attribute D
+/// gives different values (at a sort hooked `INT.Int`, `STRING.String`, `BYTES.Bytes`,
+/// `BOOL.Bool` or `FLOAT.Float`, read by [`BackendDefinition::literal_pair`]), no written
+/// apartness is needed: D states each literal one element and the two different, and the merges
+/// make their sets one, so the text has no model, by t836 (f) with t405 named beside it, under
+/// every reading. Two zero tokens of one Float format are two elements only under `written-sign`
+/// of float-zero-literal-sign (kk:t290-float-literal-neg-zero): that no model rests on it. A pair
+/// with a NaN or an above-range Float side states nothing here (no reading of either is ruled to
+/// separate it), and the class is decided only where something else does.
+///
+/// Narrowed to what is read: an apartness written as `\not(\equals(x, y))` is not read, nor a
+/// Float literal as a class's element.
+fn class_verdicts(
     errata_declarations: &errata::Declarations<'_>,
     loaded: &BackendDefinition,
     modules: &[&Module],
-) -> Vec<FalseSentence> {
+) -> Vec<ClassVerdict> {
+    let mut declared: BTreeMap<&str, &Attributes> = BTreeMap::new();
     let constants: BTreeMap<&str, &str> = modules
         .iter()
         .flat_map(|module| &module.sentences)
@@ -292,22 +404,23 @@ pub(super) fn written_class_apart_sentences(
                 symbol,
                 argument_sorts,
                 result_sort: Sort::Application { name, arguments },
+                attributes,
                 ..
             } if argument_sorts.is_empty()
                 && symbol.sort_parameters.is_empty()
                 && arguments.is_empty() =>
             {
+                declared.insert(symbol.name.as_str(), attributes);
                 Some((symbol.name.as_str(), name.as_str()))
             }
             _ => None,
         })
         .collect();
-    if constants.is_empty() {
-        return Vec::new();
-    }
     let axioms = theory(errata_declarations, modules);
+    let float_sorts = sorts_hooked(modules, &["FLOAT.Float"]);
     let vertices = Vertices {
         sorts: bool_sorts(modules),
+        literal_sorts: sorts_hooked(modules, &LITERAL_DOMAINS),
         constants,
     };
     let print = |index: &usize| {
@@ -321,105 +434,225 @@ pub(super) fn written_class_apart_sentences(
         fn constant<'a>(node: &Node<'a>) -> Option<&'a str> {
             match node {
                 Node::Constant(name) => Some(name),
-                Node::Value(_) => None,
+                Node::Value(_) | Node::Literal(_) => None,
             }
         }
+        let settled = |member: String, ingredient, stated| ClassElement {
+            member,
+            ingredient,
+            stated,
+            resting: None,
+        };
+        let declared_with = |name: &str, key: &str| {
+            declared
+                .get(name)
+                .is_some_and(|attributes| has_attribute(attributes, key))
+        };
         if let Some(name) = members.iter().filter_map(constant).find(|name| {
             axioms
                 .iter()
                 .any(|(axiom, _, _)| written_existence(axiom, name))
         }) {
-            return Some((
+            return Some(settled(
                 name.to_owned(),
                 None,
                 "its written one-value sentence states",
             ));
         }
-        if let Some(literal) = members.iter().find(|node| matches!(node, Node::Value(_))) {
-            return Some((
+        if let Some(literal) = members.iter().find(|node| {
+            matches!(node, Node::Value(_))
+                || (matches!(node, Node::Literal(_)) && !float_sorts.contains(sort))
+        }) {
+            return Some(settled(
                 literal.name(sort),
                 Some(BOOL_CARRIER_ENTRY),
-                "kk:t405-hook-attribute D states, a literal of a sort hooked BOOL.Bool being \
-                 its one value",
+                "kk:t405-hook-attribute D states, a literal of a sort hooked with a builtin \
+                 domain being its one value",
+            ));
+        }
+        if let Some(name) = members
+            .iter()
+            .filter_map(constant)
+            .find(|name| declared_with(name, "function") && declared_with(name, "total"))
+        {
+            return Some(settled(
+                name.to_owned(),
+                Some(TOTAL_FUNCTION_ENTRY),
+                "kk:t465-total-with-function states, the constant being declared function{}() \
+                 beside total{}()",
+            ));
+        }
+        if let Some(name) = members.iter().filter_map(constant).find(|name| {
+            loaded
+                .symbols()
+                .get(*name)
+                .is_some_and(|symbol| symbol.attributes.value_count_reader_selects())
+        }) {
+            return Some(settled(
+                name.to_owned(),
+                Some(VALUE_COUNT_ENTRY),
+                "kk:t400-ctor-functional's readings each state, no sentence of it written",
             ));
         }
         members
             .iter()
             .filter_map(constant)
-            .find(|name| {
-                loaded
-                    .symbols()
-                    .get(*name)
-                    .is_some_and(|symbol| symbol.attributes.value_count_reader_selects())
-            })
-            .map(|name| {
-                (
-                    name.to_owned(),
-                    Some(VALUE_COUNT_ENTRY),
-                    "kk:t400-ctor-functional's readings each state, no sentence of it written",
-                )
+            .find(|name| declared_with(name, "functional"))
+            .map(|name| ClassElement {
+                member: name.to_owned(),
+                ingredient: None,
+                stated: "functional{}() states under kk:t397-functional-attribute-alone's \
+                         functional-axiom",
+                resting: Some(FUNCTIONAL_AXIOM),
             })
     };
     let mut found = Vec::new();
     for (sort, graph) in read_graphs(&vertices, &axioms) {
-        if graph.apart.is_empty() {
-            continue;
-        }
         let (parent, nodes) = merged(&graph);
-        // The written apartnesses inside one class, by the class.
-        let mut apart_classes: BTreeMap<Node<'_>, Vec<(Node<'_>, Node<'_>, usize)>> =
-            BTreeMap::new();
-        for &(one, other, printed) in &graph.apart {
-            let class = find(&parent, one);
-            if class == find(&parent, other) {
-                apart_classes
-                    .entry(class)
-                    .or_default()
-                    .push((one, other, printed));
-            }
-        }
-        for (class, aparts) in apart_classes {
+        let classes: BTreeSet<Node<'_>> = nodes.iter().map(|node| find(&parent, *node)).collect();
+        for class in classes {
             let members: Vec<Node<'_>> = nodes
                 .iter()
                 .copied()
                 .filter(|node| find(&parent, *node) == class)
                 .collect();
-            let Some((member, ingredient, stated)) = element(&members, sort) else {
-                continue;
-            };
-            let merges = graph
+            let merges: BTreeSet<usize> = graph
                 .equal
                 .iter()
                 .filter(|(one, _, _)| find(&parent, *one) == class)
-                .map(|(_, _, printed)| *printed);
-            let written: BTreeSet<usize> = aparts
-                .iter()
                 .map(|(_, _, printed)| *printed)
-                .chain(merges)
                 .collect();
             let names: Vec<String> = members.iter().map(|node| node.name(sort)).collect();
-            let (one, other, _) = aparts[0];
-            found.push(FalseSentence {
-                form: UndecidedForm::WrittenEqualityApart,
-                entry: WRITTEN_FACTS_ENTRY,
-                ingredient,
-                sentence: format!(
+            let sentence = |written: &BTreeSet<usize>| {
+                format!(
                     "the written sentences {} of the constants {} at the sort {sort}",
                     written.iter().map(print).collect::<Vec<_>>().join(", "),
                     names.join(", ")
-                ),
-                witness: format!(
-                    "at every valuation: {member}'s set has an element, which {stated}; the \
-                     written equalities make {} one set, and the written apartness of {} and {} \
-                     makes that set share no element with itself, so it is empty",
-                    names.join(" = "),
-                    one.name(sort),
-                    other.name(sort)
-                ),
-            });
+                )
+            };
+            // Two literals of the class that kk:t405-hook-attribute D gives two values, in every
+            // reading, else under `written-sign` alone.
+            let literals: Vec<Node<'_>> = members
+                .iter()
+                .copied()
+                .filter(|node| node.is_literal())
+                .collect();
+            let mut apart = None;
+            let mut zero_signs = None;
+            for (index, one) in literals.iter().enumerate() {
+                for other in &literals[index + 1..] {
+                    match literal_pair(loaded, sort, *one, *other) {
+                        Some(LiteralPair::Apart) => {
+                            apart.get_or_insert((*one, *other));
+                        }
+                        Some(LiteralPair::ZeroSigns) => {
+                            zero_signs.get_or_insert((*one, *other));
+                        }
+                        Some(LiteralPair::One | LiteralPair::Unstated) | None => {}
+                    }
+                }
+            }
+            for ((one, other), resting) in apart
+                .map(|pair| (pair, None))
+                .into_iter()
+                .chain(zero_signs.map(|pair| (pair, Some(WRITTEN_SIGN))))
+                .take(1)
+            {
+                let under = if resting.is_some() {
+                    ", under written-sign of float-zero-literal-sign"
+                } else {
+                    ""
+                };
+                found.push((
+                    FalseSentence {
+                        form: UndecidedForm::WrittenEqualityApart,
+                        entry: WRITTEN_FACTS_ENTRY,
+                        ingredient: Some(BOOL_CARRIER_ENTRY),
+                        sentence: sentence(&merges),
+                        witness: format!(
+                            "at every valuation: {} and {} are two different elements, each its \
+                             literal's one value (kk:t405-hook-attribute D{under}), while the \
+                             written equalities make {} one set, so the two are one element",
+                            one.name(sort),
+                            other.name(sort),
+                            names.join(" = ")
+                        ),
+                    },
+                    resting,
+                ));
+            }
+            if apart.is_some() {
+                continue;
+            }
+            // The written apartnesses inside the class.
+            let aparts: Vec<(Node<'_>, Node<'_>, usize)> = graph
+                .apart
+                .iter()
+                .copied()
+                .filter(|(one, other, _)| {
+                    find(&parent, *one) == class && find(&parent, *other) == class
+                })
+                .collect();
+            let Some(&(one, other, _)) = aparts.first() else {
+                continue;
+            };
+            let Some(ClassElement {
+                member,
+                ingredient,
+                stated,
+                resting,
+            }) = element(&members, sort)
+            else {
+                continue;
+            };
+            let written: BTreeSet<usize> = aparts
+                .iter()
+                .map(|(_, _, printed)| *printed)
+                .chain(merges.iter().copied())
+                .collect();
+            found.push((
+                FalseSentence {
+                    form: UndecidedForm::WrittenEqualityApart,
+                    entry: WRITTEN_FACTS_ENTRY,
+                    ingredient,
+                    sentence: sentence(&written),
+                    witness: format!(
+                        "at every valuation: {member}'s set has an element, which {stated}; the \
+                         written equalities make {} one set, and the written apartness of {} and \
+                         {} makes that set share no element with itself, so it is empty",
+                        names.join(" = "),
+                        one.name(sort),
+                        other.name(sort)
+                    ),
+                },
+                resting,
+            ));
         }
     }
     found
+}
+
+/// Whether the literals `one` and `other` of `sort` are one element or two: at a sort hooked
+/// [`BOOL_DOMAIN`] two by kk:t405-hook-attribute D where they differ; at a sort hooked with one
+/// of [`LITERAL_DOMAINS`] as the loaded definition reads D ([`BackendDefinition::literal_pair`]).
+/// `None` where either is no literal.
+fn literal_pair(
+    loaded: &BackendDefinition,
+    sort: &str,
+    one: Node<'_>,
+    other: Node<'_>,
+) -> Option<LiteralPair> {
+    match (one, other) {
+        (Node::Value(one), Node::Value(other)) => Some(if one == other {
+            LiteralPair::One
+        } else {
+            LiteralPair::Apart
+        }),
+        (Node::Literal(one), Node::Literal(other)) => {
+            loaded.literal_pair(BackendSort::application(sort, vec![]), one, other)
+        }
+        _ => None,
+    }
 }
 
 /// The nodes of `graph` (the literals, where its sort is hooked `BOOL.Bool`, among them) and the
@@ -464,7 +697,7 @@ fn read_graphs<'a>(
         })
         .filter_map(|(_, node)| match node {
             Node::Constant(name) => Some(name),
-            Node::Value(_) => None,
+            Node::Value(_) | Node::Literal(_) => None,
         })
         .collect();
     let mut graphs: BTreeMap<&str, SortGraph<'_>> = BTreeMap::new();
@@ -692,17 +925,11 @@ fn decide<'a>(sort: &'a str, graph: &SortGraph<'a>, axioms: &[Axiom<'a>]) -> Vec
             }
         };
         if self_edge {
-            // A written apartness inside a class is decided false at every sort, naming
-            // kk:t836-written-facts-no-denotation ([`written_class_apart_sentences`], which reads
-            // these merges and apartnesses among more constants, each of this graph's having an
-            // element). Only the literals' own apartness inside a class (true and false merged) is
-            // left to the ticket.
-            let written_inside = graph.apart.iter().any(|(one, other, _)| {
-                in_component(one) && find(&parent, *one) == find(&parent, *other)
-            });
-            if !written_inside {
-                found.push((sentence(&unread), None));
-            }
+            // An apartness inside a class, written or the literals' own (true and false merged),
+            // is decided false at every sort, naming kk:t836-written-facts-no-denotation
+            // ([`written_class_apart_sentences`], which reads these merges and apartnesses among
+            // more constants, each of this graph's having an element, and the two literals'
+            // values by kk:t405-hook-attribute D).
             continue;
         }
         if let Some((one, other)) = conflict {

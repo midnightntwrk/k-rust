@@ -268,14 +268,16 @@ pub mod tickets {
     /// by a written sentence, written apart from one another (`crate::whole_text`, the
     /// `finite-carrier-apart` form), where krust does not establish that the sort's two values
     /// (kk:t405-hook-attribute D) can be shared among them: a sentence of one of them that the
-    /// check does not read, or the two literals merged with no written apartness inside their
-    /// class. Whether the text has a model krust does not decide, so no answer that presumes one
-    /// is reported beside it (k-rust-a8's ruling, lane FINCARRIER). Decided instead: an odd cycle
-    /// of apart pairs (no model, kk:t405-hook-attribute), and a class written equal and written
-    /// apart, at any sort (no model, kk:t836-written-facts-no-denotation (f); KCore 2026-12-04,
-    /// lane FINCARRIER-2). The ticket also belongs to other finite carriers (MINT.MInt) and to an
-    /// apartness written as `\not(\equals(x, y))`, which krust does not read yet: such a text is
-    /// not refused today (open, KCore 2026-12-04). kore.k's counterpart is
+    /// check does not read. Whether the text has a model krust does not decide, so no answer that
+    /// presumes one is reported beside it (k-rust-a8's ruling, lane FINCARRIER). Decided instead:
+    /// an odd cycle of apart pairs (no model, kk:t405-hook-attribute), a class written equal and
+    /// written apart, at any sort (no model, kk:t836-written-facts-no-denotation (f); KCore
+    /// 2026-12-04, lane FINCARRIER-2), and two literals of different values made one set, true
+    /// and false merged among them (no model, t405 and t836; lane FINCARRIER-3). The ticket also
+    /// belongs to other finite carriers (MINT.MInt), to a Float pair whose values K's text does
+    /// not state (a NaN, an above-range literal), and to an apartness written as
+    /// `\not(\equals(x, y))`, which krust does not read yet: such a text is not refused today
+    /// (open, KCore 2026-12-04). kore.k's counterpart is
     /// KK-NOMODEL-FINITE-APART (krs/semantics/kore/native/TICKETS.toml), which it answers at a
     /// written apart pair at a Bool or MInt sort it does not decide.
     pub const FINITE_APART: &str = "KK-KRUST-L3-FINITE-APART";
@@ -2295,6 +2297,27 @@ fn run_record(
     // sentence applies the symbol, so it is answered before the search ([`hook_silence_answer`]).
     if let Some(found) = crate::whole_text::hook_silence(definition, module_name)
         && let Some(record) = hook_silence_answer(&found, mode, named, ids.clone())?
+    {
+        return Ok(record);
+    }
+    // A class of constants written equal whose no model rests on one reading
+    // (`crate::whole_text::written_class_apart_resting`): the theory's, not the start's, so it is
+    // answered before the search, by that reading ([`no_model_resting_on`]). A request that
+    // names another reading of its point is one under which the theory may have a model: the run
+    // goes on as where nothing is found.
+    if let Some((found, reading)) =
+        crate::whole_text::written_class_apart_resting(definition, module_name, &loaded)
+        && named
+            .reading_of(reading.parameter)
+            .is_none_or(|asked| asked == reading.reading)
+        && let Some(record) = no_model_resting_on(
+            std::iter::once(found.entry)
+                .chain(found.ingredient)
+                .collect(),
+            found.to_string(),
+            [reading],
+            (mode, named, ids.clone()),
+        )?
     {
         return Ok(record);
     }
