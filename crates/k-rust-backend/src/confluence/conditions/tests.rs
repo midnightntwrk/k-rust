@@ -2194,3 +2194,46 @@ fn a_negated_comparison_bounds_a_partial_term_only_where_it_is_shown_defined() {
     assert!(contradictory(d, &shown));
     assert!(contradictory(d, &negated_term(KEY)));
 }
+
+/// A `\not` that reads as `A = 2` fixes the open variable `A` only where the comparison it negates
+/// has a value at every argument, since a `\not` holds also where what it negates has none.
+/// `=/=Int` and `==Int` have the row `Every` of `builtin::HOST_HOOK_DOMAINS` (kk:t405 (A), (D)):
+/// `\not(\equals(A =/=Int 2, true))`, its term form `\not(A =/=Int 2)`, `\not(\equals(A ==Int 2,
+/// false))` and `\not(\not(\equals(A ==Int 2, true)))` each give `A = 2`. A `notBool` between the
+/// `\not` and the comparison has no row, so `\not(\equals(notBool(A ==Int 2), true))` gives
+/// nothing; the cause is the `\not` over a form whose definedness no row shows: the same reading
+/// without the `\not`, `\equals(notBool(A ==Int 2), false)`, holds only where `notBool(A ==Int 2)`
+/// has a value and gives `A = 2`.
+#[test]
+fn a_negated_comparison_fixes_the_open_variable_only_where_a_row_shows_it_defined() {
+    use std::sync::Arc;
+    let d = &definition();
+    let a = term(d, "A:SortInt{}");
+    let TermKind::Variable(variable) = a.kind() else {
+        panic!("{a:?}")
+    };
+    let open = std::collections::BTreeSet::from([variable.clone()]);
+    let two = term(d, r#"\dv{SortInt{}}("2")"#);
+    let boolean = |value: bool| term(d, &format!(r#"\dv{{SortBool{{}}}}("{value}")"#));
+    let compared = |operator: &str| {
+        term(
+            d,
+            &format!(r#"{operator}{{}}(A:SortInt{{}}, \dv{{SortInt{{}}}}("2"))"#),
+        )
+    };
+    let negated_eq = term(d, r#"notBool{}(eqInt{}(A:SortInt{}, \dv{SortInt{}}("2")))"#);
+    let not = |predicate: Predicate| Predicate::Not(Arc::new(predicate));
+    let solved = |conjunct: &Predicate| super::solved_unit_linear_equality(d, conjunct, &open);
+    let at_two = Some((variable.clone(), two));
+    for conjunct in [
+        not(Predicate::Equals(compared("neInt"), boolean(true))),
+        not(Predicate::Term(compared("neInt"))),
+        not(Predicate::Equals(compared("eqInt"), boolean(false))),
+        not(not(Predicate::Equals(compared("eqInt"), boolean(true)))),
+        Predicate::Equals(negated_eq.clone(), boolean(false)),
+    ] {
+        assert_eq!(solved(&conjunct), at_two, "{conjunct:?}");
+    }
+    let through_not_bool = not(Predicate::Equals(negated_eq, boolean(true)));
+    assert_eq!(solved(&through_not_bool), None, "{through_not_bool:?}");
+}
