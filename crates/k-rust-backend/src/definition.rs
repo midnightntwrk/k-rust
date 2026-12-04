@@ -2511,6 +2511,11 @@ fn claimed_applications(
 ///   holds of, so two instances at one argument agree on the patterns' variables; and every
 ///   variable of its right side proper is one of them. `d(f(X)) = p(X)` with `f` a function, or
 ///   `d() = p(X)` with `X` free, stays a claim (kk:t407-overload-uncovered's self-injectivity).
+///   A right side proper with no variable is one term, the same at every instance, so two
+///   instances at one argument agree whatever the arguments: `fi(X0) = c()` under the premise
+///   `X0 \in p(Y)`, `p` a member and so no constructor pattern, gives `fi` the value `c()` at
+///   each element of `p`'s image and equates no two terms (OVLCLEAN-7 (b) by its purpose: any
+///   model of the other sentences extends by that value).
 ///
 /// The closure, (c) of the ruling, is the caller's: where a sentence that is no use reaches such
 /// a head, every family the head's right sides reach is read as that sentence reaches it
@@ -2621,7 +2626,7 @@ fn right_side_use_heads(
             }
         }
         let mut variables = BTreeSet::new();
-        let mut one_instance = true;
+        let mut constructor_arguments = true;
         let arguments = arguments
             .iter()
             .map(|argument| {
@@ -2636,14 +2641,14 @@ fn right_side_use_heads(
                             (Some(membership), None) => membership,
                             (None, None) => argument,
                             _ => {
-                                one_instance = false;
+                                constructor_arguments = false;
                                 argument
                             }
                         }
                     }
                     _ => argument,
                 };
-                one_instance &= constructor_pattern(read, injective, &mut variables);
+                constructor_arguments &= constructor_pattern(read, injective, &mut variables);
                 read
             })
             .collect::<Vec<_>>();
@@ -2651,11 +2656,14 @@ fn right_side_use_heads(
             kore::Pattern::And { arguments, .. } if !arguments.is_empty() => &arguments[0],
             other => other,
         };
+        let (mut ground, mut bound_right) = (true, true);
         k_rust_kore::kore::walk::for_each_post_order(right, |node| {
             if let kore::Pattern::Variable(variable) = node {
-                one_instance &= variables.contains(variable);
+                ground = false;
+                bound_right &= variables.contains(variable);
             }
         });
+        let one_instance = ground || (constructor_arguments && bound_right);
         groups.entry(name).or_default().push(Equation {
             arguments,
             one_instance,
@@ -3765,9 +3773,11 @@ pub enum LiteralPair {
     /// of `float-zero-literal-sign` (kk:t290-float-literal-neg-zero), and possibly one under its
     /// `rest`.
     ZeroSigns,
-    /// A Float pair one of whose values K's text does not state in every reading: a NaN literal
-    /// (kk:t90-float-literal-forms (3), its identity across formats unruled) or an above-range
-    /// one (`float-literal-above-range`, under whose `rest` it names no value).
+    /// A Float pair whose identity K's text does not state in every reading: two NaN literals
+    /// (kk:t90-float-literal-forms (3) leaves which NaN each names open, and the identity across
+    /// formats), a NaN literal against another format's value, or a pair with an above-range side
+    /// (`float-literal-above-range`, under whose `rest` it names no value). A class merging such
+    /// a pair is refused, not run (KCore, 2026-12-04, lane FINCARRIER-4).
     Unstated,
 }
 
@@ -7047,6 +7057,26 @@ impl BackendDefinition {
         copy
     }
 
+    /// Test builds: this definition with each constructor of `names` marked as heading the left
+    /// side of a written equation that is no claim (`SymbolAttributes::constructor_equated`), as
+    /// the load marks it. The load refuses such an equation at a constructor that carries no
+    /// algebraic or overload attribute (`verify::verify_function_head`), so a written
+    /// `c(a()) = a()` is built here. Only the symbol table is marked, as
+    /// [`Self::with_constructors_equated_with_variable`] marks it.
+    #[cfg(test)]
+    pub(crate) fn with_constructors_equated(&self, names: &[&str]) -> Self {
+        let mut copy = self.clone();
+        for name in names {
+            let symbol = copy
+                .symbols
+                .get_mut(*name)
+                .unwrap_or_else(|| panic!("no symbol {name}"));
+            assert!(symbol.attributes.declares_constructor(), "{name}");
+            Arc::make_mut(symbol).attributes.constructor_equated = true;
+        }
+        copy
+    }
+
     /// The cells of a configuration whose content no step of the definition reads
     /// (`rewrite::unread_cells`), computed once, on first use.
     pub(crate) fn unread_cells(&self) -> &crate::rewrite::unread_cells::UnreadCells {
@@ -8022,9 +8052,11 @@ impl BackendDefinition {
     ///
     /// The values are compared as the definition stores them, in their kind's canonical text, so
     /// `7` and `07` at a sort hooked `INT.Int` are [`LiteralPair::One`]. At a Float sort a pair
-    /// is [`LiteralPair::Apart`] only where K's text states both values and they differ; two zero
-    /// tokens of one format are [`LiteralPair::ZeroSigns`], and a pair with a NaN or an
-    /// above-range side is [`LiteralPair::Unstated`].
+    /// is [`LiteralPair::Apart`] only where K's text states both values and they differ, or where
+    /// one side is a NaN literal and the other a number of its format (no NaN datum is a number);
+    /// two zero tokens of one format are [`LiteralPair::ZeroSigns`]; two NaN literals (of one
+    /// stored text too), a NaN against another format's value, and a pair with an above-range
+    /// side are [`LiteralPair::Unstated`].
     pub fn literal_pair(
         &self,
         sort: Sort,
@@ -8051,16 +8083,19 @@ impl BackendDefinition {
         else {
             return None;
         };
-        if one == other {
-            return Some(LiteralPair::One);
+        if kind == DomainKind::Float {
+            // Read before the stored texts are compared: two NaN literals of one format share
+            // one stored text, and t90 leaves which NaN each names open.
+            let (Ok(one), Ok(other)) = (one.as_utf8(), other.as_utf8()) else {
+                return Some(LiteralPair::Unstated);
+            };
+            return Some(crate::term::float_class::literal_pair(one, other));
         }
-        if kind != DomainKind::Float {
-            return Some(LiteralPair::Apart);
-        }
-        let (Ok(one), Ok(other)) = (one.as_utf8(), other.as_utf8()) else {
-            return Some(LiteralPair::Unstated);
-        };
-        Some(crate::term::float_class::literal_pair(one, other))
+        Some(if one == other {
+            LiteralPair::One
+        } else {
+            LiteralPair::Apart
+        })
     }
 
     /// The kind of the domain value `value` of `sort` when it names an element of the sort;

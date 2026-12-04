@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5145-topside-function-equals-exists-whole-sort-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5144-topside-function-equals-top-whole-sort-nomodel's, its sentence's right
+#   side written \exists{Exp}(X:Exp, X:Exp) in place of \top{Exp}(): h() = \exists X:Exp. X, h a function
+#   constant of Exp with its one-value sentence written, applied nowhere by the run. The rest is c5021's
+#   text: the two-member family g at Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X), Int
+#   below Exp, closed under meets; the constant one of Int; one-value sentences of one, g and p written;
+#   the harness top and fin; the rewrite axiom r: top(p(X:Int)) => fin. The start is
+#   top(inj{Int,Exp}(one())). No member and no free variable is written in the sentence; its one variable
+#   is bound by the \exists, so the side is no variable side.
+#   The written text alone. \exists X:Exp. X denotes the union over every element x of Exp of {x}, all of
+#   Exp (introduction-to-matching-logic.tex's semantics of \exists), so the sentence states what c5144's
+#   does: h's one element is all of Exp's carrier. As at c5144: p(i) is inj{Int,Exp}(one())'s element in
+#   every model of the written text, r applies to the start, its successor fin is final
+#   (kk:t06-final-configuration), and the text has models (Int = {1}, Exp = {e}, inj(1) = e, h = e,
+#   g(e) = e, p(1) = e, Top free over Exp with fin).
+#   The point, as at c5144. Under kk:t407-overload-uncovered's reading overload-equal p(x) shares no
+#   element with inj{Int,Exp}(v), while the written text makes p(i) inj{Int,Exp}(one())'s element: under
+#   that reading the text has no model. Under overload-equal-covered-only the end is the finals fin. The
+#   policy meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal, {g, p}
+#   being closed under meets. So the strict end is open on kk:t407-overload-uncovered, and in default mode
+#   the theory has no model. No other entry separates two elements of Exp (c5144's argument). In no
+#   reading is top(inj{Int,Exp}(one())) the end.
+#   What kore.k reached before TOPSIDEFIX (main at 9daf0b4e40, krust 75ce2b3a34): the start's finals
+#   done({top(inj{Int,Exp}(one()))}), a value no reading gives: a wrong value, as at c5144. The variable
+#   X is bound under the \exists and stands as no \equals or \in operand, so ovlVarSides recorded no
+#   variable side, the collector recorded h alone, and the family read clean.
+#   What kore.k reaches since TOPSIDEFIX (kink-flow 0e2b4add35's baseline run, KRUST_GATE_Z3=system):
+#   unsupported(KK-OVL-UNCOVERED) (FLOW.toml's waiver), as at c5144: the side \exists X:Exp. X is no
+#   variable and no application, so rule [t407-overload-equal-clean-whole-side] counts it as a variable side at
+#   Exp and the family is not clean: a ticket, no value.
+
+[inputs]
+DEF = { "$file" = "c5145-topside-function-equals-exists-whole-sort-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5145-TOPSIDE-FUNCTION-EQUALS-EXISTS-WHOLE-SORT-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]

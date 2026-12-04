@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4581-njcount-world-list-commute-nomodel.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text. A plain sort KItem with one constant a, carrying no attribute, and its one-value axiom; a
@@ -14,21 +15,32 @@
 #   w(k2())) of b and at cat(w(k2()), w(k1())) of c, neither with a priority attribute; the no-junk
 #   sentence axiom{} \or{KItem}(a(), \bottom{KItem}()) [constructor{}()]; and a run sort S with
 #   constants go and d, go => d. The start is go.
-#   The theory has no model, under every reading. Every element of KItem is a's (a disjunction denotes
-#   the union of its disjuncts, an axiom holds where it denotes the whole carrier), and a's one-value
-#   axiom makes a one element e, so KItem's carrier is {e}. List's elements are the finite sequences of
-#   elements of KItem and cat their concatenation (kk:t34-collection-values [ruling.kore] (2), (3),
-#   settled): the sequences e^n. w's written one-value axiom makes w(k1()) and w(k2()) one sequence each,
-#   e^n and e^m, whatever kk:t789-unification-world-results's reading (an axiom that holds at every
-#   valuation is no reading's to narrow; under closure-none it contradicts the reading itself, a no model
-#   the same). So cat(w(k1()), w(k2())) and cat(w(k2()), w(k1())) both denote e^(n+m), and p's two
-#   equations of one number state p there to be b's set and c's set, which the apart axiom and the
-#   one-value axioms make two different sets: written facts that demand, at one application, a subset no
-#   subset is (kk:t836-written-facts-no-denotation, (a), a tie of apart values). The derivation uses t34
-#   and t836 and no reading of any entry. The end is nomodel {t34, t836}.
+#   The no model, and the readings it holds under. Every element of KItem is in a's set (a disjunction
+#   denotes the union of its disjuncts, an axiom holds where it denotes the whole carrier), and where a's
+#   set is one element e (the at-most part of a's one-value axiom) KItem's carrier is {e}. List's elements
+#   are the finite sequences of elements of KItem and cat their concatenation (kk:t34-collection-values
+#   [ruling.kore] (2), (3), settled): the sequences e^n. w's written one-value axiom gives w(k1()) and
+#   w(k2()) an element each; w is declared by a hooked-symbol sentence, so kk:t400-ctor-functional's test
+#   leaves it out and that axiom stands whole (k1 and k2, of result sort SortK{}, are left out too). Sets
+#   of sequences over one element commute under cat, so cat(w(k1()), w(k2())) and cat(w(k2()), w(k1()))
+#   denote one non-empty set, and p's two equations of one number state p at an element of it to be b's
+#   set and c's set, which the apart axiom and b's and c's at-least parts make two different sets: written
+#   facts that demand, at one application, a subset no subset is (kk:t836-written-facts-no-denotation, (a),
+#   a tie of apart values). The one at-most part used is a's, and t400's reader's test ([ruling.kore] (3))
+#   selects a (a symbol sentence at KItem, not SortK, with no attribute): under t400's one-value it stands,
+#   under at-least-one it is set aside. a carries no functional{}(), so kk:t397-functional-attribute-alone
+#   does not join. Under at-least-one, kk:t789-unification-world-results's readings part the end: under
+#   closure-none w has no value at k1's element, against its written one-value axiom, and the text has no
+#   model; under any-member and rest the text has a model: KItem = {e1, e2}, a's set {e1, e2}, k1 = {u1} and
+#   k2 = {u2} two elements of K, w(u1) = [e1] and w(u2) = [e2] (one value each, which neither reading
+#   names), p([e1, e2]) = b, p([e2, e1]) = c; the run then ends at d. Under t400's one-value the end is
+#   nomodel whatever t789's reading (closure-none leaves no model either). So t400 and t789 part the end
+#   together and the strict end is open on both; under the decided defaults (one-value; rest) the end is
+#   nomodel {t34, t836} (KCore's ruling of 2026-12-04 on t400 [ruling.kore] (3)). (Revised 2026-12-04:
+#   this end was nomodel {t34, t836} under every reading, its argument reading no attribute of a.)
 #   Without the no-junk sentence the text has a model (KItem = {e, e'}, w(k1) = [e], w(k2) = [e'], p's
 #   two arguments two sequences) and the run's end is d: the no-junk sentence's one effect is the model's
-#   existence, a whole-text question, so a value end d is a wrong end.
+#   existence, a whole-text question, so under the defaults a value end d is a wrong end.
 #   Why it is an NJCOUNT control. The whole-text check admits a world hook at a collection sort over S
 #   only where no sentence but its one-value sentence applies it (kore.k rule [njcount-kept-hook],
 #   wtOneValOnly): restricting KItem to a's image re-chooses w's values within the restricted Lists, which

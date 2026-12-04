@@ -3750,6 +3750,45 @@ impl Backend {
         ))
     }
 
+    /// What the theory of `module` answers before any run under `mode` and the named readings
+    /// `named`, where its no model rests on a reading (`crate::direct_answer::theory_no_model`),
+    /// read from the text the session holds as [`Self::text_sentences`] reads it. A route whose
+    /// answer presumes a model answers by it (`execution::TextAnswer::over_theory`).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::text_sentences`], and a reading the derivation rests on that krust's registry
+    /// does not name.
+    pub fn theory_no_model(
+        &self,
+        module: Option<&str>,
+        mode: k_rust_backend::open_point::ReadingMode,
+        named: &k_rust_backend::open_point::NamedReadings,
+    ) -> Result<Option<crate::direct_answer::DirectRecord>, BackendError> {
+        let definition = self
+            .session
+            .definition(module)
+            .map_err(error("could not select backend module"))?;
+        let name = definition.main_module().to_string();
+        let syntax = self
+            .session
+            .syntax()
+            .filter(|syntax| syntax.modules.iter().any(|module| module.name == name))
+            .ok_or_else(|| {
+                BackendError::new(format!(
+                    "the backend holds no text of the module {name}, so its theory is not read"
+                ))
+            })?;
+        crate::direct_answer::theory_no_model(
+            syntax,
+            &name,
+            &definition,
+            ReadingModeArg::of(mode),
+            named,
+        )
+        .map_err(|failure| BackendError::new(failure.0))
+    }
+
     pub fn add_module(&mut self, source: &str, name_as_id: bool) -> Result<String, BackendError> {
         let module = parse_module(source).map_err(error("could not parse KORE module"))?;
         self.add_parsed_module(source, module, name_as_id)
