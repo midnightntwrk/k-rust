@@ -4490,10 +4490,15 @@ fn free_generators<'m>(
     generators(errata_declarations, modules)
         .into_iter()
         .filter(|name| {
+            // Freeness rests on kk:t396-ctor-attribute-alone (constructors) and
+            // kk:t401-inj-ctor-distinct (injections): a listed symbol declaring neither is not
+            // free (an open question for a8, NJONE-5).
             !tied.contains(name)
-                && declarations
-                    .get(name)
-                    .is_some_and(|declared| !has_attribute(declared.attributes, "function"))
+                && declarations.get(name).is_some_and(|declared| {
+                    !has_attribute(declared.attributes, "function")
+                        && (has_attribute(declared.attributes, "constructor")
+                            || has_attribute(declared.attributes, "sortInjection"))
+                })
         })
         .collect()
 }
