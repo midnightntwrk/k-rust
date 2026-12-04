@@ -1836,6 +1836,7 @@ fn a_deprecated_source_functional_on_a_value_head_follows_the_equation_judgement
 /// folding, which folds such applications before emission, may take it as total
 /// (`kompile::passes::constant_folding`). The contrast without the attribute differs only in
 /// the attribute, and no sentence states its one value.
+#[cfg(feature = "z3-inference")]
 #[test]
 fn a_hooked_functional_function_is_emitted_with_its_one_value_sentence() {
     let one_value = |attributes: &str| {
