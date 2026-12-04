@@ -9,8 +9,7 @@
 //! so the four crash-versus-crash `oracleTerminalCases` rows are in the
 //! terminal table. Tables marked Rust-only have no source vector.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use k_rust::kompile::initial_configuration::kore_application;
 use k_rust::kore::ast::Pattern;

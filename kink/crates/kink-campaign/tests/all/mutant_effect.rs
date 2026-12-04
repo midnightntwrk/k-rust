@@ -10,8 +10,7 @@
 //! so each campaign names every finding of its baseline ([`run_named`]), as a flow's
 //! `[spec] assume_joined` would.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::time::Duration;
 

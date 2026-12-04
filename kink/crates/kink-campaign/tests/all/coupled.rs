@@ -1,10 +1,8 @@
 //! End-to-end symmem and guardedmem campaigns for exact-site and coupled operators.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
-#[path = "../../../testdata/k/step_support.rs"]
-mod step_support;
+use crate::step_support;
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, PoisonError};

@@ -11,11 +11,9 @@
 //! Flow F-13: the session records each call's runs (wall time, leaf census, baseline coverage)
 //! without changing any of them.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
-#[path = "../../../testdata/k/step_support.rs"]
-mod step_support;
+use crate::step_support;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;

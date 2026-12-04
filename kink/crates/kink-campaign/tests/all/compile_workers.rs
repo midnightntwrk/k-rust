@@ -4,10 +4,7 @@
 //! canonical manifest bytes and the canonical report bytes must be equal. Every case of the
 //! representative campaign set (`representative/mod.rs`, flow F-01) runs through the same
 //! comparison in `representative_set.rs` (test-gate TG-C).
-#[path = "../../../testdata/k/step_support.rs"]
-mod step_support;
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use kink_campaign::*;
 use kink_patch::CandidateGeneration;

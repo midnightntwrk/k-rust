@@ -7,8 +7,7 @@
 //! `poll-bound` leaf, so the test is `Unknown`. It never bounds a baseline run. So the budget
 //! decides only how many mutants end `Unknown`: never a kill.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::time::Duration;
 

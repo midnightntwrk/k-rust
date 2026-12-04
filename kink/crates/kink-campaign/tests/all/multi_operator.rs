@@ -1,8 +1,6 @@
 //! Multi-operator scheduling, data replay and record-only declaration census.
-#[path = "../../../testdata/k/step_support.rs"]
-mod step_support;
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::step_support;
+use crate::support;
 use k_rust::{builtin, kompile::CompileOptions, kore::ast::Pattern, outer::ResolvedSource};
 use kink_campaign::*;
 use kink_native::{

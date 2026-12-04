@@ -31,8 +31,9 @@
 #   worst stretch of kink's end-to-end tests, which run whole kink-flow commands with threads of
 #   their own (1.8 to 3.4; kink-tier-time-budgets, 2026-11-27: 24 light tests of 8-55 s alone ran
 #   31-142 s in a judged gate run).
-# - the protected replay rows of kink-campaign's `replay` test, named here: 30 s / 2, less a
-#   tenth, is 13.5 s. 2 is their measured stretch (SI-04: 9-12 s alone, 15-22 s in the tier run).
+# - the protected replay rows of kink-campaign's `replay` module (test binary `all`), named
+#   here: 30 s / 2, less a tenth, is 13.5 s. 2 is their measured stretch (SI-04: 9-12 s
+#   alone, 15-22 s in the tier run).
 #   The rows are counter_reproduces_in_first_kill, counter_reproduces_from_files,
 #   counter_reproduces_in_full, counter_tampers_with_a_verdict_diverge and
 #   counter_tampers_with_another_operator_version_are_refused (8.1-11.2 s alone, 2026-11-27).
@@ -82,11 +83,11 @@ instructions_g = 76
 instructions_total_g = 20000
 protected_instructions_g = 128
 protected = [
-  "kink-campaign::replay counter_reproduces_in_first_kill",
-  "kink-campaign::replay counter_reproduces_from_files",
-  "kink-campaign::replay counter_reproduces_in_full",
-  "kink-campaign::replay counter_tampers_with_a_verdict_diverge",
-  "kink-campaign::replay counter_tampers_with_another_operator_version_are_refused",
+  "kink-campaign::all replay::counter_reproduces_in_first_kill",
+  "kink-campaign::all replay::counter_reproduces_from_files",
+  "kink-campaign::all replay::counter_reproduces_in_full",
+  "kink-campaign::all replay::counter_tampers_with_a_verdict_diverge",
+  "kink-campaign::all replay::counter_tampers_with_another_operator_version_are_refused",
 ]
 
 [tier.kink]
@@ -206,7 +207,7 @@ kink = [
   "package(kink-native) & binary(sweep) & test(=kink_tier::named_definitions_pass_every_definition_check)",
   "package(kink-flow) & binary(claims) & test(=kink_tier::readings_alone_never_move_the_lock)",
   "package(kink-flow) & binary(claims) & test(=kink_tier::a_check_where_the_clock_stops_a_run_or_a_decided_reading_ends_one)",
-  "package(kink-campaign) & binary(claim_removal) & test(=kink_tier::a_condition_through_a_claim_the_edit_falsified_kills_on_the_claim_free_mutant)",
+  "package(kink-campaign) & binary(all) & test(=claim_removal::kink_tier::a_condition_through_a_claim_the_edit_falsified_kills_on_the_claim_free_mutant)",
   "package(kink-flow) & binary(determinacy)",
   "package(kink-flow) & binary(answers_k9)",
 ]
@@ -272,7 +273,7 @@ kink = [
 # triggers and terms as it holds an input set's.
 
 # kink-campaign's identity test parses the sources, build script and manifest of every kink member
-# (tests/identity.rs, `members`), so a change to any of them can move its classification.
+# (tests/all/identity.rs, `members`), so a change to any of them can move its classification.
 [affected.identity]
 about = "kink-campaign's identity scan of every kink member's sources and manifest"
 paths = [
@@ -280,4 +281,4 @@ paths = [
   "kink/crates/*/build.rs",
   "kink/crates/*/Cargo.toml",
 ]
-light = ["binary_id(kink-campaign::identity)"]
+light = ["binary_id(kink-campaign::all) & test(/^identity::/)"]

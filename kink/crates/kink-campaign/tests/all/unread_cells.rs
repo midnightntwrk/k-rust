@@ -4,8 +4,7 @@
 //! recurs. k-rust compares the states with the log blanked, since no step reads it, unless the
 //! declaration reads it (module documentation of `observation`, "Cycles").
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::collections::BTreeSet;
 use std::time::Duration;

@@ -1,10 +1,8 @@
 //! Campaigns run end to end through kink-native over the shared `testdata/k` definitions.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
-#[path = "../../../testdata/k/step_support.rs"]
-mod step_support;
+use crate::step_support;
 
 use std::time::Duration;
 

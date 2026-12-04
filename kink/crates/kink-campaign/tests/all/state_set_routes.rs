@@ -25,8 +25,7 @@
 //!   which then leaves no leaf, so kink reads the state set as complete where the path set of the
 //!   same bounds is incomplete.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::time::Duration;
 

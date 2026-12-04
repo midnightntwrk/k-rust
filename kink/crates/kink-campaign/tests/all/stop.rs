@@ -7,8 +7,7 @@
 //! Every verdict here is relative to the stop: a kill says that the ends of the truncated system
 //! (each path cut at its `N`th stop event, or at its own end) differ.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::num::NonZeroU64;
 use std::time::Duration;

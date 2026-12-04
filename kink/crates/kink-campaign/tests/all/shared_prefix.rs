@@ -1,10 +1,8 @@
 //! Shared-prefix campaign pattern sides equal the reference on the same compiled sides.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
-#[path = "../../../testdata/k/step_support.rs"]
-mod step_support;
+use crate::step_support;
 
 use std::time::Duration;
 

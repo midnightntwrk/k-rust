@@ -10,8 +10,7 @@
 //! over the equations of every symbol the edit redefines or reaches (kink-native `consistency`),
 //! and the reach follows kompile's overload axioms.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::collections::BTreeSet;
 use std::time::Duration;

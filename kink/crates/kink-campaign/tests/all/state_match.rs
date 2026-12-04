@@ -15,8 +15,7 @@
 //!   evaluate nothing (no constraint, free constructors and integers), so agreement changes no
 //!   hit.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::num::NonZeroU64;
 use std::sync::Arc;

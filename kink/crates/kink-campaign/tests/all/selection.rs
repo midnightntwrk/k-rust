@@ -1,8 +1,6 @@
 //! CS-07: selection changes scheduling only; coverage and schedule are regenerated on replay.
-#[path = "../../../testdata/k/step_support.rs"]
-mod step_support;
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::step_support;
+use crate::support;
 
 use std::{
     collections::{BTreeMap, BTreeSet},

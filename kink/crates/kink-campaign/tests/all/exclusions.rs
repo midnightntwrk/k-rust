@@ -6,8 +6,7 @@
 //! lists exclude a run whose leaves are clean, and a baseline excluded by a record on its list
 //! alone is refused.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::time::Duration;
 

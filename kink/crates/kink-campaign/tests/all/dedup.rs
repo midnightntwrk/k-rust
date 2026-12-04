@@ -6,10 +6,7 @@
 //! campaign fixture of coupled.rs, end_to_end.rs, replay.rs, report.rs and
 //! multi_operator.rs through the same comparison (127 tests); the originals still run in
 //! their own files.
-#[path = "../../../testdata/k/step_support.rs"]
-mod step_support;
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use kink_campaign::*;
 use kink_patch::{CandidateGeneration, canonical_json};

@@ -1,7 +1,6 @@
 //! CS-16 C1-C4: natural ground collection terminals in both campaign schedules.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use k_rust::{
     kast::{Sort, Term},

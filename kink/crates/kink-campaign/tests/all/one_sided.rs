@@ -19,11 +19,9 @@
 //! one-sided rule kills them from the early branch, each kill explained leaf by leaf
 //! (`testdata/k/one_sided_support.rs`). The fixture differential runs them too.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
-#[path = "../../../testdata/k/one_sided_support.rs"]
-mod one_sided_support;
+use crate::one_sided_support;
 
 use std::time::Duration;
 

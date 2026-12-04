@@ -1,6 +1,5 @@
 //! Dry-run structure costs and explicitly declared, unscored samples.
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use k_rust::{kompile::CompileOptions, kore::ast::Pattern};
 use kink_campaign::*;

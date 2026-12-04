@@ -2,11 +2,9 @@
 //! makes, in manifest order (corpus-scale CS-03, README section 4.5). It is recorded only: no
 //! status, killing test or score depends on it.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
-#[path = "../../../testdata/k/step_support.rs"]
-mod step_support;
+use crate::step_support;
 
 use std::collections::BTreeMap;
 use std::time::Duration;

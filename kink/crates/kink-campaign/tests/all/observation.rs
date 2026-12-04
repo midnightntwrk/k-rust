@@ -8,8 +8,7 @@
 //! slots compare nothing, and each channel is compared up to its horizon. A front end's functions
 //! of an observer give a class's contents and filter its events (`Halved`).
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::collections::BTreeSet;
 use std::time::Duration;

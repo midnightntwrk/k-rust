@@ -19,10 +19,6 @@
 //! `kink_tier::the_set_is_complete_and_the_rotation_covers_every_variant` checks the set's
 //! [`representative::Coverage`] over the contributions the cases declare, and each case's test
 //! checks that its Full run contributes exactly what it declares.
-#[path = "../../../testdata/k/step_support.rs"]
-mod step_support;
-#[path = "../../../testdata/k/support.rs"]
-mod support;
 
 mod representative;
 

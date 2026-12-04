@@ -10,8 +10,7 @@
 //! `testdata/k/cells/harts.k`; the order of a collection's components, and the checks of a
 //! projection's positions, run on hand-built configurations.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::time::Duration;
 

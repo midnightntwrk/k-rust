@@ -7,8 +7,7 @@
 //! its `concrete-output` rows wait for that kind. The E6 rows include its
 //! `incompleteCases`.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use k_rust::kompile::CompileError;
 use k_rust::kompile::initial_configuration::{kore_application, kore_sort};

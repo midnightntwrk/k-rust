@@ -198,7 +198,7 @@ class Selection(unittest.TestCase):
 
     def test_affected_sets_add_their_terms_where_a_trigger_matches(self):
         sets = {"identity": {"paths": ["kink/crates/*/src/**", "kink/crates/*/Cargo.toml"],
-                             "light": ["binary_id(kink-campaign::identity)"]}}
+                             "light": ["binary_id(kink-campaign::all) & test(/^identity::/)"]}}
         chosen = tier.affected_selection(["kink/crates/kink-flow/src/a/b.rs"], CRATES,
                                          sources(), sets)
         self.assertEqual((chosen["packages"], chosen["sets"]), (["kink-flow"], ["identity"]))
@@ -208,7 +208,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(chosen["sets"], [])
         expr = tier.affected_expr(["kink-flow"], [sets["identity"]])
         self.assertTrue(expr.startswith("package(kink-flow) | ("), expr)
-        self.assertIn("binary_id(kink-campaign::identity)", expr)
+        self.assertIn("binary_id(kink-campaign::all) & test(/^identity::/)", expr)
         self.assertEqual(tier.affected_expr(["kink-a", "kink-b"], []),
                          "package(kink-a) | package(kink-b)")
 

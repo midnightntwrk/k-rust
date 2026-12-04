@@ -1,8 +1,6 @@
 //! Report fixtures copied from end_to_end.rs and coupled.rs.
-#[path = "../../../testdata/k/step_support.rs"]
-mod step_support;
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::step_support;
+use crate::support;
 use k_rust::{
     definition::AttributeKey,
     kast::{Sort as KastSort, Term},
