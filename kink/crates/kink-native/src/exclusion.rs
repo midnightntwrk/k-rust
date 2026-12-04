@@ -44,7 +44,7 @@
 //!   premise, and the leaf rule does not close that gap: a `preserves-definedness` claim false at a
 //!   symbolic instance that only a later step narrows to leaves neither a record nor a leaf naming
 //!   the rule, in either modality, so such a run is not excluded (KINK-PD-SYMBOLIC-INSTANCE, a
-//!   known gap pinned by `tests/exclusion.rs`
+//!   known gap pinned by `tests/all/exclusion.rs`
 //!   `known_gap_a_pd_claim_false_at_a_narrowed_symbolic_instance_is_not_excluded`). Only a leaf's
 //!   contradiction ([`DefinitionExclusions::contradiction_on_a_leaf`]) is the per-test case for
 //!   which admission keeps a baseline (kink-campaign `admit`); a record on the list alone refuses a

@@ -2386,11 +2386,14 @@ endmodule
 /// (`contradicted-claim` diagnostics and `contradictedClaims`) are taken out: leaves, their
 /// states, reasons, order, other diagnostics, halts, `work` and the run-level lists. A
 /// claim-free definition must also count the same work: every `measure` counter is equal, except
-/// at an input marked [`Input::CeilChecked`]. A claim-free definition still holds the prelude's
-/// ceil equations, axioms as its own are, and where a hook gives no value to an application one
-/// of them may state defined (`#Ceil(I1 /Int I2)` at `10 /Int 0`) the check evaluates that ceil
-/// equation's instance at it once; a marked input's executions must count more, so a stale mark
-/// fails. A claim-carrying definition may count more where a claim is checked (the counters that
+/// at an input marked [`Input::CeilChecked`] or [`Input::TieChecked`]. A claim-free definition
+/// still holds the prelude's ceil equations, axioms as its own are, and where a hook gives no
+/// value to an application one of them may state defined (`#Ceil(I1 /Int I2)` at `10 /Int 0`)
+/// the check evaluates that ceil equation's instance at it once. It still holds its own
+/// equations too, and two of one priority that apply at one application with values sharing no
+/// element leave the text no model whatever its attributes: the check tries the applied
+/// equation's siblings to find such a tie. A marked input's executions must count more, so a
+/// stale mark fails. A claim-carrying definition may count more where a claim is checked (the counters that
 /// differ are printed); a proof counts the same, but for the claims of [`CEIL_CHECKED_CLAIMS`]
 /// in the claim-free variant.
 ///
@@ -2457,15 +2460,28 @@ mod checks_off {
         /// counts too, though it writes no claim attribute. Its executions must count more with
         /// the checks on; the rest of its comparison is the input's own.
         CeilChecked(&'static Input),
+        /// An input whose run applies an equation of a priority group where a sibling of that
+        /// group applies too, with a value that shares no element with the first (a tie,
+        /// kk:t836-written-facts-no-denotation (a)): the two equations state one set to be two
+        /// disjoint sets, so the text has no model whatever claim attributes it writes, and the
+        /// claim-free variant has the tie too. The check tries the applied equation's siblings
+        /// at the application to find it, work done only for the record. Its executions must
+        /// count more with the checks on; the rest of its comparison is the input's own.
+        TieChecked(&'static Input),
     }
 
     impl Input {
-        /// The input without its [`Input::CeilChecked`] mark.
+        /// The input without its [`Input::CeilChecked`] or [`Input::TieChecked`] mark.
         fn unmarked(self) -> Input {
             match self {
-                Input::CeilChecked(input) => input.unmarked(),
+                Input::CeilChecked(input) | Input::TieChecked(input) => input.unmarked(),
                 input => input,
             }
+        }
+
+        /// Whether the input is marked to count more with the checks on.
+        fn marked(self) -> bool {
+            matches!(self, Input::CeilChecked(_) | Input::TieChecked(_))
         }
 
         fn pattern(self, source: &str, main: &str) -> (String, Pattern) {
@@ -2482,7 +2498,7 @@ mod checks_off {
                     let (kore, ground) = compile_in(source, main, program);
                     (kore, super::premises::with_q(&ground, value))
                 }
-                Input::CeilChecked(_) => unreachable!("an unmarked input"),
+                Input::CeilChecked(_) | Input::TieChecked(_) => unreachable!("an unmarked input"),
             }
         }
 
@@ -2491,7 +2507,7 @@ mod checks_off {
                 Input::Ground(program) => program.to_owned(),
                 Input::Symbolic(program) => format!("{program} with X for 777"),
                 Input::Constrained(program, value) => format!("{program} /\\ q(0) ==Int {value}"),
-                Input::CeilChecked(_) => unreachable!("an unmarked input"),
+                Input::CeilChecked(_) | Input::TieChecked(_) => unreachable!("an unmarked input"),
             }
         }
     }
@@ -2501,11 +2517,12 @@ mod checks_off {
     enum Counters {
         /// Every counter equal: a claim-free definition's run.
         Equal,
-        /// Some counter larger with the checks on: an [`Input::CeilChecked`] execution, or a
-        /// proof in [`CEIL_CHECKED_CLAIMS`], of a claim-free definition.
+        /// Some counter larger with the checks on: an [`Input::CeilChecked`] or
+        /// [`Input::TieChecked`] execution, or a proof in [`CEIL_CHECKED_CLAIMS`], of a
+        /// claim-free definition.
         Grow,
-        /// Anything; those that differ are printed: a claim-carrying definition's run, or an
-        /// [`Input::CeilChecked`] input's requests, which may not reach the hook.
+        /// Anything; those that differ are printed: a claim-carrying definition's run, or a
+        /// marked input's requests, which may not reach the hook or the tie.
         Free,
     }
 
@@ -2786,7 +2803,7 @@ mod checks_off {
             // A marked input that no longer counts more with the checks on is a stale mark.
             Counters::Grow => assert!(
                 !counters.is_empty(),
-                "{context}: marked CeilChecked, but every counter is equal"
+                "{context}: marked CeilChecked or TieChecked, but every counter is equal"
             ),
             Counters::Free => {}
         }
@@ -2816,7 +2833,7 @@ mod checks_off {
             for &input in inputs {
                 let (kore, initial) = input.pattern(&source, main);
                 let console = matches!(input.unmarked(), Input::Ground(_));
-                let marked = matches!(input, Input::CeilChecked(_));
+                let marked = input.marked();
                 let (executed, requested) = match (claim_free, marked) {
                     (false, _) => (Counters::Free, Counters::Free),
                     (true, false) => (Counters::Equal, Counters::Equal),
@@ -2850,7 +2867,7 @@ mod checks_off {
         }
     }
 
-    use Input::{CeilChecked, Constrained, Ground, Symbolic};
+    use Input::{CeilChecked, Constrained, Ground, Symbolic, TieChecked};
 
     #[test]
     fn the_total_fixtures() {
@@ -2912,13 +2929,32 @@ mod checks_off {
             "REFUSALS",
             super::refusals::REFUSALS,
             "MAIN",
+            // `f(1)` is a tie: both of `f`'s equations apply there, with values `1` and `2`.
             &[
-                Ground("run(1)"),
+                TieChecked(&Ground("run(1)")),
                 Ground("run(1099511627776)"),
                 Ground("runh(1)"),
                 Ground("runc(-1)"),
             ],
         );
+        // The mark's work finds the tie in the claim-free variant too: its `execute`, checks on,
+        // records an `equation-tie`, so the extra work is a record of the text's own equations,
+        // not a check that runs where nothing can be found.
+        let (kore, initial) = Ground("run(1)").pattern(&strip(super::refusals::REFUSALS), "MAIN");
+        let (response, _) = counted(true, move || {
+            json(backend_in(&kore, "MAIN").execute_kore(ExecuteRequest::new(initial)))
+        });
+        fn ties(value: &Value) -> bool {
+            match value {
+                Value::Object(object) => {
+                    object.get("claim").and_then(Value::as_str) == Some("equation-tie")
+                        || object.values().any(ties)
+                }
+                Value::Array(values) => values.iter().any(ties),
+                _ => false,
+            }
+        }
+        assert!(ties(&response), "REFUSALS claim-free: run(1): {response:#}");
     }
 
     #[test]

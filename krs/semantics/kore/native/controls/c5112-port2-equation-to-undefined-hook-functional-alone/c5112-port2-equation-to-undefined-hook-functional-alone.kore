@@ -1,0 +1,13 @@
+[]
+module C5112-PORT2-EQUATION-TO-UNDEFINED-HOOK-FUNCTIONAL-ALONE
+  // SortInt is Int's domain by its sort hook
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  sort SortS{} []
+  symbol Lblk{}(SortInt{}) : SortS{} []
+  // plog2 is INT.log2 by its hook, declared function and not total
+  hooked-symbol Lblplog2{}(SortInt{}) : SortInt{} [function{}(), hook{}("INT.log2")]
+  // f carries functional{}() beside function{}(), and no sentence of the text states its one value
+  symbol Lblf{}(SortInt{}) : SortInt{} [function{}(), functional{}()]
+  // f(X) = plog2(X): f's one equation, with no mark
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortInt{}, R} (X0:SortInt{}, VarX:SortInt{}), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortInt{}), \and{SortInt{}} (Lblplog2{}(VarX:SortInt{}), \top{SortInt{}} ()))) []
+endmodule []

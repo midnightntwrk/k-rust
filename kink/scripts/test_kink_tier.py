@@ -97,7 +97,7 @@ class Selection(unittest.TestCase):
                               "kink-patch"])
 
     def test_a_test_change_selects_its_crate_alone(self):
-        chosen = select(["kink/crates/kink-native/tests/data.rs"])
+        chosen = select(["kink/crates/kink-native/tests/all/data.rs"])
         self.assertEqual(chosen["packages"], ["kink-native"])
         self.assertEqual(chosen["added"], [])
 

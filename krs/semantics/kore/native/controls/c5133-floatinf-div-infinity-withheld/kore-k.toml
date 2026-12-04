@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5133-floatinf-div-infinity-withheld.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c5130-floatinf-add-infinity-withheld's, with op declared with hook{}("FLOAT.div"), function{}()
+#   and no total{}(), as K's text declares /Float (domains.md:1566), and no one-value axiom of op; the one
+#   rewrite axiom go => c(op(Infinity, 2.0)), both literals binary64. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   Absence read: the text writes the one-value axioms of go and of every c-term, and none of op.
+#   The operand: as at c5130; nothing is decided through kk:t144-float-comparisons's ends, so t144 is
+#   neither open nor recorded. The divisor 2.0 is no zero, so this is not kk:t143-float-special-operands's
+#   point zero-divisor, whose registry row float-zero-divisor would decide a value; nor t837's (no NaN).
+#   The value of op(Infinity, 2.0). kk:t143-float-special-operands states no arithmetic of an infinity, and
+#   kk:t837-float-arith-nan-operand (6) and (7) leave an infinite operand with no NaN unruled at /Float by
+#   every entry. No sentence names a value or writes its absence, and no default picks one (KCore's ruling,
+#   relayed by a8 2026-12-04: the value withheld, nothing recorded). /Float is a function and not total
+#   (t143's reason; t837 (1)), so op(Infinity, 2.0) is, per interpretation, one Float or nothing, the same at
+#   every occurrence (kk:t405-hook-attribute reason (14)); kk:t296-total-silent-hook, stated at a total
+#   hook, is not this point.
+#   The steps and the end: as at c5130. Where op(Infinity, 2.0) is one Float v the one final is c(v); where
+#   none, under kk:t03-applied-rule-blocks's applied-blocks no state is final, under
+#   undefined-rhs-does-not-block go is. The strict end is open on t03; under the decided default
+#   applied-blocks it is the one final c(op(Infinity, 2.0)), the \ceil of the application absorbed
+#   (../SCHEMA.md 2.3, CONDNF, law 5): the application unnamed, nothing recorded.
+#   What this control tells. A run that computes Infinity here gives {c(Infinity)}: a value where the text
+#   withholds one, the wrong value lane FLOATINF probes.
+
+[inputs]
+DEF = { "$file" = "c5133-floatinf-div-infinity-withheld.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5133-FLOATINF-DIV-INFINITY-WITHHELD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinity\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2.0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

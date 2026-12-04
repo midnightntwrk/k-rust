@@ -12,7 +12,7 @@
 //!
 //! Float and MInt literals at a sort hooked `FLOAT.Float` or `MINT.MInt` are admitted: k-rust
 //! stores every such domain value as the canonical text of its value on every route
-//! (`docs/compatibility.md`, "Domain values"; pinned by `tests/representation.rs`,
+//! (`docs/compatibility.md`, "Domain values"; pinned by `tests/all/representation.rs`,
 //! `the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned`), so two such terms
 //! are one term exactly when they denote one value under the readings k-rust states (kink's
 //! `trust.md`, premises P-F1 to P-F4 and P-M1, each now a determination or a class), and a
