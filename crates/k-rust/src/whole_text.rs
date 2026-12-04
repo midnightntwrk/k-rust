@@ -644,6 +644,16 @@ pub enum UndecidedForm {
     /// whether the text has a model is not decided here, and the sentence is refused in both
     /// modes (a8's ruling 1 of 2026-12-05, OVLTOP-4d) rather than taken as surely nonempty.
     WrittenNoValueResidue,
+    /// A written sentence giving a term no value in a spelling [`Self::WrittenNoValue`] does
+    /// not read (`no_value_shapes`): under a premise (`\implies(P, \equals(c(..), \bottom))`,
+    /// `P` an `\in` or a `\top` among others, or `\implies(P, \not(\ceil(c(..))))`), as an
+    /// `\and`'s operand, or as `\equals(\ceil(c(..)), \bottom)`, where the term has an element by
+    /// the form's reading or rests on a residue symbol, and its head is no `function{}()`
+    /// symbol (a function's term may be empty, kk:t128-eq-rhs-bottom's matter). Whether the
+    /// premise holds anywhere, and how kk:t12-eq-priority-owise restricts an equation, are not
+    /// decided here, so the sentence is refused in both modes rather than left loaded and unread
+    /// (a8's ruling 3 of 2026-12-05, OVLTOP-4d).
+    WrittenNoValueUnread,
 }
 
 /// A sentence read as written that a written assoc or comm law may contradict at another
@@ -771,7 +781,8 @@ impl UndecidedForm {
             | Self::UnitLawUnread
             | Self::WrittenLawMeetsSpelling(..)
             | Self::EquationArgumentEquated
-            | Self::WrittenNoValueResidue => true,
+            | Self::WrittenNoValueResidue
+            | Self::WrittenNoValueUnread => true,
             // Where t493's unique-output is a generator's only ground, the default has no bound:
             // only a strict run, or one naming unique-output, opens it ([`strict_open_sentence`]).
             Self::NoJunkBound(readings) => !readings.unique_output_only,
@@ -880,7 +891,9 @@ impl UndecidedForm {
             Self::EquationArgumentEquated => crate::direct_answer::tickets::EQ_ARG_EQUATED,
             // Whether the term has an element is the open matter, of the class UNDECIDED; no
             // ticket of its own is proposed.
-            Self::WrittenNoValueResidue => crate::direct_answer::tickets::UNDECIDED,
+            Self::WrittenNoValueResidue | Self::WrittenNoValueUnread => {
+                crate::direct_answer::tickets::UNDECIDED
+            }
         }
     }
 
@@ -933,6 +946,7 @@ impl UndecidedForm {
             Self::EquationArgumentEquated => "equation-argument-equated",
             Self::WrittenNoValue => "written-no-value",
             Self::WrittenNoValueResidue => "written-no-value-residue",
+            Self::WrittenNoValueUnread => "written-no-value-unread",
         }
     }
 }
@@ -5775,10 +5789,15 @@ fn equated_injection_sentences(
 /// symbol is not taken as surely nonempty, and no answer is given beside the sentence.
 ///
 /// Not read: an argument whose element rests on a hook, a function's `total{}()` or an
-/// injection's class: those are other entries' elements, and the form names t400's alone. Nor an
-/// equation axiom `\implies(P, \equals(A, \bottom))`: t12 restricts it, and its premise binds
-/// its arguments; at a `constructor{}()` symbol the load refuses it, as it refuses a bare
-/// `\equals`, a `\forall` and a `\not` with no `constructor{}()` (no answer is given beside them).
+/// injection's class: those are other entries' elements, and the form names t400's alone.
+///
+/// Found and refused, not read ([`UndecidedForm::WrittenNoValueUnread`], a8's ruling 3 of
+/// 2026-12-05; [`no_value_shapes`]): the shapes under a premise (an equation axiom
+/// `\implies(P, \equals(A, \bottom))`, which t12 restricts and whose premise, an `\in` or a
+/// `\top`, binds or may deny its arguments), as an `\and`'s operand, or `\equals(\ceil(A),
+/// \bottom)`, where `A`'s head is no function and `A` has an element or rests on a residue
+/// symbol. The load passes such an equation at a symbol carrying no attribute; refusing it
+/// keeps a run's finals from standing beside a sentence nothing reads.
 fn no_value_sentences(
     errata_declarations: &errata::Declarations<'_>,
     loaded: &BackendDefinition,
@@ -5788,7 +5807,7 @@ fn no_value_sentences(
     let theory = theory_axioms(errata_declarations, modules);
     // Each sentence stating an application empty at every valuation: the axiom, its module and
     // the application.
-    let mut empty: Vec<(&Pattern, &str, &Pattern)> = Vec::new();
+    let mut empty: Vec<(&Pattern, &str, &Pattern, bool)> = Vec::new();
     for module in modules {
         for sentence in &module.sentences {
             let Sentence::Axiom {
@@ -5804,41 +5823,35 @@ fn no_value_sentences(
             {
                 continue;
             }
-            let mut body = pattern.as_ref();
-            while let Pattern::Forall { body: inner, .. } = body {
-                body = inner;
+            let mut shapes = Vec::new();
+            no_value_shapes(pattern, true, &mut shapes);
+            for (read, application) in shapes {
+                empty.push((pattern, &module.name, application, read));
             }
-            let application = match body {
-                Pattern::Equals { left, right, .. } => match (left.as_ref(), right.as_ref()) {
-                    (application @ Pattern::Application { .. }, value)
-                    | (value, application @ Pattern::Application { .. })
-                        if empty_by_form(value) =>
-                    {
-                        application
-                    }
-                    _ => continue,
-                },
-                Pattern::Not { argument, .. } => match argument.as_ref() {
-                    Pattern::Ceil { argument, .. }
-                        if matches!(argument.as_ref(), Pattern::Application { .. }) =>
-                    {
-                        argument.as_ref()
-                    }
-                    _ => continue,
-                },
-                _ => continue,
-            };
-            empty.push((pattern, &module.name, application));
         }
     }
     let mut found = Vec::new();
     let mut residue = Vec::new();
-    for (pattern, module, application) in empty {
+    for (pattern, module, application, read) in empty {
         let sentence = format!(
             "the axiom {} of the module {module}",
             Printer::compact().print_pattern(pattern)
         );
-        let ingredient = match element_of(&theory, loaded, declarations, application) {
+        let element = element_of(&theory, loaded, declarations, application);
+        if !read {
+            // A function's term may be empty (kk:t128-eq-rhs-bottom's matter): not refused.
+            let function_head = matches!(application, Pattern::Application { symbol, .. }
+                if declarations.get(symbol.name.as_str())
+                    .is_some_and(|declared| has_attribute(declared.attributes, "function")));
+            if element.is_some() && !function_head {
+                residue.push(UndecidedSentence {
+                    form: UndecidedForm::WrittenNoValueUnread,
+                    sentence,
+                });
+            }
+            continue;
+        }
+        let ingredient = match element {
             None => continue,
             Some(TermElement::Residue) => {
                 residue.push(UndecidedSentence {
@@ -5867,6 +5880,47 @@ fn no_value_sentences(
         });
     }
     (found, residue)
+}
+
+/// The applications `body` states empty, each with whether [`no_value_sentences`] reads the
+/// shape (`read`, at the top under `\forall` binders alone) or only finds it, to refuse
+/// (a8's ruling 3 of 2026-12-05): `\equals(A, E)` either side, `E` empty by its form
+/// ([`empty_by_form`]), and `\not(\ceil(A))`, read where `read` holds; `\equals(\ceil(A), E)`;
+/// any of these as the conclusion of an `\implies` (an equation axiom's premise, an `\in` or
+/// `\top` among them), or as an operand of an `\and`, under `\forall` anywhere on the way.
+fn no_value_shapes<'a>(body: &'a Pattern, read: bool, found: &mut Vec<(bool, &'a Pattern)>) {
+    let application = |pattern: &Pattern| matches!(pattern, Pattern::Application { .. });
+    match body {
+        Pattern::Forall { body, .. } => no_value_shapes(body, read, found),
+        Pattern::Equals { left, right, .. } => {
+            for (side, value) in [(left, right), (right, left)] {
+                if !empty_by_form(value) {
+                    continue;
+                }
+                match side.as_ref() {
+                    term @ Pattern::Application { .. } => found.push((read, term)),
+                    Pattern::Ceil { argument, .. } if application(argument) => {
+                        found.push((false, argument));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Pattern::Not { argument, .. } => {
+            if let Pattern::Ceil { argument, .. } = argument.as_ref()
+                && application(argument)
+            {
+                found.push((read, argument));
+            }
+        }
+        Pattern::Implies { right, .. } => no_value_shapes(right, false, found),
+        Pattern::And { arguments, .. } => {
+            for argument in arguments {
+                no_value_shapes(argument, false, found);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// What [`element_of`] finds of a term at every valuation.

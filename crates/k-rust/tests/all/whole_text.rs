@@ -8836,3 +8836,106 @@ fn a_written_sentence_giving_a_residue_constructor_term_no_value_is_refused() {
         );
     }
 }
+
+/// a8's ruling 3 of 2026-12-05 (OVLTOP-4d): the spellings of a sentence giving a term no value
+/// that the written-no-value form does not read, at `c` carrying no attribute (t400's reader's
+/// test selects it) or `constructor{}()`, no one-value sentence of it written, the axiom
+/// unmarked or carrying `constructor{}()`. Each is refused at load, or loads and is refused at
+/// the whole text in both modes (`written-no-value-unread`, KK-KRUST-L3-UNDECIDED), or loads
+/// and is read: never do the run's finals {done} stand beside it. The table prints which.
+#[test]
+fn a_no_value_sentence_in_an_unread_spelling_never_keeps_the_run() {
+    #[derive(Debug)]
+    enum Outcome {
+        LoadRefuses,
+        Unread,
+        Read,
+    }
+    let in_a = r"\in{SortT{}, R} (X:SortT{}, Lbla{}())";
+    let kompiled_premise =
+        r"\and{R} (\top{R} (), \and{R} (\in{SortT{}, R} (X0:SortT{}, Lbla{}()), \top{R} ()))";
+    let shapes = [
+        (
+            r"\implies(\in, c(X) = \bottom)",
+            format!(
+                r"\implies{{R}} ({in_a}, \equals{{SortT{{}}, R}} (Lblc{{}}(X:SortT{{}}), \bottom{{SortT{{}}}} ()))"
+            ),
+        ),
+        (
+            r"\implies(\in, \bottom = c(X))",
+            format!(
+                r"\implies{{R}} ({in_a}, \equals{{SortT{{}}, R}} (\bottom{{SortT{{}}}} (), Lblc{{}}(X:SortT{{}})))"
+            ),
+        ),
+        (
+            r"\implies(\top, c(X) = \bottom)",
+            r"\implies{R} (\top{R} (), \equals{SortT{}, R} (Lblc{}(X:SortT{}), \bottom{SortT{}} ()))"
+                .to_owned(),
+        ),
+        (
+            r"kompiled equation, c(X0) = \and(\bottom, \top)",
+            format!(
+                r"\implies{{R}} ({kompiled_premise}, \equals{{SortT{{}}, R}} (Lblc{{}}(X0:SortT{{}}), \and{{SortT{{}}}} (\bottom{{SortT{{}}}} (), \top{{SortT{{}}}} ())))"
+            ),
+        ),
+        (
+            r"\implies(\in, \not(\ceil(c(X))))",
+            format!(
+                r"\implies{{R}} ({in_a}, \not{{R}} (\ceil{{SortT{{}}, R}} (Lblc{{}}(X:SortT{{}}))))"
+            ),
+        ),
+        (
+            r"\forall X. \bottom = c(X)",
+            r"\forall{R} (X:SortT{}, \equals{SortT{}, R} (\bottom{SortT{}} (), Lblc{}(X:SortT{})))"
+                .to_owned(),
+        ),
+        (
+            r"\ceil(c(X)) = \bottom",
+            r"\equals{SortT{}, R} (\ceil{SortT{}, SortT{}} (Lblc{}(X:SortT{})), \bottom{SortT{}} ())"
+                .to_owned(),
+        ),
+        (
+            r"\and(\not(\ceil(c(X))), \top)",
+            r"\and{R} (\not{R} (\ceil{SortT{}, R} (Lblc{}(X:SortT{}))), \top{R} ())".to_owned(),
+        ),
+    ];
+    let mut table = Vec::new();
+    for c_attributes in ["", "constructor{}()"] {
+        for (shape, body) in &shapes {
+            for marked in ["", "constructor{}()"] {
+                let context = format!("{shape}, c [{c_attributes}], axiom [{marked}]");
+                let inputs = no_value_text_of(
+                    c_attributes,
+                    false,
+                    &format!("  axiom{{R}} {body} [{marked}]"),
+                );
+                let parsed = parse_definition(&inputs.0).unwrap();
+                let Ok(loaded) = BackendDefinition::internalize(&parsed, &inputs.2) else {
+                    table.push((context, Outcome::LoadRefuses));
+                    continue;
+                };
+                let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+                let outcome = if sentences
+                    .undecided
+                    .iter()
+                    .any(|found| found.form == UndecidedForm::WrittenNoValueUnread)
+                {
+                    Outcome::Unread
+                } else {
+                    Outcome::Read
+                };
+                for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+                    let answer = record(&inputs, mode).answer;
+                    assert!(
+                        !matches!(answer, DirectAnswer::Finals(_)),
+                        "{context} ({outcome:?}) in {mode:?}: {answer:?}"
+                    );
+                }
+                table.push((context, outcome));
+            }
+        }
+    }
+    for (context, outcome) in &table {
+        eprintln!("{outcome:?}\t{context}");
+    }
+}
