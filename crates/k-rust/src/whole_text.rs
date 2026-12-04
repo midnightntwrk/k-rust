@@ -63,7 +63,10 @@
 //! side and has a predicate there (`definedness::may_state_defined`); one failing a clause is
 //! never read, neither shown consistent with the text's other sentences nor refuted by them
 //! ([`UndecidedForm::CeilAxiomUnread`], its reason the clause it fails,
-//! `definedness::ceil_equation_unread`). The text is valid (KORE's validity names no attribute,
+//! `definedness::ceil_equation_unread`). So is one whose left side holds an injection at a pair
+//! the text writes no subsort for, which the load keeps no rule of: the text states nothing of
+//! that injection (kk:t413-inj-no-subsort-pair [ruling] (2)), so the axiom still constrains its
+//! head. The text is valid (KORE's validity names no attribute,
 //! kk:t396-ctor-attribute-alone (1)): it is not refused at load, and every answer that presumes a
 //! model refuses, naming it, until the checks read such an axiom.
 //!
@@ -259,8 +262,10 @@ pub enum UndecidedForm {
     /// A ceil axiom, `\ceil(l) = C` carrying no `simplification` (module documentation), that the
     /// claim check and the definedness walk do not read, with the first of their clauses it fails
     /// (`definedness::ceil_equation_unread`): a `requires`, a variable of its right side its left
-    /// side does not bind, or a right side that is no predicate. It is never decided here: a
-    /// refutation (under its `requires`, where it has one) would leave the text no model, and a
+    /// side does not bind, or a right side that is no predicate; or an injection on its left side
+    /// at a pair the text writes no subsort for, of which the load keeps no rule (CONDAXTICKET-3).
+    /// It is never decided here: a refutation (under its `requires`, where it has one) would
+    /// leave the text no model, and a
     /// decision that it is consistent would drop it, neither of which krust computes yet
     /// (k-rust-a8's rulings Q-M6 and CONDAXTICKET-2 of 2026-12-04: every unread ceil axiom, one
     /// form whatever the clause). Last in form order, so a text with another refusing sentence
@@ -951,49 +956,88 @@ fn hook_sentences(
 /// `simplification` is a claim, which the definedness gate validates or withholds
 /// (`definedness::ceil_claim_gate`), never a sentence of the theory the answer rests on unread.
 /// Each is named by its unique id, its label where it has one apart from that id, and its head.
-/// None is decided false.
+/// So is each ceil axiom the load keeps no rule of, its left side holding an injection at a pair
+/// the text writes no subsort for (`BackendDefinition::unlicensed_ceil_axioms`), with the same
+/// filter: the text states nothing of that injection (kk:t413-inj-no-subsort-pair [ruling] (2)),
+/// so its application may denote any element of its target sort and the axiom constrains its head
+/// there, unread. None is decided false.
 fn unread_ceil_axioms(loaded: &BackendDefinition) -> Vec<Found> {
-    loaded
+    let read_rules = loaded
         .ceil_theory()
         .values()
         .flat_map(BTreeMap::values)
         .flatten()
         .filter(|rule| !rule.attributes.simplification)
-        .filter_map(|rule| {
-            let reason = ceil_equation_unread(rule)?;
-            let label = rule
-                .attributes
-                .label
-                .as_ref()
-                .filter(|label| **label != rule.attributes.unique_id)
-                .map(|label| format!(" labelled {label}"))
-                .unwrap_or_default();
-            let symbol = match rule.lhs.kind() {
-                TermKind::Application { symbol, .. } => format!(" at {}", symbol.name),
-                _ => String::new(),
-            };
-            let why = match reason {
-                CeilEquationUnread::Conditional => "whose requires no check reads".to_owned(),
-                CeilEquationUnread::UnboundResultVariables => format!(
-                    "whose right side holds {}, which its left side does not bind and no check reads",
-                    rule.computed_attributes.unbound_result_variables.join(", ")
-                ),
-                CeilEquationUnread::RightSideNotPredicate => {
-                    "whose right side is no predicate, which no check reads".to_owned()
-                }
-            };
-            Some((
-                UndecidedSentence {
-                    form: UndecidedForm::CeilAxiomUnread(reason),
-                    sentence: format!(
-                        "the ceil axiom {}{label}{symbol}, {why}",
-                        axiom_name(&rule.attributes)
-                    ),
-                },
-                None,
-            ))
-        })
+        .filter_map(|rule| unread_ceil_axiom(rule));
+    let unlicensed = loaded
+        .unlicensed_ceil_axioms()
+        .iter()
+        .filter(|axiom| !axiom.attributes.simplification)
+        .map(|axiom| UndecidedSentence {
+            form: UndecidedForm::CeilAxiomUnread(CeilEquationUnread::UnlicensedInjection),
+            sentence: format!(
+                "the ceil axiom {}{}{}, whose left side holds inj{{{}, {}}}, an injection at a pair the text writes no subsort for, which no check reads",
+                axiom_name(&axiom.attributes),
+                distinct_label(&axiom.attributes),
+                axiom
+                    .head
+                    .as_ref()
+                    .map(|head| format!(" at {head}"))
+                    .unwrap_or_default(),
+                axiom.source,
+                axiom.target,
+            ),
+        });
+    read_rules
+        .chain(unlicensed)
+        .map(|found| (found, None))
         .collect()
+}
+
+/// The label of the axiom `attributes` name, written ` labelled L`, where it has one apart from
+/// its unique id; empty otherwise.
+fn distinct_label(attributes: &RuleAttributes) -> String {
+    attributes
+        .label
+        .as_ref()
+        .filter(|label| **label != attributes.unique_id)
+        .map(|label| format!(" labelled {label}"))
+        .unwrap_or_default()
+}
+
+/// The [`UndecidedForm::CeilAxiomUnread`] sentence of `rule`, a loaded ceil equation, where the
+/// claim check and the definedness walk do not read it: its form carries the first clause it
+/// fails (`definedness::ceil_equation_unread`), and its text names the axiom (unique id, label
+/// where it has one apart from that id, head) and that clause. `None` where they read it. Whether
+/// it carries `simplification`, which makes it a claim and no sentence of the theory, is the
+/// caller's to judge.
+#[must_use]
+pub fn unread_ceil_axiom(rule: &RewriteRule) -> Option<UndecidedSentence> {
+    let reason = ceil_equation_unread(rule)?;
+    let label = distinct_label(&rule.attributes);
+    let symbol = match rule.lhs.kind() {
+        TermKind::Application { symbol, .. } => format!(" at {}", symbol.name),
+        _ => String::new(),
+    };
+    let why = match reason {
+        CeilEquationUnread::Conditional => "whose requires no check reads".to_owned(),
+        CeilEquationUnread::UnboundResultVariables => format!(
+            "whose right side holds {}, which its left side does not bind and no check reads",
+            rule.computed_attributes.unbound_result_variables.join(", ")
+        ),
+        CeilEquationUnread::RightSideNotPredicate => {
+            "whose right side is no predicate, which no check reads".to_owned()
+        }
+        // The load keeps no rule of such an axiom, so `ceil_equation_unread` never gives it.
+        CeilEquationUnread::UnlicensedInjection => return None,
+    };
+    Some(UndecidedSentence {
+        form: UndecidedForm::CeilAxiomUnread(reason),
+        sentence: format!(
+            "the ceil axiom {}{label}{symbol}, {why}",
+            axiom_name(&rule.attributes)
+        ),
+    })
 }
 
 /// The laws conventions add where no written axiom states them

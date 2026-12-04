@@ -5813,8 +5813,10 @@ pub(crate) fn may_state_defined(rule: &RewriteRule) -> bool {
 }
 
 /// Why the definedness analysis and the claim check do not read a ceil equation: the first clause
-/// of [`may_state_defined`] it fails, in that clause's order. Each is the negation of one clause
-/// on the loaded rule, so a ceil equation is read by them exactly where it has none.
+/// of [`may_state_defined`] it fails, in that clause's order. Each of the first three is the
+/// negation of one clause on the loaded rule, so a loaded ceil equation is read by them exactly
+/// where it has none ([`ceil_equation_unread`]). The last is the load's: a ceil axiom it keeps no
+/// rule of, which no reader sees, so [`ceil_equation_unread`] never gives it.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum CeilEquationUnread {
     /// Its `requires` is not empty: the analysis uses only an instance with no condition left to
@@ -5828,6 +5830,14 @@ pub enum CeilEquationUnread {
     /// with one (`rule::internalize_axiom`), so no loaded text has this today; the clause is the
     /// readers', and is negated with the others.
     RightSideNotPredicate,
+    /// Its left-hand side holds an injection `inj{A, B}` at a pair `A`, `B` the text writes no
+    /// subsort for, and the load keeps no rule of it
+    /// ([`BackendDefinition::unlicensed_ceil_axioms`](crate::definition::BackendDefinition::unlicensed_ceil_axioms)).
+    /// The text states nothing of such an injection (kk:t413-inj-no-subsort-pair [ruling] (2)):
+    /// it is a relation from `A` to sets of `B`, so `inj{A, B}(x)` may denote any element of `B`,
+    /// and the axiom constrains its head there, a sentence of the text's models that no check
+    /// reads.
+    UnlicensedInjection,
 }
 
 /// The clause of [`may_state_defined`] that `rule`, a ceil equation, fails first, or `None` where
