@@ -1389,6 +1389,8 @@ topsidefix2-application-side-unread = ["ml-meaning"]
 topsidefix3-operand-sort-only = ["ml-meaning"]
 # LINVLEFT (kore.k section 3b, rule [t407-overload-equal-clean-left-inverse-bad-sides]): a sentence of a left inverse's shape read as none counted at its value's sort alone, as if its left side's positions said nothing of the elements they range over.
 linvleft-bad-left-positions-unread = ["ml-meaning"]
+# REACH (kore.k section 3b, rule [t407-overload-equal-clean-reach-closure]): a member's result cone read through the written subsort pairs alone, as if an equality at a sort a one-way symbol carries a reached sort into said nothing of the members' terms.
+reach-closure-dropped = ["ml-meaning"]
 # LINVPREM (kore.k section 3b, rule [t407-overload-equal-clean-left-inverse-premise]): a left inverse's premise positions counted whatever the sentence is read, as if an \implies's premise stated what its positions denote on its own.
 linvprem-premise-counted = ["ml-meaning"]
 # WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever P's terms are against Q's written partners.
