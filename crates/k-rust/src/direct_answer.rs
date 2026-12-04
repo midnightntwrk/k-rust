@@ -2290,6 +2290,12 @@ fn whole_text_record(
 const FUNCTIONAL_AXIOM: ParameterReading =
     ParameterReading::at(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING, "functional-axiom");
 
+/// kk:t493-injective-attribute-alone's reading `unique-output` of
+/// `injective-attribute-meaning`, under which `injective{}()` states one value at every argument
+/// ([`unlisted_injection_refusal`]'s strict open point).
+const UNIQUE_OUTPUT: ParameterReading =
+    ParameterReading::at(OpenPoint::INJECTIVE_ATTRIBUTE_MEANING, "unique-output");
+
 /// The refusal at a no-junk sentence whose no model, where it has one, is a count through the
 /// at-most parts of the readings `readings`
 /// ([`UndecidedForm::value_count_readings`](crate::whole_text::UndecidedForm)), whose `cause`
@@ -2334,8 +2340,13 @@ fn unlisted_injection_refusal(
     }) {
         return Ok(withhold(ids));
     }
+    // kk:t493-injective-attribute-alone's unique-output states a generator's at-most part too
+    // where it declares injective{}() (NJONE-4, KCore): a point a strict run leaves open, which
+    // the default's reading (no value count) does not rest on, so it is never recorded.
+    let strict_only = readings.unique_output.then_some(UNIQUE_OUTPUT);
     let unnamed: Vec<&str> = rested_on
         .iter()
+        .chain(&strict_only)
         .filter(|reading| named.reading_of(reading.parameter).is_none())
         .map(|reading| reading.parameter)
         .collect();

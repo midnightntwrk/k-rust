@@ -606,6 +606,18 @@ const VALUE_COUNT_READINGS: [(
     }),
 ];
 
+/// kk:t493-injective-attribute-alone's `unique-output`, which states a generator's at-most part
+/// too where it declares `injective{}()` (NJONE-4, KCore): named after
+/// [`VALUE_COUNT_READINGS`]' points in a strict run's open set, and never the ground of a default
+/// run's refusal (its default reading states no value count).
+const STRICT_ONLY_READING: (
+    &str,
+    &str,
+    fn(crate::whole_text::ValueCountReadings) -> bool,
+) = ("injective-attribute-meaning", "unique-output", |readings| {
+    readings.unique_output
+});
+
 impl UndecidedText {
     /// The refusal for a text whose sentences not decided are `found`
     /// (`crate::whole_text::TextSentences::undecided`), or `None` where no form of them refuses
@@ -771,6 +783,7 @@ impl TextAnswer {
             return self;
         }
         let unnamed: Vec<&'static str> = rested_on()
+            .chain(std::iter::once(&STRICT_ONLY_READING).filter(|(_, _, holds)| holds(readings)))
             .filter(|(parameter, _, _)| named.reading_of(parameter).is_none())
             .map(|(parameter, _, _)| *parameter)
             .collect();

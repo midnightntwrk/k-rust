@@ -1694,10 +1694,7 @@ endmodule []
     };
     let bounded =
         inputs(r"  axiom{} \or{SortD{}} (Lbla{}(), \bottom{SortD{}}()) [constructor{}()]");
-    let both = ValueCountReadings {
-        one_value: true,
-        functional_axiom: true,
-    };
+    let both = ValueCountReadings::BOTH;
     let bounds = no_junk_bounds(&bounded);
     assert!(
         bounds
@@ -1743,6 +1740,78 @@ endmodule []
     assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
 }
 
+/// NJONE-4 (KCore, t493): where the bounding generator declares `injective{}()` within
+/// kk:t493-injective-attribute-alone's scope ((9): no `function{}()`), that entry's
+/// `unique-output` states its one value too, so a strict run's open set names
+/// `injective-attribute-meaning` after t400's and t397's points. The default reading
+/// (`injectivity-unless-equated`) states no value count: the default record is unchanged, t400's
+/// one-value and t397's functional-axiom alone. D's no-junk sentence lists the constructor a,
+/// beside h at D, no generator, which the rewrite go => r(h()) applies.
+#[test]
+fn a_no_junk_bound_at_an_injective_generator_opens_t493_in_strict_only() {
+    let module = "NJONE-FOUR-INJECTIVE";
+    let definition = format!(
+        r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblh{{}}() : SortD{{}} []
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lblr{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lbla{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblr{{}}(Lblh{{}}())) []
+endmodule []
+"#
+    );
+    let inputs = (definition, "Lblgo{}()".to_owned(), module.to_owned());
+    let all = ValueCountReadings {
+        unique_output: true,
+        ..ValueCountReadings::BOTH
+    };
+    let bounds = no_junk_bounds(&inputs);
+    assert!(
+        bounds
+            .iter()
+            .any(|(readings, sentence)| *readings == all && sentence.contains("beside Lblh ")),
+        "{bounds:?}"
+    );
+    let default = record(&inputs, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{cause}");
+        }
+        other => panic!("Default: {other:?}"),
+    }
+    let recorded: BTreeSet<String> = [
+        ("constructor-term-value-count", "one-value"),
+        ("functional-attribute-meaning", "functional-axiom"),
+    ]
+    .into_iter()
+    .map(|(parameter, reading)| k_rust::direct_answer::reading_id(parameter, reading).unwrap())
+    .collect();
+    assert_eq!(
+        default.readings.iter().cloned().collect::<BTreeSet<_>>(),
+        recorded
+    );
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "Strict: {cause}");
+            assert!(
+                cause.starts_with(
+                    "a strict run stops at the open point(s) constructor-term-value-count and \
+                     functional-attribute-meaning and injective-attribute-meaning: "
+                ),
+                "Strict: {cause}"
+            );
+        }
+        other => panic!("Strict: {other:?}"),
+    }
+}
+
 /// KCore's Q-N3 (lane NJONE-2): a no-junk sentence that confines its sort finitely refuses
 /// wherever the count is not decided, in two shapes NJONE did not find, each beside c4503's
 /// hooked List over KItem, and in c4570's, a hooked function at the confined sort itself.
@@ -1771,12 +1840,9 @@ fn a_no_junk_sentence_confining_its_sort_finitely_withholds_by_what_its_bound_re
     // alone is rested on, and t397's functional-axiom joins only there (KCore Q-N2; a8).
     let one_value = ValueCountReadings {
         one_value: true,
-        functional_axiom: false,
+        ..ValueCountReadings::default()
     };
-    let both = ValueCountReadings {
-        one_value: true,
-        functional_axiom: true,
-    };
+    let both = ValueCountReadings::BOTH;
     let functional = (
         "a functional{}() generator",
         list_commute_text(

@@ -258,12 +258,21 @@ const CELL_SET_IDEMPOTENCE_POINT: &str = "kk:t207-hook-result-sort (5)";
 /// `functional{}()` (selected or not: under `functional-axiom` the attribute states the one
 /// value as a written sentence would, so the at-most part holds under it too). Neither: every
 /// at-most part is stated whole, under every reading.
+///
+/// Beside a reading-resting at-most part, kk:t493-injective-attribute-alone's `unique-output` at
+/// a generator declaring `injective{}()` within that entry's scope ((9): not `function{}()`, or
+/// `anywhere{}()`): that reading states the one value too, so a strict run's open set names its
+/// point (NJONE-4, KCore). The default reading, `injectivity-unless-equated`, states no value
+/// count, so a default run records nothing of it.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct ValueCountReadings {
     /// Some at-most part rests on kk:t400-ctor-functional's `one-value`.
     pub one_value: bool,
     /// Some at-most part rests on kk:t397-functional-attribute-alone's `functional-axiom`.
     pub functional_axiom: bool,
+    /// Some reading-resting at-most part is of a generator under
+    /// kk:t493-injective-attribute-alone's `unique-output` too: a strict run's open point only.
+    pub unique_output: bool,
 }
 
 impl ValueCountReadings {
@@ -273,9 +282,11 @@ impl ValueCountReadings {
     pub const BOTH: Self = Self {
         one_value: true,
         functional_axiom: true,
+        unique_output: false,
     };
 
-    /// No reading: every at-most part is stated whole.
+    /// No reading: every at-most part is stated whole (`unique_output` is only ever beside one of
+    /// the other two).
     #[must_use]
     pub const fn is_empty(self) -> bool {
         !self.one_value && !self.functional_axiom
@@ -287,6 +298,7 @@ impl ValueCountReadings {
         Self {
             one_value: self.one_value || other.one_value,
             functional_axiom: self.functional_axiom || other.functional_axiom,
+            unique_output: self.unique_output || other.unique_output,
         }
     }
 }
@@ -4228,16 +4240,23 @@ fn no_junk_bound_sentences(
             }
             let symbol = loaded.symbols().get(head.name.as_str())?;
             let functional = has_attribute(declared.attributes, "functional");
+            // t493's unique-output states the one value at a symbol of its scope ((9)).
+            let unique_output = has_attribute(declared.attributes, "injective")
+                && (!has_attribute(declared.attributes, "function")
+                    || has_attribute(declared.attributes, "anywhere"));
             if symbol.attributes.value_count_reader_selects() {
                 // t400's one-value states the at-most part, and so does t397's functional-axiom
                 // where the generator declares functional{}() (KCore Q-N2; a8: dropping t397
-                // there would be a missing point).
+                // there would be a missing point), and t493's unique-output where it declares
+                // injective{}() (KCore, NJONE-4: a strict open point only).
                 readings.one_value = true;
                 readings.functional_axiom |= functional;
+                readings.unique_output |= unique_output;
             } else if symbol.attributes.at_most_one_value() {
                 // Stated whole: by the symbol's class or a written one-value sentence.
             } else if functional {
                 readings.functional_axiom = true;
+                readings.unique_output |= unique_output;
             } else {
                 return None;
             }
