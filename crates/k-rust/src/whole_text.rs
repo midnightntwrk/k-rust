@@ -53,7 +53,11 @@
 //!   generator's element; written apart from every generator, it denotes none, and the text has
 //!   no model. The narrow form names a symbol written apart from each generator
 //!   ([`UndecidedForm::NoJunkApart`]); the broad one any such symbol
-//!   ([`UndecidedForm::NoJunkUnlisted`]).
+//!   ([`UndecidedForm::NoJunkUnlisted`]). A function symbol is read only where its written
+//!   one-value sentence and the apart sentences decide it false (NJWRONG). A written subsort pair
+//!   `F < S` whose injection the sentence at `S` does not list puts `F`'s elements in `S` beyond
+//!   the listed generators', a count krust does not make: refused
+//!   ([`UndecidedForm::NoJunkInjectionUnlisted`]).
 //!
 //! Every sentence of the text is judged, and one the checks cannot read is not judged
 //! consistent: so the fourth form, **a ceil axiom no check reads** (k-rust-a8's rulings Q-M6 and
@@ -84,6 +88,12 @@
 //! law ([`UndecidedForm::WrittenLawMeetsNoConfusion`]: the symbol written one way beside two
 //! valued symbols written apart, or, for idem, the symbol written apart from a valued one), the
 //! answer refuses too. Kompile writes no no-confusion sentence of a symbol whose law it writes.
+//! So does a written assoc or comm law beside a sentence the load reads as written, which the
+//! law's other spellings may contradict ([`UndecidedForm::WrittenLawMeetsSpelling`], lane
+//! ACNOMODEL): an equation whose left side applies the symbol (kompile writes these), a
+//! sentence stating it one way, or `injective{}()` at it. Rewrite rules and configurations over
+//! the symbol are no such sentence: the backend decides its pairs by identity, leaving pairs of
+//! two spellings undecided, which a run halts or branches at.
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -294,8 +304,8 @@ pub enum UndecidedForm {
     /// valuation at literals gives its two sides two values (`hooked_sentence_false`), and
     /// otherwise refused (kk:t398-hooked-algebraic-attribute (1)-(3)).
     HookAlgebraic,
-    /// A no-junk sentence at a sort with a symbol, no generator and no function, written apart
-    /// from every generator.
+    /// A no-junk sentence at a sort with a symbol, no generator, written apart from every
+    /// generator: no function, or a function decided false by its written one-value sentence.
     NoJunkApart,
     /// A no-junk sentence at a sort with a symbol that is no generator and no function.
     NoJunkUnlisted,
@@ -306,6 +316,18 @@ pub enum UndecidedForm {
     /// convention ([ruling.kore] (6)), from each other generator by a written sentence
     /// ([`no_junk_injection_sentences`]). Found only where decided false: no refusal names it.
     NoJunkInjectionApart,
+    /// A no-junk sentence at a sort `S` beside a written subsort pair `F < S` whose injection
+    /// `inj{F, S}` it does not list, at no listed injection's source reachable from `F` along
+    /// the written pairs ([`no_junk_unlisted_injection_sentences`]). The subsort sentence gives
+    /// `inj{F, S}` an element of `S` at each element of `F`, and kk:t399-inj-coherence-convention
+    /// keeps them apart where `F`'s are: the sentence holds only where `S`'s generators supply as
+    /// many elements as `F` has, a count krust does not make (NJWRONG, c4500; KCore's ruling of
+    /// 2026-12-04: the upper side goes through the at-most parts of the generators' one-value
+    /// sentences, so the no model rests on kk:t400-ctor-functional's and
+    /// kk:t397-functional-attribute-alone's readings). Refused in both modes, never a final; the
+    /// direct record spells a strict run's refusal as the stop at those two points
+    /// (`direct_answer`).
+    NoJunkInjectionUnlisted,
     /// An equation (a function's or an `anywhere` one) at a symbol whose existence sentence is
     /// written, `\exists Val. Val = f(V1, .., Vk)`, that may give an application of it no value:
     /// its right side may be undefined, or its `ensures` false, at an instance where it applies
@@ -335,9 +357,13 @@ pub enum UndecidedForm {
     /// a class of constants, at any sort, that written equalities or unranked equation axioms
     /// with a `\top` premise make one set, two of whose members (or one, with itself) are written
     /// apart, beside an element of a member: its written one-value sentence, a literal at a sort
-    /// hooked `BOOL.Bool` (kk:t405-hook-attribute D, named beside t836), or
-    /// kk:t400-ctor-functional's reader's (named beside t836)
-    /// (`finite_carrier::written_class_apart_sentences`).
+    /// with a builtin domain's hook (kk:t405-hook-attribute D, named beside t836),
+    /// `function{}()` beside `total{}()` (kk:t465-total-with-function, named beside t836), or
+    /// kk:t400-ctor-functional's reader's (named beside t836); and such a class holding two
+    /// literals D gives different values, with no written apartness (t405 named beside t836)
+    /// (`finite_carrier::written_class_apart_sentences`). One whose element rests on
+    /// `functional{}()` alone, or whose two literals are Float zeros of two signs, rests on a
+    /// reading and is a run's ([`written_class_apart_resting`]).
     /// Found only where decided false: an equality not decided says nothing of the model. So no
     /// refusal names it.
     WrittenEqualityApart,
@@ -434,6 +460,62 @@ pub enum UndecidedForm {
     /// rests on no reading ([`Self::UnitLaw`]), by a run's reading otherwise (`direct_answer`).
     /// Last in form order, so a text with another refusing sentence names that one as before.
     UnitLawUnread,
+    /// A written assoc or comm law at an unhooked symbol `c` no `constructor{}()` marks, beside a
+    /// sentence the load reads as written that the law's other spellings may contradict
+    /// ([`LawSpelling`]; [`law_meets_spelling`]): an equation whose left side applies `c`, a
+    /// written sentence stating `c` one way, or `injective{}()` at `c`'s declaration.
+    ///
+    /// The law equates an application of `c` with the same operands rearranged
+    /// (kk:t406-ctor-algebraic-attribute [ruling] (2)). The backend decides a pair rooted at `c`
+    /// by identity alone, which is sound for runs: identical terms are equal, and a pair of
+    /// different spellings is left undecided (a match halts or branches, never fails), never held
+    /// apart. A sentence read as written is not: an equation applies at the spelling its left side
+    /// writes, though the law gives the same element other spellings at which the equation may
+    /// state another value (`first(c(X, B)) = X` with comm: `first(c(a, b))` is both `a` and `b`),
+    /// and one way at `c` holds two of its spellings apart where their operands differ. No check
+    /// meets the law with such a sentence, so the text may have no model: every answer that
+    /// presumes one refuses (KCore's ruling of 2026-12-04, lane ACNOMODEL). Not found where the
+    /// symbol stands only in rewrite rules, in a right side, or in configurations, where the
+    /// identity reading is sound. Kompile writes `c` one way and `injective{}()` at no symbol
+    /// whose law it writes (kk:t406 [ruling.kore] (1)), so of a kompiled text only the equation
+    /// holds this form. Last in form order, so a text with another refusing sentence names that
+    /// one as before.
+    WrittenLawMeetsSpelling(ConventionLaw, LawSpelling),
+}
+
+/// A sentence read as written that a written assoc or comm law may contradict at another
+/// spelling ([`UndecidedForm::WrittenLawMeetsSpelling`]), in the order they are asked.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum LawSpelling {
+    /// `injective{}()` at the symbol's declaration: under kk:t493-injective-attribute-alone's
+    /// reading injectivity-axiom it states the symbol one way, so `c(a, b) = c(b, a)` gives
+    /// `a = b`, and the text has no model where the symbol has a value at two apart operands;
+    /// under its other readings it states no injectivity there (the law is an equation headed by
+    /// the symbol, which injectivity-unless-equated reads as narrowing it). The readings part
+    /// whether the text has a model, and the whole-text forms record no reading yet.
+    Injective,
+    /// A written sentence stating the symbol one way (form F3): the law's two sides at different
+    /// operands are one element, which one way puts in the symbol's application to the meets of
+    /// the operands, empty where they are apart (a domain value injected into the sort among
+    /// them, which [`UndecidedForm::WrittenLawMeetsNoConfusion`] does not read).
+    OneWay,
+    /// An equation, no simplification, whose left side (its head's arguments, or the patterns its
+    /// memberships bind) applies the symbol: matched as written, it applies at one spelling of an
+    /// element the law gives other spellings, at which another instance of the equation, or
+    /// another equation, may state another value.
+    Equation,
+}
+
+impl LawSpelling {
+    /// The spelling's name in a form's sentence.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Injective => "injective",
+            Self::OneWay => "one-way",
+            Self::Equation => "equation",
+        }
+    }
 }
 
 /// An algebraic law of a symbol `c : S, S -> S`. The first three are what a convention keyed on
@@ -485,7 +567,9 @@ impl UndecidedForm {
     /// law's form, an algebraic sentence at a hooked symbol that is no concatenation and that
     /// krust neither shows true of the hook's values nor decides false
     /// (kk:t398-hooked-algebraic-attribute (1), (3); a8's principle of 2026-12-03, lane
-    /// HOOKTICKET-2), and a no-junk sentence beside a symbol written apart from its generators.
+    /// HOOKTICKET-2), a no-junk sentence beside a symbol written apart from its generators, and
+    /// one beside a written subsort pair whose injection it does not list
+    /// ([`Self::NoJunkInjectionUnlisted`], NJWRONG).
     /// So is a ceil axiom no check reads ([`Self::CeilAxiomUnread`], whatever the clause it
     /// fails): an answer beside it would claim it judged consistent, which nothing did (a8's
     /// rulings Q-M6 and CONDAXTICKET-2 of 2026-12-04). So is a law a convention adds where no
@@ -513,12 +597,14 @@ impl UndecidedForm {
             | Self::CollectionLaw
             | Self::HookAlgebraic
             | Self::NoJunkApart
+            | Self::NoJunkInjectionUnlisted
             | Self::CeilAxiomUnread(_)
             | Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
             | Self::WrittenLawMeetsNoConfusion(_)
             | Self::FiniteCarrierApart
-            | Self::UnitLawUnread => true,
+            | Self::UnitLawUnread
+            | Self::WrittenLawMeetsSpelling(..) => true,
             Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
@@ -558,7 +644,9 @@ impl UndecidedForm {
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
             | Self::HookAlgebraic => crate::direct_answer::tickets::COLLECTION_SENTENCE,
-            Self::NoJunkApart | Self::NoJunkUnlisted => crate::direct_answer::tickets::NOJUNK_COUNT,
+            Self::NoJunkApart | Self::NoJunkUnlisted | Self::NoJunkInjectionUnlisted => {
+                crate::direct_answer::tickets::NOJUNK_COUNT
+            }
             // Found only where decided false ([`Self::NoJunkInjectionApart`]): no refusal names
             // it; the ticket of its family is the no-junk count's.
             Self::NoJunkInjectionApart => crate::direct_answer::tickets::NOJUNK_COUNT,
@@ -586,7 +674,8 @@ impl UndecidedForm {
             Self::CeilAxiomUnread(_) => crate::direct_answer::tickets::UNREAD_CEIL_AXIOM,
             Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
-            | Self::WrittenLawMeetsNoConfusion(_) => {
+            | Self::WrittenLawMeetsNoConfusion(_)
+            | Self::WrittenLawMeetsSpelling(..) => {
                 crate::direct_answer::tickets::UNREAD_CONVENTION_LAW
             }
             Self::FiniteCarrierApart => crate::direct_answer::tickets::FINITE_APART,
@@ -613,6 +702,7 @@ impl UndecidedForm {
             Self::NoJunkApart => "nojunk-apart",
             Self::NoJunkUnlisted => "nojunk-unlisted",
             Self::NoJunkInjectionApart => "nojunk-injection-apart",
+            Self::NoJunkInjectionUnlisted => "nojunk-injection-unlisted",
             Self::ExistenceNoValue => "existence-no-value",
             Self::CeilAxiomRefuted => "ceil-axiom-refuted",
             Self::UnitLaw => "unit-law",
@@ -626,6 +716,7 @@ impl UndecidedForm {
             Self::WrittenLawMeetsNoConfusion(_) => "written-law-meets-no-confusion",
             Self::FiniteCarrierApart => "finite-carrier-apart",
             Self::UnitLawUnread => "unit-law-unread",
+            Self::WrittenLawMeetsSpelling(..) => "written-law-meets-spelling",
         }
     }
 }
@@ -903,6 +994,13 @@ pub fn read_sentences(
             None => sentences.undecided.push(found),
         }
     }
+    sentences
+        .undecided
+        .extend(no_junk_unlisted_injection_sentences(
+            &errata_declarations,
+            &modules,
+            &declarations,
+        ));
     // The forms found only where decided false, some naming an ingredient's entry.
     sentences
         .decided_false
@@ -1283,7 +1381,9 @@ pub fn unread_ceil_axiom(rule: &RewriteRule) -> Option<UndecidedSentence> {
 /// ([`UndecidedForm::ConstructorLawUnread`]), which the load accepted only with these forms
 /// (a8, 2026-12-04). And each assoc, comm or idem law such an axiom writes at another unhooked
 /// symbol, where written no-confusion sentences meet it ([`written_law_meets_no_confusion`],
-/// [`UndecidedForm::WrittenLawMeetsNoConfusion`]). None is decided false.
+/// [`UndecidedForm::WrittenLawMeetsNoConfusion`]), and otherwise each assoc or comm law such an
+/// axiom writes there beside a sentence read as written that its other spellings may contradict
+/// ([`law_meets_spelling`], [`UndecidedForm::WrittenLawMeetsSpelling`]). None is decided false.
 fn convention_laws(
     loaded: &BackendDefinition,
     errata_declarations: &errata::Declarations<'_>,
@@ -1360,6 +1460,17 @@ fn convention_laws(
                 (
                     UndecidedForm::WrittenLawMeetsNoConfusion(law),
                     format!("the written {key} law of {name}, met by no check with {meeting}"),
+                )
+            } else if let Some((spelling, sentence)) = written
+                .then(|| law_meets_spelling(law, name, declared, &facts, loaded))
+                .flatten()
+            {
+                (
+                    UndecidedForm::WrittenLawMeetsSpelling(law, spelling),
+                    format!(
+                        "the written {key} law of {name}, which gives an application of it other \
+                         spellings, met by no check with {sentence}, read as written"
+                    ),
                 )
             } else {
                 continue;
@@ -1465,6 +1576,90 @@ fn written_law_meets_no_confusion(
             .flatten(),
         ConventionLaw::Unit => None,
     }
+}
+
+/// The first sentence read as written that the written assoc or comm `law` of the unhooked
+/// symbol `name` (`declared`), no constructor, may contradict at another spelling
+/// ([`UndecidedForm::WrittenLawMeetsSpelling`]), with its description: `injective{}()` at the
+/// declaration, a written sentence stating `name` one way (form F3, read from `facts`), or an
+/// equation `loaded` classifies as a function's (`ClassifiedAxiom::Function`: no simplification
+/// and no ceil axiom, which are claims or read apart) whose left side, or a pattern one of its memberships
+/// binds, applies `name`. Idempotency and the unit law equate an application with an operand
+/// and are other forms' ([`UndecidedForm::ConventionLawUnread`], [`UndecidedForm::UnitLaw`],
+/// [`UndecidedForm::UnitLawUnread`]).
+///
+/// What is not asked, and why the identity reading is sound there: the symbol in a rewrite rule
+/// (an undecided match at a rule halts or branches the run), on a right side (an equation
+/// states a value of its left side, whatever term spells it), in a `requires` (evaluated at each
+/// application, undecided where it compares two spellings), or in a configuration; a written
+/// no-confusion sentence (form F2) between `name` and another symbol, which the law, relating
+/// `name`'s applications only to applications of `name`, does not reach.
+fn law_meets_spelling(
+    law: ConventionLaw,
+    name: &str,
+    declared: &Declared<'_>,
+    facts: &StatedFacts,
+    loaded: &BackendDefinition,
+) -> Option<(LawSpelling, String)> {
+    if !matches!(law, ConventionLaw::Assoc | ConventionLaw::Comm) {
+        return None;
+    }
+    if has_attribute(declared.attributes, "injective") {
+        return Some((
+            LawSpelling::Injective,
+            format!(
+                "injective{{}}() at {name}'s declaration, which under \
+                 kk:t493-injective-attribute-alone's reading injectivity-axiom states {name} one \
+                 way"
+            ),
+        ));
+    }
+    if facts.one_way(name) {
+        return Some((
+            LawSpelling::OneWay,
+            format!("a written sentence stating {name} one way"),
+        ));
+    }
+    let applies = |pattern: &Pattern| {
+        let mut applies = false;
+        k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+            if let Pattern::Application { symbol, .. }
+            | Pattern::AssociativeApplication { symbol, .. } = node
+            {
+                applies |= symbol.name == name;
+            }
+        });
+        applies
+    };
+    let equations: Vec<&RuleAttributes> = loaded
+        .classified_axioms()
+        .iter()
+        .filter_map(|axiom| match axiom {
+            ClassifiedAxiom::Function {
+                lhs,
+                binders,
+                attributes,
+                ..
+            } if applies(lhs) || binders.iter().any(|binder| applies(&binder.pattern)) => {
+                Some(attributes)
+            }
+            _ => None,
+        })
+        .collect();
+    let first = equations.first()?;
+    let others = match equations.len() {
+        1 => String::new(),
+        2 => " and one other".to_owned(),
+        count => format!(" and {} others", count - 1),
+    };
+    Some((
+        LawSpelling::Equation,
+        format!(
+            "the equation {}{}{others} whose left side applies {name}",
+            axiom_name(first),
+            distinct_label(first)
+        ),
+    ))
 }
 
 /// Where the hook pair `pair` shows its equation false of the hook's values: the overlap and the
@@ -3238,9 +3433,10 @@ type NoJunkVerdict = (String, Option<&'static str>);
 
 /// The no-junk form: a sentence `\or{D}(g1, .., gn, \bottom{D}())` carrying `constructor{}()`,
 /// each `gi` an application under existential binders, beside a symbol declared at `D` without
-/// sort parameters that is no generator, not hooked and no function or anywhere symbol. Each is
-/// found with its verdict where decided false ([`no_junk_false`]): the witness, and the entry of
-/// the symbol's element where kk:t400-ctor-functional's readings state it ([`element_by`]).
+/// sort parameters that is no generator, not hooked and no anywhere symbol, and no function
+/// symbol unless decided false by its written one-value sentence. Each is found with its verdict
+/// where decided false ([`no_junk_false`]): the witness, and the entry of the symbol's element
+/// where kk:t400-ctor-functional's readings state it ([`element_by`]).
 fn no_junk_sentences(
     loaded: &BackendDefinition,
     errata_declarations: &errata::Declarations<'_>,
@@ -3290,11 +3486,11 @@ fn no_junk_sentences(
                     || declared.parametric
                     || declared.hooked
                     || generators.contains(name)
-                    || has_attribute(declared.attributes, "function")
                     || has_attribute(declared.attributes, "anywhere")
                 {
                     continue;
                 }
+                let function = has_attribute(declared.attributes, "function");
                 let apart = generators.iter().all(|generator| {
                     axioms
                         .iter()
@@ -3308,6 +3504,15 @@ fn no_junk_sentences(
                     && errata::matching_in(errata_declarations, sentence).is_none())
                 .then(|| no_junk_false(&theory, declarations, &generators, name, selected))
                 .flatten();
+                // A function symbol is found only where decided false by its written one-value
+                // sentence: beside a no-junk sentence a function's value is commonly a
+                // generator's by its equations, so one not decided says nothing of the model,
+                // while the derivation of [`no_junk_false`] reads only the written one-value
+                // sentence, the no-junk sentence and the apart sentences, none of which a
+                // function's equations can weaken (NJWRONG, c4883).
+                if function && !matches!(verdict, Some((_, None))) {
+                    continue;
+                }
                 found.push((
                     UndecidedSentence {
                         form: if apart {
@@ -3467,43 +3672,6 @@ fn no_junk_injection_sentences(
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
 ) -> Vec<FalseSentence> {
-    /// The sort and the generators' heads of a no-junk sentence, sort parameters kept: an `\or`
-    /// (nested `\or`s at one sort flattened) of a `\bottom` and applications under existential
-    /// binders, at least one of them.
-    fn generators(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
-        fn operands<'a>(pattern: &'a Pattern, sort: &Sort, output: &mut Vec<&'a Pattern>) {
-            match pattern {
-                Pattern::Or {
-                    sort: own,
-                    arguments,
-                } if own == sort => {
-                    for argument in arguments {
-                        operands(argument, sort, output);
-                    }
-                }
-                other => output.push(other),
-            }
-        }
-        let Pattern::Or { sort, .. } = pattern else {
-            return None;
-        };
-        let mut flat = Vec::new();
-        operands(pattern, sort, &mut flat);
-        let mut bottom = false;
-        let mut heads = Vec::new();
-        for operand in flat {
-            let mut body = operand;
-            while let Pattern::Exists { body: inner, .. } = body {
-                body = inner;
-            }
-            match body {
-                Pattern::Bottom { sort: own } if own == sort => bottom = true,
-                Pattern::Application { symbol, .. } => heads.push(symbol),
-                _ => return None,
-            }
-        }
-        (bottom && !heads.is_empty()).then_some((sort, heads))
-    }
     let injections: Vec<&str> = declarations
         .iter()
         .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
@@ -3529,7 +3697,7 @@ fn no_junk_injection_sentences(
             {
                 continue;
             }
-            let Some((sort, heads)) = generators(pattern) else {
+            let Some((sort, heads)) = no_junk_heads(pattern) else {
                 continue;
             };
             for (&name, declared) in declarations {
@@ -3600,6 +3768,163 @@ fn no_junk_injection_sentences(
                          convention holds apart from {injection} at every element of {}{written}",
                         element_stated_by(ingredient),
                         by_convention.into_iter().collect::<Vec<_>>().join(", ")
+                    ),
+                });
+            }
+        }
+    }
+    found
+}
+
+/// The sort and the generators' heads of a no-junk sentence, sort parameters kept: an `\or`
+/// (nested `\or`s at one sort flattened) of a `\bottom` and applications under existential
+/// binders, at least one of them.
+fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
+    fn operands<'a>(pattern: &'a Pattern, sort: &Sort, output: &mut Vec<&'a Pattern>) {
+        match pattern {
+            Pattern::Or {
+                sort: own,
+                arguments,
+            } if own == sort => {
+                for argument in arguments {
+                    operands(argument, sort, output);
+                }
+            }
+            other => output.push(other),
+        }
+    }
+    let Pattern::Or { sort, .. } = pattern else {
+        return None;
+    };
+    let mut flat = Vec::new();
+    operands(pattern, sort, &mut flat);
+    let mut bottom = false;
+    let mut heads = Vec::new();
+    for operand in flat {
+        let mut body = operand;
+        while let Pattern::Exists { body: inner, .. } = body {
+            body = inner;
+        }
+        match body {
+            Pattern::Bottom { sort: own } if own == sort => bottom = true,
+            Pattern::Application { symbol, .. } => heads.push(symbol),
+            _ => return None,
+        }
+    }
+    (bottom && !heads.is_empty()).then_some((sort, heads))
+}
+
+/// The no-junk sentences beside a written subsort pair whose injection they do not list
+/// ([`UndecidedForm::NoJunkInjectionUnlisted`]), each found and not decided.
+///
+/// The no-junk sentence is a written axiom of the theory (no erratum's ruling leaves it out)
+/// carrying `constructor{}()`, `\or{S}(g1, .., gn, \bottom{S}())` with each `gi` an application
+/// under existential binders ([`no_junk_heads`]). The written pairs are the theory's subsort
+/// sentences `\exists Val. \equals(Val, inj{F, T}(From))` at the text's one symbol declared
+/// `sortInjection{}()` ([`existence_head`]). A pair `F < S` is found where no listed injection
+/// `inj{L, S}` has a source `L` that `F` reaches along the written pairs (`F` itself, or `F < X`
+/// written and `X` reaching `L`).
+///
+/// Why it bears on the model. The subsort sentence gives `inj{F, S}` exactly one element of `S`
+/// at each element of `F` (kk:t399-inj-coherence-convention [ruling.kore] (2)), and the
+/// convention adds the injection's injectivity along the written pair ((3)), so `S` holds as many
+/// distinct elements as `F` has. The no-junk sentence holds only where every element of `S` is
+/// a listed generator's (introduction-to-matching-logic.tex:732-736: a disjunction is the union of
+/// its disjuncts, an existential the union over its variable's carrier). So the text has a model
+/// only where the generators supply enough elements, a count krust does not make: the sentence
+/// is not decided, and every answer that presumes a model refuses. Where `F` reaches a listed
+/// source the elements are that injection's (its source's under coherence), and nothing is
+/// found, as before.
+///
+/// Narrowed to one `sortInjection{}()` symbol in the text, as [`no_junk_injection_sentences`] is:
+/// with several, which of them the pair and the sentence name is
+/// kk:t841-several-sort-injections's matter, and the form is not read.
+fn no_junk_unlisted_injection_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<UndecidedSentence> {
+    let injections: Vec<&str> = declarations
+        .iter()
+        .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
+        .map(|(&name, _)| name)
+        .collect();
+    let [injection] = injections.as_slice() else {
+        return Vec::new();
+    };
+    let theory = theory_axioms(errata_declarations, modules);
+    // The written pairs, source to target.
+    let pairs: BTreeSet<(&Sort, &Sort)> = theory
+        .iter()
+        .filter_map(|axiom| existence_head(axiom))
+        .filter(|head| head.name == *injection)
+        .filter_map(|head| match head.sort_parameters.as_slice() {
+            [from, to] => Some((from, to)),
+            _ => None,
+        })
+        .collect();
+    if pairs.is_empty() {
+        return Vec::new();
+    }
+    // Whether `from` reaches a sort of `listed` along the written pairs.
+    let reaches = |from: &Sort, listed: &BTreeSet<&Sort>| {
+        let mut seen: BTreeSet<&Sort> = BTreeSet::new();
+        let mut frontier = vec![from];
+        while let Some(sort) = frontier.pop() {
+            if listed.contains(sort) {
+                return true;
+            }
+            if !seen.insert(sort) {
+                continue;
+            }
+            frontier.extend(
+                pairs
+                    .iter()
+                    .filter(|(source, _)| *source == sort)
+                    .map(|(_, target)| *target),
+            );
+        }
+        false
+    };
+    let mut found = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if !has_attribute(attributes, "constructor")
+                || errata::matching_in(errata_declarations, sentence).is_some()
+            {
+                continue;
+            }
+            let Some((sort, heads)) = no_junk_heads(pattern) else {
+                continue;
+            };
+            let listed: BTreeSet<&Sort> = heads
+                .iter()
+                .filter(|head| head.name == *injection)
+                .filter_map(|head| match head.sort_parameters.as_slice() {
+                    [source, target] if target == sort => Some(source),
+                    _ => None,
+                })
+                .collect();
+            for (from, _) in pairs.iter().filter(|(_, to)| *to == sort) {
+                if reaches(from, &listed) {
+                    continue;
+                }
+                found.push(UndecidedSentence {
+                    form: UndecidedForm::NoJunkInjectionUnlisted,
+                    sentence: format!(
+                        "the no-junk axiom {} of the module {}, which lists no injection from \
+                         {from} or a sort above it, beside the written subsort pair {from} < {sort} \
+                         of {injection}",
+                        Printer::compact().print_pattern(pattern),
+                        module.name
                     ),
                 });
             }
@@ -4938,6 +5263,25 @@ fn written_apart(axiom: &Pattern, one: &str, other: &str) -> bool {
         .collect();
     heads.len() == 2
         && ((heads[0] == one && heads[1] == other) || (heads[0] == other && heads[1] == one))
+}
+
+/// The sentence of the theory of `module` in `definition` that the class form
+/// ([`UndecidedForm::WrittenEqualityApart`]) decides false under one reading alone, with that
+/// reading, where the form decides none under every reading (`finite_carrier::class_verdicts`):
+/// a class written equal and apart whose element rests on `functional{}()` alone
+/// (kk:t397-functional-attribute-alone's `functional-axiom`), or two zero tokens of one Float
+/// format made one set (`written-sign` of float-zero-literal-sign). Not among
+/// [`read_sentences`]'s, which hold under every reading: a run answers it by the reading it
+/// takes (`direct_answer`).
+#[must_use]
+pub fn written_class_apart_resting(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+) -> Option<(FalseSentence, ParameterReading)> {
+    let modules = closure(definition, module);
+    let errata_declarations = errata::Declarations::indexed(definition);
+    finite_carrier::written_class_apart_resting(&errata_declarations, loaded, &modules)
 }
 
 /// The entry that states a symbol's one value at every argument from `function{}()` together
