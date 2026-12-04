@@ -114,6 +114,13 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 3
 
+# Build scripts and proc macros, with their own dependencies, which `package."*"` does not reach:
+# they rerun on ordinary edits (k-rust's hashes the sources it is built from, `build.rs`), so
+# their run time is part of every edit-build loop and their one-time compile is not. This does
+# not change the `OPT_LEVEL` a build script is told, which is the profile of the code it builds.
+[profile.dev.build-override]
+opt-level = 3
+
 # The workspace unoptimized with full debug info, for debugger sessions that inspect local
 # variables; dependencies keep the dev profile's opt-level 3. `cargo build --profile debugging`
 # writes target/debugging.

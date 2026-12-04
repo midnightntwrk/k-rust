@@ -3574,7 +3574,7 @@ module KORE-NATIVE
   // reader of ovlFamClean reads the one record. equatedBy answers nothing at the apart and one-way
   // forms, which carry no \equals.
   rule ovlEqRecord(facts(Fu, Di, In, At, Sy), P:KorePattern)
-    => facts(Fu |Set ovlEqTag(equatedBy(P)) |Set ovlOccTag(ovlNjOccurs(P)) |Set ovlVarTag(ovlVarsOf(P)), Di, In, ovlNjPut(At, P), Sy)
+    => facts(Fu |Set ovlEqTag(equatedBy(P)) |Set ovlOccTag(ovlNjOccurs(P)) |Set ovlVarTag(ovlPosSorts(Sy, ovlVarsOf(P))), Di, In, ovlNjPut(At, P), Sy)
   rule ovlEqTag(SetItem(equatedSym(F:KoreSymbolId))) => SetItem(ovlOtherEq(F))
   rule ovlEqTag(_) => .Set [owise]
   // The symbols a sentence applies, at every depth of either side (symsList, the split's collector,
@@ -3645,9 +3645,9 @@ module KORE-NATIVE
   rule ovlVarSides(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) , \equals { S1:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ))
     => ovlVarSortBut(A, V, S) ovlVarSortBut(B, V, S) ovlWholeSideBut(A, B, V, S, S1) ovlWholeSideBut(B, A, V, S, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
   rule ovlVarSides(\equals { S1:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
-    => ovlVarSort(A) ovlVarSort(B) ovlWholeSide(A, S1) ovlWholeSide(B, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
+    => ovlVarSort(A) ovlVarSort(B) ovlSideAt(A, S1) ovlSideAt(B, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
   rule ovlVarSides(\in { S1:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
-    => ovlVarSort(A) ovlVarSort(B) ovlWholeSide(A, S1) ovlWholeSide(B, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
+    => ovlVarSort(A) ovlVarSort(B) ovlSideAt(A, S1) ovlSideAt(B, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
   rule ovlVarSides(P:KorePattern) => ovlVarSidesAll(subPatterns(P)) [owise]
   rule ovlVarSidesAll(.List) => .List
   rule ovlVarSidesAll(ListItem(P:KorePattern) L) => ovlVarSides(P) ovlVarSidesAll(L)
@@ -3683,7 +3683,8 @@ module KORE-NATIVE
   // head: that a constructor or a domain value outside the family is apart from the members is
   // t407's overload-equal itself, the reading the clean test is asked to license. The exemptions (a8's
   // ruling via KCore, 2026-12-04): (1) a side at a sort no member's result sort reaches: ovlVarAbove
-  // reads ovlVarAt(S1) only at a member's result cone; (3) \exists Val. Val = t, by its form
+  // reads ovlVarAt(S1) only at a member's result cone (per position since TOPSIDEFIX-3: no position of
+  // the side at a sort a member reaches); (3) \exists Val. Val = t, by its form
   // (ovlOneValue, and ovlVarSortBut's bound variable). \and{S}(P, \top{S}()) reads as P (andTop), so
   // kompile's right sides \and(t, \top) are read as t. Counting a side that holds no member's term only
   // leaves a ticket where a value was, never a value.
@@ -3706,8 +3707,9 @@ module KORE-NATIVE
   // application side counts, whatever its head, nested pairs at every depth (ovlVarSidesAll), under
   // \not as elsewhere. The ruling's three exemptions, as kore.k reads them:
   //   (1) a side whose sort no member's result sort reaches: ovlVarAbove reads ovlVarAt(S1) only at a
-  //       member's result cone, so kompile's requires \equals{Bool, R}(cond, \dv true) count only where
-  //       a member's result sort is Bool or below it;
+  //       member's result cone. Since TOPSIDEFIX-3 it is read per position (below, ovlSideAt): every
+  //       position of the side counts at its sort, so kompile's requires \equals{Bool, R}(cond, \dv true)
+  //       count where a member's result cone holds Bool or the sort of a position in cond;
   //   (2) a function equation's head application, under the refined use test (an opaque function head,
   //       every other equation of the head clashing, a constructor-pattern left side binding every right
   //       side variable, an overlap test closed over the heads reaching a member). kore.k reads no such
@@ -3733,12 +3735,92 @@ module KORE-NATIVE
     requires andTop(P) =/=K P
   rule [t407-overload-equal-clean-whole-side]: ovlWholeSide(_:KorePattern, S:KoreSort) => ListItem(S) [owise]
   rule ovlWholeSideBut(A:KorePattern, B:KorePattern, V:KoreId, S:KoreSort, S1:KoreSort)
-    => #if B ==K `kore'ElemVar`(V, S) andBool ovlOneTerm(A, V) #then .List #else ovlWholeSide(A, S1) #fi
+    => #if B ==K `kore'ElemVar`(V, S) andBool ovlOneTerm(A, V) #then .List #else ovlSideAt(A, S1) #fi
   rule ovlOneTerm(`kore'App`(_:KoreSymbolId, _:KoreSorts, Xs:KorePatterns), V:KoreId) => distinctVars(Xs, SetItem(V))
   rule ovlOneTerm(_, _) => false [owise]
+  // TOPSIDEFIX-3 (k-rust-a8's ruling of 2026-12-04, KCore's second read concurring): exemption (1) is
+  // read per position. A side constrains what each of its positions denotes, not only its operand:
+  // h() = c2(Y:Exp), c2 a constructor from Exp into a sort T that no member's result sort reaches,
+  // quantifies over every element of Exp through Y, the members' terms among them, whatever sort c2
+  // lands in; with c2's one way written it makes c2 constant on Exp, so Exp one element and p(i)
+  // inj{Int,Exp}(one())'s, which overload-equal contradicts
+  // (native/controls/c5148-topsidefix3-function-equals-unreached-sort-application-nomodel, whose
+  // default end is nomodel{t407}; kdtopside2 at fcdd23b45b answered the start's finals there, the side
+  // exempt by its operand sort T). So a side is exempt by (1) only if no position in it, the operand
+  // itself, a variable or a subterm at any depth, has a sort a member's result sort reaches
+  // (ovlVarAbove's cone, the written subsort pairs' closure upward). ovlSideAt reads the operand at its
+  // \equals's or \in's operand sort (ovlWholeSide) and every position below it (ovlInner): a variable
+  // at its written sort, an application at its declaration's result sort at its sort arguments (resolved
+  // with the symbols where the record is made, ovlPosSorts), \top, \bottom, \dv and every connective at
+  // its sort parameter, a nested \ceil, \floor, \equals or \in at its own sort (its operands are
+  // positions in turn). A position whose sort kore.k does not read (an undeclared head, another number
+  // of sort arguments, a string literal) is counted as reaching every member (ovlAnyPos): the strict
+  // side. The test is syntactic: whether a written sentence carries T back to Exp (a one way, an
+  // injectivity) is not asked, since a semantic exemption is the reading the clean test is asked to
+  // license. Exemption (3), \exists V. V = t with t's head applied to distinct element variables none of
+  // them V (ovlOneTerm, distinctVars from SetItem(V): \exists V. V = p(V) states a fixed point and
+  // counts), exempts its side's positions with it.
+  // A sort variable is reached (rule [t407-overload-equal-clean-sort-variable]): an operand or a
+  // position at a sort with a sort variable in it (axiom{R} .. X:R ..) ranges over every instance, the
+  // members' result sorts and their cones among them, so (1) never exempts it; ovlVarTag records
+  // ovlVarAny, which ovlVarAbove reads at every member's cone. The \equals's or \in's own result sort
+  // (its second sort, R in \equals{S, R}) is no position of a side and is not read.
+  // Counting more only turns a value into a ticket, never a ticket into a value.
+  // Alternative (MUTATIONS.toml topsidefix3-operand-sort-only): rule
+  // [t407-overload-equal-clean-side-positions] ovlWholeSide(A, S1) alone, the operand's sort read and
+  // no position below it, as before TOPSIDEFIX-3.
+  syntax OvlPos ::= ovlAppPos(KoreSymbolId, KoreSorts) [symbol(ovlAppPos)]   // an application's position, its sort read with the symbols
+                  | "ovlAnyPos"                          [symbol(ovlAnyPos)]   // a position whose sort is not read: every member reached
+  syntax EqItem ::= "ovlVarAny"                          [symbol(ovlVarAny)]   // a sentence counted toward ovlFamClean has a position at every sort
+  syntax List ::= ovlSideAt(KorePattern, KoreSort)       [function, total, symbol(ovlSideAt)]     // a side, the operand sort of its \equals or \in
+                | ovlInner(KorePattern)                  [function, total, symbol(ovlInner)]      // the positions strictly below a pattern
+                | ovlInnerAll(List)                      [function, total, symbol(ovlInnerAll)]
+                | ovlPosOf(KorePattern)                  [function, total, symbol(ovlPosOf)]      // a pattern's own position
+                | ovlPosSorts(Map, List)                 [function, total, symbol(ovlPosSorts)]   // the symbols, the positions: each application's sort read
+                | ovlAppSort(KItem, KoreSorts)           [function, total, symbol(ovlAppSort)]    // F's entry, its sort arguments
+                | ovlInstSort(Inst, KoreSort)            [function, total, symbol(ovlInstSort)]
+  rule [t407-overload-equal-clean-side-positions]: ovlSideAt(A:KorePattern, S1:KoreSort) => ovlWholeSide(A, S1) ovlInner(A)
+  rule ovlInner(P:KorePattern) => ovlInnerAll(subPatterns(P))
+  rule ovlInnerAll(.List) => .List
+  rule ovlInnerAll(ListItem(P:KorePattern) L) => ovlPosOf(P) ovlInner(P) ovlInnerAll(L)
+  rule ovlInnerAll(ListItem(_) L) => ListItem(ovlAnyPos) ovlInnerAll(L) [owise]
+  rule ovlPosOf(`kore'ElemVar`(_:KoreId, S:KoreSort)) => ListItem(S)
+  rule ovlPosOf(`kore'SetVar`(_:KoreSetVarId, S:KoreSort)) => ListItem(S)
+  rule ovlPosOf(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns)) => ListItem(ovlAppPos(F, Ss))
+  rule ovlPosOf(\left-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) )) => ListItem(ovlAppPos(F, Ss))
+  rule ovlPosOf(\right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) )) => ListItem(ovlAppPos(F, Ss))
+  rule ovlPosOf(\top { S:KoreSort } ( )) => ListItem(S)
+  rule ovlPosOf(\bottom { S:KoreSort } ( )) => ListItem(S)
+  rule ovlPosOf(\not { S:KoreSort } ( _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\and { S:KoreSort } ( _:KorePatterns )) => ListItem(S)
+  rule ovlPosOf(\or { S:KoreSort } ( _:KorePatterns )) => ListItem(S)
+  rule ovlPosOf(\implies { S:KoreSort } ( _:KorePattern , _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\iff { S:KoreSort } ( _:KorePattern , _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\exists { S:KoreSort } ( _:KoreElemVar , _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\forall { S:KoreSort } ( _:KoreElemVar , _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\ceil { _:KoreSort , S:KoreSort } ( _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\floor { _:KoreSort , S:KoreSort } ( _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\equals { _:KoreSort , S:KoreSort } ( _:KorePattern , _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\in { _:KoreSort , S:KoreSort } ( _:KorePattern , _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\next { S:KoreSort } ( _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\rewrites { S:KoreSort } ( _:KorePattern , _:KorePattern )) => ListItem(S)
+  rule ovlPosOf(\dv { S:KoreSort } ( _:KoreString )) => ListItem(S)
+  rule ovlPosOf(_) => ListItem(ovlAnyPos) [owise]
+  rule ovlPosSorts(_, .List) => .List
+  rule ovlPosSorts(Sy, ListItem(ovlAppPos(F:KoreSymbolId, Ss:KoreSorts)) L) => ovlAppSort(Sy:Map [ F ] orDefault F, Ss) ovlPosSorts(Sy, L)
+  rule ovlPosSorts(Sy, ListItem(X) L) => ListItem(X) ovlPosSorts(Sy, L) [owise]
+  rule ovlAppSort(sym(Vs:KoreSortVars, _:KoreSorts, R:KoreSort, _), Ss:KoreSorts) => ovlInstSort(instOf(Vs, Ss, .Map), R)
+  rule ovlAppSort(ali(Vs:KoreSortVars, _:KoreSorts, R:KoreSort), Ss:KoreSorts) => ovlInstSort(instOf(Vs, Ss, .Map), R)
+  rule ovlAppSort(_, _) => ListItem(ovlAnyPos) [owise]
+  rule ovlInstSort(theta(Th:Map), R:KoreSort) => ListItem(substSort(Th, R))
+  rule ovlInstSort(_, _) => ListItem(ovlAnyPos) [owise]
   rule ovlVarSortBut(P:KorePattern, V:KoreId, S:KoreSort) => #if P ==K `kore'ElemVar`(V, S) #then .List #else ovlVarSort(P) #fi
   rule ovlVarTag(.List) => .Set
   rule ovlVarTag(ListItem(S:KoreSort) L) => SetItem(ovlVarAt(S)) |Set ovlVarTag(L)
+    requires sortVarsOf(S) ==K .Set
+  rule [t407-overload-equal-clean-sort-variable]: ovlVarTag(ListItem(S:KoreSort) L) => SetItem(ovlVarAny) |Set ovlVarTag(L)
+    requires sortVarsOf(S) =/=K .Set
+  rule ovlVarTag(ListItem(ovlAnyPos) L) => SetItem(ovlVarAny) |Set ovlVarTag(L)
   rule ovlVarTag(ListItem(linvAt(S:KoreSort)) L) => SetItem(ovlVarLinv(S)) |Set ovlVarTag(L)
   rule ovlVarTag(ListItem(_) L) => ovlVarTag(L) [owise]
   // The sorts a member's terms inhabit: its result sort and the cone above it in the written pairs'
@@ -3749,7 +3831,7 @@ module KORE-NATIVE
   rule ovlResultOf(_) => .KoreSorts [owise]
   rule ovlConeOf(Ps, `kore'Sorts`(R:KoreSort, .KoreSorts)) => ListItem(R) coneList(supersOf(Ps, .Map), supersAt(supersOf(Ps, .Map), R), SetItem(R))
   rule ovlConeOf(_, _) => .List [owise]
-  rule ovlVarAbove(_, .List) => false
+  rule ovlVarAbove(Fu, .List) => ovlVarAny in Fu   // a position at a sort variable reaches every member's cone
   rule ovlVarAbove(Fu, ListItem(S:KoreSort) L) => ovlVarAt(S) in Fu orBool ovlLinvCounts(Fu, S) orBool ovlVarAbove(Fu, L)
   rule ovlVarAbove(Fu, ListItem(_) L) => ovlVarAbove(Fu, L) [owise]
   rule ovlFamClean(Fa, M:KoreSymbolId) => ovlAllClean(Fa, ovlFamOf(Fa, M))
@@ -4478,7 +4560,7 @@ module KORE-NATIVE
     => ovlInvDecides(Fa, invHit(Q, I, S1, S2, C, true)) andBool ovlGenOne(P, Q, I, S1, S2)
   rule ovlGenBy(_, _, _) => false [owise]
   rule ovlInvDecides(Fa, invHit(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, _:Int, true))
-    => oneWayWhy(Fa, Q) ==K noWhy andBool oneWayAt(Fa, I, `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts))) ==K noWhy
+    => tiedOneWayWhy(Fa, Q, oneWayWhy(Fa, Q)) ==K noWhy andBool oneWayAt(Fa, I, `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts))) ==K noWhy
   rule ovlInvDecides(_, _) => false [owise]
 
   // OVLSLICE increment 2: overload-equal's distinctness at uncovered arguments, read where the
@@ -4889,7 +4971,7 @@ module KORE-NATIVE
   syntax Bool ::= unitEquates(UnitLaw)        [function, total, symbol(unitEquates)]
   rule equatedOf(.List, Sy, At) => unitEquated(Sy, At, symIds(At)) |Set convEquated(Sy, At, symIds(At))
                                    |Set unitPaired(Sy, At, symIds(At)) |Set convPaired(Sy, At, symIds(At))
-  rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At) => equatedBy(P) |Set pairedBy(At, P) |Set equatedOf(L, Sy, At)
+  rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At) => equatedBy(P) |Set pairedBy(At, P) |Set tiedBy(P) |Set equatedOf(L, Sy, At)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equatedOf(ListItem(_) L, Sy, At) => equatedOf(L, Sy, At) [owise]
   rule [t493-unless-equated-equation]: equatedBy(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ))
@@ -5177,6 +5259,100 @@ module KORE-NATIVE
   rule [t396-members-left-out]: t396Reaches(Fu, F:KoreSymbolId) => notBool overloadNamed(F) in Fu
   rule ctorOneWayAt(Fu, At, F:KoreSymbolId) => t396Reaches(Fu, F) andBool ctorOneWay(Fu, At, F)
   rule ctorApartAt(Fu, At, F:KoreSymbolId, G:KoreSymbolId) => t396Reaches(Fu, F) andBool t396Reaches(Fu, G) andBool ctorApart(Fu, At, F, G)
+  //
+  // ---- apartness tied by a written equation (LAWGUARD; k-rust-a8's ruling of 2026-12-04: an
+  //      interim withhold, its own soundness land)
+  //
+  // The run decides "apart, so no match" or "one way, so the arguments decide" from a fact some
+  // source states: a written sentence, kk:t396-ctor-attribute-alone's apart and one-way facts,
+  // kk:t493-injective-attribute-alone's and kk:t801-injective-function-symbol's one-way facts,
+  // kk:t401-inj-ctor-distinct's convention sentence, kk:t407-overload-uncovered's overload-equal. The
+  // unless-equated defaults withhold their facts at a symbol heading the LEFT side of a no-claim
+  // equation (equatedOf, above); t401's scope test reads attributes only; a written fact and t407's
+  // pick read no equation. A written equation can contradict each of them, and where it does the
+  // text has no model and any value the run answers from the fact is a wrong value
+  // (native/controls/c5183: g(inj(X), Y) = inj(X) beside t401's g apart from inj; c5184: K = c(K, e())
+  // beside t396's c apart from a). Every written axiom holds at every valuation, and an equality
+  // holds exactly where its two sides denote one set (introduction-to-matching-logic.tex:880-885). So
+  // where a stated no-claim equation has a side headed by F and the other side
+  //   - a variable (tiedVar(F)): at each valuation of the variable F's term denotes that element, so
+  //     every element of the sort may be an F-term's: F's apartness from any symbol of the sort, and
+  //     F's one way (c(a, e()) and c(e(), a) both a's element under the two unit-shaped laws), may be
+  //     contradicted;
+  //   - headed by G (tiedPair(F, G)): an F-term and a G-term share an element, so F apart from G may
+  //     be contradicted, and where G is F, F's one way.
+  // The trigger is pairwise, so a verdict is withheld only where an equation speaks of its own pair:
+  // a function's equation f(X) = c(X) gives tiedPair(f, c) and tiedPair(c, f), which no verdict at
+  // c and a third symbol reads (it gives f's terms c's values and narrows no model at c's facts:
+  // in every model of the rest f may be interpreted by its equations, as a function symbol is),
+  // and a written comm-shaped c(X, Y) = c(Y, X) gives tiedPair(c, c), which withholds c's one way and
+  // leaves c's t401 apartness from the injections, which the law cannot contradict. The items are read
+  // from the sentences equatedOf reads, in pairedBy's forms (an \equals at the top, under an \implies
+  // premise whatever the premise, as the first operand of the body's \and, through a top-level
+  // \forall prefix; each side read up to \and(_, \top)), so an equation under a premise or a \forall
+  // is read too. The attributes' conventions (the unit law, t406 (5)'s laws, the hook conventions) add
+  // no item: they are no stated sentences, and their readers withhold or decide already (equatedSym
+  // through unitEquated and convEquated; NOMODEL's unit-law meetings; t401's scope test leaves out
+  // unit{}() and idem{}()). An overload axiom Q(.., inj(K), ..) = P(..) gives tiedPair(Q, P), whose
+  // verdict is never apart (two members, rule [t407-family-apart-uncovered]).
+  // The guard: a verdict of the run that the facts decide (noWhy) at a tied pair (apartTied) or a tied
+  // symbol of one argument or more (oneWayTied: one way at no argument is no claim) is withheld as
+  // KK-APART-TIED-BY-EQUATION (tiedApartWhy, tiedOneWayWhy); a verdict already undecided passes
+  // through unchanged, so section 5b's splits on the unstated fact stay. It is read at the matcher's
+  // entries (apartAt, section 18, for two heads: written, t396, t407 and t401 alike; oneWayAt, section
+  // 16, at no sort argument; cycFam, section 4's cycle reader, which needs its constructor one way),
+  // and at the readers that take a decided fact as a reason to go on: the function-meet gap (fmApart),
+  // the overload preimage (ovlCaseN, ovlInvDecides), the meet pair of a conditioned end (meetPairOf)
+  // and WHOLEINJ-A's partner test (wieRhsPartners). The whole-text no-model checks (NOMODEL, FINCARRIER,
+  // t833's, GATEREAD2's, the closure's clash) read the facts unguarded: the facts are what the decided
+  // readings state, so a meeting they find is a no model of the text, and they run before any step
+  // (modelOf), so a decided no model takes precedence over this ticket.
+  // Not read (gaps): a tie through a third head (d = P(a, v) and d = c join P's terms with c's through
+  // d; native/controls/c4983), which a closure over function heads would read as tying everything a
+  // function's equations reach; an equation of two variables (X = Y, a carrier of one element); a
+  // side that is a \dv or a connective. The edit of mutation lawguard-tied-sides-dropped
+  // (rule [lawguard-tied-sides] gives no item) is the guard removed; killers c5183 and c5184.
+  syntax EqItem ::= tiedVar(KoreSymbolId)                  [symbol(tiedVar)]
+                  | tiedPair(KoreSymbolId, KoreSymbolId)   [symbol(tiedPair)]
+  syntax Set ::= tiedBy(KorePattern)                       [function, total, symbol(tiedBy)]      // a stated axiom's body
+               | tiedSides(KorePattern, KorePattern)       [function, total, symbol(tiedSides)]
+               | tiedSide(KorePattern, KorePattern)        [function, total, symbol(tiedSide)]    // a side, the other side
+               | tiedTo(KoreSymbolId, KorePattern)         [function, total, symbol(tiedTo)]      // the side's head, the other side
+  rule tiedBy(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => tiedSides(A, B)
+  rule tiedBy(\implies { _:KoreSort } ( _:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) )) => tiedSides(A, B)
+  rule tiedBy(\forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => tiedBy(P)
+  rule tiedBy(\and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) )) => tiedSides(A, B)
+  rule tiedBy(\implies { _:KoreSort } ( _:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ) ))
+    => tiedSides(A, B)
+  rule tiedBy(\and { S:KoreSort } ( Ps:KorePatterns )) => tiedBy(closedSen(\and { S } ( Ps )))
+    requires notBool firstIsEquality(Ps) andBool closedSen(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  rule tiedBy(_) => .Set [owise]
+  rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) |Set tiedSide(B, A)
+  rule tiedSide(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), B:KorePattern) => tiedTo(F, B)
+  rule tiedSide(\and { S:KoreSort } ( Ps:KorePatterns ), B:KorePattern) => tiedSide(andTop(\and { S } ( Ps )), B)
+    requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  rule tiedSide(_, _) => .Set [owise]
+  rule tiedTo(F:KoreSymbolId, _:KoreElemVar) => SetItem(tiedVar(F))
+  rule tiedTo(F:KoreSymbolId, _:KoreSetVar) => SetItem(tiedVar(F))
+  rule tiedTo(F:KoreSymbolId, `kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => SetItem(tiedPair(F, G))
+  rule tiedTo(F:KoreSymbolId, \and { S:KoreSort } ( Ps:KorePatterns )) => tiedTo(F, andTop(\and { S } ( Ps )))
+    requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  rule tiedTo(_, _) => .Set [owise]
+  syntax Bool ::= apartTied(Set, KoreSymbolId, KoreSymbolId)  [function, total, symbol(apartTied)]    // the facts' first Set
+                | oneWayTied(Set, KoreSymbolId)               [function, total, symbol(oneWayTied)]
+  rule apartTied(Fu, F:KoreSymbolId, G:KoreSymbolId)
+    => tiedVar(F) in Fu orBool tiedVar(G) in Fu orBool tiedPair(F, G) in Fu orBool tiedPair(G, F) in Fu
+  rule oneWayTied(Fu, F:KoreSymbolId) => tiedVar(F) in Fu orBool tiedPair(F, F) in Fu
+  syntax Why ::= tiedApartWhy(Facts, KoreSymbolId, KoreSymbolId, Why)  [function, total, symbol(tiedApartWhy)]
+               | tiedOneWayWhy(Facts, KoreSymbolId, Why)               [function, total, symbol(tiedOneWayWhy)]
+  rule [lawguard-apart-tied]: tiedApartWhy(facts(Fu, _, _, _, _), F:KoreSymbolId, G:KoreSymbolId, noWhy) => why(unsupported(ticketApartTied()))
+    requires apartTied(Fu, F, G)
+  rule tiedApartWhy(_, _, _, W:Why) => W [owise]
+  rule [lawguard-one-way-tied]: tiedOneWayWhy(facts(Fu, _, _, _, Sy), F:KoreSymbolId, noWhy) => why(unsupported(ticketApartTied()))
+    requires oneWayTied(Fu, F) andBool symArity(Sy, F) >Int 0
+  rule tiedOneWayWhy(_, _, W:Why) => W [owise]
+  syntax String ::= ticketApartTied() [function, total, symbol(ticketApartTied)]
+  rule ticketApartTied() => "KK-APART-TIED-BY-EQUATION"
   //
   // ---- no model under the unit law (NOMODEL)
   //
@@ -6274,7 +6450,7 @@ module KORE-NATIVE
     requires F ==K I andBool T1 ==K S1 andBool T2 ==K S2 andBool S ==K S1
   rule ovlCaseBy(_, _, _) => invOff [owise]
   rule ovlCaseN(Fa, invHit(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, C:Int, _), dvLitInt(N:Int)) => invPre(I, S1, S2, N /Int C)
-    requires N %Int C ==Int 0 andBool oneWayWhy(Fa, Q) ==K noWhy
+    requires N %Int C ==Int 0 andBool tiedOneWayWhy(Fa, Q, oneWayWhy(Fa, Q)) ==K noWhy
   rule ovlCaseN(Fa, invHit(_, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, C:Int, true), dvLitInt(N:Int)) => invNone
     requires N %Int C =/=Int 0 andBool oneWayAt(Fa, I, `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts))) ==K noWhy
   rule ovlCaseN(_, _, _) => invOff [owise]
@@ -6994,6 +7170,7 @@ module KORE-NATIVE
   rule cycFam(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
     => (ctorOneWayAt(Fu, At, F) orBool (ctorOneWay(Fu, At, F)
                                          andBool (F in In orBool cycOvlFree(facts(Fu, Di, In, At, Sy), F, resultIn(Sy:Map [ F ] orDefault F)))))
+       andBool notBool oneWayTied(Fu, F)
        andBool ctorDecl(Sy:Map [ F ] orDefault F)
        andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), resultIn(Sy:Map [ F ] orDefault F))
        andBool cycUnhooked(At, resultIn(Sy:Map [ F ] orDefault F))
@@ -8283,8 +8460,8 @@ module KORE-NATIVE
     => fmApart(Fa, At, Sy, A, B) orElseBool fmArgsApart(Fa, At, Sy, As, Bs)
   rule fmArgsApart(_, _, _, _, _) => false [owise]
   rule fmApart(Fa, At, Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, .KoreSorts, Bs:KorePatterns))
-    => #if F ==K G #then (oneWayWhy(Fa, F) ==K noWhy andThenBool fmArgsApart(Fa, At, Sy, As, Bs))
-       #else (apartWhy(Fa, F, G) ==K noWhy
+    => #if F ==K G #then (tiedOneWayWhy(Fa, F, oneWayWhy(Fa, F)) ==K noWhy andThenBool fmArgsApart(Fa, At, Sy, As, Bs))
+       #else (tiedApartWhy(Fa, F, G, apartWhy(Fa, F, G)) ==K noWhy
               orElseBool fmMapApart(At, Sy, `kore'App`(F, .KoreSorts, As), `kore'App`(G, .KoreSorts, Bs))) #fi
   rule fmApart(_, At, _, \dv { S:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ))
     => S ==K S2 andBool fmLitApart(litOf(At, S, L1), litOf(At, S2, L2))
@@ -9388,7 +9565,7 @@ module KORE-NATIVE
   rule wieRhsBareA(At, Q:KoreSymbolId) => wieRhsBare(At, Q) [owise]
   rule wieRhsPartners(_, _, _, .List) => true
   rule wieRhsPartners(facts(Fu, Di, In, At, Sy), Q:KoreSymbolId, P:KoreSymbolId, ListItem(G:KoreSymbolId) Gs)
-    => (notBool dpair(Q, G) in Di orBool apartWhy(facts(Fu, Di, In, At, Sy), P, G) ==K noWhy)
+    => (notBool dpair(Q, G) in Di orBool tiedApartWhy(facts(Fu, Di, In, At, Sy), P, G, apartWhy(facts(Fu, Di, In, At, Sy), P, G)) ==K noWhy)
        andBool wieRhsPartners(facts(Fu, Di, In, At, Sy), Q, P, Gs)
   rule wieRhsPartners(Fa, Q:KoreSymbolId, P:KoreSymbolId, ListItem(_) Gs) => wieRhsPartners(Fa, Q, P, Gs) [owise]
   // The points (WHOLEINJ-PREC; k-rust-a8's ruling of 2026-12-04 on NONHOLD6: decide "consistent"
@@ -15252,7 +15429,7 @@ module KORE-NATIVE
                     | meetSorts(CondSort, CondSort, KorePattern, KorePattern)                  [function, total, symbol(meetSorts)]
   rule [t423-meet-pair-below]: meetPairOf(Fa, `kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns))
     => meetWhole(Fa, `kore'App`(F, Fs, As), `kore'App`(G, Gs, Bs), meetArgs(Fa, As, Bs, pairNone))
-    requires F ==K G andBool Fs ==K Gs andBool oneWayWhy(Fa, F) ==K noWhy
+    requires F ==K G andBool Fs ==K Gs andBool tiedOneWayWhy(Fa, F, oneWayWhy(Fa, F)) ==K noWhy   // LAWGUARD's guard (section 3)
   rule [t423-meet-pair-heads]: meetPairOf(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns))
     => meetSorts(stateSort(Sy, `kore'App`(F, Fs, As)), stateSort(Sy, `kore'App`(G, Gs, Bs)), `kore'App`(F, Fs, As), `kore'App`(G, Gs, Bs))
     requires F =/=K G andBool apartAt(facts(Fu, Di, In, At, Sy), G, Gs, F, Fs) ==K why(unsupported(ticketUnstated()))
@@ -33878,7 +34055,7 @@ module KORE-NATIVE
                | oneValueAt(Facts, KoreSymbolId, KoreSorts)                 [function, total, symbol(oneValueAt)]
                | headValueAt(Facts, KoreSymbolId, KoreSorts, KorePatterns)  [function, total, symbol(headValueAt)]
                | someAt(KoreSorts, Bool, Facts, KoreSymbolId, KorePatterns) [function, total, symbol(someAt)]
-  rule oneWayAt(Fa, F:KoreSymbolId, .KoreSorts) => oneWayWhy(Fa, F)
+  rule oneWayAt(Fa, F:KoreSymbolId, .KoreSorts) => tiedOneWayWhy(Fa, F, oneWayWhy(Fa, F))   // withheld where a written equation ties F (LAWGUARD, section 3)
   rule oneWayAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
     requires injLink(Fa, F, `kore'Sorts`(S, Ss))
   rule oneWayAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => injUnread(Fa, F)
@@ -34983,9 +35160,10 @@ module KORE-NATIVE
                 | t401Selected(Map, Map, Set, KoreSymbolId, KoreSort) [function, total, symbol(t401Selected)]   // symbols, attributes, facts, c, S
                 | t401Decl(KItem, KoreSort)                         [function, total, symbol(t401Decl)]
                 | t401Excluded(Map, Set, KoreSymbolId)                [function, total, symbol(t401Excluded)]
+  // The verdict is withheld where a written equation ties the pair (tiedApartWhy, section 3, LAWGUARD).
   rule apartAt(Fa, F:KoreSymbolId, Fs:KoreSorts, G:KoreSymbolId, Gs:KoreSorts)
-    => apartInjBy(Fa, F, G, injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs)
-                            orBool injOvlApart(Fa, F, Fs, G, Gs) orBool injOvlApart(Fa, G, Gs, F, Fs))
+    => tiedApartWhy(Fa, F, G, apartInjBy(Fa, F, G, injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs)
+                                                   orBool injOvlApart(Fa, F, Fs, G, Gs) orBool injOvlApart(Fa, G, Gs, F, Fs)))
   rule apartInjBy(Fa, F:KoreSymbolId, G:KoreSymbolId, false) => apartWhy(Fa, F, G)
   rule apartInjBy(Fa, F:KoreSymbolId, G:KoreSymbolId, true)
     => apartInjSym(Fa, F, G, injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))))

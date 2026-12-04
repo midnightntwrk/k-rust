@@ -1,0 +1,40 @@
+# The end the native kore.k must give the control c5223-coverage-nojunk-fn-empty-at-function-arg
+# (README.md, "Controls"; COVERAGE): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+# native/controls/c5220-coverage-nojunk-fn-empty-every-generator's text with h a function symbol (the
+# form kompile gives a non-constructor), so the constructor-premise gate that stops c5220 at h() does
+# not take it.
+module = "C5223-COVERAGE-NOJUNK-FN-EMPTY-AT-FUNCTION-ARG"
+argument = '''
+The text (a bare :N is a line of c5223-coverage-nojunk-fn-empty-at-function-arg.kore): c5220's text
+with one change: h carries function{}() (:9), and no equation axiom of h is written. Its one-value
+sentence is written (:17), as are D's no-junk sentence (:23), f's equations giving \bottom where X0 \in
+z() (:25) and where X0 \in s(X) (:27), and the rewrite axiom go => f(h()) (:29). The start is go.
+f(h()) denotes nothing, in every model: c5220's argument word for word. h() is one element e of D by
+its written one-value sentence, whatever element that is (the one-value fact makes h() an unnamed value,
+kk:t14-total-no-equation's form, never an open point: t13 [ruling.kore]); the written no-junk sentence
+puts e in z()'s set or an s-term's (introduction-to-matching-logic.tex:732-736,
+kk:t192-sort-no-constructor (3)); the equation of that case applies at e (kk:t11-eq-applies) and its
+right side denotes nothing (kk:t128-eq-rhs-bottom). No reading bears on that: the cover is written,
+kk:t400-ctor-functional's reader leaves h out (it carries function{}()), and its at-least-one would not
+move f's emptiness at z's or s's elements; kk:t13-fn-no-equation's point is not met at h(), whose value
+the one-value sentence fixes as one element, nor at f(e), where an equation applies.
+The step at go: the one rule's right side has no value, kk:t03-applied-rule-blocks's point, decided by
+the registry's applied-blocks; go has no successor and is no final (kk:t06-final-configuration): the
+default end {}. Under undefined-rhs-does-not-block go is final, {go}; that is the one route of top rank,
+so the strict end is open on kk:t03-applied-rule-blocks (c5220's, native/controls/c181-tie-empty-beside-
+empty's form).
+What kore.k answers (measured, COVERAGE: krust 75ce2b3a34 krun of the kcompile of LAWGUARD merged with
+main, e11d237784): the silent ticket KK-EQ-SILENT, no value (FLOW.toml's expectation waiver; inferred:
+h() is an application of a function with no equation, an unnamed value, and f's equations are not
+decided at it; the firing rule is not traced). So past c5220's early gate kore.k still answers no
+value here: no wrong value. The wrong values guarded are {go} and any final holding f(h()).
+'''
+
+[[end]]
+open = "kk:t03-applied-rule-blocks"
+
+[default_end]
+finals = []
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }
