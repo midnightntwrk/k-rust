@@ -2047,6 +2047,22 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
 reason = "precision; kore.k reads no family named by attributes alone (the \\top overload axiom), so the cycle reader cannot use the overload-equal pick; the conditioned list holds in every model. Closed forward by OVLATTR (a8 2026-12-04, option (A))"
 
+# WAIVE4924 (C4924, KCore's ruling of 2026-12-04 relayed by a8): c4924's default end is {other}, resting on
+# t407's pick overload-equal, which now states a member's injectivity at uncovered arguments (L one way,
+# the family closed under meets), with t396's no junk and t710's generated. kore.k's cycle reader takes a
+# member's one way only from its written no confusion (cycWrittenFree), not written of L, so cycSortClean finds T unclean and
+# the cycle reader falls back to the unstated fact. kore.k answers the conditioned list (found under the
+# start meeting \exists X. check(X, X), other under its \not), which holds in every model: a precision gap,
+# not a wrong value. `reaches` by krust 75ce2b3a34 krun of kore.k at 58fe636085 (identical to main
+# 637044a835's), the answer cell printed by the binding (answer.ts's reader).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4924-ovlctrl-member-unwritten-cycle-conditioned/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"LblL\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"LblL\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; kore.k's cycle reader takes a member's one way only from its written no confusion (cycWrittenFree), not from the overload-equal pick, which states it at a meet-closed family's uncovered arguments (L here, nothing written of it), so cycSortClean finds T unclean and the cycle reader cannot refute y = L(v, y); the conditioned list holds in every model. Closed forward by OVLATTR"
+
 # OVLFIX3 (a8, 2026-12-04): main 67edc486f8 answered the value top(c()) here; measured at a938858bc3 (krust
 # 75ce2b3a34 desk-kc, answer.ts --expect).
 [[waiver]]
@@ -2202,6 +2218,34 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVE
 cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
 reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-variable-side-and-top], then rule [t407-overload-equal-injection-unclean]; OVLFIX7): c4997's text with its sentence's sides written \\and{Exp}(V, \\top). The sides are variable sides at Exp, so the family is not clean; closed, so the injection pair is the ticket. By meaning Exp has one element and overload-equal has no model, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
+
+# KRUSTPORT2 (2026-12-04): probes of krust's WRITTENNOMODEL-5 (bd54f29921) and ANSWERKIND-D (38dcae82fa)
+# at main 637044a835's kore.k. `reaches` by krust 75ce2b3a34 krun of that kore.k's kcompile (nice 19,
+# desktop), the answer cell printed by the binding (answer.ts's reader). c5111, c5114 and c5115 answer
+# their ends and need no waiver.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5110-port2-c-equals-inj-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t401-inj-ctor-distinct"
+ticket = "KK-PORT2-WRITTEN-EQ-INJ"
+reason = "a wrong value: kore.k answers the run's value {done} where the end is nomodel{kk:t401-inj-ctor-distinct}. The text writes c() = inj{A,T}(a1()) as kompile writes an equation of a constant, c in t401's scope (no attribute (4) reads) beside the written A < T, so the convention's sentence (6) holds c apart from inj{A,T} and the equation makes c's element inj{A,T}'s: no model by t401 (7). kore.k reads no contradiction between the written equation and the convention's sentence here (with no no-junk sentence, c5080's route does not arise), so the run's value stands. Closed forward by a whole-text reader that decides a written equation of a t401-selected symbol to an injected element against (6) (krust's WRITTENNOMODEL-5, equated-injection-apart)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5112-port2-equation-to-undefined-hook-functional-alone/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-NO-MODEL"
+reason = "precision; kore.k answers the interim ticket KK-EQ-NO-MODEL, the no model left unnamed, where the default end is nomodel{kk:t836-written-facts-no-denotation} under t397's functional-axiom: f(0) = plog2(0), an undefined INT.log2 application, beside f's functional{}() alone. A ticket, no value (as c4464's mutation t836-empty-beside-functional-one-value-unnamed answers). Closed forward by naming t836 where the empty value is reached a step after the equation"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5113-port2-equation-to-empty-equation-functional-alone/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-NO-MODEL"
+reason = "precision; kore.k answers the interim ticket KK-EQ-NO-MODEL, the no model left unnamed, where the default end is nomodel{kk:t836-written-facts-no-denotation} under t397's functional-axiom: g(0) = h(0) and h(0) = \\bottom, beside g's functional{}() alone. A ticket, no value. Closed forward by naming t836 where the empty value is found one equation step after the claimed symbol's own"
 
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
@@ -2551,3 +2595,50 @@ cites = "kk:t848-float-log-tan-asin-acos-special-operands"
 ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
 reason = "precision-only: logFloat(Infinity) is Infinity by the row, so c4751-floatsup7-log-infinity-rest's end is {d}; taken, the application is one Float none names and the run gives {d} too, meeting the end; kore.k's own answer there is the conditioned final under the expectation waiver, so no value of the mutant is a kill by meaning at this control; once kore.k reads the row, a control that inspects the value (isNaN or isInfinite of the application) is its killer"
 
+
+# FLOATINF (2026-12-04; KCore's ruling relayed by a8: + - * / at an infinite operand are unruled by
+# kk:t143-float-special-operands and kk:t837-float-arith-nan-operand (6), (7), the value withheld and nothing
+# recorded, at two formats as well, kk:t145-float-arith-two-formats not consumed). c5130-c5134 end in the
+# unnamed application under t03's applied-blocks. kore.k answers the infinity ticket (fArith's owise,
+# fArithNan(false, ..) => hTicket(tLess(..)); no decided row reads arithmetic at a token Infinity): a
+# ticket, no value, so no wrong value; a precision gap. `reaches` by krust 75ce2b3a34 krun of kore.k at main
+# e0b03cf6f4's kcompile (nice 19, desktop), the answer cell printed by the binding (answer.ts's reader).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5130-floatinf-add-infinity-withheld/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
+cites = "kk:t143-float-special-operands"
+ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
+reason = "precision; Infinity +Float 1.0: no sentence names a value at an infinite operand and none writes its absence, and no default picks one (t143; t837 (6), (7)), so the default end is the unnamed application c(op(Infinity, 1.0)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise; no decided row reads +Float at a token Infinity): a ticket, no value. Closed forward by a rule that leaves +Float at an infinite operand to the declaration's reading (function, not total: one Float or none per interpretation, hDeclSilent), as FLOATSUP7 did for expFloat at an infinity (c4750)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5131-floatinf-sub-infinity-withheld/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
+cites = "kk:t143-float-special-operands"
+ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
+reason = "precision; Infinity -Float 1.0: no sentence names a value at an infinite operand and none writes its absence, and no default picks one (t143; t837 (6), (7)), so the default end is the unnamed application c(op(Infinity, 1.0)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise; no decided row reads -Float at a token Infinity): a ticket, no value. Closed forward by a rule that leaves -Float at an infinite operand to the declaration's reading (function, not total: one Float or none per interpretation, hDeclSilent), as FLOATSUP7 did for expFloat at an infinity (c4750)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5132-floatinf-mul-infinity-withheld/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
+cites = "kk:t143-float-special-operands"
+ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
+reason = "precision; Infinity *Float 2.0: no sentence names a value at an infinite operand and none writes its absence, and no default picks one (t143; t837 (6), (7)), so the default end is the unnamed application c(op(Infinity, 2.0)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise; no decided row reads *Float at a token Infinity): a ticket, no value. Closed forward by a rule that leaves *Float at an infinite operand to the declaration's reading (function, not total: one Float or none per interpretation, hDeclSilent), as FLOATSUP7 did for expFloat at an infinity (c4750)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5133-floatinf-div-infinity-withheld/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
+cites = "kk:t143-float-special-operands"
+ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
+reason = "precision; Infinity /Float 2.0, a nonzero divisor (not t143's point zero-divisor): no sentence names a value at an infinite operand and none writes its absence, and no default picks one (t143; t837 (6), (7)), so the default end is the unnamed application c(op(Infinity, 2.0)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise; no decided row reads /Float at a token Infinity): a ticket, no value. Closed forward by a rule that leaves /Float at an infinite operand to the declaration's reading (function, not total: one Float or none per interpretation, hDeclSilent), as FLOATSUP7 did for expFloat at an infinity (c4750)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5134-floatinf-add-infinity-two-formats-withheld/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
+cites = "kk:t145-float-arith-two-formats"
+ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
+reason = "precision; Infinity +Float 1.0f, two formats: t145 decides only a result's format, and the one-format answer (c5130's) is withheld, so two formats create no value and t145 is not consumed; the default end is the unnamed application c(op(Infinity, 1.0f)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise, the lesser ticket of the two operands; t145-mixed-formats-some-value is not reached, the token being no held number): a ticket, no value. Closed forward with c5130's rule, at two formats as at one"

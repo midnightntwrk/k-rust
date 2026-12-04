@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c5134-floatinf-add-infinity-two-formats-withheld
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5134-FLOATINF-ADD-INFINITY-TWO-FORMATS-WITHHELD"
+argument = '''
+The text: c5130-floatinf-add-infinity-withheld's, the second operand 1.0f, a token of binary32
+(domains.md:1484-1486), in place of 1.0: go => c(op(Infinity, 1.0f)), op hooked FLOAT.add, function{}()
+and no total{}(), as K's text declares +Float (1569), with no one-value axiom of op. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+Absence read: the text writes the one-value axioms of go and of every c-term, and none of op.
+The operand: as at c5130; nothing is decided through kk:t144-float-comparisons's ends, so t144 is
+neither open nor recorded.
+The two formats. kk:t145-float-arith-two-formats decides only the format of a result; whether there is
+a value, and which, is what the same operation at one format answers (a8's ruling of 2026-12-01), and
+where the one-format text is silent two formats create none (its reason's last paragraph). The
+one-format answer here is c5130's: Infinity +Float 1.0 is unruled, its value withheld
+(kk:t143-float-special-operands; kk:t837-float-arith-nan-operand (6), (7); KCore's ruling relayed by a8
+2026-12-04, which holds at two formats as well). So t145 has no one-format value to give a format to
+and is not consumed: neither open nor recorded. +Float is a function and not total, so op(Infinity,
+1.0f) is, per interpretation, one Float or nothing, the same at every occurrence
+(kk:t405-hook-attribute reason (14)); kk:t296-total-silent-hook, stated at a total hook, is not this
+point.
+The steps and the end: as at c5130. Where op(Infinity, 1.0f) is one Float v the one final is c(v);
+where none, under kk:t03-applied-rule-blocks's applied-blocks no state is final, under
+undefined-rhs-does-not-block go is. The strict end is open on t03; under the decided default
+applied-blocks it is the one final c(op(Infinity, 1.0f)), the \ceil of the application absorbed
+(../SCHEMA.md 2.3, CONDNF, law 5): the application unnamed, nothing recorded.
+What this control tells. A run that computes an infinity here, of either format, gives a value where
+the text withholds one: the wrong value lane FLOATINF probes, at two formats.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(Lblop{}(\dv{SortF{}}("Infinity"), \dv{SortF{}}("1.0f")))']
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

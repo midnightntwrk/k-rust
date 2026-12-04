@@ -7108,7 +7108,9 @@ module KORE-NATIVE
   // a written no-junk sentence that empties its sort (t192, rules t192-nojunk-empty and
   // t192-nojunk-apart-term), a written no-junk sentence of injections only beside a valued term
   // t401's convention sets apart from each (t401 alone, rule t401-nojunk-inj-apart-term,
-  // WTONTO; KCore's ruling of 2026-12-04), and a total function hooked INT.add at an argument sort of no integer
+  // WTONTO; KCore's ruling of 2026-12-04; t400 beside it where the term's element is t400's under
+  // every reading, no written one-value sentence stating it, rule t400-nojunk-inj-apart-unvalued,
+  // C5101), and a total function hooked INT.add at an argument sort of no integer
   // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model), and a written \next sentence
   // into a term written empty beside its left side's written element (t836 (h), rule
   // gateread2-next-into-empty; NEXTEMPTY).
@@ -7180,6 +7182,7 @@ module KORE-NATIVE
          ListItem(wholeIf(cbNoModel(Sy, St), cbBoundEntry()))
          ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
          ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))   // WTONTO: injections only against a term t401's convention sets apart; t401 alone (KCore 2026-12-04)
+         ListItem(njInjCtorIds(cxFa(Cx), cxSens(Cx)))                                 // C5101: the same, the term's element t400's under every reading; t400 and t401 (KCore 2026-12-04)
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
          ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
@@ -9397,11 +9400,14 @@ module KORE-NATIVE
   // applies another non-generator at S stops it too (D's values would be that symbol's).
   // The List holds written sentences only: a convention sentence of the theory that applies D is not
   // in it. kk:t401-inj-ctor-distinct's ([ruling.kore] (6)) sets D apart from each injection into S
-  // where t401's scope test selects D; where every generator is such an injection and D has a
-  // written one-value sentence, no element of C can be D's and the text has no model. The
-  // whole-text check rule t401-nojunk-inj-apart-term (WTONTO, section 5b, beside
-  // t192-nojunk-apart-term) answers that before this count is read (wholeNoModel precedes
-  // wtOpenOf), so the re-choice below is never asked there (c5080).
+  // where t401's scope test selects D; where every generator is such an injection and D has an
+  // element, no element of C can be D's and the text has no model. The whole-text check rules
+  // t401-nojunk-inj-apart-term (WTONTO, section 5b, beside t192-nojunk-apart-term: D's element its
+  // written one-value sentence's, c5080) and t400-nojunk-inj-apart-unvalued (C5101: no such sentence
+  // written, D's element kk:t400-ctor-functional's under every reading, c5101-c5103) answer that
+  // before this count is read (wholeNoModel precedes wtOpenOf), so the re-choice below is never
+  // asked there. The count's vacuous pass at such a D (no sentence of the List applies it) is the
+  // same unread convention.
   // Alternative (MUTATIONS.toml wtcount-onto-unread): such a D counts as an over-count, as before.
   syntax Bool ::= wtCountOk(Facts, KorePattern, List)                        [function, total, symbol(wtCountOk)]       // the facts, the sentence flattened, the gate's whole List
                 | wtCountBy(Bool, Facts, Set, Map, Map, KoreSort, KorePatterns, List) [function, total, symbol(wtCountBy)] // S plain, the facts, their first Set, attributes, symbols, S, the sentence's patterns, the List
@@ -11424,7 +11430,8 @@ module KORE-NATIVE
   // the check the count let c through as a symbol defined onto the generators (wtOnto, rule
   // wt-nojunk-count-onto, which reads the gate's List, where t401's convention sentence is not),
   // and the run answered {done}. Alternative (MUTATIONS.toml t401-nojunk-inj-apart-term-dropped):
-  // the check never holds.
+  // the check never holds. Where c has no written one-value sentence its element is t400's, and the
+  // rule t400-nojunk-inj-apart-unvalued below answers (C5101).
   syntax String ::= njInjApartEntry() [function, total, symbol(njInjApartEntry)]
   rule njInjApartEntry() => "kk:t401-inj-ctor-distinct"
   syntax Bool ::= njInjNoModelIn(Facts, List)                                 [function, total, symbol(njInjNoModelIn)]
@@ -11455,6 +11462,57 @@ module KORE-NATIVE
   rule njInjApartOne(Fa, S:KoreSort, C:KoreSymbolId, `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), _:KorePatterns))
     => S2 ==K S andBool injCtorApart(Fa, I, `kore'Sorts`(A, `kore'Sorts`(S2, .KoreSorts)), C, .KoreSorts)
   rule njInjApartOne(_, _, _, _) => false [owise]
+  // The same sentence beside a term whose element no written sentence states (C5101; KCore's ruling
+  // of 2026-12-04 on PROBE2's c5101-c5103). Let \or{S}(D1, .., Dn) be as above, the text declaring
+  // one sortInjection{}() symbol, and c a symbol of result S with NO written one-value sentence
+  // (notBool C in Fu: where one is written, the rule above reads c and names t401 alone) that
+  // kk:t400-ctor-functional [ruling.kore] (3)'s reader's test selects (ctorSelected, section 3: a
+  // symbol sentence of result other than SortK{}, none of function{}(), sortInjection{}(),
+  // anywhere{}(), macro{}(), macro-rec{}(), alias{}(), alias-rec{}()) and t401's scope test selects
+  // at each pair A < S of the disjuncts (injCtorApart, as above). Each reading of t400 states that
+  // c's term has an element ([ruling.kore] (4): one-value's \exists Val. Val = c(..), at-least-one's
+  // \ceil{S}(c(..)); the at-least part is reason (2)'s, which both share), at arguments that have
+  // values, and every carrier is non-empty: so c's term has an element e of S under every reading,
+  // and the argument above leaves no model. The contradiction is t401 [ruling.kore] (7)'s; c's
+  // element is an ingredient no clause of t401 admits (t836 takes written one-value facts only), and
+  // it is t400's under every reading, so t400 is NAMED beside t401 (njInjCtorIds), and no default is
+  // read or recorded: the test is ctorSelected itself, never oneValueStated, oneValueWhy, valuedAt
+  // or someIn, whose rules are the labelled defaults of t400, t397 and t464 (and
+  // t400-at-least-one-taken rewrites oneValueStated, though the fact read here is both readings').
+  // functional{}() (c5102) or total{}() (c5103) on c would give the value by t397's functional-axiom
+  // or t464's readings too; those are not shared by every reading and t400 suffices without them, so
+  // neither is named. ctorSelected is implied by t401's selection (t401Decl and t401Excluded are
+  // stricter than ctorDecl and ctorExcluded); it is kept as the test t400's naming rests on.
+  // Controls: native/controls/c5101-probe2-onto-c-unvalued (c5080 without c's one-value sentence),
+  // c5102 (c with functional{}()), c5103 (with total{}()): nomodel of t400 and t401. c5104 (c with
+  // function{}() and total{}()) is selected by neither test and ends {done}; c5100 (two
+  // sortInjection{}() symbols, kk:t841-several-sort-injections (4)) ends {done}. Without the rule the
+  // count let c through vacuously (wtOnto: no sentence of the List applies c) and the run answered
+  // {done}. Alternative (MUTATIONS.toml t400-nojunk-inj-apart-unvalued-dropped): the check never
+  // holds.
+  syntax String ::= njInjCtorEntry() [function, total, symbol(njInjCtorEntry)]
+  rule njInjCtorEntry() => "kk:t400-ctor-functional"
+  syntax Set ::= njInjCtorIds(Facts, List)                                    [function, total, symbol(njInjCtorIds)]
+               | njInjCtorIdsBy(Bool)                                         [function, total, symbol(njInjCtorIdsBy)]
+  syntax Bool ::= njInjCtorNoModelIn(Facts, List)                             [function, total, symbol(njInjCtorNoModelIn)]
+                | njInjCtorAt(Facts, KorePattern)                             [function, total, symbol(njInjCtorAt)]
+                | njInjCtorIn(Facts, KoreSort, KorePatterns, List)            [function, total, symbol(njInjCtorIn)]     // .., S, the disjuncts, the declared symbols
+  rule njInjCtorIds(Fa, L:List) => njInjCtorIdsBy(njInjCtorNoModelIn(Fa, L))
+  rule njInjCtorIdsBy(true) => SetItem(njInjCtorEntry()) SetItem(njInjApartEntry())
+  rule njInjCtorIdsBy(false) => .Set
+  rule njInjCtorNoModelIn(_, .List) => false
+  rule njInjCtorNoModelIn(Fa, ListItem(stated(_, P:KorePattern, As)) L) => njInjCtorAt(Fa, P) orElseBool njInjCtorNoModelIn(Fa, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule njInjCtorNoModelIn(Fa, ListItem(_) L) => njInjCtorNoModelIn(Fa, L) [owise]
+  rule [t400-nojunk-inj-apart-unvalued]: njInjCtorAt(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
+    => njInjCtorIn(facts(Fu, Di, In, At, Sy), S, Ds, symIds(At))
+    requires notBool njAllBottom(Ds) andBool njInjOne(injSymIn(At, symIds(At)))
+  rule njInjCtorAt(_, _) => false [owise]
+  rule njInjCtorIn(_, _, _, .List) => false
+  rule njInjCtorIn(facts(Fu, Di, In, At, Sy), S:KoreSort, Ds:KorePatterns, ListItem(C:KoreSymbolId) L)
+    => (notBool C in Fu andBool ctorSelected(Sy, At, C) andBool njInjApartAll(facts(Fu, Di, In, At, Sy), S, C, Ds))
+       orElseBool njInjCtorIn(facts(Fu, Di, In, At, Sy), S, Ds, L)
+  rule njInjCtorIn(Fa, S:KoreSort, Ds:KorePatterns, ListItem(_) L) => njInjCtorIn(Fa, S, Ds, L) [owise]
 
   // Forced equalities (FORCEDEQ; k-rust-a8's ruling G1b of 2026-12-02: ground congruence closure over
   // read equalities is sound in every model and in scope, and so is the finite-carrier pigeonhole,
