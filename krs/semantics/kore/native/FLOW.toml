@@ -1454,20 +1454,6 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WAVE0-S2-ADD-ARG"
 reason = "c and h carry constructor{}() and head no equation, so under every reading of t396 no element is both c() and an h-term; the written no-junk sentence makes every integer but 5 an h-term, so c() is the one integer 5 in every model, whatever t400's reading, plus(c(), 1) is 6 (t405's D, INT.add) and the end is k(6); kore.k does not read what the attribute's sentences say of c's value and keeps INT.add's argument ticket"
 
-# c1345 (LP7; CATFLIP, 2026-12-05): rat, hooked BYTES.replaceAt with function{}() and functional{}(),
-# at a negative start whose end index is valid. Under bytes-negative-start's no-value and t397's
-# functional-axiom (the registry's decided defaults) the application is both empty and one element, so
-# the default end is nomodel {t836} (clause (c)); the strict end is open on t03, t397 and t447. kore.k
-# answers the hook-argument ticket: a ticket against a no-model end, no value, so precision. `reaches`
-# is kore.k's answer by krust 75ce2b3a34 krun of main a568acb029's kcompiled kore.k, read with answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1345-t836c-t397-functional-replaceat-negative-start/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-ARG\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WAVE0-S2-HOOK-ARG"
-reason = "precision; measured (CATFLIP, answer.ts --expect: unsupported(KK-WAVE0-S2-HOOK-ARG)). rat(i2b(5, 0, BE), -1, i2b(2, 0, BE)): under bytes-negative-start's decided no-value (kk:t447-replaceat-memset-negative-start) the application is empty, and under t397's decided functional-axiom functional{}() states it one element; no subset is both, so the default end is nomodel {t836} (clause (c), its hook form). kore.k answers the hook-argument ticket KK-WAVE0-S2-HOOK-ARG there: a ticket against a no-model end, no value, never a value. Closed forward by reading the hook applications of the start's step to their values, so that the stated one value meets the no-value default"
-
 # The kills of t405-int-ctor-lhs-only-taken and t405-int-ctor-unit-unmentioned-taken (c3635) count by
 # the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1): each mutant answers a
 # value, {k(plus(e(), 1))}, that differs by meaning from the control's end, {k(1)}, where kore.k
