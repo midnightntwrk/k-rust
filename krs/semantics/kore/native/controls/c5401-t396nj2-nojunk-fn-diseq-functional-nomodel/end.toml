@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c5401-t396nj2-nojunk-fn-diseq-functional-nomodel
+# (README.md, "Controls"; T396NJ2, shape (a) at functional{}()): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5401-T396NJ2-NOJUNK-FN-DISEQ-FUNCTIONAL-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5401-t396nj2-nojunk-fn-diseq-functional-nomodel.kore):
+native/controls/c5400's with c carrying functional{}() beside constructor{}() (:8) and no written
+one-value sentence of c. f of result S, no attribute (:9), with a written one-value sentence (:12);
+the written sentence that f and c do not denote one set (:14). A sort P with go; the start is go.
+Where the readings part.
+  - kk:t396-ctor-attribute-alone: under constructors-unless-equated (the default; c heads no
+    equation) S's no junk, its generators c alone; under stated-laws-only and no-confusion none.
+  - kk:t397-functional-attribute-alone: under functional-axiom (the default) c denotes exactly one
+    element, as though its one-value sentence were written; under stated-laws-only nothing.
+Under the defaults: S = c's set (the no junk) = {e} (functional-axiom's at-most part). f's set is not
+empty (its written sentence's at-least part, which every reading keeps) and lies in S: it is {e}, c's
+set, which :14 denies. Written facts leave f's application no allowed denotation beside the no junk
+t396 supplies, kk:t836-written-facts-no-denotation's construct: no model. Under stated-laws-only of
+t396, S = {u, v}, c = {u}, f = {v}: {go}.
+The ids (KCore's RANK rule; KCore's ruling of 2026-12-05 at T396NJ2 (a)): every route needs t396's no
+junk and t836 names the construct; c's at-most part, a count, is functional{}()'s here, so t397 is
+recorded in t400's place (KCore: where c carries functional{}() the at-most part comes from t397's
+functional-axiom, and t397 is recorded instead of t400). The strict end is open on t396 and t397; the
+[default_end] under constructors-unless-equated and functional-axiom is nomodel{t396, t836}.
+What this probes (T396NJ2 (a)). A reader of the disequality must read c's exactly-one value where
+functional{}() gives it, not only where a one-value sentence of c is written.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone"]
+
+[default_end]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", functional-attribute-meaning = "functional-axiom" }

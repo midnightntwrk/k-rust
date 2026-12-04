@@ -1,0 +1,17 @@
+[]
+module C5404-T396NJ2-NOJUNK-TWO-NONGEN-APART-NOMODEL
+  // S has no hook and no domain values, and no sort lies below it; c is S's one symbol carrying
+  // constructor{}(); f and g are ground symbols of result S carrying no attribute and no member
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lblc{}() : SortS{} [constructor{}()]
+  symbol Lblf{}() : SortS{} []
+  symbol Lblg{}() : SortS{} []
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  // c, f and g each denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}())) []
+  // no element is both f's and g's
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblf{}(), Lblg{}())) []
+endmodule []

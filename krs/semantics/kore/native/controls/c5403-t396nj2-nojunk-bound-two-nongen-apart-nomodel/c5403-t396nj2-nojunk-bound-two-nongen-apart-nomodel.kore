@@ -1,0 +1,20 @@
+[]
+module C5403-T396NJ2-NOJUNK-BOUND-TWO-NONGEN-APART-NOMODEL
+  // S has no hook and no domain values, and no sort lies below it; c is S's one symbol carrying
+  // constructor{}(); f and g are ground symbols of result S carrying no attribute and no member
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lblc{}() : SortS{} [constructor{}()]
+  symbol Lblf{}() : SortS{} []
+  symbol Lblg{}() : SortS{} []
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  // c, f and g each denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}())) []
+  // no element is both f's and g's
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblf{}(), Lblg{}())) []
+  // S has at most two elements
+  axiom{R} \forall{R} (X:SortS{}, \forall{R} (Y:SortS{}, \forall{R} (Z:SortS{},
+    \or{R} (\equals{SortS{}, R} (X:SortS{}, Y:SortS{}), \equals{SortS{}, R} (X:SortS{}, Z:SortS{}), \equals{SortS{}, R} (Y:SortS{}, Z:SortS{}))))) []
+endmodule []
