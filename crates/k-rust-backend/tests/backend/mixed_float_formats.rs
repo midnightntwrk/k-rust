@@ -173,6 +173,8 @@ fn min_and_max_over_two_formats_give_the_selected_operand_in_every_mode() {
         // hook no entry gives a reading at, withheld at no open point, its definedness unknown
         // (`builtin::withheld_at_a_silence`), `maxFloat` declared not `total`. Re-pinned (cause:
         // KCore's ruling 2026-12-04, (b2)): it was the declaration reading, t468's point.
+        // Re-pinned again (cause: main's f9c85d2029, a withholding at a silence is a held final
+        // as kk:t841's is): the application is held with no unsupported-hook warning.
         for source in [
             apply("maxFloat", "Infinityf", "1.0"),
             apply("maxFloat", "NaNf", "1.0"),
@@ -183,22 +185,7 @@ fn min_and_max_over_two_formats_give_the_selected_operand_in_every_mode() {
                 internal_term(&definition, &source),
                 "{mode:?} {source}"
             );
-            assert!(
-                !diagnostics.is_empty()
-                    && diagnostics.iter().all(|diagnostic| matches!(
-                        diagnostic,
-                        BackendDiagnostic::UnsupportedHookUnevaluated {
-                            reason: UnsupportedHookReason::Unspecified {
-                                point: None,
-                                defined: false,
-                                defined_at_defined_arguments: false,
-                                ..
-                            },
-                            ..
-                        }
-                    )),
-                "{mode:?} {source}: {diagnostics:?}"
-            );
+            assert!(diagnostics.is_empty(), "{mode:?} {source}: {diagnostics:?}");
         }
     }
     // No class at two formats, whatever the values: no execution picks a datum there.

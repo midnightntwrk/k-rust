@@ -3252,25 +3252,20 @@ fn execution(
 /// reading at (KCore's ruling 2026-12-04, (b2); `builtin::withheld_at_a_silence`): withheld, no
 /// value, nothing of the hook read or recorded, its definedness unknown. A default-mode run
 /// splits on that definedness as at every partial application ([`assert_splits_in`]), recording
-/// only kk:t03-applied-rule-blocks's default for the instances without a value, and warns the
-/// application unevaluated at no open point. A strict run takes no reading and stops at no point
-/// of the hook's: only where the step's answer needs the definedness, at t03's.
+/// only kk:t03-applied-rule-blocks's default for the instances without a value, and warns of no
+/// unevaluated hook: the held application is a final, as kk:t841's withholding is (re-pinned,
+/// cause: main's f9c85d2029; it warned the application unevaluated at no open point). A strict
+/// run takes no reading and stops at no point of the hook's: only where the step's answer needs
+/// the definedness, at t03's.
 fn assert_withheld_at_a_silence(definition: &BackendDefinition, application: &str) {
     let default = run(definition, "go{}()", ReadingMode::Default);
-    assert!(
-        default
-            .leaves
-            .iter()
-            .any(|leaf| leaf.diagnostics.iter().any(|diagnostic| matches!(
-                diagnostic,
-                k_rust_backend::diagnostic::BackendDiagnostic::UnsupportedHookUnevaluated {
-                    reason: UnsupportedHookReason::Unspecified { point: None, .. },
-                    ..
-                }
-            ))),
-        "{application} default: {:#?}",
-        default.leaves
-    );
+    for leaf in &default.leaves {
+        assert!(
+            !reports_an_unevaluated_hook(leaf),
+            "{application} default: {:?}",
+            leaf.diagnostics
+        );
+    }
     assert_splits_in(
         definition,
         "go{}()",
