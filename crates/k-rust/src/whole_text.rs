@@ -698,13 +698,18 @@ pub enum UndecidedForm {
     ///   (kk:t396-ctor-attribute-alone (4)), a hooked collection's unit against a collection
     ///   holding an item (kk:t34-collection-values), or two injections from sorts with no
     ///   common lower sort where the text declares one sort injection (kk:t401-inj-ctor-distinct
-    ///   (2), kk:t841-several-sort-injections (4)). Not found.
-    /// - Unified, they meet exactly at the unifier's instances: where the two right sides are
+    ///   (2), kk:t841-several-sort-injections (4)), an injection `inj{A, S}` against a free
+    ///   constructor of `S`, not `anywhere{}()`, where the text declares one sort injection
+    ///   (kk:t401-inj-ctor-distinct (1)), or two domain values of one builtin-hooked sort of
+    ///   different canonical texts (kk:t405-hook-attribute (D)). Not found.
+    /// - Unified, they meet exactly at the unifier's instances (two domain values of one
+    ///   canonical text, `1.0` and `1.00`, are one value and meet): where the two right sides are
     ///   one term there, they state one value wherever both apply, and it is not found;
     ///   otherwise found.
     /// - Failing by the occurs check alone (`X = g(X)`), or at a pair no rule above decides (a
-    ///   tied generator, a function, an injection outside that scope, a domain value): the
-    ///   meeting is undecided, found.
+    ///   tied generator, a function, an injection outside that scope, a constructor against a
+    ///   domain value, a domain value whose canonical text is not read): the meeting is
+    ///   undecided, found.
     ///
     /// Refused in both modes. Last in form order, so a text with another refusing sentence names
     /// that one as before.
@@ -7248,8 +7253,11 @@ struct Separators<'m> {
     /// The free generators ([`free_generators`]), each instance apart; with
     /// [`Self::constructors`], the free constructors ([`Self::free_constructor`]).
     free: Free<'m>,
-    /// The symbols declared `constructor{}()`.
-    constructors: BTreeSet<&'m str>,
+    /// The symbols declared `constructor{}()`, each with its result sort.
+    constructors: BTreeMap<&'m str, &'m Sort>,
+    /// The symbols declared `anywhere{}()`, whose terms an anywhere rule may rewrite: outside
+    /// kk:t401-inj-ctor-distinct's scope ([`Self::injection_apart`]).
+    anywhere: BTreeSet<&'m str>,
     /// The unit, element and concatenation symbols of the collection sorts kk:t34-collection-values
     /// states (a sort passing [`library_collection_sort`]'s test) or kk:t405-hook-attribute
     /// [ruling.kore] (5) states (a SET or MAP cell collection's sort, [`cell_collection_sort`]),
@@ -7262,6 +7270,16 @@ struct Separators<'m> {
     /// The written sorts and subsort pairs, at whose relation those conventions hold
     /// (kk:t401-inj-ctor-distinct [ruling] (4)).
     sorts: WrittenSorts<'m>,
+}
+
+/// A nullary sort by its KORE name, for [`k_rust_domain`]'s readers of domain values
+/// ([`Separators::domain_values_one`]).
+struct NullarySort<'a>(&'a str);
+
+impl k_rust_domain::DomainSort for NullarySort<'_> {
+    fn as_application(&self) -> Option<(&str, &[Self])> {
+        Some((self.0, &[]))
+    }
 }
 
 /// A hooked collection symbol's part ([`Separators::collections`]).
@@ -7303,6 +7321,11 @@ impl<'m> Separators<'m> {
         let constructors = declarations
             .iter()
             .filter(|(_, declared)| has_attribute(declared.attributes, "constructor"))
+            .map(|(name, declared)| (*name, declared.result_sort))
+            .collect();
+        let anywhere = declarations
+            .iter()
+            .filter(|(_, declared)| has_attribute(declared.attributes, "anywhere"))
             .map(|(name, _)| *name)
             .collect();
         let sorts = WrittenSorts::of(modules);
@@ -7343,6 +7366,7 @@ impl<'m> Separators<'m> {
         Separators {
             free,
             constructors,
+            anywhere,
             collections,
             injection: match injections.as_slice() {
                 [one] => Some(*one),
@@ -7416,7 +7440,8 @@ impl<'m> Separators<'m> {
     ///   which each injection is one element for each element and one-to-one (its (3), (5));
     /// - `\and(P, Q)` against `T` gives `P` against `T` and `Q` against `T`, and `\top` meets
     ///   everything;
-    /// - two patterns that are one term under the bindings so far meet.
+    /// - two patterns that are one term under the bindings so far meet, and so do two domain
+    ///   values of one canonical text ([`Self::domain_values_one`]): they are one value.
     ///
     /// Separated where some pair is two applications that share no element in any model:
     /// - two different free constructors (kk:t396-ctor-attribute-alone (4));
@@ -7430,11 +7455,18 @@ impl<'m> Separators<'m> {
     ///   sort injection (kk:t401-inj-ctor-distinct [ruling] (2) and (4), held at that relation:
     ///   the written pairs closed under transitivity, kk:t399-inj-coherence-convention
     ///   [ruling.kore] (4), so contractsec's `inj{Int, Expr}` is in scope by `Int < Value <
-    ///   Expr`; kk:t841-several-sort-injections (4)).
+    ///   Expr`; kk:t841-several-sort-injections (4));
+    /// - an injection `inj{A, S}` against a constructor of `S` that kk:t401-inj-ctor-distinct's
+    ///   scope selects (its [ruling] (1), k-rust-a8's ruling of 2026-12-05;
+    ///   [`Self::injection_apart`]);
+    /// - two domain values of one builtin-hooked sort whose canonical texts differ: two values
+    ///   (kk:t405-hook-attribute (D), k-rust-a8's ruling of 2026-12-05;
+    ///   [`Self::domain_values_one`]).
     ///
     /// Every other pair leaves the unification undecided: an occurs check's failure (`X = g(X)`
     /// holds at an element some text gives, `k() = g(k())`), and a clash or a meeting at a tied
-    /// generator, a function, an injection outside that scope, a domain value or a connective,
+    /// generator, a function, an injection outside that scope, a domain value not read as above
+    /// (a constructor against one included, kk:t396-ctor-attribute-alone (13)) or a connective,
     /// none of which separates or is injective by a sentence every model holds. Such a pair is
     /// set aside and the rest go on, which only widens the solutions: a separation found later
     /// still holds, and is returned first.
@@ -7537,6 +7569,9 @@ impl<'m> Separators<'m> {
                         if !self.common_lower_sort(a, b) {
                             return Unified::Separated;
                         }
+                    } else if self.injection_apart(left, right) || self.injection_apart(right, left)
+                    {
+                        return Unified::Separated;
                     }
                     leave(format!(
                         "{} against {}",
@@ -7544,6 +7579,27 @@ impl<'m> Separators<'m> {
                         Printer::compact().print_pattern(other.1)
                     ));
                 }
+                (
+                    Pattern::DomainValue {
+                        sort: left_sort,
+                        value: left_value,
+                    },
+                    Pattern::DomainValue {
+                        sort: right_sort,
+                        value: right_value,
+                    },
+                ) => match self.domain_values_one(
+                    (left_sort, left_value.as_bytes()),
+                    (right_sort, right_value.as_bytes()),
+                ) {
+                    Some(true) => {}
+                    Some(false) => return Unified::Separated,
+                    None => leave(format!(
+                        "{} against {}",
+                        Printer::compact().print_pattern(one.1),
+                        Printer::compact().print_pattern(other.1)
+                    )),
+                },
                 _ => leave(format!(
                     "{} against {}",
                     Printer::compact().print_pattern(one.1),
@@ -7591,7 +7647,75 @@ impl<'m> Separators<'m> {
     /// element, and one is injective, by kk:t396-ctor-attribute-alone (4) under every reading: no
     /// sentence equates their terms.
     fn free_constructor(&self, symbol: &Symbol) -> bool {
-        self.constructors.contains(symbol.name.as_str()) && self.free.contains(symbol)
+        self.constructors.contains_key(symbol.name.as_str()) && self.free.contains(symbol)
+    }
+
+    /// Whether `injection` and `constructor`, the heads of two applications, share no element as
+    /// an injection `inj{A, S}` and a constructor of `S` (kk:t401-inj-ctor-distinct [ruling] (1),
+    /// k-rust-a8's ruling of 2026-12-05): the text declares one sort injection (else
+    /// kk:t841-several-sort-injections (4)), `A < S` in the written subsort relation closed under
+    /// transitivity (kk:t399-inj-coherence-convention [ruling.kore] (4)), and the constructor is
+    /// one t401's scope selects: a free constructor at that instance ([`Self::free_constructor`]:
+    /// no function, untied by an idem or unit law), not `anywhere{}()`, whose declared result
+    /// sort is `S`.
+    fn injection_apart(&self, injection: &Symbol, constructor: &Symbol) -> bool {
+        if self.injection.is_some_and(|name| injection.name == name)
+            && let [from, into] = injection.sort_parameters.as_slice()
+            && let (Some(from), Some(into)) = (nullary_sort(from), nullary_sort(into))
+        {
+            self.sorts.below(from, into)
+                && self.free_constructor(constructor)
+                && !self.anywhere.contains(constructor.name.as_str())
+                && self
+                    .constructors
+                    .get(constructor.name.as_str())
+                    .and_then(|sort| nullary_sort(sort))
+                    == Some(into)
+        } else {
+            false
+        }
+    }
+
+    /// Whether two domain values are one value, by their canonical texts
+    /// (kk:t405-hook-attribute (D)): `Some(true)` where they are, `Some(false)` where they are
+    /// two values, which share no element; `None` where that is not read here. Read only at one
+    /// nullary sort hooked by a builtin domain (`INT.Int`, `BOOL.Bool`, `STRING.String`,
+    /// `BYTES.Bytes`, `FLOAT.Float`) and for texts that are values of it
+    /// ([`k_rust_domain::validate_text`]); a hookless token sort's values are
+    /// kk:t440-hookless-token-dv's open point. The canonical text ([`k_rust_domain::canonical_text`])
+    /// is one text per value: `07` and `7` one integer, `1.0`, `1.00` and `1.0p53x11` one Float,
+    /// every `NaN` of a format one, `0.0` and `-0.0` two; a string literal's escapes are read at
+    /// parse, so `"\x41"` and `"A"` have one payload.
+    fn domain_values_one(
+        &self,
+        (left_sort, left): (&Sort, &[u8]),
+        (right_sort, right): (&Sort, &[u8]),
+    ) -> Option<bool> {
+        if left_sort != right_sort {
+            return None;
+        }
+        let name = nullary_sort(left_sort)?;
+        let sort = NullarySort(name);
+        let hook = self.sorts.declared.get(name).copied().flatten()?;
+        let kind = k_rust_domain::DomainKind::of_declared_sort(&sort, false, Some(hook))?;
+        if !matches!(
+            kind,
+            k_rust_domain::DomainKind::Int
+                | k_rust_domain::DomainKind::Bool
+                | k_rust_domain::DomainKind::String
+                | k_rust_domain::DomainKind::Bytes
+                | k_rust_domain::DomainKind::Float
+        ) {
+            return None;
+        }
+        let canonical = |value: &[u8]| -> Option<Vec<u8>> {
+            k_rust_domain::validate_text(kind, &sort, value).ok()?;
+            Some(
+                k_rust_domain::canonical_text(kind, &sort, value)
+                    .map_or_else(|| value.to_vec(), String::into_bytes),
+            )
+        };
+        Some(canonical(left)? == canonical(right)?)
     }
 
     /// Whether some written sort is below or equal to both `one` and `other` in the written

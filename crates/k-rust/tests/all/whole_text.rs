@@ -9594,6 +9594,143 @@ fn injections_from_sorts_with_no_common_lower_sort_separate_a_non_left_linear_eq
     }
 }
 
+/// k-rust-a8's ruling of 2026-12-05 on KLOPREF-2, kk:t401-inj-ctor-distinct [ruling] (1): an
+/// injection into `SortS{}` and a constructor of `SortS{}` share no element, so
+/// `f(inj{A,S}(X), inj{A,S}(X)) = a()` beside `f(w(), Z) = b()`, `w` a free constructor of
+/// `SortS{}`, never both apply: not found (contractsec's `lev(inj{Id}(X), ..)` beside
+/// `lev(witness(), _)`). It is found where t401's scope does not select the pair: `w` carries
+/// `anywhere{}()`, or a second symbol carries `sortInjection{}()`
+/// (kk:t841-several-sort-injections (4)).
+#[test]
+fn an_injection_against_a_constructor_of_its_target_sort_separates_a_non_left_linear_equation() {
+    let inputs = |w_attributes: &str, extra: &str| {
+        let text = INJ_NON_LEFT_LINEAR
+            .replace(
+                "EXTRA",
+                &format!("symbol Lblw{{}}() : SortS{{}} [{w_attributes}]\n  {extra}"),
+            )
+            .replace(r"inj{SortB{}, SortS{}} (VarY:SortB{})", r"Lblw{}()");
+        assert!(text.contains(r"(X0:SortS{}, Lblw{}())"));
+        (text, r"Lblcheck{}(Lbla{}())".to_owned(), "M".to_owned())
+    };
+    let apart = inputs("constructor{}(), functional{}()", "");
+    assert!(
+        found_of_form(&apart, UndecidedForm::EquationNonLeftLinear).is_empty(),
+        "{:?}",
+        found(&apart.0, &apart.2)
+    );
+    for (name, inputs) in [
+        (
+            "an anywhere constructor",
+            inputs("constructor{}(), functional{}(), anywhere{}()", ""),
+        ),
+        (
+            "two sort injections",
+            inputs(
+                "constructor{}(), functional{}()",
+                r"symbol inj2{From, To}(From) : To [sortInjection{}()]",
+            ),
+        ),
+    ] {
+        let found = found_of_form(&inputs, UndecidedForm::EquationNonLeftLinear);
+        assert!(
+            found.len() == 1 && found[0].contains("repeat the variable VarX"),
+            "{name}: {found:?}"
+        );
+    }
+}
+
+/// `f(X, X) = a()` at `f`'s argument sort `SORT`, beside `f(FIRST, SECOND) = b()`; the three
+/// builtin-hooked sorts and a hookless token sort `SortTok{}` are declared, and `yes` is a
+/// function of `SortBool{}` (the load refuses a constructor of a hooked sort or of one with
+/// domain values, so a constructor never meets a domain value of its own sort).
+const DV_NON_LEFT_LINEAR: &str = r#"[]
+module M
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-sort SortBool{} [hook{}("BOOL.Bool")]
+  hooked-sort SortFloat{} [hook{}("FLOAT.Float")]
+  sort SortTok{} [hasDomainValues{}()]
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblyes{}() : SortBool{} [function{}()]
+  symbol Lblf{}(SORT, SORT) : SortS{} [function{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SORT, R} (X0:SORT, VarX:SORT), \and{R} (\in{SORT, R} (X1:SORT, VarX:SORT), \top{R} ()))), \equals{SortS{}, R} (Lblf{}(X0:SORT, X1:SORT), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SORT, R} (X0:SORT, FIRST), \and{R} (\in{SORT, R} (X1:SORT, SECOND), \top{R} ()))), \equals{SortS{}, R} (Lblf{}(X0:SORT, X1:SORT), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lbla{}()), Lblfound{}()) []
+endmodule []
+"#;
+
+/// k-rust-a8's ruling of 2026-12-05 on KLOPREF-2, kk:t405-hook-attribute (D): two domain values
+/// of one builtin-hooked sort whose canonical texts differ are two values, so `f(X, X) = a()`
+/// beside `f(1, 2) = b()` at `SortInt{}` never both apply: not found. Found:
+/// - `1.0` and `1.00` at `SortFloat{}`, one value (one canonical text): the two meet at
+///   `X = 1.0`, where they state `a()` and `b()`, which the text writes apart;
+/// - `yes()` and `true` at `SortBool{}`, a function against a domain value: `yes()` may
+///   denote `true`, undecided;
+/// - `"x"` and `"y"` at the hookless token sort `SortTok{}`, whose values' denotation is
+///   kk:t440-hookless-token-dv's open point: no canonical text is read, undecided.
+#[test]
+fn distinct_domain_values_separate_a_non_left_linear_equation() {
+    let inputs = |sort: &str, first: &str, second: &str| {
+        (
+            DV_NON_LEFT_LINEAR
+                .replace("SORT", sort)
+                .replace("FIRST", first)
+                .replace("SECOND", second),
+            r"Lblcheck{}(Lbla{}())".to_owned(),
+            "M".to_owned(),
+        )
+    };
+    let apart = inputs(
+        "SortInt{}",
+        r#"\dv{SortInt{}}("1")"#,
+        r#"\dv{SortInt{}}("2")"#,
+    );
+    assert!(
+        found_of_form(&apart, UndecidedForm::EquationNonLeftLinear).is_empty(),
+        "{:?}",
+        found(&apart.0, &apart.2)
+    );
+    for (name, inputs, why) in [
+        (
+            "1.0 and 1.00",
+            inputs(
+                "SortFloat{}",
+                r#"\dv{SortFloat{}}("1.0")"#,
+                r#"\dv{SortFloat{}}("1.00")"#,
+            ),
+            "are not one term",
+        ),
+        (
+            "a Bool function against a domain value",
+            inputs("SortBool{}", r"Lblyes{}()", r#"\dv{SortBool{}}("true")"#),
+            "only up to",
+        ),
+        (
+            "two hookless token values",
+            inputs(
+                "SortTok{}",
+                r#"\dv{SortTok{}}("x")"#,
+                r#"\dv{SortTok{}}("y")"#,
+            ),
+            "only up to",
+        ),
+    ] {
+        let found = found_of_form(&inputs, UndecidedForm::EquationNonLeftLinear);
+        assert!(
+            found.len() == 1
+                && found[0].contains("repeat the variable VarX")
+                && found[0].contains(why),
+            "{name}: {found:?}"
+        );
+    }
+}
+
 /// A `SortK` constant `dotk` carrying `constructor{}()` alone, as kompile declares `dotk`, and
 /// the sentence giving its term no value: t400's reader's test does not select a symbol of
 /// result `SortK`.
@@ -9651,16 +9788,12 @@ fn a_written_sentence_giving_a_residue_constructor_term_no_value_is_refused() {
 ///   walk (2)): the unit against a concatenation holding an item, separated (b);
 /// - contractsec's `lev(inj{Id}(X), X |-> L M)` beside `lev(inj{Int}(_), _)`: injections from
 ///   `Id` and `Int`, no common lower sort, `Int < Value < Expr` and `Id < Expr` written,
-///   separated (c).
-///
-/// OPEN (KLOPREF-2, for k-rust-a8): one sentence remains, contractsec's `lev(inj{Id}(X), X |->
-/// L M)` beside `lev(witness(), _)`: an injection against a constructor of `Expr`, which
-/// kk:t401-inj-ctor-distinct [ruling] (1) states apart, but the ruling's (a)-(c) do not list
-/// (its guard: an injection not covered by (c) separates nothing), so it is undecided. Its other
-/// remaining siblings (`read(_)`, `disclose(E)`, `E1 + E2`, `E1 < E2`, by contractsec.k) are of
-/// that one class; `lev(_:Int, _)` and `lev(_:Bool, _)` separate by (c).
+///   separated (c);
+/// - contractsec's `lev(inj{Id}(X), X |-> L M)` beside `lev(witness(), _)` and its other
+///   siblings of that class (`read(_)`, `disclose(E)`, `E1 + E2`, `E1 < E2`, by contractsec.k):
+///   an injection into `Expr` against a constructor of `Expr`, separated by
+///   kk:t401-inj-ctor-distinct [ruling] (1) (k-rust-a8's later ruling of 2026-12-05).
 #[test]
-#[ignore = "KLOPREF-2 open: contractsec's inj{Id,Expr} against the constructor witness() (t401 (1))"]
 fn kompiled_fixtures_hold_no_non_left_linear_sentence() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
     let (scanned, hits) = non_left_linear_hits(&[root]);
