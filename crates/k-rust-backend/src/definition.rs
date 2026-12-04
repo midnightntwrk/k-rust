@@ -5411,7 +5411,7 @@ impl BackendDefinition {
                     let unit = symbols.get(&Name::from(unit))?;
                     unit.sort_variables
                         .is_empty()
-                        .then(|| (Name::from(symbol.name.as_str()), unit.result_sort.clone()))
+                        .then(|| (Name::from(symbol.name.as_str()), unit.result_sort))
                 }
                 kore::Sentence::Import { .. }
                 | kore::Sentence::SortDeclaration { .. }
