@@ -1025,6 +1025,23 @@ pub struct TextSentences {
     /// unit hook, in the sorts' order ([`UnitKeyAbsent`]). No sentence: a declaration the routes
     /// do not run.
     pub unit_key_absent: Vec<UnitKeyAbsent>,
+    /// The no-junk bounds that bear on a symbol only where the run meets an application of it
+    /// ([`no_junk_bound_sentences`]'s demand route, (2)): found by [`Self::met_by`] once the run
+    /// is done, never before.
+    pub run_met: Vec<RunMet>,
+}
+
+/// A no-junk bound that bears on `symbol` only where the run meets one of its applications
+/// (KCore's demand route of 2026-12-05, its clause (2); [`no_junk_bound_sentences`]): the symbol is
+/// no generator at a sort the bound confines, not determined, and no sentence and no start demands
+/// a value of it, so its applications feed the bound only where a state the run reaches holds one
+/// it left unevaluated, at an argument where nothing determines it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RunMet {
+    /// The symbol, by its KORE name.
+    pub symbol: String,
+    /// The bound's sentence, found where the run meets the symbol.
+    pub found: UndecidedSentence,
 }
 
 /// A `LIST.List`, `SET.Set` or `MAP.Map` sort whose declaration names its element and
@@ -1076,6 +1093,32 @@ impl TextSentences {
             .flat_map(FalseSentence::entries)
             .collect()
     }
+
+    /// These sentences once the run is done, where the states it reached apply the symbols `met`
+    /// holds of: each bound that bears on such a symbol only where the run meets it
+    /// ([`Self::run_met`]) is found, in form order, beside those found before the run.
+    #[must_use]
+    pub fn met_by(mut self, met: impl Fn(&str) -> bool) -> Self {
+        let found: Vec<UndecidedSentence> = self
+            .run_met
+            .iter()
+            .filter(|watched| met(&watched.symbol))
+            .map(|watched| watched.found.clone())
+            .collect();
+        if !found.is_empty() {
+            self.undecided.extend(found);
+            sort_found(&mut self.undecided);
+            self.undecided.dedup();
+        }
+        self
+    }
+}
+
+/// The symbols the patterns `patterns` apply, for [`TextSentences::met_by`]: the states a run
+/// reached, as the direct route reports them.
+#[must_use]
+pub fn applied_in<'p>(patterns: impl IntoIterator<Item = &'p Pattern>) -> BTreeSet<&'p str> {
+    patterns.into_iter().flat_map(applied_symbols).collect()
 }
 
 /// The sentence of the text's own a run's contradicted claim `claim` decides false of every
@@ -1268,13 +1311,10 @@ pub fn read_sentences_from(
             &modules,
             &declarations,
         ));
-    sentences.undecided.extend(no_junk_bound_sentences(
-        &errata_declarations,
-        loaded,
-        &modules,
-        &declarations,
-        start,
-    ));
+    let (bounds, run_met) =
+        no_junk_bound_sentences(&errata_declarations, loaded, &modules, &declarations, start);
+    sentences.undecided.extend(bounds);
+    sentences.run_met = run_met;
     // The forms found only where decided false, some naming an ingredient's entry.
     sentences
         .decided_false
@@ -4343,13 +4383,24 @@ fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
 /// element as one an axiom applies is, and the answer over that state rests on which. A symbol at
 /// `E` applied only by the start is found; one the start applies and exempt sentences determine
 /// is not.
+///
+/// The demand route (KCore, 2026-12-05, NJONE-9), replacing "every application counts": an
+/// argument no equation covers is no fixed absence (kk:t13-fn-no-equation's default `rest`: the
+/// application has none or one value, and under the bound one is some generator's). That collapse
+/// bears on the models only where something demands a value of the application: (1) a sentence
+/// of the theory other than the right side of an equation whose head has no one-value fact, read
+/// per sentence by [`demanded_symbols`], or the start; or (2) a state the run reaches holding the
+/// application unevaluated, which no sentence determined there. A symbol (1) finds is found here,
+/// before the run; every other undetermined symbol at `E` or `C` is returned apart ([`RunMet`]),
+/// to be found where the run meets it ([`TextSentences::met_by`]). The t396 bullet's point still
+/// reads every application ([`UndecidedForm::NoJunkUnfree`]): it only opens a reading.
 fn no_junk_bound_sentences(
     errata_declarations: &errata::Declarations<'_>,
     loaded: &BackendDefinition,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
     start: Option<&Pattern>,
-) -> Vec<UndecidedSentence> {
+) -> (Vec<UndecidedSentence>, Vec<RunMet>) {
     // The written no-junk sentences of the theory: the axiom, its sort, its generators' heads and
     // its module's name.
     let mut written: Vec<(&Pattern, &Sort, Vec<&Symbol>, &str)> = Vec::new();
@@ -4374,7 +4425,7 @@ fn no_junk_bound_sentences(
         }
     }
     if written.is_empty() {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
     // The sorts confined finitely, each with the readings its bound rests on: first those hooked
     // BOOL.Bool, then, to the least fixed point, those of a written sentence that confines them.
@@ -4537,7 +4588,8 @@ fn no_junk_bound_sentences(
         })
         .filter(|name| !determined.contains(name))
         .collect();
-    // What applies the symbol `name` toward the bound: an axiom first, else the start.
+    // What applies the symbol `name` toward the t396 bullet's point: an axiom first, else the
+    // start.
     let applier = |name: &str| {
         if applied.contains(name) {
             Some("a sentence")
@@ -4547,6 +4599,25 @@ fn no_junk_bound_sentences(
             None
         }
     };
+    // The symbols a sentence of the theory demands a value of (KCore's demand route, NJONE-9
+    // (1)), none determined: toward a finite bound only these, and those the start applies, count
+    // before the run; the others count where the run meets them ((2), [`RunMet`]).
+    let demanded: BTreeSet<&str> = demanded_symbols(errata_declarations, modules, declarations)
+        .into_iter()
+        .filter(|name| !determined.contains(name))
+        .collect();
+    // What demands a value of the symbol `name` toward a finite bound before the run: a sentence
+    // first, else the start.
+    let demander = |name: &str| {
+        if demanded.contains(name) {
+            Some("a sentence demands a value of")
+        } else if started.contains(name) && !determined.contains(name) {
+            Some("the start applies")
+        } else {
+            None
+        }
+    };
+    let mut run_met: Vec<RunMet> = Vec::new();
     let at = |sort: &Sort, name: &str| matches!(sort, Sort::Application { name: own, arguments } if own == name && arguments.is_empty());
     // The generators no sentence may make one element with another term (the t396 bullet).
     let free = free_generators(errata_declarations, modules, declarations);
@@ -4635,18 +4706,24 @@ fn no_junk_bound_sentences(
             {
                 continue;
             }
-            let Some(by) = applier(name) else {
+            if determined.contains(name) {
                 continue;
-            };
-            found.push(UndecidedSentence {
+            }
+            let sentence = |by: &str| UndecidedSentence {
                 form: UndecidedForm::NoJunkBound(readings),
                 sentence: format!(
                     "the no-junk axiom {} of the module {module}, whose generators confine its \
-                     sort {sort} finitely, beside {name} at {sort}, no generator, which {by} \
-                     applies",
+                     sort {sort} finitely, beside {name} at {sort}, no generator, which {by}",
                     axiom()
                 ),
-            });
+            };
+            match demander(name) {
+                Some(by) => found.push(sentence(by)),
+                None => run_met.push(RunMet {
+                    symbol: name.to_owned(),
+                    found: sentence("the run meets where nothing determines it"),
+                }),
+            }
         }
         for (collection, hook, domain, element_sorts) in &collections {
             if !element_sorts.contains(sort) {
@@ -4660,23 +4737,220 @@ fn no_junk_bound_sentences(
                 {
                     continue;
                 }
-                let Some(by) = applier(name) else {
+                if determined.contains(name) {
                     continue;
-                };
-                found.push(UndecidedSentence {
+                }
+                let sentence = |by: &str| UndecidedSentence {
                     form: UndecidedForm::NoJunkBound(readings),
                     sentence: format!(
                         "the no-junk axiom {} of the module {module}, whose generators confine \
                          its sort {sort} finitely and so the elements of the collection sort \
                          {collection}{{}} hooked {hook}, beside {name} at {collection}{{}}, which \
-                         no hook of the collection gives and {by} applies",
+                         no hook of the collection gives and {by}",
                         axiom()
                     ),
-                });
+                };
+                match demander(name) {
+                    Some(by) => found.push(sentence(by)),
+                    None => run_met.push(RunMet {
+                        symbol: name.to_owned(),
+                        found: sentence("the run meets where nothing determines it"),
+                    }),
+                }
             }
         }
     }
-    found
+    (found, run_met)
+}
+
+/// The symbols a sentence of the theory of `modules` demands a value of (KCore's demand route,
+/// NJONE-9 (1), 2026-12-05): under a no-junk bound, an application no sentence determines has
+/// none or one value of its sort (kk:t13-fn-no-equation's default `rest`), and where it has one
+/// that value is some generator's, which the bound does not say. That collapse bears on the text's
+/// models only where a sentence asks something of the application. Read per sentence, every
+/// axiom of the theory and every claim, no simplification (a claim of the run's, which equates
+/// nothing of the theory: kk:t217-simp-ens, NJONE-5 (1)) and no erratum's:
+/// - a symbol's own one-value sentence ([`existence_head`]) states only that it has one value,
+///   at whatever element: it demands nothing of the symbol, and every other symbol it applies;
+/// - a rewrite axiom `\rewrites(L, R)`: `L` and the conditions of `R` (its `\and` operands that are
+///   no term, such as an ensures) demand; `R`'s terms are the state the run reaches, which demand
+///   only where the run meets them ([`RunMet`], (2));
+/// - an equation `\implies(P, \equals(f(t1, .., tn), R))` (an ensures beside the `\equals`, or a
+///   bare `\equals` read with its first side as `f`'s) whose `f` is no generator: `P`, the ensures
+///   and the `ti` demand. `R` demands only where `f` has a one-value fact (a written one-value
+///   sentence, or `functional{}()`, `total{}()` or `constructor{}()`): there `f(t1, .., tn)` has a
+///   value, and so `R` must; where `f` has none, `R` without a value leaves `f(t1, .., tn)`
+///   without one, which no sentence denies. The application `f(t1, .., tn)` itself demands
+///   nothing where the equation gives its value, its arguments (read through their memberships)
+///   built from free generators and element variables ([`free_built`]) and no sibling of its
+///   number giving another value there ([`conflicting`]); otherwise (an argument a function or
+///   a tied generator builds, which another equation may make one with another argument, or a
+///   sibling of one number) it demands;
+/// - every other sentence (a written apartness or meet, a no-junk sentence, a claim, ...)
+///   demands at every application it holds.
+fn demanded_symbols<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+    declarations: &BTreeMap<&'m str, Declared<'m>>,
+) -> BTreeSet<&'m str> {
+    let generators = generators(errata_declarations, modules);
+    let free = free_generators(errata_declarations, modules, declarations);
+    let read: Vec<(&'m Pattern, &'m Attributes, bool)> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } if !has_attribute(attributes, "simplification")
+                && errata::matching_in(errata_declarations, sentence).is_none() =>
+            {
+                Some((pattern.as_ref(), attributes, true))
+            }
+            Sentence::Claim {
+                pattern,
+                attributes,
+                ..
+            } if !has_attribute(attributes, "simplification") => {
+                Some((pattern.as_ref(), attributes, false))
+            }
+            _ => None,
+        })
+        .collect();
+    // The symbols with a one-value fact: a written one-value sentence, or an attribute stating
+    // a value at every argument.
+    let mut one_value: BTreeSet<&str> = read
+        .iter()
+        .filter(|(_, _, axiom)| *axiom)
+        .filter_map(|(pattern, _, _)| existence_head(pattern))
+        .map(|head| head.name.as_str())
+        .collect();
+    one_value.extend(
+        declarations
+            .iter()
+            .filter(|(_, declared)| {
+                ["functional", "total", "constructor"]
+                    .iter()
+                    .any(|key| has_attribute(declared.attributes, key))
+            })
+            .map(|(&name, _)| name),
+    );
+    // The symbols two equations of one number may give two values at one argument.
+    let mut equations: BTreeMap<&str, Vec<DefiningEquation<'m>>> = BTreeMap::new();
+    for (pattern, attributes, axiom) in &read {
+        if *axiom
+            && let Some(equation) = defining_equation(pattern, attributes)
+            && !generators.contains(equation.head.name.as_str())
+        {
+            equations
+                .entry(equation.head.name.as_str())
+                .or_default()
+                .push(equation);
+        }
+    }
+    let conflicted: BTreeSet<&str> = equations
+        .iter()
+        .filter(|(_, defined)| conflicting(defined))
+        .map(|(&name, _)| name)
+        .collect();
+    let mut demanded: BTreeSet<&'m str> = BTreeSet::new();
+    for (pattern, attributes, axiom) in read {
+        if !axiom {
+            demanded.extend(applied_symbols(pattern));
+            continue;
+        }
+        if let Some(own) = existence_head(pattern) {
+            demanded.extend(
+                applied_symbols(pattern)
+                    .into_iter()
+                    .filter(|name| *name != own.name),
+            );
+            continue;
+        }
+        if let Pattern::Rewrites { left, right, .. } = pattern {
+            demanded.extend(applied_symbols(left));
+            rewrite_conditions(right, &mut demanded);
+            continue;
+        }
+        // Whether the equation gives its own head application's value ([`demanded_symbols`]).
+        let gives_value = defining_equation(pattern, attributes).is_some_and(|equation| {
+            !conflicted.contains(equation.head.name.as_str())
+                && equation
+                    .arguments
+                    .iter()
+                    .all(|argument| free_built(argument, &free))
+        });
+        equation_demands(pattern, &generators, &one_value, gives_value, &mut demanded);
+    }
+    demanded
+}
+
+/// The symbols the conditions of a rewrite axiom's right side `right` apply, into `demanded`:
+/// its `\and` operands that are no term (an ensures, a membership), each whole. A term is the
+/// state the run reaches, read where the run meets it ([`demanded_symbols`]).
+fn rewrite_conditions<'p>(right: &'p Pattern, demanded: &mut BTreeSet<&'p str>) {
+    match right {
+        Pattern::And { arguments, .. } => {
+            for argument in arguments {
+                rewrite_conditions(argument, demanded);
+            }
+        }
+        Pattern::Application { .. }
+        | Pattern::AssociativeApplication { .. }
+        | Pattern::Variable(_)
+        | Pattern::DomainValue { .. }
+        | Pattern::String(_)
+        | Pattern::Top { .. }
+        | Pattern::Bottom { .. } => {}
+        condition => demanded.extend(applied_symbols(condition)),
+    }
+}
+
+/// The symbols the sentence `pattern`, read as an equation, demands a value of, into `demanded`
+/// ([`demanded_symbols`]): `gives_value` says whether its head application's value is the one
+/// the equation gives, and `one_value` holds the symbols with a one-value fact.
+fn equation_demands<'p>(
+    pattern: &'p Pattern,
+    generators: &BTreeSet<&str>,
+    one_value: &BTreeSet<&str>,
+    gives_value: bool,
+    demanded: &mut BTreeSet<&'p str>,
+) {
+    match pattern {
+        Pattern::Implies { left, right, .. } => {
+            demanded.extend(applied_symbols(left));
+            equation_demands(right, generators, one_value, gives_value, demanded);
+        }
+        Pattern::And { arguments, .. }
+            if matches!(arguments.first(), Some(Pattern::Equals { .. })) =>
+        {
+            for ensures in &arguments[1..] {
+                demanded.extend(applied_symbols(ensures));
+            }
+            equation_demands(&arguments[0], generators, one_value, gives_value, demanded);
+        }
+        Pattern::Equals { left, right, .. } => match without_top(left) {
+            Pattern::Application { symbol, arguments }
+                if !generators.contains(symbol.name.as_str()) =>
+            {
+                for argument in arguments {
+                    demanded.extend(applied_symbols(argument));
+                }
+                if !gives_value {
+                    demanded.insert(symbol.name.as_str());
+                }
+                if one_value.contains(symbol.name.as_str()) {
+                    demanded.extend(applied_symbols(right));
+                }
+            }
+            _ => {
+                demanded.extend(applied_symbols(left));
+                demanded.extend(applied_symbols(right));
+            }
+        },
+        other => demanded.extend(applied_symbols(other)),
+    }
 }
 
 /// The free generators of the theory of `modules` (NJONE-4 (C), narrowed by k-rust-a8 for
@@ -5039,6 +5313,47 @@ struct DefiningEquation<'p> {
     owise: bool,
     /// Whether the axiom carries `priority{}(..)` without `owise{}()`.
     prioritized: bool,
+    /// The axiom's number as kk:t12-eq-priority-owise [ruling.kore] reads it from its marks
+    /// ([`equation_number`]); `None` where the number is open.
+    number: Option<u64>,
+}
+
+/// The number kk:t12-eq-priority-owise [ruling.kore] reads from an equation axiom's marks: `N`
+/// for `priority{}("N")`, 200 for `owise{}()`, 50 for neither. `None` where the marks state two
+/// numbers (kk:t425-eq-owise-beside-another-priority) or the priority is no decimal numeral: the
+/// number is open.
+fn equation_number(attributes: &Attributes) -> Option<u64> {
+    let owise = has_attribute(attributes, "owise");
+    if !has_attribute(attributes, "priority") {
+        return Some(if owise { 200 } else { 50 });
+    }
+    let written = attribute_string(attributes, "priority")?;
+    (!owise && !written.is_empty() && written.bytes().all(|byte| byte.is_ascii_digit()))
+        .then(|| written.parse().ok())
+        .flatten()
+}
+
+/// Whether two of the defining equations `defined` of one symbol may both apply at one argument
+/// and give different right sides: their numbers are one, or one is open, and their left sides
+/// share an instance ([`overlap`]). Equations of different numbers are separated by the priority
+/// restriction (kk:t12-eq-priority-owise [ruling.kore]): the larger number applies only where no
+/// smaller one does, so they never both give a value there.
+fn conflicting(defined: &[DefiningEquation<'_>]) -> bool {
+    defined.iter().enumerate().any(|(index, first)| {
+        defined[index + 1..].iter().any(|second| {
+            let one_number = match (first.number, second.number) {
+                (Some(one), Some(other)) => one == other,
+                _ => true,
+            };
+            one_number
+                && first.right != second.right
+                && first
+                    .arguments
+                    .iter()
+                    .zip(&second.arguments)
+                    .all(|(one, other)| overlap(one, other))
+        })
+    })
 }
 
 /// `axiom`, carrying `attributes`, read as a defining equation ([`DefiningEquation`]), where its
@@ -5124,6 +5439,7 @@ fn defining_equation<'p>(
         unconditional,
         owise,
         prioritized: !owise && has_attribute(attributes, "priority"),
+        number: equation_number(attributes),
     })
 }
 
@@ -5174,9 +5490,10 @@ fn projection_domain(axiom: &Pattern) -> Option<(&Symbol, &Variable, &Pattern)> 
 ///   stands: each equation's arguments are built from free generators and element variables,
 ///   linear; its right side from generators that are no function, domain values, the
 ///   variables its left side binds and applications of symbols already determined (to the least
-///   fixed point, KCore NJONE-8); no requires, no ensures, no `priority{}(..)` (an `owise{}()`
-///   equation is read as the remaining cases); no two equations of one priority whose left sides
-///   share an instance give different right sides; and the left sides cover every term of the
+///   fixed point, KCore NJONE-8); no requires, no ensures (an `owise{}()` equation is read as the
+///   remaining cases, and equations of different numbers as separated, kk:t12-eq-priority-owise,
+///   NJONE-9 (2)); no two equations of one number, or of a number not read, whose left sides
+///   share an instance give different right sides ([`conflicting`]); and the left sides cover every term of the
 ///   argument sorts their no-junk sentences' generators build ([`covered`]). A symbol with no
 ///   equation is not covered; or
 /// - (c) it is hooked, and its hook states a value or no value at every argument of its
@@ -5398,7 +5715,6 @@ fn covered_equations(
                 .map(|variable| (*variable).clone()),
         );
         equation.unconditional
-            && !equation.prioritized
             && linear
             && equation
                 .arguments
@@ -5406,24 +5722,11 @@ fn covered_equations(
                 .all(|argument| free_built(argument, free))
             && built_of(equation.right, values, &bound)
     });
-    if !exempt {
+    // No two equations of one number whose left sides share an instance give different right
+    // sides: that would equate two generator terms through the symbol. Siblings of different
+    // numbers are separated (kk:t12-eq-priority-owise, NJONE-9 (2)): `priority{}(..)` is read.
+    if !exempt || conflicting(defined) {
         return false;
-    }
-    // No two equations of one priority whose left sides share an instance give different right
-    // sides: that would equate two generator terms through the symbol.
-    for (index, first) in defined.iter().enumerate() {
-        for second in &defined[index + 1..] {
-            if first.owise == second.owise
-                && first.right != second.right
-                && first
-                    .arguments
-                    .iter()
-                    .zip(&second.arguments)
-                    .all(|(one, other)| overlap(one, other))
-            {
-                return false;
-            }
-        }
     }
     let rows: Vec<Vec<Cell<'_>>> = defined
         .iter()

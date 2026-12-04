@@ -2173,6 +2173,15 @@ fn record_under<S: AsRef<str>>(
             ids,
         },
     )?;
+    // A no-junk bound that bears on a symbol only where the run meets it (KCore's demand route,
+    // NJONE-9 (2)) is found where a final the run reached holds an application of the symbol it
+    // left unevaluated: no sentence determined it there.
+    let sentences = if let DirectAnswer::Finals(finals) = &record.answer {
+        let met = crate::whole_text::applied_in(finals);
+        sentences.met_by(|name| met.contains(name))
+    } else {
+        sentences
+    };
     Ok(if refuse_undecided {
         whole_text_record(record, sentences, &named, mode)?
     } else {
