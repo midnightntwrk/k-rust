@@ -152,12 +152,12 @@ fn fixture_rule_ids(file_name: &str, source: &str, main_module: &str) -> BTreeMa
 fn reference_parametric_fixture_rule_ids_match() {
     // reference: k/result/bin/kompile --backend haskell --main-module PARAMETRIC test.k
     let oracle: ParametricIdOracle = toml::from_str(include_str!(
-        "../fixtures/reference/kompile/parametric/reference.toml"
+        "fixtures/reference/kompile/parametric/reference.toml"
     ))
     .expect("reference id oracle should parse");
     let actual = fixture_rule_ids(
         "parametric.k",
-        include_str!("../fixtures/reference/kompile/parametric/test.k"),
+        include_str!("fixtures/reference/kompile/parametric/test.k"),
         "PARAMETRIC",
     );
     let expected = oracle
@@ -181,12 +181,12 @@ fn reference_rewrite_list_singleton_rule_ids_match() {
     // IntList singleton (the recorded identifier) or wrapped each side separately. Lines 21 and
     // 27 are the variable and list-side controls.
     let oracle: ParametricIdOracle = toml::from_str(include_str!(
-        "../fixtures/reference/kompile/rewrite-list-singleton/reference.toml"
+        "fixtures/reference/kompile/rewrite-list-singleton/reference.toml"
     ))
     .expect("reference id oracle should parse");
     let actual = fixture_rule_ids(
         "rewrite-list-singleton.k",
-        include_str!("../fixtures/reference/kompile/rewrite-list-singleton/test.k"),
+        include_str!("fixtures/reference/kompile/rewrite-list-singleton/test.k"),
         "REWRITE-LIST-SINGLETON",
     );
     let expected = oracle
@@ -313,18 +313,18 @@ fn reference_config_var_cast_initializer_ids_match() {
     // changes a map-reading body, so pin that exact body before cast elimination rather than
     // its old item-transport hash. Initializers with no lookup retain their oracle IDs.
     let oracle: ConfigVarCastOracle = toml::from_str(include_str!(
-        "../fixtures/reference/kompile/config-var-cast/reference.toml"
+        "fixtures/reference/kompile/config-var-cast/reference.toml"
     ))
     .expect("reference oracle should parse");
     let fixtures = [
         (
             "test.k",
-            include_str!("../fixtures/reference/kompile/config-var-cast/test.k"),
+            include_str!("fixtures/reference/kompile/config-var-cast/test.k"),
             "CONFIG-VAR-CAST",
         ),
         (
             "test-bare-cell.k",
-            include_str!("../fixtures/reference/kompile/config-var-cast/test-bare-cell.k"),
+            include_str!("fixtures/reference/kompile/config-var-cast/test-bare-cell.k"),
             "CONFIG-VAR-INT",
         ),
     ];
@@ -463,9 +463,9 @@ fn reference_let_list_binder_lambda_parameter_sorts_match() {
     // wasm-data/sparse-bytes.k:82-84 shape where the bound variable is a user-list element
     // (line 12, reference `(Chunks, Chunks, Int)`, not total), and the explicit-cast control
     // (line 21) must keep today's output.
-    let source = include_str!("../fixtures/reference/kompile/let-list-binder/test.k");
+    let source = include_str!("fixtures/reference/kompile/let-list-binder/test.k");
     let oracle: LambdaSortOracle = toml::from_str(include_str!(
-        "../fixtures/reference/kompile/let-list-binder/reference.toml"
+        "fixtures/reference/kompile/let-list-binder/reference.toml"
     ))
     .expect("reference lambda oracle should parse");
     let prelude = embedded("prelude.md").expect("embedded prelude should exist");
@@ -4117,7 +4117,7 @@ fn constant_folded_right_hand_side(source: &str) -> Term {
 #[test]
 fn folds_right_shifts_by_any_natural_amount() {
     let control =
-        include_str!("../fixtures/reference/kompile/constant-folding-integer-bounds/control.k");
+        include_str!("fixtures/reference/kompile/constant-folding-integer-bounds/control.k");
     assert_eq!(
         constant_folded_right_hand_side(&control.replace("0 >>Int 2147483647", "8 >>Int 1")),
         Term::Token {
@@ -4125,8 +4125,7 @@ fn folds_right_shifts_by_any_natural_amount() {
             sort: Sort::new("Int"),
         }
     );
-    let shifted =
-        include_str!("../fixtures/reference/kompile/constant-folding-integer-bounds/test.k");
+    let shifted = include_str!("fixtures/reference/kompile/constant-folding-integer-bounds/test.k");
     for value in [
         "2147483647",
         "2147483648",
@@ -5574,12 +5573,12 @@ fn guard_or_patterns_propagates_sort_inference_errors() {
 #[cfg(feature = "z3-inference")]
 #[test]
 fn complete_top_cell_or_compiles_with_a_top_cell_guard_alias() {
-    let source = include_str!("../fixtures/reference/guard-or/complete-top-branches.k");
+    let source = include_str!("fixtures/reference/guard-or/complete-top-branches.k");
     let artifacts = compile_fixture("complete-top-branches.k", source, "COMPLETE-TOP-BRANCHES");
     let emitted =
         parse_definition(&artifacts.definition_kore).expect("emitted definition should parse");
     let reference = parse_pattern(include_str!(
-        "../fixtures/reference/guard-or/reference-complete-top-branches-rule.kore"
+        "fixtures/reference/guard-or/reference-complete-top-branches-rule.kore"
     ))
     .expect("pinned K authored rule should parse");
     assert!(
@@ -7198,11 +7197,7 @@ fn a_parametric_macro_rule_a_program_never_applies_is_not_typed() {
         .arg("-c")
         .arg(r#"ulimit -v 1048576 && exec "$0" "$@""#)
         .arg(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "kompile_passes::deep_parametric_macro_rule_child",
-            "--nocapture",
-        ])
+        .args(["--exact", "deep_parametric_macro_rule_child", "--nocapture"])
         .args(["--test-threads", "1"])
         .env(DEEP_PARAMETRIC_CHILD, "1")
         .output()
@@ -7265,7 +7260,7 @@ fn a_deep_parametric_macro_rule_a_program_applies_is_typed_in_linear_memory() {
         .arg(std::env::current_exe().unwrap())
         .args([
             "--exact",
-            "kompile_passes::applied_deep_parametric_macro_rule_child",
+            "applied_deep_parametric_macro_rule_child",
             "--nocapture",
         ])
         .args(["--test-threads", "1"])

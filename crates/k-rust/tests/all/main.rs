@@ -76,7 +76,6 @@ mod kast_properties;
 mod kast_query;
 mod kast_text;
 mod kast_walk;
-mod kompile_passes;
 mod kompiled_start;
 mod kore_corpus;
 mod kore_json;

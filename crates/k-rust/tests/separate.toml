@@ -37,6 +37,11 @@ kind = "global-allocator"
 reason = "it counts the bytes the whole process allocates (k_rust_kore::measure::CountingAllocator)"
 
 [[binary]]
+name = "kompile_passes"
+kind = "process-state"
+reason = "two of its tests rerun the binary under a 1 GiB address-space limit (ulimit -v), which counts the binary's own mapped image; as a module of `all`, the other modules' code (about 45 MiB more text) leaves the unused-deep-macro child (about 1016 MiB alone) no room"
+
+[[binary]]
 name = "kompile_memory"
 kind = "process-state"
 reason = "it bounds the peak RSS of `krust kcompile` children; nextest runs it alone (group machine-measurement), and `cargo test` alone as its own binary"
