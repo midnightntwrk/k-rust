@@ -797,10 +797,20 @@ module MAIN
   hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
   sort SortKey{} [hasDomainValues{}()]
   sort SortValue{} [hasDomainValues{}()]
+  sort SortKItem{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  axiom{R} \exists{R}(
+    Value:SortKItem{},
+    \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortKey{}, SortKItem{}}(From:SortKey{}))
+  ) [subsort{SortKey{}, SortKItem{}}()]
+  axiom{R} \exists{R}(
+    Value:SortKItem{},
+    \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortValue{}, SortKItem{}}(From:SortValue{}))
+  ) [subsort{SortValue{}, SortKItem{}}()]
   hooked-sort SortMap{}
     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
   hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
-  hooked-symbol mapItem{}(SortKey{}, SortValue{}) : SortMap{}
+  hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
     [function{}(), total{}(), hook{}("MAP.element")]
   hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
     [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
@@ -838,15 +848,20 @@ fn a_member_a_conditional_ceil_equation_decides_ends_the_further_pass() {
         definedness_under(&definition, nested, &known),
         Predicate::Ceil(internal_term(&definition, nested)),
     );
-    let map =
-        r#"mapConcat{}(mapItem{}(K:SortKey{}, \dv{SortValue{}}("1")), funMap{}(X:SortInt{}))"#;
+    // The library Map (key and value declared at `KItem`): at a Map sort of the text's own the
+    // item's value would rest on the reading `hook-carries` of hook-at-declared-sort
+    // (kk:t207-hook-result-sort (7)), which this recurrence is not about.
+    let key = "inj{SortKey{}, SortKItem{}}(K:SortKey{})";
+    let map = format!(
+        r#"mapConcat{{}}(mapItem{{}}({key}, inj{{SortValue{{}}, SortKItem{{}}}}(\dv{{SortValue{{}}}}("1"))), funMap{{}}(X:SortInt{{}}))"#
+    );
     // The key's absence from the opaque rest, kept as it is: the member `\ceil(funMap(X))` the
     // pass decided is gone.
-    let absence = definedness_under(&definition, map, &known);
+    let absence = definedness_under(&definition, &map, &known);
     let Predicate::Absent(atom) = &absence else {
         panic!("not an absence: {absence:?}");
     };
-    assert_eq!(atom.key(), &internal_term(&definition, "K:SortKey{}"));
+    assert_eq!(atom.key(), &internal_term(&definition, key));
     assert_eq!(
         atom.rest(),
         &internal_term(&definition, "funMap{}(X:SortInt{})")
@@ -864,10 +879,20 @@ fn a_map_key_disequality_a_predicate_equation_decides_ends_the_further_pass() {
 module MAIN
   hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
   sort SortValue{} [hasDomainValues{}()]
+  sort SortKItem{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  axiom{R} \exists{R}(
+    Value:SortKItem{},
+    \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortInt{}, SortKItem{}}(From:SortInt{}))
+  ) [subsort{SortInt{}, SortKItem{}}()]
+  axiom{R} \exists{R}(
+    Value:SortKItem{},
+    \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortValue{}, SortKItem{}}(From:SortValue{}))
+  ) [subsort{SortValue{}, SortKItem{}}()]
   hooked-sort SortMap{}
     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
   hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
-  hooked-symbol mapItem{}(SortInt{}, SortValue{}) : SortMap{}
+  hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
     [function{}(), total{}(), hook{}("MAP.element")]
   hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
     [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
@@ -885,9 +910,11 @@ endmodule []"#,
     )
     .expect("the fixture parses");
     let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("it internalizes");
+    // The library Map (key and value declared at `KItem`), as in
+    // `a_member_a_conditional_ceil_equation_decides_ends_the_further_pass`.
     let entry = |offset: i64| {
         format!(
-            r#"mapItem{{}}(add{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("{offset}")), \dv{{SortValue{{}}}}("1"))"#
+            r#"mapItem{{}}(inj{{SortInt{{}}, SortKItem{{}}}}(add{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("{offset}"))), inj{{SortValue{{}}, SortKItem{{}}}}(\dv{{SortValue{{}}}}("1")))"#
         )
     };
     let source = format!("outer{{}}(mapConcat{{}}({}, {}))", entry(1), entry(2));

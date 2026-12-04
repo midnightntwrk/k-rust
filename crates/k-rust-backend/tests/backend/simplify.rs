@@ -8200,11 +8200,18 @@ fn hook_definedness_definition() -> BackendDefinition {
                         inj{SortInt{}, SortKItem{}}(From:SortInt{})
                     )
                 ) [subsort{SortInt{}, SortKItem{}}()]
+                axiom{R} \exists{R}(
+                    Value:SortKItem{},
+                    \equals{SortKItem{}, R}(
+                        Value:SortKItem{},
+                        inj{SortKey{}, SortKItem{}}(From:SortKey{})
+                    )
+                ) [subsort{SortKey{}, SortKItem{}}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 hooked-symbol mapUnit{}() : SortMap{}
                     [function{}(), total{}(), hook{}("MAP.unit")]
-                hooked-symbol mapItem{}(SortKey{}, SortInt{}) : SortMap{}
+                hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
                     [function{}(), total{}(), hook{}("MAP.element")]
                 hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
                     [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
@@ -8372,7 +8379,10 @@ fn if_then_else_keeps_the_definedness_of_the_branch_it_discards() {
 
 #[test]
 fn reflexive_map_inclusion_keeps_the_map_definedness() {
-    let map = r#"mapItem{}(\dv{SortKey{}}("a"), $D)"#;
+    // The library Map (its key and value declared at `KItem`): at a Map sort of the text's own
+    // the item's value would rest on the reading `hook-carries` of hook-at-declared-sort
+    // (kk:t207-hook-result-sort (7)), which this test is not about.
+    let map = r#"mapItem{}(inj{SortKey{}, SortKItem{}}(\dv{SortKey{}}("a")), inj{SortInt{}, SortKItem{}}($D))"#;
     // The empty map is included in every map, whatever its keys denote: no reading.
     assert_hook_keeps_argument_definedness(&format!("inclusion{{}}(mapUnit{{}}(), {map})"), TRUE);
     // `M` in `M` rests on the key `"a"`, a hookless literal, being at most one element
