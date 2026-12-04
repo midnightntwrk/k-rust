@@ -3100,14 +3100,15 @@ reason = "precision; TOPSIDEFIX-3 reads each position of an \\in's side, and the
 # a function f whose written equations give \bottom at every generator of D, applied at h(), a non-generator
 # of D with one value, beside a no-junk cover of D written (c5220), stated by no sentence or attribute
 # (c5221, the over-reach sibling) and stated by the constructor attributes alone under t396's default
-# (c5222). kore.k answers a ticket at each, never a value; kore.k is not changed. `reaches` by krust
+# (c5222); c5223 is c5220 with h a function symbol, past c5220's constructor-premise gate. kore.k answers a
+# ticket at each, never a value; kore.k is not changed. `reaches` by krust
 # 75ce2b3a34 krun of the kcompile of LAWGUARD merged with main (e11d237784; nice 19, desktop), the answer
 # cell printed by the binding (answer.ts's reader).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5220-coverage-nojunk-fn-empty-every-generator/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
-cites = "kk:t192-sort-no-constructor"
+cites = "kk:t03-applied-rule-blocks"
 ticket = "KK-EQ-OFF-FORM"
 reason = "precision; COVERAGE: D's written no-junk sentence \\or{D}(z(), \\exists X0. s(X0), \\bottom) puts h()'s one element in z's set or an s-term's, and f's written equations give \\bottom at each, so f(h()) is empty in every model; the one rule go => f(h()) gives go no successor and the default end is {} (open on t03, default applied-blocks; c5220's end). kore.k answers the off-form ticket KK-EQ-OFF-FORM, no value: the no-junk sentence is at h's sort and does not list h, so the constructor-premise gate holds it as bearing on h()'s application (rule [ctorprem4-nojunk-omits-ctor-bears], section 7; inferred from the ticket and from c5222, which lacks the sentence and answers another ticket; the firing rule is not traced). Closed forward by a reader of a no-junk cover at a function application: where the sort's no-junk sentence is written and every listed generator's case of f's equations is read and gives \\bottom, the application is empty"
 
@@ -3126,3 +3127,11 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-U
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "precision; COVERAGE: c5220's text without its written no-junk sentence; z and s carry constructor{}() and head no equation, so t396's default constructors-unless-equated states D's no junk, h()'s element is z's or an s-term's, f(h()) is empty and the default end is {} (strict open on t03 and t396; c5222's end). kore.k answers the unstated-fact ticket KK-WAVE0-L3-UNSTATED, no value (inferred: section 5b's gate, rule [t423-condnf-unread]; the firing rule is not traced). Closed forward by the no-junk cover reader of c5220's waiver taking the attributes' no junk under t396's default as it takes a written sentence"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5223-coverage-nojunk-fn-empty-at-function-arg/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t03-applied-rule-blocks"
+ticket = "KK-EQ-SILENT"
+reason = "precision; COVERAGE: c5220's text with h a function symbol (function{}(), no equation, its one-value sentence written), the form kompile gives a non-constructor, so c5220's constructor-premise gate does not stop at h(). f(h()) is empty in every model (the written no-junk covers h()'s element, f's equations give \\bottom at each case) and the default end is {} (open on t03; c5223's end). kore.k answers the silent ticket KK-EQ-SILENT, no value (inferred: h() is an unnamed value and f's equations are not decided at it; the firing rule is not traced). Closed forward by the no-junk cover reader of c5220's waiver at an unnamed argument"
