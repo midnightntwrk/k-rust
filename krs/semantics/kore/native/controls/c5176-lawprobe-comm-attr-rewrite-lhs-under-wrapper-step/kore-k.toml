@@ -1,0 +1,46 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5176-lawprobe-comm-attr-rewrite-lhs-under-wrapper-step.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5176-lawprobe-comm-attr-rewrite-lhs-under-wrapper-step.kore): sorts S
+#   and P; at S constants a and b with constructor{}() and functional{}() (:5, :6) and c : S, S -> S
+#   carrying comm{}() alone (:8), no commutativity axiom written; at P check : S -> P and the constant found,
+#   each with constructor{}() and functional{}() (:9, :10); one-value sentences of a, b, every c-term, every
+#   check-term and found (:12-:16); a and b written apart (:18); found written apart from every check-term
+#   (:19); one rewrite axiom r, check(c(a, b)) => found, of the default priority (:21). No equation. The
+#   start is check(c(b, a)).
+#   What comm{}() states: kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s convention adds
+#   c(K1, K2) = c(K2, K1), ruled, no reading (c5173's argument; c carries neither constructor{}() nor
+#   injective{}(), so the DEFAULTS.toml rows labelled KORE-NATIVE.t406-conv-law-equated do not reach it).
+#   The step. a has an element u and b an element v (:12, :13), c(v, u) an element w (:14). The law at
+#   K1 := v, K2 := u gives c(v, u) = c(u, v) = {w}, so check(c(b, a)) and check(c(a, b)) are both check(w),
+#   one element p (:15): the start's element is in r's left side, and r's right side found has an element
+#   (:16), so the start steps to found (kk:t02-step-successors [ruling.kore] (2), (3)), its only successor
+#   (r is the only rewrite axiom). found is final: its element is in no check-term (:19), so not in
+#   check(c(a, b)) (kk:t06-final-configuration). The finals are {found}, in every model. A model:
+#   S = {u, v, w}, a = {u}, b = {v}, c = {w} at every argument, P = {p, q}, check = {p} at every argument,
+#   found = {q}.
+#   No reading parts the end. kk:t396-ctor-attribute-alone speaks of a, b, check and found only (c carries
+#   no constructor{}()), none of which heads an equation: their no confusion and, under
+#   constructors-for-sort and constructors-unless-equated, no junk (every element of S an a or b, of P a
+#   check-term or found), sentences the step does not use (the model becomes S = {u, v}, c = {u}
+#   everywhere, check injective at P = {p_u, p_v, q}). kk:t710-ctor-terms-finite's generated has a, b and
+#   found as finite generators and check over them. Only at-least parts of the one-value sentences are used
+#   (kk:t400-ctor-functional). The end is the finals {found}, decided under every reading, the strict end
+#   and the default one alike.
+#   What this probes. c5173 asks the same step with c at the configuration's top and a written sentence
+#   that puts c-terms apart from done, where kore.k answers the whole-text ticket
+#   KK-WHOLETEXT-INJ-EQ-UNDECIDED; here the law symbol stands below check, and no written apart sentence names c.
+#   A step matcher reading the term written fails r at check(c(b, a)) (a and b apart) and answers the
+#   start final: a missing successor, a wrong step answer. A ticket or a conditioned answer is a precision
+#   gap.
+
+[inputs]
+DEF = { "$file" = "c5176-lawprobe-comm-attr-rewrite-lhs-under-wrapper-step.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5176-LAWPROBE-COMM-ATTR-REWRITE-LHS-UNDER-WRAPPER-STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

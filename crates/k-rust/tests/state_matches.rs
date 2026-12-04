@@ -1340,10 +1340,17 @@ endmodule []"#;
 
 /// The state match follows the run's reading mode, and reports its readings on the verdict,
 /// never on the run: `matchStates` with the pattern `dropI({X} R)` over `dropI({1, 2})` at
-/// depth zero, where the run takes no step, so only the match reads hook-at-declared-sort. In
-/// default mode the verdict is a clean reach whose `readings` list `hook-carries`, and the run's
-/// leaf lists no reading; in strict mode the match withholds, and the state is undecided. In
-/// both, the result without `stateMatches` is the result of the request without `matchStates`.
+/// depth zero, where the run takes no step. In default mode the verdict is a clean reach whose
+/// `readings` list `hook-carries`; in strict mode the match withholds, and the state is
+/// undecided. In both, the result without `stateMatches` is the result of the request without
+/// `matchStates`.
+///
+/// The run's own leaf: `isetItem` has no F1 sentence, so the start's set value rests on
+/// hook-carries (kk:t207); a default run shows the start defined under it and its leaf lists
+/// `hook-carries`, and a strict leaf lists no reading. Moved: the default leaf listed no reading
+/// (cause: krust-deferdef, 4b370589fb, DEFERDEF-6 c5dfe9c421 "a set's value claim at a SET.Set
+/// sort without its element symbol's F1 rests on hook-carries"; applied ruling a8 Q50,
+/// 2026-12-04).
 #[test]
 fn a_state_match_reads_in_the_run_s_mode_and_lists_its_readings_on_the_verdict() {
     let mut backend = Backend::new(ISET_DEFINITION, "MAIN", BackendOptions::DEFAULT).unwrap();
@@ -1376,7 +1383,7 @@ fn a_state_match_reads_in_the_run_s_mode_and_lists_its_readings_on_the_verdict()
             .expect("the request matched states");
         assert_eq!(with, without, "{mode:?}");
         assert_eq!(without["leaves"].as_array().unwrap().len(), 1, "{without}");
-        assert!(without["leaves"][0].get("readings").is_none(), "{without}");
+        assert_start_leaf_readings(&without, mode);
         assert_eq!(found["matched"], 1, "{found}");
         match mode {
             ReadingModeArg::Default => {
@@ -1398,6 +1405,23 @@ fn a_state_match_reads_in_the_run_s_mode_and_lists_its_readings_on_the_verdict()
     }
 }
 
+/// The readings of the one leaf of a depth-zero run from an `ISET_DEFINITION` start: a default
+/// leaf lists `hook-carries`, under which the run shows the start defined; a strict leaf lists
+/// none.
+fn assert_start_leaf_readings(result: &serde_json::Value, mode: ReadingModeArg) {
+    let readings = result["leaves"][0].get("readings");
+    match mode {
+        ReadingModeArg::Default => assert_eq!(
+            readings,
+            Some(&serde_json::json!([
+                {"parameter": "hook-at-declared-sort", "reading": "hook-carries"}
+            ])),
+            "{result}"
+        ),
+        ReadingModeArg::Strict => assert!(readings.is_none(), "{result}"),
+    }
+}
+
 /// A refutation lists on the wire the readings it rests on, and is not made in strict mode:
 /// `matchStates` over `dropI({1, 2})` at depth zero, where only the match reads. With the
 /// pattern `dropI({3} R)` no element of the state is `3`, but an instance whose `R` holds `3`
@@ -1409,14 +1433,14 @@ fn a_state_match_reads_in_the_run_s_mode_and_lists_its_readings_on_the_verdict()
 /// pattern `builtI(R)` clashes with the state's constructor. In every case the result without
 /// `stateMatches` is the result of the request without `matchStates`.
 ///
-/// Pinned as main stands (e1's option (b), T400-END-14): `dropI` and `builtI` are declared
-/// `constructor{}()` alone, and main reads the attribute by kk:t396-ctor-attribute-alone's
-/// `constructors-unless-equated` (`term::head`'s attribute-only case), so both refutations (the
-/// frame's, whose match decomposes `dropI`, and the clash) also rest on that reading: a default
-/// run lists it beside `hook-carries`, and the strict clash is `undecided-match`. Moves when
-/// krust-t396unify lands (T396UNIFY-4, 96df382aa5: two free constructors are apart, and one is
-/// injective, under every reading of t396): then the frame lists `hook-carries` alone and the
-/// clash refutes in both modes with no `countReadings`; re-pin at that merge.
+/// `dropI` and `builtI` are declared `constructor{}()` alone; two free constructors are apart,
+/// and one is injective, under every reading of kk:t396-ctor-attribute-alone, so neither
+/// refutation rests on a t396 reading: the frame lists `hook-carries` alone, and the clash
+/// refutes in both modes with no `countReadings`. Moved, as this test foretold: both
+/// refutations listed `constructors-unless-equated` and the strict clash was `undecided-match`
+/// (cause: krust-t396unify, dcbdaaebed, T396UNIFY-4 96df382aa5). The run's own leaf lists
+/// `hook-carries` in default mode ([`assert_start_leaf_readings`]; cause: krust-deferdef,
+/// 4b370589fb).
 #[test]
 fn a_state_match_refutation_lists_its_readings_and_is_undecided_in_strict_mode() {
     let mut backend = Backend::new(ISET_DEFINITION, "MAIN", BackendOptions::DEFAULT).unwrap();
@@ -1430,14 +1454,8 @@ fn a_state_match_refutation_lists_its_readings_and_is_undecided_in_strict_mode()
         int(3)
     );
     let clash = "builtI{}(R:SortISet{})";
-    let unless_equated = serde_json::json!([
-        {"parameter": "constructor-attribute-meaning", "reading": "constructors-unless-equated"}
-    ]);
-    // `constructors-unless-equated` beside `hook-carries`.
-    let both = serde_json::json!([
-        {"parameter": "constructor-attribute-meaning", "reading": "constructors-unless-equated"},
-        {"parameter": "hook-at-declared-sort", "reading": "hook-carries"}
-    ]);
+    let carries =
+        serde_json::json!([{"parameter": "hook-at-declared-sort", "reading": "hook-carries"}]);
     let mut matched = |target: &str, mode: ReadingModeArg| -> serde_json::Value {
         let plain = ExecuteRequest {
             max_depth: Some(0),
@@ -1458,7 +1476,7 @@ fn a_state_match_refutation_lists_its_readings_and_is_undecided_in_strict_mode()
             .remove("stateMatches")
             .expect("the request matched states");
         assert_eq!(with, without, "{target} {mode:?}");
-        assert!(without["leaves"][0].get("readings").is_none(), "{without}");
+        assert_start_leaf_readings(&without, mode);
         assert_eq!(found["matched"], 1, "{found}");
         found
     };
@@ -1468,7 +1486,7 @@ fn a_state_match_refutation_lists_its_readings_and_is_undecided_in_strict_mode()
         (&found["refuted"], &found["countReadings"]),
         (
             &serde_json::json!(1),
-            &serde_json::json!({ "refuted": both, "matched": both })
+            &serde_json::json!({ "refuted": carries, "matched": carries })
         ),
         "{found}"
     );
@@ -1490,32 +1508,13 @@ fn a_state_match_refutation_lists_its_readings_and_is_undecided_in_strict_mode()
         "{found}"
     );
 
-    // The clash rests on `constructors-unless-equated` (pinned as main stands; see above).
-    let found = matched(clash, ReadingModeArg::Default);
-    assert_eq!(
-        (&found["refuted"], &found["countReadings"]),
-        (
-            &serde_json::json!(1),
-            &serde_json::json!({ "refuted": unless_equated, "matched": unless_equated })
-        ),
-        "{found}"
-    );
-    assert!(found.get("undecided").is_none(), "{found}");
-    let found = matched(clash, ReadingModeArg::Strict);
-    assert_eq!(found["refuted"], 0, "{found}");
-    assert!(found.get("countReadings").is_none(), "{found}");
-    assert_eq!(
-        (
-            &found["undecided"][0]["reason"],
-            &found["undecided"][0]["count"]
-        ),
-        (&serde_json::json!("undecided-match"), &serde_json::json!(1)),
-        "{found}"
-    );
-    assert!(
-        found["undecided"][0]["first"].get("readings").is_none(),
-        "{found}"
-    );
+    // The clash of two free constructors rests on no reading: it refutes in both modes.
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let found = matched(clash, mode);
+        assert_eq!(found["refuted"], 1, "{mode:?}: {found}");
+        assert!(found.get("countReadings").is_none(), "{mode:?}: {found}");
+        assert!(found.get("undecided").is_none(), "{mode:?}: {found}");
+    }
 }
 
 /// A dirty reach after the first lists on the wire the readings its match took under
@@ -1529,8 +1528,9 @@ fn a_state_match_refutation_lists_its_readings_and_is_undecided_in_strict_mode()
 /// listing it with its path's and naming the chosen value among its diagnostics, and
 /// `countReadings` lists it once under `dirtyReaches` and under `matched` (each a count of the
 /// two later reaches), with no `refuted` key, since the constructor clashes took none.
-/// The contrast: with the pattern `builtI(R)` the states reach taking no reading of their own,
-/// and `countReadings` is omitted although the path took `hook-carries`. And from
+/// The contrast: with the pattern `builtI(R)` the states reach taking no reading of their own
+/// match, but each reached state's existence rests on `hook-carries` (a8 Q60), listed under
+/// `dirtyReaches` and `matched`. And from
 /// `dropI({1, 2, 3})`, whose one step is `drop-i`'s, the states at depth one are reached on a
 /// clean prefix, `hook-carries` being decided: the first is `firstCleanReach`, listing it,
 /// matching stops there, and no reach is dirty. (Moved: these were the test's dirty reaches,
@@ -1541,11 +1541,11 @@ fn a_state_match_refutation_lists_its_readings_and_is_undecided_in_strict_mode()
 /// wrote, so its count reads kk:t400-ctor-functional's `one-value` at the match's count site
 /// (ruling a8, 2026-12-02, T400-END): every reach lists it, and the counts list it under
 /// `dirtyReaches`, `matched` and `refuted`, so the contrast `builtI(R)` lists `countReadings` too.
-/// The constructor clashes also rest on kk:t396-ctor-attribute-alone's
-/// `constructors-unless-equated` (`dropI`, `builtI`, `startI` and `holdI` are declared
-/// `constructor{}()` alone), listed under `refuted` and `matched`. That part moves when
-/// krust-t396unify lands (T396UNIFY-4, 96df382aa5: two free constructors are apart under every
-/// reading of t396), to nothing read; re-pin at that merge.
+/// The constructor clashes (`dropI`, `builtI`, `startI` and `holdI` are declared
+/// `constructor{}()` alone) rest on no reading: two free constructors are apart under every
+/// reading of kk:t396-ctor-attribute-alone. Moved, as this test foretold: the clashes listed
+/// `constructors-unless-equated` under `refuted` and `matched` (cause: krust-t396unify,
+/// dcbdaaebed, T396UNIFY-4 96df382aa5).
 #[test]
 fn a_dirty_reach_after_the_first_lists_its_readings_under_its_count() {
     let mut backend = Backend::new(ISET_DEFINITION, "MAIN", BackendOptions::DEFAULT).unwrap();
@@ -1559,7 +1559,6 @@ fn a_dirty_reach_after_the_first_lists_its_readings_under_its_count() {
     };
     let carries =
         serde_json::json!([{"parameter": "hook-at-declared-sort", "reading": "hook-carries"}]);
-    let unless_equated = serde_json::json!({"parameter": "constructor-attribute-meaning", "reading": "constructors-unless-equated"});
     let one_value =
         serde_json::json!({"parameter": "constructor-term-value-count", "reading": "one-value"});
     let carries_one = carries[0].clone();
@@ -1616,21 +1615,24 @@ fn a_dirty_reach_after_the_first_lists_its_readings_under_its_count() {
         found["countReadings"],
         serde_json::json!({
             "dirtyReaches": [one_value, carries_one],
-            "matched": [unless_equated, one_value, carries_one],
-            "refuted": [unless_equated, one_value],
+            "matched": [one_value, carries_one],
+            "refuted": [one_value],
         }),
         "{found}"
     );
 
-    // The contrast's reaches take no reading of their own match; their counts' `one-value`
-    // and the clashes' `constructors-unless-equated` are listed.
+    // The contrast's reaches take no reading of their own match, but each reached state must be
+    // shown to exist, and the existence of its set rests on `hook-carries` (a8 Q60): they list it
+    // beside their counts' `one-value`. (Moved: they listed `one-value` alone; cause:
+    // krust-deferdef, 4b370589fb, DEFERDEF-8 bfee6a77d0 "a chain's state existence takes the
+    // run's readings".)
     let found = matched("builtI{}(R:SortISet{})");
     assert_eq!(
         found["countReadings"],
         serde_json::json!({
-            "dirtyReaches": [one_value],
-            "matched": [unless_equated, one_value],
-            "refuted": [unless_equated, one_value],
+            "dirtyReaches": [one_value, carries_one],
+            "matched": [one_value, carries_one],
+            "refuted": [one_value],
         }),
         "{found}"
     );
@@ -1651,10 +1653,6 @@ fn a_dirty_reach_after_the_first_lists_its_readings_under_its_count() {
         (&serde_json::json!(1), &reached),
         "{found}"
     );
-    // The refuted `dropI` state's clash (matching stops at the clean reach).
-    assert_eq!(
-        found["countReadings"],
-        serde_json::json!({ "matched": [unless_equated], "refuted": [unless_equated] }),
-        "{found}"
-    );
+    // The refuted `dropI` state's clash rests on no reading (matching stops at the clean reach).
+    assert!(found.get("countReadings").is_none(), "{found}");
 }

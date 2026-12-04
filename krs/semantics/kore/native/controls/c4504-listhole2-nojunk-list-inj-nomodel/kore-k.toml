@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4504-listhole2-nojunk-list-inj-nomodel.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text. A plain sort KItem with one constant a, carrying no attribute, and its one-value axiom; a
@@ -16,9 +17,10 @@
 #   and c(), neither with a priority attribute (equation axioms of p by kk:t12-eq-priority-owise
 #   [ruling.kore]'s classification, of one number); the no-junk sentence axiom{} \or{KItem}(a(),
 #   \bottom{KItem}()) [constructor{}()]; and a run sort S with constants go and d, go => d. The start is go.
-#   The theory has no model. A disjunction denotes the union of what its disjuncts denote, and an axiom
-#   holds in a model only where it denotes the whole carrier, so every element of KItem is a's; a's
-#   one-value axiom makes a one element e, so KItem's carrier is {e}. List is hooked LIST.List with its
+#   The no model, and the reading it holds under. A disjunction denotes the union of what its disjuncts
+#   denote, and an axiom holds in a model only where it denotes the whole carrier, so every element of
+#   KItem is in a's set; where a's set is one element e (the at-most part of a's one-value axiom, below),
+#   KItem's carrier is {e}. List is hooked LIST.List with its
 #   unit, element and concatenation named, so its elements are the finite sequences of elements of KItem
 #   and cat their concatenation (kk:t34-collection-values [ruling.kore] (2), (3), settled): here the
 #   sequences e^n. A symbol is interpreted as a function into subsets of its result sort's carrier, and a
@@ -27,16 +29,25 @@
 #   inj{E, List}(e1) is a non-empty set of sequences e^n; so is inj{E, List}(e2). cat applied to two sets is
 #   the union of its values at their elements, and over a one-element KItem sequences commute, so
 #   cat(inj(e1), inj(e2)) and cat(inj(e2), inj(e1)) denote one non-empty set. At an element X0 of it both of
-#   p's equations apply and state p there to be b's set and c's set, which the apart axiom and the one-value
-#   axioms make two different sets: written facts that demand, at one application, a subset no subset is
-#   (kk:t836-written-facts-no-denotation, its (a), a tie of apart values). No constructor{}() or
-#   functional{}() attribute is read, and no subsort pair is needed: inj{E, List} is a symbol of the text,
-#   whatever kk:t399-inj-coherence-convention's conventions add, which are sentences only and cannot give a
-#   model to sentences that have none. The end is nomodel {t34, t836}.
+#   p's equations apply and state p there to be b's set and c's set, which the apart axiom and b's and c's
+#   at-least parts make two different sets: written facts that demand, at one application, a subset no
+#   subset is (kk:t836-written-facts-no-denotation, its (a), a tie of apart values). No subsort pair is
+#   needed: inj{E, List} is a symbol of the text, whatever kk:t399-inj-coherence-convention's conventions
+#   add, which are sentences only and cannot give a model to sentences that have none. The one at-most
+#   part the derivation uses is a's, that KItem is one element. kk:t400-ctor-functional's reader's test
+#   ([ruling.kore] (3)) selects a (a symbol sentence at KItem, not SortK, with no attribute, so none the
+#   test excludes): under t400's one-value that part stands, under at-least-one it is set aside (its
+#   [ruling.kore] (4)). a carries no functional{}(), so kk:t397-functional-attribute-alone does not join.
+#   Under at-least-one the text has a model: KItem = {x, y}, a's set {x, y}, e1 = {u1} and e2 = {u2} two
+#   elements of E, inj{E, List}(u1) = {[x]}, inj{E, List}(u2) = {[y]}, g([x]) = u1, g([y]) = u2,
+#   p([x, y]) = b, p([y, x]) = c; the run then ends at d. So the strict end is open on t400, and under the
+#   decided default (one-value) the end is nomodel {t34, t836} (KCore's ruling of 2026-12-04 on t400
+#   [ruling.kore] (3)). (Revised 2026-12-04: this end was nomodel {t34, t836}, settled, its argument
+#   reading no attribute and so taking t400 as not met.)
 #   Without the no-junk sentence the text has a model (KItem = {e, x, y}, inj{E, List}(e1) = {[x]},
 #   inj{E, List}(e2) = {[y]}, g([x]) = e1, g([y]) = e2, p([x, y]) = b, p([y, x]) = c), and the run's end is d.
 #   So the no-junk sentence's one effect is the model's existence, a whole-text question (k-rust-a8's ruling
-#   on HOOKSUP2): a value end d here is a wrong end.
+#   on HOOKSUP2): under the default a value end d here is a wrong end.
 #   Why it is a LISTHOLE2 control. Rule [listhole-nojunk-coll-closed] asks every symbol whose declared result
 #   is a collection sort over KItem to be that collection's own unit, element or concatenation; inj's
 #   declared result is the parameter To, so it passes it over, and no sort lies below List in the written

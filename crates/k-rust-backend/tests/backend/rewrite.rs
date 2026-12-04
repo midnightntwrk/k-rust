@@ -284,7 +284,12 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // T16, whose results hold contradicted `total{}()` claims, were re-taken
                         // once with it (each block `total_attribute: true`); with those blocks
                         // left out each rendering hashes to the digest taken before the field,
-                        // so nothing else moved.
+                        // so nothing else moved. `ContradictedTotal::source`, added later
+                        // (NOMODELIDS-2: what gives the application no value, which names
+                        // kk:t190 only for a refuted `ensures`), is information too: the same
+                        // pins were re-taken once with it (each `source: EmptyRightSide`, `dead`'s
+                        // `\bottom` right side); with its line left out each rendering hashed to
+                        // the digest taken before it.
                         | "total_with_function: false,"
                         | "total_with_function: true,"
                 )
@@ -4756,7 +4761,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     assert_be08_capture(
         "T8 result and solver transcript",
         &(&result, &transcript),
-        "29263ba1330c28b4123fe0c995ac6fe4499a7c6091aea380a9aa37966dbfe912",
+        "84ef012769d4a9efefe1e2582d434d096e5c9ac3e72c937653f7949ee965a5bb",
     );
 }
 
@@ -4826,7 +4831,7 @@ fn cancellation_during_lower_group_work_is_observed_after_the_step() {
     assert_be08_capture(
         "T9 result and solver transcript",
         &(&result, &transcript),
-        "2c481f21b592a32e4332426aa90e0ea672b0068ba2400aa68400aff41f84eb9e",
+        "2f9dfcbbaab9cef4ba0f91e7c549fdcdcddefcbff4e567354ee7378259658e6c",
     );
     assert_eq!(leaf.halt_reason, HaltReason::Stopped(StopCause::Cancelled));
     assert!(result.discarded.is_empty(), "{result:#?}");
@@ -5041,7 +5046,7 @@ fn complete_step_classifies_effects_from_every_group() {
     assert_be08_capture(
         "T13 result and solver transcript",
         &(&result, &transcript),
-        "88711a1ae84c09c3223c68bb494e0669d6bc027eb2c163430bef66d57cb1f805",
+        "47e6c33f4b076f6da8b0c5671f6f4f2bd76e842c5d33a0f594963ced807a41a0",
     );
 }
 
@@ -5170,7 +5175,7 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
             &terminal,
             &*terminal_solver.transcript.borrow(),
         ),
-        "c48eb6bd4b53e5f67e8506900da929d1900d29365e8da1df4d1130ef823af644",
+        "5392218d25dc07a936cbdb31fe6dc6f137fe7dded9327c098520520d7aea6412",
     );
     assert!(cut_solver.answers.borrow().is_empty());
     assert!(cut_solver.validity.borrow().is_empty());

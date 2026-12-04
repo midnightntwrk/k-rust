@@ -4133,12 +4133,11 @@ endmodule []
 
     /// `go(I)` steps to `yes` where `tDiv(I) >Int 0` and to `no` otherwise; `tDiv` is declared
     /// `total`, and its equation reduces `tDiv(0)` to `10 /Int 0`, `\bottom`: at that
-    /// application the declaration and the equation are two axioms no model holds together.
-    fn no_model_service() -> RpcService {
-        const SOURCE: &str = r#"module NM-SYNTAX
+    /// application the declaration and the equation are two axioms no model holds together, so
+    /// the text has no model, whichever program is run (kk:t190-eq-ens-total).
+    const NO_MODEL_SOURCE: &str = r#"module NM-SYNTAX
   imports INT-SYNTAX
   syntax Prog ::= go(Int) [symbol(go)] | "yes" [symbol(yes)] | "no" [symbol(no)]
-  syntax Prog ::= gb(Int) [symbol(gb)]
 endmodule
 
 module NM
@@ -4150,6 +4149,25 @@ module NM
   rule [tdiv-eq]: tDiv(I) => 10 /Int I
   rule [go-yes]: <k> go(I) => yes </k> requires tDiv(I) >Int 0
   rule [go-no]: <k> go(_) => no </k> [owise]
+endmodule
+"#;
+
+    /// `gb(I)` steps to `yes` where `tb(I) >Int 0` and to `no` otherwise; `tb` is declared
+    /// `total`, and its equation reduces `tb(I)` to `10 /Int 0`, `\bottom`, where `pb(I)` holds.
+    /// `pb` is `total` with no equation, so a model where it is false everywhere holds every
+    /// axiom: the text has a model. It has none of [`NO_MODEL_SOURCE`]'s `tDiv`, whose equation
+    /// leaves a text no model whatever the run applies (lane REDFIX, 2026-12-04: the two shared
+    /// one text, which NMWHOLE's form existence-no-value rightly answers no model everywhere).
+    const POSSIBLY_NO_MODEL_SOURCE: &str = r#"module NM-SYNTAX
+  imports INT-SYNTAX
+  syntax Prog ::= gb(Int) [symbol(gb)] | "yes" [symbol(yes)] | "no" [symbol(no)]
+endmodule
+
+module NM
+  imports NM-SYNTAX
+  imports BASIC-K
+  imports INT
+  configuration <k> $PGM:Prog </k>
   syntax Bool ::= pb(Int) [function, total, symbol(pb)]
   syntax Int ::= tb(Int) [function, total, symbol(tb)]
   rule [tb-eq]: tb(I) => 10 /Int 0 requires pb(I)
@@ -4157,11 +4175,14 @@ module NM
   rule [gb-no]: <k> gb(_) => no </k> [owise]
 endmodule
 "#;
+
+    /// A server of the K text `source` (module `NM`).
+    fn no_model_service(source: &'static str) -> RpcService {
         let mut resolver = |_: &str, required: &str| {
             embedded(required).ok_or_else(|| format!("unexpected require {required}"))
         };
         let loaded = load_with_options(
-            ResolvedSource::new("nm.k", SOURCE),
+            ResolvedSource::new("nm.k", source),
             "NM",
             &mut resolver,
             &LoadOptions {
@@ -4184,11 +4205,16 @@ endmodule
     /// `execute` answers no model, as the runtime error an answer the backend cannot give has
     /// (no `reason`, since each names a state the run stands at, and `vacuous` would say that
     /// state denotes nothing in a model). Its `error` names the ticket, the symbol and the
-    /// equation, and its `term` the application. The control `go(5)` contradicts nothing and
-    /// answers `stuck` at `yes`.
+    /// equation, and its `term` the application. `go(5)` never applies `tdiv-eq` at `0`, yet
+    /// the text has no model all the same, since every model has `tDiv(0)`
+    /// (kk:t190-eq-ens-total (3)): the load decides it from the text (form existence-no-value)
+    /// and `execute` answers no model there too, never a final of a text with no model. Moved
+    /// (lane REDFIX, 2026-12-04, after NMWHOLE 4db72c807b): `go(5)` answered `stuck` at `yes`.
+    /// Moved (NOMODELIDS-2): the no value is `10 /Int 0` reached undefined, not a refuted
+    /// `ensures`, so the set names t836 (c) alone, not t190 (KCore's NOMODELSET rulings).
     #[test]
     fn execute_answers_no_model_where_an_equation_contradicts_a_total_declaration() {
-        let mut service = no_model_service();
+        let mut service = no_model_service(NO_MODEL_SOURCE);
         let state = |argument: &str| {
             encode_kore(
                 &parse_pattern(&format!(
@@ -4215,11 +4241,16 @@ endmodule
             term.starts_with("LbltDiv") && term.ends_with(r#"(\dv{SortInt{}}("0"))"#),
             "{term}"
         );
-        let control = request(&mut service, 2, "execute", json!({ "state": state("5") }));
-        assert_eq!(control["result"]["reason"], "stuck", "{control:#}");
+        let off_path = request(&mut service, 2, "execute", json!({ "state": state("5") }));
+        assert!(off_path.get("result").is_none(), "{off_path:#}");
+        assert_eq!(off_path["error"]["code"], -32002, "{off_path:#}");
+        let error = off_path["error"]["data"]["error"].as_str().unwrap();
         assert!(
-            control["result"]["state"].to_string().contains("Lblyes"),
-            "{control:#}"
+            error.starts_with("no model: ")
+                && error.contains(k_rust::direct_answer::tickets::NO_MODEL)
+                && error.contains("(existence-no-value), false ")
+                && error.ends_with("no model (kk:t836-written-facts-no-denotation)"),
+            "{error}"
         );
     }
 
@@ -4236,7 +4267,7 @@ endmodule
     #[test]
     fn execute_answers_possibly_no_model_where_the_contradiction_rests_on_an_unestablished_condition()
      {
-        let mut service = no_model_service();
+        let mut service = no_model_service(POSSIBLY_NO_MODEL_SOURCE);
         let state = encode_kore(
             &parse_pattern(
                 r#"\and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortProg{}, SortKItem{}}(Lblgb{}(VarX:SortInt{})), dotk{}())), Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))), \equals{SortBool{}, SortGeneratedTopCell{}}(\dv{SortBool{}}("true"), Lblpb{}(VarX:SortInt{})))"#,
@@ -4310,7 +4341,7 @@ endmodule []
 "#;
 
     /// A sentence of the text's own that krust decides false of every model leaves the text no
-    /// model (kk:t340-hook-eq-values, kk:t192-sort-no-constructor), and a theory with no model
+    /// model (kk:t340-hook-eq-values, kk:t836-written-facts-no-denotation), and a theory with no model
     /// has no final configuration in any model (kk:t340-hook-eq-values [ruling] (6)): `execute`
     /// gives no state but the runtime error a "no model" has, its `error` naming the ticket, the
     /// sentence and its entry, and no `term`, which only a claim of the run has. One control of
@@ -4333,7 +4364,7 @@ endmodule []
             ),
             (
                 "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
-                "kk:t192-sort-no-constructor",
+                "kk:t836-written-facts-no-denotation",
                 "nojunk-apart",
             ),
         ] {

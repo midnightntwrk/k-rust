@@ -33,8 +33,10 @@
 //!   fragment where it has a model and the run meets no application of the law's symbol
 //!   (`unit_law_run`).
 //!
-//! - `nomodel({kk:t190-eq-ens-total})`, found in the search: a `total` declaration that an
-//!   equation or a hook refutes at a ground input ([`claim_reason`]), the gate `krun` answers
+//! - `nomodel(<entries>)`, found in the search: a one value stated by a fact of the text (a
+//!   written sentence, `function{}()` with `total{}()`, `functional{}()` alone under its
+//!   reading) that an equation or a hook refutes at a ground input, one entry per fact and
+//!   kk:t190-eq-ens-total where the refutation is an `ensures` ([`claim_reason`]), the gate `krun` answers
 //!   "no model" by (`backend::execution::claim_means_no_model`). Where the search finds the
 //!   absence under several entries, the answer names their union (`combine`).
 //!
@@ -92,9 +94,9 @@ use std::collections::BTreeSet;
 use crate::backend::{
     Backend, BackendDiagnosticOutput, BackendError, BackendErrorKind, BackendOptions,
     ConditionIndeterminacyOutput, ContradictedClaimKind, ContradictedClaimOutput, Exhausted,
-    IncompleteSearchOutput, KoreSearchResponse, OpenPointNames, PickOutput, ReadingModeArg,
-    ReadingOutput, SearchFailureOutput, SearchRequest, SearchResponse, SearchTypeArg,
-    SmtFailureOutput, StopCause, picks_of_readings,
+    IncompleteSearchOutput, KoreSearchResponse, OneValueFactsOutput, OpenPointNames, PickOutput,
+    ReadingModeArg, ReadingOutput, SearchFailureOutput, SearchRequest, SearchResponse,
+    SearchTypeArg, SmtFailureOutput, StopCause, picks_of_readings,
 };
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::open_point::{NamedReadings, OpenPoint, ParameterReading};
@@ -108,7 +110,8 @@ use k_rust_kore::kore::no_base::{NO_BASE_ENTRY, NoBaseSort, no_base_sort};
 use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::query::{applied_symbols, attribute_string};
 use k_rust_kore::kore::unit_law::{
-    Outside, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, unit_law_fragment, unit_law_no_model,
+    Outside, TopMeetings, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, hooked_unit_laws_unread,
+    unit_law_fragment, unit_law_top_meetings, unread_unit_laws,
 };
 use k_rust_kore::kore::validity::{Condition, PatternTextError, pattern_from_text, read_pattern};
 use k_rust_kore::kore::walk::{clone_node, rebuild};
@@ -195,7 +198,7 @@ pub mod tickets {
     /// The ticket `krun` names beside its "no model" answer, a `total` claim refuted at a ground
     /// input by the definition's own equations or hooks
     /// ([`crate::backend::execution::claim_means_no_model`]); the direct answer gives that case
-    /// `nomodel(kk:t190-eq-ens-total)` ([`super::claim_reason`]), so no direct answer names it
+    /// `nomodel(<entries>)` ([`super::claim_reason`]), so no direct answer names it
     /// (k-rust's ticket `krust-no-model-unsupported`).
     pub const NO_MODEL: &str = "KK-KRUST-L3-NO-MODEL";
     /// The run found a `total` claim contradicted on a path whose condition is not established
@@ -232,8 +235,9 @@ pub mod tickets {
     pub const COLLECTION_SENTENCE: &str = "KK-KRUST-L3-COLLECTION-SENTENCE";
     /// The text states a no-junk sentence beside a symbol of its sort that is no generator and
     /// that the text writes apart from every generator (`crate::whole_text`): whether the
-    /// generators supply the elements the text needs, and so whether it has a model
-    /// (kk:t192-sort-no-constructor), krust does not count. Proposed spelling, for k-rust-a8.
+    /// generators supply the elements the text needs, and so whether it has a model (where the
+    /// symbol has an element it has none, kk:t836-written-facts-no-denotation (3)), krust does
+    /// not count. Proposed spelling, for k-rust-a8.
     pub const NOJUNK_COUNT: &str = "KK-KRUST-L3-NOJUNK-COUNT";
     /// The text states a ceil axiom, `\ceil(l) = C` with no `simplification` attribute, that the
     /// claim check and the definedness walk do not read (`crate::whole_text`, the
@@ -252,7 +256,10 @@ pub mod tickets {
     /// leaves the text no model krust does not decide, and no answer that presumes a model is
     /// reported beside it. The same for a written law at a constructor (`constructor-law-unread`)
     /// and a written law beside written no-confusion sentences it meets
-    /// (`written-law-meets-no-confusion`). Proposed spelling, for k-rust-a8.
+    /// (`written-law-meets-no-confusion`), and a written assoc or comm law beside a sentence read
+    /// as written that its other spellings may contradict, an equation whose left side applies
+    /// the symbol among them (`written-law-meets-spelling`, lane ACNOMODEL). Proposed spelling,
+    /// for k-rust-a8.
     pub const UNREAD_CONVENTION_LAW: &str = "KK-KRUST-L3-UNREAD-CONVENTION-LAW";
     /// The text declares a `LIST.List`, `SET.Set` or `MAP.Map` collection sort that names its
     /// element and concatenation, carries no `unit{}()` key, and has no one symbol hooked with
@@ -267,12 +274,20 @@ pub mod tickets {
     /// The text writes constants of no argument at a sort hooked `BOOL.Bool`, each one element
     /// by a written sentence, written apart from one another (`crate::whole_text`, the
     /// `finite-carrier-apart` form), where krust does not establish that the sort's two values
-    /// (kk:t405-hook-attribute D) can be shared among them: two of them merged by a written
-    /// equality and written apart, or a sentence of one of them that the check does not read.
-    /// Whether the text has a model krust does not decide, so no answer that presumes one is
-    /// reported beside it (k-rust-a8's ruling, lane FINCARRIER). An odd cycle of apart pairs is
-    /// decided instead: no model. Proposed spelling, for k-rust-a8.
-    pub const FINITE_CARRIER_APART: &str = "KK-KRUST-L3-FINITE-CARRIER-APART";
+    /// (kk:t405-hook-attribute D) can be shared among them: a sentence of one of them that the
+    /// check does not read. Whether the text has a model krust does not decide, so no answer that
+    /// presumes one is reported beside it (k-rust-a8's ruling, lane FINCARRIER). Decided instead:
+    /// an odd cycle of apart pairs (no model, kk:t405-hook-attribute), a class written equal and
+    /// written apart, at any sort (no model, kk:t836-written-facts-no-denotation (f); KCore
+    /// 2026-12-04, lane FINCARRIER-2), and two literals of different values made one set, true
+    /// and false merged among them (no model, t405 and t836; lane FINCARRIER-3). The ticket also
+    /// belongs to other finite carriers (MINT.MInt), to a Float pair whose values K's text does
+    /// not state (a NaN, an above-range literal), and to an apartness written as
+    /// `\not(\equals(x, y))`, which krust does not read yet: such a text is not refused today
+    /// (open, KCore 2026-12-04). kore.k's counterpart is
+    /// KK-NOMODEL-FINITE-APART (krs/semantics/kore/native/TICKETS.toml), which it answers at a
+    /// written apart pair at a Bool or MInt sort it does not decide.
+    pub const FINITE_APART: &str = "KK-KRUST-L3-FINITE-APART";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
     /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
@@ -307,7 +322,7 @@ pub mod tickets {
         UNREAD_CEIL_AXIOM,
         UNREAD_CONVENTION_LAW,
         COLLECTION_UNIT,
-        FINITE_CARRIER_APART,
+        FINITE_APART,
     ];
 }
 
@@ -375,10 +390,11 @@ pub enum Reason {
     Unsupported(&'static str),
     /// `exhausted`: a deterministic budget of krust's own.
     Exhausted,
-    /// The absence of a model, by the full id of the settled catalogue entry whose ruling it
-    /// follows from, found in the search ([`claim_reason`]). One path's reason names one entry;
-    /// the answer names the union of every path's (`combine`).
-    NoModel(&'static str),
+    /// The absence of a model, by the full ids of the settled catalogue entries whose rulings it
+    /// follows from, found in the search ([`claim_reason`]): one reason names each entry whose
+    /// statement, with the others' facts, denies the model (a contradicted `total` claim names
+    /// one per fact, [`total_entries`]); the answer names the union of every path's (`combine`).
+    NoModel(&'static [&'static str]),
     /// `undetermined(<entry>)`: on one path, two models of the text alike in every symbol's
     /// interpretation reach different finals ([`UNDETERMINED_ENTRY`]). No refusal of the load
     /// or the search maps to it yet: krust's load refuses the texts where kore.k writes it (a
@@ -388,11 +404,46 @@ pub enum Reason {
     HostDependent,
 }
 
-/// The settled entry that rules a `total` declaration and an equation that gives an application
-/// to defined arguments no value: the text has no model (kk:t190-eq-ens-total, form `no-model`;
-/// the declaration states a value at every argument in every model, so a refutation at one
-/// input leaves none).
+/// The settled entry that rules an equation whose `ensures` is false at an instance where it
+/// applies, against a fact that states the application one value: the equation gives the
+/// application no value and the fact one, so the text has no model (kk:t190-eq-ens-total, form
+/// `no-model`, its reason (1)-(3)). Named for that no value only, beside the entry of the fact
+/// ([`total_entries`]).
 pub const TOTAL_CONTRADICTED: &str = "kk:t190-eq-ens-total";
+
+/// The settled entry by which `function{}()` with `total{}()` states exactly one value at every
+/// argument, so that a fact giving an application no value leaves the text no model
+/// (kk:t465-total-with-function, its statement and reason (5)).
+pub const TOTAL_WITH_FUNCTION: &str = "kk:t465-total-with-function";
+
+/// The entries a ground contradicted `total` claim leaves the text no model by, one per stated
+/// fact of the record (KCore's NOMODELSET rulings of 2026-12-04, the union per stated fact):
+///
+/// - a written one-value sentence: kk:t836-written-facts-no-denotation (c), the sentence and the
+///   no value no set satisfies together ([`EQUATION_TIE`]'s entry);
+/// - `functional{}()` alone: the same t836 (c), under kk:t397-functional-attribute-alone's
+///   `functional-axiom`, which the run took and recorded where the one value was concluded (a
+///   strict run stops there), so t397, an open point, is the recorded reading, not an entry;
+/// - `function{}()` with `total{}()` where neither of those states the one value:
+///   [`TOTAL_WITH_FUNCTION`] alone;
+/// - and, whatever the fact, [`TOTAL_CONTRADICTED`] where the no value is an equation's
+///   `ensures` refuted at the instance (`by_condition`), not a `\bottom` right side, a term the
+///   result reached or a hook.
+///
+/// A record that carries no facts (a producer that does not write them), or none of these (a
+/// one value stated otherwise, by a constructor's reading), names t836 (c), the entry of a
+/// stated one value against a no value.
+fn total_entries(facts: Option<&OneValueFactsOutput>) -> &'static [&'static str] {
+    let facts = facts.copied().unwrap_or_default();
+    let stated = facts.written_sentence || facts.functional_axiom;
+    let attribute = facts.total_attribute && !stated;
+    match (facts.by_condition, attribute) {
+        (false, false) => &[EQUATION_TIE],
+        (false, true) => &[TOTAL_WITH_FUNCTION],
+        (true, false) => &[TOTAL_CONTRADICTED, EQUATION_TIE],
+        (true, true) => &[TOTAL_CONTRADICTED, TOTAL_WITH_FUNCTION],
+    }
+}
 
 /// The settled entry that rules two equations of one priority that both apply at an argument
 /// and state values the text makes apart, one with an element: the application has no allowed
@@ -413,7 +464,8 @@ pub const CEIL_AXIOM_REFUTED: &str = "kk:t217-simp-ens";
 
 /// What a contradicted claim of the search answers, by the gate `krun` answers by
 /// ([`crate::backend::execution::claim_answer`]): a ground `total` record is a refutation at an
-/// input, so `nomodel(<entry>)` ([`TOTAL_CONTRADICTED`]); a non-ground `total` record rests on a
+/// input, so `nomodel(<entries>)`, one per fact the record states ([`total_entries`]); a
+/// non-ground `total` record rests on a
 /// condition no fact shows satisfiable, so it answers [`tickets::POSSIBLY_NO_MODEL`]. A ground
 /// record of a ceil axiom (`axiom`) is a sentence of the text refuted at an input that exists,
 /// so `nomodel(<entry>)` ([`CEIL_AXIOM_REFUTED`]), where `krun` answers "no model" naming the
@@ -430,12 +482,14 @@ pub fn claim_reason<K>(claim: &ContradictedClaimOutput<K>) -> Option<Reason> {
         return None;
     }
     match (&claim.claim, claim.ground) {
-        (ContradictedClaimKind::Total, true) => Some(Reason::NoModel(TOTAL_CONTRADICTED)),
+        (ContradictedClaimKind::Total, true) => {
+            Some(Reason::NoModel(total_entries(claim.one_value.as_ref())))
+        }
         (ContradictedClaimKind::Total, false) => {
             Some(Reason::Unsupported(tickets::POSSIBLY_NO_MODEL))
         }
         (ContradictedClaimKind::CeilEquation, true) if claim.axiom => {
-            Some(Reason::NoModel(CEIL_AXIOM_REFUTED))
+            Some(Reason::NoModel(&[CEIL_AXIOM_REFUTED]))
         }
         (ContradictedClaimKind::CeilEquation, _) => {
             Some(Reason::Unsupported(tickets::POSSIBLY_NO_MODEL))
@@ -444,8 +498,8 @@ pub fn claim_reason<K>(claim: &ContradictedClaimOutput<K>) -> Option<Reason> {
         // Two written equations no interpretation satisfies together at a ground input: no
         // model, by the entry that rules the tie's class ([`EQUATION_TIE`], [`OWISE_TIE`]); a
         // non-ground record rests on a condition no fact shows satisfiable, as a `total` one.
-        (ContradictedClaimKind::EquationTie, true) => Some(Reason::NoModel(EQUATION_TIE)),
-        (ContradictedClaimKind::OwiseTie, true) => Some(Reason::NoModel(OWISE_TIE)),
+        (ContradictedClaimKind::EquationTie, true) => Some(Reason::NoModel(&[EQUATION_TIE])),
+        (ContradictedClaimKind::OwiseTie, true) => Some(Reason::NoModel(&[OWISE_TIE])),
         (ContradictedClaimKind::EquationTie | ContradictedClaimKind::OwiseTie, false) => {
             Some(Reason::Unsupported(tickets::POSSIBLY_NO_MODEL))
         }
@@ -1054,10 +1108,12 @@ fn combine<K>(
     let mut no_model: std::collections::BTreeMap<&'static str, &str> =
         std::collections::BTreeMap::new();
     for (reason, cause) in &reasons {
-        if let Reason::NoModel(entry) = reason {
-            let least = no_model.entry(*entry).or_insert(cause.as_str());
-            if cause.as_str() < *least {
-                *least = cause.as_str();
+        if let Reason::NoModel(entries) = reason {
+            for entry in *entries {
+                let least = no_model.entry(*entry).or_insert(cause.as_str());
+                if cause.as_str() < *least {
+                    *least = cause.as_str();
+                }
             }
         }
     }
@@ -1772,8 +1828,8 @@ fn reason_answer<K>(reason: Reason, cause: String) -> Result<DirectAnswer<K>, Di
         Reason::Refused(entry) => Ok(DirectAnswer::Refused { entry, cause }),
         Reason::Unsupported(ticket) => Ok(DirectAnswer::Unsupported { ticket, cause }),
         Reason::Exhausted => Ok(DirectAnswer::Exhausted { cause }),
-        Reason::NoModel(entry) => Ok(DirectAnswer::NoModel {
-            entries: BTreeSet::from([entry]),
+        Reason::NoModel(entries) => Ok(DirectAnswer::NoModel {
+            entries: entries.iter().copied().collect(),
             cause,
         }),
         Reason::Undetermined(entry) => Ok(DirectAnswer::Undetermined { entry, cause }),
@@ -2105,7 +2161,7 @@ fn record_under<S: AsRef<str>>(
         },
     )?;
     Ok(if refuse_undecided {
-        whole_text_record(record, sentences, &named)
+        whole_text_record(record, sentences, &named, mode)?
     } else {
         record
     })
@@ -2139,11 +2195,19 @@ struct RunRequest<'a> {
 /// Where the text's answer stands over a refusal of the run's own (a load conflict, a named stop,
 /// a refusal before the search), that refusal is kept after the text's cause as secondary
 /// information ([`own_refusal`]); the answer and its entries are the text's alone.
+///
+/// A no-junk sentence beside an unlisted injection
+/// ([`UndecidedForm::NoJunkInjectionUnlisted`](crate::whole_text::UndecidedForm)), or one that
+/// bounds an element sort of a hooked collection
+/// ([`UndecidedForm::NoJunkCollectionCount`](crate::whole_text::UndecidedForm)), refuses in
+/// both modes as the others do, spelled by the readings its no model would rest on
+/// ([`unlisted_injection_refusal`]).
 fn whole_text_record(
     mut record: DirectRecord,
     sentences: crate::whole_text::TextSentences,
     named: &NamedReadings,
-) -> DirectRecord {
+    mode: ReadingModeArg,
+) -> Result<DirectRecord, DirectFailure> {
     let decided_false = sentences.no_model_entries();
     let false_causes = sentences
         .decided_false
@@ -2157,9 +2221,9 @@ fn whole_text_record(
                 .chain(false_causes)
                 .collect::<Vec<_>>()
                 .join("; ");
-            return record;
+            return Ok(record);
         }
-        return DirectRecord {
+        return Ok(DirectRecord {
             answer: DirectAnswer::NoModel {
                 entries: decided_false,
                 cause: false_causes
@@ -2170,7 +2234,7 @@ fn whole_text_record(
             },
             readings: named_ids(named),
             picks: Vec::new(),
-        };
+        });
     }
     if let Some(found) = sentences
         .undecided
@@ -2178,20 +2242,24 @@ fn whole_text_record(
         .find(|found| found.form.refuses())
         && !matches!(record.answer, DirectAnswer::NoModel { .. })
     {
-        return DirectRecord {
+        let cause = std::iter::once(format!(
+            "the text states a sentence of its own that could leave it no model and that krust \
+             does not decide, so no final is established: {found}"
+        ))
+        .chain(own_refusal(&record.answer))
+        .collect::<Vec<_>>()
+        .join("; ");
+        if found.form.rests_on_value_counts() {
+            return unlisted_injection_refusal(cause, mode, named);
+        }
+        return Ok(DirectRecord {
             answer: DirectAnswer::Unsupported {
                 ticket: found.form.ticket(),
-                cause: std::iter::once(format!(
-                    "the text states a sentence of its own that could leave it no model and that \
-                     krust does not decide, so no final is established: {found}"
-                ))
-                .chain(own_refusal(&record.answer))
-                .collect::<Vec<_>>()
-                .join("; "),
+                cause,
             },
             readings: named_ids(named),
             picks: Vec::new(),
-        };
+        });
     }
     // A collection sort declared with no unit key and no one symbol hooked with its unit hook:
     // valid and loaded with no collection (kk:t794-collection-sort-keys), and no final answered
@@ -2200,7 +2268,7 @@ fn whole_text_record(
     if let Some(found) = sentences.unit_key_absent.first()
         && !matches!(record.answer, DirectAnswer::NoModel { .. })
     {
-        return DirectRecord {
+        return Ok(DirectRecord {
             answer: DirectAnswer::Unsupported {
                 ticket: tickets::COLLECTION_UNIT,
                 cause: std::iter::once(format!(
@@ -2213,9 +2281,77 @@ fn whole_text_record(
             },
             readings: named_ids(named),
             picks: Vec::new(),
-        };
+        });
     }
-    record
+    Ok(record)
+}
+
+/// kk:t397-functional-attribute-alone's reading `functional-axiom` of
+/// `functional-attribute-meaning`, the registry's decided default: `functional{}()` states
+/// exactly one value at every argument ([`unlisted_injection_refusal`]).
+const FUNCTIONAL_AXIOM: ParameterReading =
+    ParameterReading::at(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING, "functional-axiom");
+
+/// The refusal at a no-junk sentence beside an unlisted injection
+/// ([`UndecidedForm::NoJunkInjectionUnlisted`](crate::whole_text::UndecidedForm)), whose `cause`
+/// names it. Its no model, where it has one, is a count: the injection's elements against the
+/// generators', whose at-most parts are those of kk:t400-ctor-functional's [`ONE_VALUE`] and of
+/// kk:t397-functional-attribute-alone's [`FUNCTIONAL_AXIOM`] (KCore's ruling of 2026-12-04 on
+/// c4500, the c4591 situation). krust does not make the count (kk:t842-carrier-bound-nomodel's
+/// construct, not wired for this shape), so no mode answers a final or a no model:
+/// - a strict run whose request names not both points stops at those it names not, `unsupported`
+///   as at every strict stop ([`tickets::STRICT_STOP`]): its end is open at them;
+/// - a default run, or one that names both points by those readings, withholds
+///   ([`tickets::NOJUNK_COUNT`]), recording the two readings its no model would rest on;
+/// - a request that names another reading of either withholds, recording only what it names.
+fn unlisted_injection_refusal(
+    cause: String,
+    mode: ReadingModeArg,
+    named: &NamedReadings,
+) -> Result<DirectRecord, DirectFailure> {
+    let mut ids = named_ids(named);
+    let rested_on = [ONE_VALUE, FUNCTIONAL_AXIOM];
+    let withhold = |readings: Vec<String>| DirectRecord {
+        answer: DirectAnswer::Unsupported {
+            ticket: tickets::NOJUNK_COUNT,
+            cause: cause.clone(),
+        },
+        readings,
+        picks: Vec::new(),
+    };
+    if rested_on.iter().any(|reading| {
+        named
+            .reading_of(reading.parameter)
+            .is_some_and(|asked| asked != reading.reading)
+    }) {
+        return Ok(withhold(ids));
+    }
+    let unnamed: Vec<&str> = rested_on
+        .iter()
+        .filter(|reading| named.reading_of(reading.parameter).is_none())
+        .map(|reading| reading.parameter)
+        .collect();
+    if mode == ReadingModeArg::Strict && !unnamed.is_empty() {
+        return Ok(DirectRecord {
+            answer: DirectAnswer::Unsupported {
+                ticket: tickets::STRICT_STOP,
+                cause: format!(
+                    "a strict run stops at the open point(s) {}: {cause}; whether the generators \
+                     supply the elements rests on the at-most parts the readings of those points \
+                     state, which a strict run does not take",
+                    unnamed.join(" and ")
+                ),
+            },
+            readings: ids,
+            picks: Vec::new(),
+        });
+    }
+    for reading in rested_on {
+        ids.push(reading_id(reading.parameter, reading.reading)?);
+    }
+    ids.sort();
+    ids.dedup();
+    Ok(withhold(ids))
 }
 
 /// The run's own refusal in `answer`, as the secondary line a text's answer standing over it
@@ -2234,6 +2370,105 @@ fn own_refusal(answer: &DirectAnswer) -> Option<String> {
     Some(format!(
         "the request's own refusal, which the text's answer stands over: {kind}: {cause}"
     ))
+}
+
+/// What the theory of `module_name` answers before any run, whatever the start holds, where its
+/// no model rests on a reading ([`theory_no_model_under`]): `nomodel` recording the readings it
+/// rests on, a strict stop at one of them, or a hypothesis not applied; `None` where none is
+/// found or the request's readings are ones under which the theory may have a model. `named` is
+/// the request's named readings, whose ids every record names.
+///
+/// Every route that answers a run reads this one function, so the routes answer one value
+/// (KCore's K1 ruling of 2026-12-04: `krust kore-exec` and `krun` answered the finals of a text
+/// whose default answer is `nomodel`, a wrong value).
+///
+/// # Errors
+///
+/// A reading the derivation rests on that krust's registry does not name, a defect of krust.
+pub fn theory_no_model(
+    definition: &Definition,
+    module_name: &str,
+    loaded: &BackendDefinition,
+    mode: ReadingModeArg,
+    named: &NamedReadings,
+) -> Result<Option<DirectRecord>, DirectFailure> {
+    theory_no_model_under(
+        definition,
+        module_name,
+        loaded,
+        (mode, named, named_ids(named)),
+    )
+}
+
+/// [`theory_no_model`] under the request's mode, named readings and the ids its record names.
+fn theory_no_model_under(
+    definition: &Definition,
+    module_name: &str,
+    loaded: &BackendDefinition,
+    (mode, named, ids): (ReadingModeArg, &NamedReadings, Vec<String>),
+) -> Result<Option<DirectRecord>, DirectFailure> {
+    // A unit law that meets the theory's facts in a way that leaves the theory no model
+    // (`kore::unit_law::unit_law_no_model`, kk:t100-ctor-unit [ruling.kore] (3)): no model is
+    // the theory's, not the start's, so it is answered before the search, whatever the start
+    // holds ([`unit_law_answer`]). Where the meeting rests on a reading no default gives and
+    // the request names not, a default run goes on as where none is found. A meeting that rests
+    // on no reading is a fact of the whole text, under every reading: the text's sentences answer
+    // it (`crate::whole_text::read_sentences`, [`whole_text_record`]), so the run goes on as where
+    // none is found, and the no model is not joined twice. A unit law with no meeting of its own
+    // outside the fragments (`kore::unit_law::unread_unit_laws`) is refused before any meeting at
+    // another law: that meeting reads no other law, and its no model would be one of a different
+    // theory, so the run goes on to the refusal ([`unit_law_run`], and the text's own refusal,
+    // `crate::whole_text`'s unit-law-unread form). Both routes read one set, the same-rank union
+    // (`kore::unit_law::unit_law_top_meetings`, KCore R3): a meeting resting on a reading is
+    // answered here only where no law's meeting rests on none. So is a hooked law beside a
+    // sentence krust reads without it (`kore::unit_law::hooked_unit_laws_unread`, HOOKUNIT): the
+    // text's own refusal stands there.
+    if let TopMeetings::ReadingBased(found) = unit_law_top_meetings(definition, module_name)
+        && unread_unit_laws(definition, module_name).is_none()
+        && hooked_unit_laws_unread(definition, module_name).is_empty()
+        && let Some(record) = unit_law_answer(&found, mode, named, ids.clone())?
+    {
+        return Ok(Some(record));
+    }
+    // A sort whose generators build no finite term (`kore::no_base::no_base_sort`): no model
+    // under the no junk kk:t396's default states beside kk:t710's `generated`, the theory's and
+    // not the start's, so it is answered before the search and before a unit law's fragment
+    // ([`unit_law_run`]), whose model is one of t710's `one-step` only ([`no_base_answer`]).
+    if let Some(found) = no_base_sort(definition, module_name)
+        && let Some(record) = no_base_answer(&found, mode, named, ids.clone())?
+    {
+        return Ok(Some(record));
+    }
+    // A hooked symbol whose hook gives it no value at some argument under `hook-carries`, beside
+    // a fact that gives it one value at every argument (`crate::whole_text::hook_silence`): no
+    // model of the theory under that reading, whatever the start holds and whether or not a
+    // sentence applies the symbol, so it is answered before the search ([`hook_silence_answer`]).
+    if let Some(found) = crate::whole_text::hook_silence(definition, module_name)
+        && let Some(record) = hook_silence_answer(&found, mode, named, ids.clone())?
+    {
+        return Ok(Some(record));
+    }
+    // A class of constants written equal whose no model rests on one reading
+    // (`crate::whole_text::written_class_apart_resting`): the theory's, not the start's, so it is
+    // answered before the search, by that reading ([`no_model_resting_on`]). A request that
+    // names another reading of its point is one under which the theory may have a model: the run
+    // goes on as where nothing is found.
+    if let Some((found, reading)) =
+        crate::whole_text::written_class_apart_resting(definition, module_name, loaded)
+        && named
+            .reading_of(reading.parameter)
+            .is_none_or(|asked| asked == reading.reading)
+    {
+        return no_model_resting_on(
+            std::iter::once(found.entry)
+                .chain(found.ingredient)
+                .collect(),
+            found.to_string(),
+            [reading],
+            (mode, named, ids),
+        );
+    }
+    Ok(None)
 }
 
 /// The record the run of the loaded text `loaded` from `start` (a state of `module_name`'s, of
@@ -2260,35 +2495,8 @@ fn run_record(
             picks: Vec::new(),
         })
     };
-    // A unit law that meets the theory's facts in a way that leaves the theory no model
-    // (`kore::unit_law::unit_law_no_model`, kk:t100-ctor-unit [ruling.kore] (3)): no model is
-    // the theory's, not the start's, so it is answered before the search, whatever the start
-    // holds ([`unit_law_answer`]). Where the meeting rests on a reading no default gives and
-    // the request names not, a default run goes on as where none is found. A meeting that rests
-    // on no reading is a fact of the whole text, under every reading: the text's sentences answer
-    // it (`crate::whole_text::read_sentences`, [`whole_text_record`]), so the run goes on as where
-    // none is found, and the no model is not joined twice.
-    if let Some(found) = unit_law_no_model(definition, module_name)
-        && !found.rests_on_no_reading()
-        && let Some(record) = unit_law_answer(&found, mode, named, ids.clone())?
-    {
-        return Ok(record);
-    }
-    // A sort whose generators build no finite term (`kore::no_base::no_base_sort`): no model
-    // under the no junk kk:t396's default states beside kk:t710's `generated`, the theory's and
-    // not the start's, so it is answered before the search and before a unit law's fragment
-    // ([`unit_law_run`]), whose model is one of t710's `one-step` only ([`no_base_answer`]).
-    if let Some(found) = no_base_sort(definition, module_name)
-        && let Some(record) = no_base_answer(&found, mode, named, ids.clone())?
-    {
-        return Ok(record);
-    }
-    // A hooked symbol whose hook gives it no value at some argument under `hook-carries`, beside
-    // a fact that gives it one value at every argument (`crate::whole_text::hook_silence`): no
-    // model of the theory under that reading, whatever the start holds and whether or not a
-    // sentence applies the symbol, so it is answered before the search ([`hook_silence_answer`]).
-    if let Some(found) = crate::whole_text::hook_silence(definition, module_name)
-        && let Some(record) = hook_silence_answer(&found, mode, named, ids.clone())?
+    if let Some(record) =
+        theory_no_model_under(definition, module_name, &loaded, (mode, named, ids.clone()))?
     {
         return Ok(record);
     }
@@ -2457,7 +2665,8 @@ const ONE_VALUE: ParameterReading =
 ///
 /// The derivation reads the written sentences' facts, which rest on no reading; kk:t400's
 /// existence at a symbol its reader's test selects, which both of its readings state, so it
-/// rests on neither and records nothing; where no meeting of those alone is found, `e` one
+/// rests on neither and records nothing (where the meeting uses such an element, the entry is
+/// named beside t100 all the same, [`UnitNoModel::ingredient`]); where no meeting of those alone is found, `e` one
 /// element by kk:t400's `one-value` alone ([`UnitNoModel::one_value_reading`], [`ONE_VALUE`]),
 /// and a fact of `constructor{}()` ([`UnitNoModel::constructor_facts`]), which rests on kk:t396's
 /// `constructors-for-sort` ([`CONSTRUCTORS_FOR_SORT`]). Each reading it rests on is then
@@ -2480,8 +2689,13 @@ fn unit_law_answer(
     ]
     .into_iter()
     .filter_map(|(rests, reading)| rests.then_some(reading));
+    // kk:t400's existence rests on no reading, but where the meeting uses an element only it
+    // gives, the entry is an ingredient named beside t100 (`UnitNoModel::ingredient`; KCore's
+    // ruling of 2026-12-04), as on the whole-text route (`crate::whole_text`).
     no_model_resting_on(
-        BTreeSet::from([UNIT_LAW_ENTRY]),
+        std::iter::once(UNIT_LAW_ENTRY)
+            .chain(found.ingredient())
+            .collect(),
         format!("{found}: the theory has no model"),
         rested_on,
         (mode, named, ids),
@@ -2687,7 +2901,7 @@ fn no_base_answer(
 /// Two conditions, each sufficient for its half, and both conservative:
 ///
 /// 1. the theory lies in a fragment where it has a model ([`unit_law_fragment`]): the no-model
-///    check finding nothing ([`unit_law_no_model`], asked before) shows no model is missed only
+///    check finding nothing ([`unit_law_top_meetings`], asked before) shows no model is missed only
 ///    there, since outside a fragment its silence is no evidence. The fragment's model is one of
 ///    kk:t710-ctor-terms-finite's `one-step` where a sort's generators build no finite term; a
 ///    run reaches here past [`no_base_answer`] only where the request names a reading under
@@ -2856,12 +3070,13 @@ mod tests {
             tie: None,
             withheld_claim,
             axiom,
+            one_value: None,
         };
         let possibly = Some(Reason::Unsupported(tickets::POSSIBLY_NO_MODEL));
         for ((ground, withheld, axiom), expected) in [
             (
                 (true, false, true),
-                Some(Reason::NoModel(CEIL_AXIOM_REFUTED)),
+                Some(Reason::NoModel(&[CEIL_AXIOM_REFUTED])),
             ),
             ((false, false, true), possibly),
             ((true, true, false), None),
@@ -2871,6 +3086,73 @@ mod tests {
                 claim_reason(&record(ground, withheld, axiom)),
                 expected,
                 "ground {ground}, withheld {withheld}, axiom {axiom}"
+            );
+        }
+    }
+
+    /// A ground contradicted `total` record names one entry per stated fact (KCore's NOMODELSET
+    /// rulings of 2026-12-04): a written one-value sentence, or `functional{}()` alone under its
+    /// recorded reading, t836 (c); `function{}()` with `total{}()` where neither states it, t465
+    /// alone; and t190 beside the fact's entry only where the no value is an equation's `ensures`
+    /// refuted. Each case differs from the one before it in one field, its cause. A non-ground
+    /// record names none.
+    #[test]
+    fn a_total_record_names_the_entry_of_each_fact_and_of_a_refuted_ensures() {
+        const T836: &str = "kk:t836-written-facts-no-denotation";
+        let record = |ground: bool, one_value: OneValueFactsOutput| ContradictedClaimOutput {
+            claim: ContradictedClaimKind::Total,
+            symbol: Some("Lblf".into()),
+            k_label: None,
+            rule_id: "f-eq".into(),
+            rule_label: None,
+            origin: None,
+            application: serde_json::Value::Null,
+            undefined: serde_json::Value::Null,
+            rewrite_rule_id: None,
+            rewrite_rule_label: None,
+            rewrite_rule_origin: None,
+            ground,
+            observed_in: crate::backend::ObservedInOutput::Run,
+            tie: None,
+            withheld_claim: false,
+            axiom: false,
+            one_value: Some(one_value),
+        };
+        let facts = |total_attribute, written_sentence, functional_axiom, by_condition| {
+            OneValueFactsOutput {
+                total_attribute,
+                written_sentence,
+                functional_axiom,
+                by_condition,
+            }
+        };
+        for (one_value, expected) in [
+            (facts(true, false, false, false), &[TOTAL_WITH_FUNCTION][..]),
+            (facts(true, true, false, false), &[T836][..]),
+            (facts(false, true, false, false), &[T836][..]),
+            (
+                facts(false, true, false, true),
+                &[TOTAL_CONTRADICTED, T836][..],
+            ),
+            (facts(false, false, true, false), &[T836][..]),
+            (
+                facts(false, false, true, true),
+                &[TOTAL_CONTRADICTED, T836][..],
+            ),
+            (
+                facts(true, false, false, true),
+                &[TOTAL_CONTRADICTED, TOTAL_WITH_FUNCTION][..],
+            ),
+        ] {
+            assert_eq!(
+                claim_reason(&record(true, one_value)),
+                Some(Reason::NoModel(expected)),
+                "{one_value:?}"
+            );
+            assert_eq!(
+                claim_reason(&record(false, one_value)),
+                Some(Reason::Unsupported(tickets::POSSIBLY_NO_MODEL)),
+                "{one_value:?}"
             );
         }
     }
@@ -2986,7 +3268,7 @@ mod tests {
         for reason in [
             Reason::Unsupported(tickets::UNDECIDED),
             Reason::Exhausted,
-            Reason::NoModel(TOTAL_CONTRADICTED),
+            Reason::NoModel(&[TOTAL_CONTRADICTED]),
         ] {
             for reasons in [
                 vec![undetermined.clone(), other(reason)],
@@ -3000,8 +3282,8 @@ mod tests {
                     Reason::Exhausted => DirectAnswer::Exhausted {
                         cause: "another path".to_owned(),
                     },
-                    Reason::NoModel(entry) => DirectAnswer::NoModel {
-                        entries: BTreeSet::from([entry]),
+                    Reason::NoModel(entries) => DirectAnswer::NoModel {
+                        entries: entries.iter().copied().collect(),
                         cause: "another path".to_owned(),
                     },
                     Reason::Refused(_) | Reason::Undetermined(_) | Reason::HostDependent => {
@@ -3061,10 +3343,10 @@ mod tests {
         const A: &str = "kk:t12-a";
         const B: &str = "kk:t9-b";
         let reasons = vec![
-            (Reason::NoModel(B), "b found".to_owned()),
+            (Reason::NoModel(&[B]), "b found".to_owned()),
             (Reason::Unsupported(tickets::HOOK), "a hook".to_owned()),
-            (Reason::NoModel(A), "a found later".to_owned()),
-            (Reason::NoModel(A), "a found".to_owned()),
+            (Reason::NoModel(&[A]), "a found later".to_owned()),
+            (Reason::NoModel(&[A]), "a found".to_owned()),
         ];
         let mut reversed = reasons.clone();
         reversed.reverse();
@@ -3075,8 +3357,8 @@ mod tests {
         assert_eq!(combine(reasons, Vec::<()>::new()), Ok(union.clone()));
         assert_eq!(combine(reversed, Vec::<()>::new()), Ok(union));
         let one = vec![
-            (Reason::NoModel(A), "a found".to_owned()),
-            (Reason::NoModel(A), "a found again".to_owned()),
+            (Reason::NoModel(&[A]), "a found".to_owned()),
+            (Reason::NoModel(&[A]), "a found again".to_owned()),
         ];
         assert_eq!(
             combine(one, Vec::<()>::new()),

@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c5154-cycunit-unitcontra-written-eq-nomodel
+# (README.md, "Controls"; CYCUNIT, from krust's UNITCONTRA, 157102e45e, whose text it is): the module
+# whose theory is read, the end, and the argument for it from the entries' rulings. Written by hand; it
+# has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5154-CYCUNIT-UNITCONTRA-WRITTEN-EQ-NOMODEL"
+argument = '''
+The text: e1's UNITCONTRA text (crates/k-rust/tests/whole_text.rs, "equation"). A sort S; e and x of
+no argument, each with a written one-value sentence, and written apart (\not of their conjunction); c at
+(S, S) : S declared with function{}() and unit{}(e()). One written equation in kompile's form: c(X0, X1)
+= X1 (its \in premises bind V0 to X0 and V1 to X1, unconditionally). No symbol carries constructor{}().
+No rewrite axiom. The start is c(x, e).
+The unit law. c is c : S, S -> S, declared by a symbol sentence with no sort parameter, carrying exactly
+one unit attribute, unit{}(e()), e of no argument and result S: kk:t100-ctor-unit [ruling.kore] (2)'s
+convention adds c(K, e) = K and c(e, K) = K, at a function symbol as at any (the convention is keyed on
+the declaration's unit{}(), not on constructor{}()). The written equation is of none of t100 (4)'s
+erratum forms (a \not of a conjunction, or the \implies of no confusion), so it stays in the theory: "A
+written sentence that contradicts a convention does not narrow its scope" (t100 (3)).
+No model. Let k be any element of S. The right unit law at K := k gives c(k, e) = {k}. The written
+equation at X0 := k and X1 := each element e' of e gives c(k, e') = {e'}, so c(k, e) is e's denotation
+(a symbol extended to sets pointwise, introduction-to-matching-logic.tex:704-715). So e denotes {k}, for
+every element k of S. x has an element (its one-value sentence), so x's element is e's, which the
+written \not(\and(e, x)) forbids: the theory has no model. The steps use no count of e (one or several
+elements, the equality of e with the one-element set {k} fixes it), so kk:t400-ctor-functional and
+kk:t397-functional-attribute-alone do not part it; no symbol carries constructor{}(), so
+kk:t396-ctor-attribute-alone is at no symbol. The no model is t100's: (2) states the law, and (3)'s
+principle and (4)'s last point rule that a written sentence contradicting it stays and the text has no
+model; without the law the written sentences have a model (S = {e, x}, c the second projection). So the
+end is nomodel("kk:t100-ctor-unit") (../SCHEMA.md 2.3, nomodel), settled at the KORE level, the same in
+both modes.
+What this control tells. The start c(x, e) is x by the law and e by the equation. A reader that applies
+the written equation and never meets the law against it answers {e} (krust's kore-exec before
+UNITCONTRA), one that applies the law answers {x}: each a wrong value, a final where the text has no
+model. A ticket is a precision gap.
+'''
+
+[[end]]
+nomodel = ["kk:t100-ctor-unit"]

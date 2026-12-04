@@ -1,0 +1,58 @@
+# The end the native kore.k must give the control c5150-cycunit-right-unit-found (README.md, "Controls";
+# CYCUNIT, a soundness probe of kore.k's cycle reader at a unit{}() constructor, after krust's CYCLEEQ,
+# 5f2dcefbaf): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C5150-CYCUNIT-RIGHT-UNIT-FOUND"
+argument = '''
+The text: native/controls/c2090-nonground-t710-occurs's, with s replaced by a binary c. A sort T with the
+constant e and c at (T, T) : T, c carrying unit{}(e()); a sort P with check(T, T), found and other;
+every symbol carrying constructor{}() and stated by a written sentence to have one value at every
+argument. No sentence is an equation. r1 check(X, X) => found of priority 40, r2 check(X, Z) => other of
+priority 50, tried only where r1 does not apply (kk:t02-step-successors (1)). The start is
+check(Y, c(Y, e)), Y an element variable of T.
+The unit law. c is c : S, S -> S with S = T, declared by a symbol sentence with no sort parameter,
+carrying exactly one unit attribute, unit{}(e()), e a symbol of no argument and result T:
+kk:t100-ctor-unit [ruling.kore] (2)'s convention adds c(K, e) = K and c(e, K) = K. No written sentence
+is of t100 (4)'s erratum forms; none is dropped.
+The start under the law. At each valuation Y denotes one element y (kk:t750-element-variable (2)), so
+c(y, e) is y by the right unit law, at K := y; the start is check(y, y), whatever the readings below. So
+the "cycle" Y = c(Y, e) is the unit law itself, and holds at every y.
+Under kk:t396-ctor-attribute-alone's default constructors-unless-equated (the registry's, since KCore's
+rel53). The unit law is a sentence a convention adds with c on its left side, so c heads an equation and
+the reading states neither c's no confusion with itself nor c apart from e (t396 (11): "the new default
+states no no confusion and the text keeps a model"). e, check, found and other head no equation: they
+are constructors of their sorts, no confusion and no junk. A model: T = {e}, c(e, e) = e, P the three
+elements check(e, e), found and other. In every model the start is check(y, y), one element (check's
+one-value sentence); r1 matches it at X := y and its right side found is one element, so the start steps
+to found (kk:t02-step-successors [ruling.kore] (2), (3)), and r2 is not tried there. found is apart from
+check's terms (t396's default), so no left side holds it and it is final (kk:t06-final-configuration).
+The finals are {found}, at every valuation.
+kk:t710-ctor-terms-finite does not part the end: the step to found rests on the unit law, not on any
+acyclicity, and generated states no fact that tells y from c(y, e) apart, which the law makes one
+element; under one-step and under generated the finals are {found}. kk:t400-ctor-functional does not part
+it: under its at-least-one the unit laws force e to one element (native/controls/c2155-unitctor-t396-
+kompiled-unit-step's argument: with e = {e1, e2}, c(e1, e2) would lie within {e1} and within {e2}), so
+c(y, e) is y, and every element of check(y, y) steps by r1 to found.
+Under t396's constructors-for-sort and no-confusion. Each states c's no confusion with e, both carrying
+constructor{}(): no element is both a c-term's and e's. By the law c(e, e) is e, so e's element is a
+c-term's: the theory has no model, whatever the start. kk:t100-ctor-unit [ruling.kore] (5), the settled
+entry, rules it: under those readings "the convention contradicts it by (3), and the text has no model".
+The end there is nomodel("kk:t100-ctor-unit"). Under stated-laws-only the attribute states nothing the
+law's variable side does not leave (c2155's argument), and the end is the default's, {found}.
+The strict end. Readings of t396 give different ends (no model; {found}), so the strict end is
+open("kk:t396-ctor-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears"); no other unsettled entry
+bears. In default mode the end is {found}, the [default_end] below.
+What this control tells. A cycle reader that refutes Y = c(Y, e) as a proper-subterm cycle, taking c for
+a free constructor of T's family (kore.k section 4b, rule [t710-generated-acyclic]), gives {other}: a
+wrong value, since the unit law makes the equation true at every Y. A reader that leaves the match
+undecided gives the conditioned list, true in every model: a precision gap. krust refuted it until
+CYCLEEQ (5f2dcefbaf).
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone"]
+
+[default_end]
+finals = ['Lblfound{}()']
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }

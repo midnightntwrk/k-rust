@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c5112-port2-equation-to-undefined-hook-functional-alone
+# (README.md, "Controls"; KRUSTPORT2, 2026-12-04, krust's ANSWERKIND-D item 2 at 38dcae82fa, its test
+# an_empty_result_against_a_functional_attribute_alone_rests_on_t397 at Lblf): the module whose theory
+# is read, the end (open, with its [default_end]), and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C5112-PORT2-EQUATION-TO-UNDEFINED-HOOK-FUNCTIONAL-ALONE"
+argument = '''
+The text (a bare line number is a line of c5112-port2-equation-to-undefined-hook-functional-alone.kore),
+hand-written, with no K-shaping: SortInt declared with hook{}("INT.Int") (:4); at the sort SortS, a
+unary k from SortInt with no attribute (:6); plog2 declared with hook{}("INT.log2") at
+(SortInt) : SortInt, function{}() and no other attribute (:8); f, unary at SortInt, with function{}()
+and functional{}() (:10). :12 is f(X0) = plog2(X) where X0 is in X, kompile's form of an equation,
+with no mark. No sentence of the text states f's or plog2's one value; no rewrite axiom. The start is
+k(f(0)), 0 a \dv of SortInt. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The signature. plog2 passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as log2 does at c5111.
+At f(0). :12 is f's only equation, so it applies at 0 unrestricted (kk:t12-eq-priority-owise
+[ruling.kore]), and states f(0) to be plog2(0)'s set. log2Int of zero has no value
+(kk:t200-int-shift-log2, settled; domains.md:1298-1301), so plog2(0) is the empty set
+(kk:t405-hook-attribute [ruling] (B)), and so is f(0): the equation's right side denotes nothing at
+that argument. f carries function{}(), so kk:t400-ctor-functional's test leaves it out, and its one
+value rests on functional{}() alone: kk:t397-functional-attribute-alone's point.
+The default end. Under t397's decided default functional-axiom f(0) is exactly one element and the
+empty set: no set is both, and the text has no model. That is kk:t836-written-facts-no-denotation's
+clause (c), a right side that denotes nothing beside a one-value fact, its emptiness stated by K's
+text through the hook its right side applies (reason (6)); the one-value fact rests on functional{}()
+alone under t397, the reading recorded (k-rust-a8's ruling (4) of 2026-12-02, as at c4464): so the
+[default_end] is the no model of the one id t836, with t397's reading among its defaults.
+The strict end. Under t397's other reading stated-laws-only nothing gives f(0) an element, so f(0) is
+empty in every model, k(f(0)) denotes nothing, and the end is no finals: the two readings give
+different ends, so the strict end is open on t397 (../SCHEMA.md 2.3). No other point bears: k(f(0))
+denotes nothing under every reading of kk:t400-ctor-functional, and plog2 at 0 is settled.
+What this control tells. It is c4464's no model with the empty value reached one step after the
+equation, at an undefined hook application. A reader that asks the functional-alone claim only where
+it takes the equation's step answers the empty finals where the default end is nomodel: a wrong value
+(krust answered "possibly no model" in Default and the empty finals in Strict before ANSWERKIND-D).
+'''
+
+[[end]]
+open = "kk:t397-functional-attribute-alone"
+
+[default_end]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+defaults = { functional-attribute-meaning = "functional-axiom" }

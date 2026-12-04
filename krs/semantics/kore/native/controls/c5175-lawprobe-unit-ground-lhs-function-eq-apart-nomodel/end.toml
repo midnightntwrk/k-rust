@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c5175-lawprobe-unit-ground-lhs-function-eq-apart-nomodel
+# (README.md, "Controls"; LAWPROBE (2), its ground variant: c5171's e1 with no variable under c): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5175-LAWPROBE-UNIT-GROUND-LHS-FUNCTION-EQ-APART-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5175-lawprobe-unit-ground-lhs-function-eq-apart-nomodel.kore):
+c5171-lawprobe-unit-lhs-function-eq-apart-nomodel's, with e1's left side ground. Sorts S and P; at S
+the constants e and a (:6, :7) and c : S, S -> S carrying unit{}(e()) alone (:9); at P the constants r1
+and r2 (:10, :11); f : S -> P with function{}() alone (:12). No symbol carries constructor{}(). One-value
+sentences of e, a, every c-term, r1 and r2 (:14-:18); r1 and r2 written apart (:20). Two equations in
+kompile's form, both of the default number: e1, f(X0) = r1 where X0 is in c(a(), e()) (:22); e2,
+f(X0) = r2 where X0 is in a() (:24). No rewrite axiom. The start is f(a).
+The unit law: kk:t100-ctor-unit [ruling.kore] (2)'s convention adds c(K, e()) = K and c(e(), K) = K, at
+c's own (2) form (c5171's argument); no written sentence is of t100 (4)'s erratum forms.
+The theory has no model. a has an element u (:15, at-least part). The right unit law at K := u gives
+c(u, e()) = {u}, so u is in c(a(), e()) (c extended to sets pointwise, introduction-to-matching-logic.tex:
+704-715). e1 at X0 := u: its premise holds, so f(u) = r1's set; e2 at X0 := u: its premise u in a()
+holds, so f(u) = r2's set. r1 and r2 each have an element (:17, :18) and share none (:20): no model.
+Which entries the no model names: as at c5171, the construct is kk:t836-written-facts-no-denotation's
+(two equations of one number state apart values at one argument, apart by :20), and t100's law
+supplies the sentence that makes a's element an instance of e1's left side (KCore's ruling of
+2026-12-04 on ACPROBE, read by analogy). Without the law the text has a model (the free terms over e, a
+and c, where c(a, e) is no a-term and e1 and e2 never meet). No symbol carries constructor{}(), so
+kk:t396-ctor-attribute-alone and kk:t710-ctor-terms-finite are at no symbol; only at-least parts of the
+one-value sentences are used (kk:t400-ctor-functional). The end is nomodel {t100, t836}, decided under
+every reading, the strict end and the default one alike.
+What this probes. c5171's e1 has a variable under c, which kore.k tickets (KK-UNIT-MATCH); here no
+variable stands under c, so a matcher that reads e1's c(a(), e()) as written, not as a by the law,
+fails e1 at a and applies e2 alone, giving {r2}: a wrong value. A ticket or a conditioned answer is a
+precision gap.
+'''
+
+[[end]]
+nomodel = ["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]
