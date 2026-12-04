@@ -22,8 +22,8 @@ use k_rust::kore::parser::{parse_definition, parse_pattern};
 use k_rust::kore::printer::Printer;
 use k_rust::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
 use k_rust::whole_text::{
-    ConventionLaw, ExistenceDecision, UndecidedForm, UndecidedSentence, existence_census,
-    existence_decision, read_sentences, reading_id, undecided_existence_causes,
+    ConventionLaw, ExistenceDecision, LawSpelling, UndecidedForm, UndecidedSentence,
+    existence_census, existence_decision, read_sentences, reading_id, undecided_existence_causes,
     undecided_sentences, unread_ceil_axiom,
 };
 
@@ -4633,9 +4633,10 @@ fn constructors_apart_by_their_attribute_meet_a_written_law() {
 ///   holds of a kompiled production. Adding the one sentence kompile never writes (`c` one way,
 ///   or `c` apart from `a`) finds the form.
 /// - `c` one way with no pair written apart: models exist (one element, every symbol denoting
-///   it), so no form, and the final stands; with the pair written apart the form is found. `a`
-///   and `b` carry no `constructor{}()` here, so no reading of that attribute holds them apart
-///   either.
+///   it), so not this form; with the pair written apart the form is found. `a` and `b` carry no
+///   `constructor{}()` here, so no reading of that attribute holds them apart either. The text
+///   refuses all the same, by `written-law-meets-spelling` (lane ACNOMODEL): one way beside the
+///   law meets it wherever two operands are apart, which no check asks.
 #[test]
 fn a_written_law_without_the_no_confusion_it_meets_is_no_form() {
     for (law, attributes, kompiled, meets, _) in written_law_cases() {
@@ -4668,10 +4669,15 @@ fn a_written_law_without_the_no_confusion_it_meets_is_no_form() {
         let alone = format!("{written}\n{C_ONE_VALUE}\n{C_ONE_WAY}");
         let inputs = convention_inputs_with("functional{}()", "functional{}()", &alone);
         assert!(law_forms(&inputs).is_empty(), "{key}");
-        let answer = record(&inputs, ReadingModeArg::Default).answer;
-        assert!(
-            matches!(answer, DirectAnswer::Finals(_)),
-            "{key}: {answer:?}"
+        // Moved: the final stood here (cause: ACNOMODEL). The meeting above is not found, but `c`
+        // one way beside its law is a sentence read as written that the law's other spellings
+        // may contradict (`written-law-meets-spelling`): no check establishes the model, so the
+        // answer refuses, in both modes.
+        refuses_inputs(
+            key,
+            &inputs,
+            UndecidedForm::WrittenLawMeetsSpelling(law, LawSpelling::OneWay),
+            tickets::UNREAD_CONVENTION_LAW,
         );
         let apart = convention_inputs_with(
             "functional{}()",
@@ -4687,6 +4693,174 @@ fn a_written_law_without_the_no_confusion_it_meets_is_no_form() {
             "{key}"
         );
     }
+}
+
+/// `first : S -> S`, a function, with the equation `first(c(X, B)) = X` written as kompile writes
+/// a function rule's: its argument bound by a membership.
+const FIRST_OF_C: &str = r"  symbol first{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortS{}, R} (X0:SortS{}, c{}(X:SortS{}, B:SortS{})), \top{R}())), \equals{SortS{}, R} (first{}(X0:SortS{}), \and{SortS{}} (X:SortS{}, \top{SortS{}}()))) []";
+
+/// The forms `written-law-meets-spelling` of the text's sentences.
+fn spelling_forms(inputs: &(String, String, String)) -> Vec<UndecidedSentence> {
+    found(&inputs.0, &inputs.2)
+        .into_iter()
+        .filter(|found| matches!(found.form, UndecidedForm::WrittenLawMeetsSpelling(..)))
+        .collect()
+}
+
+/// The control of lane ACNOMODEL (KCore's ruling of 2026-12-04): an equation over a written comm
+/// law. `first(c(X, B)) = X` beside `c(X, Y) = c(Y, X)`, `c` one element at every argument and
+/// `a`, `b` one element each and written apart: `first(c(a, b))` is `a` by the equation's instance
+/// at `c(a, b)` and `b` by its instance at `c(b, a)`, one element, so `a = b`, and the text has no
+/// model under every reading. The backend matches the equation by identity, at `c(a, b)` alone:
+/// without the whole-text step the run from `first(c(a, b))` evaluates it to `a` and answers its
+/// final `b` (`refuses_inputs`'s cause), a value no model supports. The law's other spelling
+/// meets the equation by no check, so every answer refuses, in both modes, naming the law and the
+/// equation. The same for the written assoc law, at which `first(c(c(a, b), a))` is `c(a, b)` by
+/// one spelling and `a` by the other (not shown to leave no model: the form refuses where the
+/// meeting may, an AC-invariance check being the precision ticket).
+#[test]
+fn an_equation_over_a_written_algebraic_law_answers_its_ticket() {
+    for law in [ConventionLaw::Assoc, ConventionLaw::Comm] {
+        for spelling in [
+            LawSpelling::Injective,
+            LawSpelling::OneWay,
+            LawSpelling::Equation,
+        ] {
+            let form = UndecidedForm::WrittenLawMeetsSpelling(law, spelling);
+            assert!(form.refuses(), "{law:?} {spelling:?}");
+            assert_eq!(form.ticket(), tickets::UNREAD_CONVENTION_LAW);
+            assert_eq!(form.name(), "written-law-meets-spelling");
+        }
+    }
+    for (law, written) in [
+        (ConventionLaw::Comm, WRITTEN_COMM),
+        (ConventionLaw::Assoc, WRITTEN_ASSOC),
+    ] {
+        let key = law.key();
+        let mut inputs = convention_inputs(
+            "functional{}()",
+            &format!("{written}\n{C_ONE_VALUE}\n{A_B_APART}\n{FIRST_OF_C}"),
+        );
+        inputs.1 = "first{}(c{}(a{}(), b{}()))\n".to_owned();
+        refuses_inputs(
+            key,
+            &inputs,
+            UndecidedForm::WrittenLawMeetsSpelling(law, LawSpelling::Equation),
+            tickets::UNREAD_CONVENTION_LAW,
+        );
+        let laws = spelling_forms(&inputs);
+        assert_eq!(laws.len(), 1, "{key}: {laws:?}");
+        assert!(
+            laws[0].sentence.starts_with(&format!(
+                "the written {key} law of c, which gives an application of it other spellings, \
+                 met by no check with the equation "
+            )) && laws[0]
+                .sentence
+                .ends_with(" whose left side applies c, read as written"),
+            "{key}: {laws:?}"
+        );
+        assert!(law_forms(&inputs).is_empty(), "{key}");
+    }
+    // An equation headed by the symbol itself: `c(X0, X1) = X0` at `c` declared `function{}()`
+    // gives `c(a, b)` the value `a` and `c(b, a)` the value `b`, one element by the comm law.
+    let headed = r"  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortS{}, R} (X0:SortS{}, V0:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, V1:SortS{}), \top{R}()))), \equals{SortS{}, R} (c{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (V0:SortS{}, \top{SortS{}}()))) []";
+    let mut inputs = convention_inputs(
+        "function{}()",
+        &format!("{WRITTEN_COMM}\n{A_B_APART}\n{headed}"),
+    );
+    inputs.1 = "c{}(a{}(), b{}())\n".to_owned();
+    refuses_inputs(
+        "headed by c",
+        &inputs,
+        UndecidedForm::WrittenLawMeetsSpelling(ConventionLaw::Comm, LawSpelling::Equation),
+        tickets::UNREAD_CONVENTION_LAW,
+    );
+}
+
+/// The other two sentences of `written-law-meets-spelling`, each beside the written comm law
+/// (with `c` one element at every argument, as kompile writes for a functional production, and
+/// no pair written apart, so `written-law-meets-no-confusion` is not found): `injective{}()` at
+/// `c`, which kk:t493-injective-attribute-alone's reading injectivity-axiom reads as `c` one way
+/// (its readings part whether the text has a model, and the whole-text forms record none); and
+/// a written sentence stating `c` one way. Each refuses in both modes; without the whole-text
+/// step the run answers the final `b`.
+#[test]
+fn injectivity_beside_a_written_algebraic_law_answers_its_ticket() {
+    for (spelling, attributes, extra) in [
+        (
+            LawSpelling::Injective,
+            "functional{}(), injective{}()",
+            String::new(),
+        ),
+        (LawSpelling::OneWay, "functional{}()", C_ONE_WAY.to_owned()),
+    ] {
+        let inputs = convention_inputs_with(
+            "functional{}()",
+            attributes,
+            &format!("{WRITTEN_COMM}\n{C_ONE_VALUE}\n{extra}"),
+        );
+        let form = UndecidedForm::WrittenLawMeetsSpelling(ConventionLaw::Comm, spelling);
+        refuses_inputs(
+            spelling.name(),
+            &inputs,
+            form,
+            tickets::UNREAD_CONVENTION_LAW,
+        );
+        assert_eq!(
+            spelling_forms(&inputs)
+                .into_iter()
+                .map(|found| found.form)
+                .collect::<Vec<_>>(),
+            [form],
+            "{spelling:?}"
+        );
+    }
+}
+
+/// The contrasts of [`an_equation_over_a_written_algebraic_law_answers_its_ticket`], each beside
+/// the written comm law, where the backend's identity reading of `c`'s pairs is sound: a rewrite
+/// rule whose left side applies `c` (an undecided match there halts or branches the run, never
+/// fails), an equation whose right side alone applies it (it states a value of its left side,
+/// whatever term spells it), and a written no-confusion sentence between `c` and `a` (the law
+/// relates `c`'s applications to applications of `c` alone). No form is found and the run's
+/// final stands. The idem law, which equates an application with an operand, is not this
+/// form's.
+#[test]
+fn an_algebraic_law_beside_sentences_it_does_not_meet_keeps_the_run() {
+    let rule = r"  axiom{} \rewrites{SortS{}}(c{}(X:SortS{}, Y:SortS{}), X:SortS{}) []";
+    let right = r"  symbol twice{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortS{}, R} (X0:SortS{}, X:SortS{}), \top{R}())), \equals{SortS{}, R} (twice{}(X0:SortS{}), \and{SortS{}} (c{}(X:SortS{}, X:SortS{}), \top{SortS{}}()))) []";
+    for (context, extra) in [
+        ("rewrite rule", rule),
+        ("right side", right),
+        ("apart from a", C_A_APART),
+    ] {
+        let inputs = convention_inputs_with(
+            "functional{}()",
+            "functional{}()",
+            &format!("{WRITTEN_COMM}\n{C_ONE_VALUE}\n{extra}"),
+        );
+        let refused: Vec<UndecidedSentence> = found(&inputs.0, &inputs.2)
+            .into_iter()
+            .filter(|found| found.form.refuses())
+            .collect();
+        assert!(refused.is_empty(), "{context}: {refused:?}");
+        // The rule meets the final `b` undecided (`b` is no application of `c` by any written
+        // sentence), so that run may halt; the text is not refused.
+        if context != "rewrite rule" {
+            let answer = record(&inputs, ReadingModeArg::Default).answer;
+            assert!(
+                matches!(answer, DirectAnswer::Finals(_)),
+                "{context}: {answer:?}"
+            );
+        }
+    }
+    let idem = convention_inputs(
+        "functional{}(), idem{}()",
+        &format!("{WRITTEN_IDEM}\n{C_ONE_VALUE}\n{FIRST_OF_C}"),
+    );
+    assert!(spelling_forms(&idem).is_empty());
 }
 
 /// A map binding one key twice is the application of its concatenation symbol to two maps that
