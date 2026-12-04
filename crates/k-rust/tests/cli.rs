@@ -17828,7 +17828,8 @@ endmodule
 /// `1.4142135623730951`. `rtf-exact` and `rtf-odd-negative` are proven with the root a datum,
 /// reading nothing (kk:t522-float-root (4)). `rtf-negative` and `rtf-degree-zero` stay
 /// undecided, now because rootFloat is given no value there (kk:t819-float-root-off-domain (4),
-/// (6)), the declaration's reading, not because rootn's NaN was a chosen value.
+/// (6)), not because rootn's NaN was a chosen value: a silence no row reads, withheld with nothing
+/// recorded (a8's ruling, 2026-12-04; t468's row is not read there).
 #[test]
 fn kprove_proves_no_claim_that_depends_on_an_open_value() {
     let source = format!(

@@ -4794,10 +4794,13 @@ module MAIN
 
 /// GAP K3: the fold reads no literal whose element the literal rule leaves open: an argument
 /// written `256p8`, which `MInt{8}` cannot hold, is one of several elements, so `m2s(256p8)`
-/// stays as written, while `MInt2Unsigned(255p8)` folds. Moved: the folding contrast was
-/// `m2s(255p8)` (`STRING.token2string`), which stays now (cause: `MInt{8}` carries a hook, so
-/// kk:t527-token2string (4) states no String there and no entry or registry row gives a reading,
-/// so `m2s` is withheld, no value and nothing recorded).
+/// stays as written. Moved: the folding contrast was `m2s(255p8)` (`STRING.token2string`), which
+/// stays now (cause: `MInt{8}` carries a hook, so kk:t527-token2string (4) states no String there
+/// and no entry or registry row gives a reading, so `m2s` is withheld, no value and nothing
+/// recorded). No hook the fold evaluates (`BOOL`, `INT`, `STRING`, `FLOAT`) gives a value at a
+/// machine-integer argument any more, so the fold shows no folding contrast at `p8` literals;
+/// `MInt2Unsigned(255p8)` is none, `MINT` being outside the fold's namespaces. The openness
+/// check itself is `k_rust_backend::literal::open`, read by the fold's `argument`.
 ///
 /// GAP A2: every Float literal in range names one element (`docs/amendments.md`, AM-8): IEEE
 /// 754's correctly rounded decimal-to-binary conversion, `-1.0e-400` the negative zero,
@@ -4825,7 +4828,6 @@ module MAIN
 fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
     let open = ["m2s(256p8)", "m2s(255p8)"];
     let determined = [
-        "MInt2Unsigned(255p8)",
         "Infinity *Float 2.0",
         "signFloat(Infinity *Float -2.0)",
         "Infinity *Float 0.5",

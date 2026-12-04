@@ -928,19 +928,11 @@ fn token_to_string(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
         Some(DomainKind::Token) => {}
         Some(_) => {
             // Withheld: no value, and nothing read or recorded, no entry or registry row giving
-            // a reading here. A `total` declaration, stated or already asked, makes the
-            // application defined at defined arguments; otherwise its definedness is left
-            // unknown, which claims nothing.
-            let total = super::declared_total_as_asked() == Some(true);
-            return Ok(BuiltinResult::Unsupported(
-                UnsupportedHookReason::Unspecified {
-                    detail: "STRING.token2string at a token of a sort with a hook, at which no \
-                             sentence states the String (kk:t527-token2string (4))"
-                        .to_owned(),
-                    defined: total && super::arguments_defined_as_asked(),
-                    defined_at_defined_arguments: total,
-                    point: None,
-                },
+            // a reading here.
+            return Ok(super::withheld_at_a_silence(
+                "STRING.token2string at a token of a sort with a hook, at which no sentence \
+                 states the String (kk:t527-token2string (4))"
+                    .to_owned(),
             ));
         }
         None => return Ok(BuiltinResult::NotApplicable),

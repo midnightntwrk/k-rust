@@ -4409,6 +4409,21 @@ pub(crate) fn existence_basis(total: Totality, at: &Term) -> HookResult<bool> {
     Ok(total)
 }
 
+/// A hook application withheld at a silence of the text that no entry and no registry row gives
+/// a reading at: no value, nothing read or recorded, no stop in any mode (the application stays
+/// as written; a run stops only where its answer needs the value). A `total` declaration, stated
+/// or already asked, makes the application defined at defined arguments; otherwise its
+/// definedness is left unknown, which claims nothing. `detail` says which silence it is.
+pub(crate) fn withheld_at_a_silence(detail: String) -> BuiltinResult {
+    let total = declared_total_as_asked() == Some(true);
+    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+        detail,
+        defined: total && arguments_defined_as_asked(),
+        defined_at_defined_arguments: total,
+        point: None,
+    })
+}
+
 /// The declaration reading of a hook application at arguments where no sentence of K's text and
 /// no decided row states a value, so that only the applied symbol's declaration constrains it
 /// (kk:t405-hook-attribute (14)). `at` holds the application, `detail` says why no sentence

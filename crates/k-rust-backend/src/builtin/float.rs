@@ -1898,6 +1898,10 @@ fn exact_root(radicand: f64, root: f64, degree: &BigInt) -> bool {
         })
 }
 
+/// Why `rootFloat` at a negative operand and an even N is withheld.
+const ROOT_OF_A_NEGATIVE: &str = "an even root of a negative value, which no real number is \
+     (kk:t819-float-root-off-domain (4), kk:t844-float-root-special-operands (6))";
+
 fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity(hook, arguments, 2)?;
     let Some(value) = read_float(hook, &arguments[0])? else {
@@ -1906,6 +1910,20 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(degree) = read_int(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    // At N <= 0 "the Nth root" names no root (kk:t819-float-root-off-domain (6)), whatever the
+    // operand, a NaN or an infinity included (kk:t844-float-root-special-operands (3), (7): the
+    // index is taken first). The text states neither a value nor that there is none, rootFloat
+    // being no total function, and no entry or registry row gives a reading there: a silence,
+    // withheld, nothing read or recorded, no stop. Before, krust gave IEEE `rootn`'s value (a
+    // NaN, an infinity at a zero), which no sentence states, and then t468's row, which rules
+    // the world hooks' results, not this silence.
+    if !degree.is_positive() {
+        return Ok(super::withheld_at_a_silence(
+            "rootFloat at a degree N <= 0, where the sentence names no root \
+             (kk:t819-float-root-off-domain (6), kk:t844-float-root-special-operands (3))"
+                .to_owned(),
+        ));
+    }
     // At a NaN "the Nth root" names nothing, a NaN being no number (domains.md:1541), and
     // kk:t522-float-root (6) leaves a NaN operand unruled; no decided row reads rootFloat there. So
     // only the declaration constrains the application, at every format and degree.
@@ -1917,6 +1935,13 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     }
     let value = match value {
         Operand::Computed(value) => value,
+        // A negative value of another format at an even N, -Infinity included, is the silence
+        // withheld below, whatever the format: no evaluator is owed there.
+        Operand::Generic { value, .. }
+            if value.sign_negative() && !value.zero() && !degree.magnitude().bit(0) =>
+        {
+            return Ok(super::withheld_at_a_silence(ROOT_OF_A_NEGATIVE.to_owned()));
+        }
         Operand::Generic { value, .. } => {
             return Ok(arbitrary_format_arithmetic(
                 hook,
@@ -1932,25 +1957,14 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         Operand::Uncomputed { format, .. } => return Ok(uncomputed_operands(hook, &[&format])),
     };
     let x = value.as_f64();
-    // At N <= 0 "the Nth root" names no root (kk:t819-float-root-off-domain (6)), and at a
-    // negative operand and an even N no real number is a root (t819 (4)): the text states
-    // neither a value nor that there is none, rootFloat being no total function, so only the
-    // declaration constrains the application. `sqrtFloat(-4.0)` is `rootFloat(-4.0, 2)` by its
-    // rule (domains.md:1671). Before, krust gave IEEE `rootn`'s value there (a NaN, an
-    // infinity at a zero and a negative degree), which no sentence states.
-    if !degree.is_positive() {
-        return super::declaration_reading(
-            &arguments[0],
-            "rootFloat at a degree N <= 0, where the sentence names no root \
-             (kk:t819-float-root-off-domain (6))",
-        );
-    }
+    // At a negative operand and an even N no real number is a root (t819 (4)), and at -Infinity
+    // and an even N no real near that end has one (kk:t844-float-root-special-operands (6)): the
+    // text states neither a value nor that there is none, rootFloat being no total function, and
+    // no entry or registry row gives a reading, so the silence is withheld as at N <= 0 above.
+    // `sqrtFloat(-4.0)` is `rootFloat(-4.0, 2)` by its rule (domains.md:1671). Before, krust gave
+    // IEEE `rootn`'s NaN there, which no sentence states.
     if x < 0.0 && !degree.magnitude().bit(0) {
-        return super::declaration_reading(
-            &arguments[0],
-            "an even root of a negative value, which no real number is \
-             (kk:t819-float-root-off-domain (4))",
-        );
+        return Ok(super::withheld_at_a_silence(ROOT_OF_A_NEGATIVE.to_owned()));
     }
     // An infinite operand is ruled by no entry (kk:t522-float-root (6), t819 (9)).
     // TODO(kk:t844): read the infinite and NaN operands at t844's row once it is on main.
@@ -10676,21 +10690,41 @@ mod tests {
                 );
             }
         }
-        // Off the domain: no value, and the same readings or stop as at a NaN operand.
+        // Off the domain (kk:t819-float-root-off-domain (4), (6)), and N <= 0 or an even N at
+        // -Infinity at the special operands (kk:t844-float-root-special-operands (3), (6)): a
+        // silence no row reads, withheld in both modes, no value, nothing recorded, no stop.
+        // The contrast `rootFloat(-2.0, 3)` above differs from `rootFloat(-2.0, 2)` only in the
+        // degree's parity, and reads its rounding row (a strict run stops there).
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let at_nan = in_mode(mode, root("NaN", 2)).map(|(result, readings)| {
-                assert!(!matches!(result, BuiltinResult::Value(_)), "{result:?}");
-                readings
-            });
-            for (radicand, degree) in [("-4.0", 2), ("-2.0f", 4), ("2.0", 0), ("2.0", -1)] {
-                let outcome = in_mode(mode, root(radicand, degree)).map(|(result, readings)| {
-                    assert!(
-                        matches!(result, BuiltinResult::Unsupported(_)),
-                        "rootFloat({radicand}, {degree}) {mode:?}: {result:?}"
-                    );
-                    readings
-                });
-                assert_eq!(outcome, at_nan, "rootFloat({radicand}, {degree}) {mode:?}");
+            for (radicand, degree) in [
+                ("-2.0", 2),
+                ("-4.0", 2),
+                ("-2.0f", 4),
+                ("-2.0p11x5", 2),
+                ("-Infinityp11x5", 4),
+                ("-Infinity", 2),
+                ("2.0", 0),
+                ("2.0", -1),
+                ("0.0", 0),
+                ("NaN", 0),
+                ("Infinity", 0),
+                ("-Infinity", -2),
+            ] {
+                let outcome = in_mode(mode, root(radicand, degree));
+                assert!(
+                    matches!(
+                        outcome,
+                        Ok((
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                point: None,
+                                defined: false,
+                                ..
+                            }),
+                            ref readings,
+                        )) if readings.is_empty()
+                    ),
+                    "rootFloat({radicand}, {degree}) {mode:?}: {outcome:?}"
+                );
             }
         }
     }
