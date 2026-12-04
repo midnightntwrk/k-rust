@@ -812,11 +812,22 @@ impl TextAnswer {
         // KCore's t396 bullet): a strict run naming no reading of t396's point stops open there,
         // beside any other strict stop; every other run answers.
         let constructor_point = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED.parameter;
+        let constructor_found = self.constructor_open.is_some();
         let constructor_open = self.constructor_open.take().filter(|_| {
             mode == k_rust_backend::open_point::ReadingMode::Strict
                 && named.reading_of(constructor_point).is_none()
         });
         let constructor_opened = constructor_open.is_some();
+        // A default run naming no reading of the point answers under the registry's
+        // constructors-unless-equated and records it, as the direct record does (k-rust-a8,
+        // NJONE-8 (b)); a run naming a reading answers under it, recorded as granted.
+        if constructor_found
+            && !constructor_opened
+            && self.undecided.is_none()
+            && named.reading_of(constructor_point).is_none()
+        {
+            super::readings::take(crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED);
+        }
         if self.undecided.is_none()
             && let Some(open) = constructor_open
         {

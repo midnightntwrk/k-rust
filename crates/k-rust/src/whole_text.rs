@@ -432,7 +432,8 @@ pub enum UndecidedForm {
     NoJunkBound(ValueCountReadings),
     /// A no-junk sentence whose generators build infinitely many terms (some generator takes a
     /// sort no sentence confines finitely, its own sort where it is recursive), some of them not
-    /// free ([`free_generators`]), beside a symbol at its sort, no generator and not determined
+    /// free ([`free_generators`], per instance) and a `constructor{}()` symbol (k-rust-a8,
+    /// NJONE-8 (a)), beside a symbol at its sort, no generator and not determined
     /// ([`determined_symbols`]), that a sentence or the start applies
     /// ([`no_junk_bound_sentences`]; NJONE-7, KCore's ruling A, its t396 bullet). Where a
     /// generator is not free its terms may be one element with others, so how many elements the
@@ -4545,7 +4546,23 @@ fn no_junk_bound_sentences(
             // generators build infinitely many terms and some is not free, the elements the sort
             // keeps rest on t396's no confusion at the tied ones, and an application not
             // determined is among them: the point is open, never refused by itself.
-            if !infinite(heads) || heads.iter().all(|head| free.contains(head.name.as_str())) {
+            // The point is t396's only where a generator not free is a constructor{}() symbol
+            // (k-rust-a8, NJONE-8 (a)): what constructor-attribute-meaning states is the no
+            // confusion of those. A function generator is never free, and its terms are its
+            // equations' values, of which t396 states nothing.
+            let constructor = |head: &Symbol| {
+                declarations
+                    .get(head.name.as_str())
+                    .is_some_and(|declared| {
+                        has_attribute(declared.attributes, "constructor")
+                            && !has_attribute(declared.attributes, "function")
+                    })
+            };
+            if !infinite(heads)
+                || !heads
+                    .iter()
+                    .any(|head| !free.contains(head) && constructor(head))
+            {
                 continue;
             }
             for (&name, declared) in declarations {
@@ -4560,8 +4577,8 @@ fn no_junk_bound_sentences(
                 };
                 let tied = heads
                     .iter()
-                    .map(|head| head.name.as_str())
                     .filter(|head| !free.contains(head))
+                    .map(|head| instance_name(head))
                     .collect::<Vec<_>>()
                     .join(", ");
                 found.push(UndecidedSentence {
@@ -4629,29 +4646,108 @@ fn no_junk_bound_sentences(
 }
 
 /// The free generators of the theory of `modules` (NJONE-4 (C), narrowed by k-rust-a8 for
-/// NJONE-5 (2)): the generators ([`generators`]) that are not `function{}()` and not tied
-/// ([`tied_generators`]). A function generator, `function{}()` listed in a no-junk sentence, is
-/// never free: its terms are values of its equations, not elements it builds.
+/// NJONE-5 (2)), each instance apart ([`Ties`]).
+pub(crate) struct Free<'m> {
+    /// The generators ([`generators`]) declaring `constructor{}()` or `sortInjection{}()` and not
+    /// `function{}()`.
+    candidates: BTreeSet<&'m str>,
+    /// The tied instances ([`tied_generators`]).
+    ties: Ties<'m>,
+}
+
+impl Free<'_> {
+    /// Whether the instance `symbol` (its name at its sort arguments) is a free generator.
+    pub(crate) fn contains(&self, symbol: &Symbol) -> bool {
+        self.candidates.contains(symbol.name.as_str()) && !self.ties.ties(symbol)
+    }
+}
+
+/// The free generators of the theory of `modules`: the instances of the generators
+/// ([`generators`]) that are not `function{}()` and not tied ([`tied_generators`]). A function
+/// generator, `function{}()` listed in a no-junk sentence, is never free: its terms are values of
+/// its equations, not elements it builds.
 fn free_generators<'m>(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
     declarations: &BTreeMap<&'m str, Declared<'m>>,
-) -> BTreeSet<&'m str> {
-    let tied = tied_generators(errata_declarations, modules);
-    generators(errata_declarations, modules)
+) -> Free<'m> {
+    let candidates = generators(errata_declarations, modules)
         .into_iter()
         .filter(|name| {
             // Freeness rests on kk:t396-ctor-attribute-alone (constructors) and
             // kk:t401-inj-ctor-distinct (injections): a listed symbol declaring neither is not
             // free (an open question for a8, NJONE-5).
-            !tied.contains(name)
-                && declarations.get(name).is_some_and(|declared| {
-                    !has_attribute(declared.attributes, "function")
-                        && (has_attribute(declared.attributes, "constructor")
-                            || has_attribute(declared.attributes, "sortInjection"))
-                })
+            declarations.get(name).is_some_and(|declared| {
+                !has_attribute(declared.attributes, "function")
+                    && (has_attribute(declared.attributes, "constructor")
+                        || has_attribute(declared.attributes, "sortInjection"))
+            })
         })
-        .collect()
+        .collect();
+    Free {
+        candidates,
+        ties: tied_generators(errata_declarations, modules),
+    }
+}
+
+/// The tied generators of a theory, each instance apart (k-rust-a8's per-instance ruling,
+/// NJONE-8): `inj{A, B}` and `inj{C, B}` are two generators, two functions of the model, and a
+/// sentence equating terms of one makes no term of the other one element with another.
+#[derive(Default)]
+pub(crate) struct Ties<'m> {
+    /// The generators every instance of which is tied: one without sort parameters, one a
+    /// convention law of its declaration ties, and one tied at an instance whose sort arguments
+    /// hold a sort variable, which stands for every instance.
+    every: BTreeSet<&'m str>,
+    /// The instances tied one by one: a parametric generator at its ground sort arguments.
+    instances: BTreeSet<(&'m str, &'m [Sort])>,
+}
+
+impl<'m> Ties<'m> {
+    /// Tie the instance `symbol`: every instance where it has no sort argument or one holds a
+    /// sort variable.
+    fn tie(&mut self, symbol: &'m Symbol) {
+        if symbol.sort_parameters.is_empty() || symbol.sort_parameters.iter().any(has_sort_variable)
+        {
+            self.every.insert(symbol.name.as_str());
+        } else {
+            self.instances
+                .insert((symbol.name.as_str(), symbol.sort_parameters.as_slice()));
+        }
+    }
+
+    /// Whether the instance `symbol` is tied. An instance whose sort arguments hold a sort
+    /// variable stands for every instance, so it is tied where any instance is.
+    pub(crate) fn ties(&self, symbol: &Symbol) -> bool {
+        let name = symbol.name.as_str();
+        self.every.contains(name)
+            || self
+                .instances
+                .contains(&(name, symbol.sort_parameters.as_slice()))
+            || (symbol.sort_parameters.iter().any(has_sort_variable)
+                && self.instances.iter().any(|(tied, _)| *tied == name))
+    }
+}
+
+/// The name of the instance `symbol`: its name, and its sort arguments where it has some.
+fn instance_name(symbol: &Symbol) -> String {
+    if symbol.sort_parameters.is_empty() {
+        return symbol.name.clone();
+    }
+    let sorts: Vec<String> = symbol
+        .sort_parameters
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    format!("{}{{{}}}", symbol.name, sorts.join(", "))
+}
+
+/// Whether `sort` holds a sort variable at some depth.
+fn has_sort_variable(sort: &Sort) -> bool {
+    match sort {
+        Sort::Variable(_) => true,
+        Sort::Application { arguments, .. } => arguments.iter().any(has_sort_variable),
+    }
 }
 
 /// The generators of the theory of `modules`: the symbols declared `constructor{}()`, the sort
@@ -4709,10 +4805,15 @@ pub(crate) fn generators<'m>(
 /// - a convention law names it: its declaration carries `assoc`, `comm`, `idem`, `unit`,
 ///   `overload` or `symbol-overload`, or such an attribute of any sentence names it (a unit
 ///   law's unit, an overload's members): the law equates its terms with others.
+///
+/// Ties are per instance ([`Ties`]): an equation ties the instance of a parametric generator it
+/// writes, `inj{A, B}` and not `inj{C, B}`, and every instance where that instance's sort
+/// arguments hold a sort variable; an equation between two instances ties both. A law of a
+/// declaration, or one naming a symbol, ties every instance.
 pub(crate) fn tied_generators<'m>(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
-) -> BTreeSet<&'m str> {
+) -> Ties<'m> {
     let generators = generators(errata_declarations, modules);
     let functions: BTreeSet<&str> = modules
         .iter()
@@ -4728,9 +4829,9 @@ pub(crate) fn tied_generators<'m>(
             _ => None,
         })
         .collect();
-    // The generator `side` heads, unless `other` is a function's term.
+    // The generator instance `side` heads, unless `other` is a function's term.
     let tying = |side: &'m Pattern, other: &Pattern| {
-        let head = side_head(side).filter(|head| generators.contains(head))?;
+        let head = side_symbol(side).filter(|head| generators.contains(head.name.as_str()))?;
         match side_head(other) {
             Some(other) if functions.contains(other) => None,
             _ => Some(head),
@@ -4744,7 +4845,7 @@ pub(crate) fn tied_generators<'m>(
         "overload",
         "symbol-overload",
     ];
-    let mut tied: BTreeSet<&str> = BTreeSet::new();
+    let mut tied = Ties::default();
     for module in modules {
         for sentence in &module.sentences {
             let attributes = match sentence {
@@ -4757,8 +4858,9 @@ pub(crate) fn tied_generators<'m>(
                         && errata::matching_in(errata_declarations, sentence).is_none()
                         && let Some((left, right)) = equation_sides(pattern)
                     {
-                        tied.extend(tying(left, right));
-                        tied.extend(tying(right, left));
+                        for head in tying(left, right).into_iter().chain(tying(right, left)) {
+                            tied.tie(head);
+                        }
                     }
                     attributes
                 }
@@ -4766,7 +4868,7 @@ pub(crate) fn tied_generators<'m>(
                     symbol, attributes, ..
                 } => {
                     if LAWS.iter().any(|law| has_attribute(attributes, law)) {
-                        tied.insert(symbol.name.as_str());
+                        tied.every.insert(symbol.name.as_str());
                     }
                     attributes
                 }
@@ -4774,7 +4876,7 @@ pub(crate) fn tied_generators<'m>(
             };
             for law in LAWS {
                 if let Some(named) = attribute(attributes, law) {
-                    tied.extend(
+                    tied.every.extend(
                         applied_symbols(named)
                             .into_iter()
                             .filter(|name| *name != law),
@@ -4783,7 +4885,7 @@ pub(crate) fn tied_generators<'m>(
             }
         }
     }
-    tied.retain(|name| generators.contains(name));
+    tied.every.retain(|name| generators.contains(name));
     tied
 }
 
@@ -4825,9 +4927,15 @@ fn without_top(side: &Pattern) -> &Pattern {
 
 /// The head of an equation's side, read up to its `\top` conjuncts ([`without_top`]).
 fn side_head(side: &Pattern) -> Option<&str> {
+    side_symbol(side).map(|symbol| symbol.name.as_str())
+}
+
+/// The head of an equation's side at its sort arguments, read up to its `\top` conjuncts
+/// ([`without_top`]).
+fn side_symbol(side: &Pattern) -> Option<&Symbol> {
     match without_top(side) {
         Pattern::Application { symbol, .. } | Pattern::AssociativeApplication { symbol, .. } => {
-            Some(symbol.name.as_str())
+            Some(symbol)
         }
         _ => None,
     }
@@ -4989,12 +5097,17 @@ fn projection_domain(axiom: &Pattern) -> Option<(&Symbol, &Variable, &Pattern)> 
 ///   is `t`'s `V` where `t` is an instance of `T`, and empty elsewhere; or
 /// - (b) its defining equations are covered exempt equations, and no domain sentence of it
 ///   stands: each equation's arguments are built from free generators and element variables,
-///   linear; its right side from generators that are no function, domain values and the
-///   variables its left side binds; no requires, no ensures, no `priority{}(..)` (an `owise{}()`
+///   linear; its right side from generators that are no function, domain values, the
+///   variables its left side binds and applications of symbols already determined (to the least
+///   fixed point, KCore NJONE-8); no requires, no ensures, no `priority{}(..)` (an `owise{}()`
 ///   equation is read as the remaining cases); no two equations of one priority whose left sides
 ///   share an instance give different right sides; and the left sides cover every term of the
 ///   argument sorts their no-junk sentences' generators build ([`covered`]). A symbol with no
-///   equation is not covered.
+///   equation is not covered; or
+/// - (c) it is hooked, and its hook states a value or no value at every argument of its
+///   declaration with no reading taking part ([`decided_hook`]; KCore, NJONE-8: `MAP.lookup` is
+///   decided, so `initEnvCell`, whose right side looks up and projects the configuration
+///   variable, is determined through (b)).
 ///
 /// Outside those sentences and its own one-value sentence ([`existence_head`]), `p` stands only
 /// inside a rewrite axiom or inside an equation whose left side another symbol that is no
@@ -5084,7 +5197,7 @@ fn determined_symbols<'m>(
             .get(symbol.name.as_str())
             .map(|declared| declared.argument_sorts.len())
     };
-    equations
+    let candidates: Vec<(&str, Vec<DefiningEquation<'m>>)> = equations
         .into_iter()
         .filter(|(name, _)| {
             !unread.contains(name)
@@ -5093,40 +5206,104 @@ fn determined_symbols<'m>(
                     .get(name)
                     .is_some_and(|declared| !declared.hooked && !declared.parametric)
         })
-        .filter(|(name, defined)| {
-            let domain = domains.get(name).map_or(&[][..], Vec::as_slice);
-            if domain.is_empty() {
-                return covered_equations(defined, &free, &builders, &signatures, &arity);
-            }
-            let ([equation], [(bound, shape)]) = (defined.as_slice(), domain) else {
-                return false;
-            };
-            let ([argument], Pattern::Variable(value)) =
-                (equation.arguments.as_slice(), equation.right)
-            else {
-                return false;
-            };
-            equation.unconditional
-                && !equation.owise
-                && !equation.prioritized
-                && value == *bound
-                && *argument == *shape
-                && free_built(argument, &free)
-                && declarations
-                    .get(name)
-                    .is_some_and(|declared| value.sort == *declared.result_sort)
-                && argument.free_variables() == BTreeSet::from([value.clone()])
+        .collect();
+    // (c) The hooked functions whose hook states value or no value at every argument of their
+    // declaration (kk:t405-hook-attribute A, B): no exempt sentence is needed there, the hook
+    // determines them.
+    let mut determined: BTreeSet<&'m str> = declarations
+        .iter()
+        .filter(|(name, declared)| {
+            !unread.contains(*name)
+                && !generators.contains(*name)
+                && decided_hook(declared, modules)
         })
-        .map(|(name, _)| name)
-        .collect()
+        .map(|(&name, _)| name)
+        .collect();
+    // To the least fixed point: a right side may apply a symbol already determined, whose value
+    // at every argument is then the one the sentences give (KCore, NJONE-8: initEnvCell).
+    loop {
+        let values: BTreeSet<&str> = builders.union(&determined).copied().collect();
+        let grown: Vec<&'m str> = candidates
+            .iter()
+            .filter(|(name, _)| !determined.contains(name))
+            .filter(|(name, defined)| {
+                let domain = domains.get(name).map_or(&[][..], Vec::as_slice);
+                if domain.is_empty() {
+                    return covered_equations(defined, &free, &values, &signatures, &arity);
+                }
+                let ([equation], [(bound, shape)]) = (defined.as_slice(), domain) else {
+                    return false;
+                };
+                let ([argument], Pattern::Variable(value)) =
+                    (equation.arguments.as_slice(), equation.right)
+                else {
+                    return false;
+                };
+                equation.unconditional
+                    && !equation.owise
+                    && !equation.prioritized
+                    && value == *bound
+                    && *argument == *shape
+                    && free_built(argument, &free)
+                    && declarations
+                        .get(name)
+                        .is_some_and(|declared| value.sort == *declared.result_sort)
+                    && argument.free_variables() == BTreeSet::from([value.clone()])
+            })
+            .map(|(name, _)| *name)
+            .collect();
+        if grown.is_empty() {
+            return determined;
+        }
+        determined.extend(grown);
+    }
+}
+
+/// Whether the hooked function `declared` is determined by its hook alone
+/// ([`determined_symbols`] (c)): K's text states, at every argument of its declaration, a value
+/// or no value (kk:t405-hook-attribute A, B), with no reading taking part. So far one hook, read
+/// at the library's signature only: `MAP.lookup` at `(M, KItem) -> KItem` with `M` hooked
+/// `MAP.Map`, whose value is the key's binding where the map binds the key and none elsewhere
+/// (kk:t34-collection-values; KCore, NJONE-8). At a cell collection's sort the key is no `KItem`,
+/// and the row is not read there.
+fn decided_hook(declared: &Declared<'_>, modules: &[&Module]) -> bool {
+    let kitem = |sort: &Sort| matches!(sort, Sort::Application { name, arguments } if name == "SortKItem" && arguments.is_empty());
+    let map_sort = |sort: &Sort| {
+        let Sort::Application { name, arguments } = sort else {
+            return false;
+        };
+        arguments.is_empty()
+            && modules
+                .iter()
+                .flat_map(|module| &module.sentences)
+                .any(|sentence| {
+                    matches!(
+                        sentence,
+                        Sentence::SortDeclaration { name: own, parameters, attributes, .. }
+                            if own == name
+                                && parameters.is_empty()
+                                && attribute_string(attributes, "hook") == Some("MAP.Map")
+                    )
+                })
+    };
+    match attribute_string(declared.attributes, "hook") {
+        Some("MAP.lookup") => {
+            declared.hooked
+                && !declared.parametric
+                && has_attribute(declared.attributes, "function")
+                && kitem(declared.result_sort)
+                && matches!(declared.argument_sorts, [map, key] if map_sort(map) && kitem(key))
+        }
+        _ => false,
+    }
 }
 
 /// Whether the defining equations `defined` of one symbol are covered exempt equations
 /// ([`determined_symbols`] (b)).
 fn covered_equations(
     defined: &[DefiningEquation<'_>],
-    free: &BTreeSet<&str>,
-    builders: &BTreeSet<&str>,
+    free: &Free<'_>,
+    values: &BTreeSet<&str>,
     signatures: &[Vec<&Symbol>],
     arity: &dyn Fn(&Symbol) -> Option<usize>,
 ) -> bool {
@@ -5152,7 +5329,7 @@ fn covered_equations(
                 .arguments
                 .iter()
                 .all(|argument| free_built(argument, free))
-            && built_of(equation.right, builders, &bound)
+            && built_of(equation.right, values, &bound)
     });
     if !exempt {
         return false;
@@ -5315,12 +5492,11 @@ fn covered(
 
 /// Whether `pattern` is built only from free generators' applications and element variables at
 /// every depth ([`free_generators`]).
-fn free_built(pattern: &Pattern, free: &BTreeSet<&str>) -> bool {
+fn free_built(pattern: &Pattern, free: &Free<'_>) -> bool {
     match pattern {
         Pattern::Variable(variable) => variable.kind == VariableKind::Element,
         Pattern::Application { symbol, arguments } => {
-            free.contains(symbol.name.as_str())
-                && arguments.iter().all(|argument| free_built(argument, free))
+            free.contains(symbol) && arguments.iter().all(|argument| free_built(argument, free))
         }
         _ => false,
     }

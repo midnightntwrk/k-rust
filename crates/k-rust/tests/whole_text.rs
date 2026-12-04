@@ -1892,6 +1892,112 @@ endmodule []
     }
 }
 
+/// NJONE-8 (1, k-rust-a8's per-instance ruling): `inj{A, B}` and `inj{C, B}` are two generators,
+/// and a tie on one does not tie the other. B's no-junk sentence lists `inj{A, B}` and
+/// `inj{C, B}` over the two-element A and C, so B is confined finitely; f : B -> B, no generator,
+/// has the covered exempt equations f(inj{A, B}(X)) = inj{C, B}(c1()) and
+/// f(inj{C, B}(Y)) = inj{A, B}(a1()), and the start applies it.
+/// - e() = inj{A, P}(a1()), e a function generator of P's no-junk sentence, ties inj{A, P},
+///   another instance: both of B's injections stay free, f is determined, and f is not found.
+/// - k() = inj{A, B}(a1()), k a function generator of a second no-junk sentence of B, ties
+///   inj{A, B} itself: f's argument patterns are no longer free terms, f is not determined, and
+///   the bound is found beside f.
+#[test]
+fn a_tie_on_one_injection_instance_leaves_the_others_free() {
+    let module = "NJONE-EIGHT-INSTANCE";
+    let inputs = |tie: &str| {
+        let definition = format!(
+            r#"[]
+module {module}
+  sort SortA{{}} []
+  sort SortC{{}} []
+  sort SortB{{}} []
+  sort SortP{{}} []
+  sort SortQ{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  symbol Lbla1{{}}() : SortA{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbla2{{}}() : SortA{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblc1{{}}() : SortC{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblc2{{}}() : SortC{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lble{{}}() : SortP{{}} [function{{}}(), functional{{}}()]
+  symbol Lblk{{}}() : SortB{{}} [function{{}}(), functional{{}}()]
+  symbol Lblf{{}}(SortB{{}}) : SortB{{}} [function{{}}(), functional{{}}()]
+  symbol Lblgo{{}}() : SortQ{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblr{{}}(SortB{{}}) : SortQ{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{}} \or{{SortA{{}}}} (Lbla1{{}}(), Lbla2{{}}(), \bottom{{SortA{{}}}}()) [constructor{{}}()]
+  axiom{{}} \or{{SortC{{}}}} (Lblc1{{}}(), Lblc2{{}}(), \bottom{{SortC{{}}}}()) [constructor{{}}()]
+  axiom{{}} \or{{SortB{{}}}} (\exists{{SortB{{}}}} (X:SortA{{}}, inj{{SortA{{}}, SortB{{}}}}(X:SortA{{}})), \exists{{SortB{{}}}} (Y:SortC{{}}, inj{{SortC{{}}, SortB{{}}}}(Y:SortC{{}})), \bottom{{SortB{{}}}}()) [constructor{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortB{{}}, \equals{{SortB{{}}, R}} (Val:SortB{{}}, inj{{SortA{{}}, SortB{{}}}} (From:SortA{{}}))) [subsort{{SortA{{}}, SortB{{}}}}()]
+  axiom{{R}} \exists{{R}} (Val:SortB{{}}, \equals{{SortB{{}}, R}} (Val:SortB{{}}, inj{{SortC{{}}, SortB{{}}}} (From:SortC{{}}))) [subsort{{SortC{{}}, SortB{{}}}}()]
+  axiom{{R}} \exists{{R}} (Val:SortB{{}}, \equals{{SortB{{}}, R}} (Val:SortB{{}}, Lblf{{}}(K:SortB{{}}))) [functional{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortB{{}}, R}} (X0:SortB{{}}, inj{{SortA{{}}, SortB{{}}}}(X:SortA{{}})), \top{{R}} ())), \equals{{SortB{{}}, R}} (Lblf{{}}(X0:SortB{{}}), \and{{SortB{{}}}} (inj{{SortC{{}}, SortB{{}}}}(Lblc1{{}}()), \top{{SortB{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortB{{}}, R}} (X0:SortB{{}}, inj{{SortC{{}}, SortB{{}}}}(Y:SortC{{}})), \top{{R}} ())), \equals{{SortB{{}}, R}} (Lblf{{}}(X0:SortB{{}}), \and{{SortB{{}}}} (inj{{SortA{{}}, SortB{{}}}}(Lbla1{{}}()), \top{{SortB{{}}}} ()))) []
+{tie}
+  axiom{{}} \rewrites{{SortQ{{}}}} (Lblgo{{}}(), Lblr{{}}(Lblf{{}}(inj{{SortA{{}}, SortB{{}}}}(Lbla2{{}}())))) []
+endmodule []
+"#
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    let other_instance = inputs(
+        r"  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, inj{SortA{}, SortP{}} (From:SortA{}))) [subsort{SortA{}, SortP{}}()]
+  axiom{} \or{SortP{}} (Lble{}(), \exists{SortP{}} (X:SortA{}, inj{SortA{}, SortP{}}(X:SortA{})), \bottom{SortP{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortP{}, R} (Lble{}(), \and{SortP{}} (inj{SortA{}, SortP{}}(Lbla1{}()), \top{SortP{}} ()))) []",
+    );
+    let bounds = no_junk_bounds(&other_instance);
+    assert!(
+        !bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblf ")),
+        "another instance: {bounds:?}"
+    );
+    let this_instance = inputs(
+        r"  axiom{} \or{SortB{}} (\exists{SortB{}} (X:SortA{}, inj{SortA{}, SortB{}}(X:SortA{})), \exists{SortB{}} (Y:SortC{}, inj{SortC{}, SortB{}}(Y:SortC{})), Lblk{}(), \bottom{SortB{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortB{}, R} (Lblk{}(), \and{SortB{}} (inj{SortA{}, SortB{}}(Lbla1{}()), \top{SortB{}} ()))) []",
+    );
+    let bounds = no_junk_bounds(&this_instance);
+    assert!(
+        bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblf ")),
+        "this instance: {bounds:?}"
+    );
+}
+
+/// NJONE-8 (3, KCore: every decision uses the full generator set): D's no-junk sentence lists
+/// the constants a and b and the injection inj{Int, D}, Int hooked INT.Int; h at D, no generator,
+/// has no equation and a rewrite applies it. The injection embeds every integer, so D is
+/// infinite and no finite bound is found; read without the injection, D would look like
+/// {a, b} and the count would refuse a text that has models.
+#[test]
+fn a_no_junk_sentence_listing_an_injection_from_an_infinite_sort_confines_nothing() {
+    let module = "NJONE-EIGHT-INFINITE";
+    let definition = format!(
+        r#"[]
+module {module}
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int")]
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  symbol Lbla{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblb{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblh{{}}() : SortD{{}} [function{{}}(), functional{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblr{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) [functional{{}}()]
+  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), Lblb{{}}(), \exists{{SortD{{}}}} (I:SortInt{{}}, inj{{SortInt{{}}, SortD{{}}}}(I:SortInt{{}})), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblr{{}}(Lblh{{}}())) []
+endmodule []
+"#
+    );
+    let inputs = (definition, "Lblgo{}()".to_owned(), module.to_owned());
+    let bounds = no_junk_bounds(&inputs);
+    assert!(bounds.is_empty(), "{bounds:?}");
+    // Every generator is free: no t396 point either.
+    let unfree = found_of_form(&inputs, UndecidedForm::NoJunkUnfree);
+    assert!(unfree.is_empty(), "{unfree:?}");
+}
+
 /// NJONE-4 (C), narrowed by NJONE-5 (2): a generator is tied only where a sentence equates a term
 /// it heads with another generator's term or a variable. D's no-junk sentence lists the
 /// constructors a, b and c, beside q : D -> D with q(a()) = V, q(b()) = V and q(c()) = c().
