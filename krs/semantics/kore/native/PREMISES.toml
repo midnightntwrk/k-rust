@@ -1321,3 +1321,7 @@ c10reads2-nojunk-onepoint-depth1 = ["ml-meaning"]
 c10reads3-premowise-twooperand = ["ml-meaning"]
 # COVFIX (kore.k section 3b, rule [t407-family-apart-uncovered]): two members no overload axiom links read apart, though written overload axioms through a third member can equate their terms.
 t407-family-apart-uncovered-taken-apart = ["ml-meaning"]
+# OVLFIX2 (kore.k section 3b): t407's overload-equal, the decided pick at a meet-closed family, not read of a member heading only its family's overload axioms, of a member against an injection, and of a family whose pair has no meet.
+ovlfix2-outside-clean-unread = ["defaults"]
+ovlfix2-injection-unread = ["defaults"]
+ovlfix2-no-meet-unread = ["defaults"]

@@ -8575,3 +8575,30 @@ misunderstanding = "Two members of overload families that no overload axiom link
   file = "kore.k"
   find = "rule [t407-family-apart-uncovered]: apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketOvlUncovered()))"
   replace = "rule [t407-family-apart-uncovered]: apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => noWhy"
+
+# OVLFIX2 (2026-12-04): rule [t407-overload-equal-outside-clean] false (kore.k section 3b), the equatedSym guard of ovlOutside alone.
+[[mutation]]
+id = "ovlfix2-outside-clean-unread"
+misunderstanding = "A member of a meet-closed overload family that heads its family's overload axioms is read as if those axioms could equate its terms with a constructor outside every family, so kk:t407-overload-uncovered's reading overload-equal (the decided pick there, registry row overload-uncovered-arguments, policy meet-closed-family) is not read of it against that constructor. Against t407's statement: at a covered argument the overload axiom makes the general member's term a more specific member's, which overload-equal keeps apart from the constructor, and at an uncovered one the statement keeps the general member's term apart itself; where no member heads any other equation or claim, no sentence makes a member's term the constructor's. The edit makes rule [t407-overload-equal-outside-clean] false, ovlOutside's guard then notBool equatedSym(M) alone, as before OVLFIX2. Expected killer: native/controls/c4953-ovlfix2-meetclosed-general-outside-apart (the family g(Exp), p(Int), g(inj(X)) = p(X), r = top(g(X)) => fin, the start top(c())): its default end is the finals top(c()); under the mutant g against c is the unstated fact and kore.k writes t423's conditioned finals list."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t407-overload-equal-outside-clean]: ovlOutsideClean(Fa, M:KoreSymbolId) => ovlFamClean(Fa, M)"
+  replace = "rule [t407-overload-equal-outside-clean]: ovlOutsideClean(_, _:KoreSymbolId) => false"
+
+# OVLFIX2 (2026-12-04): rule [t407-overload-equal-injection] false (kore.k section 3b), a member against an injection the unstated fact.
+[[mutation]]
+id = "ovlfix2-injection-unread"
+misunderstanding = "A member of a meet-closed overload family against an injection inj{A,S}(v), A strictly below S, is read as if nothing were stated of the pair, as under overload-equal-covered-only. Against kk:t407-overload-uncovered's reading overload-equal, the decided pick at a meet-closed family (registry row overload-uncovered-arguments): P(x), x covered by no overload more specific than P, shares no element with inj{S',S}(v) for S' below S and S not below or equal to S' (its statement; reason (5)), and every member's term reaches such a P(x) through the overload axioms. The edit makes rule [t407-overload-equal-injection]'s right side false (its last conjuncts replaced by false), as before OVLFIX2. Expected killer: native/controls/c4952-ovlfix2-meetclosed-least-injection-apart (the family g(Exp), p(Int), Key below Exp, r = top(p(X)) => fin, the start top(inj{Key,Exp}(key()))): its default end is the finals of the start; under the mutant p against the injection is the unstated fact and kore.k writes t423's conditioned finals list."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "andBool ovlFamClean(facts(Fu, Di, In, At, Sy), M) andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), M)"
+  replace = "andBool false"
+
+# OVLFIX2 (2026-12-04): rule [t407-meet-none] requires false (kore.k section 3b), two argument sorts with no common lower sort a meet not decided.
+[[mutation]]
+id = "ovlfix2-no-meet-unread"
+misunderstanding = "Two members of an overload family whose argument sorts at some position are different, neither below the other, and have no sort at or below both are read as a pair whose meet is not decided, so kk:t407-overload-uncovered's policy meet-closed-family is not read of the family. Against settled kk:t401-inj-ctor-distinct (2): inj{A,S}(v) and inj{B,S}(w) share no element where no sort is below or equal to both A and B, so no argument is covered by both members and the pair has no meet to need a member at; the family is closed under meets where every other pair's meet is a member's. The edit makes rule [t407-meet-none]'s requires false, the pair noSorts as before OVLFIX2. Expected killer: native/controls/c4951-ovlfix2-unstated-noway-general-outside-apart (the family g(Exp), p(Int), s(Key), Int and Key with no common lower sort, r = top(g(X)) => fin, the start top(c())): its default end is the finals top(c()); under the mutant the family's closure is not decided and kore.k answers the ticket KK-OVL-UNCOVERED."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "    requires ovlNoLower(Fu, A, B)"
+  replace = "    requires false andBool ovlNoLower(Fu, A, B)"
