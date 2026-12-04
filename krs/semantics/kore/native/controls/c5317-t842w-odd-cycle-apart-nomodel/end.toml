@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c5317-t842w-odd-cycle-apart-nomodel (README.md,
+# "Controls"; T842W): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. A written bound (i) at n = 2 beside five valued constants
+# written apart along a cycle of five: no three are pairwise apart (rule
+# [t842-carrier-bound-nomodel]'s count is two), yet no carrier of two elements holds them.
+module = "C5317-T842W-ODD-CYCLE-APART-NOMODEL"
+argument = '''
+The text. A bare line number is a line of c5317-t842w-odd-cycle-apart-nomodel.kore. A plain sort D with
+five constants a, b, c, e and f with no attribute (:6-10); their one-value sentences (:16-20), each
+axiom{R} \exists{R}(Val:D, \equals{D, R}(Val, x())); five apart axioms \not{D}(\and{D}(x(), y())) of a
+and b, b and c, c and e, e and f, f and a (:22-26), with no attribute; the bound
+axiom{} \forall{D}(X:D, \forall{D}(Y:D, \forall{D}(Z:D, \or{D}(\equals(X, Y), \equals(Y, Z),
+\equals(X, Z))))) (:28), with no attribute; and a run sort S with constructors go and d, their one-value
+and no-confusion axioms, S's no-junk sentence, and go => d. No other sentence names D or a symbol of D.
+The start is go.
+The theory has no model, by kk:t842-carrier-bound-nomodel's class. :28 is its bound (i) at n = 2: it
+holds exactly where D's carrier has at most two elements (kk:t842 reason (4)(i); the \or of three
+operands is the union of the three, kk:t745-propositional-connectives-quantifiers (3)(a)). The lower
+side, read from the denotations alone (kk:t842's class, the lower side; its instances are not its
+boundary, a8's ruling of 2026-12-04): each of the five constants has an element by its one-value
+sentence's at-least part (kk:t842 reason (3), first bullet), and each apart axiom makes the two
+constants' sets share none (reason (3), second bullet). In a carrier of at most two elements, pick for
+each constant one element of its set: the five picks go round the cycle a, b, c, e, f, a, each pick
+differing from the next, so they alternate between two elements along a cycle of odd length, which
+returns to a with a pick that differs from a's own: impossible. So the sentences hold in no carrier of
+at most two elements, and :28 allows no other. No model. The derivation reads the at-least parts of
+:16-20, :22-28, each entering the theory as written (no attribute, no rewrite or equation axiom), and no
+reading of any entry restricts them: the at-least parts stand under both readings of
+kk:t400-ctor-functional (kk:t842 reason (5)). The end is settled: nomodel {t842}.
+Without :28 the text has a model (D = {1, 2, 3}, a = {1}, b = {2}, c = {1}, e = {2}, f = {3}), and so
+does it with any one apart axiom left out (a carrier of two then serves the path); the run's end would
+then be d. A value end d is a wrong end.
+'''
+
+[[end]]
+nomodel = ["kk:t842-carrier-bound-nomodel"]

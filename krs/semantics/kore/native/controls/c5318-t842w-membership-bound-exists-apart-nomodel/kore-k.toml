@@ -1,0 +1,7 @@
+# placeholder inputs; native/tools/expect.ts rewrites this file
+
+[inputs]
+DEF = { "$file" = "c5318-t842w-membership-bound-exists-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5318-T842W-MEMBERSHIP-BOUND-EXISTS-APART-NOMODEL"
+READINGS = "readings{}()"

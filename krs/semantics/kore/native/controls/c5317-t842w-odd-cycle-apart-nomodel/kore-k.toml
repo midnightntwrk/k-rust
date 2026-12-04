@@ -1,0 +1,7 @@
+# placeholder inputs; native/tools/expect.ts rewrites this file
+
+[inputs]
+DEF = { "$file" = "c5317-t842w-odd-cycle-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5317-T842W-ODD-CYCLE-APART-NOMODEL"
+READINGS = "readings{}()"

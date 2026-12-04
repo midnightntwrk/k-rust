@@ -1,0 +1,7 @@
+# placeholder inputs; native/tools/expect.ts rewrites this file
+
+[inputs]
+DEF = { "$file" = "c5316-t842w-bound-and-its-negation-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5316-T842W-BOUND-AND-ITS-NEGATION-NOMODEL"
+READINGS = "readings{}()"
