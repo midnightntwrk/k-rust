@@ -7051,7 +7051,7 @@ module KORE-NATIVE
   // t192-nojunk-one-collapse), a constructor overload family whose no-confusion and P's one-value
   // sentence are written beside its overload axiom (t836 (f), ovlConfNoModel, section 3b,
   // T197WRITTEN), a written carrier bound (t842, rule t842-carrier-bound-nomodel), and
-  // a written no-junk sentence of \bottom alone at a sort (t192, rule t192-nojunk-empty), a written
+  // a written no-junk sentence of \bottom alone at a sort (t840, rule t192-nojunk-empty; NJIDS2), a written
   // no-junk sentence of nullary generators beside a valued term written apart from each (t836, rule
   // t192-nojunk-apart-term; KCore's ruling of 2026-12-04, NJIDS), a written no-junk sentence of injections only beside a valued term
   // t401's convention sets apart from each (t401 alone, rule t401-nojunk-inj-apart-term,
@@ -10873,8 +10873,10 @@ module KORE-NATIVE
   // intersected with its complement. The axiom is a stated one (a rewrite axiom is a rule, never
   // these forms' meaning), read after the readers of section 15 (a fixpoint at the identity body,
   // \mu{}(@X:S, @X:S), reaches here as \bottom{S}()), and carries no simplification attribute (a
-  // claim, kk:t217-simp-ens, which states nothing of the theory). Any other axiom is read as before,
-  // whether or not it is empty in every model.
+  // claim, kk:t217-simp-ens, which states nothing of the theory). A third form, \or{S}(D1, .., Dn)
+  // whose every disjunct is \bottom{S}(), is decided by its own check (njNoModelIn, rule
+  // t192-nojunk-empty, below) under this entry's id (njEmptyEntry; NJIDS2). Any other axiom is read
+  // as before, whether or not it is empty in every model.
   syntax String ::= emptyAxiomEntry() [function, total, symbol(emptyAxiomEntry)]
   rule emptyAxiomEntry() => "kk:t840-axiom-denotes-empty-set"
   syntax Bool ::= emptyAxiomIn(List)                   [function, total, symbol(emptyAxiomIn)]   // a List of Held
@@ -11282,14 +11284,25 @@ module KORE-NATIVE
   // k-rust-a8's whole-text union ruling of 2026-12-02 06:50, NOMODELSET). An \or{S}(D1, .., Dn) axiom holds
   // in a model only where it denotes all of S's carrier, a disjunction denoting the union of its
   // disjuncts (introduction-to-matching-logic.tex:732-736), and every carrier is non-empty
-  // (introduction-to-matching-logic.tex:704-707; kk:t192-sort-no-constructor (1), settled). Two forms
-  // leave no model, read from written sentences alone, so under every reading of every entry, each
-  // its own check and its own id (KCore's ruling of 2026-12-04, NJIDS):
-  //   - every disjunct is \bottom{S}() (rule [t192-nojunk-empty], njNoModelIn): the sentence denotes
-  //     the empty set, so S's carrier would be empty (c3571, c4485), against the non-empty carrier
-  //     that kk:t192-sort-no-constructor (1) states of a sort no symbol builds, its own text's case.
-  //     Its id is t192's (njEmptyEntry): no other entry states this no model, and the sentence
-  //     reads no value fact for an entry of value facts to state.
+  // (introduction-to-matching-logic.tex:704-707). Two forms leave no model, read from written
+  // sentences alone, so under every reading of every entry, each its own check and its own id
+  // (KCore's ruling of 2026-12-04, NJIDS and NJIDS2; t192 rules only its own Empty-sort text and
+  // names neither):
+  //   - every disjunct is \bottom{S}() (rule [t192-nojunk-empty], njNoModelIn), at any number of
+  //     disjuncts, none included (njAllBottom of .KorePatterns): the axiom denotes the union of
+  //     empty sets, the empty set, at every valuation of every model, by the denotations of \or
+  //     (the union of its disjuncts', tex:732-736, at every number of operands,
+  //     kk:t745-propositional-connectives-quantifiers (3)(a)) and of \bottom (the empty set, t745 (2))
+  //     alone, whatever any symbol's interpretation or any other sentence: S's carrier would be
+  //     empty (c3571, c4485). That is the construct of kk:t840-axiom-denotes-empty-set, an axiom
+  //     that denotes the empty set by the connectives alone in every model of the signature (its
+  //     reason (4) names \or{S}() among its forms), and the check keeps t840's scope: a stated axiom
+  //     (no rewrite or equation axiom is an \or of \bottom) with no simplification attribute
+  //     (kk:t217-simp-ens). Its id is t840's alone (njEmptyEntry, emptyAxiomEntry): t745 is t840's
+  //     premise, and the non-empty carrier the model definition's (tex:704-707), not a no model of
+  //     t192's. The constructor{}() attribute the no-junk form carries is read by no convention that
+  //     rewrites the axiom before it enters, so it enters as written. Rule [t840-bottom-axiom]'s
+  //     emptyPattern reads the bare \bottom{S}() only; this check reads the \or of \bottoms.
   //   - every disjunct but \bottom is a nullary application g{}() (no \exists prefix), and a nullary
   //     symbol c of result sort S, no disjunct of the sentence, has a written one-value axiom and a
   //     written apart sentence against each of those g (rule [t192-nojunk-apart-term],
@@ -11308,11 +11321,12 @@ module KORE-NATIVE
   //   Neither reads a count or the at-most part of a one-value axiom.
   // Such a sentence leaves the text no model whatever the run applies (k-rust-a8's CTORPREM3 ruling:
   // a no-junk sentence's effect is whole-text), so the checks stand with the other whole-text no-model
-  // checks, before the tickets. Alternative (MUTATIONS.toml njids-apart-term-t192-taken): the second
-  // form named by t192, as before NJIDS.
+  // checks, before the tickets. Alternatives (MUTATIONS.toml): njids-apart-term-t192-taken, the
+  // second form named by t192, as before NJIDS; njids2-empty-t192-taken, the first form named by
+  // t192, as before NJIDS2.
   syntax String ::= njEmptyEntry() [function, total, symbol(njEmptyEntry)]
                   | njApartEntry() [function, total, symbol(njApartEntry)]
-  rule njEmptyEntry() => "kk:t192-sort-no-constructor"
+  rule njEmptyEntry() => emptyAxiomEntry()
   rule njApartEntry() => writtenFactsNoDen()
   syntax Bool ::= njNoModelIn(Facts, List)                    [function, total, symbol(njNoModelIn)]
                 | njEmptyAt(Facts, KorePattern)               [function, total, symbol(njEmptyAt)]

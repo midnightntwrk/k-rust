@@ -1184,6 +1184,9 @@ t192-nojunk-apart-term-dropped = ["ends"]
 # NJIDS (KCore's ruling of 2026-12-04): the second form's no model named by t192, not by
 # kk:t836-written-facts-no-denotation, which names the no-junk no-model form.
 njids-apart-term-t192-taken = ["ends"]
+# NJIDS2 (KCore's ruling of 2026-12-04): the first form's no model, a no-junk sentence of \bottom
+# alone, named by t192, not by kk:t840-axiom-denotes-empty-set, an axiom empty by the connectives alone.
+njids2-empty-t192-taken = ["ends"]
 # UNSTG2: the ground congruence closure's two uses removed: the split gate's release where it leaves
 # T meeting L open, and the match it decides where it puts L and T in one class (a8's G1b).
 unstg2-cc-open-dropped = ["ends"]

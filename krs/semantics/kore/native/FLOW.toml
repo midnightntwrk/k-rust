@@ -438,7 +438,8 @@ reason = "depends on c1754's waived expectation (CTORPREM): kore.k answers KK-WA
 # CONDNFNARROW (k-rust-a8's ruling of 2026-11-30): a no-junk sentence at a sort apart from the fact
 # is set aside only where it has a base (rule t423-condnf-nojunk-apart) and, since CONDNFNARROW2
 # (a8's ruling (5)), no over-count (rule t423-condnf-nojunk-count). c3571's \or{E}(\bottom{E}())
-# has no base and leaves the text no model (t192 (1)); kore.k holds it as bearing and keeps the ticket.
+# has no base and leaves the text no model (an axiom empty by the connectives alone, t840 since NJIDS2;
+# carriers non-empty); kore.k holds it as bearing and keeps the ticket.
 # c3572's no-junk sentence at D, with a base, meets the fact's element closure through p's read
 # equalities and decides it; since FORCEDEQ kore.k derives that decision (rules
 # forcedeq-nojunk-one, forcedeq-written, forcedeq-congruence and forcedeq-meet: d2 is d1's, so k(b)
@@ -457,9 +458,9 @@ reason = "survivor, needs killer (UNSTG1): c3573 reaches its end nomodel (kk:t83
 [[waiver]]
 check = "mutation"
 mutation = "t423-condnf-nojunk-base-dropped"
-cites = "kk:t192-sort-no-constructor"
+cites = "kk:t840-axiom-denotes-empty-set"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "survivor, needs killer (UNSTG1): c3571 reaches its end nomodel since rule t192-nojunk-empty decides it before any step, under this mutant too, so c3571 no longer tells it apart. Before UNSTG1 it depended on c3571's waived expectation: taken, the sentence at E is set aside with no base, the split on whether ys(z) is ys(w)'s element is made and c3571 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3571's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever the base test keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
+reason = "survivor, needs killer (UNSTG1): c3571 reaches its end nomodel (kk:t840-axiom-denotes-empty-set since NJIDS2, KCore's ruling of 2026-12-04) since rule t192-nojunk-empty decides it before any step, under this mutant too, so c3571 no longer tells it apart. Before UNSTG1 it depended on c3571's waived expectation: taken, the sentence at E is set aside with no base, the split on whether ys(z) is ys(w)'s element is made and c3571 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3571's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever the base test keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
 
 # CONDNFGAPS (k-rust-a8's ruling of 2026-12-01 on CONDNF3's measures (a) and (b)): every unread
 # sentence left in the split gate's List bears (rule t423-condnf-unread), and a no-junk sentence is
@@ -1694,9 +1695,9 @@ reason = "KK-WHOLETEXT-NOJUNK-ALONE: an unread sentence at List, a collection ov
 check = "expectation"
 program = "native/controls/c4883-njinit-unknown-value-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t192-sort-no-constructor"
+cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: initOne and initTwo, of result T, are initializer-shaped but each one's covering equation gives the other's value, a non-generator at T, so rule njinit-value-generated refuses both, and wtOnto refuses them too (the right side applies a non-generator at T); T's no-junk sentence is not shown consistent; the end nomodel stands (initOne apart from every c(X) while T is c's image), reached once a model check decides it"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT: initOne and initTwo, of result T, are initializer-shaped but each one's covering equation gives the other's value, a non-generator at T, so rule njinit-value-generated refuses both, and wtOnto refuses them too (the right side applies a non-generator at T); T's no-junk sentence is not shown consistent; the end nomodel stands (initOne, of one value by its written one-value axiom, must be some c(n) by T's written no-junk sentence and is written apart from every c(X): written facts leave it no allowed denotation, the no model t836 names, KCore's ruling of 2026-12-04, NJIDS2; t192 and t745 before it), reached once a model check decides it"
 
 # NJKILL (2026-12-04; HEAD-equivalent kore.k of main 430a26317a, desktop kcompile of e941e6f22f whose
 # kore.k and kore-syntax.k are main's, krust 75ce2b3a34 krun at nice 19, answer.ts --expect, <wholeOpen>
@@ -1846,13 +1847,17 @@ cites = "kk:t330-ovl-fun-ctor"
 ticket = "KK-OVL-FN-NOCONF"
 reason = "KK-OVL-FN-NOCONF since T330FIX (measured at kdt330fix c3a4b18fa7, answer.ts --expect; {inf}, its end, before): capGas's injectivity is written (:18) beside the read overload equality (:24), and kore.k does not decide whether the two leave a model, though here they do (end.toml's one-element model), so the end's value inf is implied and this is a value-to-ticket flip (for k-rust-a8). t330-distinct-taken's kill is unchanged: its mutant reads no overload equality, so no ovlFnHead is recorded and it answers {capGas(inj(z))} against the end {inf}"
 
+# NJIDS2 (KCore's correction of 2026-12-04): c4500's strict end is open on t397 and t400 (the bound
+# on S uses a's and e's at-most parts), and its [default_end] is nomodel {t842, t399} under
+# constructor-term-value-count = one-value and functional-attribute-meaning = functional-axiom (a
+# pigeonhole, t842's construct; the images' distinctness t399's convention); kore-k.toml states it.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4500-ovlinj-nojunk-unlisted-inj-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
+cites = "kk:t842-carrier-bound-nomodel"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: S's sentence keeps the unlisted pair's guard and answers KK-WHOLETEXT-NOJUNK-COUNT; it is at E through its listed inj{E, S}, so E's no-junk sentence is not consistent on its own and the answer is KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02); the end nomodel is not reached, closed forward"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: S's sentence keeps the unlisted pair's guard and answers KK-WHOLETEXT-NOJUNK-COUNT; it is at E through its listed inj{E, S}, so E's no-junk sentence is not consistent on its own and the answer is KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02 and at NJIDS 3afd602eac's def); the default end nomodel {t842, t399} (a carrier bound of two from the no-junk sentences and a's and e's one-value sentences under t400's and t397's defaults, against three images t399's injectivity keeps apart; NJIDS2) is not reached, closed forward"
 
 [[waiver]]
 check = "expectation"
