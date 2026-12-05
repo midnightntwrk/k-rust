@@ -1090,6 +1090,11 @@ impl<'a> Execution<'a> {
         else {
             return Ok(Vec::new());
         };
+        // A state the caller's watch holds of ends its path here, with no leaf: the caller
+        // refuses the run (`state_watch`).
+        if super::state_watch::holds(&state.pattern) {
+            return Ok(Vec::new());
+        }
         if self.merged(&state) {
             return Ok(Vec::new());
         }

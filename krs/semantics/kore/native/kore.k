@@ -2807,6 +2807,43 @@ module KORE-NATIVE
     => isPred(E) andBool litOf(At, S, L) ==K dvLitBool(true)
   rule reqAtBool(_, _) => false [owise]
 
+  // A rule's ensures (KDSIDE6). kompile writes a rule P => R ensures e as the rewrite axiom whose
+  // right side is \and{S}(R, \equals{SortBool{}, S}(e, \dv{SortBool{}}("true"))) (kk:t05-rule-ensures-
+  // result [ruling.kore]; kk:t03-applied-rule-blocks [ruling.kore]: "B is \and{S}(Q, E), two
+  // arguments, and E has the ensures form", Q the RHS and E the ENS). By t05 [ruling] (1) the
+  // transition ends in R #And e: where e is true under the match the result is R's, and where it is
+  // not the result has no value. By t05 [ruling] (2) the rule has applied all the same: it gives no
+  // successor there, and no rule of a larger number is tried. Under both readings of t03 whether the
+  // rule applies rests on R alone, never on e: applied-blocks reads no right side, and
+  // undefined-rhs-does-not-block's App' is \and(L, \ceil(R0)), R0 the right side without its
+  // ensures (t03 [ruling.kore]; its reading undefined-rhs-does-not-block: "A result emptied by the
+  // ensures still applies the rule"). So ensSplit takes the ensures out of a right side, and the
+  // step judges the two parts apart (section 5, stepRule). The split is taken in the written form
+  // only: Q first, no predicate, and E second, \equals(e, true) with e no predicate and true the Bool
+  // literal (litOf, section 11), as reqAtBool reads a requires' literal. In the other order, or with
+  // another second operand, t03 [ruling.kore] says the written text does not show which part is the
+  // ENS, and the candidates' readings part; such a right side is ensNone, read as before (fnTerm
+  // refuses the \and, and it keeps its form's ticket, -CONNECTIVE). An ensures \equals(E, true), E a
+  // predicate (kk:t307-req-predicate-at-bool's form, which that entry rules for a requires only), is
+  // not read either. \top as the ensures is side's (above).
+  syntax EnsSplit ::= ensNone(KorePattern)              [symbol(ensNone)]
+                    | ensPart(KorePattern, KorePattern) [symbol(ensPart)]   // R0, the term part, and the ensures
+  syntax EnsSplit ::= ensSplit(Map, KorePattern) [function, total, symbol(ensSplit)]   // attributes, a right side
+  syntax Bool ::= ensForm(Map, KorePattern)      [function, total, symbol(ensForm)]
+                | ensRead(Map, Map, EnsSplit)    [function, total, symbol(ensRead)]
+  rule [t05-ensures-split]: ensSplit(At, \and { _:KoreSort } ( `kore'Patterns`(Q:KorePattern, `kore'Patterns`(E:KorePattern, .KorePatterns)) ))
+    => ensPart(Q, E)
+    requires ensForm(At, E) andBool notBool isPred(Q)
+  rule ensSplit(_, P:KorePattern) => ensNone(P) [owise]
+  rule ensForm(At, \equals { _:KoreSort , _:KoreSort } ( E:KorePattern , \dv { S:KoreSort } ( L:KoreString ) ))
+    => notBool isPred(E) andBool litOf(At, S, L) ==K dvLitBool(true)
+  rule ensForm(_, _) => false [owise]
+  // The right side as allFormed reads it: the term part as fnTerm reads a right side, and the
+  // ensures as predRead reads a requires' \equals, its two operands terms a right side may hold. The
+  // variables are the left side's (allFormed's own test, on the whole right side).
+  rule ensRead(Sy, At, ensNone(P:KorePattern)) => fnTerm(Sy, At, P, true)
+  rule [t05-ensures-read]: ensRead(Sy, At, ensPart(Q:KorePattern, E:KorePattern)) => fnTerm(Sy, At, Q, true) andBool predRead(Sy, At, E)
+
   // ctorSym(Sy, At, F): F is a non-function head, matched structurally. It is declared by a symbol
   // sentence without sort parameters and carries neither function{}() nor a hook, so no equation of
   // a function evaluates its application: the application is the term of its arguments' values (evApp's
@@ -2850,7 +2887,7 @@ module KORE-NATIVE
   rule allFormed(_, _, .List) => true
   rule allFormed(Sy, At, ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
     => ctorTerm(Sy, At, collHide(Sy, At, lhsTerm(side(L))), true) andBool reqRead(Sy, At, lhsReq(side(L)), lhsTerm(side(L)))
-       andBool fnTerm(Sy, At, side(R), true)
+       andBool ensRead(Sy, At, ensSplit(At, side(R)))
        andBool freeVars(side(R), .Set) <=Set freeVars(side(L), .Set)
        andBool allFormed(Sy, At, Rs)
   rule allFormed(Sy, At, ListItem(_) Rs) => allFormed(Sy, At, Rs) [owise]
@@ -8337,7 +8374,8 @@ module KORE-NATIVE
   //     successor there (the result restriction). Where one rule of that number gives a value, App'
   //     of kk:t03-applied-rule-blocks's two readings holds at T alike (stepEv); where none does,
   //     t03's point is met (section 8). A result with no value through a function's equations is
-  //     empty through its right side, not through an ensures: slice 1 reads no rule ensures.
+  //     empty through its right side, not through an ensures. A result emptied by its rule's ensures
+  //     is no point of t03's: the rule has applied (kk:t05-rule-ensures-result; stepRule, KDSIDE6).
   // Each term the step reaches is of the start's sort, since a rule's two sides are of its sort.
 
   syntax Least ::= "noLeast" [symbol(noLeast)]
@@ -8497,18 +8535,63 @@ module KORE-NATIVE
   //     successor, under undefined-rhs-does-not-block they do not apply, and the number I still
   //     has an applying rule, so no larger rule is tried under either;
   //   stepEmpty: no rule of number I gives a value, t03's point (section 8);
+  //   stepDead: no rule of number I gives a value, and one of them has applied all the same, its
+  //     ensures false where its term part has a value (stepRule, below; kk:t05-rule-ensures-result);
   //   stepStop(E): a right side with no value answer E, or several values (unsupported), the
   //     worse of them (worseEv).
   syntax StepEv ::= succs(List)     [symbol(succs)]
                   | "stepEmpty"     [symbol(stepEmpty)]
+                  | "stepDead"      [symbol(stepDead)]
                   | stepStop(EvRes) [symbol(stepStop)]
   syntax StepEv ::= stepEv(Ctx, Map, List, Int)  [function, total, symbol(stepEv)]
                   | stepAdd(StepEv, EvRes)        [function, total, symbol(stepAdd)]
   rule stepEv(_, _, .List, _) => stepEmpty
   rule stepEv(Cx, Sg, ListItem(res(J, matched(Th), R:KorePattern)) Rs, I)
-    => stepAdd(stepEv(Cx, Sg, Rs, I), ev(Cx, Sg, .List, Th, R))
+    => stepRule(stepEv(Cx, Sg, Rs, I), Cx, Sg, Th, ensSplit(cxAt(Cx), R))
     requires J ==Int I
   rule stepEv(Cx, Sg, ListItem(_) Rs, I) => stepEv(Cx, Sg, Rs, I) [owise]
+  // One matched rule's result (KDSIDE6). A right side with no ensures split off (ensSplit, section 2)
+  // is evaluated as before. One with an ensures E over the term part T denotes T's value where E holds
+  // under the match and nothing where it does not (kk:t05-rule-ensures-result [ruling] (1)); the two
+  // are read apart, since whether the rule applies rests on T alone (t05 (2); kk:t03-applied-rule-
+  // blocks [ruling.kore], App' under either reading):
+  //   - E holds: T's values, as a right side's;
+  //   - E answers no verdict: as ev reads \and (evAnd's andJd, section 7): an empty T still decides,
+  //     else E's answer;
+  //   - E fails: stepFailed, on T's answer.
+  syntax StepEv ::= stepRule(StepEv, Ctx, Map, Map, EnsSplit) [function, total, symbol(stepRule)]
+                  | stepEns(StepEv, Jd, EvRes)                [function, total, symbol(stepEns)]
+                  | stepFailed(StepEv, EvRes)                 [function, total, symbol(stepFailed)]
+                  | stepDeadAdd(StepEv)                       [function, total, symbol(stepDeadAdd)]
+  rule stepRule(S, Cx, Sg, Th, ensNone(R:KorePattern)) => stepAdd(S, ev(Cx, Sg, .List, Th, R))
+  rule stepRule(S, Cx, Sg, Th, ensPart(T:KorePattern, E:KorePattern)) => stepEns(S, jdg(Cx, Sg, .List, Th, E), ev(Cx, Sg, .List, Th, T))
+  rule stepEns(S, jHolds, V) => stepAdd(S, V)
+  rule stepEns(S, jStop(X), V) => stepAdd(S, andJd(jStop(X), V))
+  rule stepEns(S, jFails, V) => stepFailed(S, V)
+  // E is false and T has one element: the rule has applied and its result has no value, so it gives
+  // no successor; the state it applied at is no final configuration (kk:t06-final-configuration: a
+  // rule applies to it), and no rule of a larger number is tried (t05 [ruling] (1), (2); in the
+  // axioms the result restriction, kk:t02-step-successors [ruling.kore] (3), keeps the state with no
+  // successor by that instance). Both readings of kk:t03-applied-rule-blocks agree: T has a value, so
+  // under undefined-rhs-does-not-block the rule has not failed by its right side either. The
+  // alternatives, taken (MUTATIONS.toml): t05-ensures-dropped-taken (the rule run without its
+  // ensures, T's value a successor), t05-ensures-as-requires-taken (stepDead's rule at stepAt,
+  // section 5: the rule not applied, the next number tried) and t05-ensures-false-as-empty-rhs-taken
+  // (the empty result read as t03's point). Where T has no value the ensures changes nothing: T's
+  // empty set is t03's point as at any right side (stepEmpty). Where T answers no value or several,
+  // that answer stands, since under undefined-rhs-does-not-block whether the rule applied rests on it.
+  rule [t05-ensures-false-applied]: stepFailed(S, vals(ListItem(_:KorePattern))) => stepDeadAdd(S)
+  rule stepFailed(S, V) => stepAdd(S, V) [owise]
+  // A dead rule beside the others of its number: another's value is a successor (succs); with none
+  // the number has an applying rule, so stepDead, whether the others gave nothing (stepEmpty, whose
+  // rules then apply or not as t03 reads, leaving no successor either way) or were dead too.
+  rule stepDeadAdd(stepEmpty) => stepDead
+  rule stepDeadAdd(stepDead) => stepDead
+  rule stepDeadAdd(succs(Us)) => succs(Us)
+  rule stepDeadAdd(stepStop(E)) => stepStop(E)
+  rule stepAdd(stepDead, vals(.List)) => stepDead
+  rule stepAdd(stepDead, vals(ListItem(V:KorePattern))) => succs(ListItem(V))
+  rule stepAdd(stepDead, E) => stepStop(E) requires notBool isValue(E)
   rule stepAdd(stepStop(E1), E2) => stepStop(worseEv(E2, E1)) requires notBool isValue(E2)
   rule stepAdd(stepStop(E1), E2) => stepStop(E1) requires isValue(E2)
   rule stepAdd(stepEmpty, E) => stepStop(E) requires notBool isValue(E)
@@ -8821,7 +8904,7 @@ module KORE-NATIVE
          ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), writtenFactsNoDen()))        // WREQINJ: the same, t836 (f) beside t401 at equal rank (KCore 2026-12-04, LAWFIX1)
          ListItem(wevIds(cxFa(Cx), St))                                               // LAWFIX2: a written V = c(..) beside c apart from a valued d; t836, t396 beside it where t396's default parts them
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))              // SINGLESB3: t465 alone, t836 (c) leaving it to t465 (NAMEPREC)
-         ListItem(itePNoModel(cxFa(Cx)))                                              // C623: KEQUAL.ite's written one-value schema at a failing instance, t836 (c); t465 beside it at function{}() and total{}() (ITETOTAL)
+         ListItem(itePNoModel(cxFa(Cx)))                                              // C623: KEQUAL.ite's written one-value schema at a failing instance, t836 (c); t465 beside it at function{}() and total{}() (ITETOTAL), alone where none is written (ITEFIX)
          ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(wieNm in wclVerdicts(cxFa(Cx), St), convLawEntry()))           // C5006: a convention law of t406 (5) against written sentences
          ListItem(wholeIf(wieNm in wlwVerdicts(cxFa(Cx), St), writtenFactsNoDen()))      // CONVLAW3: a written law's instances against written sentences, t836 (f), (g)
@@ -8929,55 +9012,86 @@ module KORE-NATIVE
   // function{}() and total{}() t836 is named alone. kk:t190-eq-ens-total does not bear: it states a
   // no model only where a written equation's ensures gives the no value beside total{}(), and this
   // check reads no equation (instHeld reads the inst facts factInst draws from written one-value
-  // sentences alone). The check holds only where F's one-value sentence is written at the instance
-  // (instHeld); a failing instance of a total F with no such sentence is not read here. Under t207's
-  // rest the failing instance states nothing and a model exists (c623's strict end, open on t207).
-  // The alternatives: mutation t207-ite-instance-unread, the failing instance's no value not read
-  // against the written sentence, the run going on to the rules and the start; mutation
-  // ite-instance-total-union-dropped, t836 named alone beside function{}() and total{}() (before
-  // ITETOTAL).
+  // sentences alone).
+  // No written sentence (ITEFIX; a wrong value before it, native/controls/
+  // c5445-kditeprobe-keqite-instance-total-unjunked and its mirror c5446 answering a final). t465's
+  // route above asks no written sentence: function{}() and total{}() are the declaration's, so every
+  // instance's, and the failing instance's no value at (false, s, b) falls at a tuple of elements at
+  // F itself whether or not F's one-value sentence is written. So where totalFnAttrs holds the same
+  // walk is asked again with instHeld set aside (its last argument true: any sort S1 noIntegerSort
+  // takes is a failing instance's point, the declaration's attributes standing in for the written
+  // sentence), still inside itePDecl's form (two distinct sort variables, B passing BOOL.Bool's test),
+  // so a declaration at one sort variable, the library's form, is never read here. Where no sentence
+  // is written at a failing instance, t465 is named alone (rule t465-ite-instance-total-no-value):
+  // t836 (c) reaches a hook's no value beside a written one value, and there is none (a one value
+  // that function{}() beside total{}() states is t465's, t836 reason (6), the narrowed hook form).
+  // Where a sentence is written the rule above names both. Under t207's rest the failing instance
+  // states nothing and a model exists (c623's strict end, open). The alternatives: mutation
+  // t207-ite-instance-unread, the failing instance's no value not read against the written
+  // sentence, the run going on to the rules and the start; mutation ite-instance-total-union-dropped,
+  // t836 named alone beside function{}() and total{}() (before ITETOTAL); mutation
+  // ite-instance-total-unwritten-unread, no id where no sentence is written (before ITEFIX).
+  // functional{}() alone (ITEFIX2; a8 and e1, 2026-12-05; native/controls/
+  // c5447-kditefix-keqite-instance-functional-unjunked, a final before it). Where F's declaration
+  // carries functional{}() and not function{}() beside total{}(), and no sentence is written,
+  // kk:t397-functional-attribute-alone's decided functional-axiom gives every instance the one-value
+  // axiom, as a written schema of F would (the attribute is the declaration's, every instance's,
+  // t454 [ruling.kore] (3), as rule t397-functional-attribute-meaning reads it at oneValueWhy). The
+  // failing instance's no value at (false, s, b) meets it, and t836 (c) (the hook's no value beside
+  // the one value a declared functional{}() states) is named, rule t397-ite-instance-functional-no-value
+  // feeding the written route's rule. t397's reading is recorded, not named; its rest gives no one
+  // value and a model, so the end is open on t397. Where function{}() and total{}() are also there,
+  // t465 supplies the one value under every reading of t397, functional{}() is not the one supplier
+  // and adds no id (as at c623). The alternative: mutation ite-instance-functional-unwritten-unread,
+  // the route dropped, the run going on to the start (before ITEFIX2).
   syntax Set ::= itePNoModel(Facts)                       [function, total, symbol(itePNoModel)]
                | itePNoModelIn(Facts, List)               [function, total, symbol(itePNoModelIn)]
-               | itePIds(Bool, Bool)                      [function, total, symbol(itePIds)]   // the check holds, F's declaration carries function{}() and total{}()
-  syntax Bool ::= itePFails(Facts, KoreSymbolId)          [function, total, symbol(itePFails)]
-                | itePDecl(Facts, KoreSymbolId, KItem)    [function, total, symbol(itePDecl)]   // facts, F, F's declaration
-                | itePWit(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, List)        [function, total, symbol(itePWit)]        // .., F's variables, the result's, B, the symbols left
-                | itePWitAt(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, KItem)     [function, total, symbol(itePWitAt)]      // .., a symbol's declaration
-                | itePWitSorts(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, KoreSorts) [function, total, symbol(itePWitSorts)] // .., its sorts left
+               | itePIds(Bool, Bool)                      [function, total, symbol(itePIds)]   // the check holds at a written sentence or at functional{}() alone; it holds at function{}() and total{}() on F's declaration
+  syntax Bool ::= itePFails(Facts, KoreSymbolId, Bool)    [function, total, symbol(itePFails)]   // .., F, no written sentence asked (ITEFIX)
+                | itePFnl(Facts, KoreSymbolId)            [function, total, symbol(itePFnl)]     // functional{}() the one supplier at a failing instance (ITEFIX2)
+                | itePDecl(Facts, KoreSymbolId, KItem, Bool) [function, total, symbol(itePDecl)]   // facts, F, F's declaration, ..
+                | itePWit(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, List, Bool)        [function, total, symbol(itePWit)]        // .., F's variables, the result's, B, the symbols left, ..
+                | itePWitAt(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, KItem, Bool)     [function, total, symbol(itePWitAt)]      // .., a symbol's declaration, ..
+                | itePWitSorts(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, KoreSorts, Bool) [function, total, symbol(itePWitSorts)] // .., its sorts left, ..
   syntax KoreSorts ::= itePInst(KoreSortVars, KoreId, KoreSort, KoreSort) [function, total, symbol(itePInst)]   // the variables, the result's, S1, B
   rule itePNoModel(facts(Fu, Di, In, At, Sy)) => itePNoModelIn(facts(Fu, Di, In, At, Sy), symIds(At))
   rule itePNoModelIn(_, .List) => .Set
   rule itePNoModelIn(facts(Fu, Di, In, At, Sy), ListItem(F:KoreSymbolId) L)
-    => itePIds(itePFails(facts(Fu, Di, In, At, Sy), F), totalFnAttrs(At, F)) |Set itePNoModelIn(facts(Fu, Di, In, At, Sy), L)
+    => itePIds(itePFails(facts(Fu, Di, In, At, Sy), F, false) orElseBool itePFnl(facts(Fu, Di, In, At, Sy), F),
+               totalFnAttrs(At, F) andThenBool itePFails(facts(Fu, Di, In, At, Sy), F, true))
+       |Set itePNoModelIn(facts(Fu, Di, In, At, Sy), L)
+  rule [t397-ite-instance-functional-no-value]: itePFnl(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
+    => (symHas(At, F, #token("functional", "KoreId")) andBool notBool totalFnAttrs(At, F)) andThenBool itePFails(facts(Fu, Di, In, At, Sy), F, true)
   rule itePNoModelIn(Fa, ListItem(_) L) => itePNoModelIn(Fa, L) [owise]
-  rule itePFails(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
-    => hookIs(At, F, "KEQUAL.ite") andThenBool itePDecl(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F)
+  rule itePFails(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, A:Bool)
+    => hookIs(At, F, "KEQUAL.ite") andThenBool itePDecl(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F, A)
     requires F in_keys(Sy)
-  rule itePFails(_, _) => false [owise]
-  rule itePDecl(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(Vs:KoreSortVars, `kore'Sorts`(B:KoreSort, `kore'Sorts`(X:KoreId, `kore'Sorts`(Y:KoreId, .KoreSorts))), R:KoreSort, _))
-    => itePWit(facts(Fu, Di, In, At, Sy), F, Vs, X, B, symIds(At))
+  rule itePFails(_, _, _) => false [owise]
+  rule itePDecl(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(Vs:KoreSortVars, `kore'Sorts`(B:KoreSort, `kore'Sorts`(X:KoreId, `kore'Sorts`(Y:KoreId, .KoreSorts))), R:KoreSort, _), A:Bool)
+    => itePWit(facts(Fu, Di, In, At, Sy), F, Vs, X, B, symIds(At), A)
     requires R ==K X andBool X =/=K Y andBool sigSort(At, B, "BOOL.Bool")
-  rule itePDecl(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(Vs:KoreSortVars, `kore'Sorts`(B:KoreSort, `kore'Sorts`(X:KoreId, `kore'Sorts`(Y:KoreId, .KoreSorts))), R:KoreSort, _))
-    => itePWit(facts(Fu, Di, In, At, Sy), F, Vs, Y, B, symIds(At))
+  rule itePDecl(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(Vs:KoreSortVars, `kore'Sorts`(B:KoreSort, `kore'Sorts`(X:KoreId, `kore'Sorts`(Y:KoreId, .KoreSorts))), R:KoreSort, _), A:Bool)
+    => itePWit(facts(Fu, Di, In, At, Sy), F, Vs, Y, B, symIds(At), A)
     requires R ==K Y andBool X =/=K Y andBool sigSort(At, B, "BOOL.Bool")
-  rule itePDecl(_, _, _) => false [owise]
-  rule itePWit(_, _, _, _, _, .List) => false
-  rule itePWit(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, ListItem(G:KoreSymbolId) L)
-    => itePWitAt(facts(Fu, Di, In, At, Sy), F, Vs, V, B, Sy:Map [ G ] orDefault G) orElseBool itePWit(facts(Fu, Di, In, At, Sy), F, Vs, V, B, L)
-  rule itePWit(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, ListItem(_) L) => itePWit(Fa, F, Vs, V, B, L) [owise]
-  rule itePWitAt(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, sym(_, As:KoreSorts, R:KoreSort, _))
-    => itePWitSorts(Fa, F, Vs, V, B, `kore'Sorts`(R, As))
-  rule itePWitAt(_, _, _, _, _, _) => false [owise]   // an alias
-  rule itePWitSorts(_, _, _, _, _, .KoreSorts) => false
-  rule itePWitSorts(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, `kore'Sorts`(`kore'Sort'App`(N:KoreId, .KoreSorts), Ss:KoreSorts))
-    => (noIntegerSort(Fu, At, `kore'Sort'App`(N, .KoreSorts)) andThenBool instHeld(Fu, At, F, itePInst(Vs, V, `kore'Sort'App`(N, .KoreSorts), B)))
-       orElseBool itePWitSorts(facts(Fu, Di, In, At, Sy), F, Vs, V, B, Ss)
-  rule itePWitSorts(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, `kore'Sorts`(_:KoreSort, Ss:KoreSorts)) => itePWitSorts(Fa, F, Vs, V, B, Ss) [owise]
+  rule itePDecl(_, _, _, _) => false [owise]
+  rule itePWit(_, _, _, _, _, .List, _) => false
+  rule itePWit(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, ListItem(G:KoreSymbolId) L, A:Bool)
+    => itePWitAt(facts(Fu, Di, In, At, Sy), F, Vs, V, B, Sy:Map [ G ] orDefault G, A) orElseBool itePWit(facts(Fu, Di, In, At, Sy), F, Vs, V, B, L, A)
+  rule itePWit(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, ListItem(_) L, A:Bool) => itePWit(Fa, F, Vs, V, B, L, A) [owise]
+  rule itePWitAt(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, sym(_, As:KoreSorts, R:KoreSort, _), A:Bool)
+    => itePWitSorts(Fa, F, Vs, V, B, `kore'Sorts`(R, As), A)
+  rule itePWitAt(_, _, _, _, _, _, _) => false [owise]   // an alias
+  rule itePWitSorts(_, _, _, _, _, .KoreSorts, _) => false
+  rule itePWitSorts(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, `kore'Sorts`(`kore'Sort'App`(N:KoreId, .KoreSorts), Ss:KoreSorts), A:Bool)
+    => (noIntegerSort(Fu, At, `kore'Sort'App`(N, .KoreSorts)) andThenBool (A orElseBool instHeld(Fu, At, F, itePInst(Vs, V, `kore'Sort'App`(N, .KoreSorts), B))))
+       orElseBool itePWitSorts(facts(Fu, Di, In, At, Sy), F, Vs, V, B, Ss, A)
+  rule itePWitSorts(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, `kore'Sorts`(_:KoreSort, Ss:KoreSorts), A:Bool) => itePWitSorts(Fa, F, Vs, V, B, Ss, A) [owise]
   rule itePInst(.KoreSortVars, _, _, _) => .KoreSorts
   rule itePInst(`kore'SortVars`(W:KoreId, Ws:KoreSortVars), V:KoreId, S1:KoreSort, B:KoreSort)
     => `kore'Sorts`(#if W ==K V #then S1 #else B #fi, itePInst(Ws, V, S1, B))
   rule [t207-ite-instance-off-sort-no-value]: itePIds(true, T:Bool) => SetItem(writtenFactsNoDen()) |Set wholeIf(T, totalWithFnEntry())
-  rule itePIds(false, _) => .Set
+  rule [t465-ite-instance-total-no-value]: itePIds(false, true) => SetItem(totalWithFnEntry())
+  rule itePIds(false, false) => .Set
   // An empty equation beside a written one-value sentence, and two owise equations, decided at the
   // whole text (WHOLE836; k-rust-a8's ruling 1 of 2026-12-04, binding: the whole-text rule holds of
   // each text and every run, not of the path a run takes). Before WHOLE836 the two forms were read
@@ -14625,6 +14739,13 @@ module KORE-NATIVE
   // only where no rule applies to it"): the mutation applied-empty-step-final (MUTATIONS.toml).
   rule [t06-applied-empty-not-final]: <k> stepAt(Cx, Rs, Sg, _, _, _, stepEmpty, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>
     requires (Sg[pBlocks] orDefault blocksDefault()) ==K true
+  // A rule of the least number I applied with a false ensures and none gave a value (stepDead, rule
+  // t05-ensures-false-applied, KDSIDE6): T is a dead state under either reading of
+  // kk:t03-applied-rule-blocks, whose point bears only on a right side whose term part has no value
+  // (t03 [ruling.kore], R0 the right side without its ensures). T has no successor, is no final
+  // configuration (kk:t06-final-configuration), and no rule of a larger number is tried
+  // (kk:t05-rule-ensures-result [ruling] (2)). No pBlocks test: t03 does not bear.
+  rule [t05-ensures-dead-state]: <k> stepAt(Cx, Rs, Sg, _, _, _, stepDead, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepEmpty, Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, dropAt(Res, I)), Q, Seen, Fs, FL) ... </k>
     requires (Sg[pBlocks] orDefault blocksDefault()) ==K false andBool freeVars(T, .Set) ==K .Set
@@ -23241,7 +23362,7 @@ module KORE-NATIVE
                 | declGate(Bool, Bool, SymDecl, String, String)               [function, total, symbol(declGate)]
   rule rulesGate(_, _, .List) => formed
   rule rulesGate(Sy, At, ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
-    => lhsGate(Sy, At, collHide(Sy, At, lhsTerm(side(L)))) &&G reqGate(Sy, At, lhsReq(side(L)), lhsTerm(side(L))) &&G rhsGate(Sy, At, side(R), true)
+    => lhsGate(Sy, At, collHide(Sy, At, lhsTerm(side(L)))) &&G reqGate(Sy, At, lhsReq(side(L)), lhsTerm(side(L))) &&G ensGate(Sy, At, ensSplit(At, side(R)))
        &&G varsGate(freeVars(side(R), .Set) <=Set freeVars(side(L), .Set)) &&G rulesGate(Sy, At, Rs)
   // A rule's requires, as reqRead reads it (section 2): \equals of two terms walked as a right side's,
   // its variables the term part's; since SIDE2 (KDSIDE3) the predicates predRead reads, their terms
@@ -23299,6 +23420,11 @@ module KORE-NATIVE
   rule eqReqGate(_, _, _, _, _) => notRead(ticketUnbuilt()) [owise]   // its one caller passes \equals: the two rules cover it
   rule reqVarsGate(true) => formed
   rule reqVarsGate(false) => notRead(ticketUnboundVar())
+  // A right side as ensRead reads it (section 2, KDSIDE6): with no ensures split off, walked as before;
+  // else the term part walked, and the ensures as predGate walks a requires' \equals.
+  syntax Gate ::= ensGate(Map, Map, EnsSplit) [function, total, symbol(ensGate)]
+  rule ensGate(Sy, At, ensNone(P:KorePattern)) => rhsGate(Sy, At, P, true)
+  rule ensGate(Sy, At, ensPart(Q:KorePattern, E:KorePattern)) => rhsGate(Sy, At, Q, true) &&G predGate(Sy, At, E)
   rule rulesGate(Sy, At, ListItem(_) Rs) => rulesGate(Sy, At, Rs) [owise]
   rule varsGate(true) => formed
   rule varsGate(false) => notRead(ticketUnboundVar())
@@ -27260,8 +27386,9 @@ module KORE-NATIVE
   // only guards the calls).
   //
   // The carrier. Between steps a value stands in the term as a \dv of its sort spelled as strDv
-  // spells the string of one character per byte, the code point b for the byte b (dvLitBytes), an
-  // internal form only kore.k's writer builds. It becomes host Bytes in one application only
+  // spells the string of one character per byte, the code point b for the byte b (dvLitBytes): the
+  // \dv that denotes that value (kk:t405-hook-attribute (12)), in the canonical form's one spelling.
+  // It becomes host Bytes in one application only
   // (litArg: textBytes, by Int2Bytes(1, b, LE) at each byte, kk:t180-int2bytes-length, and +Bytes)
   // and a carrier again in encodeH (bytesText, by lengthBytes and the lookup at each valid index,
   // t177). It never goes through the host's String2Bytes or Bytes2String: it was built while
@@ -27269,13 +27396,19 @@ module KORE-NATIVE
   // It is also the value's written form in an end: kk:t835-bytes-end-written-form (settled, G10)
   // writes a Bytes value as that \dv, so canonP keeps it as it is (rule t835-bytes-end-dv, below).
   //
+  // A \dv of a Bytes sort written in a text is read (G11, rule t405-bytes-dv-read, below).
+  // kk:t405-hook-attribute (12), as re-read 2026-11-30 (a8's ruling), and [ruling.kore] (3) at
+  // BYTES.Bytes state its value: \dv{S}(L) denotes the sequence of bytes whose values are the code
+  // points of L's decoded string, in order, one byte per code point, where each is at most 0xFF
+  // (litOf, bytesLit: dvLitBytes); two literals of one decoded string are one element, of two
+  // different ones two (dvMatch reads the decoded strings). That is the carrier's own form, so a
+  // text's \dv and kore.k's carrier are one value form, and ev writes a text's \dv in the carrier's
+  // spelling (dvValue, strDv). A \dv whose decoded string holds a code point above 0xFF holds no
+  // Bytes literal and K's text gives it no denotation (t405 (12), as reason (11) says of an Int \dv
+  // that is no literal): bytesLit gives dvLitNone, and it is held as written (t405-no-literal-held),
+  // its missing one-value fact answered as at Int and Bool (litWhy's dvLitNone).
+  //
   // What is not read, and why.
-  //   - A \dv of a Bytes sort written in a text. kk:t405-hook-attribute (12), as re-read
-  //     2026-11-30 (a8's ruling), states its value: the bytes of its decoded code points, one byte
-  //     per code point, and no denotation at a code point above 0xFF. kore.k does not read it yet:
-  //     dvRead stays false at a Bytes sort, and such a \dv answers KK-WAVE0-S2-DV at the gate, as
-  //     before, a reading kore.k lacks (gap G10), not the text's silence. A Bytes value reaches a term only from an operation
-  //     (.Bytes, Int2Bytes, and the operations over those).
   //   - Endianness and Signedness carry no sort hook (domains.md:2038-2054). K's text declares LE,
   //     BE, Signed and Unsigned with the attributes symbol(littleEndianBytes), symbol(bigEndianBytes),
   //     symbol(signedBytes), symbol(unsignedBytes), which a KORE declaration writes as the attribute
@@ -27334,8 +27467,11 @@ module KORE-NATIVE
   rule bytesText(B:Bytes, I) => chrChar(B[I]) +String bytesText(B, I +Int 1) requires 0 <=Int I andBool I <Int lengthBytes(B)
   rule bytesText(_, I) => "" requires I <Int 0
 
-  // The carrier read back (litOf): the decoded string, each character a byte. dvRead is not
-  // widened, so no \dv a text writes at a Bytes sort reaches this rule. A sort is one domain's by its
+  // A \dv of a Bytes sort is read at the gate (G11; kk:t405-hook-attribute (12) and [ruling.kore] (3)
+  // at BYTES.Bytes), as STRSLICE's dvRead reads a String sort's.
+  rule [t405-bytes-dv-read]: dvRead(At, S:KoreSort) => true requires domainSort(At, S, "BYTES.Bytes") [priority(40)]
+  // A Bytes \dv, written in a text or the carrier, read (litOf): its decoded string, each code point
+  // a byte where every one is at most 0xFF (dvLitBytes), else no denotation (dvLitNone). A sort is one domain's by its
   // one sort hook, and a token sort carries none (tokenSort), so a Bytes sort is neither STRING.String's
   // nor a token sort; the last two conjuncts state that, making this equation, STRSLICE's litOf and
   // t440-distinct-elements apart by complementary literals.
@@ -27354,10 +27490,14 @@ module KORE-NATIVE
   // with hook BYTES.Bytes, \dv{S}(L), L a literal whose decoded code points are the bytes in order,
   // denotes exactly that value in every model (kk:t405-hook-attribute [ruling.kore] (3)), so a final
   // holding the value is written with that \dv in its place, its context kept; a \dv needs no symbol
-  // of the text, so no Bytes value is unwritable (t835 (6)). The carrier is that \dv: the gate
-  // refuses every \dv a text writes at a Bytes sort (dvRead), so the only one a term holds is
-  // kore.k's own, built by strDv (encodeH, dvValue) from the string of one code point per byte, in
-  // the canonical form's one spelling (\xhh off printable ASCII), the spelling an end is compared in.
+  // of the text, so no Bytes value is unwritable (t835 (6)). The carrier is that \dv, and every Bytes
+  // \dv a term holds is written by strDv (encodeH, dvValue) from the string of one code point per
+  // byte, in the canonical form's one spelling (\xhh off printable ASCII), the spelling an end is
+  // compared in: a hook's result by encodeH, and a \dv a text writes (read since G11,
+  // t405-bytes-dv-read) by ev's dvValue, which respells it from its decoded string wherever it
+  // stands, so \dv{S}("\x61") reaches an end as \dv{S}("a"). The one Bytes \dv a term holds as
+  // written is one with no denotation (a code point above 0xFF, dvLitNone; t405-no-literal-held), as
+  // an Int or Bool \dv that is no literal is: it is no value, so no value's spelling applies to it.
   rule [t835-bytes-end-dv]: canonP(_, At, \dv { S:KoreSort } ( L:KoreString )) => canonOk(\dv { S } ( L ))
     requires domainSort(At, S, "BYTES.Bytes")
 
