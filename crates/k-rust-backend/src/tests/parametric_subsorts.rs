@@ -516,6 +516,12 @@ fn incomparable_injections_are_parted_only_beside_one_sort_injection() {
             match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject);
         let equality = [&pattern, &ground]
             .map(|left| match_injection_equality(Some(definition.sort_graph()), left, &subject));
+        // Definedness apartness reads the same comparison.
+        assert_eq!(
+            crate::definedness::terms_apart(Some(definition.sort_graph()), &ground, &subject)
+                .is_some(),
+            !several
+        );
         if several {
             assert!(
                 matches!(
