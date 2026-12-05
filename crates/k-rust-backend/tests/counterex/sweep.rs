@@ -9,7 +9,9 @@
 //!   (role `base`), and under every one-point variation of a registry point D does not fix (role
 //!   `must-hold`);
 //! - an `[[end]]` block that decides (`finals`, `nomodel`), its `readings` taken as its hypotheses:
-//!   the same;
+//!   the same, except that the points the strict block's `open` names stand at their decided
+//!   defaults there and are not varied (the block's document runs the points its readings do not
+//!   name at their defaults);
 //! - the strict block's `open = [ids]`: each id the engine has a field for is varied on the
 //!   `[default_end]` (role `open`), positive evidence where a variation falsifies the default end;
 //! - settled conventions (kk:t100/t406's laws, kk:t401/t399's injection conventions) are no
@@ -538,6 +540,8 @@ fn read_spec(source: &str, registry: &Registry) -> Result<Spec, String> {
         .and_then(|v| v.as_array())
         .unwrap_or(&empty);
     let mut strict_open: Vec<String> = vec![];
+    // The entries of `spec.decided` that are blocks with readings.
+    let mut reading_blocks: Vec<usize> = vec![];
     for (i, block) in blocks.iter().enumerate() {
         let Some(block) = block.as_table() else {
             continue;
@@ -567,6 +571,7 @@ fn read_spec(source: &str, registry: &Registry) -> Result<Spec, String> {
         }
         if !readings.is_empty() {
             label.push_str(&format!(" readings={}", readings.join(",")));
+            reading_blocks.push(spec.decided.len());
         }
         spec.decided.push(Decided {
             label,
@@ -576,6 +581,19 @@ fn read_spec(source: &str, registry: &Registry) -> Result<Spec, String> {
             open: vec![],
             unmapped,
         });
+    }
+    // A block with readings is the end of its document's run, and that run takes every decided
+    // point its readings do not name at the registry's decided default (KDEFAULTS, README.md
+    // "$READINGS"; the controls' arguments: "the other points at their decided defaults"). The
+    // points the strict block leaves open are the ones the control's blocks part the end on, so
+    // at a reading block they stand at their defaults and are not varied as must-hold: a variation
+    // there is another block's assignment (or no block's), not a fact the block states.
+    let held: BTreeSet<Point> = strict_open
+        .iter()
+        .filter_map(|id| Point::of_entry(id))
+        .collect();
+    for &i in &reading_blocks {
+        spec.decided[i].fixed.extend(held.iter().copied());
     }
     let default_end = table.get("default_end").and_then(|v| v.as_table());
     let mut default_decided = false;
@@ -1088,6 +1106,46 @@ pub(super) fn workers() -> usize {
 
 pub(super) fn tsv(s: &str) -> String {
     s.replace(['\t', '\n'], " ")
+}
+
+/// A reading block's document runs the points its readings do not name at their decided
+/// defaults, so the points the strict block leaves open are held there (not varied as must-hold),
+/// in whichever order the blocks are written; default_end still varies them as open evidence.
+#[test]
+fn reading_blocks_hold_the_strict_open_points() {
+    let registry = Registry::load();
+    let src = r#"
+module = "M"
+argument = "a"
+
+[[end]]
+readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
+finals = ['Lbld{}()']
+
+[[end]]
+open = ["kk:t400-ctor-functional", "kk:t843-float-root-inexact"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = ['Lbld{}()']
+"#;
+    let spec = read_spec(src, &registry).expect("spec");
+    let block = spec
+        .decided
+        .iter()
+        .find(|d| d.label.contains("readings="))
+        .expect("the reading block");
+    assert!(block.fixed.contains(&Point::Blocks));
+    assert!(block.fixed.contains(&Point::ValueCount));
+    assert!(block.fixed.contains(&Point::FloatRootInexact));
+    assert!(!block.fixed.contains(&Point::Ctor));
+    let default = spec
+        .decided
+        .iter()
+        .find(|d| d.label.starts_with("default_end"))
+        .expect("default_end");
+    assert!(!default.fixed.contains(&Point::FloatRootInexact));
+    assert_eq!(default.open.len(), 2);
 }
 
 #[test]

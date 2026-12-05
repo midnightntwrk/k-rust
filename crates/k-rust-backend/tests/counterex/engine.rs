@@ -4765,7 +4765,23 @@ impl<'t> Theory<'t> {
         }
         for ((name, params), rel) in &self.rels {
             if !rel.th.is_empty() {
-                out.push_str(&format!("  {name}: theory arguments {:?} (not listed)\n", rel.th));
+                if std::env::var("ENDCHECK_TRACE").is_err() {
+                    out.push_str(&format!("  {name}: theory arguments {:?} (not listed)\n", rel.th));
+                    continue;
+                }
+                // Under ENDCHECK_TRACE, each element's Boolean function of the theory arguments,
+                // as the model interprets it (an uninterpreted function, so the value is exact; the
+                // run's sets are not printed, since a step at a theory-sorted variable is an
+                // \exists that Z3's model evaluation does not decide).
+                out.push_str(&format!("  {name}: theory arguments {:?}\n", rel.th));
+                for (t, fs) in rel.funcs.iter().enumerate() {
+                    for (e, f) in fs.iter().enumerate() {
+                        if let Some(fi) = model.get_func_interp(f) {
+                            let fi = fi.to_string().replace('\n', " ");
+                            out.push_str(&format!("    tuple {t}, {}.{e}: {fi}\n", rel.result));
+                        }
+                    }
+                }
                 continue;
             }
             for (t, tuple) in rel.tuples.iter().enumerate() {
