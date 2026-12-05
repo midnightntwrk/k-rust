@@ -8129,11 +8129,33 @@ module KORE-NATIVE
   // A sort above A (A < M) is a mid sort, where cycMidAt's parting from M's injected elements is the
   // fact needed, and is not tested here. Alternatives (MUTATIONS.toml): cycsib2-target-k-parted (S not
   // K unread) and cycsib2-sibling-member-parted (members at a sibling read as at a mid sort).
+  // A third condition of cycSibAt, M's no junk stated (KDCYCSIBMEM, rule
+  //     [t396-sibling-nojunk-stated]; mutation kdcycsibmem-sibling-nojunk-unread): a symbol of result M
+  //     carries constructor{}(). t831 (1) parts inj{M,B}(g(..)) from inj{A,B}(w) only at a generator
+  //     g of M, so the sibling is parted only where every element of M is a generator's term or an
+  //     injected element, the no junk. kk:t396-ctor-attribute-alone states it at a sort with a symbol
+  //     carrying the attribute; at a sort with none, M need only be non-empty (KCore, 2026-12-05, as
+  //     c5432's end reads it), and M may hold an element m with inj{M,B}(m) = inj{A,B}(e) whatever
+  //     M's symbols are. Which members are generators bears only where the no junk is stated: under
+  //     KCore's narrowed ruling of 2026-12-05 a member carrying function{}() or a hook is none, so
+  //     cycSibNoMember's ctorSym gate stays. In native/controls/c5494-kdcycsibmem-sibling-function-
+  //     symbol-no-junk-unstated-conditioned (c5432 with M's family replaced by one L : D -> M carrying
+  //     function{}()) M has no member, every member test passed, and the run answered {other}, a
+  //     wrong value: L(ζ) = m, e = c(ζ, inj{M,B}(m)) keeps every sentence and has the cycle. Not read:
+  //     a written no-junk sentence at M (a sort with no constructor{}() symbol and a written \or of
+  //     generators); the reader refuses there too, which only gives up a verdict.
   syntax Bool ::= cycSibAt(Facts, KoreSort, KoreSort)            [function, total, symbol(cycSibAt)]        // .., B, M
                 | cycSibPlain(Facts, KoreSort)                    [function, total, symbol(cycSibPlain)]     // .., M
                 | cycSibNoMember(Set, Map, Map, KoreSort, List)   [function, total, symbol(cycSibNoMember)]  // Fu, At, Sy, M, the symbols
+                | cycSibNoJunk(Facts, KoreSort)                   [function, total, symbol(cycSibNoJunk)]    // .., M
+                | cycSibCtorIn(Map, Map, KoreSort, List)          [function, total, symbol(cycSibCtorIn)]    // At, Sy, M, the symbols
   rule [t831-sibling-target-not-k]: cycSibAt(Fa:Facts, B:KoreSort, M:KoreSort)
-    => B =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool cycSibPlain(Fa, M)
+    => B =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool cycSibNoJunk(Fa, M) andBool cycSibPlain(Fa, M)
+  rule [t396-sibling-nojunk-stated]: cycSibNoJunk(facts(_, _, _, At, Sy), M:KoreSort) => cycSibCtorIn(At, Sy, M, symIds(At))
+  rule cycSibCtorIn(_, _, _, .List) => false
+  rule cycSibCtorIn(At, Sy, M:KoreSort, ListItem(H:KoreSymbolId) L)
+    => (symHas(At, H, #token("constructor", "KoreId")) andBool cycResIs(Sy, H, M)) orElseBool cycSibCtorIn(At, Sy, M, L)
+  rule cycSibCtorIn(At, Sy, M:KoreSort, ListItem(_) L) => cycSibCtorIn(At, Sy, M, L) [owise]
   rule [t831-sibling-no-member]: cycSibPlain(facts(Fu, _, _, At, Sy), M:KoreSort)
     => cycSibNoMember(Fu, At, Sy, M, symIds(At))
   rule cycSibNoMember(_, _, _, _, .List) => true
