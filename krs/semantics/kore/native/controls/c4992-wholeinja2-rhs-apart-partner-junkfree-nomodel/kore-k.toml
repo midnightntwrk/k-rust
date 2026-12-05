@@ -13,6 +13,52 @@
 #   specific overload, one element at every argument (:22); v and w apart (:23); q and g apart (:25), q's
 #   only written no-confusion; the overload axiom q(inj(K0)) = p(K0) carrying symbol-overload{}(q(), p())
 #   (:27); s = v => w (:29). The start is v, which applies neither q nor p.
+#   The end (KDMEMGEN, KCore's ruling of 2026-12-05). The directory's name keeps "nomodel" from before;
+#   the end is a value. An overload family's members are generators of kk:t396-ctor-attribute-alone's
+#   default no junk at their result sort whether or not they carry constructor{}(), where they carry no
+#   function{}() and no hook{}() (t396 [ruling.kore] (4): "The no junk, where a reading states it, still
+#   counts members among the sort's generators, as kompile's written no junk lists them",
+#   texts/t197-overload-ctor/kore.txt:86 listing sumEE, which carries no constructor{}(); t396 (14), as
+#   narrowed the same day: kompile's written no junk lists the anywhere member and not the function one,
+#   texts/t330-ovl-fun-ctor/kore.txt:122, 124); a member is a symbol named among a symbol-overload{}()
+#   attribute's arguments, here q and p (:27's attribute). q carries anywhere{}() alone (:14) and p
+#   functional{}() alone (:16), neither function{}() nor hook{}(), so both are generators (KCore's
+#   confirmation at KDMEMGUARD, 2026-12-05: {w} stands). So where a reading states no junk at SortR (the default
+#   constructors-unless-equated, and constructors-for-sort) SortR's generators are c, p and q, not c
+#   alone, and both no-model routes recorded below collapse: the first needed SortR confined to c's
+#   element, the second p(v) within c's set. A model, under every reading of t396,
+#   kk:t397-functional-attribute-alone and kk:t400-ctor-functional, with
+#   kk:t197-overload-ctor's and kk:t407-overload-uncovered's overload-equal: SortV = {v, w}, v and w
+#   apart (:23); SortT = {inj(v), inj(w)} (T has no constructor, so no reading states a no junk there,
+#   and every element is covered by p); SortR = {c0, p(v), p(w)}, three distinct elements, c = c0,
+#   g = c0, p(v) and p(w) as named, q(inj(K)) = p(K) (:27 at every valuation). Every one-value
+#   sentence holds (:18-:22, one element each). :25 holds: q's terms are p(v) and p(w), and g is c0.
+#   t396's no junk holds at every reading that states it (each element is c's, p(v)'s or p(w)'s term),
+#   its apart facts state nothing here (c is the one symbol of SortR carrying constructor{}() outside
+#   every family; g carries none, and no reading states a member's no confusion, [ruling.kore] (4)).
+#   t407's overload-equal (the pick meet-closed-family takes at the closed family {q, p}): no argument
+#   of q is uncovered; p's terms are apart from c's (p(v), p(w) not c0), and p(v), p(w) differ
+#   (T407SELF); t401 and the injections' clauses hold vacuously at SortR (nothing below it).
+#   kk:t710-ctor-terms-finite's generated holds (each element a finite term: c(), p(v), p(w)). In that
+#   model s applies to the start and w is final (no rewrite axiom applies to w;
+#   kk:t06-final-configuration): {w}. No reading of t396 moves it: the model keeps every statement of
+#   each. w's count does (as at native/controls/c1-t409-alone, T400REGEN): w carries constructor{}()
+#   and functional{}() with its one-value sentence written (:21), which kk:t400-ctor-functional's test
+#   selects; under t400's at-least-one that sentence keeps its at-least part alone, and under
+#   kk:t397-functional-attribute-alone's stated-laws-only functional{}() adds no bound, so w may denote
+#   {w1, w2}, and v's step reaches w1 in one model and both in another, every pattern denoting one set
+#   in both: no finals list, the end open on t397 and t400 together (each parts the end with the other
+#   at its freeing reading). Under t400's default one-value, or t397's functional-axiom, w is one
+#   element. The readings that part it besides are t197's and t407's distinct: the restriction
+#   dropped, q's terms are apart from p's at every argument, against :27 at K0 = v with p(v) one
+#   element (:22): no model there. So the strict end is open on t197, t397, t400 and t407, and the
+#   default end, under overload-equal at t197 and t407, one-value and functional-axiom, is {w}. kore.k answers the ticket
+#   KK-WHOLETEXT-INJ-EQ-UNDECIDED (form A's partner test fails at g, below), never a value, under
+#   FLOW.toml's expectation waiver: a ticket where the end is a value, a precision loss and no wrong
+#   value. The alternative wholeinj-a-partners-dropped (the partner test dropped) now answers {w}, the
+#   end, so this control no longer kills it (MUTATIONS.toml, its KDMEMGEN note).
+#   Superseded (the argument before KCore's ruling of 2026-12-05, kept for the record; its reading of
+#   the no junk counts c alone, which the ruling rejects):
 #   The default end. Under kk:t396-ctor-attribute-alone's decided default constructors-unless-equated
 #   (its DEFAULTS.toml row, constructor-attribute-meaning; t396 is unsettled) the attribute states no junk
 #   at every sort: every element of SortR is in the set of one of the symbols of SortR that carry
@@ -82,4 +128,4 @@ MODULE = "C4992-WHOLEINJA2-RHS-APART-PARTNER-JUNKFREE-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblw\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
