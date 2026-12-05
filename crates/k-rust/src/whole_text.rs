@@ -13249,6 +13249,25 @@ fn unlisted_instances(
     ))
 }
 
+/// The first axiom of the theory of `module` in `definition` that the load sets aside and no
+/// reader reads ([`UndecidedForm::ConstructorAxiomUnread`]), found as [`read_sentences`] finds
+/// it, by the same test (`unread_constructor_axioms`). A route that loads the definition and
+/// answers without reading the text (`read_sentences`) refuses the load where there is one
+/// (`crate::backend::Backend::refuse_unread_set_aside`; k-rust-a8's ruling of 2026-12-05, lane
+/// NJROUTES): the load builds no rule from such an axiom, so a run there would answer in a theory
+/// without the sentence, a value the sentence may contradict. A route that reads the text needs
+/// no such gate: the form is among its refusals.
+#[must_use]
+pub fn unread_set_aside_axiom(definition: &Definition, module: &str) -> Option<UndecidedSentence> {
+    let modules = closure(definition, module);
+    let declarations = declarations(&modules);
+    let errata_declarations = errata::Declarations::indexed(definition);
+    unread_constructor_axioms(&errata_declarations, &modules, &declarations)
+        .into_iter()
+        .next()
+        .map(|(found, _)| found)
+}
+
 /// The axioms that the load sets aside ([`k_rust_backend::rule::constructor_axiom_set_aside`])
 /// and that no reader of the text reads ([`constructor_axiom_read`]), no erratum leaving them
 /// out: each found ([`UndecidedForm::ConstructorAxiomUnread`], lane NJUNREAD). The load builds

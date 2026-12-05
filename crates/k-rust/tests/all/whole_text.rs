@@ -11865,6 +11865,73 @@ fn a_simplification_listing_is_counted_by_no_confinement_reader() {
     assert_eq!(claim, [UndecidedForm::ConstructorAxiomUnread], "{claim:?}");
 }
 
+/// NJROUTES (k-rust-a8's ruling of 2026-12-05): a route that loads a definition and answers
+/// without reading the text refuses, before the load, an axiom the load sets aside and no reader
+/// reads, by the same test the whole text's `constructor-axiom-unread` form asks
+/// (`whole_text::unread_set_aside_axiom`, `Backend::refuse_unread_set_aside`): here the
+/// `constructor{}()` `\or` one of whose operands is `g`'s diagonal, which lists no generator's
+/// whole image. krun's library backend (`KrunDefinition::backend`) is such a route. The contrast:
+/// the listing of `a`, `f` and `g` loads, beside kompile's no-confusion, injectivity and
+/// `\top`-operand `\or` sentences, which carry `constructor{}()` too and which readers read.
+#[test]
+fn a_route_that_reads_no_text_refuses_an_unread_set_aside_axiom_at_the_load() {
+    let diagonal = r"axiom{} \or{SortS{}} (Lbla{}(), \exists{SortS{}} (X:SortS{}, Lblf{}(X:SortS{})), \exists{SortS{}} (X:SortS{}, Lblg{}(X:SortS{}, X:SortS{})), \bottom{SortS{}}()) [constructor{}()]";
+    let kompiled = format!(
+        r"axiom{{}} \or{{SortS{{}}}} ({LISTED_A_F_G}, \bottom{{SortS{{}}}}()) [constructor{{}}()]
+  axiom{{}} \not{{SortS{{}}}} (\and{{SortS{{}}}} (Lbla{{}}(), Lblf{{}}(X0:SortS{{}}))) [constructor{{}}()]
+  axiom{{}} \implies{{SortS{{}}}} (\and{{SortS{{}}}} (Lblf{{}}(X0:SortS{{}}), Lblf{{}}(Y0:SortS{{}})), Lblf{{}}(\and{{SortS{{}}}} (X0:SortS{{}}, Y0:SortS{{}}))) [constructor{{}}()]
+  axiom{{}} \or{{SortS{{}}}} (\top{{SortS{{}}}}(), \bottom{{SortS{{}}}}()) [constructor{{}}()]"
+    );
+    let krun_backend = |text: &str| {
+        let frontend = k_rust::definition::Definition {
+            main_module: "M".to_owned(),
+            modules: Vec::new(),
+            attributes: Default::default(),
+        };
+        let variables = std::collections::BTreeMap::new();
+        k_rust::krun::KrunDefinition {
+            main_module: "M",
+            syntax_module: "M",
+            frontend_definition: &frontend,
+            configuration_variables: &variables,
+            execution_rewrite_order: &[],
+            definition_kore: text,
+        }
+        .backend(k_rust::backend::BackendOptions::DEFAULT)
+        .map(drop)
+        .map_err(|error| format!("{error:?}"))
+    };
+    let (text, _, module) = spelled_no_junk_text(false, diagonal);
+    let found =
+        k_rust::whole_text::unread_set_aside_axiom(&parse_definition(&text).unwrap(), &module)
+            .expect("the diagonal is set aside and read by no reader");
+    assert_eq!(found.form, UndecidedForm::ConstructorAxiomUnread);
+    let refused = k_rust::backend::Backend::refuse_unread_set_aside(
+        &parse_definition(&text).unwrap(),
+        &module,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        refused.contains(tickets::UNREAD_CONSTRUCTOR_AXIOM)
+            && refused.ends_with("(constructor-axiom-unread)"),
+        "{refused}"
+    );
+    let krun = krun_backend(&text).unwrap_err();
+    assert!(
+        krun.contains(tickets::UNREAD_CONSTRUCTOR_AXIOM)
+            && krun.contains("constructor-axiom-unread"),
+        "{krun}"
+    );
+    let (text, _, module) = spelled_no_junk_text(false, &kompiled);
+    assert_eq!(
+        k_rust::whole_text::unread_set_aside_axiom(&parse_definition(&text).unwrap(), &module)
+            .map(|found| found.to_string()),
+        None
+    );
+    krun_backend(&text).unwrap();
+}
+
 /// NOJUNKFORM: a no-junk sentence of one operand, `\exists X. f(X)` as the whole axiom, states
 /// what `\or(\exists X. f(X))` would: every element of `S` is f's. It is not read as a no-junk
 /// sentence yet: the load refuses it, with or without `constructor{}()`, as a sentence of the
