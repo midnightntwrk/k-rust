@@ -42,6 +42,16 @@
 #   model, and the strict end is open on kk:t400-ctor-functional. Under one-value, the registry's decided
 #   default (parameter constructor-term-value-count), the end is the finals above, the [default_end]
 #   below. This paragraph is the same in every nonground control T400K3 opens on t400.
+#   Why wrap's one-way sentence is written (KDINJSTEPFIX, 2026-12-05). The text also states
+#   \implies(\and(wrap(X0), wrap(Y0)), wrap(\and(X0, Y0))), the no confusion of wrap with itself
+#   (introduction-to-matching-logic.tex:1017-1027), in native/controls/c5445's :20 form. The argument
+#   above takes X := y as the one valuation at which r's left side holds wrap(y). Without the sentence
+#   wrap carries no attribute and nothing makes it one to one: in a model with wrap(y) = wrap(y'), y' not
+#   y, r's axiom also gives wrap(y) a successor in box(y'), and the finals would be \exists X.
+#   \and(box(X), \ceil(\and(wrap(X), wrap(Y)))), which kore.k answers by the missing fact's ticket
+#   KK-WAVE0-L3-UNSTATED (oneBind, kore.k section 4; native/controls/c5520's point). This control is
+#   about the final holding the start's variable, not about injectivity, so the sentence the argument
+#   assumed is written, and the ends above stand.
 
 [inputs]
 DEF = { "$file" = "c3460-nonground-final-holds-start-var.kore" }

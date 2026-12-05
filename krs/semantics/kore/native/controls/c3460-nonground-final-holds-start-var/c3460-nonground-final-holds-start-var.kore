@@ -11,6 +11,8 @@ module C3460-NONGROUND-FINAL-HOLDS-START-VAR
   axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblbox{}(K0:SortT{}))) []
   // no element is both a wrap-term and a box-term
   axiom{} \not{SortP{}} (\and{SortP{}} (Lblwrap{}(X0:SortT{}), Lblbox{}(X1:SortT{}))) []
+  // wrap is one to one: two wrap-terms share an element only at a shared argument
+  axiom{} \implies{SortP{}}(\and{SortP{}}(Lblwrap{}(X0:SortT{}), Lblwrap{}(Y0:SortT{})), Lblwrap{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}))) []
   // r: wrap(X) => box(X)
   axiom{} \rewrites{SortP{}} (Lblwrap{}(X:SortT{}), Lblbox{}(X:SortT{})) []
 endmodule []

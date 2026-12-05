@@ -18,6 +18,8 @@ module C3480-UNNAMED-NEG-NAN-MOVED
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}))) []
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}(X0:SortF{}))) []
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortF{}), Lbld{}(Y0:SortF{}))) []
+  // c is one to one: two c-terms share an element only at a shared argument
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}), Lblc{}(Y0:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) []
   // go steps to c of --Float NaN; c of any Float steps to d of the same Float
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblneg{}(\dv{SortF{}}("NaN")))) []
   axiom{} \rewrites{SortS{}} (Lblc{}(X:SortF{}), Lbld{}(X:SortF{})) []
