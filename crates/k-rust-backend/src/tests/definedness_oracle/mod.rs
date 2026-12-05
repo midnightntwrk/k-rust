@@ -1236,3 +1236,29 @@ fn a_valuation_under_which_a_map_pattern_repeats_a_key_is_no_instance() {
         );
     });
 }
+
+/// Each overload family template's clean contrast (`generator::overload_clean_contrasts`; a8's
+/// ruling 2 of 2026-12-05, OVLTOP-4d) loads with its family clean
+/// (`SymbolAttributes::overload_family_clean`): its equation heads are functions of distinct
+/// priorities, named by nothing but their own equations, whose right sides `mk(n)` are at most
+/// one element, so their premises are exempt (KCore's premise rule) and nothing else reaches a
+/// member's term. A drift of the clean check that makes any of them unclean fails here rather
+/// than silently turning the oracle's overload runs away from `overload-equal`.
+#[test]
+fn every_overload_family_templates_clean_contrast_keeps_its_family_clean() {
+    on_large_stack(|| {
+        let mut wrong = Vec::new();
+        for (label, definition, member) in generator::overload_clean_contrasts() {
+            let clean = checks::backend(&definition).map(|backend| {
+                backend
+                    .symbols()
+                    .get(&crate::term::Name::from(member))
+                    .map(|symbol| symbol.attributes.overload_family_clean)
+            });
+            if clean != Ok(Some(true)) {
+                wrong.push(format!("{label}: {member} clean {clean:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    });
+}

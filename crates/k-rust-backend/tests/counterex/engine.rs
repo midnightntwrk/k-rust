@@ -26,7 +26,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use k_rust_kore::kore::ast::{
     Attributes, Definition, Pattern, Sentence, Sort, Symbol, Variable, VariableKind,
 };
-use z3::{Params, SatResult, Solver, ast::Bool};
+use z3::{
+    FuncDecl, Params, SatResult, Solver,
+    ast::{Ast, Bool, Dynamic, Int},
+};
 
 pub type Res<T> = Result<T, String>;
 
@@ -43,15 +46,307 @@ pub enum OverloadPick {
     OverloadEqual,
     /// Nothing is stated of the members' terms beyond the written sentences.
     CoveredOnly,
+    /// The registry's policy meet-closed-family: overload-equal at a family closed under meets
+    /// (every lower bound of two members' argument sorts has a member between), covered-only at
+    /// another.
+    MeetClosedFamily,
 }
 
-/// The readings the theory is built under.
-#[derive(Clone, Copy, Debug)]
+/// Row constructor-attribute-meaning (kk:t396-ctor-attribute-alone).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CtorMeaning {
+    /// No no junk; injectivity and distinctness withheld only by t396 (4)'s pairwise test: a
+    /// no-claim equation, written or added by a convention, whose sides are each headed by a
+    /// constructor{}() symbol or a variable (a variable side withholds the other side's head
+    /// against every constructor).
+    StatedLawsOnly,
+    /// Injectivity and distinctness at every constructor{}() symbol outside the overload
+    /// families; no no junk.
+    NoConfusion,
+    /// As no-confusion, and no junk with t396 (14)'s generators.
+    ConstructorsForSort,
+    /// As constructors-for-sort, except that a symbol heading the left side of a no-claim
+    /// equation (written or added by a convention) gets neither injectivity nor distinctness.
+    ConstructorsUnlessEquated,
+}
+
+/// Row constructor-term-value-count (kk:t400-ctor-functional), at the symbols its reader's test
+/// ([ruling.kore] (3)) selects.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ValueCount {
+    /// Exactly one value at every argument tuple.
+    OneValue,
+    /// `\ceil` only; a written one-value axiom of a selected symbol keeps its at-least part, its
+    /// at-most part being the erratum of [ruling.kore] (1), (4).
+    AtLeastOne,
+}
+
+/// Row functional-attribute-meaning (kk:t397-functional-attribute-alone).
+// Alternatives the one-point variations of step 2 take.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FunctionalMeaning {
+    /// functional{}() gives exactly one value at every argument.
+    FunctionalAxiom,
+    /// functional{}() states nothing.
+    StatedLawsOnly,
+}
+
+/// Row injective-attribute-meaning (kk:t493-injective-attribute-alone).
+// Alternatives the one-point variations of step 2 take.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InjectiveMeaning {
+    /// Injectivity at injective{}() (without function{}(), or with anywhere{}()) unless the symbol
+    /// heads the left side of a no-claim equation.
+    InjectivityUnlessEquated,
+    /// Nothing.
+    AttributeOnly,
+    /// Injectivity at every symbol carrying injective{}().
+    InjectivityAxiom,
+    /// One value at every argument, no injectivity.
+    UniqueOutput,
+}
+
+/// Row constructor-terms-finite (kk:t710-ctor-terms-finite), at every sort with no junk.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TermsFinite {
+    /// Every element of a no-junk sort is the value of a finite generator term: a least fixed
+    /// point over all no-junk sorts jointly, from elements of sorts without no junk.
+    Generated,
+    /// Every element is in some generator's image (no finiteness).
+    OneStep,
+}
+
+/// Row hookless-token-literal (kk:t440-hookless-token-dv), at a sort with hasDomainValues{}()
+/// and no hook.
+// Alternatives the one-point variations of step 2 take.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HooklessToken {
+    /// One element per string, different strings different elements: the sort is infinite, so
+    /// no finite carrier holds it (NOT CHECKABLE).
+    DistinctElements,
+    /// Each written `\dv` one element.
+    EveryStringOneElement,
+    /// Written `\dv`s of different strings apart.
+    DistinctTexts,
+    /// Nothing.
+    Unconstrained,
+}
+
+/// Row dv-outside-domain (kk:t815-dv-outside-domain): a `\dv` at a sort with neither hook nor
+/// hasDomainValues{}().
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DvOutside {
+    /// An unconstrained pattern of the sort.
+    NoSentence,
+    /// The text is no definition (NOT CHECKABLE).
+    NotValid,
+}
+
+/// Row rule-blocks-with-undefined-result (kk:t03-applied-rule-blocks): what App'_c, a
+/// competitor's applying in the priority guard of kk:t02-step-successors [ruling.kore] (1), reads.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RuleBlocks {
+    /// App'_c is the left side as written: a rule whose result has no value still applies, blocks
+    /// the larger numbers and leaves the configuration no final.
+    AppliedBlocks,
+    /// App'_c is \and(L_c, \ceil(R°_c)), R°_c the right side without its ensures; a rule whose R°
+    /// has no value has not applied.
+    UndefinedRhsDoesNotBlock,
+}
+
+/// Row total-attribute-meaning (kk:t464-total-attribute-alone), at a symbol carrying total{}()
+/// and not function{}().
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TotalMeaning {
+    /// \ceil of every application: at least one value at every argument.
+    AtLeastOne,
+    /// Nothing.
+    StatesNothing,
+}
+
+/// Row injective-function-symbol-meaning (kk:t801-injective-function-symbol), at a symbol
+/// carrying injective{}() and function{}() and not anywhere{}().
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InjectiveFunction {
+    /// Injectivity unless the symbol heads the left side of a no-claim equation.
+    InjectivityUnlessEquated,
+    /// Injectivity.
+    InjectiveWord,
+    /// Nothing beyond function{}().
+    InjectiveGloss,
+    /// One value at every argument, no injectivity.
+    UniqueOutput,
+}
+
+/// Row priority-not-a-numeral (kk:t409-priority-not-numeral): a priority attribute whose argument
+/// is no string of digits alone.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PriorityForm {
+    /// The policy nonnegative-numeral-else-unstated: as-integer at a sign and digits naming a
+    /// non-negative integer, unstated elsewhere.
+    Policy,
+    /// A sign and digits are that integer ("-1" before 0); another form is unstated.
+    AsInteger,
+    /// The attribute indicates no number; with no other mark the rule has 50.
+    UnreadIs50,
+    /// The number is one no sentence names.
+    Unstated,
+}
+
+/// Row rule-with-two-priorities (kk:t410-two-priority-attributes).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TwoPriorities {
+    Smaller,
+    Larger,
+}
+
+/// Rows rule-owise-beside-priority (kk:t424) and equation-owise-beside-priority (kk:t425):
+/// owise{}() (200) beside a priority attribute's number N.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OwiseBeside {
+    /// The policy least-candidate: the smaller of N and 200.
+    Least,
+    /// priority-attribute: N.
+    Attribute,
+    /// priority-owise: 200.
+    Owise,
+}
+
+/// Row string-surrogate-code-points (kk:t802-string-surrogate-characters; kk:t712-chrchar-surrogate's
+/// readings are its aliases).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Surrogates {
+    /// No String holds a surrogate code point (U+D800 to U+DFFF): chr has no value there.
+    ScalarValuesOnly,
+    /// A surrogate code point is a character: chr(n) is its one-character String.
+    SurrogatesAreCharacters,
+}
+
+/// The readings the theory is built under: one field per registry row, and two switches for
+/// settled conventions.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Reading {
     pub overload: OverloadPick,
-    /// kk:t406-ctor-algebraic-attribute [ruling.kore] (5): assoc{}(), comm{}(), idem{}() and
-    /// unit{}(e) on a binary symbol `S, S → S` add their law.
+    /// kk:t100-ctor-unit and kk:t406-ctor-algebraic-attribute [ruling.kore] (5): assoc{}(),
+    /// comm{}(), idem{}() and unit{}(e) on a binary symbol `S, S → S` add their law.
     pub attribute_laws: bool,
+    pub ctor: CtorMeaning,
+    pub value_count: ValueCount,
+    pub functional: FunctionalMeaning,
+    pub injective: InjectiveMeaning,
+    pub finite: TermsFinite,
+    pub token: HooklessToken,
+    pub dv_outside: DvOutside,
+    /// kk:t401-inj-ctor-distinct (1), (2) and kk:t399-inj-coherence-convention's injectivity,
+    /// both only where exactly one sortInjection{}() symbol is declared (kk:t841 (4)).
+    pub injection_conventions: bool,
+    pub blocks: RuleBlocks,
+    pub total: TotalMeaning,
+    pub injective_function: InjectiveFunction,
+    pub priority_form: PriorityForm,
+    pub two_priorities: TwoPriorities,
+    pub owise_rule: OwiseBeside,
+    pub owise_eq: OwiseBeside,
+    pub surrogates: Surrogates,
+}
+
+impl Reading {
+    /// The registry's decided defaults.
+    pub const DECIDED: Reading = Reading {
+        overload: OverloadPick::MeetClosedFamily,
+        attribute_laws: true,
+        ctor: CtorMeaning::ConstructorsUnlessEquated,
+        value_count: ValueCount::OneValue,
+        functional: FunctionalMeaning::FunctionalAxiom,
+        injective: InjectiveMeaning::InjectivityUnlessEquated,
+        finite: TermsFinite::Generated,
+        token: HooklessToken::DistinctElements,
+        dv_outside: DvOutside::NoSentence,
+        injection_conventions: true,
+        blocks: RuleBlocks::AppliedBlocks,
+        total: TotalMeaning::AtLeastOne,
+        injective_function: InjectiveFunction::InjectivityUnlessEquated,
+        priority_form: PriorityForm::Policy,
+        two_priorities: TwoPriorities::Smaller,
+        owise_rule: OwiseBeside::Least,
+        owise_eq: OwiseBeside::Least,
+        surrogates: Surrogates::ScalarValuesOnly,
+    };
+
+    /// The decided defaults with finite generation off: the engine's assignment before the
+    /// points were switchable (e1's tests).
+    pub const TODAY: Reading = Reading {
+        finite: TermsFinite::OneStep,
+        ..Reading::DECIDED
+    };
+
+    /// The points where this assignment differs from the decided defaults.
+    pub fn label(&self) -> String {
+        let d = Reading::DECIDED;
+        let mut out = vec![];
+        if self.overload != d.overload {
+            out.push(format!("t407={:?}", self.overload));
+        }
+        if self.attribute_laws != d.attribute_laws {
+            out.push("t100/t406=off".to_string());
+        }
+        if self.ctor != d.ctor {
+            out.push(format!("t396={:?}", self.ctor));
+        }
+        if self.value_count != d.value_count {
+            out.push(format!("t400={:?}", self.value_count));
+        }
+        if self.functional != d.functional {
+            out.push(format!("t397={:?}", self.functional));
+        }
+        if self.injective != d.injective {
+            out.push(format!("t493={:?}", self.injective));
+        }
+        if self.finite != d.finite {
+            out.push(format!("t710={:?}", self.finite));
+        }
+        if self.token != d.token {
+            out.push(format!("t440={:?}", self.token));
+        }
+        if self.dv_outside != d.dv_outside {
+            out.push(format!("t815={:?}", self.dv_outside));
+        }
+        if self.injection_conventions != d.injection_conventions {
+            out.push("t401/t399=off".to_string());
+        }
+        if self.blocks != d.blocks {
+            out.push(format!("t03={:?}", self.blocks));
+        }
+        if self.total != d.total {
+            out.push(format!("t464={:?}", self.total));
+        }
+        if self.injective_function != d.injective_function {
+            out.push(format!("t801={:?}", self.injective_function));
+        }
+        if self.priority_form != d.priority_form {
+            out.push(format!("t409={:?}", self.priority_form));
+        }
+        if self.two_priorities != d.two_priorities {
+            out.push(format!("t410={:?}", self.two_priorities));
+        }
+        if self.owise_rule != d.owise_rule {
+            out.push(format!("t424={:?}", self.owise_rule));
+        }
+        if self.owise_eq != d.owise_eq {
+            out.push(format!("t425={:?}", self.owise_eq));
+        }
+        if self.surrogates != d.surrogates {
+            out.push(format!("t802={:?}", self.surrogates));
+        }
+        if out.is_empty() {
+            "decided defaults".into()
+        } else {
+            out.join(", ")
+        }
+    }
 }
 
 /// A decided answer whose negation is searched for.
@@ -59,6 +354,8 @@ pub struct Reading {
 pub enum Answer {
     /// The theory has no model.
     NoModel,
+    /// The closed pattern denotes no element in any model (a refutation, such as of a cycle).
+    Empty(Pattern),
     /// In every model the configurations reached from the start that no rule applies to are
     /// the elements the listed patterns denote (a pattern may carry a condition).
     Finals(Vec<Pattern>),
@@ -89,11 +386,16 @@ struct Attrs {
     injective: bool,
     sort_injection: bool,
     anywhere: bool,
+    total: bool,
     assoc: bool,
     comm: bool,
     idem: bool,
     unit: Option<String>,
     hooked: bool,
+    /// The hook attribute's name, at a hooked symbol the engine encodes ([`BOOL_OPS`]).
+    hook: Option<String>,
+    /// macro, macro-rec, alias or alias-rec.
+    macro_like: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -115,16 +417,131 @@ struct Cover {
     positions: Vec<Option<Key>>,
 }
 
+/// A rewrite axiom: its sort, its sides as written, and its attributes (the priority and owise
+/// marks among them).
+#[derive(Clone, Debug)]
+struct Rule {
+    sort: Sort,
+    left: Pattern,
+    right: Pattern,
+    attributes: Attributes,
+}
+
 /// A loaded text: its sorts, declarations, axioms and rewrite rules.
 pub struct Text {
     sorts: Vec<String>,
     decls: BTreeMap<String, Decl>,
     axioms: Vec<(Vec<String>, Pattern, Attributes)>,
-    rules: Vec<(Pattern, Pattern)>,
+    rules: Vec<Rule>,
     subsorts: Vec<(String, String)>,
     families: Vec<BTreeSet<Key>>,
     covers: Vec<Cover>,
     written_heads: BTreeSet<String>,
+    /// The no-claim equations: each side's head, and whether the right side is `\bottom`.
+    equations: Vec<(Side, Side, bool)>,
+    /// Sorts declared with hasDomainValues{}() and no hook.
+    dv_sorts: BTreeSet<String>,
+    /// The hooked sorts the engine encodes, with their hook: only BOOL.Bool, a carrier of exactly
+    /// the two elements true (element 0) and false (element 1).
+    theory: BTreeMap<String, String>,
+}
+
+/// The sort hook of Bool, whose domain is the two truth values (domains.md:1103-1114, the
+/// operations "Negate a boolean value", "AND two boolean values", ...).
+pub const BOOL_SORT: &str = "BOOL.Bool";
+
+/// The BOOL hooks encoded under kk:t405-hook-attribute (A): a hooked production is the operation
+/// K's text states beside it. Each is total on Bool (declared `function, total`,
+/// domains.md:1120-1129) and its value is the truth function the prose names (domains.md:1105-1114:
+/// negate, AND, XOR, OR, "IMPLIES two boolean values (i.e., `P impliesBool Q` is the same as
+/// `notBool P orBool Q`)", equality, inequality); andThenBool and orElseBool are andBool and orBool
+/// evaluated short-circuiting (1116-1118), the same values on two truth values.
+pub const BOOL_OPS: &[(&str, usize)] = &[
+    ("BOOL.not", 1),     // domains.md:1120, "Negate a boolean value" (1106)
+    ("BOOL.and", 2),     // domains.md:1121, "AND two boolean values" (1107)
+    ("BOOL.andThen", 2), // domains.md:1122, andBool short-circuiting (1116)
+    ("BOOL.xor", 2),     // domains.md:1123, "XOR two boolean values" (1108)
+    ("BOOL.or", 2),      // domains.md:1124, "OR two boolean values" (1109)
+    ("BOOL.orElse", 2),  // domains.md:1125, orBool short-circuiting (1116)
+    ("BOOL.implies", 2), // domains.md:1126, notBool P orBool Q (1110-1111)
+    ("BOOL.eq", 2),      // domains.md:1128, "Check equality of two boolean values" (1112)
+    ("BOOL.ne", 2),      // domains.md:1129, "Check inequality of two boolean values" (1113)
+];
+
+/// The sort hooks of Int and String: domains whose carriers are Z3's integers and strings, not an
+/// enumerated finite carrier (kk:t405-hook-attribute (A)).
+pub const INT_SORT: &str = "INT.Int";
+pub const STRING_SORT: &str = "STRING.String";
+
+/// The INT and STRING hooks encoded under kk:t405-hook-attribute (A), each with the sort hooks of
+/// its arguments and result as K's text declares them, and the line of domains.md
+/// (k/k-distribution/include/kframework/builtin/domains.md) that states the operation. The values
+/// are [`Theory::theory_op`]'s.
+pub const THEORY_OPS: &[(&str, &[&str], &str)] = &[
+    // domains.md:1259-1260, "+Int"/"-Int", "the sum `+Int` or difference `-Int`" (1240)
+    ("INT.add", &[INT_SORT, INT_SORT], INT_SORT),
+    ("INT.sub", &[INT_SORT, INT_SORT], INT_SORT),
+    // domains.md:1247, "*Int", "the product `*Int`" (1231)
+    ("INT.mul", &[INT_SORT, INT_SORT], INT_SORT),
+    // domains.md:1250-1255, /Int and %Int, "t-division, which rounds towards zero" (1232-1233)
+    ("INT.tdiv", &[INT_SORT, INT_SORT], INT_SORT),
+    ("INT.tmod", &[INT_SORT, INT_SORT], INT_SORT),
+    // domains.md:1257-1258, divInt and modInt, "Euclidean division, in which the remainder is
+    // always non-negative" (1234-1236)
+    ("INT.ediv", &[INT_SORT, INT_SORT], INT_SORT),
+    ("INT.emod", &[INT_SORT, INT_SORT], INT_SORT),
+    // domains.md:1328-1333, the comparisons <=Int, <Int, >=Int, >Int, ==Int, =/=Int
+    ("INT.le", &[INT_SORT, INT_SORT], BOOL_SORT),
+    ("INT.lt", &[INT_SORT, INT_SORT], BOOL_SORT),
+    ("INT.ge", &[INT_SORT, INT_SORT], BOOL_SORT),
+    ("INT.gt", &[INT_SORT, INT_SORT], BOOL_SORT),
+    ("INT.eq", &[INT_SORT, INT_SORT], BOOL_SORT),
+    ("INT.ne", &[INT_SORT, INT_SORT], BOOL_SORT),
+    // domains.md:1725, "+String", concatenation (1721)
+    ("STRING.concat", &[STRING_SORT, STRING_SORT], STRING_SORT),
+    // domains.md:1733, lengthString (1730)
+    ("STRING.length", &[STRING_SORT], INT_SORT),
+    // domains.md:1742, chrChar, "a character (as represented by a string containing a single code
+    // point)" from an integer (1738-1739)
+    ("STRING.chr", &[INT_SORT], STRING_SORT),
+    // domains.md:1865-1866, ==String and =/=String, equal or unequal (1860-1861)
+    ("STRING.eq", &[STRING_SORT, STRING_SORT], BOOL_SORT),
+    ("STRING.ne", &[STRING_SORT, STRING_SORT], BOOL_SORT),
+];
+
+/// The argument and result sort hooks of an encoded hook.
+fn hook_signature(hook: &str) -> Option<(Vec<&'static str>, &'static str)> {
+    if let Some((_, k)) = BOOL_OPS.iter().find(|(n, _)| *n == hook) {
+        return Some((vec![BOOL_SORT; *k], BOOL_SORT));
+    }
+    THEORY_OPS
+        .iter()
+        .find(|(n, _, _)| *n == hook)
+        .map(|(_, a, r)| (a.to_vec(), *r))
+}
+
+/// The value of a BOOL hook at truth values.
+fn bool_op(hook: &str, a: &[bool]) -> bool {
+    match (hook, a) {
+        ("BOOL.not", [x]) => !x,
+        ("BOOL.and" | "BOOL.andThen", [x, y]) => *x && *y,
+        ("BOOL.or" | "BOOL.orElse", [x, y]) => *x || *y,
+        ("BOOL.xor" | "BOOL.ne", [x, y]) => x != y,
+        ("BOOL.implies", [x, y]) => !x || *y,
+        ("BOOL.eq", [x, y]) => x == y,
+        _ => unreachable!("hook signatures are checked at load"),
+    }
+}
+
+/// The string argument of the attribute `hook{}("NAME")`.
+fn hook_of(attributes: &Attributes) -> Option<String> {
+    match attr_named(attributes, "hook") {
+        Some(Pattern::Application { arguments, .. }) => match arguments.as_slice() {
+            [Pattern::String(s)] => Some(String::from_utf8_lossy(s.as_bytes()).into_owned()),
+            _ => Some("<hook of another form>".into()),
+        },
+        _ => None,
+    }
 }
 
 fn attr_named<'a>(attributes: &'a Attributes, name: &str) -> Option<&'a Pattern> {
@@ -153,11 +570,16 @@ fn read_attrs(attributes: &Attributes, hooked: bool) -> Attrs {
         injective: has_attr(attributes, "injective"),
         sort_injection: has_attr(attributes, "sortInjection"),
         anywhere: has_attr(attributes, "anywhere"),
+        total: has_attr(attributes, "total"),
         assoc: has_attr(attributes, "assoc"),
         comm: has_attr(attributes, "comm"),
         idem: has_attr(attributes, "idem"),
         unit,
         hooked,
+        hook: hook_of(attributes),
+        macro_like: ["macro", "macro-rec", "alias", "alias-rec"]
+            .iter()
+            .any(|n| has_attr(attributes, n)),
     }
 }
 
@@ -179,9 +601,57 @@ fn plain(name: &str) -> Sort {
     }
 }
 
+/// The head of an equation's side, for t396 (4)'s pairwise test.
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum Side {
+    Sym(String),
+    Var,
+    Other,
+}
+
+/// A predicate pattern: `\top`, `\bottom`, `\ceil`, `\floor`, `\equals`, `\in`, and the
+/// connectives over predicates.
+fn is_predicate(pattern: &Pattern) -> bool {
+    match pattern {
+        Pattern::Top { .. }
+        | Pattern::Bottom { .. }
+        | Pattern::Ceil { .. }
+        | Pattern::Floor { .. }
+        | Pattern::Equals { .. }
+        | Pattern::In { .. } => true,
+        Pattern::Not { argument, .. } => is_predicate(argument),
+        Pattern::And { arguments, .. } | Pattern::Or { arguments, .. } => {
+            arguments.iter().all(is_predicate)
+        }
+        Pattern::Implies { left, right, .. } | Pattern::Iff { left, right, .. } => {
+            is_predicate(left) && is_predicate(right)
+        }
+        _ => false,
+    }
+}
+
+/// A side's head: an application's symbol, a variable, or, through `\and` with predicate
+/// operands (kompile's right side `\and{S}(t, \top{S}())`, or `\and(t, P)`), the remaining
+/// operand's (KCore's ruling 6 on ENDCHECK, 2026-12-05).
+fn side_of(pattern: &Pattern) -> Side {
+    match pattern {
+        Pattern::Application { symbol, .. } => Side::Sym(symbol.name.clone()),
+        Pattern::Variable(_) => Side::Var,
+        Pattern::And { arguments, .. } => {
+            let rest: Vec<&Pattern> = arguments.iter().filter(|a| !is_predicate(a)).collect();
+            match rest.as_slice() {
+                [one] => side_of(one),
+                _ => Side::Other,
+            }
+        }
+        _ => Side::Other,
+    }
+}
+
 /// The equation an axiom states, if it is one: `l = r`, under a premise or not.
 fn equation_of(pattern: &Pattern) -> Option<(&Pattern, &Pattern)> {
     match pattern {
+        Pattern::Forall { body, .. } => equation_of(body),
         Pattern::Equals { left, right, .. } => Some((left, right)),
         Pattern::Implies { right, .. } => match right.as_ref() {
             Pattern::Equals { left, right, .. } => Some((left, right)),
@@ -190,6 +660,172 @@ fn equation_of(pattern: &Pattern) -> Option<(&Pattern, &Pattern)> {
         },
         _ => None,
     }
+}
+
+/// What one priority attribute marks, under row priority-not-a-numeral.
+enum Mark {
+    Number(i64),
+    /// No number (unread-is-50).
+    Unread,
+    /// A number no sentence names.
+    Open,
+}
+
+/// kk:t02-step-successors [ruling.kore] (1): priority{}("N"), one string argument of digits
+/// alone and no sort parameters, is N in decimal; any other form is kk:t409-priority-not-numeral's.
+fn priority_mark(symbol: &Symbol, arguments: &[Pattern], form: PriorityForm) -> Mark {
+    let text = match arguments {
+        [Pattern::String(s)] if symbol.sort_parameters.is_empty() => Some(s.as_bytes()),
+        _ => None,
+    };
+    let digits = |t: &[u8]| {
+        (!t.is_empty() && t.iter().all(u8::is_ascii_digit)).then(|| {
+            t.iter().fold(0i64, |n, d| {
+                n.saturating_mul(10).saturating_add((d - b'0') as i64)
+            })
+        })
+    };
+    if let Some(n) = text.and_then(digits) {
+        return Mark::Number(n);
+    }
+    let signed = text.and_then(|t| match t.split_first() {
+        Some((b'+', rest)) => digits(rest),
+        Some((b'-', rest)) => digits(rest).map(|n| -n),
+        _ => None,
+    });
+    match form {
+        PriorityForm::Policy => match signed {
+            Some(n) if n >= 0 => Mark::Number(n),
+            _ => Mark::Open,
+        },
+        PriorityForm::AsInteger => signed.map_or(Mark::Open, Mark::Number),
+        PriorityForm::UnreadIs50 => Mark::Unread,
+        PriorityForm::Unstated => Mark::Open,
+    }
+}
+
+/// A rewrite or equation axiom's number from its marks (kk:t02-step-successors [ruling.kore] (1),
+/// kk:t12-eq-priority-owise): 50 with no mark, 200 for owise{}(), N for priority{}("N"); two
+/// priority numbers by row rule-with-two-priorities, owise beside a number by rows
+/// rule-owise-beside-priority (`rule`) and equation-owise-beside-priority. None where the number
+/// is open (kk:t409-priority-not-numeral's unstated).
+fn number(attributes: &Attributes, reading: &Reading, rule: bool) -> Option<i64> {
+    let mut numbers = vec![];
+    let mut owise = false;
+    for a in &attributes.0 {
+        let Pattern::Application { symbol, arguments } = a else {
+            continue;
+        };
+        match symbol.name.as_str() {
+            "owise" => owise = true,
+            "priority" => match priority_mark(symbol, arguments, reading.priority_form) {
+                Mark::Number(n) => numbers.push(n),
+                Mark::Unread => {}
+                Mark::Open => return None,
+            },
+            _ => {}
+        }
+    }
+    numbers.sort();
+    let stated = match reading.two_priorities {
+        TwoPriorities::Smaller => numbers.first(),
+        TwoPriorities::Larger => numbers.last(),
+    };
+    let beside = if rule {
+        reading.owise_rule
+    } else {
+        reading.owise_eq
+    };
+    Some(match (stated, owise) {
+        (None, false) => 50,
+        (None, true) => 200,
+        (Some(&n), false) => n,
+        (Some(&n), true) => match beside {
+            OwiseBeside::Least => n.min(200),
+            OwiseBeside::Attribute => n,
+            OwiseBeside::Owise => 200,
+        },
+    })
+}
+
+/// An ensures conjunct as kk:t03-applied-rule-blocks reads it: \top{S}() or
+/// \equals{SortBool{}, S}(e, \dv{SortBool{}}("true")).
+fn is_ensures(pattern: &Pattern) -> bool {
+    let bool_sort = |s: &Sort| matches!(s, Sort::Application { name, arguments } if name == "SortBool" && arguments.is_empty());
+    match pattern {
+        Pattern::Top { .. } => true,
+        Pattern::Equals {
+            operand_sort,
+            right,
+            ..
+        } => {
+            bool_sort(operand_sort)
+                && matches!(right.as_ref(), Pattern::DomainValue { sort, value } if bool_sort(sort) && value.as_bytes() == b"true")
+        }
+        _ => false,
+    }
+}
+
+/// R°, a right side without its ensures (kk:t03-applied-rule-blocks [ruling.kore], App' under
+/// undefined-rhs-does-not-block): under the \exists binders at its top, \and(Q, E) with E of the
+/// ensures form is Q, a pattern that is no \and is itself, and another \and is open.
+fn without_ensures(right: &Pattern) -> Res<Pattern> {
+    match right {
+        Pattern::Exists {
+            sort,
+            variable,
+            body,
+        } => Ok(Pattern::Exists {
+            sort: sort.clone(),
+            variable: variable.clone(),
+            body: Box::new(without_ensures(body)?),
+        }),
+        Pattern::And { arguments, .. } => match arguments.as_slice() {
+            [q, e] if is_ensures(e) => Ok(q.clone()),
+            _ => Err("NOT CHECKABLE: t03 undefined-rhs-does-not-block: a right side whose written form does not show its ensures (App' open)".into()),
+        },
+        other => Ok(other.clone()),
+    }
+}
+
+/// Whether a set variable occurs in the pattern, free or bound.
+fn has_set_variable(pattern: &Pattern) -> bool {
+    match pattern {
+        Pattern::Variable(v) => v.kind != VariableKind::Element,
+        Pattern::Mu { .. } | Pattern::Nu { .. } => true,
+        Pattern::Exists { variable, body, .. } | Pattern::Forall { variable, body, .. } => {
+            variable.kind != VariableKind::Element || has_set_variable(body)
+        }
+        Pattern::Application { arguments, .. }
+        | Pattern::AssociativeApplication { arguments, .. }
+        | Pattern::And { arguments, .. }
+        | Pattern::Or { arguments, .. } => arguments.iter().any(has_set_variable),
+        Pattern::Not { argument, .. }
+        | Pattern::Next { argument, .. }
+        | Pattern::Ceil { argument, .. }
+        | Pattern::Floor { argument, .. } => has_set_variable(argument),
+        Pattern::Implies { left, right, .. }
+        | Pattern::Iff { left, right, .. }
+        | Pattern::Rewrites { left, right, .. }
+        | Pattern::Equals { left, right, .. }
+        | Pattern::In { left, right, .. } => has_set_variable(left) || has_set_variable(right),
+        _ => false,
+    }
+}
+
+/// kk:t12-eq-priority-owise's key, read as written: \implies{R}(P, \equals{S,R}(f(T1, ..., Tn),
+/// Q)), the application of f the first operand. Its premise, f, the arguments and the \equals.
+fn equation_axiom(pattern: &Pattern) -> Option<(&Pattern, &Symbol, &[Pattern], &Pattern)> {
+    let Pattern::Implies { left, right, .. } = pattern else {
+        return None;
+    };
+    let Pattern::Equals { left: f, .. } = right.as_ref() else {
+        return None;
+    };
+    let Pattern::Application { symbol, arguments } = f.as_ref() else {
+        return None;
+    };
+    Some((left, symbol, arguments, right))
 }
 
 impl Text {
@@ -204,6 +840,9 @@ impl Text {
             families: vec![],
             covers: vec![],
             written_heads: BTreeSet::new(),
+            equations: vec![],
+            dv_sorts: BTreeSet::new(),
+            theory: BTreeMap::new(),
         };
         let mut seen = BTreeSet::new();
         text.read_module(definition, module, &mut seen)?;
@@ -232,13 +871,27 @@ impl Text {
                     hooked,
                     name,
                     parameters,
-                    ..
+                    attributes,
                 } => {
-                    if *hooked {
-                        return Err(format!("hooked sort {name}: out of scope"));
-                    }
                     if !parameters.is_empty() {
                         return Err(format!("parametric sort {name}: out of scope"));
+                    }
+                    if *hooked || has_attr(attributes, "hook") {
+                        // A hooked sort's domain is the hook's (kk:t405-hook-attribute (A)), its
+                        // domain values the hook's values, not t440's tokens.
+                        match hook_of(attributes) {
+                            Some(h) if [BOOL_SORT, INT_SORT, STRING_SORT].contains(&h.as_str()) => {
+                                self.theory.insert(name.clone(), h);
+                            }
+                            h => {
+                                return Err(format!(
+                                    "NOT CHECKABLE: unencoded hook {} (sort {name})",
+                                    h.unwrap_or_else(|| "<no hook attribute>".into())
+                                ));
+                            }
+                        }
+                    } else if has_attr(attributes, "hasDomainValues") {
+                        self.dv_sorts.insert(name.clone());
                     }
                     self.sorts.push(name.clone());
                 }
@@ -261,8 +914,17 @@ impl Text {
                         })
                         .collect::<Res<Vec<_>>>()?;
                     let attrs = read_attrs(attributes, *hooked);
-                    if attrs.hooked {
-                        return Err(format!("hooked symbol {}: out of scope", symbol.name));
+                    if attrs.hooked || attrs.hook.is_some() {
+                        match &attrs.hook {
+                            Some(h) if hook_signature(h).is_some() => {}
+                            h => {
+                                return Err(format!(
+                                    "NOT CHECKABLE: unencoded hook {} (symbol {})",
+                                    h.clone().unwrap_or_else(|| "<no hook attribute>".into()),
+                                    symbol.name
+                                ));
+                            }
+                        }
                     }
                     self.decls.insert(
                         symbol.name.clone(),
@@ -282,9 +944,15 @@ impl Text {
                     pattern,
                     attributes,
                 } => match pattern.as_ref() {
-                    Pattern::Rewrites { left, right, .. } => self
-                        .rules
-                        .push((left.as_ref().clone(), right.as_ref().clone())),
+                    // A simplification is a claim (kk:t217-simp-ens): no sentence of the theory,
+                    // a rewrite one included (kk:t02-step-successors [ruling.kore] (2)).
+                    _ if has_attr(attributes, "simplification") => {}
+                    Pattern::Rewrites { sort, left, right } => self.rules.push(Rule {
+                        sort: sort.clone(),
+                        left: left.as_ref().clone(),
+                        right: right.as_ref().clone(),
+                        attributes: attributes.clone(),
+                    }),
                     _ => self.axioms.push((
                         parameters.clone(),
                         pattern.as_ref().clone(),
@@ -308,8 +976,15 @@ impl Text {
                 self.subsorts
                     .push((sort_name(low, &none)?, sort_name(high, &none)?));
             }
-            if let Some((Pattern::Application { symbol, .. }, _)) = equation_of(pattern) {
-                self.written_heads.insert(symbol.name.clone());
+            if let Some((left, right)) = equation_of(pattern) {
+                if let Pattern::Application { symbol, .. } = left {
+                    self.written_heads.insert(symbol.name.clone());
+                }
+                self.equations.push((
+                    side_of(left),
+                    side_of(right),
+                    matches!(right, Pattern::Bottom { .. }),
+                ));
             }
             if let Some(Pattern::Application { arguments, .. }) =
                 attr_named(attributes, "symbol-overload")
@@ -350,6 +1025,42 @@ impl Text {
                 });
             }
         }
+        // A hooked symbol is its library operation only at the library's sorts (kk:t405-hook-attribute
+        // (A)); and no constructor{}() symbol into a hooked sort is encoded, its domain being the
+        // hook's alone.
+        for (name, d) in &self.decls {
+            let at = |s: &Sort, hook: &str| {
+                sort_name(s, &none).is_ok_and(|n| self.theory.get(&n).is_some_and(|h| h == hook))
+            };
+            if let Some(h) = &d.attrs.hook {
+                let (args, result) = hook_signature(h).expect("checked at read");
+                if !d.params.is_empty()
+                    || d.args.len() != args.len()
+                    || !d.args.iter().zip(&args).all(|(s, a)| at(s, a))
+                    || !at(&d.result, result)
+                {
+                    return Err(format!(
+                        "NOT CHECKABLE: unencoded hook {h} at sorts other than the library's (symbol {name})"
+                    ));
+                }
+                // The conventions the engine states at a hooked Int or String operation are its
+                // value counts ([`Theory::conventions`]); injectivity or no confusion there is not
+                // encoded.
+                if result != BOOL_SORT || args.iter().any(|a| *a != BOOL_SORT) {
+                    if d.attrs.injective || d.attrs.constructor {
+                        return Err(format!(
+                            "NOT CHECKABLE: theory: hooked symbol {name} ({h}) carries injective{{}}() or constructor{{}}()"
+                        ));
+                    }
+                }
+            } else if d.attrs.constructor
+                && sort_name(&d.result, &none).is_ok_and(|n| self.theory.contains_key(&n))
+            {
+                return Err(format!(
+                    "NOT CHECKABLE: a non-hooked constructor{{}}() symbol {name} into a hooked sort"
+                ));
+            }
+        }
         // Families sharing a member are one family.
         let mut merged: Vec<BTreeSet<Key>> = vec![];
         for family in std::mem::take(&mut self.families) {
@@ -375,10 +1086,114 @@ impl Text {
         Ok(())
     }
 
+    /// The sort hook of an Int or String sort: a theory sort, whose carrier is Z3's.
+    pub fn infinite(&self, sort: &str) -> Option<&'static str> {
+        match self.theory.get(sort).map(String::as_str) {
+            Some(INT_SORT) => Some(INT_SORT),
+            Some(STRING_SORT) => Some(STRING_SORT),
+            _ => None,
+        }
+    }
+
+    /// Whether the text has an Int or String sort.
+    pub fn has_theory_sort(&self) -> bool {
+        self.sorts.iter().any(|s| self.infinite(s).is_some())
+    }
+
+    /// Whether a declared symbol carries the hook STRING.chr.
+    pub fn has_chr(&self) -> bool {
+        self.decls
+            .values()
+            .any(|d| d.attrs.hook.as_deref() == Some("STRING.chr"))
+    }
+
     fn in_family(&self, name: &str) -> bool {
         self.families
             .iter()
             .any(|f| f.iter().any(|(n, _)| n == name))
+    }
+
+    /// The registry's policy meet-closed-family (kk:t407-overload-uncovered [default]): the family
+    /// is closed under meets when, for every two members and every tuple of sorts below both
+    /// members' argument sorts, some member's argument sorts lie between that tuple and both. A
+    /// member this cannot read (sort parameters, another arity) makes the family not closed: the
+    /// test then takes the weaker pick, as the policy's own reason allows.
+    fn meet_closed(&self, family: &BTreeSet<Key>) -> bool {
+        let none = BTreeMap::new();
+        let leq = |a: &str, b: &str| a == b || self.subsorts.iter().any(|(l, h)| l == a && h == b);
+        let mut args: Vec<Vec<String>> = vec![];
+        for (name, _) in family {
+            let Some(d) = self.decls.get(name) else {
+                return false;
+            };
+            let Ok(a) = d
+                .args
+                .iter()
+                .map(|s| sort_name(s, &none))
+                .collect::<Res<Vec<_>>>()
+            else {
+                return false;
+            };
+            args.push(a);
+        }
+        if args.iter().any(|a| a.len() != args[0].len()) {
+            return false;
+        }
+        for (i, a1) in args.iter().enumerate() {
+            for a2 in &args[i + 1..] {
+                let lower: Vec<Vec<&String>> = a1
+                    .iter()
+                    .zip(a2)
+                    .map(|(x, y)| {
+                        self.sorts
+                            .iter()
+                            .filter(|s| leq(s, x) && leq(s, y))
+                            .collect()
+                    })
+                    .collect();
+                let sizes: Vec<usize> = lower.iter().map(|l| l.len()).collect();
+                for t in tuples(&sizes) {
+                    let low: Vec<&String> =
+                        t.iter().enumerate().map(|(k, &j)| lower[k][j]).collect();
+                    let between = args.iter().any(|m| {
+                        (0..m.len())
+                            .all(|k| leq(low[k], &m[k]) && leq(&m[k], &a1[k]) && leq(&m[k], &a2[k]))
+                    });
+                    if !between {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
+    }
+
+    /// Whether the row of `point` (a registry entry's tag) can bear on this text: the sweep varies
+    /// a point only where it can. t03 bears where a rewrite axiom stands, t409 to t425 where
+    /// a priority or owise mark is written; t464 and t801 only at a symbol in their scope.
+    pub fn bears(&self, point: &str) -> bool {
+        let marked = |attributes: &Attributes| {
+            attributes.0.iter().any(|a| {
+                matches!(a, Pattern::Application { symbol, .. } if symbol.name == "priority" || symbol.name == "owise")
+            })
+        };
+        let any_marked = self.rules.iter().any(|r| marked(&r.attributes))
+            || self.axioms.iter().any(|(_, _, a)| marked(a));
+        match point {
+            "t407" => !self.families.is_empty(),
+            "t03" => !self.rules.is_empty(),
+            "t409" | "t410" | "t424" | "t425" => any_marked,
+            "t464" => self
+                .decls
+                .values()
+                .any(|d| d.attrs.total && !d.attrs.function),
+            "t802" => self.sorts.iter().any(|s| self.infinite(s) == Some(STRING_SORT)),
+            "t801" => self
+                .decls
+                .values()
+                .any(|d| d.attrs.injective && d.attrs.function && !d.attrs.anywhere),
+            _ => true,
+        }
     }
 
     fn has_law_attribute(attrs: &Attrs) -> bool {
@@ -396,30 +1211,205 @@ impl Text {
                     .is_some_and(|d| Self::has_law_attribute(&d.attrs)))
     }
 
-    /// Row constructor-attribute-meaning's default constructors-unless-equated, and
-    /// kk:t228-ctor-distinct's scope: constructor{}(), no function{}(), no anywhere{}(), no
-    /// overload family, no equation it heads, no law attribute.
+    /// kk:t396-ctor-attribute-alone's no confusion reaches a constructor{}() symbol, whatever
+    /// else it carries, outside every overload family ((4), member bullet).
+    fn ctor_candidate(&self, name: &str) -> bool {
+        self.decls
+            .get(name)
+            .is_some_and(|d| d.attrs.constructor && !self.in_family(name))
+    }
+
+    /// Row constructor-attribute-meaning: whether the reading states c's no confusion at all
+    /// (stated-laws-only's pairwise withholding is [`Text::withheld`]).
     fn constructor_scope(&self, name: &str, reading: &Reading) -> bool {
+        self.ctor_candidate(name)
+            && (reading.ctor != CtorMeaning::ConstructorsUnlessEquated
+                || !self.equation_head(name, reading))
+    }
+
+    fn is_ctor(&self, name: &str) -> bool {
+        self.decls.get(name).is_some_and(|d| d.attrs.constructor)
+    }
+
+    /// kk:t396-ctor-attribute-alone (4)'s pairwise test, for stated-laws-only: the pairs whose
+    /// distinctness (or, a symbol with itself, injectivity) a no-claim equation withholds, and
+    /// the symbols withheld against every constructor (a variable side). The equations are the
+    /// written ones and the laws kk:t100-ctor-unit and kk:t406 add (unit and idem: a variable
+    /// side; assoc and comm: the symbol on both sides).
+    fn withheld(&self, reading: &Reading) -> (BTreeSet<(String, String)>, BTreeSet<String>) {
+        let mut eqs = self.equations.clone();
+        if reading.attribute_laws {
+            for (n, d) in &self.decls {
+                let s = Side::Sym(n.clone());
+                if d.attrs.unit.is_some() || d.attrs.idem {
+                    eqs.push((s.clone(), Side::Var, false));
+                }
+                if d.attrs.assoc || d.attrs.comm {
+                    eqs.push((s.clone(), s, false));
+                }
+            }
+        }
+        let mut pairs = BTreeSet::new();
+        let mut every = BTreeSet::new();
+        for (l, r, _) in &eqs {
+            let ok = |s: &Side| match s {
+                Side::Sym(n) => self.is_ctor(n),
+                Side::Var => true,
+                Side::Other => false,
+            };
+            if !ok(l) || !ok(r) {
+                continue;
+            }
+            match (l, r) {
+                (Side::Sym(a), Side::Sym(b)) => {
+                    pairs.insert((a.clone(), b.clone()));
+                    pairs.insert((b.clone(), a.clone()));
+                }
+                (Side::Sym(a), Side::Var) | (Side::Var, Side::Sym(a)) => {
+                    every.insert(a.clone());
+                }
+                _ => {}
+            }
+        }
+        (pairs, every)
+    }
+
+    /// kk:t400-ctor-functional [ruling.kore] (3)'s reader's test: a symbol sentence of result
+    /// other than SortK carrying none of function, sortInjection, anywhere, macro, macro-rec,
+    /// alias, alias-rec. It does not read constructor{}().
+    fn t400_selected(&self, name: &str) -> bool {
         self.decls.get(name).is_some_and(|d| {
-            d.attrs.constructor
+            !matches!(&d.result, Sort::Application { name, .. } if name == "SortK")
                 && !d.attrs.function
+                && !d.attrs.sort_injection
                 && !d.attrs.anywhere
-                && !Self::has_law_attribute(&d.attrs)
-                && !self.in_family(name)
-                && !self.equation_head(name, reading)
+                && !d.attrs.macro_like
         })
     }
 
-    /// kk:t401-inj-ctor-distinct (1)'s productions: no function{}(), no anywhere{}(), no overload
-    /// family, neither idem nor unit.
+    /// kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope test: none of function,
+    /// sortInjection, anywhere, macro, macro-rec, alias, alias-rec, idem, unit; named by no
+    /// symbol-overload{}() attribute.
     fn injection_apart_scope(&self, name: &str) -> bool {
         self.decls.get(name).is_some_and(|d| {
             !d.attrs.function
+                && !d.attrs.sort_injection
                 && !d.attrs.anywhere
+                && !d.attrs.macro_like
                 && !d.attrs.idem
                 && d.attrs.unit.is_none()
                 && !self.in_family(name)
         })
+    }
+
+    /// The constructor{}() symbols whose terms a written sentence gives no value, for
+    /// stated-laws-only (KCore's ruling 2 on ENDCHECK, 2026-12-05): `\not\ceil(t)`,
+    /// `\equals(t, \bottom)` or `\equals(\bottom, t)`, or a bare `\not(t)`, each possibly under
+    /// `\implies(\top, ·)`, with `t` headed by a constructor{}() symbol. Another written sentence
+    /// that puts a constructor term under `\not` or in an `\implies` premise may deny its value
+    /// as well: the text is then NOT CHECKABLE under stated-laws-only, except at the two shapes
+    /// that deny an overlap only, `\not(\and(c(…), d(…)))` with two different heads and the
+    /// one way `\implies(\and(c(…), c(…)), c(…))`.
+    fn no_value_heads(&self) -> Res<BTreeSet<String>> {
+        let ctor_head = |p: &Pattern| match p {
+            Pattern::Application { symbol, .. } if self.is_ctor(&symbol.name) => {
+                Some(symbol.name.clone())
+            }
+            _ => None,
+        };
+        let mut out = BTreeSet::new();
+        for (_, pattern, _) in &self.axioms {
+            let body = match pattern {
+                Pattern::Implies { left, right, .. }
+                    if matches!(left.as_ref(), Pattern::Top { .. }) =>
+                {
+                    right.as_ref()
+                }
+                p => p,
+            };
+            let denied = match body {
+                Pattern::Not { argument, .. } => match argument.as_ref() {
+                    Pattern::Ceil { argument, .. } => ctor_head(argument),
+                    a => ctor_head(a),
+                },
+                Pattern::Equals { left, right, .. } => match (left.as_ref(), right.as_ref()) {
+                    (t, Pattern::Bottom { .. }) | (Pattern::Bottom { .. }, t) => ctor_head(t),
+                    _ => None,
+                },
+                _ => None,
+            };
+            if let Some(c) = denied {
+                out.insert(c);
+                continue;
+            }
+            let overlap_only = match body {
+                Pattern::Not { argument, .. } => match argument.as_ref() {
+                    Pattern::And { arguments, .. } => match arguments.as_slice() {
+                        [Pattern::Application { symbol: a, .. }, Pattern::Application { symbol: b, .. }] => {
+                            a.name != b.name
+                        }
+                        _ => false,
+                    },
+                    _ => false,
+                },
+                Pattern::Implies { left, right, .. } => match (left.as_ref(), right.as_ref()) {
+                    (
+                        Pattern::And { arguments, .. },
+                        Pattern::Application { symbol: c, .. },
+                    ) => {
+                        arguments.len() == 2
+                            && arguments.iter().all(|a| {
+                                matches!(a, Pattern::Application { symbol, .. } if symbol.name == c.name)
+                            })
+                    }
+                    _ => false,
+                },
+                _ => false,
+            };
+            if !overlap_only && self.ctor_term_guarded(pattern, false) {
+                return Err(
+                    "NOT CHECKABLE: t396 stated-laws-only: a written sentence puts a constructor term under \\not or in an \\implies premise in a form that may deny its value".into(),
+                );
+            }
+        }
+        Ok(out)
+    }
+
+    /// Whether a constructor{}() term occurs under `\not` or in an `\implies` premise.
+    fn ctor_term_guarded(&self, pattern: &Pattern, guarded: bool) -> bool {
+        match pattern {
+            Pattern::Application { symbol, arguments } => {
+                (guarded && self.is_ctor(&symbol.name))
+                    || arguments.iter().any(|a| self.ctor_term_guarded(a, guarded))
+            }
+            Pattern::Not { argument, .. } => self.ctor_term_guarded(argument, true),
+            Pattern::Implies { left, right, .. } => {
+                self.ctor_term_guarded(left, true) || self.ctor_term_guarded(right, guarded)
+            }
+            Pattern::And { arguments, .. } | Pattern::Or { arguments, .. } => {
+                arguments.iter().any(|a| self.ctor_term_guarded(a, guarded))
+            }
+            Pattern::Iff { left, right, .. } => {
+                self.ctor_term_guarded(left, true) || self.ctor_term_guarded(right, true)
+            }
+            Pattern::Ceil { argument, .. } | Pattern::Floor { argument, .. } => {
+                self.ctor_term_guarded(argument, guarded)
+            }
+            Pattern::Equals { left, right, .. } | Pattern::In { left, right, .. } => {
+                self.ctor_term_guarded(left, guarded) || self.ctor_term_guarded(right, guarded)
+            }
+            Pattern::Exists { body, .. } | Pattern::Forall { body, .. } => {
+                self.ctor_term_guarded(body, guarded)
+            }
+            _ => false,
+        }
+    }
+
+    fn sort_injection_count(&self) -> usize {
+        self.decls
+            .values()
+            .filter(|d| d.attrs.sort_injection)
+            .count()
     }
 }
 
@@ -429,8 +1419,44 @@ struct Rel {
     result: String,
     tuples: Vec<Vec<usize>>,
     /// `table[t][e]`: the result element `e` is among the elements the application at tuple `t`
-    /// denotes.
+    /// denotes. Empty for a mixed relation ([`Rel::funcs`]).
     table: Vec<Vec<Bool>>,
+    /// The sort hooks of the arguments that are Int or String, in order: a mixed relation, whose
+    /// tuples enumerate the other arguments (a theory position is index 0 in a tuple).
+    th: Vec<&'static str>,
+    /// For a mixed relation, `funcs[t][e]`: an uninterpreted Boolean function over the theory
+    /// arguments, true where `e` is among the elements the application denotes.
+    funcs: Vec<Vec<FuncDecl>>,
+}
+
+impl Rel {
+    /// Whether `e` is among the values at tuple `t` and theory arguments `ths`.
+    fn cell(&self, t: usize, e: usize, ths: &[Dynamic]) -> Bool {
+        if self.th.is_empty() {
+            return self.table[t][e].clone();
+        }
+        let args: Vec<&dyn Ast> = ths.iter().map(|d| d as &dyn Ast).collect();
+        self.funcs[t][e].apply(&args).as_bool().expect("a Boolean function")
+    }
+}
+
+/// A theory-sorted pattern's denotation: the elements `term` where `guard` holds.
+type ThDen = Vec<(Bool, Dynamic)>;
+
+/// A variable's value: an element of an enumerated carrier, or a Z3 term of a theory sort (a
+/// bound constant).
+#[derive(Clone, Debug)]
+enum Val {
+    E(usize),
+    T(Dynamic),
+}
+
+fn z3_sort(hook: &str) -> z3::Sort {
+    if hook == INT_SORT {
+        z3::Sort::int()
+    } else {
+        z3::Sort::string()
+    }
 }
 
 /// The theory of a text under a reading, encoded at a bound.
@@ -441,11 +1467,22 @@ pub struct Theory<'t> {
     active: BTreeMap<String, Vec<Bool>>,
     rels: BTreeMap<Key, Rel>,
     constraints: Vec<Bool>,
+    /// The injectivity laws of symbols with an Int or String argument, written or added by a
+    /// convention (KCore's ruling R3 on ENDCHECK A3): left out of the relaxed search that
+    /// VALUE-ON-NO-MODEL asks for.
+    inj_th: Vec<Bool>,
+    /// The hooked operations with no value somewhere that a law gives a value at every argument:
+    /// (symbol, hook, the law's source).
+    pub value_laws: Vec<(String, String, String)>,
+    /// The next theory constant's number ([`Theory::fresh`]).
+    counter: std::cell::Cell<usize>,
+    /// STRING.chr beyond 0x2FFFF, uninterpreted (Z3's characters end there): its domain and value.
+    chr_hi: (FuncDecl, FuncDecl),
     /// What the encoding states and leaves out, printed with every model.
     pub notes: Vec<String>,
 }
 
-type Env = BTreeMap<String, (String, usize)>;
+type Env = BTreeMap<String, (String, Val)>;
 
 fn and(values: &[Bool]) -> Bool {
     match values.len() {
@@ -526,9 +1563,33 @@ impl<'t> Theory<'t> {
             active: BTreeMap::new(),
             rels: BTreeMap::new(),
             constraints: vec![],
+            inj_th: vec![],
+            value_laws: vec![],
+            counter: std::cell::Cell::new(0),
+            chr_hi: (
+                FuncDecl::new("chr>0x2FFFF|defined", &[&z3::Sort::int()], &z3::Sort::bool()),
+                FuncDecl::new("chr>0x2FFFF|value", &[&z3::Sort::int()], &z3::Sort::string()),
+            ),
             notes: vec![],
         };
+        if bound < 2 && !text.theory.is_empty() {
+            return Err("a bound below 2 holds no Bool carrier".into());
+        }
         for sort in &text.sorts {
+            if text.infinite(sort).is_some() {
+                // A theory sort: its elements are Z3 terms, never enumerated; one placeholder
+                // position, always active, stands for a theory argument in a tuple.
+                theory
+                    .active
+                    .insert(sort.clone(), vec![Bool::from_bool(true)]);
+                continue;
+            }
+            if text.theory.contains_key(sort) {
+                // Bool's carrier: exactly true (0) and false (1).
+                let flags = (0..bound).map(|i| Bool::from_bool(i < 2)).collect();
+                theory.active.insert(sort.clone(), flags);
+                continue;
+            }
             let flags: Vec<Bool> = (0..bound)
                 .map(|i| {
                     if i == 0 {
@@ -564,61 +1625,168 @@ impl<'t> Theory<'t> {
                 keys.insert((inj.clone(), vec![low.clone(), high.clone()]));
             }
         }
+        // t396 (14): one generator per instance of a sort-parametric constructor{}()
+        // declaration, over the declared sorts.
+        for (n, d) in &text.decls {
+            if d.attrs.constructor && !d.params.is_empty() && !d.attrs.sort_injection {
+                for inst in tuples(&vec![text.sorts.len(); d.params.len()]) {
+                    keys.insert((
+                        n.clone(),
+                        inst.iter().map(|&i| text.sorts[i].clone()).collect(),
+                    ));
+                }
+            }
+        }
         for (params, pattern, _) in &text.axioms {
             collect_instances(pattern, &param_subst(params), &mut keys)?;
         }
-        for (l, r) in &text.rules {
-            collect_instances(l, &BTreeMap::new(), &mut keys)?;
-            collect_instances(r, &BTreeMap::new(), &mut keys)?;
+        for rule in &text.rules {
+            collect_instances(&rule.left, &BTreeMap::new(), &mut keys)?;
+            collect_instances(&rule.right, &BTreeMap::new(), &mut keys)?;
         }
         for p in extra {
             collect_instances(p, &BTreeMap::new(), &mut keys)?;
         }
+        let trace = std::env::var("ENDCHECK_TRACE").is_ok();
+        let t0 = std::time::Instant::now();
         for key in keys {
             theory.add_relation(key)?;
         }
+        if trace {
+            eprintln!("trace: relations {} ms", t0.elapsed().as_millis());
+        }
+        theory.hooks()?;
+        theory.rule_forms()?;
+        if trace {
+            eprintln!("trace: rule forms {} ms", t0.elapsed().as_millis());
+        }
         theory.written()?;
+        if trace {
+            eprintln!("trace: written {} ms", t0.elapsed().as_millis());
+        }
         theory.conventions()?;
+        if trace {
+            eprintln!("trace: conventions {} ms", t0.elapsed().as_millis());
+        }
         Ok(theory)
     }
 
+    /// Every rewrite axiom in a form kk:t02-step-successors's conventions read, whatever the end
+    /// (a nomodel end included): no set variable (the closure then has no stated form,
+    /// kk:t411-rewrite-free-set-variable), no right-side variable its left side lacks, a sort
+    /// without parameters, and sides the encoding evaluates. Anything else is NOT CHECKABLE
+    /// (rewrite-form), never skipped.
+    fn rule_forms(&self) -> Res<()> {
+        let none = BTreeMap::new();
+        let form = |why: String| format!("NOT CHECKABLE: rewrite-form: {why}");
+        let refuse = |why: String| Err(form(why));
+        for rule in &self.text.rules {
+            if has_set_variable(&rule.left) || has_set_variable(&rule.right) {
+                return refuse(
+                    "a rewrite axiom with a set variable (kk:t411-rewrite-free-set-variable)"
+                        .into(),
+                );
+            }
+            if let Err(e) = sort_name(&rule.sort, &none) {
+                return refuse(e);
+            }
+            let mut fl = BTreeMap::new();
+            free_variables(&rule.left, &mut vec![], &mut fl);
+            let mut fr = BTreeMap::new();
+            free_variables(&rule.right, &mut vec![], &mut fr);
+            if fr.keys().any(|k| !fl.contains_key(k)) {
+                return refuse("a rule's right side has a variable its left side lacks".into());
+            }
+            let (valuations, _) = self.valuations_th(&fl, &none).map_err(form)?;
+            if let Some((env, _)) = valuations.first() {
+                self.eval(&rule.left, &none, env).map_err(form)?;
+                self.eval(&rule.right, &none, env).map_err(form)?;
+            }
+        }
+        Ok(())
+    }
+
     fn add_relation(&mut self, key: Key) -> Res<()> {
-        let decl = self
-            .text
-            .decls
-            .get(&key.0)
-            .ok_or_else(|| format!("undeclared symbol {}", key.0))?;
-        let subst: BTreeMap<String, String> = decl
-            .params
-            .iter()
-            .cloned()
-            .zip(key.1.iter().cloned())
-            .collect();
-        let args = decl
-            .args
-            .iter()
-            .map(|s| sort_name(s, &subst))
-            .collect::<Res<Vec<_>>>()?;
-        let result = sort_name(&decl.result, &subst)?;
+        // A theory sort's \dv and a hooked Int or String operation are evaluated, not related
+        // ([`Theory::eval_th`], [`Theory::theory_op`]).
+        if key.0 == DV && self.text.infinite(&key.1[0]).is_some() {
+            return Ok(());
+        }
+        if key.0 != DV
+            && let Some(h) = self.text.decls.get(&key.0).and_then(|d| d.attrs.hook.as_ref())
+            && THEORY_OPS.iter().any(|(n, _, _)| n == h)
+        {
+            return Ok(());
+        }
+        let (args, result) = if key.0 == DV {
+            (vec![], key.1[0].clone())
+        } else {
+            let decl = self
+                .text
+                .decls
+                .get(&key.0)
+                .ok_or_else(|| format!("undeclared symbol {}", key.0))?;
+            let subst: BTreeMap<String, String> = decl
+                .params
+                .iter()
+                .cloned()
+                .zip(key.1.iter().cloned())
+                .collect();
+            let args = decl
+                .args
+                .iter()
+                .map(|s| sort_name(s, &subst))
+                .collect::<Res<Vec<_>>>()?;
+            (args, sort_name(&decl.result, &subst)?)
+        };
         for s in args.iter().chain([&result]) {
             if !self.active.contains_key(s) || s == PARAM_SORT {
                 return Err(format!("symbol {} at undeclared sort {s}", key.0));
             }
         }
-        let sizes: Vec<usize> = args.iter().map(|_| self.bound).collect();
+        if self.text.infinite(&result).is_some() {
+            return Err(format!(
+                "NOT CHECKABLE: theory: a non-hooked symbol {} into the theory sort {result}",
+                key.0
+            ));
+        }
+        let th: Vec<&'static str> = args.iter().filter_map(|s| self.text.infinite(s)).collect();
+        let sizes: Vec<usize> = args.iter().map(|s| self.size(s)).collect();
         let tuples = tuples(&sizes);
         let mut table = vec![];
+        let mut funcs = vec![];
+        let domain: Vec<z3::Sort> = th.iter().map(|h| z3_sort(h)).collect();
+        let domain: Vec<&z3::Sort> = domain.iter().collect();
         for t in &tuples {
             let guard = self.tuple_active(&args, t);
             let mut row = vec![];
+            let mut frow = vec![];
             for e in 0..self.bound {
-                let b = Bool::new_const(format!("{}{:?}|{t:?}|{e}", key.0, key.1));
-                // Only active arguments and results are related.
-                self.constraints
-                    .push(b.implies(and(&[guard.clone(), self.active[&result][e].clone()])));
-                row.push(b);
+                let name = format!("{}{:?}|{t:?}|{e}", key.0, key.1);
+                if th.is_empty() {
+                    let b = Bool::new_const(name);
+                    // Only active arguments and results are related.
+                    self.constraints
+                        .push(b.implies(and(&[guard.clone(), self.active[&result][e].clone()])));
+                    row.push(b);
+                } else {
+                    let f = FuncDecl::new(name, &domain, &z3::Sort::bool());
+                    let xs = self.fresh_all(&th);
+                    let refs: Vec<&dyn Ast> = xs.iter().map(|d| d as &dyn Ast).collect();
+                    let b = f.apply(&refs).as_bool().expect("a Boolean function");
+                    let c = b.implies(and(&[guard.clone(), self.active[&result][e].clone()]));
+                    let c = self.bind(true, &xs, c);
+                    self.constraints.push(c);
+                    frow.push(f);
+                }
             }
             table.push(row);
+            funcs.push(frow);
+        }
+        if th.is_empty() {
+            funcs.clear();
+        } else {
+            table.clear();
         }
         self.rels.insert(
             key,
@@ -627,8 +1795,62 @@ impl<'t> Theory<'t> {
                 result,
                 tuples,
                 table,
+                th,
+                funcs,
             },
         );
+        Ok(())
+    }
+
+    /// The hooked sorts' domain values and the hooked symbols, pinned to the library's values: a
+    /// `\dv` of Bool is true (element 0) or false (element 1), a BOOL hook its truth function at
+    /// every pair of truth values ([`BOOL_OPS`]). Any other `\dv` at a hooked sort is NOT
+    /// CHECKABLE.
+    fn hooks(&mut self) -> Res<()> {
+        let truth = [
+            format!("{:?}", k_rust_kore::kore::ast::KoreString::from("true")),
+            format!("{:?}", k_rust_kore::kore::ast::KoreString::from("false")),
+        ];
+        let mut out = vec![];
+        let mut pinned = vec![];
+        for (key, rel) in &self.rels {
+            if key.0 == DV {
+                if !self.text.theory.contains_key(&rel.result) {
+                    continue;
+                }
+                let Some(v) = truth.iter().position(|t| *t == key.1[1]) else {
+                    return Err(format!(
+                        "NOT CHECKABLE: unencoded hook {BOOL_SORT} domain value {} (sort {})",
+                        key.1[1], rel.result
+                    ));
+                };
+                for (e, cell) in rel.table[0].iter().enumerate() {
+                    out.push(if e == v { cell.clone() } else { cell.not() });
+                }
+                continue;
+            }
+            let Some(hook) = &self.text.decls[&key.0].attrs.hook else {
+                continue;
+            };
+            pinned.push(key.0.clone());
+            for (t, tuple) in rel.tuples.iter().enumerate() {
+                if tuple.iter().any(|&i| i >= 2) {
+                    continue; // inactive arguments: no element, by add_relation
+                }
+                let args: Vec<bool> = tuple.iter().map(|&i| i == 0).collect();
+                let v = if bool_op(hook, &args) { 0 } else { 1 };
+                for (e, cell) in rel.table[t].iter().enumerate() {
+                    out.push(if e == v { cell.clone() } else { cell.not() });
+                }
+            }
+        }
+        self.constraints.extend(out);
+        if !self.text.theory.is_empty() {
+            self.notes.push(format!(
+                "hooked: {:?} as {{true, false}}; BOOL hooks pinned (kk:t405-hook-attribute (A), domains.md:1105-1129): {pinned:?}",
+                self.text.theory.keys().collect::<Vec<_>>()
+            ));
+        }
         Ok(())
     }
 
@@ -642,7 +1864,50 @@ impl<'t> Theory<'t> {
     }
 
     fn size(&self, sort: &str) -> usize {
-        if sort == PARAM_SORT { 1 } else { self.bound }
+        if sort == PARAM_SORT || self.text.infinite(sort).is_some() {
+            1
+        } else {
+            self.bound
+        }
+    }
+
+    /// A new theory constant of the sort hook, to be bound by [`Theory::bind`] and nowhere else
+    /// free (a free one would be read existentially).
+    fn fresh(&self, hook: &str) -> Dynamic {
+        let n = self.counter.get();
+        self.counter.set(n + 1);
+        Dynamic::new_const(format!("th|{n}"), &z3_sort(hook))
+    }
+
+    fn fresh_all(&self, hooks: &[&'static str]) -> Vec<Dynamic> {
+        hooks.iter().map(|h| self.fresh(h)).collect()
+    }
+
+    /// Under scalar-values-only (row string-surrogate-code-points), a String holds no surrogate:
+    /// every character in U+0000-U+D7FF or U+E000-U+2FFFF, Z3's last character (KCore's R4).
+    fn in_domain(&self, x: &Dynamic) -> Bool {
+        let Some(s) = x.as_string() else {
+            return Bool::from_bool(true);
+        };
+        if self.reading.surrogates == Surrogates::SurrogatesAreCharacters {
+            return Bool::from_bool(true);
+        }
+        s.regex_matches(&scalar_strings())
+    }
+
+    /// `\forall xs. dom(xs) -> body` or `\exists xs. dom(xs) /\ body`, the theory constants
+    /// `xs` bound; `body` itself where there are none.
+    fn bind(&self, forall: bool, xs: &[Dynamic], body: Bool) -> Bool {
+        if xs.is_empty() {
+            return body;
+        }
+        let dom = and(&xs.iter().map(|x| self.in_domain(x)).collect::<Vec<_>>());
+        let refs: Vec<&dyn Ast> = xs.iter().map(|d| d as &dyn Ast).collect();
+        if forall {
+            z3::ast::forall_const(&refs, &[], &dom.implies(&body))
+        } else {
+            z3::ast::exists_const(&refs, &[], &and(&[dom, body]))
+        }
     }
 
     /// The denotation of `pattern` under `env`: its sort and one Boolean per carrier element.
@@ -652,6 +1917,14 @@ impl<'t> Theory<'t> {
         subst: &BTreeMap<String, String>,
         env: &Env,
     ) -> Res<(String, Vec<Bool>)> {
+        if let Some(sort) = connective_sort(pattern)
+            && self.text.infinite(&sort_name(sort, subst)?).is_some()
+        {
+            return Err(format!(
+                "NOT CHECKABLE: theory: {} where a pattern of an enumerated sort is read",
+                construct_name(pattern)
+            ));
+        }
         Ok(match pattern {
             Pattern::Variable(Variable {
                 kind: VariableKind::Element,
@@ -665,10 +1938,34 @@ impl<'t> Theory<'t> {
                 if *vs != sort {
                     return Err(format!("variable {name} at two sorts"));
                 }
+                let Val::E(i) = i else {
+                    return Err(format!(
+                        "NOT CHECKABLE: theory: the theory-sorted variable {name} read as an element of an enumerated sort"
+                    ));
+                };
                 let den = (0..self.size(&sort))
                     .map(|e| Bool::from_bool(e == *i))
                     .collect();
                 (sort, den)
+            }
+            Pattern::Application { symbol, arguments } if self.theory_hook(&symbol.name).is_some() => {
+                // A hooked comparison into Bool: true (element 0) or false (element 1).
+                let (hook, sorts) = self.theory_hook(&symbol.name).expect("hooked");
+                let (_, result) = hook_signature(&hook).expect("encoded");
+                if result != BOOL_SORT {
+                    return Err(format!(
+                        "NOT CHECKABLE: theory: {hook} where a pattern of an enumerated sort is read"
+                    ));
+                }
+                let lists = self.eval_th_args(arguments, &sorts, subst, env)?;
+                let mut den = vec![vec![]; self.size(&sorts.1)];
+                for (g, terms) in combinations(&lists) {
+                    let (defined, value) = self.theory_op(&hook, &terms);
+                    let v = value.as_bool().expect("a comparison");
+                    den[0].push(and(&[g.clone(), defined.clone(), v.clone()]));
+                    den[1].push(and(&[g, defined, v.not()]));
+                }
+                (sorts.1.clone(), den.iter().map(|c| or(c)).collect())
             }
             Pattern::Application { symbol, arguments } => {
                 let key = instance_key(symbol, subst)?;
@@ -676,10 +1973,18 @@ impl<'t> Theory<'t> {
                     .rels
                     .get(&key)
                     .ok_or_else(|| format!("no relation for {key:?}"))?;
-                let dens = arguments
-                    .iter()
-                    .map(|a| Ok(self.eval(a, subst, env)?.1))
-                    .collect::<Res<Vec<_>>>()?;
+                // Enumerated arguments by element; theory arguments as (guard, term) lists.
+                let mut dens = vec![];
+                let mut lists = vec![];
+                for (a, s) in arguments.iter().zip(&rel.args) {
+                    if self.text.infinite(s).is_some() {
+                        lists.push(self.eval_th(a, subst, env)?);
+                        dens.push(vec![Bool::from_bool(true)]);
+                    } else {
+                        dens.push(self.eval(a, subst, env)?.1);
+                    }
+                }
+                let combos = combinations(&lists);
                 let mut den = vec![vec![]; self.size(&rel.result)];
                 for (t, tuple) in rel.tuples.iter().enumerate() {
                     let parts: Vec<Bool> = tuple
@@ -691,11 +1996,28 @@ impl<'t> Theory<'t> {
                         continue;
                     }
                     let args = and(&parts);
-                    for (e, cell) in den.iter_mut().enumerate() {
-                        cell.push(and(&[args.clone(), rel.table[t][e].clone()]));
+                    for (g, terms) in &combos {
+                        for (e, cell) in den.iter_mut().enumerate() {
+                            cell.push(and(&[args.clone(), g.clone(), rel.cell(t, e, terms)]));
+                        }
                     }
                 }
                 (rel.result.clone(), den.iter().map(|c| or(c)).collect())
+            }
+            Pattern::DomainValue { sort, .. }
+                if self.text.infinite(&sort_name(sort, subst)?).is_some() =>
+            {
+                return Err(
+                    "NOT CHECKABLE: theory: a theory sort's \\dv where a pattern of an enumerated sort is read".into(),
+                );
+            }
+            Pattern::DomainValue { sort, value } => {
+                let key = dv_key(sort, value, subst)?;
+                let rel = self
+                    .rels
+                    .get(&key)
+                    .ok_or_else(|| format!("no relation for {key:?}"))?;
+                (rel.result.clone(), rel.table[0].clone())
             }
             Pattern::Top { sort } => {
                 let sort = sort_name(sort, subst)?;
@@ -768,10 +2090,25 @@ impl<'t> Theory<'t> {
                 let sort = sort_name(sort, subst)?;
                 let vs = sort_name(&variable.sort, subst)?;
                 let exists = matches!(pattern, Pattern::Exists { .. });
+                if let Some(hook) = self.text.infinite(&vs) {
+                    let x = self.fresh(hook);
+                    let mut inner = env.clone();
+                    inner.insert(variable.name.clone(), (vs.clone(), Val::T(x.clone())));
+                    let (_, d) = self.eval(body, subst, &inner)?;
+                    let den = d
+                        .iter()
+                        .enumerate()
+                        .map(|(e, b)| {
+                            let q = self.bind(!exists, std::slice::from_ref(&x), b.clone());
+                            and(&[q, self.active[&sort][e].clone()])
+                        })
+                        .collect();
+                    return Ok((sort, den));
+                }
                 let mut cols = vec![vec![]; self.size(&sort)];
                 for v in 0..self.size(&vs) {
                     let mut inner = env.clone();
-                    inner.insert(variable.name.clone(), (vs.clone(), v));
+                    inner.insert(variable.name.clone(), (vs.clone(), Val::E(v)));
                     let (_, d) = self.eval(body, subst, &inner)?;
                     let a = self.active[&vs][v].clone();
                     for (e, col) in cols.iter_mut().enumerate() {
@@ -806,6 +2143,17 @@ impl<'t> Theory<'t> {
                 ..
             } => {
                 let sort = sort_name(result_sort, subst)?;
+                if let Pattern::Ceil { operand_sort, .. } | Pattern::Floor { operand_sort, .. } =
+                    pattern
+                    && self.text.infinite(&sort_name(operand_sort, subst)?).is_some()
+                {
+                    if matches!(pattern, Pattern::Floor { .. }) {
+                        return Err("NOT CHECKABLE: theory: \\floor at a theory sort".into());
+                    }
+                    let l = self.eval_th(argument, subst, env)?;
+                    let b = or(&l.iter().map(|(g, _)| g.clone()).collect::<Vec<_>>());
+                    return Ok(self.predicate(sort, b));
+                }
                 let (os, d) = self.eval(argument, subst, env)?;
                 let b = if matches!(pattern, Pattern::Ceil { .. }) {
                     or(&d)
@@ -832,6 +2180,26 @@ impl<'t> Theory<'t> {
                 ..
             } => {
                 let sort = sort_name(result_sort, subst)?;
+                if let Pattern::Equals { operand_sort, .. } | Pattern::In { operand_sort, .. } =
+                    pattern
+                    && self.text.infinite(&sort_name(operand_sort, subst)?).is_some()
+                {
+                    let l = self.eval_th(left, subst, env)?;
+                    let r = self.eval_th(right, subst, env)?;
+                    let b = if matches!(pattern, Pattern::Equals { .. }) {
+                        // The same set: each side's elements among the other's.
+                        and(&[within(&l, &r), within(&r, &l)])
+                    } else {
+                        let mut hits = vec![];
+                        for (g, t) in &l {
+                            for (h, u) in &r {
+                                hits.push(and(&[g.clone(), h.clone(), t.eq(u)]));
+                            }
+                        }
+                        or(&hits)
+                    };
+                    return Ok(self.predicate(sort, b));
+                }
                 let (_, l) = self.eval(left, subst, env)?;
                 let (_, r) = self.eval(right, subst, env)?;
                 let b = if matches!(pattern, Pattern::Equals { .. }) {
@@ -849,6 +2217,185 @@ impl<'t> Theory<'t> {
         })
     }
 
+    /// A hooked Int or String operation's hook and its argument and result sorts.
+    fn theory_hook(&self, name: &str) -> Option<(String, (Vec<String>, String))> {
+        let d = self.text.decls.get(name)?;
+        let h = d.attrs.hook.as_ref()?;
+        THEORY_OPS.iter().find(|(n, _, _)| n == h)?;
+        let none = BTreeMap::new();
+        let args = d.args.iter().map(|s| sort_name(s, &none).ok()).collect::<Option<_>>()?;
+        Some((h.clone(), (args, sort_name(&d.result, &none).ok()?)))
+    }
+
+    fn eval_th_args(
+        &self,
+        arguments: &[Pattern],
+        sorts: &(Vec<String>, String),
+        subst: &BTreeMap<String, String>,
+        env: &Env,
+    ) -> Res<Vec<ThDen>> {
+        arguments
+            .iter()
+            .zip(&sorts.0)
+            .map(|(a, s)| {
+                if self.text.infinite(s).is_none() {
+                    return Err(format!("NOT CHECKABLE: theory: an argument at {s}"));
+                }
+                self.eval_th(a, subst, env)
+            })
+            .collect()
+    }
+
+    /// A hook row (KCore's R5): whether the operation has a value at the terms, and the value,
+    /// as K's text states it (kk:t405-hook-attribute (A); the lines at [`THEORY_OPS`]). Where
+    /// domains.md says division by zero is `#False` (1232-1236), settled kk:t31 gives no value.
+    fn theory_op(&self, hook: &str, terms: &[Dynamic]) -> (Bool, Dynamic) {
+        let yes = Bool::from_bool(true);
+        let int = |k: usize| terms[k].as_int().expect("an Int argument");
+        let string = |k: usize| terms[k].as_string().expect("a String argument");
+        let euclid = || (int(0).div(int(1)), int(0).modulo(int(1)));
+        // t-division rounds the quotient towards zero (domains.md:1232): where the Euclidean
+        // remainder r (0 <= r < |b|) is 0 or a >= 0 the Euclidean quotient q is already a/b
+        // truncated; else a < 0 and a/b lies strictly between q and q+1 (b > 0) or between q-1
+        // and q (b < 0), so truncation towards zero is q+1 or q-1. The remainder is a - b*quotient.
+        let tdiv = || {
+            let (q, r) = euclid();
+            let exact = Bool::or(&[r.eq(Int::from_i64(0)), int(0).ge(Int::from_i64(0))]);
+            let adjusted = int(1)
+                .gt(Int::from_i64(0))
+                .ite(&(q.clone() + Int::from_i64(1)), &(q.clone() - Int::from_i64(1)));
+            exact.ite(&q, &adjusted)
+        };
+        let nonzero = || int(1).eq(Int::from_i64(0)).not();
+        match hook {
+            "INT.add" => (yes, Dynamic::from_ast(&(int(0) + int(1)))),
+            "INT.sub" => (yes, Dynamic::from_ast(&(int(0) - int(1)))),
+            "INT.mul" => (yes, Dynamic::from_ast(&(int(0) * int(1)))),
+            "INT.tdiv" => (nonzero(), Dynamic::from_ast(&tdiv())),
+            "INT.tmod" => (nonzero(), Dynamic::from_ast(&(int(0) - int(1) * tdiv()))),
+            "INT.ediv" => (nonzero(), Dynamic::from_ast(&euclid().0)),
+            "INT.emod" => (nonzero(), Dynamic::from_ast(&euclid().1)),
+            "INT.le" => (yes, Dynamic::from_ast(&int(0).le(int(1)))),
+            "INT.lt" => (yes, Dynamic::from_ast(&int(0).lt(int(1)))),
+            "INT.ge" => (yes, Dynamic::from_ast(&int(0).ge(int(1)))),
+            "INT.gt" => (yes, Dynamic::from_ast(&int(0).gt(int(1)))),
+            "INT.eq" | "STRING.eq" => (yes, Dynamic::from_ast(&terms[0].eq(&terms[1]))),
+            "INT.ne" | "STRING.ne" => (yes, Dynamic::from_ast(&terms[0].eq(&terms[1]).not())),
+            "STRING.concat" => (yes, Dynamic::from_ast(&z3::ast::String::concat(&[string(0), string(1)]))),
+            // A String's length is its number of characters (domains.md:1730-1733), Z3's str.len.
+            "STRING.length" => (yes, Dynamic::from_ast(&string(0).length())),
+            "STRING.chr" => self.chr(&int(0)),
+            _ => unreachable!("THEORY_OPS"),
+        }
+    }
+
+    /// chrChar(n), "a string containing a single code point" whose number is n (domains.md:1738,
+    /// 1742). Settled kk:t174-chr-off-range: no value off the code points 0..0x10FFFF. Row
+    /// string-surrogate-code-points (kk:t802, kk:t712): under scalar-values-only no value at
+    /// 0xD800..0xDFFF. Z3's characters end at 0x2FFFF, so chr beyond it is uninterpreted (KCore's
+    /// R4): its domain and value there are free functions, and a model that rests on them is no
+    /// model of the text ([`Theory::search`]'s caller reads that as NOT CHECKABLE).
+    fn chr(&self, n: &Int) -> (Bool, Dynamic) {
+        let i = |v: i64| Int::from_i64(v);
+        let code_point = Bool::and(&[n.ge(i(0)), n.le(i(0x10FFFF))]);
+        let surrogate = Bool::and(&[n.ge(i(0xD800)), n.le(i(0xDFFF))]);
+        let low = n.le(i(0x2FFFF));
+        let hi_defined = self.chr_hi.0.apply(&[n]).as_bool().expect("Boolean");
+        let defined_here = match self.reading.surrogates {
+            Surrogates::ScalarValuesOnly => surrogate.not(),
+            Surrogates::SurrogatesAreCharacters => Bool::from_bool(true),
+        };
+        let defined = and(&[code_point, low.ite(&defined_here, &hi_defined)]);
+        let hi_value = self.chr_hi.1.apply(&[n]).as_string().expect("String");
+        (defined, Dynamic::from_ast(&low.ite(&string_from_code(n), &hi_value)))
+    }
+
+    /// The denotation of a theory-sorted pattern: a list of (guard, term). `\top` and `\not` at
+    /// a theory sort, and anything but a variable, a `\dv`, a hooked operation, `\bottom`, `\and`
+    /// and `\or`, are NOT CHECKABLE.
+    fn eval_th(&self, pattern: &Pattern, subst: &BTreeMap<String, String>, env: &Env) -> Res<ThDen> {
+        let refuse = |what: &str| Err(format!("NOT CHECKABLE: theory: {what} at a theory sort"));
+        Ok(match pattern {
+            Pattern::Variable(Variable {
+                kind: VariableKind::Element,
+                name,
+                ..
+            }) => match env.get(name) {
+                Some((_, Val::T(x))) => vec![(Bool::from_bool(true), x.clone())],
+                _ => return Err(format!("unvalued theory variable {name}")),
+            },
+            Pattern::DomainValue { sort, value } => {
+                let sort = sort_name(sort, subst)?;
+                let text = value
+                    .as_utf8()
+                    .map_err(|_| "NOT CHECKABLE: theory: a \\dv that is no UTF-8 text".to_string())?;
+                let term = match self.text.infinite(&sort) {
+                    Some(INT_SORT) => {
+                        let digits = text.strip_prefix('-').unwrap_or(text);
+                        if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+                            return Err(format!("NOT CHECKABLE: theory: Int \\dv {text:?}"));
+                        }
+                        let n: Int = text.parse().map_err(|_| "Int numeral".to_string())?;
+                        Dynamic::from_ast(&n)
+                    }
+                    Some(_) => {
+                        let codes: Vec<u32> = text.chars().map(|c| c as u32).collect();
+                        if codes.iter().any(|&c| c > 0x2FFFF) {
+                            return Err("NOT CHECKABLE: theory: a String \\dv beyond Z3's last character 0x2FFFF".into());
+                        }
+                        Dynamic::from_ast(&string_literal(&codes))
+                    }
+                    None => return Err(format!("\\dv at {sort} read as a theory sort")),
+                };
+                vec![(Bool::from_bool(true), term)]
+            }
+            Pattern::Application { symbol, arguments } => {
+                let Some((hook, sorts)) = self.theory_hook(&symbol.name) else {
+                    return refuse(&format!("the non-hooked symbol {}", symbol.name));
+                };
+                let lists = self.eval_th_args(arguments, &sorts, subst, env)?;
+                combinations(&lists)
+                    .into_iter()
+                    .map(|(g, terms)| {
+                        let (defined, value) = self.theory_op(&hook, &terms);
+                        (and(&[g, defined]), value)
+                    })
+                    .collect()
+            }
+            Pattern::Bottom { .. } => vec![],
+            Pattern::Or { arguments, .. } => {
+                let mut out = vec![];
+                for a in arguments {
+                    out.extend(self.eval_th(a, subst, env)?);
+                }
+                out
+            }
+            Pattern::And { arguments, .. } => {
+                let mut out: Option<ThDen> = None;
+                for a in arguments {
+                    let l = self.eval_th(a, subst, env)?;
+                    out = Some(match out {
+                        None => l,
+                        Some(acc) => {
+                            let mut next = vec![];
+                            for (g, t) in &acc {
+                                for (h, u) in &l {
+                                    next.push((and(&[g.clone(), h.clone(), t.eq(u)]), t.clone()));
+                                }
+                            }
+                            next
+                        }
+                    });
+                }
+                match out {
+                    Some(o) => o,
+                    None => return refuse("an empty \\and"),
+                }
+            }
+            other => return refuse(construct_name(other)),
+        })
+    }
+
     fn predicate(&self, sort: String, b: Bool) -> (String, Vec<Bool>) {
         let den = self.active[&sort]
             .iter()
@@ -863,8 +2410,12 @@ impl<'t> Theory<'t> {
         let mut fv = BTreeMap::new();
         free_variables(pattern, &mut vec![], &mut fv);
         let mut parts = vec![];
-        for (env, guard) in self.valuations(&fv, subst)? {
+        let (valuations, xs) = self.valuations_th(&fv, subst)?;
+        for (env, guard) in valuations {
             let (sort, den) = self.eval(pattern, subst, &env)?;
+            if self.text.infinite(&sort).is_some() {
+                return Err(format!("NOT CHECKABLE: theory: an axiom at the theory sort {sort}"));
+            }
             let all: Vec<Bool> = den
                 .iter()
                 .enumerate()
@@ -872,38 +2423,103 @@ impl<'t> Theory<'t> {
                 .collect();
             parts.push(guard.implies(and(&all)));
         }
-        Ok(and(&parts))
+        // At every value of the theory-sorted free variables.
+        Ok(self.bind(true, &xs, and(&parts)))
     }
 
+    /// The valuations of enumerated-sort variables; a theory-sorted variable is NOT CHECKABLE
+    /// here (the callers that enumerate cannot bind it).
     fn valuations(
         &self,
         fv: &BTreeMap<String, Sort>,
         subst: &BTreeMap<String, String>,
     ) -> Res<Vec<(Env, Bool)>> {
+        let (v, xs) = self.valuations_th(fv, subst)?;
+        if !xs.is_empty() {
+            return Err("NOT CHECKABLE: theory: a theory-sorted variable where the engine enumerates valuations (t12's siblings)".into());
+        }
+        Ok(v)
+    }
+
+    /// The valuations of the enumerated-sort variables, each theory-sorted variable one theory
+    /// constant in every valuation: the caller binds the constants returned.
+    fn valuations_th(
+        &self,
+        fv: &BTreeMap<String, Sort>,
+        subst: &BTreeMap<String, String>,
+    ) -> Res<(Vec<(Env, Bool)>, Vec<Dynamic>)> {
         let names: Vec<&String> = fv.keys().collect();
         let sorts = fv
             .values()
             .map(|s| sort_name(s, subst))
             .collect::<Res<Vec<_>>>()?;
+        let consts: Vec<Option<Dynamic>> = sorts
+            .iter()
+            .map(|s| self.text.infinite(s).map(|h| self.fresh(h)))
+            .collect();
         let sizes: Vec<usize> = sorts.iter().map(|s| self.size(s)).collect();
-        Ok(tuples(&sizes)
+        let valuations = tuples(&sizes)
             .into_iter()
             .map(|t| {
                 let env: Env = names
                     .iter()
                     .zip(&sorts)
                     .zip(&t)
-                    .map(|((n, s), &i)| ((*n).clone(), (s.clone(), i)))
+                    .zip(&consts)
+                    .map(|(((n, s), &i), c)| {
+                        let v = match c {
+                            Some(x) => Val::T(x.clone()),
+                            None => Val::E(i),
+                        };
+                        ((*n).clone(), (s.clone(), v))
+                    })
                     .collect();
                 (env, self.tuple_active(&sorts, &t))
             })
-            .collect())
+            .collect();
+        Ok((valuations, consts.into_iter().flatten().collect()))
     }
 
     fn written(&mut self) -> Res<()> {
         let mut out = vec![];
-        for (params, pattern, _) in &self.text.axioms {
-            out.push(self.holds(pattern, &param_subst(params))?);
+        let mut weakened = vec![];
+        for (i, (params, pattern, _)) in self.text.axioms.iter().enumerate() {
+            let subst = param_subst(params);
+            // kk:t400-ctor-functional [ruling.kore] (1), (4): under at-least-one, a written
+            // one-value axiom of a symbol the reader's test selects keeps its at-least part.
+            if self.reading.value_count == ValueCount::AtLeastOne
+                && let Some(symbol) = one_value_form(pattern)
+                && self.text.t400_selected(&symbol.name)
+            {
+                let key = instance_key(symbol, &subst)?;
+                out.push(self.ceil_all(&key));
+                weakened.push(symbol.name.clone());
+                continue;
+            }
+            if let Some(restricted) = self.restricted_equation(i)? {
+                out.push(restricted);
+                continue;
+            }
+            if let Some(symbol) = one_value_form(pattern)
+                && let Some((hook, _)) = self.theory_hook(&symbol.name)
+            {
+                self.value_laws.push((
+                    symbol.name.clone(),
+                    hook,
+                    format!("the written one-value sentence (axiom {i})"),
+                ));
+            }
+            let law = self.holds(pattern, &subst)?;
+            if self.th_injectivity(pattern) {
+                self.inj_th.push(law);
+            } else {
+                out.push(law);
+            }
+        }
+        if !weakened.is_empty() {
+            self.notes.push(format!(
+                "t400 at-least-one: written one-value axioms read as their at-least part (the at-most part an erratum): {weakened:?}"
+            ));
         }
         self.constraints.extend(out);
         self.notes.push(format!(
@@ -914,21 +2530,187 @@ impl<'t> Theory<'t> {
         Ok(())
     }
 
-    fn rel_keys_of(&self, name: &str) -> Vec<Key> {
-        self.rels
-            .keys()
-            .filter(|(n, _)| n == name)
-            .cloned()
-            .collect()
+    /// A written injectivity law of a symbol with a theory-sorted argument:
+    /// `\implies(\and(c(…), c(…)), c(…))` (the shape kompile writes for a constructor).
+    fn th_injectivity(&self, pattern: &Pattern) -> bool {
+        let Pattern::Implies { left, right, .. } = pattern else {
+            return false;
+        };
+        let (Pattern::And { arguments, .. }, Pattern::Application { symbol: c, .. }) =
+            (left.as_ref(), right.as_ref())
+        else {
+            return false;
+        };
+        let none = BTreeMap::new();
+        arguments.len() == 2
+            && arguments.iter().all(
+                |a| matches!(a, Pattern::Application { symbol, .. } if symbol.name == c.name),
+            )
+            && self.text.decls.get(&c.name).is_some_and(|d| {
+                d.args.iter().any(|s| {
+                    sort_name(s, &none).is_ok_and(|n| self.text.infinite(&n).is_some())
+                })
+            })
+    }
+
+    /// A value-count convention at a hooked Int or String operation: a value at every argument
+    /// tuple, `\forall args. defined`.
+    fn hook_value_law(&mut self, name: &str, why: &str) -> Bool {
+        let (hook, sorts) = self.theory_hook(name).expect("hooked");
+        let hooks: Vec<&'static str> = sorts
+            .0
+            .iter()
+            .map(|s| self.text.infinite(s).expect("theory arguments"))
+            .collect();
+        let xs = self.fresh_all(&hooks);
+        let (defined, _) = self.theory_op(&hook, &xs);
+        if matches!(defined.as_bool(), Some(true)) {
+            return Bool::from_bool(true);
+        }
+        self.value_laws
+            .push((name.to_string(), hook.clone(), why.to_string()));
+        // The law is a closed sentence of the hook alone: where an argument tuple the hook
+        // decides (chr at most 0x2FFFF, not its uninterpreted part) has no value, it is false in
+        // every model, and stated so; otherwise it stands quantified.
+        let solver = Solver::new();
+        let mut params = Params::new();
+        params.set_u32("timeout", 10_000);
+        solver.set_params(&params);
+        let dom = and(&xs.iter().map(|x| self.in_domain(x)).collect::<Vec<_>>());
+        solver.assert(&dom);
+        solver.assert(&defined.not());
+        if hook == "STRING.chr" {
+            solver.assert(&xs[0].as_int().expect("Int").le(Int::from_i64(0x2FFFF)));
+        }
+        if solver.check() == SatResult::Sat {
+            return Bool::from_bool(false);
+        }
+        self.bind(true, &xs, defined)
+    }
+
+    /// kk:t12-eq-priority-owise: an equation axiom of f of number p holds as
+    /// \implies(\and(P, \not(A_p)), \equals(f(T1, ..., Tn), Q)), A_p the disjunction over f's other
+    /// equation axioms of a smaller number of \exists x'. \and(P', \in(T1, T1'), ..., \in(Tn, Tn')),
+    /// read through their written premises. None where the axiom is no equation axiom or no sibling
+    /// has a smaller number: the written form holds.
+    fn restricted_equation(&self, i: usize) -> Res<Option<Bool>> {
+        let open = || {
+            Err("NOT CHECKABLE: t409: an equation's number is open (kk:t409-priority-not-numeral) beside a sibling equation".to_string())
+        };
+        let axioms = &self.text.axioms;
+        let (params, pattern, attributes) = &axioms[i];
+        let Some((premise, f, args, equals)) = equation_axiom(pattern) else {
+            return Ok(None);
+        };
+        let siblings: Vec<usize> = (0..axioms.len())
+            .filter(|&j| {
+                j != i && equation_axiom(&axioms[j].1).is_some_and(|(_, g, _, _)| g.name == f.name)
+            })
+            .collect();
+        if siblings.is_empty() {
+            return Ok(None);
+        }
+        let Some(p) = number(attributes, &self.reading, false) else {
+            return open();
+        };
+        let mut smaller = vec![];
+        for j in siblings {
+            match number(&axioms[j].2, &self.reading, false) {
+                None => return open(),
+                Some(q) if q < p => smaller.push(j),
+                Some(_) => {}
+            }
+        }
+        if smaller.is_empty() {
+            return Ok(None);
+        }
+        // Each sibling's applying, by argument tuple: \exists x'. P' and the arguments T'.
+        let mut competitors: Vec<(Vec<String>, Vec<Bool>)> = vec![];
+        for j in smaller {
+            let (pj, patj, _) = &axioms[j];
+            let (pre, _, argsj, _) = equation_axiom(patj).expect("an equation axiom");
+            let sj = param_subst(pj);
+            let mut fv = BTreeMap::new();
+            free_variables(patj, &mut vec![], &mut fv);
+            let mut sorts = vec![];
+            let mut rows: Vec<(Bool, Vec<Vec<Bool>>)> = vec![];
+            for (env, guard) in self.valuations(&fv, &sj)? {
+                let (_, pd) = self.eval(pre, &sj, &env)?;
+                let mut dens = vec![];
+                sorts.clear();
+                for a in argsj {
+                    let (s, d) = self.eval(a, &sj, &env)?;
+                    sorts.push(s);
+                    dens.push(d);
+                }
+                rows.push((and(&[guard, or(&pd)]), dens));
+            }
+            let sizes: Vec<usize> = sorts.iter().map(|s| self.size(s)).collect();
+            let table = tuples(&sizes)
+                .iter()
+                .map(|t| {
+                    or(&rows
+                        .iter()
+                        .map(|(g, dens)| {
+                            let mut parts = vec![g.clone()];
+                            parts.extend(t.iter().enumerate().map(|(k, &e)| dens[k][e].clone()));
+                            and(&parts)
+                        })
+                        .collect::<Vec<_>>())
+                })
+                .collect();
+            competitors.push((sorts, table));
+        }
+        let subst = param_subst(params);
+        let mut fv = BTreeMap::new();
+        free_variables(pattern, &mut vec![], &mut fv);
+        let mut parts = vec![];
+        for (env, guard) in self.valuations(&fv, &subst)? {
+            let (sort, pd) = self.eval(premise, &subst, &env)?;
+            let (_, ed) = self.eval(equals, &subst, &env)?;
+            let mut sorts = vec![];
+            let mut dens = vec![];
+            for a in args {
+                let (s, d) = self.eval(a, &subst, &env)?;
+                sorts.push(s);
+                dens.push(d);
+            }
+            let sizes: Vec<usize> = sorts.iter().map(|s| self.size(s)).collect();
+            let mut applies = vec![];
+            for (cs, table) in &competitors {
+                if *cs != sorts {
+                    return Err(
+                        "NOT CHECKABLE: t12: sibling equations at different argument sorts".into(),
+                    );
+                }
+                for (t, tuple) in tuples(&sizes).iter().enumerate() {
+                    let mut hit = vec![table[t].clone()];
+                    hit.extend(tuple.iter().enumerate().map(|(k, &e)| dens[k][e].clone()));
+                    if !hit.iter().any(is_false) {
+                        applies.push(and(&hit));
+                    }
+                }
+            }
+            let blocked = or(&applies);
+            let all: Vec<Bool> = (0..pd.len())
+                .map(|e| {
+                    self.active[&sort][e]
+                        .implies(and(&[pd[e].clone(), blocked.not()]).implies(&ed[e]))
+                })
+                .collect();
+            parts.push(guard.implies(and(&all)));
+        }
+        Ok(Some(and(&parts)))
     }
 
     /// At every active tuple the application denotes exactly one element.
     fn one_value(&self, key: &Key) -> Bool {
         let rel = &self.rels[key];
+        let xs = self.fresh_all(&rel.th);
         let mut parts = vec![];
         for (t, tuple) in rel.tuples.iter().enumerate() {
-            let row = &rel.table[t];
-            let mut one = vec![or(row)];
+            let row: Vec<Bool> = (0..self.size(&rel.result)).map(|e| rel.cell(t, e, &xs)).collect();
+            let mut one = vec![or(&row)];
             for a in 0..row.len() {
                 for b in a + 1..row.len() {
                     one.push(and(&[row[a].clone(), row[b].clone()]).not());
@@ -936,7 +2718,25 @@ impl<'t> Theory<'t> {
             }
             parts.push(self.tuple_active(&rel.args, tuple).implies(and(&one)));
         }
-        and(&parts)
+        // At every value of the theory arguments.
+        self.bind(true, &xs, and(&parts))
+    }
+
+    /// At every active tuple the application denotes at least one element.
+    fn ceil_all(&self, key: &Key) -> Bool {
+        let rel = &self.rels[key];
+        let xs = self.fresh_all(&rel.th);
+        let parts: Vec<Bool> = rel
+            .tuples
+            .iter()
+            .enumerate()
+            .map(|(t, tuple)| {
+                let row: Vec<Bool> =
+                    (0..self.size(&rel.result)).map(|e| rel.cell(t, e, &xs)).collect();
+                self.tuple_active(&rel.args, tuple).implies(or(&row))
+            })
+            .collect();
+        self.bind(true, &xs, and(&parts))
     }
 
     /// No element is both among `σ(a)` and `τ(b)`, for every `a`, `b` the guards admit (and
@@ -950,31 +2750,43 @@ impl<'t> Theory<'t> {
     ) -> Bool {
         let (rs, rt) = (&self.rels[sigma], &self.rels[tau]);
         let same = sigma == tau;
+        // Theory arguments: σ's at xs, τ's at ys, every value of both; where σ is τ and the
+        // enumerated tuples are one, the argument tuples differ only if xs and ys do.
+        let xs = self.fresh_all(&rs.th);
+        let ys = self.fresh_all(&rt.th);
+        let differ = or(&xs
+            .iter()
+            .zip(&ys)
+            .map(|(x, y)| x.eq(y).not())
+            .collect::<Vec<_>>());
         let mut parts = vec![];
         for (i, ti) in rs.tuples.iter().enumerate() {
             for (j, tj) in rt.tuples.iter().enumerate() {
-                if same && i >= j {
+                if same && (i > j || (i == j && xs.is_empty())) {
                     continue;
                 }
-                let g = and(&[guard_sigma(ti), guard_tau(tj)]);
+                let mut g = and(&[guard_sigma(ti), guard_tau(tj)]);
+                if same && i == j {
+                    g = and(&[g, differ.clone()]);
+                }
                 for e in 0..self.size(&rs.result) {
                     parts.push(
-                        g.implies(and(&[rs.table[i][e].clone(), rt.table[j][e].clone()]).not()),
+                        g.implies(and(&[rs.cell(i, e, &xs), rt.cell(j, e, &ys)]).not()),
                     );
                 }
             }
         }
-        and(&parts)
+        let mut all = xs.clone();
+        all.extend(ys);
+        self.bind(true, &all, and(&parts))
     }
 
     /// The elements of `S` that the injection `key` reaches.
     fn image(&self, key: &Key, e: usize) -> Bool {
         let rel = &self.rels[key];
-        or(&rel
-            .table
-            .iter()
-            .map(|row| row[e].clone())
-            .collect::<Vec<_>>())
+        let xs = self.fresh_all(&rel.th);
+        let cells = (0..rel.tuples.len()).map(|t| rel.cell(t, e, &xs)).collect::<Vec<_>>();
+        self.bind(false, &xs, or(&cells))
     }
 
     /// No overload more specific than `general` covers the argument tuple.
@@ -994,118 +2806,379 @@ impl<'t> Theory<'t> {
         and(&parts)
     }
 
+    fn keys_where(&self, pred: &dyn Fn(&str) -> bool) -> Vec<Key> {
+        self.rels
+            .keys()
+            .filter(|(n, _)| n != DV && pred(n))
+            .cloned()
+            .collect()
+    }
+
     fn conventions(&mut self) -> Res<()> {
         let text = self.text;
         let reading = self.reading;
         let mut out = vec![];
         let truth = |_: &[usize]| Bool::from_bool(true);
         let names: Vec<String> = text.decls.keys().cloned().collect();
-        // Row functional-attribute-meaning (functional-axiom) and row
-        // constructor-term-value-count (one-value): one value at every argument.
-        for name in &names {
-            let attrs = &text.decls[name].attrs;
-            if attrs.functional || attrs.constructor {
-                for key in self.rel_keys_of(name) {
-                    out.push(self.one_value(&key));
-                }
-            }
+        // Domain values: kk:t440-hookless-token-dv at a sort with hasDomainValues{}(), and
+        // kk:t815-dv-outside-domain elsewhere.
+        if reading.token == HooklessToken::DistinctElements && !text.dv_sorts.is_empty() {
+            return Err(format!(
+                "NOT CHECKABLE: t440 distinct-elements makes {:?} infinite (one element per string)",
+                text.dv_sorts
+            ));
         }
-        self.notes.push("functional{}() and constructor{}(): one value at every argument (functional-axiom, one-value)".into());
-        // Row constructor-attribute-meaning (constructors-unless-equated): injectivity and
-        // distinctness in kk:t228-ctor-distinct's scope, and no junk at every sort with a
-        // constructor{}() symbol, its generators being its symbols without function{}() and the
-        // injections into it.
-        let scope: Vec<String> = names
-            .iter()
-            .filter(|n| text.constructor_scope(n, &reading))
-            .cloned()
-            .collect();
-        for (i, a) in scope.iter().enumerate() {
-            let ka = (a.clone(), vec![]);
-            out.push(self.apart(&ka, &ka, &truth, &truth));
-            for b in &scope[i + 1..] {
-                let kb = (b.clone(), vec![]);
-                if self.rels[&ka].result == self.rels[&kb].result {
-                    out.push(self.apart(&ka, &kb, &truth, &truth));
-                }
-            }
-        }
-        for sort in &text.sorts {
-            let with_ctor = text.decls.iter().any(|(n, d)| {
-                d.attrs.constructor
-                    && self
-                        .rels
-                        .get(&(n.clone(), vec![]))
-                        .is_some_and(|r| &r.result == sort)
-            });
-            if !with_ctor {
+        let dvs: Vec<Key> = self.rels.keys().filter(|(n, _)| n == DV).cloned().collect();
+        for (i, dv) in dvs.iter().enumerate() {
+            // A hooked sort's \dv is the hook's value ([`Theory::hooks`]), neither row's case.
+            if text.theory.contains_key(&dv.1[0]) {
                 continue;
             }
-            let generators: Vec<Key> = self
-                .rels
-                .iter()
-                .filter(|((n, _), r)| &r.result == sort && !text.decls[n].attrs.function)
-                .map(|(k, _)| k.clone())
-                .collect();
-            for e in 0..self.bound {
-                let mut built = vec![];
-                for g in &generators {
-                    built.extend(self.rels[g].table.iter().map(|row| row[e].clone()));
+            if text.dv_sorts.contains(&dv.1[0]) {
+                match reading.token {
+                    HooklessToken::EveryStringOneElement => out.push(self.one_value(dv)),
+                    HooklessToken::DistinctTexts => {
+                        for other in dvs[i + 1..].iter().filter(|o| o.1[0] == dv.1[0]) {
+                            out.push(self.apart(dv, other, &truth, &truth));
+                        }
+                    }
+                    _ => {}
                 }
-                out.push(self.active[sort][e].implies(or(&built)));
+            } else if reading.dv_outside == DvOutside::NotValid {
+                return Err(format!(
+                    "NOT CHECKABLE: t815 not-valid: \\dv at {} (no hook, no hasDomainValues) makes the text no definition",
+                    dv.1[0]
+                ));
+            }
+        }
+        if !dvs.is_empty() {
+            self.notes.push(format!(
+                "domain values {dvs:?}: t440 {:?} at hasDomainValues sorts, t815 {:?} elsewhere (an unconstrained pattern)",
+                reading.token, reading.dv_outside
+            ));
+        }
+        // Value counts. kk:t397-functional-attribute-alone at functional{}();
+        // kk:t400-ctor-functional at its reader's test (it does not read constructor{}());
+        // kk:t396-ctor-attribute-alone (5): at least one value at every constructor{}() symbol,
+        // under every reading (stated-laws-only excepted where a written sentence gives its term
+        // no value, [`Text::no_value_heads`]). A hand-written symbol carrying both
+        // constructor{}() and anywhere{}() is kk:t816's (KCore's ruling 4 on ENDCHECK).
+        if let Some(n) = names
+            .iter()
+            .find(|n| text.decls[*n].attrs.constructor && text.decls[*n].attrs.anywhere)
+        {
+            return Err(format!(
+                "NOT CHECKABLE: {n} carries constructor{{}}() and anywhere{{}}() (t396 does not rule it; t816)"
+            ));
+        }
+        let bottom_heads: BTreeSet<String> = if reading.ctor == CtorMeaning::StatedLawsOnly {
+            text.no_value_heads()?
+        } else {
+            BTreeSet::new()
+        };
+        let mut one = BTreeSet::new();
+        let mut at_least = BTreeSet::new();
+        let mut keys = self.keys_where(&|_| true);
+        // The hooked Int and String operations, evaluated rather than related, take the same
+        // value-count conventions ([`Theory::hook_value_law`]).
+        let hooked: Vec<Key> = names
+            .iter()
+            .filter(|n| self.theory_hook(n).is_some())
+            .map(|n| (n.clone(), vec![]))
+            .collect();
+        keys.extend(hooked.iter().cloned());
+        for key in keys {
+            let attrs = &text.decls[&key.0].attrs;
+            let selected = text.t400_selected(&key.0);
+            if (attrs.functional && reading.functional == FunctionalMeaning::FunctionalAxiom)
+                || (selected && reading.value_count == ValueCount::OneValue)
+                || (attrs.injective
+                    && !attrs.function
+                    && reading.injective == InjectiveMeaning::UniqueOutput)
+                || (attrs.injective
+                    && attrs.function
+                    && !attrs.anywhere
+                    && reading.injective_function == InjectiveFunction::UniqueOutput)
+            {
+                one.insert(key);
+            } else if (selected && reading.value_count == ValueCount::AtLeastOne)
+                || (attrs.constructor
+                    && !attrs.anywhere
+                    && !(reading.ctor == CtorMeaning::StatedLawsOnly
+                        && bottom_heads.contains(&key.0)))
+                // kk:t464-total-attribute-alone, at total{}() without function{}().
+                || (attrs.total && !attrs.function && reading.total == TotalMeaning::AtLeastOne)
+            {
+                at_least.insert(key);
+            }
+        }
+        for key in one.iter().chain(&at_least) {
+            if hooked.contains(key) {
+                // A hook row has at most one value: either convention is its domain everywhere.
+                let why = if one.contains(key) {
+                    "one value (t397, t400, t493/t801 unique-output)"
+                } else {
+                    "at least one value (t400, t396 (5), t464)"
+                };
+                out.push(self.hook_value_law(&key.0, why));
+            } else if one.contains(key) {
+                out.push(self.one_value(key));
+            } else {
+                out.push(self.ceil_all(key));
             }
         }
         self.notes.push(format!(
-            "constructors-unless-equated: injective and pairwise apart {scope:?}; one-step no junk at each sort with a constructor (generators: its symbols without function{{}}() and its injections)"
+            "one value (t397 {:?}, t400 {:?}, t493/t801 unique-output): {one:?}; at least one (t400 at-least-one, t396 (5), t464 {:?}): {at_least:?}",
+            reading.functional, reading.value_count, reading.total
         ));
-        // Row injective-attribute-meaning: injective{}() without function{}() (or with
-        // anywhere{}()), heading no equation.
-        let mut injective = vec![];
-        for name in &names {
-            let attrs = &text.decls[name].attrs;
-            if attrs.injective
-                && (!attrs.function || attrs.anywhere)
-                && !text.equation_head(name, &reading)
-            {
-                for key in self.rel_keys_of(name) {
-                    out.push(self.apart(&key, &key, &truth, &truth));
-                    injective.push(key);
+        // Row constructor-attribute-meaning: no confusion.
+        let (pairs, every) = text.withheld(&reading);
+        let withheld = |a: &str, b: &str| {
+            reading.ctor == CtorMeaning::StatedLawsOnly
+                && (every.contains(a)
+                    || every.contains(b)
+                    || pairs.contains(&(a.to_string(), b.to_string())))
+        };
+        let scope_keys = self.keys_where(&|n| text.constructor_scope(n, &reading));
+        let mut stated = vec![];
+        for (i, ka) in scope_keys.iter().enumerate() {
+            if !withheld(&ka.0, &ka.0) {
+                let law = self.apart(ka, ka, &truth, &truth);
+                if self.rels[ka].th.is_empty() {
+                    out.push(law);
+                } else {
+                    self.inj_th.push(law);
+                }
+                stated.push(format!("{}~{}", ka.0, ka.0));
+            }
+            for kb in &scope_keys[i + 1..] {
+                if self.rels[ka].result == self.rels[kb].result && !withheld(&ka.0, &kb.0) {
+                    out.push(self.apart(ka, kb, &truth, &truth));
+                    stated.push(format!("{}~{}", ka.0, kb.0));
                 }
             }
         }
-        self.notes
-            .push(format!("injective{{}}(): injective {injective:?}"));
-        // kk:t401-inj-ctor-distinct (1) and (2).
+        self.notes.push(format!(
+            "t396 {:?}: no confusion stated at {stated:?} (overload-family members never)",
+            reading.ctor
+        ));
+        // The constructors outside every family that head no equation, for
+        // kk:t407-overload-uncovered's overload-equal.
+        let scope: Vec<String> = names
+            .iter()
+            .filter(|n| {
+                text.ctor_candidate(n)
+                    && !text.equation_head(n, &reading)
+                    && self.rels.contains_key(&((*n).clone(), vec![]))
+            })
+            .cloned()
+            .collect();
+        // No junk (constructors-for-sort, constructors-unless-equated), t396 (14)'s generators:
+        // constructor{}() symbols of result S (equation heads and family members included; one
+        // per instance of a sort-parametric one), the injections into S, and S's domain values.
+        // A symbol without constructor{}() is never a generator.
         let injections: Vec<Key> = self
             .rels
             .keys()
-            .filter(|(n, p)| p.len() == 2 && has_sort_injection(&text.decls[n]))
+            .filter(|(n, p)| n != DV && p.len() == 2 && has_sort_injection(&text.decls[n]))
             .cloned()
             .collect();
-        for inj in &injections {
-            let sort = &inj.1[1];
-            for name in names.iter().filter(|n| text.injection_apart_scope(n)) {
-                let key = (name.clone(), vec![]);
-                if self.rels.get(&key).is_some_and(|r| &r.result == sort) {
-                    out.push(self.apart(inj, &key, &truth, &truth));
+        if matches!(
+            reading.ctor,
+            CtorMeaning::ConstructorsForSort | CtorMeaning::ConstructorsUnlessEquated
+        ) {
+            let mut family: BTreeMap<String, Vec<Key>> = BTreeMap::new();
+            for (key, rel) in &self.rels {
+                if key.0 != DV && text.decls[&key.0].attrs.constructor {
+                    family.entry(rel.result.clone()).or_default();
                 }
             }
-            for other in &injections {
-                if other > inj && other.1[1] == *sort && !self.common_lower(&inj.1[0], &other.1[0])
-                {
-                    out.push(self.apart(inj, other, &truth, &truth));
+            let mut skipped = vec![];
+            family.retain(|s, _| {
+                // At a hasDomainValues sort the unwritten domain values are generators too, and
+                // no reading of t440 that has a finite model stops them covering the carrier.
+                let keep = !text.dv_sorts.contains(s);
+                if !keep {
+                    skipped.push(s.clone());
                 }
+                keep
+            });
+            for (key, rel) in &self.rels {
+                if let Some(gens) = family.get_mut(&rel.result)
+                    && key.0 != DV
+                    && (text.decls[&key.0].attrs.constructor || injections.contains(key))
+                {
+                    gens.push(key.clone());
+                }
+            }
+            let reached_arg = |reach: &BTreeMap<String, Vec<Bool>>, s: &String, i: usize| {
+                reach
+                    .get(s)
+                    .map(|r| r[i].clone())
+                    .unwrap_or_else(|| self.active[s][i].clone())
+            };
+            let image = |reach: &BTreeMap<String, Vec<Bool>>, s: &String, e: usize| {
+                let mut cells = vec![];
+                for g in &family[s] {
+                    let rel = &self.rels[g];
+                    // A theory argument is any element of its sort (no no junk there).
+                    let xs = self.fresh_all(&rel.th);
+                    let mut mine = vec![];
+                    for (t, tuple) in rel.tuples.iter().enumerate() {
+                        let mut parts: Vec<Bool> = rel
+                            .args
+                            .iter()
+                            .zip(tuple)
+                            .map(|(a, &i)| reached_arg(reach, a, i))
+                            .collect();
+                        parts.push(rel.cell(t, e, &xs));
+                        mine.push(and(&parts));
+                    }
+                    cells.push(self.bind(false, &xs, or(&mine)));
+                }
+                or(&cells)
+            };
+            let reach = match reading.finite {
+                // One step: every element in some generator's image (arguments anywhere).
+                TermsFinite::OneStep => {
+                    let none = BTreeMap::new();
+                    family
+                        .keys()
+                        .map(|s| {
+                            (
+                                s.clone(),
+                                (0..self.bound).map(|e| image(&none, s, e)).collect(),
+                            )
+                        })
+                        .collect::<BTreeMap<String, Vec<Bool>>>()
+                }
+                // Generated: the least fixed point over all no-junk sorts jointly, from elements
+                // of sorts without no junk; it saturates within the total carrier size.
+                TermsFinite::Generated => {
+                    let mut reach: BTreeMap<String, Vec<Bool>> = family
+                        .keys()
+                        .map(|s| (s.clone(), vec![Bool::from_bool(false); self.bound]))
+                        .collect();
+                    for _ in 0..self.bound * family.len() {
+                        reach = family
+                            .keys()
+                            .map(|s| {
+                                let row = (0..self.bound)
+                                    .map(|e| or(&[reach[s][e].clone(), image(&reach, s, e)]))
+                                    .collect();
+                                (s.clone(), row)
+                            })
+                            .collect();
+                    }
+                    reach
+                }
+            };
+            for (s, row) in &reach {
+                for (e, r) in row.iter().enumerate() {
+                    out.push(self.active[s][e].implies(r));
+                }
+            }
+            self.notes.push(format!(
+                "no junk (t710 {:?}) at {:?}; generators {:?}; not stated at hasDomainValues sorts {skipped:?}",
+                reading.finite,
+                family.keys().collect::<Vec<_>>(),
+                family.values().collect::<Vec<_>>()
+            ));
+        }
+        // Row injective-attribute-meaning.
+        let mut injective = vec![];
+        for key in self.keys_where(&|n| text.decls[n].attrs.injective) {
+            let attrs = &text.decls[&key.0].attrs;
+            // t493 (9): its readings apply at a symbol that carries injective{}() and not
+            // function{}(); a function's injective is another entry's.
+            // kk:t801-injective-function-symbol at a function symbol without anywhere{}().
+            let states = if attrs.function {
+                !attrs.anywhere
+                    && match reading.injective_function {
+                        InjectiveFunction::InjectivityUnlessEquated => {
+                            !text.equation_head(&key.0, &reading)
+                        }
+                        InjectiveFunction::InjectiveWord => true,
+                        _ => false,
+                    }
+            } else {
+                match reading.injective {
+                    InjectiveMeaning::InjectivityUnlessEquated => {
+                        !text.equation_head(&key.0, &reading)
+                    }
+                    InjectiveMeaning::InjectivityAxiom => true,
+                    _ => false,
+                }
+            };
+            if states {
+                let law = self.apart(&key, &key, &truth, &truth);
+                if self.rels[&key].th.is_empty() {
+                    out.push(law);
+                } else {
+                    self.inj_th.push(law);
+                }
+                injective.push(key);
             }
         }
-        self.notes.push("kk:t401-inj-ctor-distinct (1), (2): injections apart from the sort's non-function, non-family productions without idem or unit, and from one another without a common lower sort".into());
+        self.notes.push(format!(
+            "t493 {:?}, t801 {:?}: injective {injective:?}",
+            reading.injective, reading.injective_function
+        ));
+        // kk:t401-inj-ctor-distinct (1), (2), and kk:t399-inj-coherence-convention
+        // [ruling.kore] (3): "along that relation the injectivity of each injection", the written
+        // subsort relation closed under transitivity (texts with chains are refused, so the
+        // written pairs are the closure); only where exactly one symbol carries sortInjection{}()
+        // (kk:t841 (4)).
+        if reading.injection_conventions && text.sort_injection_count() == 1 {
+            for inj in &injections {
+                let law = self.apart(inj, inj, &truth, &truth);
+                if self.rels[inj].th.is_empty() {
+                    out.push(law);
+                } else {
+                    self.inj_th.push(law);
+                }
+                let sort = &inj.1[1];
+                if sort != "SortK" {
+                    for name in names.iter().filter(|n| text.injection_apart_scope(n)) {
+                        let key = (name.clone(), vec![]);
+                        if self.rels.get(&key).is_some_and(|r| &r.result == sort) {
+                            out.push(self.apart(inj, &key, &truth, &truth));
+                        }
+                    }
+                }
+                for other in &injections {
+                    if other > inj
+                        && other.1[1] == *sort
+                        && !self.common_lower(&inj.1[0], &other.1[0])
+                    {
+                        out.push(self.apart(inj, other, &truth, &truth));
+                    }
+                }
+            }
+            self.notes.push("t401 (1), (2): injections apart from the sort's productions in (4)'s scope and from one another without a common lower sort; t399: each injection injective".into());
+        } else {
+            self.notes.push(format!(
+                "t401/t399 not applied ({} sortInjection symbols, switch {})",
+                text.sort_injection_count(),
+                reading.injection_conventions
+            ));
+        }
         // Row overload-uncovered-arguments.
-        if reading.overload == OverloadPick::OverloadEqual {
+        if reading.overload != OverloadPick::CoveredOnly {
+            let mut equal = vec![];
             for family in &text.families {
+                if reading.overload == OverloadPick::MeetClosedFamily && !text.meet_closed(family) {
+                    continue;
+                }
+                equal.push(family.clone());
                 let members: Vec<Key> = family
                     .iter()
                     .filter(|k| self.rels.contains_key(*k))
                     .cloned()
                     .collect();
+                if members.iter().any(|k| !self.rels[k].th.is_empty()) {
+                    return Err("NOT CHECKABLE: theory: t407 at an overload member with a theory-sorted argument".into());
+                }
                 for (i, p) in members.iter().enumerate() {
                     let sort = self.rels[p].result.clone();
                     let gp = |t: &[usize]| self.uncovered(p, t);
@@ -1126,8 +3199,8 @@ impl<'t> Theory<'t> {
                 }
             }
             self.notes.push(format!(
-                "overload-equal: families {:?} injective at uncovered arguments, apart there from one another, from the constructors in scope and from the injections (coverage by direct overload axioms only)",
-                text.families
+                "t407 {:?}: overload-equal at families {equal:?} (injective at uncovered arguments, apart there from one another, from the constructors in scope and from the injections; coverage by direct overload axioms only), covered-only at the others of {:?}",
+                reading.overload, text.families
             ));
         } else {
             self.notes.push(
@@ -1158,7 +3231,7 @@ impl<'t> Theory<'t> {
                 "attribute laws (assoc, comm, idem as x x = x where defined, unit): {added:?}"
             ));
         }
-        self.notes.push("not encoded: finite generation (row constructor-terms-finite), the injection triangle (texts with subsort chains are refused), hooked sorts and symbols, errata exclusion".into());
+        self.notes.push("not encoded: the injection triangle and transitive subsorts (texts with subsort chains are refused), hooked sorts and symbols other than BOOL's, errata exclusion".into());
         self.constraints.extend(out);
         Ok(())
     }
@@ -1169,39 +3242,89 @@ impl<'t> Theory<'t> {
         self.text.sorts.iter().any(|s| below(s, a) && below(s, b))
     }
 
-    /// The configurations a rule applies to, and the steps, over the carrier of `sort`.
+    /// The configurations a rule applies to, and the steps, over the carrier of `sort`, by
+    /// kk:t02-step-successors [ruling.kore]: the rewrite axioms of `sort` only (one of another sort
+    /// neither competes nor steps here); a rule of number p steps a configuration only where no
+    /// rule of a smaller number at the sort applies (1), each instance to the elements of its right
+    /// side under the same valuation, so an instance whose result has no value gives no successor
+    /// (3), and nothing else steps (the closure (2)). A rule applies where App' holds: its left
+    /// side under applied-blocks, and \ceil of its right side without ensures besides under
+    /// undefined-rhs-does-not-block (kk:t03-applied-rule-blocks); a configuration no rule applies
+    /// to is final (kk:t06-final-configuration).
     fn transitions(&self, sort: &str) -> Res<(Vec<Bool>, Vec<Vec<Bool>>)> {
         let n = self.size(sort);
-        let mut applies = vec![vec![]; n];
-        let mut step = vec![vec![vec![]; n]; n];
         let none = BTreeMap::new();
-        for (l, r) in &self.text.rules {
+        let rules: Vec<&Rule> = self
+            .text
+            .rules
+            .iter()
+            .filter(|r| sort_name(&r.sort, &none).is_ok_and(|s| s == sort))
+            .collect();
+        let numbers: Vec<Option<i64>> = rules
+            .iter()
+            .map(|r| number(&r.attributes, &self.reading, true))
+            .collect();
+        if rules.len() > 1 && numbers.iter().any(Option::is_none) {
+            return Err("NOT CHECKABLE: t409: a rule's number is open (kk:t409-priority-not-numeral) beside another rule of its sort".into());
+        }
+        let mut app: Vec<Vec<Bool>> = vec![];
+        let mut instances: Vec<(Vec<(Bool, Vec<Bool>, Vec<Bool>)>, Vec<Dynamic>)> = vec![];
+        for rule in &rules {
             let mut fl = BTreeMap::new();
-            free_variables(l, &mut vec![], &mut fl);
-            let mut fr = BTreeMap::new();
-            free_variables(r, &mut vec![], &mut fr);
-            if fr.keys().any(|k| !fl.contains_key(k)) {
-                return Err(
-                    "a rule's right side has a variable its left side lacks: out of scope".into(),
-                );
-            }
-            for (env, guard) in self.valuations(&fl, &none)? {
-                let (ls, ld) = self.eval(l, &none, &env)?;
-                if ls != sort {
-                    return Err(format!("a rule at sort {ls}, the start at {sort}"));
+            free_variables(&rule.left, &mut vec![], &mut fl);
+            let bare = match self.reading.blocks {
+                RuleBlocks::AppliedBlocks => None,
+                RuleBlocks::UndefinedRhsDoesNotBlock => Some(without_ensures(&rule.right)?),
+            };
+            let mut parts = vec![vec![]; n];
+            let mut list = vec![];
+            let (valuations, xs) = self.valuations_th(&fl, &none)?;
+            for (env, guard) in valuations {
+                let (_, ld) = self.eval(&rule.left, &none, &env)?;
+                let (_, rd) = self.eval(&rule.right, &none, &env)?;
+                let defined = match &bare {
+                    Some(p) => or(&self.eval(p, &none, &env)?.1),
+                    None => Bool::from_bool(true),
+                };
+                for (e, part) in parts.iter_mut().enumerate() {
+                    part.push(and(&[guard.clone(), ld[e].clone(), defined.clone()]));
                 }
-                let (_, rd) = self.eval(r, &none, &env)?;
+                list.push((guard, ld, rd));
+            }
+            // A rule applies where some value of its theory-sorted variables makes it apply.
+            app.push(parts.iter().map(|p| self.bind(false, &xs, or(p))).collect());
+            instances.push((list, xs));
+        }
+        let mut step = vec![vec![vec![]; n]; n];
+        for (i, (list, xs)) in instances.iter().enumerate() {
+            let blocked: Vec<Bool> = (0..n)
+                .map(|e| {
+                    or(&(0..rules.len())
+                        .filter(|&j| j != i && numbers[j] < numbers[i])
+                        .map(|j| app[j][e].clone())
+                        .collect::<Vec<_>>())
+                })
+                .collect();
+            let mut cells = vec![vec![vec![]; n]; n];
+            for (guard, ld, rd) in list {
                 for e in 0..n {
-                    let at = and(&[guard.clone(), ld[e].clone()]);
-                    applies[e].push(at.clone());
+                    let at = and(&[guard.clone(), ld[e].clone(), blocked[e].not()]);
                     for f in 0..n {
-                        step[e][f].push(and(&[at.clone(), rd[f].clone()]));
+                        cells[e][f].push(and(&[at.clone(), rd[f].clone()]));
                     }
+                }
+            }
+            // A step at some value of the rule's theory-sorted variables.
+            for e in 0..n {
+                for f in 0..n {
+                    step[e][f].push(self.bind(false, xs, or(&cells[e][f])));
                 }
             }
         }
         Ok((
-            applies.iter().map(|a| or(a)).collect(),
+            (0..n)
+                .map(|e| or(&app.iter().map(|a| a[e].clone()).collect::<Vec<_>>()))
+                .collect(),
             step.iter()
                 .map(|row| row.iter().map(|c| or(c)).collect())
                 .collect(),
@@ -1212,6 +3335,10 @@ impl<'t> Theory<'t> {
     pub fn negation(&self, start: &Pattern, answer: &Answer) -> Res<Bool> {
         let finals = match answer {
             Answer::NoModel => return Ok(Bool::from_bool(true)),
+            Answer::Empty(p) => {
+                let (_, d) = self.eval(p, &BTreeMap::new(), &Env::new())?;
+                return Ok(or(&d));
+            }
             Answer::Finals(finals) => finals,
         };
         let none = BTreeMap::new();
@@ -1258,14 +3385,33 @@ impl<'t> Theory<'t> {
         Ok(or(&wrong))
     }
 
+    /// The conjunction of the theory's constraints, which [`Theory::search`] asserts beside a
+    /// query. Two theories whose conjunctions are equal by Z3's structural equality (hash-consed
+    /// in the thread's context) are equivalent: with equal queries their searches have the same
+    /// verdict, whatever readings built them.
+    pub fn encoded(&self) -> Bool {
+        and(&[and(&self.constraints), and(&self.inj_th)])
+    }
+
     /// Searches for a model of the theory and `query`, under a timeout in milliseconds.
     pub fn search(&self, query: &Bool, timeout_ms: u32) -> Verdict {
+        self.search_with(query, timeout_ms, true)
+    }
+
+    /// Searches for a model, the injectivity laws of symbols with a theory-sorted argument
+    /// asserted (`full`) or left out (KCore's R3: the relaxed theory VALUE-ON-NO-MODEL asks for).
+    pub fn search_with(&self, query: &Bool, timeout_ms: u32, full: bool) -> Verdict {
         let solver = Solver::new();
         let mut params = Params::new();
         params.set_u32("timeout", timeout_ms);
         solver.set_params(&params);
         for c in &self.constraints {
             solver.assert(c);
+        }
+        if full {
+            for c in &self.inj_th {
+                solver.assert(c);
+            }
         }
         solver.assert(query);
         match solver.check() {
@@ -1295,6 +3441,10 @@ impl<'t> Theory<'t> {
             }
         }
         for ((name, params), rel) in &self.rels {
+            if !rel.th.is_empty() {
+                out.push_str(&format!("  {name}: theory arguments {:?} (not listed)\n", rel.th));
+                continue;
+            }
             for (t, tuple) in rel.tuples.iter().enumerate() {
                 if !rel
                     .args
@@ -1383,8 +3533,55 @@ fn collect_instances(
             collect_instances(left, subst, out)?;
             collect_instances(right, subst, out)
         }
+        Pattern::DomainValue { sort, value } => {
+            out.insert(dv_key(sort, value, subst)?);
+            Ok(())
+        }
         _ => Ok(()),
     }
+}
+
+/// The symbol of a written one-value axiom `\exists Val. Val = σ(K1, …, Kn)` (either side
+/// order), its arguments distinct element variables other than `Val`.
+fn one_value_form(pattern: &Pattern) -> Option<&Symbol> {
+    let Pattern::Exists { variable, body, .. } = pattern else {
+        return None;
+    };
+    let Pattern::Equals { left, right, .. } = body.as_ref() else {
+        return None;
+    };
+    let app = match (left.as_ref(), right.as_ref()) {
+        (Pattern::Variable(v), a) | (a, Pattern::Variable(v)) if v.name == variable.name => a,
+        _ => return None,
+    };
+    let Pattern::Application { symbol, arguments } = app else {
+        return None;
+    };
+    let mut seen = BTreeSet::new();
+    for a in arguments {
+        match a {
+            Pattern::Variable(v)
+                if v.kind == VariableKind::Element
+                    && v.name != variable.name
+                    && seen.insert(v.name.clone()) => {}
+            _ => return None,
+        }
+    }
+    Some(symbol)
+}
+
+/// The relation name of a written `\dv`: a nullary relation per sort and string.
+const DV: &str = "\\dv";
+
+fn dv_key(
+    sort: &Sort,
+    value: &k_rust_kore::kore::ast::KoreString,
+    subst: &BTreeMap<String, String>,
+) -> Res<Key> {
+    Ok((
+        DV.to_string(),
+        vec![sort_name(sort, subst)?, format!("{value:?}")],
+    ))
 }
 
 fn construct_name(pattern: &Pattern) -> &'static str {
@@ -1486,4 +3683,97 @@ fn law_sentences(name: &str, d: &Decl) -> Vec<Option<Pattern>> {
         );
     }
     out
+}
+
+// z3 0.22 wraps neither str.from_code nor a string literal from code points nor a regular range
+// whose bounds lie outside printable ASCII, so these few calls go to z3-sys and wrap the result
+// (Ast::wrap is unsafe: the AST must be of the wrapper's sort, which each call's Z3 documentation
+// states).
+
+/// str.from_code(n): the one-character String of code n where n is a character, "" elsewhere.
+fn string_from_code(n: &Int) -> z3::ast::String {
+    let ctx = n.get_ctx();
+    unsafe {
+        let ast = z3_sys::Z3_mk_string_from_code(ctx.get_z3_context(), n.get_z3_ast())
+            .expect("str.from_code");
+        z3::ast::String::wrap(ctx, ast)
+    }
+}
+
+/// The String literal of these code points, unescaped (Z3_mk_u32string).
+fn string_literal(codes: &[u32]) -> z3::ast::String {
+    let ctx = &z3::Context::thread_local();
+    unsafe {
+        let ast =
+            z3_sys::Z3_mk_u32string(ctx.get_z3_context(), codes.len() as u32, codes.as_ptr())
+                .expect("u32 string");
+        z3::ast::String::wrap(ctx, ast)
+    }
+}
+
+/// The Strings with no surrogate character: (U+0000-U+D7FF | U+E000-U+2FFFF)*.
+fn scalar_strings() -> z3::ast::Regexp {
+    let ctx = &z3::Context::thread_local();
+    let c = ctx.get_z3_context();
+    // Each result is wrapped at once: wrap takes a reference, so Z3 keeps the AST alive.
+    unsafe {
+        let range = |lo: u32, hi: u32| {
+            let lo = string_literal(&[lo]);
+            let hi = string_literal(&[hi]);
+            let r = z3_sys::Z3_mk_re_range(c, lo.get_z3_ast(), hi.get_z3_ast()).expect("re.range");
+            z3::ast::Regexp::wrap(ctx, r)
+        };
+        let both = [range(0, 0xD7FF), range(0xE000, 0x2FFFF)];
+        let raw = [both[0].get_z3_ast(), both[1].get_z3_ast()];
+        let union = z3_sys::Z3_mk_re_union(c, 2, raw.as_ptr()).expect("re.union");
+        let union = z3::ast::Regexp::wrap(ctx, union);
+        let star = z3_sys::Z3_mk_re_star(c, union.get_z3_ast()).expect("re.*");
+        z3::ast::Regexp::wrap(ctx, star)
+    }
+}
+
+/// The sort a connective or quantifier is written at.
+fn connective_sort(pattern: &Pattern) -> Option<&Sort> {
+    match pattern {
+        Pattern::Top { sort }
+        | Pattern::Bottom { sort }
+        | Pattern::And { sort, .. }
+        | Pattern::Or { sort, .. }
+        | Pattern::Not { sort, .. }
+        | Pattern::Implies { sort, .. }
+        | Pattern::Iff { sort, .. }
+        | Pattern::Exists { sort, .. }
+        | Pattern::Forall { sort, .. } => Some(sort),
+        _ => None,
+    }
+}
+
+/// Every choice of one entry per list: the conjunction of their guards and their terms.
+fn combinations(lists: &[ThDen]) -> Vec<(Bool, Vec<Dynamic>)> {
+    let mut out = vec![(Bool::from_bool(true), vec![])];
+    for l in lists {
+        let mut next = vec![];
+        for (g, ts) in &out {
+            for (h, t) in l {
+                let mut ts = ts.clone();
+                ts.push(t.clone());
+                next.push((and(&[g.clone(), h.clone()]), ts));
+            }
+        }
+        out = next;
+    }
+    out
+}
+
+/// Every element of `l` is an element of `r`.
+fn within(l: &ThDen, r: &ThDen) -> Bool {
+    and(&l
+        .iter()
+        .map(|(g, t)| {
+            g.implies(or(&r
+                .iter()
+                .map(|(h, u)| and(&[h.clone(), t.eq(u)]))
+                .collect::<Vec<_>>()))
+        })
+        .collect::<Vec<_>>())
 }

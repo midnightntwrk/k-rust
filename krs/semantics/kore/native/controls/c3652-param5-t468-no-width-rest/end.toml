@@ -35,10 +35,16 @@ What this control tells. Before PARAM5 kore.k answered KK-WAVE0-S2-PARAM (no ins
 was read). Reading the instance as one unnamed value (t823's value, where the totality is not written)
 has this end's pattern by meaning and is told apart by kore.k's stop only; reading it as no value gives
 {}.
+t03 in the strict end (KCore's c704 check, 2026-12-05; before it the open set lacked t03, which
+[default_end] already took). go's one rule has no competitor, and where its right side has no value
+whether go is final is kk:t03-applied-rule-blocks's question (kk:t06-final-configuration's
+statement): under applied-blocks go is no final, under undefined-rhs-does-not-block it is, so in a
+model where the application has no value the finals are {} or {go}. The strict end is open on t03
+beside the point above, and [default_end] takes t03's decided default applied-blocks.
 '''
 
 [[end]]
-open = "kk:t468-rand-uuid-results"
+open = ["kk:t03-applied-rule-blocks", "kk:t468-rand-uuid-results"]
 
 [default_end]
 finals = ['Lblc{}(LblInt2MInt{SortW{}}(\dv{SortInt{}}("5")))']

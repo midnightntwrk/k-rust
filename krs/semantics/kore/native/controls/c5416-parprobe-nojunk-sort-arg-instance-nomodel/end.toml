@@ -1,0 +1,46 @@
+# The end the native kore.k must give the control c5416-parprobe-nojunk-sort-arg-instance-nomodel
+# (README.md, "Controls"; PARPROBE): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5416-PARPROBE-NOJUNK-SORT-ARG-INSTANCE-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5416-parprobe-nojunk-sort-arg-instance-nomodel.kore):
+native/controls/c5415-parprobe-nojunk-sort-arg-instance-valued-nomodel's without its one-value
+sentence of h at the instance B. Sorts S, A and B with no hook, no domain values and nothing below any;
+a : S, p : A and q : B of no argument and h{Q}(Q) : S, sort-parametric with its parameter as its
+argument sort, each carrying constructor{}() and none functional{}() (:8-:11); written one-value
+sentences of a, p and q (:13-:15); and n, \or{S}(a, \exists X:A. h{A}(X)) (:17), the no-junk form,
+which lists h at the instance A only. No sentence is an equation and no rewrite axiom is written; no
+sentence but n applies h, and n is neither a start nor a rule side. The start is a.
+The theory has no model. Let y be q's element (:15). A sort-parametric symbol carrying constructor{}()
+is one symbol, a generator, at each of its instances, each carrying the attribute
+(kk:t396-ctor-attribute-alone (14) "Sort-parametric constructors"; KCore's ruling of 2026-12-05 on
+PARPROBE, edge (b)); h{A} and h{B} are two symbols of S, of different argument sorts, which t396's (4)
+states pairwise distinct. h{B} carries constructor{}() and not
+anywhere{}(), and no sentence gives an h{B}-term no value (n names no h{B}-term), so every reading of
+kk:t396-ctor-attribute-alone gives h{B}(y) at least one value (its point (5); kk:t400-ctor-functional
+(2) records the same and adds no upper bound): an element u. n denotes the union of its disjuncts and
+holds only where that is S's whole carrier (introduction-to-matching-logic.tex:704-715, 732-742): so u
+is a's element, or h{A}(x)'s for some x of A. t396, under every reading (no sentence equates a term of
+a, of h{A} or of h{B}: n equates nothing, a's one-value sentence gives it its own value; reasons (4),
+(10)), states the constructors of S pairwise apart: no element is built both by h{B} and by a, nor by
+h{B} and by h{A}. u is then built by both: written facts leave h{B}(y) no allowed denotation beside what
+t396 supplies, kk:t836-written-facts-no-denotation's construct, as at
+native/controls/c5374-wtonto2-ctor-omitted-unvalued-apart-nomodel's form (d's element t396's alone).
+The ids by KCore's RANK rule. No route reaches the no model with written sentences alone (S = {u},
+a = h{A}(x) = h{B}(y) = {u} meets them). Every route needs t396, the supplier of the apart facts and of
+h{B}(y)'s element; that count's at-least part is stated by every reading and no at-most part is read,
+so kk:t400-ctor-functional is neither named nor recorded, as at c5374. t836 names the construct. The end
+is nomodel{t396, t836}, strict and default alike.
+What this probes (PARPROBE (S), NJDIAG's open half, no sentence at h{B} to stop a reader). A no-junk
+disjunct lists the symbol instance it applies, its head with its sort arguments (NJINST): h{A}(X) lists
+h{A} only, never the id h, which names every instance. The whole-text count (wtCountOk, wtNoOther)
+compares each symbol whose declared result is S with the listed set, so it must find h not listed
+whole and leave the set-aside argument (S cut to C, the listed generators' carrier) untaken: h{B}'s
+image, which t396's conventions place outside C, is no part of C. A reader that lists h by its id
+passes n as consistent by form and answers {a} at a text with no model (PARPROBE's measurement; the
+mutation njinst-nojunk-lists-instance-dropped).
+'''
+
+[[end]]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]

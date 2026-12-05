@@ -1,0 +1,19 @@
+[]
+module C5443-KDHOOKTOTAL2-T836-CEIL-DOMAIN-HOOKED-TOTAL-HEAD
+  sort SortS{} []
+  // Int and Bool are INT's and BOOL's domains by their sort hooks
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-sort SortBool{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // ne is INT.ne by its hook, at its signature (Int, Int) : Bool, with function{}() and total{}()
+  hooked-symbol Lblne{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), total{}(), hook{}("INT.ne")]
+  // go and b denote exactly one element each, and none in common
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblb{}())) []
+  // ne(X, 0) is defined exactly where it is true: at X = 0 the hook gives false
+  axiom{R} \implies{R} (\top{R}(), \equals{R, R} (\ceil{SortBool{}, R} (Lblne{}(VarX:SortInt{}, \dv{SortInt{}}("0"))), \equals{SortBool{}, R} (Lblne{}(VarX:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true")))) [UNIQUE'Unds'ID{}("ceil-ne")]
+  // go steps to b; no sentence applies ne in a rule or the start
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblb{}()) []
+endmodule []

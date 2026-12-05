@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5405-t396nj2-nojunk-dv-arg-onto-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5405-t396nj2-nojunk-dv-arg-onto-nomodel.kore): a sort S with
+#   neither hook{}() nor hasDomainValues{}() (:4); a and b of no argument, of result S, carrying no
+#   attribute (:7, :8); d(S) : S carrying function{}() (:9); written one-value sentences of a, b and d
+#   (:12-:14); the written sentence that no element is both a's and b's (:16); n, \or{S}(a, b,
+#   \bottom{S}()) (:18), the no-junk form; d(a) = b and d(b) = b (:20, :21); e, d(\dv{S}("x")) = a (:23).
+#   No rewrite axiom; a sort P with go. The start is go.
+#   The \dv. S has no domain: kk:t815-dv-outside-domain decides \dv{S}("x") (registry row
+#   dv-outside-domain, decided default no-sentence): the text is valid and nothing is stated of the \dv,
+#   a pattern of S that only the text's sentences constrain. Under t815's other reading, not-valid, the
+#   text is refused naming t815. So the strict end is open on t815.
+#   Under no-sentence the theory has no model. n holds only where a's set and b's set cover S's carrier
+#   (introduction-to-matching-logic.tex:704-715, 732-736). d's application at a set is the union of its
+#   applications at the set's elements (tex:704-715): :20 puts d's value at every element of a's set in
+#   b's set, :21 at every element of b's set, so d maps all of S into b's set. The \dv's set is a subset
+#   of S, so d's application at it lies in b's set; e makes it a's set, which is not empty (a's sentence's
+#   at-least part, every reading of kk:t400-ctor-functional) and shares no element with b's (:16). Written
+#   facts leave d's application at the \dv no allowed denotation, kk:t836-written-facts-no-denotation's
+#   construct. No count, no at-most part and no convention is read: t396 does not bear (no symbol of S
+#   carries constructor{}()), nor does t400's count beyond the at-least part. So the [default_end] under
+#   no-sentence is nomodel{t836}.
+#   Without n there are models (S = {ea, eb, ex}, the \dv {ex}, d(ex) = ea): it is n that leaves none.
+#   What this probes (T396NJ2 (d), wtIn's \dv rule). The no-junk readers' set-aside cuts S to the carrier
+#   C of n's generators a and b and keeps every term that denotes the same in the cut model. d is no
+#   generator; its count (wtOnto) asks every sentence applying d to be d's one-value sentence or an
+#   equation whose arguments and right side are unchanged terms (wtIn). wtIn took a \dv as unchanged at
+#   every sort; at S, which passed finPlainSort, a \dv is no generator (t396 (14) counts domain values
+#   only at a sort with domain values) and its set may lie outside C, as it must here. A count that
+#   passes d reads n as set aside and answers {go} at a text with no model under the default.
+
+[inputs]
+DEF = { "$file" = "c5405-t396nj2-nojunk-dv-arg-onto-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5405-T396NJ2-NOJUNK-DV-ARG-ONTO-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4948-ovlfix-everyf2-general-least-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4948-ovlfix-everyf2-general-least-nomodel.kore):
+#   c4940-ovlfix-unstated-least-members-written's sentences (e1's unstated fixture, with the same harness),
+#   and beside them the every-F2 variant e1's support::with_constructor_axioms writes at Exp: every two
+#   constructors of Exp written apart, members included (:35-:43, :45), and g, p and s each written one way
+#   again (:44, :46, :47). One rewrite axiom r = top(g(X:Exp)) => fin (:49). The start is top(s(key())).
+#   The theory has no model. :21 at X = key makes g(inj{Key,Exp}(key)) the set s(key). :43,
+#   \not(\and(g(X0), s(Y0))), at X0 the elements of inj{Key,Exp}(key) and Y0 those of key, makes the two
+#   share no element. And s(key) has an element: kk:t400-ctor-functional's test ([ruling.kore] (3)) selects
+#   s and key, neither carrying an attribute it excludes, and both its readings state at least one value at
+#   every argument ([ruling.kore] (4): one-value's \exists Val. Val = s(K0), at-least-one's \ceil(s(K0))),
+#   and inj gives each element of key one element (the subsort axiom :17). A set with an element shares it
+#   with itself, so no interpretation satisfies the three: the run ends at no model before any step,
+#   whatever the start and the rule, named by kk:t836-written-facts-no-denotation clause (f) (written
+#   sentences making two applications one set, a written sentence making them share no element, the
+#   element read from an attribute, as at c4537-t197written-noval-t397-open).
+#   No open point bears. kk:t197-overload-ctor and kk:t407-overload-uncovered are scoped to texts where no
+#   written sentence states the members apart at covered arguments (a8 2026-12-03); :43 is written, as at
+#   c380-ovl-covered-lower. s(key)'s element is stated under both readings of t400, so no reading of
+#   kk:t396-ctor-attribute-alone or kk:t397-functional-attribute-alone, which could only add elements,
+#   parts the end.
+
+[inputs]
+DEF = { "$file" = "c4948-ovlfix-everyf2-general-least-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4948-OVLFIX-EVERYF2-GENERAL-LEAST-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

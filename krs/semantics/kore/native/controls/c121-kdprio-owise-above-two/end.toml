@@ -26,30 +26,50 @@ at a; the element of a (one, stated) steps to the element of b alone (result res
 which no left side holds (a and b share no element, stated), so it is final
 (kk:t06-final-configuration), and the end is {Lblb{}()}. With 300 or 400, r''s 250 is the smaller:
 r's guard holds r''s App, a, so r applies nowhere at a; the element of a steps to the element of c
-alone, and the end is {Lblc{}()}. The candidates give two ends, so the strict ruling is
-open("kk:t410-two-priority-attributes").
-The end in a run with no hypotheses. The registry decides t410's point (parameter
-rule-with-two-priorities, default priority-smaller, the entry's [default], entry.toml :92-96), and
-t424's row says "Owise beside two or more numbers takes rule-with-two-priorities' default"
-(kk:t424-rewrite-owise-beside-another-priority's [default], entry.toml :112). By KDEFAULTS (k-rust-a8's ruling of 2026-11-27) a run
-with no hypotheses is that decision:
+alone, and the end is {Lblc{}()}. The candidates give two ends, so t410's point bears.
+t424's point bears too (k-rust-a8's ruling on KCore's ENDCHECK rerun, 2026-12-05). Owise's 200 is a
+candidate beside the two stated numbers only by t424 (6): which of owise's number and the priority
+attributes' numbers holds is t424's own point. One model of the two points is read here, as in
+c6-t424-6-inside: t424's reading says which marks' numbers stand as r's candidates, and t410's
+reading picks among those that stand. Under t424's priority-owise ("owise's number holds, whatever
+the priority attribute states") 200 alone stands, below 250, and the end is {Lblb{}()}; under
+priority-attribute ("the priority attribute's number holds, whatever owise states") 300 and 400
+stand, both above 250, so the end is {Lblc{}()} whichever of them r has. Where both marks' numbers
+stand, as (6) has it, t410's priority-smaller gives 200 and {Lblb{}()}, priority-larger 400 and
+{Lblc{}()}. So two assignments that differ only at t424 give different ends, and so do two that
+differ only at t410 over the joined candidates (200 against 400): the strict end is open on both.
+At this form the two points are not independent (over the joined candidates the least is at once
+t410's priority-smaller and the mark t424's least-candidate picks); whether the entries rule them
+as one choice or two is for k-rust-a8 to say, and neither answer moves this end.
+The end under the registry's defaults (KDEFAULTS, k-rust-a8's ruling (A): kore.k's run with no
+hypotheses is the registry's decision, the default mode). The registry decides t410's point
+(parameter rule-with-two-priorities, default priority-smaller, the entry's [default], entry.toml
+:92-96) and t424's (parameter rule-owise-beside-priority, policy least-candidate, picks
+priority-attribute and priority-owise; its reason: "owise beside two or more numbers is the least
+of them all"). The least of 300, 400 and owise's 200 is 200, owise's number: at this instance the
+policy takes priority-owise, kk:t424-rewrite-owise-beside-another-priority#priority-owise, and
 kk:t410-two-priority-attributes#priority-smaller, "The smaller of the stated numbers holds", over
-the candidates 200, 300 and 400, gives r 200, and the end is {Lblb{}()}.
+the candidates 200, 300 and 400, gives r 200. The end is {Lblb{}()}, under
+rule-with-two-priorities = "priority-smaller" and rule-owise-beside-priority = "priority-owise",
+both recorded in [default_end] (before ENDCHECK t424's pick was left unrecorded).
 What this control tells. Were owise's 200 no candidate beside two numbers (the reading t424 reason
 (6) rules out: "Leaving 200 out would hold that a priority attribute's number holds over owise's,
 this entry's priority-attribute, which no sentence settles"), r's least candidate would be 300,
 r''s 250 would be the smaller, and the end would be {Lblc{}()} (the mutation
-owise-200-not-a-candidate-beside-two). c6-t424-6-inside, whose stated numbers lie below 200, cannot
+owise-200-not-a-candidate-beside-two, t424's priority-attribute at this site). c6-t424-6-inside, whose stated numbers lie below 200, cannot
 tell the two apart under the default: its least candidate is 40 either way. A run that took
 priority-larger (the mutation t410-priority-larger-taken) gives r 400 and ends in {Lblc{}()} too.
-The strict end. Since priority-larger moves the end, the strict end is open on
-kk:t410-two-priority-attributes, and the default end {Lblb{}()} follows from the registry's decided
-reading (row rule-with-two-priorities, priority-smaller, kcore/open-points.toml).
+The strict end. Since priority-larger moves the end, and so does t424's priority-attribute, the
+strict end is open on kk:t410-two-priority-attributes and
+kk:t424-rewrite-owise-beside-another-priority, and takes no pick of either; the default end
+{Lblb{}()} follows from the registry's decided readings (rows rule-with-two-priorities,
+priority-smaller, and rule-owise-beside-priority, least-candidate's pick priority-owise here,
+kcore/open-points.toml).
 '''
 
 [[end]]
-open = "kk:t410-two-priority-attributes"
+open = ["kk:t410-two-priority-attributes", "kk:t424-rewrite-owise-beside-another-priority"]
 
 [default_end]
 finals = ["Lblb{}()"]
-defaults = { rule-with-two-priorities = "priority-smaller" }
+defaults = { rule-with-two-priorities = "priority-smaller", rule-owise-beside-priority = "priority-owise" }

@@ -106,7 +106,7 @@ use k_rust_domain::{KoreKFloatRefusal, kore_k_float_text};
 use k_rust_kore::kore::ast::{Definition, Pattern, Sentence, Sort};
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::end_form::{end_shape_violation, normalize_end};
-use k_rust_kore::kore::no_base::{NO_BASE_ENTRY, NoBaseSort, no_base_sort};
+use k_rust_kore::kore::no_base::{InstancesUnread, NO_BASE_ENTRY, NoBaseSort, no_base_sort};
 use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::query::{applied_symbols, attribute_string};
 use k_rust_kore::kore::unit_law::{
@@ -244,9 +244,13 @@ pub mod tickets {
     /// `ceil-axiom-unread` form): one with a `requires`, a variable of its right side its left
     /// side does not bind, or a right side that is no predicate; or one whose left side holds an
     /// injection at a pair the text writes no subsort for, of which the load keeps no rule
-    /// (CONDAXTICKET-3). Whether it leaves the text no model krust does not decide, so no answer
-    /// that presumes a model is reported beside it (k-rust-a8's rulings Q-M6 and CONDAXTICKET-2
-    /// (1), (2), 2026-12-04, which keep this spelling).
+    /// (CONDAXTICKET-3). Also a ceil axiom they read whose right side is not `\top` at a head of
+    /// one value at every argument, `functional{}()` alone included (the
+    /// `ceil-domain-at-one-value-head` form; a8's rulings (b) and (3) of 2026-12-05, OVLTOP-4d),
+    /// which no check meets with that one value. Whether it leaves the
+    /// text no model krust does not decide, so no answer that presumes a model is reported beside
+    /// it (k-rust-a8's rulings Q-M6 and CONDAXTICKET-2 (1), (2), 2026-12-04, which keep this
+    /// spelling).
     pub const UNREAD_CEIL_AXIOM: &str = "KK-KRUST-L3-UNREAD-CEIL-AXIOM";
     /// The text's theory holds a law a convention adds, keyed on `assoc{}()`, `comm{}()` or
     /// `idem{}()` at an unhooked symbol's declaration where no written axiom states it
@@ -307,6 +311,14 @@ pub mod tickets {
     /// pattern, which wins such answers back) is counted apart (k-rust-a8's OVLAP-2 ruling,
     /// 2026-12-04). Proposed spelling, for k-rust-a8.
     pub const EQ_ARG_EQUATED: &str = "KK-KRUST-L3-EQ-ARG-EQUATED";
+    /// The text writes a no-junk sentence at a sort declared `hasDomainValues{}()` with no sort
+    /// hook, listing no domain value (`crate::whole_text`, the `nojunk-domain-values` form): the
+    /// sort's domain values are elements of it, each of which the sentence makes some listed
+    /// generator's, and nothing states a constructor apart from a domain value
+    /// (kk:t396-ctor-attribute-alone (13), (14)). Whether the text has a model krust does not
+    /// decide, so no answer that presumes one, and no `nomodel`, is reported beside it
+    /// (k-rust-a8's ruling G2, AUDIT396-2, 2026-12-05). Proposed spelling, for k-rust-a8.
+    pub const NOJUNK_DOMAIN_VALUES: &str = "KK-KRUST-L3-NOJUNK-DOMAIN-VALUES";
     /// An equation axiom that is not left-linear (its argument patterns repeat a variable) beside
     /// a sibling of the same number that a syntactic unification of their argument patterns
     /// neither separates nor shows to state one term where they meet (`crate::whole_text`, the
@@ -316,13 +328,24 @@ pub mod tickets {
     /// its own so the deciding steps (a check that such a unifier has no solution in any model,
     /// or that a critical pair is one value) are counted apart. Proposed spelling, for k-rust-a8.
     pub const EQ_NON_LEFT_LINEAR: &str = "KK-KRUST-L3-EQ-NON-LEFT-LINEAR";
+    /// The text states an axiom carrying `constructor{}()` that the load sets aside
+    /// (`k_rust_backend::rule::constructor_axiom_set_aside`: an `\or`, a `\bottom`, a `\not`, or
+    /// an `\implies` whose conclusion is no `\equals`) and that no whole-text reader reads
+    /// (`crate::whole_text`, the `constructor-axiom-unread` form): a no-junk sentence one of whose
+    /// operands is no generator listing (an application whose arguments are distinct variables
+    /// its own `\exists` binders bind, each once), or with no `\bottom`; a `\not` or `\implies`
+    /// of no no-confusion, injectivity or no-value shape; a lone `\bottom`. Nothing meets what
+    /// it states with the text's other sentences, so whether it leaves the text no model krust
+    /// does not decide, and no answer that presumes a model is reported beside it (lane
+    /// NJUNREAD, control c5326). Proposed spelling, for k-rust-a8.
+    pub const UNREAD_CONSTRUCTOR_AXIOM: &str = "KK-KRUST-L3-UNREAD-CONSTRUCTOR-AXIOM";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
     /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 31] = [
+    pub const ALL: [&str; 33] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -353,7 +376,9 @@ pub mod tickets {
         FINITE_APART,
         NOJUNK_COVERAGE,
         EQ_ARG_EQUATED,
+        NOJUNK_DOMAIN_VALUES,
         EQ_NON_LEFT_LINEAR,
+        UNREAD_CONSTRUCTOR_AXIOM,
     ];
 }
 
@@ -455,8 +480,10 @@ pub const TOTAL_WITH_FUNCTION: &str = "kk:t465-total-with-function";
 /// - `functional{}()` alone: the same t836 (c), under kk:t397-functional-attribute-alone's
 ///   `functional-axiom`, which the run took and recorded where the one value was concluded (a
 ///   strict run stops there), so t397, an open point, is the recorded reading, not an entry;
-/// - `function{}()` with `total{}()` where neither of those states the one value:
-///   [`TOTAL_WITH_FUNCTION`] alone;
+/// - `function{}()` with `total{}()`: [`TOTAL_WITH_FUNCTION`], beside t836 (c) where a written
+///   sentence states the one value too, the two reading-free routes of equal rank named
+///   together (KCore's naming ruling, adopted by a8 2026-12-05, Q-K2), and alone otherwise,
+///   `functional{}()` beside it included (no reading parts the end there);
 /// - and, whatever the fact, [`TOTAL_CONTRADICTED`] where the no value is an equation's
 ///   `ensures` refuted at the instance (`by_condition`), not a `\bottom` right side, a term the
 ///   result reached or a hook.
@@ -466,13 +493,19 @@ pub const TOTAL_WITH_FUNCTION: &str = "kk:t465-total-with-function";
 /// stated one value against a no value.
 fn total_entries(facts: Option<&OneValueFactsOutput>) -> &'static [&'static str] {
     let facts = facts.copied().unwrap_or_default();
-    let stated = facts.written_sentence || facts.functional_axiom;
-    let attribute = facts.total_attribute && !stated;
-    match (facts.by_condition, attribute) {
-        (false, false) => &[EQUATION_TIE],
-        (false, true) => &[TOTAL_WITH_FUNCTION],
-        (true, false) => &[TOTAL_CONTRADICTED, EQUATION_TIE],
-        (true, true) => &[TOTAL_CONTRADICTED, TOTAL_WITH_FUNCTION],
+    // Two reading-free routes of equal rank, `function{}()` with `total{}()` (t465) and a written
+    // one-value sentence (t836 (c)), are named together where both state the one value (KCore's
+    // naming ruling, adopted by a8 2026-12-05, Q-K2). `functional{}()` alone rests on t397's
+    // reading and is named (t836 (c)) only where no `total{}()` states the one value.
+    let attribute = facts.total_attribute;
+    let sentence = facts.written_sentence || !attribute;
+    match (facts.by_condition, attribute, sentence) {
+        (false, true, false) => &[TOTAL_WITH_FUNCTION],
+        (false, true, true) => &[TOTAL_WITH_FUNCTION, EQUATION_TIE],
+        (false, false, _) => &[EQUATION_TIE],
+        (true, true, false) => &[TOTAL_CONTRADICTED, TOTAL_WITH_FUNCTION],
+        (true, true, true) => &[TOTAL_CONTRADICTED, TOTAL_WITH_FUNCTION, EQUATION_TIE],
+        (true, false, _) => &[TOTAL_CONTRADICTED, EQUATION_TIE],
     }
 }
 
@@ -2196,9 +2229,13 @@ fn record_under<S: AsRef<str>>(
     // A no-junk bound that bears on a symbol only where the run meets it (KCore's demand route,
     // NJONE-9 (2)) is found where a final the run reached holds an application of the symbol it
     // left unevaluated: no sentence determined it there.
+    // So is a no-junk coverage at a symbol the run may compute, where a final holds an
+    // application of it at a covered position (NJCOV-2 (1)).
     let sentences = if let DirectAnswer::Finals(finals) = &record.answer {
         let met = crate::whole_text::applied_in(finals);
-        sentences.met_by(|name| met.contains(name))
+        sentences
+            .met_by(|name| met.contains(name))
+            .coverage_met_in(&finals.iter().collect::<Vec<_>>())
     } else {
         sentences
     };
@@ -2368,12 +2405,42 @@ fn whole_text_record(
         if let Some(readings) = found.form.value_count_readings() {
             return unlisted_injection_refusal(cause, mode, named, readings, also_open);
         }
+        let mut ids = named_ids(named);
+        // A coverage whose no junk is the one t396's default reading states (NJCOV-2 (2)): a
+        // strict run naming no reading of the point stops open there; a default run refuses,
+        // recording the reading it rests on; a run naming a reading refuses as named.
+        if found.form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors
+            && constructor_asked.is_none()
+        {
+            if mode == ReadingModeArg::Strict {
+                return Ok(DirectRecord {
+                    answer: DirectAnswer::Unsupported {
+                        ticket: tickets::STRICT_STOP,
+                        cause: format!(
+                            "a strict run stops at the open point(s) {}: {cause}; that the \
+                             sort's elements are its constructors' rests on the no junk the \
+                             reading constructors-unless-equated states, which a strict run does \
+                             not take",
+                            CONSTRUCTORS_UNLESS_EQUATED.parameter
+                        ),
+                    },
+                    readings: ids,
+                    picks: Vec::new(),
+                });
+            }
+            ids.push(reading_id(
+                CONSTRUCTORS_UNLESS_EQUATED.parameter,
+                CONSTRUCTORS_UNLESS_EQUATED.reading,
+            )?);
+            ids.sort();
+            ids.dedup();
+        }
         return Ok(DirectRecord {
             answer: DirectAnswer::Unsupported {
                 ticket: found.form.ticket(),
                 cause,
             },
-            readings: named_ids(named),
+            readings: ids,
             picks: Vec::new(),
         });
     }
@@ -2441,6 +2508,62 @@ fn whole_text_record(
         )?);
         record.readings.sort();
         record.readings.dedup();
+    }
+    // A non-left-linear equation separated from its siblings only by two domain values of a
+    // hookless sort (KLOPREF-3): apart under kk:t440's sentence (a) alone. A strict run naming no
+    // reading of hookless-token-literal stops open there; a run naming a reading without (a)
+    // refuses as at a meeting not decided; a default run naming none answers, recording the
+    // registry's distinct-elements; a run naming distinct-texts or distinct-elements answers.
+    if let Some(found) = crate::whole_text::hookless_open_sentence(&sentences.undecided)
+        && !matches!(record.answer, DirectAnswer::NoModel { .. })
+    {
+        let parameter = HOOKLESS_DISTINCT_ELEMENTS.parameter;
+        let asked = named.reading_of(parameter);
+        let cause = || {
+            std::iter::once(format!(
+                "the text states a sentence of its own that could leave it no model and that \
+                 krust does not decide, so no final is established: {found}"
+            ))
+            .chain(own_refusal(&record.answer))
+            .collect::<Vec<_>>()
+            .join("; ")
+        };
+        match asked {
+            None if mode == ReadingModeArg::Strict => {
+                return Ok(DirectRecord {
+                    answer: DirectAnswer::Unsupported {
+                        ticket: tickets::STRICT_STOP,
+                        cause: format!(
+                            "a strict run stops at the open point(s) {parameter}: {}; whether the \
+                             two equations both apply rests on whether two domain values of a \
+                             hookless sort are apart, which the readings of that point state and \
+                             a strict run does not take",
+                            cause()
+                        ),
+                    },
+                    readings: named_ids(named),
+                    picks: Vec::new(),
+                });
+            }
+            None => {
+                record
+                    .readings
+                    .push(reading_id(parameter, HOOKLESS_DISTINCT_ELEMENTS.reading)?);
+                record.readings.sort();
+                record.readings.dedup();
+            }
+            Some(reading) if crate::whole_text::hookless_reading_separates(reading) => {}
+            Some(_) => {
+                return Ok(DirectRecord {
+                    answer: DirectAnswer::Unsupported {
+                        ticket: found.form.ticket(),
+                        cause: cause(),
+                    },
+                    readings: named_ids(named),
+                    picks: Vec::new(),
+                });
+            }
+        }
     }
     // A collection sort declared with no unit key and no one symbol hooked with its unit hook:
     // valid and loaded with no collection (kk:t794-collection-sort-keys), and no final answered
@@ -2586,9 +2709,37 @@ fn own_refusal(answer: &DirectAnswer) -> Option<String> {
 /// found or the request's readings are ones under which the theory may have a model. `named` is
 /// the request's named readings, whose ids every record names.
 ///
-/// Every route that answers a run reads this one function, so the routes answer one value
-/// (KCore's K1 ruling of 2026-12-04: `krust kore-exec` and `krun` answered the finals of a text
-/// whose default answer is `nomodel`, a wrong value).
+/// Every route listed below, whose answer presumes a model or holds only vacuously where there is
+/// none, reads this one function before its own work, so the routes answer one value (KCore's K1 ruling of
+/// 2026-12-04: `krust kore-exec` and `krun` answered the finals of a text whose default answer is
+/// `nomodel`, a wrong value; k-rust-a8's THEORYROUTES ruling of 2026-12-05: an implication
+/// `invalid`, a model or a disproof there is a wrong value, and one `valid`, `Unsat` or proved
+/// loses the record of the readings). The routes, each in its reading mode under its granted
+/// readings:
+/// - the direct record (`run_record`, before the search), which answers the record itself;
+///
+/// and, through `backend::execution::TextAnswer::over_theory` (a sentence of the text decided
+/// false standing first):
+/// - `krun` and `kore-exec`, run or search, before the run;
+/// - `kore-implies` (its `--strict-readings` mode, no readings) and `kore-get-model` (default
+///   mode, no readings), before the check;
+/// - `kprove`, in the proofs' mode under their `--reading` grants, before any proof (a
+///   `--load-only` run answers no claim and does not read it);
+/// - `kore-rpc`'s `execute`, `implies` and `get-model`, in the request's mode under the server's
+///   floor, no readings, before the request's work, answering with the runtime error;
+/// - the napi binding's `textAnswer`, in the mode its host names (default where none), no
+///   readings, its document recording the readings the no model rests on.
+///
+/// A sentence of the text's own decided false is not this function's: it rests on no reading,
+/// and the text's sentences answer it (`TextAnswer::decided_no_model`). `kore-implies`,
+/// `kore-get-model`, `kprove` and `kore-rpc`'s `implies` answer it before their own work too,
+/// whatever their verdict (k-rust-a8's THEORYROUTES-2 ruling 1); `kore-rpc`'s `get-model`
+/// keeps `Unsat` there (ruling 2), and the runs answer it after the run, joining their own
+/// records.
+///
+/// Not read: `kore-simplify`, `kore-match-disjunction` and `kore-rpc`'s `simplify`, which
+/// consult no answer of the text (whether a no model should stand over a simplification is
+/// open, queued by k-rust-a8 as low-priority precision).
 ///
 /// # Errors
 ///
@@ -2641,11 +2792,21 @@ fn theory_no_model_under(
     // A sort whose generators build no finite term (`kore::no_base::no_base_sort`): no model
     // under the no junk kk:t396's default states beside kk:t710's `generated`, the theory's and
     // not the start's, so it is answered before the search and before a unit law's fragment
-    // ([`unit_law_run`]), whose model is one of t710's `one-step` only ([`no_base_answer`]).
-    if let Some(found) = no_base_sort(definition, module_name)
-        && let Some(record) = no_base_answer(&found, mode, named, ids.clone())?
-    {
-        return Ok(Some(record));
+    // ([`unit_law_run`]), whose model is one of t710's `one-step` only ([`no_base_answer`]). A
+    // generator at a sort variable whose instances the reader does not read is refused in both
+    // modes ([`no_base_unread_answer`]): a sort it leaves out may be one with no finite term.
+    match no_base_sort(definition, module_name) {
+        Ok(Some(found)) => {
+            if let Some(record) = no_base_answer(&found, mode, named, ids.clone())? {
+                return Ok(Some(record));
+            }
+        }
+        Ok(None) => {}
+        Err(unread) => {
+            if let Some(record) = no_base_unread_answer(&unread, named, ids.clone()) {
+                return Ok(Some(record));
+            }
+        }
     }
     // A hooked symbol whose hook gives it no value at some argument under `hook-carries`, beside
     // a fact that gives it one value at every argument (`crate::whole_text::hook_silence`): no
@@ -3076,11 +3237,74 @@ pub(crate) const CONSTRUCTORS_UNLESS_EQUATED: ParameterReading = ParameterReadin
     "constructors-unless-equated",
 );
 
+/// kk:t440-hookless-token-dv's default `distinct-elements` of `hookless-token-literal`, checked
+/// against the registry at compile time: its sentences (a) and (b), each domain value of a
+/// hookless sort one element and two of different decoded strings apart. A default run takes it
+/// at a non-left-linear equation separated only by such a pair
+/// (`whole_text::UndecidedForm::EquationNonLeftLinearHookless`, KLOPREF-3).
+pub(crate) const HOOKLESS_DISTINCT_ELEMENTS: ParameterReading = ParameterReading::at(
+    OpenPoint::HOOKLESS_TOKEN_LITERAL,
+    k_rust_backend::open_point::DISTINCT_ELEMENTS,
+);
+
+/// kk:t440-hookless-token-dv's `distinct-texts` of `hookless-token-literal`, checked against the
+/// registry at compile time: its sentence (a) alone, which separates as
+/// [`HOOKLESS_DISTINCT_ELEMENTS`] does (`whole_text::hookless_reading_separates`).
+pub(crate) const HOOKLESS_DISTINCT_TEXTS: ParameterReading =
+    ParameterReading::at(OpenPoint::HOOKLESS_TOKEN_LITERAL, "distinct-texts");
+
 /// kk:t710-ctor-terms-finite's default `generated` of `constructor-terms-finite`, checked against
 /// the registry at compile time: every element of a constructor family is the value of a finite
 /// term of its constructors; `one-step` states no finiteness.
 const GENERATED: ParameterReading =
     ParameterReading::at(OpenPoint::CONSTRUCTOR_TERMS_FINITE, "generated");
+
+/// The readings a no-base no model rests on, one of each point, with the readings of that point
+/// that state what it needs: a reading of kk:t396's `constructor-attribute-meaning` that states no
+/// junk and kk:t710's [`GENERATED`].
+const NO_BASE_RESTS_ON: [(ParameterReading, &[&str]); 2] = [
+    (
+        CONSTRUCTORS_UNLESS_EQUATED,
+        &[
+            CONSTRUCTORS_FOR_SORT.reading,
+            CONSTRUCTORS_UNLESS_EQUATED.reading,
+        ],
+    ),
+    (GENERATED, &[GENERATED.reading]),
+];
+
+/// Whether the request names a reading of a point of [`NO_BASE_RESTS_ON`] that does not state
+/// what the no-base derivation needs: under it the theory may have a model whatever the sorts'
+/// generators.
+fn no_base_dissolved(named: &NamedReadings) -> bool {
+    NO_BASE_RESTS_ON.iter().any(|(default, meets)| {
+        named
+            .reading_of(default.parameter)
+            .is_some_and(|asked| !meets.contains(&asked))
+    })
+}
+
+/// The refusal of a request whose theory has a generator at a sort variable whose instances
+/// krust's no-base reader does not read (`unread`, `kore::no_base::InstancesUnread`): a sort it
+/// leaves out may have no finite term, and the theory then no model under the readings
+/// [`NO_BASE_RESTS_ON`] names, so no value is answered. `unsupported`, in both modes, naming
+/// [`tickets::DECLARATION`] (a declaration the backend does not read, a sort parameter among
+/// them), recording `ids`, the request's named readings. `None` where the request names a reading
+/// under which the no-base derivation states nothing ([`no_base_dissolved`]): the caller runs on.
+fn no_base_unread_answer(
+    unread: &InstancesUnread<'_>,
+    named: &NamedReadings,
+    ids: Vec<String>,
+) -> Option<DirectRecord> {
+    (!no_base_dissolved(named)).then(|| DirectRecord {
+        answer: DirectAnswer::Unsupported {
+            ticket: tickets::DECLARATION,
+            cause: unread.to_string(),
+        },
+        readings: ids,
+        picks: Vec::new(),
+    })
+}
 
 /// The answer of a request whose theory has a sort whose generators build no finite term
 /// (`found`): `nomodel({kk:t710-ctor-terms-finite})`, recording `ids`, the request's named
@@ -3101,21 +3325,8 @@ fn no_base_answer(
     mut ids: Vec<String>,
 ) -> Result<Option<DirectRecord>, DirectFailure> {
     let cause = format!("{found}: the theory has no model");
-    let rested_on: [(ParameterReading, &[&str]); 2] = [
-        (
-            CONSTRUCTORS_UNLESS_EQUATED,
-            &[
-                CONSTRUCTORS_FOR_SORT.reading,
-                CONSTRUCTORS_UNLESS_EQUATED.reading,
-            ],
-        ),
-        (GENERATED, &[GENERATED.reading]),
-    ];
-    if rested_on.iter().any(|(default, meets)| {
-        named
-            .reading_of(default.parameter)
-            .is_some_and(|asked| !meets.contains(&asked))
-    }) {
+    let rested_on = NO_BASE_RESTS_ON;
+    if no_base_dissolved(named) {
         return Ok(None);
     }
     let mut unnamed = Vec::new();
@@ -3401,7 +3612,16 @@ mod tests {
         };
         for (one_value, expected) in [
             (facts(true, false, false, false), &[TOTAL_WITH_FUNCTION][..]),
-            (facts(true, true, false, false), &[T836][..]),
+            // Moved: {t836} alone (cause: KCore's naming ruling, a8 2026-12-05, Q-K2).
+            (
+                facts(true, true, false, false),
+                &[TOTAL_WITH_FUNCTION, T836][..],
+            ),
+            (
+                facts(true, true, false, true),
+                &[TOTAL_CONTRADICTED, TOTAL_WITH_FUNCTION, T836][..],
+            ),
+            (facts(true, false, true, false), &[TOTAL_WITH_FUNCTION][..]),
             (facts(false, true, false, false), &[T836][..]),
             (
                 facts(false, true, false, true),

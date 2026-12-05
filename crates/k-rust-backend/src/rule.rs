@@ -2287,7 +2287,7 @@ fn classify_axiom_of(
                 ..
             } = right.as_ref()
             else {
-                return if is_ignored_constructor_axiom(pattern, syntax_attributes) {
+                return if constructor_axiom_set_aside(pattern, syntax_attributes) {
                     Ok(None)
                 } else {
                     Err(AxiomError::theory_sentence(pattern))
@@ -2346,12 +2346,11 @@ fn classify_axiom_of(
             Ok(None)
         }
         kore::Pattern::Exists { .. } if syntax_attributes.has(KoreAttribute::Subsort) => Ok(None),
-        kore::Pattern::Or { .. } | kore::Pattern::Bottom { .. }
-            if syntax_attributes.has(KoreAttribute::Constructor) =>
+        kore::Pattern::Or { .. } | kore::Pattern::Bottom { .. } | kore::Pattern::Not { .. }
+            if constructor_axiom_set_aside(pattern, syntax_attributes) =>
         {
             Ok(None)
         }
-        kore::Pattern::Not { .. } if syntax_attributes.has(KoreAttribute::Constructor) => Ok(None),
         kore::Pattern::Equals {
             result_sort,
             left,
@@ -7111,8 +7110,24 @@ fn parse_constrained_variables(
         .collect()
 }
 
-fn is_ignored_constructor_axiom(pattern: &kore::Pattern, attributes: &kore::Attributes) -> bool {
-    attributes.has(KoreAttribute::Constructor) && matches!(pattern, kore::Pattern::Implies { .. })
+/// Whether the load sets aside the axiom `pattern` carrying `attributes`: it carries
+/// `constructor{}()` and is an `\or`, a `\bottom`, a `\not`, or an `\implies` whose conclusion is
+/// no `\equals` (kompile's no-junk, no-confusion and injectivity sentences are of these shapes).
+/// No rule is built from such an axiom, so the backend reads none of it: whether the text's
+/// other readers read what it states is the whole text's matter (`k_rust::whole_text`, the
+/// `constructor-axiom-unread` form), which asks this same test so the two never part.
+#[must_use]
+pub fn constructor_axiom_set_aside(pattern: &kore::Pattern, attributes: &kore::Attributes) -> bool {
+    attributes.has(KoreAttribute::Constructor)
+        && match pattern {
+            kore::Pattern::Or { .. } | kore::Pattern::Bottom { .. } | kore::Pattern::Not { .. } => {
+                true
+            }
+            kore::Pattern::Implies { right, .. } => {
+                !matches!(right.as_ref(), kore::Pattern::Equals { .. })
+            }
+            _ => false,
+        }
 }
 
 fn is_injection(pattern: &kore::Pattern) -> bool {

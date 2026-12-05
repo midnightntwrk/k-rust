@@ -2,7 +2,7 @@
 //! every program and compares with the definition under each of its views ([`crate::compare`]).
 //!
 //! kink-flow reads the declaration's shape and its own keys (`name`, `command`,
-//! `given`, `omits`, `identity`, `answers`, `calls`, `time_ms`, `memory_mb`, each view's `name`,
+//! `given`, `omits`, `identity`, `answers`, `calls`, `time_ms`, `memory_mb`, `serve`, each view's `name`,
 //! `required` and `channels`); a
 //! view's `compare`, `views` and `observer` are the front end's, which only a front end that
 //! reads the definition's values resolves (`crate::compare::Vocabulary::check`). An
@@ -78,6 +78,14 @@ pub struct ImplementationSection {
     /// (`crate::compare`, "Runs at once"); `None`: undeclared, which counts as 0, so such a run
     /// is admitted on the reserve alone. It decides no verdict and is in no digest or key.
     pub memory_mb: Option<u64>,
+    /// `serve`: the argv of the implementation's *serve mode* (`crate::compare::serve`): one
+    /// process that answers many rows, each exactly as a run of `command` answers it, so that
+    /// `compare` keeps a pool of such servers per implementation and asks each row of one instead
+    /// of starting `command` per row. Its first word an executable, as `command`'s. `None`: every
+    /// row is a run of `command`. A transport, never an answer: it is in no key, digest, record or
+    /// the declaration's value, and a record made by a server answers a run of `command` and the
+    /// reverse.
+    pub serve: Option<Vec<String>>,
     /// `views`: the views it is compared under, in the order written; at least one.
     pub views: Vec<ViewSection>,
     /// The flow's `[[waiver]]`s of `check = "view"` naming the implementation: the programs on
@@ -447,6 +455,7 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
             "answers",
             "time_ms",
             "memory_mb",
+            "serve",
             "views",
             "calls",
         ],
@@ -465,6 +474,10 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         return Err(missing(&command_key));
     }
     let command = command_words(entry.get("command"), &command_key)?;
+    let serve = match entry.get("serve") {
+        None => None,
+        words => Some(command_words(words, &join(prefix, "serve"))?),
+    };
     let given = match required_string(entry, prefix, "given")?.as_str() {
         "start" => Given::Start,
         "inputs" => Given::Inputs,
@@ -587,6 +600,7 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         calls,
         time_ms,
         memory_mb,
+        serve,
         views,
         differences: Vec::new(),
     })
@@ -1036,6 +1050,43 @@ mod tests {
                 "memory_mb = \"16G\"\n",
                 "implementation[0].memory_mb: expected an integer, the peak memory of one run \
                  in MiB",
+            ),
+        ] {
+            assert_eq!(
+                decoded(&x(keys, end)).unwrap_err().to_string(),
+                refusal,
+                "{keys}"
+            );
+        }
+    }
+
+    /// `serve` is an argv as `command` is, and in no value: a declaration with it has the value
+    /// it has without it, so adding it moves no document or lock.
+    #[test]
+    fn serve_is_an_argv_in_no_value() {
+        let end = "{ name = \"end\" }";
+        let absent = one(&x(V2, end));
+        assert_eq!(absent.serve, None);
+        let set = one(&x("serve = [\"bin/x\", \"--serve\"]\n", end));
+        assert_eq!(
+            set.serve,
+            Some(vec!["bin/x".to_owned(), "--serve".to_owned()])
+        );
+        assert_eq!(set.value(), absent.value());
+        for (keys, refusal) in [
+            (
+                "serve = []\n",
+                "implementation[0].serve: expected a nonempty array of strings: the executable, \
+                 then its arguments",
+            ),
+            (
+                "serve = \"bin/x --serve\"\n",
+                "implementation[0].serve: expected a nonempty array of strings: the executable, \
+                 then its arguments",
+            ),
+            (
+                "serve = [\"bin/x\", \"\"]\n",
+                "implementation[0].serve[1]: expected a nonempty string, one word of the command",
             ),
         ] {
             assert_eq!(

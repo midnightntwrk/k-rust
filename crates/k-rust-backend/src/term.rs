@@ -230,7 +230,7 @@ pub enum OneValue {
 /// kk:t400-ctor-functional's reader's test selects denote ([`Term::written_selected_count`]):
 /// the readings `open_point::value_count_reading` chooses at their symbols, each asked by the
 /// step (`open_point::written_successor_count_stop`).
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(crate) struct WrittenSelectedCount {
     /// Some application's count rests on kk:t397's `functional-axiom`.
     pub(crate) functional_axiom: bool,
@@ -789,6 +789,13 @@ pub struct SymbolAttributes {
     /// (`open_point::OverloadSteps::clean`). `false` outside the overload relation. Not part
     /// of the declaration: it is read from the definition's axioms once every symbol is known.
     pub(crate) overload_family_clean: bool,
+    /// The readings of kk:t400 [`Self::overload_family_clean`] rests on: a sentence's premise is
+    /// exempt only where its claim's right side denotes one element (at most one, beside a head
+    /// of at most one value), which rests on them (`definition::premise_exempt_heads`; a8's
+    /// ruling (ii) and answer (b) of 2026-12-05, OVLTOP-4d). Asked
+    /// where the clean verdict is used, beside kk:t407's reading
+    /// (`open_point::separates_overload_family`); none where it rests on no reading.
+    pub(crate) overload_family_clean_rests: WrittenSelectedCount,
     /// Which overload steps the symbol is a member of the text writes ([`OverloadStepsWritten`]),
     /// read from the definition's overload axioms; `All` outside the overload relation. No step
     /// reads it since OVLCLEAN-3 (k-rust-a8, 2026-12-04): a written step is an equation, which
@@ -1129,6 +1136,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             overload_family: None,
             overload_family_id: None,
             overload_family_clean: false,
+            overload_family_clean_rests: WrittenSelectedCount::default(),
             overload_steps: OverloadStepsWritten::All,
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
@@ -1178,6 +1186,7 @@ impl SymbolAttributes {
             overload_family: None,
             overload_family_id: None,
             overload_family_clean: false,
+            overload_family_clean_rests: WrittenSelectedCount::default(),
             overload_steps: OverloadStepsWritten::All,
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
@@ -1284,7 +1293,7 @@ impl SymbolAttributes {
     /// kk:t397-functional-attribute-alone and nothing else (the field `functional_axiom_alone`):
     /// a step that uses it asks the reading (`open_point::rests_on_functional_axiom`).
     #[must_use]
-    pub(crate) fn one_value_rests_on_functional_axiom(&self) -> bool {
+    pub fn one_value_rests_on_functional_axiom(&self) -> bool {
         self.functional_axiom_alone
     }
 
@@ -2041,6 +2050,8 @@ impl SymbolAttributes {
             overload_family_id: _,
             // Read from the definition's axioms, not declared by this symbol.
             overload_family_clean: _,
+            // Read with `overload_family_clean`.
+            overload_family_clean_rests: _,
             // Read from the definition's overload axioms, not declared by this symbol.
             overload_steps: _,
             // Read from the definition's subsort and overload axioms by kk:t401's scope test,

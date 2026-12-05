@@ -1458,6 +1458,9 @@ pub(crate) enum ConstructorGround {
         /// ([`crate::open_point::separates_overload_family`]). Two such grounds meet field by
         /// field ([`Self::weakest`]).
         unclean: bool,
+        /// The readings of kk:t400 the clean families' verdicts rest on
+        /// (`SymbolAttributes::overload_family_clean_rests`), asked beside the row.
+        clean_rests: super::WrittenSelectedCount,
     },
     /// The readings of kk:t396 part, and the default `constructors-unless-equated` states
     /// nothing: the clash or the decomposition of a constructor that heads the left side of a
@@ -1512,10 +1515,12 @@ impl ConstructorGround {
             Some(Self::OverloadMember {
                 not_meet_closed,
                 unclean,
+                clean_rests,
             }) => crate::open_point::separates_overload_family(crate::open_point::OverloadSteps {
                 meet_closed: !not_meet_closed,
                 written_decomposition: false,
                 clean: !unclean,
+                clean_rests,
             }),
             Some(Self::DefaultStatesNothing) => {
                 crate::open_point::constructors_unless_equated_states_nothing();
@@ -1546,10 +1551,12 @@ impl ConstructorGround {
             Some(Self::OverloadMember {
                 not_meet_closed: left_open,
                 unclean: left_unclean,
+                clean_rests: left_rests,
             }),
             Some(Self::OverloadMember {
                 not_meet_closed: right_open,
                 unclean: right_unclean,
+                clean_rests: right_rests,
             }),
         ) = (left, right)
         {
@@ -1558,6 +1565,7 @@ impl ConstructorGround {
             Some(Self::OverloadMember {
                 not_meet_closed: left_open || right_open,
                 unclean: left_unclean || right_unclean,
+                clean_rests: left_rests.or(right_rests),
             })
         } else {
             left.max(right)
@@ -1634,6 +1642,7 @@ impl ConstructorGround {
         steps.map(|steps| Self::OverloadMember {
             not_meet_closed: !steps.meet_closed,
             unclean: !steps.clean,
+            clean_rests: steps.clean_rests,
         })
     }
 
@@ -2029,6 +2038,10 @@ impl ArgumentRoots {
                 if attributes.overload_family
                     == Some(crate::definition::FamilyClosure::MeetClosed)
                     && attributes.overload_family_clean
+                    // A verdict resting on a reading (OVLTOP-4d) is not keyed: the key's
+                    // apartness (`ValueReadings::overload_equal`) carries no family to ask it
+                    // of, so such a family's applications are `Any` (a precision gap).
+                    && attributes.overload_family_clean_rests == super::WrittenSelectedCount::default()
                     && !attributes.cell_collection_instance =>
             {
                 match (attributes.overload_family_id, arguments()) {

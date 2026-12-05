@@ -898,26 +898,41 @@ rigid_contrast_mutation!(
     true,
     false
 );
-/// The switch `root_read_overloaded_patterns` on its rigid contrast, re-recorded (cause:
-/// APARTSTEP, ruling a8 (a), 2026-12-05). The scan reads an overloaded production written in an
-/// equation's argument pattern up to equations, since the overload axioms equate `g(inj(x))`
-/// with `inj(l(x))`; read by its root instead, it minted a token on `len(inj(nilN))`, which
-/// `len(nilE) = mk(0)` reaches through the overload equation, because the root `nilE` was read
-/// apart from the injection by the kinds of the two roots alone. An overloaded member is
-/// outside kk:t401-inj-ctor-distinct's scope (a `symbol-overload{}()` axiom names it), so its
-/// application against an injection is unstated whichever way the pattern is read (ruling a8
-/// (a)): the root reading no longer mints that token, and the harness finds nothing with the
-/// switch or without at every seed.
+/// The switch `root_read_overloaded_patterns` on its rigid contrast, re-recorded (a8's ruling (1)
+/// of 2026-12-05, OVLTOP-4d item 1). Read up to equations, an overloaded production in an
+/// equation's argument pattern is read through the overload axioms (`g(inj(x)) = inj(l(x))`);
+/// read by its root instead, it would mint a token on `len(inj(nilN))`, which `len(nilE) =
+/// mk(0)` reaches through the overload equation, and the token judge would see it. That reading
+/// rests on the family being clean, and on the rigid contrast it is not: `len`'s argument
+/// patterns are `\in` premises beside an `anywhere{}()` head, which KCore's premise rule
+/// (condition (1)) does not exempt. Neither repair keeps what the contrast tests: `len` a
+/// function removes the rigidity (not (B)), and the patterns in the left side are refused by the
+/// load (`verify_function_head`; (C) tried). So the family is recorded unclean, the conservative
+/// outcome, and the harness judges the contrast inside the contract and finds nothing with the
+/// switch or without at every seed. The four clean contrasts
+/// (`generator::overload_clean_contrasts`) keep the clean reading pinned. Independently,
+/// APARTSTEP (ruling a8 (a)) no longer reads the root `nilE` apart from the injection by the
+/// kinds of the two roots alone: an overloaded member is outside kk:t401-inj-ctor-distinct's
+/// scope, so the root reading would not mint that token either.
 ///
-/// Survivor, needs killer: since this re-recording no test kills the mutant
-/// `root_read_overloaded_patterns`; this test pins that the harness finds nothing either way. A
-/// killer needs a contrast where the root reading parts the overloaded production from a term
-/// the overload equation reaches by a ground other than the injection one. (OVLTOP-4d,
-/// branch krust-ovltop4d1, re-records the same test for another cause, the family unclean.)
+/// Survivor, needs killer (a8, 2026-12-05): since this re-recording no test kills the mutant
+/// `root_read_overloaded_patterns`; this test pins that the harness finds nothing either way.
+/// OVLPREC-2's clean-family pins are the expected killer; failing that, a contrast that kills it
+/// goes on the precision queue.
 #[test]
 fn the_axiom_harness_sees_overloaded_patterns_read_by_their_root() {
     super::on_large_stack(|| {
         let name = "root_read_overloaded_patterns";
+        let (_, _, definition) = super::generator::rigid_contrasts()
+            .into_iter()
+            .find(|(switch, _, _)| *switch == name)
+            .expect("the switch has a rigid contrast");
+        let clean = super::checks::backend(&definition)
+            .expect("the contrast loads")
+            .symbols()
+            .get(&crate::term::Name::from("consE"))
+            .map(|symbol| symbol.attributes.overload_family_clean);
+        assert_eq!(clean, Some(false), "the rigid contrast family is unclean");
         let switches = Switches {
             root_read_overloaded_patterns: true,
             ..Switches::default()
