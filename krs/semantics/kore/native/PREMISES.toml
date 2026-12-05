@@ -1581,3 +1581,7 @@ t05-ensures-false-as-empty-rhs-taken = ["final"]
 eqoneway-loose-fails-dropped = ["ml-meaning"]
 # KDINJSTEPFIX (kore.k section 4, rule [kdinjstep-bind-not-one-way]): a matched verdict taken as the left side's only valuation where a variable the right side or requires reads sits below a symbol no fact makes one way (against kk:t02-step-successors [ruling.kore] (1), (2): the axiom holds at every valuation).
 kdinjstep-bind-not-one-way-dropped = ["ml-meaning"]
+# BINDREFINE (kore.k section 4, rule [bindrefine-req-at-valuation]): a requires-only read of a variable bound below a symbol no fact makes one way taken as the missing fact's ticket though the requires holds at the match's valuation and the right side reads no such variable (against kk:t01-rule-applies [ruling.kore] and kk:t02-step-successors [ruling.kore] (1), (2): every valuation that applies gives the same successor, and the rule applies at the match's).
+bindrefine-req-at-valuation-dropped = ["ml-meaning"]
+# BINDREFINE (kore.k section 4, rule [bindrefine-req-fails-loose], read by section 5's judgeAt): a requires that fails at the match's valuation taken as failing at every valuation though a variable it reads is bound below a symbol no fact makes one way (against kk:t02-step-successors [ruling.kore] (1), (2): the axiom holds at every valuation, and the requires may hold at another one).
+bindrefine-req-fails-loose-dropped = ["ml-meaning"]

@@ -1,0 +1,27 @@
+[]
+module C5620-BINDREFINE-REQ-HOLDS-AFTER-EMPTY
+  // native/controls/c712-req-judged-after-empty's text without go's one-way sentence: no sentence states that go is one to one
+  sort SortS{} []
+  // N is Int's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}(SortN{}) : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // gt is INT.gt by its hook, at (N, N) : B
+  hooked-symbol Lblgt{}(SortN{}, SortN{}) : SortB{} [function{}(), total{}(), hook{}("INT.gt")]
+  // every go-term, c and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of a go-term, c and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(), Lbld{}())) []
+  // r1: go(X) => #Bottom (no priority attribute: 50), kk:t127-rule-rhs-bottom's rule
+  axiom{} \rewrites{SortS{}} (Lblgo{}(X:SortN{}), \bottom{SortS{}}()) []
+  // r2: go(X) => c requires X >Int 0, of priority 60, as kompile writes it
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(X:SortN{}), \equals{SortB{}, SortS{}} (Lblgt{}(X:SortN{}, \dv{SortN{}}("0")), \dv{SortB{}}("true"))), Lblc{}()) [priority{}("60")]
+  // r3: go(X) => d, of priority 70
+  axiom{} \rewrites{SortS{}} (Lblgo{}(X:SortN{}), Lbld{}()) [priority{}("70")]
+endmodule []

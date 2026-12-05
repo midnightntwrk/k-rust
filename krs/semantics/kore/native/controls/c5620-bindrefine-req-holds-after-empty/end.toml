@@ -1,0 +1,54 @@
+# The ends the native kore.k must give the control c5620-bindrefine-req-holds-after-empty (README.md,
+# "Controls"; BINDREFINE): the module whose theory is read, one [[end]] block per assignment of readings
+# (the strict one, and t03's reading undefined-rhs-does-not-block), and the argument for them from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes one
+# document per block beside it from this file (kore-k.toml for the strict block).
+module = "C5620-BINDREFINE-REQ-HOLDS-AFTER-EMPTY"
+argument = '''
+The text: native/controls/c712-req-judged-after-empty's without go's one-way sentence. At sort S the
+go-terms over Int, c and d, each stated to denote exactly one element, and stated apart; gt is INT.gt by
+its hook. Three rewrite axioms at S: r1 = go(X) => \bottom (no priority attribute, 50),
+kk:t127-rule-rhs-bottom's rule; r2 = go(X) => c requires X >Int 0 [priority(60)], as kompile writes
+it; r3 = go(X) => d [priority(70)]. The start is go(1). No sentence states that go is one to one: go
+carries neither constructor{}() nor injective{}(), so neither kk:t396-ctor-attribute-alone nor
+kk:t493-injective-attribute-alone speaks of it, and no \implies(\and(go(X0), go(Y0)), go(\and(X0,
+Y0))) is written. So go(1) may share its element with go(b) for some other integer b: the state s,
+go(1)'s one element, is in each left side at X = 1 and at every such b.
+r1 matches go(1) at every such valuation and has no requires; \bottom denotes nothing
+(kk:t127-rule-rhs-bottom [ruling] (1)), so r1 gives s no successor. Whether r1 keeps the rules of
+larger numbers from being tried is kk:t03-applied-rule-blocks's point, whose two [[reading]]s part on
+whether r1 applies.
+- Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block r1 has been tried and failed, and r2
+  is tried (t03's [[reading]] undefined-rhs-does-not-block, statement). r2 applies to s at a valuation
+  exactly where s is in go(X) and X >Int 0 holds there (kk:t01-rule-applies [ruling]; kk:t234-lhs-and-pred
+  [ruling] (1)). At X = 1 it does (INT.gt: 1 >Int 0 is true), in every model. So r2 applies to s, and
+  r3, guarded by \not of r2's left side with its requires (t01 [ruling.kore]), is not tried. r2's right
+  side c reads no variable: every valuation at which r2 applies gives the same successor c, the one at
+  X = 1 and any other b with go(1) = go(b) and b >Int 0 alike, and a valuation whose requires fails
+  gives none. So in every model s's successors are c's element, and c is in no left side: final
+  (kk:t06-final-configuration). The end is {c}, the end of c712's reading block, whether or not go is
+  one to one.
+- Strict (no hypothesis): the registry decides t03's point (KDEFAULTS, k-rust-a8's ruling (A)):
+  parameter rule-blocks-with-undefined-result, default applied-blocks, whether a rule applies being
+  decided by its left side and its requires. So r1 applies at go(1) and blocks r2 and r3, and go(1) has
+  no successor; a rule applies to it, so it is no final configuration (t06). The end is {}, as c712's.
+What this control tells. Since KDINJSTEPFIX kore.k reads a matched verdict whose requires reads a
+variable below a symbol no fact makes one way as the missing fact's KK-WAVE0-L3-UNSTATED (oneBind,
+kore.k section 4), which here, r2's requires reading X below go, answered the reading block's ticket
+(measured at the kcompile of 4b729dd316, kdeqoneway's merge of main, krust 75ce2b3a34: the reading block
+KK-WAVE0-L3-UNSTATED, the strict block {}); c712 wrote go's one-way sentence to keep its {c}. Since BINDREFINE (stepBind, rule
+[bindrefine-req-at-valuation]) a requires-only read is judged with the requires: where the requires
+holds at the valuation the match names and the right side reads no loose variable, the verdict is the
+match's, and the reading block ends {c}. The reading block kills the mutation
+bindrefine-req-at-valuation-dropped (taken, KK-WAVE0-L3-UNSTATED); the strict block does not (r1 blocks
+before r2's requires is judged). native/controls/c5622-bindrefine-req-holds-not-one-way is the strict
+twin without r1.
+'''
+
+[[end]]
+defaults = {rule-blocks-with-undefined-result = "applied-blocks"}
+finals = []
+
+[[end]]
+readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
+finals = ["Lblc{}()"]

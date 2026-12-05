@@ -1,0 +1,25 @@
+[]
+module C5622-BINDREFINE-REQ-HOLDS-NOT-ONE-WAY
+  // a requires that holds at the valuation the match names, reading a variable below go, which no sentence states one to one; the right side reads none
+  sort SortS{} []
+  // N is Int's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}(SortN{}) : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // gt is INT.gt by its hook, at (N, N) : B
+  hooked-symbol Lblgt{}(SortN{}, SortN{}) : SortB{} [function{}(), total{}(), hook{}("INT.gt")]
+  // every go-term, c and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of a go-term, c and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(), Lbld{}())) []
+  // r1: go(X) => c requires X >Int 0, as kompile writes it (no priority attribute: 50)
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(X:SortN{}), \equals{SortB{}, SortS{}} (Lblgt{}(X:SortN{}, \dv{SortN{}}("0")), \dv{SortB{}}("true"))), Lblc{}()) []
+  // r2: go(X) => d, of priority 70
+  axiom{} \rewrites{SortS{}} (Lblgo{}(X:SortN{}), Lbld{}()) [priority{}("70")]
+endmodule []

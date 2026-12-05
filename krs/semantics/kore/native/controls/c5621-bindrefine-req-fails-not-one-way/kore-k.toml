@@ -1,0 +1,48 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5621-bindrefine-req-fails-not-one-way.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5622-bindrefine-req-holds-not-one-way's with r1's bound 5 for 0. At sort S
+#   the go-terms over Int, c and d, each stated to denote exactly one element, and stated apart; gt is INT.gt
+#   by its hook. Two rewrite axioms at S: r1 = go(X) => c requires X >Int 5 (no priority attribute, 50), as
+#   kompile writes it; r2 = go(X) => d [priority(70)]. The start is go(1). No sentence states that go is one
+#   to one (go carries neither constructor{}() nor injective{}(), so neither kk:t396-ctor-attribute-alone
+#   nor kk:t493-injective-attribute-alone speaks of it, and no \implies(\and(go(X0), go(Y0)),
+#   go(\and(X0, Y0))) is written). No name is read.
+#   The step. r1 applies to go(1)'s element s at a valuation exactly where s is in go(X) and X >Int 5 holds
+#   there (kk:t01-rule-applies [ruling]; kk:t234-lhs-and-pred [ruling] (1)); r2 applies to s only where r1
+#   does not at any valuation (t01 [ruling.kore]: r2's instance is guarded by \not of r1's left side with its
+#   requires). M1, go one to one (S the free terms over go, c and d), satisfies every sentence: s is in go(X)
+#   at X = 1 alone, 1 >Int 5 is false (INT.gt), r1 does not apply, r2 gives d: {d}. M2, M1 with go(1) and
+#   go(7) one element, satisfies every sentence too (each go-term still one element, the apart sentences
+#   untouched): s is in go(X) at X = 7, 7 >Int 5 holds, r1 applies and gives c, and r2 is guarded off: {c}.
+#   c and d are final (kk:t06-final-configuration). The finals part across models.
+#   The default end. Under constructor-term-value-count's decided default one-value the finals in every
+#   model are c's where \exists X:Int. \and(\ceil(\and(go(X), go(1))), X >Int 5) holds and d's elsewhere
+#   (kk:t423-unstated-fact-conditional-end (5)'s kind, the condition binding the rule's variable); no list of
+#   terms is the end, [d] failing in M2 and [c] in M1. ../SCHEMA.md 2.3 has no end shape for a condition
+#   bound by \exists, so the end is stated as the interim unsupported("KK-WAVE0-L3-UNSTATED"), the missing
+#   one-way fact's ticket, which claims no finals (as native/controls/c5521-kdinjstep-noninjective-lhs-step-int's
+#   default end). Never {d}.
+#   The strict end. Under kk:t400-ctor-functional's at-least-one the at-most parts of the one-value axioms
+#   are set aside and the finals vary across models as above while every pattern without \next, \rewrites or
+#   \mu denotes one set (as at c5521), so t400's readings part the end: open on t400. No other point bears:
+#   every term of the run has its value, so kk:t03-applied-rule-blocks's point is not met.
+#   What this control tells. The soundness side of BINDREFINE: a requires-only read is judged with the
+#   requires (stepBind, kore.k section 4), and where the requires fails at the valuation the match names the
+#   failure is M1's verdict alone, so the verdict is the missing fact's undecided answer (rule
+#   [bindrefine-req-fails-loose]), never apart. kore.k before BINDREFINE answered the same ticket at the
+#   match (KDINJSTEPFIX's oneBind; measured at the kcompile of 4b729dd316, kdeqoneway's merge of main, krust
+#   75ce2b3a34). It kills the
+#   mutation bindrefine-req-fails-loose-dropped (taken, {d}).
+
+[inputs]
+DEF = { "$file" = "c5621-bindrefine-req-fails-not-one-way.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5621-BINDREFINE-REQ-FAILS-NOT-ONE-WAY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]

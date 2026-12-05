@@ -32,9 +32,11 @@
 #   symbol no fact makes one way as the missing fact's KK-WAVE0-L3-UNSTATED (oneBind, kore.k section 4).
 #   That reading is conservative here: r2's right side c reads no variable and its requires holds at
 #   X = 1, so every valuation at which go(1) is in r2's left side gives the same successor c, and {c}
-#   would stand without the sentence too; kore.k does not tell a requires that holds at the match's
-#   valuation from one that fails there. The control is about when a requires is judged, not about
-#   injectivity, so the sentence is written and both ends stand.
+#   would stand without the sentence too. Since BINDREFINE kore.k tells a requires that holds at the
+#   match's valuation from one that fails there (stepBind, kore.k section 4), and c712's text without the
+#   sentence is native/controls/c5620-bindrefine-req-holds-after-empty, whose reading block ends {c}. The
+#   control is about when a requires is judged, not about injectivity, so the sentence stays written and
+#   both ends stand.
 
 [inputs]
 DEF = { "$file" = "c712-req-judged-after-empty.kore" }

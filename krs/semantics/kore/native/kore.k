@@ -7732,7 +7732,8 @@ module KORE-NATIVE
   // sorts, a conjunction's operands, and at a collection pattern its element patterns' arguments
   // (each alternative of the split is a valuation of its own, matchedAll, so the element and the
   // frame are bound at it). The facts are oneWayAt's, the decided defaults included (t396's
-  // constructors-unless-equated, t493's injectivity-unless-equated, t801's: section 3).
+  // constructors-unless-equated, t493's injectivity-unless-equated, t801's: section 3). At the step's
+  // funnel a read by the requires alone is judged with the requires (stepBind, BINDREFINE, below).
   syntax Match ::= oneBind(Facts, KorePattern, KorePattern, Match)  [function, total, symbol(oneBind)]   // facts, the rule's left side and right side, the verdict
                  | oneBindBy(Why, Match)                             [function, total, symbol(oneBindBy)]
   syntax Why ::= bindWhy(Facts, KorePattern, Set)                   [function, total, symbol(bindWhy)]   // facts, L's term part, the variables read
@@ -7749,6 +7750,72 @@ module KORE-NATIVE
   rule oneBind(_, _, _, M:Match) => M [owise]
   rule [kdinjstep-bind-not-one-way]: oneBindBy(why(A:Answer), _) => undecided(A)
   rule oneBindBy(noWhy, M:Match) => M
+  // The step's read (BINDREFINE): oneBind as above, except where R reads no variable without an
+  // occurrence on a one-way path and only the requires does. Let s be an element of T, Th the
+  // match's valuation, and b any valuation at which s is in L. Every variable R reads has an
+  // occurrence on a one-way path, so b binds it as Th does (above), and R at b is R at Th: one
+  // successor, R[Th], whichever such valuation the rule applies at. The rule applies to s at b
+  // exactly where the requires holds at b (kk:t01-rule-applies [ruling]; kk:t234-lhs-and-pred
+  // [ruling] (1): the left side with its requires denotes L's elements where the requires holds and
+  // nothing elsewhere). So:
+  //   - the requires holds at Th: the rule applies to s at Th in every model, s's successors by it
+  //     are R[Th] alone (every other valuation that applies gives the same R[Th]), and a rule of a
+  //     larger number is guarded off at s (kk:t01-rule-applies [ruling.kore]: its instance is
+  //     guarded by \not of this left side, requires included, which s is in at Th). That is the
+  //     matched verdict, read as at a one-way path: no successor is missed;
+  //   - the requires fails at Th: in a model where L's path symbol f shares an element of f(a) with
+  //     f(b), b another subterm at which the requires holds, the rule applies to s at b, gives R[Th]
+  //     and guards the larger numbers off; in a model where f is one to one it does not apply at
+  //     all. The ends part across models (native/controls/c5621-bindrefine-req-fails-not-one-way:
+  //     {d} where go is one to one, {c} where go(1) = go(7)), so the failure at Th is one model's
+  //     verdict: the missing fact's undecided answer, the Why of the requires' reads
+  //     ([bindrefine-req-fails-loose], below);
+  //   - the requires answers no verdict at Th: that answer, as at any requires.
+  // So the requires-only Why is not a verdict here: it rides in the valuation to the requires'
+  // judgement (reqMark, the key reqLoose |-> the Why, a key of its own sort, as section 7's loose(X)
+  // marks are), where judgeAt takes it off before the requires and the right side read the
+  // valuation, and answers it where the requires fails (reqLooseJd). A mark is set only where L
+  // has a requires (reqVars(noReq) is empty, so bindWhy is noWhy), so reqRes always pends a marked
+  // valuation (rule t01-requires-pending) and judgeAt is its one reader; section 4b's ngJudged reads
+  // a pend as no step (ngPend), never a judged requires. Read at the step's funnel alone (results,
+  // residResultsBy); condRes's W3 and reqSplitAt keep oneBind, which tickets the requires-only read
+  // (W3 then reads crOpen and goes through residResults; reqSplitAt does not split), so neither
+  // takes a loose requires' failure as a cut. Where R reads a loose variable the verdict is
+  // oneBind's, the requires' reads joined (stepBindBy's first argument a why). The alternative,
+  // every requires-only read the missing fact's ticket (KDINJSTEPFIX's reading), is mutation
+  // bindrefine-req-at-valuation-dropped (killers native/controls/c5622-bindrefine-req-holds-not-one-way
+  // and the t03 document of c5620-bindrefine-req-holds-after-empty, each {c}).
+  syntax Match ::= stepBind(Facts, KorePattern, KorePattern, Match)  [function, total, symbol(stepBind)]   // facts, the rule's left side and right side, the verdict
+                 | stepBindBy(Why, Why, Match)                       [function, total, symbol(stepBindBy)]   // R's reads' Why, R's and the requires' reads' Why, the verdict
+                 | reqMark(Why, Match)                               [function, total, symbol(reqMark)]
+                 | reqMarkAt(Answer, Match)                          [function, total, symbol(reqMarkAt)]
+  syntax List ::= reqMarkEach(Answer, List)                         [function, total, symbol(reqMarkEach)]
+  syntax ReqLoose ::= "reqLoose" [symbol(reqLoose)]   // the mark's key
+  syntax Why ::= reqLooseOf(Map)                                    [function, total, symbol(reqLooseOf)]
+               | reqLooseAs(KItem)                                  [function, total, symbol(reqLooseAs)]
+  syntax Map ::= reqUnmark(Map)                                     [function, total, symbol(reqUnmark)]
+  syntax Jd ::= reqLooseJd(Why, Jd)                                 [function, total, symbol(reqLooseJd)]
+  rule stepBind(Fa, L:KorePattern, R:KorePattern, matched(Th))
+    => stepBindBy(bindWhy(Fa, lhsTerm(L), freeVars(R, .Set)), bindWhy(Fa, lhsTerm(L), freeVars(R, .Set) |Set reqVars(lhsReq(L))), matched(Th))
+  rule stepBind(Fa, L:KorePattern, R:KorePattern, matchedAll(Ths))
+    => stepBindBy(bindWhy(Fa, lhsTerm(L), freeVars(R, .Set)), bindWhy(Fa, lhsTerm(L), freeVars(R, .Set) |Set reqVars(lhsReq(L))), matchedAll(Ths))
+  rule stepBind(_, _, _, M:Match) => M [owise]
+  rule stepBindBy(why(_:Answer), W:Why, M:Match) => oneBindBy(W, M)
+  rule stepBindBy(noWhy, W:Why, M:Match) => reqMark(W, M)
+  rule reqMark(noWhy, M:Match) => M
+  rule [bindrefine-req-at-valuation]: reqMark(why(A:Answer), M:Match) => reqMarkAt(A, M)
+  rule reqMarkAt(A:Answer, matched(Th)) => matched(Th:Map [ reqLoose <- why(A) ])
+  rule reqMarkAt(A:Answer, matchedAll(Ths)) => matchedAll(reqMarkEach(A, Ths))
+  rule reqMarkAt(_, M:Match) => M [owise]   // not reached: stepBind marks matched and matchedAll alone
+  rule reqMarkEach(_, .List) => .List
+  rule reqMarkEach(A:Answer, ListItem(Th:Map) Ths) => ListItem(Th:Map [ reqLoose <- why(A) ]) reqMarkEach(A, Ths)
+  rule reqMarkEach(A:Answer, ListItem(X) Ths) => ListItem(X) reqMarkEach(A, Ths) [owise]   // a valuation that is no Map: none is built (matchedAll's)
+  rule reqLooseOf(Th) => reqLooseAs(Th:Map [ reqLoose ] orDefault noWhy)
+  rule reqLooseAs(W:Why) => W
+  rule reqLooseAs(_) => noWhy [owise]
+  rule reqUnmark(Th) => removeAll(Th, SetItem(reqLoose))
+  rule [bindrefine-req-fails-loose]: reqLooseJd(why(A:Answer), jFails) => jStop(evStop(A))
+  rule reqLooseJd(_, J:Jd) => J [owise]
   rule reqVars(req(Q:KorePattern)) => freeVars(Q, .Set)
   rule reqVars(_) => .Set [owise]
   rule bindWhy(_, _, .Set) => noWhy
@@ -8537,7 +8604,7 @@ module KORE-NATIVE
   syntax List ::= results(Ctx, Map, List, KorePattern) [function, total, symbol(results)]
   rule results(_, _, .List, _) => .List
   rule results(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
-    => resOf(I, lhsReq(L), oneBind(cxFa(Cx), L, R, ccMatch(Cx, lhsTerm(L), T, match(cxFa(Cx), lhsTerm(L), T))), R) results(Cx, Sg, Rs, T)
+    => resOf(I, lhsReq(L), stepBind(cxFa(Cx), L, R, ccMatch(Cx, lhsTerm(L), T, match(cxFa(Cx), lhsTerm(L), T))), R) results(Cx, Sg, Rs, T)
   rule results(Cx, Sg, ListItem(_) Rs, T:KorePattern) => results(Cx, Sg, Rs, T) [owise]
   // A rule's verdicts at T: one for each valuation of its left side (kk:t38-collection-patterns
   // [ruling] "a rule gives a successor for each such substitution", reason (2): the axiom holds at
@@ -8583,7 +8650,10 @@ module KORE-NATIVE
   //   - jFails: no element of T is in the left side at any valuation the match leaves, which is
   //     apart, the verdict of a left side that does not match (rule t01-requires-not-true). A
   //     requires with no value fails here: \equals(e, true) with e empty compares the empty set with
-  //     {true} (sameSets, section 7; t01 (3)), so it is not true, as t01 rules;
+  //     {true} (sameSets, section 7; t01 (3)), so it is not true, as t01 rules. Where the valuation
+  //     carries section 4's mark (stepBind: the requires reads a variable bound below a symbol no
+  //     fact makes one way), the failure is one model's, and the verdict is the mark's undecided
+  //     answer (reqLooseJd, rule [bindrefine-req-fails-loose]); judgeAt takes the mark off first;
   //   - jStop(evStop(A)): which holds rests on what A stands for; the verdict is undecided(A), as a
   //     match's that rests on a missing fact;
   //   - jStop(E), E another answer that is no value (a parameter to fork on, no model): resStop(I, E),
@@ -8607,7 +8677,8 @@ module KORE-NATIVE
   rule judgeNext(Cx, Sg, Rs, least(N)) => judgeReqs(Cx, Sg, judgeAt(Cx, Sg, Rs, N)) requires notBool settledBelow(Rs, N)
   rule [t01-requires-larger-unjudged]: judgeNext(_, _, Rs, least(N)) => Rs requires settledBelow(Rs, N)
   rule judgeAt(_, _, .List, _) => .List
-  rule [t01-requires-judged]: judgeAt(Cx, Sg, ListItem(pend(I, Q:KorePattern, Th, R:KorePattern)) Rs, N) => ListItem(reqBy(I, Th, reqJdg(reqAtBool(cxAt(Cx), Q), Cx, Sg, Th, Q), R)) judgeAt(Cx, Sg, Rs, N)
+  rule [t01-requires-judged]: judgeAt(Cx, Sg, ListItem(pend(I, Q:KorePattern, Th, R:KorePattern)) Rs, N)
+    => ListItem(reqBy(I, reqUnmark(Th), reqLooseJd(reqLooseOf(Th), reqJdg(reqAtBool(cxAt(Cx), Q), Cx, Sg, reqUnmark(Th), Q)), R)) judgeAt(Cx, Sg, Rs, N)
     requires I ==Int N
   rule judgeAt(Cx, Sg, ListItem(E) Rs, N) => ListItem(E) judgeAt(Cx, Sg, Rs, N) [owise]
   // The requires judged (reqAtBool's verdict first). A requires that is a predicate E at Bool,
@@ -15021,7 +15092,7 @@ module KORE-NATIVE
   rule residResults(Cx, Sg, Rs, T:KorePattern) => results(Cx, Sg, Rs, T) [owise]
   rule residResultsBy(_, _, _, .List, _) => .List
   rule residResultsBy(Cx, Sg, D, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
-    => resOf(I, lhsReq(L), oneBind(cxFa(Cx), L, R, residMatch(cxFa(Cx), lhsTerm(L), D, match(cxFa(Cx), lhsTerm(L), T))), R) residResultsBy(Cx, Sg, D, Rs, T)
+    => resOf(I, lhsReq(L), stepBind(cxFa(Cx), L, R, residMatch(cxFa(Cx), lhsTerm(L), D, match(cxFa(Cx), lhsTerm(L), T))), R) residResultsBy(Cx, Sg, D, Rs, T)
   rule residResultsBy(Cx, Sg, D, ListItem(_) Rs, T:KorePattern) => residResultsBy(Cx, Sg, D, Rs, T) [owise]
   syntax Match ::= residMatch(Facts, KorePattern, KItem, Match) [function, total, symbol(residMatch)]
                  | residApart(Bool, Match)                       [function, total, symbol(residApart)]

@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c5622-bindrefine-req-holds-not-one-way (README.md,
+# "Controls"; BINDREFINE): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C5622-BINDREFINE-REQ-HOLDS-NOT-ONE-WAY"
+argument = '''
+The text: native/controls/c5620-bindrefine-req-holds-after-empty's without r1, so that no point of
+kk:t03-applied-rule-blocks stands before r2. At sort S the go-terms over Int, c and d, each stated to
+denote exactly one element, and stated apart; gt is INT.gt by its hook. Two rewrite axioms at S:
+r1 = go(X) => c requires X >Int 0 (no priority attribute, 50), as kompile writes it; r2 = go(X) => d
+[priority(70)]. The start is go(1). No sentence states that go is one to one (go carries neither
+constructor{}() nor injective{}(), so neither kk:t396-ctor-attribute-alone nor
+kk:t493-injective-attribute-alone speaks of it, and no \implies(\and(go(X0), go(Y0)), go(\and(X0, Y0)))
+is written), so go(1)'s element s may be go(b)'s too for some other integer b.
+r1 applies to s at a valuation exactly where s is in go(X) and X >Int 0 holds there
+(kk:t01-rule-applies [ruling]; kk:t234-lhs-and-pred [ruling] (1)). At X = 1 it does (INT.gt: 1 >Int 0 is
+true), in every model, so r1 applies to s and r2, guarded by \not of r1's left side with its requires
+(t01 [ruling.kore]), is not tried. r1's right side c reads no variable: every valuation at which r1
+applies to s gives the same successor c (kk:t02-step-successors [ruling.kore] (1), (2): the axiom at
+every valuation), and one whose requires fails gives none. So in every model s's successors are c's
+element, whether or not go is one to one, and c is in no left side: final (kk:t06-final-configuration).
+The end is {c}. Every term of the run has its value, so t03's point is not met, and the finals are the
+same in every model, so no reading of a value count parts them.
+What this control tells. Since KDINJSTEPFIX kore.k read r1's matched verdict, its requires reading X
+below go, which no fact makes one way, as the missing fact's KK-WAVE0-L3-UNSTATED (oneBind, kore.k
+section 4; measured at the kcompile of 4b729dd316, kdeqoneway's merge of main, krust 75ce2b3a34). Since BINDREFINE (stepBind, rule
+[bindrefine-req-at-valuation]) the requires is judged at the valuation the match names, holds there, and
+the verdict is the match's: {c}. It kills the mutation bindrefine-req-at-valuation-dropped (taken,
+KK-WAVE0-L3-UNSTATED). native/controls/c5621-bindrefine-req-fails-not-one-way is its twin whose
+requires fails there.
+'''
+
+[[end]]
+finals = ["Lblc{}()"]
