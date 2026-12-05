@@ -105,6 +105,11 @@ const KEPT_BY_HAND: Record<string, string> = {
   // KDHOOKTOTAL2 (2026-12-05): the end's id is t465 because no one-value sentence of f is written;
   // the added one-value axiom would be one, and would add kk:t836-written-facts-no-denotation's route.
   "c5441-kdhooktotal2-t465-ceil-domain-total-head": "as c4070: kompileShape adds f's functional mark and one-value axiom, a written one-value sentence the no model's ids turn on",
+  // KDITEPROBE (2026-12-05): c623's text with pick's one-value sentence not written, so that the no model
+  // at the failing KEQUAL.ite instance rests on pick's function{}() and total{}() alone (t465).
+  "c5444-kditeprobe-keqite-instance-total-unwritten": "as c5441: kompileShape adds pick's functional mark and one-value axiom, a written one-value sentence the no model's ids turn on",
+  "c5445-kditeprobe-keqite-instance-total-unjunked": "as c5444, and S's no-junk sentence, which the control leaves out so that the no-junk count does not stand before the no model",
+  "c5446-kditeprobe-keqite-mirror-instance-total-unjunked": "as c5445, at the mirror declaration (pick's result its second sort variable)",
 };
 
 const args = process.argv.slice(2);

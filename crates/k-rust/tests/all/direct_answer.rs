@@ -1719,6 +1719,92 @@ fn a_cycle_through_an_overload_member_rests_on_no_junk_finiteness_and_the_member
     assert!(strict.readings.is_empty(), "{:?}", strict.readings);
 }
 
+/// c5305 and c5307 (PAIRPROBE): whether `p(one, a)` and `p(one, b)` share an element, `p` the
+/// least member of an overload family closed under meets at argument tuples that differ (`a`
+/// apart from `b`), rests on kk:t407-overload-uncovered alone; c5305 asks it of r's left side,
+/// c5307 of r's requires `X = p(one, a)`. Under the default reading `overload-equal` they share
+/// none, r does not apply and the start is final (end.toml's `[default_end]`); the strict end is
+/// open on the entry, so a strict run answers no value.
+/// Before PHASEFACT the default run noted the reading outside every phase of the run (the debug
+/// assertion of `path_facts`) and panicked.
+///
+/// Pinned as measured (2026-12-05), no wrong value:
+/// - c5305 default: a conditioned list, the start where the two share no element and `fin` where
+///   they share one, recording `overload-equal` (with t197's and t400's readings).
+///   SOUND-IMPRECISE: each entry holds in every model, and under `overload-equal` the second
+///   denotes nothing and the first's condition holds, which is the end's finals; the end writer
+///   does not yet decide a written condition under a reading the run took (queued separately).
+/// - c5305 strict: the strict stop at overload-uncovered-arguments, no reading: the end is open
+///   on kk:t407-overload-uncovered.
+/// - c5307 default: refused undecided at the match of r's requires, recording the readings the
+///   run took before it. SOUND-IMPRECISE (no answer where the end is the start).
+/// - c5307 strict: the strict stop at constructor-term-value-count (kk:t400-ctor-functional),
+///   no reading. A non-value, but at a point the end does not rest on (every one value is
+///   written): imprecise in which point it names.
+///
+/// The default readings are pinned exactly as measured: t197's `overload-equal` and t400's
+/// `one-value` are recorded beside t407's, beyond the one reading end.toml's `[default_end]`
+/// names. Id-set over-recording; a fix that drops them moves this pin knowingly.
+#[test]
+fn a_member_against_itself_at_apart_arguments_rests_on_overload_equal() {
+    const C5305: &str = "c5305-pairprobe-member-self-rule-lhs-apart-arg";
+    const C5307: &str = "c5307-pairprobe-member-self-requires-equals";
+    let taken = [
+        "kk:t197-overload-ctor#overload-equal",
+        ONE_VALUE,
+        "kk:t407-overload-uncovered#overload-equal",
+    ];
+
+    let default = control_record(C5305, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Finals(finals) => assert_eq!(
+            printed(finals),
+            [
+                compact(
+                    r"\and{SortTop{}}(check{}(p{}(one{}(), b{}())), \not{SortTop{}}(check{}(p{}(one{}(), a{}()))))",
+                ),
+                compact(
+                    r"\and{SortTop{}}(fin{}(), \ceil{SortTop{}, SortTop{}}(\and{SortTop{}}(check{}(p{}(one{}(), a{}())), check{}(p{}(one{}(), b{}())))))",
+                ),
+            ]
+        ),
+        other => panic!("{C5305} default: {other:?}"),
+    }
+    assert_eq!(default.readings, taken, "{C5305}");
+
+    let default = control_record(C5307, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::UNDECIDED, "{C5307}: {cause}");
+            assert_eq!(cause, "an indeterminate step: match", "{C5307}");
+        }
+        other => panic!("{C5307} default: {other:?}"),
+    }
+    assert_eq!(default.readings, taken, "{C5307}");
+
+    for (control, parameter) in [
+        (C5305, "overload-uncovered-arguments"),
+        (C5307, "constructor-term-value-count"),
+    ] {
+        let strict = control_record(control, ReadingModeArg::Strict);
+        match &strict.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                assert!(
+                    cause.contains(&format!("strict stop at the parameter {parameter}")),
+                    "{control}: {cause}"
+                );
+            }
+            other => panic!("{control} strict: {other:?}"),
+        }
+        assert!(
+            strict.readings.is_empty(),
+            "{control}: {:?}",
+            strict.readings
+        );
+    }
+}
+
 /// c7, c11, c15 and c77 (c11's text): `d => f(a)`, `f` written `function{}()`, whose equation
 /// gives `f(a)` the value `b`. The rule writes `f(a)`, not `b`: the equation states `f(x) = b`
 /// at each element `x` of `a`, and `function{}()` bounds `f(x)` to at most one element

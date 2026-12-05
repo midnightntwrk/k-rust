@@ -1,0 +1,79 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5446-kditeprobe-keqite-mirror-instance-total-unjunked.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): kompileShape adds pick's
+#   functional mark and one-value axiom, a written one-value sentence the no model's ids turn on, and S's
+#   no-junk sentence, which this control exists not to write.
+#   The text (a bare :N is a line of c5446-kditeprobe-keqite-mirror-instance-total-unjunked.kore):
+#   native/controls/c5445-kditeprobe-keqite-instance-total-unjunked's text with two changes. pick's
+#   result is its second sort variable: pick{SortX, SortY} is declared with hook{}("KEQUAL.ite") at
+#   (B, SortX, SortY) : SortY, with function{}() and total{}() and no functional{}() (:12), and no
+#   one-value sentence of pick is written. The one rewrite axiom is go => c(pick{N, N}(true, 1, 2)) (:19).
+#   The rest is c5445's: a sort N declared with hook{}("INT.Int") and a sort B declared with
+#   hook{}("BOOL.Bool") (:5, :6); a sort S with no hook and in no subsort pair (:3); constants go and c of
+#   one argument at N (:7, :8); the one-value sentences of go and of every c-term (:14, :15); go apart
+#   from c (:17, :20); c one-to-one (:21); no no-junk sentence of S. The start is go. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signature, per instance. A symbol declared with sort parameters is one symbol for each instance,
+#   and kk:t405-hook-attribute [ruling.kore] (2)'s test is passed or failed by each instance at its sorts
+#   (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)). ite's Sort is one sort at all its
+#   positions, so pick{N, N} at (B, N, N) : N passes, and pick{N, S} at (B, N, S) : S fails, its sorts
+#   being no instance of the library's signature (t454 [ruling.kore] (2): a symbol hooked KEQUAL.ite at
+#   two sort parameters passes where they are one sort and fails at the others, whichever of them the
+#   result is): a production declared with hook(H) at sorts at which K's text does not state H,
+#   kk:t207-hook-result-sort (7), whose open point KCore's registry decides hook-carries (parameter
+#   hook-at-declared-sort).
+#   The one value, of every instance. Each instance is a symbol of the declaration :12, which carries
+#   function{}() and total{}(). kk:t465-total-with-function (settled) states that a symbol carrying
+#   function{}() and total{}() has exactly one value at every argument: function{}() the at-most part,
+#   total{}() the at-least part. So pick{N, S}(b, n, s) is exactly one element of S at every element b of
+#   B, n of N and s of S. No reading is needed for it, and no sentence of the text states it.
+#   The failing instance's no value. Under hook-carries pick{N, S} is the library conditional at its
+#   declared sorts, and where the conditional's value is no element of the declared result sort the graph
+#   holds no pair and the application has no value (t207, the row's scope at (7)). At (true, n, s) the
+#   conditional's value is n. Each sort has its own carrier, and the text writes no subsort pair and no
+#   inj{N, S}, so n is no element of S, and pick{N, S}(true, n, s) has no value. Every carrier is
+#   non-empty (introduction-to-matching-logic.tex:704-707), and 1 is an element of N and go of S, so the
+#   tuple (true, 1, go) is there.
+#   The default end. At pick{N, S}(\dv{B}("true"), \dv{N}("1"), go), a tuple of elements, total{}()
+#   states at least one element of S and hook-carries states none. No interpretation of pick satisfies
+#   both (introduction-to-matching-logic.tex:704-713), so under hook-carries the text has no model,
+#   whatever its rules and start. The no value falls at a tuple of elements at pick itself, the totalled
+#   symbol, not through an empty argument, so it contradicts total{}()'s at-least part, and the entry
+#   that states the one value is t465: it is named, alone. kk:t836-written-facts-no-denotation's clause
+#   (c) is not named: it reaches a hook's no value beside a written one-value sentence, or beside the one
+#   value a declared functional{}() states, and the text holds neither (no one-value sentence of pick is
+#   written, and pick declares no functional{}()); a one value that function{}() beside total{}() states
+#   is t465's, as at native/controls/c4462-singlesb3-t465-hook-no-value-unapplied (t836 reason (6), the
+#   narrowed hook form). kk:t397-functional-attribute-alone does not arise: pick carries no functional{}().
+#   kk:t190-eq-ens-total does not bear: the text writes no equation. t207's hook-carries is the consumed
+#   reading, named in defaults, not among the ids. The default end is nomodel(kk:t465-total-with-function).
+#   The strict end. Under rest t207 (7) states nothing at pick{N, S}: each interpretation gives it an
+#   element of S, which t465 asks, and a model exists. There pick{N, N} passes, #if true #then 1 #else 2
+#   #fi is 1 (kk:t32-keq-ite; t454 [ruling.kore] (3)), go steps to c(1) and to no other
+#   (kk:t02-step-successors), and c(1) is final by the apart axiom (kk:t06-final-configuration): the end
+#   {c(\dv{N}("1"))}. dedup is hook-carries' at (7), so no model. The readings give two ends, so the strict
+#   end is open on t207.
+#   What the control tells. The run never applies the failing instance pick{N, S}: it applies pick{N, N}
+#   alone, which passes and has the value 1. The no model is a fact of the whole text, so a reader that
+#   finds it only from a written one-value sentence of pick or only where a run meets the failing
+#   instance answers {c(\dv{N}("1"))} here, a value where the default end is a no model. The failing
+#   branch is the then branch here, the else branch at c5445, so a reader that tries one branch alone,
+#   or the first sort variable as the result alone, misses one of the two.
+#   What kore.k answers. done({c(\dv{N}("1"))}) (krust 75ce2b3a34 krun of kdhooktotal 6a7a39e4f3's
+#   kcompile, answer.ts, 2026-12-05): a wrong value, as at c5445. itePNoModel reads the failing
+#   instance's no value only against a written one-value sentence of pick (instHeld), and none is
+#   written. With S's no-junk sentence written (as c5444 writes it) the run answers the no-junk count's
+#   ticket instead (measured on a scratch copy, not committed).
+
+[inputs]
+DEF = { "$file" = "c5446-kditeprobe-keqite-mirror-instance-total-unjunked.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5446-KDITEPROBE-KEQITE-MIRROR-INSTANCE-TOTAL-UNJUNKED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t465-total-with-function\\\"\",\"String\")))" } }]
