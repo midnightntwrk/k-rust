@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5532-kdmemprobe2-t396-nojunk-fn-member-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5532-kdmemprobe2-t396-nojunk-fn-member-apart-nomodel.kore):
+#   native/controls/c5325-probec3-t396-nojunk-fn-apart-nomodel's with f carrying function{}() (:7) and
+#   named with c by the attribute of the axiom \top{R}() [symbol-overload{}(Lblc{}(), Lblf{}())] (:15). A
+#   sort S with no hook, no hasDomainValues and nothing below it; c of no argument, of result S, carrying
+#   constructor{}() (:6), S's one such symbol; f of no argument, of result S; one-value sentences of c and
+#   f written (:10, :11); the written sentence that no element is both c's and f's (:13); go of P, the
+#   start. The \top axiom states nothing (\top denotes every element at every valuation); its attribute
+#   names c and f members of one overload family (kk:t407-overload-uncovered [ruling.kore] (2)), a family
+#   with a function production, which t407's scope leaves out, and with no overload axiom, so
+#   kk:t330-ovl-fun-ctor's reading of a constructor's overload axiom over a function has nothing to read.
+#   The generators (KCore, 2026-12-05, narrowed): a generator of kk:t396-ctor-attribute-alone's default no
+#   junk at S is a symbol of result S carrying constructor{}(), or an overload member of result S that
+#   carries neither function{}() nor hook{}(). c is one; f is a member carrying function{}(), so no
+#   generator. The generators at S are c alone.
+#   Under constructors-for-sort and constructors-unless-equated (the default; c heads no equation) every
+#   element of S is c's element. f's term has one element (:11), so f's element is c's, and :13 states it
+#   is not: written facts leave f's application no allowed denotation beside the no junk t396 supplies,
+#   kk:t836-written-facts-no-denotation's construct. No model: nomodel{t396, t836} (RANK: every route to
+#   it needs t396's no junk, and t836 names the construct). Under stated-laws-only and no-confusion the
+#   attribute states no no junk: S = {e1, e2}, c = e1, f = e2 is a model of every sentence, where go is
+#   final (no rewrite axiom; kk:t06-final-configuration): {go}.
+#   So the strict end is open on t396, and the [default_end] under constructors-unless-equated is
+#   nomodel{t396, t836}: c5325's ends.
+#   What this probes (KDMEMPROBE2 probe 3). kore.k's T396NJ check (t396NjAt) takes f only where f is
+#   named by no overload attribute, and its colouring check (t396NbGen) takes every symbol so named as a
+#   generator, function{}() or not; so f is a generator to the one and no candidate to the other, and
+#   neither check claims the no model: {go}, the end of a theory with no model under the default.
+
+[inputs]
+DEF = { "$file" = "c5532-kdmemprobe2-t396-nojunk-fn-member-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5532-KDMEMPROBE2-T396-NOJUNK-FN-MEMBER-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
