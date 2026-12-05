@@ -2731,13 +2731,11 @@ const PICKS: &str = r#"
 module MAIN
   imports DOMAINS
   imports FLOAT
-  syntax Pgm ::= chr(Int) | tchr(Int) | "nan" | find(Int) | done(String) | doneI(Int)
-  syntax String ::= totalChr(Int) [function, total, hook(STRING.chr)]
+  syntax Pgm ::= chr(Int) | "nan" | find(Int) | done(String) | doneI(Int)
   syntax Float ::= f(Float) [function, total]
   rule f(F) => F
   configuration <k> $PGM:Pgm </k>
   rule chr(N) => done(chrChar(N))
-  rule tchr(N) => done(totalChr(N))
   rule nan => doneI(Float2Int(f(NaN)))
   rule find(I) => doneI(findString("hello", "h", I))
 endmodule
@@ -6284,6 +6282,9 @@ fn lawprobe7_c1345_a_functional_hooks_negative_start_answers_nomodel_by_default(
         }
         other => panic!("default: {other:?}"),
     }
+    // KRS's catalogue (9ad61bbb92) now records `functional-axiom` alone here (replaceAt's settled
+    // invalid end meets the one value whatever the run reaches); krust still records t447's
+    // `no-value` beside it: left work of lane KONEVAL (the functional-alone pre-run answer).
     assert!(
         default
             .readings
@@ -6491,55 +6492,56 @@ fn hooknv_c5340_c5341_a_total_hooks_settled_no_value_is_named_by_t465_alone() {
 /// `decodeBytes` read no row at all (its `\bottom` was the scoped `outside-domain` one, which a
 /// declared one value left unevaluated). Each `end.toml`'s `[default_end]` still states the
 /// unnamed value (CHRTOTAL2's yield, which REACH reverses): stale, for KRS.
-const REACH_CONTROLS: &[(&str, &str, &str)] = &[
+///
+/// Moved (lane KONEVAL, KCore via a8, 2026-12-05; KRS's catalogue at 9ad61bbb92): where the
+/// hook also has a settled no-value row at some argument, the written sentence at every argument
+/// meets it whatever the run reaches, so the text has no model in both modes, recording nothing
+/// ([`SETTLED_CONTROLS`]). Only c4216 keeps REACH's end: INT.pow's one no value is t202's open
+/// point.
+const REACH_CONTROLS: &[(&str, &str, &str)] = &[(
+    "c4216-h2none-t202-pow-negative-written-one-value",
+    "kk:t202-int-pow-negative#no-value",
+    "int-pow-negative",
+)];
+
+/// The controls of REACH whose hook has a settled no-value row at some argument, beside the
+/// entries of the no model: INT.powmod's zero modulus (kk:t203-int-powmod), decodeBytes' unlisted
+/// encoding name (kk:t540-bytes-encoding-unlisted-name), replaceAt's invalid end
+/// (kk:t177-bytes-valid-index), and STRING.chr off the code points (kk:t174-chr-off-range), whose
+/// `chr` at c4111 is declared `total{}()` beside `function{}()` too, so that both reading-free
+/// routes are named (KCore's naming ruling Q-K2). c4111 is not among KRS's listed moves; it is
+/// the same shape by meaning.
+const SETTLED_CONTROLS: &[(&str, &[&str])] = &[
     (
         "c4111-chrrec-t802-chr-surrogate-written-one-value",
-        "kk:t802-string-surrogate-characters#scalar-values-only",
-        "string-surrogate-code-points",
-    ),
-    (
-        "c4216-h2none-t202-pow-negative-written-one-value",
-        "kk:t202-int-pow-negative#no-value",
-        "int-pow-negative",
+        &[T465, T836],
     ),
     (
         "c4217-h2none-t208-powmod-negative-written-one-value",
-        "kk:t208-int-powmod-negative#no-value",
-        "int-powmod-negative",
+        &[T836],
     ),
     (
         "c4245-h2none4-t541-decode-ill-formed-written-one-value",
-        "kk:t541-decodebytes-ill-formed#no-value",
-        "decodebytes-ill-formed-input",
+        &[T836],
     ),
     (
         "c4247-h2none5-t447-replaceat-negative-start-written-one-value",
-        "kk:t447-replaceat-memset-negative-start#no-value",
-        BYTES_NEGATIVE_START,
+        &[T836],
     ),
     (
         "c4256-h2none5-t542-decode-partial-written-one-value",
-        "kk:t542-decodebytes-partial-code-unit#no-value",
-        "decodebytes-partial-code-unit",
+        &[T836],
     ),
 ];
 
-/// [`REACH_CONTROLS`] on the direct route, in both modes.
+/// [`REACH_CONTROLS`] and [`SETTLED_CONTROLS`] on the direct route, in both modes.
 #[test]
 fn reach_a_decided_no_value_beside_a_written_one_value_answers_nomodel() {
     for (control, row, parameter) in REACH_CONTROLS {
         let default = control_record(control, ReadingModeArg::Default);
         match &default.answer {
             DirectAnswer::NoModel { entries, cause } => {
-                // c4111's `chr` is declared `total{}()` beside `function{}()` too: the two
-                // reading-free routes are named together (KCore's naming ruling, a8 2026-12-05,
-                // Q-K2).
-                let expected = if control.starts_with("c4111-") {
-                    BTreeSet::from([T465, T836])
-                } else {
-                    BTreeSet::from([T836])
-                };
-                assert_eq!(entries, &expected, "{control}: {cause}");
+                assert_eq!(entries, &BTreeSet::from([T836]), "{control}: {cause}");
             }
             other => panic!("{control} default: {other:?}"),
         }
@@ -6550,6 +6552,24 @@ fn reach_a_decided_no_value_beside_a_written_one_value_answers_nomodel() {
         );
         let strict = control_record(control, ReadingModeArg::Strict);
         assert_strict_stops_at_one(&strict, parameter, control);
+    }
+    for (control, expected) in SETTLED_CONTROLS {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::NoModel { entries, cause } => assert_eq!(
+                    entries,
+                    &expected.iter().copied().collect::<BTreeSet<_>>(),
+                    "{control} {mode:?}: {cause}"
+                ),
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{control} {mode:?}: {:?}",
+                record.readings
+            );
+        }
     }
 }
 
@@ -7909,6 +7929,181 @@ module CYCINJ-PLAIN-DV
   axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, Z:SortT{}), Lblother{}()) []
 endmodule []
 "#;
+
+/// A hooked function `f` of `SIGNATURE`, hook `HOOK`, declared `DECLARED`, beside the rule
+/// `go => c(APPLICATION)`; `ONE_VALUE` is `f`'s written one-value sentence, or nothing.
+const HOOKED_ONE_VALUE: &str = r#"
+[]
+module M
+  sort SortS{} []
+  hooked-sort SortN{} [hasDomainValues{}(), hook{}("INT.Int")]
+  hooked-sort SortB{} [hasDomainValues{}(), hook{}("BYTES.Bytes")]
+  hooked-sort SortT{} [hasDomainValues{}(), hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} [constructor{}()]
+  symbol Lblc{}(RESULT) : SortS{} [constructor{}()]
+  hooked-symbol Lblf{}(SIGNATURE) : RESULT [DECLARED, hook{}("HOOK")]
+  ONE_VALUE
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \top{SortS{}}()), Lblc{}(APPLICATION)) []
+endmodule []
+"#;
+
+/// [`HOOKED_ONE_VALUE`] at `hook`, its arguments `signature` and result `result`, declared
+/// `declared`, with `f`'s one-value sentence written at the variables `variables` where `written`.
+fn hooked_one_value(
+    (hook, signature, result): (&str, &str, &str),
+    declared: &str,
+    (written, variables): (bool, &str),
+    application: &str,
+) -> String {
+    let one_value = if written {
+        format!(
+            r"axiom{{R}} \exists{{R}} (Val:{result}, \equals{{{result}, R}} (Val:{result}, Lblf{{}}({variables}))) []"
+        )
+    } else {
+        String::new()
+    };
+    HOOKED_ONE_VALUE
+        .replace("SIGNATURE", signature)
+        .replace("RESULT", result)
+        .replace("DECLARED", declared)
+        .replace("HOOK", hook)
+        .replace("ONE_VALUE", &one_value)
+        .replace("APPLICATION", application)
+}
+
+const POWMOD: (&str, &str, &str) = ("INT.powmod", "SortN{}, SortN{}, SortN{}", "SortN{}");
+const POWMOD_VARIABLES: &str = "K0:SortN{}, K1:SortN{}, K2:SortN{}";
+const REPLACE_AT: (&str, &str, &str) = ("BYTES.replaceAt", "SortB{}, SortN{}, SortB{}", "SortB{}");
+const REPLACE_AT_VARIABLES: &str = "K0:SortB{}, K1:SortN{}, K2:SortB{}";
+
+/// `record` answers `nomodel` named by kk:t836-written-facts-no-denotation alone and records
+/// exactly `readings` (each found as a substring of one id).
+#[track_caller]
+fn assert_t836_no_model(record: &DirectRecord, readings: &[&str], context: &str) {
+    match &record.answer {
+        DirectAnswer::NoModel { entries, cause } => assert_eq!(
+            entries,
+            &BTreeSet::from(["kk:t836-written-facts-no-denotation"]),
+            "{context}: {cause}"
+        ),
+        other => panic!("{context}: {other:?}"),
+    }
+    assert_eq!(
+        record.readings.len(),
+        readings.len(),
+        "{context}: {:?}",
+        record.readings
+    );
+    for reading in readings {
+        assert!(
+            record.readings.iter().any(|id| id.contains(reading)),
+            "{context}: {reading} not in {:?}",
+            record.readings
+        );
+    }
+}
+
+/// A hooked function's written one-value sentence states one element at every argument; where
+/// its hook's row at some argument is settled no value, no subset is both, and the text has no
+/// model whatever a run reaches: `nomodel` named by kk:t836 (c) alone, recording nothing, in
+/// both modes (KCore's ruling via a8, 2026-12-05, lane KONEVAL). INT.powmod has no value at a
+/// zero modulus (kk:t203-int-powmod, settled): the run's point `pm(2, 3, 5)` has the value 3,
+/// and `pm(2, -1, 5)` is kk:t208's open point, a decided `no-value`; neither changes the answer
+/// (control c4217 and its unreached form). Before, the unreached run answered `{c(3)}` in default
+/// mode, and the reached one recorded t208's reading.
+#[test]
+fn a_written_one_value_beside_a_settled_no_value_of_its_hook_answers_no_model() {
+    for exponent in ["3", "-1"] {
+        let text = hooked_one_value(
+            POWMOD,
+            "function{}()",
+            (true, POWMOD_VARIABLES),
+            &format!(
+                r#"Lblf{{}}(\dv{{SortN{{}}}}("2"), \dv{{SortN{{}}}}("{exponent}"), \dv{{SortN{{}}}}("5"))"#
+            ),
+        );
+        let (strict, default) = strict_and_default(&text, "M", "Lblgo{}()");
+        assert_t836_no_model(
+            &strict,
+            &[],
+            &format!("powmod, exponent {exponent}, strict"),
+        );
+        assert_t836_no_model(
+            &default,
+            &[],
+            &format!("powmod, exponent {exponent}, default"),
+        );
+    }
+}
+
+/// [`a_written_one_value_beside_a_settled_no_value_of_its_hook_answers_no_model`] at
+/// BYTES.replaceAt, whose `#False` at an invalid end is settled (kk:t177-bytes-valid-index): the
+/// run's point, five zero bytes with two replaced from the index 1 (a value under every
+/// reading) or -1 (kk:t447's open point), changes nothing (control c4247 and its unreached
+/// form). BYTES.decodeBytes, whose value at an unlisted encoding name is settled none
+/// (kk:t540-bytes-encoding-unlisted-name), the same, at the listed `UTF-8` on a byte that
+/// decodes.
+#[test]
+fn a_written_one_value_beside_a_settled_invalid_end_answers_no_model() {
+    for index in ["1", "-1"] {
+        let text = hooked_one_value(
+            REPLACE_AT,
+            "function{}()",
+            (true, REPLACE_AT_VARIABLES),
+            &format!(
+                r#"Lblf{{}}(\dv{{SortB{{}}}}("\x00\x00\x00\x00\x00"), \dv{{SortN{{}}}}("{index}"), \dv{{SortB{{}}}}("\x00\x00"))"#
+            ),
+        );
+        let (strict, default) = strict_and_default(&text, "M", "Lblgo{}()");
+        assert_t836_no_model(&strict, &[], &format!("replaceAt, index {index}, strict"));
+        assert_t836_no_model(&default, &[], &format!("replaceAt, index {index}, default"));
+    }
+    let text = hooked_one_value(
+        ("BYTES.decodeBytes", "SortT{}, SortB{}", "SortT{}"),
+        "function{}()",
+        (true, "K0:SortT{}, K1:SortB{}"),
+        r#"Lblf{}(\dv{SortT{}}("UTF-8"), \dv{SortB{}}("A"))"#,
+    );
+    let (strict, default) = strict_and_default(&text, "M", "Lblgo{}()");
+    assert_t836_no_model(&strict, &[], "decodeBytes, strict");
+    assert_t836_no_model(&default, &[], "decodeBytes, default");
+}
+
+/// The contrast: INT.pow has no settled no value (its one, at a negative exponent, is
+/// kk:t202-int-pow-negative's open point), so the written one-value sentence leaves the text its
+/// models where the run reads no open point: `pw(2, 3)` answers its final by default. At
+/// `pw(2, -1)` the open point stands as REACH reads it: a default run records t202's decided
+/// `no-value` and answers no model, a strict run stops (control c4216).
+#[test]
+fn a_written_one_value_beside_an_open_no_value_only_stays_with_the_run() {
+    let text = |exponent: &str| {
+        hooked_one_value(
+            ("INT.pow", "SortN{}, SortN{}", "SortN{}"),
+            "function{}()",
+            (true, "K0:SortN{}, K1:SortN{}"),
+            &format!(r#"Lblf{{}}(\dv{{SortN{{}}}}("2"), \dv{{SortN{{}}}}("{exponent}"))"#),
+        )
+    };
+    // The strict run stops at the count of its end `c(8)`, whose one value rests on t400 here
+    // (no sentence of `c` is written): no model is no part of it.
+    let (strict, default) = strict_and_default(&text("3"), "M", "Lblgo{}()");
+    assert!(
+        matches!(&default.answer, DirectAnswer::Finals(finals) if finals.len() == 1),
+        "pow(2, 3), default: {:?}",
+        default.answer
+    );
+    assert_stops_at_end_count(&strict, VALUE_COUNT, "pow(2, 3), strict");
+    let (strict, default) = strict_and_default(&text("-1"), "M", "Lblgo{}()");
+    assert_t836_no_model(&default, &["int-pow-negative"], "pow(2, -1), default");
+    assert!(
+        !matches!(
+            strict.answer,
+            DirectAnswer::NoModel { .. } | DirectAnswer::Finals(_)
+        ),
+        "pow(2, -1), strict: {:?}",
+        strict.answer
+    );
+}
 
 /// c2094's shape at a plain sort T (no hook, no `hasDomainValues{}()`): constructors `z` and `s`
 /// of T, r1 `check(X, X) => found` of priority 40 and r2 `check(X, Z) => other`.

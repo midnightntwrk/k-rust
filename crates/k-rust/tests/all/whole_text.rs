@@ -8940,16 +8940,15 @@ fn a_unit_law_without_its_own_meeting_is_refused_before_another_laws_meeting() {
 ///   kk:t400's `one-value`): the whole text decides `c`'s variant alone, and Strict answers
 ///   `nomodel{t833}` with no reading. Default answers `nomodel{t833}` with no reading at
 ///   "constructor", as K2/K3 give (its cause shows the request's own refusal at `c`, not `d`'s
-///   meeting ranked below, so it may agree with K2/K3 by accident), but at "one-value" today
-///   answers `nomodel{t100, t833}` recording `kk:t400-ctor-functional#one-value`, where KCore
-///   K2/K3 (the top rank is the minimal reading sets; reading-free outranks) gives
-///   `nomodel{t833}` with no reading: UNITCONTRA-4 moves this row.
+///   meeting ranked below, so it may agree with K2/K3 by accident), and at "one-value" too, as
+///   KCore K2/K3 give (the top rank is the minimal reading sets; reading-free outranks). Moved
+///   (lane KONEVAL): "one-value" answered `nomodel{t100, t833}` recording
+///   `kk:t400-ctor-functional#one-value` (the move UNITCONTRA-4 foresaw).
 #[test]
 fn a_unit_laws_parametric_variant_is_its_own_meeting_beside_another_laws_meeting() {
     const T100: &str = "kk:t100-ctor-unit";
     // A t100 meeting is t836's construct (a8's OVLTOP-4d ruling 2 (b)); t833's variant is not.
     const T836: &str = "kk:t836-written-facts-no-denotation";
-    const ONE_VALUE: &str = "kk:t400-ctor-functional#one-value";
     // (d's meeting, d's law decided false, Default's (ids beside t833, readings), Strict's ids
     // beside t833; Strict records no reading).
     type Row = (
@@ -8961,8 +8960,10 @@ fn a_unit_laws_parametric_variant_is_its_own_meeting_beside_another_laws_meeting
     let rows: [Row; 4] = [
         (None, false, (&[], &[]), &[]),
         (Some("constructor"), false, (&[], &[]), &[]),
-        // UNITCONTRA-4 moves this row's Default to (&[], &[]).
-        (Some("one-value"), false, (&[T100, T836], &[ONE_VALUE]), &[]),
+        // Moved (lane KONEVAL, the move UNITCONTRA-4 foresaw): the run's no model, resting on
+        // t400's `one-value`, is outranked by t833's sentence decided false resting on none
+        // (KCore R3), so the answer is that sentence's alone, recording nothing.
+        (Some("one-value"), false, (&[], &[]), &[]),
         (Some("written"), true, (&[T100, T836], &[]), &[T100, T836]),
     ];
     for (meeting, d_decided, default, strict) in rows {
