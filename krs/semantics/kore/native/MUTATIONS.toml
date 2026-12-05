@@ -2270,6 +2270,15 @@ misunderstanding = "kk:t710-ctor-terms-finite's acyclicity at a constructor c of
   replace = '''  rule [t710-member-generator-apart]: cycMemberOpen(_:Facts, _:KoreSymbolId, _:KoreSort)
     => false'''
 
+# KDMEMGUARD (2026-12-05): rule [t710-member-generator-apart] (cycMemberOpen) loses its ctorSym conjunct.
+[[mutation]]
+id = "t710-member-generator-function-counted"
+misunderstanding = "kk:t710-ctor-terms-finite's acyclicity at a constructor c of a sort S counts every member of an overload family of result S among S's generators, whatever its declaration carries, so a member carrying function{}() leaves S unclean unless written apart (kore.k at KDCYCMEM, never taken). Against kk:t396-ctor-attribute-alone (14) as narrowed (KCore's ruling of 2026-12-05): a member is a generator of the no junk only where it carries no function{}() and no hook{}() (kompile's written no junk lists the anywhere member and not the function one, texts/t330-ovl-fun-ctor/kore.txt:122, 124); a function member's terms denote elements the generators already build. The edit drops the ctorSym conjunct from rule [t710-member-generator-apart]. Expected killer by value (by argument, unmeasured): native/controls/c5492-kdcycmem-function-member-ctor-cycle-conditioned (c4927's text with Q, L and R carrying function{}()): T's generators are z and c, so under the defaults (constructors-unless-equated, generated, one-value) T is the finite c^n(z), y = c(y) has no solution and the end is {other}; under the edit Q, L and R, written apart from nothing, leave T unclean, the cycle reader decides nothing, and the run ends the conditioned list."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => overloadNamed(G) in Fu andBool notBool symHas(At, G, #token("constructor", "KoreId")) andBool ctorSym(Sy, At, G) andBool cycResIs(Sy, G, S)'''
+  replace = '''    => overloadNamed(G) in Fu andBool notBool symHas(At, G, #token("constructor", "KoreId")) andBool cycResIs(Sy, G, S)'''
+
 # CYCINJ (2026-12-05): rule [t710-injections-parted] (kore.k section 4, cycFam's guard) gives true.
 [[mutation]]
 id = "cycinj-ctor-injections-unparted"
@@ -7331,6 +7340,17 @@ misunderstanding = "kk:t396-ctor-attribute-alone's no junk (constructors-for-sor
   file = "kore.k"
   find = '''    => symHas(At, D, #token("constructor", "KoreId")) orBool (overloadNamed(D) in Fu andBool ctorSym(Sy, At, D))'''
   replace = '''    => symHas(At, D, #token("constructor", "KoreId")) orBool (false andBool overloadNamed(D) in Fu andBool ctorSym(Sy, At, D))'''
+
+# KDMEMGUARD (2026-12-05): rule [t396-nojunk-member-generator] (finGen) loses its ctorSym conjunct.
+[[mutation]]
+id = "t396-nojunk-member-function-counted"
+misunderstanding = "kk:t396-ctor-attribute-alone's no junk (constructors-for-sort and the default constructors-unless-equated) counts every member of an overload family among its sort's generators, whatever its declaration carries, so a ground member carrying function{}() is a base for kk:t710-ctor-terms-finite's no-base argument (kore.k at KDMEMGEN, never taken). Against t396 (14) as narrowed (KCore's ruling of 2026-12-05): a member is a generator only where it carries no function{}() and no hook{}() (kompile's written no junk lists the anywhere member and not the function one, texts/t330-ovl-fun-ctor/kore.txt:122, 124). The edit drops the ctorSym conjunct from rule [t396-nojunk-member-generator] (finGen), for finAllTake and finFamPass alike (Sy left unused, as KDMEMGEN's cd2b61e2c8 wrote it). Expected killer by value (by argument, unmeasured): native/controls/c5480-kdmemgen-no-base-function-member-ground-value (s(S) : S, S's one symbol carrying constructor{}(), beside ground members g and m carrying function{}(), the start go): its [default_end] is nomodel(kk:t710-ctor-terms-finite), s being S's only generator; under the edit g is a base and the run answers go's finals {go}."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t396-nojunk-member-generator]: finGen(Fu, At, Sy, D:KoreSymbolId)
+    => symHas(At, D, #token("constructor", "KoreId")) orBool (overloadNamed(D) in Fu andBool ctorSym(Sy, At, D))'''
+  replace = '''  rule [t396-nojunk-member-generator]: finGen(Fu, At, _Sy, D:KoreSymbolId)
+    => symHas(At, D, #token("constructor", "KoreId")) orBool overloadNamed(D) in Fu'''
 
 [[mutation]]
 id = "t396-ctor-instance-at-sort-dropped"

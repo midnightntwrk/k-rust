@@ -298,6 +298,10 @@ t396-members-left-out-dropped = ["defaults"]
 t407-outside-meet-test-dropped = ["defaults"]
 t710-member-others-apart-dropped = ["defaults"]
 t710-member-generator-apart-dropped = ["defaults"]
+# KDMEMGUARD: the cycle reader's member generators taken to count a member carrying function{}() or
+# hook{}() too, against t396 (14) as narrowed (KCore's ruling of 2026-12-05); its end {other} rests
+# on the decided defaults constructors-unless-equated and generated.
+t710-member-generator-function-counted = ["defaults"]
 cycinj-ctor-injections-unparted = ["defaults"]
 cycinj-inj-target-unparted = ["defaults"]
 cycinj-token-dv-uncounted = ["defaults"]
@@ -1111,6 +1115,10 @@ t710-generated-no-base-family-dropped = ["defaults"]
 # constructor-attribute-meaning) states no junk with overload members among the generators
 # ([ruling.kore] (4), reason (14)).
 t396-nojunk-member-generator-dropped = ["defaults"]
+# KDMEMGUARD: the same no junk taken to count a member carrying function{}() or hook{}() too,
+# against t396 (14) as narrowed (KCore's ruling of 2026-12-05); its killer's end nomodel rests on
+# the decided defaults constructors-unless-equated and generated.
+t396-nojunk-member-function-counted = ["defaults"]
 # PARNOBASE: kk:t396-ctor-attribute-alone's decided default constructors-unless-equated states no
 # junk with every instance of a sort-parametric constructor among the generators ((14),
 # "Sort-parametric constructors"), read at its instance at S (rule t396-ctor-instance-at-sort).
