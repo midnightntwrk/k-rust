@@ -3996,20 +3996,6 @@ thread_local! {
     /// read ([`arguments_defined`]).
     static ARGUMENTS_DEFINED: std::cell::Cell<ArgumentsDefined> =
         const { std::cell::Cell::new(ArgumentsDefined::Stated(false)) };
-    /// Whether the one value of the innermost hook application under evaluation on this thread
-    /// rests on `functional{}()` alone ([`Totality::RestsOnFunctionalAttribute`] when its
-    /// [`Application`] was entered), kept apart from [`DECLARED_TOTAL`], which an asked reading
-    /// overwrites with its answer ([`declared_total`]).
-    static ONE_VALUE_FROM_FUNCTIONAL_ALONE: std::cell::Cell<bool> =
-        const { std::cell::Cell::new(false) };
-}
-
-/// Whether the one value of the hook application under evaluation on this thread, if any,
-/// rests on `functional{}()` alone, under kk:t397-functional-attribute-alone's reading
-/// `functional-axiom`, and on no `total{}()` declaration or written one-value sentence; `false`
-/// outside one. Asks nothing.
-fn one_value_from_functional_alone() -> bool {
-    ONE_VALUE_FROM_FUNCTIONAL_ALONE.get()
 }
 
 /// Whether every argument of a hook application is defined by its own construction, read from
@@ -4065,7 +4051,7 @@ impl ArgumentsDefined {
 /// thread that entered it.
 #[must_use = "the declaration holds only while the scope is alive"]
 pub(crate) struct Application {
-    enclosing: (Totality, ArgumentsDefined, bool),
+    enclosing: (Totality, ArgumentsDefined),
     _thread: std::marker::PhantomData<*const ()>,
 }
 
@@ -4079,12 +4065,10 @@ impl Application {
         // defined only under the reading `hook-carries` is counted where that reading is taken,
         // asked where the definedness is read ([`arguments_defined`]).
         let defined = ArgumentsDefined::of(arguments);
-        let functional_alone = total == Totality::RestsOnFunctionalAttribute;
         Self {
             enclosing: (
                 DECLARED_TOTAL.replace(total),
                 ARGUMENTS_DEFINED.replace(defined),
-                ONE_VALUE_FROM_FUNCTIONAL_ALONE.replace(functional_alone),
             ),
             _thread: std::marker::PhantomData,
         }
@@ -4095,7 +4079,6 @@ impl Drop for Application {
     fn drop(&mut self) {
         DECLARED_TOTAL.set(self.enclosing.0);
         ARGUMENTS_DEFINED.set(self.enclosing.1);
-        ONE_VALUE_FROM_FUNCTIONAL_ALONE.set(self.enclosing.2);
     }
 }
 
@@ -4262,14 +4245,16 @@ pub(crate) enum Stated {
 /// Where the readings the choice takes give the application no value (`outcome` is `\bottom`)
 /// at a symbol whose declaration states it one value ([`declared_total`]), the declaration
 /// excludes no reading the registry's choice takes: a default-mode run takes the parameter's
-/// default, and the one value meets that no value.
-/// - Where the one value rests on `functional{}()` alone, the point is answered as above: the
-///   application is `\bottom` under the readings, and the step that took it asks
-///   kk:t397-functional-attribute-alone's reading of the one value it contradicts, so a
-///   default-mode run, taking `functional-axiom` too, answers no model
-///   (kk:t836-written-facts-no-denotation (c), "Through functional{}()"), and a strict run stops.
-/// - Where `total{}()` or a written sentence states it, the application is withheld in every
-///   mode ([`withheld_beside_stated_one_value`]): which entry rules that meeting is not settled.
+/// default, and the one value meets that no value (ruling REACH, KCore via a8, 2026-12-05,
+/// reversing CHRTOTAL2's unnamed value).
+/// - The point is answered as above: the application is `\bottom` under the readings, which the
+///   run records, and the step that took it asks the one value it contradicts. A default-mode
+///   run answers no model: by kk:t836-written-facts-no-denotation (c) where a written sentence
+///   states the one value, or `functional{}()` alone under kk:t397-functional-attribute-alone's
+///   `functional-axiom`, which the run takes and records too; by kk:t465-total-with-function
+///   where `total{}()` beside `function{}()` states it. A strict run stops at the point.
+/// - The one value resting on a silence (kk:t296-total-silent-hook: a site that states no
+///   reading, [`declaration_reading`]) is no decided reading's no value, and is not met here.
 /// - krust's own pick at a row decided `rest` ([`crate::open_point::chosen_or_picked`], taken
 ///   only in a default-mode scope) is no reading the registry's choice takes, and the
 ///   declaration excludes it: the application left unevaluated (`Unspecified`, `defined` where
@@ -4599,56 +4584,18 @@ fn at_open_points(
                     .collect();
                 return answered_at_open_point(point, &readings, at, || Some(Stated::Nothing));
             }
-            // A one value that `total{}()` or a written sentence states, beside the no value the
-            // readings taken give: withheld in every mode ([`withheld_beside_stated_one_value`]).
-            if !picked && !one_value_from_functional_alone() && declared_total() {
-                return Ok(withheld_beside_stated_one_value(point));
-            }
-            // At a one value resting on `functional{}()` alone, the readings' no value is taken
-            // as any other answer (below): the application is `\bottom` under them, and the
-            // step that took it asks kk:t397's reading of the one value it contradicts
-            // (`simplify::claimed_one_value`), so a default-mode run, taking `functional-axiom`
-            // too, meets the two and answers no model (kk:t836-written-facts-no-denotation (c),
-            // "Through functional{}()").
+            // A decided reading's no value beside the one value the declaration states, by a
+            // written sentence, `total{}()` or `functional{}()` alone, is taken as any other
+            // answer (below; ruling REACH, KCore via a8, 2026-12-05): the application is
+            // `\bottom` under the readings, which the run records, and the step that took it
+            // asks the one value it contradicts (`simplify::claimed_one_value`, which asks
+            // kk:t397's reading where the one value rests on `functional{}()` alone), so a
+            // default-mode run meets the two and answers no model, a strict run stopping at the
+            // point first.
         }
         return answered_at_open_point(point, readings, at, || outcome);
     }
     answered_at_open_point(point, readings, at, outcome)
-}
-
-/// The ticket under which a hook application is withheld where the readings its open point's
-/// choice takes give it no value and its symbol's one value is stated otherwise than by
-/// `functional{}()` alone ([`withheld_beside_stated_one_value`]).
-pub(crate) const NO_VALUE_BESIDE_STATED_ONE_VALUE_TICKET: &str =
-    "KK-KRUST-L3-NO-VALUE-BESIDE-STATED-ONE-VALUE";
-
-/// A hook application at `point` whose readings taken (the parameter's decided default among
-/// them) give it no value, at a symbol whose one value `function{}()` beside `total{}()` states
-/// (kk:t465-total-with-function) or a written one-value sentence does: withheld in every mode
-/// under [`NO_VALUE_BESIDE_STATED_ONE_VALUE_TICKET`], nothing read, recorded or stopped at, and
-/// nothing claimed of its value or its definedness (a8's interim ruling, 2026-12-05).
-///
-/// The declaration does not exclude the readings: a default-mode run takes the parameter's
-/// default, and the one value meets that no value. Whether such a text has no model, and which
-/// entry names it, is not settled: kk:t836-written-facts-no-denotation's clause (c) reaches a
-/// written sentence's one value and does not reach the one value t465 states, which it leaves to
-/// t465 (its reason (6), the hook form, and (8)), and whether t465, or kk:t468-rand-uuid-results
-/// and kk:t296-total-silent-hook, governs a ruled no-value row is KCore's to decide. So no answer
-/// is given here, a value least of all.
-fn withheld_beside_stated_one_value(point: crate::open_point::OpenPoint) -> BuiltinResult {
-    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-        detail: format!(
-            "the application is at the open point {point}, whose readings taken give it no \
-             value, beside the one value its declaration's total{{}}() or a written sentence \
-             states: which entry rules the two is not settled (kk:t465-total-with-function, \
-             kk:t836-written-facts-no-denotation (c)); ticket \
-             {NO_VALUE_BESIDE_STATED_ONE_VALUE_TICKET}"
-        ),
-        defined: false,
-        defined_at_defined_arguments: false,
-        at_a_silence: false,
-        point: None,
-    })
 }
 
 /// Whether the evaluation of the hook application under way at `point` reads only its
@@ -9706,18 +9653,21 @@ mod tests {
 
     /// At a hook's open point of a symbol declared `total` where the reading the parameter's
     /// choice takes gives the application no value (`2 ^Int -1`, `2 ^%Int -1 5`), the
-    /// declaration's one value meets that no value, and the application is withheld
-    /// ([`withheld_beside_stated_one_value`], a8's interim ruling of 2026-12-05): `Unspecified`
-    /// claiming no definedness, under its ticket, in a strict and a default-mode run, in work
-    /// that withholds, and outside every scope, taking no reading and stopping nowhere. Re-pinned
-    /// at LP7FIX from "the declaration excludes that reading" (defined). Where the reading gives
-    /// a value (`1 ^Int -3`, `integer-power`) the point is answered as at a partial symbol. The
-    /// scope nests: an evaluation of another application, one not declared `total`, inside a
-    /// `total` application's scope reads its own declaration, not the enclosing one.
+    /// declaration's one value meets that no value, and the point is answered as at a partial
+    /// symbol (ruling REACH, KCore via a8, 2026-12-05): a strict run stops at the point, a
+    /// default-mode run takes and records `no-value` and gives `\bottom`, whose contradiction of
+    /// the one value the step that took it answers no model (`simplify::claimed_one_value`).
+    /// Work that withholds, and work outside every scope, leave the application unevaluated at
+    /// the point. Re-pinned from the withholding under ticket
+    /// KK-KRUST-L3-NO-VALUE-BESIDE-STATED-ONE-VALUE (a8's interim ruling, which REACH replaces).
+    /// Where the reading gives a value (`1 ^Int -3`, `integer-power`) the point is answered as at
+    /// a partial symbol. The scope nests: an evaluation of another application, one not declared
+    /// `total`, inside a `total` application's scope reads its own declaration, not the enclosing
+    /// one.
     #[test]
-    fn a_total_declaration_withholds_a_chosen_reading_without_a_value_in_every_scope() {
-        use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
-        use open_point_scopes::{assert_reads, in_mode};
+    fn a_total_declaration_takes_a_chosen_reading_without_a_value_in_every_scope() {
+        use crate::open_point::{OpenPoint, ReadingScope};
+        use open_point_scopes::assert_reads;
         let declared = |total: bool| {
             move |hook: &str, arguments: &[Term]| {
                 evaluate_hook_with_context(
@@ -9736,38 +9686,39 @@ mod tests {
         };
         let at_total = declared(true);
         let int = |value: i64| int_term(BigInt::from(value));
-        let withheld = |result: &BuiltinResult| {
+        let left_at = |point: OpenPoint, result: &HookResult<BuiltinResult>| {
             matches!(
                 result,
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    detail,
-                    defined: false,
-                    defined_at_defined_arguments: false,
-                    at_a_silence: false,
-                    point: None,
-                }) if detail.contains(NO_VALUE_BESIDE_STATED_ONE_VALUE_TICKET)
+                Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    point: Some(at),
+                    ..
+                })) if *at == point
             )
         };
-        let excluded = |result: &HookResult<BuiltinResult>| result.as_ref().is_ok_and(withheld);
-        for (hook, arguments) in [
-            ("INT.pow", vec![int(2), int(-1)]),
-            ("INT.powmod", vec![int(2), int(-1), int(5)]),
+        for (hook, arguments, point) in [
+            (
+                "INT.pow",
+                vec![int(2), int(-1)],
+                OpenPoint::INT_POW_NEGATIVE,
+            ),
+            (
+                "INT.powmod",
+                vec![int(2), int(-1), int(5)],
+                OpenPoint::INT_POWMOD_NEGATIVE,
+            ),
         ] {
-            for mode in [ReadingMode::Default, ReadingMode::Strict] {
-                let result = in_mode(mode, || at_total(hook, &arguments));
-                assert!(
-                    matches!(
-                        &result,
-                        Ok((result, readings)) if withheld(result) && readings.is_empty()
-                    ),
-                    "{hook} {mode:?}: {result:?}"
-                );
-            }
+            assert_reads(
+                point,
+                "no-value",
+                &BuiltinResult::Bottom(Undefinedness::Stated),
+                || at_total(hook, &arguments),
+            );
             let withholding = ReadingScope::withholding();
-            assert!(excluded(&at_total(hook, &arguments)), "{hook}: withholding");
-            assert_eq!(withholding.opened(), None, "{hook}: withholding");
+            let result = at_total(hook, &arguments);
+            assert!(left_at(point, &result), "{hook}: withholding: {result:?}");
             drop(withholding);
-            assert!(excluded(&at_total(hook, &arguments)), "{hook}: no scope");
+            let result = at_total(hook, &arguments);
+            assert!(left_at(point, &result), "{hook}: no scope: {result:?}");
         }
         assert_reads(
             OpenPoint::INT_POW_NEGATIVE,

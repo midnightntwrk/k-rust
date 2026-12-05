@@ -48,11 +48,15 @@ use k_rust::{
     kore::ast::Definition as KoreDefinition,
     outer::{LoadError, LoadedDefinition},
 };
-use kink_patch::{Baseline, Mutant, Patch, PatchFailure, SentenceOrigin, SentenceRef, apply};
+use kink_patch::{
+    Baseline, ClaimSupport, Mutant, Patch, PatchFailure, SentenceOrigin, SentenceRef, Sha256Digest,
+    apply,
+};
 use kink_pattern::SymbolSorts;
 
 use crate::HookModules;
 use crate::consistency::CompiledEquations;
+use crate::coverage::RuleAuthors;
 use crate::data::Freezers;
 use crate::exclusion::DefinitionExclusions;
 use crate::representation::{RepresentationError, validate_representation};
@@ -90,6 +94,11 @@ impl std::error::Error for NativeFailure {}
 /// It memoises the reads of the compiled baseline every runtime of it makes, also once each read
 /// succeeded: those of its KORE text ([`NativeValidator::baseline_kore`]) and those of each load
 /// of it that met no stack stop ([`NativeValidator::baseline_load_reads`]); a clone carries them.
+/// It keeps the compiled baseline itself behind an [`Arc`] ([`NativeValidator::shared_baseline`]),
+/// and memoises the reads every call of a campaign makes of it or of the baseline alone: its
+/// `kore_sha256` ([`NativeValidator::baseline_kore_sha256`]), its rule authors
+/// ([`NativeValidator::baseline_rule_authors`]) and the baseline's claim support
+/// ([`NativeValidator::baseline_claim_support`]); a clone carries them.
 #[derive(Debug)]
 pub struct NativeValidator {
     baseline: Baseline,
@@ -97,7 +106,15 @@ pub struct NativeValidator {
     /// The hook modules every side is compiled and loaded with
     /// ([`NativeValidator::bind_with_hook_modules`]); `None` for the default table.
     hooks: Option<HookModules>,
-    compiled_baseline: OnceLock<Result<ValidatedDefinition, NativeFailure>>,
+    compiled_baseline: OnceLock<Result<Arc<ValidatedDefinition>, NativeFailure>>,
+    /// The compiled baseline's `kore_sha256`, once computed
+    /// ([`NativeValidator::baseline_kore_sha256`]).
+    baseline_digest: OnceLock<Sha256Digest>,
+    /// The compiled baseline's rule authors, once read
+    /// ([`NativeValidator::baseline_rule_authors`]).
+    baseline_authors: OnceLock<Arc<RuleAuthors>>,
+    /// The baseline's claim support, once read ([`NativeValidator::baseline_claim_support`]).
+    baseline_support: OnceLock<Arc<ClaimSupport>>,
     /// The compiled baseline's equations, once read ([`NativeValidator::baseline_equations`]).
     /// A lock, not a `OnceLock`: the first caller reads them while the others wait, so threads
     /// that ask at once do not each internalize the baseline again.
@@ -122,6 +139,9 @@ impl Clone for NativeValidator {
             options: self.options.clone(),
             hooks: self.hooks.clone(),
             compiled_baseline: self.compiled_baseline.clone(),
+            baseline_digest: self.baseline_digest.clone(),
+            baseline_authors: self.baseline_authors.clone(),
+            baseline_support: self.baseline_support.clone(),
             baseline_equations: Mutex::new(
                 self.baseline_equations
                     .lock()
@@ -219,6 +239,9 @@ impl NativeValidator {
             options,
             hooks: None,
             compiled_baseline: OnceLock::new(),
+            baseline_digest: OnceLock::new(),
+            baseline_authors: OnceLock::new(),
+            baseline_support: OnceLock::new(),
             baseline_equations: Mutex::new(None),
             baseline_representation: OnceLock::new(),
             baseline_kore: Mutex::new(None),
@@ -271,9 +294,69 @@ impl NativeValidator {
     /// takes. Mutant compiles ([`NativeValidator::validate`]) are never memoised, but a
     /// caller may compile some ahead ([`NativeValidator::compile_ahead`]).
     pub fn compile_baseline(&self) -> Result<ValidatedDefinition, NativeFailure> {
+        self.compiled()
+            .as_ref()
+            .map(|compiled| ValidatedDefinition::clone(compiled))
+            .map_err(Clone::clone)
+    }
+
+    /// [`Self::compile_baseline`]'s result, shared: the memo itself behind an [`Arc`], not a
+    /// copy of it, for a caller that only reads it (every campaign call reads it once or more).
+    /// The same value [`Self::compile_baseline`] returns a copy of.
+    ///
+    /// # Errors
+    ///
+    /// [`Self::compile_baseline`]'s.
+    pub fn shared_baseline(&self) -> Result<Arc<ValidatedDefinition>, NativeFailure> {
+        self.compiled().clone()
+    }
+
+    /// The memo of [`Self::compile_baseline`], compiled on first use.
+    fn compiled(&self) -> &Result<Arc<ValidatedDefinition>, NativeFailure> {
         self.compiled_baseline
-            .get_or_init(|| self.compile_baseline_uncached())
-            .clone()
+            .get_or_init(|| self.compile_baseline_uncached().map(Arc::new))
+    }
+
+    /// The compiled baseline's [`ValidatedDefinition::kore_sha256`], computed once per validator
+    /// and shared by every caller after, on any thread and by a clone made after. It is a function
+    /// of the compiled baseline's four KORE texts alone, which the validator fixes
+    /// ([`Self::compile_baseline`]), so the memo needs no key of its own; the digest is computed
+    /// only once the compile succeeded, which the validator keeps.
+    ///
+    /// # Errors
+    ///
+    /// [`Self::compile_baseline`]'s.
+    pub fn baseline_kore_sha256(&self) -> Result<Sha256Digest, NativeFailure> {
+        let compiled = self.compiled().as_ref().map_err(Clone::clone)?;
+        Ok(*self.baseline_digest.get_or_init(|| compiled.kore_sha256()))
+    }
+
+    /// The compiled baseline's rule authors ([`RuleAuthors::of`] of [`Self::compile_baseline`]'s
+    /// side), read once per validator and shared by every caller after, on any thread and by a
+    /// clone made after. They read only the side's source definition, its compiled sentence
+    /// provenance and its origins (none, for the baseline), which the validator fixes, so the
+    /// memo needs no key of its own; they are read only once the compile succeeded.
+    ///
+    /// # Errors
+    ///
+    /// [`Self::compile_baseline`]'s.
+    pub fn baseline_rule_authors(&self) -> Result<Arc<RuleAuthors>, NativeFailure> {
+        let compiled = self.compiled().as_ref().map_err(Clone::clone)?;
+        Ok(Arc::clone(
+            self.baseline_authors
+                .get_or_init(|| Arc::new(RuleAuthors::of(compiled))),
+        ))
+    }
+
+    /// The baseline's claim support ([`ClaimSupport::new`] of [`Self::baseline`]), read once per
+    /// validator and shared by every caller after, on any thread and by a clone made after. It
+    /// reads only the baseline's loaded definition, which [`Self::bind`] fixes, so the memo needs
+    /// no key of its own; the read cannot fail.
+    pub fn baseline_claim_support(&self) -> Arc<ClaimSupport> {
+        Arc::clone(
+            self.baseline_support
+                .get_or_init(|| Arc::new(ClaimSupport::new(&self.baseline))),
+        )
     }
 
     /// The equations of the compiled baseline ([`CompiledEquations::of`] of
@@ -296,10 +379,8 @@ impl NativeValidator {
         if let Some(equations) = memo.as_ref() {
             return Ok(Arc::clone(equations));
         }
-        let compiled = self
-            .compile_baseline()
-            .map_err(|failure| failure.to_string())?;
-        let equations = Arc::new(CompiledEquations::of(&compiled)?);
+        let compiled = self.compiled().as_ref().map_err(ToString::to_string)?;
+        let equations = Arc::new(CompiledEquations::of(compiled)?);
         *memo = Some(Arc::clone(&equations));
         Ok(equations)
     }
@@ -314,8 +395,8 @@ impl NativeValidator {
         if self.baseline_representation.get().is_some() {
             return Some(Ok(()));
         }
-        let compiled = self.compile_baseline().ok()?;
-        let checked = validate_representation(&compiled);
+        let compiled = self.compiled().as_ref().ok()?;
+        let checked = validate_representation(compiled);
         if checked.is_ok() {
             let _ = self.baseline_representation.set(());
         }
@@ -342,11 +423,7 @@ impl NativeValidator {
         if let Some(kore) = memo.as_ref() {
             return Ok(Arc::clone(kore));
         }
-        let compiled = self
-            .compiled_baseline
-            .get_or_init(|| self.compile_baseline_uncached())
-            .as_ref()
-            .map_err(ToString::to_string)?;
+        let compiled = self.compiled().as_ref().map_err(ToString::to_string)?;
         let parsed = k_rust::kore::parser::parse_definition(&compiled.artifacts.definition_kore)
             .map_err(|error| error.to_string())?;
         let kore = Arc::new(KoreReads::of(parsed));
@@ -379,11 +456,7 @@ impl NativeValidator {
     ) -> Result<Arc<LoadReads>, String> {
         let read = || -> Result<LoadReads, String> {
             let kore = self.baseline_kore()?;
-            let compiled = self
-                .compiled_baseline
-                .get_or_init(|| self.compile_baseline_uncached())
-                .as_ref()
-                .map_err(ToString::to_string)?;
+            let compiled = self.compiled().as_ref().map_err(ToString::to_string)?;
             Ok(LoadReads::of(compiled, &kore.parsed, selected))
         };
         if DefinitionExclusions::load_stack_stops(selected) != 0 {
@@ -402,6 +475,41 @@ impl NativeValidator {
         let reads = Arc::new(read()?);
         memo.push((module.to_owned(), solver, Arc::clone(&reads)));
         Ok(reads)
+    }
+
+    /// [`DefinitionExclusions::load_validated`] of the compiled baseline: a load of its own (the
+    /// backend is built here, from a copy of [`Self::baseline_kore`]'s parse rather than a parse
+    /// of its own), with the exclusions [`Self::baseline_load_reads`] gives for it, which are the
+    /// load's own where it met a stack stop. Every part is what
+    /// [`DefinitionExclusions::load_validated`] of [`Self::compile_baseline`]'s side gives: the
+    /// parse is a function of the text, and the exclusions are [`DefinitionExclusions::of`] of
+    /// the same parse, load and builtin source prefixes.
+    ///
+    /// # Errors
+    ///
+    /// The baseline does not compile, its KORE does not parse, or the backend refuses to load it.
+    pub fn baseline_validated_load(
+        &self,
+        module: &str,
+        solver: BackendOptions,
+    ) -> Result<crate::exclusion::ValidatedLoad, String> {
+        let compiled = self.compiled().as_ref().map_err(ToString::to_string)?;
+        let kore = self.baseline_kore()?.parsed.clone();
+        let mut backend = compiled
+            .backend(kore.clone(), module, solver)
+            .map_err(|error| error.to_string())?;
+        let selected = backend
+            .select_definition(None)
+            .map_err(|error| error.to_string())?;
+        let exclusions = self
+            .baseline_load_reads(module, solver, &selected)?
+            .exclusions
+            .clone();
+        Ok(crate::exclusion::ValidatedLoad {
+            exclusions,
+            backend,
+            kore,
+        })
     }
 
     /// How many threads [`NativeValidator::compile_ahead`] uses when `requested` are asked
@@ -426,10 +534,7 @@ impl NativeValidator {
         if requested <= 1 {
             return 1;
         }
-        let Ok(baseline) = self
-            .compiled_baseline
-            .get_or_init(|| self.compile_baseline_uncached())
-        else {
+        let Ok(baseline) = self.compiled() else {
             return 1;
         };
         let kore = u64::try_from(baseline.artifacts.definition_kore.len()).unwrap_or(u64::MAX);

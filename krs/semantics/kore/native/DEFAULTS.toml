@@ -64,15 +64,23 @@ labels = ["KORE-NATIVE.t410-priority-default", "KORE-NATIVE.t410-priority-defaul
 # text's axiom r states beside owise{}() (read in each control's end argument):
 #   c38:  owise and 40 beside a rule of 100, n < 200;
 #   c120: owise and 300 beside a rule of 250, n > 200.
+# kore.k section 1, numOfMarks's [t424-least-candidate-beside-two] (k-rust-a8's ruling on KCore's
+# ENDCHECK rerun, 2026-12-05): owise{}() beside two or more numbers, owise's 200 a candidate beside
+# them and the least of all taken (with t410's priority-smaller, ruleNum's [t410-priority-default]).
+# Each pick taken where it is not the policy's: owise-200-not-a-candidate-beside-two
+# (priority-attribute, c121-kdprio-owise-above-two), t424-priority-owise-taken-beside
+# (priority-owise, c6-t424-6-inside). Controls:
+#   c6:   owise, 40 and 60 beside a rule of 100, the least 40, priority-attribute;
+#   c121: owise, 300 and 400 beside a rule of 250, the least 200, priority-owise.
 [[default]]
 entry = "kk:t424-rewrite-owise-beside-another-priority"
 parameter = "rule-owise-beside-priority"
 policy = "least-candidate"
 picks = ["priority-attribute", "priority-owise"]
-labels = ["KORE-NATIVE.t424-priority-default-attribute", "KORE-NATIVE.t424-priority-default-owise"]
+labels = ["KORE-NATIVE.t424-priority-default-attribute", "KORE-NATIVE.t424-priority-default-owise", "KORE-NATIVE.t424-least-candidate-beside-two"]
 [default.controls]
-priority-attribute = ["c38-t424-ends-differ"]
-priority-owise = ["c120-kdprio-t424-above-200"]
+priority-attribute = ["c38-t424-ends-differ", "c6-t424-6-inside"]
+priority-owise = ["c120-kdprio-t424-above-200", "c121-kdprio-owise-above-two"]
 
 # kore.k section 6, eqDecidedNum. Each pick taken where it is not the policy's:
 # t425-priority-attribute-taken (c122-kdefaults-t425-above-200), t425-priority-owise-taken
@@ -81,7 +89,10 @@ priority-owise = ["c120-kdprio-t424-above-200"]
 # both picks, the least of N and 200. Controls, by the number each text's equation e1 states
 # beside owise{}() (read in each control's end argument):
 #   c37:  owise and 40 beside a sibling of 50, N < 200;
-#   c122: owise and 300 beside a sibling of 250, N > 200.
+#   c122: owise and 300 beside a sibling of 250, N > 200;
+#   c20:  owise and 40 beside a sibling of 50, N < 200, b and c not stated apart (its strict end
+#         KK-EQ-ENDS-UNDECIDED, its [default_end] {b} under priority-attribute; k-rust-a8's ruling
+#         on KCore's ENDCHECK rerun, 2026-12-05).
 [[default]]
 entry = "kk:t425-eq-owise-beside-another-priority"
 parameter = "equation-owise-beside-priority"
@@ -89,7 +100,7 @@ policy = "least-candidate"
 picks = ["priority-attribute", "priority-owise"]
 labels = ["KORE-NATIVE.t425-least-candidate-owise-pair"]
 [default.controls]
-priority-attribute = ["c37-t425-ends-differ"]
+priority-attribute = ["c37-t425-ends-differ", "c20-ends-undecided"]
 priority-owise = ["c122-kdefaults-t425-above-200"]
 
 # kore.k section 7. Alternative undefined-rhs-does-not-block: t03-undefined-rhs-does-not-block-taken

@@ -53,6 +53,7 @@ t410-priority-larger-taken-equation =["t410"]
 t424-priority-attribute-taken = ["t424"]
 t424-priority-owise-taken = ["t424"]
 owise-200-not-a-candidate-beside-two = ["t424"]
+t424-priority-owise-taken-beside = ["t424"]
 opens-wherever-the-form-stands = ["t409"]
 t409-unread-is-50-taken = ["defaults"]
 t409-as-integer-taken = ["defaults"]
@@ -84,6 +85,10 @@ t465-hooked-left-out-taken = ["silent"]
 t465-instance-unread = ["silent"]
 t465-hook-no-value-unread = ["hooks"]
 t207-ite-instance-unread = ["hooks"]
+# ITETOTAL (KCore and the owner, 2026-12-05): at a KEQUAL.ite failing instance written one value, the
+# declaration's function{}() beside total{}() is a second reading-free route of one rank, so the end
+# names {t465, t836}; the mutant drops t465, the end's id set broken, so `ends`.
+ite-instance-total-union-dropped = ["ends"]
 eq-simplification-read = ["equations"]
 t214-outside-order-taken = ["defaults"]
 eq-undefined-premise-holds = ["equations"]

@@ -26,6 +26,7 @@
 //! counterex -- --ignored --nocapture sweep`. `ENDCHECK_FILTER` (a substring of the directory
 //! name), `ENDCHECK_STRIDE` (every k-th control) and `ENDCHECK_DEADLINE_SECS` (default 4800)
 //! narrow or bound a run; past the deadline the workers stop and the summary is of the rows so far.
+//! `ENDCHECK_WORKERS` sets the number of workers (default: available memory / 1.5 GiB, at most 16).
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -42,8 +43,8 @@ use std::{
 
 use super::engine::{
     Answer, CtorMeaning, DvOutside, FunctionalMeaning, HooklessToken, InjectiveFunction,
-    InjectiveMeaning, OverloadPick, OwiseBeside, PriorityForm, Reading, RuleBlocks, TermsFinite,
-    Text, Theory, TotalMeaning, TwoPriorities, ValueCount, Verdict,
+    BytesNegativeStart, InjectiveMeaning, OverloadPick, OwiseBeside, PriorityForm, Reading,
+    RuleBlocks, Surrogates, TermsFinite, Text, Theory, TotalMeaning, TwoPriorities, ValueCount, Verdict,
 };
 use z3::ast::Bool;
 
@@ -77,9 +78,11 @@ pub(super) enum Point {
     TwoPriorities,
     OwiseRule,
     OwiseEq,
+    Surrogates,
+    BytesNegativeStart,
 }
 
-pub(super) const POINTS: [Point; 15] = [
+pub(super) const POINTS: [Point; 17] = [
     Point::Overload,
     Point::Ctor,
     Point::ValueCount,
@@ -95,6 +98,8 @@ pub(super) const POINTS: [Point; 15] = [
     Point::TwoPriorities,
     Point::OwiseRule,
     Point::OwiseEq,
+    Point::Surrogates,
+    Point::BytesNegativeStart,
 ];
 
 impl Point {
@@ -117,6 +122,11 @@ impl Point {
             "kk:t410-two-priority-attributes" => Point::TwoPriorities,
             "kk:t424-rewrite-owise-beside-another-priority" => Point::OwiseRule,
             "kk:t425-eq-owise-beside-another-priority" => Point::OwiseEq,
+            // t712's readings are t802's (same_as).
+            "kk:t802-string-surrogate-characters" | "kk:t712-chrchar-surrogate" => {
+                Point::Surrogates
+            }
+            "kk:t447-replaceat-memset-negative-start" => Point::BytesNegativeStart,
             _ => return None,
         })
     }
@@ -138,6 +148,8 @@ impl Point {
             Point::TwoPriorities => "t410",
             Point::OwiseRule => "t424",
             Point::OwiseEq => "t425",
+            Point::Surrogates => "t802",
+            Point::BytesNegativeStart => "t447",
         }
     }
 
@@ -190,6 +202,8 @@ impl Point {
             Point::OwiseRule | Point::OwiseEq => {
                 &["least-candidate", "priority-attribute", "priority-owise"]
             }
+            Point::Surrogates => &["scalar-values-only", "surrogates-are-characters"],
+            Point::BytesNegativeStart => &["no-value", "rest"],
         }
     }
 
@@ -260,6 +274,14 @@ impl Point {
             (Point::PriorityForm, "unstated") => r.priority_form = PriorityForm::Unstated,
             (Point::TwoPriorities, "priority-smaller") => r.two_priorities = TwoPriorities::Smaller,
             (Point::TwoPriorities, "priority-larger") => r.two_priorities = TwoPriorities::Larger,
+            (Point::Surrogates, "scalar-values-only") => r.surrogates = Surrogates::ScalarValuesOnly,
+            (Point::Surrogates, "surrogates-are-characters") => {
+                r.surrogates = Surrogates::SurrogatesAreCharacters
+            }
+            (Point::BytesNegativeStart, "no-value") => {
+                r.bytes_negative_start = BytesNegativeStart::NoValue
+            }
+            (Point::BytesNegativeStart, "rest") => r.bytes_negative_start = BytesNegativeStart::Rest,
             (Point::OwiseRule | Point::OwiseEq, n) => {
                 let v = match n {
                     "least-candidate" => OwiseBeside::Least,
@@ -659,22 +681,103 @@ pub(super) fn check(
         return (hit.0, hit.1.clone(), hit.2.clone(), encode, 0);
     }
     let t1 = Instant::now();
+    // KCore's R4: a Z3 unknown where a theory quantifier may stand is NOT CHECKABLE.
+    let theoryful = text.has_theory_sort();
+    let unknown = |phase: &str, w: String| {
+        if theoryful {
+            ("NOT CHECKABLE", format!("theory: Z3 unknown ({phase}): {w}"), None)
+        } else {
+            ("UNKNOWN", format!("{phase}: {w}"), None)
+        }
+    };
+    // The full theory has no model: a value end is VALUE-ON-NO-MODEL only if the theory stays
+    // unsat with the injectivity laws of symbols with a theory-sorted argument left out (KCore's
+    // R3); a model of that relaxed theory only is an infinite image, NOT CHECKABLE. A text
+    // without a theory sort keeps VACUOUS (no model up to the bound, information only).
+    let no_model = |n: usize| {
+        if !theoryful {
+            return ("VACUOUS", format!("no model up to {n}"), None);
+        }
+        match theory.search_with(&Bool::from_bool(true), TIMEOUT_MS, false) {
+            Verdict::NoModelUpTo(_) if matches!(answer, Answer::NoModel) => (
+                "VACUOUS",
+                format!("no model up to {n}, injectivity at theory arguments left out"),
+                None,
+            ),
+            Verdict::NoModelUpTo(_) => ("VALUE-ON-NO-MODEL", cause(&theory, n), None),
+            Verdict::Model(_) => (
+                "NOT CHECKABLE",
+                "theory: infinite image (a model only without the injectivity laws of symbols with a theory-sorted argument)".to_string(),
+                None,
+            ),
+            Verdict::Unknown(w) => unknown("relaxed", w),
+        }
+    };
     let out = match theory.search(&query, TIMEOUT_MS) {
+        // KCore's R4: chr beyond 0x2FFFF is uninterpreted, so a falsifier may rest on it.
+        Verdict::Model(_) if text.has_chr() => (
+            "NOT CHECKABLE",
+            "theory: a falsifier where STRING.chr beyond 0x2FFFF is uninterpreted".to_string(),
+            None,
+        ),
+        // BYTES.int2bytes's bytes are uninterpreted (its length alone is stated).
+        Verdict::Model(_) if text.has_hook("BYTES.int2bytes") => (
+            "NOT CHECKABLE",
+            "theory: a falsifier where BYTES.int2bytes's bytes are uninterpreted".to_string(),
+            None,
+        ),
         Verdict::Model(m) => ("FALSIFIED", carriers(&m), Some(m)),
-        Verdict::Unknown(w) => ("UNKNOWN", format!("falsifier: {w}"), None),
-        Verdict::NoModelUpTo(n) if matches!(answer, Answer::NoModel) => {
-            ("VACUOUS", format!("no model up to {n}"), None)
+        Verdict::Unknown(w) => unknown("falsifier", w),
+        Verdict::NoModelUpTo(n) if matches!(answer, Answer::NoModel) => no_model(n),
+        // With a theory sort, the relaxed theory first: where it has no model neither has the
+        // full theory (it states more), so its search decides both.
+        Verdict::NoModelUpTo(n) if theoryful => {
+            match theory.search_with(&Bool::from_bool(true), TIMEOUT_MS, false) {
+                Verdict::NoModelUpTo(_) => ("VALUE-ON-NO-MODEL", cause(&theory, n), None),
+                Verdict::Unknown(w) => unknown("relaxed", w),
+                Verdict::Model(_) => match theory.search(&Bool::from_bool(true), TIMEOUT_MS) {
+                    Verdict::Model(m) => ("QUIET", carriers(&m), None),
+                    Verdict::NoModelUpTo(_) => no_model(n),
+                    Verdict::Unknown(w) => unknown("vacuity", w),
+                },
+            }
         }
         Verdict::NoModelUpTo(n) => match theory.search(&Bool::from_bool(true), TIMEOUT_MS) {
             Verdict::Model(m) => ("QUIET", carriers(&m), None),
-            Verdict::NoModelUpTo(_) => ("VACUOUS", format!("no model up to {n}"), None),
-            Verdict::Unknown(w) => ("UNKNOWN", format!("vacuity: {w}"), None),
+            Verdict::NoModelUpTo(_) => no_model(n),
+            Verdict::Unknown(w) => unknown("vacuity", w),
         },
     };
     if let (Some(cache), Some(key)) = (cache, key) {
         cache.insert(key, out.clone());
     }
     (out.0, out.1, out.2, encode, t1.elapsed().as_millis())
+}
+
+/// Why the theory has no model, where a hooked operation's value law alone contradicts its hook:
+/// the law gives a value at every argument and a settled row gives none at the witness named.
+pub(super) fn cause(theory: &Theory, n: usize) -> String {
+    if theory.value_laws.is_empty() {
+        return format!("cause not isolated (no model up to {n} without injectivity at theory arguments)");
+    }
+    let laws: Vec<String> = theory
+        .value_laws
+        .iter()
+        .map(|(sym, hook, why)| {
+            let at = match hook.as_str() {
+                "STRING.chr" => "-1 (kk:t174-chr-off-range, settled: no value off the code points)",
+                "BYTES.get" | "BYTES.update" | "BYTES.substr" => {
+                    "an index off the valid ones (domains.md:2104-2105, 2115, 2136-2139: #False/#Bottom)"
+                }
+                "BYTES.replaceAt" => {
+                    "a run ending past dest (domains.md:2146-2147: #False), or a negative start (row bytes-negative-start, no-value)"
+                }
+                _ => "a zero divisor (kk:t31, settled: no value)",
+            };
+            format!("{why} gives {sym} ({hook}) a value at every argument; the hook has none at {at}")
+        })
+        .collect();
+    format!("cause: {}", laws.join("; "))
 }
 
 /// The NOT CHECKABLE reason category of an engine or load message.
@@ -693,6 +796,20 @@ pub(super) fn category(msg: &str) -> String {
         "finals-form"
     } else if msg.starts_with("parse") {
         "parse error"
+    } else if msg.contains("infinite image") {
+        "theory: infinite image"
+    } else if msg.contains("Z3 unknown") {
+        "theory: Z3 unknown"
+    } else if msg.contains("STRING.chr beyond") {
+        "theory: chr beyond 0x2FFFF"
+    } else if msg.contains("int2bytes's bytes") {
+        "theory: int2bytes bytes"
+    } else if msg.contains("theory:") {
+        "theory: form"
+    } else if msg.contains("unencoded hook") {
+        "unencoded hook"
+    } else if msg.contains("into a hooked sort") {
+        "constructor into a hooked sort"
     } else if msg.contains("hooked sort") || msg.contains("hooked symbol") {
         "hooked sort or symbol"
     } else if msg.contains("subsort chain") {
@@ -877,6 +994,12 @@ fn run_task(dir: &str, phase: u8, registry: &Registry) -> TaskResult {
 }
 
 pub(super) fn workers() -> usize {
+    if let Some(n) = std::env::var("ENDCHECK_WORKERS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+    {
+        return n.max(1);
+    }
     let kib = std::fs::read_to_string("/proc/meminfo")
         .ok()
         .and_then(|m| {
@@ -1154,7 +1277,10 @@ fn summary(
     let mut groups: BTreeMap<(&str, String), Vec<&Row>> = BTreeMap::new();
     for r in rows
         .iter()
-        .filter(|r| r.verdict == "FALSIFIED" && matches!(r.role, "base" | "must-hold"))
+        .filter(|r| {
+            matches!(r.verdict, "FALSIFIED" | "VALUE-ON-NO-MODEL")
+                && matches!(r.role, "base" | "must-hold")
+        })
     {
         groups
             .entry((r.role, r.assignment.clone()))
@@ -1162,15 +1288,15 @@ fn summary(
             .push(r);
     }
     p(format!(
-        "FALSIFIED on decided/default ends (base, must-hold), by assignment; models of all in {}:",
+        "FALSIFIED and VALUE-ON-NO-MODEL on decided/default ends (base, must-hold), by assignment; models of all in {}:",
         models_path.display()
     ));
     for ((role, assignment), rs) in &groups {
         p(format!("--- {role} [{assignment}]: {} rows", rs.len()));
         for (i, r) in rs.iter().enumerate() {
             p(format!(
-                "  {} | {} | {} | carriers {} | unmapped [{}]",
-                r.control, r.end, r.assignment, r.detail, r.unmapped
+                "  {} | {} | {} | {} | carriers {} | unmapped [{}]",
+                r.verdict, r.control, r.end, r.assignment, r.detail, r.unmapped
             ));
             let model = r.model.as_deref().unwrap_or_default();
             writeln!(
