@@ -12513,12 +12513,15 @@ fn a_cycle_at_other_arguments_refuses_unless_a_measure_decides_it_ends() {
 /// through `h` twice (`f(X) = h(h(f(X)))`). Before, the context stopped at `h` and the run
 /// answered `{z}`: a wrong value.
 ///
-/// It is not followed, and the run's `{z}` stands, where `h` is
-/// - opaque (declared `function{}()`, no equation axiom): `h` may be the identity, and
-///   `f(x) = h(f(x))` then has a model;
+/// Since TARGETCYC-4c (k-rust-a8's ruling (a) of 2026-12-05: only a bare call is shallow) it is
+/// refused too where `h` is
+/// - opaque (declared `function{}()`, no equation axiom): `f(x) = h(f(x))` has a model only
+///   where `h` has a fixed point, which is not decided;
 /// - conditional on a premise not decided true (`requires p(X) = true`, `p` opaque): where it
-///   fails, `h`'s value is not stated;
-/// - partial, `h(s(X)) = s(s(X))`: at another argument its value is not stated.
+///   fails, `h`'s value is not stated, and a fixed point is again not decided;
+/// - partial, `h(s(X)) = s(s(X))`: likewise.
+///
+/// Before TARGETCYC-4c these three answered the run's `{z}`, the context stopping at `h`.
 #[test]
 fn an_equation_cycle_through_an_unfolding_function_refuses() {
     let functional = "function{}(), functional{}()";
@@ -12585,6 +12588,153 @@ fn an_equation_cycle_through_an_unfolding_function_refuses() {
                         r"Lbls{}(X:SortS{})",
                         unconditional,
                         r"Lbls{}(Lbls{}(X:SortS{}))",
+                    ),
+                ],
+            ),
+        ),
+    ] {
+        refuses_inputs(
+            name,
+            &inputs,
+            UndecidedForm::EquationValueCycle,
+            tickets::EQ_VALUE_CYCLE,
+        );
+        let found = found_of_form(&inputs, UndecidedForm::EquationValueCycle);
+        assert!(
+            found.iter().any(|found| found.contains("(Lblf -> Lblf)")),
+            "{name}: {found:?}"
+        );
+    }
+}
+
+/// TARGETCYC-4c (k-rust-a8's rulings (a) and (c) of 2026-12-05): the cycle search follows a call
+/// through any context, and through middle functions whose equations take pattern arguments;
+/// only a bare call (the right side the call itself, under `\and` operands alone) is shallow.
+/// `f` is functional (its one-value sentence written) beside each.
+///
+/// Refuses (`equation-value-cycle`, both modes):
+/// - `fi(X) = fi(X) +Int 1`, `fi : Int -> Int` functional: deep through a hook, at the same
+///   arguments; no integer is its own successor. Before, the context stopped at `+Int` and the
+///   cycle was not found.
+/// - `f(X) = g(f(X))`, `g` an opaque function: deep through a function, a model only where `g`
+///   has a fixed point, not decided.
+/// - `f(X) = s(g(X))`, `g(s(Y)) = f(s(s(Y)))`: through a middle function with a pattern argument
+///   (before, not followed); `f(x)`, `f(s(s(y)))`, ... grows without end where `x` is `s(y)`.
+///
+/// Answers (the run's `{z}` stands):
+/// - the bare-call cycle `f(z) = f(go)`, `f(go) = f(z)`: no context, not this form;
+/// - `f(s(X)) = g(f(X))`, `g` opaque: deep through a function, but position 0 decreases on the
+///   one closing (measure 1), so the chains end and each value is fixed by the one below;
+/// - `f(s(X)) = s(g(s(X)))`, `g(s(Y)) = f(Y)`: through the pattern-headed middle, `Y` tracked as
+///   a proper subterm of `f`'s argument, so position 0 decreases (measure 1).
+#[test]
+fn the_cycle_search_follows_every_context_and_pattern_arguments() {
+    let functional = "function{}(), functional{}()";
+    let unconditional = r"\top{R} ()";
+    let g = r"symbol Lblg{}(SortS{}) : SortS{} [function{}()]";
+    let hook = r#"hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  symbol Lblfi{}(SortInt{}) : SortInt{} [function{}(), functional{}()]
+  hooked-symbol Lbladd{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.add"), smt-hook{}("+")]
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lblfi{}(K0:SortInt{}))) [functional{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortInt{}, R} (X0:SortInt{}, X:SortInt{}), \top{R} ())), \equals{SortInt{}, R} (Lblfi{}(X0:SortInt{}), \and{SortInt{}} (Lbladd{}(Lblfi{}(X:SortInt{}), \dv{SortInt{}}("1")), \top{SortInt{}} ()))) []"#;
+    for (name, inputs, chain) in [
+        (
+            "fi(X) = fi(X) +Int 1",
+            target_cycle_inputs(functional, true, hook, &[]),
+            "(Lblfi -> Lblfi)",
+        ),
+        (
+            "f(X) = g(f(X)), g opaque",
+            target_cycle_inputs(
+                functional,
+                true,
+                g,
+                &[target_equation(
+                    "Lblf",
+                    unconditional,
+                    r"Lblg{}(Lblf{}(X:SortS{}))",
+                )],
+            ),
+            "(Lblf -> Lblf)",
+        ),
+        (
+            "f(X) = s(g(X)), g(s(Y)) = f(s(s(Y)))",
+            target_cycle_inputs(
+                functional,
+                true,
+                g,
+                &[
+                    target_equation("Lblf", unconditional, r"Lbls{}(Lblg{}(X:SortS{}))"),
+                    target_equation_at(
+                        "Lblg",
+                        r"Lbls{}(Y:SortS{})",
+                        unconditional,
+                        r"Lblf{}(Lbls{}(Lbls{}(Y:SortS{})))",
+                    ),
+                ],
+            ),
+            "(Lblf -> Lblg -> Lblf)",
+        ),
+    ] {
+        refuses_inputs(
+            name,
+            &inputs,
+            UndecidedForm::EquationValueCycle,
+            tickets::EQ_VALUE_CYCLE,
+        );
+        let found = found_of_form(&inputs, UndecidedForm::EquationValueCycle);
+        assert!(
+            found
+                .iter()
+                .any(|found| found.contains(chain) && found.contains("functional{}()")),
+            "{name}: {found:?}"
+        );
+    }
+    for (name, inputs) in [
+        (
+            "bare calls f(z) = f(go), f(go) = f(z)",
+            target_cycle_inputs(
+                functional,
+                true,
+                "",
+                &[
+                    target_equation_at("Lblf", r"Lblz{}()", unconditional, r"Lblf{}(Lblgo{}())"),
+                    target_equation_at("Lblf", r"Lblgo{}()", unconditional, r"Lblf{}(Lblz{}())"),
+                ],
+            ),
+        ),
+        (
+            "f(s(X)) = g(f(X)), g opaque",
+            target_cycle_inputs(
+                functional,
+                true,
+                g,
+                &[target_equation_at(
+                    "Lblf",
+                    r"Lbls{}(X:SortS{})",
+                    unconditional,
+                    r"Lblg{}(Lblf{}(X:SortS{}))",
+                )],
+            ),
+        ),
+        (
+            "f(s(X)) = s(g(s(X))), g(s(Y)) = f(Y)",
+            target_cycle_inputs(
+                functional,
+                true,
+                g,
+                &[
+                    target_equation_at(
+                        "Lblf",
+                        r"Lbls{}(X:SortS{})",
+                        unconditional,
+                        r"Lbls{}(Lblg{}(Lbls{}(X:SortS{})))",
+                    ),
+                    target_equation_at(
+                        "Lblg",
+                        r"Lbls{}(Y:SortS{})",
+                        unconditional,
+                        r"Lblf{}(Y:SortS{})",
                     ),
                 ],
             ),
