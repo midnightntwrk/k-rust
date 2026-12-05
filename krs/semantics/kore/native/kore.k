@@ -4035,7 +4035,10 @@ module KORE-NATIVE
   rule ovlNjCounts(Fa, X:KoreSymbolId, ListItem(_) L) => ovlNjCounts(Fa, X, L) [owise]
   // guard first (WTCOST): the completeness walk only where the sentence applies the member
   rule ovlNjBy(false, _, _, _) => false
-  rule ovlNjBy(true, Fa, S:KoreSort, Ds:KorePatterns) => notBool ovlNjComplete(Fa, S, ovlNjGens(Ds))
+  // the sentence counts where a sort-parametric overload member occurs (KDVARMEM, ovlMemberParametric,
+  // section 3): ovlNjCtors selects members by cycResIs, which never selects a var-result member, so
+  // the sentence is not read complete there and no family is read clean by it
+  rule ovlNjBy(true, Fa, S:KoreSort, Ds:KorePatterns) => ovlMemberParametric(Fa) orBool notBool ovlNjComplete(Fa, S, ovlNjGens(Ds))
   rule [t407-overload-equal-clean-nojunk-complete]: ovlNjComplete(facts(Fu, _, _, At, Sy), S:KoreSort, Gs:List)
     => finPlainSort(At, S) andBool subPairsKey in_keys(At) andBool ovlNjCtors(At, Sy, Fu, S, Gs, symIds(At)) andBool ovlNjPairs(At, Fu, S, Gs, writtenPairs(At))
   rule ovlNjComplete(_, _, _) => false [owise]
@@ -6526,6 +6529,53 @@ module KORE-NATIVE
   syntax Bool ::= finGen(Set, Map, Map, KoreSymbolId)           [function, total, symbol(finGen)]   // facts' Fu, attributes, symbols, D
   rule [t396-nojunk-member-generator]: finGen(Fu, At, Sy, D:KoreSymbolId)
     => symHas(At, D, #token("constructor", "KoreId")) orBool (overloadNamed(D) in Fu andBool ctorSym(Sy, At, D))
+  // Sort-parametric overload members (KDVARMEM, the interim soundness fix a8 asked for; KCore's
+  // reading of t396 (14) of 2026-12-05). A generator of t396's default no junk at a sort S is a
+  // symbol of result S carrying constructor{}(), or an overload member (an argument of a
+  // symbol-overload{}() attribute, overloadNamed) of result S carrying neither function{}() nor
+  // hook{}(), whatever else it carries (anywhere{}() included). A member with sort parameters, or
+  // whose declared result is a sort variable, counts per instance: h{Q} is a generator at S at each
+  // instance whose result sort is S, under the same condition. finGen's member disjunct reads
+  // ctorSym, which admits only a declaration without sort parameters (isPlainSym), and so do the
+  // cycle readers' member tests (cycMemberOpen, cycSibNoMember through ctorSym; cycMembersApart,
+  // cycOvlOthers and ovlNjCtors through cycResIs, which compares the declared result, never an
+  // instance): such a member is read as no generator anywhere. Reading fewer generators than there
+  // are over-confines the no junk: t710's no-base readers (finAllTake, finFamPass) may find every
+  // generator of S taking S and answer nomodel where an instance is a base
+  // (native/controls/c5510-kdvarmem-var-result-member-base-value: h{Q}() : Q beside s(S) : S, a model
+  // under every reading, measured nomodel{t710} on the kcompile of 8d3598d59a); the cycle readers
+  // may read S clean and refute a cycle such a member's term closes
+  // (native/controls/c5512-kdvarmem-unmarked-param-member-ctor-cycle-conditioned: c4927's text with
+  // its members given a sort parameter, measured {other} against c4927's conditioned list).
+  // Until the readers read members at their instances, the text is refused wherever such a member
+  // occurs (ovlMemberParametric): the whole-text no-model checks that read t396's generators
+  // (finBaseAny, t396NjIds, t396NbIds) give nothing there, a written no-junk sentence applying a member
+  // counts against its family's cleanness (ovlNjBy, so no family is read clean through ovlNjCtors), and the run answers
+  // KK-OVL-MEMBER-PARAMETRIC-UNREAD after the other tickets (ovlParBy, section 5), before any step,
+  // so no cycle or apart reader gives a step's value either. And (a8, 2026-12-05) the ticket is
+  // answered before every whole-text no-model check (rule [t396-member-parametric-before-nomodel],
+  // section 5, beside NOMODELSET), so no check that reaches a generator, cycle or apart reader
+  // answers a no model there; the gates above stay as the readers' own guards. A ticket is sound under every reading; the
+  // scope is the texts with such a member, none in the corpus (measured over every DEF of
+  // texts/, malformed/ and native/controls/ at 17a5877f5b). A member with function{}() or hook{}()
+  // is no generator and refuses nothing. Alternative (MUTATIONS.toml
+  // t396-member-parametric-unread-dropped): the predicate false, the readings before KDVARMEM.
+  syntax Bool ::= ovlMemberParametric(Facts)                    [function, total, symbol(ovlMemberParametric)]
+                | ovlParIn(Set, Map, Map, List)                 [function, total, symbol(ovlParIn)]     // facts' Fu, attributes, symbols, the symbols to read
+                | ovlParDecl(KItem)                             [function, total, symbol(ovlParDecl)]   // the member's entry
+  syntax String ::= ticketOvlParam() [function, total, symbol(ticketOvlParam)]
+  rule ticketOvlParam() => "KK-OVL-MEMBER-PARAMETRIC-UNREAD"
+  rule [t396-member-parametric-unread]: ovlMemberParametric(facts(Fu, _, _, At, Sy)) => ovlParIn(Fu, At, Sy, symIds(At))
+  rule ovlParIn(_, _, _, .List) => false
+  rule ovlParIn(Fu, At, Sy, ListItem(D:KoreSymbolId) L)
+    => (overloadNamed(D) in Fu andBool ovlParDecl(Sy:Map [ D ] orDefault D)
+        andBool notBool fnAttr(At, D) andBool notBool symHasNamed(At, D, #token("hook", "KoreId")))
+       orBool ovlParIn(Fu, At, Sy, L)
+    requires D in_keys(Sy)
+  rule ovlParIn(Fu, At, Sy, ListItem(_) L) => ovlParIn(Fu, At, Sy, L) [owise]
+  // some sort parameter, or a sort variable as the declared result
+  rule ovlParDecl(sym(Vs:KoreSortVars, _:KoreSorts, R:KoreSort, _:Bool)) => varCount(Vs) >Int 0 orBool finVarResult(sym(Vs, .KoreSorts, R, false))
+  rule ovlParDecl(_) => false [owise]
   syntax Set ::= finFamCands(Set, Map, Map, List, Set)          [function, total, symbol(finFamCands)]   // facts' Fu, attributes, symbols, the symbols to read, the candidates so far
                | finFamPass(Set, Map, Map, Set, Set, List)      [function, total, symbol(finFamPass)]    // facts' Fu, attributes, symbols, candidates, those with a finite term, the symbols to read
   syntax Bool ::= finCountNoModel(Facts, KoreSymbolId, String)  [function, total, symbol(finCountNoModel)]
@@ -6653,7 +6703,11 @@ module KORE-NATIVE
   rule finDeclSorts(_) => .KoreSorts [owise]
   // A sort all of whose constructors take it (Bool-dispatched on a constructor C that takes its own
   // result sort S, S with no sort parameter, no hook, no domain values and no sort below it).
-  rule finBaseAny(facts(Fu, Di, In, At, Sy)) => finBaseIn(facts(Fu, Di, In, At, Sy), symIds(At)) orBool finFamNoBase(facts(Fu, Di, In, At, Sy))
+  // Not where a sort-parametric overload member is no generator these readers count (KDVARMEM,
+  // ovlMemberParametric, above): the run answers its ticket there.
+  rule finBaseAny(facts(Fu, Di, In, At, Sy))
+    => notBool ovlMemberParametric(facts(Fu, Di, In, At, Sy))
+       andThenBool (finBaseIn(facts(Fu, Di, In, At, Sy), symIds(At)) orBool finFamNoBase(facts(Fu, Di, In, At, Sy)))
   rule finBaseIn(_, .List) => false
   rule finBaseIn(Fa, ListItem(C:KoreSymbolId) L) => finNoBase(Fa, C) orBool finBaseIn(Fa, L)
   rule finBaseIn(Fa, ListItem(_) L) => finBaseIn(Fa, L) [owise]
@@ -8856,6 +8910,15 @@ module KORE-NATIVE
   // conditions both, and its default end names both. Where no check holds the run goes on to the
   // tickets (finOpenBy, finApartBy, finVarResBy) and then the rules; a no model that holds is answered before
   // them, so it dominates a ticket (NOMODELSET, as worseEv ranks a no model above one).
+  // The one inversion (KDVARMEM; a8's ruling of 2026-12-05 on KCore's reading of t396 (14) of the
+  // same day): where a sort-parametric overload member occurs (ovlMemberParametric, section 3; rule
+  // [t396-member-parametric-before-nomodel]) the ticket KK-OVL-MEMBER-PARAMETRIC-UNREAD is answered
+  // before any check, outranking every no model. NOMODELSET's order assumes each check's no model is
+  // sound, but on such a text a check may rest on a reader that misses the member's instances as
+  // generators (ctorSym's isPlainSym, cycResIs's declared result): that is how
+  // native/controls/c5510-kdvarmem-var-result-member-base-value answered a wrong
+  // nomodel{kk:t710-ctor-terms-finite}. A ticket is never wrong; no check's reach into the generator,
+  // cycle or apart readers needs tracing there.
   syntax KItem ::= modelOf(Ctx, KoreSort, KorePattern)            [symbol(modelOf)]
                  | wholeAt(Set, Ctx, KoreSort, KorePattern)       [symbol(wholeAt)]
                  | wholeBy(Bool, Set, Ctx, KoreSort, KorePattern) [symbol(wholeBy)]
@@ -8864,11 +8927,15 @@ module KORE-NATIVE
                | wholeJoin(Set, Set)                            [function, total, symbol(wholeJoin)]
                | wholeIf(Bool, String)                          [function, total, symbol(wholeIf)]
                | unitIdsIf(Bool, List, List, Map, Map)          [function, total, symbol(unitIdsIf)]
+  rule [t396-member-parametric-before-nomodel]: <k> modelOf(Cx, _, _) => .K </k>
+       <answer> _ => unsupported(ticketOvlParam()) </answer>
+    requires ovlMemberParametric(cxFa(Cx))
   rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => wholeAt(wholeNoModel(Cx, St, Hs, At, Sy), Cx, S, P) </k>
        <stated> St:List </stated>
        <rules> Hs:List </rules>
        <attrs> At:Map </attrs>
        <symbols> Sy:Map </symbols>
+    requires notBool ovlMemberParametric(cxFa(Cx))
   rule <k> wholeAt(Ids:Set, Cx, S:KoreSort, P:KorePattern) => wholeBy(Ids =/=K .Set, Ids, Cx, S, P) </k>
   rule [nomodelset-whole-nomodel]: <k> wholeBy(true, Ids:Set, _, _, _) => .K </k>
        <answer> _ => nomodel(Ids) </answer>
@@ -13798,7 +13865,10 @@ module KORE-NATIVE
                 | t396NjGens(Facts, KoreSymbolId, KoreSort, List, Bool)  [function, total, symbol(t396NjGens)]    // .., f, S, the symbols to visit (G), a constructor of result S met
                 | t396NjGen(Facts, KoreSymbolId, KoreSort, KoreSymbolId) [function, total, symbol(t396NjGen)]     // .., f, S, G
   rule t396NjIds(true, _) => .Set
-  rule t396NjIds(false, facts(Fu, Di, In, At, Sy)) => t396NjIdsBy(t396NjIn(facts(Fu, Di, In, At, Sy), symIds(At)))
+  // none where a sort-parametric overload member is a generator t396NjGen does not read (KDVARMEM,
+  // ovlMemberParametric, section 3): the run answers its ticket there
+  rule t396NjIds(false, facts(Fu, Di, In, At, Sy))
+    => t396NjIdsBy(notBool ovlMemberParametric(facts(Fu, Di, In, At, Sy)) andThenBool t396NjIn(facts(Fu, Di, In, At, Sy), symIds(At)))
   rule [t396nj-default-nojunk-apart]: t396NjIdsBy(true) => SetItem(ctorAlone()) SetItem(writtenFactsNoDen())
   rule t396NjIdsBy(false) => .Set
   rule t396NjIn(_, .List) => false
@@ -13882,7 +13952,10 @@ module KORE-NATIVE
                 | t396NbNjWritten(KoreSort, List)                            [function, total, symbol(t396NbNjWritten)]
                 | t396NbCol(Set, Set, List, List, List, Int, Set)            [function, total, symbol(t396NbCol)]     // written apart and unequal, the facts' apart pairs, generators left, non-generators left, given, N, the generators' colours
                 | t396NbTry(Set, Set, KoreSymbolId, Bool, List, List, List, Int, Set, Int) [function, total, symbol(t396NbTry)]   // .., the symbol, a generator, .., the colour tried
-  rule t396NbIds(facts(Fu, Di, In, At, Sy), St:List) => t396NbIdsBy(t396NbIn(facts(Fu, Di, In, At, Sy), St, symIds(At)))
+  // none where a sort-parametric overload member is a generator, read per instance (KDVARMEM,
+  // ovlMemberParametric, section 3): the run answers its ticket there
+  rule t396NbIds(facts(Fu, Di, In, At, Sy), St:List)
+    => t396NbIdsBy(notBool ovlMemberParametric(facts(Fu, Di, In, At, Sy)) andThenBool t396NbIn(facts(Fu, Di, In, At, Sy), St, symIds(At)))
   rule [t396nb-default-nojunk-colour]: t396NbIdsBy(true) => SetItem(ctorAlone()) SetItem(writtenFactsNoDen())
   rule t396NbIdsBy(false) => .Set
   rule t396NbIn(_, _, .List) => false
@@ -14596,7 +14669,17 @@ module KORE-NATIVE
   syntax KItem ::= finVarResBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finVarResBy)]
   rule <k> finVarResBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketVarResult()) </answer>
-  rule <k> finVarResBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
+  rule <k> finVarResBy(false, Cx, S:KoreSort, P:KorePattern) => ovlParBy(ovlMemberParametric(cxFa(Cx)), Cx, S, P) </k>
+  // KDVARMEM: a sort-parametric overload member, a generator per instance that t710's no-base readers,
+  // t396's no-junk checks and the cycle and apart readers (cycMemberOpen, cycSibNoMember,
+  // cycMembersApart, cycOvlOthers, ovlNjCtors; ctorSym's isPlainSym and cycResIs's declared result
+  // both hide it) do not read (ovlMemberParametric, section 3): its ticket, never a value. A no
+  // model that holds is answered before it (wholeBy); the checks that read t396's generators give
+  // none there. No step is taken, so no step's cycle or apart reader is reached.
+  syntax KItem ::= ovlParBy(Bool, Ctx, KoreSort, KorePattern) [symbol(ovlParBy)]
+  rule <k> ovlParBy(true, _, _, _) => .K </k>
+       <answer> _ => unsupported(ticketOvlParam()) </answer>
+  rule <k> ovlParBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <rules> Hs </rules>
