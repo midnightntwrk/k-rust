@@ -574,7 +574,9 @@ fn law_meetings<'a>(
 pub struct UnreadUnitLaws<'a> {
     /// Why the theory lies in neither fragment.
     pub outside: Outside,
-    /// The unit laws at which [`unit_law_meetings`] finds no meeting of their own.
+    /// The unit laws at which [`unit_law_meetings`] finds no meeting of their own, or, beside a
+    /// constructor whose result sort is a sort variable, only one that reads `constructor{}()`'s
+    /// facts ([`unread_unit_laws`]).
     pub unmet: Vec<UnitLaw<'a>>,
     /// The unhooked symbols carrying `unit{}(..)` that state no law of [`unit_laws`]' shape (a
     /// unit declared nowhere, an argument of another shape, a symbol declared twice or with sort
@@ -595,19 +597,34 @@ pub struct UnreadUnitLaws<'a> {
 /// theory without that sentence, a different theory, so a reader refuses where this is `Some`,
 /// before any meeting at another law, whether that meeting rests on a reading or on none.
 ///
-/// A parametric variant [`variant_no_model`] decides is its law's own meeting: the variant's
-/// sentence and that law leave the theory no model by kk:t833-erratum-parametric-variant's
-/// steps, so the law is read there. It reads no other law.
+/// A parametric variant [`variant_no_model_by_attribute`] decides, under the caller's
+/// `apart_by_attribute`, is its law's own meeting: the variant's sentence and that law leave the
+/// theory no model by kk:t833-erratum-parametric-variant's steps, so the law is read there. It
+/// reads no other law.
 #[must_use]
 pub fn unread_unit_laws<'a>(
     definition: &'a Definition,
     module: &str,
+    apart_by_attribute: &dyn Fn(&str, &str) -> bool,
 ) -> Option<UnreadUnitLaws<'a>> {
     let outside = unit_law_fragment(definition, module).err()?;
-    let variant_law = variant_no_model(definition, module).map(|variant| variant.law);
+    let variant_law = variant_no_model_by_attribute(definition, module, apart_by_attribute)
+        .map(|variant| variant.law);
+    // A meeting that reads `constructor{}()`'s facts rests on kk:t396's `constructors-for-sort`,
+    // which no default takes: a run under another reading reads the law with no meeting. The
+    // meetings read the symbols of `S` declared without sort parameters only, so beside a
+    // constructor whose result sort is a sort variable, whose instance at `S` is a constructor of
+    // `S` (KCore, 2026-12-05), a meeting under the run's readings may be missed, and the law is
+    // unread there (VARUNIT). The law whose meeting rests on no reading, or on t400's decided
+    // `one-value`, has a no model that holds whatever that instance is.
+    let variable_result = !variable_result_constructors(&closure(definition, module)).is_empty();
     let unmet: Vec<UnitLaw<'a>> = unit_law_meetings(definition, module)
         .into_iter()
-        .filter_map(|(law, found)| found.is_none().then_some(law))
+        .filter_map(|(law, found)| {
+            found
+                .is_none_or(|found| variable_result && found.constructor_facts)
+                .then_some(law)
+        })
         .filter(|law| variant_law.as_ref() != Some(law))
         .collect();
     let laws: BTreeSet<&str> = unit_laws(definition, module)
@@ -800,6 +817,16 @@ pub enum VariantCase<'a> {
     /// `c(e(), y)` are `{y}`), the sentence at `X0 = y`, `X1 = e1`, `Y0 = e2`, `Y1 = y` puts `y`
     /// within `c(y and e2, e1 and y)`, `c` at the empty set, which is empty.
     OneWay { other: &'a str },
+    /// (4)(b)'s variant as [`Self::OneWay`], `other` a symbol carrying `constructor{}()` that no
+    /// written sentence states apart from `e`, where `constructor{}()` states the two apart under
+    /// every reading of kk:t396-ctor-attribute-alone (the caller's load decides it: two free
+    /// constructors no sentence equates with another term). `instance` holds where `other`'s
+    /// result sort is a sort variable: its instance at `S` is a constructor of `S`, one per
+    /// instance, apart from `e` as any constructor of `S` is (KCore, 2026-12-05). The element `y`
+    /// is one of `other`'s applications at `S`: t396's reason (5) gives each constructor
+    /// application at least one element under every reading, so no entry is named beside t833.
+    /// The steps are (b)'s.
+    OneWayConstructor { other: &'a str, instance: bool },
 }
 
 /// A parametric variant of kk:t100-ctor-unit [ruling.kore] (4)'s form that, read as the fact it
@@ -844,6 +871,17 @@ impl fmt::Display for VariantNoModel<'_> {
                 "an axiom whose sort parameters its pattern does not use states {symbol} one way, \
                  beside the unit law of {symbol} with {unit} and {other} written apart from {unit}"
             ),
+            VariantCase::OneWayConstructor { other, instance } => write!(
+                formatter,
+                "an axiom whose sort parameters its pattern does not use states {symbol} one way, \
+                 beside the unit law of {symbol} with {unit} and the constructor {other}{} apart \
+                 from {unit} under every reading of kk:t396-ctor-attribute-alone",
+                if instance {
+                    format!("{{{}}}", self.law.sort)
+                } else {
+                    String::new()
+                }
+            ),
         }
     }
 }
@@ -880,10 +918,30 @@ impl fmt::Display for VariantNoModel<'_> {
 ///   {e1}`), and nothing is found.
 ///
 /// A theory that holds an overload family is not read, as in [`unit_law_no_model`].
+///
+/// This reads no apartness of `constructor{}()`; [`variant_no_model_by_attribute`] does.
 #[must_use]
 pub fn variant_no_model<'a>(
     definition: &'a Definition,
     module: &str,
+) -> Option<VariantNoModel<'a>> {
+    variant_no_model_by_attribute(definition, module, &|_, _| false)
+}
+
+/// [`variant_no_model`], and where it finds nothing, (4)(b)'s variant with an `other` that
+/// `constructor{}()` states apart from `e` under every reading of kk:t396-ctor-attribute-alone
+/// ([`VariantCase::OneWayConstructor`]). `apart_by_attribute(other, e)` says whether it does; the
+/// caller asks its load, which classifies the pair's clash. The candidates are the symbols of
+/// `S` declared once without sort parameters, other than `c` and `e`, and the symbols declared
+/// once, unhooked, whose result sort is one of their sort variables, each read at its instance
+/// at `S`, all carrying `constructor{}()`. Such an instance is a constructor of `S`
+/// (KCore, 2026-12-05: one constructor per instance), so a reader of `S`'s symbols that left it
+/// out would miss the element `y` t833 (5)'s steps start from.
+#[must_use]
+pub fn variant_no_model_by_attribute<'a>(
+    definition: &'a Definition,
+    module: &str,
+    apart_by_attribute: &dyn Fn(&str, &str) -> bool,
 ) -> Option<VariantNoModel<'a>> {
     let modules = closure(definition, module);
     let declarations = declared(&modules);
@@ -901,7 +959,7 @@ pub fn variant_no_model<'a>(
         return None;
     }
     let written = stated_facts(definition, module);
-    [false, true].into_iter().find_map(|value_count_existence| {
+    let found_written = [false, true].into_iter().find_map(|value_count_existence| {
         let facts = Facts {
             written: &written,
             declarations: &declarations,
@@ -938,7 +996,81 @@ pub fn variant_no_model<'a>(
                 })
             }
         })
+    });
+    if found_written.is_some() {
+        return found_written;
+    }
+    // (b)'s variant beside a constructor `constructor{}()` states apart from `e` under every
+    // reading: its element is reason (5)'s, so the no model rests on no reading and names t833
+    // alone.
+    let variable_result = variable_result_constructors(&modules);
+    variants.iter().find_map(|variant| {
+        let VariantShape::OneWay(c) = *variant else {
+            return None;
+        };
+        let law = laws.iter().find(|law| law.symbol == c)?;
+        let apart = |other: &str| {
+            other != law.symbol && other != law.unit && apart_by_attribute(other, law.unit)
+        };
+        let constructor_of_sort = declarations.iter().find_map(|(&other, declaration)| {
+            (declaration.result_sort == law.sort
+                && attribute(declaration.attributes, "constructor").is_some()
+                && apart(other))
+            .then_some(VariantCase::OneWayConstructor {
+                other,
+                instance: false,
+            })
+        });
+        let case = constructor_of_sort.or_else(|| {
+            variable_result
+                .iter()
+                .find(|&&other| apart(other))
+                .map(|&other| VariantCase::OneWayConstructor {
+                    other,
+                    instance: true,
+                })
+        })?;
+        Some(VariantNoModel {
+            law: law.clone(),
+            case,
+            value_count_element: false,
+        })
     })
+}
+
+/// The unhooked symbols of `modules` declared once, carrying `constructor{}()`, whose result sort
+/// is one of their sort variables: each instance is a constructor of the sort it is taken at,
+/// one per instance (KCore, 2026-12-05), at every sort, `S` among them. [`declared`] reads none
+/// of them, so neither do the meetings. A symbol declared twice is read nowhere, as there.
+fn variable_result_constructors<'a>(modules: &[&'a Module]) -> Vec<&'a str> {
+    let mut declared_count: BTreeMap<&str, usize> = BTreeMap::new();
+    for sentence in modules.iter().flat_map(|module| &module.sentences) {
+        if let Sentence::SymbolDeclaration { symbol, .. } = sentence {
+            *declared_count.entry(symbol.name.as_str()).or_default() += 1;
+        }
+    }
+    modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                hooked: false,
+                symbol,
+                result_sort: Sort::Variable(variable),
+                attributes,
+                ..
+            } if symbol
+                .sort_parameters
+                .iter()
+                .any(|parameter| matches!(parameter, Sort::Variable(name) if name == variable))
+                && attribute(attributes, "constructor").is_some()
+                && declared_count.get(symbol.name.as_str()) == Some(&1) =>
+            {
+                Some(symbol.name.as_str())
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// A parametric variant of kk:t100-ctor-unit [ruling.kore] (4)'s form, by its heads as written.
@@ -1463,6 +1595,62 @@ mod tests {
             assert!(at_silence(&unread), "{unread}");
             assert_eq!(variant(&unread), None, "{unread}");
         }
+    }
+
+    /// (4)(b)'s variant beside a constructor the caller's load states apart from `e` under every
+    /// reading: a symbol of `S`, or the instance at `S` of one whose result sort is a sort
+    /// variable (VARUNIT, c5562). Without that apartness nothing is found, and neither is a
+    /// variable-result symbol that carries no `constructor{}()`. A reading-based meeting beside
+    /// such a constructor leaves the law unread ([`unread_unit_laws`]).
+    #[test]
+    fn the_one_way_variant_reads_a_constructor_apart_by_attribute_at_its_instance() {
+        let text = |third: &str| {
+            module(&format!(
+                "  sort SortP{{}} []\n  symbol Lble{{}}() : SortS{{}} [constructor{{}}()]\n  \
+                 {C_UNIT_E}\n  {third}\n  \
+                 axiom{{R}} \\implies{{SortS{{}}}} (\\and{{SortS{{}}}} (Lblc{{}}(X0:SortS{{}}, X1:SortS{{}}), Lblc{{}}(Y0:SortS{{}}, Y1:SortS{{}})), Lblc{{}}(\\and{{SortS{{}}}} (X0:SortS{{}}, Y0:SortS{{}}), \\and{{SortS{{}}}} (X1:SortS{{}}, Y1:SortS{{}}))) []"
+            ))
+        };
+        let read = |text: &str, apart: bool| {
+            let definition = parse_definition(text).unwrap();
+            variant_no_model_by_attribute(&definition, "M", &|_, _| apart)
+                .map(|found| found.to_string())
+        };
+        let instance = text("symbol Lblu{R}() : R [constructor{}()]");
+        assert_eq!(
+            read(&instance, true).as_deref(),
+            Some(
+                "an axiom whose sort parameters its pattern does not use states Lblc one way, \
+                 beside the unit law of Lblc with Lble and the constructor Lblu{SortS{}} apart \
+                 from Lble under every reading of kk:t396-ctor-attribute-alone"
+            )
+        );
+        assert_eq!(read(&instance, false), None);
+        assert_eq!(read(&text("symbol Lblu{R}() : R []"), true), None);
+        assert_eq!(
+            read(&text("symbol Lblx{}() : SortS{} [constructor{}()]"), true).as_deref(),
+            Some(
+                "an axiom whose sort parameters its pattern does not use states Lblc one way, \
+                 beside the unit law of Lblc with Lble and the constructor Lblx apart from Lble \
+                 under every reading of kk:t396-ctor-attribute-alone"
+            )
+        );
+        // The law's meeting (c apart from e) reads constructors-for-sort: beside u it is unread,
+        // unless the variant decides it; without u it stands.
+        let definition = parse_definition(&instance).unwrap();
+        let unmet = |definition: &Definition, apart: bool| {
+            unread_unit_laws(definition, "M", &|_, _| apart).map(|unread| {
+                unread
+                    .unmet
+                    .iter()
+                    .map(|law| law.symbol)
+                    .collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(unmet(&definition, false), Some(vec!["Lblc"]));
+        assert_eq!(unmet(&definition, true), None);
+        let without = parse_definition(&text("")).unwrap();
+        assert_eq!(unmet(&without, false), None);
     }
 
     #[test]
