@@ -1086,6 +1086,13 @@ fn sweep() {
                         break;
                     }
                     let (dir, phase) = &tasks[i];
+                    // ENDCHECK_TRACE: each task's start and end, to name the one a fatal abort
+                    // (an allocation failure) leaves unfinished.
+                    let trace = std::env::var("ENDCHECK_TRACE").is_ok();
+                    let t0 = Instant::now();
+                    if trace {
+                        eprintln!("task start {i} {dir} phase {phase}");
+                    }
                     let result =
                         catch_unwind(AssertUnwindSafe(|| run_task(dir, *phase, &registry)))
                             .unwrap_or_else(|e| {
@@ -1105,6 +1112,9 @@ fn sweep() {
                                     ms: 0,
                                 }
                             });
+                    if trace {
+                        eprintln!("task end {i} {dir} phase {phase} {} ms", t0.elapsed().as_millis());
+                    }
                     if tx.send(result).is_err() {
                         break;
                     }

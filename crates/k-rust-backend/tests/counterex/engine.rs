@@ -2995,14 +2995,19 @@ impl<'t> Theory<'t> {
         let (rs, rt) = (&self.rels[sigma], &self.rels[tau]);
         let same = sigma == tau;
         // Theory arguments: σ's at xs, τ's at ys, every value of both; where σ is τ and the
-        // enumerated tuples are one, the argument tuples differ only if xs and ys do.
+        // enumerated tuples are one, the argument tuples differ only if xs and ys do. Only then
+        // are xs and ys compared: two different symbols' theory arguments are unrelated (one
+        // may be an Int where the other is a String, as #istream(Int) and #parseInput(String,
+        // String) of one sort), and their no-confusion holds at every pair of argument tuples.
         let xs = self.fresh_all(&rs.th);
         let ys = self.fresh_all(&rt.th);
-        let differ = or(&xs
-            .iter()
-            .zip(&ys)
-            .map(|(x, y)| x.eq(y).not())
-            .collect::<Vec<_>>());
+        let differ = same.then(|| {
+            or(&xs
+                .iter()
+                .zip(&ys)
+                .map(|(x, y)| x.eq(y).not())
+                .collect::<Vec<_>>())
+        });
         let mut parts = vec![];
         for (i, ti) in rs.tuples.iter().enumerate() {
             for (j, tj) in rt.tuples.iter().enumerate() {
@@ -3010,7 +3015,9 @@ impl<'t> Theory<'t> {
                     continue;
                 }
                 let mut g = and(&[guard_sigma(ti), guard_tau(tj)]);
-                if same && i == j {
+                if let Some(differ) = &differ
+                    && i == j
+                {
                     g = and(&[g, differ.clone()]);
                 }
                 for e in 0..self.size(&rs.result) {
