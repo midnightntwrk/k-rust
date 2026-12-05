@@ -3839,3 +3839,24 @@ mutation = "t842-lower-exists-apart-dropped"
 cites = "kk:t842-carrier-bound-nomodel"
 ticket = "KK-WHOLETEXT-CARRIER-BOUND"
 reason = "survivor, needs killer (T842W2, measured at c1342): the mutant drops the lower side (gamma) only, and wherever a (gamma) sentence stands beside a bound (i) or (ii) at its sort, the sentence is of no form the guard allows (cbAllowed: a bound, a one-value sentence, an apart sentence), so the guard KK-WHOLETEXT-CARRIER-BOUND (rule t842-bound-unread-ticket) holds and where no other whole-text check holds the mutant's run ends in that ticket: a ticket answer is never a kill. At c1342 kore.k answers nomodel(kk:t842-carrier-bound-nomodel) and the mutant the guard's ticket, a precision loss and no wrong value. Killer: c1342's D beside a no model another whole-text check decides (c4310's shape), where kore.k answers the union nomodel{that check's id, t842} and the mutant nomodel{that id}, two ends that are no ticket (derived, not measured)"
+
+# KDOVLARGS (2026-12-05): an argument of a symbol-overload{}() attribute that the member set does not
+# read (another form than C{}() with no sort argument) answers KK-OVL-ARG-FORM-UNREAD at the theory read
+# (rule [kdovlargs-arg-form-unread]), where kore.k answered done({other}) before (KDMEMPROBE probe 2).
+# `reaches` derived from the rule (the verdict's partial ticket is the answer, no run starts), not yet
+# measured by a kcompile of KDOVLARGS's kore.k.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5502-kdmemprobe-sorted-sibling-members-path-member-conditioned/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-ARG-FORM-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t401-inj-ctor-distinct"
+ticket = "KK-OVL-ARG-FORM-UNREAD"
+reason = "precision; KDOVLARGS: c5431's text with M's members named in the attribute as LblQm{SortM{}}() and LblL{SortM{}}(); the end is c5431's (strict open on kk:t400-ctor-functional, the two-final conditioned list under one-value). The member test reads membership from the attribute's arguments (kk:t401-inj-ctor-distinct [ruling.kore] (4)); kore.k's member set reads only C{}(), so the theory read answers KK-OVL-ARG-FORM-UNREAD before any reader runs rather than decide on a partial member set (before KDOVLARGS: done({other}), a wrong value). No value. Closed forward by reading C{S}() as the member C at the instance S"
+
+[[waiver]]
+check = "mutation"
+mutation = "kdovlargs-arg-form-skipped"
+while_waived = ["native/controls/c5502-kdmemprobe-sorted-sibling-members-path-member-conditioned/kore-k.toml"]
+cites = "kk:t401-inj-ctor-distinct"
+ticket = "KK-OVL-ARG-FORM-UNREAD"
+reason = "killed by value under the waived-kill rule (a8, 2026-11-30) at c5502 alone: there the mutant ends done({other}) (kore.k before KDOVLARGS, measured by KDMEMPROBE) against the end, c5431's two-final conditioned list under one-value, where kore.k answers KK-OVL-ARG-FORM-UNREAD under c5502's expectation waiver; kink-flow counts a waived program towards no kill, so this waiver stands while that expectation waiver does, and lapses into c5502's kill when kore.k reads C{S}() as the member C at S"
