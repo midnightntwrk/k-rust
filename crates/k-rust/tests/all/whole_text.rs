@@ -11467,8 +11467,10 @@ fn written_apartness_is_read_only_at_distinct_variables() {
 /// argument. n's element is some c(b, i) by the no-junk sentence, with b tt's or ff's, and none by
 /// the two: the text has no model (kk:t836-written-facts-no-denotation). Neither sentence states
 /// n apart from c at every argument, so krust does not decide it and refuses in both modes
-/// (`nojunk-apart-unread`), the only refusing form found; the run alone gives the final d, the
-/// wrong value read as not apart (`nojunk-unlisted`, measured) would answer.
+/// (`nojunk-apart-unread`); the run alone gives the final d, the wrong value read as not apart
+/// (`nojunk-unlisted`, measured) would answer. The two sentences carry `constructor{}()` and no
+/// reader takes them as apartness, so NJUNREAD's `constructor-axiom-unread` refuses each too;
+/// no other refusing form is found.
 #[test]
 fn ground_apart_sentences_covering_a_generator_refuse_rather_than_answer() {
     let module = "WAPART-UNBOUNDED";
@@ -11512,9 +11514,12 @@ endmodule []
         .map(|found| found.form)
         .filter(|form| form.refuses())
         .collect();
-    assert_eq!(
-        refusing,
-        [UndecidedForm::NoJunkApartUnread],
+    assert!(
+        refusing.contains(&UndecidedForm::NoJunkApartUnread)
+            && refusing.iter().all(|form| matches!(
+                form,
+                UndecidedForm::NoJunkApartUnread | UndecidedForm::ConstructorAxiomUnread
+            )),
         "{sentences:?}"
     );
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
