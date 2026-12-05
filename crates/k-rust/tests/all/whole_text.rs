@@ -9961,10 +9961,11 @@ fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
     // both points, as a default run does (functional-axiom, one-value). A strict stop states no
     // value; the default run's refusal is as pinned.
     //
-    // Moved (NJCOV-3b, the watch at every visited state): with the whole-text step the strict
-    // run's answer is the coverage's refusal naming h at f's argument 0 (NJCOV-2d pinned the
-    // strict stop here, measured without the watch), so the watch met out(f(h(b()))) in that
-    // run. Neither answer states a value.
+    // Moved (NJCOV-3b, the watch at every visited state; a8 confirmed, 2026-12-05): the strict
+    // run does visit out(f(h(b()))), and the watch refuses there in both modes, naming h at f's
+    // argument 0 (NJCOV-2d pinned the strict stop here, measured without the watch). The refusal
+    // rests on the written no-junk sentence, so it is reading-free and holds in every mode; any
+    // order between a strict stop and a refusal is sound. Neither answer states a value.
     let strict = unrefused(ReadingModeArg::Strict);
     assert!(
         matches!(
