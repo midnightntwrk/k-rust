@@ -623,22 +623,25 @@ fn k_rust_backend() -> PathBuf {
 /// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and the census are unchanged, and no definition-level
 /// status moves.
 ///
-/// Re-pin for k-rust's DECPART (2026-12-05; `b07d841e2a`, `f9e2159dc5`; 1f4f3627 -> 6042a468):
-/// the text of `chosen_value` differs in its scoped arm alone, which is gone: `BYTES.decodeBytes`
-/// with an undescribed `\bottom` was classified `outside-domain`, and the comment before the
-/// `\bottom` arm now gives the reason. `decodeBytes(E, B)` recovers the String that `B` encodes
-/// in `E` (domains.md 2012) and is declared not total (2015), so Bytes that encode no String,
-/// ill-formed code units or a trailing partial code unit, are where it has no value: the points
-/// of the registry rows decodebytes-ill-formed-input (kk:t541-decodebytes-ill-formed) and
-/// decodebytes-partial-code-unit (kk:t542-decodebytes-partial-code-unit), decided `no-value`,
-/// which k-rust's evaluator now reads at every declaration, a default-mode run recording the
-/// reading and a strict run stopping there. A reading a run records is an open point, not a
-/// chosen value, so the hook leaves the classifier's set ([`K_RUST_DECODEBYTES_ROW_HOOKS`]) and
-/// no evaluator of k-rust's gives an undescribed `\bottom` any more; no arm is added and no
-/// other arm changed. It was a K2 hook alone, never on `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and
-/// never a census hook (domains.md fixes its value, `src/exclusion.rs`), so no kink list and no
-/// definition-level status moves. A run that reached such Bytes carried an `outside-domain` mark
-/// and was excluded by its list; it now goes on under the recorded reading.
+/// Re-pin for k-rust's DECPART (2026-12-05; DECPART `b07d841e2a`, then `f9e2159dc5`, which
+/// retired the pending row decode-bytes-undecodable and the arm DECPART left dead; 1f4f3627 ->
+/// 6042a468): the text of `chosen_value` differs in its scoped arm alone, which is gone:
+/// `BYTES.decodeBytes` with an undescribed `\bottom` was classified `outside-domain`, and the
+/// comment before the `\bottom` arm now gives the reason. `decodeBytes(E, B)` recovers the String
+/// that `B` encodes in `E` (domains.md 2012) and is declared not total (2015), so Bytes that
+/// encode no String, ill-formed code units or a trailing partial code unit, are where it has no
+/// value: the points of the registry rows decodebytes-ill-formed-input
+/// (kk:t541-decodebytes-ill-formed) and decodebytes-partial-code-unit
+/// (kk:t542-decodebytes-partial-code-unit), decided `no-value`. Since DECPART k-rust's evaluator
+/// reads them at every declaration (before, at a declaration that is not total, it gave the
+/// scoped `\bottom`), a default-mode run recording the reading and a strict run stopping there.
+/// A reading a run records is an open point, not a chosen value, so the hook leaves the
+/// classifier's set ([`K_RUST_DECODEBYTES_ROW_HOOKS`]) and no evaluator of k-rust's gives an
+/// undescribed `\bottom` any more; no arm is added and no other arm changed. It was a K2 hook
+/// alone, never on `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and never a census hook (domains.md fixes
+/// its value, `src/exclusion.rs`), so no kink list and no definition-level status moves. A run
+/// that reached such Bytes at a declaration that is not total carried an `outside-domain` mark;
+/// it now carries none and records the row's reading instead.
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
@@ -700,7 +703,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // (`float::mixed_destination`, `float::signed_zeros`) are gone with their helpers and
     // classes, and its fallthrough is `_ => None` (`K_RUST_MIN_MAX_HOOKS`); no other arm changed.
     // INTEG8 (a0fd1509 -> 1f4f3627): ONEVALUE's signature and T523MINMAX's removed arms where
-    // both land; no other arm changed. -> 6042a468 at DECPART, the scoped decodeBytes arm gone,
+    // both land; no other arm changed. -> 6042a468 at DECPART (the arm removed at f9e2159dc5,
+    // after DECPART b07d841e2a left it dead), the scoped decodeBytes arm gone,
     // its points the decided rows t541/t542 (K_RUST_DECODEBYTES_ROW_HOOKS); no other arm changed.
     let digests = [("chosen_value", chosen), ("BinaryOperation::of", of)]
         .map(|(name, text)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
@@ -1346,10 +1350,11 @@ const K_RUST_RADIX_STRING_HOOKS: [&str; 1] = ["STRING.base2string"];
 /// records (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_STRING_TOKEN_ROW_HOOKS: [&str; 1] = ["STRING.string2token"];
 
-/// The hook k-rust's DECPART (`b07d841e2a`; the pending row decode-bytes-undecodable retired at
-/// `f9e2159dc5`) removed from `chosen_value`'s scoped `\bottom` arm, its last: `decodeBytes` of
-/// Bytes that encode no String was an undescribed `\bottom`, classified `outside-domain`, and is
-/// now, at every declaration, the point of the registry rows decodebytes-ill-formed-input
+/// The hook that left `chosen_value`'s scoped `\bottom` arm, its last, with k-rust's DECPART
+/// (`b07d841e2a`, which moved the points; the arm, dead since, went at `f9e2159dc5` with the
+/// pending row decode-bytes-undecodable): `decodeBytes` of Bytes that encode no String was an
+/// undescribed `\bottom`, classified `outside-domain`, and is now, at every declaration, the
+/// point of the registry rows decodebytes-ill-formed-input
 /// (kk:t541-decodebytes-ill-formed) and decodebytes-partial-code-unit
 /// (kk:t542-decodebytes-partial-code-unit), decided `no-value`, which a strict run stops at and a
 /// default-mode run records (`implementation_chosen_hooks_are_k_rusts`).
