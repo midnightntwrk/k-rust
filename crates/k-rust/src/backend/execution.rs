@@ -1058,8 +1058,10 @@ impl TextAnswer {
                 && named.reading_of(constructor_point).is_none())
             .then_some(mode == k_rust_backend::open_point::ReadingMode::Strict)
         };
-        // Read where the sentence a watch finds is t396's default reading's ([`met_in`]): a
-        // watch of the terms finds sentences of several forms (NJCOV-2e). An overload watch
+        // Taken only where the sentence a watch finds is t396's default reading's, mid-run and
+        // at an end alike (`coverage_resting`, lane STRICTREST): a watch of the terms finds
+        // sentences of several forms (NJCOV-2e), and one resting on written sentences alone
+        // takes no stop and records nothing. An overload watch
         // (lane OVLCOV) finds no no-junk sentence: its form refuses in both modes recording
         // nothing, so it takes neither, at an end or mid-run ([`TextAnswer::watching`]).
         for (watch, stop, records) in &mut self.coverage_met {
@@ -3013,7 +3015,9 @@ impl TextAnswer {
         let output = k_rust_backend::rewrite::state_watch::watching(watch, run);
         let found = found.borrow_mut().take();
         if let Some((index, sentence)) = found {
-            let (_, strict_stop, records) = text.coverage_met[index].clone();
+            let (_, strict_stop, records) = &text.coverage_met[index];
+            let (strict_stop, records) =
+                coverage_resting(&sentence, strict_stop.as_ref(), *records);
             text.coverage_found(sentence, strict_stop, records);
         }
         (output, text)
@@ -3044,6 +3048,26 @@ impl TextAnswer {
     }
 }
 
+/// The strict stop and the record a coverage `sentence` a watch found takes, of the `stop` and
+/// `records` its watch carries ([`TextAnswer::coverage_met`]): only where the decision rests on
+/// kk:t396-ctor-attribute-alone's default no junk, its form
+/// [`crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors`]. One resting on written
+/// sentences alone takes neither and refuses in both modes. Keyed on what the decision rests on,
+/// the same mid-run ([`TextAnswer::watching`]) and at an end ([`met_in`]) (lane STRICTREST,
+/// k-rust-a8's ruling of 2026-12-05).
+fn coverage_resting(
+    sentence: &crate::whole_text::UndecidedSentence,
+    stop: Option<&Vec<&'static str>>,
+    records: bool,
+) -> (Option<Vec<&'static str>>, bool) {
+    let by_constructors =
+        sentence.form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors;
+    (
+        stop.filter(|_| by_constructors).cloned(),
+        records && by_constructors,
+    )
+}
+
 /// The text's answer `text` once the run reached `states`: a no-junk bound that bears on a symbol
 /// only where the run meets it (KCore's demand route, NJONE-9 (2); [`TextAnswer::met_by`]) refuses
 /// where a state holds an application of the symbol, in its term or its constraints, which the
@@ -3070,13 +3094,8 @@ pub fn met_in<'a>(text: &TextAnswer, states: impl IntoIterator<Item = &'a Patter
         }
         let met = text.coverage_met.iter().find_map(|(watch, stop, records)| {
             watch.met_in(&externalized).map(|sentence| {
-                let by_constructors =
-                    sentence.form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors;
-                (
-                    sentence,
-                    stop.clone().filter(|_| by_constructors),
-                    *records && by_constructors,
-                )
+                let (stop, records) = coverage_resting(&sentence, stop.as_ref(), *records);
+                (sentence, stop, records)
             })
         });
         if let Some((sentence, strict_stop, records)) = met {
