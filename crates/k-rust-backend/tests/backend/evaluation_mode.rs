@@ -986,10 +986,11 @@ module MAIN
 endmodule []"#;
 
 /// GAP K2: where a partial hook's description covers only some arguments, `\bottom` and every
-/// value are models outside them, so the `\ceil` of `decodeBytes("UTF-8", "\xff")` is neither
-/// true nor false outside an execution, and false in one, which takes k-rust's `\bottom`. At a
-/// `total` symbol the application is defined on every route: `\bottom` is no model there. Before
-/// K2 every route took the `\bottom`.
+/// value are models outside them. `decodeBytes("UTF-8", "\xff")` is no such site now: an
+/// ill-formed sequence is kk:t541-decodebytes-ill-formed's point at every declaration, and
+/// outside a run's reading scope its `\ceil` is neither true nor false in either mode (moved:
+/// false in an execution, which took k-rust's scoped `\bottom`; cause: DECPART). At the `total`
+/// `totalDec` the application is defined on every route.
 ///
 /// Moved: `String2Int("x")` was the scoped site here, its `\ceil` neither true nor false in a
 /// proof; off INT's syntax it has no value in every model
@@ -1072,20 +1073,20 @@ fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_exec
             );
         }
     }
-    let scoped = [format!(
+    // The partial `dec` at an ill-formed sequence is the open point decodebytes-ill-formed-input
+    // (kk:t541-decodebytes-ill-formed), read at every declaration: outside a run's reading scope
+    // it takes no reading, so its `\ceil` is neither true nor false in either evaluation mode.
+    // Moved: an execution took the scoped `outside-domain` `\bottom` there, `\ceil` false
+    // (cause: DECPART).
+    let point = format!(
         r#"dec{{}}({}, \dv{{SortBytes{{}}}}("\xff"))"#,
         string("UTF-8")
-    )];
-    for source in &scoped {
-        let proof = definedness(&definition, source, EvaluationMode::Proof);
+    );
+    for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
+        let unknown = definedness(&definition, &point, mode);
         assert!(
-            !matches!(proof, Predicate::True | Predicate::False),
-            "{source}: {proof:?}"
-        );
-        assert_eq!(
-            definedness(&definition, source, EvaluationMode::Execution),
-            Predicate::False,
-            "{source}"
+            !matches!(unknown, Predicate::True | Predicate::False),
+            "{point} {mode:?}: {unknown:?}"
         );
     }
     let total = format!(

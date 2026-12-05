@@ -561,7 +561,7 @@ On malformed input, bottom means there is no output string, including when well-
 **Haskell takes no-value.** All ten calls evaluated to `#Bottom` (exit 0). Each `Text.decodeUtf*` runs under `tryDecode`, with `Left _ -> Pattern.bottomOf resultSort`. [InternalBytes.hs 281–293][p10-hdec] · [Cases 38–47](evidence-bytes10-cases.haskell.out#L62)
 
 **krust takes no-value in default execution.** All ten calls returned `\bottom{SortGeneratedTopCell{}}()` (exit 0) with an `outside-domain` warning naming `decode-bytes-undecodable`.
-The decoder uses `from_utf8(...).ok()`, `String::from_utf16(&units).ok()` or `char::from_u32(...)`, mapping failure to `Bottom(Undefinedness::Undescribed)`. [Dispatch][p10-rdec] · [UTF-16][p10-r16] · [UTF-32][p10-r32] · [Cases 38–47](evidence-bytes10-cases.krust.out#L64)
+The decoder uses `from_utf8(...).ok()`, `String::from_utf16(&units).ok()` or `char::from_u32(...)`, mapping failure to `Bottom(Undefinedness::Undescribed)`. (Since DECPART, 2026-12-05, not re-recorded here: at this partial `decodeBytes` the same failure reads the registry row `decodebytes-ill-formed-input` and a default-mode run records its `no-value`, with no `outside-domain` warning, and a strict run stops there; the files above are krust at `18a7a8ed0c`.) [Dispatch][p10-rdec] · [UTF-16][p10-r16] · [UTF-32][p10-r32] · [Cases 38–47](evidence-bytes10-cases.krust.out#L64)
 
 ### t542 · decodeBytes with a trailing partial code unit
 
@@ -576,7 +576,7 @@ The decoder uses `from_utf8(...).ok()`, `String::from_utf16(&units).ok()` or `ch
 
 **Haskell takes no-value.** Even with a complete U+0041 before the trailing byte, the whole decode evaluated to `#Bottom`. All four strict decoders use the same exception-to-bottom handler. [InternalBytes.hs 283–293][p10-hdec] · [Cases 48–52](evidence-bytes10-cases.haskell.out#L82)
 
-**krust takes no-value in default execution.** The same five programs returned bottom with the `decode-bytes-undecodable` warning. Both decoders test `if !remainder.is_empty() { return None; }` before decoding the whole units. [bytes.rs 675–679][p10-r16] · [bytes.rs 700–704][p10-r32] · [Cases 48–52](evidence-bytes10-cases.krust.out#L84)
+**krust takes no-value in default execution.** The same five programs returned bottom with the `decode-bytes-undecodable` warning. Both decoders test `if !remainder.is_empty() { return None; }` before decoding the whole units. (Since DECPART, 2026-12-05, not re-recorded here: these read the registry row `decodebytes-partial-code-unit` and a default-mode run records its `no-value`, with no warning, and a strict run stops there.) [bytes.rs 675–679][p10-r16] · [bytes.rs 700–704][p10-r32] · [Cases 48–52](evidence-bytes10-cases.krust.out#L84)
 
 ### t543 · encodeBytes on a String holding a surrogate
 
