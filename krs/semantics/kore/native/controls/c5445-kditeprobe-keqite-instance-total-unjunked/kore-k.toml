@@ -54,7 +54,16 @@
 #   #fi is 2 (kk:t32-keq-ite; t454 [ruling.kore] (3)), go steps to c(2) and to no other
 #   (kk:t02-step-successors), and c(2) is final by the apart axiom (kk:t06-final-configuration): the end
 #   {c(\dv{N}("2"))}. dedup is hook-carries' at (7), so no model. The readings give two ends, so the strict
-#   end is open on t207.
+#   end is open on t207, with t397 and t400 beside it (below).
+#   t397 and t400 in the strict end (KCore, 2026-12-05). Under t207's rest the end {c(\dv{N}("2"))} is
+#   one final only where c(2) is one element. c is a constructor (:8), so its one value is
+#   kk:t400-ctor-functional's question: under its at-least-one reading :14's at-most part is set aside,
+#   and the at-most part of c's functional{}() (:8) is kk:t397-functional-attribute-alone's, which under
+#   stated-laws-only gives none. So c(2) may denote more than one element and no pattern list gives the
+#   finals in every model. t397 and t400 part the end only jointly and only under t207's reading other
+#   than its default (as t03 beside t795 at native/controls/c1531-jsonk-t795-converted), so they join
+#   the open set and are not recorded: [default_end] records hook-carries alone, under which the text
+#   has no model whatever c's readings.
 #   What the control tells. The run never applies the failing instance pick{S, N}: it applies pick{N, N}
 #   alone, which passes and has the value 2. The no model is a fact of the whole text, so a reader that
 #   finds it only from a written one-value sentence of pick (c623's route) or only where a run meets the
