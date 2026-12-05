@@ -1051,8 +1051,13 @@ mod tests {
     /// predicate `rigid` below holds of both and their pair rests on a ground that separates
     /// (`grounded`): rigid are a domain value, a free-constructor application, an equation-head
     /// application on the subject side, and one on the pattern side exactly when the check
-    /// admits its head; an injection is separated only from such an application, a collection
-    /// from nothing. A free constructor's application is separated from another rigid root
+    /// admits its head; an injection is separated only from such an application that
+    /// kk:t401-inj-ctor-distinct's convention parts from it (`m1`, with `SortNat` below its
+    /// sort), a collection from nothing. Moved (cause: APARTSTEP, ruling a8 (b)): the rigid
+    /// anywhere heads `wrap` and `tag`, and the constructors `z` and `s` of `SortNat` against the
+    /// `SortAddress` injection (outside the convention: another sort), are no longer separated
+    /// from the injection; the text now writes `SortNat < SortAddress`, so that `m1` is in the
+    /// convention's scope and stays separated. A free constructor's application is separated from another rigid root
     /// only on the ground of that pair: from another free constructor's of its sort, in every
     /// reading (kk:t396 (4)); from an anywhere production's of its sort under
     /// kk:t818-kore-anywhere-apart's `congruence-apart`, which this default run takes; and from
@@ -1141,6 +1146,9 @@ mod tests {
                 symbol wrap{{}}(SortNat{{}}) : SortAddress{{}} [anywhere{{}}(), functional{{}}()]
                 symbol tag{{}}(SortNat{{}}) : SortAddress{{}} [anywhere{{}}(), functional{{}}()]
                 symbol label{{}}(SortNat{{}}) : SortAddress{{}} [constructor{{}}(), functional{{}}(), macro{{}}()]
+                symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+                axiom{{R}} \exists{{R}}(V:SortAddress{{}}, \equals{{SortAddress{{}}, R}}(V:SortAddress{{}},
+                    inj{{SortNat{{}}, SortAddress{{}}}}(F:SortNat{{}}))) [subsort{{SortNat{{}}, SortAddress{{}}}}()]
                 hooked-symbol mapUnit{{}}() : SortMap{{}} [function{{}}(), total{{}}(), hook{{}}("MAP.unit")]
                 hooked-symbol mapItem{{}}(SortNat{{}}, SortNat{{}}) : SortMap{{}}
                     [function{{}}(), total{{}}(), hook{{}}("MAP.element")]
@@ -1189,6 +1197,36 @@ mod tests {
         // `wrap` heads anywhere equations exactly where they withdraw it; `tag` heads none.
         assert_eq!(production(&terms[5]), !wrap_admitted);
         assert!(!production(&terms[6]));
+        // kk:t401-inj-ctor-distinct's convention, as the text records it on the symbol, parts
+        // `application` from `injection`: no sort variables, the injection's target is the
+        // symbol's result sort, and its source one the convention holds at.
+        let convention_parts =
+            |application: &Term, injection: &Term| match (application.kind(), injection.kind()) {
+                (
+                    TermKind::Application {
+                        symbol,
+                        sort_arguments,
+                        ..
+                    },
+                    TermKind::Injection { source, target, .. },
+                ) => {
+                    sort_arguments.is_empty()
+                        && symbol.sort_variables.is_empty()
+                        && *target == symbol.result_sort
+                        && symbol.attributes.apart_from_injection(source)
+                }
+                _ => false,
+            };
+        // The convention parts `m1` (a constructor of `SortAddress`, `SortNat` below it) from
+        // the injection, and neither the anywhere heads nor the constructors of `SortNat`.
+        for (index, parted) in [(9, true), (5, false), (6, false), (3, false), (4, false)] {
+            assert_eq!(
+                convention_parts(&terms[index], &terms[1]),
+                parted,
+                "{:?}",
+                terms[index]
+            );
+        }
         // The ground of two rigid roots that differ, as the doc of the test states it.
         let grounded = |left: &Term, right: &Term| {
             let free = |term: &Term| {
@@ -1236,10 +1274,10 @@ mod tests {
                         let (left, right) = ((left_side, left), (right_side, right));
                         let expected = match (left.1.kind(), right.1.kind()) {
                             (TermKind::Injection { .. }, TermKind::Application { .. }) => {
-                                !rigid(&definition, right)
+                                !(rigid(&definition, right) && convention_parts(right.1, left.1))
                             }
                             (TermKind::Application { .. }, TermKind::Injection { .. }) => {
-                                !rigid(&definition, left)
+                                !(rigid(&definition, left) && convention_parts(left.1, right.1))
                             }
                             _ => {
                                 !(rigid(&definition, left)

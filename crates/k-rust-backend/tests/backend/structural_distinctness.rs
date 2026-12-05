@@ -427,9 +427,10 @@ fn set_definedness_still_separates_constructor_and_certified_elements() {
 }
 
 /// An injection pair with different sources is decided through the sort graph where that needs
-/// no normal form, and otherwise only through certified normal forms.
+/// no normal form; an anywhere-headed operand against an injection is not decided, certified
+/// or not.
 #[test]
-fn injections_are_separated_by_sorts_and_certified_normal_forms_only() {
+fn injections_are_separated_by_sorts_only() {
     // As in `constructor_terms_and_certified_anywhere_normal_forms_stay_structurally_distinct`.
     let _run = crate::support::default_run_taking_functional_axiom();
     let solver = FixedValiditySolver(Validity::Contingent);
@@ -463,16 +464,22 @@ fn injections_are_separated_by_sorts_and_certified_normal_forms_only() {
         )
         .unwrap()
     ));
-    // Once `wrap(s(z))` is normalized to the certified `wrap(z)`, a normal form headed by an
-    // anywhere production is not the value of an injection.
-    assert_eq!(
+    // Even once `wrap(s(z))` is normalized to the certified `wrap(z)`, a normal form headed by
+    // an anywhere production is not apart from an injection: `anywhere{}()` puts `wrap` outside
+    // kk:t401-inj-ctor-distinct's scope, and no sentence states the pair apart.
+    // Moved: `\bottom` before (cause: APARTSTEP, ruling a8).
+    assert_ne!(
         simplify_equality(&definition(false), sub, &wrapped, &NoSolver),
         Predicate::False
     );
 }
 
+/// Moved (cause: APARTSTEP, ruling a8): the certified `wrap(z)` was apart from the injection
+/// before; an `anywhere` head is outside kk:t401-inj-ctor-distinct's scope, certified or not.
+/// The contrast `addr(z)`, a constructor in the convention's scope at `SortSub` (one
+/// `sortInjection{}()` symbol), is still apart.
 #[test]
-fn a_constructor_application_is_not_an_injection_but_an_uncertified_anywhere_one_may_be() {
+fn a_constructor_application_is_not_an_injection_but_an_anywhere_one_may_be() {
     // As in `constructor_terms_and_certified_anywhere_normal_forms_stay_structurally_distinct`.
     let _run = crate::support::default_run_taking_functional_axiom();
     let definition = definition(false);
@@ -484,7 +491,7 @@ fn a_constructor_application_is_not_an_injection_but_an_uncertified_anywhere_one
     assert!(
         !internal_term(&definition, NORMAL).structurally_distinct_after_normalization(&injected)
     );
-    assert!(simplified(&definition, NORMAL).structurally_distinct_after_normalization(&injected));
+    assert!(!simplified(&definition, NORMAL).structurally_distinct_after_normalization(&injected));
 }
 
 /// `concrete` and `symbolic` choose when the evaluator uses an equation; the equation still
