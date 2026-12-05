@@ -8821,7 +8821,7 @@ module KORE-NATIVE
          ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), writtenFactsNoDen()))        // WREQINJ: the same, t836 (f) beside t401 at equal rank (KCore 2026-12-04, LAWFIX1)
          ListItem(wevIds(cxFa(Cx), St))                                               // LAWFIX2: a written V = c(..) beside c apart from a valued d; t836, t396 beside it where t396's default parts them
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))              // SINGLESB3: t465 alone, t836 (c) leaving it to t465 (NAMEPREC)
-         ListItem(itePNoModel(cxFa(Cx)))                                              // C623: KEQUAL.ite's written one-value schema at a failing instance, t836 (c)
+         ListItem(itePNoModel(cxFa(Cx)))                                              // C623: KEQUAL.ite's written one-value schema at a failing instance, t836 (c); t465 beside it at function{}() and total{}() (ITETOTAL)
          ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(wieNm in wclVerdicts(cxFa(Cx), St), convLawEntry()))           // C5006: a convention law of t406 (5) against written sentences
          ListItem(wholeIf(wieNm in wlwVerdicts(cxFa(Cx), St), writtenFactsNoDen()))      // CONVLAW3: a written law's instances against written sentences, t836 (f), (g)
@@ -8913,19 +8913,32 @@ module KORE-NATIVE
   // every instance of the sort variables it binds), the sentence states exactly one element there and
   // the hook none: no interpretation satisfies both (introduction-to-matching-logic.tex:704-713), and
   // the theory has no model whatever its start. kk:t836-written-facts-no-denotation's clause (c)
-  // states it (the empty value stated by K's text through the hook), and it alone (KCore's ruling of
-  // 2026-12-04 on c623): kk:t190-eq-ens-total states a no model only where a written equation's
-  // ensures gives the no value beside total{}(), and this check reads no equation (instHeld reads the
-  // inst facts factInst draws from written one-value sentences alone), so a total{}() on F adds no
-  // id here; nor is kk:t465-total-with-function's existence entry (function{}() and total{}() with no
-  // functional{}() and no axiom) reachable, since the check needs F's written one-value sentence. A
-  // one value stated by attributes alone is not read here (t836 (6), the narrowed hook form). Under
-  // t207's rest the failing instance states nothing and a model exists (c623's strict end, open on
-  // t207). The alternative (mutation t207-ite-instance-unread): the failing instance's no value not
-  // read against the written sentence, the run going on to the rules and the start.
+  // states it (the empty value stated by K's text through the hook): t836 is named.
+  // Which other entry (ITETOTAL; KCore and the owner, 2026-12-05, the union over independent
+  // reading-free routes of one rank). Where F's declaration carries function{}() (by name, fnAttr)
+  // and total{}() (totalFnAttrs, section 3), those attributes are the declaration's and so every
+  // instance's (kk:t454-sort-parametric-hook-signature [ruling.kore] (3), as rule
+  // t465-total-function-instance reads them), and kk:t465-total-with-function (settled, its widened
+  // class: functional{}() and axioms present or not) gives the failing instance exactly one value at
+  // every argument tuple of elements. The no value above falls at such a tuple, (false, s, b) (the
+  // mirror (true, b, s)), elements of non-empty carriers, at F itself: not a no value carried into F
+  // from an empty argument (kk:t30-hooks-strict's case, which total{}()'s at-least-one does not
+  // reach). So t465's one value and the hook's none clash there with no reading but t207's
+  // hook-carries, a second route of the same rank beside the written sentence's, and t465 is named
+  // beside t836 (as rule hooknv-written-total-both names both on the run's hook path). Without
+  // function{}() and total{}() t836 is named alone. kk:t190-eq-ens-total does not bear: it states a
+  // no model only where a written equation's ensures gives the no value beside total{}(), and this
+  // check reads no equation (instHeld reads the inst facts factInst draws from written one-value
+  // sentences alone). The check holds only where F's one-value sentence is written at the instance
+  // (instHeld); a failing instance of a total F with no such sentence is not read here. Under t207's
+  // rest the failing instance states nothing and a model exists (c623's strict end, open on t207).
+  // The alternatives: mutation t207-ite-instance-unread, the failing instance's no value not read
+  // against the written sentence, the run going on to the rules and the start; mutation
+  // ite-instance-total-union-dropped, t836 named alone beside function{}() and total{}() (before
+  // ITETOTAL).
   syntax Set ::= itePNoModel(Facts)                       [function, total, symbol(itePNoModel)]
                | itePNoModelIn(Facts, List)               [function, total, symbol(itePNoModelIn)]
-               | itePIds(Bool)                            [function, total, symbol(itePIds)]
+               | itePIds(Bool, Bool)                      [function, total, symbol(itePIds)]   // the check holds, F's declaration carries function{}() and total{}()
   syntax Bool ::= itePFails(Facts, KoreSymbolId)          [function, total, symbol(itePFails)]
                 | itePDecl(Facts, KoreSymbolId, KItem)    [function, total, symbol(itePDecl)]   // facts, F, F's declaration
                 | itePWit(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, List)        [function, total, symbol(itePWit)]        // .., F's variables, the result's, B, the symbols left
@@ -8934,7 +8947,8 @@ module KORE-NATIVE
   syntax KoreSorts ::= itePInst(KoreSortVars, KoreId, KoreSort, KoreSort) [function, total, symbol(itePInst)]   // the variables, the result's, S1, B
   rule itePNoModel(facts(Fu, Di, In, At, Sy)) => itePNoModelIn(facts(Fu, Di, In, At, Sy), symIds(At))
   rule itePNoModelIn(_, .List) => .Set
-  rule itePNoModelIn(Fa, ListItem(F:KoreSymbolId) L) => itePIds(itePFails(Fa, F)) |Set itePNoModelIn(Fa, L)
+  rule itePNoModelIn(facts(Fu, Di, In, At, Sy), ListItem(F:KoreSymbolId) L)
+    => itePIds(itePFails(facts(Fu, Di, In, At, Sy), F), totalFnAttrs(At, F)) |Set itePNoModelIn(facts(Fu, Di, In, At, Sy), L)
   rule itePNoModelIn(Fa, ListItem(_) L) => itePNoModelIn(Fa, L) [owise]
   rule itePFails(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
     => hookIs(At, F, "KEQUAL.ite") andThenBool itePDecl(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F)
@@ -8962,8 +8976,8 @@ module KORE-NATIVE
   rule itePInst(.KoreSortVars, _, _, _) => .KoreSorts
   rule itePInst(`kore'SortVars`(W:KoreId, Ws:KoreSortVars), V:KoreId, S1:KoreSort, B:KoreSort)
     => `kore'Sorts`(#if W ==K V #then S1 #else B #fi, itePInst(Ws, V, S1, B))
-  rule [t207-ite-instance-off-sort-no-value]: itePIds(true) => SetItem(writtenFactsNoDen())
-  rule itePIds(false) => .Set
+  rule [t207-ite-instance-off-sort-no-value]: itePIds(true, T:Bool) => SetItem(writtenFactsNoDen()) |Set wholeIf(T, totalWithFnEntry())
+  rule itePIds(false, _) => .Set
   // An empty equation beside a written one-value sentence, and two owise equations, decided at the
   // whole text (WHOLE836; k-rust-a8's ruling 1 of 2026-12-04, binding: the whole-text rule holds of
   // each text and every run, not of the path a run takes). Before WHOLE836 the two forms were read
