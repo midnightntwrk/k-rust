@@ -59,13 +59,17 @@
 #   alone, which passes and has the value 2. The no model is a fact of the whole text, so a reader that
 #   finds it only from a written one-value sentence of pick (c623's route) or only where a run meets the
 #   failing instance answers {c(\dv{N}("2"))} here, a value where the default end is a no model.
-#   What kore.k answers. unsupported("KK-WHOLETEXT-NOJUNK-COUNT") (krust 75ce2b3a34 krun of kdhooktotal
-#   6a7a39e4f3's kcompile, answer.ts, 2026-12-05): a ticket where the default end is a no model, a
-#   precision gap, under FLOW.toml's waiver. itePNoModel reads the failing instance's no value only
-#   against a written one-value sentence of pick (instHeld), and none is written, so the whole-text
-#   no-junk count over S's sentence (:21) stops first. Past that count the reading is a wrong value:
-#   native/controls/c5445-kditeprobe-keqite-instance-total-unjunked, this text without :21, answers
-#   done({c(\dv{N}("2"))}).
+#   What kore.k answers. Before ITEFIX, unsupported("KK-WHOLETEXT-NOJUNK-COUNT") (krust 75ce2b3a34 krun
+#   of kdhooktotal 6a7a39e4f3's kcompile, answer.ts, 2026-12-05): a ticket where the default end is a no
+#   model, a precision gap, under a FLOW.toml waiver. itePNoModel read the failing instance's no value
+#   only against a written one-value sentence of pick (instHeld), and none is written, so the whole-text
+#   no-junk count over S's sentence (:21) stopped first. Past that count the reading was a wrong value:
+#   native/controls/c5445-kditeprobe-keqite-instance-total-unjunked, this text without :21, answered
+#   done({c(\dv{N}("2"))}). Since ITEFIX (2026-12-05) the same walk is asked with instHeld set aside
+#   where pick's declaration carries function{}() and total{}(), and rule t465-ite-instance-total-no-value
+#   names t465 alone; the whole-text no model is answered before the run and before the whole-text
+#   ticket, which rewrites only a value end, so the answer is nomodel(kk:t465-total-with-function), by
+#   argument (measurement pending a kcompile and krun of kditefix); the waiver is removed.
 
 [inputs]
 DEF = { "$file" = "c5444-kditeprobe-keqite-instance-total-unwritten.kore" }

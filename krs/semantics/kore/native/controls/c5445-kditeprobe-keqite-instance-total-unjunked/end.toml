@@ -61,10 +61,14 @@ What the control tells. The run never applies the failing instance pick{S, N}: i
 alone, which passes and has the value 2. The no model is a fact of the whole text, so a reader that
 finds it only from a written one-value sentence of pick (c623's route) or only where a run meets the
 failing instance answers {c(\dv{N}("2"))} here, a value where the default end is a no model.
-What kore.k answers. done({c(\dv{N}("2"))}) (krust 75ce2b3a34 krun of kdhooktotal 6a7a39e4f3's
-kcompile, answer.ts, 2026-12-05): a wrong value. itePNoModel reads the failing instance's no value
-only against a written one-value sentence of pick (instHeld), and none is written; c5444, the same
-text with S's no-junk sentence, answers the no-junk count's ticket before it.
+What kore.k answers. Before ITEFIX, done({c(\dv{N}("2"))}) (krust 75ce2b3a34 krun of kdhooktotal
+6a7a39e4f3's kcompile, answer.ts, 2026-12-05): a wrong value. itePNoModel read the failing instance's
+no value only against a written one-value sentence of pick (instHeld), and none is written; c5444,
+the same text with S's no-junk sentence, answered the no-junk count's ticket before it. Since ITEFIX
+(2026-12-05) the same walk is asked with instHeld set aside where pick's declaration carries
+function{}() and total{}(), and rule t465-ite-instance-total-no-value names t465 alone:
+nomodel(kk:t465-total-with-function), by argument (measurement pending a kcompile and krun of
+kditefix). This control kills mutation ite-instance-total-unwritten-unread, which drops that rule's id.
 '''
 
 [[end]]

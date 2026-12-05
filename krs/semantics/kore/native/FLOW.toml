@@ -2080,13 +2080,11 @@ reason = "KK-WHOLETEXT-NOJUNK-ALONE: S's sentence keeps the unlisted pair's guar
 # so that the no model rests on function{}() and total{}() alone. itePNoModel needs the written
 # sentence (instHeld) and does not fire; the whole-text no-junk count over S's sentence answers its
 # ticket first. Without S's no-junk sentence the run answers a wrong value (c5445, c5446: no waiver).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5444-kditeprobe-keqite-instance-total-unwritten/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t465-total-with-function"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "precision; the failing instance pick{S, N} has no value at (false, go, 1) under hook-carries, against function{}() beside total{}() on the declaration (t465, settled), so the default end is nomodel {t465}; kore.k's itePNoModel reads that no value only against a written one-value sentence of pick (instHeld), none is written, and the no-junk count over S's sentence answers its ticket first (krust 75ce2b3a34 krun of kdhooktotal 6a7a39e4f3's kcompile, answer.ts). Closed forward by reading the failing instance's no value against total{}() beside function{}() at the whole text, which c5445 and c5446 also need"
+# ITEFIX (2026-12-05): c5444's KK-WHOLETEXT-NOJUNK-COUNT waiver removed. Where F's declaration carries
+# function{}() and total{}(), itePNoModel reads the failing instance with no written sentence (rule
+# t465-ite-instance-total-no-value, t465 alone), and the whole-text no model is answered before the run
+# and before a8-wholetext-ticket, which rewrites only a value end; so c5444, c5445 and c5446 answer
+# nomodel {t465}, by argument (measurement pending a kcompile and krun of kditefix).
 
 # MULTISORT5 (2026-12-04): c1320, c4170 and c4319's KK-WHOLETEXT-NOJUNK-ALONE waivers removed; each
 # answers its end on kdmultisort's merged head 75039bd310 (kore.k unchanged on main 974608ba5f; desktop

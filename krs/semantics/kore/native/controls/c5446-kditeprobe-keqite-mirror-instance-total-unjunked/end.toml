@@ -65,11 +65,15 @@ finds it only from a written one-value sentence of pick or only where a run meet
 instance answers {c(\dv{N}("1"))} here, a value where the default end is a no model. The failing
 branch is the then branch here, the else branch at c5445, so a reader that tries one branch alone,
 or the first sort variable as the result alone, misses one of the two.
-What kore.k answers. done({c(\dv{N}("1"))}) (krust 75ce2b3a34 krun of kdhooktotal 6a7a39e4f3's
-kcompile, answer.ts, 2026-12-05): a wrong value, as at c5445. itePNoModel reads the failing
-instance's no value only against a written one-value sentence of pick (instHeld), and none is
-written. With S's no-junk sentence written (as c5444 writes it) the run answers the no-junk count's
-ticket instead (measured on a scratch copy, not committed).
+What kore.k answers. Before ITEFIX, done({c(\dv{N}("1"))}) (krust 75ce2b3a34 krun of kdhooktotal
+6a7a39e4f3's kcompile, answer.ts, 2026-12-05): a wrong value, as at c5445. itePNoModel read the
+failing instance's no value only against a written one-value sentence of pick (instHeld), and none
+is written. With S's no-junk sentence written (as c5444 writes it) the run answered the no-junk
+count's ticket instead (measured on a scratch copy, not committed). Since ITEFIX (2026-12-05) the
+same walk is asked with instHeld set aside where pick's declaration carries function{}() and total{}()
+(the mirror rule of itePDecl, the result the second sort variable), and rule
+t465-ite-instance-total-no-value names t465 alone: nomodel(kk:t465-total-with-function), by argument
+(measurement pending a kcompile and krun of kditefix).
 '''
 
 [[end]]

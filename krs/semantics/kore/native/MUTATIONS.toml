@@ -984,6 +984,14 @@ misunderstanding = "A KEQUAL.ite symbol's failing instance (kk:t454-sort-paramet
   replace = '''itePIds(true, _:Bool) => SetItem(writtenFactsNoDen())'''
 
 [[mutation]]
+id = "ite-instance-total-unwritten-unread"
+misunderstanding = "A KEQUAL.ite symbol declared with two sort parameters at (B, X, Y) : X (or the mirror) and with function{}() and total{}(), no one-value sentence of it written, has at a failing instance (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)) no value at (false, s, b) under kk:t207-hook-result-sort (7)'s decided hook-carries, and that no value is not read against the declaration's attributes, only against a written one-value sentence (instHeld), so the run goes on to the rules and the start (kore.k before ITEFIX). Against kk:t465-total-with-function (settled): function{}() and total{}() are the declaration's and so every instance's (t454 [ruling.kore] (3)), and they give the failing instance exactly one value at every argument tuple of elements; the hook's no value falls at such a tuple, a tuple of elements at the symbol itself (every carrier non-empty, introduction-to-matching-logic.tex:704-707), so the theory has no model whatever its rules and start, nomodel {t465}. The edit makes rule t465-ite-instance-total-no-value (kore.k section 5, itePIds) give no id, as its removal would. native/controls/c5445-kditeprobe-keqite-instance-total-unjunked kills it, by argument: its default end is nomodel(kk:t465-total-with-function), and taken the run reaches go => c(pick{N, N}(false, 1, 2)) and answers done({c(\\dv{N}(\"2\"))}), a value (kore.k's answer before ITEFIX, krust 75ce2b3a34 krun of kdhooktotal 6a7a39e4f3's kcompile, answer.ts); the mirror native/controls/c5446-kditeprobe-keqite-mirror-instance-total-unjunked answers done({c(\\dv{N}(\"1\"))}) taken. Not yet measured by a krun of the mutant's own kcompile [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t465-ite-instance-total-no-value]: itePIds(false, true) => SetItem(totalWithFnEntry())'''
+  replace = '''rule [t465-ite-instance-total-no-value]: itePIds(false, true) => .Set'''
+
+[[mutation]]
 id = "eq-simplification-read"
 misunderstanding = "a simplification axiom of the equation form is an equation axiom of its function (against kk:t217-simp-ens and kk:t12-eq-priority-owise [ruling.kore]: a claim, neither restricted nor a competitor). native/controls/c15-simplification-claim kills it"
   [[mutation.edit]]
