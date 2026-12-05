@@ -21,7 +21,10 @@
 #   t401 (1) leaves c, an overloaded production, out. The fixed point: M holds an element m beside
 #   inj{D,M}(ζ), ζ the value of z(), with L(ζ) = m; inj{A,B}(e) = inj{M,B}(m) and e = c(ζ, inj{M,B}(m)),
 #   the value of the finite term c(z(), inj{M,B}(L(z()))). It keeps every sentence, t396's facts (no
-#   junk at A and D, none stated at M or B), generated and injection-inclusion, and has y = e; the free
+#   junk at A and D, none stated at M or B), generated and injection-inclusion, and has y = e. Here e is
+#   the value of a finite term through L(z()), L a function symbol and, under KCore's narrowed ruling, no
+#   generator; the end rests on kk:t710-ctor-terms-finite's generated asking nothing of an element of a
+#   sort with no stated no junk (m at M), as c5432's end takes it (to be confirmed by KCore). The free
 #   interpretation, inj{M,B} apart from inj{A,B} outside D's image, has none. The end under one value is
 #   the list of two finals, found under the predicate that the start meets \exists X. check(X, X), and
 #   other under its \not; open on kk:t400-ctor-functional as at c2094, and the [default_end] is the list
