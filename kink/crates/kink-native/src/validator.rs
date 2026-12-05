@@ -57,7 +57,7 @@ use kink_pattern::SymbolSorts;
 use crate::HookModules;
 use crate::consistency::CompiledEquations;
 use crate::coverage::RuleAuthors;
-use crate::data::Freezers;
+use crate::data::{DataFacts, Freezers};
 use crate::exclusion::DefinitionExclusions;
 use crate::representation::{RepresentationError, validate_representation};
 
@@ -98,7 +98,11 @@ impl std::error::Error for NativeFailure {}
 /// and memoises the reads every call of a campaign makes of it or of the baseline alone: its
 /// `kore_sha256` ([`NativeValidator::baseline_kore_sha256`]), its rule authors
 /// ([`NativeValidator::baseline_rule_authors`]) and the baseline's claim support
-/// ([`NativeValidator::baseline_claim_support`]); a clone carries them.
+/// ([`NativeValidator::baseline_claim_support`]); a clone carries them. It memoises, as it does a
+/// load's reads, two more reads of a load of the compiled baseline that met no stack stop: its
+/// plain symbols without a one-value fact ([`NativeValidator::baseline_plain`]) and its data
+/// facts under each set of assumed names ([`NativeValidator::baseline_data_facts`]); a clone
+/// carries them.
 #[derive(Debug)]
 pub struct NativeValidator {
     baseline: Baseline,
@@ -128,8 +132,29 @@ pub struct NativeValidator {
     /// The reads of the compiled baseline's loads that met no stack stop, by the module and the
     /// solver options of the load ([`NativeValidator::baseline_load_reads`]).
     baseline_loads: Mutex<Vec<(String, BackendOptions, Arc<LoadReads>)>>,
+    /// The plain symbols without a one-value fact of the compiled baseline's loads that met no
+    /// stack stop, by the module and the solver options of the load
+    /// ([`NativeValidator::baseline_plain`]).
+    baseline_plain: Mutex<Vec<BaselinePlain>>,
+    /// The data facts of the compiled baseline's loads that met no stack stop, whose check met
+    /// none, by the module and the solver options of the load and the assumed names, in order
+    /// ([`NativeValidator::baseline_data_facts`]).
+    baseline_data: Mutex<Vec<BaselineData>>,
     ahead: Mutex<Vec<Ahead>>,
     next_chunk: AtomicU64,
+}
+
+/// One entry of [`NativeValidator::baseline_plain`]'s memo: the load's module and solver
+/// options, and the plain symbols without a one-value fact.
+type BaselinePlain = (String, BackendOptions, Arc<[String]>);
+
+/// One entry of [`NativeValidator::baseline_data_facts`]'s memo: the load's module and solver
+/// options, the assumed names in the order given, and the facts.
+type BaselineData = (String, BackendOptions, Vec<String>, Arc<DataFacts>);
+
+/// A clone of a memo behind a lock, poisoned or not.
+fn cloned<T: Clone>(memo: &Mutex<T>) -> Mutex<T> {
+    Mutex::new(memo.lock().unwrap_or_else(PoisonError::into_inner).clone())
 }
 
 impl Clone for NativeValidator {
@@ -155,12 +180,9 @@ impl Clone for NativeValidator {
                     .unwrap_or_else(PoisonError::into_inner)
                     .clone(),
             ),
-            baseline_loads: Mutex::new(
-                self.baseline_loads
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .clone(),
-            ),
+            baseline_loads: cloned(&self.baseline_loads),
+            baseline_plain: cloned(&self.baseline_plain),
+            baseline_data: cloned(&self.baseline_data),
             ahead: Mutex::new(Vec::new()),
             next_chunk: AtomicU64::new(0),
         }
@@ -246,6 +268,8 @@ impl NativeValidator {
             baseline_representation: OnceLock::new(),
             baseline_kore: Mutex::new(None),
             baseline_loads: Mutex::new(Vec::new()),
+            baseline_plain: Mutex::new(Vec::new()),
+            baseline_data: Mutex::new(Vec::new()),
             ahead: Mutex::new(Vec::new()),
             next_chunk: AtomicU64::new(0),
         }
@@ -475,6 +499,88 @@ impl NativeValidator {
         let reads = Arc::new(read()?);
         memo.push((module.to_owned(), solver, Arc::clone(&reads)));
         Ok(reads)
+    }
+
+    /// The plain symbols without a one-value fact ([`crate::plain::plain_without_one_value`]) of
+    /// a load of the compiled baseline whose selected definition is `selected`, as
+    /// [`Self::baseline_load_reads`] reads that load: the read reads only `selected`'s symbols
+    /// and their attributes, so where the load met no stack stop it is a function of the KORE
+    /// text, `module` and `solver` alone, made once per `module` and `solver` and shared by
+    /// every caller after. A load that met a stack stop reads its own, neither kept nor taken
+    /// from the memo. The read cannot fail.
+    pub fn baseline_plain(
+        &self,
+        module: &str,
+        solver: BackendOptions,
+        selected: &BackendDefinition,
+    ) -> Arc<[String]> {
+        let read = || Arc::from(crate::plain::plain_without_one_value(selected));
+        if DefinitionExclusions::load_stack_stops(selected) != 0 {
+            return read();
+        }
+        let mut memo = self
+            .baseline_plain
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, _, plain)) = memo
+            .iter()
+            .find(|(read_module, read_solver, _)| read_module == module && *read_solver == solver)
+        {
+            return Arc::clone(plain);
+        }
+        let plain: Arc<[String]> = read();
+        memo.push((module.to_owned(), solver, Arc::clone(&plain)));
+        plain
+    }
+
+    /// The data facts ([`DataFacts::of`]) of a load of the compiled baseline whose selected
+    /// definition is `selected`, as [`Self::baseline_load_reads`] reads that load, reading the
+    /// findings `assume_joined` names as assumed.
+    ///
+    /// The facts read only `selected` and `assume_joined` (the full critical-pair check of the
+    /// definition, the names applied in their order, and the definition's function theory). Where
+    /// the load met no stack stop, `selected` is a function of the KORE text, `module` and
+    /// `solver` alone; where the check met none either ([`DataFacts::stack_stopped`]), the facts
+    /// are a function of those and `assume_joined`, the same on every thread. Only such facts are
+    /// kept, once per `module`, `solver` and `assume_joined` (in order: the refusals follow it),
+    /// and taken by every later caller whose load met no stack stop. Facts whose check met a stop
+    /// depend on their thread: they are returned and not kept, so the next caller checks again.
+    ///
+    /// A caller whose load met a stack stop checks its own load, neither kept nor taken. A caller
+    /// whose load met none takes the kept facts without checking: it cannot know whether its own
+    /// check would have met a stop without making it, and the kept facts are what a check that
+    /// meets none gives on any thread (the session's facts are taken the same way across calls
+    /// and by a fork on another thread, kink-campaign `BaselineSession`).
+    pub fn baseline_data_facts(
+        &self,
+        module: &str,
+        solver: BackendOptions,
+        selected: &BackendDefinition,
+        assume_joined: &[String],
+    ) -> Arc<DataFacts> {
+        let read = || Arc::new(DataFacts::of(selected, assume_joined));
+        if DefinitionExclusions::load_stack_stops(selected) != 0 {
+            return read();
+        }
+        let mut memo = self
+            .baseline_data
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, _, _, facts)) = memo.iter().find(|(read_module, read_solver, names, _)| {
+            read_module == module && *read_solver == solver && names == assume_joined
+        }) {
+            return Arc::clone(facts);
+        }
+        let facts = read();
+        if !facts.stack_stopped() {
+            memo.push((
+                module.to_owned(),
+                solver,
+                assume_joined.to_vec(),
+                Arc::clone(&facts),
+            ));
+        }
+        facts
     }
 
     /// [`DefinitionExclusions::load_validated`] of the compiled baseline: a load of its own (the
@@ -779,8 +885,9 @@ pub struct KoreReads {
     pub parsed: KoreDefinition,
     /// Every non-parametric symbol declaration's sorts ([`SymbolSorts::from_definition`]).
     pub symbol_sorts: SymbolSorts,
-    /// The KORE symbols declared `function` without a hook: the symbols equations define.
-    pub functions: BTreeSet<String>,
+    /// The KORE symbols declared `function` without a hook: the symbols equations define. Shared:
+    /// every runtime of the side reads it ([`crate::coverage`]'s leaf census) and none changes it.
+    pub functions: Arc<BTreeSet<String>>,
 }
 
 impl KoreReads {
@@ -808,7 +915,7 @@ impl KoreReads {
             .collect();
         Self {
             symbol_sorts: SymbolSorts::from_definition(&parsed),
-            functions,
+            functions: Arc::new(functions),
             parsed,
         }
     }

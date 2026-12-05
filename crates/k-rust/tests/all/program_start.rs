@@ -718,3 +718,42 @@ fn a_program_of_sort_k_is_refused() {
     };
     assert_eq!(sort.to_string(), "SortK{}");
 }
+
+/// FACADEWATCH (k-rust-a8's ruling (B) of 2026-12-05, the minimal form): the start is the
+/// initializers' equations unfolded, a simplification over the theory, so the whole text answers
+/// first. [`TEMPLATE`] with a sort `Z` whose `constructor{}()` `\or` lists `pair`'s diagonal
+/// alone, an axiom the load sets aside and no reader reads, refuses the start as `text`, naming
+/// the form; the listing of `pair`'s whole image builds it as without the sort.
+#[test]
+fn a_text_with_a_sentence_no_reader_reads_builds_no_start() {
+    let with_z = |generator: &str| {
+        let sentences = format!(
+            "sort SortZ{{}} []\n  \
+             symbol Lblzv{{}}() : SortZ{{}} [constructor{{}}()]\n  \
+             symbol Lblzp{{}}(SortZ{{}}, SortZ{{}}) : SortZ{{}} [constructor{{}}()]\n  \
+             axiom{{}} \\or{{SortZ{{}}}} (Lblzv{{}}(), {generator}, \\bottom{{SortZ{{}}}}()) \
+             [constructor{{}}()]"
+        );
+        let source = TEMPLATE
+            .replace("MODE_BODY", STATIC_MODE)
+            .replace("IMPORT_FIRST", IMPORT)
+            .replace("IMPORT_LAST", &sentences);
+        parse_definition(&source).expect("the definition parses")
+    };
+    let diagonal = with_z(r"\exists{SortZ{}} (X:SortZ{}, Lblzp{}(X:SortZ{}, X:SortZ{}))");
+    let refused = program_start(&diagonal, "MAIN", LOOK_ALIKE_PROGRAM).unwrap_err();
+    assert_eq!(refused.cause(), "text", "{refused}");
+    let message = refused.to_string();
+    assert!(
+        message.contains(k_rust::direct_answer::tickets::UNREAD_CONSTRUCTOR_AXIOM)
+            && message.ends_with("(constructor-axiom-unread)"),
+        "{message}"
+    );
+    let listing = with_z(
+        r"\exists{SortZ{}} (X:SortZ{}, \exists{SortZ{}} (Y:SortZ{}, Lblzp{}(X:SortZ{}, Y:SortZ{})))",
+    );
+    let built = program_start(&listing, "MAIN", LOOK_ALIKE_PROGRAM).expect("the start is built");
+    let without = program_start(&written(STATIC_MODE, true), "MAIN", LOOK_ALIKE_PROGRAM)
+        .expect("the start is built");
+    assert_eq!(built, without);
+}

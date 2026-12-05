@@ -1585,3 +1585,15 @@ kdinjstep-bind-not-one-way-dropped = ["ml-meaning"]
 bindrefine-req-at-valuation-dropped = ["ml-meaning"]
 # BINDREFINE (kore.k section 4, rule [bindrefine-req-fails-loose], read by section 5's judgeAt): a requires that fails at the match's valuation taken as failing at every valuation though a variable it reads is bound below a symbol no fact makes one way (against kk:t02-step-successors [ruling.kore] (1), (2): the axiom holds at every valuation, and the requires may hold at another one).
 bindrefine-req-fails-loose-dropped = ["ml-meaning"]
+# EQTWICE (kore.k section 7, rule [eqtwice-args-loose]): a variable bound twice by an equation's argument patterns at two apart values taken as failing at every valuation, though a binding sits below a symbol no fact makes one way (against kk:t11-eq-applies and kk:t12-eq-priority-owise [ruling.kore]: the axiom holds at every valuation, and A_p's \exists ranges over every valuation).
+eqtwice-args-loose-dropped = ["ml-meaning"]
+# VARFIX (kore.k section 4, rule [varfix-var-ctor-instance]): a constructor whose declared result is a sort variable read as a symbol of no sort (against one symbol per instance, KCore 2026-12-05, kk:t454 (1)).
+varfix-var-ctor-instance-dropped = ["ml-meaning"]
+# VARFIX (kore.k section 4, rule [varfix-sort-clean-instance]): S read clean beside a var-result constructor heading an equation at S, as if its instance were no symbol of S (against one symbol per instance).
+varfix-sort-clean-instance-dropped = ["ml-meaning"]
+# VARFIX (kore.k section 4, rule [varfix-written-apart-instance]): a member read written apart from every generator of S beside a var-result constructor, as if its instance were no symbol of S (against one symbol per instance).
+varfix-written-apart-instance-dropped = ["ml-meaning"]
+# VARFIX (kore.k section 4, rule [varfix-ctors-selected-instance]): B read parted from its injections beside a var-result constructor outside t401's scope, as if its instance were no symbol of B (against one symbol per instance).
+varfix-ctors-selected-instance-dropped = ["ml-meaning"]
+# VARFIX (kore.k section 17, rule [varfix-unit-candidate-instance]): the unit law's candidates read by declared result alone, as if a var-result constructor's instance were no symbol of e's sort (against one symbol per instance).
+varfix-unit-candidate-instance-dropped = ["ml-meaning"]

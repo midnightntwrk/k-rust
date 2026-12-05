@@ -1,0 +1,33 @@
+[]
+module C5600-RMCHPROBE-TWO-INJECTIONS-CHOICE-NON-INT
+  sort SortS{} []
+  sort SortKItem{} []
+  // Range by its KORE name (kk:t798); its constructor carries both marks of K's RangeMap:Range
+  sort SortRange{} []
+  // N is Int's domain by its sort hook, Str String's; R is RangeMap's by its sort hook, its element elem at (Range, KItem)
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortStr{} [hook{}("STRING.String")]
+  hooked-sort SortR{} [concat{}(Lblrcat{}()), element{}(Lblelem{}()), hook{}("RANGEMAP.RangeMap"), unit{}(Lblrunit{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // a second symbol carrying sortInjection{}(); no sentence names it
+  symbol inj2{From, To}(From) : To [sortInjection{}()]
+  symbol LblRangeMap'Coln'Range{}(SortKItem{}, SortKItem{}) : SortRange{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("RangeMap:Range")]
+  // t and u are constructors
+  symbol Lblt{}(SortKItem{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblu{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rcat, elem, runit and ch are RANGEMAP.concat, RANGEMAP.elementRng, RANGEMAP.unit and
+  // RANGEMAP.choice by their hooks, ch declared as K's library declares choice (function only); their
+  // names say nothing
+  hooked-symbol Lblrcat{}(SortR{}, SortR{}) : SortR{} [function{}(), hook{}("RANGEMAP.concat")]
+  hooked-symbol Lblelem{}(SortRange{}, SortKItem{}) : SortR{} [function{}(), hook{}("RANGEMAP.elementRng")]
+  hooked-symbol Lblrunit{}() : SortR{} [function{}(), functional{}(), hook{}("RANGEMAP.unit"), total{}()]
+  hooked-symbol Lblch{}(SortR{}) : SortKItem{} [function{}(), hook{}("RANGEMAP.choice")]
+  // the subsort pairs N < KItem, Range < Str, Str < KItem and Range < KItem, written with inj: Range
+  // lies below Str, and no sort is below N or Range
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortN{}, SortKItem{}} (From:SortN{}))) [subsort{SortN{}, SortKItem{}}()]
+  axiom{R} \exists{R} (Val:SortStr{}, \equals{SortStr{}, R} (Val:SortStr{}, inj{SortRange{}, SortStr{}} (From:SortRange{}))) [subsort{SortRange{}, SortStr{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortStr{}, SortKItem{}} (From:SortStr{}))) [subsort{SortStr{}, SortKItem{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortRange{}, SortKItem{}} (From:SortRange{}))) [subsort{SortRange{}, SortKItem{}}()]
+  // t("x") steps to u, "x" a String under inj into KItem
+  axiom{} \rewrites{SortS{}} (Lblt{}(inj{SortStr{}, SortKItem{}}(\dv{SortStr{}}("x"))), Lblu{}()) []
+endmodule []

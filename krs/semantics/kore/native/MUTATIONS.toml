@@ -893,9 +893,9 @@ misunderstanding = "owise{}() replaces an equation's written premise by 'where n
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _), Vs:KorePatterns)
-    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy))))'''
+    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))'''
   replace = '''rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, As), Vs:KorePatterns)
-    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, #if hasBare(As, #token("owise", "KoreId")) #then \top { #token("R", "KoreId") } ( ) #else P #fi, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy))))'''
+    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, #if hasBare(As, #token("owise", "KoreId")) #then \top { #token("R", "KoreId") } ( ) #else P #fi, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))'''
 
 [[mutation]]
 id = "t425-priority-attribute-taken"
@@ -9699,3 +9699,55 @@ misunderstanding = '''BINDREFINE (kore.k section 4, rule [bindrefine-req-fails-l
 file = "kore.k"
 find = '''  rule [bindrefine-req-fails-loose]: reqLooseJd(why(A:Answer), jFails) => jStop(evStop(A))'''
 replace = '''  rule [bindrefine-req-fails-loose]: reqLooseJd(why(_:Answer), jFails) => jFails'''
+
+[[mutation]]
+id = "eqtwice-args-loose-dropped"
+misunderstanding = '''EQTWICE (kore.k section 7, rule [eqtwice-args-loose], read by jdgEq through twiceArgs): a variable an equation's argument patterns bind twice, at two apart values, taken as failing the equation at every valuation, though a binding sits below a symbol no fact makes one way. Against kk:t11-eq-applies and kk:t12-eq-priority-owise [ruling.kore] (the equation axiom holds at every valuation, and A_p's \exists ranges over every valuation): where c(a) and c(b) may share an element, both arguments are in their patterns at one X, so the conflict is one model's verdict (c(0) = c(5) is a model of the killer's text, where g(c(0), c(5)) is 1, not 0). The edit keeps the conflict whatever the bindings' Why. Expected killer, by argument (not run: the mutant needs a kcompiled definition of EQTWICE's kore.k): native/controls/c5590-eqtwice-args-twice-below-not-one-way, whose kore-k.toml expects KK-WAVE0-L3-UNSTATED, where the mutant answers {e(0)}, the value of the model where c is one to one alone (kore.k before EQTWICE answered it on the kcompile of 4b729dd316). [premise: ml-meaning]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''  rule [eqtwice-args-loose]: twiceBy(Th, W, pj(_, jStop(evStop(A:Answer)))) => acc(Th, false, false, worse(W, why(A)))'''
+replace = '''  rule [eqtwice-args-loose]: twiceBy(Th, W, pj(_, jStop(evStop(_:Answer)))) => acc(Th, false, true, W)'''
+
+[[mutation]]
+id = "varfix-var-ctor-instance-dropped"
+misunderstanding = '''VARFIX (kore.k section 4, rule [varfix-var-ctor-instance], varCtor): a constructor v{R}(..) : R whose declared result is a sort variable read as a symbol of no sort, so every walk over the constructors of a sort S skips it (kore.k before VARFIX: cycResIs compares the declared result). Against KCore's ruling of 2026-12-05 (kk:t454 (1), kk:t407 [ruling.kore] (2)): a sort-parametric symbol is one symbol per instance, so v{S} is a constructor of S at every S. The edit makes varCtor false, every VARFIX walk as before. Killers by value (predicted, unmeasured): native/controls/c5561-varprobe-member-written-apart-cycle-conditioned and c5563-varprobe-inj-target-anywhere-var-ctor-conditioned answer {other} against their conditioned lists, c5562-varprobe-unit-law-var-ctor-apart-nomodel answers {fin} against nomodel{kk:t833-erratum-parametric-variant}, and c5570-varfix-ctor-comm-equated-cycle-conditioned answers {other} against its conditioned list (VARPROBE measured the first three on main's def, krust 75ce2b3a34). [premise: ml-meaning]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''  rule [varfix-var-ctor-instance]: varCtor(At, Sy, H:KoreSymbolId)
+    => symHas(At, H, #token("constructor", "KoreId")) andBool notBool symHas(At, H, #token("sortInjection", "KoreId"))
+       andBool finVarResult(Sy:Map [ H ] orDefault H)'''
+replace = '''  rule [varfix-var-ctor-instance]: varCtor(_:Map, Sy, H:KoreSymbolId)
+    => false'''
+
+[[mutation]]
+id = "varfix-sort-clean-instance-dropped"
+misunderstanding = '''VARFIX (kore.k section 4, rule [varfix-sort-clean-instance], cycSortClean): kk:t710-ctor-terms-finite's acyclicity at a constructor c of S read with S clean although a constructor u{R}(..) : R heads an equation at S, as if u were no symbol of S (kore.k before VARFIX). Against one symbol per instance (KCore, 2026-12-05; kk:t454 (1)): u{S} is a constructor of S, and under kk:t396-ctor-attribute-alone's default constructors-unless-equated one heading an equation states no no confusion, so its terms may share an element with c's. The edit drops the varCtor disjunct at that rule. Killer by value (predicted, unmeasured): native/controls/c5570-varfix-ctor-comm-equated-cycle-conditioned (u{R}(R, R) : R carrying comm{}(), whose convention law u heads; the start check(Y, c(Y))): under the edit T reads clean, the cycle reader refutes y = c(y), and the run answers {other} against the conditioned list (u{T}(x, x') = e = c(e) is a model). [premise: ml-meaning]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''    => (notBool (symHas(At, G, #token("constructor", "KoreId")) andBool (cycResIs(Sy, G, S) orBool varCtor(At, Sy, G))'''
+replace = '''    => (notBool (symHas(At, G, #token("constructor", "KoreId")) andBool cycResIs(Sy, G, S)'''
+
+[[mutation]]
+id = "varfix-written-apart-instance-dropped"
+misunderstanding = '''VARFIX (kore.k section 4, rule [varfix-written-apart-instance], cycWrittenApart): a member G of result S read as written apart from every generator of S carrying constructor{}() although a constructor u{R}(..) : R is one at S, as if u were no symbol of S (kore.k before VARFIX). Against one symbol per instance (KCore, 2026-12-05; kk:t454 (1)): u{S} is a generator of S, and no written sentence kore.k reads parts G from it, while kk:t396-ctor-attribute-alone states no no confusion of a member (rule [t396-members-left-out]). The edit drops the varCtor conjunct at that rule. Killer by value (predicted, unmeasured; VARPROBE measured the pre-VARFIX answer on main's def, krust 75ce2b3a34): native/controls/c5561-varprobe-member-written-apart-cycle-conditioned answers {other} against the conditioned list (L(v, w, u{T}()) = u{T}() is a model). [premise: ml-meaning]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''       andBool (H ==K G orBool notBool varCtor(At, Sy, H))
+       andBool cycWrittenApart(Di, At, Sy, G, S, L)'''
+replace = '''       andBool cycWrittenApart(Di, At, Sy, G, S, L)'''
+
+[[mutation]]
+id = "varfix-ctors-selected-instance-dropped"
+misunderstanding = '''VARFIX (kore.k section 4, rule [varfix-ctors-selected-instance], cycCtorsSelected): kk:t711-ctor-cycle-through-inj's injection-inclusion at inj{A,B} read with every constructor of B selected by kk:t401-inj-ctor-distinct's scope test although a constructor b{R}(..) : R carrying anywhere{}() is one at B, as if b were no symbol of B (kore.k before VARFIX). Against one symbol per instance (KCore, 2026-12-05; kk:t454 (1)): b{B} is a generator of B outside t401's scope, so nothing parts its terms from inj{A,B}(w). The edit drops the varCtor disjunct at that rule. Killer by value (predicted, unmeasured; VARPROBE measured the pre-VARFIX answer on main's def, krust 75ce2b3a34): native/controls/c5563-varprobe-inj-target-anywhere-var-ctor-conditioned answers {other} against the conditioned list (b{B} = inj(e), c(inj(e)) = e is a model). [premise: ml-meaning]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''    => (notBool (symHas(At, H, #token("constructor", "KoreId")) andBool (cycResIs(Sy, H, B) orBool varCtor(At, Sy, H)))'''
+replace = '''    => (notBool (symHas(At, H, #token("constructor", "KoreId")) andBool cycResIs(Sy, H, B))'''
+
+[[mutation]]
+id = "varfix-unit-candidate-instance-dropped"
+misunderstanding = '''VARFIX (kore.k section 17, rule [varfix-unit-candidate-instance], unitOfSort): the unit law's no model (kk:t100-ctor-unit [ruling.kore] (3)'s meetings) read with the symbols of e's declared result sort alone, as if a constructor u{R}(..) : R were no symbol of that sort (kore.k before VARFIX). Against one symbol per instance (KCore, 2026-12-05; kk:t454 (1)): u{S} is a constructor of S with a value at every instance (kk:t400-ctor-functional's test selects it) and apart from e (both carry constructor{}() and head no equation), so where every element of S is e()'s the theory has no model. The edit drops the instance disjunct at that rule. Killer by value (predicted, unmeasured; VARPROBE measured the pre-VARFIX answer on main's def, krust 75ce2b3a34): native/controls/c5562-varprobe-unit-law-var-ctor-apart-nomodel answers {fin} against nomodel{kk:t833-erratum-parametric-variant}. [premise: ml-meaning]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''    requires sameResult(Sy, D, E) orBool (varCtor(At, Sy, D) andBool ctorSelected(Sy, At, D))'''
+replace = '''    requires sameResult(Sy, D, E)'''

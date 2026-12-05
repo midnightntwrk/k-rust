@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5591-eqtwice-args-twice-below-ctor.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5591-eqtwice-args-twice-below-ctor.kore):
+#   native/controls/c5590-eqtwice-args-twice-below-not-one-way's text with go, c and e each carrying
+#   constructor{}() and no other attribute (:7-:9). Its sort N's hook, g (:10), one-value axioms (:12-:14),
+#   apart axioms (:16-:18), g's equations e1, g(c(X), c(X)) = 1 (:20), and e2, g(Y, Z) = 0, owise{}()
+#   (:22), and the rewrite axiom go => e(g(c(0), c(5))) (:24) are c5590's. No name is read.
+#   The facts. go, c and e are of one result sort S and carry constructor{}(); none heads the left side of
+#   an equation (g, a function, heads both), so under every reading of kk:t396-ctor-attribute-alone, its
+#   default constructors-unless-equated included, the attribute states c's one-way fact
+#   \implies(\and(c(X0), c(Y0)), c(\and(X0, Y0))) and the three symbols' no confusion (t396 reason (4),
+#   "Where no sentence stands against it, it holds"; as at native/controls/c124-kdefaults-t396-ctor-facts).
+#   go, c and e are S's only symbols, so the elements S holds are theirs whatever t396 states of junk: the
+#   model below has no other.
+#   The value of g(c(0), c(5)). e1 holds at every valuation of X (kk:t11-eq-applies) and states g(s, t) = 1
+#   where s and t are both elements of c(X); e2's number 200 restricts it by A_200, the \exists over X of
+#   e1's argument patterns and premise (kk:t12-eq-priority-owise [ruling.kore]). Take s an element of c(0)
+#   and t one of c(5). If s and t were both elements of c(X), s would be in \and(c(X), c(0)), so in
+#   c(\and(X, 0)) by the one-way fact, which is empty unless X is 0; and t likewise forces X = 5; 0 and 5
+#   are two integers, so no X does it. So e1 states nothing at (s, t), A_200 fails there, e2 applies, and
+#   g(s, t) = 0 in every model, under every reading of kk:t400-ctor-functional too (at-least-one sets aside
+#   the at-most parts of the one-value axioms, and the argument above holds at each element s and t). A
+#   model: S the free terms over go, c and e, N the integers, g := 1 at a pair c(n), c(n) and 0 elsewhere,
+#   which satisfies every sentence. Every e-term is final (the one rewrite axiom's left side is go, apart
+#   from every e-term), and go's elements step only to e(g(c(0), c(5)))'s, which are e(0)'s. The end is
+#   the finals e(0), in the strict run and under the defaults alike.
+#   What this control tells. It guards c5590's fix from the other side: X's two bindings 0 and 5 are each
+#   below c, which here is one way, so their conflict fails e1 at every valuation and the value is e2's.
+#   An edit that took every conflict of argument patterns as undecided would answer a ticket here, not
+#   {e(0)}.
+
+[inputs]
+DEF = { "$file" = "c5591-eqtwice-args-twice-below-ctor.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5591-EQTWICE-ARGS-TWICE-BELOW-CTOR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

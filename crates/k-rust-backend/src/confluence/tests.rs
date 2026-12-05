@@ -309,6 +309,116 @@ fn injections_compose_and_branch_over_common_subsorts() {
     );
 }
 
+/// A second `sortInjection{}()` symbol, which no sentence names.
+const INJ2: &str = "symbol inj2{From, To}(From) : To [sortInjection{}()]";
+
+/// Sorts `U < T` and `V < T` with no common subsort, `u0` of `U`, and two equations of each of
+/// `ft : T -> Nat` (a function, `ft(inj{U,T}(X)) = z` and `ft(inj{V,T}(Y)) = s(z)`) and
+/// `wt : T -> S` (an equation head, `wt(inj{U,T}(X)) = m(z)` and `wt(inj{V,T}(Y)) = m(s(z))`),
+/// whose left-hand sides differ only by injections from incomparable sorts; with `extra`.
+fn incomparable_injection_pairs(extra: &str) -> BackendDefinition {
+    let equation = |head: &str, result: &str, source: &str, right: &str, attributes: &str| {
+        format!(
+            r"axiom{{R}} \implies{{R}}(
+                \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortT{{}}, R}}(X0:SortT{{}},
+                    inj{{{source}, SortT{{}}}}(X:{source})), \top{{R}}())),
+                \equals{{{result}, R}}({head}{{}}(X0:SortT{{}}), \and{{{result}}}({right}, \top{{{result}}}()))
+            ) [{attributes}]"
+        )
+    };
+    definition(&format!(
+        r"{extra}
+        axiom{{R}} \exists{{R}}(V:SortT{{}}, \equals{{SortT{{}}, R}}(V:SortT{{}}, inj{{SortU{{}}, SortT{{}}}}(F:SortU{{}}))) [subsort{{SortU{{}}, SortT{{}}}}()]
+        axiom{{R}} \exists{{R}}(V:SortT{{}}, \equals{{SortT{{}}, R}}(V:SortT{{}}, inj{{SortV{{}}, SortT{{}}}}(F:SortV{{}}))) [subsort{{SortV{{}}, SortT{{}}}}()]
+        symbol ft{{}}(SortT{{}}) : SortNat{{}} [function{{}}()]
+        symbol wt{{}}(SortT{{}}) : SortS{{}} [anywhere{{}}()]
+        {} {} {} {}",
+        equation("ft", "SortNat{}", "SortU{}", "z{}()", ""),
+        equation("ft", "SortNat{}", "SortV{}", "s{}(z{}())", ""),
+        equation("wt", "SortS{}", "SortU{}", "m{}(z{}())", "anywhere{}()"),
+        equation(
+            "wt",
+            "SortS{}",
+            "SortV{}",
+            "m{}(s{}(z{}()))",
+            "anywhere{}()"
+        ),
+    ))
+}
+
+/// kk:t399-inj-coherence-convention [ruling.kore] (4) leaves a text that declares several
+/// `sortInjection{}()` symbols outside the injection conventions, so no injection is apart from
+/// another (kk:t401-inj-ctor-distinct (2)), one-to-one or coherent there. Beside `inj` alone,
+/// `inj{U,T}(X)` and `inj{V,T}(Y)` (no common subsort) have no common instance, nor do two
+/// injections from `A` of different constructors; beside `inj2` too, neither is decided, and a
+/// variable is not bound to a value of a lower sort through an injection.
+#[test]
+fn injections_are_not_decided_beside_several_sort_injections() {
+    for (extra, several) in [("", false), (INJ2, true)] {
+        let definition = incomparable_injection_pairs(extra);
+        assert_eq!(definition.sort_graph().several_sort_injections(), several);
+        let undecided = Err(UnresolvedShape::SeveralSortInjections);
+        let apart = unify(
+            &definition,
+            false,
+            "inj{SortU{}, SortT{}}(X:SortU{})",
+            "inj{SortV{}, SortT{}}(Y:SortV{})",
+        );
+        let injective = unify(
+            &definition,
+            false,
+            "inj{SortC{}, SortT{}}(c0{}())",
+            "inj{SortA{}, SortT{}}(a0{}())",
+        );
+        let lower = unify(&definition, false, "X:SortT{}", "u0{}()");
+        if several {
+            assert_eq!(apart, undecided);
+            assert_eq!(injective, undecided);
+            assert_eq!(lower, undecided);
+        } else {
+            assert_eq!(apart, Ok(Vec::new()));
+            assert_eq!(injective, Ok(Vec::new()));
+            assert_eq!(lower.map(|unifiers| unifiers.len()), Ok(1));
+        }
+    }
+}
+
+/// The check over [`incomparable_injection_pairs`]: beside `inj` alone the two equations of
+/// each head have no overlap, and `wt` keeps its claims; beside `inj2` too their overlap is not
+/// decided, so the pair is reported and taints the equation head `wt` at the load (whose scope
+/// reads claims) and is reported for the function `ft` in `CheckScope::All`.
+#[test]
+fn a_pair_parted_only_by_injection_apartness_is_reported_beside_several_sort_injections() {
+    use super::CheckScope;
+    let undecided = UnjoinedReason::Unresolved(UnresolvedShape::SeveralSortInjections);
+    for (extra, several) in [("", false), (INJ2, true)] {
+        let definition = incomparable_injection_pairs(extra);
+        let wt = crate::term::Name::from("wt");
+        let load = definition.value_claims();
+        assert_eq!(
+            load.tainted_symbols().contains(&wt),
+            several,
+            "{:?}",
+            load.unjoined()
+        );
+        let all = definition.value_claims_in_scope(CheckScope::All);
+        let reported = |head: &str| {
+            pairs(&all).iter().any(|pair| {
+                pair.reason == undecided
+                    && [&pair.first, &pair.second].iter().all(|rule| {
+                        crate::rule::term_index(&rule.lhs)
+                            == crate::rule::TermIndex::Symbol(head.into())
+                    })
+            })
+        };
+        assert_eq!(reported("ft"), several, "{:?}", all.unjoined());
+        assert_eq!(reported("wt"), several, "{:?}", all.unjoined());
+        if !several {
+            assert!(pairs(&all).is_empty(), "{:?}", all.unjoined());
+        }
+    }
+}
+
 #[test]
 fn a_greater_application_meets_an_injection_of_a_lesser_one_by_lifting() {
     let definition = definition("");

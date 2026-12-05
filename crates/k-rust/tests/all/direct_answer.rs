@@ -2904,10 +2904,116 @@ endmodule
         k_rust_backend::definition::BackendDefinition::internalize(&parsed, "MAIN").unwrap();
     let cycles: Vec<String> = k_rust::whole_text::undecided_sentences(&parsed, "MAIN", &loaded)
         .into_iter()
-        .filter(|found| found.form == k_rust::whole_text::UndecidedForm::EquationValueCycle)
+        .filter(|found| {
+            matches!(
+                found.form,
+                k_rust::whole_text::UndecidedForm::EquationValueCycle
+                    | k_rust::whole_text::UndecidedForm::HookedEquationCycleUnruled
+            )
+        })
         .map(|found| found.sentence)
         .collect();
     assert!(cycles.is_empty(), "{cycles:#?}");
+}
+
+/// The embedded builtin sources the census reads ([`embedded`]): every one but `prelude.md`,
+/// which only requires others.
+const BUILTIN_SOURCES: [&str; 8] = [
+    "domains.md",
+    "kast.md",
+    "ffi.md",
+    "json.md",
+    "rat.md",
+    "substitution.md",
+    "timer.md",
+    "unification.k",
+];
+
+/// The root modules of the embedded builtin sources, by krust's own outer parser: each module
+/// no module of those sources imports, with the source declaring it. Every builtin module is in
+/// the import closure of some root.
+fn builtin_roots() -> Vec<(&'static str, String)> {
+    let mut modules = Vec::new();
+    let mut imported = BTreeSet::new();
+    for source in BUILTIN_SOURCES {
+        let text = embedded(source).unwrap().text;
+        let code = if source.ends_with(".md") {
+            k_rust::outer::extract_fenced_k_code(&text, "k").unwrap()
+        } else {
+            text
+        };
+        let parsed = k_rust::outer::parse(source, &code).unwrap();
+        for module in parsed.modules {
+            imported.extend(module.imports.iter().map(|import| import.module.clone()));
+            modules.push((source, module.name));
+        }
+    }
+    modules.retain(|(_, name)| !imported.contains(name));
+    modules
+}
+
+/// [`compile`]'s definition, or why it does not compile.
+fn try_compile(source: &str) -> Result<String, String> {
+    let mut resolver = |_: &str, required: &str| {
+        embedded(required).ok_or_else(|| format!("unexpected require {required}"))
+    };
+    let loaded = load_with_options(
+        ResolvedSource::new("test.k", source),
+        "MAIN",
+        &mut resolver,
+        &LoadOptions {
+            implicit_sources: vec![embedded("prelude.md").unwrap()],
+            ..CompilationBackend::Rust.load_options()
+        },
+    )
+    .map_err(|error| format!("load: {error}"))?;
+    compile_loaded_definition(&loaded, CompileOptions::default())
+        .map(|artifacts| artifacts.definition_kore)
+        .map_err(|error| format!("compile: {error}"))
+}
+
+/// HOOKCYC census (lane HOOKCYC, k-rust-a8's ruling of 2026-12-05): every root module of the
+/// embedded builtin sources ([`builtin_roots`]), compiled alone into a main module, and the
+/// `equation-value-cycle` and `hooked-equation-cycle-unruled` sentences its text holds, with the
+/// ticket of the sentence that names the text's refusal.
+#[test]
+#[ignore = "the census, run by hand"]
+fn builtin_value_cycle_census() {
+    use k_rust::whole_text::{UndecidedForm, refusing_sentence, undecided_sentences};
+    let mut seen = BTreeSet::new();
+    for (source, root) in builtin_roots() {
+        let main = format!(
+            "requires \"{source}\"\nmodule MAIN\n  imports {root}\n  syntax Pgm ::= \"go\"\n  configuration <k> $PGM:Pgm </k>\nendmodule\n"
+        );
+        let definition = match try_compile(&main) {
+            Ok(definition) => definition,
+            Err(error) => {
+                eprintln!("CENSUS {source} {root}: not swept: {error}");
+                continue;
+            }
+        };
+        let parsed = parse_definition(&definition).unwrap();
+        let loaded =
+            match k_rust_backend::definition::BackendDefinition::internalize(&parsed, "MAIN") {
+                Ok(loaded) => loaded,
+                Err(error) => {
+                    eprintln!("CENSUS {source} {root}: not swept: internalize: {error}");
+                    continue;
+                }
+            };
+        let found = undecided_sentences(&parsed, "MAIN", &loaded);
+        let ticket = refusing_sentence(&found).map(|found| found.form.ticket());
+        eprintln!("CENSUS {source} {root}: swept, refusal ticket {ticket:?}");
+        for found in found {
+            if matches!(
+                found.form,
+                UndecidedForm::EquationValueCycle | UndecidedForm::HookedEquationCycleUnruled
+            ) && seen.insert(found.sentence.clone())
+            {
+                eprintln!("CENSUS   {}: {}", found.form.name(), found.sentence);
+            }
+        }
+    }
 }
 
 /// Every ticket is a whole name of the tickets' alphabet (`^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$`,

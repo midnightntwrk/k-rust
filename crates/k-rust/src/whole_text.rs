@@ -139,7 +139,10 @@
 //! take at its call's arguments left out). The context is any but a bare call's: through a
 //! function or hook (`f(X) = f(X) +Int 1`, `f(X) = g(f(X))`) the chain asks a fixed point not
 //! decided; and the chains go on through every equation that may apply, pattern arguments
-//! included (lane TARGETCYC-4c, k-rust-a8's rulings (a) and (c) of 2026-12-05).
+//! included (lane TARGETCYC-4c, k-rust-a8's rulings (a) and (c) of 2026-12-05). Such a cycle at
+//! a hooked symbol that no registry row of the hook rules is an unruled hooked-equation cycle
+//! ([`UndecidedForm::HookedEquationCycleUnruled`], lanes TARGETCYC-4d and HOOKCYC), its own
+//! ticket.
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -251,6 +254,9 @@ use k_rust_backend::definition::{AttributeApartness, BackendDefinition};
 use k_rust_backend::open_point::{
     NamedReadings, OpenPoints, Parameter, ParameterReading, ReadingMode, ReadingScope,
 };
+// The written equations of hooked symbols whose cycles registry rows rule are the registry's own
+// table (lane HOOKCYC): one source of ruled points, which `value_cycle_sentences` reads.
+use k_rust_backend::registry_rows::{CycleShape, HOOKED_CYCLE_RULINGS, HookedCycleRuling};
 use k_rust_backend::rule::{
     ClassifiedAxiom, Concreteness, Predicate, RewriteRule, RuleAttributes, RuleRhs,
 };
@@ -932,18 +938,27 @@ pub enum UndecidedForm {
     /// (TARGETCYC-4b): a cycle needing one is found, which refuses texts with models (integer
     /// countdowns, list cons, hooked list concatenation) but is never unsound.
     ///
-    /// At a hooked symbol the written equations count; a cycle whose every point that may fail
-    /// to descend a registry row of the hook rules is decided by the hook and that row, and not
-    /// found (the prelude's `countAllOccurrences` at count-empty-needle). Any other is found
-    /// naming the hook, an unruled hooked-equation cycle, a ticket for KCore: false of the hook's
-    /// value, it would leave the text no model (lane TARGETCYC-4d, k-rust-a8's ruling of
-    /// 2026-12-05).
+    /// At a hooked symbol the written equations count, and a cycle there is of
+    /// [`Self::HookedEquationCycleUnruled`] instead.
     EquationValueCycle,
+    /// A cycle of [`Self::EquationValueCycle`] at a hooked symbol (`f` declares `hook{}(..)`)
+    /// that no registry row of the hook rules: the written equations count, and a cycle whose
+    /// every point that may fail to descend a row of the hook rules
+    /// (`k_rust_backend::registry_rows::HOOKED_CYCLE_RULINGS`) is decided by the hook and that
+    /// row, and not found (the prelude's `countAllOccurrences` at count-empty-needle). Any other
+    /// is found naming the hook, an unruled hooked-equation cycle, a ticket for KCore: false of
+    /// the hook's value, it would leave the text no model (lane TARGETCYC-4d, k-rust-a8's ruling
+    /// of 2026-12-05). Refused in both modes, recording no reading, with its own ticket so the
+    /// instances reach KCore apart (lane HOOKCYC, k-rust-a8's ruling of 2026-12-05). Right after
+    /// [`Self::EquationValueCycle`] in form order, so a hook form found at the same equation (the
+    /// equation not shown true of the hook) names the refusal first, as before.
+    HookedEquationCycleUnruled,
     /// A term a state the run visited holds, an application of an overload axiom's greater
     /// production that the axiom's left side may meet, at a position the run's step does not
-    /// decide: an injection's application beside the one the axiom writes, where the text
-    /// declares several `sortInjection{}()` symbols (kk:t841-several-sort-injections (3)), and a
-    /// rewrite rule's left side applies the lesser production ([`OverloadMeet`], lane OVLCOV,
+    /// decide: an injection's application beside the one the axiom writes, or an application of
+    /// a symbol that is neither an injection nor a function, where the text declares several
+    /// `sortInjection{}()` symbols (kk:t841-several-sort-injections (3), (4)), and a rewrite
+    /// rule's left side applies the lesser production ([`OverloadMeet`], lanes OVLCOV, OVLALIGN,
     /// k-rust-a8's ruling of 2026-12-05). The axiom holds as written, so the term may be the
     /// lesser's element and the rule may apply where the step found none: whether the state has
     /// a successor there is not decided. Found only where the run meets such a term, at any
@@ -1127,6 +1142,7 @@ impl UndecidedForm {
             | Self::EquationNonLeftLinear
             | Self::CeilDomainAtOneValueHead
             | Self::EquationValueCycle
+            | Self::HookedEquationCycleUnruled
             | Self::OverloadAxiomMeetUndecided
             | Self::ConstructorAxiomUnread
             | Self::EnsuresAtOneValueHead => true,
@@ -1265,6 +1281,9 @@ impl UndecidedForm {
             // The occurs check over the composed equations, which no check meets with the
             // value facts, named on its own so the deciding step is counted apart.
             Self::EquationValueCycle => crate::direct_answer::tickets::EQ_VALUE_CYCLE,
+            // The same cycle at a hooked symbol, which no registry row of the hook rules: a
+            // ticket of its own, so the instances reach KCore apart.
+            Self::HookedEquationCycleUnruled => crate::direct_answer::tickets::HOOK_CYCLE_UNRULED,
             // Whether a rule applies to a term the axiom may meet is the step krust does not
             // decide: of the class UNDECIDED, no ticket of its own proposed.
             Self::OverloadAxiomMeetUndecided => crate::direct_answer::tickets::UNDECIDED,
@@ -1338,6 +1357,7 @@ impl UndecidedForm {
             Self::CeilDomainAtOneValueHead => "ceil-domain-at-one-value-head",
             Self::EquationNonLeftLinearHookless => "equation-non-left-linear-hookless",
             Self::EquationValueCycle => "equation-value-cycle",
+            Self::HookedEquationCycleUnruled => "hooked-equation-cycle-unruled",
             Self::OverloadAxiomMeetUndecided => "overload-axiom-meet-undecided",
             Self::ConstructorAxiomUnread => "constructor-axiom-unread",
             Self::EnsuresAtOneValueHead => "ensures-at-one-value-head",
@@ -1690,21 +1710,29 @@ pub struct OverloadLeft {
 /// (kk:t841-several-sort-injections (3)) and t401's convention adds no sentence (its [ruling]
 /// (4)), so a term holding at a position the axiom writes `J(K)` an application of another
 /// injection, or of `J` at other sorts, or of an injection the run's lift does not write (any but
-/// `inj`), may be the lesser's element while the step reads it as apart. Whether no rule applies
-/// there is then not decided: found as [`UndecidedForm::OverloadAxiomMeetUndecided`], refused in
-/// both modes. At every state the run visits, not only its finals ([`state_watch`], through
-/// [`CoverageWatch::state_symbols`]).
+/// `inj`), may be the lesser's element while the step reads it as apart. So may a term holding
+/// there an application of a symbol that is neither an injection nor a function (a constructor,
+/// an `anywhere` head; lane OVLALIGN): which `sortInjection{}()` symbol t401's convention parts a
+/// constructor from is unstated beside several (kk:t841-several-sort-injections (4)), so it parts
+/// none, and no written sentence the watch reads parts that application from `J(K)`, which
+/// denotes, at some `K`, any element of `J`'s image: the two may share an element. Whether no rule
+/// applies there is then not decided: found as [`UndecidedForm::OverloadAxiomMeetUndecided`],
+/// refused in both modes. At every state the run visits, not only its finals ([`state_watch`],
+/// through [`CoverageWatch::state_symbols`]).
 ///
-/// Not found where the left side is decided not to meet the term: a term at an injection's
-/// position that is no injection's application (a constructor's, by the ruling's "decided not
-/// meeting"), and where the run's step decides the meeting itself: `inj` at the axiom's own sorts
-/// (a decided meeting the step's lift applies), a variable or a function's application (which the
+/// Not found where the run's step decides the meeting itself: `inj` at the axiom's own sorts (a
+/// decided meeting the step's lift applies), a variable or a function's application (which the
 /// step leaves to its conditions). An axiom whose left side writes another shape is not watched.
+/// A written sentence parting a constructor from `J(K)` (`\not(\and(c(..), J{S, T}(X)))`) is not
+/// read: such a meeting is found undecided, which refuses where the text may decide it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct OverloadMeet {
     pub axioms: Vec<OverloadLeft>,
     /// The symbols declared `sortInjection{}()`, two or more.
     pub injections: BTreeSet<String>,
+    /// The symbols declared `function{}()`, whose applications the run's step leaves to its
+    /// conditions; every other application at an injection's position may meet it.
+    pub functions: BTreeSet<String>,
 }
 
 /// The injection symbol whose application the run's step reads as an injection term
@@ -1733,13 +1761,24 @@ impl OverloadMeet {
                 }
                 if let Some(position) = self.undecided_meeting(axiom, arguments) {
                     let printer = Printer::compact();
+                    let held = match &arguments[position] {
+                        Pattern::Application { symbol, .. }
+                            if self.injections.contains(&symbol.name) =>
+                        {
+                            "an injection's application that may share an element with the \
+                             axiom's (kk:t841 (3))"
+                        }
+                        _ => {
+                            "an application of neither an injection nor a function, which no \
+                             sentence parts from the axiom's injection (kk:t841 (4))"
+                        }
+                    };
                     return Some(UndecidedSentence {
                         form: UndecidedForm::OverloadAxiomMeetUndecided,
                         sentence: format!(
                             "the overload axiom {}({}) = {}(..) may meet {}, which the run \
-                             reached: at its argument {position} an injection's application \
-                             that may share an element with the axiom's (kk:t841 (3)), so the \
-                             term may be {}'s element and a rule on it may apply",
+                             reached: at its argument {position} {held}, so the term may be {}'s \
+                             element and a rule on it may apply",
                             axiom.greater.name,
                             axiom
                                 .arguments
@@ -1760,8 +1799,10 @@ impl OverloadMeet {
 
     /// The position at which `axiom`'s left side may meet the greater production's application
     /// to `held` and the run's step does not decide the meeting, where at every other position
-    /// it may meet too; `None` where some position is decided not to meet, or the step decides
-    /// every one.
+    /// it may meet too; `None` where the step decides some position (a variable, a connective or
+    /// a function's application held there), or every one. No position is decided not to meet:
+    /// beside several `sortInjection{}()` symbols nothing the watch reads parts an application
+    /// from an injection's ([`OverloadMeet`]).
     fn undecided_meeting(&self, axiom: &OverloadLeft, held: &[Pattern]) -> Option<usize> {
         let mut undecided = None;
         for (position, (written, held)) in axiom.arguments.iter().zip(held).enumerate() {
@@ -1776,11 +1817,14 @@ impl OverloadMeet {
                 // A variable, or a connective: the step's own matching decides it.
                 return None;
             };
-            if !self.injections.contains(&held.name) {
-                // A constructor's application is decided not to meet the injection; a
-                // function's the step leaves to its conditions.
+            if self.functions.contains(&held.name) {
+                // A function's application the step leaves to its conditions.
                 return None;
             }
+            // Another injection's application, or `J`'s at other sorts, may share an element
+            // with `J(K)` (kk:t841 (3)); a constructor's or another non-function's may too, since
+            // nothing the watch reads parts it from an injection beside several (kk:t841 (4)).
+            // Only `inj` at the axiom's own sorts is a meeting the step's lift decides.
             if !(written.name == RUN_INJECTION && written == held) {
                 undecided.get_or_insert(position);
             }
@@ -1869,13 +1913,22 @@ fn overload_meet_watch(
             });
         }
     }
+    let functions = declarations
+        .iter()
+        .filter(|(_, declared)| has_attribute(declared.attributes, "function"))
+        .map(|(name, _)| (*name).to_owned())
+        .collect();
     (!axioms.is_empty()).then(|| CoverageWatch {
         form: UndecidedForm::OverloadAxiomMeetUndecided,
         confinement: String::new(),
         covers: Vec::new(),
         symbols: BTreeSet::new(),
         terms: None,
-        overload: Some(std::sync::Arc::new(OverloadMeet { axioms, injections })),
+        overload: Some(std::sync::Arc::new(OverloadMeet {
+            axioms,
+            injections,
+            functions,
+        })),
     })
 }
 
@@ -1903,13 +1956,16 @@ pub type WatchFound = std::rc::Rc<std::cell::RefCell<Option<(usize, UndecidedSen
 ///
 /// Known gaps (NJCOV-3): the watch sees a state only once its normalization settled it, so an
 /// application at a covered position that arises and is consumed inside one normalization is
-/// never seen; and the facade's own execute and search requests (`backend::Backend::execute_kore`,
-/// `search_kore` and their JSON forms, `backend::wire`, which the JavaScript hosts and the fuzzer
-/// call) set no watch and read no sentence of the text, leaving the text's answer to the host
-/// (`backend::Backend::text_sentences`), which a host outside the process cannot watch by. The
-/// kore-rpc server's `execute` (`rpc`) and the direct route, which calls the facade's search
-/// inside its own watch, are watched (lane RPCWATCH pins the server: a coverage met mid-run in
-/// default mode, where a strict run stops before it, and an overload meet in both modes).
+/// never seen. The kore-rpc server's `execute` (`rpc`) and the direct route, which calls the
+/// facade's search inside its own watch, are watched (lane RPCWATCH pins the server: a coverage
+/// met mid-run in default mode, where a strict run stops before it, and an overload meet in both
+/// modes). So are the facade's own execute and search requests (`backend::Backend::execute_kore`,
+/// `search_kore`, their path and pattern forms and their JSON forms, which the JavaScript hosts
+/// call) over a session holding the text, which refuse where the watch finds a state (lane
+/// FACADEWATCH, k-rust-a8's ruling (A) of 2026-12-05); a session holding no text (the fuzzer,
+/// wasm's ordered route) reads nothing, and its responses say so (`Backend::checks_runs`). The
+/// text's own refusal, read before any run, stays the host's there
+/// (`backend::Backend::text_sentences`).
 #[must_use]
 pub fn state_watch(
     watches: Vec<CoverageWatch>,
@@ -1923,6 +1979,10 @@ pub fn state_watch(
     let watch = move |state: &k_rust_backend::rewrite::Pattern| {
         if record.borrow().is_some() {
             return true;
+        }
+        // No watched symbol: no state applies, so none is walked.
+        if symbols.is_empty() {
+            return false;
         }
         let mut applies = false;
         let mut visit = |symbol: &k_rust_backend::term::Symbol| {
@@ -2246,7 +2306,7 @@ pub fn read_sentences_from(
             loaded,
             &modules,
         ))
-        .chain(unit_law_unread(definition, module))
+        .chain(unit_law_unread(definition, module, loaded))
         .chain(hooked_unit_law_unread(definition, module))
         .chain(equated_argument_sentences(
             definition,
@@ -2333,10 +2393,10 @@ pub fn read_sentences_from(
     // The forms found only where decided false, some naming an ingredient's entry.
     sentences
         .decided_false
-        .extend(unit_law_sentences(definition, module));
+        .extend(unit_law_sentences(definition, module, loaded));
     sentences
         .decided_false
-        .extend(unit_law_variant_sentences(definition, module));
+        .extend(unit_law_variant_sentences(definition, module, loaded));
     sentences.decided_false.extend(no_junk_injection_sentences(
         &errata_declarations,
         loaded,
@@ -3280,8 +3340,12 @@ const HOOK_VARIABLES: usize = 6;
 /// a meeting at one law says nothing of another, and the answer without the unread law would be
 /// one about a different theory, so the refusal stands before it. A hooked law beside a sentence
 /// read without it ([`hooked_unit_law_unread`]) is unread in the same way.
-fn unit_law_sentences(definition: &Definition, module: &str) -> Vec<FalseSentence> {
-    if unit_law::unread_unit_laws(definition, module).is_some()
+fn unit_law_sentences(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+) -> Vec<FalseSentence> {
+    if unit_law::unread_unit_laws(definition, module, &apart_every_reading(loaded)).is_some()
         || !unit_law::hooked_unit_laws_unread(definition, module).is_empty()
     {
         return Vec::new();
@@ -3333,15 +3397,28 @@ fn unit_law_sentences(definition: &Definition, module: &str) -> Vec<FalseSentenc
 /// beside t100 there. None is found beside a hooked law read without a sentence that may
 /// contradict it ([`hooked_unit_law_unread`]): the variant's no model is a meeting at another
 /// law, which reads nothing of the hooked one (KCore, 2026-12-04: law by law).
-fn unit_law_variant_sentences(definition: &Definition, module: &str) -> Option<FalseSentence> {
+///
+/// (4)(b)'s variant is read beside a constructor that `constructor{}()` states apart from the
+/// unit under every reading of kk:t396-ctor-attribute-alone, as `loaded` classifies the pair's
+/// clash (`unit_law::VariantCase::OneWayConstructor`), at its instance at the law's sort where
+/// its result sort is a sort variable (VARUNIT, c5562: before, no such constructor was read, and
+/// a default run answered past the no model). The element is t396 reason (5)'s, every
+/// reading's, so t833 is named alone.
+fn unit_law_variant_sentences(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+) -> Option<FalseSentence> {
     if !unit_law::hooked_unit_laws_unread(definition, module).is_empty() {
         return None;
     }
-    let found = unit_law::variant_no_model(definition, module)?;
+    let found =
+        unit_law::variant_no_model_by_attribute(definition, module, &apart_every_reading(loaded))?;
     let ingredient = found.ingredient();
     let (other, apart_from_unit) = match found.case {
         unit_law::VariantCase::Apart { other } => (other, String::new()),
-        unit_law::VariantCase::OneWay { other } => {
+        unit_law::VariantCase::OneWay { other }
+        | unit_law::VariantCase::OneWayConstructor { other, .. } => {
             (other, format!(", none of {}()'s", found.law.unit))
         }
     };
@@ -3360,6 +3437,16 @@ fn unit_law_variant_sentences(definition: &Definition, module: &str) -> Option<F
             }
         ),
     })
+}
+
+/// Whether `loaded` classifies the clash of two symbols as `constructor{}()`'s apartness under
+/// every reading of kk:t396-ctor-attribute-alone, the unit-law readers' test
+/// (`unit_law::variant_no_model_by_attribute`, `unit_law::unread_unit_laws`).
+pub(crate) fn apart_every_reading(loaded: &BackendDefinition) -> impl Fn(&str, &str) -> bool {
+    |other, unit| {
+        loaded.constructors_apart_by_attribute(other, unit)
+            == Some(AttributeApartness::EveryReading)
+    }
 }
 
 /// The unit-law form not decided ([`UndecidedForm::UnitLawUnread`]): a theory that carries an
@@ -3387,12 +3474,16 @@ fn unit_law_variant_sentences(definition: &Definition, module: &str) -> Option<F
 /// does not decide (no element to start from, a pattern using a sort variable, an alias head)
 /// stands at the silence the fragments do not read, and its law is found here unless it meets
 /// otherwise.
-fn unit_law_unread(definition: &Definition, module: &str) -> Option<Found> {
+fn unit_law_unread(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+) -> Option<Found> {
     let unit_law::UnreadUnitLaws {
         outside,
         unmet,
         shapeless,
-    } = unit_law::unread_unit_laws(definition, module)?;
+    } = unit_law::unread_unit_laws(definition, module, &apart_every_reading(loaded))?;
     let laws = unmet
         .iter()
         .map(|law| format!("{} with {}", law.symbol, law.unit))
@@ -12329,7 +12420,7 @@ fn value_cycle_sentences<'m>(
                 };
                 found.push((
                     UndecidedSentence {
-                        form: UndecidedForm::EquationValueCycle,
+                        form: UndecidedForm::HookedEquationCycleUnruled,
                         sentence: format!(
                             "the equation axiom {} of the module {} of {symbol}, hooked {hook}, \
                              which with the equation axioms it reaches ({}) states {symbol}'s \
@@ -12410,85 +12501,6 @@ struct ValueCycleClosing<'m> {
     tracked: Vec<ValueCycleTrack>,
     chain: Vec<&'m str>,
 }
-
-/// A hooked symbol's written equation whose deep cycle on the symbol descends everywhere but at
-/// points its hook's registry rows rule ([`value_cycle_sentences`], k-rust-a8's ruling of
-/// 2026-12-05, lane TARGETCYC-4d).
-///
-/// At a hooked symbol declared `total`, the hook gives the value; a written equation is a
-/// sentence about that value (kk:t398, its point (3)). Where the cycle descends, each value is
-/// fixed by the hook and by values below it, and asks no fixed point. Where it may fail to
-/// descend, the equation asks one, which the hook's value need not satisfy: there the text would
-/// have no model unless a registry row rules the point, its readings saying which sentence yields
-/// (the equation, the declaration, or neither). A row ruling every such point leaves the cycle
-/// decided by the hook and the row; a run that reaches the point reads it by the row (the
-/// builtin's own reading, which a default-mode run records and a strict run stops at).
-///
-/// The ruling is of one equation, read by its shape, never of every equation at the hook: the
-/// descent is an argument about that right side and premise. The shape names the symbols it
-/// passes by their hooks, so it is read the same wherever the text declares them.
-struct HookedCycleRuling {
-    /// The hook (`hook{}("...")`) of the cycle's symbol.
-    hook: &'static str,
-    /// The equation's right side.
-    value: CycleShape,
-    /// A conjunct of the equation's premise, an equality of the two shapes.
-    premise: (CycleShape, CycleShape),
-    /// The registry rows ruling the points where the cycle may fail to descend.
-    rows: &'static [k_rust_backend::open_point::OpenPoint],
-}
-
-/// A pattern's shape in a [`HookedCycleRuling`].
-enum CycleShape {
-    /// The equation's argument at the position: the head's argument there, or the pattern its
-    /// membership binds ([`value_cycle_arguments`]).
-    Argument(usize),
-    /// A domain value of this text.
-    Literal(&'static str),
-    /// An application of a symbol carrying the hook.
-    Hooked(&'static str, &'static [CycleShape]),
-    /// An application of the equation's own symbol.
-    Own(&'static [CycleShape]),
-}
-
-/// The written equations whose cycles the registry rules ([`HookedCycleRuling`]).
-///
-/// `STRING.countAllOccurrences` (`domains.md`:1896-1899, `function, total`): its equation
-/// `countAllOccurrences(S, T) = 1 +Int countAllOccurrences(substrString(S, findString(S, T, 0)
-/// +Int lengthString(T), lengthString(S)), T)`, where `findString(S, T, 0) >=Int 0`, keeps `T`
-/// and calls itself at the rest of `S` after the first occurrence, which ends within `S`: where
-/// `T` is not `""`, that rest is shorter than `S` by at least `lengthString(T) >= 1`, so the
-/// cycle descends in `lengthString(S)` and ends. At `T = ""` it calls itself at `S` again,
-/// `x = 1 +Int x`: that point is the row count-empty-needle (kk:t176, with findString's empty
-/// needle composed in, search-at-length), under each of whose readings one sentence yields (the
-/// equation's `n + 1`, the declaration's no value, or an unnamed value), so no reading leaves the
-/// text no model.
-const HOOKED_CYCLE_RULINGS: &[HookedCycleRuling] = &[{
-    use CycleShape::{Argument, Hooked, Literal, Own};
-    const FIND: CycleShape = Hooked("STRING.find", &[Argument(0), Argument(1), Literal("0")]);
-    HookedCycleRuling {
-        hook: "STRING.countAllOccurrences",
-        value: Hooked(
-            "INT.add",
-            &[
-                Literal("1"),
-                Own(&[
-                    Hooked(
-                        "STRING.substr",
-                        &[
-                            Argument(0),
-                            Hooked("INT.add", &[FIND, Hooked("STRING.length", &[Argument(1)])]),
-                            Hooked("STRING.length", &[Argument(0)]),
-                        ],
-                    ),
-                    Argument(1),
-                ]),
-            ],
-        ),
-        premise: (Hooked("INT.ge", &[FIND, Literal("0")]), Literal("true")),
-        rows: &[k_rust_backend::open_point::OpenPoint::COUNT_EMPTY_NEEDLE],
-    }
-}];
 
 /// Whether `pattern`, past `\and` operands that are `\top`, has `shape` in the equation of
 /// `symbol` whose arguments are `arguments`, each hook read off `declarations`.

@@ -60,6 +60,7 @@ mod execution_roles;
 mod execution_semantics;
 mod execution_stack_stops;
 mod facade_reexports;
+mod facade_watch;
 mod frontend_registry_rows;
 mod generated_sentence_provenance;
 mod guard_outcomes;
