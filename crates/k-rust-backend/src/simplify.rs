@@ -17305,7 +17305,11 @@ mod tests {
         // covers, of unknown definedness; off INT's syntax it has no value in every model now
         // (kk:t466-string-int-conversions-off-syntax, point string2int-off-syntax, settled), a
         // stated `\bottom` in both modes, and `decodeBytes` of a byte its encoding does not
-        // decode stands for that class.
+        // decode stood for that class. Moved: at this partial `decodeBytes` too an ill-formed
+        // sequence is kk:t541-decodebytes-ill-formed's point, whose decided `no-value` the
+        // default-mode scope takes, as int-pow-negative's at `pow(2, -1)`: a stated `\bottom`,
+        // undefined, in both modes (cause: DECPART). No evaluator outcome here is of that class
+        // now.
         let not_a_number = r#"string2int{}(\dv{SortString{}}("abc"))"#;
         let undecodable = r#"decodeBytes{}(\dv{SortString{}}("UTF-8"), \dv{SortBytes{}}("\xff"))"#;
         let too_large = pow("2", &(1_u64 << 40).to_string());
@@ -17325,7 +17329,7 @@ mod tests {
             (
                 undecodable.to_owned(),
                 EvaluationMode::Proof,
-                HookDefinedness::Unknown,
+                HookDefinedness::Undefined,
             ),
             (
                 pow("2", "-1"),
@@ -17335,7 +17339,7 @@ mod tests {
             (
                 undecodable.to_owned(),
                 EvaluationMode::Execution,
-                HookDefinedness::Unknown,
+                HookDefinedness::Undefined,
             ),
             (
                 not_a_number.to_owned(),
@@ -17372,22 +17376,7 @@ mod tests {
         // value; it is the open point base2string-letter-case now, whose decided `lowercase` the
         // default-mode scope takes, giving "ff" (kk:t466-string-int-conversions-off-syntax).
         assert!(matches!(classes[2], BuiltinResult::Value(_)), "{classes:?}");
-        assert!(
-            matches!(
-                classes[3],
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    defined: false,
-                    ..
-                })
-            ),
-            "{classes:?}"
-        );
-        assert_eq!(classes[4], BuiltinResult::Bottom(Undefinedness::Stated));
-        assert_eq!(
-            classes[5],
-            BuiltinResult::Bottom(Undefinedness::Undescribed)
-        );
-        for stated in &classes[6..] {
+        for stated in &classes[3..] {
             assert_eq!(*stated, BuiltinResult::Bottom(Undefinedness::Stated));
         }
         let symbolic = [

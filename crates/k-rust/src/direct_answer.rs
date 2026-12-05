@@ -2231,6 +2231,18 @@ fn record_under<S: AsRef<str>>(
     // an axiom applies it.
     let mut sentences =
         crate::whole_text::read_sentences_from(&definition, module_name, &loaded, Some(&start));
+    // An ensures at a one-value head not decided by the whole text
+    // (`crate::whole_text::UndecidedForm::EnsuresAtOneValueHead`) that the existence check
+    // decides false under readings (`crate::whole_text::existence_no_model_resting`): the run
+    // answers that no model before the search, a strict run stopping at the readings' points,
+    // which is the decision the refusal stands in for, and more precise ([`theory_no_model`]).
+    let ensures_decided_resting = refuse_undecided
+        && sentences
+            .undecided
+            .iter()
+            .any(|found| found.form == crate::whole_text::UndecidedForm::EnsuresAtOneValueHead)
+        && crate::whole_text::existence_no_model_resting(&definition, module_name, &loaded, &named)
+            .is_some();
     let run = || {
         run_record(
             &definition,
@@ -2274,6 +2286,17 @@ fn record_under<S: AsRef<str>>(
     } else {
         sentences
     };
+    // That strict stop stands: the refusal is not put over it. Both are no final; elsewhere (a
+    // run that goes on) the refusal stands.
+    let mut sentences = sentences;
+    if ensures_decided_resting
+        && matches!(&record.answer, DirectAnswer::Unsupported { ticket, .. }
+            if *ticket == tickets::STRICT_STOP)
+    {
+        sentences
+            .undecided
+            .retain(|found| found.form != crate::whole_text::UndecidedForm::EnsuresAtOneValueHead);
+    }
     Ok(if refuse_undecided {
         whole_text_record(record, sentences, &named, mode)?
     } else {
@@ -2361,6 +2384,32 @@ fn whole_text_record(
         Ok(readings)
     };
     if !decided_false.is_empty() {
+        // A run's no model that rests on readings the request did not name is outranked by a
+        // sentence decided false resting on none (KCore R3): the answer is that sentence's, and
+        // records nothing the run took (as `backend::readings::reported` reports a text's own no
+        // model on the CLI routes). A run's no model resting on no reading is of the same rank,
+        // and the two are joined.
+        let named_only = named_ids(named);
+        let run_rests_on_readings = record
+            .readings
+            .iter()
+            .any(|reading| !named_only.contains(reading));
+        if !value_count_only
+            && run_rests_on_readings
+            && let DirectAnswer::NoModel { entries, cause } = &mut record.answer
+        {
+            *entries = decided_false;
+            *cause = false_causes
+                .into_iter()
+                .chain(std::iter::once(format!(
+                    "the run's own no model, resting on readings, is outranked: {}",
+                    std::mem::take(cause)
+                )))
+                .collect::<Vec<_>>()
+                .join("; ");
+            record.readings = with_one_value(named_only)?;
+            return Ok(record);
+        }
         if let DirectAnswer::NoModel { entries, cause } = &mut record.answer {
             entries.extend(decided_false);
             *cause = std::iter::once(std::mem::take(cause))

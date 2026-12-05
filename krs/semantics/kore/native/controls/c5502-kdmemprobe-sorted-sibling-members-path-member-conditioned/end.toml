@@ -1,0 +1,53 @@
+# The end the native kore.k must give the control c5502-kdmemprobe-sorted-sibling-members-path-member-conditioned
+# (README.md, "Controls"; KDMEMPROBE probe 2: c5431's text with M's members named in the attribute as
+# Qm{SortM{}}() and L{SortM{}}()): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5502-KDMEMPROBE-SORTED-SIBLING-MEMBERS-PATH-MEMBER-CONDITIONED"
+argument = '''
+The text (a bare :N is a line of c5502-kdmemprobe-sorted-sibling-members-path-member-conditioned.kore):
+native/controls/c5431-cycsib2-sibling-member-path-member-conditioned's, sentence for sentence, but for
+the attribute of :36, which names Qm and L as LblQm{SortM{}}() and LblL{SortM{}}(), each an application
+of the symbol to no argument written with one sort argument, where c5431 writes LblQm{}() and
+LblL{}(). The binding's validity() accepts the text: KORE's validity conditions name no attribute
+(kk:t396-ctor-attribute-alone (1)), so an attribute's argument is not sort-checked against the
+declaration. The start is c5431's, check(Y, c(z(), inj{A,B}(Y))), Y an element variable of A.
+Qm and L are members. The member test (kk:t401-inj-ctor-distinct [ruling.kore] (4), which
+kk:t396-ctor-attribute-alone [ruling.kore] (4) and kk:t407-overload-uncovered [ruling.kore] (2) read)
+asks whether a symbol is among the arguments of a symbol-overload{}() attribute, the argument being
+the application of that symbol to no argument; it reads the attribute's arguments and nothing else,
+and what it asks of an argument is the symbol it applies. LblL{SortM{}}() applies L to no argument,
+and LblQm{SortM{}}() Qm; the sort argument list names no other symbol and is the place where an
+argument would name an instance of a sort-parametric member. So :36 names the family {Qm, L} exactly
+as c5431's attribute does, and every statement c5431's argument reads is the same here: t396 states
+no member's no confusion and counts members among the generators (its (14); L carries
+constructor{}(), Qm anywhere{}(), neither function{}() nor hook{}(), KCore's narrowed members ruling
+of 2026-12-05); t401's scope test and kk:t831-inj-ctor-common-lower (1) leave c and L out; t407's
+overload-equal (the meet-closed-family pick) states L's terms apart from Qm's and from inj{D,M}(v),
+L one to one, and likewise c at A, at every argument (none covered). Nothing parts inj{A,B}(c(x))
+from inj{M,B}(L(v)), so c5431's two models stand (the fixed point, where y = c(z, inj{A,B}(y)) at
+y = e = c(z(), inj{M,B}(L(z()))), and the shift, where no y is), each keeping every statement above
+under every reading of t396, t710, t711 and t407.
+The end is c5431's. Under kk:t400-ctor-functional's one-value (its decided default) the list of two
+finals: found under the predicate that the start meets \exists X. check(X, X), and other under the
+\not of that predicate; Y keeps its name in both, the rule's X is bound. t400 parts it as at c2094,
+so the strict end is open on t400. t407 neither opens the end nor is recorded, as at c5431.
+What this probes (KDMEMPROBE, probe 2). kore.k's member set (overloadArgs, section 16's convFacts)
+reads an argument of a symbol-overload{}() attribute only in the form C{}() with no sort argument;
+the two arguments of :36 are passed over silently, so neither Qm nor L is overloadNamed. CYCSIB2's
+rule [t831-sibling-no-member] then finds no member of result M (cycSibNoMember), parts M beside A,
+and the cycle reader refutes y = c(z, inj{A,B}(y)): an answer {other} alone, c5431's answer before
+CYCSIB2, is a value the fixed point denies. Since KDOVLARGS such an argument is not passed over: the
+theory read answers KK-OVL-ARG-FORM-UNREAD (rule [kdovlargs-arg-form-unread]) before any reader runs,
+no value, under a precision waiver (FLOW.toml) until C{S}() is read as the member C at S.
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = [
+  '''\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortA{}, Lblc{}(Lblz{}(), inj{SortA{}, SortB{}}(Y:SortA{}))), \exists{SortP{}}(VarAlpha0:SortA{}, Lblcheck{}(VarAlpha0:SortA{}, VarAlpha0:SortA{})))))''',
+  '''\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortA{}, Lblc{}(Lblz{}(), inj{SortA{}, SortB{}}(Y:SortA{}))), \exists{SortP{}}(VarAlpha0:SortA{}, Lblcheck{}(VarAlpha0:SortA{}, VarAlpha0:SortA{}))))))''',
+]

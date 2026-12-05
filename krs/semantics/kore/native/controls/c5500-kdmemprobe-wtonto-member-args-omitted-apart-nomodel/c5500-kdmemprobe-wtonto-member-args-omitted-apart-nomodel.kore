@@ -1,0 +1,21 @@
+[]
+module C5500-KDMEMPROBE-WTONTO-MEMBER-ARGS-OMITTED-APART-NOMODEL
+  sort SortS{} []
+  sort SortT{} []
+  // a: a constructor of S outside every family, heading no equation
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  // d and e: symbols of S carrying anywhere{}(), no function{}() and no hook{}(), d taking a T
+  symbol Lbld{}(SortT{}) : SortS{} [anywhere{}()]
+  symbol Lble{}() : SortS{} [anywhere{}()]
+  // t: a symbol of T with no attribute
+  symbol Lblt{}() : SortT{} []
+  // a, e and t denote exactly one element each, d one at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblt{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}(X:SortT{}))) []
+  // d and e are members of an overload family by the attribute's arguments; no overload equation is written
+  axiom{R} \top{R}() [symbol-overload{}(Lbld{}(), Lble{}())]
+  // n: every element of S is a's (the no-junk form), d and e not listed
+  axiom{} \or{SortS{}} (Lbla{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

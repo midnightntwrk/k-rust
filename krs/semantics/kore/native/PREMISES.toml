@@ -96,6 +96,10 @@ ite-instance-total-unwritten-unread = ["hooks"]
 # ITEFIX2 (2026-12-05): the same at functional{}() alone, the one value t397's decided
 # functional-axiom states; a value where the end is a no model, so `hooks`.
 ite-instance-functional-unwritten-unread = ["hooks"]
+# KDINJFIX (2026-12-05): an unreached equation's right side empty by the apartness of the terms its
+# \equals conjunct equates, beside f's one value, read only where a run applies f; a value where the
+# end is a no model, so `equations`.
+whole836-equals-apart-unread = ["equations"]
 eq-simplification-read = ["equations"]
 t214-outside-order-taken = ["defaults"]
 eq-undefined-premise-holds = ["equations"]
@@ -298,6 +302,10 @@ t396-members-left-out-dropped = ["defaults"]
 t407-outside-meet-test-dropped = ["defaults"]
 t710-member-others-apart-dropped = ["defaults"]
 t710-member-generator-apart-dropped = ["defaults"]
+# KDMEMGUARD: the cycle reader's member generators taken to count a member carrying function{}() or
+# hook{}() too, against t396 (14) as narrowed (KCore's ruling of 2026-12-05); its end {other} rests
+# on the decided defaults constructors-unless-equated and generated.
+t710-member-generator-function-counted = ["defaults"]
 cycinj-ctor-injections-unparted = ["defaults"]
 cycinj-inj-target-unparted = ["defaults"]
 cycinj-token-dv-uncounted = ["defaults"]
@@ -306,6 +314,9 @@ cycsib-sibling-sorts-unparted = ["defaults"]
 cycsib2-target-k-parted = ["defaults", "conventions"]
 cycsib2-sibling-member-parted = ["defaults", "conventions"]
 cycsib3-member-k-inj-parted = ["defaults", "conventions"]
+# KDCYCSIBMEM: a sibling sort M is parted only where t396 states its no junk (a constructor{}()
+# symbol of result M); the no junk unread at M, as before KDCYCSIBMEM.
+kdcycsibmem-sibling-nojunk-unread = ["defaults", "conventions"]
 t801-injective-word-taken = ["defaults"]
 t801-injective-gloss-taken = ["defaults"]
 t801-unique-output-taken = ["defaults"]
@@ -716,6 +727,7 @@ t451-values-refuses-when-one-value = ["defaults"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]
+kdovlargs-arg-form-skipped = ["conventions"]
 t401-idem-unit-in-scope = ["conventions"]
 lhs-and-second-operand-unread = ["final"]
 inj-same-sort-identity = ["t413"]
@@ -1111,10 +1123,19 @@ t710-generated-no-base-family-dropped = ["defaults"]
 # constructor-attribute-meaning) states no junk with overload members among the generators
 # ([ruling.kore] (4), reason (14)).
 t396-nojunk-member-generator-dropped = ["defaults"]
+# KDMEMGUARD: the same no junk taken to count a member carrying function{}() or hook{}() too,
+# against t396 (14) as narrowed (KCore's ruling of 2026-12-05); its killer's end nomodel rests on
+# the decided defaults constructors-unless-equated and generated.
+t396-nojunk-member-function-counted = ["defaults"]
 # PARNOBASE: kk:t396-ctor-attribute-alone's decided default constructors-unless-equated states no
 # junk with every instance of a sort-parametric constructor among the generators ((14),
 # "Sort-parametric constructors"), read at its instance at S (rule t396-ctor-instance-at-sort).
 t396-ctor-instance-at-sort-dropped = ["defaults"]
+# KDVARMEM: kk:t396-ctor-attribute-alone's decided default constructors-unless-equated states no
+# junk with every instance of a sort-parametric overload member carrying neither function{}() nor
+# hook{}() among the generators ((14), KCore 2026-12-05), refused where kore.k does not read it
+# (rule t396-member-parametric-unread).
+t396-member-parametric-unread-dropped = ["defaults"]
 t711-injection-leaf-taken = ["defaults"]
 # T244STEP: kk:t244-eq-many-valued-no-functional's bound (function{}(), at most one value) read at the step's
 # one-value fact of a term an unconditioned equation equates with a function's application (k-rust-a8's
@@ -1484,6 +1505,8 @@ nameprec-value-count-named = ["ml-meaning"]
 wtonto2-nojunk-default-apart-term-dropped = ["defaults", "ml-meaning"]
 # WTONTO2 (kore.k section 5, rule [wtonto2-ctor-oneway-refused]): the whole-text count's pass read as consistency beside an unlisted constructor carrying t396's default facts, as if wtOnto's re-choice within the generators' carrier kept t396's apart and one-way facts (against the default reading and the constructors' no-confusion sentences' matching-logic meaning).
 wtonto2-ctor-oneway-unread = ["defaults", "ml-meaning"]
+# WTONTOMEM (kore.k section 5, rule [wtontomem-member-refused]): the whole-text count's pass read as consistency beside an unlisted overload member that is a non-function head, as if wtOnto's re-choice within the generators' carrier kept t407's overload-equal apartness of the member's uncovered terms (against the default pick and the no-junk sentence's matching-logic meaning).
+wtontomem-member-unread = ["defaults", "ml-meaning"]
 # ACFIX (kore.k section 7, rule [acfix-law-at-lhs]): an equation's left side applying a symbol t406 (5)'s convention adds a law at is matched against the term written alone, as if the law's law-equal terms of the arguments were other elements.
 acfix-law-at-lhs-unread = ["conventions", "ml-meaning"]
 # WREQINJ (kore.k section 5b, rule [t401-written-eq-inj-apart]): a written c() = inj{A,T}(t), c valued by its written one-value sentence and t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).

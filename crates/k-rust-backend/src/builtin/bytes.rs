@@ -239,11 +239,20 @@ fn string_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
     Ok(BuiltinResult::Value(bytes_term(&bytes)))
 }
 
+/// The encoding names BYTES-STRING-ENCODE lists: at any other `String`, `encodeBytes` and
+/// `decodeBytes` have no value, whatever the second argument (kk:t540-bytes-encoding-unlisted-name,
+/// settled: the list is a domain of the encoding argument, and a function is "not defined" off its
+/// domain). The no value is stated by the text, under every reading.
+const LISTED_ENCODINGS: [&str; 5] = ["UTF-8", "UTF-16LE", "UTF-16BE", "UTF-32LE", "UTF-32BE"];
+
 fn decode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.decodeBytes", arguments, 2)?;
     let Some(encoding) = super::string::read_string(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    if !LISTED_ENCODINGS.contains(&encoding) {
+        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
+    }
     let Some(bytes) = read_bytes(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
@@ -253,20 +262,23 @@ fn decode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
         "UTF-16BE" => (decode_utf16(&bytes, Endianness::Big), 2),
         "UTF-32LE" => (decode_utf32(&bytes, Endianness::Little), 4),
         "UTF-32BE" => (decode_utf32(&bytes, Endianness::Big), 4),
-        _ => return Ok(BuiltinResult::NotApplicable),
+        _ => unreachable!("an unlisted encoding has no value above"),
     };
-    // Where the application's declaration claims one value (`total{}()`, a written one-value
-    // sentence, or `functional{}()` alone; asked of no reading here), the Bytes that encode no
-    // String are the decided rows' points: Bytes of no whole number of E's code units serialize
-    // no code unit sequence (kk:t542-decodebytes-partial-code-unit (2)), and Bytes of whole code
-    // units that decode to no String are an ill-formed sequence
-    // (kk:t541-decodebytes-ill-formed (2)). Each row's default `no-value` gives the application
-    // none, which meets the one value claimed: a default-mode run takes and records the row and
-    // answers no model, a strict run stops at it (ruling REACH, KCore via a8, 2026-12-05). The
-    // other readings (`maximal-subparts`, `rest`) krust computes nothing of. At a declaration
-    // that claims no value the scoped `\bottom` below stands (kk:t541's rows are not read there
-    // yet; left work).
-    if decoded.is_none() && super::DECLARED_TOTAL.get() != super::Totality::Stated(false) {
+    // The Bytes that encode no String at one of the five names are the two decided rows'
+    // points, whatever the application's declaration: Bytes of no whole number of E's code units
+    // serialize no code unit sequence (kk:t542-decodebytes-partial-code-unit (2)), and Bytes of
+    // whole code units that decode to no String are an ill-formed sequence
+    // (kk:t541-decodebytes-ill-formed (2)). The two exhaust the decoders' `None`: a UTF-8
+    // sequence is whole code units at every length, and the UTF-16 and UTF-32 decoders give
+    // `None` only at a trailing partial unit or at an ill-formed sequence of whole units. Both
+    // entries rule the point at `decodeBytes` as K declares it, `function` and not `total`
+    // (t541 (1), (4)): whether the application has a value there is the rows' question at a
+    // partial declaration as much as at one that claims one value. Each row's default
+    // `no-value` gives the application none: a default-mode run takes and records the row, a
+    // strict run stops at it; where the declaration claims one value the no value meets it and
+    // the run answers no model (ruling REACH, KCore via a8, 2026-12-05). The other readings
+    // (`maximal-subparts`, `rest`) krust computes nothing of.
+    let Some(decoded) = decoded else {
         let point = if bytes.len() % code_unit != 0 {
             OpenPoint::DECODEBYTES_PARTIAL_CODE_UNIT
         } else {
@@ -278,21 +290,17 @@ fn decode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
                 BuiltinResult::Bottom(Undefinedness::Stated),
             ))
         });
-    }
-    // Scoped (GAP K2): "You can encode/decode between Bytes and String using `UTF-8`, ..."
-    // describes the decoding that the named encoding defines, and the encodings define it on
-    // the sequences they produce. A sequence no string encodes to is outside it, and the text
-    // says nothing there: it does not write `#False` or `#Bottom`, as it does where it means
-    // undefinedness, and it characterises no value there that nothing satisfies, so it
-    // excludes no value either.
-    Ok(decoded.map(string_term).map_or(
-        BuiltinResult::Bottom(Undefinedness::Undescribed),
-        BuiltinResult::Value,
-    ))
+    };
+    Ok(BuiltinResult::Value(string_term(decoded)))
 }
 
 fn encode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.encodeBytes", arguments, 2)?;
+    if super::string::read_string(&arguments[0])
+        .is_some_and(|encoding| !LISTED_ENCODINGS.contains(&encoding))
+    {
+        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
+    }
     let Some((encoding, contents)) =
         super::string::read_string(&arguments[0]).zip(super::string::read_string(&arguments[1]))
     else {
@@ -304,7 +312,7 @@ fn encode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
         "UTF-16BE" => encode_utf16(contents, Endianness::Big),
         "UTF-32LE" => encode_utf32(contents, Endianness::Little),
         "UTF-32BE" => encode_utf32(contents, Endianness::Big),
-        _ => return Ok(BuiltinResult::NotApplicable),
+        _ => unreachable!("an unlisted encoding has no value above"),
     };
     Ok(BuiltinResult::Value(bytes_term(&bytes)))
 }
@@ -1954,6 +1962,31 @@ mod tests {
         }
     }
 
+    /// At a name none of the five listed, `encodeBytes` and `decodeBytes` have no value, whatever
+    /// the second argument (kk:t540-bytes-encoding-unlisted-name, settled), in every reading:
+    /// the no value is stated, and asked of no declaration.
+    #[test]
+    fn an_unlisted_encoding_name_has_no_value() {
+        for totality in [
+            crate::builtin::Totality::Stated(false),
+            crate::builtin::Totality::Stated(true),
+        ] {
+            for encoding in ["UTF-16", "UTF-32", "utf-8", "UTF8", "Latin-1", ""] {
+                for (hook, argument) in [
+                    ("BYTES.encodeBytes", string_term("A")),
+                    ("BYTES.decodeBytes", bytes_term(&[0x41])),
+                    ("BYTES.decodeBytes", bytes_term(&[])),
+                ] {
+                    assert_eq!(
+                        super::evaluate(hook, &[string_term(encoding), argument], None, totality),
+                        Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
+                        "{hook}({encoding:?}, ..)"
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn byte_operations_preserve_octets_and_bottom() {
         let bytes = bytes_term(&[0x00, 0x7f, 0xff]);
@@ -2792,16 +2825,35 @@ mod tests {
         }
     }
 
+    /// An ill-formed sequence of whole code units is kk:t541-decodebytes-ill-formed's point, and
+    /// a trailing partial code unit kk:t542-decodebytes-partial-code-unit's, at this partial
+    /// declaration too: outside a run's reading scope the application is left unevaluated at
+    /// the point, taking no reading. (Moved: both were the scoped `\bottom`,
+    /// `Undefinedness::Undescribed`; cause: DECPART.)
     #[test]
     fn rejects_invalid_unicode_sequences() {
-        assert_eq!(
-            decode_bytes(&[string_term("UTF-8"), bytes_term(&[0xff])]),
-            Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))
-        );
-        assert_eq!(
-            decode_bytes(&[string_term("UTF-16LE"), bytes_term(&[0x00])]),
-            Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))
-        );
+        for (encoding, bytes, point) in [
+            (
+                "UTF-8",
+                &[0xff][..],
+                OpenPoint::DECODEBYTES_ILL_FORMED_INPUT,
+            ),
+            (
+                "UTF-16LE",
+                &[0x00][..],
+                OpenPoint::DECODEBYTES_PARTIAL_CODE_UNIT,
+            ),
+        ] {
+            assert!(
+                matches!(
+                    decode_bytes(&[string_term(encoding), bytes_term(bytes)]),
+                    Ok(BuiltinResult::Unsupported(
+                        UnsupportedHookReason::Unspecified { point: Some(at), .. }
+                    )) if at == point
+                ),
+                "{encoding}"
+            );
+        }
     }
 
     /// A definition whose byte strings are the sort `SortB`, hooked `BYTES.Bytes`, and whose
