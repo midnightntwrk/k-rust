@@ -43,7 +43,7 @@ use std::{
 
 use super::engine::{
     Answer, CtorMeaning, DvOutside, FunctionalMeaning, HooklessToken, InjectiveFunction,
-    BytesNegativeStart, InjectiveMeaning, OverloadPick, OwiseBeside, PriorityForm, Reading,
+    BytesNegativeStart, FloatRootInexact, InjectiveMeaning, MintDivZero, OverloadPick, OwiseBeside, PriorityForm, Reading,
     RuleBlocks, Surrogates, TermsFinite, Text, Theory, TotalMeaning, TwoPriorities, ValueCount, Verdict,
 };
 use z3::ast::Bool;
@@ -80,9 +80,11 @@ pub(super) enum Point {
     OwiseEq,
     Surrogates,
     BytesNegativeStart,
+    MintDivZero,
+    FloatRootInexact,
 }
 
-pub(super) const POINTS: [Point; 17] = [
+pub(super) const POINTS: [Point; 19] = [
     Point::Overload,
     Point::Ctor,
     Point::ValueCount,
@@ -100,6 +102,8 @@ pub(super) const POINTS: [Point; 17] = [
     Point::OwiseEq,
     Point::Surrogates,
     Point::BytesNegativeStart,
+    Point::MintDivZero,
+    Point::FloatRootInexact,
 ];
 
 impl Point {
@@ -127,6 +131,8 @@ impl Point {
                 Point::Surrogates
             }
             "kk:t447-replaceat-memset-negative-start" => Point::BytesNegativeStart,
+            "kk:t441-mint-division-by-zero" => Point::MintDivZero,
+            "kk:t843-float-root-inexact" => Point::FloatRootInexact,
             _ => return None,
         })
     }
@@ -150,6 +156,8 @@ impl Point {
             Point::OwiseEq => "t425",
             Point::Surrogates => "t802",
             Point::BytesNegativeStart => "t447",
+            Point::MintDivZero => "t441",
+            Point::FloatRootInexact => "t843",
         }
     }
 
@@ -204,6 +212,8 @@ impl Point {
             }
             Point::Surrogates => &["scalar-values-only", "surrogates-are-characters"],
             Point::BytesNegativeStart => &["no-value", "rest"],
+            Point::MintDivZero => &["no-value", "rest", "some-value", "modulus-dividend"],
+            Point::FloatRootInexact => &["nearest-even", "unnamed-or-none"],
         }
     }
 
@@ -282,6 +292,18 @@ impl Point {
                 r.bytes_negative_start = BytesNegativeStart::NoValue
             }
             (Point::BytesNegativeStart, "rest") => r.bytes_negative_start = BytesNegativeStart::Rest,
+            (Point::MintDivZero, "no-value") => r.mint_div_zero = MintDivZero::NoValue,
+            (Point::FloatRootInexact, "nearest-even") => {
+                r.float_root_inexact = FloatRootInexact::NearestEven
+            }
+            (Point::FloatRootInexact, "unnamed-or-none") => {
+                r.float_root_inexact = FloatRootInexact::UnnamedOrNone
+            }
+            (Point::MintDivZero, "rest") => r.mint_div_zero = MintDivZero::Rest,
+            (Point::MintDivZero, "some-value") => r.mint_div_zero = MintDivZero::SomeValue,
+            (Point::MintDivZero, "modulus-dividend") => {
+                r.mint_div_zero = MintDivZero::ModulusDividend
+            }
             (Point::OwiseRule | Point::OwiseEq, n) => {
                 let v = match n {
                     "least-candidate" => OwiseBeside::Least,
@@ -741,6 +763,21 @@ pub(super) fn check(
             "theory: a falsifier where BYTES.int2bytes's bytes are uninterpreted".to_string(),
             None,
         ),
+        // /sMInt and %sMInt at a negative operand are uninterpreted (t441's "not ruled here").
+        Verdict::Model(_) if text.has_hook("MINT.sdiv") || text.has_hook("MINT.srem") => (
+            "NOT CHECKABLE",
+            "theory: a falsifier where MINT.sdiv/srem at a negative operand are uninterpreted".to_string(),
+            None,
+        ),
+        // A FLOAT hook applied where the encoder leaves it uninterpreted (a weakening).
+        Verdict::Model(_) if !theory.weakened.borrow().is_empty() => (
+            "NOT CHECKABLE",
+            format!(
+                "theory: a falsifier where {:?} are applied at arguments the encoding leaves uninterpreted",
+                theory.weakened.borrow()
+            ),
+            None,
+        ),
         Verdict::Model(m) => ("FALSIFIED", carriers(&m), Some(m)),
         Verdict::Unknown(w) => unknown("falsifier", w),
         Verdict::NoModelUpTo(n) if matches!(answer, Answer::NoModel) => no_model(n),
@@ -787,6 +824,9 @@ pub(super) fn cause(theory: &Theory, n: usize) -> String {
                 "BYTES.replaceAt" => {
                     "a run ending past dest (domains.md:2146-2147: #False), or a negative start (row bytes-negative-start, no-value)"
                 }
+                "MINT.sdiv" | "MINT.srem" | "MINT.udiv" | "MINT.urem" => {
+                    "a zero divisor (row mint-division-by-zero, no-value)"
+                }
                 _ => "a zero divisor (kk:t31, settled: no value)",
             };
             format!("{why} gives {sym} ({hook}) a value at every argument; the hook has none at {at}")
@@ -821,6 +861,10 @@ pub(super) fn category(msg: &str) -> String {
         "theory: chr beyond 0x2FFFF"
     } else if msg.contains("int2bytes's bytes") {
         "theory: int2bytes bytes"
+    } else if msg.contains("the encoding leaves uninterpreted") {
+        "theory: FLOAT hook uninterpreted"
+    } else if msg.contains("sdiv/srem at a negative operand") {
+        "theory: signed MInt division at a negative operand"
     } else if msg.contains("theory:") {
         "theory: form"
     } else if msg.contains("unencoded hook") {
