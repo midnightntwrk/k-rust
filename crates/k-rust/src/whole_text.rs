@@ -1887,7 +1887,8 @@ pub type WatchFound = std::rc::Rc<std::cell::RefCell<Option<(usize, UndecidedSen
 /// call) set no watch and read no sentence of the text, leaving the text's answer to the host
 /// (`backend::Backend::text_sentences`), which a host outside the process cannot watch by. The
 /// kore-rpc server's `execute` (`rpc`) and the direct route, which calls the facade's search
-/// inside its own watch, are watched (lane RPCWATCH pins the server in both modes).
+/// inside its own watch, are watched (lane RPCWATCH pins the server: a coverage met mid-run in
+/// default mode, where a strict run stops before it, and an overload meet in both modes).
 #[must_use]
 pub fn state_watch(
     watches: Vec<CoverageWatch>,

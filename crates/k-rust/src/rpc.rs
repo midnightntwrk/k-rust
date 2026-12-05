@@ -4701,12 +4701,14 @@ endmodule []
     /// holds no application of h, and the start go() holds none either, so neither the start's
     /// reading nor the ends' check finds it; only the visited state out(f(inj(h(b())))) holds one
     /// at a covered position. A default `execute` refuses with the coverage, naming that position,
-    /// and gives no state. A strict one (by its request or by the server's floor) takes no step:
-    /// the step from go() rests on readings a strict run does not take, so the run stops at its
-    /// start, depth 0, naming those open points, and never visits the state the coverage is met
-    /// at, nor gives fin(). (kore-exec's strict run of the same text does step past go() and
-    /// refuses there, at t396's constructor-attribute-meaning, its message carrying the
-    /// coverage; both are stops, neither a value.)
+    /// and gives no state. A strict one (by its request or by the server's floor) stops at its
+    /// start, depth 0, `aborted` with the open points functional-attribute-meaning or
+    /// constructor-term-value-count, so it never visits the state the coverage is met at, nor
+    /// gives fin(); measured, the same with `assume-state-defined` or `evaluation-mode`
+    /// `execution`, and the cause is not established here. kore-exec's strict run of the same
+    /// text reaches that state and refuses with the coverage at t396's
+    /// constructor-attribute-meaning; both are stops, neither a value. The strict watch over the
+    /// wire is pinned by `execute_withholds_an_overload_axiom_meet_in_both_modes`'s midway case.
     #[test]
     fn execute_refuses_a_coverage_the_run_meets_at_an_intermediate_state() {
         const MET_COVERAGE_MID_TEXT: &str = r#"[]
