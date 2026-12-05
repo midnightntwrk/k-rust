@@ -106,7 +106,7 @@ use k_rust_domain::{KoreKFloatRefusal, kore_k_float_text};
 use k_rust_kore::kore::ast::{Definition, Pattern, Sentence, Sort};
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::end_form::{end_shape_violation, normalize_end};
-use k_rust_kore::kore::no_base::{NO_BASE_ENTRY, NoBaseSort, no_base_sort};
+use k_rust_kore::kore::no_base::{InstancesUnread, NO_BASE_ENTRY, NoBaseSort, no_base_sort};
 use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::query::{applied_symbols, attribute_string};
 use k_rust_kore::kore::unit_law::{
@@ -2784,11 +2784,21 @@ fn theory_no_model_under(
     // A sort whose generators build no finite term (`kore::no_base::no_base_sort`): no model
     // under the no junk kk:t396's default states beside kk:t710's `generated`, the theory's and
     // not the start's, so it is answered before the search and before a unit law's fragment
-    // ([`unit_law_run`]), whose model is one of t710's `one-step` only ([`no_base_answer`]).
-    if let Some(found) = no_base_sort(definition, module_name)
-        && let Some(record) = no_base_answer(&found, mode, named, ids.clone())?
-    {
-        return Ok(Some(record));
+    // ([`unit_law_run`]), whose model is one of t710's `one-step` only ([`no_base_answer`]). A
+    // generator at a sort variable whose instances the reader does not read is refused in both
+    // modes ([`no_base_unread_answer`]): a sort it leaves out may be one with no finite term.
+    match no_base_sort(definition, module_name) {
+        Ok(Some(found)) => {
+            if let Some(record) = no_base_answer(&found, mode, named, ids.clone())? {
+                return Ok(Some(record));
+            }
+        }
+        Ok(None) => {}
+        Err(unread) => {
+            if let Some(record) = no_base_unread_answer(&unread, named, ids.clone()) {
+                return Ok(Some(record));
+            }
+        }
     }
     // A hooked symbol whose hook gives it no value at some argument under `hook-carries`, beside
     // a fact that gives it one value at every argument (`crate::whole_text::hook_silence`): no
@@ -3241,6 +3251,53 @@ pub(crate) const HOOKLESS_DISTINCT_TEXTS: ParameterReading =
 const GENERATED: ParameterReading =
     ParameterReading::at(OpenPoint::CONSTRUCTOR_TERMS_FINITE, "generated");
 
+/// The readings a no-base no model rests on, one of each point, with the readings of that point
+/// that state what it needs: a reading of kk:t396's `constructor-attribute-meaning` that states no
+/// junk and kk:t710's [`GENERATED`].
+const NO_BASE_RESTS_ON: [(ParameterReading, &[&str]); 2] = [
+    (
+        CONSTRUCTORS_UNLESS_EQUATED,
+        &[
+            CONSTRUCTORS_FOR_SORT.reading,
+            CONSTRUCTORS_UNLESS_EQUATED.reading,
+        ],
+    ),
+    (GENERATED, &[GENERATED.reading]),
+];
+
+/// Whether the request names a reading of a point of [`NO_BASE_RESTS_ON`] that does not state
+/// what the no-base derivation needs: under it the theory may have a model whatever the sorts'
+/// generators.
+fn no_base_dissolved(named: &NamedReadings) -> bool {
+    NO_BASE_RESTS_ON.iter().any(|(default, meets)| {
+        named
+            .reading_of(default.parameter)
+            .is_some_and(|asked| !meets.contains(&asked))
+    })
+}
+
+/// The refusal of a request whose theory has a generator at a sort variable whose instances
+/// krust's no-base reader does not read (`unread`, `kore::no_base::InstancesUnread`): a sort it
+/// leaves out may have no finite term, and the theory then no model under the readings
+/// [`NO_BASE_RESTS_ON`] names, so no value is answered. `unsupported`, in both modes, naming
+/// [`tickets::DECLARATION`] (a declaration the backend does not read, a sort parameter among
+/// them), recording `ids`, the request's named readings. `None` where the request names a reading
+/// under which the no-base derivation states nothing ([`no_base_dissolved`]): the caller runs on.
+fn no_base_unread_answer(
+    unread: &InstancesUnread<'_>,
+    named: &NamedReadings,
+    ids: Vec<String>,
+) -> Option<DirectRecord> {
+    (!no_base_dissolved(named)).then(|| DirectRecord {
+        answer: DirectAnswer::Unsupported {
+            ticket: tickets::DECLARATION,
+            cause: unread.to_string(),
+        },
+        readings: ids,
+        picks: Vec::new(),
+    })
+}
+
 /// The answer of a request whose theory has a sort whose generators build no finite term
 /// (`found`): `nomodel({kk:t710-ctor-terms-finite})`, recording `ids`, the request's named
 /// readings, and the two readings the derivation rests on, one of each point: a reading of
@@ -3260,21 +3317,8 @@ fn no_base_answer(
     mut ids: Vec<String>,
 ) -> Result<Option<DirectRecord>, DirectFailure> {
     let cause = format!("{found}: the theory has no model");
-    let rested_on: [(ParameterReading, &[&str]); 2] = [
-        (
-            CONSTRUCTORS_UNLESS_EQUATED,
-            &[
-                CONSTRUCTORS_FOR_SORT.reading,
-                CONSTRUCTORS_UNLESS_EQUATED.reading,
-            ],
-        ),
-        (GENERATED, &[GENERATED.reading]),
-    ];
-    if rested_on.iter().any(|(default, meets)| {
-        named
-            .reading_of(default.parameter)
-            .is_some_and(|asked| !meets.contains(&asked))
-    }) {
+    let rested_on = NO_BASE_RESTS_ON;
+    if no_base_dissolved(named) {
         return Ok(None);
     }
     let mut unnamed = Vec::new();
