@@ -585,7 +585,9 @@ endmodule []
     }
     // go => c(op(a, b)) and c(v) => d, with op's written one-value sentence: the final is {d}
     // exactly where op(a, b) is the datum v (c is free to tell any two data apart).
-    let stepped = |op: &str, a: &str, b: &str, v: &str| format!(
+    let stepped = |op: &str, a: &str, b: &str, v: &str| {
+        let lhs = if v.is_empty() { "X:SortF{}".to_string() } else { format!("\\dv{{SortF{{}}}}(\"{v}\")") };
+        format!(
         r#"[]
 module FLOAT-TEXT
   sort SortS{{}} []
@@ -602,10 +604,11 @@ module FLOAT-TEXT
   axiom{{}} \not{{SortS{{}}}} (\and{{SortS{{}}}} (Lblgo{{}}(), Lbld{{}}())) []
   axiom{{}} \not{{SortS{{}}}} (\and{{SortS{{}}}} (Lblc{{}}(X0:SortF{{}}), Lbld{{}}())) []
   axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lblc{{}}(Lbladd{{}}(\dv{{SortF{{}}}}("{a}"), \dv{{SortF{{}}}}("{b}")))) []
-  axiom{{}} \rewrites{{SortS{{}}}} (Lblc{{}}(\dv{{SortF{{}}}}("{v}")), Lbld{{}}()) []
+  axiom{{}} \rewrites{{SortS{{}}}} (Lblc{{}}({lhs}), Lbld{{}}()) []
 endmodule []
 "#
-    );
+        )
+    };
     let d = finals(&["Lbld{}()"]);
     // Zeros (row float-zero-literal-sign, written-sign: 0.0 the positive zero, -0.0 the negative
     // one), told apart by c where ==Float would not: an exact zero by rows float-zero-result-sign
@@ -630,8 +633,10 @@ endmodule []
         let bad = sweep::check(&load(&stepped(op, a, b, w)), &start, &d, at(*reading), None);
         assert_eq!((ok.0, bad.0), *expected, "{op}({a}, {b}) = {v} / {w} under {reading:?}: {} / {}", ok.1, bad.1);
     }
-    // rest admits a second value: the sum has a value (the one-value sentence), and c of it is
-    // final unless it is nearest-even's datum.
+    // rest admits a second value: the sum has a value (the one-value sentence: with every c-term
+    // stepping to d, {d} is QUIET), and c of it is final unless it is nearest-even's datum.
+    let any = sweep::check(&load(&stepped("add", "0.1", "0.2", "")), &start, &d, at(Rest), None);
+    assert_eq!(any.0, "QUIET", "the sum has a value under rest: {}", any.1);
     let t = load(&stepped("add", "0.1", "0.2", sum));
     let ne = sweep::check(&t, &start, &d, at(NearestEven), None);
     let rest = sweep::check(&t, &start, &d, at(Rest), None);
