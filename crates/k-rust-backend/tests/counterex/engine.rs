@@ -15,11 +15,11 @@
 //! parameter is read at a one-element sort, which is exact for the predicate patterns these texts
 //! write at a sort parameter.
 //!
-//! Everything is a propositional problem; Z3 decides it under a timeout. A model found is a
-//! model of the encoded sentences: a candidate counterexample to an answer, as good as the list
-//! of sentences encoded ([`Theory::notes`] says what is and is not). No model up to the bound is
-//! information only: a theory whose models are all infinite (a free constructor `g : Exp → Exp`
-//! apart from the sort's constants, say) has no model at any bound.
+//! Everything is a propositional problem; Z3 decides it under a budget ([`Budget`]). A model
+//! found is a model of the encoded sentences: a candidate counterexample to an answer, as good as
+//! the list of sentences encoded ([`Theory::notes`] says what is and is not). No model up to the
+//! bound is information only: a theory whose models are all infinite (a free constructor
+//! `g : Exp → Exp` apart from the sort's constants, say) has no model at any bound.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -423,7 +423,7 @@ pub enum Verdict {
     Model(String),
     /// No model with every carrier at most this size.
     NoModelUpTo(usize),
-    /// Z3 stopped (timeout or resource limit).
+    /// Z3 stopped; the reason names the stop ([`Budget`]).
     Unknown(String),
 }
 
@@ -2165,6 +2165,9 @@ pub struct Theory<'t> {
     /// The encoding's work so far, in enumerated cells ([`Theory::charge`]); past [`WORK_CAP`]
     /// the theory is NOT CHECKABLE (encoding size).
     work: std::cell::Cell<u64>,
+    /// The rlimit Z3 consumed in this theory's checks so far (value-law checks and searches), and
+    /// the most one check consumed ([`Theory::rlimit_spent`]).
+    spent: std::cell::Cell<(u64, u64)>,
 }
 
 /// The most enumerated cells (argument tuples times elements, pairs of tuples for no confusion,
@@ -2175,6 +2178,114 @@ pub struct Theory<'t> {
 /// eight Bool arguments needs 10M for its relation alone (6^8 tuples times 6 elements) and its
 /// no confusion the square of the tuples, c850's twenty Bool arguments 6^20.
 pub const WORK_CAP: u64 = 8_000_000;
+
+/// Z3's resource limit for one search of the sweeps ([`Budget::sweep`]): the `rlimit` solver
+/// parameter, a count of Z3's own work steps. Like [`WORK_CAP`] it is a count, so whether a
+/// search finishes within it does not depend on the machine, the load or the scheduling (each
+/// sweep task runs in a Z3 context of its own, so its searches start from the same state).
+///
+/// Measured 2026-12-05 (Z3 5.3.3 static, rlimit off, 40 s timeout, `ENDCHECK_TRACE_Z3`; 415
+/// checks of c10, c4531, c5045, c1564, c711, c870, c200, c201, c1063 and c1065, ten processes
+/// beside a machine load of 25-40 on 32 CPUs): checks that finished took at most 8.7M within 1 s,
+/// 28.8M within 5 s, 36.7M within 10 s, 52.0M within 20 s and 121M within 40 s. Heavy checks
+/// ran at 1.2M-8.7M per second (c5045 alone, 8.7M/s; c1063 and c1065, 1.2M/s), the same checks
+/// consuming the same counts in every run. 100M is then what the fastest of them does in about
+/// 11 s, and twice what any check finishing within 20 s under that load needed. At 100M (load
+/// 40-60), 14 of the a4 sweep's 58 timeout rows of c1063, c1065, c200, c870 and c5045 decide
+/// (VACUOUS), and one more stops on a decided search (c200 t802: infinite image).
+pub const RLIMIT: u32 = 100_000_000;
+
+/// The wall-clock backstop of a sweep search, in ms. [`RLIMIT`] took up to 162 s at a load of 55
+/// on 32 CPUs (c870, 0.6M per second), and Z3 overran a 40 s timeout by up to 21 s (c711), so
+/// 600 s fires only where Z3's work between two resource checks runs away; its reason says so.
+pub const BACKSTOP_MS: u32 = 600_000;
+
+/// Where Z3 stops one search.
+#[derive(Clone, Copy, Debug)]
+pub struct Budget {
+    /// Z3's `rlimit` (0: none).
+    pub rlimit: u32,
+    /// The wall-clock timeout, in ms (0: none).
+    pub backstop_ms: u32,
+}
+
+impl Budget {
+    /// A wall-clock timeout alone (the single-control harnesses).
+    pub const fn wall(ms: u32) -> Budget {
+        Budget {
+            rlimit: 0,
+            backstop_ms: ms,
+        }
+    }
+
+    /// The sweeps' budget: [`RLIMIT`] and [`BACKSTOP_MS`], or `ENDCHECK_RLIMIT` and
+    /// `ENDCHECK_BACKSTOP_MS` where set (recalibration; 0 turns a stop off).
+    pub fn sweep() -> Budget {
+        let env = |name: &str, default: u32| {
+            std::env::var(name)
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(default)
+        };
+        Budget {
+            rlimit: env("ENDCHECK_RLIMIT", RLIMIT),
+            backstop_ms: env("ENDCHECK_BACKSTOP_MS", BACKSTOP_MS),
+        }
+    }
+}
+
+/// The context's cumulative `rlimit count` (Z3 exposes it as an unsigned or a double statistic).
+fn rlimit_count(solver: &Solver) -> u64 {
+    match solver.get_statistics().value("rlimit count") {
+        Some(z3::StatisticsValue::UInt(v)) => v as u64,
+        Some(z3::StatisticsValue::Double(v)) => v as u64,
+        None => 0,
+    }
+}
+
+/// One `check` of `solver` under `budget`: its result, the rlimit it consumed, and at an unknown
+/// which stop fired (`rlimit N`, `wall-clock backstop N ms`, or Z3's own reason, such as
+/// incompleteness). `ENDCHECK_TRACE_Z3` logs each check's consumption and wall time.
+fn check_within(solver: &Solver, budget: Budget) -> (SatResult, u64, Option<String>) {
+    let mut params = Params::new();
+    if budget.rlimit > 0 {
+        params.set_u32("rlimit", budget.rlimit);
+    }
+    if budget.backstop_ms > 0 {
+        params.set_u32("timeout", budget.backstop_ms);
+    }
+    solver.set_params(&params);
+    let before = rlimit_count(solver);
+    let t0 = std::time::Instant::now();
+    let result = solver.check();
+    let ms = t0.elapsed().as_millis();
+    let after = rlimit_count(solver);
+    // The statistic may be the counter truncated to 32 bits.
+    let used = if after >= before {
+        after - before
+    } else {
+        (after as u32).wrapping_sub(before as u32) as u64
+    };
+    let stop = (result == SatResult::Unknown).then(|| {
+        let reason = solver.get_reason_unknown().unwrap_or_default();
+        if budget.rlimit > 0 && used >= budget.rlimit as u64 {
+            format!("rlimit {}", budget.rlimit)
+        } else if budget.backstop_ms > 0
+            && (ms >= budget.backstop_ms as u128 || matches!(reason.as_str(), "timeout" | "canceled"))
+        {
+            format!("wall-clock backstop {} ms", budget.backstop_ms)
+        } else {
+            reason
+        }
+    });
+    if std::env::var("ENDCHECK_TRACE_Z3").is_ok() {
+        eprintln!(
+            "z3 check: {result:?} rlimit {used} {ms} ms{}",
+            stop.as_deref().map(|s| format!(" ({s})")).unwrap_or_default()
+        );
+    }
+    (result, used, stop)
+}
 
 type Env = BTreeMap<String, (String, Val)>;
 
@@ -2278,6 +2389,7 @@ impl<'t> Theory<'t> {
             },
             notes: vec![],
             work: std::cell::Cell::new(0),
+            spent: std::cell::Cell::new((0, 0)),
             weakened: std::cell::RefCell::new(BTreeSet::new()),
         };
         if text.has_hook("BYTES.int2bytes") {
@@ -3746,15 +3858,21 @@ impl<'t> Theory<'t> {
         // decides (not its uninterpreted part, [`Theory::free_part`]: chr beyond 0x2FFFF, replaceAt
         // at t447's point under rest) has no value, it is false in every model, and stated so;
         // otherwise it stands quantified.
+        // Z3 stops at the sweeps' budget; an unknown keeps the law quantified (no contradiction
+        // claimed), and says so in the notes.
         let solver = Solver::new();
-        let mut params = Params::new();
-        params.set_u32("timeout", 10_000);
-        solver.set_params(&params);
         let dom = and(&xs.iter().map(|x| self.in_domain(x)).collect::<Vec<_>>());
         solver.assert(&dom);
         solver.assert(&defined.not());
         solver.assert(&self.free_part(&hook, &xs).not());
-        if solver.check() == SatResult::Sat {
+        let (result, used, stop) = check_within(&solver, Budget::sweep());
+        self.charge_rlimit(used);
+        if let Some(stop) = stop {
+            self.notes.push(format!(
+                "value law of {name} ({hook}): Z3 stopped ({stop}); the law is kept quantified"
+            ));
+        }
+        if result == SatResult::Sat {
             self.contradicted = true;
             return Bool::from_bool(false);
         }
@@ -4588,18 +4706,26 @@ impl<'t> Theory<'t> {
         and(&[and(&self.constraints), and(&self.inj_th)])
     }
 
-    /// Searches for a model of the theory and `query`, under a timeout in milliseconds.
-    pub fn search(&self, query: &Bool, timeout_ms: u32) -> Verdict {
-        self.search_with(query, timeout_ms, true)
+    /// The rlimit Z3 consumed in this theory's checks so far, and the most one check consumed.
+    pub fn rlimit_spent(&self) -> (u64, u64) {
+        self.spent.get()
+    }
+
+    fn charge_rlimit(&self, used: u64) {
+        let (sum, max) = self.spent.get();
+        self.spent.set((sum + used, max.max(used)));
+    }
+
+    /// Searches for a model of the theory and `query`, Z3 stopping at `budget`.
+    pub fn search(&self, query: &Bool, budget: Budget) -> Verdict {
+        self.search_with(query, budget, true)
     }
 
     /// Searches for a model, the injectivity laws of symbols with a theory-sorted argument
     /// asserted (`full`) or left out (KCore's R3: the relaxed theory VALUE-ON-NO-MODEL asks for).
-    pub fn search_with(&self, query: &Bool, timeout_ms: u32, full: bool) -> Verdict {
+    /// At an unknown the reason names the stop that fired ([`check_within`]).
+    pub fn search_with(&self, query: &Bool, budget: Budget, full: bool) -> Verdict {
         let solver = Solver::new();
-        let mut params = Params::new();
-        params.set_u32("timeout", timeout_ms);
-        solver.set_params(&params);
         for c in &self.constraints {
             solver.assert(c);
         }
@@ -4609,9 +4735,11 @@ impl<'t> Theory<'t> {
             }
         }
         solver.assert(query);
-        match solver.check() {
+        let (result, used, stop) = check_within(&solver, budget);
+        self.charge_rlimit(used);
+        match result {
             SatResult::Unsat => Verdict::NoModelUpTo(self.bound),
-            SatResult::Unknown => Verdict::Unknown(solver.get_reason_unknown().unwrap_or_default()),
+            SatResult::Unknown => Verdict::Unknown(stop.unwrap_or_default()),
             SatResult::Sat => match solver.get_model() {
                 Some(model) => Verdict::Model(self.render(&model)),
                 None => Verdict::Unknown("no model returned".into()),
