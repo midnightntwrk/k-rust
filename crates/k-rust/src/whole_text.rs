@@ -1849,13 +1849,13 @@ pub fn read_sentences_from(
             &modules,
             &declarations,
         ))
-        .chain(unread_constructor_axioms(
+        .chain(value_cycle_sentences(
+            definition,
             &errata_declarations,
             &modules,
             &declarations,
         ))
-        .chain(value_cycle_sentences(
-            definition,
+        .chain(unread_constructor_axioms(
             &errata_declarations,
             &modules,
             &declarations,
