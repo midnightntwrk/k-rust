@@ -1,0 +1,42 @@
+# The ends the native kore.k must give the control c5521-kdinjstep-noninjective-lhs-step-int (README.md,
+# "Controls"; KDINJSTEP): the module whose theory is read, the strict end and the default-mode end, and
+# the argument for them from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5521-KDINJSTEP-NONINJECTIVE-LHS-STEP-INT"
+argument = '''
+The text: native/controls/c5520-kdinjstep-noninjective-lhs-step's point with no function in the run.
+Sorts S and N, N declared with hook{}("INT.Int"); constants go, and c and e of one argument at N, with
+no attribute; the one-value axioms of go, of every c-term and of every e-term; the three apart axioms
+(go, c-terms and e-terms pairwise share no element); and the two rewrite axioms go => c(1) and
+c(X) => e(X), 1 a \dv of N, the integer 1 (kk:t405-hook-attribute D). No sentence states that c is one
+to one: c carries neither constructor{}() nor injective{}(), so neither kk:t396-ctor-attribute-alone
+nor kk:t493-injective-attribute-alone speaks of it, and no \implies(\and(c(X0), c(Y0)), c(\and(X0,
+Y0))) is written. No name is read.
+The step. go steps to c(1), one element s. By kk:t02-step-successors's closure and the rewrite axiom
+at every valuation of X, s steps to e(X) at each X with s among
+c(X)'s elements, which (c-terms one element each) is where \ceil(\and(c(X), c(1))) holds: at X = 1,
+and at another integer only where c is not one to one there. M1, c one to one (S the free terms over
+go, c and e), satisfies every sentence and gives {e(1)}; M2, M1 with c(1) and c(2) one element,
+satisfies every sentence too and gives {e(1), e(2)}, two elements. Every e-term is final.
+The default end. Under constructor-term-value-count's decided default one-value the finals in every
+model are the elements of \exists X:N. \and(e(X), \ceil(\and(c(X), c(1)))) (kk:t423-unstated-fact-
+conditional-end (5)'s kind, the condition binding the rule's variable); no list of terms is the end,
+[e(1)] failing in M2. ../SCHEMA.md 2.3 has no end shape for a final bound by \exists, so the end is
+stated as the interim unsupported("KK-WAVE0-L3-UNSTATED"), the missing one-way fact's ticket, which
+claims no finals (as native/controls/c20-ends-undecided's interim). Never {e(1)}.
+The strict end. Under kk:t400-ctor-functional's at-least-one the at-most parts of the one-value axioms
+are set aside and the finals vary across models while every pattern without \next, \rewrites or \mu
+denotes one set (as at native/controls/c742-resid-kept-by-step), so t400's readings part the end: open
+on t400. No other point bears: every term of the run has its value, so kk:t03-applied-rule-blocks's
+point is not met.
+What this control tells. As c5520, without the root: the wrong value {e(1)}, which kore.k at main
+(17a5877f5b) answers here, comes from the step's binding X to 1 without asking c's one-way fact, not
+from the Float argument or the root's reduction to a \dv.
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+unsupported = "KK-WAVE0-L3-UNSTATED"
