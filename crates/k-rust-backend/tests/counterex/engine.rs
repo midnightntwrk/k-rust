@@ -254,6 +254,17 @@ pub enum MintDivZero {
     ModulusDividend,
 }
 
+/// Row float-root-inexact-rounding (kk:t843-float-root-inexact): rootFloat(F, N) at a finite
+/// nonzero F and N >= 1 whose real Nth root is the value of no datum of F's format.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FloatRootInexact {
+    /// The registry's default: the datum of F's format nearest the real root, ties to even.
+    NearestEven,
+    /// unnamed-or-none: in each interpretation nothing or one Float no sentence names (an
+    /// uninterpreted domain and value of the arguments).
+    UnnamedOrNone,
+}
+
 /// The readings the theory is built under: one field per registry row, and two switches for
 /// settled conventions.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -282,6 +293,7 @@ pub struct Reading {
     pub surrogates: Surrogates,
     pub bytes_negative_start: BytesNegativeStart,
     pub mint_div_zero: MintDivZero,
+    pub float_root_inexact: FloatRootInexact,
 }
 
 impl Reading {
@@ -307,6 +319,7 @@ impl Reading {
         surrogates: Surrogates::ScalarValuesOnly,
         bytes_negative_start: BytesNegativeStart::NoValue,
         mint_div_zero: MintDivZero::NoValue,
+        float_root_inexact: FloatRootInexact::NearestEven,
     };
 
     /// The decided defaults with finite generation off: the engine's assignment before the
@@ -379,6 +392,9 @@ impl Reading {
         }
         if self.mint_div_zero != d.mint_div_zero {
             out.push(format!("t441={:?}", self.mint_div_zero));
+        }
+        if self.float_root_inexact != d.float_root_inexact {
+            out.push(format!("t843={:?}", self.float_root_inexact));
         }
         if out.is_empty() {
             "decided defaults".into()
@@ -486,6 +502,9 @@ pub struct Text {
     /// The sort-parametric sorts declared with hook{}("MINT.MInt") and one parameter: MInt
     /// (domains.md:2888). Their instances at a width the text gives are theory sorts.
     mint_sorts: BTreeSet<String>,
+    /// The sorts declared with hook{}("FLOAT.Float"), each read at the format of its literals
+    /// ([`Text::float_formats`]).
+    float_sorts: BTreeSet<String>,
 }
 
 /// The sort hook of Bool, whose domain is the two truth values (domains.md:1103-1114, the
@@ -631,7 +650,214 @@ pub const THEORY_OPS: &[(&str, &[&str], &str)] = &[
     ("MINT.integer", &[INT_SORT], MINT_SORT),
     // domains.md:2906, bitwidthMInt, "the number of bits of width" (2903)
     ("MINT.bitwidth", &[MINT_SORT], INT_SORT),
+    // FLOAT, at the one format of the text's Float sort ([`FLOAT_SORT`]). The values are
+    // [`Theory::float_op`]'s; where it states none the operation is uninterpreted.
+    // domains.md:1577, 1607, rootFloat, "the Nth integer root" (kk:t522-float-root, settled: the
+    // datum r > 0 with r^N = F where there is one; row float-root-inexact-rounding, kk:t843,
+    // where there is none)
+    ("FLOAT.root", &[FLOAT_SORT, INT_SORT], FLOAT_SORT),
+    // domains.md:1641-1645, <=Float, <Float, >=Float, >Float, ==Float: IEEE 754's comparisons
+    // (1631-1638: NaN unequal to every value, 0.0 ==Float -0.0); at an infinite operand row
+    // float-infinity-token-order (kk:t144), not encoded, uninterpreted
+    ("FLOAT.le", &[FLOAT_SORT, FLOAT_SORT], BOOL_SORT),
+    ("FLOAT.lt", &[FLOAT_SORT, FLOAT_SORT], BOOL_SORT),
+    ("FLOAT.ge", &[FLOAT_SORT, FLOAT_SORT], BOOL_SORT),
+    ("FLOAT.gt", &[FLOAT_SORT, FLOAT_SORT], BOOL_SORT),
+    ("FLOAT.eq", &[FLOAT_SORT, FLOAT_SORT], BOOL_SORT),
 ];
+
+/// Not a sort hook: the Float positions of a FLOAT hook's signature, every one at the one format
+/// of the text's Float sort. K's Float holds the data of every format pNxM
+/// (kk:t726-float-precision-exponent-bits); the engine reads a text's Float sort at the one
+/// format its literals write ([`Text::float_formats`]), a carrier of that format's data alone,
+/// Z3's floating-point numbers of N bits of precision and M of exponent (one NaN, two zeros, two
+/// infinities). A text whose literals write two formats, or none, is NOT CHECKABLE, as is every
+/// hook that changes format (none of them is encoded).
+pub const FLOAT_SORT: &str = "FLOAT.Float";
+
+/// The sort hook of a Float sort read at the format pNxM: "FLOAT.Float/N/M" (interned).
+fn float_hook(p: u32, e: u32) -> &'static str {
+    static HOOKS: std::sync::Mutex<BTreeMap<(u32, u32), &'static str>> =
+        std::sync::Mutex::new(BTreeMap::new());
+    let mut hooks = HOOKS.lock().expect("float hooks");
+    hooks
+        .entry((p, e))
+        .or_insert_with(|| Box::leak(format!("{FLOAT_SORT}/{p}/{e}").into_boxed_str()))
+}
+
+/// The format (precision, exponent bits) of a Float sort hook.
+fn float_format(hook: &str) -> Option<(u32, u32)> {
+    let (p, e) = hook.strip_prefix(FLOAT_SORT)?.strip_prefix('/')?.split_once('/')?;
+    Some((p.parse().ok()?, e.parse().ok()?))
+}
+
+/// A literal of FLOAT-SYNTAX's first production that its prose form admits too (row
+/// float-literal-forms, decided either-form-value: a spelling both readings give one value):
+/// an optional sign before digits, a decimal point, an optional exponent, an optional suffix
+/// (domains.md:1469-1476, 1495). Its sign, its value as num / den, and its format: f or F
+/// binary32, d, D or none binary64, pNxM N bits of precision and M of exponent (1484-1490).
+/// None where the spelling is no such literal (Infinity, NaN, a mantissa without a point, a
+/// sign before a point, a field 0): those are left out.
+fn float_literal(text: &str) -> Option<(bool, num_bigint::BigInt, num_bigint::BigInt, (u32, u32))> {
+    use num_bigint::BigInt;
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let (body, format) = if let Some(b) = text.strip_suffix(['f', 'F']) {
+        (b, (24, 8))
+    } else if let Some(b) = text.strip_suffix(['d', 'D']) {
+        (b, (53, 11))
+    } else if let Some(at) = text.rfind(['p', 'P']) {
+        let (n, m) = text[at + 1..].split_once(['x', 'X'])?;
+        if !digits(n) || !digits(m) {
+            return None;
+        }
+        let (n, m): (u32, u32) = (n.parse().ok()?, m.parse().ok()?);
+        if n == 0 || m == 0 {
+            return None;
+        }
+        (&text[..at], (n, m))
+    } else {
+        (text, (53, 11))
+    };
+    let (mantissa, exponent) = match body.find(['e', 'E']) {
+        Some(at) => {
+            let x = &body[at + 1..];
+            let unsigned = x.strip_prefix(['+', '-']).unwrap_or(x);
+            if !digits(unsigned) || unsigned.len() > 6 {
+                return None;
+            }
+            (&body[..at], x.strip_prefix('+').unwrap_or(x).parse::<i64>().ok()?)
+        }
+        None => (body, 0),
+    };
+    let negative = mantissa.starts_with('-');
+    let unsigned = mantissa.strip_prefix(['+', '-']).unwrap_or(mantissa);
+    let (int, frac) = unsigned.split_once('.')?;
+    if (int.is_empty() && (frac.is_empty() || unsigned.len() != mantissa.len()))
+        || !(int.is_empty() || digits(int))
+        || !(frac.is_empty() || digits(frac))
+    {
+        return None;
+    }
+    let all: BigInt = format!("0{int}{frac}").parse().ok()?;
+    let shift = exponent - frac.len() as i64;
+    let ten = |k: i64| num_traits::pow(BigInt::from(10), k as usize);
+    let (num, den) = if shift >= 0 { (all * ten(shift), BigInt::from(1)) } else { (all, ten(-shift)) };
+    Some((negative, num, den, format))
+}
+
+/// The largest k with 2^k <= num / den (num, den > 0).
+fn floor_log2(num: &num_bigint::BigInt, den: &num_bigint::BigInt) -> i64 {
+    let mut k = num.bits() as i64 - den.bits() as i64;
+    let below = |k: i64| if k >= 0 { *num < den << (k as usize) } else { (num << ((-k) as usize)) < *den };
+    if below(k) {
+        k -= 1;
+    }
+    k
+}
+
+/// num / den > 0 rounded to the format pNxM's nearest datum, ties to even (IEEE 754's rounding
+/// to nearest, the exponent bounded below by the format's, subnormals included): (I, q), the
+/// datum I * 2^q; None past the largest finite datum (an overflow).
+fn round_nearest_even(
+    num: &num_bigint::BigInt,
+    den: &num_bigint::BigInt,
+    (p, e): (u32, u32),
+) -> Option<(num_bigint::BigInt, i64)> {
+    use num_bigint::BigInt;
+    let emax = (1i64 << (e - 1)) - 1;
+    let emin = 1 - emax;
+    let q = floor_log2(num, den).max(emin) - (p as i64 - 1);
+    let (n, d) = if q >= 0 { (num.clone(), den << (q as usize)) } else { (num << ((-q) as usize), den.clone()) };
+    let (mut i, rem) = (&n / &d, &n % &d);
+    let twice: BigInt = rem * 2;
+    if twice > d || (twice == d && i.bit(0)) {
+        i += 1;
+    }
+    // A value at or past 2^(emax + 1) is no finite datum.
+    if i.bits() > 0 && i.bits() as i64 - 1 + q > emax {
+        return None;
+    }
+    Some((i, q))
+}
+
+/// The datum I * 2^q (I < 2^53, a datum of a format within binary64) as an f64, exactly.
+fn datum_f64(i: &num_bigint::BigInt, q: i64) -> f64 {
+    let pow2 = |k: i64| f64::from_bits(((k + 1023) as u64) << 52);
+    let m: u64 = i.try_into().expect("I < 2^53");
+    (m as f64) * pow2(q / 2) * pow2(q - q / 2)
+}
+
+/// rootFloat(F, N)'s value at numerals F > 0 finite and N >= 1, computed exactly: (true, the
+/// datum) where the real root r is a datum's value (kk:t522-float-root (3)), (false, the datum
+/// nearest r, ties to even) where it is none. With K fraction bits, K at least one past half a
+/// unit in r's last place, R = floor(r * 2^K) is the integer Nth root of F * 2^(K N); r is
+/// exact where R^N = F * 2^(K N), and otherwise lies strictly between R / 2^K and (R + 1) / 2^K,
+/// an interval no midpoint of two data falls strictly within, so r rounds as (2R + 1) / 2^(K+1)
+/// does. A degree past that computation's size: F = 1 has the root 1.0; at F > 1 with
+/// F - 1 < N 2^-p, (1 + 2^-p)^N >= 1 + N 2^-p > F (Bernoulli) puts r strictly between 1 and the
+/// midpoint above 1.0, and at F < 1 with F (1 + N 2^-(p+1)) > 1, (1 - 2^-(p+1))^N <=
+/// 1 / (1 + N 2^-(p+1)) < F puts it strictly between the midpoint below 1.0 and 1: the nearest
+/// datum is 1.0, and r is none. None elsewhere, and at any other argument.
+fn root_at_numerals(f: &z3::ast::Float, n: &Int) -> Option<(bool, z3::ast::Float)> {
+    use num_bigint::BigInt;
+    let sort = f.get_sort();
+    let format = (sort.float_significand_size()?, sort.float_exponent_size()?);
+    let p = format.0 as i64;
+    let truth = |b: Bool| b.simplify().as_bool();
+    if truth(f.is_nan())? || truth(f.is_infinite())? || truth(f.is_zero())? || truth(f.is_negative())? {
+        return None;
+    }
+    let n: BigInt = n.simplify().to_string().parse().ok()?;
+    if n < BigInt::from(1) {
+        return None;
+    }
+    let rne = z3::ast::RoundingMode::round_nearest_ties_to_even();
+    let bits = f.to_fp_with_rounding_mode(&rne, &z3::Sort::double()).to_ieee_bv().simplify().as_u64()?;
+    let (raw, frac) = (((bits >> 52) & 0x7ff) as i64, bits & ((1u64 << 52) - 1));
+    let (m, k) = if raw == 0 { (frac, -1074) } else { (frac | (1u64 << 52), raw - 1075) };
+    let m = BigInt::from(m);
+    let one = BigInt::from(1);
+    let l = m.bits() as i64 - 1 + k;
+    let datum = |exact: bool, num: &BigInt, den: &BigInt| {
+        round_nearest_even(num, den, format).map(|(i, q)| (exact, float_datum(false, &i, q, format)))
+    };
+    if let Ok(nn) = u32::try_from(&n) {
+        let nn64 = nn as i64;
+        let big_k = (p + 2 + (-l).max(0)).max((-k + nn64 - 1).max(0) / nn64);
+        if (big_k as u128) * (nn as u128) <= 1 << 16 {
+            let a: BigInt = &m << ((k + big_k * nn64) as usize);
+            let r = a.nth_root(nn);
+            if num_traits::pow(r.clone(), nn as usize) == a {
+                let (i, q) = round_nearest_even(&r, &(&one << (big_k as usize)), format)?;
+                let s = q + big_k;
+                let exact = if s >= 0 { (&i << (s as usize)) == r } else { i == (&r << ((-s) as usize)) };
+                return Some((exact, float_datum(false, &i, q, format)));
+            }
+            return datum(false, &(r * 2 + 1), &(&one << ((big_k + 1) as usize)));
+        }
+    }
+    // F = fnum / fden.
+    let (fnum, fden) = (&m << (k.max(0) as usize), &one << ((-k).max(0) as usize));
+    if fnum == fden {
+        return datum(true, &one, &one);
+    }
+    let two_p = &one << (p as usize);
+    let near_one = if fnum > fden {
+        (&fnum - &fden) * &two_p < &n * &fden
+    } else {
+        &fnum * (&two_p * 2 + &n) > &fden * &two_p * 2
+    };
+    if near_one { datum(false, &one, &one) } else { None }
+}
+
+/// The Z3 term of the datum I * 2^q of the format pNxM (a format within binary64: exact).
+fn float_datum(negative: bool, i: &num_bigint::BigInt, q: i64, (p, e): (u32, u32)) -> z3::ast::Float {
+    let v = datum_f64(i, q);
+    z3::ast::Float::from_f64(if negative { -v } else { v }).to_fp_with_rounding_mode(
+        &z3::ast::RoundingMode::round_nearest_ties_to_even(),
+        &z3::Sort::float(e, p),
+    )
+}
 
 /// Not a sort hook: the MInt positions of a MINT hook's signature, every one at the one instance
 /// MInt{N} of the declaration (domains.md:2888, `syntax {Width} MInt{Width}`). An instance's own
@@ -1032,10 +1258,12 @@ impl Text {
             dv_sorts: BTreeSet::new(),
             theory: BTreeMap::new(),
             mint_sorts: BTreeSet::new(),
+            float_sorts: BTreeSet::new(),
         };
         let mut seen = BTreeSet::new();
         text.read_module(definition, module, &mut seen)?;
         text.mint_instances()?;
+        text.float_formats()?;
         text.analyse()?;
         Ok(text)
     }
@@ -1076,7 +1304,9 @@ impl Text {
                         }
                         return Err(format!("parametric sort {name}: out of scope"));
                     }
-                    if *hooked || has_attr(attributes, "hook") {
+                    if hook_of(attributes).as_deref() == Some(FLOAT_SORT) {
+                        self.float_sorts.insert(name.clone());
+                    } else if *hooked || has_attr(attributes, "hook") {
                         // A hooked sort's domain is the hook's (kk:t405-hook-attribute (A)), its
                         // domain values the hook's values, not t440's tokens.
                         match hook_of(attributes) {
@@ -1272,6 +1502,69 @@ impl Text {
         Ok(())
     }
 
+    /// Each Float sort at the one format its literals write (kk:t726-float-precision-exponent-bits
+    /// (2): a literal's format is its suffix's), its carrier that format's data ([`FLOAT_SORT`]).
+    /// Literals of two formats at one sort, or none, are NOT CHECKABLE, as is a format Z3's
+    /// floating point does not hold within binary64 (precision 2 to 53, exponent 2 to 11): the
+    /// thin formats of kk:t141-float-thin-formats among them.
+    fn float_formats(&mut self) -> Res<()> {
+        if self.float_sorts.is_empty() {
+            return Ok(());
+        }
+        let mut literals: Vec<(Sort, String)> = vec![];
+        let visit = |p: &Pattern, literals: &mut Vec<(Sort, String)>| {
+            k_rust_kore::kore::walk::for_each_post_order(p, |q| {
+                if let Pattern::DomainValue { sort, value } = q
+                    && let Ok(t) = value.as_utf8()
+                {
+                    literals.push((sort.clone(), t.to_string()));
+                }
+            });
+        };
+        for (_, p, _) in &self.axioms {
+            visit(p, &mut literals);
+        }
+        for r in &self.rules {
+            visit(&r.left, &mut literals);
+            visit(&r.right, &mut literals);
+        }
+        let none = BTreeMap::new();
+        for f in self.float_sorts.clone() {
+            let mut formats = BTreeSet::new();
+            for (s, t) in &literals {
+                if sort_name(s, &none).ok().as_deref() != Some(f.as_str()) {
+                    continue;
+                }
+                match float_literal(t) {
+                    Some((_, _, _, format)) => {
+                        formats.insert(format);
+                    }
+                    None => {
+                        return Err(format!(
+                            "NOT CHECKABLE: theory: Float \\dv {t:?} at {f}, a spelling not encoded (Infinity, NaN, or a form the productions and the prose do not share: kk:t90, t144)"
+                        ));
+                    }
+                }
+            }
+            let format = match formats.iter().collect::<Vec<_>>().as_slice() {
+                [one] => **one,
+                [] => {
+                    return Err(format!("NOT CHECKABLE: theory: no Float literal gives {f} a format (kk:t726)"));
+                }
+                _ => {
+                    return Err(format!(
+                        "NOT CHECKABLE: theory: Float literals of formats {formats:?} at {f}: the engine reads one format"
+                    ));
+                }
+            };
+            if !(2..=53).contains(&format.0) || !(2..=11).contains(&format.1) {
+                return Err(format!("NOT CHECKABLE: theory: the Float format {format:?} at {f} is not encoded"));
+            }
+            self.theory.insert(f, float_hook(format.0, format.1).to_string());
+        }
+        Ok(())
+    }
+
     fn analyse(&mut self) -> Res<()> {
         let none = BTreeMap::new();
         for (_, pattern, attributes) in &self.axioms {
@@ -1344,6 +1637,8 @@ impl Text {
                             && !self.dv_sorts.contains(&n)
                     } else if hook == MINT_SORT {
                         self.theory.get(&n).is_some_and(|h| mint_width(h).is_some())
+                    } else if hook == FLOAT_SORT {
+                        self.theory.get(&n).is_some_and(|h| float_format(h).is_some())
                     } else {
                         self.theory.get(&n).is_some_and(|h| h == hook)
                     }
@@ -1373,6 +1668,21 @@ impl Text {
                         mint_width(self.theory.get(&n)?)
                     })
                     .collect();
+                // A FLOAT hook's Float positions at one format (two formats are row
+                // float-arith-mixed-formats', kk:t145, not encoded).
+                let formats: BTreeSet<&String> = d
+                    .args
+                    .iter()
+                    .zip(&args)
+                    .chain([(&d.result, &result)])
+                    .filter(|(_, a)| **a == FLOAT_SORT)
+                    .filter_map(|(s, _)| self.theory.get(&sort_name(s, &none).ok()?))
+                    .collect();
+                if formats.len() > 1 {
+                    return Err(format!(
+                        "NOT CHECKABLE: unencoded hook {h} at Float sorts of formats {formats:?} (symbol {name})"
+                    ));
+                }
                 if widths.len() > 1 {
                     return Err(format!(
                         "NOT CHECKABLE: unencoded hook {h} at MInt sorts of widths {widths:?} (symbol {name})"
@@ -1427,7 +1737,9 @@ impl Text {
             Some(INT_SORT) => Some(INT_SORT),
             Some(STRING_SORT) => Some(STRING_SORT),
             Some(BYTES_SORT) => Some(BYTES_SORT),
-            Some(h) => mint_width(h).map(mint_hook),
+            Some(h) => mint_width(h)
+                .map(mint_hook)
+                .or_else(|| float_format(h).map(|(p, e)| float_hook(p, e))),
             _ => None,
         }
     }
@@ -1535,6 +1847,7 @@ impl Text {
             // memsetBytes is not encoded: the row bears through replaceAtBytes alone.
             "t447" => self.has_hook("BYTES.replaceAt"),
             "t441" => MINT_DIVISIONS.iter().any(|h| self.has_hook(h)),
+            "t843" => self.has_hook("FLOAT.root"),
             "t801" => self
                 .decls
                 .values()
@@ -1805,6 +2118,10 @@ fn z3_sort(hook: &str) -> z3::Sort {
         BYTES_SORT => z3::Sort::seq(&z3::Sort::bitvector(8)),
         ENDIANNESS => z3::Sort::bool(),
         h if mint_width(h).is_some() => z3::Sort::bitvector(mint_width(h).expect("a width")),
+        h if float_format(h).is_some() => {
+            let (p, e) = float_format(h).expect("a format");
+            z3::Sort::float(e, p)
+        }
         _ => unreachable!("no Z3 sort for {hook}"),
     }
 }
@@ -1841,6 +2158,10 @@ pub struct Theory<'t> {
     int2bytes: FuncDecl,
     /// What the encoding states and leaves out, printed with every model.
     pub notes: Vec<String>,
+    /// The hooks an evaluation applied where the encoder, not a reading, leaves the value
+    /// uninterpreted (a weakening, [`Theory::weaken`]): a falsifier of such a theory may rest on
+    /// it, and is NOT CHECKABLE. The freedom a reading states (unnamed-or-none) is no weakening.
+    pub weakened: std::cell::RefCell<BTreeSet<String>>,
     /// The encoding's work so far, in enumerated cells ([`Theory::charge`]); past [`WORK_CAP`]
     /// the theory is NOT CHECKABLE (encoding size).
     work: std::cell::Cell<u64>,
@@ -1957,6 +2278,7 @@ impl<'t> Theory<'t> {
             },
             notes: vec![],
             work: std::cell::Cell::new(0),
+            weakened: std::cell::RefCell::new(BTreeSet::new()),
         };
         if text.has_hook("BYTES.int2bytes") {
             theory.notes.push(
@@ -2700,6 +3022,9 @@ impl<'t> Theory<'t> {
         if hook.starts_with("MINT.") {
             return self.mint_op(hook, terms, result);
         }
+        if hook.starts_with("FLOAT.") {
+            return self.float_op(hook, terms);
+        }
         let yes = Bool::from_bool(true);
         let int = |k: usize| terms[k].as_int().expect("an Int argument");
         let string = |k: usize| terms[k].as_string().expect("a String argument");
@@ -2924,6 +3249,79 @@ impl<'t> Theory<'t> {
         )
     }
 
+    /// Records that `hook` is uninterpreted by the encoder where `at` holds, unless `at` is
+    /// false at the evaluated arguments ([`Theory::weakened`]).
+    fn weaken(&self, at: &Bool, hook: &str) {
+        if !is_false(&at.simplify()) {
+            self.weakened.borrow_mut().insert(hook.to_string());
+        }
+    }
+
+    /// An uninterpreted domain and value of a FLOAT hook at its arguments: the interpretation's
+    /// choice, one per argument tuple.
+    fn float_free(&self, hook: &str, args: &[&Dynamic], range: &z3::Sort) -> (Bool, Dynamic) {
+        let sorts: Vec<z3::Sort> = args.iter().map(|x| x.get_sort()).collect();
+        let domain: Vec<&z3::Sort> = sorts.iter().collect();
+        let refs: Vec<&dyn Ast> = args.iter().map(|x| *x as &dyn Ast).collect();
+        let tag = sorts.iter().map(|s| s.to_string()).collect::<Vec<_>>().join(",");
+        let defined = FuncDecl::new(format!("{hook}|{tag}|defined"), &domain, &z3::Sort::bool());
+        let value = FuncDecl::new(format!("{hook}|{tag}|value"), &domain, range);
+        (defined.apply(&refs).as_bool().expect("Boolean"), value.apply(&refs))
+    }
+
+    /// A FLOAT hook at the data of the text's one format ([`FLOAT_SORT`]); the lines are at
+    /// [`THEORY_OPS`]. The comparisons are IEEE 754's (Z3's fp.leq, fp.lt, fp.geq, fp.gt,
+    /// fp.eq: NaN in no order and unequal to itself, the two zeros equal; domains.md:1631-1638)
+    /// at operands that are no infinity; at an infinity the value is row
+    /// float-infinity-token-order's (kk:t144-float-comparisons), not encoded: uninterpreted.
+    fn float_op(&self, hook: &str, terms: &[Dynamic]) -> (Bool, Dynamic) {
+        let fl = |k: usize| terms[k].as_float().expect("a Float argument");
+        if hook == "FLOAT.root" {
+            return self.float_root(&terms[0], &terms[1]);
+        }
+        let (a, b) = (fl(0), fl(1));
+        let value = match hook {
+            "FLOAT.le" => a.le(&b),
+            "FLOAT.lt" => a.lt(&b),
+            "FLOAT.ge" => a.ge(&b),
+            "FLOAT.gt" => a.gt(&b),
+            "FLOAT.eq" => a.eq_fpa(&b),
+            _ => unreachable!("THEORY_OPS"),
+        };
+        let infinite = Bool::or(&[a.is_infinite(), b.is_infinite()]);
+        self.weaken(&infinite, hook);
+        let (d, v) = self.float_free(hook, &[&terms[0], &terms[1]], &z3::Sort::bool());
+        (
+            infinite.ite(&d, &Bool::from_bool(true)),
+            Dynamic::from_ast(&infinite.ite(&v.as_bool().expect("Boolean"), &value)),
+        )
+    }
+
+    /// rootFloat(F, N) at numerals F, a positive finite nonzero datum, and N >= 1: where the real
+    /// root r (r > 0, r^N = F) is the value of a datum, that datum (kk:t522-float-root (3),
+    /// settled); where it is none, row float-root-inexact-rounding ([`FloatRootInexact`]): the
+    /// nearest datum, ties to even, or the reading unnamed-or-none's uninterpreted value. The
+    /// root is computed exactly ([`root_at_numerals`]). A zero, negative, infinite or NaN F and
+    /// N <= 0 (kk:t819-float-root-off-domain, kk:t844-float-root-special-operands, rows not
+    /// encoded), arguments that are no numerals, and a degree too large to decide are
+    /// uninterpreted, a weakening.
+    fn float_root(&self, f: &Dynamic, n: &Dynamic) -> (Bool, Dynamic) {
+        let x = f.as_float().expect("a Float argument");
+        let free = self.float_free("FLOAT.root", &[f, n], &x.get_sort());
+        let yes = Bool::from_bool(true);
+        match root_at_numerals(&x, &n.as_int().expect("an Int argument")) {
+            Some((true, v)) => (yes, Dynamic::from_ast(&v)),
+            Some((false, v)) => match self.reading.float_root_inexact {
+                FloatRootInexact::NearestEven => (yes, Dynamic::from_ast(&v)),
+                FloatRootInexact::UnnamedOrNone => free,
+            },
+            None => {
+                self.weaken(&yes, "FLOAT.root");
+                free
+            }
+        }
+    }
+
     /// The arguments where a hook's domain is no statement of K's text but an interpretation's
     /// choice (uninterpreted): a value law there constrains the interpretation, and is no
     /// contradiction ([`Theory::hook_value_law`]).
@@ -2950,6 +3348,12 @@ impl<'t> Theory<'t> {
             return or(&parts);
         }
         match hook {
+            // rootFloat is computed at numerals alone: at fresh arguments every tuple is free.
+            "FLOAT.root" => Bool::from_bool(true),
+            "FLOAT.le" | "FLOAT.lt" | "FLOAT.ge" | "FLOAT.gt" | "FLOAT.eq" => {
+                let (a, b) = (xs[0].as_float().expect("Float"), xs[1].as_float().expect("Float"));
+                Bool::or(&[a.is_infinite(), b.is_infinite()])
+            }
             "STRING.chr" => xs[0].as_int().expect("Int").gt(Int::from_i64(0x2FFFF)),
             "BYTES.replaceAt" if self.reading.bytes_negative_start == BytesNegativeStart::Rest => {
                 let (dest, index, src) = (
@@ -3063,6 +3467,38 @@ impl<'t> Theory<'t> {
                         }
                         let residue = ((v % &top) + &top) % &top;
                         Dynamic::from_ast(&BV::from_str(n, &residue.to_string()).expect("a numeral"))
+                    }
+                    // A Float literal at the sort's format (kk:t90-float-literal-forms (2)): its
+                    // rational rounded to the format's nearest datum, ties to even (t90 (3), a8's
+                    // ruling at kk:t537-rat2float-nearest (4)), its written sign applied. Not
+                    // encoded: another format's literal (t726 (2): no datum of this carrier), a
+                    // literal of value 0 or rounding to a zero (kk:t290-float-literal-neg-zero,
+                    // which zero), and one at or above the rounding threshold (row
+                    // float-literal-above-range, t90's out-of-range-literal).
+                    Some(h) if float_format(h).is_some() => {
+                        let format = float_format(h).expect("a format");
+                        let Some((negative, num, den, at)) = float_literal(text) else {
+                            return Err(format!("NOT CHECKABLE: theory: Float \\dv {text:?} is a spelling not encoded (kk:t90, t144)"));
+                        };
+                        if at != format {
+                            return Err(format!(
+                                "NOT CHECKABLE: theory: Float \\dv {text:?} of format {at:?} at {sort}, read at {format:?}"
+                            ));
+                        }
+                        if num.bits() == 0 {
+                            return Err(format!("NOT CHECKABLE: theory: t290: which zero the literal {text:?} names"));
+                        }
+                        match round_nearest_even(&num, &den, format) {
+                            None => {
+                                return Err(format!(
+                                    "NOT CHECKABLE: theory: t90 out-of-range-literal: {text:?} at or above the format's threshold"
+                                ));
+                            }
+                            Some((i, _)) if i.bits() == 0 => {
+                                return Err(format!("NOT CHECKABLE: theory: t290: {text:?} rounds to a zero"));
+                            }
+                            Some((i, q)) => Dynamic::from_ast(&float_datum(negative, &i, q, format)),
+                        }
                     }
                     Some(_) | None => {
                         return Err(format!("\\dv at {sort} read as a theory sort"));
@@ -3289,15 +3725,18 @@ impl<'t> Theory<'t> {
             .iter()
             .zip(&sorts.0)
             .map(|(h, s)| {
-                if *h == MINT_SORT {
-                    self.text.infinite(s).expect("an MInt instance, checked at load")
+                if *h == MINT_SORT || *h == FLOAT_SORT {
+                    self.text.infinite(s).expect("an MInt or Float sort, checked at load")
                 } else {
                     *h
                 }
             })
             .collect();
         let xs = self.fresh_all(&hooks);
+        // A law at fresh arguments applies no hook where an evaluation would.
+        let weakened = self.weakened.borrow().clone();
         let (defined, _) = self.theory_op(&hook, &xs, &sorts.1);
+        *self.weakened.borrow_mut() = weakened;
         if matches!(defined.as_bool(), Some(true)) {
             return Bool::from_bool(true);
         }
