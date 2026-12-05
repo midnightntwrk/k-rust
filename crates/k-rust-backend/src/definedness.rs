@@ -11244,7 +11244,8 @@ mod tests {
     /// default no junk with or without `constructor{}()` (t396 [ruling.kore], members bullet), so
     /// a cover by constructors must cover them too: `SortPM`'s generators are the constructor `p`
     /// and the members `m` and `n` of `m(X) = n(X)` carrying `symbol-overload{}(m, n)`, neither a
-    /// constructor. The contrast, the same axiom without the attribute: `p` alone.
+    /// constructor. The contrast, the same text without that axiom (a bare equation without the
+    /// attribute is a sentence the load does not read): `p` alone.
     #[test]
     fn a_cover_by_constructors_reads_the_overload_members_of_the_sort() {
         let text = |overload: &str| {
@@ -11253,7 +11254,7 @@ mod tests {
                 symbol p{{}}() : SortPM{{}} [constructor{{}}(), functional{{}}()]
                 symbol m{{}}(SortPM{{}}) : SortPM{{}} [anywhere{{}}(), functional{{}}()]
                 symbol n{{}}(SortPM{{}}) : SortPM{{}} [anywhere{{}}(), functional{{}}()]
-                axiom{{R}} \equals{{SortPM{{}}, R}}(m{{}}(X:SortPM{{}}), n{{}}(X:SortPM{{}})) [{overload}]"
+                {overload}"
             );
             HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra)
         };
@@ -11273,7 +11274,9 @@ mod tests {
             })
         };
         assert_eq!(
-            generators("symbol-overload{}(m{}(), n{}())"),
+            generators(
+                r"axiom{R} \equals{SortPM{}, R}(m{}(X:SortPM{}), n{}(X:SortPM{})) [symbol-overload{}(m{}(), n{}())]"
+            ),
             Some(vec!["p".to_owned(), "m".to_owned(), "n".to_owned()])
         );
         assert_eq!(generators(""), Some(vec!["p".to_owned()]));

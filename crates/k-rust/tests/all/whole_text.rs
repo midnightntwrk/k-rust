@@ -1866,8 +1866,9 @@ endmodule []
 /// nothing confines, so SortR is not confined finitely and nothing fires beside g (before, c alone
 /// was read as the generators, SortR confined to c's one element, and g refused
 /// `nojunk-default-bound` in both modes, a sort over-confined). The contrast is the same text
-/// without the attribute: q and p are no members, c alone generates SortR, and the default bound
-/// still fires beside g.
+/// without the overload axiom (a bare equation without the attribute is a sentence the load does
+/// not read): q and p are no members, c alone generates SortR, and the default bound still fires
+/// beside g.
 #[test]
 fn an_overload_member_without_the_constructor_attribute_is_a_default_generator() {
     let module = "MEMGEN";
@@ -1894,7 +1895,7 @@ module {module}
   axiom{{R}} \exists{{R}} (Val:SortR{{}}, \equals{{SortR{{}}, R}} (Val:SortR{{}}, Lblp{{}}(K0:SortV{{}}))) [functional{{}}()]
   axiom{{}} \not{{SortV{{}}}} (\and{{SortV{{}}}} (Lblv{{}}(), Lblw{{}}())) []
   axiom{{}} \not{{SortR{{}}}} (\and{{SortR{{}}}} (Lblq{{}}(X0:SortT{{}}), Lblg{{}}())) []
-  axiom{{R}} \equals{{SortR{{}}, R}} (Lblq{{}}(inj{{SortV{{}}, SortT{{}}}} (K0:SortV{{}})), Lblp{{}}(K0:SortV{{}})) [{overload}]
+{overload}
   axiom{{}} \rewrites{{SortV{{}}}} (Lblv{{}}(), Lblw{{}}()) []
 endmodule []
 "#
@@ -1903,7 +1904,9 @@ endmodule []
             module.to_owned(),
         )
     };
-    let members = text("symbol-overload{}(Lblq{}(), Lblp{}())");
+    let members = text(
+        r"  axiom{R} \equals{SortR{}, R} (Lblq{}(inj{SortV{}, SortT{}} (K0:SortV{})), Lblp{}(K0:SortV{})) [symbol-overload{}(Lblq{}(), Lblp{}())]",
+    );
     assert!(
         !found_forms(&members).contains(&UndecidedForm::NoJunkDefaultBound),
         "members: {:?}",
