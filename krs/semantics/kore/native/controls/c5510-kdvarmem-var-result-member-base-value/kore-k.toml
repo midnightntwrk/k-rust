@@ -1,0 +1,48 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5510-kdvarmem-var-result-member-base-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5510-kdvarmem-var-result-member-base-value.kore):
+#   native/controls/c5413-parprobe-no-base-var-result-nomodel's sort S (no hook, no hasDomainValues,
+#   nothing below it) and its one constructor without sort parameters s(S) : S (:6), beside two
+#   sort-parametric symbols h{Q}() : Q and k{Q}(Q) : Q (:8, :9), each carrying anywhere{}() and neither
+#   constructor{}(), function{}() nor hook{}(), named by one symbol-overload{}() attribute of an axiom
+#   \top (:12), so both are overload members; a sort P with go of no argument (:10). No other sentence
+#   is an axiom. The start is go.
+#   The theory has a model under every reading. By kk:t396-ctor-attribute-alone (14) (KCore's reading of
+#   2026-12-05), a generator of S where a reading states no junk is a symbol of result S carrying
+#   constructor{}(), or an overload member of result S carrying neither function{}() nor hook{}(); a
+#   member with sort parameters counts per instance, h{Q} being a generator at each instance whose result
+#   sort is S under the same condition. So S's generators are s, h{S}() : S and k{S}(S) : S, and P's
+#   are go, h{P}() and k{P}(P). Take S and P the finite terms over their generators, all distinct, each
+#   symbol its term: h{S}() is a term at S of no argument, so S has finite terms.
+#     - kk:t396-ctor-attribute-alone. s and go carry the attribute and head no equation: one way, at
+#       least one value, apart from each other symbol carrying it, under every reading; the distinct
+#       terms keep each. h and k are members, of which t396 states no no confusion; where a reading
+#       states no junk (constructors-for-sort, constructors-unless-equated, the default) every element
+#       above is a term of its sort's generators.
+#     - kk:t710-ctor-terms-finite. Under generated every element is the value of a finite term of those
+#       generators, and each element above is one; one-step holds too.
+#     - S has a constructor (s), so the default no junk is stated there and the members widen it; a sort
+#       with no constructor{}() symbol would have none (KCore, 2026-12-05).
+#   go is final there (no rewrite axiom; kk:t06-final-configuration), so the end is {go} under every
+#   reading.
+#   What this probes (KDVARMEM, a wrong no model). kore.k's no-base readers count an overload member as a
+#   generator only through ctorSym, which admits no declaration with sort parameters, and the
+#   member-instance readers read only symbols carrying constructor{}() (finAllTake's second rule,
+#   finFamVarPass): h and k were no generator, s alone took S, and the run answered
+#   nomodel(kk:t710-ctor-terms-finite) (measured on the kcompile of 8d3598d59a, krust 75ce2b3a34), a
+#   text with models. Since KDVARMEM the whole-text no-model checks that read t396's generators give
+#   nothing where such a member occurs (ovlMemberParametric, rule [t396-member-parametric-unread]), and
+#   the run answers KK-OVL-MEMBER-PARAMETRIC-UNREAD, not {go} (a precision waiver in FLOW.toml). Killer of
+#   the mutation t396-member-parametric-unread-dropped.
+
+[inputs]
+DEF = { "$file" = "c5510-kdvarmem-var-result-member-base-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5510-KDVARMEM-VAR-RESULT-MEMBER-BASE-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
