@@ -1571,3 +1571,5 @@ t05-ensures-dropped-taken = ["final"]
 t05-ensures-as-requires-taken = ["final"]
 # KDSIDE6 (kore.k section 5, rule [t05-ensures-false-applied]): a rule's false ensures read as an empty right side, t03's point (against kk:t05-rule-ensures-result [ruling] (2) and kk:t03-applied-rule-blocks [ruling.kore]'s R°).
 t05-ensures-false-as-empty-rhs-taken = ["final"]
+# EQONEWAY (kore.k section 7, rule [eqoneway-loose-fails]): a premise, or a premise's \exists, taken as failing at every valuation where it fails at the one the match names, though a variable it reads is bound below a symbol no fact makes one way (against kk:t11-eq-applies and kk:t12-eq-priority-owise [ruling.kore]: an equation applies at every valuation at which its premise holds, and A_p's \exists ranges over every valuation).
+eqoneway-loose-fails-dropped = ["ml-meaning"]

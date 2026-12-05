@@ -20801,12 +20801,19 @@ module KORE-NATIVE
   // premise judged with the valuation matching gives. An argument apart from its pattern, or a
   // variable matched twice at two apart values, makes the premise fail, whatever another argument
   // answers. The matcher is the step's (section 4), with its fact-based verdicts.
+  // The valuation's looseness marks (EQONEWAY, below: loose) are read inside the premise only and
+  // taken off the valuation the verdict carries (eqUnmark), so the right side is evaluated at the
+  // valuation alone.
   syntax EqJd ::= jdgEq(Ctx, Map, List, EqAx, KorePatterns)       [function, total, symbol(jdgEq)]
-                | argsJd(Ctx, Map, List, KorePattern, Acc)        [function, total, symbol(argsJd)]
+                | argsJd(Ctx, Map, List, KorePatterns, KorePattern, Acc) [function, total, symbol(argsJd)]   // .., the argument patterns, the premise, ..
+                | argsPrem(Ctx, Map, List, KorePattern, Map)      [function, total, symbol(argsPrem)]
+                | eqUnmark(List, EqJd)                            [function, total, symbol(eqUnmark)]
                 | eqOf(PJ)                                        [function, total, symbol(eqOf)]
   rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _), Vs:KorePatterns)
-    => argsJd(Cx, Sg, Stk, P, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))
+    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy))))
     requires ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
+  rule eqUnmark(Vs:List, eqHolds(Th)) => eqHolds(unmarkLoose(Th, Vs))
+  rule eqUnmark(_, J) => J [owise]
   // An argument pattern ctorTerms does not read: the construct the gate names in a rule's left side
   // (lhsGates, the walk of ctorTerm's forms), wherever it stands (k-rust-a8's ruling, 2026-11-30):
   // a function symbol KK-WAVE0-S2-FN-LHS, a hooked one -HOOK-LHS, a \dv of no domain read -DV-LHS,
@@ -20816,12 +20823,15 @@ module KORE-NATIVE
     => eqStop(evStop(unsupported(gateTicket(lhsGates(cxSy(Cx), cxAt(Cx), Ts)))))
     requires notBool ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
   rule jdgEq(_, _, _, _, _) => eqStop(evStop(unsupported(ticketEqS1()))) [owise]   // an EqAx other than eqn (hookEqFalse)
-  rule argsJd(_, _, _, _, acc(_, B, C, _)) => eqFails requires B orBool C
-  rule argsJd(_, _, _, _, acc(_, false, false, why(A:Answer))) => eqStop(evStop(A))
-  rule argsJd(Cx, Sg, Stk, P:KorePattern, acc(Th, false, false, noWhy)) => eqPremBy(Cx, Sg, Stk, Th, P, eqOf(conj(Cx, Sg, Stk, Th, conjOf(P))))
+  rule argsJd(_, _, _, _, _, acc(_, B, C, _)) => eqFails requires B orBool C
+  rule argsJd(_, _, _, _, _, acc(_, false, false, why(A:Answer))) => eqStop(evStop(A))
+  // The premise is judged at the matching's valuation, each variable marked with the Why of its
+  // binding below the argument patterns' symbols (markArgs, EQONEWAY below).
+  rule argsJd(Cx, Sg, Stk, Ts:KorePatterns, P:KorePattern, acc(Th, false, false, noWhy)) => argsPrem(Cx, Sg, Stk, P, markArgs(cxFa(Cx), Th, Ts, varsOfAll(Ts, .List)))
+  rule argsPrem(Cx, Sg, Stk, P:KorePattern, Th) => eqPremBy(Cx, Sg, Stk, Th, P, eqOf(conj(Cx, Sg, Stk, Th, conjOf(P))))
   // Several valuations come only from a collection pattern, which ctorTerms does not read in an
   // equation's arguments (section 12, "matching a collection pattern"): none reaches here.
-  rule argsJd(_, _, _, _, accs(_)) => eqStop(evStop(unsupported(ticketHookLhs())))
+  rule argsJd(_, _, _, _, _, accs(_)) => eqStop(evStop(unsupported(ticketHookLhs())))
   // The premise's reader (rule [t423-eq-premise-split], section 5b). Where the premise's judgment
   // rests on an unnamed value (silentAnswer) and it is of eqPrem's form (its \in conjuncts matched
   // at Th2, \top's held, the rest equalities): under a state whose predicates hold every equality
@@ -20861,7 +20871,7 @@ module KORE-NATIVE
   rule premCondOf(_, _, _, _, _) => premNone [owise]
   rule premCondAt(_, _, _, Th2, Es, conds(S:KoreSort, Ps, Ns, B:Answer)) => premKnown(eqHolds(Th2))
     requires premHoldsIn(conds(S, Ps, Ns, B), condPremAt(S, premReqs(Th2, Es)))
-  rule premCondAt(_, _, _, Th2, Es, conds(S:KoreSort, Ps, Ns, B:Answer)) => premKnown(eqFails)
+  rule premCondAt(_, _, _, Th2, Es, conds(S:KoreSort, Ps, Ns, B:Answer)) => premKnown(eqOf(pj(Th2, looseJd(looseIn(Th2, varsOfL(Es, .List)), jFails))))   // false at a loose binding: EQONEWAY
     requires notBool premHoldsIn(conds(S, Ps, Ns, B), condPremAt(S, premReqs(Th2, Es)))
      andBool premFailsIn(conds(S, Ps, Ns, B), S, condPremAt(S, premReqs(Th2, Es)))
   rule premCondAt(Cx, Sg, Stk, Th2, Es, _)
@@ -21087,7 +21097,7 @@ module KORE-NATIVE
   syntax PJ ::= conj(Ctx, Map, List, Map, List)               [function, total, symbol(conj)]
               | bindIns(Ctx, Map, List, Map, List, List, Jd)  [function, total, symbol(bindIns)]   // .., Th, to read, the rest, verdict
               | bindTo(Ctx, Map, List, List, List, PJ)        [function, total, symbol(bindTo)]
-              | merged(Facts, Map, Map, List, Jd)             [function, total, symbol(merged)]
+              | merged(Facts, Map, Map, KorePattern, Why, List, Jd) [function, total, symbol(merged)]   // .., Th2, the term matched, its element's Why, ..
               | judgeRest(Ctx, Map, List, List, PJ)           [function, total, symbol(judgeRest)]
   syntax List ::= conjOf(KorePattern)  [function, total, symbol(conjOf)]
                 | conjAll(KorePatterns) [function, total, symbol(conjAll)]
@@ -21108,29 +21118,33 @@ module KORE-NATIVE
   // bound to it, and the conjunct itself, true there, is judged after with the rest (judgeRest).
   // Either operand order; the two guards are disjoint (one operand in Th, the other not).
   rule [t750-exists-witness-equals]: bindIns(Cx, Sg, Stk, Th, ListItem(\equals { S1:KoreSort , S2:KoreSort } ( `kore'ElemVar`(Y:KoreId, S:KoreSort) , `kore'ElemVar`(X:KoreId, S) )) Cs, Rest, J)
-    => bindIns(Cx, Sg, Stk, Th:Map [ `kore'ElemVar`(Y, S) <- Th:Map [ `kore'ElemVar`(X, S) ] ], Cs,
+    => bindIns(Cx, Sg, Stk, markLoose(Th:Map [ `kore'ElemVar`(Y, S) <- Th:Map [ `kore'ElemVar`(X, S) ] ], `kore'ElemVar`(Y, S), looseOf(Th, `kore'ElemVar`(X, S))), Cs,
                Rest ListItem(\equals { S1 , S2 } ( `kore'ElemVar`(Y, S) , `kore'ElemVar`(X, S) )), J)
     requires exWit(`kore'ElemVar`(Y, S)) in_keys(Th) andBool notBool `kore'ElemVar`(Y, S) in_keys(Th) andBool `kore'ElemVar`(X, S) in_keys(Th)
   rule [t750-exists-witness-equals-r]: bindIns(Cx, Sg, Stk, Th, ListItem(\equals { S1:KoreSort , S2:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , `kore'ElemVar`(Y:KoreId, S) )) Cs, Rest, J)
-    => bindIns(Cx, Sg, Stk, Th:Map [ `kore'ElemVar`(Y, S) <- Th:Map [ `kore'ElemVar`(X, S) ] ], Cs,
+    => bindIns(Cx, Sg, Stk, markLoose(Th:Map [ `kore'ElemVar`(Y, S) <- Th:Map [ `kore'ElemVar`(X, S) ] ], `kore'ElemVar`(Y, S), looseOf(Th, `kore'ElemVar`(X, S))), Cs,
                Rest ListItem(\equals { S1 , S2 } ( `kore'ElemVar`(X, S) , `kore'ElemVar`(Y, S) )), J)
     requires exWit(`kore'ElemVar`(Y, S)) in_keys(Th) andBool notBool `kore'ElemVar`(Y, S) in_keys(Th) andBool `kore'ElemVar`(X, S) in_keys(Th)
   rule bindIns(Cx, Sg, Stk, Th, ListItem(C) Cs, Rest, J) => bindIns(Cx, Sg, Stk, Th, Cs, Rest ListItem(C), J) [owise]
   // Dispatch by rule (applyBy): an \in conjunct that binds, or one judged after.
   syntax PJ ::= bindBy(Bool, Bool, Ctx, Map, List, Map, KorePattern, List, List, Jd) [function, total, symbol(bindBy)]
   rule bindBy(true, true, Cx, Sg, Stk, Th, \in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , T:KorePattern ), Cs, Rest, J)
-    => bindTo(Cx, Sg, Stk, Cs, Rest, boundBy(cxFa(Cx), Th, match(cxFa(Cx), T, Th:Map [ `kore'ElemVar`(X, S) ] orDefault noValuation()), J, T))   // the key is in Th (bindIns's first Bool); an absent one would ticket (noValuation, section 4)
+    => bindTo(Cx, Sg, Stk, Cs, Rest, boundBy(cxFa(Cx), Th, match(cxFa(Cx), T, Th:Map [ `kore'ElemVar`(X, S) ] orDefault noValuation()), J, T,
+                                             looseOf(Th, `kore'ElemVar`(X, S))))   // the key is in Th (bindIns's first Bool); an absent one would ticket (noValuation, section 4)
   rule bindBy(_, _, Cx, Sg, Stk, Th, C:KorePattern, Cs, Rest, J) => bindIns(Cx, Sg, Stk, Th, Cs, Rest ListItem(C), J) [owise]
   rule bindTo(Cx, Sg, Stk, Cs, Rest, pj(Th, J)) => bindIns(Cx, Sg, Stk, Th, Cs, Rest, J)
 
-  syntax PJ ::= boundBy(Facts, Map, Match, Jd, KorePattern) [function, total, symbol(boundBy)]   // .., the term matched
-              | mergedBy(Bool, Facts, Map, Map, List, Jd)    [function, total, symbol(mergedBy)]   // every binding listed, ..
-  rule boundBy(Fa, Th, matched(Th2), J, T:KorePattern) => mergedBy(size(keysAmong(patVars(T, .List), Th2)) ==Int size(Th2:Map), Fa, Th, Th2, keysAmong(patVars(T, .List), Th2), J)
-  rule boundBy(_, Th, apart, J, _) => pj(Th, jAnd(J, jFails))
-  rule boundBy(_, Th, undecided(A:Answer), J, _) => pj(Th, jAnd(J, jStop(evStop(A))))
-  rule boundBy(_, Th, matchedAll(_), J, _) => pj(Th, jAnd(J, jStop(evStop(unsupported(ticketHookLhs())))))   // a collection pattern, which ctorTerm does not read here: none reaches it
-  rule mergedBy(true, Fa, Th, Th2, Vs, J) => merged(Fa, Th, Th2, Vs, J)
-  rule mergedBy(false, _, Th, _, _, J) => pj(Th, jAnd(J, jStop(evStop(unsupported(ticketUnbuilt())))))   // a binding of no variable of T: none reaches it
+  // The last argument of boundBy and merged is the Why of the bound element's own binding (looseOf;
+  // EQONEWAY, below): a term matched against an element bound loosely is matched loosely throughout,
+  // and an apart verdict there holds at the one valuation only.
+  syntax PJ ::= boundBy(Facts, Map, Match, Jd, KorePattern, Why) [function, total, symbol(boundBy)]   // .., the term matched, ..
+              | mergedBy(Bool, Facts, Map, Map, KorePattern, Why, List, Jd) [function, total, symbol(mergedBy)]   // every binding listed, ..
+  rule boundBy(Fa, Th, matched(Th2), J, T:KorePattern, W0) => mergedBy(size(keysAmong(patVars(T, .List), Th2)) ==Int size(Th2:Map), Fa, Th, Th2, T, W0, keysAmong(patVars(T, .List), Th2), J)
+  rule boundBy(_, Th, apart, J, _, W0) => pj(Th, jAnd(J, looseFails(W0)))
+  rule boundBy(_, Th, undecided(A:Answer), J, _, _) => pj(Th, jAnd(J, jStop(evStop(A))))
+  rule boundBy(_, Th, matchedAll(_), J, _, _) => pj(Th, jAnd(J, jStop(evStop(unsupported(ticketHookLhs())))))   // a collection pattern, which ctorTerm does not read here: none reaches it
+  rule mergedBy(true, Fa, Th, Th2, T, W0, Vs, J) => merged(Fa, Th, Th2, T, W0, Vs, J)
+  rule mergedBy(false, _, Th, _, _, _, _, J) => pj(Th, jAnd(J, jStop(evStop(unsupported(ticketUnbuilt())))))   // a binding of no variable of T: none reaches it
   // The bindings added; a variable bound before at another value compared with it. The verdict
   // is the same for every visit order (KEYSORDER4): a visit reads only Th's entry at its own
   // variable, which no other visit writes (each adds only a variable Th lacks, and the visited
@@ -21142,15 +21156,19 @@ module KORE-NATIVE
   // order of their first occurrence in the term T matched (patVars, section 4), never in the open
   // order of keys_list (kk:t451-collection-member-order); T is a term of constructor-like symbols
   // and variables (ctorTerm), and the matcher binds only its variables.
-  rule merged(_, Th, _, .List, J) => pj(Th, J)
+  // A variable added is marked with its binding's Why in T (varWhy, EQONEWAY); one bound before at
+  // another value, where either binding is loose, is compared at the one valuation only.
+  rule merged(_, Th, _, _, _, .List, J) => pj(Th, J)
   // Total lookups, as mergeSub's (noValuation, section 4): V in_keys(Th2) by keysAmong, the reads
   // of Th under V in_keys(Th); an absent key would answer the off-sort ticket through match.
-  rule merged(Fa, Th, Th2, ListItem(V) Vs, J) => merged(Fa, Th:Map [ V <- Th2:Map [ V ] orDefault noValuation() ], Th2, Vs, J)
+  rule merged(Fa, Th, Th2, T, W0, ListItem(V) Vs, J)
+    => merged(Fa, markLoose(Th:Map [ V <- Th2:Map [ V ] orDefault noValuation() ], V, varWhy(Fa, T, V, W0)), Th2, T, W0, Vs, J)
     requires notBool V in_keys(Th)
-  rule merged(Fa, Th, Th2, ListItem(V) Vs, J) => merged(Fa, Th, Th2, Vs, J)
+  rule merged(Fa, Th, Th2, T, W0, ListItem(V) Vs, J) => merged(Fa, Th, Th2, T, W0, Vs, J)
     requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) ==K (Th2:Map [ V ] orDefault noValuation())
-  rule merged(Fa, Th, Th2, ListItem(V) Vs, J)
-    => merged(Fa, Th, Th2, Vs, jAnd(J, sameOne(match(Fa, Th:Map [ V ] orDefault noValuation(), Th2:Map [ V ] orDefault noValuation()))))
+  rule merged(Fa, Th, Th2, T, W0, ListItem(V) Vs, J)
+    => merged(Fa, Th, Th2, T, W0, Vs, jAnd(J, looseJd(worse(looseOf(Th, V), varWhy(Fa, T, V, W0)),
+                                                     sameOne(match(Fa, Th:Map [ V ] orDefault noValuation(), Th2:Map [ V ] orDefault noValuation())))))
     requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) =/=K (Th2:Map [ V ] orDefault noValuation())
   syntax Jd ::= sameOne(Match) [function, total, symbol(sameOne)]
   rule sameOne(apart) => jFails
@@ -21158,8 +21176,106 @@ module KORE-NATIVE
   rule sameOne(matched(_)) => jHolds
   rule sameOne(matchedAll(_)) => jHolds   // two ground values have no alternatives (collPat): none reaches it
 
+  // A premise judged at one valuation where others may hold (EQONEWAY). An equation axiom holds at
+  // every valuation of its variables, so it applies at an argument wherever its premise holds at
+  // some valuation (kk:t11-eq-applies); and the priority restriction's A_p is \exists x' over every
+  // valuation of a smaller-numbered sibling's variables (kk:t12-eq-priority-owise [ruling.kore], its
+  // A_p bullets), as is the \exists of a written [owise] premise. kore.k names one valuation: the
+  // argument patterns matched against the arguments (argsJd) and each \in(X0, T) conjunct's T matched
+  // against X0's value (bindBy). Where a variable X sits in T below a symbol c that no fact makes one
+  // way, c(a) and c(b) may share an element for some b other than the subterm a the match bound, so
+  // the premise may hold at X = b too. A verdict at X = a is then:
+  //   - held: sound. The premise holds at that valuation in every model (the valuation's \in
+  //     conjuncts hold there whatever c's other values), so the equation applies with right side
+  //     Q[a/X] in every model, and A_p and an \exists are witnessed there. A model where the premise
+  //     holds at b too gives f the value Q[b/X] as well, which only narrows the models; in each
+  //     model left f's value is still Q[a/X]. Nothing changes here.
+  //   - failed: one model's verdict. native/controls/c5551-eqoneway-owise-exists-below-not-one-way:
+  //     c with no one-way fact, f(c(X)) = 1 requires X >Int 0, f(X0) = 0 [owise] whose premise is
+  //     \not\exists X. (X >Int 0 and X0 in c(X)), at f(c(0)). Where c is one to one the value is 0;
+  //     where c(0) = c(5), every sentence still holds, the first equation applies at X = 5 and the
+  //     owise is guarded off, so the value is 1. The end varies across models; {e(0)} is one model's.
+  //     c5550 is the same point with the second equation f(Y) = 0 at priority 60, whose restriction
+  //     is the same \not\exists by t12's A_60.
+  // So a failure that reads such a variable is the missing fact's undecided answer: the Why oneWayAt
+  // gives on the path from T's root to X (KK-WAVE0-L3-UNSTATED at a plain symbol; a tied symbol's or
+  // an unread injection's own ticket), as INJSTEP's oneBind answers it at a rule's left side (that
+  // lane's rule [kdinjstep-bind-not-one-way]; the two path walks may be one after both land). The
+  // reads: a conjunct judged after the bindings (judgeRest) whose variables hold such an X; a
+  // variable bound again at another value (merged), where either binding is loose; a term matched
+  // apart from an element that was itself bound loosely (boundBy); and the requires a state's
+  // predicates decide false (premCondAt). A conjunct that fails without reading one still fails the
+  // conjunction (jAnd: jFails absorbs a stop), and an \in conjunct whose term is apart from a value
+  // bound one way fails at every valuation. A variable with an occurrence in T on a path of one-way
+  // symbols is fixed by it: every valuation at which X0 is in T binds X there to the same subterm,
+  // so it is not loose (occJoin). The mark is a key of the valuation of its own sort, loose(X) |->
+  // its Why, as exWit's (section 7): no rule reading an element variable's binding reads it, and
+  // eqUnmark takes the marks off before the right side is evaluated. Not read: a variable matched
+  // twice in the argument patterns (argsJd's conflict, eqFails as before) and a premise's \floor or
+  // \forall bodies beyond what judgeRest sees. The alternative, a failed premise taken as failing
+  // at every valuation (kore.k before EQONEWAY), is mutation eqoneway-loose-fails-dropped.
+  syntax Loose ::= loose(KItem) [symbol(loose)]   // the variable, an element variable
+  syntax VOcc ::= "occNone"   [symbol(occNone)]   // no occurrence of the variable
+                | occAt(Why)  [symbol(occAt)]     // its occurrences' Why: noWhy where one is on a one-way path
+  syntax VOcc ::= occIn(Facts, KorePattern, KItem, Why)           [function, total, symbol(occIn)]   // facts, the term, the variable, the path's Why
+                | occInAll(Facts, KorePatterns, KItem, Why)       [function, total, symbol(occInAll)]
+                | occJoin(VOcc, VOcc)                             [function, total, symbol(occJoin)]
+  syntax Why ::= looseOf(Map, KItem)                       [function, total, symbol(looseOf)]
+               | looseAs(KItem)                            [function, total, symbol(looseAs)]
+               | looseIn(Map, List)                        [function, total, symbol(looseIn)]
+               | varWhy(Facts, KorePattern, KItem, Why)    [function, total, symbol(varWhy)]   // facts, T, the variable, its element's Why
+               | occWhy(VOcc)                              [function, total, symbol(occWhy)]
+  syntax Map ::= markLoose(Map, KItem, Why)                [function, total, symbol(markLoose)]
+               | markArgs(Facts, Map, KorePatterns, List)  [function, total, symbol(markArgs)]   // facts, Th, the argument patterns, their variables
+               | unmarkLoose(Map, List)                    [function, total, symbol(unmarkLoose)]
+  syntax List ::= varsOfAll(KorePatterns, List)            [function, total, symbol(varsOfAll)]
+                | varsOfL(List, List)                      [function, total, symbol(varsOfL)]
+  syntax Jd ::= looseJd(Why, Jd)                           [function, total, symbol(looseJd)]
+              | looseFails(Why)                            [function, total, symbol(looseFails)]
+  rule looseJd(W, jFails) => looseFails(W)
+  rule looseJd(_, J) => J [owise]
+  rule [eqoneway-loose-fails]: looseFails(why(A:Answer)) => jStop(evStop(A))
+  rule looseFails(noWhy) => jFails
+  rule looseOf(Th, V:KItem) => looseAs(Th:Map [ loose(V) ] orDefault noWhy)
+  rule looseAs(W:Why) => W
+  rule looseAs(_) => noWhy [owise]
+  rule looseIn(_, .List) => noWhy
+  rule looseIn(Th, ListItem(V:KorePattern) Vs) => worse(looseOf(Th, V), looseIn(Th, Vs))
+  rule looseIn(Th, ListItem(_) Vs) => looseIn(Th, Vs) [owise]
+  rule markLoose(Th, V:KItem, noWhy) => removeAll(Th, SetItem(loose(V)))
+  rule markLoose(Th, V:KItem, why(A:Answer)) => Th:Map [ loose(V) <- why(A) ]
+  rule markArgs(_, Th, _, .List) => Th
+  rule markArgs(Fa, Th, Ts:KorePatterns, ListItem(V:KorePattern) Vs) => markArgs(Fa, markLoose(Th, V, occWhy(occInAll(Fa, Ts, V, noWhy))), Ts, Vs)
+  rule markArgs(Fa, Th, Ts:KorePatterns, ListItem(_) Vs) => markArgs(Fa, Th, Ts, Vs) [owise]
+  rule unmarkLoose(Th, .List) => Th
+  rule unmarkLoose(Th, ListItem(V:KorePattern) Vs) => unmarkLoose(removeAll(Th, SetItem(loose(V))), Vs)
+  rule unmarkLoose(Th, ListItem(_) Vs) => unmarkLoose(Th, Vs) [owise]
+  rule varsOfAll(.KorePatterns, Vs) => Vs
+  rule varsOfAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), Vs) => varsOfAll(Ps, patVars(P, Vs))
+  rule varsOfL(.List, Vs) => Vs
+  rule varsOfL(ListItem(P:KorePattern) Ps, Vs) => varsOfL(Ps, patVars(P, Vs))
+  rule varsOfL(ListItem(_) Ps, Vs) => varsOfL(Ps, Vs) [owise]
+  rule varWhy(Fa, T:KorePattern, V:KItem, W0) => occWhy(occIn(Fa, T, V, W0))
+  rule occWhy(occAt(W)) => W
+  rule occWhy(_) => noWhy [owise]
+  // The term's forms are ctorTerm's (section 2): an application (an injection at its sorts, read by
+  // oneWayAt's injLink), a conjunction, a variable, \top and a \dv (no variable below them).
+  rule occIn(_, `kore'ElemVar`(X:KoreId, S:KoreSort), V:KItem, W) => occAt(W) requires `kore'ElemVar`(X, S) ==K V
+  rule occIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), V:KItem, W) => occInAll(Fa, Ps, V, worse(W, oneWayAt(Fa, F, Ss)))
+  rule occIn(Fa, \and { _:KoreSort } ( Ps:KorePatterns ), V:KItem, W) => occInAll(Fa, Ps, V, W)
+  rule occIn(_, _, _, _) => occNone [owise]
+  rule occInAll(_, .KorePatterns, _, _) => occNone
+  rule occInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), V:KItem, W) => occJoin(occIn(Fa, P, V, W), occInAll(Fa, Ps, V, W))
+  rule occJoin(occNone, O) => O
+  rule occJoin(occAt(W), occNone) => occAt(W)
+  rule occJoin(occAt(noWhy), occAt(_)) => occAt(noWhy)
+  rule occJoin(occAt(why(_:Answer)), occAt(noWhy)) => occAt(noWhy)
+  rule occJoin(occAt(why(A1:Answer)), occAt(why(A2:Answer))) => occAt(worse(why(A1), why(A2)))
+  rule occJoin(_, _) => occAt(why(unsupported(ticketUnbuilt()))) [owise]   // a VOcc of no other form: none is built
+
   rule judgeRest(_, _, _, .List, R) => R
-  rule judgeRest(Cx, Sg, Stk, ListItem(C:KorePattern) Cs, pj(Th, J)) => judgeRest(Cx, Sg, Stk, Cs, pj(Th, jAnd(J, jdg(Cx, Sg, Stk, Th, C))))
+  rule judgeRest(Cx, Sg, Stk, ListItem(C:KorePattern) Cs, pj(Th, J))
+    => judgeRest(Cx, Sg, Stk, Cs, pj(Th, jAnd(J, looseJd(looseIn(Th, patVars(C, .List)), jdg(Cx, Sg, Stk, Th, C)))))
 
   syntax Jd ::= jdg(Ctx, Map, List, Map, KorePattern)       [function, total, symbol(jdg)]
               | jdgOr(Ctx, Map, List, Map, KorePatterns)    [function, total, symbol(jdgOr)]
