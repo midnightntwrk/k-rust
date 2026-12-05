@@ -211,7 +211,11 @@
 //!   evaluation decides; the data judgement reads normal forms modulo them; and the normal-form
 //!   model that follows from the pairs when evaluation terminates (the premise kink reads)
 //!   satisfies composition (`Term::injection` composes chains), no confusion and the overload
-//!   axioms (lowest forms are unique).
+//!   axioms (lowest forms are unique). Composition and no confusion are conventions whose scope
+//!   leaves out a definition that declares several `sortInjection{}()` symbols
+//!   (kk:t399-inj-coherence-convention [ruling.kore] (4), kk:t841-several-sort-injections
+//!   [ruling] (4)), and so is the injectivity of `inj` read above: there the membership literals
+//!   refute nothing.
 //! - **collection memberships**: a conjunct requiring `LIST.in(e, l)`, `SET.in(e, s)` or
 //!   `MAP.in_keys(e, m)` true or false (not under `\not`, through `notBool`) is read against the
 //!   collection's *members* when the collection is a list term without middle, a set or map term
@@ -370,7 +374,8 @@ fn collection_memberships(definition: &BackendDefinition, conjuncts: &[Predicate
             CollectionOperand::Wider { .. } | CollectionOperand::Unrelated => continue,
         };
         let equal = |member: &Term| {
-            let (left, right) = peel_injections(&item, member);
+            let several = definition.sort_graph().several_sort_injections();
+            let (left, right) = peel_injections(several, &item, member);
             Predicate::Equals(left, right)
         };
         if polarity {
@@ -485,8 +490,14 @@ fn collection_members(
 }
 
 /// Two injections from one sort into one sort, compared by their operands (`inj` is injective);
-/// any other two terms as they are.
-fn peel_injections(left: &Term, right: &Term) -> (Term, Term) {
+/// any other two terms as they are. Injectivity is a convention whose scope leaves out a
+/// definition that declares several `sortInjection{}()` symbols (`several`;
+/// kk:t399-inj-coherence-convention [ruling.kore] (4)): there two injections are compared as
+/// they are.
+fn peel_injections(several: bool, left: &Term, right: &Term) -> (Term, Term) {
+    if several {
+        return (left.clone(), right.clone());
+    }
     match (left.kind(), right.kind()) {
         (
             TermKind::Injection {
@@ -1664,7 +1675,7 @@ fn memberships_contradictory(
     functional: bool,
     admit: Admit<'_>,
 ) -> bool {
-    if memberships.is_empty() {
+    if memberships.is_empty() || definition.sort_graph().several_sort_injections() {
         return false;
     }
     let unguarded = super::switches::active().membership_not_without_definedness;
