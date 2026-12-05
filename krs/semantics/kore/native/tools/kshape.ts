@@ -110,6 +110,8 @@ const KEPT_BY_HAND: Record<string, string> = {
   "c5444-kditeprobe-keqite-instance-total-unwritten": "as c5441: kompileShape adds pick's functional mark and one-value axiom, a written one-value sentence the no model's ids turn on",
   "c5445-kditeprobe-keqite-instance-total-unjunked": "as c5444, and S's no-junk sentence, which the control leaves out so that the no-junk count does not stand before the no model",
   "c5446-kditeprobe-keqite-mirror-instance-total-unjunked": "as c5445, at the mirror declaration (pick's result its second sort variable)",
+  // KDITEFIX (2026-12-05, a8 and e1): c5445's text with pick declared functional{}() in place of total{}().
+  "c5447-kditefix-keqite-instance-functional-unjunked": "as c5445: kompileShape adds pick's one-value axiom, a written one-value sentence the no model's ids turn on, and S's no-junk sentence",
 };
 
 const args = process.argv.slice(2);

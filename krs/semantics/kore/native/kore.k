@@ -8948,10 +8948,24 @@ module KORE-NATIVE
   // sentence, the run going on to the rules and the start; mutation ite-instance-total-union-dropped,
   // t836 named alone beside function{}() and total{}() (before ITETOTAL); mutation
   // ite-instance-total-unwritten-unread, no id where no sentence is written (before ITEFIX).
+  // functional{}() alone (ITEFIX2; a8 and e1, 2026-12-05; native/controls/
+  // c5447-kditefix-keqite-instance-functional-unjunked, a final before it). Where F's declaration
+  // carries functional{}() and not function{}() beside total{}(), and no sentence is written,
+  // kk:t397-functional-attribute-alone's decided functional-axiom gives every instance the one-value
+  // axiom, as a written schema of F would (the attribute is the declaration's, every instance's,
+  // t454 [ruling.kore] (3), as rule t397-functional-attribute-meaning reads it at oneValueWhy). The
+  // failing instance's no value at (false, s, b) meets it, and t836 (c) (the hook's no value beside
+  // the one value a declared functional{}() states) is named, rule t397-ite-instance-functional-no-value
+  // feeding the written route's rule. t397's reading is recorded, not named; its rest gives no one
+  // value and a model, so the end is open on t397. Where function{}() and total{}() are also there,
+  // t465 supplies the one value under every reading of t397, functional{}() is not the one supplier
+  // and adds no id (as at c623). The alternative: mutation ite-instance-functional-unwritten-unread,
+  // the route dropped, the run going on to the start (before ITEFIX2).
   syntax Set ::= itePNoModel(Facts)                       [function, total, symbol(itePNoModel)]
                | itePNoModelIn(Facts, List)               [function, total, symbol(itePNoModelIn)]
-               | itePIds(Bool, Bool)                      [function, total, symbol(itePIds)]   // the check holds at a written sentence; it holds at function{}() and total{}() on F's declaration
+               | itePIds(Bool, Bool)                      [function, total, symbol(itePIds)]   // the check holds at a written sentence or at functional{}() alone; it holds at function{}() and total{}() on F's declaration
   syntax Bool ::= itePFails(Facts, KoreSymbolId, Bool)    [function, total, symbol(itePFails)]   // .., F, no written sentence asked (ITEFIX)
+                | itePFnl(Facts, KoreSymbolId)            [function, total, symbol(itePFnl)]     // functional{}() the one supplier at a failing instance (ITEFIX2)
                 | itePDecl(Facts, KoreSymbolId, KItem, Bool) [function, total, symbol(itePDecl)]   // facts, F, F's declaration, ..
                 | itePWit(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, List, Bool)        [function, total, symbol(itePWit)]        // .., F's variables, the result's, B, the symbols left, ..
                 | itePWitAt(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, KItem, Bool)     [function, total, symbol(itePWitAt)]      // .., a symbol's declaration, ..
@@ -8960,8 +8974,11 @@ module KORE-NATIVE
   rule itePNoModel(facts(Fu, Di, In, At, Sy)) => itePNoModelIn(facts(Fu, Di, In, At, Sy), symIds(At))
   rule itePNoModelIn(_, .List) => .Set
   rule itePNoModelIn(facts(Fu, Di, In, At, Sy), ListItem(F:KoreSymbolId) L)
-    => itePIds(itePFails(facts(Fu, Di, In, At, Sy), F, false), totalFnAttrs(At, F) andThenBool itePFails(facts(Fu, Di, In, At, Sy), F, true))
+    => itePIds(itePFails(facts(Fu, Di, In, At, Sy), F, false) orElseBool itePFnl(facts(Fu, Di, In, At, Sy), F),
+               totalFnAttrs(At, F) andThenBool itePFails(facts(Fu, Di, In, At, Sy), F, true))
        |Set itePNoModelIn(facts(Fu, Di, In, At, Sy), L)
+  rule [t397-ite-instance-functional-no-value]: itePFnl(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
+    => (symHas(At, F, #token("functional", "KoreId")) andBool notBool totalFnAttrs(At, F)) andThenBool itePFails(facts(Fu, Di, In, At, Sy), F, true)
   rule itePNoModelIn(Fa, ListItem(_) L) => itePNoModelIn(Fa, L) [owise]
   rule itePFails(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, A:Bool)
     => hookIs(At, F, "KEQUAL.ite") andThenBool itePDecl(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F, A)

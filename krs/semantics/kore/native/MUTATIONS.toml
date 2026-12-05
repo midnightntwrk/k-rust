@@ -1000,6 +1000,16 @@ misunderstanding = "A KEQUAL.ite symbol declared with two sort parameters at (B,
   replace = '''rule [t465-ite-instance-total-no-value]: itePIds(false, true) => .Set'''
 
 [[mutation]]
+id = "ite-instance-functional-unwritten-unread"
+misunderstanding = "A KEQUAL.ite symbol declared with two sort parameters at (B, X, Y) : X (or the mirror) and with functional{}() and no total{}(), no one-value sentence of it written, has at a failing instance (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)) no value at (false, s, b) under kk:t207-hook-result-sort (7)'s decided hook-carries, and that no value is not read against the one value functional{}() states, so the run goes on to the rules and the start (kore.k before ITEFIX2). Against kk:t397-functional-attribute-alone's decided functional-axiom: the attribute is the declaration's and so every instance's (t454 [ruling.kore] (3)) and states the one-value axiom at every instance, which the hook's no value at a tuple of elements contradicts, so under the two defaults the theory has no model whatever its rules and start, and kk:t836-written-facts-no-denotation's clause (c) (the hook's no value beside the one value a declared functional{}() states) is named, nomodel {t836}, t397 and t207 recorded. The edit makes rule t397-ite-instance-functional-no-value (kore.k section 5, itePFnl) give false, as its removal would. native/controls/c5447-kditefix-keqite-instance-functional-unjunked kills it, by argument: its default end is nomodel(kk:t836-written-facts-no-denotation), and taken the run reaches go => c(pick{N, N}(false, 1, 2)) and answers done({c(\\dv{N}(\"2\"))}), a value (krust's Default before ITEFIX2, as a8 and e1 report it). Not yet measured by a krun of the mutant's own kcompile [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+    => (symHas(At, F, #token("functional", "KoreId")) andBool notBool totalFnAttrs(At, F)) andThenBool itePFails(facts(Fu, Di, In, At, Sy), F, true)'''
+  replace = '''
+    => false andBool (symHas(At, F, #token("functional", "KoreId")) andBool notBool totalFnAttrs(At, F)) andThenBool itePFails(facts(Fu, Di, In, At, Sy), F, true)'''
+
+[[mutation]]
 id = "eq-simplification-read"
 misunderstanding = "a simplification axiom of the equation form is an equation axiom of its function (against kk:t217-simp-ens and kk:t12-eq-priority-owise [ruling.kore]: a claim, neither restricted nor a competitor). native/controls/c15-simplification-claim kills it"
   [[mutation.edit]]
