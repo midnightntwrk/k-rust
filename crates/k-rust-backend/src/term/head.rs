@@ -2172,7 +2172,10 @@ impl ArgumentRoots {
                 if left == right {
                     inner.may_meet(other_inner, sorts, readings)
                 } else {
-                    sorts.meets_cell_collection(left, right)
+                    // Several `sortInjection{}()` symbols: nothing parts the two images
+                    // (kk:t841-several-sort-injections [ruling] (4)).
+                    sorts.several_sort_injections()
+                        || sorts.meets_cell_collection(left, right)
                         || sorts.known_overlap(left, right) != Some(false)
                 }
             }

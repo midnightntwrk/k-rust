@@ -3987,8 +3987,12 @@ fn text_separated_keys(sorts: &SortGraph, keys: &[&Term]) -> Vec<bool> {
         }
         true
     }
+    // Not where the text declares several `sortInjection{}()` symbols: which of them
+    // kk:t401-inj-ctor-distinct's convention is about is unstated
+    // (kk:t841-several-sort-injections [ruling] (4)).
     let sources_apart = |left: &Sort, right: &Sort| {
-        !sorts.meets_cell_collection(left, right)
+        !sorts.several_sort_injections()
+            && !sorts.meets_cell_collection(left, right)
             && matches!(
                 sorts.order(left, right),
                 crate::matching::SortOrder::Incomparable

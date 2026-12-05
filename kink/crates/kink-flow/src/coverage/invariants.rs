@@ -341,7 +341,20 @@ impl InvariantResolver for KInvariants {
                 if invariant.cells.len() == 1 { "" } else { "s" },
             )));
         }
-        let layout = CellLayout::of(&spec.compiled)
+        // `CellLayout::of` parses `definition.kore` again; its parse is a function of that text
+        // alone, so where the validator's baseline has the same text the layout reads the
+        // validator's parse, made once per process (kink-native `NativeValidator::baseline_kore`).
+        // A baseline that does not compile or parse there is laid out as before, with its refusal.
+        let kore = spec.validator.shared_baseline().ok().and_then(|baseline| {
+            (baseline.artifacts().definition_kore == spec.compiled.artifacts().definition_kore)
+                .then(|| spec.validator.baseline_kore().ok())
+                .flatten()
+        });
+        let layout = kore
+            .map_or_else(
+                || CellLayout::of(&spec.compiled),
+                |kore| CellLayout::of_parsed(&spec.compiled, &kore.parsed),
+            )
             .map_err(|refusal| unresolved(format!("the configuration's cells: {refusal}")))?;
         let cells = invariant
             .cells

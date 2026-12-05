@@ -3748,6 +3748,11 @@ impl Backend {
     /// the host, as they leave a contradicted claim's (`execution::NoModel`). The work reads the
     /// whole theory, so a host asks it once per loaded module.
     ///
+    /// What a host cannot read from outside the run, a coverage or an overload axiom a state the
+    /// run visits meets and a no-junk bound an end meets, those requests refuse themselves where
+    /// the session holds the text ([`RunWatch`], lane FACADEWATCH); a session with no text
+    /// answers them unchecked (`checked: false` on the response).
+    ///
     /// # Errors
     ///
     /// Where the module cannot be selected, and where the backend holds no text of it: a backend
@@ -3794,6 +3799,124 @@ impl Backend {
         ))
     }
 
+    /// What a run of an execute or search request of this facade from `start` (the state as
+    /// received) is watched by ([`RunWatch`]): the caller's watch where one is set on this
+    /// thread, the text of `module` read with the start in the request's mode `mode` under its
+    /// named readings `named` where the session holds it, and nothing otherwise.
+    ///
+    /// # Errors
+    ///
+    /// Where the module cannot be selected.
+    fn run_watch(
+        &self,
+        module: Option<&str>,
+        start: &KorePattern,
+        mode: k_rust_backend::open_point::ReadingMode,
+        named: &k_rust_backend::open_point::NamedReadings,
+    ) -> Result<RunWatch, BackendError> {
+        if k_rust_backend::rewrite::state_watch::is_set() {
+            return Ok(RunWatch::Caller);
+        }
+        if !self.holds_text_of(module)? {
+            return Ok(RunWatch::Unchecked);
+        }
+        let mut text = execution::TextAnswer::of(self.text_sentences_from(module, Some(start))?)
+            .in_mode(mode, named);
+        // The text's own refusal, read before any run, stays the host's
+        // ([`Self::text_sentences`]); what the run meets is this request's.
+        text.undecided = None;
+        Ok(RunWatch::Text(Box::new(text)))
+    }
+
+    /// Whether the session holds the text of `module`, the added modules included.
+    fn holds_text_of(&self, module: Option<&str>) -> Result<bool, BackendError> {
+        let definition = self
+            .session
+            .definition(module)
+            .map_err(error("could not select backend module"))?;
+        let name = definition.main_module();
+        Ok(self
+            .session
+            .syntax()
+            .is_some_and(|syntax| syntax.modules.iter().any(|module| *module.name == **name)))
+    }
+
+    /// Whether this facade's execute and search requests over `module` are checked against the
+    /// text ([`RunWatch`]): the session holds it, or a caller on this thread set its own watch.
+    /// Where not (a backend seeded with a loaded definition, [`Self::from_internalized`]), each
+    /// state such a request reports is a raw step result, not an answer of krust's: nothing read
+    /// whether the run met a coverage or overload hazard of the text. Their JSON forms say so
+    /// with `"checked": false` (and omit the member where this holds); a host that reads the typed
+    /// responses asks this.
+    ///
+    /// # Errors
+    ///
+    /// Where the module cannot be selected.
+    pub fn checks_runs(&self, module: Option<&str>) -> Result<bool, BackendError> {
+        Ok(k_rust_backend::rewrite::state_watch::is_set() || self.holds_text_of(module)?)
+    }
+}
+
+/// A JSON response of this facade's execute and search requests, with `"checked": false` where
+/// the run was not checked against the text ([`Backend::checks_runs`]): a raw step result, not
+/// an answer. A checked response carries no such member, so its text is as before.
+#[derive(Serialize)]
+struct CheckedWire<'a, T> {
+    #[serde(flatten)]
+    response: &'a T,
+    #[serde(skip_serializing_if = "is_checked")]
+    checked: bool,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if passes the member by reference"
+)]
+const fn is_checked(checked: &bool) -> bool {
+    *checked
+}
+
+/// What a run of this facade's execute and search requests is watched by (k-rust-a8's ruling (A)
+/// of 2026-12-05, lane FACADEWATCH). A coverage of the text met at a state the run visits, a
+/// junk-suspect application at a position the rules' patterns cover by generator forms, or an
+/// overload axiom's left side met undecided, leaves the run free to take a branch no model of
+/// the text takes (`crate::whole_text::state_watch`), and a no-junk bound that bears on a symbol
+/// only where the run meets it is met at an end (`execution::met_in`). A host outside the
+/// process cannot watch the run's states, so the request watches them itself where it can.
+enum RunWatch {
+    /// A caller set a watch on this thread (the direct route, which runs this facade's search
+    /// inside its own): it is left in force, so that caller learns what it finds, and refuses.
+    Caller,
+    /// The session holds the text: the run is watched against it and refused where it meets
+    /// one of the above, its watch having ended the path there.
+    Text(Box<execution::TextAnswer>),
+    /// The session holds no text (`Backend::from_internalized`: the fuzzer, wasm's ordered
+    /// route): nothing is read, and the response says so ([`Backend::checks_runs`]).
+    Unchecked,
+}
+
+impl RunWatch {
+    /// `run` inside this watch, refused where the watch found a state that meets the text's
+    /// coverage or where an end, of those `ends` lists, meets a bound the run meets
+    /// (`execution::TextAnswer::watching`, `execution::met_in`), with the refusal's text: the
+    /// result lacks the paths the watch ended, so it is no answer then.
+    fn run<T>(
+        &self,
+        run: impl FnOnce() -> T,
+        ends: impl for<'a> FnOnce(&'a T) -> Vec<&'a k_rust_backend::rewrite::Pattern>,
+    ) -> Result<T, BackendError> {
+        let Self::Text(text) = self else {
+            return Ok(run());
+        };
+        let (output, text) = text.watching(run);
+        match execution::met_in(&text, ends(&output)).undecided {
+            None => Ok(output),
+            Some(found) => Err(BackendError::new(found.to_string())),
+        }
+    }
+}
+
+impl Backend {
     /// What the theory of `module` answers before any run under `mode` and the named readings
     /// `named`, where its no model rests on a reading (`crate::direct_answer::theory_no_model`),
     /// read from the text the session holds as [`Self::text_sentences`] reads it. A route whose
@@ -4071,6 +4194,13 @@ impl Backend {
         }
         // The start's readings are refused before anything runs.
         let start_readings = request_start_readings(&request.start_readings)?;
+        // The run is watched against the text, read with the state as received ([`RunWatch`]).
+        let watch = self.run_watch(
+            request.module_name.as_deref(),
+            &request.state,
+            request.reading_mode.into(),
+            &k_rust_backend::open_point::NamedReadings::default(),
+        )?;
         let mut syntax = request.state;
         let module = request.module_name.as_deref();
         let mut match_request = request.match_states;
@@ -4203,26 +4333,38 @@ impl Backend {
             let asked = in_process.condition.is_some();
             let in_process_run =
                 asked || in_process.reading.is_some() || in_process.probe.is_some();
-            let result = match (in_process_run, &observation) {
-                (true, observation) => execute_in_process(
-                    definition,
-                    initial,
-                    options,
-                    solver,
-                    observation.as_ref(),
-                    in_process,
-                )
-                .map_err(|refusal| {
-                    BackendError::of_kind(
-                        BackendErrorKind::StopConditionRefused,
-                        refusal.to_string(),
+            let result = watch.run(
+                || match (in_process_run, &observation) {
+                    (true, observation) => execute_in_process(
+                        definition,
+                        initial,
+                        options,
+                        solver,
+                        observation.as_ref(),
+                        in_process,
                     )
-                })?,
-                (false, Some(observation)) => {
-                    execute_observed_with_solver(definition, initial, options, solver, observation)
-                }
-                (false, None) => execute_with_solver(definition, initial, options, solver),
-            };
+                    .map_err(|refusal| {
+                        BackendError::of_kind(
+                            BackendErrorKind::StopConditionRefused,
+                            refusal.to_string(),
+                        )
+                    }),
+                    (false, Some(observation)) => Ok(execute_observed_with_solver(
+                        definition,
+                        initial,
+                        options,
+                        solver,
+                        observation,
+                    )),
+                    (false, None) => Ok(execute_with_solver(definition, initial, options, solver)),
+                },
+                |result| {
+                    result
+                        .as_ref()
+                        .map(|result| result.leaves.iter().map(|leaf| &leaf.pattern).collect())
+                        .unwrap_or_default()
+                },
+            )??;
             wire::execute_answer(
                 definition,
                 request.cancelled_result,
@@ -4292,6 +4434,14 @@ impl Backend {
         request.validate_schema()?;
         let schema_version = request.schema_version;
         let mut options = search_options(&request)?;
+        // The search is watched against the text, read with the state as received
+        // ([`RunWatch`]).
+        let watch = self.run_watch(
+            request.module_name.as_deref(),
+            &request.state,
+            options.reading_mode,
+            &options.named_readings,
+        )?;
         let mut syntax = request.state;
         options.request_names = RequestNames::of_received(&[&syntax]);
         let module = request.module_name.as_deref();
@@ -4318,19 +4468,22 @@ impl Backend {
                 request_literals: literals.to_vec(),
                 ..options
             };
-            let result = match observation_rules {
-                Some(rules) => {
-                    let observation = observation_options(definition, rules)?;
-                    search_graph_observed_with_solver(
+            let observation = observation_rules
+                .map(|rules| observation_options(definition, rules))
+                .transpose()?;
+            let result = watch.run(
+                || match &observation {
+                    Some(observation) => search_graph_observed_with_solver(
                         definition,
                         initial,
                         options,
                         solver,
-                        &observation,
-                    )
-                }
-                None => search_graph_with_solver(definition, initial, options, solver),
-            };
+                        observation,
+                    ),
+                    None => search_graph_with_solver(definition, initial, options, solver),
+                },
+                |result| result.states.iter().map(|state| &state.pattern).collect(),
+            )?;
             if let Some(unwritable) = unwritable {
                 *unwritable = result
                     .states
@@ -4378,6 +4531,14 @@ impl Backend {
         request.validate_schema()?;
         let schema_version = request.schema_version;
         let mut options = search_options(&request)?;
+        // The search is watched against the text, read with the state as received
+        // ([`RunWatch`]).
+        let watch = self.run_watch(
+            request.module_name.as_deref(),
+            &request.state,
+            options.reading_mode,
+            &options.named_readings,
+        )?;
         let mut syntax = request.state;
         options.request_names = RequestNames::of_received(&[&syntax]);
         let module = request.module_name.as_deref();
@@ -4406,19 +4567,28 @@ impl Backend {
                 request_literals: literals.to_vec(),
                 ..options
             };
-            let result = match observation_rules {
-                Some(rules) => {
-                    let observation = observation_options(definition, rules)?;
-                    search_paths_observed_with_solver(
+            let observation = observation_rules
+                .map(|rules| observation_options(definition, rules))
+                .transpose()?;
+            let result = watch.run(
+                || match &observation {
+                    Some(observation) => search_paths_observed_with_solver(
                         definition,
                         initial,
                         options,
                         solver,
-                        &observation,
-                    )
-                }
-                None => search_paths_with_solver(definition, initial, options, solver),
-            };
+                        observation,
+                    ),
+                    None => search_paths_with_solver(definition, initial, options, solver),
+                },
+                |result| {
+                    result
+                        .witnesses
+                        .iter()
+                        .map(|witness| &witness.pattern)
+                        .collect()
+                },
+            )?;
             wire::path_search_response(definition, result, schema_version)
         })
     }
@@ -4459,6 +4629,14 @@ impl Backend {
         request.validate_schema()?;
         let schema_version = request.schema_version;
         let mut options = pattern_search_options(&request)?;
+        // The search is watched against the text, read with the state as received
+        // ([`RunWatch`]).
+        let watch = self.run_watch(
+            request.module_name.as_deref(),
+            &request.state,
+            options.reading_mode,
+            &options.named_readings,
+        )?;
         let mut initial_syntax = request.state;
         let mut target_syntax = request.pattern;
         // The target is internalized without the executable check, so it may apply aliases that
@@ -4499,20 +4677,31 @@ impl Backend {
                 request_literals: literals.to_vec(),
                 ..options
             };
-            let result = match observation_rules {
-                Some(rules) => {
-                    let observation = observation_options(definition, rules)?;
-                    search_pattern_observed_with_solver(
+            let observation = observation_rules
+                .map(|rules| observation_options(definition, rules))
+                .transpose()?;
+            let result = watch.run(
+                || match &observation {
+                    Some(observation) => search_pattern_observed_with_solver(
                         definition,
                         initial,
                         &target,
                         options,
                         solver,
-                        &observation,
-                    )
-                }
-                None => search_pattern_with_solver(definition, initial, &target, options, solver),
-            };
+                        observation,
+                    ),
+                    None => {
+                        search_pattern_with_solver(definition, initial, &target, options, solver)
+                    }
+                },
+                |result| {
+                    result
+                        .matches
+                        .iter()
+                        .map(|found| &found.state.pattern)
+                        .collect()
+                },
+            )?;
             wire::pattern_search_response(definition, result, schema_version)
         })
     }
@@ -4548,6 +4737,14 @@ impl Backend {
         request.validate_schema()?;
         let schema_version = request.schema_version;
         let mut options = pattern_search_options(&request)?;
+        // The search is watched against the text, read with the state as received
+        // ([`RunWatch`]).
+        let watch = self.run_watch(
+            request.module_name.as_deref(),
+            &request.state,
+            options.reading_mode,
+            &options.named_readings,
+        )?;
         let mut initial_syntax = request.state;
         let mut target_syntax = request.pattern;
         // The target is internalized without the executable check, so it may apply aliases that
@@ -4588,123 +4785,166 @@ impl Backend {
                 request_literals: literals.to_vec(),
                 ..options
             };
-            let result = match observation_rules {
-                Some(rules) => {
-                    let observation = observation_options(definition, rules)?;
-                    search_pattern_paths_observed_with_solver(
+            let observation = observation_rules
+                .map(|rules| observation_options(definition, rules))
+                .transpose()?;
+            let result = watch.run(
+                || match &observation {
+                    Some(observation) => search_pattern_paths_observed_with_solver(
                         definition,
                         initial,
                         &target,
                         options,
                         solver,
-                        &observation,
-                    )
-                }
-                None => {
-                    search_pattern_paths_with_solver(definition, initial, &target, options, solver)
-                }
-            };
+                        observation,
+                    ),
+                    None => search_pattern_paths_with_solver(
+                        definition, initial, &target, options, solver,
+                    ),
+                },
+                |result| {
+                    result
+                        .matches
+                        .iter()
+                        .map(|found| &found.witness.pattern)
+                        .collect()
+                },
+            )?;
             wire::path_pattern_search_response(definition, result, schema_version)
         })
     }
 
-    /// Write an observed execution response without retaining its expanded KORE JSON as values.
+    /// Write an observed execution response without retaining its expanded KORE JSON as values,
+    /// with `"checked": false` where the run is unchecked ([`Self::checks_runs`]).
     pub fn execute_observed_to_writer<W: std::io::Write>(
         &mut self,
         request: ObservedRequest<ExecuteRequest>,
         writer: W,
     ) -> Result<(), BackendError> {
+        let module = request.request.module_name.clone();
         let response = self.execute_using::<Box<RawValue>, Box<RawValue>>(
             request.request,
             Some(request.rules),
             InProcess::default(),
             ProbeRules::default(),
         )?;
-        serde_json::to_writer(writer, &response).map_err(json_output_error)
+        let checked = self.checks_runs(module.as_deref())?;
+        serde_json::to_writer(
+            writer,
+            &CheckedWire {
+                response: &response,
+                checked,
+            },
+        )
+        .map_err(json_output_error)
+    }
+
+    /// `response`, the answer of an execute or search request over `module`, as JSON text, with
+    /// `"checked": false` where the run is unchecked ([`Self::checks_runs`], [`CheckedWire`]).
+    fn serialize_checked(
+        &self,
+        module: Option<&str>,
+        response: &impl Serialize,
+    ) -> Result<String, BackendError> {
+        serialize_wire(&CheckedWire {
+            response,
+            checked: self.checks_runs(module)?,
+        })
     }
 
     pub fn execute_json(&mut self, request: ExecuteRequest) -> Result<String, BackendError> {
-        serialize_wire(&self.execute_using::<Box<RawValue>, Box<RawValue>>(
+        let module = request.module_name.clone();
+        let response = self.execute_using::<Box<RawValue>, Box<RawValue>>(
             request,
             None,
             InProcess::default(),
             ProbeRules::default(),
-        )?)
+        )?;
+        self.serialize_checked(module.as_deref(), &response)
     }
 
     pub fn execute_observed_json(
         &mut self,
         request: ObservedRequest<ExecuteRequest>,
     ) -> Result<String, BackendError> {
-        serialize_wire(&self.execute_using::<Box<RawValue>, Box<RawValue>>(
+        let module = request.request.module_name.clone();
+        let response = self.execute_using::<Box<RawValue>, Box<RawValue>>(
             request.request,
             Some(request.rules),
             InProcess::default(),
             ProbeRules::default(),
-        )?)
+        )?;
+        self.serialize_checked(module.as_deref(), &response)
     }
 
     pub fn search_json(&mut self, request: SearchRequest) -> Result<String, BackendError> {
-        serialize_wire(&self.search_using::<Box<RawValue>>(request, None, None)?)
+        let module = request.module_name.clone();
+        let response = self.search_using::<Box<RawValue>>(request, None, None)?;
+        self.serialize_checked(module.as_deref(), &response)
     }
 
     pub fn search_observed_json(
         &mut self,
         request: ObservedRequest<SearchRequest>,
     ) -> Result<String, BackendError> {
-        serialize_wire(&self.search_using::<Box<RawValue>>(
-            request.request,
-            Some(request.rules),
-            None,
-        )?)
+        let module = request.request.module_name.clone();
+        let response =
+            self.search_using::<Box<RawValue>>(request.request, Some(request.rules), None)?;
+        self.serialize_checked(module.as_deref(), &response)
     }
 
     pub fn search_paths_json(&mut self, request: SearchRequest) -> Result<String, BackendError> {
-        serialize_wire(&self.search_paths_using::<Box<RawValue>>(request, None)?)
+        let module = request.module_name.clone();
+        let response = self.search_paths_using::<Box<RawValue>>(request, None)?;
+        self.serialize_checked(module.as_deref(), &response)
     }
 
     pub fn search_paths_observed_json(
         &mut self,
         request: ObservedRequest<SearchRequest>,
     ) -> Result<String, BackendError> {
-        serialize_wire(
-            &self.search_paths_using::<Box<RawValue>>(request.request, Some(request.rules))?,
-        )
+        let module = request.request.module_name.clone();
+        let response =
+            self.search_paths_using::<Box<RawValue>>(request.request, Some(request.rules))?;
+        self.serialize_checked(module.as_deref(), &response)
     }
 
     pub fn search_pattern_json(
         &mut self,
         request: SearchPatternRequest,
     ) -> Result<String, BackendError> {
-        serialize_wire(&self.search_pattern_using::<Box<RawValue>>(request, None)?)
+        let module = request.module_name.clone();
+        let response = self.search_pattern_using::<Box<RawValue>>(request, None)?;
+        self.serialize_checked(module.as_deref(), &response)
     }
 
     pub fn search_pattern_observed_json(
         &mut self,
         request: ObservedRequest<SearchPatternRequest>,
     ) -> Result<String, BackendError> {
-        serialize_wire(
-            &self.search_pattern_using::<Box<RawValue>>(request.request, Some(request.rules))?,
-        )
+        let module = request.request.module_name.clone();
+        let response =
+            self.search_pattern_using::<Box<RawValue>>(request.request, Some(request.rules))?;
+        self.serialize_checked(module.as_deref(), &response)
     }
 
     pub fn search_pattern_paths_json(
         &mut self,
         request: SearchPatternRequest,
     ) -> Result<String, BackendError> {
-        serialize_wire(&self.search_pattern_paths_using::<Box<RawValue>>(request, None)?)
+        let module = request.module_name.clone();
+        let response = self.search_pattern_paths_using::<Box<RawValue>>(request, None)?;
+        self.serialize_checked(module.as_deref(), &response)
     }
 
     pub fn search_pattern_paths_observed_json(
         &mut self,
         request: ObservedRequest<SearchPatternRequest>,
     ) -> Result<String, BackendError> {
-        serialize_wire(
-            &self.search_pattern_paths_using::<Box<RawValue>>(
-                request.request,
-                Some(request.rules),
-            )?,
-        )
+        let module = request.request.module_name.clone();
+        let response =
+            self.search_pattern_paths_using::<Box<RawValue>>(request.request, Some(request.rules))?;
+        self.serialize_checked(module.as_deref(), &response)
     }
 
     /// Simplify the request's pattern, as [`Self::simplify_kore`] does with
