@@ -924,6 +924,13 @@ pub enum UndecidedForm {
     /// Measures over integers, hooked collections and overload members are not read yet
     /// (TARGETCYC-4b): a cycle needing one is found, which refuses texts with models (integer
     /// countdowns, list cons, hooked list concatenation) but is never unsound.
+    ///
+    /// At a hooked symbol the written equations count; a cycle whose every point that may fail
+    /// to descend a registry row of the hook rules is decided by the hook and that row, and not
+    /// found (the prelude's `countAllOccurrences` at count-empty-needle). Any other is found
+    /// naming the hook, an unruled hooked-equation cycle, a ticket for KCore: false of the hook's
+    /// value, it would leave the text no model (lane TARGETCYC-4d, k-rust-a8's ruling of
+    /// 2026-12-05).
     EquationValueCycle,
     /// A term a state the run visited holds, an application of an overload axiom's greater
     /// production that the axiom's left side may meet, at a position the run's step does not
@@ -11681,6 +11688,12 @@ fn non_left_linear_sentences<'m>(
 /// the cycle there; so a chain through an equation whose premise is not decided false (a
 /// `\bottom` conjunct, a membership in an empty pattern, or an equality of two domain values two
 /// by kk:t405-hook-attribute (D)) is found. Refusing needs nothing of the constructors.
+///
+/// At a hooked `f` (lane TARGETCYC-4d, k-rust-a8's ruling of 2026-12-05) the written equations
+/// count, but the cycle is read through the hook's registry rows: where every closing starts at
+/// an equation whose cycle a row rules at every point it may fail to descend
+/// ([`HOOKED_CYCLE_RULINGS`], read by the equation's shape), the hook and the row decide it and
+/// nothing is found; otherwise it is found naming the hook, an unruled hooked-equation cycle.
 fn value_cycle_sentences<'m>(
     definition: &Definition,
     errata_declarations: &errata::Declarations<'_>,
@@ -11883,6 +11896,63 @@ fn value_cycle_sentences<'m>(
         else {
             continue;
         };
+        // A cycle at a hooked symbol is read through the hook's registry rows, never exempted
+        // wholesale (k-rust-a8's ruling (2) of 2026-12-05, lane TARGETCYC-4d): where a row rules
+        // every point at which it may fail to descend, the hook and that row decide it; where
+        // none does, it is refused naming the hook, a ticket for KCore.
+        let hook = declarations
+            .get(symbol)
+            .and_then(|declared| attribute_string(declared.attributes, "hook"));
+        if let Some(hook) = hook {
+            let ruling = HOOKED_CYCLE_RULINGS
+                .iter()
+                .find(|ruling| ruling.hook == hook);
+            // Each closing's chain passes `symbol` alone and starts at an equation the ruling
+            // reads by its shape.
+            if let Some(ruling) = ruling
+                && closings.iter().all(|closing| {
+                    closing.chain.iter().all(|link| link == symbol)
+                        && tuples[closing.start].as_ref().is_some_and(|arguments| {
+                            hooked_cycle_ruled(
+                                ruling,
+                                symbol,
+                                equations[closing.start].1,
+                                arguments,
+                                declarations,
+                            )
+                        })
+                })
+            {
+                continue;
+            }
+            for &start in starts {
+                let equation = equations[start].1;
+                let Some(closing) = closings
+                    .iter()
+                    .find(|closing| closing.start == start && closing.deep)
+                else {
+                    continue;
+                };
+                found.push((
+                    UndecidedSentence {
+                        form: UndecidedForm::EquationValueCycle,
+                        sentence: format!(
+                            "the equation axiom {} of the module {} of {symbol}, hooked {hook}, \
+                             which with the equation axioms it reaches ({}) states {symbol}'s \
+                             application a non-empty context around its application, where \
+                             {owner} has a value at every argument ({fact}), and no row of the \
+                             hook's registry rules the points where the cycle may fail to \
+                             descend: an unruled hooked-equation cycle, a ticket for KCore",
+                            Printer::compact().print_pattern(equation.pattern),
+                            equation.module,
+                            closing.chain.join(" -> ")
+                        ),
+                    },
+                    None,
+                ));
+            }
+            continue;
+        }
         for &start in starts {
             let equation = equations[start].1;
             let from_start = || closings.iter().filter(|closing| closing.start == start);
@@ -11945,6 +12015,172 @@ struct ValueCycleClosing<'m> {
     value: bool,
     tracked: Vec<ValueCycleTrack>,
     chain: Vec<&'m str>,
+}
+
+/// A hooked symbol's written equation whose deep cycle on the symbol descends everywhere but at
+/// points its hook's registry rows rule ([`value_cycle_sentences`], k-rust-a8's ruling of
+/// 2026-12-05, lane TARGETCYC-4d).
+///
+/// At a hooked symbol declared `total`, the hook gives the value; a written equation is a
+/// sentence about that value (kk:t398, its point (3)). Where the cycle descends, each value is
+/// fixed by the hook and by values below it, and asks no fixed point. Where it may fail to
+/// descend, the equation asks one, which the hook's value need not satisfy: there the text would
+/// have no model unless a registry row rules the point, its readings saying which sentence yields
+/// (the equation, the declaration, or neither). A row ruling every such point leaves the cycle
+/// decided by the hook and the row; a run that reaches the point reads it by the row (the
+/// builtin's own reading, which a default-mode run records and a strict run stops at).
+///
+/// The ruling is of one equation, read by its shape, never of every equation at the hook: the
+/// descent is an argument about that right side and premise. The shape names the symbols it
+/// passes by their hooks, so it is read the same wherever the text declares them.
+struct HookedCycleRuling {
+    /// The hook (`hook{}("...")`) of the cycle's symbol.
+    hook: &'static str,
+    /// The equation's right side.
+    value: CycleShape,
+    /// A conjunct of the equation's premise, an equality of the two shapes.
+    premise: (CycleShape, CycleShape),
+    /// The registry rows ruling the points where the cycle may fail to descend.
+    rows: &'static [k_rust_backend::open_point::OpenPoint],
+}
+
+/// A pattern's shape in a [`HookedCycleRuling`].
+enum CycleShape {
+    /// The equation's argument at the position: the head's argument there, or the pattern its
+    /// membership binds ([`value_cycle_arguments`]).
+    Argument(usize),
+    /// A domain value of this text.
+    Literal(&'static str),
+    /// An application of a symbol carrying the hook.
+    Hooked(&'static str, &'static [CycleShape]),
+    /// An application of the equation's own symbol.
+    Own(&'static [CycleShape]),
+}
+
+/// The written equations whose cycles the registry rules ([`HookedCycleRuling`]).
+///
+/// `STRING.countAllOccurrences` (`domains.md`:1896-1899, `function, total`): its equation
+/// `countAllOccurrences(S, T) = 1 +Int countAllOccurrences(substrString(S, findString(S, T, 0)
+/// +Int lengthString(T), lengthString(S)), T)`, where `findString(S, T, 0) >=Int 0`, keeps `T`
+/// and calls itself at the rest of `S` after the first occurrence, which ends within `S`: where
+/// `T` is not `""`, that rest is shorter than `S` by at least `lengthString(T) >= 1`, so the
+/// cycle descends in `lengthString(S)` and ends. At `T = ""` it calls itself at `S` again,
+/// `x = 1 +Int x`: that point is the row count-empty-needle (kk:t176, with findString's empty
+/// needle composed in, search-at-length), under each of whose readings one sentence yields (the
+/// equation's `n + 1`, the declaration's no value, or an unnamed value), so no reading leaves the
+/// text no model.
+const HOOKED_CYCLE_RULINGS: &[HookedCycleRuling] = &[{
+    use CycleShape::{Argument, Hooked, Literal, Own};
+    const FIND: CycleShape = Hooked("STRING.find", &[Argument(0), Argument(1), Literal("0")]);
+    HookedCycleRuling {
+        hook: "STRING.countAllOccurrences",
+        value: Hooked(
+            "INT.add",
+            &[
+                Literal("1"),
+                Own(&[
+                    Hooked(
+                        "STRING.substr",
+                        &[
+                            Argument(0),
+                            Hooked("INT.add", &[FIND, Hooked("STRING.length", &[Argument(1)])]),
+                            Hooked("STRING.length", &[Argument(0)]),
+                        ],
+                    ),
+                    Argument(1),
+                ]),
+            ],
+        ),
+        premise: (Hooked("INT.ge", &[FIND, Literal("0")]), Literal("true")),
+        rows: &[k_rust_backend::open_point::OpenPoint::COUNT_EMPTY_NEEDLE],
+    }
+}];
+
+/// Whether `pattern`, past `\and` operands that are `\top`, has `shape` in the equation of
+/// `symbol` whose arguments are `arguments`, each hook read off `declarations`.
+fn cycle_shape_matches(
+    shape: &CycleShape,
+    pattern: &Pattern,
+    symbol: &str,
+    arguments: &[&Pattern],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> bool {
+    if let Pattern::And {
+        arguments: operands,
+        ..
+    } = pattern
+    {
+        let mut kept = operands
+            .iter()
+            .filter(|operand| !matches!(operand, Pattern::Top { .. }));
+        return match (kept.next(), kept.next()) {
+            (Some(operand), None) => {
+                cycle_shape_matches(shape, operand, symbol, arguments, declarations)
+            }
+            _ => false,
+        };
+    }
+    let applied = |shapes: &[CycleShape], written: &[Pattern]| {
+        shapes.len() == written.len()
+            && shapes.iter().zip(written).all(|(shape, written)| {
+                cycle_shape_matches(shape, written, symbol, arguments, declarations)
+            })
+    };
+    match (shape, pattern) {
+        (CycleShape::Argument(position), pattern) => arguments
+            .get(*position)
+            .is_some_and(|argument| *argument == pattern),
+        (CycleShape::Literal(literal), Pattern::DomainValue { value, .. }) => value == literal,
+        (
+            CycleShape::Hooked(hook, shapes),
+            Pattern::Application {
+                symbol: applied_symbol,
+                arguments: written,
+            },
+        ) => {
+            declarations
+                .get(applied_symbol.name.as_str())
+                .and_then(|declared| attribute_string(declared.attributes, "hook"))
+                == Some(*hook)
+                && applied(shapes, written)
+        }
+        (
+            CycleShape::Own(shapes),
+            Pattern::Application {
+                symbol: applied_symbol,
+                arguments: written,
+            },
+        ) => applied_symbol.name == symbol && applied(shapes, written),
+        _ => false,
+    }
+}
+
+/// Whether `ruling` decides the equation `equation` of the hooked symbol `symbol`, its arguments
+/// `arguments` ([`HookedCycleRuling`]): its right side has the ruling's shape, a conjunct (`\and`,
+/// nested) of its premise is the ruling's equality, and the ruling names a row.
+fn hooked_cycle_ruled(
+    ruling: &HookedCycleRuling,
+    symbol: &str,
+    equation: &EquationAxiom<'_>,
+    arguments: &[&Pattern],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> bool {
+    let matches = |shape: &CycleShape, pattern: &Pattern| {
+        cycle_shape_matches(shape, pattern, symbol, arguments, declarations)
+    };
+    let mut conjuncts = vec![equation.premise];
+    let mut premise = false;
+    while let Some(conjunct) = conjuncts.pop() {
+        match conjunct {
+            Pattern::And { arguments, .. } => conjuncts.extend(arguments),
+            Pattern::Equals { left, right, .. } => {
+                premise |= (matches(&ruling.premise.0, left) && matches(&ruling.premise.1, right))
+                    || (matches(&ruling.premise.0, right) && matches(&ruling.premise.1, left));
+            }
+            _ => {}
+        }
+    }
+    !ruling.rows.is_empty() && premise && matches(&ruling.value, equation.value)
 }
 
 /// Whether a lexicographic tuple of fixed argument positions of `f` decreases on every deep

@@ -13001,16 +13001,75 @@ fn the_cycle_search_follows_every_context_and_pattern_arguments() {
     }
 }
 
+/// TARGETCYC-4d (k-rust-a8's ruling (2) of 2026-12-05): a deep cycle of a hooked symbol's
+/// written equations is no exempt sentence. With no registry row ruling the points where it may
+/// fail to descend, it is found naming the hook, an unruled hooked-equation cycle, and the text
+/// is refused in both modes:
+/// - `hi(X) = hi(X) +Int 1`, `hi` total and hooked `INT.abs`, which no ruling names;
+/// - `ci(X, Y) = 1 +Int ci(X +Int 1, Y)`, `ci` total and hooked `STRING.countAllOccurrences`:
+///   that hook's ruling reads the prelude's equation by its shape (the rest of the haystack
+///   after the first occurrence), so a cycle of another shape at the same hook is unruled; the
+///   ruling is per equation, not per hook.
+///
+/// The prelude's own `countAllOccurrences` cycle loads and is read by count-empty-needle
+/// (`direct_answer::a_run_at_the_empty_needle_reads_count_empty_needle`).
+#[test]
+fn an_unruled_hooked_equation_cycle_is_found_naming_the_hook() {
+    let functional = "function{}(), functional{}()";
+    let add = r#"hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-symbol Lbladd{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.add"), smt-hook{}("+")]"#;
+    let hi = format!(
+        r#"{add}
+  hooked-symbol Lblhi{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}(), hook{{}}("INT.abs")]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortInt{{}}, R}} (X0:SortInt{{}}, X:SortInt{{}}), \top{{R}} ())), \equals{{SortInt{{}}, R}} (Lblhi{{}}(X0:SortInt{{}}), \and{{SortInt{{}}}} (Lbladd{{}}(Lblhi{{}}(X:SortInt{{}}), \dv{{SortInt{{}}}}("1")), \top{{SortInt{{}}}} ()))) []"#
+    );
+    let ci = format!(
+        r#"{add}
+  hooked-symbol Lblci{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}(), hook{{}}("STRING.countAllOccurrences")]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortInt{{}}, R}} (X0:SortInt{{}}, X:SortInt{{}}), \and{{R}} (\in{{SortInt{{}}, R}} (Y0:SortInt{{}}, Y:SortInt{{}}), \top{{R}} ()))), \equals{{SortInt{{}}, R}} (Lblci{{}}(X0:SortInt{{}}, Y0:SortInt{{}}), \and{{SortInt{{}}}} (Lbladd{{}}(\dv{{SortInt{{}}}}("1"), Lblci{{}}(Lbladd{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("1")), Y:SortInt{{}})), \top{{SortInt{{}}}} ()))) []"#
+    );
+    for (name, symbols, hook, chain) in [
+        (
+            "hi(X) = hi(X) +Int 1",
+            hi,
+            "hooked INT.abs",
+            "(Lblhi -> Lblhi)",
+        ),
+        (
+            "ci(X, Y) = 1 +Int ci(X +Int 1, Y)",
+            ci,
+            "hooked STRING.countAllOccurrences",
+            "(Lblci -> Lblci)",
+        ),
+    ] {
+        let inputs = target_cycle_inputs(functional, true, &symbols, &[]);
+        let found = found_of_form(&inputs, UndecidedForm::EquationValueCycle);
+        assert!(
+            found.iter().any(|found| found.contains(hook)
+                && found.contains(chain)
+                && found.contains("an unruled hooked-equation cycle")),
+            "{name}: {found:?}"
+        );
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let answer = record(&inputs, mode).answer;
+            assert!(
+                matches!(answer, DirectAnswer::Unsupported { .. }),
+                "{name} in {mode:?}: {answer:?}"
+            );
+        }
+    }
+}
+
 /// The kompiled texts of k2lean's fixtures hold no `equation-value-cycle` sentence at the same
 /// arguments: no function equation there closes a chain on its own application.
 ///
 /// Since TARGETCYC-4c (every context but a bare call deep, k-rust-a8's ruling (a)) the
 /// recursions there through a hook context (`_orBool_`, `_+Int_`, `_*Int_`) are found at other
 /// arguments (29 sentences in 14 fixtures at 4c's commit): over hooked lists and maps, an
-/// overload member's list (`len`), a chain of ground constants (`fee(C) = fee(B) *Int 2`), and
-/// the prelude's hooked `countAllOccurrences`, whose equation at an empty needle asks
-/// `x = 1 +Int x`. Those read have models but for the last, which awaits a ruling; none is at
-/// the same arguments.
+/// overload member's list (`len`), and a chain of ground constants (`fee(C) = fee(B) *Int 2`).
+/// Those read have models; none is at the same arguments. The prelude's hooked
+/// `countAllOccurrences`, found at 4c, is read by count-empty-needle since TARGETCYC-4d
+/// ([`HookedCycleRuling`] in `whole_text`), and not found.
 #[test]
 fn kompiled_fixtures_hold_no_literal_value_cycle_sentence() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
