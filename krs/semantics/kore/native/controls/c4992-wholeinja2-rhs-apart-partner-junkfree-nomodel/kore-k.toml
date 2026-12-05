@@ -37,13 +37,18 @@
 #   (T407SELF); t401 and the injections' clauses hold vacuously at SortR (nothing below it).
 #   kk:t710-ctor-terms-finite's generated holds (each element a finite term: c(), p(v), p(w)). In that
 #   model s applies to the start and w is final (no rewrite axiom applies to w;
-#   kk:t06-final-configuration): {w}. No reading of t396, t397 or t400 moves it: each states only what
-#   the model keeps (the written one-value sentences already give every count; q carries anywhere{}()
-#   and no functional{}(), out of t400's test and t397's attribute). The readings that part it are
-#   t197's and t407's distinct: the restriction dropped, q's terms are apart from p's at every
-#   argument, against :27 at K0 = v with p(v) one element (:22): no model there. So the strict end is
-#   open on t197 and t407, as at the siblings native/controls/c4980-wholeinja-rhs-apart-covered-value
-#   and c4987, and the default end, under overload-equal at both, is {w}. kore.k answers the ticket
+#   kk:t06-final-configuration): {w}. No reading of t396 moves it: the model keeps every statement of
+#   each. w's count does (as at native/controls/c1-t409-alone, T400REGEN): w carries constructor{}()
+#   and functional{}() with its one-value sentence written (:21), which kk:t400-ctor-functional's test
+#   selects; under t400's at-least-one that sentence keeps its at-least part alone, and under
+#   kk:t397-functional-attribute-alone's stated-laws-only functional{}() adds no bound, so w may denote
+#   {w1, w2}, and v's step reaches w1 in one model and both in another, every pattern denoting one set
+#   in both: no finals list, the end open on t397 and t400 together (each parts the end with the other
+#   at its freeing reading). Under t400's default one-value, or t397's functional-axiom, w is one
+#   element. The readings that part it besides are t197's and t407's distinct: the restriction
+#   dropped, q's terms are apart from p's at every argument, against :27 at K0 = v with p(v) one
+#   element (:22): no model there. So the strict end is open on t197, t397, t400 and t407, and the
+#   default end, under overload-equal at t197 and t407, one-value and functional-axiom, is {w}. kore.k answers the ticket
 #   KK-WHOLETEXT-INJ-EQ-UNDECIDED (form A's partner test fails at g, below), never a value, under
 #   FLOW.toml's expectation waiver: a ticket where the end is a value, a precision loss and no wrong
 #   value. The alternative wholeinj-a-partners-dropped (the partner test dropped) now answers {w}, the
