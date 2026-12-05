@@ -7460,7 +7460,6 @@ impl<'m> Scan<'_, 'm> {
                     self.every_applied(value_side);
                 }
             }
-            _ => {}
         }
     }
 
