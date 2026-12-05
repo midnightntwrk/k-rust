@@ -777,7 +777,9 @@ pub enum UndecidedForm {
     EquationNonLeftLinear,
     /// An equation axiom `f(T) = C[g(U)]`, its premise not decided false, where `C` is a context
     /// of applications of symbols declared `constructor{}()` (possibly empty, under `\and`
-    /// operands) and `g`'s equation axioms close the chain back to `f` at arguments `V` not
+    /// operands, and through the argument of a function `h` at which every equation of `h`
+    /// unfolds unconditionally to a non-empty constructor context, lane TARGETCYC-3) and `g`'s
+    /// equation axioms close the chain back to `f` at arguments `V` not
     /// structurally smaller than `T` (every `Vi` a subterm of `Ti` through constructors, some a
     /// proper one), some context on the way non-empty, and some function on the chain has a
     /// value at every argument: `functional{}()`, `total{}()`, or its written one-value sentence
@@ -8349,6 +8351,9 @@ fn non_left_linear_sentences<'m>(
 /// the equations state `f(T) = C[f(V)]`, `C` non-empty, wherever their premises hold. A middle
 /// function's equations whose arguments are patterns are not followed: a chain through one is
 /// not found, which is narrower than the rule, never unsound (the behaviour before TARGETCYC).
+/// The context also goes through the argument of a function at which it unfolds
+/// ([`value_cycle_unfolding`], lane TARGETCYC-3): `f(X) = h(f(X))` with `h(Y) = s(Y)` is
+/// `f(X) = s(f(X))`.
 ///
 /// It is found unless `V` is structurally smaller than `T` ([`structurally_smaller`]): every
 /// `Vi` tracked as `Ti` or a subterm of it, and some `Vi` as a proper one, so that the sum of the
@@ -8389,11 +8394,12 @@ fn value_cycle_sentences<'m>(
         .iter()
         .map(|(_, equation)| value_cycle_arguments(equation))
         .collect();
+    let unfolding = value_cycle_unfolding(&axioms, &constructors);
     let calls: Vec<Vec<(&str, bool, &[Pattern])>> = equations
         .iter()
         .map(|(_, equation)| {
             let mut calls = Vec::new();
-            context_calls(equation.value, &constructors, false, &mut calls);
+            context_calls(equation.value, &constructors, &unfolding, false, &mut calls);
             calls.retain(|(symbol, _, _)| axioms.contains_key(symbol));
             calls
         })
@@ -8592,11 +8598,19 @@ fn value_cycle_arguments<'m>(equation: &EquationAxiom<'m>) -> Option<Vec<&'m Pat
 type ValueCycleTrack = Vec<(usize, bool)>;
 
 /// The applications of symbols other than `constructors` that `value` holds under applications
-/// of `constructors` and `\and` operands only, each with whether a constructor stands above it
-/// (`deep` for the context so far) and its arguments, into `calls` ([`value_cycle_sentences`]).
+/// of `constructors`, `\and` operands and the arguments of functions at positions where they
+/// unfold (`unfolding`, [`value_cycle_unfolding`]) only, each with whether a constructor (or
+/// such an unfolding) stands above it (`deep` for the context so far) and its arguments, into
+/// `calls` ([`value_cycle_sentences`]).
+///
+/// An application `h(A)` of a function that unfolds at `j` is itself a call, and the context goes
+/// on into `Aj`, deep: every value of `h(A)` is `C'[a]` for the value `a` of `Aj`, `C'` a
+/// non-empty constructor context, so a call inside `Aj` stands under a non-empty constructor
+/// context once `h` is unfolded (lane TARGETCYC-3, k-rust-a8's ruling of 2026-12-05).
 fn context_calls<'p>(
     value: &'p Pattern,
     constructors: &BTreeSet<&str>,
+    unfolding: &BTreeMap<&str, (usize, Vec<usize>)>,
     deep: bool,
     calls: &mut Vec<(&'p str, bool, &'p [Pattern])>,
 ) {
@@ -8604,18 +8618,158 @@ fn context_calls<'p>(
         Pattern::Application { symbol, arguments } => {
             if constructors.contains(symbol.name.as_str()) {
                 for argument in arguments {
-                    context_calls(argument, constructors, true, calls);
+                    context_calls(argument, constructors, unfolding, true, calls);
                 }
             } else {
                 calls.push((symbol.name.as_str(), deep, arguments));
+                if let Some((arity, positions)) = unfolding.get(symbol.name.as_str())
+                    && *arity == arguments.len()
+                {
+                    for &position in positions {
+                        context_calls(&arguments[position], constructors, unfolding, true, calls);
+                    }
+                }
             }
         }
         Pattern::And { arguments, .. } => {
             for argument in arguments {
-                context_calls(argument, constructors, deep, calls);
+                context_calls(argument, constructors, unfolding, deep, calls);
             }
         }
         _ => {}
+    }
+}
+
+/// The functions [`context_calls`] follows into, each with its arity and the argument positions
+/// `j` at which it unfolds to a non-empty constructor context (lane TARGETCYC-3, k-rust-a8's
+/// ruling of 2026-12-05): `h` has at least one equation axiom ([`equation_axioms`]), and every
+/// one of them
+/// - applies at every argument: its arguments (read as [`value_cycle_arguments`] reads them) are
+///   pairwise distinct element variables, so its left side matches whatever stands there;
+/// - has a premise decided true ([`premise_holds_everywhere`]), not merely not decided false;
+/// - has a right side that holds its variable at `j` under at least one application of a symbol
+///   declared `constructor{}()`, through such applications and `\and` operands only
+///   ([`under_constructors`]).
+///
+/// Then each such equation states, at every valuation, `h(.., a, ..) = C'[a]` (intersected with
+/// the other `\and` operands) for every element `a` at `j`, `C'` non-empty; since every equation
+/// of `h` is of this form, whichever of them a reading of their priorities lets apply, a value of
+/// `h(.., a, ..)` is a value of a non-empty constructor context around `a`. So a cycle
+/// `f(T) = .. h(.., f(V), ..) ..` composes to `f(T) = C[f(V)]` with `C` non-empty wherever `f`'s
+/// value is an element, which is all the form needs. (An empty other argument of `h` gives
+/// `\bottom`, which a function with a value at every argument contradicts: still no model.)
+///
+/// Not followed, which is narrower than the rule and never unsound (the run's answer stands as
+/// before TARGETCYC-3): a function with no equation axiom (opaque, a hook without equations,
+/// which could be the identity and leave a model); one with an equation whose arguments are
+/// patterns (partial: elsewhere its value is not stated); one with an equation whose premise is
+/// not decided true (conditional, `owise`-guarded), even beside a sibling decided false; and an
+/// unfolding whose right side reaches the variable through another function (nested
+/// unfolding, `h(Y) = s(k(Y))`), even where that function unfolds too.
+fn value_cycle_unfolding<'m>(
+    axioms: &BTreeMap<&'m str, Vec<EquationAxiom<'m>>>,
+    constructors: &BTreeSet<&str>,
+) -> BTreeMap<&'m str, (usize, Vec<usize>)> {
+    let mut unfolding = BTreeMap::new();
+    for (symbol, equations) in axioms {
+        let Some(arity) = equations.first().map(|equation| equation.arguments.len()) else {
+            continue;
+        };
+        let Some(tuples) = equations
+            .iter()
+            .map(|equation| {
+                value_cycle_arguments(equation).filter(|tuple| {
+                    let mut seen = BTreeSet::new();
+                    equation.arguments.len() == arity
+                        && tuple.iter().all(|pattern| {
+                            matches!(pattern, Pattern::Variable(variable)
+                                if variable.kind == VariableKind::Element && seen.insert(variable))
+                        })
+                        && premise_holds_everywhere(equation, tuple)
+                })
+            })
+            .collect::<Option<Vec<_>>>()
+        else {
+            continue;
+        };
+        let positions: Vec<usize> = (0..arity)
+            .filter(|&position| {
+                equations.iter().zip(&tuples).all(|(equation, tuple)| {
+                    under_constructors(equation.value, tuple[position], constructors, false)
+                        || under_constructors(
+                            equation.value,
+                            &equation.arguments[position],
+                            constructors,
+                            false,
+                        )
+                })
+            })
+            .collect();
+        if !positions.is_empty() {
+            unfolding.insert(*symbol, (arity, positions));
+        }
+    }
+    unfolding
+}
+
+/// Whether an equation axiom's premise holds at every valuation of its arguments by its form
+/// alone ([`value_cycle_unfolding`]), its arguments `tuple` as [`value_cycle_arguments`] reads
+/// them, pairwise distinct element variables: every conjunct (`\and`, nested) is `\top`, or the
+/// membership `\in(Xi, Yi)` that binds the head's argument variable `Xi` to `tuple`'s `Yi`, `Yi`
+/// none of the head's arguments. Each such membership holds where `Yi` is valued as `Xi`'s
+/// element, and the `Yi` are distinct, so some valuation satisfies them all at every argument.
+/// Anything else (a `requires`, an `owise` guard, a membership in another pattern) is not
+/// decided here, even where it holds.
+fn premise_holds_everywhere(equation: &EquationAxiom<'_>, tuple: &[&Pattern]) -> bool {
+    let mut conjuncts = vec![equation.premise];
+    while let Some(conjunct) = conjuncts.pop() {
+        match conjunct {
+            Pattern::Top { .. } => {}
+            Pattern::And { arguments, .. } => conjuncts.extend(arguments),
+            Pattern::In { left, right, .. } => {
+                let binds = equation
+                    .arguments
+                    .iter()
+                    .zip(tuple)
+                    .any(|(argument, bound)| {
+                        matches!(argument, Pattern::Variable(_))
+                            && argument == left.as_ref()
+                            && *bound == right.as_ref()
+                    });
+                if !binds || equation.arguments.contains(right.as_ref()) {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
+/// Whether `hole` stands in `value` under applications of `constructors` and `\and` operands
+/// only, at least one constructor above it (`under` for the path so far)
+/// ([`value_cycle_unfolding`]). An application of any other symbol ends the path.
+fn under_constructors(
+    value: &Pattern,
+    hole: &Pattern,
+    constructors: &BTreeSet<&str>,
+    under: bool,
+) -> bool {
+    if under && value == hole {
+        return true;
+    }
+    match value {
+        Pattern::Application { symbol, arguments }
+            if constructors.contains(symbol.name.as_str()) =>
+        {
+            arguments
+                .iter()
+                .any(|argument| under_constructors(argument, hole, constructors, true))
+        }
+        Pattern::And { arguments, .. } => arguments
+            .iter()
+            .any(|argument| under_constructors(argument, hole, constructors, under)),
+        _ => false,
     }
 }
 
