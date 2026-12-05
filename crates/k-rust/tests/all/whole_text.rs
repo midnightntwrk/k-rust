@@ -13262,15 +13262,25 @@ fn an_injection_is_covered_by_the_generators_of_the_sort_below() {
 }
 
 /// Where the sort below is one whose generators krust does not count, the coverage is not decided
-/// and refused in both modes (k-rust-a8's ruling of 2026-12-05, NJCOV-2c: never answered
-/// unchecked; [`UndecidedForm::NoJunkCoverageUndecided`]). The written no junk of D lists d and
-/// inj{L{P}, D}; L{P} is an instance of the sort-parametric sort L, whose generators krust does
-/// not count (t396's default no junk is given up at a sort with sort parameters), so whether
-/// g(inj{L{P}, D}(nil{P}())) covers L{P}'s elements is not decided. The cause: with the rule
-/// g(inj{L{P}, D}(X)) at every element of L{P} the coverage is decided, refused at
-/// [`UndecidedForm::NoJunkCoverage`].
+/// and refused (k-rust-a8's ruling of 2026-12-05, NJCOV-2c: never answered unchecked). The written
+/// no junk of D lists d and inj{L{P}, D}; L{P} is an instance of the sort-parametric sort L, whose
+/// generators krust does not count (t396's default no junk is given up at a sort with sort
+/// parameters), so whether g(inj{L{P}, D}(nil{P}())) covers L{P}'s elements is not decided.
+///
+/// Moved (lane STRICTREST, k-rust-a8's ruling of 2026-12-05: the strict stop is keyed on what the
+/// decision rests on). No sentence is written at L{P}: only t396's default no junk could make
+/// nil{P}() its one element, the cover's one chance to hold; with no no junk there L{P} has
+/// elements no rule writes and nothing is covered. So the question rests on t396's
+/// constructor-attribute-meaning, and the coverage takes the form
+/// [`UndecidedForm::NoJunkCoverageByConstructors`] (it was
+/// [`UndecidedForm::NoJunkCoverageUndecided`], refused in Strict as reading-free: a strict answer
+/// resting on an ungranted point): a default run still refuses, now recording
+/// constructors-unless-equated, and a strict run stops at that point. The same where a function
+/// the run leaves unevaluated is met at g's argument (the watch's sentence, found as the run
+/// reaches g(k(e2()))). The cause: with the rule g(inj{L{P}, D}(X)) at every element of L{P} the
+/// coverage is decided on the written no junk alone, refused at [`UndecidedForm::NoJunkCoverage`].
 #[test]
-fn a_coverage_through_a_sort_whose_generators_are_not_counted_refuses() {
+fn a_coverage_through_a_sort_whose_generators_are_not_counted_rests_on_t396() {
     const DECLARATIONS: &str = r"  sort SortL{S} []
   symbol Lbld{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
   symbol Lblnil{S}() : SortL{S} [constructor{}()]
@@ -13281,29 +13291,92 @@ fn a_coverage_through_a_sort_whose_generators_are_not_counted_refuses() {
     const AT_A: &str = r"  axiom{} \rewrites{SortP{}} (Lblg{}(inj{SortL{SortP{}}, SortD{}}(X:SortL{SortP{}})), Lbla{}()) []";
     let inputs = coverage_instance_text("UNCOUNTED", DECLARATIONS, &[AT_D, AT_A1]);
     assert!(
-        found_forms(&inputs).contains(&UndecidedForm::NoJunkCoverageUndecided),
+        !found_forms(&inputs).contains(&UndecidedForm::NoJunkCoverageUndecided),
         "{:?}",
         found(&inputs.0, &inputs.2)
     );
-    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-        match record(&inputs, mode).answer {
-            DirectAnswer::Unsupported { ticket, cause } => {
-                assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "{mode:?}: {cause}");
-                assert!(
-                    cause.contains("nojunk-coverage-undecided"),
-                    "{mode:?}: {cause}"
-                );
-            }
-            other => panic!("{mode:?}: {other:?}"),
-        }
-    }
+    refuses_at_constructor_coverage("uncounted", &inputs);
+    refuses_recording_and_stopping_at_t396("uncounted", &inputs);
+    // A function k with the one equation k(e1()) = d(), met unevaluated at g's argument: no
+    // symbol of the text is found before the run, the watch finds k where the run reaches it.
+    let met = (
+        format!(
+            r"[]
+module UNCOUNTED-MET
+  sort SortD{{}} []
+  sort SortP{{}} []
+  sort SortE{{}} []
+{DECLARATIONS}
+  symbol Lble1{{}}() : SortE{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lble2{{}}() : SortE{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblk{{}}(SortE{{}}) : SortD{{}} [function{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblk{{}}(K0:SortE{{}}))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortE{{}}, R}} (X0:SortE{{}}, Lble1{{}}()), \top{{R}} ())), \equals{{SortD{{}}, R}} (Lblk{{}}(X0:SortE{{}}), \and{{SortD{{}}}} (Lbld{{}}(), \top{{SortD{{}}}} ()))) []
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lbla{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblg{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblg{{}}(Lblk{{}}(Lble2{{}}()))) []
+{AT_D}
+{AT_A1}
+endmodule []
+"
+        ),
+        "Lblgo{}()".to_owned(),
+        "UNCOUNTED-MET".to_owned(),
+    );
+    assert!(
+        !found_forms(&met)
+            .iter()
+            .any(|form| form.name().contains("coverage")),
+        "{:?}",
+        found(&met.0, &met.2)
+    );
+    refuses_recording_and_stopping_at_t396("uncounted, met", &met);
     let decided = coverage_instance_text("UNCOUNTED-VAR", DECLARATIONS, &[AT_D, AT_A]);
     let forms = found_forms(&decided);
     assert!(
         forms.contains(&UndecidedForm::NoJunkCoverage)
-            && !forms.contains(&UndecidedForm::NoJunkCoverageUndecided),
+            && !forms.contains(&UndecidedForm::NoJunkCoverageUndecided)
+            && !forms.contains(&UndecidedForm::NoJunkCoverageByConstructors),
         "{forms:?}"
     );
+}
+
+/// A default run of `inputs` refuses at a coverage of t396's default no junk, recording
+/// constructors-unless-equated, and a strict run stops at constructor-attribute-meaning.
+fn refuses_recording_and_stopping_at_t396(context: &str, inputs: &(String, String, String)) {
+    let constructor_reading = k_rust::direct_answer::reading_id(
+        "constructor-attribute-meaning",
+        "constructors-unless-equated",
+    )
+    .unwrap();
+    let default = record(inputs, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::NOJUNK_COVERAGE, "{context}: {cause}");
+            assert!(
+                cause.contains("nojunk-coverage-constructors"),
+                "{context}: {cause}"
+            );
+        }
+        other => panic!("{context}: {other:?}"),
+    }
+    assert!(
+        default.readings.contains(&constructor_reading),
+        "{context}: {:?}",
+        default.readings
+    );
+    match record(inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{context} in Strict: {cause}");
+            assert!(
+                cause.contains("constructor-attribute-meaning"),
+                "{context} in Strict: {cause}"
+            );
+        }
+        other => panic!("{context} in Strict: {other:?}"),
+    }
 }
 
 /// A default run of `inputs` refuses at a no-junk coverage of the form named `form` (as the
