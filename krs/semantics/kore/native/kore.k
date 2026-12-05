@@ -4035,7 +4035,10 @@ module KORE-NATIVE
   rule ovlNjCounts(Fa, X:KoreSymbolId, ListItem(_) L) => ovlNjCounts(Fa, X, L) [owise]
   // guard first (WTCOST): the completeness walk only where the sentence applies the member
   rule ovlNjBy(false, _, _, _) => false
-  rule ovlNjBy(true, Fa, S:KoreSort, Ds:KorePatterns) => notBool ovlNjComplete(Fa, S, ovlNjGens(Ds))
+  // the sentence counts where a sort-parametric overload member occurs (KDVARMEM, ovlMemberParametric,
+  // section 3): ovlNjCtors selects members by cycResIs, which never selects a var-result member, so
+  // the sentence is not read complete there and no family is read clean by it
+  rule ovlNjBy(true, Fa, S:KoreSort, Ds:KorePatterns) => ovlMemberParametric(Fa) orBool notBool ovlNjComplete(Fa, S, ovlNjGens(Ds))
   rule [t407-overload-equal-clean-nojunk-complete]: ovlNjComplete(facts(Fu, _, _, At, Sy), S:KoreSort, Gs:List)
     => finPlainSort(At, S) andBool subPairsKey in_keys(At) andBool ovlNjCtors(At, Sy, Fu, S, Gs, symIds(At)) andBool ovlNjPairs(At, Fu, S, Gs, writtenPairs(At))
   rule ovlNjComplete(_, _, _) => false [owise]
@@ -6546,9 +6549,11 @@ module KORE-NATIVE
   // its members given a sort parameter, measured {other} against c4927's conditioned list).
   // Until the readers read members at their instances, the text is refused wherever such a member
   // occurs (ovlMemberParametric): the whole-text no-model checks that read t396's generators
-  // (finBaseAny, t396NjIds, t396NbIds) give nothing there, and the run answers
+  // (finBaseAny, t396NjIds, t396NbIds) give nothing there, a written no-junk sentence applying a member
+  // counts against its family's cleanness (ovlNjBy, so no family is read clean through ovlNjCtors), and the run answers
   // KK-OVL-MEMBER-PARAMETRIC-UNREAD after the other tickets (ovlParBy, section 5), before any step,
-  // so no cycle or apart reader gives a value either. A ticket is sound under every reading; the
+  // so no cycle or apart reader gives a step's value either. Not traced: a whole-text no-model
+  // check that reaches a cycle or apart reader before the ticket (KDVARMEM's handback). A ticket is sound under every reading; the
   // scope is the texts with such a member, none in the corpus (measured over every DEF of
   // texts/, malformed/ and native/controls/ at 17a5877f5b). A member with function{}() or hook{}()
   // is no generator and refuses nothing. Alternative (MUTATIONS.toml
@@ -14511,7 +14516,7 @@ module KORE-NATIVE
   // cycMembersApart, cycOvlOthers, ovlNjCtors; ctorSym's isPlainSym and cycResIs's declared result
   // both hide it) do not read (ovlMemberParametric, section 3): its ticket, never a value. A no
   // model that holds is answered before it (wholeBy); the checks that read t396's generators give
-  // none there. No step is taken, so no cycle or apart reader is reached.
+  // none there. No step is taken, so no step's cycle or apart reader is reached.
   syntax KItem ::= ovlParBy(Bool, Ctx, KoreSort, KorePattern) [symbol(ovlParBy)]
   rule <k> ovlParBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketOvlParam()) </answer>
