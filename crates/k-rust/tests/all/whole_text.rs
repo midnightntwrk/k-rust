@@ -2467,11 +2467,23 @@ endmodule []
 /// `inj{C, B}` over the two-element A and C, so B is confined finitely; f : B -> B, no generator,
 /// has the covered exempt equations f(inj{A, B}(X)) = inj{C, B}(c1()) and
 /// f(inj{C, B}(Y)) = inj{A, B}(a1()), and the start applies it.
-/// - e() = inj{A, P}(a1()), e a function generator of P's no-junk sentence, ties inj{A, P},
-///   another instance: both of B's injections stay free, f is determined, and f is not found.
-/// - k() = inj{A, B}(a1()), k a function generator of a second no-junk sentence of B, ties
-///   inj{A, B} itself: f's argument patterns are no longer free terms, f is not determined, and
-///   the bound is found beside f.
+/// The load refuses a constructor- or injection-headed equation of its own, so each genuine tie
+/// below is written as the ensures of a function's equation, which is asserted (Layer 1 reads
+/// it), the function's value itself stating nothing.
+/// - e() = inj{A, P}(a1()) ensuring inj{A, P}(a1()) = inj{A, P}(a2()), a sentence on the terms
+///   of inj{A, P}, another instance: it ties that instance alone, both of B's injections stay
+///   kept (kk:t399-inj-coherence-convention, kk:t401-inj-ctor-distinct (2): A and C have no
+///   common lower sort), f is determined, and f is not found.
+/// - k() = inj{A, B}(a1()), k a function generator of a second no-junk sentence of B: a
+///   function-value equation, which states k's value only and equates no injection terms
+///   (k-rust-a8's ruling 1 on FREEGEN-3a's readings; confirmed for this pin, 2026-12-05). f's
+///   two equations stay separated, f is determined, and f is not found (it was found under the
+///   free set's reading, which tied inj{A, B}).
+/// - k() = inj{C, B}(c1()) ensuring inj{A, B}(a1()) = inj{A, B}(a2()), a sentence on inj{A,
+///   B}'s terms: a genuine tie of inj{A, B} itself, so Layer 1 no longer keeps that instance
+///   ([`Separators::injection_kept`]), f's argument pattern at it is no longer built from kept
+///   symbols, f is not determined, and the bound is found beside f. The control: k's equation
+///   with `\top` for its ensures, nothing found.
 #[test]
 fn a_tie_on_one_injection_instance_leaves_the_others_free() {
     let module = "NJONE-EIGHT-INSTANCE";
@@ -2509,29 +2521,37 @@ endmodule []
         );
         (definition, "Lblgo{}()".to_owned(), module.to_owned())
     };
+    let beside_f = |inputs: &(String, String, String)| {
+        let bounds = no_junk_bounds(inputs);
+        let found = bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblf "));
+        (found, bounds)
+    };
     let other_instance = inputs(
         r"  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, inj{SortA{}, SortP{}} (From:SortA{}))) [subsort{SortA{}, SortP{}}()]
-  axiom{} \or{SortP{}} (Lble{}(), \exists{SortP{}} (X:SortA{}, inj{SortA{}, SortP{}}(X:SortA{})), \bottom{SortP{}}()) [constructor{}()]
-  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortP{}, R} (Lble{}(), \and{SortP{}} (inj{SortA{}, SortP{}}(Lbla1{}()), \top{SortP{}} ()))) []",
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortP{}, R} (Lble{}(), \and{SortP{}} (inj{SortA{}, SortP{}}(Lbla1{}()), \equals{SortP{}, SortP{}} (inj{SortA{}, SortP{}}(Lbla1{}()), inj{SortA{}, SortP{}}(Lbla2{}()))))) []",
     );
-    let bounds = no_junk_bounds(&other_instance);
-    assert!(
-        !bounds
-            .iter()
-            .any(|(_, sentence)| sentence.contains("beside Lblf ")),
-        "another instance: {bounds:?}"
-    );
-    let this_instance = inputs(
+    let (found, bounds) = beside_f(&other_instance);
+    assert!(!found, "another instance: {bounds:?}");
+    let function_value = inputs(
         r"  axiom{} \or{SortB{}} (\exists{SortB{}} (X:SortA{}, inj{SortA{}, SortB{}}(X:SortA{})), \exists{SortB{}} (Y:SortC{}, inj{SortC{}, SortB{}}(Y:SortC{})), Lblk{}(), \bottom{SortB{}}()) [constructor{}()]
   axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortB{}, R} (Lblk{}(), \and{SortB{}} (inj{SortA{}, SortB{}}(Lbla1{}()), \top{SortB{}} ()))) []",
     );
-    let bounds = no_junk_bounds(&this_instance);
-    assert!(
-        bounds
-            .iter()
-            .any(|(_, sentence)| sentence.contains("beside Lblf ")),
-        "this instance: {bounds:?}"
+    let (found, bounds) = beside_f(&function_value);
+    assert!(!found, "k's value: {bounds:?}");
+    let k_ensuring = |ensures: &str| {
+        inputs(&format!(
+            r"  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \top{{R}} ()), \equals{{SortB{{}}, R}} (Lblk{{}}(), \and{{SortB{{}}}} (inj{{SortC{{}}, SortB{{}}}}(Lblc1{{}}()), {ensures}))) []"
+        ))
+    };
+    let (found, bounds) = beside_f(&k_ensuring(r"\top{SortB{}} ()"));
+    assert!(!found, "k's value alone: {bounds:?}");
+    let this_instance = k_ensuring(
+        r"\equals{SortB{}, SortB{}} (inj{SortA{}, SortB{}}(Lbla1{}()), inj{SortA{}, SortB{}}(Lbla2{}()))",
     );
+    let (found, bounds) = beside_f(&this_instance);
+    assert!(found, "this instance: {bounds:?}");
 }
 
 /// NJONE-8 (3, KCore: every decision uses the full generator set): D's no-junk sentence lists
@@ -2577,8 +2597,16 @@ endmodule []
 ///   b's: that gives q's value and makes no two generator terms one, so b stays free (it tied b
 ///   under NJONE-4) and nothing is found.
 /// - V = c() beside a function generator e (a second no-junk sentence of D lists a, b, c, e) with
-///   e() = b(): another generator's term equated with b's ties b, so q's equation at b() applies
-///   q, and q is found.
+///   e() = b(): a function-value equation, which states e's value only and equates no
+///   constructor terms (k-rust-a8's ruling 1 on FREEGEN-3a's readings; confirmed for this pin,
+///   2026-12-05). a, b and c stay apart by Layer 1, q's three equations are separated, q is
+///   determined, and nothing is found beside q (it was found under the free set's reading, which
+///   tied b). e, no generator of the first sentence, is found beside it; that is not this pin.
+/// - V = c() beside a function h with h() = a() ensuring b() = c(): the ensures is asserted, two
+///   constructor-headed sides, a genuine tie of b and c (the load refuses a constructor-headed
+///   equation of its own, so the tie is written as an ensures). Layer 1 keeps neither apart, q's
+///   equations at b() and c() are no longer at terms kept apart, q is not determined, and q is
+///   found. The control: h's equation with `\top` for its ensures, nothing found beside q.
 #[test]
 fn a_no_junk_bound_counts_an_equation_at_a_tied_constructor() {
     let module = "NJONE-FOUR-TIED";
@@ -2615,19 +2643,35 @@ endmodule []
             no_junk_bounds(&untied)
         );
     }
-    let tied = inputs(
+    let beside_q = |inputs: &(String, String, String)| {
+        let bounds = no_junk_bounds(inputs);
+        let found = bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblq "));
+        (found, bounds)
+    };
+    // e, no generator of the first no-junk sentence, stands beside it, and that bound is found;
+    // this pin's point is q.
+    let (found, bounds) = beside_q(&inputs(
         "Lblc{}()",
         r"  symbol Lble{}() : SortD{} [function{}(), functional{}()]
   axiom{} \or{SortD{}} (Lbla{}(), Lblb{}(), Lblc{}(), Lble{}(), \bottom{SortD{}}()) [constructor{}()]
   axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lble{}(), \and{SortD{}} (Lblb{}(), \top{SortD{}} ()))) []",
-    );
-    let bounds = no_junk_bounds(&tied);
-    assert!(
-        bounds
-            .iter()
-            .any(|(_, sentence)| sentence.contains("beside Lblq ")),
-        "{bounds:?}"
-    );
+    ));
+    assert!(!found, "e's value: {bounds:?}");
+    let h = |ensures: &str| {
+        inputs(
+            "Lblc{}()",
+            &format!(
+                r"  symbol Lblh{{}}() : SortD{{}} [function{{}}(), functional{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \top{{R}} ()), \equals{{SortD{{}}, R}} (Lblh{{}}(), \and{{SortD{{}}}} (Lbla{{}}(), {ensures}))) []"
+            ),
+        )
+    };
+    let (found, bounds) = beside_q(&h(r"\top{SortD{}} ()"));
+    assert!(!found, "h's value alone: {bounds:?}");
+    let (found, bounds) = beside_q(&h(r"\equals{SortD{}, SortD{}} (Lblb{}(), Lblc{}())"));
+    assert!(found, "b() = c(): {bounds:?}");
 }
 
 /// NJONE-3, KCore/a8 (soundness): a rewrite's right side applying a symbol not a generator at a
