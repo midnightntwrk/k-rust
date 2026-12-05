@@ -98,6 +98,18 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
         "},",
         "},",
     ];
+    // `SymbolAttributes::overload_family_clean_rests`, added later (OVLTOP-4d: the readings
+    // `overload_family_clean` rests on): its unset block (no reading) is left out, all six lines;
+    // these pins' definitions have no overload relation, so no symbol's clean mark rests on a
+    // reading. A set block still moves the pin.
+    const UNSET_CLEAN_RESTS: [&str; 6] = [
+        "overload_family_clean_rests: WrittenSelectedCount {",
+        "functional_axiom: false,",
+        "one_value: false,",
+        "either_at_functional_axiom: false,",
+        "either_at_one_value: false,",
+        "},",
+    ];
     // `ValueReadings::overload_equal`, added later (kk:t407-overload-uncovered's
     // `overload-equal`, a8 Q29 of 2026-12-04): its unset line is left out before the block above
     // is looked for. It is never set on a class, only by a comparison of forms, and these pins'
@@ -119,16 +131,20 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
     let mut kept = Vec::with_capacity(lines.len());
     let mut index = 0;
     while index < lines.len() {
-        let unset_block = lines
-            .get(index..index + UNSET_CLASS_APARTNESS.len())
-            .is_some_and(|block| {
-                block
-                    .iter()
-                    .zip(UNSET_CLASS_APARTNESS)
-                    .all(|(line, expected)| line.trim() == expected)
-            });
-        if unset_block {
+        let unset_block = |expected: &[&str]| {
+            lines
+                .get(index..index + expected.len())
+                .is_some_and(|block| {
+                    block
+                        .iter()
+                        .zip(expected)
+                        .all(|(line, expected)| line.trim() == *expected)
+                })
+        };
+        if unset_block(&UNSET_CLASS_APARTNESS) {
             index += UNSET_CLASS_APARTNESS.len();
+        } else if unset_block(&UNSET_CLEAN_RESTS) {
+            index += UNSET_CLEAN_RESTS.len();
         } else {
             kept.push(lines[index]);
             index += 1;
