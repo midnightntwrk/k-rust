@@ -17,9 +17,9 @@ use k_rust::{
 /// server's pin `execute_refuses_a_coverage_the_run_meets_at_an_intermediate_state` reads it:
 /// the run from go() visits out(f(inj(h(b())))), which holds h's application at a position the
 /// rules' patterns cover by generator forms, and ends at fin(), which holds none, so only a watch
-/// over the visited states finds the coverage.
-const MET_COVERAGE_MID_TEXT: &str = r#"[]
-module NJCOV3-MID
+/// over the visited states finds the coverage. The module alone; the
+/// text is [`met_coverage_mid_text`].
+const MET_COVERAGE_MID_MODULE: &str = r#"module NJCOV3-MID
   sort SortD{} []
   sort SortT{} []
   sort SortE{} []
@@ -48,6 +48,11 @@ module NJCOV3-MID
 endmodule []
 "#;
 
+/// The text of [`MET_COVERAGE_MID_MODULE`] alone.
+fn met_coverage_mid_text() -> String {
+    format!("[]\n{MET_COVERAGE_MID_MODULE}")
+}
+
 /// The refusal at the coverage the run from go() meets at out(f(inj(h(b())))).
 fn is_coverage_refusal(message: &str) -> bool {
     message.starts_with("undecided text: ")
@@ -66,7 +71,7 @@ fn go() -> k_rust::kore::ast::Pattern {
 fn a_session_holding_the_text_refuses_a_coverage_its_run_meets_midway() {
     let backend = || {
         Backend::new(
-            MET_COVERAGE_MID_TEXT,
+            &met_coverage_mid_text(),
             "NJCOV3-MID".to_owned(),
             BackendOptions::DEFAULT,
         )
@@ -140,7 +145,7 @@ fn a_session_holding_the_text_refuses_a_coverage_its_run_meets_midway() {
 /// responses, so its final never reads as a checked answer.
 #[test]
 fn a_session_holding_no_text_answers_unchecked() {
-    let syntax = parse_definition(MET_COVERAGE_MID_TEXT).unwrap();
+    let syntax = parse_definition(&met_coverage_mid_text()).unwrap();
     let backend = || {
         Backend::from_internalized(
             Backend::internalize_definition(&syntax, "NJCOV3-MID").unwrap(),
@@ -190,12 +195,85 @@ fn a_session_holding_no_text_answers_unchecked() {
         assert_eq!(response["checked"], false, "{form}: {response:#}");
     }
     let held = Backend::new(
-        MET_COVERAGE_MID_TEXT,
+        &met_coverage_mid_text(),
         "NJCOV3-MID".to_owned(),
         BackendOptions::DEFAULT,
     )
     .unwrap();
     assert!(held.checks_runs(None).unwrap());
+}
+
+/// The text of `TEST`, with `value` and `pair` and the `constructor{}()` `\or` whose `pair`
+/// operand is `generator` (lane NJROUTES's text).
+fn no_junk_text(generator: &str) -> String {
+    format!(
+        r"[]
+module TEST
+  sort SortK{{}} []
+  symbol value{{}}() : SortK{{}} [constructor{{}}()]
+  symbol pair{{}}(SortK{{}}, SortK{{}}) : SortK{{}} [constructor{{}}()]
+  axiom{{}} \or{{SortK{{}}}} (value{{}}(), {generator}, \bottom{{SortK{{}}}}()) [constructor{{}}()]
+endmodule []"
+    )
+}
+
+/// k-rust-a8's ruling (B) of 2026-12-05, the minimal form: `kore-simplify` and
+/// `kore-match-disjunction` read the whole text first and refuse where it refuses, since a step
+/// taken because no sentence is read that says otherwise is no consequence of the theory. Over
+/// the text whose `\or` lists `pair`'s diagonal alone, an axiom the load sets aside and no
+/// reader reads, each refuses naming the form and writes nothing; over the listing of `pair`'s
+/// whole image each answers.
+#[test]
+fn kore_simplify_and_match_disjunction_refuse_at_a_sentence_no_reader_reads() {
+    let directory =
+        std::env::temp_dir().join(format!("k-rust-facade-watch-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let pattern = directory.join("value.kore");
+    std::fs::write(&pattern, "value{}()").unwrap();
+    let run = |text: &str, command: &str| {
+        let definition = directory.join("definition.kore");
+        std::fs::write(&definition, text).unwrap();
+        let mut invocation = std::process::Command::new(env!("CARGO_BIN_EXE_krust"));
+        invocation
+            .arg(command)
+            .arg(&definition)
+            .args(["--module", "TEST"]);
+        if command == "kore-simplify" {
+            invocation.arg("--pattern").arg(&pattern);
+        } else {
+            invocation
+                .arg("--disjunction")
+                .arg(&pattern)
+                .arg("--match")
+                .arg(&pattern);
+        }
+        invocation
+            .env_remove("KRUST_READING_MODE")
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap()
+    };
+    let diagonal = no_junk_text(r"\exists{SortK{}} (X:SortK{}, pair{}(X:SortK{}, X:SortK{}))");
+    let listing = no_junk_text(
+        r"\exists{SortK{}} (X:SortK{}, \exists{SortK{}} (Y:SortK{}, pair{}(X:SortK{}, Y:SortK{})))",
+    );
+    for command in ["kore-simplify", "kore-match-disjunction"] {
+        let refused = run(&diagonal, command);
+        let stderr = String::from_utf8_lossy(&refused.stderr);
+        assert!(
+            !refused.status.success()
+                && refused.stdout.is_empty()
+                && stderr.contains(tickets::UNREAD_CONSTRUCTOR_AXIOM)
+                && stderr.contains("(constructor-axiom-unread)"),
+            "{command}: {refused:?}"
+        );
+        let answered = run(&listing, command);
+        assert!(
+            answered.status.success() && !answered.stdout.is_empty(),
+            "{command}: {answered:?}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&directory);
 }
 
 /// OVLCOV over the facade: c4536's midway variant (the kore-rpc server's pin
