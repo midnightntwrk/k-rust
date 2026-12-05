@@ -14130,3 +14130,164 @@ fn an_overload_axiom_with_no_rule_on_its_lesser_or_one_injection_is_not_watched(
     );
     assert_eq!(watches(&one_injection), 0);
 }
+
+/// VARCTOR: a symbol carrying `constructor{}()` whose result sort is a sort variable, here
+/// `v{S}() : S`, is a constructor at every sort, at its instance there, and so a generator of
+/// kk:t396-ctor-attribute-alone's default no junk at each (t396 (14), per instance). krust does
+/// not count those instances; before VARCTOR every default no junk was given up silently on its
+/// account, and F's, confining F to a, b (and v{F}), was read as missing: k at F, a function with
+/// no equation the start applies, gave the run's finals p(k()) in both modes, where without v the
+/// same text refuses (`nojunk-default-bound`). Now each consumer of the default refuses where it
+/// would read it, naming v: here in both modes (the no-junk count's ticket).
+/// - a sort with no other constructor, Q, has a default no junk too, v{Q} its generator: m at Q,
+///   applied by the start r(m()), refuses alike;
+/// - the contrast: the start p(a()) asks nothing of a default (k and m are applied nowhere the run
+///   meets), and the finals p(a()) stand in both modes.
+#[test]
+fn a_constructor_at_a_sort_variable_result_refuses_where_a_default_no_junk_is_read() {
+    let module = "VARCTOR";
+    let text = |start: &str| {
+        (
+            format!(
+                r#"[]
+module {module}
+  sort SortF{{}} []
+  sort SortQ{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortF{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblb{{}}() : SortF{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblv{{S}}() : S [constructor{{}}(), functional{{}}()]
+  symbol Lblk{{}}() : SortF{{}} [function{{}}()]
+  symbol Lblm{{}}() : SortQ{{}} [function{{}}()]
+  symbol Lblp{{}}(SortF{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblr{{}}(SortQ{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+endmodule []
+"#
+            ),
+            start.to_owned(),
+            module.to_owned(),
+        )
+    };
+    let refused = |name: &str, inputs: &(String, String, String), beside: &str| {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let answer = record(inputs, mode).answer;
+            let DirectAnswer::Unsupported { ticket, cause, .. } = answer else {
+                panic!("{name} in {mode:?}: {answer:?}")
+            };
+            assert_eq!(ticket, tickets::NOJUNK_COUNT, "{name} in {mode:?}");
+            assert!(
+                cause.contains("(nojunk-default-bound)")
+                    && cause.contains(beside)
+                    && cause.contains("variable result sort Lblv"),
+                "{name} in {mode:?}: {cause}"
+            );
+        }
+    };
+    refused("F", &text("Lblp{}(Lblk{}())"), "beside Lblk at SortF{}");
+    refused("Q", &text("Lblr{}(Lblm{}())"), "beside Lblm at SortQ{}");
+    let nothing = text("Lblp{}(Lbla{}())");
+    assert!(
+        !found_forms(&nothing).contains(&UndecidedForm::NoJunkDefaultBound),
+        "nothing asks: {:?}",
+        found(&nothing.0, &nothing.2)
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&nothing, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert!(
+                    format!("{finals:?}").contains("Lbla"),
+                    "nothing asks in {mode:?}: {finals:?}"
+                );
+            }
+            other => panic!("nothing asks in {mode:?}: {other:?}"),
+        }
+    }
+}
+
+/// VARCTOR, KRS's control c5541-kdmemprobe2-nojunk-var-result-ctor-unlisted-nomodel (inlined: it
+/// lives on KRS's probe branch). c5121's text (the overload family g at Exp, p at Int, closed under
+/// meets; the hand-written no junk of Exp listing c, done, the injections from Int and Key, p and
+/// g; the rule top(p(X)) => fin; the start top(c())) with one more symbol `v{R}() : R` carrying
+/// `constructor{}()`. Its instance v{Exp}() is a generator of Exp the written no junk does not
+/// list, so that sentence is incomplete and equates v{Exp}()'s element with a listed one's (KCore,
+/// OVLCLEAN-5); the end under the defaults is no model {t396, t407, t836}, strict open on t396
+/// and t407. Before VARCTOR the completeness test read only the symbols declared of result Exp,
+/// took the no junk as complete and the family clean, and the default mode answered c5121's value
+/// top(c()) by overload-equal's apartness of p(X) from c: a wrong value. Now the instance counts as
+/// unlisted, the family is not clean, and neither mode answers a value.
+#[test]
+fn an_unlisted_constructor_at_a_sort_variable_result_leaves_a_written_no_junk_incomplete() {
+    let module = "C5541";
+    let definition = format!(
+        r#"[]
+module {module}
+  sort SortInt{{}} []
+  sort SortKey{{}} []
+  sort SortExp{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}(), injective{{}}()]
+  symbol one{{}}() : SortInt{{}} [constructor{{}}(), functional{{}}()]
+  symbol key{{}}() : SortKey{{}} [constructor{{}}(), functional{{}}()]
+  symbol c{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol done{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol g{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol p{{}}(SortInt{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol v{{R}}() : R [constructor{{}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, inj{{SortInt{{}}, SortExp{{}}}}(F:SortInt{{}}))) [subsort{{SortInt{{}}, SortExp{{}}}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, inj{{SortKey{{}}, SortExp{{}}}}(F:SortKey{{}}))) [subsort{{SortKey{{}}, SortExp{{}}}}()]
+  axiom{{R}} \exists{{R}}(Val:SortInt{{}}, \equals{{SortInt{{}}, R}}(Val:SortInt{{}}, one{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortKey{{}}, \equals{{SortKey{{}}, R}}(Val:SortKey{{}}, key{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, c{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, done{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, g{{}}(K0:SortExp{{}}))) [functional{{}}()]
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, p{{}}(K0:SortInt{{}}))) [functional{{}}()]
+  axiom{{R}} \equals{{SortExp{{}}, R}}(g{{}}(inj{{SortInt{{}}, SortExp{{}}}}(X:SortInt{{}})), p{{}}(X:SortInt{{}})) [symbol-overload{{}}(g{{}}(), p{{}}())]
+  axiom{{}} \or{{SortExp{{}}}}(c{{}}(), done{{}}(), \exists{{SortExp{{}}}}(X0:SortInt{{}}, inj{{SortInt{{}}, SortExp{{}}}}(X0:SortInt{{}})), \exists{{SortExp{{}}}}(X0:SortKey{{}}, inj{{SortKey{{}}, SortExp{{}}}}(X0:SortKey{{}})), \exists{{SortExp{{}}}}(X0:SortInt{{}}, p{{}}(X0:SortInt{{}})), \exists{{SortExp{{}}}}(X0:SortExp{{}}, g{{}}(X0:SortExp{{}})), \bottom{{SortExp{{}}}}()) [constructor{{}}()]
+  sort SortTop{{}} []
+  symbol top{{}}(SortExp{{}}) : SortTop{{}} [constructor{{}}(), functional{{}}()]
+  symbol fin{{}}() : SortTop{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{}} \not{{SortTop{{}}}}(\and{{SortTop{{}}}}(top{{}}(X0:SortExp{{}}), fin{{}}())) [constructor{{}}()]
+  axiom{{}} \implies{{SortTop{{}}}}(\and{{SortTop{{}}}}(top{{}}(X0:SortExp{{}}), top{{}}(Y0:SortExp{{}})), top{{}}(\and{{SortExp{{}}}}(X0:SortExp{{}}, Y0:SortExp{{}}))) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortTop{{}}}}(top{{}}(p{{}}(X:SortInt{{}})), fin{{}}()) []
+endmodule []
+"#
+    );
+    let refused = |name: &str, inputs: &(String, String, String)| {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let answer = record(inputs, mode).answer;
+            let DirectAnswer::Unsupported { ticket, cause, .. } = answer else {
+                panic!("{name} in {mode:?}: {answer:?}")
+            };
+            assert_eq!(ticket, tickets::NOJUNK_COUNT, "{name} in {mode:?}");
+            assert!(
+                cause.contains("(nojunk-unlisted-constructor)")
+                    && cause.contains("v's instance at SortExp{}"),
+                "{name} in {mode:?}: {cause}"
+            );
+        }
+    };
+    refused(
+        "c5541",
+        &(definition, "top{}(c{}())".to_owned(), module.to_owned()),
+    );
+    // No overload family: the written no junk of Exp lists c and done, not v{Exp}(). The
+    // whole-text reader of written no junks finds v's instance beside it as it finds an unlisted
+    // constructor declared at Exp (before VARCTOR it read only those, and the run answered).
+    let plain = format!(
+        r#"[]
+module {module}
+  sort SortExp{{}} []
+  sort SortTop{{}} []
+  symbol c{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol done{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol v{{R}}() : R [constructor{{}}()]
+  symbol top{{}}(SortExp{{}}) : SortTop{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{}} \or{{SortExp{{}}}}(c{{}}(), done{{}}(), \bottom{{SortExp{{}}}}()) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortTop{{}}}}(top{{}}(c{{}}()), top{{}}(done{{}}())) []
+endmodule []
+"#
+    );
+    refused(
+        "no family",
+        &(plain, "top{}(c{}())".to_owned(), module.to_owned()),
+    );
+}
