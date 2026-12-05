@@ -14102,10 +14102,17 @@ endmodule []
         // A positive \ceil the scan cannot read: every constructor it applies.
         let ceil = r#"  axiom{R} \ceil{SortS{}, R} (\and{SortS{}} (Lblc0{}(), Lblb{}())) []"#;
         assert!(!apart("", ceil, "Lblc0", "Lbldotk"));
-        // Ruling 4: a positive application at a predicate position ties what it applies.
-        let applied = r#"  axiom{R} \or{SortS{}} (Lblc0{}(), \bottom{SortS{}} ()) []"#;
+        // Ruling 4: a positive application at a predicate position ties what it applies. The
+        // `\or` here is no no-junk listing (its second operand lists no generator's image).
+        let applied =
+            r#"  axiom{R} \or{SortS{}} (Lblc0{}(), \and{SortS{}} (Lblg{}(), \top{SortS{}} ())) []"#;
         assert!(!apart("", applied, "Lblc0", "Lbldotk"));
         assert!(apart("", applied, "Lblb", "Lbldotk"));
+        // An exact listing is a no-junk sentence whatever its attributes (NOJUNKFORM-2, ruling
+        // (a)): the no-junk readers read it, so it ties nothing here, as one carrying
+        // `constructor{}()` never did.
+        let listing = r#"  axiom{R} \or{SortS{}} (Lblc0{}(), \bottom{SortS{}} ()) []"#;
+        assert!(apart("", listing, "Lblc0", "Lbldotk"));
     }
 
     /// k-rust-a8's rulings 1 to 3 on FREEGEN-3a's readings (2026-12-05), each with a contrast.
