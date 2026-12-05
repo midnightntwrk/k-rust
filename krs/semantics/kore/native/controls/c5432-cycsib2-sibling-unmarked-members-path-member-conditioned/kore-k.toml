@@ -29,7 +29,9 @@
 #   CYCSIB2 it answered {other} (measured on the kcompile of 1c75b10b0d, krust 75ce2b3a34). So a fix that
 #   refused only cycCtorsSelected's member disjunct at a sort beside A would keep {other} here. Rule
 #   [t831-sibling-no-member] refuses at any member of M that is a non-function head. Killer of the
-#   mutation cycsib2-sibling-member-parted, beside c5431.
+#   mutation cycsib2-sibling-member-parted, beside c5431, until KDCYCSIBMEM; since then rule
+#   [t396-sibling-nojunk-stated] refuses here first (no symbol of result M carries constructor{}(), so
+#   t396 states no no junk at M), and the end is the same.
 
 [inputs]
 DEF = { "$file" = "c5432-cycsib2-sibling-unmarked-members-path-member-conditioned.kore" }

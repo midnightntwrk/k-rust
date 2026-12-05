@@ -306,6 +306,9 @@ cycsib-sibling-sorts-unparted = ["defaults"]
 cycsib2-target-k-parted = ["defaults", "conventions"]
 cycsib2-sibling-member-parted = ["defaults", "conventions"]
 cycsib3-member-k-inj-parted = ["defaults", "conventions"]
+# KDCYCSIBMEM: a sibling sort M is parted only where t396 states its no junk (a constructor{}()
+# symbol of result M); the no junk unread at M, as before KDCYCSIBMEM.
+kdcycsibmem-sibling-nojunk-unread = ["defaults", "conventions"]
 t801-injective-word-taken = ["defaults"]
 t801-injective-gloss-taken = ["defaults"]
 t801-unique-output-taken = ["defaults"]
