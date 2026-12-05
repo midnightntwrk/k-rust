@@ -1927,6 +1927,10 @@ pub fn state_watch(
         if record.borrow().is_some() {
             return true;
         }
+        // No watched symbol: no state applies, so none is walked.
+        if symbols.is_empty() {
+            return false;
+        }
         let mut applies = false;
         let mut visit = |symbol: &k_rust_backend::term::Symbol| {
             applies = applies || symbols.contains(&*symbol.name);
