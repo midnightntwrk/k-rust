@@ -978,14 +978,19 @@ function controlKeys(doc: Record<string, unknown>, where: string): void {
 // from default_end, since kore.k's no-hypothesis run answers each decided point's default, as an
 // entry's is (DEFAULT_MODE_DOCUMENT). The defaults then stand in default_end only: the strict block
 // stating its own `defaults` beside it is refused, and so is a default_end beside a strict end that
-// is not open. The rule CONTROL_DEPART_END (k-rust-a8, 2026-11-29), which admitted a default_end
+// is neither open nor unsupported. An unsupported strict end (k-rust-a8's ruling on KCore's ENDCHECK
+// rerun, 2026-12-05; controls/c20-ends-undecided) is the interim ticket where whether the readings'
+// ends differ is a fact the text leaves unstated: the strict end is then neither open nor a value,
+// and a decided policy's pick still gives the default mode one end. A value (finals, nomodel,
+// refused, undetermined) states that the text settles the end, so no default stands beside it. The
+// rule CONTROL_DEPART_END (k-rust-a8, 2026-11-29), which admitted a default_end
 // beside a settled strict end where a registry departure at a settled point decided it, is removed
 // (a8, 2026-11-30): its one user, controls/c505-floatslice-t140-inexact-sum, is open on
 // kk:t804-float-inexact-arithmetic since KCore's rel61, and no departure decides an alternative only
 // an implementation shows. The shape is checked here; tools/check.py checks `defaults` against the
 // registry.
 const CONTROL_DEFAULT_END =
-  "a control's [default_end] (one end key and defaults) is its strict document's end, beside a strict block that states no defaults and whose end is open";
+  "a control's [default_end] (one end key and defaults) is its strict document's end, beside a strict block that states no defaults and whose end is open, or unsupported where whether the readings' ends differ is undecided";
 
 function controlDefaultEnd(value: unknown, strict: Block, where: string): End {
   const t = { ...table(value, where) };
@@ -993,7 +998,7 @@ function controlDefaultEnd(value: unknown, strict: Block, where: string): End {
   defaultsOfBlock(t.defaults, `${where}.defaults`);
   delete t.defaults;
   if (strict.defaults !== undefined) throw new Refusal(`${where}: beside defaults on the strict block; they stand in default_end only (${CONTROL_DEFAULT_END})`);
-  if (strict.end.open === undefined) throw new Refusal(`${where}: beside a strict end that is not open (${CONTROL_DEFAULT_END})`);
+  if (strict.end.open === undefined && strict.end.unsupported === undefined) throw new Refusal(`${where}: beside a strict end that is neither open nor unsupported (${CONTROL_DEFAULT_END})`);
   return endOf(t, where);
 }
 
@@ -1546,6 +1551,7 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     ["a default_end with `readings` for defaults", { ...nomodelEnd, readings: fixtureDefaults }, strictBlock({ open: [own] }), "refused"],
     ["a default_end with two end keys", { ...nomodelEnd, finals: [], defaults: fixtureDefaults }, strictBlock({ open: [own] }), "refused"],
     ["a default_end beside a strict end that is not open", { ...nomodelEnd, defaults: fixtureDefaults }, strictBlock({ finals: [] }), "refused"],
+    ["a default_end beside an unsupported strict end: its end", { finals: [], defaults: fixtureDefaults }, strictBlock({ unsupported: "KK-FIXTURE" }), JSON.stringify({ finals: [] })],
     ["a default_end beside a strict block's own defaults", { ...nomodelEnd, defaults: fixtureDefaults }, strictBlock({ open: [own] }, fixtureDefaults), "refused"],
   ];
   for (const [name, value, strict, want] of controlModes) {

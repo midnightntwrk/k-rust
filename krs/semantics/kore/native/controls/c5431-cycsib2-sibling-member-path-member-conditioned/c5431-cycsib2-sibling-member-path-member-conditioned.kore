@@ -1,0 +1,41 @@
+[]
+module C5431-CYCSIB2-SIBLING-MEMBER-PATH-MEMBER-CONDITIONED
+  sort SortD{} []
+  sort SortA{} []
+  sort SortM{} []
+  sort SortB{} []
+  sort SortP{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblz{}() : SortD{} [constructor{}()]
+  // the family {Qa, c} of result A, named by the symbol-overload attribute alone (no overload equation): closed under meets, (A, B) and (D, B) meeting at c's
+  symbol LblQa{}(SortA{}, SortB{}) : SortA{} [anywhere{}()]
+  symbol Lblc{}(SortD{}, SortB{}) : SortA{} [constructor{}()]
+  // the family {Qm, L} of result M, the sort beside A (neither below the other, D below both): closed, (M) and (D) meeting at L's
+  symbol LblQm{}(SortM{}) : SortM{} [anywhere{}()]
+  symbol LblL{}(SortD{}) : SortM{} [constructor{}()]
+  symbol Lblcheck{}(SortA{}, SortA{}) : SortP{} [constructor{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}()]
+  symbol Lblother{}() : SortP{} [constructor{}()]
+  // the subsort pairs D < A, D < M, A < B, M < B and D < B; B has no symbol of its own
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, inj{SortD{}, SortA{}} (From:SortD{}))) [subsort{SortD{}, SortA{}}()]
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, inj{SortD{}, SortM{}} (From:SortD{}))) [subsort{SortD{}, SortM{}}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortA{}, SortB{}} (From:SortA{}))) [subsort{SortA{}, SortB{}}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortM{}, SortB{}} (From:SortM{}))) [subsort{SortM{}, SortB{}}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortD{}, SortB{}} (From:SortD{}))) [subsort{SortD{}, SortB{}}()]
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, LblQa{}(K0:SortA{}, K1:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lblc{}(K0:SortD{}, K1:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, LblQm{}(K0:SortM{}))) []
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, LblL{}(K0:SortD{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortA{}, K1:SortA{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblother{}())) []
+  // c and L named by symbol-overload attributes (the member test reads the attribute's arguments only)
+  axiom{R} \top{R}() [symbol-overload{}(LblQa{}(), Lblc{}())]
+  axiom{R} \top{R}() [symbol-overload{}(LblQm{}(), LblL{}())]
+  // r1: check(X, X) => found, of priority 40
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortA{}, X:SortA{}), Lblfound{}()) [priority{}("40")]
+  // r2: check(X, Z) => other (no priority attribute: 50), tried only where r1 does not apply
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortA{}, Z:SortA{}), Lblother{}()) []
+endmodule []

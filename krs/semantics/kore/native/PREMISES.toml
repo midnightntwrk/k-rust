@@ -53,6 +53,7 @@ t410-priority-larger-taken-equation =["t410"]
 t424-priority-attribute-taken = ["t424"]
 t424-priority-owise-taken = ["t424"]
 owise-200-not-a-candidate-beside-two = ["t424"]
+t424-priority-owise-taken-beside = ["t424"]
 opens-wherever-the-form-stands = ["t409"]
 t409-unread-is-50-taken = ["defaults"]
 t409-as-integer-taken = ["defaults"]
@@ -89,6 +90,7 @@ t214-outside-order-taken = ["defaults"]
 eq-undefined-premise-holds = ["equations"]
 start-not-evaluated = ["equations"]
 t03-undefined-rhs-does-not-block-taken = ["ends"]
+applied-empty-step-final = ["final"]
 eq-self-application-is-cycle = ["equations"]
 eq-equality-not-read = ["equations"]
 eq-axioms-unapplied = ["equations"]
@@ -289,6 +291,10 @@ cycinj-ctor-injections-unparted = ["defaults"]
 cycinj-inj-target-unparted = ["defaults"]
 cycinj-token-dv-uncounted = ["defaults"]
 cycmid-mid-sorts-unparted = ["defaults"]
+cycsib-sibling-sorts-unparted = ["defaults"]
+cycsib2-target-k-parted = ["defaults", "conventions"]
+cycsib2-sibling-member-parted = ["defaults", "conventions"]
+cycsib3-member-k-inj-parted = ["defaults", "conventions"]
 t801-injective-word-taken = ["defaults"]
 t801-injective-gloss-taken = ["defaults"]
 t801-unique-output-taken = ["defaults"]
@@ -322,9 +328,24 @@ t465-hook-no-value-total-named-t836 = ["ends"]
 # HOOKNV: beside a written one-value sentence the stated no value's no model is t836 (c)'s; the
 # mutant names t465 there too, the end's id set broken, so `ends`.
 hooknv-written-sentence-unread = ["ends"]
-# CHRREC (from CHRTOTAL2): a hook's no value a registry row decides, against a written one-value
-# sentence, is the unnamed value (a8, 2026-11-30): the decided reading's interpretations are excluded.
+# KDHOOKTOTAL (KCore, 2026-12-05): a written sentence and total{}() beside function{}() each give a
+# reading-free route of equal rank to the no model, so the end names both; the mutant drops t465,
+# the end's id set broken, so `ends`.
+hooknv-written-total-union-dropped = ["ends"]
+# REACH (KCore's reading, checked by a8, 2026-12-05; it reverses CHRTOTAL2's and CHRREC's yield): a
+# hook's no value a registry row decides, beside a one value the text states, is the default end's no
+# model, named by the entry that supplies the one value. The first mutant reads the clash as no value
+# (a hook's application emptied, `hooks`); the two -yields-taken mutants restore the reversed yield,
+# the unnamed value where the decided defaults computed together have no model (`hooks`, `defaults`).
 t802-decided-no-value-unnamed-unread = ["hooks"]
+reach-decided-no-value-yields-taken = ["hooks", "defaults"]
+reach-decided-no-value-total-yields-taken = ["hooks", "defaults"]
+# KDC1345 (t836 reason (6), "Through functional{}()", KCore's Q-B1 relayed by a8, 2026-12-05): a
+# registry row's decided no value beside the one value functional{}() alone states under t397's
+# decided functional-axiom is the default end's no model {t836}; the mutant lets the decided no value
+# yield to that one value as to a written one, the unnamed application: the decided defaults not
+# computed together (`defaults`) and the hook's application given a value (`hooks`).
+kdc1345-decided-fn-axiom-unnamed-taken = ["hooks", "defaults"]
 # H2NONE (a8's CHRREC ruling, 2026-12-01): an INT predicate's no value that a settled entry states,
 # read as the unsorted no value against a written one-value sentence, so `hooks`.
 t31-div-zero-stated-unread = ["hooks"]
@@ -333,8 +354,9 @@ t200-log2-nonpositive-stated-unread = ["hooks"]
 t201-bitrange-negative-stated-unread = ["hooks"]
 t201-sext-nonpositive-stated-unread = ["hooks"]
 t203-powmod-zero-stated-unread = ["hooks"]
-# H2NONE: a registry row's decided no value kept against a written one-value sentence, `hooks` and
-# `defaults` (the decided reading's interpretations excluded, as t802-decided-no-value-unnamed-unread).
+# H2NONE: a registry row's decided no value read as the unsorted one beside a written one-value
+# sentence, `hooks` and `defaults` (the default end's no model lost, REACH, as
+# t802-decided-no-value-unnamed-unread).
 t202-decided-no-value-unsorted-taken = ["hooks", "defaults"]
 t208-decided-no-value-unsorted-taken = ["hooks", "defaults"]
 # H2NONE3: H2NONE2's sorted sites, stated (hooks) and decided (hooks, defaults), as H2NONE's; t562's
@@ -1073,6 +1095,10 @@ t710-generated-no-base-family-dropped = ["defaults"]
 # constructor-attribute-meaning) states no junk with overload members among the generators
 # ([ruling.kore] (4), reason (14)).
 t396-nojunk-member-generator-dropped = ["defaults"]
+# PARNOBASE: kk:t396-ctor-attribute-alone's decided default constructors-unless-equated states no
+# junk with every instance of a sort-parametric constructor among the generators ((14),
+# "Sort-parametric constructors"), read at its instance at S (rule t396-ctor-instance-at-sort).
+t396-ctor-instance-at-sort-dropped = ["defaults"]
 t711-injection-leaf-taken = ["defaults"]
 # T244STEP: kk:t244-eq-many-valued-no-functional's bound (function{}(), at most one value) read at the step's
 # one-value fact of a term an unconditioned equation equates with a function's application (k-rust-a8's
@@ -1454,6 +1480,10 @@ lawguard2-tie-closure-dropped = ["ml-meaning", "defaults"]
 lawguard2-one-element-carrier-dropped = ["ml-meaning", "defaults"]
 # LAWGUARD2 (rule [lawguard2-connective-side]): an equation's connective side read as tying the other side's head with nothing.
 lawguard2-connective-side-dropped = ["ml-meaning", "defaults"]
+# C19TIE (rule [lawguard2-condition-side]): an equation's side \and(T, P), P a predicate, read as a connective that may denote any element, as if the predicate could widen T's set.
+lawguard2-condition-side-dropped = ["ml-meaning"]
+# C19TIE2 (rule [lawguard2-empty-side]): an equation's empty side (\bottom, or an \and with an empty operand) read as joining the other side with something, as if the empty set could share an element.
+lawguard2-empty-side-dropped = ["ml-meaning"]
 # LAWGUARD2 (rule [lawguard2-one-way-free-var]): a side's variable that the other side and the premise lack read as leaving the side's head one way.
 lawguard2-one-way-free-var-dropped = ["ml-meaning", "defaults"]
 # LAWGUARD2 (rule [lawguard2-inj-inj-tied]): t401 (2)'s two injections apart read beside an equation that ties them.
@@ -1490,6 +1520,8 @@ setaudit-cond-split-seen-concat = ["ml-meaning"]
 setaudit-condnf-final-concat = ["ml-meaning"]
 # NJDIAG (kore.k section 5b, rule [njdiag-nojunk-whole-distinct]): a no-junk disjunct \exists X. f(X, X) read as listing f whole, as if \exists of a repeated variable ranged over every argument tuple (against \exists's matching-logic meaning: f's diagonal only).
 njdiag-nojunk-whole-distinct-dropped = ["ml-meaning"]
+# NJINST (kore.k section 5b, rule [njinst-nojunk-lists-instance]): a no-junk disjunct \exists X:A. h{A}(X) of a sort-parametric h read as listing h by its id, as if h{A}'s image were every instance's (against one symbol per instance, kk:t396-ctor-attribute-alone (14), and t396 (4)'s distinctness of h{A} and h{B}).
+njinst-nojunk-lists-instance-dropped = ["ml-meaning"]
 
 
 # LAWFIX1 (kore.k section 5b, rule [t401-written-eq-inj-apart-arg]): a written c(P1, .., Pn) = inj{A,T}(t), t valued, inj{A,T}'s one-value sentence written and c t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).

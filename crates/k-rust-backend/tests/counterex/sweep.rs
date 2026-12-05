@@ -26,9 +26,10 @@
 //! counterex -- --ignored --nocapture sweep`. `ENDCHECK_FILTER` (a substring of the directory
 //! name), `ENDCHECK_STRIDE` (every k-th control) and `ENDCHECK_DEADLINE_SECS` (default 4800)
 //! narrow or bound a run; past the deadline the workers stop and the summary is of the rows so far.
+//! `ENDCHECK_WORKERS` sets the number of workers (default: available memory / 1.5 GiB, at most 16).
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, HashMap},
     io::Write,
     panic::{AssertUnwindSafe, catch_unwind},
     path::PathBuf,
@@ -42,24 +43,26 @@ use std::{
 
 use super::engine::{
     Answer, CtorMeaning, DvOutside, FunctionalMeaning, HooklessToken, InjectiveFunction,
-    InjectiveMeaning, OverloadPick, OwiseBeside, PriorityForm, Reading, RuleBlocks, TermsFinite,
-    Text, Theory, TotalMeaning, TwoPriorities, ValueCount, Verdict,
+    InjectiveMeaning, OverloadPick, OwiseBeside, PriorityForm, Reading, RuleBlocks, Surrogates,
+    TermsFinite, Text, Theory, TotalMeaning, TwoPriorities, ValueCount, Verdict,
 };
+use z3::ast::Bool;
+
 use k_rust_kore::kore::{
     ast::Pattern,
     parser::{parse_definition, parse_pattern},
 };
 
-const BOUND: usize = 6;
+pub(super) const BOUND: usize = 6;
 const TIMEOUT_MS: u32 = 10_000;
 
-fn root() -> PathBuf {
+pub(super) fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 /// A registry point the engine has a [`Reading`] field for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
-enum Point {
+pub(super) enum Point {
     Overload,
     Ctor,
     ValueCount,
@@ -75,9 +78,10 @@ enum Point {
     TwoPriorities,
     OwiseRule,
     OwiseEq,
+    Surrogates,
 }
 
-const POINTS: [Point; 15] = [
+pub(super) const POINTS: [Point; 16] = [
     Point::Overload,
     Point::Ctor,
     Point::ValueCount,
@@ -93,11 +97,12 @@ const POINTS: [Point; 15] = [
     Point::TwoPriorities,
     Point::OwiseRule,
     Point::OwiseEq,
+    Point::Surrogates,
 ];
 
 impl Point {
     /// The catalogue entry whose row the field is (the engine's `kk:` comments).
-    fn of_entry(entry: &str) -> Option<Point> {
+    pub(super) fn of_entry(entry: &str) -> Option<Point> {
         let entry = entry.split(['/', '#']).next().unwrap_or(entry);
         Some(match entry {
             "kk:t407-overload-uncovered" => Point::Overload,
@@ -115,11 +120,15 @@ impl Point {
             "kk:t410-two-priority-attributes" => Point::TwoPriorities,
             "kk:t424-rewrite-owise-beside-another-priority" => Point::OwiseRule,
             "kk:t425-eq-owise-beside-another-priority" => Point::OwiseEq,
+            // t712's readings are t802's (same_as).
+            "kk:t802-string-surrogate-characters" | "kk:t712-chrchar-surrogate" => {
+                Point::Surrogates
+            }
             _ => return None,
         })
     }
 
-    fn tag(self) -> &'static str {
+    pub(super) fn tag(self) -> &'static str {
         match self {
             Point::Overload => "t407",
             Point::Ctor => "t396",
@@ -136,12 +145,13 @@ impl Point {
             Point::TwoPriorities => "t410",
             Point::OwiseRule => "t424",
             Point::OwiseEq => "t425",
+            Point::Surrogates => "t802",
         }
     }
 
     /// The entry's readings the engine encodes (t407's distinct and as-written are not, nor t801's
     /// rest), and a decided policy's own name where the engine computes the policy.
-    fn names(self) -> &'static [&'static str] {
+    pub(super) fn names(self) -> &'static [&'static str] {
         match self {
             Point::Overload => &[
                 "meet-closed-family",
@@ -188,12 +198,13 @@ impl Point {
             Point::OwiseRule | Point::OwiseEq => {
                 &["least-candidate", "priority-attribute", "priority-owise"]
             }
+            Point::Surrogates => &["scalar-values-only", "surrogates-are-characters"],
         }
     }
 
     /// Sets the field to the named reading; false where the engine has no value for it. A
     /// decided policy's own name sets the field the engine computes the policy at.
-    fn apply(self, r: &mut Reading, name: &str) -> bool {
+    pub(super) fn apply(self, r: &mut Reading, name: &str) -> bool {
         match (self, name) {
             (Point::Overload, "meet-closed-family") => r.overload = OverloadPick::MeetClosedFamily,
             (Point::Overload, "overload-equal") => r.overload = OverloadPick::OverloadEqual,
@@ -256,10 +267,12 @@ impl Point {
             (Point::PriorityForm, "as-integer") => r.priority_form = PriorityForm::AsInteger,
             (Point::PriorityForm, "unread-is-50") => r.priority_form = PriorityForm::UnreadIs50,
             (Point::PriorityForm, "unstated") => r.priority_form = PriorityForm::Unstated,
-            (Point::TwoPriorities, "priority-smaller") => {
-                r.two_priorities = TwoPriorities::Smaller
-            }
+            (Point::TwoPriorities, "priority-smaller") => r.two_priorities = TwoPriorities::Smaller,
             (Point::TwoPriorities, "priority-larger") => r.two_priorities = TwoPriorities::Larger,
+            (Point::Surrogates, "scalar-values-only") => r.surrogates = Surrogates::ScalarValuesOnly,
+            (Point::Surrogates, "surrogates-are-characters") => {
+                r.surrogates = Surrogates::SurrogatesAreCharacters
+            }
             (Point::OwiseRule | Point::OwiseEq, n) => {
                 let v = match n {
                     "least-candidate" => OwiseBeside::Least,
@@ -292,21 +305,25 @@ impl Point {
 }
 
 /// KCore's registry: row name to (entry, decided default or policy name).
-struct Registry {
+pub(super) struct Registry {
     /// Row name to (entry, decided default or policy, the decided values: the default, or the
     /// policy's name and its picks).
-    rows: BTreeMap<String, (String, Option<String>, Vec<String>)>,
+    pub(super) rows: BTreeMap<String, (String, Option<String>, Vec<String>)>,
     /// Entry (with `/point` where the row has one) to the decided default.
     defaults: BTreeMap<String, String>,
+    /// Entry (with `/point` where the row has one) to the decided values: the default, or the
+    /// policy's name and its picks.
+    pub(super) decided: BTreeMap<String, Vec<String>>,
 }
 
 impl Registry {
-    fn load() -> Registry {
+    pub(super) fn load() -> Registry {
         let source = std::fs::read_to_string(root().join("kcore/open-points.toml"))
             .expect("open-points.toml");
         let table: toml::Table = source.parse().expect("open-points.toml parses");
         let mut rows = BTreeMap::new();
         let mut defaults = BTreeMap::new();
+        let mut decided_by_key = BTreeMap::new();
         for p in table["parameter"].as_array().expect("parameter rows") {
             let s = |k: &str| p.get(k).and_then(|v| v.as_str()).map(String::from);
             let entry = s("entry").expect("entry");
@@ -321,15 +338,22 @@ impl Registry {
                 None => entry.clone(),
             };
             if let Some(d) = &default {
-                defaults.insert(key, d.clone());
+                defaults.insert(key.clone(), d.clone());
             }
             let mut decided_values: Vec<String> = default.iter().cloned().collect();
             if decided {
                 decided_values.extend(p.get("picks").map(strings).unwrap_or_default());
             }
+            if decided {
+                decided_by_key.insert(key, decided_values.clone());
+            }
             rows.insert(s("name").expect("name"), (entry, default, decided_values));
         }
-        Registry { rows, defaults }
+        Registry {
+            rows,
+            defaults,
+            decided: decided_by_key,
+        }
     }
 }
 
@@ -582,7 +606,7 @@ struct Row {
     solve_ms: u128,
 }
 
-fn carriers(model: &str) -> String {
+pub(super) fn carriers(model: &str) -> String {
     model
         .lines()
         .take_while(|l| *l != "encoded:")
@@ -593,12 +617,18 @@ fn carriers(model: &str) -> String {
         .join(",")
 }
 
+/// Verdicts already searched, keyed by the encoded theory's conjunction and the query (both
+/// structurally, in the thread's Z3 context): equal keys are the same search. One per thread and
+/// per control.
+pub(super) type Cache = HashMap<(Bool, Bool), (&'static str, String, Option<String>)>;
+
 /// One verdict: (verdict, carriers or reason, model, encode ms, solve ms).
-fn check(
+pub(super) fn check(
     text: &Text,
     start: &Pattern,
     answer: &Answer,
     reading: Reading,
+    cache: Option<&mut Cache>,
 ) -> (&'static str, String, Option<String>, u128, u128) {
     let t0 = Instant::now();
     let mut extra = vec![start];
@@ -635,26 +665,102 @@ fn check(
         }
     };
     let encode = t0.elapsed().as_millis();
+    let key = cache.as_ref().map(|_| (theory.encoded(), query.clone()));
+    if let (Some(cache), Some(key)) = (cache.as_ref(), key.as_ref())
+        && let Some(hit) = cache.get(key)
+    {
+        return (hit.0, hit.1.clone(), hit.2.clone(), encode, 0);
+    }
     let t1 = Instant::now();
-    let out = match theory.search(&query, TIMEOUT_MS) {
-        Verdict::Model(m) => ("FALSIFIED", carriers(&m), Some(m)),
-        Verdict::Unknown(w) => ("UNKNOWN", format!("falsifier: {w}"), None),
-        Verdict::NoModelUpTo(n) if matches!(answer, Answer::NoModel) => {
-            ("VACUOUS", format!("no model up to {n}"), None)
-        }
-        Verdict::NoModelUpTo(n) => {
-            match theory.search(&z3::ast::Bool::from_bool(true), TIMEOUT_MS) {
-                Verdict::Model(m) => ("QUIET", carriers(&m), None),
-                Verdict::NoModelUpTo(_) => ("VACUOUS", format!("no model up to {n}"), None),
-                Verdict::Unknown(w) => ("UNKNOWN", format!("vacuity: {w}"), None),
-            }
+    // KCore's R4: a Z3 unknown where a theory quantifier may stand is NOT CHECKABLE.
+    let theoryful = text.has_theory_sort();
+    let unknown = |phase: &str, w: String| {
+        if theoryful {
+            ("NOT CHECKABLE", format!("theory: Z3 unknown ({phase}): {w}"), None)
+        } else {
+            ("UNKNOWN", format!("{phase}: {w}"), None)
         }
     };
+    // The full theory has no model: a value end is VALUE-ON-NO-MODEL only if the theory stays
+    // unsat with the injectivity laws of symbols with a theory-sorted argument left out (KCore's
+    // R3); a model of that relaxed theory only is an infinite image, NOT CHECKABLE. A text
+    // without a theory sort keeps VACUOUS (no model up to the bound, information only).
+    let no_model = |n: usize| {
+        if !theoryful {
+            return ("VACUOUS", format!("no model up to {n}"), None);
+        }
+        match theory.search_with(&Bool::from_bool(true), TIMEOUT_MS, false) {
+            Verdict::NoModelUpTo(_) if matches!(answer, Answer::NoModel) => (
+                "VACUOUS",
+                format!("no model up to {n}, injectivity at theory arguments left out"),
+                None,
+            ),
+            Verdict::NoModelUpTo(_) => ("VALUE-ON-NO-MODEL", cause(&theory, n), None),
+            Verdict::Model(_) => (
+                "NOT CHECKABLE",
+                "theory: infinite image (a model only without the injectivity laws of symbols with a theory-sorted argument)".to_string(),
+                None,
+            ),
+            Verdict::Unknown(w) => unknown("relaxed", w),
+        }
+    };
+    let out = match theory.search(&query, TIMEOUT_MS) {
+        // KCore's R4: chr beyond 0x2FFFF is uninterpreted, so a falsifier may rest on it.
+        Verdict::Model(_) if text.has_chr() => (
+            "NOT CHECKABLE",
+            "theory: a falsifier where STRING.chr beyond 0x2FFFF is uninterpreted".to_string(),
+            None,
+        ),
+        Verdict::Model(m) => ("FALSIFIED", carriers(&m), Some(m)),
+        Verdict::Unknown(w) => unknown("falsifier", w),
+        Verdict::NoModelUpTo(n) if matches!(answer, Answer::NoModel) => no_model(n),
+        // With a theory sort, the relaxed theory first: where it has no model neither has the
+        // full theory (it states more), so its search decides both.
+        Verdict::NoModelUpTo(n) if theoryful => {
+            match theory.search_with(&Bool::from_bool(true), TIMEOUT_MS, false) {
+                Verdict::NoModelUpTo(_) => ("VALUE-ON-NO-MODEL", cause(&theory, n), None),
+                Verdict::Unknown(w) => unknown("relaxed", w),
+                Verdict::Model(_) => match theory.search(&Bool::from_bool(true), TIMEOUT_MS) {
+                    Verdict::Model(m) => ("QUIET", carriers(&m), None),
+                    Verdict::NoModelUpTo(_) => no_model(n),
+                    Verdict::Unknown(w) => unknown("vacuity", w),
+                },
+            }
+        }
+        Verdict::NoModelUpTo(n) => match theory.search(&Bool::from_bool(true), TIMEOUT_MS) {
+            Verdict::Model(m) => ("QUIET", carriers(&m), None),
+            Verdict::NoModelUpTo(_) => no_model(n),
+            Verdict::Unknown(w) => unknown("vacuity", w),
+        },
+    };
+    if let (Some(cache), Some(key)) = (cache, key) {
+        cache.insert(key, out.clone());
+    }
     (out.0, out.1, out.2, encode, t1.elapsed().as_millis())
 }
 
+/// Why the theory has no model, where a hooked operation's value law alone contradicts its hook:
+/// the law gives a value at every argument and a settled row gives none at the witness named.
+pub(super) fn cause(theory: &Theory, n: usize) -> String {
+    if theory.value_laws.is_empty() {
+        return format!("cause not isolated (no model up to {n} without injectivity at theory arguments)");
+    }
+    let laws: Vec<String> = theory
+        .value_laws
+        .iter()
+        .map(|(sym, hook, why)| {
+            let at = match hook.as_str() {
+                "STRING.chr" => "-1 (kk:t174-chr-off-range, settled: no value off the code points)",
+                _ => "a zero divisor (kk:t31, settled: no value)",
+            };
+            format!("{why} gives {sym} ({hook}) a value at every argument; the hook has none at {at}")
+        })
+        .collect();
+    format!("cause: {}", laws.join("; "))
+}
+
 /// The NOT CHECKABLE reason category of an engine or load message.
-fn category(msg: &str) -> String {
+pub(super) fn category(msg: &str) -> String {
     let c = if msg.contains("rewrite-form") {
         "rewrite-form"
     } else if msg.contains("t409:") {
@@ -669,6 +775,18 @@ fn category(msg: &str) -> String {
         "finals-form"
     } else if msg.starts_with("parse") {
         "parse error"
+    } else if msg.contains("infinite image") {
+        "theory: infinite image"
+    } else if msg.contains("Z3 unknown") {
+        "theory: Z3 unknown"
+    } else if msg.contains("STRING.chr beyond") {
+        "theory: chr beyond 0x2FFFF"
+    } else if msg.contains("theory:") {
+        "theory: form"
+    } else if msg.contains("unencoded hook") {
+        "unencoded hook"
+    } else if msg.contains("into a hooked sort") {
+        "constructor into a hooked sort"
     } else if msg.contains("hooked sort") || msg.contains("hooked symbol") {
         "hooked sort or symbol"
     } else if msg.contains("subsort chain") {
@@ -821,7 +939,7 @@ fn run_task(dir: &str, phase: u8, registry: &Registry) -> TaskResult {
             }
         };
         if phase == 1 {
-            let r = check(&loaded.text, &loaded.start, &answer, base);
+            let r = check(&loaded.text, &loaded.start, &answer, base, None);
             push("base", "-".into(), Some(base), r);
             continue;
         }
@@ -843,7 +961,7 @@ fn run_task(dir: &str, phase: u8, registry: &Registry) -> TaskResult {
                 ("must-hold", p.tag().to_string())
             };
             for v in p.variations(&base) {
-                let r = check(&loaded.text, &loaded.start, &answer, v);
+                let r = check(&loaded.text, &loaded.start, &answer, v, None);
                 push(role, point.clone(), Some(v), r);
             }
         }
@@ -852,7 +970,13 @@ fn run_task(dir: &str, phase: u8, registry: &Registry) -> TaskResult {
     out
 }
 
-fn workers() -> usize {
+pub(super) fn workers() -> usize {
+    if let Some(n) = std::env::var("ENDCHECK_WORKERS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+    {
+        return n.max(1);
+    }
     let kib = std::fs::read_to_string("/proc/meminfo")
         .ok()
         .and_then(|m| {
@@ -865,7 +989,7 @@ fn workers() -> usize {
     ((kib / (1536 * 1024)) as usize).clamp(1, 16)
 }
 
-fn tsv(s: &str) -> String {
+pub(super) fn tsv(s: &str) -> String {
     s.replace(['\t', '\n'], " ")
 }
 
@@ -1130,7 +1254,10 @@ fn summary(
     let mut groups: BTreeMap<(&str, String), Vec<&Row>> = BTreeMap::new();
     for r in rows
         .iter()
-        .filter(|r| r.verdict == "FALSIFIED" && matches!(r.role, "base" | "must-hold"))
+        .filter(|r| {
+            matches!(r.verdict, "FALSIFIED" | "VALUE-ON-NO-MODEL")
+                && matches!(r.role, "base" | "must-hold")
+        })
     {
         groups
             .entry((r.role, r.assignment.clone()))
@@ -1138,15 +1265,15 @@ fn summary(
             .push(r);
     }
     p(format!(
-        "FALSIFIED on decided/default ends (base, must-hold), by assignment; models of all in {}:",
+        "FALSIFIED and VALUE-ON-NO-MODEL on decided/default ends (base, must-hold), by assignment; models of all in {}:",
         models_path.display()
     ));
     for ((role, assignment), rs) in &groups {
         p(format!("--- {role} [{assignment}]: {} rows", rs.len()));
         for (i, r) in rs.iter().enumerate() {
             p(format!(
-                "  {} | {} | {} | carriers {} | unmapped [{}]",
-                r.control, r.end, r.assignment, r.detail, r.unmapped
+                "  {} | {} | {} | {} | carriers {} | unmapped [{}]",
+                r.verdict, r.control, r.end, r.assignment, r.detail, r.unmapped
             ));
             let model = r.model.as_deref().unwrap_or_default();
             writeln!(

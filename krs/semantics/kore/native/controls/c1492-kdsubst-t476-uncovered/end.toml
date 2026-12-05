@@ -37,10 +37,14 @@ CONDNF). Under variable-first (t476-kvar-position-variable-first-taken) the end 
 t03's undefined-rhs-does-not-block (t03-undefined-rhs-does-not-block-taken) the rule whose right side
 has no value does not block, no other rule applies at go, and go is final: {go}. So the end rests on
 t03's default as well as t476's two.
+t03 in the strict end (KCore's c704 check, 2026-12-05; before it the open set lacked t03, though the
+end rests on its default, above): with no competitor at go, t03's readings part the end on whether
+go is final ({} or {go}), which kk:t06-final-configuration's statement leaves to t03. So the strict
+end is open on t03 beside t476, and [default_end] takes t03's decided default applied-blocks.
 '''
 
 [[end]]
-open = "kk:t476-substitution-capture-aware"
+open = ["kk:t03-applied-rule-blocks", "kk:t476-substitution-capture-aware"]
 
 [default_end]
 defaults = { substitution-variable-position = "variable-last", substitution-uncovered-argument = "uncovered-no-value", rule-blocks-with-undefined-result = "applied-blocks" }

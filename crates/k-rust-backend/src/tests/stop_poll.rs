@@ -897,3 +897,75 @@ fn a_strict_refutation_left_unknown_at_an_unread_value_count_is_undecided_at_tha
         assert_eq!(default.readings(), [ONE_VALUE]);
     }
 }
+
+/// The native control c5305 (PAIRPROBE): r is `check(p(one, a)) => fin`, the start
+/// `check(p(one, b))`, `p` the least member of a family closed under meets, `a` apart from `b`.
+/// The step leaves `fin` conditioned on `check(p(one, a)) = check(p(one, b))`, which only
+/// kk:t407-overload-uncovered's `overload-equal` refutes (T407SELF: `p(one, a)` and `p(one, b)`
+/// share no element), and the start as a remainder conditioned on the negation. The test of
+/// whether a state's constraints are false ends the state's normalization and runs in a phase
+/// of it (`search::constraints_false`); before PHASEFACT it ran outside every phase of the run, a
+/// stray note (`path_facts::report_stray`). Now the reading it takes is on each final's own path,
+/// not only on the run record.
+///
+/// Pinned as measured (2026-12-05): a default search ends in both conditioned finals, `fin` and
+/// the start, each carrying `overload-equal`. Sound, imprecise: under the reading `fin`'s
+/// condition is false and the start's holds, the end's one final `check(p(one, b))`; deciding
+/// the written condition under a reading the run took is queued separately. A strict search
+/// stops at the point, with no final and no reading.
+#[cfg(feature = "z3")]
+#[test]
+fn a_successor_refuted_on_a_reading_leaves_the_reading_on_the_final_path() {
+    use crate::{open_point::ParameterReading, search::search_graph_with_solver};
+    const CONTROL: &str = include_str!(
+        "../../../../krs/semantics/kore/native/controls/c5305-pairprobe-member-self-rule-lhs-apart-arg/c5305-pairprobe-member-self-rule-lhs-apart-arg.kore"
+    );
+    let syntax = parse_definition(CONTROL).expect("the control parses");
+    let definition =
+        BackendDefinition::internalize(&syntax, "C5305-PAIRPROBE-MEMBER-SELF-RULE-LHS-APART-ARG")
+            .expect("the control loads");
+    let start = Pattern {
+        term: term(&definition, "check{}(p{}(one{}(), b{}()))"),
+        constraints: Vec::new(),
+    };
+    let solver = crate::smt::Z3Solver::new(&definition).expect("the solver starts");
+    let run = |reading_mode| {
+        search_graph_with_solver(
+            &definition,
+            start.clone(),
+            SearchOptions {
+                search_type: SearchType::Final,
+                reading_mode,
+                ..SearchOptions::default()
+            },
+            &solver,
+        )
+    };
+    let overload_equal =
+        ParameterReading::at(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS, "overload-equal");
+    let default = run(ReadingMode::Default);
+    assert!(default.incomplete.is_empty(), "{:#?}", default.incomplete);
+    let [fin, start_final] = default.states.as_slice() else {
+        panic!("default: two conditioned finals, {:#?}", default.states);
+    };
+    assert_eq!(start_final.pattern.term, start.term, "{start_final:#?}");
+    assert_eq!(start_final.pattern.constraints.len(), 1, "{start_final:#?}");
+    assert_ne!(fin.pattern.term, start.term, "{fin:#?}");
+    assert_eq!(fin.pattern.constraints.len(), 1, "{fin:#?}");
+    for final_ in [fin, start_final] {
+        assert!(
+            final_.readings().contains(&overload_equal),
+            "{:?}",
+            final_.readings()
+        );
+    }
+    assert!(
+        default.readings.contains(&overload_equal),
+        "{:?}",
+        default.readings
+    );
+    let strict = run(ReadingMode::Strict);
+    assert!(strict.states.is_empty(), "{:#?}", strict.states);
+    assert!(!strict.incomplete.is_empty());
+    assert!(strict.readings.is_empty(), "{:?}", strict.readings);
+}

@@ -24,9 +24,9 @@ kk:t410-two-priority-attributes's, whose (3) makes every stated number a candida
 more are stated, 200 among them here" (entry.toml :24). kk:t02-step-successors [ruling.kore] (1)
 agrees: "For two priority attributes the point is kk:t410-two-priority-attributes's"
 (entry.toml :69); and r has two applications of priority{}(..) stating two different numbers,
-kk:t410-two-priority-attributes's form ([ruling.kore], entry.toml :49). So the open point named is
-t410's, its [ruling.kore.end] open = "kk:t410-two-priority-attributes" (entry.toml :61), and not
-t424's own end, which is that of an axiom whose marks state one number beside owise. r's
+kk:t410-two-priority-attributes's form ([ruling.kore], entry.toml :49). So t410's point is named,
+its [ruling.kore.end] open = "kk:t410-two-priority-attributes" (entry.toml :61); t424's own point,
+whether owise's 200 stands beside the stated numbers, is named beside it (below). r's
 candidates are 40, 60 and 200 (kk:t410-two-priority-attributes (3), entry.toml :16; t424 (6)),
 and the interval is [40, 200].
 The end. q = 100 lies in [40, 200], so the point bears: "for one axiom of the form whose stated
@@ -40,24 +40,52 @@ a; r' is unrestricted; the element of a steps to the element of c alone, and the
 {Lblc{}()}. The candidates give two ends, so the guards of r and r' and the closure (2) at SortS{}
 differ between them and stay open (kk:t02-step-successors [ruling.kore] (1): "A sentence whose
 form is the same under every candidate keeps that form", and only those). The run starts at
-Lbla{}(), of SortS{}, so the strict ruling is the open point: open("kk:t410-two-priority-attributes").
-The end in a run with no hypotheses (KD-PRIO). The registry decides t410's point (parameter
-rule-with-two-priorities, default priority-smaller, kk:t410-two-priority-attributes's [default],
-entry.toml :92-96), and t424's row says "Owise beside two or more numbers takes
-rule-with-two-priorities' default" (kk:t424-rewrite-owise-beside-another-priority's [default],
-entry.toml :112). By KDEFAULTS (k-rust-a8's ruling of 2026-11-27) a run
-with no hypotheses is that decision: kk:t410-two-priority-attributes#priority-smaller, "The
-smaller of the stated numbers holds", over the candidates 40, 60 and 200, gives r 40, and the end is
-that candidate's, {Lblb{}()}. Before KD-PRIO this control's end was the open point.
-What this control tells. Under the default it tells t410's priority-smaller from priority-larger:
-priority-larger gives r 200, the largest candidate, and the end {Lblc{}()} (the mutation
-t410-priority-larger-taken). It no longer tells whether owise's 200 is a candidate beside two
-numbers (the reading t424 reason (6) rules out: "Leaving 200 out would hold that a priority
-attribute's number holds over owise's, this entry's priority-attribute, which no sentence
-settles"): without 200 r's least candidate is still 40, and the end {Lblb{}()};
-c121-kdprio-owise-above-two, whose stated numbers lie above 200, tells it.
+Lbla{}(), of SortS{}, so t410's point bears.
+t424's point bears too (k-rust-a8's ruling on KCore's ENDCHECK rerun, 2026-12-05). Owise's 200 is a
+candidate beside the two stated numbers only by t424 (6): which of owise's number and the priority
+attributes' numbers holds is t424's own point, whose readings stand at owise beside any count of
+stated numbers. One model of the two points is read here: t424's reading says which marks' numbers
+stand as r's candidates, and t410's reading picks among those that stand. Under t424's
+priority-owise ("owise's number holds, whatever the priority attribute states") 200 alone stands,
+r has 200, and the end is {Lblc{}()} as above; under priority-attribute ("the priority attribute's
+number holds, whatever owise states") 40 and 60 stand, both below 100, so the end is {Lblb{}()}
+whichever of them r has. Where both marks' numbers stand, as (6) has it, r's candidates are 40, 60
+and 200, and t410's priority-smaller gives 40 and {Lblb{}()}, priority-larger 200 and {Lblc{}()}.
+So two assignments that differ only at t424 give different ends ({Lblb{}()} under
+priority-attribute, {Lblc{}()} under priority-owise), and so do two that differ only at t410 over
+the joined candidates (40 against 200). The strict end is the open set of both:
+open(["kk:t410-two-priority-attributes", "kk:t424-rewrite-owise-beside-another-priority"])
+(../SCHEMA.md 2.3, `open`). The strict end takes no pick of either. At this form the two points are
+not independent: over the joined candidates the least is at once t410's priority-smaller and the
+number of the mark t424's least-candidate picks, and priority-larger there gives owise's 200, which
+is t424's priority-owise too; that the entries rule the two as one choice or as two is for
+k-rust-a8 to say, and neither answer moves this end.
+The end under the registry's defaults (KD-PRIO; KDEFAULTS, k-rust-a8's ruling (A): kore.k's run
+with no hypotheses is the registry's decision, the default mode). The registry decides t410's point
+(parameter rule-with-two-priorities, default priority-smaller, kk:t410-two-priority-attributes's
+[default], entry.toml :92-96) and t424's (parameter rule-owise-beside-priority, policy
+least-candidate, picks priority-attribute and priority-owise; its reason: "owise beside two or more
+numbers is the least of them all"). The least of 40, 60 and owise's 200 is 40, a priority
+attribute's number: at this instance the policy takes priority-attribute,
+kk:t424-rewrite-owise-beside-another-priority#priority-attribute, and t410's priority-smaller ("The
+smaller of the stated numbers holds") gives r 40. The end is that candidate's, {Lblb{}()}, under
+rule-with-two-priorities = "priority-smaller" and rule-owise-beside-priority =
+"priority-attribute", both recorded in [default_end]. Before KD-PRIO this control's end was the open
+point; before ENDCHECK its block stated {Lblb{}()} with t410's default alone, leaving t424's pick
+unrecorded.
+What this control tells. Under the defaults it tells t410's priority-smaller from priority-larger
+over the joined candidates: priority-larger gives r 200, the largest, owise's number, and the end
+{Lblc{}()} (the mutation t410-priority-larger-taken). It tells t424's pick at owise beside two numbers from priority-owise:
+owise's 200 holding over the stated numbers gives r 200 and the end {Lblc{}()} (the mutation
+t424-priority-owise-taken-beside). It does not tell whether owise's 200 is a candidate at all
+(the mutation owise-200-not-a-candidate-beside-two, t424's priority-attribute at this site): without
+200 r's least candidate is still 40, and the end {Lblb{}()}; c121-kdprio-owise-above-two, whose
+stated numbers lie above 200, tells it.
 '''
 
 [[end]]
-defaults = {rule-with-two-priorities = "priority-smaller"}
+open = ["kk:t410-two-priority-attributes", "kk:t424-rewrite-owise-beside-another-priority"]
+
+[default_end]
 finals = ["Lblb{}()"]
+defaults = { rule-with-two-priorities = "priority-smaller", rule-owise-beside-priority = "priority-attribute" }

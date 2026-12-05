@@ -31,6 +31,13 @@
 #   {}; a reader that does not recognise the entry alone or the infinite Float as t795's class gives the
 #   ticket KK-WAVE0-S2-JSON-ARG. rest's residual, where nothing inspects it, ends as converted's does here
 #   (measured), so this control does not tell rest from converted.
+#   t03 in the strict end (KCore's c704 check, 2026-12-05; before it the open set lacked t03). go's one
+#   rule has no competitor, and under t795's syntax (or rest, where an application has none) its right
+#   side has no value, so whether go is final is kk:t03-applied-rule-blocks's question
+#   (kk:t06-final-configuration's statement): {} under applied-blocks, {go} under
+#   undefined-rhs-does-not-block. So t03 parts the end under a reading of t795 other than its default
+#   and joins the open set. Under converted every application has a value, t03's point is not met, and
+#   [default_end] rests on no reading of t03.
 
 [inputs]
 DEF = { "$file" = "c1531-jsonk-t795-converted.kore" }

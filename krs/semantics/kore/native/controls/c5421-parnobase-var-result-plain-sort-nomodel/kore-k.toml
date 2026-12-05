@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5421-parnobase-var-result-plain-sort-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5421-parnobase-var-result-plain-sort-nomodel.kore):
+#   two sorts S and X (no hook, no hasDomainValues, nothing below either), S's one constructor without
+#   sort parameters s(X) : S (:7); X is the declared result of no symbol without sort parameters. Beside
+#   them a sort-parametric h{Q}(Q) : Q (:9), whose argument and result are both its parameter; a sort P
+#   with go of no argument (:10). Every symbol carries constructor{}(). No sentence is an axiom. The
+#   start is go.
+#   The carrier. Every carrier is non-empty (introduction-to-matching-logic.tex:704-707;
+#   kk:t192-sort-no-constructor (1), settled): X and S have an element in every model.
+#   Where the readings part.
+#     - kk:t396-ctor-attribute-alone. Under every reading each symbol is one way, has at least one value
+#       at every argument and is apart from the others of its result sort (no sentence equates any).
+#       constructors-for-sort and constructors-unless-equated (the registry's default) also state no junk
+#       at the sorts their constructors build. A sort-parametric declaration carrying constructor{}() gives
+#       one generator per instance whose result sort is the sort read (kk:t396-ctor-attribute-alone (14),
+#       "Sort-parametric constructors"): h{X}(X) : X is X's one generator (reason (14): no injection into
+#       X, no domain value of X), and S's are s and h{S}(S) : S.
+#     - kk:t710-ctor-terms-finite, where no junk is stated. Under generated (the registry's default)
+#       every element of X is the value of a finite term of its generators; every term at X has a proper
+#       subterm at X, so no finite term is at X, and X would have no element, against its non-empty
+#       carrier: the theory has no model (S has no finite term either: s takes X, h{S} takes S). Under
+#       one-step no junk is the pattern, every element in the image of one generator: X = Z with
+#       h{X}(n) = n + 1 (one way, onto); S = Z with s(x) = 2x and h{S}(n) = 2n + 1 (each one way, the two
+#       apart, every element in one image); P = N with go = 0 and h{P}(n) = n + 1. go is final (no
+#       rewrite axiom; kk:t06-final-configuration).
+#     - Under t396's no-confusion and stated-laws-only no no junk is stated (t710 (5)): the same model, go
+#       final.
+#   So the readings part, two points bearing (../SCHEMA.md 2.3, "Where a point bears"): the end is
+#   open("kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"). Under the decided defaults
+#   (constructors-unless-equated, generated) the theory has no model, the meeting of t710's generated
+#   statement with a non-empty carrier: nomodel("kk:t710-ctor-terms-finite").
+#   What this probes (PARNOBASE, a sort no plain constructor builds). kore.k's no-base readers take
+#   their candidates from the declared results of constructors without sort parameters (finFamCands),
+#   so X is no candidate and is read as built, and they find S built through s(X). The text's
+#   sort-parametric constructor gives X a generator of its own, so the refusal (finVarResOpen, rule
+#   [t710-var-result-refused]) reruns the fixpoint over every plain sort of the scope; X is left out, and
+#   the run answers KK-NOBASE-VAR-RESULT-UNREAD, not go's finals (a precision waiver in FLOW.toml: the
+#   end is the no model above, which no reader decides yet).
+
+[inputs]
+DEF = { "$file" = "c5421-parnobase-var-result-plain-sort-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5421-PARNOBASE-VAR-RESULT-PLAIN-SORT-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t710-ctor-terms-finite\\\"\",\"String\")))" } }]

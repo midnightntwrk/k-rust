@@ -21,7 +21,20 @@ What this control tells. Units of the surrogate range in the wrong order are ill
 is without a neighbour in D800..DFFF: "isolated" read as "no neighbour in the range" would hand this
 sequence on as well-formed (t539-utf16-adjacent-surrogates-taken: the host's decodeBytes has no value
 there and the run ends in \bottom with no answer).
+The strict end (KCore's c704 check, 2026-12-05; this block stated {} before it, the end under two
+decided defaults). go having no successor is kk:t03-applied-rule-blocks's point, go => c(..) being
+the one rule, at its decided default applied-blocks: under undefined-rhs-does-not-block the rule has
+been tried and failed, no rule applies to go, and go is final, {go} (kk:t06-final-configuration
+leaves this case to t03). dec's no value is kk:t541-decodebytes-ill-formed's decided no-value: under
+its reading maximal-subparts dec has a value and go steps to a c-term. Both points move the end, so
+the strict end is open on both, as c751-kdbytes5-t541-decode-ill-formed's, and the default end {}
+follows from the registry's decided readings (rows decodebytes-ill-formed-input, no-value, and
+rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
 '''
 
 [[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t541-decodebytes-ill-formed"]
+
+[default_end]
 finals = []
+defaults = { decodebytes-ill-formed-input = "no-value", rule-blocks-with-undefined-result = "applied-blocks" }
