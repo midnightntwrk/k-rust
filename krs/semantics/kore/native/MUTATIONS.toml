@@ -5057,6 +5057,14 @@ misunderstanding = "kk:t401-inj-ctor-distinct's scope test reads no overload: a 
   replace = '''orBool (overloadNamed(C) in Fu andBool false)'''
 
 [[mutation]]
+id = "kdovlargs-arg-form-skipped"
+misunderstanding = "KDOVLARGS (kore.k, rule [kdovlargs-arg-form-unread], beside overloadArgs): an argument of a symbol-overload{}() attribute in another form than C{}() with no sort argument (C{S}() among them) names no member, and is passed over, so the readers decide on the member set of the arguments read alone. Against kk:t401-inj-ctor-distinct [ruling.kore] (4) (read by kk:t396-ctor-attribute-alone [ruling.kore] (4) and kk:t407-overload-uncovered [ruling.kore] (2)): membership is read from the attribute's arguments, and the symbol an argument applies is named whatever sort argument it is written with, so such an argument may name a member that the readers then do not count. The edit makes ovlArgForms pass the argument over (as overloadArgs does) instead of answering KK-OVL-ARG-FORM-UNREAD, kore.k before KDOVLARGS. Expected killer, by argument (not run: the mutant needs a kcompiled definition of KDOVLARGS's kore.k): native/controls/c5502-kdmemprobe-sorted-sibling-members-path-member-conditioned (c5431's text with the members of M written LblQm{SortM{}}() and LblL{SortM{}}()); its default end is c5431's two-final conditioned list under one-value; kore.k answers the ticket (a precision waiver, FLOW.toml), the mutant done({other}) (measured on main before KDOVLARGS, KDMEMPROBE: Qm and L no members, CYCSIB2's [t831-sibling-no-member] parts M and the cycle reader refutes the fixed point), a value that is not the end."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [kdovlargs-arg-form-unread]: ovlArgForms(`kore'Patterns`(_:KorePattern, _:KorePatterns)) => partial(ticketOvlArgUnread()) [owise]'''
+  replace = '''  rule [kdovlargs-arg-form-unread]: ovlArgForms(`kore'Patterns`(_:KorePattern, Ps:KorePatterns)) => ovlArgForms(Ps) [owise]'''
+
+[[mutation]]
 id = "t401-idem-unit-in-scope"
 misunderstanding = "kk:t401-inj-ctor-distinct's scope test is kk:t400-ctor-functional's reader's test, which reads no idem{}() and no unit{}(), so a symbol carrying either is in scope (against t401 [ruling.kore] (4), whose list adds idem{}() and unit{}(): each law equates a term of c with one of its arguments, which may be an injected element, [ruling] (3) and reason (5)). The edit drops the idem and unit clauses of t401Excluded. native/controls/c447-inj-ctor-idem kills it: c : T, T -> T carrying idem{}(), S < T written, r: inj{S,T}(a) => d, the start c(d, d); under the ruling c is out of scope and whether r applies at c(d, d) is unstated, KK-WAVE0-L3-UNSTATED; taken, c's term and inj{S,T}(a) are apart and the end is {c(d, d)}"
   [[mutation.edit]]
