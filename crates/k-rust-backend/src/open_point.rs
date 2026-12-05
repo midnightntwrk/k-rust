@@ -156,8 +156,9 @@ open_points! {
 
     /// kk:t541-decodebytes-ill-formed: `decodeBytes(E, B)` at one of the five encodings and Bytes
     /// of whole code units whose code unit sequence is ill-formed in E's form. Read at the
-    /// evaluator (`builtin::bytes`) where the application's declaration claims one value, which
-    /// the decided `no-value` meets (ruling REACH).
+    /// evaluator (`builtin::bytes`) at every declaration: the entry rules the point at
+    /// `decodeBytes` declared `function` and not `total`, and where a declaration claims one
+    /// value the decided `no-value` meets it (ruling REACH).
     pub const DECODEBYTES_ILL_FORMED_INPUT: Self = Self::at("decodebytes-ill-formed-input");
 
     /// kk:t542-decodebytes-partial-code-unit: `decodeBytes(E, B)` at a UTF-16 or UTF-32 name and
