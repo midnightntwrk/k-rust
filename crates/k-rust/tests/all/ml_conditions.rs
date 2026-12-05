@@ -2418,20 +2418,33 @@ fn an_or_pattern_below_the_injection_or_the_sequence_of_an_argument_is_distribut
             "  rule fe(_) => 0 [owise]\n  rule <k> go(X) => done(fe(X)) ... </k>\n",
             "done(0)",
         ),
-        (
-            "  syntax KItem ::= a(KItem) [symbol(a)]\n",
-            (
-                "  rule a(1 #Or 2) => done(5) [anywhere]\n",
-                "  rule a(1) => done(5) [anywhere]\n  rule a(2) => done(5) [anywhere]\n",
-            ),
-            "  rule <k> go(X) => a(X) ... </k>\n",
-            "a(3)",
-        ),
     ] {
         assert_distributes(
             &format!("{declarations}{nested}{rest}"),
             &format!("{declarations}{distributed}{rest}"),
             &[(1, "done(5)"), (2, "done(5)"), (3, three)],
+        );
+    }
+    // An anywhere rule distributes too: at go(1) and go(2) its alternatives give done(5), and at
+    // go(3) neither applies (3 is apart from 1 and 2). The step from go(3) leaves a(3), which no
+    // anywhere rule rewrites; whether the go rule's injection `inj{Pgm, KItem}(go(X))` may share
+    // an element with a(3) is then undecided in both texts alike: `a` carries `anywhere{}()`, so
+    // kk:t401-inj-ctor-distinct's convention does not part it from an injection, and a plain
+    // anywhere head states no value, so kk:t818-kore-anywhere-apart (7) gives its class no
+    // source either (k-rust-a8's ruling Q3 of 2026-12-03). The halt is that question's, not the
+    // or-pattern's.
+    let declarations = "  syntax KItem ::= a(KItem) [symbol(a)]\n";
+    let rest = "  rule <k> go(X) => a(X) ... </k>\n";
+    let nested = format!("{declarations}  rule a(1 #Or 2) => done(5) [anywhere]\n{rest}");
+    let distributed = format!(
+        "{declarations}  rule a(1) => done(5) [anywhere]\n  rule a(2) => done(5) [anywhere]\n{rest}"
+    );
+    assert_distributes(&nested, &distributed, &[(1, "done(5)"), (2, "done(5)")]);
+    for sentences in [&nested, &distributed] {
+        assert_eq!(
+            run(sentences, 3),
+            vec![("Indeterminate".to_owned(), "a(3)".to_owned())],
+            "{sentences}"
         );
     }
     // The or-pattern is at the argument's sort: the alternatives are of that sort, or of two
