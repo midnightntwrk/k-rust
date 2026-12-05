@@ -1,0 +1,17 @@
+[]
+module C5441-KDHOOKTOTAL2-T465-CEIL-DOMAIN-TOTAL-HEAD
+  sort SortS{} []
+  symbol Lblc{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // f carries function{}() and total{}(): exactly one value at every argument
+  symbol Lblf{}(SortS{}) : SortS{} [function{}(), total{}()]
+  // d and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K:SortS{}))) [functional{}()]
+  // no element is both d and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(K:SortS{}), Lbld{}())) []
+  // f(I) is defined exactly where I is a c-term: at d it denotes nothing
+  axiom{R} \implies{R} (\top{R}(), \equals{R, R} (\ceil{SortS{}, R} (Lblf{}(I:SortS{})), \exists{R} (K:SortS{}, \equals{SortS{}, R} (I:SortS{}, Lblc{}(K:SortS{}))))) [UNIQUE'Unds'ID{}("domain-f")]
+  // d steps to c(d); no sentence applies f in a rule or the start
+  axiom{} \rewrites{SortS{}} (Lbld{}(), Lblc{}(Lbld{}())) []
+endmodule []

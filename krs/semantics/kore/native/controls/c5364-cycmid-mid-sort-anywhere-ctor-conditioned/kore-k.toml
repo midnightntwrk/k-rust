@@ -14,9 +14,11 @@
 #   variable of A.
 #   The point, as at c2091: r2 matches the start at every valuation, r1 exactly where y = c(inj(y)).
 #   The cycle is possible. Under t396's default constructors-unless-equated the no junk at A has the
-#   generators z and c, at M (kk:t396-ctor-attribute-alone (14)) d and inj{A, M}, and at B inj{A, B} and
-#   inj{M, B}. t396 states z apart from c, c one way, and d nothing but its own no confusion (d is M's one
-#   constructor{}() symbol, of no argument). kk:t401-inj-ctor-distinct's convention parts an injection's
+#   generators z and c, and at M (kk:t396-ctor-attribute-alone (14)) d and inj{A, M}. B has no symbol
+#   carrying constructor{}(), so t396 states no no junk there (KCore's ruling of 2026-12-05: (14)'s
+#   generator set applies only at a sort with a constructor{}() symbol of that result sort; a sort without
+#   one need only be non-empty), and no written sentence states one. t396 states z apart from c, c one
+#   way, and d nothing but its own no confusion (d is M's one constructor{}() symbol, of no argument). kk:t401-inj-ctor-distinct's convention parts an injection's
 #   elements from the terms of a constructor its scope test selects, and that test leaves out a production
 #   with an anywhere rule (t401 [ruling.kore] (4); kore.k's t401Excluded, ctorExcluded's anywhere{}()), so
 #   nothing states d apart from inj{A, M}(v); nor does kk:t831-inj-ctor-common-lower part inj{M, B}(d())
@@ -27,8 +29,8 @@
 #       c(inj{A, B}(z_n)) = z_(n+1), c(inj{A, B}(e)) = e: y = e is c(inj(y));
 #     - the shift: as the fixed point without e, d = inj{A, M}(z_0): no y is c(inj(y)).
 #   In both c is one to one and z no c-value (t396's facts), every element of A is z's or a c-term's,
-#   every element of M an injected one, d's among them, and every element of B an injected one (the no
-#   junk of (14)), and every element is the value of a finite term of the generators: e is
+#   every element of M an injected one, d's among them (the no junk of (14) at A and at M), every element
+#   of B an injected one (more than B needs, which has no no junk), and every element is the value of a finite term of the generators: e is
 #   c(inj{M, B}(d())), of height three, and z_n is c(inj(..c(inj(z))..)). So kk:t710-ctor-terms-finite's
 #   generated holds, and kk:t711-ctor-cycle-through-inj's injection-inclusion (inj(v) is v taken as an
 #   element of the supersort) holds too: the construction of e passes through d and inj{M, B}, not through

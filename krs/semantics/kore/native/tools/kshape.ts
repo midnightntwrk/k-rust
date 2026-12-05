@@ -102,6 +102,9 @@ const KEPT_BY_HAND: Record<string, string> = {
   // T465 (2026-12-01): h carries function{}() and total{}() alone, the case kk:t465-total-with-function
   // rules; the added one-value axiom would state h's one value and remove the point the control shows.
   "c4070-t465-total-uninspected": "as c2200: kompileShape adds h's functional mark and one-value axiom, which states what kk:t465-total-with-function reads from h's attributes",
+  // KDHOOKTOTAL2 (2026-12-05): the end's id is t465 because no one-value sentence of f is written;
+  // the added one-value axiom would be one, and would add kk:t836-written-facts-no-denotation's route.
+  "c5441-kdhooktotal2-t465-ceil-domain-total-head": "as c4070: kompileShape adds f's functional mark and one-value axiom, a written one-value sentence the no model's ids turn on",
 };
 
 const args = process.argv.slice(2);

@@ -1,0 +1,43 @@
+# The end the native kore.k must give the control c5432-cycsib2-sibling-unmarked-members-path-member-conditioned
+# (README.md, "Controls"; CYCSIB2): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5432-CYCSIB2-SIBLING-UNMARKED-MEMBERS-PATH-MEMBER-CONDITIONED"
+argument = '''
+The text (a bare :N is a line of c5432-cycsib2-sibling-unmarked-members-path-member-conditioned.kore):
+native/controls/c5431-cycsib2-sibling-member-path-member-conditioned's with L (:15) carrying
+anywhere{}() and no constructor{}(), so neither member of M's family {Qm, L} carries constructor{}().
+The start is c5431's, check(Y, c(z(), inj{A,B}(Y))).
+The argument is c5431's. No symbol of result M carries constructor{}(), so
+kk:t396-ctor-attribute-alone states no no junk at M (KCore, 2026-12-05: a sort none of whose symbols
+carry the attribute needs only to be non-empty, no written no-junk sentence standing here); the
+fixed point needs none, every element of M being the value of a finite term anyway. The facts that
+bear are c5431's: t407's overload-equal parts L's terms from Qm's and
+from inj{D,M}(v) and makes L one to one, and nothing parts inj{M,B}(L(v)) from inj{A,B}(c(x))
+(kk:t831-inj-ctor-common-lower (1) leaves out members, t401 (2) is silent with D below A and M). The
+fixed point of c5431 (inj{A,B}(e) = inj{M,B}(L(ζ)), e = c(ζ, inj{M,B}(L(ζ))) a finite term) keeps
+every sentence, the no junk, generated and injection-inclusion, and has y = e; its shift has none.
+t407's projection adds no sentence (KCore, 2026-12-05; c5431's argument): overload-equal writes only
+t401 (1)'s shape at M, and t831 (1) leaves members out. The end under one value is the list of two
+finals, found under the predicate that the start meets \exists X. check(X, X), and other under its
+\not; open on kk:t400-ctor-functional as at c2094, and the [default_end] is the list under t400's
+decided default one-value. kk:t407-overload-uncovered neither opens the end nor is recorded, as at
+c5431: none of its readings parts inj{M,B}(L(v)) from inj{A,B}(c(x)), so the list's conditions are
+the same under each.
+What this control tells. The cycle reader reads L here through cycSortClean (cycMemberOpen and its
+cycOvlFree), not through cycCtorsSelected, which reads symbols carrying constructor{}() only; before
+CYCSIB2 it answered {other} (measured on the kcompile of 1c75b10b0d, krust 75ce2b3a34). So a fix that
+refused only cycCtorsSelected's member disjunct at a sort beside A would keep {other} here. Rule
+[t831-sibling-no-member] refuses at any member of M that is a non-function head. Killer of the
+mutation cycsib2-sibling-member-parted, beside c5431.
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = [
+  '''\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortA{}, Lblc{}(Lblz{}(), inj{SortA{}, SortB{}}(Y:SortA{}))), \exists{SortP{}}(VarAlpha0:SortA{}, Lblcheck{}(VarAlpha0:SortA{}, VarAlpha0:SortA{})))))''',
+  '''\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortA{}, Lblc{}(Lblz{}(), inj{SortA{}, SortB{}}(Y:SortA{}))), \exists{SortP{}}(VarAlpha0:SortA{}, Lblcheck{}(VarAlpha0:SortA{}, VarAlpha0:SortA{}))))))''',
+]

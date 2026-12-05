@@ -1505,8 +1505,12 @@ fn search_graph_collecting(
         }
 
         // A configuration whose constraint is false denotes no state: it has no instance to
-        // report and none to rewrite, so it is neither a result nor a node to expand.
-        if predicates_truth(&state.pattern.constraints) == Truth::False {
+        // report and none to rewrite, so it is neither a result nor a node to expand. The test
+        // ends the state's normalization and is on its path ([`constraints_false`]).
+        let (refuted, emitted) =
+            constraints_false(&state.pattern.constraints, normalization, &rule);
+        diagnostics.extend(&emitted);
+        if refuted {
             if state.depth == 0 && is_rewritable {
                 initial_without_instance += 1;
             }
@@ -2656,8 +2660,12 @@ fn externalise_result(
 ) -> Result<Option<SearchState>, StopCause> {
     let mut held = None;
     let holds = start.is_some();
-    let (simplified, emitted) = crate::path_facts::collect_with_diagnostics(|| {
-        simplify_result_pattern_holding(
+    // Whether the simplified constraints are false is the externalisation's last test: it
+    // decides whether the state is reported at all, so what it notes (a reading under which the
+    // constraints hold or fail, kk:t407-overload-uncovered's `overload-equal` at a remainder's
+    // negated condition) is on the reported entry's path, as the simplification's is.
+    let ((simplified, refuted), emitted) = crate::path_facts::collect_with_diagnostics(|| {
+        let simplified = simplify_result_pattern_holding(
             definition,
             &state.pattern,
             max_iterations,
@@ -2668,7 +2676,13 @@ fn externalise_result(
             observation_log,
             observation_options,
             holds.then_some(&mut held),
-        )
+        );
+        let refuted = matches!(
+            &simplified,
+            Ok(Ok(simplified))
+                if predicates_truth(&simplified.pattern.constraints) == Truth::False
+        );
+        (simplified, refuted)
     });
     diagnostics.extend(&emitted);
     if let (Some(points), Some(deferred)) = (held, start) {
@@ -2680,7 +2694,7 @@ fn externalise_result(
         diagnostics.extend(&[BackendDiagnostic::WithdrawnStartStop { points }]);
     }
     match simplified {
-        Ok(Ok(simplified)) if predicates_truth(&simplified.pattern.constraints) == Truth::False => {
+        Ok(Ok(simplified)) if refuted => {
             record_effects(effects, simplified.effects, observe);
             Ok(None)
         }
@@ -2790,6 +2804,34 @@ fn step_constraint_phase(
         Ok(Ok(std::mem::take(&mut phases.constraints))),
         std::mem::take(&mut phases.constraint_diagnostics),
     )
+}
+
+/// Whether `constraints`, a state's normalized constraints, are false, so that the state
+/// denotes no state, with the diagnostics of the test.
+///
+/// The test is the last part of the state's normalization: it decides whether the normal form
+/// the phases gave has an instance, which the phases' simplification may leave to it (an
+/// equality of two applications that the simplifier keeps and the apartness walk refutes). So
+/// it runs in a phase of its own, on the state's path and as the work of the rule that produced
+/// the state, from the normalization's start on ([`crate::path_facts::observed_from`]), as the
+/// term phase does. What it notes is a fact of that path: a reading it takes
+/// (kk:t407-overload-uncovered's `overload-equal`, under which two applications of one overload
+/// member at apart arguments share no element) is what the state's having an instance, or
+/// none, rests on. Where it refutes the state, the state ends there and the run record keeps the
+/// reading, as it keeps one the constraint phase took to refute it; a remainder that holds the
+/// negated condition reads it again in its own normalization.
+fn constraints_false(
+    constraints: &[Predicate],
+    normalization: crate::path_facts::Marker,
+    rule: &Option<crate::path_facts::ObservingRule>,
+) -> (bool, Vec<BackendDiagnostic>) {
+    crate::path_facts::collect_with_diagnostics(|| {
+        crate::path_facts::observed_from(
+            normalization,
+            || rule.clone(),
+            || predicates_truth(constraints) == Truth::False,
+        )
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3210,8 +3252,12 @@ fn search_paths_collecting(
         }
 
         // A path ends at a state with no instance: one whose constraints are false, or an
-        // initial state whose own definedness is refuted.
-        if predicates_truth(&path.state.pattern.constraints) == Truth::False {
+        // initial state whose own definedness is refuted. The test ends the state's
+        // normalization and is on its path ([`constraints_false`]).
+        let (refuted, emitted) =
+            constraints_false(&path.state.pattern.constraints, normalization, &rule);
+        path.diagnostics.extend(&emitted);
+        if refuted {
             if path.state.depth == 0 && is_rewritable {
                 initial_bottom = true;
             }

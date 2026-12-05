@@ -1,0 +1,33 @@
+[]
+module C5367-CYCSIB-SIBLING-LOWER-INJ-ANYWHERE-CONDITIONED
+  sort SortD{} []
+  sort SortA{} []
+  sort SortM{} []
+  sort SortB{} []
+  sort SortP{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblz{}() : SortD{} [constructor{}()]
+  symbol Lblc{}(SortB{}) : SortD{} [constructor{}()]
+  // d, of the sort M beside A (neither below the other, D below both), carries anywhere{}() beside constructor{}(): kk:t401-inj-ctor-distinct's scope test leaves it out
+  symbol Lbld{}() : SortM{} [anywhere{}(), constructor{}()]
+  symbol Lblcheck{}(SortA{}, SortA{}) : SortP{} [constructor{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}()]
+  symbol Lblother{}() : SortP{} [constructor{}()]
+  // the subsort pairs D < A, D < M, A < B, M < B and D < B; A has no symbol of its own
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, inj{SortD{}, SortA{}} (From:SortD{}))) [subsort{SortD{}, SortA{}}()]
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, inj{SortD{}, SortM{}} (From:SortD{}))) [subsort{SortD{}, SortM{}}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortA{}, SortB{}} (From:SortA{}))) [subsort{SortA{}, SortB{}}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortM{}, SortB{}} (From:SortM{}))) [subsort{SortM{}, SortB{}}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortD{}, SortB{}} (From:SortD{}))) [subsort{SortD{}, SortB{}}()]
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblc{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortA{}, K1:SortA{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblother{}())) []
+  // r1: check(X, X) => found, of priority 40
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortA{}, X:SortA{}), Lblfound{}()) [priority{}("40")]
+  // r2: check(X, Z) => other (no priority attribute: 50), tried only where r1 does not apply
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortA{}, Z:SortA{}), Lblother{}()) []
+endmodule []

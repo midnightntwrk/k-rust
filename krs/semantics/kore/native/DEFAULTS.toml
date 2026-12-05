@@ -104,7 +104,8 @@ priority-attribute = ["c37-t425-ends-differ", "c20-ends-undecided"]
 priority-owise = ["c122-kdefaults-t425-above-200"]
 
 # kore.k section 7. Alternative undefined-rhs-does-not-block: t03-undefined-rhs-does-not-block-taken
-# (c12-t03-false-ensures, c75-dd-t03-applied-blocks).
+# (c12-t03-false-ensures, c75-dd-t03-applied-blocks, c704-rhs-bottom-inside: the default there is
+# read at stepEmpty, rule t06-applied-empty-not-final, with no rule of a larger number matching).
 [[default]]
 entry = "kk:t03-applied-rule-blocks"
 parameter = "rule-blocks-with-undefined-result"

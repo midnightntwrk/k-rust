@@ -898,22 +898,68 @@ rigid_contrast_mutation!(
     true,
     false
 );
-// The scan reads an overloaded production written in an equation's argument pattern up to
-// equations, since the overload axioms equate `g(inj(x))` with `inj(l(x))`; read by its root
-// instead, it mints a token on an instance over values that the overload equation reaches
-// (`len(inj(nilN))` under `len(nilE) = mk(0)`), which the token judge on instances over values
-// sees. The closure is not involved: `nilE` is untainted with the switch or without.
-rigid_contrast_mutation!(
-    the_axiom_harness_sees_overloaded_patterns_read_by_their_root,
-    root_read_overloaded_patterns,
-    [
-        "rigid contrast family",
-        "len{}(inj{SortNs{}, SortEs{}}(nilN{}())) is instance-normal, but it evaluates to mk{}(",
-    ],
-    "nilE",
-    false,
-    false
-);
+/// The switch `root_read_overloaded_patterns` on its rigid contrast, re-recorded (a8's ruling (1)
+/// of 2026-12-05, OVLTOP-4d item 1). Read up to equations, an overloaded production in an
+/// equation's argument pattern is read through the overload axioms (`g(inj(x)) = inj(l(x))`);
+/// read by its root instead, it would mint a token on `len(inj(nilN))`, which `len(nilE) =
+/// mk(0)` reaches through the overload equation, and the token judge would see it. That reading
+/// rests on the family being clean, and on the rigid contrast it is not: `len`'s argument
+/// patterns are `\in` premises beside an `anywhere{}()` head, which KCore's premise rule
+/// (condition (1)) does not exempt. Neither repair keeps what the contrast tests: `len` a
+/// function removes the rigidity (not (B)), and the patterns in the left side are refused by the
+/// load (`verify_function_head`; (C) tried). So the family is recorded unclean, the conservative
+/// outcome, and the harness judges the contrast inside the contract and finds nothing with the
+/// switch or without at every seed. The four clean contrasts
+/// (`generator::overload_clean_contrasts`) keep the clean reading pinned.
+///
+/// Survivor, needs killer (a8, 2026-12-05): since this re-recording no test kills the mutant
+/// `root_read_overloaded_patterns`; this test pins that the harness finds nothing either way.
+/// OVLPREC-2's clean-family pins are the expected killer; failing that, a contrast that kills it
+/// goes on the precision queue.
+#[test]
+fn the_axiom_harness_sees_overloaded_patterns_read_by_their_root() {
+    super::on_large_stack(|| {
+        let name = "root_read_overloaded_patterns";
+        let (_, _, definition) = super::generator::rigid_contrasts()
+            .into_iter()
+            .find(|(switch, _, _)| *switch == name)
+            .expect("the switch has a rigid contrast");
+        let clean = super::checks::backend(&definition)
+            .expect("the contrast loads")
+            .symbols()
+            .get(&crate::term::Name::from("consE"))
+            .map(|symbol| symbol.attributes.overload_family_clean);
+        assert_eq!(clean, Some(false), "the rigid contrast family is unclean");
+        let switches = Switches {
+            root_read_overloaded_patterns: true,
+            ..Switches::default()
+        };
+        for seed in (0..RIGID_CONTRAST_SEEDS).map(|offset| DEFAULT_SEED + offset) {
+            for (state, switches) in [("off", Switches::default()), ("on", switches)] {
+                let (tally, tainted) = rigid_contrast_run(name, switches, seed);
+                assert_eq!(
+                    (
+                        tally.rejected,
+                        tally.outside_termination,
+                        tally.outside_totality,
+                        tally.without_model
+                    ),
+                    (0, 0, 0, 0),
+                    "{name} {state} at seed {seed:#x}: the contrast is judged inside the contract"
+                );
+                assert!(
+                    tally.failures.is_empty(),
+                    "{name} {state} at seed {seed:#x}:\n{}",
+                    tally.failures.join("\n")
+                );
+                assert!(
+                    !tainted.iter().any(|symbol| symbol == "nilE"),
+                    "{name} {state}: nilE tainted {tainted:?}"
+                );
+            }
+        }
+    });
+}
 
 // The map rule's decisions (`unify.rs`, `Unifier::maps`), each against the `same_key_maps`
 // pair whose real overlap its defect hides (`generator::same_key_maps`): `sk` for keys

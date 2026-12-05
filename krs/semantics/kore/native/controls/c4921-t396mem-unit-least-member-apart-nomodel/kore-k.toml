@@ -44,7 +44,9 @@
 #   kk:t407-overload-uncovered. t396's point bears too, as at native/controls/c170-nomodel-t396-unit-ctor:
 #   under constructors-for-sort c and e are apart whatever sentences stand, and the unit law leaves no
 #   model (case (a)); the end above is taken under t396's default constructors-unless-equated as well.
-#   In default mode the end is the finals e.
+#   Two assignments differing at t396 alone (overload-equal-covered-only held) give different ends (no
+#   model; the finals e), so {t396} is a route of top rank beside {t407}, and the strict end is open on
+#   both (KCore's RANK rule). In default mode the end is the finals e.
 #   What kore.k reaches. Since T396MEM (rule [t396-members-left-out]) apartWhy(L, e) is the unstated
 #   fact of a family decided not meet-closed (ovlFamOpen), and no other pair of valued symbols of S is
 #   apart, so kore.k's unit-law check finds no meeting and the run answers {e}. Before T396MEM, kore.k
