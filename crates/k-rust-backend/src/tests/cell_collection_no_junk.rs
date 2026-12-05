@@ -10,7 +10,6 @@ use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::validity::{Condition, first_violation};
 
 use crate::definition::{BackendDefinition, DefinitionError, LeftOutErratum};
-use crate::rule::AxiomError;
 use crate::term::Sort;
 
 /// The no-junk sentence of the collection's sort, with `attributes` written after it.
@@ -146,8 +145,11 @@ fn the_collection_injection_no_junk_is_left_out_as_its_erratum() {
 
 /// The sentence is left out by its form, which leaves its attributes out of the match: written
 /// without `constructor{}()` it is left out all the same, and the load succeeds. The optional
-/// cell's sentence written without the attribute is not the erratum, and is read as any `\or`
-/// axiom without it is: the load refuses it.
+/// cell's sentence written without the attribute is not the erratum, and is read as the same
+/// no-junk sentence it is with the attribute, which does not change what it states
+/// (kk:t396-ctor-attribute-alone (3); k-rust-a8's ruling of 2026-12-05, NOJUNKFORM): the same
+/// sorts read and the same finite domain of `AcctCellOpt`. (Before NOJUNKFORM the load refused it
+/// as a sentence of the theory it does not read.)
 #[test]
 fn the_form_without_its_constructor_attribute_is_left_out_the_same() {
     let definition = load(&[collection_no_junk("")]).unwrap();
@@ -160,10 +162,23 @@ fn the_form_without_its_constructor_attribute_is_left_out_the_same() {
         }]
     );
     assert_eq!(read_no_junk_sorts(&definition), ["SortAcctCell"]);
-    assert!(matches!(
-        load(&[optional_no_junk("")]),
-        Err(DefinitionError::Axiom(AxiomError::TheorySentence(_)))
-    ));
+    let bare = load(&[optional_no_junk("")]).unwrap();
+    let attributed = load(&[optional_no_junk("constructor{}()")]).unwrap();
+    assert!(bare.left_out_errata().is_empty());
+    assert_eq!(read_no_junk_sorts(&bare), read_no_junk_sorts(&attributed));
+    let optional = Sort::simple("SortAcctCellOpt");
+    assert!(attributed.finite_constructor_heads(&optional).is_some());
+    assert_eq!(
+        bare.finite_constructor_heads(&optional),
+        attributed.finite_constructor_heads(&optional)
+    );
+    // Nor does a `\bottom` operand, `\or`'s unit: without it, and without the attribute, the
+    // sentence gives the same finite domain.
+    let bottomless = load(&[r"axiom{} \or{SortAcctCellOpt{}}(LblnoAcctCell{}(), \exists{SortAcctCellOpt{}}(Val:SortAcctCell{}, inj{SortAcctCell{}, SortAcctCellOpt{}}(Val:SortAcctCell{}))) []".to_owned()]).unwrap();
+    assert_eq!(
+        bottomless.finite_constructor_heads(&optional),
+        attributed.finite_constructor_heads(&optional)
+    );
 }
 
 /// A text without the sentence leaves nothing out.
