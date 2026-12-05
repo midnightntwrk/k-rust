@@ -3727,6 +3727,33 @@ fn theory_answers(
         .map_err(|answer| answer as Box<dyn Error>)
 }
 
+/// The whole text's answer before a request that simplifies or matches over the theory of the
+/// backend's main module in the reading mode `mode` (`kore-simplify`, `kore-match-disjunction`),
+/// as it answers `kore-get-model` before its search ([`theory_answers`], then the text's
+/// refusal). A step a sentence of the text supports stays a consequence of the theory where more
+/// sentences hold, but a step taken because no sentence is read that says otherwise (t396's
+/// apartness, "no equation covers so no value", an overload's clean side) is not, and neither
+/// request says which steps it took. So a sentence not read, or a no-junk hazard, refuses the
+/// request whatever it would answer (k-rust-a8's ruling (B) of 2026-12-05, lane FACADEWATCH, the
+/// minimal form; keeping the monotonic steps and withholding only the absence-based ones is left
+/// for later).
+fn text_answers_simplification(
+    backend: &Backend,
+    mode: k_rust_backend::open_point::ReadingMode,
+) -> Result<(), Box<dyn Error>> {
+    let none = k_rust_backend::open_point::NamedReadings::default();
+    let text = k_rust::backend::execution::TextAnswer::of(backend.text_sentences(None)?);
+    theory_answers(
+        backend.theory_no_model(None, mode, &none)?,
+        &text,
+        mode,
+        &none,
+    )?;
+    text.in_mode(mode, &none)
+        .presuming_a_model()
+        .map_err(|withheld| -> Box<dyn Error> { withheld })
+}
+
 fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
     // The readings the initial pattern rests on and the granted readings are read before any
     // work: a pair or an id that is no reading of a registry row refuses the run, naming it.
@@ -3902,6 +3929,7 @@ fn kore_simplify(options: KoreSimplifyArgs) -> Result<(), Box<dyn Error>> {
     let mut backend = Backend::from_definition(definition, &options.module, options.smt.options())?;
     let syntax = load_kore_syntax(&options.pattern, "simplification")?;
     let mode = options.readings.mode();
+    text_answers_simplification(&backend, mode)?;
     match backend.simplify_kore_reading(None, &syntax, Admission::Verified, mode)? {
         // The simplification took no reading of a parameter a step depends on (strict mode, or
         // an undecided parameter): no simplified form is the answer, so nothing is written.
@@ -4153,6 +4181,8 @@ fn kore_match_disjunction_command(options: KoreMatchDisjunctionArgs) -> Result<(
         )
     })?;
     let mut backend = Backend::from_definition(definition, &options.module, options.smt.options())?;
+    // `kore-match-disjunction` takes no reading mode: its match is a default one.
+    text_answers_simplification(&backend, k_rust_backend::open_point::ReadingMode::Default)?;
     let definition = backend.select_definition(None)?;
     let function_symbols = definition.function_symbol_names();
 

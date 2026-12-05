@@ -1,0 +1,73 @@
+# The end the native kore.k must give the control c5600-rmchprobe-two-injections-choice-non-int
+# (README.md, "Controls"; RMCHPROBE, kk:t841-several-sort-injections (4) beside
+# kk:t716-rangemap-choice-which-key, kk:t469-rangemap-element-choice-writings and
+# kk:t806-rangemap-non-int-arguments): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C5600-RMCHPROBE-TWO-INJECTIONS-CHOICE-NON-INT"
+argument = '''
+Lane RMCHPROBE: native/controls/c5010-choicenonint-t716-range-below-string with a second symbol
+declared with sortInjection{}().
+The text: c5010's, byte for byte but for its module name, comments and one declaration: sorts S,
+KItem and Range, N, Str and R by the sort hooks of INT.Int, STRING.String and RANGEMAP.RangeMap, inj
+and inj2 each declared with sortInjection{}() (inj first), Range's constructor with both marks of K's
+RangeMap:Range, constructors t and u (each functional{}()), rcat, elem, runit and ch by their hooks,
+the subsort sentences of N < KItem, Range < Str, Str < KItem and Range < KItem written with inj, and
+one rewrite axiom r: t(inj{Str,KItem}("x")) => u. No sentence names inj2. The start is c5010's:
+t(ch(M)), M = ([10, 11) r|-> 2) ([0, 1) r|-> 1), each bound and value n written
+inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")).
+The point it rests on. RANGEMAP's bounds and keys are Ints carried into KItem by the injection K's
+account of subsorts speaks of (kk:t806-rangemap-non-int-arguments; kk:t399-inj-coherence-convention),
+and kk:t401-inj-ctor-distinct (2) parts inj{Str,KItem}("x") from inj{N,KItem}(n) at that injection
+only. Which of the two sortInjection{}() symbols that account is about is unstated
+(kk:t841-several-sort-injections [ruling] (4)), and no written sentence relates inj's terms to
+inj2's. So the text states neither that the bounds' elements are the hook's Ints nor that they are
+not, and neither that "x" shares no element with a key of M nor that it shares one: the unstated
+fact's, with no reading (t841 [ruling.kore] (2)), so it is in no open set.
+The models. Three classes satisfy every written sentence:
+  - M1: inj is the account's injection. The bounds are the Ints 10, 11, 0 and 1, so M binds 0 and 10
+    (c1415). Under t469's choice-key ch(M) is one of them under inj, apart from inj{Str,KItem}("x")
+    by t401 (2): r does not apply and t(ch(M)) is final. Under choice-range it is one of M's ranges
+    under inj, which by coherence at Range < Str < KItem may be "x"'s element (c5010's argument):
+    in some such models r applies.
+  - M2: inj2 is the account's injection and inj's values at the bounds are the hook's Ints. M binds
+    0 and 10 and ch(M) is a key under inj2; t401 (2) is not about inj, so no sentence parts
+    inj{Str,KItem}("x") from that key: in some such models it is the key's element, r applies, and u
+    is the final (t and u constructors, r's left side a t-term apart from u); in others t(ch(M)) is.
+  - M3: some bound's element is no Int: elem has no value at it (t806, settled), so M, ch(M) and the
+    start denote nothing and there is no final (kk:t30-hooks-strict).
+So the finals are {t(ch(M))}, {u} or none, by model, and no single plain final gives them: c5010's
+end t(ch(M)) alone is a value this text does not support (it drops u in M2).
+The end (kk:t423-unstated-fact-conditional-end (5)-(7), ../SCHEMA.md 2.3's W1 and W2, as
+native/controls/c4138-injapart-two-injections-inj-inj writes them). r's left side
+t(inj{Str,KItem}("x")) is one element and the start at most one, so in each model they share it or
+share none. Where they share none, r does not apply (kk:t02-step-successors) and the start is final:
+\and{S}(t(ch(M)), \not{S}(t(inj{Str,KItem}("x")))). Where they share it, r applies and u is final:
+\and{S}(u, \ceil{S,S}(\and{S}(t(ch(M)), t(inj{Str,KItem}("x"))))) (the inner \and's operands in
+A4's order). In M3 both denote nothing. Neither
+holds \next, \rewrites or \mu. The pair is the form native/controls/c2131-choicekeys-t716-bound-key-open
+writes for this text family with u final (r's left side a t-term, apart from the constructor u), under
+no default but t469's and t716's. Here, unlike at c2131 and c5010, no reading parts it: M is held
+(whether it has a value at all is the unstated fact's, M3), so no reading of t716 (value-order,
+least-first, rest) or of t469 (choice-key, choice-range, rest) names ch(M)'s element by a written
+term that also denotes nothing where M does; each reading's finals are what these two patterns
+denote in each of its models (as at native/controls/c4390-injapart4-int-key, "No reading parts
+it"). The end is strict.
+What kore.k computes. Both sides stop at rmKey before the choice matcher (section 12 (d)) is read:
+each bound of M is an Int literal under an injection, so rule [t841-range-key-int-unstated] gives
+evRangeRest, the map is no entry list, and rmChSide gives rmChOther; "x" meets t806's non-Int test
+at the Int sort N, so rule [t841-range-key-non-int-unstated] gives evRangeRest too. rmChPair fails,
+so rule [t716-choice-keys-match] is not taken, and neither [t716-choice-non-int-apart] nor
+[t716-choice-non-int-key-apart] (rmChRangeApart's unguarded injInjApart) is read. Every ri entry is
+built from two rk bounds, and rk is given only by rmKeyIntAt at someSym, so no text with two or more
+sortInjection{}() symbols reaches rmChMatch's entries: which of the two labels holds does not bear
+on any text it reads, and where the text declares no Int sort no bound is an Int key (t806's
+decNone) and no M binds a key. This control guards the end under several injections: c5010's
+plain final t(ch(M)), the choice matcher's apart, is a value this text does not support.
+'''
+
+[[end]]
+finals = [
+  '''\and{SortS{}}(Lblt{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))))), \not{SortS{}}(Lblt{}(inj{SortStr{}, SortKItem{}}(\dv{SortStr{}}("x")))))''',
+  '''\and{SortS{}}(Lblu{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblt{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))))), Lblt{}(inj{SortStr{}, SortKItem{}}(\dv{SortStr{}}("x"))))))''',
+]

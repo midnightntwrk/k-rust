@@ -6023,7 +6023,7 @@ module KORE-NATIVE
   // The four meetings read the symbols of e's result sort whose terms have a value, Vs, the list
   // computed once (unitOfSort, then unitValued) and bound by unitClashIn.
   rule unitClash(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, unitLaw(E:KoreSymbolId))
-    => unitClashIn(facts(Fu, Di, In, At, Sy), C, E, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, E, symIds(At))))
+    => unitClashIn(facts(Fu, Di, In, At, Sy), C, E, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, At, E, symIds(At))))
   rule unitClash(_, _, _) => false [owise]
   rule unitClashIn(Fa, C:KoreSymbolId, E:KoreSymbolId, Vs)
     => (C =/=K E andBool apartWhy(Fa, C, E) ==K noWhy)
@@ -6175,7 +6175,7 @@ module KORE-NATIVE
     => t833StepAt(facts(Fu, Di, In, At, Sy), DV, IV, C, unitOf(Sy, At, C)) orBool t833Step(facts(Fu, Di, In, At, Sy), DV, IV, L)
   rule t833Step(Fa:Facts, DV:Set, IV:Set, ListItem(_) L:List) => t833Step(Fa, DV, IV, L) [owise]
   rule t833StepAt(facts(Fu, Di, In, At, Sy), DV:Set, IV:Set, C:KoreSymbolId, unitLaw(E:KoreSymbolId))
-    => t833StepIn(facts(Fu, Di, In, At, Sy), DV, IV, C, E, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, E, symIds(At))))
+    => t833StepIn(facts(Fu, Di, In, At, Sy), DV, IV, C, E, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, At, E, symIds(At))))
   rule t833StepAt(_, _, _, _, _) => false [owise]
   // unitClashIn's four meetings with a variant's fact among each one's own (the head of this
   // section): first a written apart pair, then C's written one-way fact.
@@ -6279,7 +6279,7 @@ module KORE-NATIVE
   // symbol computes none of them.
   rule [t405-finite-carrier-no-model]: finClash(true, facts(Fu, Di, In, At, Sy), C:KoreSymbolId)
     => oneWayWhy(facts(Fu, Di, In, At, Sy), C) ==K noWhy andBool valuedAt(facts(Fu, Di, In, At, Sy), C)
-       andBool apartValued(facts(Fu, Di, In, At, Sy), C, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, C, symIds(At))))
+       andBool apartValued(facts(Fu, Di, In, At, Sy), C, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, At, C, symIds(At))))
   rule finClash(false, _, _) => false
   rule finRec(Sy, At, C:KoreSymbolId) => finRecDecl(At, Sy:Map [ C ] orDefault C) requires C in_keys(Sy)
   rule finRec(_, _, _) => false [owise]
@@ -6983,7 +6983,7 @@ module KORE-NATIVE
   rule finMintIn(Fa, ListItem(_) L) => finMintIn(Fa, L) [owise]
   rule finMintClash(facts(Fu, Di, In, At, Sy), C:KoreSymbolId)
     => oneWayWhy(facts(Fu, Di, In, At, Sy), C) ==K noWhy andBool valuedAt(facts(Fu, Di, In, At, Sy), C)
-       andBool apartValued(facts(Fu, Di, In, At, Sy), C, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, C, symIds(At))))
+       andBool apartValued(facts(Fu, Di, In, At, Sy), C, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, At, C, symIds(At))))
     requires finHookedCtor(At, Sy, C, "MINT.MInt") andBool finTakes(Sy:Map [ C ] orDefault C, resultIn(Sy:Map [ C ] orDefault C))
              andBool finCapOf(At, resultIn(Sy:Map [ C ] orDefault C)) >Int 0
   // resultIn's kitemSort() decides nothing here (CASTS2): finHookedCtor, conjoined first, holds only
@@ -8180,8 +8180,14 @@ module KORE-NATIVE
     => cycOneInj(injSymIn(At, symIds(At))) andBool notBool subBelow(B, B) in Fu
        andBool cycCtorsSelected(facts(Fu, Di, In, At, Sy), B, symIds(At))
   rule cycCtorsSelected(_, _, .List) => true
-  rule cycCtorsSelected(facts(Fu, Di, In, At, Sy), B:KoreSort, ListItem(H:KoreSymbolId) L)
-    => (notBool (symHas(At, H, #token("constructor", "KoreId")) andBool cycResIs(Sy, H, B))
+  // A constructor H whose result is a sort variable is a symbol of B at its instance B (varCtor, rule
+  // [varfix-var-ctor-instance]), so it is asked t401's scope test as one declared at B. t401Decl
+  // selects no declaration with a sort parameter and cycOvlFree no symbol of another declared result,
+  // so B is never parted beside such an H: native/controls/c5563 (b{R}() : R carrying anywhere{}(),
+  // which t401 leaves out at every instance; b{B} = inj(e), c(inj(e)) = e is a model, so {other} was
+  // wrong).
+  rule [varfix-ctors-selected-instance]: cycCtorsSelected(facts(Fu, Di, In, At, Sy), B:KoreSort, ListItem(H:KoreSymbolId) L)
+    => (notBool (symHas(At, H, #token("constructor", "KoreId")) andBool (cycResIs(Sy, H, B) orBool varCtor(At, Sy, H)))
         orBool t401Selected(Sy, At, Fu, H, B) orBool cycOvlFree(facts(Fu, Di, In, At, Sy), H, B))
        andThenBool cycCtorsSelected(facts(Fu, Di, In, At, Sy), B, L)
   rule cycCtorsSelected(Fa:Facts, B:KoreSort, ListItem(_) L) => cycCtorsSelected(Fa, B, L) [owise]
@@ -8383,8 +8389,12 @@ module KORE-NATIVE
                 | cycMembersApart(Set, Set, Map, KoreSymbolId, KoreSort, List)      [function, total, symbol(cycMembersApart)]  // Fu, Di, Sy, G, S, ..
                 | cycMemberOpen(Facts, KoreSymbolId, KoreSort)                      [function, total, symbol(cycMemberOpen)]    // .., G, S
   rule cycSortClean(.List, _, _) => true
-  rule cycSortClean(ListItem(G:KoreSymbolId) L, facts(Fu, Di, In, At, Sy), S:KoreSort)
-    => (notBool (symHas(At, G, #token("constructor", "KoreId")) andBool cycResIs(Sy, G, S)
+  // A constructor whose result is a sort variable is a symbol of S at its instance S (varCtor, rule
+  // [varfix-var-ctor-instance], below): it keeps S clean as a constructor declared at S does, unless
+  // it heads an equation (equatedSym, read at the symbol, so at any instance: an over-count, which
+  // only leaves S unclean) or is a member not written free (KDVARMEM refuses such a member first).
+  rule [varfix-sort-clean-instance]: cycSortClean(ListItem(G:KoreSymbolId) L, facts(Fu, Di, In, At, Sy), S:KoreSort)
+    => (notBool (symHas(At, G, #token("constructor", "KoreId")) andBool (cycResIs(Sy, G, S) orBool varCtor(At, Sy, G))
                  andBool (equatedSym(G) in Fu orBool notBool (t396Reaches(Fu, G) orBool cycWrittenFree(Fu, Di, In, At, Sy, G, S))))
         andBool notBool cycMemberOpen(facts(Fu, Di, In, At, Sy), G, S))
        andThenBool cycSortClean(L, facts(Fu, Di, In, At, Sy), S)
@@ -8495,8 +8505,15 @@ module KORE-NATIVE
        andBool cycMembersApart(Fu, Di, Sy, G, S, L)
   rule cycMembersApart(Fu, Di, Sy, G:KoreSymbolId, S:KoreSort, ListItem(_) L) => cycMembersApart(Fu, Di, Sy, G, S, L) [owise]
   rule cycWrittenApart(_, _, _, _, _, .List) => true
-  rule cycWrittenApart(Di, At, Sy, G:KoreSymbolId, S:KoreSort, ListItem(H:KoreSymbolId) L)
+  // A constructor H whose result is a sort variable is a symbol of S carrying constructor{}() at its
+  // instance S (varCtor, below), so G must be written apart from H{S}. No written sentence states it
+  // that kore.k reads: factOf's apart form reads applications at no sort argument, and a dpair(G, H),
+  // keyed on the symbol, could not speak for the instance S anyway. So G is not read free there, S is
+  // not clean, and section 4b splits on the unstated fact (native/controls/c5561: y = L(v, w, u{T}())
+  // = u{T}() is a model, so {other} was wrong).
+  rule [varfix-written-apart-instance]: cycWrittenApart(Di, At, Sy, G:KoreSymbolId, S:KoreSort, ListItem(H:KoreSymbolId) L)
     => (H ==K G orBool notBool (symHas(At, H, #token("constructor", "KoreId")) andBool cycResIs(Sy, H, S)) orBool dpair(G, H) in Di)
+       andBool (H ==K G orBool notBool varCtor(At, Sy, H))
        andBool cycWrittenApart(Di, At, Sy, G, S, L)
   rule cycWrittenApart(Di, At, Sy, G:KoreSymbolId, S:KoreSort, ListItem(_) L) => cycWrittenApart(Di, At, Sy, G, S, L) [owise]
   rule cycResIs(Sy, G:KoreSymbolId, S:KoreSort) => cycResDecl(Sy:Map [ G ] orDefault G, S) requires G in_keys(Sy)
@@ -8507,6 +8524,25 @@ module KORE-NATIVE
   // agree only where cycResIs answers false there, CASTS1B). No text reaches it: the symbol map's
   // writer invariant beside readSentence.
   rule cycResDecl(_, _) => false [owise]
+  // VARFIX (2026-12-05; KCore's ruling of that day, relayed by a8: a sort-parametric symbol is one
+  // symbol per instance, kk:t454 (1), kk:t407 [ruling.kore] (2)). A symbol v{R}(..) : R carrying
+  // constructor{}() is a constructor of S at its instance v{S}, at every sort S, so it is in every
+  // walk over "the constructors of S". cycResIs compares the declared result, a sort variable here,
+  // and never selects it. varCtor names such a symbol: it carries constructor{}(), its declared
+  // result is a sort variable (finVarResult), and it carries no sortInjection{}() (an injection
+  // inj{A,B}(A) : B is no constructor of B; its instances are the injections, read as such). The
+  // walks that conclude from S's full list of constructors count it (rules [varfix-sort-clean-instance],
+  // [varfix-written-apart-instance], [varfix-ctors-selected-instance], [varfix-unit-candidate-instance]);
+  // each reads the instance only through facts that hold at every instance (attributes) or that
+  // over-mark it (equatedSym), so counting it can only withhold a positive verdict, except at the unit
+  // law, where it is the candidate the no model needs (section 17). Alternatives (MUTATIONS.toml
+  // varfix-*-dropped): each rule's varCtor disjunct removed, the declared-result walk before VARFIX.
+  syntax Bool ::= varCtor(Map, Map, KoreSymbolId)   [function, total, symbol(varCtor)]   // attributes, symbols, H
+  rule [varfix-var-ctor-instance]: varCtor(At, Sy, H:KoreSymbolId)
+    => symHas(At, H, #token("constructor", "KoreId")) andBool notBool symHas(At, H, #token("sortInjection", "KoreId"))
+       andBool finVarResult(Sy:Map [ H ] orDefault H)
+    requires H in_keys(Sy)
+  rule varCtor(_, _, _) => false [owise]
 
   // ---------------------------------------------------------------- 5. the search
   //
@@ -14475,7 +14511,7 @@ module KORE-NATIVE
     requires wieTop(andTop(P)) andBool isEquality(eqBody(Q))
   rule wevAx(_, _, _) => false [owise]
   rule wevEq(facts(Fu, Di, In, At, Sy), `kore'ElemVar`(_:KoreId, _:KoreSort), `kore'App`(C:KoreSymbolId, .KoreSorts, _:KorePatterns), W:Bool)
-    => wevMeet(facts(Fu, Di, In, At, Sy), C, unitOfSort(Sy, C, symIds(At)), W)
+    => wevMeet(facts(Fu, Di, In, At, Sy), C, unitOfSort(Sy, At, C, symIds(At)), W)
   rule wevEq(_, _, _, _) => false [owise]
   rule wevMeet(_, _, .List, _) => false
   rule wevMeet(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, ListItem(D:KoreSymbolId) L, W:Bool)
@@ -20887,9 +20923,11 @@ module KORE-NATIVE
 
   // One equation at Vs: its argument patterns matched against Vs (each Ti a term of
   // constructor-like symbols and variables; a function symbol there is unsupported), then its
-  // premise judged with the valuation matching gives. An argument apart from its pattern, or a
-  // variable matched twice at two apart values, makes the premise fail, whatever another argument
-  // answers. The matcher is the step's (section 4), with its fact-based verdicts.
+  // premise judged with the valuation matching gives. An argument apart from its pattern makes the
+  // premise fail, whatever another argument answers; so does a variable matched twice at two apart
+  // values where both bindings are one way, and where one is loose the conflict is the missing
+  // fact's answer (twiceArgs, EQTWICE below). The matcher is the step's (section 4), with its
+  // fact-based verdicts.
   // The valuation's looseness marks (EQONEWAY, below: loose) are read inside the premise only and
   // taken off the valuation the verdict carries (eqUnmark), so the right side is evaluated at the
   // valuation alone.
@@ -20899,7 +20937,7 @@ module KORE-NATIVE
                 | eqUnmark(List, EqJd)                            [function, total, symbol(eqUnmark)]
                 | eqOf(PJ)                                        [function, total, symbol(eqOf)]
   rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _), Vs:KorePatterns)
-    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy))))
+    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))
     requires ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
   rule eqUnmark(Vs:List, eqHolds(Th)) => eqHolds(unmarkLoose(Th, Vs))
   rule eqUnmark(_, J) => J [owise]
@@ -21299,10 +21337,11 @@ module KORE-NATIVE
   // symbols is fixed by it: every valuation at which X0 is in T binds X there to the same subterm,
   // so it is not loose (occJoin). The mark is a key of the valuation of its own sort, loose(X) |->
   // its Why, as exWit's (section 7): no rule reading an element variable's binding reads it, and
-  // eqUnmark takes the marks off before the right side is evaluated. Not read: a variable matched
-  // twice in the argument patterns (argsJd's conflict, eqFails as before) and a premise's \floor or
-  // \forall bodies beyond what judgeRest sees. The alternative, a failed premise taken as failing
-  // at every valuation (kore.k before EQONEWAY), is mutation eqoneway-loose-fails-dropped.
+  // eqUnmark takes the marks off before the right side is evaluated. A variable matched twice in
+  // the argument patterns at two apart values is EQTWICE's (twiceArgs, below). Not read: a
+  // premise's \floor or \forall bodies beyond what judgeRest sees. The alternative, a failed
+  // premise taken as failing at every valuation (kore.k before EQONEWAY), is mutation
+  // eqoneway-loose-fails-dropped.
   syntax Loose ::= loose(KItem) [symbol(loose)]   // the variable, an element variable
   syntax VOcc ::= "occNone"   [symbol(occNone)]   // no occurrence of the variable
                 | occAt(Why)  [symbol(occAt)]     // its occurrences' Why: noWhy where one is on a one-way path
@@ -21361,6 +21400,44 @@ module KORE-NATIVE
   rule occJoin(occAt(why(_:Answer)), occAt(noWhy)) => occAt(noWhy)
   rule occJoin(occAt(why(A1:Answer)), occAt(why(A2:Answer))) => occAt(worse(why(A1), why(A2)))
   rule occJoin(_, _) => occAt(why(unsupported(ticketUnbuilt()))) [owise]   // a VOcc of no other form: none is built
+
+  // A variable met in two argument patterns at two apart values (EQTWICE). matchArgs merges each
+  // argument's valuation into one (mergeSub), and two bindings of X whose values sameAt finds
+  // apart set the accumulator's conflict flag, which argsJd reads as the premise failing. That
+  // holds at every valuation only where each binding is one way. Where X sits in an argument
+  // pattern Ti below a symbol c that no fact makes one way, Vi is in Ti at X = b, not only at the
+  // subterm a the match bound, wherever c(a) and c(b) share an element; so a valuation may put
+  // both arguments in their patterns at one X, and the equation applies there in such a model
+  // (kk:t11-eq-applies: an equation axiom holds at every valuation), while A_p's \exists over the
+  // equation's variables (kk:t12-eq-priority-owise [ruling.kore]) holds there too.
+  // native/controls/c5590-eqtwice-args-twice-below-not-one-way: c with no one-way fact, g(c(X),
+  // c(X)) = 1, g(Y, Z) = 0 [owise], at g(c(0), c(5)): 0 where c is one to one, 1 where c(0) = c(5),
+  // a model of every sentence; {e(0)} is one model's (kore.k before EQTWICE). So, where the
+  // conflict flag is set and no argument is apart, the arguments are merged again one at a time
+  // as an \in conjunct's term is (boundBy and merged, above), each binding marked with its own
+  // argument pattern's Why (varWhy; the argument's value is the equation's argument, itself
+  // bound one way, noWhy): a second binding at another value, where either binding is loose,
+  // is the loose Why's undecided answer, and where both are one way it fails. Each binding's Why
+  // is its own pattern's, never the join over every argument (markArgs's occJoin): g(c(X), d(X))
+  // with c one way and d not fixes X at c's subterm, and d(a) may still share d(b)'s element. A
+  // definite conflict beside a loose one fails (jAnd: jFails absorbs a stop), and an argument
+  // apart still fails (argsJd). A variable bound loose and then one way at one value keeps its
+  // loose mark (merged keeps the first binding's), so a third binding at another value is
+  // undecided where it might be decided: a lost value, never a wrong one.
+  // native/controls/c5591-eqtwice-args-twice-below-ctor, the same text with go, c and e
+  // constructors, keeps the value {e(0)}. The alternative, the conflict failing whatever the
+  // bindings' Why (kore.k before EQTWICE), is mutation eqtwice-args-loose-dropped.
+  syntax Acc ::= twiceArgs(Facts, KorePatterns, KorePatterns, Acc) [function, total, symbol(twiceArgs)]   // facts, the argument patterns, the arguments, matchArgs's verdict
+               | twiceBy(Map, Why, PJ)                             [function, total, symbol(twiceBy)]
+  syntax PJ ::= argsMerged(Facts, PJ, KorePatterns, KorePatterns)  [function, total, symbol(argsMerged)]
+  rule twiceArgs(Fa, Ts:KorePatterns, Vs:KorePatterns, acc(Th, false, true, W)) => twiceBy(Th, W, argsMerged(Fa, pj(.Map, jHolds), Ts, Vs))
+  rule twiceArgs(_, _, _, A) => A [owise]
+  rule [eqtwice-args-loose]: twiceBy(Th, W, pj(_, jStop(evStop(A:Answer)))) => acc(Th, false, false, worse(W, why(A)))
+  rule twiceBy(Th, W, pj(_, jFails)) => acc(Th, false, true, W)
+  rule twiceBy(Th, W, _) => acc(Th, false, false, worse(W, why(unsupported(ticketUnbuilt())))) [owise]   // jHolds, or a stop of another form: none is built (mergeSub found a conflict)
+  rule argsMerged(Fa, pj(Th, J), `kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(V:KorePattern, Vs:KorePatterns))
+    => argsMerged(Fa, boundBy(Fa, Th, match(Fa, P, V), J, P, noWhy), Ps, Vs)
+  rule argsMerged(_, R, _, _) => R [owise]   // the numbers agree: the patterns are valid
 
   rule judgeRest(_, _, _, .List, R) => R
   rule judgeRest(Cx, Sg, Stk, ListItem(C:KorePattern) Cs, pj(Th, J))
@@ -37178,7 +37255,7 @@ module KORE-NATIVE
   // Section 3's no model under the unit law (unitClash) asks, at a unit-law symbol c with unit e,
   // which symbols D of e's result sort (sameResult(Sy, D, E)) have a value and which of those are
   // apart; a symbol of another result sort takes no part in any of the four meetings.
-  // unitOfSort(Sy, E, symIds(At)) is that list, in the text's order (symIds, section 2; every
+  // unitOfSort(Sy, At, E, symIds(At)) is that list, in the text's order (symIds, section 2; every
   // reader of it is an orBool over its members, so no order is read); unitValued (section 3)
   // keeps those whose terms have a value, and unitClashIn reads that list, computed once. Over all
   // symbols the pair walk read every symbol at each symbol, every operand of andBool and orBool
@@ -37189,11 +37266,20 @@ module KORE-NATIVE
   // that have a value, and apartWhy alone is read per pair. The filter is a rule condition, so a
   // symbol of another sort reaches no valuedAt, and the skip rule is [owise], so the condition is
   // decided once per symbol.
-  syntax List ::= unitOfSort(Map, KoreSymbolId, List) [function, total, symbol(unitOfSort)]   // symbols, e, keys
-  rule unitOfSort(_, _, .List) => .List
-  rule unitOfSort(Sy, E:KoreSymbolId, ListItem(D:KoreSymbolId) L) => ListItem(D) unitOfSort(Sy, E, L)
-    requires sameResult(Sy, D, E)
-  rule unitOfSort(Sy, E:KoreSymbolId, ListItem(_) L) => unitOfSort(Sy, E, L) [owise]
+  // VARFIX (rule [varfix-var-ctor-instance], section 3): a constructor d{R}(..) : R whose result is a
+  // sort variable is a symbol of e's result sort S at its instance d{S}, so it is a candidate too.
+  // Only one t400's test selects (ctorSelected: no anywhere{}(), function{}(), macro or alias, result
+  // not SortK) is kept, so its term has a value at every instance by the attribute alone (valuedAt
+  // reads that, never a written one-value sentence, which may speak of one instance only); its
+  // apartness is ctorApartAt's, read on its attributes and equatedSym, so at every instance or
+  // withheld. In native/controls/c5562 (u{R}() : R beside the unit law at c, c one way) every element
+  // of S is e()'s and u{S}() is apart from e(): no model, where the declared-result filter answered
+  // {fin}.
+  syntax List ::= unitOfSort(Map, Map, KoreSymbolId, List) [function, total, symbol(unitOfSort)]   // symbols, attributes, e, keys
+  rule unitOfSort(_, _, _, .List) => .List
+  rule [varfix-unit-candidate-instance]: unitOfSort(Sy, At, E:KoreSymbolId, ListItem(D:KoreSymbolId) L) => ListItem(D) unitOfSort(Sy, At, E, L)
+    requires sameResult(Sy, D, E) orBool (varCtor(At, Sy, D) andBool ctorSelected(Sy, At, D))
+  rule unitOfSort(Sy, At, E:KoreSymbolId, ListItem(_) L) => unitOfSort(Sy, At, E, L) [owise]
 
   // ---------------------------------------------------------------- TOKENSLICE: hookless tokens and the token hooks
   //

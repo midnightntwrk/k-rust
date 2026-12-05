@@ -1,0 +1,48 @@
+# The end the native kore.k must give the control c5560-varprobe-ctor-equated-cycle-conditioned
+# (README.md, "Controls"; VARPROBE, site cycSortClean): the module whose theory is read, the end, and
+# the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5560-VARPROBE-CTOR-EQUATED-CYCLE-CONDITIONED"
+argument = '''
+The text (a bare :N is a line of c5560-varprobe-ctor-equated-cycle-conditioned.kore): sorts T and P;
+z and c(T) of T carrying constructor{}(); u{R}() : R carrying constructor{}() (:9), its result a sort
+variable; check(T, T), found and other of P carrying constructor{}(); one value of each symbol written
+(u at its instance T); one equation, u{T}() = c(u{T}()) (:20). No written no junk. r1 check(X, X) =>
+found of priority 40, r2 check(X, Z) => other. The start is check(Y, c(Y)), Y an element variable of T.
+u{R}() (KCore, 2026-12-05: a var-result constructor is one constructor per instance, kk:t454 (1),
+kk:t407 [ruling.kore] (2)): u{T}() is a constructor of T, u{P}() one of P. The equation heads an
+equation with the instance u{T}; u{P} heads none.
+The point. r2 matches the start at every valuation, r1 exactly where y = c(y) (check one way, found
+and other apart from its terms, under t396's default). At y = u{T}() the written equation gives
+y = c(y) in every model, so r1 applies there whatever the readings, wherever a model exists.
+A model under t396's default constructors-unless-equated (u{T} heads an equation, so the attribute
+states neither u{T}'s no confusion nor c apart from u{T}; c is one way and apart from z): T the
+elements z_0, z_1, .. and e, z = z_0, c(z_n) = z_(n+1), c(e) = e, u{T} = e; P the constructor terms of
+check, found, other and u{P}, pairwise apart. Every element of T is the value of a finite term of
+T's generators z, c and u{T} (the no junk counts a constructor heading an equation among them,
+kk:t396-ctor-attribute-alone's constructors-unless-equated statement): e is u{T}(). So
+kk:t710-ctor-terms-finite's generated holds. At Y = e the start meets check(X, X); at Y = z_0 it
+does not. The finals at every valuation are the list: found under the predicate that the start meets
+\exists X. check(X, X), other under its \not (kk:t423-unstated-fact-conditional-end's form, as at
+native/controls/c4927).
+Under t396's no-confusion the attribute states u{T} and c apart whatever sentence stands, and the
+equation makes u{T}()'s element c's: no model. So t396's point bears: the strict end is open on it,
+and the default end is the list.
+What this probes (VARPROBE site 1). kore.k's cycSortClean reads the symbols of result T by their
+declared result, so it skips u (result R) and reads T clean; cycFam then takes c as a constructor of
+an acyclic family and refutes y = c(y), which would give {other}, an end the model above denies.
+What kore.k answers (measured at VARPROBE on main's def, krust 75ce2b3a34): KK-EQ-OFF-FORM, no
+value: no equation reader takes an equation whose head is applied at a sort argument, and the
+off-form gate answers before the cycle reader runs (waived in FLOW.toml). The same text with u{}() :
+SortT{} answers KK-WAVE0-S2-NONGROUND, no value either. Site 1 is guarded here.
+VARFIX (2026-12-05): rule [varfix-sort-clean-instance] counts u{T} in cycSortClean, so the site would
+read T unclean once reached; native/controls/c5570-varfix-ctor-comm-equated-cycle-conditioned reaches
+it, u{T} heading comm{}()'s law in place of the written equation.
+'''
+
+[[end]]
+open = "kk:t396-ctor-attribute-alone"
+
+[default_end]
+finals = ['\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{})))))', '\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{}))))))']
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }
