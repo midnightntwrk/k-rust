@@ -18198,7 +18198,7 @@ fn claim_report(output: &str, spec: &str, claim: &str) -> Vec<String> {
 /// (`builtin::withheld_in_proof`) says so in kprove's report: one `open value` line per hook and
 /// class, at the leaf's other reasons, naming the hook and the class, followed by one
 /// occurrence. The application is found in the leaf's configuration (a `Float2Int` tie,
-/// `float-rounding`) and in its path condition
+/// `float-rounding`; a BN128 sum of a non-point, `outside-domain`) and in its path condition
 /// (`cond-tie`, whose configuration holds none). Two applications of one hook and class make one
 /// line (`two-ties`). Only the report changes: a proven claim (`f2i-near`), a certified disproof
 /// (`f2i-wrong`), a claim whose leaves hold only determined values (`fnd-wrong`) and one whose
@@ -18222,8 +18222,11 @@ fn claim_report(output: &str, spec: &str, claim: &str) -> Vec<String> {
 /// Moved: `dec-outside` is no class either: an ill-formed sequence is
 /// kk:t541-decodebytes-ill-formed's point at every declaration, whose decided `no-value` a
 /// default-mode proof takes and records, so its leaf names no open value and the claim is not
-/// proven (its step has no value), and no claim here names an `outside-domain` value now
-/// (`rootFloat(-0.0, 2)` was tried in its place and its leaf names none; cause: DECPART).
+/// proven (its step has no value); it stays as that contrast (cause: DECPART). The
+/// `outside-domain` case is `bn-outside`, the BN128 sum of a non-point, whose `\bottom` the
+/// default hook table serves with that class: no builtin evaluator gives an `outside-domain`
+/// `\bottom` now. (`rootFloat(-0.0, 2)` names none: which zero it is, is row
+/// float-root-zero-sign's question, kk:t819-float-root-off-domain (5), a reading.)
 #[test]
 fn kprove_names_the_open_values_a_not_proven_leaf_holds() {
     let source = r#"
@@ -18231,9 +18234,12 @@ module NAMED
   imports DOMAINS
   imports FLOAT
   imports BYTES
+  syntax G1Point ::= g1(Int, Int)
+  syntax G1Point ::= BN128Add(G1Point, G1Point) [function, hook(KRYPTO.bn128add)]
   syntax Pgm ::= f2i(Float) | two(Float, Float) | fnd(String, Int) | rfnd(String, Int) | g(Float)
-               | dec(Bytes) | r(KItem)
+               | dec(Bytes) | bn(Int, Int) | r(KItem)
   configuration <k> $PGM:Pgm </k>
+  rule bn(X, Y) => r(BN128Add(g1(0, 0), g1(X, Y)))
   rule f2i(F) => r(Float2Int(F))
   rule two(F, G) => r(Float2Int(F) +Int Float2Int(G))
   rule fnd(S, I) => r(findString(S, "b", I))
@@ -18248,6 +18254,7 @@ module NAMED-SPEC
   claim [f2i-tie]: <k> f2i(2.5) => r(2) </k>
   claim [two-ties]: <k> two(2.5, 3.5) => r(6) </k>
   claim [dec-outside]: <k> dec(b"\xff") => r("a") </k>
+  claim [bn-outside]: <k> bn(1, 3) => r(g1(0, 0)) </k>
   claim [rfnd-past]: <k> rfnd("abc", 5) => r(1) </k>
   claim [fnd-past]: <k> fnd("abc", 5) => r(-1) </k>
   claim [cond-tie]: <k> g(2.5) => r(1) </k>
@@ -18287,6 +18294,12 @@ endmodule
             "FLOAT.float2int",
             "float-rounding",
             "LblFloat2Int",
+        ),
+        (
+            "bn-outside",
+            "KRYPTO.bn128add",
+            "outside-domain",
+            "LblBN128Add",
         ),
     ] {
         assert_undecided(&verdicts, claim, &output);
