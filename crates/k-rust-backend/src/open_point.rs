@@ -154,6 +154,17 @@ open_points! {
     /// as that parameter's does at the same `A` and `B` (`builtin::int_powmod`).
     pub const INT_POWMOD_NEGATIVE: Self = Self::at("int-powmod-negative");
 
+    /// kk:t541-decodebytes-ill-formed: `decodeBytes(E, B)` at one of the five encodings and Bytes
+    /// of whole code units whose code unit sequence is ill-formed in E's form. Read at the
+    /// evaluator (`builtin::bytes`) where the application's declaration claims one value, which
+    /// the decided `no-value` meets (ruling REACH).
+    pub const DECODEBYTES_ILL_FORMED_INPUT: Self = Self::at("decodebytes-ill-formed-input");
+
+    /// kk:t542-decodebytes-partial-code-unit: `decodeBytes(E, B)` at a UTF-16 or UTF-32 name and
+    /// Bytes whose length is no whole number of E's code units. Read as
+    /// [`Self::DECODEBYTES_ILL_FORMED_INPUT`] is.
+    pub const DECODEBYTES_PARTIAL_CODE_UNIT: Self = Self::at("decodebytes-partial-code-unit");
+
     /// kk:t356-list-off-range: a `LIST` operation off the indices its prose describes:
     /// `range` past the list or at a negative count, `L[i]` off the list, `L[i <- v]` and
     /// `updateList` at an index off the list or at a negative one (counted from the end or
