@@ -491,7 +491,11 @@ pub const TOTAL_WITH_FUNCTION: &str = "kk:t465-total-with-function";
 /// A record that carries no facts (a producer that does not write them), or none of these (a
 /// one value stated otherwise, by a constructor's reading), names t836 (c), the entry of a
 /// stated one value against a no value.
-fn total_entries(facts: Option<&OneValueFactsOutput>) -> &'static [&'static str] {
+///
+/// The whole-text reader of a hook's silence beside a one-value fact names its entries by the
+/// same table (`crate::whole_text::hook_silence`), from the facts it reads off the declaration and
+/// the written sentences.
+pub(crate) fn total_entries(facts: Option<&OneValueFactsOutput>) -> &'static [&'static str] {
     let facts = facts.copied().unwrap_or_default();
     // Two reading-free routes of equal rank, `function{}()` with `total{}()` (t465) and a written
     // one-value sentence (t836 (c)), are named together where both state the one value (KCore's

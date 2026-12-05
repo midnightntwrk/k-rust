@@ -11595,8 +11595,8 @@ pub fn written_class_apart_resting(
 }
 
 /// The entry that states a symbol's one value at every argument from `function{}()` together
-/// with `total{}()` at a symbol with no sort parameter (settled, form means; its statement and
-/// reason (5): a fact giving the symbol no value at some argument leaves the text no model).
+/// with `total{}()` (settled, form means; its statement and reason (5): a fact giving the symbol
+/// no value at some argument leaves the text no model; its widened class, reason (7)).
 const TOTAL_FUNCTION_ENTRY: &str = "kk:t465-total-with-function";
 
 /// The most instances of a `KEQUAL.ite` symbol's sort parameters at the text's sorts
@@ -11612,8 +11612,9 @@ pub struct HookSilence {
     /// Its hook.
     pub hook: String,
     /// The entries whose statements each deny the model: kk:t836-written-facts-no-denotation's
-    /// (its clause (c)) where the one-value fact is a written sentence, and
-    /// kk:t465-total-with-function's alone where it is `function{}()` with `total{}()`.
+    /// (its clause (c)) where a written sentence states the one value, and
+    /// kk:t465-total-with-function's where `function{}()` with `total{}()` does, both where both
+    /// do ([`one_value_fact`]).
     pub entries: BTreeSet<&'static str>,
     /// Where the hook's operation gives the symbol no value.
     pub silence: String,
@@ -11657,12 +11658,14 @@ impl fmt::Display for HookSilence {
 /// Each such argument fails kk:t405-hook-attribute [ruling.kore] (2)'s test (at the instance,
 /// kk:t454-sort-parametric-hook-signature [ruling.kore] (2)), so it is t207 (7)'s point: under its
 /// other reading, `rest`, the hook states nothing there and the symbol keeps its models. The
-/// one-value fact is the symbol's written one-value sentence covering every instance
-/// (kk:t836-written-facts-no-denotation alone), or else, at a symbol with no sort parameter,
-/// `function{}()` together with `total{}()` ([`TOTAL_FUNCTION_ENTRY`] alone), whether or not
-/// `functional{}()` is declared too; `total{}()` alone or `functional{}()` with no written
-/// sentence and no `function{}()` beside `total{}()` is not read (their meanings are kk:t464's
-/// and kk:t397's points).
+/// one-value facts are the symbol's written one-value sentence covering every instance
+/// (kk:t836-written-facts-no-denotation) and `function{}()` together with `total{}()`, with sort
+/// parameters or none ([`TOTAL_FUNCTION_ENTRY`]), whether or not `functional{}()` is declared
+/// too, each fact's entry named ([`one_value_fact`]). No no-junk sentence and no constructor of
+/// a branch's sort is needed: the silence asks only that the branch's sort, the result sort and
+/// the condition's `BOOL.Bool` sort hold an element, which every carrier does. `total{}()` alone
+/// or `functional{}()` with no written sentence and no `function{}()` beside `total{}()` is not
+/// read (their meanings are kk:t464's and kk:t397's points).
 #[must_use]
 pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence> {
     let modules = closure(definition, module);
@@ -11706,18 +11709,31 @@ pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence
 }
 
 /// The entries that each, by itself, state the no model beside a silence of `symbol`'s hook, and
-/// the fact that gives `symbol`, declared with `attributes`, exactly one value at every argument
-/// of every instance ([`hook_silence`]), where one does: a written one-value sentence covering
-/// every instance is kk:t836-written-facts-no-denotation's (c) alone; `function{}()` with
-/// `total{}()` at a symbol with no sort parameter and no written one-value sentence is
-/// [`TOTAL_FUNCTION_ENTRY`]'s alone: that entry states the no model where the two attributes meet
-/// a no value, so t836 is not named there (k-rust-a8's OVLTOP-4d ruling 2 (ii), 2026-12-05).
+/// the facts that give `symbol`, declared with `attributes`, exactly one value at every argument
+/// of every instance ([`hook_silence`]), where one does. Two facts are read, neither resting on a
+/// reading:
 ///
-/// That holds with `functional{}()` declared too (KCore, 2026-12-04, lane FINCARRIER-4, Q-F3):
-/// function's at-most part (kk:t244-eq-many-valued-no-functional) and total's at-least part
-/// (user_manual.md:546-551) hold verbatim with `functional{}()` present, and no reading of
-/// kk:t397-functional-attribute-alone sets either sentence aside, so the fact rests on no t397
-/// reading.
+/// - a written one-value sentence covering every instance: kk:t836-written-facts-no-denotation's
+///   (c);
+/// - `function{}()` with `total{}()` on the declaration: [`TOTAL_FUNCTION_ENTRY`]'s
+///   (kk:t465-total-with-function, its widened class, reason (7)), at a symbol with sort
+///   parameters too: a declaration with sort parameters declares one symbol for each instance
+///   (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)), and its attributes are each
+///   instance's, so every instance carries the two attributes and the one value they state.
+///
+/// The entries are named as a run's contradicted one value names them
+/// (`crate::direct_answer::total_entries`, KCore's naming ruling, a8 2026-12-05, Q-K2): each
+/// fact's entry, both where both hold. A hook's silence is never an equation's `ensures`, so
+/// kk:t190-eq-ens-total is not named. t465 is named where it holds since every silence
+/// [`hook_silence`] reads falls at a tuple of elements at the symbol itself (every carrier is
+/// nonempty, introduction-to-matching-logic.tex:704-707), not through an empty argument: there
+/// the attributes' at-least part and the hook's no value contradict each other.
+///
+/// The `function{}()` with `total{}()` fact holds with `functional{}()` declared too (KCore,
+/// 2026-12-04, lane FINCARRIER-4, Q-F3): function's at-most part
+/// (kk:t244-eq-many-valued-no-functional) and total's at-least part (user_manual.md:546-551) hold
+/// verbatim with `functional{}()` present, and no reading of kk:t397-functional-attribute-alone
+/// sets either sentence aside, so the fact rests on no t397 reading.
 fn one_value_fact(
     theory: &[&Pattern],
     symbol: &Symbol,
@@ -11729,27 +11745,36 @@ fn one_value_fact(
             .iter()
             .all(|parameter| matches!(parameter, Sort::Variable(name) if seen.insert(name)))
     };
-    if theory.iter().any(|axiom| {
+    let written_sentence = theory.iter().any(|axiom| {
         existence_head(axiom)
             .is_some_and(|head| head.name == symbol.name && every_instance(&head.sort_parameters))
-    }) {
-        return Some((
-            BTreeSet::from([WRITTEN_FACTS_ENTRY]),
-            "its written one-value sentence".to_owned(),
-        ));
-    }
+    });
     let bare = |key: &str| {
         attributes.0.iter().any(|attribute| {
             matches!(attribute, Pattern::Application { symbol, arguments }
                 if symbol.name == key && arguments.is_empty())
         })
     };
-    (symbol.sort_parameters.is_empty() && bare("function") && bare("total")).then(|| {
-        (
-            BTreeSet::from([TOTAL_FUNCTION_ENTRY]),
-            "function{}() together with total{}()".to_owned(),
-        )
-    })
+    let total_attribute = bare("function") && bare("total");
+    let one_value = match (written_sentence, total_attribute) {
+        (false, false) => return None,
+        (true, false) => "its written one-value sentence",
+        (false, true) => "function{}() together with total{}()",
+        (true, true) => "its written one-value sentence and function{}() together with total{}()",
+    };
+    let facts = crate::backend::OneValueFactsOutput {
+        total_attribute,
+        written_sentence,
+        functional_axiom: false,
+        by_condition: false,
+    };
+    Some((
+        crate::direct_answer::total_entries(Some(&facts))
+            .iter()
+            .copied()
+            .collect(),
+        one_value.to_owned(),
+    ))
 }
 
 /// The text's written sorts as [`hook_silence`] reads them: each declared sort with no sort
