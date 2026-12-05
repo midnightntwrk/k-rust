@@ -7145,7 +7145,7 @@ pub fn no_junk_listing<'p>(
             };
             if variable.kind != kore::VariableKind::Element
                 || seen.contains(&variable)
-                || !binders.iter().any(|binder| *binder == variable)
+                || !binders.contains(&variable)
             {
                 return None;
             }

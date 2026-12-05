@@ -7100,7 +7100,7 @@ fn unlisted_ties<'m>(
             let body = without_forall(pattern);
             if matches!(body, Pattern::Rewrites { .. })
                 || one_value_head(body).is_some()
-                || (has_attribute(attributes, "constructor") && no_junk_heads(body).is_some())
+                || no_junk_heads(body, attributes).is_some()
                 || apartness_or_injectivity(body)
             {
                 continue;
@@ -7402,8 +7402,7 @@ impl<'m> Apart<'m> {
                         let body = without_forall(pattern);
                         if matches!(body, Pattern::Rewrites { .. })
                             || one_value_head(body).is_some()
-                            || (has_attribute(attributes, "constructor")
-                                && no_junk_heads(body).is_some())
+                            || no_junk_heads(body, attributes).is_some()
                             || apartness_or_injectivity(body)
                         {
                             continue;
