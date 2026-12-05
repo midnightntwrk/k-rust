@@ -5290,7 +5290,10 @@ fn a_clean_overload_familys_decomposition_rests_on_its_injectivity() {
 /// as with no sentence at all ([`an_unclean_overload_family_never_answers_its_start_as_final`]'s
 /// contrast). So it does beside the projection's exact domain, `\ceil(project:Exp(I)) = \exists
 /// K. I = kseq(inj{Exp,KItem}(K), dotk)`, which k-rust's kompile writes beside it: the inverse
-/// defined on the image and nowhere else satisfies both.
+/// defined on the image and nowhere else satisfies both. Under KCore's premise rule (OVLTOP-4d
+/// item 1) the domain sentence stands beside `project:Exp`'s equation in the rule's condition (1)
+/// because its domain is exact (a8's ruling 1 of 2026-12-05), so the equation's premise
+/// membership `X0 \in kseq(inj(K), dotk)` is exempt and not read as a pair.
 ///
 /// Each contrast differs in one cause and leaves the family unclean, so the run stays undecided
 /// at kk:t407's point with no `overload-equal` recorded:
