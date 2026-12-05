@@ -1576,6 +1576,8 @@ impl AlphaComparable for ExecutionResult {
                 left.leaf.collect_alpha(&right.leaf, context)
             },
         )?;
+        // The watched visited terms name the run's variables, as its leaves do.
+        collect_slice(&self.watched, &other.watched, context, collect_term)?;
         Ok(())
     }
 
@@ -1612,6 +1614,11 @@ impl AlphaComparable for ExecutionResult {
                     })
                 })
                 .collect::<Result<_, String>>()?,
+            watched: self
+                .watched
+                .iter()
+                .map(|term| rename_term(term, context))
+                .collect(),
         })
     }
 }
@@ -1671,6 +1678,7 @@ fn result_with_transition(name: &str) -> ExecutionResult {
         passed_stops: Vec::new(),
         state_matches: None,
         marks: Vec::new(),
+        watched: Vec::new(),
         modality: crate::search::ResultModality::StateSet,
         leaves: vec![ExecutionLeaf {
             stops: 0,
