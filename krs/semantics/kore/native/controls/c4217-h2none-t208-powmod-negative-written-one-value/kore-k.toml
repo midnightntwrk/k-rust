@@ -1,37 +1,39 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4217-h2none-t208-powmod-negative-written-one-value.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c4215-h2none-t203-powmod-zero-written-one-value's, with go's one rewrite axiom
 #   go => c(pm(\dv{N}("2"), \dv{N}("-1"), \dv{N}("5"))): pm declared function{}() and hook{}("INT.powmod"),
-#   and pm's one-value sentence written, \exists Val. Val = pm(K0, K1, K2) at every K0, K1, K2 of N. No name is
-#   read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
-#   Two things are said of pm(2, -1, 5). (1) The written one-value sentence: pm(2, -1, 5) is exactly one
-#   element of N (introduction-to-matching-logic.tex:960-964), a written functional axiom
-#   (kk:t495-bytes-foreign-enum-value's existence ruling, a8, 2026-11-30). (2) The hook: A ^%Int B C at
-#   B < 0 and C not 0 is kk:t208-int-powmod-negative's point, unsettled; every reading keeps it equal in
-#   value to (A ^Int B) %Int C (t208 (1)), and 2 ^Int -1 is kk:t202-int-pow-negative's point, unsettled. The
-#   text does not state pm(2, -1, 5)'s absence.
-#   The strict end. Under t208's no-value (and under t202's no-value, through t208 (2)) the hook gives
-#   pm(2, -1, 5) none, which (1) contradicts: under those readings the text has no model. Under the other
-#   readings nothing states which element it is, and the end is {c(pm(2, -1, 5))}. The readings part the
-#   end, so the strict block is open on kk:t202-int-pow-negative and kk:t208-int-powmod-negative.
-#   The default end. The registry decides int-powmod-negative by int-pow-negative's pick at the same A and
-#   B, no-value at |A| > 1; the defaults name both parameters. The [default_end] is the end under the
-#   registry's defaults (../SCHEMA.md 2.3), and the rows are flat readings (REACH: KCore's reading, checked
-#   by k-rust-a8 against kk:t441-mint-division-by-zero, kk:t447-replaceat-memset-negative-start,
-#   kk:t296-total-silent-hook, c4111, c4247 and c4262, 2026-12-05): neither t202 nor t208 has a scope
-#   clause that limits its no-value to texts silent about the one value, and kk:t296-total-silent-hook (5)
-#   limits t296 to points where no prose states a value, so it yields no other entry's decided reading.
-#   Under the decided no-value pm(2, -1, 5) is the empty set (kk:t405-hook-attribute [ruling] (B)) and (1)
-#   makes it exactly one element of N; no subset of N's carrier is both
-#   (introduction-to-matching-logic.tex:704-713, 960-964), so under the default assignment the text has no
-#   model: kk:t836-written-facts-no-denotation's clause (c) in its hook form. t836, the entry that states the
-#   no model, is named alone; the readings are recorded among the defaults. The [default_end] is
-#   nomodel(kk:t836-written-facts-no-denotation). kore.k reads it at rules t202-pow-negative-no-value and
-#   t208-powmod-negative-no-value (h2NoneDecided) and rule t836-decided-no-value-written-no-model.
+#   not total, and pm's one-value sentence written, \exists Val. Val = pm(K0, K1, K2) at every K0, K1, K2 of
+#   N (:14), K0, K1 and K2 free. go and every c-term are one element each, and apart. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)): N is Int's domain by its sort hook.
+#   The text has no model, under every reading (KCore's ruling, 2026-12-05, KDONEVALNM, the c4111
+#   pattern). Take K0 = 2, K1 = 1, K2 = 0, elements of N (t405 [ruling] (D): N is the integers). (1) The
+#   written sentence at those arguments states pm(2, 1, 0) to be exactly one element of N
+#   (introduction-to-matching-logic.tex:960-964). (2) The hook: pm is INT.powmod, and A ^%Int B 0 has no
+#   value, whatever A and B (kk:t203-int-powmod, settled, its statement), so pm(2, 1, 0) is the empty set
+#   (t405 [ruling] (B)). No subset of N's carrier is both empty and one element, so (2) beside (1) leaves no
+#   interpretation of pm (tex:704-713): the text has no model whatever its rules and start, and no
+#   unsettled entry's reading is used. That holds whatever kk:t202-int-pow-negative and
+#   kk:t208-int-powmod-negative say of pm(2, -1, 5): the run's own application does not decide the end.
+#   Which entries the end names. The no model is kk:t836-written-facts-no-denotation's clause (c) in its
+#   hook form, the hook's no value beside a written one-value sentence, as at
+#   native/controls/c4215-h2none-t203-powmod-zero-written-one-value; t836 is named alone. t203 and t405
+#   supply the premise, the stated absence, and are not named (t836's statement, "Recorded likewise, not
+#   named"). pm carries no total{}(), so kk:t465-total-with-function does not state the one value. The
+#   strict end is nomodel(kk:t836-written-facts-no-denotation), and the end under the registry's defaults
+#   is the same, with no reading recorded: the decided rows int-pow-negative and int-powmod-negative are on
+#   no inclusion-minimal route (KCore's RANK rule: the reading-free route at pm(2, 1, 0) outranks the route
+#   through pm(2, -1, 5), which needs them).
+#   Before KDONEVALNM the strict end was open on t202 and t208, and the default end
+#   nomodel(kk:t836-written-facts-no-denotation) with int-pow-negative and int-powmod-negative recorded
+#   no-value: only the run's own application was read, and the settled no value at a zero modulus missed.
+#   What kore.k reads. kore.k meets the clash only at the application the run reaches, pm(2, -1, 5): the
+#   registry's decided no value there (rules t202-pow-negative-no-value and t208-powmod-negative-no-value,
+#   h2NoneDecided) beside the one value from the written sentence, rule
+#   t836-decided-no-value-written-no-model. The no model is the same, so its answer meets the end; the
+#   route kore.k takes is the decided one.
 #   What this control kills. t208-decided-no-value-unsorted-taken: the decided no value read as the unsorted
 #   one, pm(2, -1, 5) empty with the clash unread, go's rule applied with no successor (the decided default
 #   applied-blocks), {}, not the no model.
