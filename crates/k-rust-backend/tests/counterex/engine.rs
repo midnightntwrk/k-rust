@@ -1647,13 +1647,27 @@ impl<'t> Theory<'t> {
         for p in extra {
             collect_instances(p, &BTreeMap::new(), &mut keys)?;
         }
+        let trace = std::env::var("ENDCHECK_TRACE").is_ok();
+        let t0 = std::time::Instant::now();
         for key in keys {
             theory.add_relation(key)?;
         }
+        if trace {
+            eprintln!("trace: relations {} ms", t0.elapsed().as_millis());
+        }
         theory.hooks()?;
         theory.rule_forms()?;
+        if trace {
+            eprintln!("trace: rule forms {} ms", t0.elapsed().as_millis());
+        }
         theory.written()?;
+        if trace {
+            eprintln!("trace: written {} ms", t0.elapsed().as_millis());
+        }
         theory.conventions()?;
+        if trace {
+            eprintln!("trace: conventions {} ms", t0.elapsed().as_millis());
+        }
         Ok(theory)
     }
 
@@ -2550,9 +2564,26 @@ impl<'t> Theory<'t> {
             .collect();
         let xs = self.fresh_all(&hooks);
         let (defined, _) = self.theory_op(&hook, &xs);
-        if !matches!(defined.as_bool(), Some(true)) {
-            self.value_laws
-                .push((name.to_string(), hook.clone(), why.to_string()));
+        if matches!(defined.as_bool(), Some(true)) {
+            return Bool::from_bool(true);
+        }
+        self.value_laws
+            .push((name.to_string(), hook.clone(), why.to_string()));
+        // The law is a closed sentence of the hook alone: where an argument tuple the hook
+        // decides (chr at most 0x2FFFF, not its uninterpreted part) has no value, it is false in
+        // every model, and stated so; otherwise it stands quantified.
+        let solver = Solver::new();
+        let mut params = Params::new();
+        params.set_u32("timeout", 10_000);
+        solver.set_params(&params);
+        let dom = and(&xs.iter().map(|x| self.in_domain(x)).collect::<Vec<_>>());
+        solver.assert(&dom);
+        solver.assert(&defined.not());
+        if hook == "STRING.chr" {
+            solver.assert(&xs[0].as_int().expect("Int").le(Int::from_i64(0x2FFFF)));
+        }
+        if solver.check() == SatResult::Sat {
+            return Bool::from_bool(false);
         }
         self.bind(true, &xs, defined)
     }
@@ -3684,15 +3715,19 @@ fn string_literal(codes: &[u32]) -> z3::ast::String {
 fn scalar_strings() -> z3::ast::Regexp {
     let ctx = &z3::Context::thread_local();
     let c = ctx.get_z3_context();
+    // Each result is wrapped at once: wrap takes a reference, so Z3 keeps the AST alive.
     unsafe {
         let range = |lo: u32, hi: u32| {
             let lo = string_literal(&[lo]);
             let hi = string_literal(&[hi]);
-            z3_sys::Z3_mk_re_range(c, lo.get_z3_ast(), hi.get_z3_ast()).expect("re.range")
+            let r = z3_sys::Z3_mk_re_range(c, lo.get_z3_ast(), hi.get_z3_ast()).expect("re.range");
+            z3::ast::Regexp::wrap(ctx, r)
         };
         let both = [range(0, 0xD7FF), range(0xE000, 0x2FFFF)];
-        let union = z3_sys::Z3_mk_re_union(c, 2, both.as_ptr()).expect("re.union");
-        let star = z3_sys::Z3_mk_re_star(c, union).expect("re.*");
+        let raw = [both[0].get_z3_ast(), both[1].get_z3_ast()];
+        let union = z3_sys::Z3_mk_re_union(c, 2, raw.as_ptr()).expect("re.union");
+        let union = z3::ast::Regexp::wrap(ctx, union);
+        let star = z3_sys::Z3_mk_re_star(c, union.get_z3_ast()).expect("re.*");
         z3::ast::Regexp::wrap(ctx, star)
     }
 }

@@ -714,6 +714,19 @@ pub(super) fn check(
         Verdict::Model(m) => ("FALSIFIED", carriers(&m), Some(m)),
         Verdict::Unknown(w) => unknown("falsifier", w),
         Verdict::NoModelUpTo(n) if matches!(answer, Answer::NoModel) => no_model(n),
+        // With a theory sort, the relaxed theory first: where it has no model neither has the
+        // full theory (it states more), so its search decides both.
+        Verdict::NoModelUpTo(n) if theoryful => {
+            match theory.search_with(&Bool::from_bool(true), TIMEOUT_MS, false) {
+                Verdict::NoModelUpTo(_) => ("VALUE-ON-NO-MODEL", cause(&theory, n), None),
+                Verdict::Unknown(w) => unknown("relaxed", w),
+                Verdict::Model(_) => match theory.search(&Bool::from_bool(true), TIMEOUT_MS) {
+                    Verdict::Model(m) => ("QUIET", carriers(&m), None),
+                    Verdict::NoModelUpTo(_) => no_model(n),
+                    Verdict::Unknown(w) => unknown("vacuity", w),
+                },
+            }
+        }
         Verdict::NoModelUpTo(n) => match theory.search(&Bool::from_bool(true), TIMEOUT_MS) {
             Verdict::Model(m) => ("QUIET", carriers(&m), None),
             Verdict::NoModelUpTo(_) => no_model(n),
