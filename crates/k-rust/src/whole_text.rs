@@ -3382,9 +3382,7 @@ fn hooked_no_value_witness(
         // The next tuple, the last argument fastest; past the last one the search ends.
         let mut position = arity;
         loop {
-            let Some(at) = position.checked_sub(1) else {
-                return None;
-            };
+            let at = position.checked_sub(1)?;
             position = at;
             indices[at] += 1;
             if indices[at] < candidates[at].len() {
