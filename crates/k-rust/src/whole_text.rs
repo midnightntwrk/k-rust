@@ -1903,13 +1903,16 @@ pub type WatchFound = std::rc::Rc<std::cell::RefCell<Option<(usize, UndecidedSen
 ///
 /// Known gaps (NJCOV-3): the watch sees a state only once its normalization settled it, so an
 /// application at a covered position that arises and is consumed inside one normalization is
-/// never seen; and the facade's own execute and search requests (`backend::Backend::execute_kore`,
-/// `search_kore` and their JSON forms, `backend::wire`, which the JavaScript hosts and the fuzzer
-/// call) set no watch and read no sentence of the text, leaving the text's answer to the host
-/// (`backend::Backend::text_sentences`), which a host outside the process cannot watch by. The
-/// kore-rpc server's `execute` (`rpc`) and the direct route, which calls the facade's search
-/// inside its own watch, are watched (lane RPCWATCH pins the server: a coverage met mid-run in
-/// default mode, where a strict run stops before it, and an overload meet in both modes).
+/// never seen. The kore-rpc server's `execute` (`rpc`) and the direct route, which calls the
+/// facade's search inside its own watch, are watched (lane RPCWATCH pins the server: a coverage
+/// met mid-run in default mode, where a strict run stops before it, and an overload meet in both
+/// modes). So are the facade's own execute and search requests (`backend::Backend::execute_kore`,
+/// `search_kore`, their path and pattern forms and their JSON forms, which the JavaScript hosts
+/// call) over a session holding the text, which refuse where the watch finds a state (lane
+/// FACADEWATCH, k-rust-a8's ruling (A) of 2026-12-05); a session holding no text (the fuzzer,
+/// wasm's ordered route) reads nothing, and its responses say so (`Backend::checks_runs`). The
+/// text's own refusal, read before any run, stays the host's there
+/// (`backend::Backend::text_sentences`).
 #[must_use]
 pub fn state_watch(
     watches: Vec<CoverageWatch>,
