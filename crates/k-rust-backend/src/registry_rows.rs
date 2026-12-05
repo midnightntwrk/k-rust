@@ -1,7 +1,9 @@
 //! The row set krust shares with KCore: every row of KCore's registry (`kcore/open-points.toml`,
 //! mirrored by [`crate::open_point::PARAMETERS`]) and every row of the READROWS set that has not
 //! landed there yet ([`PENDING_ROWS`]); the row each reading krust records names
-//! ([`chosen_row`]); and the rows a refusal names ([`refusal_rows`]).
+//! ([`chosen_row`]); the rows a refusal names ([`refusal_rows`]); and the written equations of
+//! hooked symbols whose cycles rows rule ([`HOOKED_CYCLE_RULINGS`]), the one table of them, which
+//! krust's whole-text reader reads.
 //!
 //! A reading krust records is a parameter reading (`open_point::ParameterReading`, which names
 //! its parameter, a registry row) or an implementation-chosen value (`builtin::ChosenValue`,
@@ -234,6 +236,88 @@ pub fn refusal_text(hook: &str, reason: &UnsupportedHookReason) -> String {
     }
 }
 
+/// A hooked symbol's written equation whose deep cycle on the symbol descends everywhere but at
+/// points its hook's registry rows rule (k-rust-a8's ruling of 2026-12-05, lane TARGETCYC-4d;
+/// read by `k_rust::whole_text`'s value-cycle search, which finds every other cycle of a hooked
+/// symbol's written equations as an unruled hooked-equation cycle).
+///
+/// At a hooked symbol declared `total`, the hook gives the value; a written equation is a
+/// sentence about that value (kk:t398, its point (3)). Where the cycle descends, each value is
+/// fixed by the hook and by values below it, and asks no fixed point. Where it may fail to
+/// descend, the equation asks one, which the hook's value need not satisfy: there the text would
+/// have no model unless a registry row rules the point, its readings saying which sentence yields
+/// (the equation, the declaration, or neither). A row ruling every such point leaves the cycle
+/// decided by the hook and the row; a run that reaches the point reads it by the row (the
+/// builtin's own reading, which a default-mode run records and a strict run stops at).
+///
+/// The ruling is of one equation, read by its shape, never of every equation at the hook: the
+/// descent is an argument about that right side and premise. The shape names the symbols it
+/// passes by their hooks, so it is read the same wherever the text declares them.
+#[derive(Debug)]
+pub struct HookedCycleRuling {
+    /// The hook (`hook{}("...")`) of the cycle's symbol.
+    pub hook: &'static str,
+    /// The equation's right side.
+    pub value: CycleShape,
+    /// A conjunct of the equation's premise, an equality of the two shapes.
+    pub premise: (CycleShape, CycleShape),
+    /// The registry rows ruling the points where the cycle may fail to descend.
+    pub rows: &'static [crate::open_point::OpenPoint],
+}
+
+/// A pattern's shape in a [`HookedCycleRuling`].
+#[derive(Debug)]
+pub enum CycleShape {
+    /// The equation's argument at the position: the head's argument there, or the pattern its
+    /// membership binds.
+    Argument(usize),
+    /// A domain value of this text.
+    Literal(&'static str),
+    /// An application of a symbol carrying the hook.
+    Hooked(&'static str, &'static [CycleShape]),
+    /// An application of the equation's own symbol.
+    Own(&'static [CycleShape]),
+}
+
+/// The written equations whose cycles the registry rules ([`HookedCycleRuling`]).
+///
+/// `STRING.countAllOccurrences` (`domains.md`:1896-1899, `function, total`): its equation
+/// `countAllOccurrences(S, T) = 1 +Int countAllOccurrences(substrString(S, findString(S, T, 0)
+/// +Int lengthString(T), lengthString(S)), T)`, where `findString(S, T, 0) >=Int 0`, keeps `T`
+/// and calls itself at the rest of `S` after the first occurrence, which ends within `S`: where
+/// `T` is not `""`, that rest is shorter than `S` by at least `lengthString(T) >= 1`, so the
+/// cycle descends in `lengthString(S)` and ends. At `T = ""` it calls itself at `S` again,
+/// `x = 1 +Int x`: that point is the row count-empty-needle (kk:t176, with findString's empty
+/// needle composed in, search-at-length), under each of whose readings one sentence yields (the
+/// equation's `n + 1`, the declaration's no value, or an unnamed value), so no reading leaves the
+/// text no model.
+pub const HOOKED_CYCLE_RULINGS: &[HookedCycleRuling] = &[{
+    use CycleShape::{Argument, Hooked, Literal, Own};
+    const FIND: CycleShape = Hooked("STRING.find", &[Argument(0), Argument(1), Literal("0")]);
+    HookedCycleRuling {
+        hook: "STRING.countAllOccurrences",
+        value: Hooked(
+            "INT.add",
+            &[
+                Literal("1"),
+                Own(&[
+                    Hooked(
+                        "STRING.substr",
+                        &[
+                            Argument(0),
+                            Hooked("INT.add", &[FIND, Hooked("STRING.length", &[Argument(1)])]),
+                            Hooked("STRING.length", &[Argument(0)]),
+                        ],
+                    ),
+                    Argument(1),
+                ]),
+            ],
+        ),
+        premise: (Hooked("INT.ge", &[FIND, Literal("0")]), Literal("true")),
+        rows: &[crate::open_point::OpenPoint::COUNT_EMPTY_NEEDLE],
+    }
+}];
+
 /// The problems of a conformance run's `readings.tsv` (`scripts/conformance-ratchet.sh`):
 /// `<report>\t<parameter>\t<reading>` lines, one per distinct pair a krust process's readings
 /// report (`--report-readings`) lists.
@@ -286,6 +370,25 @@ mod tests {
         PARAMETERS.iter().any(|parameter| parameter.name == name)
             || is_frontend_row(name)
             || pending(name).is_some()
+    }
+
+    /// Every hooked-cycle ruling names a row, each a registry row the backend reads, and no two
+    /// rulings share a hook: the whole-text reader reads a hook's cycles by its one ruling.
+    #[test]
+    fn every_hooked_cycle_ruling_names_registry_rows_one_ruling_per_hook() {
+        let mut hooks = std::collections::BTreeSet::new();
+        for ruling in HOOKED_CYCLE_RULINGS {
+            assert!(!ruling.rows.is_empty(), "{}", ruling.hook);
+            for row in ruling.rows {
+                assert!(
+                    Parameter::named(row.parameter_name()).is_some(),
+                    "{}: {}",
+                    ruling.hook,
+                    row.parameter_name()
+                );
+            }
+            assert!(hooks.insert(ruling.hook), "{} ruled twice", ruling.hook);
+        }
     }
 
     #[test]
