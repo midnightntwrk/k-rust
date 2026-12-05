@@ -1539,6 +1539,56 @@ fn backends_are_built_on_the_route_the_definition_names() {
     build_backend(&from_definition, BackendOptions::DEFAULT).expect("kink's route");
 }
 
+/// NJROUTES (k-rust-a8's ruling of 2026-12-05): a campaign judges runs without reading the
+/// text, so on either route an axiom the load sets aside and no reader reads, the
+/// `constructor{}()` `\or` listing `pair`'s diagonal alone, is refused before the load with the
+/// whole text's ticket and form (`Backend::refuse_unread_set_aside`); the listing of `pair`'s
+/// whole image loads. Kompiled IMP's no-confusion and injectivity sentences load on both routes
+/// (`backends_are_built_on_the_route_the_definition_names`).
+#[test]
+fn an_unread_set_aside_axiom_is_refused_on_either_route() {
+    let text = |generator: &str| {
+        k_rust::kore::parser::parse_definition(&format!(
+            r"[]
+module TEST
+  sort SortK{{}} []
+  symbol value{{}}() : SortK{{}} [constructor{{}}()]
+  symbol pair{{}}(SortK{{}}, SortK{{}}) : SortK{{}} [constructor{{}}()]
+  axiom{{}} \or{{SortK{{}}}} (value{{}}(), {generator}, \bottom{{SortK{{}}}}()) [constructor{{}}()]
+endmodule []"
+        ))
+        .unwrap()
+    };
+    let diagonal = text(r"\exists{SortK{}} (X:SortK{}, pair{}(X:SortK{}, X:SortK{}))");
+    let listing = text(
+        r"\exists{SortK{}} (X:SortK{}, \exists{SortK{}} (Y:SortK{}, pair{}(X:SortK{}, Y:SortK{})))",
+    );
+    for route in [
+        BackendRoute::FromDefinition,
+        BackendRoute::SourceExecution {
+            execution_rewrite_order: Vec::new(),
+        },
+    ] {
+        let definition = |kore| CompiledDefinition {
+            main_module: "TEST".to_owned(),
+            kore,
+            route: route.clone(),
+            ..imp().clone()
+        };
+        match build_backend(&definition(diagonal.clone()), BackendOptions::DEFAULT) {
+            Err(CampaignError::Definition { message }) => assert!(
+                message.contains(k_rust::direct_answer::tickets::UNREAD_CONSTRUCTOR_AXIOM)
+                    && message.ends_with("(constructor-axiom-unread)"),
+                "{route:?}: {message}"
+            ),
+            Err(other) => panic!("{route:?}: {other:?}"),
+            Ok(_) => panic!("{route:?}: the diagonal loads"),
+        }
+        build_backend(&definition(listing.clone()), BackendOptions::DEFAULT)
+            .unwrap_or_else(|error| panic!("{route:?}: {error:?}"));
+    }
+}
+
 #[test]
 fn a_value_of_another_length_round_trips_where_locations_are_recorded() {
     // Every `Exp` of LOCATED carries its line and columns, so a value printed longer or shorter

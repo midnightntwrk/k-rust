@@ -35040,9 +35040,9 @@ endmodule []
 /// A sentence of a valid text that the load neither runs nor reads as a constraint is refused as
 /// unsupported at that sentence, never as an invalid axiom, in both reading modes: each native
 /// control's text is its base's with one such sentence more (c4931: `\exists Y. z \in Q(..)`;
-/// c4982: a bare `sumEI(a, v) = c`; c4983: `d = sumEI(a, v)` first of two; c4986: a no-junk
-/// `\or` with no attributes). The cause: the bases c4930 and c4980, which differ only in the
-/// sentence, load and answer in default mode.
+/// c4982: a bare `sumEI(a, v) = c`; c4983: `d = sumEI(a, v)` first of two). The cause: the bases
+/// c4930 and c4980, which differ only in the sentence, load and answer in default mode. The `\or`
+/// form is [`kore_exec_refuses_an_unread_or_sentence_as_unsupported_in_both_modes`]'s.
 #[test]
 fn kore_exec_refuses_an_unread_theory_sentence_as_unsupported_in_both_modes() {
     for (name, sentence, form) in [
@@ -35060,11 +35060,6 @@ fn kore_exec_refuses_an_unread_theory_sentence_as_unsupported_in_both_modes() {
             "c4983-wholeinja-rhs-apart-partner-chain-nomodel",
             21,
             "an \\equals",
-        ),
-        (
-            "c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel",
-            15,
-            "an \\or",
         ),
     ] {
         let directory = native_control(name);
@@ -35102,6 +35097,186 @@ fn kore_exec_refuses_an_unread_theory_sentence_as_unsupported_in_both_modes() {
     ] {
         let (status, stdout, stderr) = whole_text_kore_exec(base, false);
         assert_eq!(status, Some(0), "{base}: {stdout}{stderr}");
+    }
+}
+
+/// `kore-exec` of `definition`'s module `module` from `start`, under `--strict-readings` where
+/// `strict`.
+fn kore_exec_in_mode(
+    definition: &Path,
+    module: &str,
+    start: &Path,
+    strict: bool,
+) -> (Option<i32>, String, String) {
+    let mut args = vec![
+        "kore-exec".as_ref(),
+        definition.as_os_str(),
+        "--module".as_ref(),
+        module.as_ref(),
+        "--pattern".as_ref(),
+        start.as_os_str(),
+    ];
+    if strict {
+        args.push("--strict-readings".as_ref());
+    }
+    krust_command(&args)
+}
+
+/// Whether the axiom at sentence `index` of `text`'s module `module` is a no-junk listing
+/// (`k_rust_backend::rule::no_junk_listing`), the one predicate by which the load sets an
+/// attribute-less `\or` aside and every confinement reader counts it.
+fn sentence_is_no_junk_listing(text: &str, module: &str, index: usize) -> bool {
+    let definition = parse_definition(text).unwrap();
+    let module = definition
+        .modules
+        .iter()
+        .find(|candidate| candidate.name == module)
+        .unwrap();
+    let k_rust::kore::ast::Sentence::Axiom {
+        pattern,
+        attributes,
+        ..
+    } = &module.sentences[index]
+    else {
+        panic!("sentence {index} of {} is no axiom", module.name);
+    };
+    assert!(
+        matches!(pattern.as_ref(), Pattern::Or { .. }),
+        "sentence {index} of {} is no \\or",
+        module.name
+    );
+    k_rust_backend::rule::no_junk_listing(pattern, attributes).is_some()
+}
+
+/// c4980's text ([`kore_exec_refuses_an_unread_theory_sentence_as_unsupported_in_both_modes`]'s
+/// base, which answers `c` in default mode) with one sentence more, at sentence 18:
+/// `\or(a, c, sumEI(a, v), \bottom)` with no attributes. It states that every element of SortE is
+/// `a`, `c` or `sumEI(a, v)` (introduction-to-matching-logic.tex:732-741), which may leave the
+/// text no model (`inj(v)` and `sumEI(c, v)` are elements of SortE it must each make one of the
+/// three), and krust does not decide that. Its operand `sumEI(a(), v())` applies `sumEI` at fixed
+/// arguments, one element rather than `sumEI`'s whole image, so the `\or` is no no-junk listing:
+/// the load does not set it aside and no confinement reader counts it. No other sentence is a
+/// listing, so no no-junk count is in question.
+const UNREAD_OR_TEXT: &str = r#"[]
+module UNREAD-OR
+  sort SortE{} []
+  sort SortV{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortE{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortE{} [constructor{}(), functional{}()]
+  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]
+  symbol LblsumEE{}(SortE{}, SortE{}) : SortE{} [anywhere{}(), functional{}()]
+  symbol LblsumEI{}(SortE{}, SortV{}) : SortE{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, inj{SortV{}, SortE{}} (From:SortV{}))) [subsort{SortV{}, SortE{}}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblsumEE{}(K0:SortE{}, K1:SortE{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblsumEI{}(K0:SortE{}, K1:SortV{}))) [functional{}()]
+  axiom{} \not{SortE{}} (\and{SortE{}} (Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortE{}} (\and{SortE{}} (LblsumEE{}(X0:SortE{}, X1:SortE{}), Lblc{}())) [constructor{}()]
+  axiom{R} \equals{SortE{}, R} (LblsumEE{}(K0:SortE{}, inj{SortV{}, SortE{}} (K1:SortV{})), LblsumEI{}(K0:SortE{}, K1:SortV{})) [symbol-overload{}(LblsumEE{}(), LblsumEI{}())]
+  axiom{} \rewrites{SortE{}} (LblsumEE{}(X:SortE{}, Y:SortE{}), Lblc{}()) []
+  axiom{} \or{SortE{}} (Lbla{}(), Lblc{}(), LblsumEI{}(Lbla{}(), Lblv{}()), \bottom{SortE{}}()) []
+endmodule []
+"#;
+
+/// An attribute-less `\or` that is no no-junk listing is a sentence of the theory the load
+/// neither runs nor reads as a constraint, so `kore-exec` refuses it as unsupported at that
+/// sentence (ticket krust-theory-sentence-unread), never as an invalid axiom, in both reading
+/// modes ([`UNREAD_OR_TEXT`]). The cause: c4980, which differs only in the sentence, loads and
+/// answers `c` in default mode.
+#[test]
+fn kore_exec_refuses_an_unread_or_sentence_as_unsupported_in_both_modes() {
+    assert!(!sentence_is_no_junk_listing(
+        UNREAD_OR_TEXT,
+        "UNREAD-OR",
+        18
+    ));
+    let (root, _) = fixture();
+    let text = root.join("unread-or.kore");
+    let start = root.join("start.kore");
+    fs::write(&text, UNREAD_OR_TEXT).unwrap();
+    fs::write(&start, "LblsumEI{}(Lbla{}(), Lblv{}())\n").unwrap();
+    for strict in [false, true] {
+        let (status, stdout, stderr) = kore_exec_in_mode(&text, "UNREAD-OR", &start, strict);
+        assert_eq!(status, Some(1), "strict {strict}: {stdout}{stderr}");
+        assert!(
+            stdout.is_empty()
+                && !stderr.contains("Invalid axiom")
+                && stderr.starts_with(
+                    "error: could not select backend module: unsupported: the axiom at sentence \
+                     18 of module UNREAD-OR, an \\or, "
+                )
+                && stderr.contains("(ticket krust-theory-sentence-unread)"),
+            "strict {strict}: {stderr}"
+        );
+    }
+    let base = "c4980-wholeinja-rhs-apart-covered-value";
+    let (status, stdout, stderr) = whole_text_kore_exec(base, false);
+    assert_eq!(
+        (status, stdout.as_str()),
+        (Some(0), "Lblc{}()\n"),
+        "{base}: {stderr}"
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// c4986's `\or(g, \bottom)` with no attributes is a no-junk listing, so the load sets it aside
+/// and the whole text reads it: every element of SortR is `g`'s. `q` is written apart from `g` at
+/// every argument (`\not(\and(q(X0), g))`, the whole axiom), so an element of `q` at any argument
+/// leaves the text no model. The text gives `q` one at `inj(v)` only through the overload axiom
+/// `q(inj(K0)) = p(K0)` (`p` one element at every argument), so the text has no model
+/// (c4986's end.toml); but no existence sentence of `q` is written and `q` carries neither
+/// `constructor{}()` nor `functional{}()`, and krust reads `q`'s element from nothing else, so it
+/// does not decide the no model. `kore-exec`, run and search, refuses at the text
+/// (`KK-KRUST-L3-NOJUNK-COUNT`, nojunk-apart) in both reading modes, the same in each: the refusal
+/// rests on no reading, and it is no value where the answer is no model.
+#[test]
+fn kore_exec_refuses_c4986s_no_junk_listing_beside_an_apart_anywhere_symbol_in_both_modes() {
+    let name = "c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel";
+    let directory = native_control(name);
+    let definition = directory.join(format!("{name}.kore"));
+    let module = name.to_uppercase();
+    assert!(sentence_is_no_junk_listing(
+        &fs::read_to_string(&definition).unwrap(),
+        &module,
+        15
+    ));
+    let start = directory.join("start.kore");
+    for strict in [false, true] {
+        for search in [false, true] {
+            let mut args = vec![
+                "kore-exec".as_ref(),
+                definition.as_os_str(),
+                "--module".as_ref(),
+                module.as_ref(),
+                "--pattern".as_ref(),
+                start.as_os_str(),
+            ];
+            if strict {
+                args.push("--strict-readings".as_ref());
+            }
+            if search {
+                args.push("--search-final".as_ref());
+            }
+            let context = format!("{name}, strict {strict}, search {search}");
+            let refused = krust_command(&args);
+            assert_whole_text_refusal(
+                &refused,
+                k_rust::direct_answer::tickets::NOJUNK_COUNT,
+                "nojunk-apart",
+                &context,
+            );
+            assert!(
+                refused.2.contains(&format!(
+                    "the no-junk axiom \\or{{SortR{{}}}}(Lblg{{}}(), \\bottom{{SortR{{}}}}()) of \
+                     the module {module}, beside Lblq ("
+                )),
+                "{context}: {}",
+                refused.2
+            );
+        }
     }
 }
 
@@ -36335,6 +36510,16 @@ endmodule []
 /// visits. NJCOV2-INJ's text with one more rule, out(X) => fin(): the run's one end, fin(), holds
 /// no application of h, but the state before it, out(f(inj(h(b())))), held one at a covered
 /// position, so kore-exec refuses in both modes, naming that position.
+///
+/// Moved (lane STRICTREST, k-rust-a8's ruling of 2026-12-05: the strict stop is keyed on what the
+/// decision rests on, the same mid-run and at an end). The refusal rests on written sentences
+/// alone: the no-junk axiom of D, written (a sentence of the theory under every reading, whatever
+/// attribute it carries), and f's equations as written, whose patterns inj(z()) and inj(s(X))
+/// cover inj{D, T} of every generator of D. No apartness enters: whichever generator's element
+/// h(b()) is, f's equations state done() there. So a strict run refuses as a default run does
+/// (exit 6), as the direct route already did; the halt at constructor-attribute-meaning (exit 1,
+/// re-pinned at 302419cbcc) was the mid-run watch taking t396's stop whatever the decision rested
+/// on, an over-stop under a mislabeled message (a count resting on at-most parts).
 #[test]
 fn kore_exec_refuses_a_coverage_the_run_meets_at_an_intermediate_state() {
     let (root, _) = fixture();
@@ -36362,19 +36547,15 @@ fn kore_exec_refuses_a_coverage_the_run_meets_at_an_intermediate_state() {
             args.push("--strict-readings".as_ref());
         }
         let (status, stdout, stderr) = krust_command(&args);
-        // A strict run stops first at the listing's constructor-attribute-meaning count (exit 1,
-        // the open-point halt), whose message still carries the coverage refusal below.
+        // Written sentences alone: refused in both modes, no open-point halt.
         assert_eq!(
             status,
-            Some(if strict {
-                1
-            } else {
-                i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)
-            }),
+            Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
             "strict {strict}: {stdout}{stderr}"
         );
         assert!(
             stdout.is_empty()
+                && !stderr.contains("open-point halt")
                 && stderr.contains("KK-KRUST-L3-NOJUNK-COVERAGE")
                 && stderr.contains("Lblh, whose application the run reached unevaluated")
                 && stderr.contains("the argument 0 of inj within the argument 0 of Lblf"),
@@ -36404,7 +36585,78 @@ fn kore_exec_refuses_a_coverage_the_run_meets_through_an_injection() {
             args.push("--strict-readings".as_ref());
         }
         let (status, stdout, stderr) = krust_command(&args);
-        // As above: a strict run halts at the constructor-attribute-meaning open point first.
+        // As above: written sentences alone, refused in both modes (moved, lane STRICTREST).
+        assert_eq!(
+            status,
+            Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+            "strict {strict}: {stdout}{stderr}"
+        );
+        assert!(
+            stdout.is_empty()
+                && !stderr.contains("open-point halt")
+                && stderr.contains("undecided text")
+                && stderr.contains("KK-KRUST-L3-NOJUNK-COVERAGE")
+                && stderr.contains("Lblh, whose application the run reached unevaluated")
+                && stderr.contains("the argument 0 of inj within the argument 0 of Lblf"),
+            "strict {strict}: {stdout}{stderr}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Lane STRICTREST (k-rust-a8's ruling of 2026-12-05: the strict stop is keyed on what the
+/// decision rests on, mid-run and at an end): a coverage the run meets whose question rests on
+/// kk:t396-ctor-attribute-alone's default no junk. The written no junk of D lists d and
+/// inj{L{P}, D}; no sentence is written at L{P}, whose generators krust does not count, so only
+/// t396's default could make nil{P}() its one element and g(inj{L{P}, D}(nil{P}())) cover it.
+/// The run reaches g(k(e2())), k's one equation at e1 alone: a default run refuses at the
+/// coverage (exit 6), a strict run naming no reading of constructor-attribute-meaning halts open
+/// there (exit 1), the coverage named. Beside the two pins above (written sentences alone,
+/// refused in both modes), the stop stays where the decision rests on t396.
+#[test]
+fn kore_exec_halts_at_t396_at_a_coverage_resting_on_its_default() {
+    const TEXT: &str = r"[]
+module UNCOUNTED-MET
+  sort SortD{} []
+  sort SortP{} []
+  sort SortE{} []
+  sort SortL{S} []
+  symbol Lbld{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblnil{S}() : SortL{S} [constructor{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{} \or{SortD{}} (Lbld{}(), \exists{SortD{}} (X:SortL{SortP{}}, inj{SortL{SortP{}}, SortD{}}(X:SortL{SortP{}})), \bottom{SortD{}}()) [constructor{}()]
+  symbol Lble1{}() : SortE{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lble2{}() : SortE{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortE{}) : SortD{} [function{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblk{}(K0:SortE{}))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortE{}, R} (X0:SortE{}, Lble1{}()), \top{R} ())), \equals{SortD{}, R} (Lblk{}(X0:SortE{}), \and{SortD{}} (Lbld{}(), \top{SortD{}} ()))) []
+  symbol Lblgo{}() : SortP{} []
+  symbol Lbla{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblg{}(SortD{}) : SortP{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblgo{}())) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblg{}(Lblk{}(Lble2{}()))) []
+  axiom{} \rewrites{SortP{}} (Lblg{}(Lbld{}()), Lbla{}()) []
+  axiom{} \rewrites{SortP{}} (Lblg{}(inj{SortL{SortP{}}, SortD{}}(Lblnil{SortP{}}())), Lbla{}()) []
+endmodule []
+";
+    let (root, _) = fixture();
+    let text = root.join("uncounted.kore");
+    let start = root.join("start.kore");
+    fs::write(&text, TEXT).unwrap();
+    fs::write(&start, "Lblgo{}()\n").unwrap();
+    for strict in [false, true] {
+        let mut args = vec![
+            "kore-exec".as_ref(),
+            text.as_os_str(),
+            "--module".as_ref(),
+            "UNCOUNTED-MET".as_ref(),
+            "--pattern".as_ref(),
+            start.as_os_str(),
+        ];
+        if strict {
+            args.push("--strict-readings".as_ref());
+        }
+        let (status, stdout, stderr) = krust_command(&args);
         assert_eq!(
             status,
             Some(if strict {
@@ -36416,10 +36668,9 @@ fn kore_exec_refuses_a_coverage_the_run_meets_through_an_injection() {
         );
         assert!(
             stdout.is_empty()
-                && stderr.contains("undecided text")
-                && stderr.contains("KK-KRUST-L3-NOJUNK-COVERAGE")
-                && stderr.contains("Lblh, whose application the run reached unevaluated")
-                && stderr.contains("the argument 0 of inj within the argument 0 of Lblf"),
+                && stderr.contains("nojunk-coverage-constructors")
+                && stderr.contains("Lblk")
+                && stderr.contains("open-point halt open(constructor-attribute-meaning)") == strict,
             "strict {strict}: {stdout}{stderr}"
         );
     }
