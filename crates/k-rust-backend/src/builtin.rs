@@ -10950,9 +10950,18 @@ mod tests {
         assert_eq!(chosen.class, ChosenClass::OutsideDomain, "{hook}");
         assert!(!chosen.defined && chosen.withheld_in_proof, "{hook}");
         assert!(chosen_value(hook, &[], undescribed, true).unwrap().defined);
-        assert_eq!(
-            evaluate_hook(hook, &[Term::string("UTF-8"), bytes::bytes_term(&[0xff])]),
-            Ok(Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))),
+        // Moved: the evaluator gave that undescribed `\bottom` at `\xff`; an ill-formed sequence
+        // is kk:t541-decodebytes-ill-formed's point at every declaration, left unevaluated
+        // there outside a run's reading scope, so the classification above is reached by no
+        // evaluator outcome of the hook now (cause: DECPART).
+        assert!(
+            matches!(
+                evaluate_hook(hook, &[Term::string("UTF-8"), bytes::bytes_term(&[0xff])]),
+                Ok(Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    point: Some(point),
+                    ..
+                }))) if point == crate::open_point::OpenPoint::DECODEBYTES_ILL_FORMED_INPUT
+            ),
             "{hook}"
         );
         for hook in [
