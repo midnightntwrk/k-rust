@@ -52,10 +52,17 @@ kk:t03-applied-rule-blocks's question (kk:t06-final-configuration's statement): 
 applied-blocks, go final under undefined-rhs-does-not-block. So t03 parts the end under readings
 other than the defaults and joins the open set. Under the two decided readings the application has
 one value, t03's point is not met, and [default_end] rests on no reading of t03.
+t13 in the strict end (2026-12-05, the same check; before it the open set lacked t13). Under t803's
+inherited-constructors j2s(inj{Foo, JSON}(foo())) is kk:t13-fn-no-equation's point, and its
+readings part the end: closure-none gives it no value (no final under applied-blocks), any-member
+one value ({d}), rest one or none per interpretation (the end conditioned on its value). So t13
+parts the end under a reading of t803 other than its default and joins the open set. Under
+own-sort-productions the application's value is t795's, t13's point is not met, and [default_end]
+rests on no reading of t13.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t795-json2string-non-json-term", "kk:t803-json-sort-subsort-only"]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t795-json2string-non-json-term", "kk:t803-json-sort-subsort-only"]
 
 [default_end]
 finals = ['Lbld{}()']

@@ -88,10 +88,17 @@ value, whether go is final is kk:t03-applied-rule-blocks's question (kk:t06-fina
 statement): no final under applied-blocks, as above, go final under undefined-rhs-does-not-block. So
 t03 parts the end under a reading of t790 other than its default and joins the open set. Under by-id
 every application has a value, t03's point is not met, and [default_end] rests on no reading of t03.
+t468 in the strict end (2026-12-05, the same check; before it the open set lacked t468). Under
+by-kywd or rest, whether j2s has a value at a term written with LblJSONnull is
+kk:t468-rand-uuid-results's point (above), and its readings part the end: closure-none gives it no
+value (no final under applied-blocks), any-member one value ({d}), rest one or none per
+interpretation (d conditioned on its value, as above). So t468 parts the end under a reading of
+t790 other than its default and joins the open set. Under by-id t475 states each application's
+value, t468's point is not met, and [default_end] rests on no reading of t468.
 '''
 
 [[end]]
-open = ["kk:t790-hook-constant-recognition", "kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t790-hook-constant-recognition", "kk:t03-applied-rule-blocks", "kk:t468-rand-uuid-results", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 finals = ['Lbld{}()']

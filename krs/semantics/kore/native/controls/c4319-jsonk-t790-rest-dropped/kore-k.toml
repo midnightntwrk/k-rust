@@ -88,6 +88,13 @@
 #   statement): no final under applied-blocks, as above, go final under undefined-rhs-does-not-block. So
 #   t03 parts the end under a reading of t790 other than its default and joins the open set. Under by-id
 #   every application has a value, t03's point is not met, and [default_end] rests on no reading of t03.
+#   t468 in the strict end (2026-12-05, the same check; before it the open set lacked t468). Under
+#   by-kywd or rest, whether j2s has a value at a term written with LblJSONnull is
+#   kk:t468-rand-uuid-results's point (above), and its readings part the end: closure-none gives it no
+#   value (no final under applied-blocks), any-member one value ({d}), rest one or none per
+#   interpretation (d conditioned on its value, as above). So t468 parts the end under a reading of
+#   t790 other than its default and joins the open set. Under by-id t475 states each application's
+#   value, t468's point is not met, and [default_end] rests on no reading of t468.
 
 [inputs]
 DEF = { "$file" = "c4319-jsonk-t790-rest-dropped.kore" }
