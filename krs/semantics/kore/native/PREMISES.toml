@@ -96,6 +96,10 @@ ite-instance-total-unwritten-unread = ["hooks"]
 # ITEFIX2 (2026-12-05): the same at functional{}() alone, the one value t397's decided
 # functional-axiom states; a value where the end is a no model, so `hooks`.
 ite-instance-functional-unwritten-unread = ["hooks"]
+# KDINJFIX (2026-12-05): an unreached equation's right side empty by the apartness of the terms its
+# \equals conjunct equates, beside f's one value, read only where a run applies f; a value where the
+# end is a no model, so `equations`.
+whole836-equals-apart-unread = ["equations"]
 eq-simplification-read = ["equations"]
 t214-outside-order-taken = ["defaults"]
 eq-undefined-premise-holds = ["equations"]
