@@ -1780,7 +1780,8 @@ pub enum NextNotEntailed {
 
 /// An axiom that is no rewrite, no equation under an implication, no sentence read as a fact of
 /// the theory (`stated_facts_of`), and no sentence its attributes give a role: `\exists Y. z \in
-/// Q(..)`, a bare `\equals` with no attributes, an `\or` or `\not` without `constructor{}()`, an
+/// Q(..)`, a bare `\equals` with no attributes, an `\or` without `constructor{}()` and of no
+/// no-junk shape ([`no_junk_shaped`]), a `\not` without `constructor{}()`, an
 /// implication whose conclusion is no equation. The load reads it only after validity, so its
 /// text is valid KORE (`BackendDefinition::internalize`), and the axiom is a sentence of the
 /// theory like any other: it holds in every model and may leave the theory fewer models than its
@@ -7051,22 +7052,62 @@ fn parse_constrained_variables(
 
 /// Whether the load sets aside the axiom `pattern` carrying `attributes`: it carries
 /// `constructor{}()` and is an `\or`, a `\bottom`, a `\not`, or an `\implies` whose conclusion is
-/// no `\equals` (kompile's no-junk, no-confusion and injectivity sentences are of these shapes).
+/// no `\equals` (kompile's no-junk, no-confusion and injectivity sentences are of these shapes),
+/// or, whatever its attributes, it has the no-junk shape ([`no_junk_shaped`]).
 /// No rule is built from such an axiom, so the backend reads none of it: whether the text's
 /// other readers read what it states is the whole text's matter (`k_rust::whole_text`, the
 /// `constructor-axiom-unread` form), which asks this same test so the two never part.
 #[must_use]
 pub fn constructor_axiom_set_aside(pattern: &kore::Pattern, attributes: &kore::Attributes) -> bool {
-    attributes.has(KoreAttribute::Constructor)
-        && match pattern {
-            kore::Pattern::Or { .. } | kore::Pattern::Bottom { .. } | kore::Pattern::Not { .. } => {
-                true
-            }
-            kore::Pattern::Implies { right, .. } => {
-                !matches!(right.as_ref(), kore::Pattern::Equals { .. })
-            }
-            _ => false,
+    if !attributes.has(KoreAttribute::Constructor) {
+        return no_junk_shaped(pattern);
+    }
+    match pattern {
+        kore::Pattern::Or { .. } | kore::Pattern::Bottom { .. } | kore::Pattern::Not { .. } => true,
+        kore::Pattern::Implies { right, .. } => {
+            !matches!(right.as_ref(), kore::Pattern::Equals { .. })
         }
+        _ => false,
+    }
+}
+
+/// Whether `pattern` has the no-junk shape: an `\or` at a sort `S` whose operands, nested `\or`s
+/// at `S` flattened, are each `\bottom{S}()` or a symbol's application under a prefix of
+/// `\exists` binders, at least one of them an application. An axiom holds where its pattern
+/// denotes the whole carrier, and `\or` is associative with unit `\bottom`
+/// (introduction-to-matching-logic.tex:732-741), so such an axiom states that every element of
+/// `S` is in some operand's set, whether or not a `\bottom` is written and whatever the axiom's
+/// attributes say (kk:t396-ctor-attribute-alone (3): attributes do not change what a sentence
+/// states; k-rust-a8's ruling of 2026-12-05, lane NOJUNKFORM). The shape does not ask that an
+/// operand list its head's whole image: which operands do is the whole text's reading, and an
+/// axiom of this shape it does not read is refused there (`constructor-axiom-unread`).
+#[must_use]
+pub fn no_junk_shaped(pattern: &kore::Pattern) -> bool {
+    let kore::Pattern::Or { sort, .. } = pattern else {
+        return false;
+    };
+    let mut applications = 0usize;
+    let mut work = vec![pattern];
+    while let Some(node) = work.pop() {
+        match node {
+            kore::Pattern::Or {
+                sort: own,
+                arguments,
+            } if own == sort => work.extend(arguments),
+            kore::Pattern::Bottom { sort: own } if own == sort => {}
+            operand => {
+                let mut body = operand;
+                while let kore::Pattern::Exists { body: inner, .. } = body {
+                    body = inner;
+                }
+                if !matches!(body, kore::Pattern::Application { .. }) {
+                    return false;
+                }
+                applications += 1;
+            }
+        }
+    }
+    applications > 0
 }
 
 fn is_injection(pattern: &kore::Pattern) -> bool {

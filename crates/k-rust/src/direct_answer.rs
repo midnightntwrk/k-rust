@@ -324,12 +324,13 @@ pub mod tickets {
     /// its own so the deciding steps (a check that such a unifier has no solution in any model,
     /// or that a critical pair is one value) are counted apart. Proposed spelling, for k-rust-a8.
     pub const EQ_NON_LEFT_LINEAR: &str = "KK-KRUST-L3-EQ-NON-LEFT-LINEAR";
-    /// The text states an axiom carrying `constructor{}()` that the load sets aside
-    /// (`k_rust_backend::rule::constructor_axiom_set_aside`: an `\or`, a `\bottom`, a `\not`, or
-    /// an `\implies` whose conclusion is no `\equals`) and that no whole-text reader reads
+    /// The text states an axiom that the load sets aside
+    /// (`k_rust_backend::rule::constructor_axiom_set_aside`: carrying `constructor{}()`, an `\or`,
+    /// a `\bottom`, a `\not`, or an `\implies` whose conclusion is no `\equals`; or, whatever its
+    /// attributes, an `\or` of the no-junk shape) and that no whole-text reader reads
     /// (`crate::whole_text`, the `constructor-axiom-unread` form): a no-junk sentence one of whose
     /// operands is no generator listing (an application whose arguments are distinct variables
-    /// its own `\exists` binders bind, each once), or with no `\bottom`; a `\not` or `\implies`
+    /// its own `\exists` binders bind, each once); a `\not` or `\implies`
     /// of no no-confusion, injectivity or no-value shape; a lone `\bottom`. Nothing meets what
     /// it states with the text's other sentences, so whether it leaves the text no model krust
     /// does not decide, and no answer that presumes a model is reported beside it (lane
