@@ -1638,7 +1638,7 @@ mod tests {
         // The law's meeting (c apart from e) reads constructors-for-sort: beside u it is unread,
         // unless the variant decides it; without u it stands.
         let definition = parse_definition(&instance).unwrap();
-        let unmet = |definition: &Definition, apart: bool| {
+        fn unmet(definition: &Definition, apart: bool) -> Option<Vec<&str>> {
             unread_unit_laws(definition, "M", &|_, _| apart).map(|unread| {
                 unread
                     .unmet
@@ -1646,7 +1646,7 @@ mod tests {
                     .map(|law| law.symbol)
                     .collect::<Vec<_>>()
             })
-        };
+        }
         assert_eq!(unmet(&definition, false), Some(vec!["Lblc"]));
         assert_eq!(unmet(&definition, true), None);
         let without = parse_definition(&text("")).unwrap();

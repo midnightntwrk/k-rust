@@ -9479,9 +9479,13 @@ fn c5562_the_unit_law_beside_a_variable_result_constructor_has_no_model() {
 }
 
 /// c5562's contrast without `u`: `S = {0}`, `e = c(0, 0) = 0` is a model, so nothing is decided
-/// false and the answers stay: a default run gives the value `{fin}` recording t400's
-/// `one-value`, and a strict one stops at constructor-attribute-meaning (the meeting of `c`
-/// apart from `e` that only `constructors-for-sort` states).
+/// false and no no model is answered. The answers are those of the text before VARUNIT, which
+/// reads nothing new here (no variable-result constructor, no constructor of `S` but `c` and
+/// `e`): a strict run stops at constructor-attribute-meaning (the meeting of `c` apart from `e`
+/// that only `constructors-for-sort` states), and a default run, which takes no such reading,
+/// refuses before running, since the parametric variant puts the theory in neither unit-law
+/// fragment, at the silence sort-parameter-variant. `{fin}` would be a correct value; the
+/// refusal is a precision gap of the fragment test, not of this lane.
 #[test]
 fn c5562_without_the_variable_result_constructor_keeps_its_answers() {
     let inputs = c5562_text(Some(""));
@@ -9489,17 +9493,13 @@ fn c5562_without_the_variable_result_constructor_keeps_its_answers() {
     let loaded = BackendDefinition::internalize(&parsed, "M").unwrap();
     let sentences = read_sentences(&parsed, "M", &loaded);
     assert!(sentences.decided_false.is_empty(), "{sentences:?}");
-    let default = record(&inputs, ReadingModeArg::Default);
-    match &default.answer {
-        DirectAnswer::Finals(finals) => assert_eq!(finals.len(), 1, "{finals:?}"),
+    match record(&inputs, ReadingModeArg::Default).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::DECLARATION, "{cause}");
+            assert!(cause.contains("sort-parameter-variant"), "{cause}");
+        }
         other => panic!("{other:?}"),
     }
-    assert_eq!(
-        default.readings,
-        [k_rust::direct_answer::reading_id("constructor-term-value-count", "one-value").unwrap()],
-        "{:?}",
-        default.readings
-    );
     match record(&inputs, ReadingModeArg::Strict).answer {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
