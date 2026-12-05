@@ -1,0 +1,56 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5513-kdvarmem-var-result-member-other-family-conditioned.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5513-kdvarmem-var-result-member-other-family-conditioned.kore):
+#   native/controls/c5431-cycsib2-sibling-member-path-member-conditioned's sorts D, A, B and P with
+#   D < A, A < B and D < B (:19-:21), without its sort M and M's family; the text's one sortInjection{}()
+#   symbol is inj (:7). z of D carries constructor{}(); the family {Qa, c} of result A, Qa(A, B) with
+#   anywhere{}() and c(D, B) with constructor{}() (:10-:11), named by an axiom \top carrying
+#   symbol-overload{}() and no overload equation (:30), closed under meets; and a second family {H, K},
+#   H{Q}(Q) : Q and K{Q}(Q) : Q (:13-:14), sort-parametric, the declared result the parameter, each
+#   carrying anywhere{}() and neither constructor{}(), function{}() nor hook{}(), named by an axiom \top
+#   carrying symbol-overload{}(H, K) (:31). check(A, A), found and other of P carry constructor{}();
+#   every symbol without sort parameters has one value at every argument by written sentences
+#   (:23-:28); nothing is written of H and K. r1 check(X, X) => found of priority 40, r2 check(X, Z) =>
+#   other of priority 50. The start is c5431's, check(Y, c(z(), inj{A,B}(Y))), Y an element variable of A.
+#   The point, as at c5431: r2 matches the start at every valuation, r1 exactly where y = c(z, inj(y)).
+#   The cycle is possible. By kk:t396-ctor-attribute-alone (14) (KCore's reading of 2026-12-05) an
+#   overload member carrying neither function{}() nor hook{}() is a generator of its result sort, a
+#   member whose declared result is a sort variable at each instance: H{A}(A) : A and K{A}(A) : A are
+#   generators of A beside Qa, c and inj{D,A}, in a family other than c's. t396 states no member's no
+#   confusion (rule [t396-members-left-out]); kk:t407-overload-uncovered's overload-equal (the pick at
+#   the closed {Qa, c}) parts c's terms from Qa's, from inj{D,A}(v) and makes c one to one, and states
+#   nothing across families; kk:t401-inj-ctor-distinct (1) leaves the members out. So nothing parts c's
+#   terms from H{A}'s. Interpretation: D = {ζ} with z = ζ; A the terms of Qa, c, inj{D,A}, H{A} and K{A},
+#   distinct but at e = H{A}(inj{D,A}(ζ)) = c(ζ, inj{A,B}(e)); B the injections, identified along the
+#   triangle at D (kk:t399-inj-coherence-convention). Every member is one to one and apart where t407
+#   states it, every element of each sort is the value of a finite term of its generators (e is
+#   H{A}(inj{D,A}(z()))), so t396's no junk, kk:t710-ctor-terms-finite's generated and
+#   kk:t711-ctor-cycle-through-inj's injection-inclusion hold, and y = e is a solution; the free model
+#   has none. Both are models under every reading of t396, t407, t710 and t711.
+#   The end under one value (kk:t400-ctor-functional's one-value), as at c5431: the list of two finals,
+#   found under the predicate that the start meets \exists X. check(X, X), and other under its \not;
+#   open on kk:t400-ctor-functional as at c2094, the [default_end] the list under t400's decided default
+#   one-value. kk:t407-overload-uncovered neither opens the end nor is recorded: no reading parts c's
+#   terms from another family's member's.
+#   What this probes (KDVARMEM). cycOvlOthers and cycMembersApart (rules
+#   [t407-overload-equal-cycle-member], [t710-member-others-apart]) ask every other member of result A
+#   to be written apart from c, and select the members of result A by cycResIs, which compares a
+#   symbol's declared result with A: a member whose declared result is a sort variable is never
+#   selected. kore.k answered the list here before KDVARMEM (measured on the kcompile of 8d3598d59a,
+#   krust 75ce2b3a34), so another reader already abstains at this text, but the readers did not read H
+#   and K. Since KDVARMEM the run answers KK-OVL-MEMBER-PARAMETRIC-UNREAD before any step
+#   (ovlMemberParametric, rule [t396-member-parametric-unread]), not the list (a precision waiver in
+#   FLOW.toml): a pin that the ticket fires at a member hidden by cycResIs alone.
+
+[inputs]
+DEF = { "$file" = "c5513-kdvarmem-var-result-member-other-family-conditioned.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5513-KDVARMEM-VAR-RESULT-MEMBER-OTHER-FAMILY-CONDITIONED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblz\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblz\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

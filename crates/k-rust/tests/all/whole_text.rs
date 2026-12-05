@@ -1855,6 +1855,249 @@ endmodule []
     answers("q covering F's default generators", &without_k, "Lblg");
 }
 
+/// MEMGEN: an overload member is a generator of kk:t396-ctor-attribute-alone's default no junk
+/// whether or not it carries `constructor{}()` (t396 [ruling.kore], members bullet: "The no junk,
+/// where a reading states it, still counts members among the sort's generators"; the member test
+/// is the arguments of a `symbol-overload{}(..)` attribute, `kore::no_base::overload_members`).
+/// The text is native/controls/c4992's: c, the one symbol of SortR carrying `constructor{}()`, a
+/// constant; g at SortR, functional, no constructor; q at SortT (anywhere) and p at SortV, the
+/// members of `q(inj(K0)) = p(K0)` carrying `symbol-overload{}(q, p)`, neither carrying
+/// `constructor{}()`. The default no junk's generators are c, q and p; q takes SortT, which
+/// nothing confines, so SortR is not confined finitely and nothing fires beside g (before, c alone
+/// was read as the generators, SortR confined to c's one element, and g refused
+/// `nojunk-default-bound` in both modes, a sort over-confined). The contrast is the same text
+/// without the overload axiom (a bare equation without the attribute is a sentence the load does
+/// not read): q and p are no members, c alone generates SortR, and the default bound still fires
+/// beside g.
+///
+/// MEMGEN-2 (t396 (14), KCore's narrowing of 2026-12-05): only a member carrying neither
+/// `function{}()` nor `hook{}(..)` is a generator (`kore::no_base::generator_member`; kompile's
+/// written no junk lists an anywhere member, never a function one). With q carrying
+/// `function{}()`, or a hook, beside the same overload axiom, q is no generator: c and p generate
+/// SortR, which the default confines finitely (p takes SortV, confined to v and w), and the bound
+/// fires beside g as without the axiom. Counting q would weaken the no junk, the risk of a value
+/// where the text has no model.
+#[test]
+fn an_overload_member_without_the_constructor_attribute_is_a_default_generator() {
+    let module = "MEMGEN";
+    let text_with = |overload: &str, q: &str| {
+        (
+            format!(
+                r#"[]
+module {module}
+  sort SortR{{}} []
+  sort SortT{{}} []
+  sort SortV{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  symbol Lblc{{}}() : SortR{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblg{{}}() : SortR{{}} [functional{{}}()]
+  symbol Lblv{{}}() : SortV{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblw{{}}() : SortV{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblq{{}}(SortT{{}}) : SortR{{}} [{q}]
+  symbol Lblp{{}}(SortV{{}}) : SortR{{}} [functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, inj{{SortV{{}}, SortT{{}}}} (From:SortV{{}}))) [subsort{{SortV{{}}, SortT{{}}}}()]
+  axiom{{R}} \exists{{R}} (Val:SortR{{}}, \equals{{SortR{{}}, R}} (Val:SortR{{}}, Lblc{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortR{{}}, \equals{{SortR{{}}, R}} (Val:SortR{{}}, Lblg{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortV{{}}, \equals{{SortV{{}}, R}} (Val:SortV{{}}, Lblv{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortV{{}}, \equals{{SortV{{}}, R}} (Val:SortV{{}}, Lblw{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortR{{}}, \equals{{SortR{{}}, R}} (Val:SortR{{}}, Lblp{{}}(K0:SortV{{}}))) [functional{{}}()]
+  axiom{{}} \not{{SortV{{}}}} (\and{{SortV{{}}}} (Lblv{{}}(), Lblw{{}}())) []
+  axiom{{}} \not{{SortR{{}}}} (\and{{SortR{{}}}} (Lblq{{}}(X0:SortT{{}}), Lblg{{}}())) []
+{overload}
+  axiom{{}} \rewrites{{SortV{{}}}} (Lblv{{}}(), Lblw{{}}()) []
+endmodule []
+"#
+            ),
+            "Lblv{}()".to_owned(),
+            module.to_owned(),
+        )
+    };
+    let text = |overload: &str| text_with(overload, "anywhere{}()");
+    let overload = r"  axiom{R} \equals{SortR{}, R} (Lblq{}(inj{SortV{}, SortT{}} (K0:SortV{})), Lblp{}(K0:SortV{})) [symbol-overload{}(Lblq{}(), Lblp{}())]";
+    let members = text(overload);
+    assert!(
+        !found_forms(&members).contains(&UndecidedForm::NoJunkDefaultBound),
+        "members: {:?}",
+        found(&members.0, &members.2)
+    );
+    let fires_beside_g = |context: &str, inputs: &(String, String, String)| {
+        let fired = found(&inputs.0, &inputs.2);
+        assert!(
+            fired
+                .iter()
+                .any(|found| found.form == UndecidedForm::NoJunkDefaultBound
+                    && found.sentence.contains("beside Lblg")),
+            "{context}: {fired:?}"
+        );
+        fired
+    };
+    let fired = fires_beside_g("no attribute", &text(""));
+    assert!(
+        fired
+            .iter()
+            .any(|found| found.sentence.contains("whose generators Lblc confine")),
+        "no attribute: {fired:?}"
+    );
+    // A hooked member is pinned at the reader (`kore::no_base`'s
+    // `a_function_or_hooked_member_is_no_generator`): this text's load refuses a hooked q.
+    for q in ["function{}()", "anywhere{}(), function{}()"] {
+        let fired = fires_beside_g(q, &text_with(overload, q));
+        assert!(
+            fired
+                .iter()
+                .any(|found| found.form == UndecidedForm::NoJunkDefaultBound
+                    && found.sentence.contains("Lblc, Lblp")
+                    && !found.sentence.contains("Lblq")),
+            "{q}: {fired:?}"
+        );
+    }
+}
+
+/// MEMGEN-2 (t396 (14): a sort variable in a `symbol-overload{}(..)` argument names the member at
+/// every instance): a generator member whose result sort is a sort variable is a generator of the
+/// default no junk at every sort, at its instance there, which krust does not count per instance.
+/// Rather than read the theory without the defaults (a weaker theory, a value where it may have no
+/// model), the text is refused in both modes (`nojunk-default-bound`, naming the member). The
+/// contrast: the same member carrying `function{}()` is no generator, and nothing is refused on its
+/// account.
+#[test]
+fn a_member_at_a_sort_variable_result_refuses_the_default_no_junk() {
+    let module = "MEMVAR";
+    let text = |z: &str| {
+        (
+            format!(
+                r#"[]
+module {module}
+  sort SortR{{}} []
+  symbol Lblc{{}}() : SortR{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbld{{}}() : SortR{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblz{{S}}(S) : S [{z}]
+  symbol Lbly{{}}(SortR{{}}) : SortR{{}} [{z}]
+  axiom{{R}} \equals{{SortR{{}}, R}} (Lblz{{SortR{{}}}}(K0:SortR{{}}), Lbly{{}}(K0:SortR{{}})) [symbol-overload{{}}(Lblz{{SortR{{}}}}(), Lbly{{}}())]
+  axiom{{}} \rewrites{{SortR{{}}}} (Lblc{{}}(), Lbld{{}}()) []
+endmodule []
+"#
+            ),
+            "Lblc{}()".to_owned(),
+            module.to_owned(),
+        )
+    };
+    let anywhere = text("anywhere{}()");
+    let fired = found(&anywhere.0, &anywhere.2);
+    assert!(
+        fired
+            .iter()
+            .any(|found| found.form == UndecidedForm::NoJunkDefaultBound
+                && found.sentence.contains("Lblz")),
+        "anywhere: {fired:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&anywhere, mode).answer {
+            DirectAnswer::Unsupported { cause, .. } => {
+                assert!(cause.contains("Lblz"), "anywhere in {mode:?}: {cause}");
+            }
+            other => panic!("anywhere in {mode:?}: {other:?}"),
+        }
+    }
+    let function = text("function{}()");
+    let fired = found(&function.0, &function.2);
+    assert!(
+        !fired.iter().any(|found| found.sentence.contains("Lblz")),
+        "function: {fired:?}"
+    );
+}
+
+/// MEMGEN-2 guards against over-counting members (t396 (14), KCore's narrowing of 2026-12-05),
+/// on the texts of KRS controls c5480, c5492 and c5510:
+/// - c5480: s(S) : S, S's one constructor, beside the ground members g and m carrying
+///   `function{}()`: no generators, so S has no finite term under t710's `generated` and the
+///   default end is no model. No mode may give a value (a no model or a refusal stands).
+/// - c5492: T's members Q, L and R carry `function{}()`, no generators; the ruled ends are a value
+///   (default) and an open stop (strict). No mode may answer no model.
+/// - c5510: the sort-parametric members h{Q}() : Q and k{Q}(Q) : Q carry `anywhere{}()` alone,
+///   generators at each instance, and h{S}() is a base of S, so S has finite terms and the end is
+///   {go}. No mode may answer no model (a value or a refusal stands).
+#[test]
+fn function_members_are_no_generators_and_parametric_members_no_base_loss() {
+    let module = "MEMGUARD";
+    let text = |body: &str, start: &str| {
+        (
+            format!("[]\nmodule {module}\n{body}\nendmodule []\n"),
+            start.to_owned(),
+            module.to_owned(),
+        )
+    };
+    let c5480 = text(
+        r"  sort SortS{} []
+  sort SortP{} []
+  symbol Lbls{}(SortS{}) : SortS{} [constructor{}()]
+  symbol Lblg{}() : SortS{} [function{}()]
+  symbol Lblm{}() : SortS{} [function{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblm{}())) []
+  axiom{R} \top{R}() [symbol-overload{}(Lblg{}(), Lblm{}())]",
+        "Lblgo{}()",
+    );
+    let c5492 = text(
+        r#"  sort SortT{} []
+  sort SortE{} []
+  sort SortV{} []
+  sort SortP{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]
+  symbol Lblw{}() : SortE{} [constructor{}(), functional{}()]
+  symbol Lblz{}() : SortT{} [constructor{}(), functional{}()]
+  symbol Lblc{}(SortT{}) : SortT{} [constructor{}(), functional{}()]
+  symbol LblQ{}(SortE{}, SortE{}) : SortT{} [anywhere{}(), function{}(), functional{}()]
+  symbol LblL{}(SortV{}, SortE{}) : SortT{} [anywhere{}(), function{}(), functional{}()]
+  symbol LblR{}(SortE{}, SortV{}) : SortT{} [anywhere{}(), function{}(), functional{}()]
+  symbol Lblcheck{}(SortT{}, SortT{}) : SortP{} [constructor{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}()]
+  symbol Lblother{}() : SortP{} [constructor{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, inj{SortV{}, SortE{}} (From:SortV{}))) [subsort{SortV{}, SortE{}}()]
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblw{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}(K0:SortT{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, LblQ{}(K0:SortE{}, K1:SortE{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, LblL{}(K0:SortV{}, K1:SortE{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, LblR{}(K0:SortE{}, K1:SortV{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortT{}, K1:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblother{}())) []
+  axiom{R} \top{R}() [symbol-overload{}(LblQ{}(), LblL{}())]
+  axiom{R} \top{R}() [symbol-overload{}(LblQ{}(), LblR{}())]
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, X:SortT{}), Lblfound{}()) [priority{}("40")]
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, Z:SortT{}), Lblother{}()) []"#,
+        "Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{}))",
+    );
+    let c5510 = text(
+        r"  sort SortS{} []
+  sort SortP{} []
+  symbol Lbls{}(SortS{}) : SortS{} [constructor{}()]
+  symbol Lblh{Q}() : Q [anywhere{}()]
+  symbol Lblk{Q}(Q) : Q [anywhere{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  axiom{R} \top{R}() [symbol-overload{}(Lblh{}(), Lblk{}())]",
+        "Lblgo{}()",
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let answer = record(&c5480, mode).answer;
+        assert!(
+            !matches!(answer, DirectAnswer::Finals(_)),
+            "c5480 in {mode:?}: {answer:?}"
+        );
+        for (name, inputs) in [("c5492", &c5492), ("c5510", &c5510)] {
+            let answer = record(inputs, mode).answer;
+            assert!(
+                !matches!(answer, DirectAnswer::NoModel { .. }),
+                "{name} in {mode:?}: {answer:?}"
+            );
+        }
+    }
+}
+
 /// NJONE-3 (3): two generators a and b of D's no-junk sentence forced equal by a written
 /// equality, beside f(a()) = 1 and f(b()) = 2 and the run go => box(f(a())). f at the one element
 /// a() and b() denote is 1 and 2, which the domain tells apart: no model (kk:t836's clause (a), two
@@ -4182,11 +4425,14 @@ fn an_overload_axiom_missing_one_of_the_three_written_sentences_keeps_the_run() 
                 .all(|found| found.form != UndecidedForm::WrittenEqualityApart),
             "{context}: {sentences:?}"
         );
-        // Re-pinned (AUDIT396-5): E has no written no-junk sentence, and t396's default no junk
-        // confines it to the elements of a, p(v) and inj{V,E}(v) beside q, no generator, whose
-        // functional axiom demands a value (AUDIT396-2 G1: t396's default no junk confines
-        // SortE): a refusal gained in each contrast, in both modes, no value.
-        keeps_the_run_or_refuses_at_a_default_bound(&context, &inputs, Some("SortE{}"), false);
+        // Re-pinned (AUDIT396-5): E has no written no-junk sentence. Without the overload axiom q
+        // is no member, so t396's default no junk confines E to the elements of a, p(v) and
+        // inj{V,E}(v) beside q, no generator, whose functional axiom demands a value: a refusal
+        // in both modes. Re-pinned (MEMGEN-2, t396 (14)): where the overload axiom stands, q is a
+        // member carrying neither function{}() nor hook{}(), so a generator of E's default no
+        // junk; it takes E, so nothing confines E finitely and the run's own answer stands.
+        let default_bound = (dropped == "the overload axiom").then_some("SortE{}");
+        keeps_the_run_or_refuses_at_a_default_bound(&context, &inputs, default_bound, false);
     }
 }
 
@@ -4244,16 +4490,18 @@ fn an_overload_axiom_whose_equation_does_not_reach_an_apart_value_keeps_the_run(
         }
         assert_eq!(changed, 1);
     });
-    // Re-pinned (AUDIT396-5): c4510's Gas has no written no-junk sentence, and t396's default no
-    // junk confines it to the elements of inf and inj{N,Gas}(z) (N confined to z's) beside
-    // capGas, no generator, whose functional axiom demands a value (AUDIT396-2 G1: t396's
-    // default no junk confines SortGas): a refusal gained, in both modes, no value.
+    // Re-pinned (MEMGEN-2, t396 (14)): c4510's Gas has no written no-junk sentence, and capGas,
+    // a member carrying neither function{}() nor hook{}() (anywhere, functional, injective), is
+    // a generator of its default no junk beside inf and inj{N,Gas} (capN, a function member, is
+    // none). capGas takes Gas, so nothing confines Gas finitely, no default bound fires, and the
+    // run's own answer stands (before, capGas read as no generator, Gas confined to inf and
+    // inj{N,Gas}(z), a refusal).
     for (context, inputs, default_bound) in [
         ("c1810 under a requires that fails", unapplied, None),
         (
             "c4510",
             control("c4510-c1810end-t330-written-overload-decides"),
-            Some("SortGas{}"),
+            None,
         ),
     ] {
         let parsed = parse_definition(&inputs.0).unwrap();
@@ -13509,4 +13757,151 @@ fn hookless_non_left_linear_rests_on_t440() {
             "hooked {mode:?}: {record:?}"
         );
     }
+}
+
+/// c4536's shape (lane OVLCOV): inj2 and inj, both `sortInjection{}()`, sumEE at (E, E) and
+/// sumEI at (E, V), the overload axiom sumEE(K0, inj{V, E}(K1)) = sumEI(K0, K1) and the rule
+/// sumEI(X, Y) => c; no sentence relates inj2 to inj.
+pub(crate) const OVERLOAD_MEET_TEXT: &str = r"[]
+module OVLMEET
+  sort SortE{} []
+  sort SortV{} []
+  symbol inj2{From, To}(From) : To [sortInjection{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortE{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortE{} [constructor{}(), functional{}()]
+  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]
+  symbol LblsumEE{}(SortE{}, SortE{}) : SortE{} [anywhere{}(), functional{}(), injective{}()]
+  symbol LblsumEI{}(SortE{}, SortV{}) : SortE{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, inj{SortV{}, SortE{}} (From:SortV{}))) [subsort{SortV{}, SortE{}}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, inj2{SortV{}, SortE{}} (From:SortV{}))) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblsumEE{}(K0:SortE{}, K1:SortE{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblsumEI{}(K0:SortE{}, K1:SortV{}))) [functional{}()]
+  axiom{} \not{SortE{}} (\and{SortE{}} (Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortE{}} (\and{SortE{}} (LblsumEE{}(X0:SortE{}, X1:SortE{}), Lblc{}())) [constructor{}()]
+  axiom{R} \equals{SortE{}, R} (LblsumEE{}(K0:SortE{}, inj{SortV{}, SortE{}} (K1:SortV{})), LblsumEI{}(K0:SortE{}, K1:SortV{})) [symbol-overload{}(LblsumEE{}(), LblsumEI{}())]
+  axiom{} \rewrites{SortE{}} (LblsumEI{}(X:SortE{}, Y:SortV{}), Lblc{}()) []
+endmodule []
+";
+
+/// An overload axiom is a written equation and holds as written (lane OVLCOV, k-rust-a8's ruling
+/// of 2026-12-05): sumEE(a, inj2(v)), the start of c4536, may be sumEI's element where inj2(v)
+/// shares one with some inj(y), which is unstated (kk:t841-several-sort-injections (3)), so the
+/// rule on sumEI may apply where the run's step found none. Whether the start has a successor is
+/// not decided: refused in both modes (the run alone answered {sumEE(a, inj2(v))}, c4536's wrong
+/// value). The contrasts, measured: sumEE(a, inj(v)), the written injection at the axiom's sorts,
+/// is a decided meeting the run's own step applies (finals {c}); sumEE(a, c), a constructor
+/// beside the axiom's injection, is left undecided by the run's own step, since beside several
+/// `sortInjection{}()` symbols a constructor and inj(..) are not apart (APARTSTEP,
+/// kk:t841-several-sort-injections (4)): an indeterminate step, refused without the watch.
+/// Neither is found by the watch, nor is sumEE(a, X), which the step leaves to its conditions.
+#[test]
+fn an_overload_axiom_meeting_another_injection_refuses_in_both_modes() {
+    let inputs = |start: &str| {
+        (
+            OVERLOAD_MEET_TEXT.to_owned(),
+            start.to_owned(),
+            "OVLMEET".to_owned(),
+        )
+    };
+    let inj2 = inputs(r"LblsumEE{}(Lbla{}(), inj2{SortV{}, SortE{}}(Lblv{}()))");
+    match record(&inj2, ReadingModeArg::Default).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::UNDECIDED, "{cause}");
+            assert!(
+                cause.contains("(overload-axiom-meet-undecided)")
+                    && cause.contains("inj2{SortV{}, SortE{}}(Lblv{}())"),
+                "{cause}"
+            );
+        }
+        other => panic!("inj2 held: {other:?}"),
+    }
+    // The direct record reads the watch at every state it visits (NJCOV-3's state watch, which
+    // the overload watch rides on): the start is visited before its step's open point, so the
+    // strict run refuses there too, as the execution route does
+    // (`cli::kore_exec_withholds_overload_axiom_meet_in_both_modes`). It stopped open at the
+    // step's point while the direct route read its finals alone, a non-value either way.
+    match record(&inj2, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::UNDECIDED, "{cause}");
+            assert!(cause.contains("(overload-axiom-meet-undecided)"), "{cause}");
+        }
+        other => panic!("inj2 held, strict: {other:?}"),
+    }
+    let finals = |start: &str| match record(&inputs(start), ReadingModeArg::Default).answer {
+        DirectAnswer::Finals(finals) => finals,
+        other => panic!("{start}: {other:?}"),
+    };
+    assert_eq!(
+        finals(r"LblsumEE{}(Lbla{}(), inj{SortV{}, SortE{}}(Lblv{}()))"),
+        vec![parse_pattern(r"Lblc{}()").unwrap()]
+    );
+    // Answered its start before APARTSTEP parted c from inj(..) no longer beside two injections.
+    match record(
+        &inputs(r"LblsumEE{}(Lbla{}(), Lblc{}())"),
+        ReadingModeArg::Default,
+    )
+    .answer
+    {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::UNDECIDED, "{cause}");
+            assert!(cause.contains("an indeterminate step"), "{cause}");
+        }
+        other => panic!("constructor held: {other:?}"),
+    }
+    // The watch alone, read at a state holding each term.
+    let parsed = parse_definition(OVERLOAD_MEET_TEXT).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, "OVLMEET").unwrap();
+    let met_at = |held: &str| {
+        let state = parse_pattern(held).unwrap();
+        read_sentences(&parsed, "OVLMEET", &loaded)
+            .coverage_met_in(&[&state])
+            .undecided
+            .into_iter()
+            .filter(|found| found.form == UndecidedForm::OverloadAxiomMeetUndecided)
+            .count()
+    };
+    assert_eq!(
+        met_at(r"LblsumEE{}(Lbla{}(), inj2{SortV{}, SortE{}}(Lblv{}()))"),
+        1
+    );
+    for held in [
+        r"LblsumEE{}(Lbla{}(), inj{SortV{}, SortE{}}(Lblv{}()))",
+        r"LblsumEE{}(Lbla{}(), Lblc{}())",
+        r"LblsumEE{}(Lbla{}(), X:SortE{})",
+    ] {
+        assert_eq!(met_at(held), 0, "{held}");
+    }
+}
+
+/// No watch where nothing the axiom's left side may meet is applied in a rule (lane OVLCOV): the
+/// same text with the rule on sumEE's applications to two variables of SortE instead of on
+/// sumEI, so no rule's left side applies the lesser production, and with one injection symbol,
+/// where the run's step reads the axiom itself (its lift writes inj, and t401's convention
+/// holds): neither text has the watch, and each answers as its run decides.
+#[test]
+fn an_overload_axiom_with_no_rule_on_its_lesser_or_one_injection_is_not_watched() {
+    let watches = |text: &str| {
+        let parsed = parse_definition(text).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, "OVLMEET").unwrap();
+        read_sentences(&parsed, "OVLMEET", &loaded)
+            .coverage_met
+            .iter()
+            .filter(|watch| watch.overload.is_some())
+            .count()
+    };
+    assert_eq!(watches(OVERLOAD_MEET_TEXT), 1);
+    let no_rule = OVERLOAD_MEET_TEXT.replace(
+        r"\rewrites{SortE{}} (LblsumEI{}(X:SortE{}, Y:SortV{}), Lblc{}())",
+        r"\rewrites{SortE{}} (Lbla{}(), Lblc{}())",
+    );
+    assert_eq!(watches(&no_rule), 0);
+    let one_injection = OVERLOAD_MEET_TEXT.replace(
+        "  symbol inj2{From, To}(From) : To [sortInjection{}()]\n",
+        "  symbol inj2{From, To}(From) : To []\n",
+    );
+    assert_eq!(watches(&one_injection), 0);
 }
