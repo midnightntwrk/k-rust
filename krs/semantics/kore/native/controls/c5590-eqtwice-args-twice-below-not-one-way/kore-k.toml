@@ -1,0 +1,60 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5590-eqtwice-args-twice-below-not-one-way.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5590-eqtwice-args-twice-below-not-one-way.kore). Sort S; N declared
+#   with hook{}("INT.Int") (:6), so the \dv of N are the integers (kk:t405-hook-attribute D). Constants go,
+#   and c and e of one argument at N, with no attribute (:7-:9); g : S x S -> N with function{}() alone
+#   (:10). The one-value axioms of go, of every c-term and of every e-term (:12-:14); the three apart axioms
+#   (go, c-terms and e-terms pairwise share no element, :16-:18). g's two equation axioms, each with the
+#   premise \top and its argument patterns written in place: e1, g(c(X), c(X)) = 1 (:20), X met in both
+#   argument patterns; e2, g(Y, Z) = 0, owise{}() (:22). The rewrite axiom go => e(g(c(0), c(5))) (:24).
+#   No sentence states that c is one to one: c carries neither constructor{}() nor injective{}(), so
+#   neither kk:t396-ctor-attribute-alone nor kk:t493-injective-attribute-alone speaks of it, and no
+#   \implies(\and(c(X0), c(Y0)), c(\and(X0, Y0))) is written. No name is read.
+#   The value of g(c(0), c(5)). An equation axiom holds at every valuation of its variables
+#   (kk:t11-eq-applies): e1 states g(s, t) = 1 for every pair s, t with some X such that s is c(X)'s
+#   element and t is c(X)'s too. e1 has no sibling of a smaller number, and e2's number 200 restricts it by
+#   e1's premise with e1's argument patterns under \exists (kk:t12-eq-priority-owise [ruling.kore], A_200):
+#   e2 states g(s, t) = 0 exactly where no X has s and t both c(X)'s element. Let s be c(0)'s one element
+#   and t c(5)'s. M1, c one to one (S the free terms over go, c and e, N the integers, g := 1 at a pair
+#   c(n), c(n) and 0 elsewhere): s and t are two elements, so no X makes both c(X)'s; e1 states nothing at
+#   (s, t), e2 holds there and g(s, t) = 0. M1 satisfies every sentence. M2, M1 with c(0) and c(5) one
+#   element s = t (g(s, s) := 1): every one-value and apart axiom holds (s is one element, a c-term's,
+#   apart from go and every e-term); e1 at X = 0 (or 5) has s and t both c(X)'s element, so g(s, t) = 1;
+#   e2's restriction fails at (s, t), so e2 states nothing there; at every other pair M2 is M1. M2 satisfies
+#   every sentence. So go steps to e(0)'s element in M1 and to e(1)'s in M2, two elements an apart axiom
+#   does not part but the hook's integers do (0 and 1 are two integers, e one element each): the finals
+#   differ across models. Every e-term is final.
+#   The default end. Under constructor-term-value-count's decided default one-value the finals in every
+#   model are the elements of e(g(c(0), c(5))), whose value is 1 exactly where c(0) and c(5) share their
+#   element, and 0 elsewhere; no list of terms is the end, [e(0)] failing in M2. ../SCHEMA.md 2.3 has no
+#   end shape for a final conditioned on c's one-way fact, so the end is stated as the interim
+#   unsupported("KK-WAVE0-L3-UNSTATED"), the missing one-way fact's ticket, which claims no finals (as
+#   native/controls/c5551-eqoneway-owise-exists-below-not-one-way's interim). Never {e(0)}.
+#   The strict end. Under kk:t400-ctor-functional's at-least-one the at-most parts of the one-value axioms
+#   are set aside and the finals vary across models while every pattern without \next, \rewrites or \mu
+#   denotes one set (as at native/controls/c742-resid-kept-by-step), so t400's readings part the end: open
+#   on t400. No other point bears: g has a value at (s, t) in every model (e1's or e2's), so
+#   kk:t13-fn-no-equation and kk:t03-applied-rule-blocks's points are not met.
+#   What this control tells. The wrong value {e(0)}, which kore.k answered here before EQTWICE (measured
+#   on the kcompile of 4b729dd316, EQONEWAY beside INJSTEP, whose section 7 is main's at f01dba0a99), comes
+#   from reading X's two bindings, 0 below c in the first argument pattern and 5 below c in the second, as
+#   a conflict at every valuation, without asking c's one-way fact (kore.k section 7, argsJd: a variable
+#   matched twice at two apart values failed the premise). Since EQTWICE kore.k answers the ticket (kore.k
+#   section 7, rule [eqtwice-args-loose]: X's two bindings are each below c, which no fact makes one way,
+#   so the conflict is the missing fact's undecided answer, and the walk stops at e1's number before e2 is
+#   tried). It kills the mutation eqtwice-args-loose-dropped (the conflict fails e1, e2 applies: {e(0)}).
+#   native/controls/c5591-eqtwice-args-twice-below-ctor is this text with c a constructor, whose end is the
+#   value {e(0)}.
+
+[inputs]
+DEF = { "$file" = "c5590-eqtwice-args-twice-below-not-one-way.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5590-EQTWICE-ARGS-TWICE-BELOW-NOT-ONE-WAY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]

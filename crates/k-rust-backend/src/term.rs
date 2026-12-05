@@ -3899,50 +3899,28 @@ impl Term {
     }
 
     /// Visit application symbols in preorder, including applications nested in collections.
+    ///
+    /// The walk keeps its pending terms on the heap, not the native stack: its callers include
+    /// the coverage watch on every state a run visits (`k_rust::whole_text::state_watch`), which
+    /// runs outside the stack the run measures, so a recursion here as deep as the state would
+    /// overflow the calling thread's stack instead of meeting the run's stack stop.
     pub fn visit_symbols(&self, visitor: &mut impl FnMut(&Symbol)) {
-        match self.kind() {
-            TermKind::Application {
-                symbol, arguments, ..
-            } => {
-                visitor(symbol);
-                for argument in arguments {
-                    argument.visit_symbols(visitor);
+        let mut pending = vec![self];
+        while let Some(term) = pending.pop() {
+            match term.kind() {
+                TermKind::Application {
+                    symbol, arguments, ..
+                } => {
+                    visitor(symbol);
+                    pending.extend(arguments.iter().rev());
+                }
+                TermKind::And(left, right) => pending.extend([right, left]),
+                TermKind::Injection { term, .. } => pending.push(term),
+                TermKind::DomainValue { .. } | TermKind::Variable(_) => {}
+                kind @ (TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }) => {
+                    pending.extend(immediate_children(kind).into_iter().rev());
                 }
             }
-            TermKind::And(left, right) => {
-                left.visit_symbols(visitor);
-                right.visit_symbols(visitor);
-            }
-            TermKind::Injection { term, .. } => term.visit_symbols(visitor),
-            TermKind::Map { entries, rest, .. } => {
-                for (key, value) in entries {
-                    key.visit_symbols(visitor);
-                    value.visit_symbols(visitor);
-                }
-                if let Some(rest) = rest {
-                    rest.visit_symbols(visitor);
-                }
-            }
-            TermKind::List { heads, rest, .. } => {
-                for head in heads {
-                    head.visit_symbols(visitor);
-                }
-                if let Some((middle, tails)) = rest {
-                    middle.visit_symbols(visitor);
-                    for tail in tails {
-                        tail.visit_symbols(visitor);
-                    }
-                }
-            }
-            TermKind::Set { elements, rest, .. } => {
-                for element in elements {
-                    element.visit_symbols(visitor);
-                }
-                if let Some(rest) = rest {
-                    rest.visit_symbols(visitor);
-                }
-            }
-            TermKind::DomainValue { .. } | TermKind::Variable(_) => {}
         }
     }
 

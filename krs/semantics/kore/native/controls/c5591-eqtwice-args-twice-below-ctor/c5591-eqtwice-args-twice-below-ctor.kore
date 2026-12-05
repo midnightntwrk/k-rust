@@ -1,0 +1,25 @@
+[]
+module C5591-EQTWICE-ARGS-TWICE-BELOW-CTOR
+  // g's first equation binds X twice, below c in each argument pattern; go, c and e carry constructor{}()
+  sort SortS{} []
+  // N is Int's domain, by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}()]
+  symbol Lble{}(SortN{}) : SortS{} [constructor{}()]
+  symbol Lblg{}(SortS{}, SortS{}) : SortN{} [function{}()]
+  // go, every c-term and every e-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}(K0:SortN{}))) []
+  // no element is two of go, a c-term and an e-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lble{}(X0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortN{}), Lble{}(Y0:SortN{}))) []
+  // e1: g(c(X), c(X)) = 1
+  axiom{R} \implies{R} (\top{R} (), \equals{SortN{}, R} (Lblg{}(Lblc{}(X:SortN{}), Lblc{}(X:SortN{})), \and{SortN{}} (\dv{SortN{}}("1"), \top{SortN{}} ()))) []
+  // e2: g(Y, Z) = 0 [owise]
+  axiom{R} \implies{R} (\top{R} (), \equals{SortN{}, R} (Lblg{}(Y:SortS{}, Z:SortS{}), \and{SortN{}} (\dv{SortN{}}("0"), \top{SortN{}} ()))) [owise{}()]
+  // go steps to e(g(c(0), c(5)))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lble{}(Lblg{}(Lblc{}(\dv{SortN{}}("0")), Lblc{}(\dv{SortN{}}("5"))))) []
+endmodule []
