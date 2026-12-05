@@ -247,14 +247,38 @@ fn decode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(bytes) = read_bytes(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let decoded = match encoding {
-        "UTF-8" => std::str::from_utf8(&bytes).ok().map(str::to_owned),
-        "UTF-16LE" => decode_utf16(&bytes, Endianness::Little),
-        "UTF-16BE" => decode_utf16(&bytes, Endianness::Big),
-        "UTF-32LE" => decode_utf32(&bytes, Endianness::Little),
-        "UTF-32BE" => decode_utf32(&bytes, Endianness::Big),
+    let (decoded, code_unit) = match encoding {
+        "UTF-8" => (std::str::from_utf8(&bytes).ok().map(str::to_owned), 1),
+        "UTF-16LE" => (decode_utf16(&bytes, Endianness::Little), 2),
+        "UTF-16BE" => (decode_utf16(&bytes, Endianness::Big), 2),
+        "UTF-32LE" => (decode_utf32(&bytes, Endianness::Little), 4),
+        "UTF-32BE" => (decode_utf32(&bytes, Endianness::Big), 4),
         _ => return Ok(BuiltinResult::NotApplicable),
     };
+    // Where the application's declaration claims one value (`total{}()`, a written one-value
+    // sentence, or `functional{}()` alone; asked of no reading here), the Bytes that encode no
+    // String are the decided rows' points: Bytes of no whole number of E's code units serialize
+    // no code unit sequence (kk:t542-decodebytes-partial-code-unit (2)), and Bytes of whole code
+    // units that decode to no String are an ill-formed sequence
+    // (kk:t541-decodebytes-ill-formed (2)). Each row's default `no-value` gives the application
+    // none, which meets the one value claimed: a default-mode run takes and records the row and
+    // answers no model, a strict run stops at it (ruling REACH, KCore via a8, 2026-12-05). The
+    // other readings (`maximal-subparts`, `rest`) krust computes nothing of. At a declaration
+    // that claims no value the scoped `\bottom` below stands (kk:t541's rows are not read there
+    // yet; left work).
+    if decoded.is_none() && super::DECLARED_TOTAL.get() != super::Totality::Stated(false) {
+        let point = if bytes.len() % code_unit != 0 {
+            OpenPoint::DECODEBYTES_PARTIAL_CODE_UNIT
+        } else {
+            OpenPoint::DECODEBYTES_ILL_FORMED_INPUT
+        };
+        let reading = chosen_reading(point, false);
+        return super::at_open_point(point, &[reading], &arguments[1], || {
+            (reading? == crate::open_point::NO_VALUE).then_some(super::Stated::Answer(
+                BuiltinResult::Bottom(Undefinedness::Stated),
+            ))
+        });
+    }
     // Scoped (GAP K2): "You can encode/decode between Bytes and String using `UTF-8`, ..."
     // describes the decoding that the named encoding defines, and the encodings define it on
     // the sequences they produce. A sequence no string encodes to is outside it, and the text
