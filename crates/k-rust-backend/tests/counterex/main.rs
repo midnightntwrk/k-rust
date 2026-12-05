@@ -380,6 +380,171 @@ endmodule []
     }
 }
 
+/// MINT hooks at widths 4 and 8 (engine.rs, THEORY_OPS, `Theory::mint_op`): go steps to
+/// c(op(args) == v), and c(true) is its one final exactly where op(args) is v. The width is the
+/// result sort's name's (Sort4, Sort8; row mint-kore-width, by-name). At a zero divisor each
+/// reading of row mint-division-by-zero (kk:t441) is checked against the finals and against the
+/// emptiness of go where the division has no value. /sMInt and %sMInt are uninterpreted at a
+/// negative operand, so a falsifier of a text that applies them is NOT CHECKABLE.
+#[test]
+#[ignore = "research harness"]
+fn mint_hooks_have_their_values() {
+    use engine::MintDivZero;
+    let sort = |k: &str, w: u32| match k {
+        "M" => format!("SortM{{Sort{w}{{}}}}"),
+        "I" => "SortI{}".to_string(),
+        _ => "SortB{}".to_string(),
+    };
+    // op's arguments (sort kind, literal), its result's kind, the value compared with.
+    let text = |w: u32, op: &str, args: &[(&str, &str)], res: &str, v: &str| {
+        let arg_sorts: Vec<String> = args.iter().map(|(k, _)| sort(k, w)).collect();
+        let arg_dvs: Vec<String> = args
+            .iter()
+            .map(|(k, a)| format!("\\dv{{{}}}(\"{a}\")", sort(k, w)))
+            .collect();
+        let r = sort(res, w);
+        let eq = match res {
+            "M" => "MINT.eq",
+            "I" => "INT.eq",
+            _ => "BOOL.eq",
+        };
+        format!(
+            r#"[]
+module MINT-TEXT
+  sort SortS{{}} []
+  hooked-sort SortB{{}} [hasDomainValues{{}}(), hook{{}}("BOOL.Bool")]
+  hooked-sort SortI{{}} [hasDomainValues{{}}(), hook{{}}("INT.Int")]
+  hooked-sort SortM{{W}} [hasDomainValues{{}}(), hook{{}}("MINT.MInt")]
+  sort Sort{w}{{}} []
+  symbol Lblgo{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblc{{}}(SortB{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  hooked-symbol Lblop{{}}({}) : {r} [function{{}}(), hook{{}}("MINT.{op}")]
+  hooked-symbol Lbleq{{}}({r}, {r}) : SortB{{}} [function{{}}(), total{{}}(), functional{{}}(), hook{{}}("{eq}")]
+  axiom{{}} \rewrites{{SortS{{}}}}(Lblgo{{}}(), Lblc{{}}(Lbleq{{}}(Lblop{{}}({}), \dv{{{r}}}("{v}")))) []
+endmodule []
+"#,
+            arg_sorts.join(", "),
+            arg_dvs.join(", "),
+        )
+    };
+    let load = |source: &str| {
+        let definition = parse_definition(source).expect("text parses");
+        Text::load(&definition, "MINT-TEXT").expect("text in scope")
+    };
+    let start = parse_pattern("Lblgo{}()").expect("start parses");
+    let yes = finals(&[r#"Lblc{}(\dv{SortB{}}("true"))"#]);
+    let no = finals(&[r#"Lblc{}(\dv{SortB{}}("false"))"#]);
+    let none = Answer::Finals(vec![]);
+    let m = |a: &'static str| ("M", a);
+    // (width, hook, arguments, result kind, value): the values by meaning, domains.md 2906-3054.
+    let cases: Vec<(u32, &str, Vec<(&str, &str)>, &str, &str)> = vec![
+        (8, "add", vec![m("200p8"), m("100p8")], "M", "44p8"),
+        (8, "sub", vec![m("3p8"), m("5p8")], "M", "254p8"),
+        (8, "sub", vec![m("3p8"), m("5p8")], "M", "-2p8"),
+        (8, "mul", vec![m("16p8"), m("17p8")], "M", "16p8"),
+        (8, "neg", vec![m("1p8")], "M", "255p8"),
+        (8, "not", vec![m("5p8")], "M", "250p8"),
+        (8, "and", vec![m("12p8"), m("10p8")], "M", "8p8"),
+        (8, "or", vec![m("12p8"), m("10p8")], "M", "14p8"),
+        (8, "xor", vec![m("12p8"), m("10p8")], "M", "6p8"),
+        (8, "shl", vec![m("3p8"), m("2p8")], "M", "12p8"),
+        (8, "shl", vec![m("1p8"), m("9p8")], "M", "0p8"),
+        (8, "ashr", vec![m("-6p8"), m("1p8")], "M", "-3p8"),
+        (8, "ashr", vec![m("-1p8"), m("8p8")], "M", "-1p8"),
+        (8, "lshr", vec![m("250p8"), m("1p8")], "M", "125p8"),
+        (8, "lshr", vec![m("5p8"), m("255p8")], "M", "0p8"),
+        (8, "udiv", vec![m("200p8"), m("7p8")], "M", "28p8"),
+        (8, "urem", vec![m("200p8"), m("7p8")], "M", "4p8"),
+        (8, "smax", vec![m("-1p8"), m("1p8")], "M", "1p8"),
+        (8, "smin", vec![m("-1p8"), m("1p8")], "M", "255p8"),
+        (8, "umax", vec![m("-1p8"), m("1p8")], "M", "255p8"),
+        (8, "umin", vec![m("-1p8"), m("1p8")], "M", "1p8"),
+        (8, "slt", vec![m("255p8"), m("1p8")], "B", "true"),
+        (8, "ult", vec![m("255p8"), m("1p8")], "B", "false"),
+        (8, "sge", vec![m("1p8"), m("1p8")], "B", "true"),
+        (8, "ugt", vec![m("128p8"), m("127p8")], "B", "true"),
+        (8, "sgt", vec![m("128p8"), m("127p8")], "B", "false"),
+        (8, "ne", vec![m("255p8"), m("-1p8")], "B", "false"),
+        (8, "svalue", vec![m("255p8")], "I", "-1"),
+        (8, "uvalue", vec![m("-1p8")], "I", "255"),
+        (8, "integer", vec![("I", "-129")], "M", "127p8"),
+        (8, "integer", vec![("I", "1000")], "M", "232p8"),
+        (8, "bitwidth", vec![m("0p8")], "I", "8"),
+        (4, "add", vec![m("15p4"), m("1p4")], "M", "0p4"),
+        (4, "mul", vec![m("3p4"), m("6p4")], "M", "2p4"),
+        (4, "udiv", vec![m("15p4"), m("4p4")], "M", "3p4"),
+        (4, "ashr", vec![m("8p4"), m("1p4")], "M", "12p4"),
+        (4, "bitwidth", vec![m("0p4")], "I", "4"),
+    ];
+    for (w, op, args, res, v) in &cases {
+        let t = load(&text(*w, op, args, res, v));
+        let ok = sweep::check(&t, &start, &yes, Reading::DECIDED, None);
+        let bad = sweep::check(&t, &start, &no, Reading::DECIDED, None);
+        assert_eq!((ok.0, bad.0), ("QUIET", "FALSIFIED"), "{op}{args:?} = {v}: {} / {}", ok.1, bad.1);
+    }
+    // /sMInt and %sMInt at non-negative operands: the unsigned quotient and remainder; a
+    // falsifier is NOT CHECKABLE (the negative operands are uninterpreted), so only QUIET tells.
+    for (op, v) in [("sdiv", "14p8"), ("srem", "2p8")] {
+        let t = load(&text(8, op, &[m("100p8"), m("7p8")], "M", v));
+        let ok = sweep::check(&t, &start, &yes, Reading::DECIDED, None);
+        let bad = sweep::check(&t, &start, &no, Reading::DECIDED, None);
+        assert_eq!((ok.0, bad.0), ("QUIET", "NOT CHECKABLE"), "{op}(100, 7) = {v}: {} / {}", ok.1, bad.1);
+    }
+    let t = load(&text(8, "sdiv", &[m("-7p8"), m("2p8")], "M", "-3p8"));
+    let ok = sweep::check(&t, &start, &yes, Reading::DECIDED, None);
+    assert_eq!(ok.0, "NOT CHECKABLE", "sdiv(-7, 2): {}", ok.1);
+    // A zero divisor under each reading of row mint-division-by-zero: go's finals, and whether
+    // go can be where op(7, 0) has no value (Empty of \and(go, \not(\ceil(op(7, 0))))).
+    let undefined = |w: u32| {
+        let s = sort("M", w);
+        Answer::Empty(
+            parse_pattern(&format!(
+                "\\and{{SortS{{}}}}(Lblgo{{}}(), \\not{{SortS{{}}}}(\\ceil{{{s}, SortS{{}}}}(Lblop{{}}(\\dv{{{s}}}(\"7p{w}\"), \\dv{{{s}}}(\"0p{w}\")))))"
+            ))
+            .expect("pattern parses"),
+        )
+    };
+    use MintDivZero::*;
+    // (reading, op, finals {}, finals {c(true)}, never undefined): QUIET where the reading
+    // decides the answer, FALSIFIED where a model departs from it.
+    let zero: Vec<(MintDivZero, &str, &str, &str, &str)> = vec![
+        (NoValue, "urem", "QUIET", "FALSIFIED", "FALSIFIED"),
+        (NoValue, "udiv", "QUIET", "FALSIFIED", "FALSIFIED"),
+        (Rest, "urem", "FALSIFIED", "FALSIFIED", "FALSIFIED"),
+        (Rest, "udiv", "FALSIFIED", "FALSIFIED", "FALSIFIED"),
+        (SomeValue, "urem", "FALSIFIED", "FALSIFIED", "QUIET"),
+        (SomeValue, "udiv", "FALSIFIED", "FALSIFIED", "QUIET"),
+        (ModulusDividend, "urem", "FALSIFIED", "QUIET", "QUIET"),
+        (ModulusDividend, "udiv", "FALSIFIED", "FALSIFIED", "FALSIFIED"),
+        // The signed ones: a falsifier is NOT CHECKABLE, a QUIET answer still tells.
+        (NoValue, "srem", "QUIET", "NOT CHECKABLE", "NOT CHECKABLE"),
+        (SomeValue, "sdiv", "NOT CHECKABLE", "NOT CHECKABLE", "QUIET"),
+        (ModulusDividend, "srem", "NOT CHECKABLE", "QUIET", "QUIET"),
+    ];
+    for w in [4, 8] {
+        for (reading, op, e_none, e_yes, e_def) in &zero {
+            let r = Reading {
+                mint_div_zero: *reading,
+                ..Reading::DECIDED
+            };
+            let t = load(&text(w, op, &[m(if w == 4 { "7p4" } else { "7p8" }), m(if w == 4 { "0p4" } else { "0p8" })], "M", if w == 4 { "7p4" } else { "7p8" }));
+            let got = (
+                sweep::check(&t, &start, &none, r, None),
+                sweep::check(&t, &start, &yes, r, None),
+                sweep::check(&t, &start, &undefined(w), r, None),
+            );
+            assert_eq!(
+                (got.0.0, got.1.0, got.2.0),
+                (*e_none, *e_yes, *e_def),
+                "{reading:?} {op}(7p{w}, 0p{w}): {} / {} / {}",
+                got.0.1,
+                got.1.1,
+                got.2.1
+            );
+        }
+    }
+}
+
 /// KCore's validation (a) and (b) for VALUE-ON-NO-MODEL on c4111 (KCore's R3, ENDCHECK A3):
 /// (a) the text as written, whose :16 gives chr one value at every Int, against its value end
 /// {c(chr(55296))}, under both readings of string-surrogate-code-points; (b) the same text with

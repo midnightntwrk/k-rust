@@ -97,8 +97,13 @@ use super::{
 ///   application is opaque;
 /// - two domain values of one sort that differ are different values (a pair apart only by a
 ///   reading, `head::ReadingPair`, is set apart by the callers' own test);
-/// - an injection against an application is apart by kk:t401-inj-ctor-distinct and kk:t399,
-///   settled, reading nothing, and two injections of different source sorts are compared
+/// - an injection against an application is apart only by kk:t401-inj-ctor-distinct's
+///   convention, which holds of some symbols at some source sorts and of none in a text that
+///   declares several `sortInjection{}()` symbols (`head::Apart::of_roots`), which a bit per sort
+///   cannot tell, so no sort may hold both an injection and an application: the sorts of the
+///   injections' targets and of the applications' results are kept apart ([`Self::separates`]),
+///   and a pair the convention parts is left to the callers' comparison; two injections of
+///   different source sorts are compared
 ///   through the sort graph;
 /// - a built node against a domain value is apart under no reading (t396 (13): "Nothing makes a
 ///   constructor apart from a domain value"), so no sort may hold both: where the sorts of the
@@ -113,23 +118,26 @@ use super::{
 pub(crate) struct TextSeparation {
     /// The bits of the sorts of the domain values.
     values: u32,
-    /// The bits of the sorts of the built nodes: an application's result sort, an injection's
-    /// target sort.
-    built: u32,
+    /// The bits of the result sorts of the applications.
+    applied: u32,
+    /// The bits of the target sorts of the injections.
+    injected: u32,
 }
 
 impl TextSeparation {
     /// Nothing held: the separation of no term.
     pub(crate) const NONE: Self = Self {
         values: 0,
-        built: 0,
+        applied: 0,
+        injected: 0,
     };
 
     /// A term with a node of another kind: separated from no other by its text, alone or
     /// together with others.
     pub(crate) const OPAQUE: Self = Self {
         values: u32::MAX,
-        built: u32::MAX,
+        applied: u32::MAX,
+        injected: u32::MAX,
     };
 
     /// The separation `term` stores (`TermAttributes::text_separation`).
@@ -143,11 +151,11 @@ impl TextSeparation {
         match kind {
             TermKind::DomainValue { sort, .. } => Self {
                 values: sort.bit(),
-                built: 0,
+                ..Self::NONE
             },
             TermKind::Injection { target, term, .. } => Self::of(term).with(Self {
-                values: 0,
-                built: target.bit(),
+                injected: target.bit(),
+                ..Self::NONE
             }),
             TermKind::Application {
                 symbol,
@@ -158,8 +166,8 @@ impl TextSeparation {
                     return Self::OPAQUE;
                 }
                 let root = Self {
-                    values: 0,
-                    built: super::instantiate_result_sort(symbol, sort_arguments).bit(),
+                    applied: super::instantiate_result_sort(symbol, sort_arguments).bit(),
+                    ..Self::NONE
                 };
                 arguments
                     .iter()
@@ -178,14 +186,16 @@ impl TextSeparation {
     pub(crate) fn with(self, other: Self) -> Self {
         Self {
             values: self.values | other.values,
-            built: self.built | other.built,
+            applied: self.applied | other.applied,
+            injected: self.injected | other.injected,
         }
     }
 
     /// Whether any two different terms of one sort whose separations combine to this are apart
-    /// by their texts in every reading: no sort holds both a domain value and a built node.
+    /// by their texts in every reading: no sort holds both a domain value and a built node, nor
+    /// both an injection and an application.
     pub(crate) fn separates(self) -> bool {
-        self.values & self.built == 0
+        self.values & (self.applied | self.injected) == 0 && self.applied & self.injected == 0
     }
 }
 
