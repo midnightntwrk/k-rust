@@ -225,7 +225,7 @@ use kink_native::feasibility::TestInitialState;
 use kink_native::representation::validate_representation;
 use kink_native::signature::{DefinitionFacts, definition_facts};
 use kink_native::step_events::{NonValue, ObservationDecider, StepEventSpec, StepObservation};
-use kink_native::{MutantRejection, NativeValidator, ValidatedDefinition};
+use kink_native::{KoreReads, LoadReads, MutantRejection, NativeValidator, ValidatedDefinition};
 use kink_patch::{
     Baseline, CandidateDisposition, CandidateGeneration, Claim, ClaimSupport, Patch,
     SentenceOrigin, SentenceRef, Sha256Digest, UNREAD_EQUATION_CLAIM, Withdrawal, apply,
@@ -235,8 +235,8 @@ use kink_pattern::{
     CollectionEvidence, CollectionStop, Evaluation, EvaluationContext, EvaluationOptions,
     EventVocabulary, ExecutionTerminal, ExecutionTerminalKind, Feasibility, MonitorOptions,
     PathInput, PathStop, PathTree, PatternFailure, PatternOutcome, PatternPlan, RelationDecider,
-    RelationDecision, SearchPolicy, SymbolSorts, TermRelation, TreeOptions,
-    evaluate_tree_with_stats, evaluate_with,
+    RelationDecision, SearchPolicy, TermRelation, TreeOptions, evaluate_tree_with_stats,
+    evaluate_with,
 };
 
 use crate::campaign::check_manifest;
@@ -2895,7 +2895,7 @@ fn prepare_call(
     let Ok(baseline) = campaign.validator.compile_baseline() else {
         return Err(admission_failure(BaselineAdmission::Invalid));
     };
-    let mut runtime = Runtime::prepare_with(
+    let mut runtime = Runtime::prepare_baseline(
         campaign,
         &baseline,
         options.run.backend_options(),
@@ -3575,8 +3575,9 @@ fn capture_element(
         .validator
         .compile_baseline()
         .map_err(|_| "the baseline does not compile".to_owned())?;
-    let mut runtime = Runtime::prepare_with(campaign, &baseline, options.backend_options(), true)
-        .map_err(|_| "the baseline does not load".to_owned())?;
+    let mut runtime =
+        Runtime::prepare_baseline(campaign, &baseline, options.backend_options(), true)
+            .map_err(|_| "the baseline does not load".to_owned())?;
     runtime.modality = options.result_modality;
     runtime.stop = options.stop;
     let observing = observing(campaign, &baseline, options.observe, &mut runtime)
@@ -4344,7 +4345,7 @@ fn equivalent_runtime(
     admission: &MutantAdmission,
     observe: Option<Arc<Observing>>,
 ) -> Result<Runtime, MutantScopeFailure> {
-    let mut runtime = Runtime::prepare_with(
+    let mut runtime = Runtime::prepare_baseline(
         campaign,
         baseline,
         admission.solver,
@@ -6227,7 +6228,10 @@ struct Runtime {
     baseline_max_polls: Option<u64>,
     /// What the side's definition contributes to the exclusions of each of its runs, read from
     /// its compiled KORE and from the definition its backend selected for the default module
-    /// (the only module a request names), on the thread that runs it (re-pin R0b).
+    /// (the only module a request names), on the thread that runs it (re-pin R0b). The
+    /// baseline's are read once per process where its load met no stack stop
+    /// ([`NativeValidator::baseline_load_reads`]): such a load is the same definition on every
+    /// thread, so what one thread read is what this one would; a load that met one is read here.
     exclusions: DefinitionExclusions,
     /// The side's data facts (its full critical-pair check, [`DataFacts`]) on the definition its
     /// backend selected: the baseline's (the session's), or the claim-free mutant's. They say
@@ -6266,11 +6270,12 @@ struct Observing {
     trusted: bool,
 }
 
-/// One load of a compiled side on kink's route: its parsed KORE, the backend built from it for a
-/// module, and the definition that backend selected for it (loaded, its load counts and value
-/// claims final; findings A-08, C-10).
+/// One load of a compiled side on kink's route: the reads of its KORE text (parsed, with its
+/// symbol sorts and defined functions), the backend built from it for a module, and the
+/// definition that backend selected for it (loaded, its load counts and value claims final;
+/// findings A-08, C-10).
 struct LoadedSide {
-    parsed: k_rust::kore::ast::Definition,
+    kore: Arc<KoreReads>,
     backend: Backend,
     selected: std::sync::Arc<k_rust::k_rust_backend::definition::BackendDefinition>,
     /// The solver options `backend` was built with.
@@ -6285,43 +6290,99 @@ impl LoadedSide {
     ) -> Result<Self, Preparation> {
         let parsed = parse_definition(&side.artifacts().definition_kore)
             .map_err(|_| Preparation::Infrastructure)?;
-        // The side's table: the default table, followed by its hook modules' when it has any.
-        let mut backend = side
-            .backend(parsed.clone(), module, solver)
-            .map_err(|_| Preparation::Infrastructure)?;
-        // Selecting the default module loads it if the backend has not yet.
-        let selected = backend
-            .select_definition(None)
-            .map_err(|_| Preparation::Infrastructure)?;
+        let (backend, selected) = Self::backend(side, parsed.clone(), module, solver)?;
         Ok(Self {
-            parsed,
+            kore: Arc::new(KoreReads::of(parsed)),
             backend,
             selected,
             solver,
         })
     }
+
+    /// [`Self::load`] of `baseline`, the compiled baseline of `validator`, whose KORE reads are
+    /// the validator's, made once per process ([`NativeValidator::baseline_kore`]): a function of
+    /// the KORE text alone, which the validator fixes. Only the backend is built here.
+    fn load_baseline(
+        validator: &NativeValidator,
+        baseline: &ValidatedDefinition,
+        module: &str,
+        solver: BackendOptions,
+    ) -> Result<Self, Preparation> {
+        let kore = validator
+            .baseline_kore()
+            .map_err(|_| Preparation::Infrastructure)?;
+        let (backend, selected) = Self::backend(baseline, kore.parsed.clone(), module, solver)?;
+        Ok(Self {
+            kore,
+            backend,
+            selected,
+            solver,
+        })
+    }
+
+    /// The backend of `side` built from `parsed`, its compiled KORE, for `module` under `solver`,
+    /// and the definition it selected for the default module.
+    fn backend(
+        side: &ValidatedDefinition,
+        parsed: k_rust::kore::ast::Definition,
+        module: &str,
+        solver: BackendOptions,
+    ) -> Result<
+        (
+            Backend,
+            std::sync::Arc<k_rust::k_rust_backend::definition::BackendDefinition>,
+        ),
+        Preparation,
+    > {
+        // The side's table: the default table, followed by its hook modules' when it has any.
+        let mut backend = side
+            .backend(parsed, module, solver)
+            .map_err(|_| Preparation::Infrastructure)?;
+        // Selecting the default module loads it if the backend has not yet.
+        let selected = backend
+            .select_definition(None)
+            .map_err(|_| Preparation::Infrastructure)?;
+        Ok((backend, selected))
+    }
 }
 
 impl Runtime {
-    /// Parses the side's KORE once for its symbol sorts and event-free backend adapter.
-    /// [`Self::prepare_with`] with kink's solver options (tests only: every campaign call names
-    /// its options).
+    /// Parses the side's KORE once for its symbol sorts and event-free backend adapter, with
+    /// kink's solver options (tests only: every campaign call names its options) and without its
+    /// declarations ([`Self::from_loaded`]).
     #[cfg(test)]
     fn prepare(campaign: &Campaign<'_>, side: &ValidatedDefinition) -> Result<Self, Preparation> {
-        Self::prepare_with(campaign, side, kink_native::BACKEND_OPTIONS, false)
+        stage_log::note(campaign, stage_log::Stage::Backend);
+        let loaded = LoadedSide::load(side, campaign.module, kink_native::BACKEND_OPTIONS)?;
+        Self::from_loaded(campaign, side, loaded, false)
     }
 
-    /// The runtime of `side`, loaded for the campaign's module on a backend with the solver
-    /// options `solver`, with its declarations when `signature` ([`Self::from_loaded`]).
-    fn prepare_with(
+    /// The runtime of `baseline`, the compiled baseline of the campaign's validator, loaded for
+    /// the campaign's module on a backend with the solver options `solver`, with its
+    /// declarations when `signature`. What it reads of the baseline's KORE text, and of a load of
+    /// it that met no stack stop, is the validator's, made once per process
+    /// ([`LoadedSide::load_baseline`], [`NativeValidator::baseline_load_reads`]); the backend is
+    /// its own. The runtime is the one [`Self::from_loaded`] makes of a load of its own.
+    fn prepare_baseline(
         campaign: &Campaign<'_>,
-        side: &ValidatedDefinition,
+        baseline: &ValidatedDefinition,
         solver: BackendOptions,
         signature: bool,
     ) -> Result<Self, Preparation> {
         stage_log::note(campaign, stage_log::Stage::Backend);
-        let loaded = LoadedSide::load(side, campaign.module, solver)?;
-        Self::from_loaded(campaign, side, loaded, signature)
+        let loaded =
+            LoadedSide::load_baseline(campaign.validator, baseline, campaign.module, solver)?;
+        let reads = campaign
+            .validator
+            .baseline_load_reads(campaign.module, solver, &loaded.selected)
+            .map_err(|_| Preparation::Infrastructure)?;
+        Self::with_reads(
+            campaign,
+            baseline,
+            loaded,
+            signature,
+            LoadReads::clone(&reads),
+        )
     }
 
     /// The runtime of `side` on its load `loaded` ([`LoadedSide::load`] for the campaign's
@@ -6333,46 +6394,36 @@ impl Runtime {
         loaded: LoadedSide,
         signature: bool,
     ) -> Result<Self, Preparation> {
+        let reads = LoadReads::of(side, &loaded.kore.parsed, &loaded.selected);
+        Self::with_reads(campaign, side, loaded, signature, reads)
+    }
+
+    /// [`Self::from_loaded`] with `reads`, the reads of `loaded` ([`LoadReads::of`]).
+    fn with_reads(
+        campaign: &Campaign<'_>,
+        side: &ValidatedDefinition,
+        loaded: LoadedSide,
+        signature: bool,
+        reads: LoadReads,
+    ) -> Result<Self, Preparation> {
         let adapter = ExecutionAdapter::with_profile(SolverProfile::BUILD);
         let LoadedSide {
-            parsed,
+            kore,
             backend,
-            selected,
+            selected: _,
             solver,
         } = loaded;
-        let symbol_sorts = SymbolSorts::from_definition(&parsed);
-        let signature = signature.then(|| KoreSignature::of(&parsed));
-        let functions = parsed
-            .modules
-            .iter()
-            .flat_map(|module| &module.sentences)
-            .filter_map(|sentence| match sentence {
-                k_rust::kore::ast::Sentence::SymbolDeclaration {
-                    hooked,
-                    symbol,
-                    attributes,
-                    ..
-                } if !hooked
-                    && attributes.has(k_rust::names::KoreAttribute::Function)
-                    && !attributes.has(k_rust::names::KoreAttribute::Hook) =>
-                {
-                    Some(symbol.name.clone())
-                }
-                _ => None,
-            })
-            .collect();
-        let exclusions = DefinitionExclusions::of(
-            &parsed,
-            &selected,
-            &side.compile_options().builtin_source_prefixes,
-        );
-        let freezers = Freezers::of(&side.artifacts().execution_definition, &selected);
+        let signature = signature.then(|| KoreSignature::of(&kore.parsed));
+        let LoadReads {
+            exclusions,
+            freezers,
+        } = reads;
         let context = EvaluationContext {
             test_id: String::new(),
             bounds: campaign.budget.bounds(),
             vocabulary: StepObservation::vocabulary_of(campaign.observation)
                 .map_err(|_| Preparation::Infrastructure)?,
-            symbol_sorts,
+            symbol_sorts: kore.symbol_sorts.clone(),
         };
         // Pin the build's profile so the adapter can detect an unexpected backend profile.
         Ok(Self {
@@ -6391,7 +6442,7 @@ impl Runtime {
             baseline_max_polls: None,
             exclusions,
             data: None,
-            functions,
+            functions: kore.functions.clone(),
             freezers,
             solver,
             signature,

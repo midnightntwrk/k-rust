@@ -6358,6 +6358,43 @@ fn c5322_unlisted_constructor_apart_by_t396_is_a_wrong_value() {
     }
 }
 
+/// KRS's WTONTO2 controls c5372-c5376 (kdwtonto2 79dd3c058e): a written no-junk `\or` beside an
+/// unlisted constructor D, whose end.toml's end is nomodel{kk:t396-ctor-attribute-alone,
+/// kk:t836-written-facts-no-denotation} in both modes (D with an argument, a listed generator with
+/// an argument under `\exists`, D's element only from t396 (5), D's one-way fact merged, and two
+/// unlisted constructors beside a generator without `constructor{}()`). krust does not decide the
+/// no model, which rests on t396's apartness: each refuses in both modes at the no-junk count,
+/// never `done({a})` or another value. c5376 is a8's NJMIXED ruling (1)'s case: before NJMIXED its
+/// generator `a`, carrying no `constructor{}()`, left the measured broad form and the run's finals.
+#[test]
+fn wtonto2_unlisted_constructor_controls_refuse() {
+    for control in [
+        "c5372-wtonto2-ctor-args-omitted-apart-nomodel",
+        "c5373-wtonto2-gen-args-ctor-omitted-apart-nomodel",
+        "c5374-wtonto2-ctor-omitted-unvalued-apart-nomodel",
+        "c5375-wtonto2-ctor-args-oneway-merged-nomodel",
+        "c5376-wtonto2-two-ctors-omitted-one-gen-nomodel",
+    ] {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(
+                        *ticket,
+                        tickets::NOJUNK_COUNT,
+                        "{control} {mode:?}: {cause}"
+                    );
+                    assert!(
+                        cause.contains("(nojunk-unlisted-constructor)"),
+                        "{control} {mode:?}: {cause}"
+                    );
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+        }
+    }
+}
+
 /// c5322's contrasts, which answer as before WTONTO-K: beside the same no-junk sentence of `a`,
 /// `d` is a function whose equation gives it `a`'s value (no sentence leaves the text without a
 /// model: `d`'s value is the generator's), or a symbol with neither `constructor{}()` nor
@@ -6866,10 +6903,9 @@ fn reach_probes_answer_the_unread_sentence_refusal() {
 /// - c5325 (strict open on t396; default nomodel{t396, t836}): was {go} in both modes, a WRONG
 ///   VALUE; NJAPART396 refuses it in both modes (`UndecidedForm::NoJunkDefaultApart`), pinned in
 ///   `njapart396_t396_default_no_junk_beside_an_apart_symbol_is_refused`.
-/// - c5326 (nomodel{t396, t836}, both modes): {a} in both modes. WRONG VALUE: n carries
-///   `constructor{}()` and has no `\bottom` operand, so the load sets it aside by its attribute
-///   and no whole-text reader reads it (both no-junk readers ask for a `\bottom`); with one, the
-///   readers would take `\exists X. f(X, X)` for f whole, its arguments unchecked.
+/// - c5326 (nomodel{t396, t836}, both modes): was {a} in both modes, a WRONG VALUE (n carries
+///   `constructor{}()` and has no `\bottom` operand, so the load set it aside unread); NJUNREAD
+///   reads the set-aside axiom, so neither mode answers finals.
 /// - c5327 (strict open on kk:t815-dv-outside-domain; default nomodel{t396, t836} under
 ///   no-sentence): refused in both modes by the load's validity check of the `\dv` at a sort
 ///   without `hasDomainValues{}()`. SOUND-IMPRECISE in the default mode; the strict refusal
@@ -6900,27 +6936,18 @@ fn probec3_controls_answer_as_measured() {
             );
         }
     }
-    // The wrong values: the start's own term, which end.toml's end is not in either mode.
-    for (control, start) in [(
-        "c5326-probec3-nojunk-diagonal-generator-nomodel",
-        "Lbla{}()",
-    )] {
-        for mode in both {
-            let context = format!("{control} {mode:?}");
-            assert_eq!(control_end_in(control, mode), None, "{context}");
-            let record = control_record(control, mode);
-            match &record.answer {
-                DirectAnswer::Finals(finals) => {
-                    assert_eq!(printed(finals), vec![compact(start)], "{context}");
-                }
-                other => panic!("{context}: {other:?}"),
-            }
-            assert!(
-                record.readings.is_empty(),
-                "{context}: {:?}",
-                record.readings
-            );
-        }
+    // c5326, the former wrong value `{a}`: NJUNREAD reads the set-aside constructor axiom, so
+    // the run gives no finals in either mode (end.toml's end is not in either mode).
+    let control = "c5326-probec3-nojunk-diagonal-generator-nomodel";
+    for mode in both {
+        let context = format!("{control} {mode:?}");
+        assert_eq!(control_end_in(control, mode), None, "{context}");
+        let record = control_record(control, mode);
+        assert!(
+            !matches!(record.answer, DirectAnswer::Finals(_)),
+            "{context}: {:?}",
+            record.answer
+        );
     }
     let control = "c5327-probec3-nojunk-bare-dv-kept-nomodel";
     for mode in both {
