@@ -1346,6 +1346,32 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-H
 cites = "kk:t802-string-surrogate-characters"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "t802's decided scalar-values-only gives chr(55296) no value, and the written sentence \\exists Val. Val = chr(55296) gives it exactly one element, so the default end is nomodel(kk:t836-written-facts-no-denotation); kore.k records a one-value fact only from a sentence at distinct element variables (factOf), reads the ground sentence as a hook equation it does not decide, and answers the interim ticket (krust krun of a kcompile close to main 012949d9f3)"
+# KDHOOKTOTAL2 (2026-12-05): three controls of krust's OVLTOP-4d item 1 wrong value (a proper \ceil
+# domain at a one-value head, whole_text.rs), each a no model by meaning where a missed no model gives
+# finals. kore.k reads no such domain sentence and answers a ticket at each, and at each contrast
+# alike: precision, no value. `reaches` by krust 75ce2b3a34 krun of a kcompile close to main and of
+# kdhooktotal 6a7a39e4f3's kcompile, answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5441-kdhooktotal2-t465-ceil-domain-total-head/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t465-total-with-function"
+ticket = "KK-EQ-OFF-FORM"
+reason = "precision; the domain sentence \\ceil(f(I)) = \\exists K. I = c(K) makes f(d) empty, d written apart from every c-term, and f's function{}() beside total{}() gives it exactly one value (t465, settled): no model, nomodel(kk:t465-total-with-function) in both modes; kore.k reads no ceil sentence as a sentence of the theory and answers the off-form ticket, here and with total{}() removed (where the end is {c(d)})"
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5442-kdhooktotal2-t836-ceil-domain-functional-head/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-OFF-FORM"
+reason = "precision; c5441's domain sentence makes f(d) empty, and f, functional{}() alone, is selected by t400 (3)'s test, both of whose readings give it at least one value at d (t400 (4)), so the end is nomodel(kk:t836-written-facts-no-denotation) in both modes, nothing recorded (KCore, 2026-12-05; c4537's precedent); kore.k reads no ceil sentence as a sentence of the theory and answers the off-form ticket"
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5443-kdhooktotal2-t836-ceil-domain-hooked-total-head/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-HOOK-SENTENCE\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-HOOK-SENTENCE"
+reason = "precision; \\ceil(ne(X, 0)) = (ne(X, 0) = true) at X = 0, where INT.ne's hook gives ne(0, 0) = {false} (t405 (A)) and false is distinct from true (t405 (D)), states the whole carrier empty: nomodel(kk:t836-written-facts-no-denotation) in both modes, t465 redundant (KCore, 2026-12-05); kore.k holds the hooked sentence at the whole-text ticket, here and with \\top on the right (where the end is {b})"
 
 # c624-keqite-sentence-applies (KEQUAL.ite where a sentence of the text applies it, KEQSLICE) had an
 # expectation waiver here (ticket KK-ITE-SENTENCE-PER-INSTANCE): ITEINST2 reads the sentence as true
@@ -2041,6 +2067,18 @@ reason = "KK-WHOLETEXT-NOJUNK-ALONE: S's sentence keeps the unlisted pair's guar
 # 156b802092, t190 dropped by KCore's ruling of 2026-12-04, C623B), which the whole-text check
 # itePNoModel answers before the no-junk count (desktop krust 75ce2b3a34 kcompile and krun,
 # answer.ts --expect).
+# KDHOOKTOTAL2 (2026-12-05): c623's default end names {t465, t836} (KCore: pick carries function{}()
+# and total{}() at :11, the declaration's attributes every instance's by t454, and the no value falls
+# at element arguments of pick itself). itePNoModel's rule t207-ite-instance-off-sort-no-value names
+# t836 alone: a precision waiver, measured by krust 75ce2b3a34 krun of kdhooktotal 6a7a39e4f3's
+# kcompile, answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c623-keqite-instance-two-params/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }] }
+cites = "kk:t465-total-with-function"
+ticket = "KK-ITE-INSTANCE-TOTAL-UNNAMED"
+reason = "precision; the failing instance pick{S, N} has no value at (false, s, n) under hook-carries, against the written one-value sentence :21 (t836 (c)) and against function{}() beside total{}() on the declaration (t465, settled), two routes of one rank, so the default end is nomodel {t465, t836}; kore.k's itePIds names t836 alone, a strict subset of the end's ids, never a value. Closed forward by naming t465 beside t836 where F's declaration carries function{}() and total{}() (totalFnAttrs), as hooknv-written-total-both does on the run's hook path"
 
 # MULTISORT5 (2026-12-04): c1320, c4170 and c4319's KK-WHOLETEXT-NOJUNK-ALONE waivers removed; each
 # answers its end on kdmultisort's merged head 75039bd310 (kore.k unchanged on main 974608ba5f; desktop

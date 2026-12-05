@@ -1,0 +1,48 @@
+# The end the native kore.k must give the control c5443-kdhooktotal2-t836-ceil-domain-hooked-total-head
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane KDHOOKTOTAL2, 2026-12-05: the shape of
+# crates/k-rust/tests/all/whole_text.rs a_proper_domain_at_a_hooked_total_head_answers_its_ticket);
+# it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5443-KDHOOKTOTAL2-T836-CEIL-DOMAIN-HOOKED-TOTAL-HEAD"
+argument = '''
+The text (a bare :N is a line of c5443-kdhooktotal2-t836-ceil-domain-hooked-total-head.kore): a sort
+Int declared with hook{}("INT.Int") and a sort Bool with hook{}("BOOL.Bool") (:5, :6); constants go
+and b of a sort S with no hook (:7, :8), each one element (:12, :13), apart (:14); ne declared with
+function{}(), total{}() and hook{}("INT.ne") at (Int, Int) : Bool (:10); the sentence
+\implies(\top, \ceil(ne(X, 0)) = (ne(X, 0) = true)) (:16), unconditional and no simplification; and
+the one rewrite axiom go => b (:18). The start is go. No sentence applies ne in a rule or the start,
+and no one-value sentence of ne is written. No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+to (3)).
+The hook's value. ne is declared at INT.ne's signature, Int and Int to Bool, each sort carrying the
+library's sort hook, so kk:t405-hook-attribute [ruling.kore] (2)'s test passes and by t405 [ruling]
+(A) (settled) ne has at every pair of integers the value K's text states for INT.ne: at (0, 0), 0 and
+0 are not unequal, so ne(0, 0) is {false}. By t405 [ruling] (D) Bool is the two values true and false,
+distinct, each its literal's.
+At X = 0. Every written axiom holds at every valuation, and \implies(\top, P) denotes what P denotes
+(introduction-to-matching-logic.tex:679-684). ne(0, 0) is {false}, not empty, so :16's left side,
+\ceil(ne(0, 0)), is the whole carrier; its right side, the equality of {false} and {true}, is the
+empty set, since false and true are distinct elements. :16 then states the whole carrier to be the
+empty set, which no carrier is (carriers are non-empty, tex:704-713): the text has no model, whatever
+its start.
+The ids (KCore, 2026-12-05). The minimal contradiction is :16 at X = 0 with the hook's stated value
+(t405 (A)) and Bool's distinct values (t405 (D)), every one of them settled, so the end is the same in
+both modes and nothing is recorded. It is kk:t836-written-facts-no-denotation's construct: a written
+sentence that states a value of an application the text makes apart from the value it has, the shape
+of its clause (e), the value stated through a hook as its clause (g) admits a value so stated; t836 is
+named. kk:t465-total-with-function is not named: total{}() beside function{}() only restates the
+non-emptiness the hook's value already gives, and without the hook's value total{}() and :16 have a
+model (ne(0, 0) = {true}), so t465 is no independent minimal route. An entry gap, KCore's to send to
+e5 (2026-12-05): t836's clauses name an equation or an equality against the value, not a written
+definedness sentence that holds at the argument only where the value is another; this control is an
+instance of it, beside native/controls/c5442-kdhooktotal2-t836-ceil-domain-functional-head.
+The contrast. With \top on :16's right side, \ceil(ne(X, 0)) = \top states ne(X, 0) defined at every X,
+which the hook's value meets: the text has a model, go steps to b and to no other
+(kk:t02-step-successors), and b is final (:14; kk:t06-final-configuration): the end {b}. A run that
+misses the no model gives those finals.
+What kore.k answers. kore.k answers unsupported("KK-WHOLETEXT-HOOK-SENTENCE"), here and at the contrast
+alike (krust 75ce2b3a34 krun of a kcompile close to main and of kdhooktotal 6a7a39e4f3's kore.k,
+2026-12-05): a ticket, no wrong value, under FLOW.toml's waiver. It kills no mutation.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

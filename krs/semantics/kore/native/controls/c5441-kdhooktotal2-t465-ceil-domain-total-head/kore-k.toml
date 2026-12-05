@@ -1,0 +1,5 @@
+[inputs]
+DEF = { "$file" = "c5441-kdhooktotal2-t465-ceil-domain-total-head.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5441-KDHOOKTOTAL2-T465-CEIL-DOMAIN-TOTAL-HEAD"
+READINGS = "readings{}()"
