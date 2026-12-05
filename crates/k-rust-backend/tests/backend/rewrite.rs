@@ -1282,20 +1282,20 @@ fn cell_map_heating_withholds_the_literal_anywhere_head_beside_an_injected_head(
     // The fixture's thread map is a Map sort of the text's own (no `cell{}()` symbol makes it a
     // cell collection, kk:t405-hook-attribute [ruling.kore] (5)): the value of the selected
     // entry beside the other one rests on the reading `hook-carries` of hook-at-declared-sort
-    // (kk:t207-hook-result-sort (6), (7)). Work taking no reading leaves the step undecided; a
-    // default-mode step takes that reading, records it, and selects the entry (a8 Q74 (2)).
+    // (kk:t207-hook-result-sort (6), (7)). Work taking no reading leaves the step undecided.
     assert!(
         matches!(
             rewrite_step(&definition, &subject, &mut FreshCounter::default()),
             RewriteResult::Indeterminate { .. }
         ),
-        "the selection rests on hook-carries"
+        "work taking no reading selects no entry"
     );
     // Re-expected (cause: APARTSTEP, ruling a8 (b)): the other thread's injected integer is no
     // longer refuted against the rigid `heat(HOLE, K1)` (`heat` is an `anywhere{}()` head,
     // outside kk:t401-inj-ctor-distinct's scope), so the literal head selects no entry alone and
     // a default-mode step is withheld at the heating rule, which `heated(second, expA, expB,
-    // other)` it selected before.
+    // other)` it selected before, taking `hook-carries` (a8 Q74 (2)). The withheld step decides
+    // no entry's value, so it rests on no reading and records none.
     let (result, readings) = {
         let scope = k_rust_backend::open_point::ReadingScope::enter(
             k_rust_backend::open_point::ReadingMode::Default,
@@ -1308,12 +1308,7 @@ fn cell_map_heating_withholds_the_literal_anywhere_head_beside_an_injected_head(
         "the literal heating head selects no entry beside the injected integer: {} {readings:?}",
         indeterminate_reason(&result)
     );
-    assert_eq!(
-        readings,
-        [HOOK_CARRIES],
-        "{}",
-        indeterminate_reason(&result)
-    );
+    assert!(readings.is_empty(), "{readings:?}");
 
     let definition = cell_map_coverage_definition();
     let (subject, _) = state(&definition);
