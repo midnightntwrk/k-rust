@@ -139,7 +139,10 @@
 //! take at its call's arguments left out). The context is any but a bare call's: through a
 //! function or hook (`f(X) = f(X) +Int 1`, `f(X) = g(f(X))`) the chain asks a fixed point not
 //! decided; and the chains go on through every equation that may apply, pattern arguments
-//! included (lane TARGETCYC-4c, k-rust-a8's rulings (a) and (c) of 2026-12-05).
+//! included (lane TARGETCYC-4c, k-rust-a8's rulings (a) and (c) of 2026-12-05). Such a cycle at
+//! a hooked symbol that no registry row of the hook rules is an unruled hooked-equation cycle
+//! ([`UndecidedForm::HookedEquationCycleUnruled`], lanes TARGETCYC-4d and HOOKCYC), its own
+//! ticket.
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -934,13 +937,21 @@ pub enum UndecidedForm {
     /// (TARGETCYC-4b): a cycle needing one is found, which refuses texts with models (integer
     /// countdowns, list cons, hooked list concatenation) but is never unsound.
     ///
-    /// At a hooked symbol the written equations count; a cycle whose every point that may fail
-    /// to descend a registry row of the hook rules is decided by the hook and that row, and not
-    /// found (the prelude's `countAllOccurrences` at count-empty-needle). Any other is found
-    /// naming the hook, an unruled hooked-equation cycle, a ticket for KCore: false of the hook's
-    /// value, it would leave the text no model (lane TARGETCYC-4d, k-rust-a8's ruling of
-    /// 2026-12-05).
+    /// At a hooked symbol the written equations count, and a cycle there is of
+    /// [`Self::HookedEquationCycleUnruled`] instead.
     EquationValueCycle,
+    /// A cycle of [`Self::EquationValueCycle`] at a hooked symbol (`f` declares `hook{}(..)`)
+    /// that no registry row of the hook rules: the written equations count, and a cycle whose
+    /// every point that may fail to descend a row of the hook rules
+    /// (`k_rust_backend::registry_rows::HOOKED_CYCLE_RULINGS`) is decided by the hook and that
+    /// row, and not found (the prelude's `countAllOccurrences` at count-empty-needle). Any other
+    /// is found naming the hook, an unruled hooked-equation cycle, a ticket for KCore: false of
+    /// the hook's value, it would leave the text no model (lane TARGETCYC-4d, k-rust-a8's ruling
+    /// of 2026-12-05). Refused in both modes, recording no reading, with its own ticket so the
+    /// instances reach KCore apart (lane HOOKCYC, k-rust-a8's ruling of 2026-12-05). Right after
+    /// [`Self::EquationValueCycle`] in form order, so a hook form found at the same equation (the
+    /// equation not shown true of the hook) names the refusal first, as before.
+    HookedEquationCycleUnruled,
     /// A term a state the run visited holds, an application of an overload axiom's greater
     /// production that the axiom's left side may meet, at a position the run's step does not
     /// decide: an injection's application beside the one the axiom writes, where the text
@@ -1129,6 +1140,7 @@ impl UndecidedForm {
             | Self::EquationNonLeftLinear
             | Self::CeilDomainAtOneValueHead
             | Self::EquationValueCycle
+            | Self::HookedEquationCycleUnruled
             | Self::OverloadAxiomMeetUndecided
             | Self::ConstructorAxiomUnread
             | Self::EnsuresAtOneValueHead => true,
@@ -1267,6 +1279,9 @@ impl UndecidedForm {
             // The occurs check over the composed equations, which no check meets with the
             // value facts, named on its own so the deciding step is counted apart.
             Self::EquationValueCycle => crate::direct_answer::tickets::EQ_VALUE_CYCLE,
+            // The same cycle at a hooked symbol, which no registry row of the hook rules: a
+            // ticket of its own, so the instances reach KCore apart.
+            Self::HookedEquationCycleUnruled => crate::direct_answer::tickets::HOOK_CYCLE_UNRULED,
             // Whether a rule applies to a term the axiom may meet is the step krust does not
             // decide: of the class UNDECIDED, no ticket of its own proposed.
             Self::OverloadAxiomMeetUndecided => crate::direct_answer::tickets::UNDECIDED,
@@ -1340,6 +1355,7 @@ impl UndecidedForm {
             Self::CeilDomainAtOneValueHead => "ceil-domain-at-one-value-head",
             Self::EquationNonLeftLinearHookless => "equation-non-left-linear-hookless",
             Self::EquationValueCycle => "equation-value-cycle",
+            Self::HookedEquationCycleUnruled => "hooked-equation-cycle-unruled",
             Self::OverloadAxiomMeetUndecided => "overload-axiom-meet-undecided",
             Self::ConstructorAxiomUnread => "constructor-axiom-unread",
             Self::EnsuresAtOneValueHead => "ensures-at-one-value-head",
@@ -12159,7 +12175,7 @@ fn value_cycle_sentences<'m>(
                 };
                 found.push((
                     UndecidedSentence {
-                        form: UndecidedForm::EquationValueCycle,
+                        form: UndecidedForm::HookedEquationCycleUnruled,
                         sentence: format!(
                             "the equation axiom {} of the module {} of {symbol}, hooked {hook}, \
                              which with the equation axioms it reaches ({}) states {symbol}'s \
