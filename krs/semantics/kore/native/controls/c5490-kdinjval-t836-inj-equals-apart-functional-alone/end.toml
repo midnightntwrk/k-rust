@@ -71,10 +71,13 @@ functional-axiom and t400's one-value, and stops at open(t397, t400) with --stri
 2026-12-05, lane KDINJVAL; e1 owns the krust fix, INJVAL).
 What kore.k answers. No whole-text check reads :34: WHOLE836's (c) reads an empty right side by its
 form only and never at functional{}() alone (kore.k section 5, w836Key and w836Empty), FNMEET reads
-two sentences of one symbol, and the run never applies e. The run's verdicts are withheld by section
-3's tie guard, whose tie reader reads :34's sides up to \and(_, P): kore.k answers
+two sentences of one symbol, and the run never applies e. kore.k answers
 unsupported("KK-APART-TIED-BY-EQUATION") (krust 75ce2b3a34 krun of the kcompile of 8d3598d59a, close
-to main, 2026-12-05): a ticket, no wrong value, under FLOW.toml's waiver. It kills no mutation.
+to main, 2026-12-05), section 3's tie guard withholding a verdict the run asks on its way through f
+(which pair is tied was not traced): a ticket, no wrong value, under FLOW.toml's waiver. The ticket
+rests on the run's path, not on e: the same text without f, its rewrite go => r(inj{C,B}(c1())),
+answers done({r(inj{C,B}(c1()))}) on the same kcompile, a wrong value where the default end is the
+same no model (lane KDINJVAL's probe, a soundness gap left to a fix lane).
 '''
 
 [[end]]
