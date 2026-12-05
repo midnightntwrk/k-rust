@@ -18198,7 +18198,7 @@ fn claim_report(output: &str, spec: &str, claim: &str) -> Vec<String> {
 /// (`builtin::withheld_in_proof`) says so in kprove's report: one `open value` line per hook and
 /// class, at the leaf's other reasons, naming the hook and the class, followed by one
 /// occurrence. The application is found in the leaf's configuration (a `Float2Int` tie,
-/// `float-rounding`; `decodeBytes` off its encoding, `outside-domain`) and in its path condition
+/// `float-rounding`) and in its path condition
 /// (`cond-tie`, whose configuration holds none). Two applications of one hook and class make one
 /// line (`two-ties`). Only the report changes: a proven claim (`f2i-near`), a certified disproof
 /// (`f2i-wrong`), a claim whose leaves hold only determined values (`fnd-wrong`) and one whose
@@ -18219,6 +18219,11 @@ fn claim_report(output: &str, spec: &str, claim: &str) -> Vec<String> {
 /// `s2i-outside`, `String2Int("x")`, was the `outside-domain` case; off INT's syntax it has no
 /// value in every model (kk:t466-string-int-conversions-off-syntax, point string2int-off-syntax,
 /// settled), no class, so `dec-outside`, `decodeBytes("UTF-8", b"\xff")`, takes its place.
+/// Moved: `dec-outside` is no class either: an ill-formed sequence is
+/// kk:t541-decodebytes-ill-formed's point at every declaration, whose decided `no-value` a
+/// default-mode proof takes and records, so its leaf names no open value and the claim is not
+/// proven (its step has no value), and no claim here names an `outside-domain` value now
+/// (`rootFloat(-0.0, 2)` was tried in its place and its leaf names none; cause: DECPART).
 #[test]
 fn kprove_names_the_open_values_a_not_proven_leaf_holds() {
     let source = r#"
@@ -18278,12 +18283,6 @@ endmodule
             "LblFloat2Int",
         ),
         (
-            "dec-outside",
-            "BYTES.decodeBytes",
-            "outside-domain",
-            "LbldecodeBytes",
-        ),
-        (
             "cond-tie",
             "FLOAT.float2int",
             "float-rounding",
@@ -18325,13 +18324,17 @@ endmodule
         "disproved",
         "{output}"
     );
-    for claim in ["fnd-wrong", "f2i-symbolic"] {
+    for claim in ["fnd-wrong", "f2i-symbolic", "dec-outside"] {
         assert_ne!(
             claim_verdict(&verdicts, claim, &output),
             "proven",
             "{claim}: {output}"
         );
     }
+    assert!(
+        readings.contains(&"decodebytes-ill-formed-input=no-value".to_owned()),
+        "{readings:?}"
+    );
     for claim in [
         "f2i-near",
         "f2i-wrong",
@@ -18339,6 +18342,7 @@ endmodule
         "f2i-symbolic",
         "fnd-past",
         "rfnd-past",
+        "dec-outside",
     ] {
         assert_eq!(open_lines(claim), [], "{claim}: {output}");
     }
@@ -18347,8 +18351,9 @@ endmodule
 /// A partial hook whose description covers only some arguments says nothing of the others, so
 /// `\bottom` and every value of its sort are models there (class `outside-domain`): no claim is
 /// proven from k-rust's `\bottom`. Each `owise` claim holds only in the models that take the
-/// application as undefined, and stays undecided at every scoped site (`decodeBytes` of an
-/// invalid sequence, a partial `String2Token` naming no element). `String2Int` and
+/// application as undefined, and stays undecided at every such site (a partial `String2Token`
+/// naming no element; `decodeBytes` of an ill-formed sequence is no such site but the decided
+/// row decodebytes-ill-formed-input, `dec-owise` read as `rpl-negative` is). `String2Int` and
 /// `String2Base` off their syntax and either radix hook outside `2..36` are no scoped site: the
 /// text states their domains, and off them they have no value in every model
 /// (kk:t466-string-int-conversions-off-syntax, kk:t173-string2base-sign), so their `owise`
@@ -18480,8 +18485,14 @@ endmodule
     // Moved: `ordChar("ab")` and `chrChar(-1)` were the registry row of kk:t174-chr-off-range,
     // whose `no-value` a default-mode proof took to prove `ord-owise` and `chr-owise`, and a
     // strict one proved neither; settled, their `\bottom` is stated, and both are proven in
-    // both modes reading nothing (cause: CHRROWS).
+    // both modes reading nothing (cause: CHRROWS). Moved: `dec-owise` was undecided in both
+    // modes, `decodeBytes("UTF-8", b"\xff")` the scoped `outside-domain` site; at this partial
+    // `decodeBytes` too an ill-formed sequence is kk:t541-decodebytes-ill-formed's point, whose
+    // decided `no-value` a default-mode proof takes and records, making the `yes` rule's
+    // `requires` false, so the `owise` claim is proven by that reading, and a strict proof
+    // decides nothing there (cause: DECPART).
     let read_in_default_mode = [
+        "dec-owise",
         "upd-owise",
         "upd-negative",
         "rng-owise",
@@ -18515,6 +18526,7 @@ endmodule
         ("substr-empty-range-inside", "empty-range"),
         ("rfind-direction", "at-or-before"),
         ("rfind-below-zero", "bound-at-or-before"),
+        ("decodebytes-ill-formed-input", "no-value"),
     ] {
         assert!(
             readings.contains(&format!("{parameter}={reading}")),
@@ -18539,9 +18551,7 @@ endmodule
     {
         assert_undecided(&strict, claim, &strict_output);
     }
-    for claim in ["dec-owise", "tok-owise"] {
-        assert_undecided(&verdicts, claim, &output);
-    }
+    assert_undecided(&verdicts, "tok-owise", &output);
     // Moved: these were undecided, `outside-domain`; off the domains their sentences state the
     // conversions have no value in every model (kk:t466-string-int-conversions-off-syntax,
     // kk:t173-string2base-sign, settled), a determined `\bottom` as `/Int` by zero is, so the
