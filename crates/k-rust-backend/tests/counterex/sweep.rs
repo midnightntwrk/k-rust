@@ -1,6 +1,7 @@
 //! ENDCHECK step 2a: every native control's recorded ends, read from its end.toml, against the
 //! engine. Each row is a (control, end, assignment) with one verdict, as in [`super::validation`]:
-//! FALSIFIED, QUIET, VACUOUS, NOT CHECKABLE or UNKNOWN (Z3 stopped at the per-query timeout).
+//! FALSIFIED, QUIET, VACUOUS, NOT CHECKABLE or UNKNOWN (Z3 stopped at the per-query budget,
+//! [`Budget::sweep`]: its resource limit, or the wall-clock backstop; the reason names which).
 //!
 //! The ends checked:
 //! - `[default_end]` (and a strict `[[end]]` block carrying the earlier `defaults` shape) with
@@ -27,6 +28,10 @@
 //! name), `ENDCHECK_STRIDE` (every k-th control) and `ENDCHECK_DEADLINE_SECS` (default 4800)
 //! narrow or bound a run; past the deadline the workers stop and the summary is of the rows so far.
 //! `ENDCHECK_WORKERS` sets the number of workers (default: available memory / 1.5 GiB, at most 16).
+//! `ENDCHECK_RLIMIT` and `ENDCHECK_BACKSTOP_MS` override the per-search budget (recalibration;
+//! [`Budget::sweep`]); the TSV's `rlimit` and `rlimit_max` columns are the rlimit Z3 consumed over
+//! the row's checks and in its largest one (0 at a cache hit), and `ENDCHECK_TRACE_Z3` logs every
+//! check's consumption and wall time.
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -42,7 +47,7 @@ use std::{
 };
 
 use super::engine::{
-    Answer, CtorMeaning, DvOutside, FunctionalMeaning, HooklessToken, InjectiveFunction,
+    Answer, Budget, CtorMeaning, DvOutside, FunctionalMeaning, HooklessToken, InjectiveFunction,
     BytesNegativeStart, FloatRootInexact, InjectiveMeaning, MintDivZero, OverloadPick, OwiseBeside, PriorityForm, Reading,
     RuleBlocks, Surrogates, TermsFinite, Text, Theory, TotalMeaning, TwoPriorities, ValueCount, Verdict,
 };
@@ -54,7 +59,6 @@ use k_rust_kore::kore::{
 };
 
 pub(super) const BOUND: usize = 6;
-const TIMEOUT_MS: u32 = 10_000;
 
 pub(super) fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -635,6 +639,8 @@ struct Row {
     unmapped: String,
     encode_ms: u128,
     solve_ms: u128,
+    /// Z3's rlimit consumption: over the row's checks, and its largest check.
+    rlimit: (u64, u64),
 }
 
 pub(super) fn carriers(model: &str) -> String {
@@ -653,15 +659,20 @@ pub(super) fn carriers(model: &str) -> String {
 /// per control.
 pub(super) type Cache = HashMap<(Bool, Bool), (&'static str, String, Option<String>)>;
 
-/// One verdict: (verdict, carriers or reason, model, encode ms, solve ms).
+/// One verdict: (verdict, carriers or reason, model, encode ms, solve ms, rlimit consumed by Z3
+/// over the row's checks and by its largest one).
+pub(super) type Checked = (&'static str, String, Option<String>, u128, u128, (u64, u64));
+
+/// One verdict ([`Checked`]). Each search stops at [`Budget::sweep`].
 pub(super) fn check(
     text: &Text,
     start: &Pattern,
     answer: &Answer,
     reading: Reading,
     cache: Option<&mut Cache>,
-) -> (&'static str, String, Option<String>, u128, u128) {
+) -> Checked {
     let t0 = Instant::now();
+    let budget = Budget::sweep();
     let mut extra = vec![start];
     if let Answer::Finals(f) = answer {
         extra.extend(f.iter());
@@ -676,7 +687,7 @@ pub(super) fn check(
             } else {
                 e
             };
-            return ("NOT CHECKABLE", why, None, t0.elapsed().as_millis(), 0);
+            return ("NOT CHECKABLE", why, None, t0.elapsed().as_millis(), 0, (0, 0));
         }
     };
     let query = match theory.negation(start, answer) {
@@ -692,6 +703,7 @@ pub(super) fn check(
                 None,
                 t0.elapsed().as_millis(),
                 0,
+                theory.rlimit_spent(),
             );
         }
     };
@@ -700,7 +712,7 @@ pub(super) fn check(
     if let (Some(cache), Some(key)) = (cache.as_ref(), key.as_ref())
         && let Some(hit) = cache.get(key)
     {
-        return (hit.0, hit.1.clone(), hit.2.clone(), encode, 0);
+        return (hit.0, hit.1.clone(), hit.2.clone(), encode, 0, (0, 0));
     }
     let t1 = Instant::now();
     // KCore's R4: a Z3 unknown where a theory quantifier may stand is NOT CHECKABLE.
@@ -735,7 +747,7 @@ pub(super) fn check(
         if !theoryful {
             return ("VACUOUS", format!("no model up to {n}"), None);
         }
-        match theory.search_with(&Bool::from_bool(true), TIMEOUT_MS, false) {
+        match theory.search_with(&Bool::from_bool(true), budget, false) {
             Verdict::NoModelUpTo(_) if matches!(answer, Answer::NoModel) => (
                 "VACUOUS",
                 format!("no model up to {n}, injectivity at theory arguments left out"),
@@ -750,7 +762,7 @@ pub(super) fn check(
             Verdict::Unknown(w) => unknown("relaxed", w),
         }
     };
-    let out = match theory.search(&query, TIMEOUT_MS) {
+    let out = match theory.search(&query, budget) {
         // KCore's R4: chr beyond 0x2FFFF is uninterpreted, so a falsifier may rest on it.
         Verdict::Model(_) if text.has_chr() => (
             "NOT CHECKABLE",
@@ -784,17 +796,17 @@ pub(super) fn check(
         // With a theory sort, the relaxed theory first: where it has no model neither has the
         // full theory (it states more), so its search decides both.
         Verdict::NoModelUpTo(n) if theoryful => {
-            match theory.search_with(&Bool::from_bool(true), TIMEOUT_MS, false) {
+            match theory.search_with(&Bool::from_bool(true), budget, false) {
                 Verdict::NoModelUpTo(_) => on_no_model(n),
                 Verdict::Unknown(w) => unknown("relaxed", w),
-                Verdict::Model(_) => match theory.search(&Bool::from_bool(true), TIMEOUT_MS) {
+                Verdict::Model(_) => match theory.search(&Bool::from_bool(true), budget) {
                     Verdict::Model(m) => ("QUIET", carriers(&m), None),
                     Verdict::NoModelUpTo(_) => no_model(n),
                     Verdict::Unknown(w) => unknown("vacuity", w),
                 },
             }
         }
-        Verdict::NoModelUpTo(n) => match theory.search(&Bool::from_bool(true), TIMEOUT_MS) {
+        Verdict::NoModelUpTo(n) => match theory.search(&Bool::from_bool(true), budget) {
             Verdict::Model(m) => ("QUIET", carriers(&m), None),
             Verdict::NoModelUpTo(_) => no_model(n),
             Verdict::Unknown(w) => unknown("vacuity", w),
@@ -803,7 +815,7 @@ pub(super) fn check(
     if let (Some(cache), Some(key)) = (cache, key) {
         cache.insert(key, out.clone());
     }
-    (out.0, out.1, out.2, encode, t1.elapsed().as_millis())
+    (out.0, out.1, out.2, encode, t1.elapsed().as_millis(), theory.rlimit_spent())
 }
 
 /// Why the theory has no model, where a hooked operation's value law alone contradicts its hook:
@@ -975,7 +987,7 @@ fn run_task(dir: &str, phase: u8, registry: &Registry) -> TaskResult {
             |role: &'static str,
              point: String,
              reading: Option<Reading>,
-             result: (&'static str, String, Option<String>, u128, u128)| {
+             result: Checked| {
                 out.rows.push(Row {
                     control: dir.to_string(),
                     end: d.label.clone(),
@@ -988,6 +1000,7 @@ fn run_task(dir: &str, phase: u8, registry: &Registry) -> TaskResult {
                     unmapped: unmapped.clone(),
                     encode_ms: result.3,
                     solve_ms: result.4,
+                    rlimit: result.5,
                 })
             };
         let base = match &d.base {
@@ -998,7 +1011,7 @@ fn run_task(dir: &str, phase: u8, registry: &Registry) -> TaskResult {
                         "base",
                         "-".into(),
                         None,
-                        ("NOT CHECKABLE", e.clone(), None, 0, 0),
+                        ("NOT CHECKABLE", e.clone(), None, 0, 0, (0, 0)),
                     );
                     for (id, _) in &d.open {
                         out.open_notes
@@ -1016,7 +1029,7 @@ fn run_task(dir: &str, phase: u8, registry: &Registry) -> TaskResult {
                         "base",
                         "-".into(),
                         Some(base),
-                        ("NOT CHECKABLE", e, None, 0, 0),
+                        ("NOT CHECKABLE", e, None, 0, 0, (0, 0)),
                     );
                 }
                 continue;
@@ -1154,25 +1167,29 @@ fn sweep() {
                     if trace {
                         eprintln!("task start {i} {dir} phase {phase}");
                     }
-                    let result =
+                    // A Z3 context of the task's own: its searches start from the same state
+                    // whichever tasks the worker ran before, so their rlimit consumption, and
+                    // the verdicts it stops, do not depend on the scheduling. The panic is caught
+                    // inside, so the worker's own context is restored.
+                    let result = z3::with_z3_config(&z3::Config::new(), || {
                         catch_unwind(AssertUnwindSafe(|| run_task(dir, *phase, &registry)))
-                            .unwrap_or_else(|e| {
-                                let msg = e
-                                    .downcast_ref::<String>()
+                            .map_err(|e| {
+                                e.downcast_ref::<String>()
                                     .cloned()
                                     .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()))
-                                    .unwrap_or_default();
-                                TaskResult {
-                                    dir: dir.clone(),
-                                    phase: *phase,
-                                    load: (*phase == 1).then(|| format!("other: panic: {msg}")),
-                                    rows: vec![],
-                                    skipped: vec![],
-                                    open_notes: vec![],
-                                    unmapped: vec![],
-                                    ms: 0,
-                                }
-                            });
+                                    .unwrap_or_default()
+                            })
+                    })
+                    .unwrap_or_else(|msg| TaskResult {
+                        dir: dir.clone(),
+                        phase: *phase,
+                        load: (*phase == 1).then(|| format!("other: panic: {msg}")),
+                        rows: vec![],
+                        skipped: vec![],
+                        open_notes: vec![],
+                        unmapped: vec![],
+                        ms: 0,
+                    });
                     if trace {
                         eprintln!("task end {i} {dir} phase {phase} {} ms", t0.elapsed().as_millis());
                     }
@@ -1190,7 +1207,7 @@ fn sweep() {
     let mut file = std::fs::File::create(&out_path).expect("TSV");
     writeln!(
         file,
-        "control\tend\trole\tpoint\tassignment\tverdict\tcarriers_or_reason\tunmapped\tencode_ms\tsolve_ms"
+        "control\tend\trole\tpoint\tassignment\tverdict\tcarriers_or_reason\tunmapped\tencode_ms\tsolve_ms\trlimit\trlimit_max"
     )
     .unwrap();
     let mut results: Vec<TaskResult> = vec![];
@@ -1207,7 +1224,7 @@ fn sweep() {
                 for row in &r.rows {
                     writeln!(
                         file,
-                        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
                         row.control,
                         tsv(&row.end),
                         row.role,
@@ -1217,14 +1234,16 @@ fn sweep() {
                         tsv(&row.detail),
                         row.unmapped,
                         row.encode_ms,
-                        row.solve_ms
+                        row.solve_ms,
+                        row.rlimit.0,
+                        row.rlimit.1
                     )
                     .unwrap();
                 }
                 if r.phase == 1 && r.load.is_some() {
                     writeln!(
                         file,
-                        "{}\t-\tload\t-\t-\tNOT CHECKABLE\t{}\t\t0\t0",
+                        "{}\t-\tload\t-\t-\tNOT CHECKABLE\t{}\t\t0\t0\t0\t0",
                         r.dir,
                         tsv(r.load.as_deref().unwrap_or_default())
                     )
@@ -1463,11 +1482,13 @@ fn summary(
     }
     let max_enc = rows.iter().map(|r| r.encode_ms).max().unwrap_or(0);
     let max_solve = rows.iter().map(|r| r.solve_ms).max().unwrap_or(0);
+    let max_rlimit = rows.iter().map(|r| r.rlimit.1).max().unwrap_or(0);
     let mut slow: Vec<&TaskResult> = results.iter().collect();
     slow.sort_by_key(|r| std::cmp::Reverse(r.ms));
     p(format!(
-        "rows {}; max encode {max_enc} ms, max solve {max_solve} ms; slowest tasks: {}",
+        "rows {}; max encode {max_enc} ms, max solve {max_solve} ms, largest check {max_rlimit} rlimit ({:?}); slowest tasks: {}",
         rows.len(),
+        Budget::sweep(),
         slow.iter()
             .take(5)
             .map(|r| format!("{}#{} {}ms", r.dir, r.phase, r.ms))

@@ -13,7 +13,7 @@
 use std::path::PathBuf;
 
 use super::engine::{
-    Answer, CtorMeaning, DvOutside, OverloadPick, Reading, TermsFinite, Text, Theory, ValueCount,
+    Answer, Budget, CtorMeaning, DvOutside, OverloadPick, Reading, TermsFinite, Text, Theory, ValueCount,
     Verdict,
 };
 use k_rust_kore::kore::{
@@ -84,7 +84,7 @@ fn row(
             }
             match Theory::new(text, reading, BOUND, &extra) {
                 Err(e) => format!("NOT CHECKABLE (encode: {e})"),
-                Ok(theory) => match theory.search(&z3::ast::Bool::from_bool(true), TIMEOUT_MS) {
+                Ok(theory) => match theory.search(&z3::ast::Bool::from_bool(true), Budget::wall(TIMEOUT_MS)) {
                     Verdict::NoModelUpTo(n) => format!("VACUOUS (no model up to {n})"),
                     Verdict::Unknown(w) => format!("UNKNOWN (vacuity: {w})"),
                     Verdict::Model(m) if matches!(answer, Answer::NoModel) => {
@@ -92,7 +92,7 @@ fn row(
                     }
                     Verdict::Model(_) => match theory.negation(start, answer) {
                         Err(e) => format!("NOT CHECKABLE (answer: {e})"),
-                        Ok(q) => match theory.search(&q, TIMEOUT_MS) {
+                        Ok(q) => match theory.search(&q, Budget::wall(TIMEOUT_MS)) {
                             Verdict::Model(m) => format!("FALSIFIED\n{m}"),
                             Verdict::NoModelUpTo(n) => {
                                 format!("QUIET (a model exists; no falsifier up to {n})")
