@@ -4645,6 +4645,40 @@ endmodule []
         assert!(error.starts_with("no model: "), "c1840: {error}");
     }
 
+    /// NJROUTES (k-rust-a8's ruling of 2026-12-05): the server loads a definition whose
+    /// `constructor{}()` `\or` lists `pair`'s diagonal alone, an axiom the load sets aside, and
+    /// an execute request, which reads the text, refuses at it as the whole text does
+    /// (`constructor-axiom-unread`), so the route needs no load gate
+    /// (`Backend::refuse_unread_set_aside`). The listing of `pair`'s whole image runs.
+    #[test]
+    fn execute_refuses_at_a_set_aside_axiom_no_reader_reads() {
+        let text = |generator: &str| {
+            format!(
+                r"[]
+module TEST
+  sort SortK{{}} []
+  symbol value{{}}() : SortK{{}} [constructor{{}}()]
+  symbol pair{{}}(SortK{{}}, SortK{{}}) : SortK{{}} [constructor{{}}()]
+  axiom{{}} \or{{SortK{{}}}} (value{{}}(), {generator}, \bottom{{SortK{{}}}}()) [constructor{{}}()]
+endmodule []"
+            )
+        };
+        let diagonal = text(r"\exists{SortK{}} (X:SortK{}, pair{}(X:SortK{}, X:SortK{}))");
+        let response = whole_text_request(&diagonal, "TEST", "execute", "state", "value{}()");
+        assert!(response.get("result").is_none(), "{response:#}");
+        let error = response["error"]["data"]["error"].as_str().unwrap();
+        assert!(
+            error.contains(k_rust::direct_answer::tickets::UNREAD_CONSTRUCTOR_AXIOM)
+                && error.ends_with(" (constructor-axiom-unread)"),
+            "{error}"
+        );
+        let listing = text(
+            r"\exists{SortK{}} (X:SortK{}, \exists{SortK{}} (Y:SortK{}, pair{}(X:SortK{}, Y:SortK{})))",
+        );
+        let response = whole_text_request(&listing, "TEST", "execute", "state", "value{}()");
+        assert!(response.get("result").is_some(), "{response:#}");
+    }
+
     /// `get-model`'s `Sat` claims a model of the text in which the predicate holds: over a text
     /// with a sentence decided false it answers "no model", and over one with a sentence not
     /// decided it refuses, each with the runtime error `execute` gives. The contrast c1841,

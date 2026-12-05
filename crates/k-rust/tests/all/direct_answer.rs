@@ -5855,6 +5855,91 @@ module M
 endmodule []
 "#;
 
+/// c4462's text with `plus` declared `function{}()` and `functional{}()`, no `total{}()`: the
+/// first silence form (an argument position `INT.add` is defined only at builtin values, declared
+/// at `L`, which carries no sort hook and lies in no subsort pair) beside `functional{}()` alone,
+/// KDITE-F's fact at a symbol with no sort parameter. No written sentence and no `total{}()`
+/// states `plus`'s one value; `functional{}()` states it under
+/// kk:t397-functional-attribute-alone's `functional-axiom` (the registry's default), and under
+/// `hook-carries` `plus` has no value at an argument whose first is in `L`, which is not empty:
+/// no model under the two readings, named by kk:t836-written-facts-no-denotation (c) alone (no
+/// `total{}()`, so not t465). Default: `nomodel` {t836}, recording both readings. Strict,
+/// naming none: a stop at hook-at-declared-sort, recording none; naming `hook-carries` alone: a
+/// stop at functional-attribute-meaning, recording `hook-carries`; naming both: the no model.
+const PLUS_FUNCTIONAL_ALONE: &str = r#"
+[]
+module M
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortL{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lbldone{}() : SortS{} []
+  hooked-symbol Lblplus{}(SortL{}, SortN{}) : SortN{} [function{}(), functional{}(), hook{}("INT.add")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbldone{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbldone{}())) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbldone{}()) []
+endmodule []
+"#;
+
+#[test]
+fn a_functional_hook_with_no_value_at_an_unhooked_argument_sort_answers_no_model_by_t397() {
+    let run = |mode, readings: &[String]| {
+        direct_record_under(
+            PLUS_FUNCTIONAL_ALONE,
+            "M",
+            "Lblgo{}()",
+            BUDGET,
+            mode,
+            readings,
+        )
+        .unwrap()
+    };
+    let both = [hook_carries_id(), FUNCTIONAL_AXIOM.to_owned()];
+    let no_model = |record: &DirectRecord, mode: &str| {
+        match &record.answer {
+            DirectAnswer::NoModel { entries, cause } => {
+                assert_eq!(
+                    entries,
+                    &BTreeSet::from(["kk:t836-written-facts-no-denotation"]),
+                    "{mode}: {cause}"
+                );
+                assert!(
+                    cause.contains("functional{}() under kk:t397-functional-attribute-alone"),
+                    "{mode}: {cause}"
+                );
+            }
+            other => panic!("{mode}: {other:?}"),
+        }
+        assert_eq!(record.readings, both, "{mode}");
+    };
+    let stops_at = |record: &DirectRecord, parameter: &str, recorded: &[String]| {
+        match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::STRICT_STOP, "{cause}");
+                assert!(
+                    cause.contains(&format!("the open point {parameter}:")),
+                    "{cause}"
+                );
+            }
+            other => panic!("strict: {other:?}"),
+        }
+        assert_eq!(record.readings, recorded);
+    };
+    no_model(&run(ReadingModeArg::Default, &[]), "default");
+    stops_at(
+        &run(ReadingModeArg::Strict, &[]),
+        HOOK_AT_DECLARED_SORT,
+        &[],
+    );
+    stops_at(
+        &run(ReadingModeArg::Strict, &[hook_carries_id()]),
+        FUNCTIONAL_MEANING,
+        &[hook_carries_id()],
+    );
+    no_model(&run(ReadingModeArg::Strict, &both), "strict, both named");
+}
+
 /// c623: `pick{X, Y}`, hooked `KEQUAL.ite`, declared at `(B, X, Y) : X` with a written one-value
 /// sentence at every instance, `B` hooked `BOOL.Bool`. At the instance `pick{S, N}`, `S` and `N`
 /// in no subsort order, the operation's value at a false condition is its third argument, an

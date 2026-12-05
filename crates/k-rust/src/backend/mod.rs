@@ -3474,6 +3474,32 @@ impl Backend {
         Self::from_definition(syntax, module_name, options)
     }
 
+    /// Refuses `syntax` at `module_name` where its theory holds an axiom the load sets aside and
+    /// no reader reads (`crate::whole_text::unread_set_aside_axiom`: a `constructor{}()` `\or`
+    /// that lists no generator's whole image, a `\bottom`, a `\not` or `\implies` of no shape a
+    /// reader reads). The load builds no rule from it, so a run answers in a theory without it.
+    /// A route that loads `syntax` and answers without reading the text
+    /// (`crate::whole_text::read_sentences`, [`Self::text_sentences`]) calls this before it
+    /// answers (k-rust-a8's ruling of 2026-12-05, lane NJROUTES); a route that reads the text
+    /// refuses the axiom there, `constructor-axiom-unread`, and needs no such gate.
+    ///
+    /// # Errors
+    ///
+    /// The first such axiom, with its ticket and form.
+    pub fn refuse_unread_set_aside(
+        syntax: &k_rust_kore::kore::ast::Definition,
+        module_name: &str,
+    ) -> Result<(), BackendError> {
+        match crate::whole_text::unread_set_aside_axiom(syntax, module_name) {
+            None => Ok(()),
+            Some(found) => Err(BackendError::new(format!(
+                "{}: the definition states an axiom the load sets aside and no reader of this \
+                 route reads, so no run over it is answered: {found}",
+                found.form.ticket()
+            ))),
+        }
+    }
+
     pub fn from_definition(
         syntax: k_rust_kore::kore::ast::Definition,
         module_name: impl Into<String>,
@@ -3562,6 +3588,9 @@ impl Backend {
         )
     }
 
+    /// A backend over `definition`, which holds no text: the caller has read the text it was
+    /// loaded from (`crate::whole_text::read_sentences`) or refused it where an axiom is set
+    /// aside unread ([`Self::refuse_unread_set_aside`]).
     pub fn from_internalized(
         definition: BackendDefinition,
         options: BackendOptions,
