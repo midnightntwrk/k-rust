@@ -12757,10 +12757,12 @@ fn the_cycle_search_follows_every_context_and_pattern_arguments() {
 /// arguments: no function equation there closes a chain on its own application.
 ///
 /// Since TARGETCYC-4c (every context but a bare call deep, k-rust-a8's ruling (a)) the
-/// structural recursions there through a hook context (`_orBool_`, `_+Int_`, `_andBool_`) over
-/// hooked lists, maps and integers are found at other arguments (29 sentences in 14 fixtures
-/// at 4c's commit): each has a model, and is refused only because the measures over integers and
-/// hooked collections are not read yet (TARGETCYC-4b, the known over-refusal, never unsound).
+/// recursions there through a hook context (`_orBool_`, `_+Int_`, `_*Int_`) are found at other
+/// arguments (29 sentences in 14 fixtures at 4c's commit): over hooked lists and maps, an
+/// overload member's list (`len`), a chain of ground constants (`fee(C) = fee(B) *Int 2`), and
+/// the prelude's hooked `countAllOccurrences`, whose equation at an empty needle asks
+/// `x = 1 +Int x`. Those read have models but for the last, which awaits a ruling; none is at
+/// the same arguments.
 #[test]
 fn kompiled_fixtures_hold_no_literal_value_cycle_sentence() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
