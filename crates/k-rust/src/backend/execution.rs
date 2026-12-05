@@ -689,6 +689,18 @@ impl fmt::Display for UndecidedText {
                 points.join(", ")
             )?;
         } else if let Some(points) = &self.strict_stop
+            && self.sentence.form == crate::whole_text::UndecidedForm::EquationNonLeftLinearHookless
+        {
+            write!(
+                formatter,
+                "in-process backend halted before the run's finals: whether the two equations \
+                 both apply rests on whether two domain values of a hookless sort are apart, \
+                 which the readings of {} state and a strict run does not take (open-point halt \
+                 open({})): ",
+                points.join(" and "),
+                points.join(", ")
+            )?;
+        } else if let Some(points) = &self.strict_stop
             && self.sentence.form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors
         {
             write!(
@@ -796,6 +808,12 @@ pub struct TextAnswer {
     /// opened by [`Self::in_mode`] at kk:t396's `constructor-attribute-meaning` in a strict run
     /// naming no reading of it.
     pub constructor_open: Option<UndecidedText>,
+    /// A non-left-linear equation separated from its siblings only by two domain values of a
+    /// hookless sort (`crate::whole_text::hookless_open_sentence`, KLOPREF-3): no refusal by
+    /// default, which records kk:t440's `distinct-elements`; opened by [`Self::in_mode`] at
+    /// `hookless-token-literal` in a strict run naming no reading of it, and refused in a run
+    /// naming a reading that does not hold the point's sentence (a).
+    pub hookless_open: Option<UndecidedText>,
     /// The no-junk bounds that bear on a symbol only where the run meets one of its applications
     /// (`crate::whole_text::RunMet`, KCore's demand route, NJONE-9 (2)), each with the symbol:
     /// [`Self::met_by`] refuses with one once the run is done, where a state it reached holds
@@ -889,6 +907,14 @@ impl TextAnswer {
                     strict_stop: None,
                     value_count: Vec::new(),
                 }),
+            hookless_open: crate::whole_text::hookless_open_sentence(&sentences.undecided).map(
+                |sentence| UndecidedText {
+                    sentence: sentence.clone(),
+                    over: None,
+                    strict_stop: None,
+                    value_count: Vec::new(),
+                },
+            ),
             strict_open: crate::whole_text::strict_open_sentence(&sentences.undecided).map(
                 |sentence| UndecidedText {
                     sentence: sentence.clone(),
@@ -1074,6 +1100,36 @@ impl TextAnswer {
                 ..open
             });
             return self;
+        }
+        // A non-left-linear equation apart from its siblings only under kk:t440's sentence (a)
+        // (KLOPREF-3), as the direct record reads it (`direct_answer::whole_text_record`): a
+        // strict run naming no reading of hookless-token-literal stops open there, a run naming
+        // a reading without (a) refuses, a default run naming none takes and records
+        // distinct-elements, and a run naming distinct-texts or distinct-elements answers.
+        if let Some(open) = self.hookless_open.take()
+            && self.undecided.is_none()
+        {
+            let separating = crate::direct_answer::HOOKLESS_DISTINCT_ELEMENTS;
+            match named.reading_of(separating.parameter) {
+                None if mode == k_rust_backend::open_point::ReadingMode::Strict => {
+                    self.undecided = Some(UndecidedText {
+                        strict_stop: Some(vec![separating.parameter]),
+                        ..open
+                    });
+                    return self;
+                }
+                None => {
+                    super::readings::take(separating);
+                    if !self.readings.contains(&separating) {
+                        self.readings.push(separating);
+                    }
+                }
+                Some(reading) if crate::whole_text::hookless_reading_separates(reading) => {}
+                Some(_) => {
+                    self.undecided = Some(open);
+                    return self;
+                }
+            }
         }
         if let Some(undecided) = &mut self.undecided {
             value_count_stop(undecided, mode, named, constructor_opened);
