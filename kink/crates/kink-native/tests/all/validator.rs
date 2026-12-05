@@ -256,6 +256,62 @@ mod kink_tier {
         assert!(!Arc::ptr_eq(&reads, &other));
     }
 
+    /// KPERF-4: the compiled baseline itself, its `kore_sha256`, its rule authors and the
+    /// baseline's claim support are each read once per validator and shared after, on any thread
+    /// and by a clone made after; and what is shared is what a fresh read of the compiled
+    /// baseline (or of the baseline) gives.
+    #[test]
+    #[ignore = "kink"]
+    fn baseline_digest_authors_and_support_memos_are_fresh_reads() {
+        use kink_native::coverage::RuleAuthors;
+        use std::sync::Arc;
+        let validator = validator();
+        let compiled = validator.compile_baseline().expect("counter.k compiles");
+        let shared = validator.shared_baseline().expect("counter.k compiles");
+        assert_eq!(*shared, compiled);
+        let digest = validator
+            .baseline_kore_sha256()
+            .expect("counter.k compiles");
+        assert_eq!(digest, compiled.kore_sha256());
+        let authors = validator
+            .baseline_rule_authors()
+            .expect("counter.k compiles");
+        assert_eq!(*authors, RuleAuthors::of(&compiled));
+        let support = validator.baseline_claim_support();
+        assert_eq!(
+            format!("{support:?}"),
+            format!("{:?}", kink_patch::ClaimSupport::new(validator.baseline()))
+        );
+        let elsewhere = std::thread::scope(|scope| {
+            scope
+                .spawn(|| {
+                    (
+                        validator.shared_baseline().expect("memoised"),
+                        validator.baseline_kore_sha256().expect("memoised"),
+                        validator.baseline_rule_authors().expect("memoised"),
+                        validator.baseline_claim_support(),
+                    )
+                })
+                .join()
+                .expect("the thread")
+        });
+        assert!(Arc::ptr_eq(&shared, &elsewhere.0));
+        assert_eq!(digest, elsewhere.1);
+        assert!(Arc::ptr_eq(&authors, &elsewhere.2));
+        assert!(Arc::ptr_eq(&support, &elsewhere.3));
+        let clone = validator.clone();
+        assert!(Arc::ptr_eq(
+            &shared,
+            &clone.shared_baseline().expect("clone")
+        ));
+        assert_eq!(digest, clone.baseline_kore_sha256().expect("clone"));
+        assert!(Arc::ptr_eq(
+            &authors,
+            &clone.baseline_rule_authors().expect("clone")
+        ));
+        assert!(Arc::ptr_eq(&support, &clone.baseline_claim_support()));
+    }
+
     /// F-01: `compile_baseline` memoises its result inside the validator. The memo returns
     /// exactly what a fresh k-rust compile of that validator's own baseline under its own
     /// options returns, never the result of another baseline or of other options, and a
