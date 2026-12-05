@@ -11279,7 +11279,7 @@ fn value_cycle_sentences<'m>(
     // FREEGEN-3a: the structural-decrease path steps through the instances free by the current
     // tie check; switch to Layer 1 APART when FREEGEN-3a lands (k-rust-a8's ruling (1) of
     // 2026-12-05).
-    let free = free_generators(errata_declarations, modules, declarations);
+    let free = free_generators(definition, errata_declarations, modules, declarations);
     let holds: Vec<bool> = equations
         .iter()
         .zip(&calls)
@@ -14319,7 +14319,7 @@ endmodule []
         let modules = closure(&definition, "M");
         let errata_declarations = errata::Declarations::indexed(&definition);
         let declared = declarations(&modules);
-        let free = free_generators(&errata_declarations, &modules, &declared);
+        let free = free_generators(&definition, &errata_declarations, &modules, &declared);
         let x = parse_pattern("X:SortS{}").unwrap();
         let steps =
             |whole: &str| constructor_subterm(&parse_pattern(whole).unwrap(), &x, &free, false);
