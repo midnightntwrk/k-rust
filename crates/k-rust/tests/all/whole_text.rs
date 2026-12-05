@@ -13004,7 +13004,9 @@ fn the_cycle_search_follows_every_context_and_pattern_arguments() {
 /// TARGETCYC-4d (k-rust-a8's ruling (2) of 2026-12-05): a deep cycle of a hooked symbol's
 /// written equations is no exempt sentence. With no registry row ruling the points where it may
 /// fail to descend, it is found naming the hook, an unruled hooked-equation cycle, and the text
-/// is refused in both modes:
+/// is refused in both modes. The refusal names the hook form's ticket, which comes first in form
+/// order: neither equation is shown to agree with a written meaning of its hook (none at
+/// `INT.abs`; none buildable at `ci`'s signature). The cycle sentence is found beside it:
 /// - `hi(X) = hi(X) +Int 1`, `hi` total and hooked `INT.abs`, which no ruling names;
 /// - `ci(X, Y) = 1 +Int ci(X +Int 1, Y)`, `ci` total and hooked `STRING.countAllOccurrences`:
 ///   that hook's ruling reads the prelude's equation by its shape (the rest of the haystack
@@ -13051,11 +13053,16 @@ fn an_unruled_hooked_equation_cycle_is_found_naming_the_hook() {
             "{name}: {found:?}"
         );
         for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-            let answer = record(&inputs, mode).answer;
-            assert!(
-                matches!(answer, DirectAnswer::Unsupported { .. }),
-                "{name} in {mode:?}: {answer:?}"
-            );
+            match record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(
+                        ticket,
+                        tickets::HOOK_SENTENCE,
+                        "{name} in {mode:?}: {cause}"
+                    );
+                }
+                other => panic!("{name} in {mode:?}: {other:?}"),
+            }
         }
     }
 }
@@ -13076,7 +13083,9 @@ fn kompiled_fixtures_hold_no_literal_value_cycle_sentence() {
     let (scanned, hits) = form_hits(&[root], UndecidedForm::EquationValueCycle);
     assert!(scanned > 0);
     assert!(
-        hits.iter().all(|hit| hit.contains("at other arguments")),
+        hits.iter().all(|hit| hit.contains("at other arguments")
+            && !hit.contains("an unruled hooked-equation cycle")
+            && !hit.contains("countAllOccurrences")),
         "{hits:#?}"
     );
 }
