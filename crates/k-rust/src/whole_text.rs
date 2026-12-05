@@ -920,6 +920,18 @@ pub enum UndecidedForm {
     /// (TARGETCYC-4b): a cycle needing one is found, which refuses texts with models (integer
     /// countdowns, list cons, hooked list concatenation) but is never unsound.
     EquationValueCycle,
+    /// A term a state the run visited holds, an application of an overload axiom's greater
+    /// production that the axiom's left side may meet, at a position the run's step does not
+    /// decide: an injection's application beside the one the axiom writes, where the text
+    /// declares several `sortInjection{}()` symbols (kk:t841-several-sort-injections (3)), and a
+    /// rewrite rule's left side applies the lesser production ([`OverloadMeet`], lane OVLCOV,
+    /// k-rust-a8's ruling of 2026-12-05). The axiom holds as written, so the term may be the
+    /// lesser's element and the rule may apply where the step found none: whether the state has
+    /// a successor there is not decided. Found only where the run meets such a term, at any
+    /// state it visits ([`CoverageWatch::state_symbols`], [`state_watch`]). Refused in both
+    /// modes. After the forms before it in form order, so a text with another refusing sentence
+    /// names that one as before.
+    OverloadAxiomMeetUndecided,
     /// An axiom carrying `constructor{}()` that the load sets aside
     /// (`k_rust_backend::rule::constructor_axiom_set_aside`) and that no reader of the text reads
     /// ([`unread_constructor_axioms`], lane NJUNREAD). The load builds no rule from such an
@@ -1096,6 +1108,7 @@ impl UndecidedForm {
             | Self::EquationNonLeftLinear
             | Self::CeilDomainAtOneValueHead
             | Self::EquationValueCycle
+            | Self::OverloadAxiomMeetUndecided
             | Self::ConstructorAxiomUnread
             | Self::EnsuresAtOneValueHead => true,
             // Where t493's unique-output is a generator's only ground, the default has no bound:
@@ -1233,6 +1246,9 @@ impl UndecidedForm {
             // The occurs check over the composed equations, which no check meets with the
             // value facts, named on its own so the deciding step is counted apart.
             Self::EquationValueCycle => crate::direct_answer::tickets::EQ_VALUE_CYCLE,
+            // Whether a rule applies to a term the axiom may meet is the step krust does not
+            // decide: of the class UNDECIDED, no ticket of its own proposed.
+            Self::OverloadAxiomMeetUndecided => crate::direct_answer::tickets::UNDECIDED,
             Self::ConstructorAxiomUnread => crate::direct_answer::tickets::UNREAD_CONSTRUCTOR_AXIOM,
             // Whether the ensures holds at every instance is the open matter, of the class
             // UNDECIDED; no ticket of its own is proposed.
@@ -1303,6 +1319,7 @@ impl UndecidedForm {
             Self::CeilDomainAtOneValueHead => "ceil-domain-at-one-value-head",
             Self::EquationNonLeftLinearHookless => "equation-non-left-linear-hookless",
             Self::EquationValueCycle => "equation-value-cycle",
+            Self::OverloadAxiomMeetUndecided => "overload-axiom-meet-undecided",
             Self::ConstructorAxiomUnread => "constructor-axiom-unread",
             Self::EnsuresAtOneValueHead => "ensures-at-one-value-head",
         }
@@ -1517,6 +1534,10 @@ pub struct CoverageWatch {
     /// instead ([`CoverageTerms`], k-rust-a8's ruling 2 of 2026-12-05), and the fields above are
     /// empty: the sentence it finds carries its own form.
     pub terms: Option<std::sync::Arc<CoverageTerms>>,
+    /// Where set, the watch is of the terms the run holds that an overload axiom's left side may
+    /// meet instead ([`OverloadMeet`], lane OVLCOV), and the fields above are empty: no no-junk
+    /// sentence, the sentence it finds carries its own form.
+    pub overload: Option<std::sync::Arc<OverloadMeet>>,
 }
 
 /// A covered position of a [`CoverageWatch`]: the patterns' kind, the path from the covering
@@ -1540,6 +1561,9 @@ impl CoverageWatch {
     ) -> Option<UndecidedSentence> {
         if let Some(terms) = &self.terms {
             return terms.met_in(states);
+        }
+        if let Some(overload) = &self.overload {
+            return overload.met_in(states);
         }
         // The work: a node with the step that reaches it, or the end of a step's subtree.
         let mut work: Vec<WatchItem<'_>> = states
@@ -1602,6 +1626,238 @@ impl CoverageWatch {
         }
         None
     }
+
+    /// The symbols, by their KORE names, an application of which in a state the run visits has
+    /// [`state_watch`] read that state against the watches (NJCOV-3): a no-junk watch's
+    /// [`Self::symbols`], and an [`OverloadMeet`]'s greater productions (lane OVLCOV: a step
+    /// missed mid-run is the same hole as at a final). One feed of visited states serves both.
+    #[must_use]
+    pub fn state_symbols(&self) -> BTreeSet<String> {
+        self.symbols
+            .iter()
+            .cloned()
+            .chain(
+                self.overload
+                    .iter()
+                    .flat_map(|overload| &overload.axioms)
+                    .map(|axiom| axiom.greater.name.clone()),
+            )
+            .collect()
+    }
+}
+
+/// An overload axiom `g(W1, .., Wn) = l(K..)` ([`OverloadMeet`]) as written: the greater
+/// production `g` at its sort arguments, the lesser production's name, and the left side's
+/// arguments, each a variable or a `sortInjection{}()` symbol's application to a variable.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OverloadLeft {
+    pub greater: Symbol,
+    pub lesser: String,
+    pub arguments: Vec<Pattern>,
+}
+
+/// The overload axioms of a text that declares several `sortInjection{}()` symbols, each beside
+/// a rewrite rule whose left side applies its lesser production (lane OVLCOV, k-rust-a8's ruling
+/// of 2026-12-05).
+///
+/// An overload axiom is a written equation and holds as written (kk:t401-inj-ctor-distinct
+/// [ruling.kore] (4)): `g(K0, inj(K1)) = l(K0, K1)` states that each element of its left side is
+/// the lesser production's element, so wherever the left side may meet a term the run holds,
+/// that term may be the lesser's element, and a rule written on the lesser may apply to it.
+/// Where the text declares one injection symbol, the run's own step reads the axiom: it lifts the
+/// rule's lesser to the greater through the axiom (`inj` alone; `matching::resolve_overloads`)
+/// and compares the injections, and kk:t401-inj-ctor-distinct parts a constructor from them.
+/// Where it declares several, which of them share elements is unstated
+/// (kk:t841-several-sort-injections (3)) and t401's convention adds no sentence (its [ruling]
+/// (4)), so a term holding at a position the axiom writes `J(K)` an application of another
+/// injection, or of `J` at other sorts, or of an injection the run's lift does not write (any but
+/// `inj`), may be the lesser's element while the step reads it as apart. Whether no rule applies
+/// there is then not decided: found as [`UndecidedForm::OverloadAxiomMeetUndecided`], refused in
+/// both modes. At every state the run visits, not only its finals ([`state_watch`], through
+/// [`CoverageWatch::state_symbols`]).
+///
+/// Not found where the left side is decided not to meet the term: a term at an injection's
+/// position that is no injection's application (a constructor's, by the ruling's "decided not
+/// meeting"), and where the run's step decides the meeting itself: `inj` at the axiom's own sorts
+/// (a decided meeting the step's lift applies), a variable or a function's application (which the
+/// step leaves to its conditions). An axiom whose left side writes another shape is not watched.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OverloadMeet {
+    pub axioms: Vec<OverloadLeft>,
+    /// The symbols declared `sortInjection{}()`, two or more.
+    pub injections: BTreeSet<String>,
+}
+
+/// The injection symbol whose application the run's step reads as an injection term
+/// (`k_rust_backend`'s internalization).
+const RUN_INJECTION: &str = "inj";
+
+impl OverloadMeet {
+    /// The sentence found where one of `states` holds an application of an axiom's greater
+    /// production its left side may meet, at a position the step does not decide ([`Self`]);
+    /// `None` elsewhere. The connectives of a state are passed through.
+    fn met_in<'p>(
+        &self,
+        states: impl IntoIterator<Item = &'p Pattern>,
+    ) -> Option<UndecidedSentence> {
+        let mut work: Vec<&Pattern> = states.into_iter().collect();
+        while let Some(node) = work.pop() {
+            work.extend(k_rust_kore::kore::walk::children(node));
+            let Pattern::Application { symbol, arguments } = node else {
+                continue;
+            };
+            for axiom in &self.axioms {
+                if !symbol_instance(&axiom.greater, symbol)
+                    || axiom.arguments.len() != arguments.len()
+                {
+                    continue;
+                }
+                if let Some(position) = self.undecided_meeting(axiom, arguments) {
+                    let printer = Printer::compact();
+                    return Some(UndecidedSentence {
+                        form: UndecidedForm::OverloadAxiomMeetUndecided,
+                        sentence: format!(
+                            "the overload axiom {}({}) = {}(..) may meet {}, which the run \
+                             reached: at its argument {position} an injection's application \
+                             that may share an element with the axiom's (kk:t841 (3)), so the \
+                             term may be {}'s element and a rule on it may apply",
+                            axiom.greater.name,
+                            axiom
+                                .arguments
+                                .iter()
+                                .map(|argument| printer.print_pattern(argument))
+                                .collect::<Vec<_>>()
+                                .join(", "),
+                            axiom.lesser,
+                            printer.print_pattern(node),
+                            axiom.lesser,
+                        ),
+                    });
+                }
+            }
+        }
+        None
+    }
+
+    /// The position at which `axiom`'s left side may meet the greater production's application
+    /// to `held` and the run's step does not decide the meeting, where at every other position
+    /// it may meet too; `None` where some position is decided not to meet, or the step decides
+    /// every one.
+    fn undecided_meeting(&self, axiom: &OverloadLeft, held: &[Pattern]) -> Option<usize> {
+        let mut undecided = None;
+        for (position, (written, held)) in axiom.arguments.iter().zip(held).enumerate() {
+            let Pattern::Application {
+                symbol: written, ..
+            } = written
+            else {
+                // A variable meets every term.
+                continue;
+            };
+            let Pattern::Application { symbol: held, .. } = held else {
+                // A variable, or a connective: the step's own matching decides it.
+                return None;
+            };
+            if !self.injections.contains(&held.name) {
+                // A constructor's application is decided not to meet the injection; a
+                // function's the step leaves to its conditions.
+                return None;
+            }
+            if !(written.name == RUN_INJECTION && written == held) {
+                undecided.get_or_insert(position);
+            }
+        }
+        undecided
+    }
+}
+
+/// The watch of [`OverloadMeet`] over the text `modules`, where it declares several
+/// `sortInjection{}()` symbols and some overload axiom's lesser production is applied in a
+/// rewrite rule's left side; none elsewhere.
+fn overload_meet_watch(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Option<CoverageWatch> {
+    let injections: BTreeSet<String> = declarations
+        .iter()
+        .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
+        .map(|(name, _)| (*name).to_owned())
+        .collect();
+    if injections.len() < 2 {
+        return None;
+    }
+    let theory = || {
+        modules
+            .iter()
+            .flat_map(|module| &module.sentences)
+            .filter(|sentence| errata::matching_in(errata_declarations, sentence).is_none())
+    };
+    // The heads every rewrite rule's left side applies.
+    let mut rule_heads: BTreeSet<&str> = BTreeSet::new();
+    for sentence in theory() {
+        let Sentence::Axiom { pattern, .. } = sentence else {
+            continue;
+        };
+        let mut work = vec![pattern.as_ref()];
+        while let Some(node) = work.pop() {
+            if let Pattern::Rewrites { left, .. } = node {
+                rule_heads.extend(applied_symbols(left));
+            } else {
+                work.extend(k_rust_kore::kore::walk::children(node));
+            }
+        }
+    }
+    let mut axioms = Vec::new();
+    for sentence in theory() {
+        let Sentence::Axiom {
+            pattern,
+            attributes,
+            ..
+        } = sentence
+        else {
+            continue;
+        };
+        let Some(Pattern::Application {
+            arguments: named, ..
+        }) = attribute(attributes, "symbol-overload").or_else(|| attribute(attributes, "overload"))
+        else {
+            continue;
+        };
+        let [_, Pattern::Application { symbol: lesser, .. }] = named.as_slice() else {
+            continue;
+        };
+        let Some((Pattern::Application { symbol, arguments }, _)) = equation_sides(pattern) else {
+            continue;
+        };
+        let written = |argument: &Pattern| match argument {
+            Pattern::Variable(_) => true,
+            Pattern::Application { symbol, arguments } => {
+                injections.contains(&symbol.name)
+                    && matches!(arguments.as_slice(), [Pattern::Variable(_)])
+            }
+            _ => false,
+        };
+        if rule_heads.contains(lesser.name.as_str())
+            && arguments.iter().all(written)
+            && arguments
+                .iter()
+                .any(|argument| !matches!(argument, Pattern::Variable(_)))
+        {
+            axioms.push(OverloadLeft {
+                greater: symbol.clone(),
+                lesser: lesser.name.clone(),
+                arguments: arguments.clone(),
+            });
+        }
+    }
+    (!axioms.is_empty()).then(|| CoverageWatch {
+        form: UndecidedForm::OverloadAxiomMeetUndecided,
+        confinement: String::new(),
+        covers: Vec::new(),
+        symbols: BTreeSet::new(),
+        terms: None,
+        overload: Some(std::sync::Arc::new(OverloadMeet { axioms, injections })),
+    })
 }
 
 /// The first coverage a watch over a run's states found ([`state_watch`]): the index of its
@@ -1621,6 +1877,11 @@ pub type WatchFound = std::rc::Rc<std::cell::RefCell<Option<(usize, UndecidedSen
 /// run is refused whatever else it reaches. A state applying no watched symbol is passed by its
 /// symbols alone, before anything is externalized.
 ///
+/// The same feed reads an overload watch ([`OverloadMeet`], lane OVLCOV): a state applying an
+/// axiom's greater production is read against the watches as one applying a no-junk watch's
+/// symbol is ([`CoverageWatch::state_symbols`]), and the first term the axiom's left side may
+/// meet undecided ends its path and refuses the run alike.
+///
 /// Known gaps (NJCOV-3): the watch sees a state only once its normalization settled it, so an
 /// application at a covered position that arises and is consumed inside one normalization is
 /// never seen; and the kore-rpc wire route (`backend::wire`, its searches) sets no watch.
@@ -1630,7 +1891,7 @@ pub fn state_watch(
 ) -> (k_rust_backend::rewrite::state_watch::StateWatch, WatchFound) {
     let symbols: BTreeSet<String> = watches
         .iter()
-        .flat_map(|watch| watch.symbols.iter().cloned())
+        .flat_map(CoverageWatch::state_symbols)
         .collect();
     let found: WatchFound = std::rc::Rc::default();
     let record = std::rc::Rc::clone(&found);
@@ -1920,6 +2181,11 @@ pub fn read_sentences_from(
     let (coverage, coverage_met) =
         no_junk_coverage_sentences(&errata_declarations, &modules, &declarations);
     sentences.coverage_met = coverage_met;
+    sentences.coverage_met.extend(overload_meet_watch(
+        &errata_declarations,
+        &modules,
+        &declarations,
+    ));
     for (found, verdict) in hook_sentences(loaded, &declarations)
         .into_iter()
         .chain(algebraic_sentences(
@@ -10838,6 +11104,7 @@ fn no_junk_coverage_sentences(
             covers: Vec::new(),
             symbols: BTreeSet::new(),
             terms: Some(std::sync::Arc::new(terms)),
+            overload: None,
         });
     }
     (found, watches)
@@ -11238,6 +11505,7 @@ fn covered_symbols(
                     .collect(),
                 symbols: watched,
                 terms: None,
+                overload: None,
             });
         }
     }
