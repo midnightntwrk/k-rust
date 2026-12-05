@@ -239,11 +239,20 @@ fn string_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
     Ok(BuiltinResult::Value(bytes_term(&bytes)))
 }
 
+/// The encoding names BYTES-STRING-ENCODE lists: at any other `String`, `encodeBytes` and
+/// `decodeBytes` have no value, whatever the second argument (kk:t540-bytes-encoding-unlisted-name,
+/// settled: the list is a domain of the encoding argument, and a function is "not defined" off its
+/// domain). The no value is stated by the text, under every reading.
+const LISTED_ENCODINGS: [&str; 5] = ["UTF-8", "UTF-16LE", "UTF-16BE", "UTF-32LE", "UTF-32BE"];
+
 fn decode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.decodeBytes", arguments, 2)?;
     let Some(encoding) = super::string::read_string(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    if !LISTED_ENCODINGS.contains(&encoding) {
+        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
+    }
     let Some(bytes) = read_bytes(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
@@ -253,7 +262,7 @@ fn decode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
         "UTF-16BE" => (decode_utf16(&bytes, Endianness::Big), 2),
         "UTF-32LE" => (decode_utf32(&bytes, Endianness::Little), 4),
         "UTF-32BE" => (decode_utf32(&bytes, Endianness::Big), 4),
-        _ => return Ok(BuiltinResult::NotApplicable),
+        _ => unreachable!("an unlisted encoding has no value above"),
     };
     // Where the application's declaration claims one value (`total{}()`, a written one-value
     // sentence, or `functional{}()` alone; asked of no reading here), the Bytes that encode no
@@ -293,6 +302,11 @@ fn decode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
 
 fn encode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.encodeBytes", arguments, 2)?;
+    if super::string::read_string(&arguments[0])
+        .is_some_and(|encoding| !LISTED_ENCODINGS.contains(&encoding))
+    {
+        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
+    }
     let Some((encoding, contents)) =
         super::string::read_string(&arguments[0]).zip(super::string::read_string(&arguments[1]))
     else {
@@ -304,7 +318,7 @@ fn encode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
         "UTF-16BE" => encode_utf16(contents, Endianness::Big),
         "UTF-32LE" => encode_utf32(contents, Endianness::Little),
         "UTF-32BE" => encode_utf32(contents, Endianness::Big),
-        _ => return Ok(BuiltinResult::NotApplicable),
+        _ => unreachable!("an unlisted encoding has no value above"),
     };
     Ok(BuiltinResult::Value(bytes_term(&bytes)))
 }
@@ -1951,6 +1965,31 @@ mod tests {
                 evaluate("BYTES.decodeBytes", &[string_term(encoding), encoded]),
                 Ok(BuiltinResult::Value(string_term("A🦀")))
             );
+        }
+    }
+
+    /// At a name none of the five listed, `encodeBytes` and `decodeBytes` have no value, whatever
+    /// the second argument (kk:t540-bytes-encoding-unlisted-name, settled), in every reading:
+    /// the no value is stated, and asked of no declaration.
+    #[test]
+    fn an_unlisted_encoding_name_has_no_value() {
+        for totality in [
+            crate::builtin::Totality::Stated(false),
+            crate::builtin::Totality::Stated(true),
+        ] {
+            for encoding in ["UTF-16", "UTF-32", "utf-8", "UTF8", "Latin-1", ""] {
+                for (hook, argument) in [
+                    ("BYTES.encodeBytes", string_term("A")),
+                    ("BYTES.decodeBytes", bytes_term(&[0x41])),
+                    ("BYTES.decodeBytes", bytes_term(&[])),
+                ] {
+                    assert_eq!(
+                        super::evaluate(hook, &[string_term(encoding), argument], None, totality),
+                        Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
+                        "{hook}({encoding:?}, ..)"
+                    );
+                }
+            }
         }
     }
 
