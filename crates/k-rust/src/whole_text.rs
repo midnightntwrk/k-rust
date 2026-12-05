@@ -798,6 +798,16 @@ pub enum UndecidedForm {
     /// refuses recording it, a strict run naming no reading of the point stops open there, and a
     /// run naming another reading refuses as well (refusing is sound; precision only).
     NoJunkCoverageByConstructors,
+    /// [`Self::NoJunkCoverage`] where the patterns cover every generator of the written no-junk
+    /// sentence krust counts, and whether they cover the rest is not decided: an injection's
+    /// forms at a sort below whose generators krust does not count (a sort with domain values
+    /// beside its constructors, or every sort where a constructor's result sort is a sort
+    /// variable). The no junk makes the symbol's application a generator's element, which the
+    /// patterns may all match, so an answer would rest on a coverage not checked: refused in both
+    /// modes (k-rust-a8's ruling of 2026-12-05, NJCOV-2c: never answer unchecked). Where the no
+    /// junk is t396's default reading's, the same is [`Self::NoJunkCoverageByConstructors`],
+    /// resting on that reading as it does, its sentence naming what is not decided.
+    NoJunkCoverageUndecided,
     /// An equation axiom of a symbol `f`, no simplification, that is not left-linear: its
     /// argument patterns (its head's arguments, and the patterns its memberships `\in(Xi, Pi)`
     /// put an argument in) repeat an element variable, beside another equation axiom of `f` of
@@ -838,9 +848,18 @@ pub enum UndecidedForm {
     ///   [`Self::EquationNonLeftLinearHookless`] where every meeting is so, and as this form
     ///   beside a meeting undecided under every reading.
     ///
-    /// Refused in both modes. Last in form order, so a text with another refusing sentence names
-    /// that one as before.
+    /// Refused in both modes. After the forms before it in form order, so a text with another
+    /// refusing sentence names that one as before.
     EquationNonLeftLinear,
+    /// A ceil axiom the checks read, `\ceil(f(Ī)) = D` with no `simplification`, whose `D` is not
+    /// `\top`, at a head `f` of exactly one value at every argument (a total function, a written
+    /// one-value sentence, a constructor, or `functional{}()` alone on kk:t397's reading
+    /// `functional-axiom`): outside `D` it gives `f` no value, which the head's
+    /// fact contradicts, so the text has a model only where `D` holds everywhere, which is not
+    /// decided here ([`proper_domains_at_one_value_heads`]). Refused in both modes (a8's ruling
+    /// (b) of 2026-12-05, OVLTOP-4d item 1). After the forms before it in form order, so a text
+    /// with another refusing sentence names that one as before.
+    CeilDomainAtOneValueHead,
     /// A sentence of [`Self::EquationNonLeftLinear`]'s shape each of whose meetings with a
     /// sibling the unification separates only by a pair of two domain values of one sort
     /// declared `hasDomainValues{}()` with no `hook{}()`, of different decoded strings (lane
@@ -1006,7 +1025,9 @@ impl UndecidedForm {
             | Self::NoJunkDomainValues
             | Self::NoJunkCoverage
             | Self::NoJunkCoverageByConstructors
+            | Self::NoJunkCoverageUndecided
             | Self::EquationNonLeftLinear
+            | Self::CeilDomainAtOneValueHead
             | Self::ConstructorAxiomUnread => true,
             // Where t493's unique-output is a generator's only ground, the default has no bound:
             // only a strict run, or one naming unique-output, opens it ([`strict_open_sentence`]).
@@ -1110,7 +1131,9 @@ impl UndecidedForm {
             // Found only where decided false ([`Self::WrittenNoValue`]): no refusal names it,
             // and it has no ticket of its own.
             Self::WrittenNoValue => crate::direct_answer::tickets::UNDECIDED,
-            Self::CeilAxiomUnread(_) => crate::direct_answer::tickets::UNREAD_CEIL_AXIOM,
+            Self::CeilAxiomUnread(_) | Self::CeilDomainAtOneValueHead => {
+                crate::direct_answer::tickets::UNREAD_CEIL_AXIOM
+            }
             Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
             | Self::WrittenLawMeetsNoConfusion(_)
@@ -1130,9 +1153,9 @@ impl UndecidedForm {
             Self::WrittenNoValueResidue | Self::WrittenNoValueUnread => {
                 crate::direct_answer::tickets::UNDECIDED
             }
-            Self::NoJunkCoverage | Self::NoJunkCoverageByConstructors => {
-                crate::direct_answer::tickets::NOJUNK_COVERAGE
-            }
+            Self::NoJunkCoverage
+            | Self::NoJunkCoverageByConstructors
+            | Self::NoJunkCoverageUndecided => crate::direct_answer::tickets::NOJUNK_COVERAGE,
             // The meeting of a non-left-linear pattern with its sibling's, which turns on a
             // unifier krust does not solve, named on its own so that step is counted apart.
             Self::EquationNonLeftLinear | Self::EquationNonLeftLinearHookless => {
@@ -1200,7 +1223,9 @@ impl UndecidedForm {
             Self::WrittenNoValueUnread => "written-no-value-unread",
             Self::NoJunkCoverage => "nojunk-coverage",
             Self::NoJunkCoverageByConstructors => "nojunk-coverage-constructors",
+            Self::NoJunkCoverageUndecided => "nojunk-coverage-undecided",
             Self::EquationNonLeftLinear => "equation-non-left-linear",
+            Self::CeilDomainAtOneValueHead => "ceil-domain-at-one-value-head",
             Self::EquationNonLeftLinearHookless => "equation-non-left-linear-hookless",
             Self::ConstructorAxiomUnread => "constructor-axiom-unread",
         }
@@ -1753,6 +1778,7 @@ pub fn read_sentences_from(
         .chain(written_equality_sentences(&errata_declarations, &modules))
         .chain(equation_tie_sentences(&errata_declarations, &modules))
         .chain(unread_ceil_axioms(loaded))
+        .chain(proper_domains_at_one_value_heads(loaded))
         .chain(convention_laws(
             loaded,
             &errata_declarations,
@@ -2168,6 +2194,84 @@ fn unread_ceil_axioms(loaded: &BackendDefinition) -> Vec<Found> {
     read_rules
         .chain(unlicensed)
         .map(|found| (found, None))
+        .collect()
+}
+
+/// The ceil axioms that state a proper domain at a head of one value everywhere
+/// ([`UndecidedForm::CeilDomainAtOneValueHead`]): a ceil equation `\ceil(f(Ī)) = D` of the loaded
+/// theory with no `simplification` attribute, one the claim check and the definedness walk read
+/// (`definedness::ceil_equation_unread` gives no clause; the others are
+/// [`unread_ceil_axioms`]'), whose right side `D` is not `\top`, at a symbol `f` with exactly one
+/// value at every argument (`SymbolAttributes::exactly_one_value`): `function{}()` beside
+/// `total{}()` (kk:t465-total-with-function's at-least part), a written one-value sentence, or a
+/// constructor (kk:t400-ctor-functional's at-least part, which its readings share), hooked or
+/// not. A ceil equation at a hooked symbol is [`UndecidedForm::HookNeverPaired`]'s too, which
+/// refuses nothing: without this form a run past a proper domain at a hooked total head gave
+/// its finals in default mode, so ruling (b) applies there as well (a8's corrected ruling (2) of
+/// 2026-12-05, OVLTOP-4d item 1), and both forms are found. Seen too: a
+/// head whose one value rests on `functional{}()` alone
+/// (`SymbolAttributes::one_value_rests_on_functional_axiom`). Under kk:t397's reading
+/// `functional-axiom` that head has one value everywhere and the domain meets it as above; under
+/// its other reading the head has no stated value count and the domain is read. Which reading
+/// holds is not opened here: the sentence is refused in both modes, as at a total head (a8's
+/// ruling (3) of 2026-12-05, OVLTOP-4d item 1; a strict opening at kk:t397 is later precision).
+///
+/// The sentence holds exactly where `\ceil(f(Ī))` and `D` denote one set: at an argument where
+/// `D` fails, `f` has no value there. The head's fact gives `f` a value at every argument. So the
+/// text has a model only where `D` holds at every argument in it, and where some argument lies
+/// outside `D` (`\exists K. I = c(K)` beside another constructor of the sort), the written facts
+/// leave `f`'s application there no allowed denotation (kk:t836-written-facts-no-denotation,
+/// beside the entry of the head's fact). Whether `D` is `\top` in every model is not decided
+/// here, so the sentence is refused in both modes rather than read only as where `f` is defined
+/// (a8's ruling (b) of 2026-12-05, OVLTOP-4d item 1: the whole text must see a proper domain at
+/// a total or one-value head, not only leave its overload family unclean). Beside a head of at
+/// most one value (`function{}()` alone) a proper `D` states only where it has a value, and is
+/// read.
+fn proper_domains_at_one_value_heads(loaded: &BackendDefinition) -> Vec<Found> {
+    loaded
+        .ceil_theory()
+        .values()
+        .flat_map(BTreeMap::values)
+        .flatten()
+        .filter(|rule| !rule.attributes.simplification && ceil_equation_unread(rule).is_none())
+        .filter_map(|rule| {
+            let TermKind::Application { symbol, .. } = rule.lhs.kind() else {
+                return None;
+            };
+            let declared = loaded.symbols().get(&symbol.name)?;
+            let proper = match &rule.rhs {
+                RuleRhs::Top => false,
+                RuleRhs::Predicates(predicates) => predicates
+                    .iter()
+                    .any(|predicate| *predicate != Predicate::True),
+                // `\ceil(c(..)) = \bottom` at a head no function is
+                // [`UndecidedForm::WrittenNoValueUnread`]'s, refused there.
+                RuleRhs::Bottom => declared.attributes.is_computed(),
+                _ => true,
+            };
+            // At a hooked symbol too: [`UndecidedForm::HookNeverPaired`] finds the same equation
+            // and only measures it (a8's NMREFUSE (3)), which leaves the run's answer standing
+            // (a8's corrected ruling (2) of 2026-12-05).
+            if !proper
+                || !(declared.attributes.exactly_one_value()
+                    || declared.attributes.one_value_rests_on_functional_axiom())
+            {
+                return None;
+            }
+            Some((
+                UndecidedSentence {
+                    form: UndecidedForm::CeilDomainAtOneValueHead,
+                    sentence: format!(
+                        "the ceil axiom {}{} at {}, whose right side is no \\top beside {}'s one value at every argument, which no check meets",
+                        axiom_name(&rule.attributes),
+                        distinct_label(&rule.attributes),
+                        symbol.name,
+                        symbol.name,
+                    ),
+                },
+                None,
+            ))
+        })
         .collect()
 }
 
@@ -8494,31 +8598,319 @@ fn written_at<'h, 'm>(
     ended.chain(passed)
 }
 
-/// Whether the covering patterns of `cover` match every form of each of `generators` at `path`:
-/// each generator `g` is written there applied to variables, or `g` is written there with one
-/// argument `i` not a variable, and the patterns cover every form of every generator at `g`'s
-/// argument `i` below it (`f(z())`, `f(s(z()))`, `f(s(s(X)))` cover every form at f's argument).
-fn covers_every_form(
-    covers: &BTreeMap<(Cover, CoverPath<'_>), BTreeSet<&Symbol>>,
-    cover: Cover,
-    path: &[(&Symbol, usize)],
-    generators: &[(&str, Vec<Sort>)],
-) -> bool {
-    let is = |symbol: &Symbol, (name, parameters): &(&str, Vec<Sort>)| {
-        symbol.name == *name && symbol.sort_parameters == *parameters
-    };
-    generators.iter().all(|generator| {
-        covers
-            .get(&(cover, path.to_vec()))
-            .is_some_and(|ended| ended.iter().any(|symbol| is(symbol, generator)))
-            || covers.keys().any(|(kind, longer)| {
-                *kind == cover
-                    && longer.len() > path.len()
-                    && longer.starts_with(path)
-                    && is(longer[path.len()].0, generator)
-                    && covers_every_form(covers, cover, &longer[..=path.len()], generators)
+/// Whether the covering patterns of one kind match every form of a confinement's generators at
+/// one position ([`CoverageSorts`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum Coverage {
+    /// Every form of every generator is matched.
+    Covered,
+    /// Every form of every generator krust counts is matched, and whether the rest are is not
+    /// decided: what is not decided.
+    Undecided(String),
+    /// Some form of some generator is matched by no pattern.
+    Uncovered,
+}
+
+impl Coverage {
+    /// Every one of `parts` holds: uncovered where one is, else undecided where one is.
+    fn all(parts: impl IntoIterator<Item = Self>) -> Self {
+        let mut all = Self::Covered;
+        for part in parts {
+            match part {
+                Self::Uncovered => return Self::Uncovered,
+                Self::Undecided(_) if all == Self::Covered => all = part,
+                _ => {}
+            }
+        }
+        all
+    }
+
+    /// One of `parts` holds: covered where one is, else undecided where one is.
+    fn any(parts: impl IntoIterator<Item = Self>) -> Self {
+        let mut any = Self::Uncovered;
+        for part in parts {
+            match part {
+                Self::Covered => return Self::Covered,
+                Self::Undecided(_) if any == Self::Uncovered => any = part,
+                _ => {}
+            }
+        }
+        any
+    }
+}
+
+/// Whether `written`, a sort a covering pattern writes, has `sort` among its instances: a sort
+/// variable stands for every sort (the axiom is one axiom per instance of its sort variables).
+fn sort_instance_of(written: &Sort, sort: &Sort) -> bool {
+    match (written, sort) {
+        (Sort::Variable(_), _) => true,
+        (
+            Sort::Application { name, arguments },
+            Sort::Application {
+                name: other,
+                arguments: others,
+            },
+        ) => {
+            name == other
+                && arguments.len() == others.len()
+                && arguments
+                    .iter()
+                    .zip(others)
+                    .all(|(argument, other)| sort_instance_of(argument, other))
+        }
+        (Sort::Application { .. }, Sort::Variable(_)) => false,
+    }
+}
+
+/// `sort` with each sort variable `binding` names replaced by its sort.
+fn substituted_sort(sort: &Sort, binding: &BTreeMap<&str, &Sort>) -> Sort {
+    match sort {
+        Sort::Variable(name) => binding
+            .get(name.as_str())
+            .map_or_else(|| sort.clone(), |bound| (*bound).clone()),
+        Sort::Application { name, arguments } => Sort::Application {
+            name: name.clone(),
+            arguments: arguments
+                .iter()
+                .map(|argument| substituted_sort(argument, binding))
+                .collect(),
+        },
+    }
+}
+
+/// The generators `(name, parameters)` stands for: one per instance of its sort variables over
+/// `closed`, the sorts declared with no sort parameter, where it has some
+/// (kk:t396-ctor-attribute-alone (14): a sort-parametric constructor gives one generator per
+/// instance), else itself. An injection is read per instance already, at each written subsort.
+/// Where the text declares a sort with sort parameters, its instances are more than `closed`'s
+/// tuples: the generators read here are then fewer than the no junk's, so more positions are
+/// covered and more refused, never fewer.
+fn generator_instances<'m>(
+    (name, parameters): (&'m str, Vec<Sort>),
+    injections: &[&str],
+    closed: &[Sort],
+) -> Vec<(&'m str, Vec<Sort>)> {
+    let mut variables: Vec<&str> = Vec::new();
+    let mut work: Vec<&Sort> = parameters.iter().collect();
+    while let Some(sort) = work.pop() {
+        match sort {
+            Sort::Variable(variable) => {
+                if !variables.contains(&variable.as_str()) {
+                    variables.push(variable);
+                }
+            }
+            Sort::Application { arguments, .. } => work.extend(arguments),
+        }
+    }
+    if variables.is_empty() || injections.contains(&name) {
+        return vec![(name, parameters)];
+    }
+    let mut instances = vec![BTreeMap::new()];
+    for variable in &variables {
+        instances = instances
+            .into_iter()
+            .flat_map(|binding: BTreeMap<&str, &Sort>| {
+                closed.iter().map(move |sort| {
+                    let mut binding = binding.clone();
+                    binding.insert(*variable, sort);
+                    binding
+                })
             })
-    })
+            .collect();
+    }
+    instances
+        .iter()
+        .map(|binding| {
+            (
+                name,
+                parameters
+                    .iter()
+                    .map(|parameter| substituted_sort(parameter, binding))
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+/// What the coverage of a confinement's generators reads ([`no_junk_coverage_sentences`]).
+struct CoverageSorts<'c, 'm> {
+    /// The covering patterns' positions and the symbols written there ([`covered_forms`]).
+    heads: &'c BTreeMap<(Cover, CoverPath<'m>), BTreeSet<&'m Symbol>>,
+    /// The confinements, their generators read per instance.
+    confinements: &'c [Confinement<'m>],
+    /// The symbols declared `sortInjection{}()`.
+    injections: &'c [&'m str],
+    /// The declarations, and each symbol's declared sort parameters.
+    declarations: &'c BTreeMap<&'m str, Declared<'m>>,
+    parameters: &'c BTreeMap<&'m str, &'m [Sort]>,
+    /// The sorts some `constructor{}()` symbol builds whose generators no confinement counts (a
+    /// sort with domain values beside its constructors, given up by [`default_no_junks`]), or
+    /// every sort, where a constructor's result sort is a sort variable.
+    uncounted: &'c BTreeSet<Sort>,
+    every_uncounted: bool,
+}
+
+impl<'m> CoverageSorts<'_, 'm> {
+    /// Whether the covering patterns of `cover` match every element of `sort` at `path`: every
+    /// form of some confinement of `sort` ([`Self::of_generators`]). A sort no confinement
+    /// confines may have elements no pattern matches, except where `sort` is one whose generators
+    /// krust does not count ([`Self::uncounted`]): there it is not decided.
+    fn of_sort(&self, cover: Cover, path: &[(&'m Symbol, usize)], sort: &Sort) -> Coverage {
+        let confined: Vec<&Confinement<'_>> = self
+            .confinements
+            .iter()
+            .filter(|(_, confined, _, _)| *confined == sort)
+            .collect();
+        if confined.is_empty() {
+            return if self.every_uncounted
+                || self
+                    .uncounted
+                    .iter()
+                    .any(|uncounted| sort_instance_of(uncounted, sort))
+            {
+                Coverage::Undecided(format!(
+                    "the generators of {sort}, whose elements krust does not count"
+                ))
+            } else {
+                Coverage::Uncovered
+            };
+        }
+        Coverage::any(
+            confined
+                .into_iter()
+                .map(|confinement| self.of_generators(cover, path, confinement)),
+        )
+    }
+
+    /// Whether the covering patterns of `cover` match every form of each generator of
+    /// `confinement` at `path` ([`Self::of_generator`]). Where t396's default no junk reads the
+    /// injections from a sort below and the text declares several `sortInjection{}()` symbols,
+    /// which of them injects it is not decided: covering some and not all of them there is
+    /// undecided (k-rust-a8, 2026-12-05: inj along the closed written subsorts, else refuse).
+    fn of_generators(
+        &self,
+        cover: Cover,
+        path: &[(&'m Symbol, usize)],
+        (_, _, generators, form): &Confinement<'_>,
+    ) -> Coverage {
+        if generators.is_empty() {
+            return Coverage::Uncovered;
+        }
+        let several =
+            *form == UndecidedForm::NoJunkCoverageByConstructors && self.injections.len() > 1;
+        let mut parts = Vec::new();
+        let mut injected: BTreeMap<&[Sort], Vec<Coverage>> = BTreeMap::new();
+        for generator in generators {
+            let coverage = self.of_generator(cover, path, generator);
+            if several && self.injections.contains(&generator.0) {
+                injected
+                    .entry(generator.1.as_slice())
+                    .or_default()
+                    .push(coverage);
+            } else if coverage == Coverage::Uncovered {
+                // Uncovered whatever the rest is: the others are not read.
+                return Coverage::Uncovered;
+            } else {
+                parts.push(coverage);
+            }
+        }
+        for (parameters, coverages) in injected {
+            let covered = coverages
+                .iter()
+                .filter(|coverage| **coverage == Coverage::Covered)
+                .count();
+            parts.push(if covered == coverages.len() {
+                Coverage::Covered
+            } else if coverages.contains(&Coverage::Uncovered) && covered == 0 {
+                Coverage::all(coverages)
+            } else {
+                Coverage::Undecided(format!(
+                    "which of the injections {} at {{{}}} the no junk reads",
+                    self.injections.join(", "),
+                    parameters
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ))
+            });
+        }
+        Coverage::all(parts)
+    }
+
+    /// Whether the covering patterns of `cover` match every form of `generator` at `path`: it is
+    /// written there applied to variables, or written there with one argument `i` not a
+    /// variable, and the patterns match every element of that argument's sort at `g`'s argument
+    /// `i` below it ([`Self::of_sort`]: `f(z())`, `f(s(z()))`, `f(s(s(X)))` cover every form at
+    /// f's argument; an injection `inj{S', S}`'s forms are those of the elements of `S'`).
+    fn of_generator(
+        &self,
+        cover: Cover,
+        path: &[(&'m Symbol, usize)],
+        generator: &(&str, Vec<Sort>),
+    ) -> Coverage {
+        let (name, parameters) = generator;
+        let is = |symbol: &Symbol| {
+            symbol.name == *name
+                && symbol.sort_parameters.len() == parameters.len()
+                && symbol
+                    .sort_parameters
+                    .iter()
+                    .zip(parameters)
+                    .all(|(written, sort)| sort_instance_of(written, sort))
+        };
+        if self
+            .heads
+            .get(&(cover, path.to_vec()))
+            .is_some_and(|ended| ended.iter().any(|symbol| is(symbol)))
+        {
+            return Coverage::Covered;
+        }
+        let mut passed: BTreeSet<(&Symbol, usize)> = BTreeSet::new();
+        for (kind, longer) in self.heads.keys() {
+            if *kind == cover
+                && longer.len() > path.len()
+                && longer.starts_with(path)
+                && is(longer[path.len()].0)
+            {
+                passed.insert(longer[path.len()]);
+            }
+        }
+        Coverage::any(passed.into_iter().map(|(symbol, position)| {
+            let mut below = path.to_vec();
+            below.push((symbol, position));
+            match self.argument_sort(generator, position) {
+                Some(sort) => self.of_sort(cover, &below, &sort),
+                None => Coverage::Uncovered,
+            }
+        }))
+    }
+
+    /// The sort of `generator`'s argument `position`: an injection's source sort, or the
+    /// declared argument sort at the generator's instance.
+    fn argument_sort(
+        &self,
+        (name, parameters): &(&str, Vec<Sort>),
+        position: usize,
+    ) -> Option<Sort> {
+        if self.injections.contains(name) {
+            return (position == 0)
+                .then(|| parameters.first().cloned())
+                .flatten();
+        }
+        let argument = self.declarations.get(name)?.argument_sorts.get(position)?;
+        let binding: BTreeMap<&str, &Sort> = self
+            .parameters
+            .get(name)
+            .into_iter()
+            .flat_map(|declared| declared.iter().zip(parameters))
+            .filter_map(|(declared, sort)| match declared {
+                Sort::Variable(variable) => Some((variable.as_str(), sort)),
+                Sort::Application { .. } => None,
+            })
+            .collect();
+        Some(substituted_sort(argument, &binding))
+    }
 }
 
 impl Cover {
@@ -8549,7 +8941,7 @@ impl Cover {
 /// one that heads no equation axiom ([`equation_axioms`]): nothing the run applies computes its
 /// application to a generator's form, so the run leaves it as written. The cover: at one position
 /// of [`Cover`]'s patterns of one kind, those patterns match every form of every generator `gi`
-/// ([`covered_forms`], [`covers_every_form`]: heads alone are no cover, a pattern's conditions are
+/// ([`covered_forms`], [`CoverageSorts`]: heads alone are no cover, a pattern's conditions are
 /// set aside, and a variable written there is no generator's form and covers none).
 ///
 /// Why it bears on the answer. The sentence holds only where every element of `D` is a
@@ -8686,9 +9078,10 @@ fn no_junk_coverage_sentences(
     // generators are the full set KCore settled for the reading ([`default_no_junks`]): every
     // symbol of the sort carrying `constructor{}()`, equation-heading and sort-parametric ones
     // included, and each injection `inj{S', S}` from a sort below along the written subsorts. A
-    // sort with domain values is given up there. A sort-parametric constructor, written at its
-    // sort variables, is a generator no pattern at concrete sorts covers, and so is each
-    // injection where the text declares several `sortInjection{}()` symbols (each is listed).
+    // sort with domain values is given up there. A sort-parametric constructor is read per
+    // instance below ([`generator_instances`]); where the text declares several
+    // `sortInjection{}()` symbols each is listed, and a coverage of some of them and not all at
+    // a sort below is not decided ([`CoverageSorts::of_generators`]).
     let written: Vec<Sort> = confinements
         .iter()
         .map(|(_, sort, _, _)| (*sort).clone())
@@ -8748,27 +9141,170 @@ fn no_junk_coverage_sentences(
             UndecidedForm::NoJunkCoverageByConstructors,
         ));
     }
+    // Each generator per instance (kk:t396-ctor-attribute-alone (14), k-rust-a8's ruling of
+    // 2026-12-05), over the sorts declared with no sort parameter.
+    let declared = || modules.iter().flat_map(|module| &module.sentences);
+    let closed: Vec<Sort> = declared()
+        .filter_map(|sentence| match sentence {
+            Sentence::SortDeclaration {
+                name, parameters, ..
+            } if parameters.is_empty() => Some(Sort::Application {
+                name: name.clone(),
+                arguments: Vec::new(),
+            }),
+            _ => None,
+        })
+        .collect();
+    for (_, _, generators, _) in &mut confinements {
+        *generators = std::mem::take(generators)
+            .into_iter()
+            .flat_map(|generator| generator_instances(generator, &injections, &closed))
+            .collect();
+    }
+    let parameters: BTreeMap<&str, &[Sort]> = declared()
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration { symbol, .. } => {
+                Some((symbol.name.as_str(), symbol.sort_parameters.as_slice()))
+            }
+            _ => None,
+        })
+        .collect();
+    // The sorts whose generators no confinement counts: built by a constructor, yet confined by
+    // none (a sort with domain values, [`default_no_junks`]); every sort where a constructor's
+    // result sort is a sort variable.
+    let mut every_uncounted = false;
+    let mut uncounted: BTreeSet<Sort> = BTreeSet::new();
+    for sentence in declared() {
+        if let Sentence::SymbolDeclaration {
+            result_sort,
+            attributes,
+            ..
+        } = sentence
+            && has_attribute(attributes, "constructor")
+            && !has_attribute(attributes, "sortInjection")
+        {
+            if matches!(result_sort, Sort::Variable(_)) {
+                every_uncounted = true;
+            } else if confinements
+                .iter()
+                .all(|(_, confined, _, _)| *confined != result_sort)
+            {
+                uncounted.insert(result_sort.clone());
+            }
+        }
+    }
     // Every position a covering pattern passes through or ends at.
     let paths: BTreeSet<(Cover, &[(&Symbol, usize)])> = heads
         .keys()
         .flat_map(|(cover, path)| (1..=path.len()).map(move |end| (*cover, &path[..end])))
         .collect();
+    let coverage = CoverageSorts {
+        heads: &heads,
+        confinements: &confinements,
+        injections: &injections,
+        declarations,
+        parameters: &parameters,
+        uncounted: &uncounted,
+        every_uncounted,
+    };
     let mut found = Vec::new();
     let mut watches = Vec::new();
-    for (confinement, sort, generators, form) in &confinements {
-        let covers: Vec<_> = paths
-            .iter()
-            .filter(|(cover, path)| covers_every_form(&heads, *cover, path, generators))
-            .collect();
-        if covers.is_empty() {
-            continue;
+    for confinement in &confinements {
+        // The positions covered, and those whose coverage is not decided (k-rust-a8, 2026-12-05:
+        // never answered unchecked), each with what is not decided.
+        let mut covered = Vec::new();
+        let mut undecided = Vec::new();
+        for (cover, path) in &paths {
+            match coverage.of_generators(*cover, path, confinement) {
+                Coverage::Covered => covered.push((*cover, *path)),
+                Coverage::Undecided(open) => undecided.push(((*cover, *path), open)),
+                Coverage::Uncovered => {}
+            }
         }
+        let (confinement, sort, generators, form) = confinement;
+        let mut met: BTreeSet<String> = BTreeSet::new();
+        let undecided_form = if *form == UndecidedForm::NoJunkCoverage {
+            UndecidedForm::NoJunkCoverageUndecided
+        } else {
+            *form
+        };
+        let groups = [
+            (covered, *form, confinement.clone(), "cover every generator"),
+            (
+                undecided.iter().map(|(at, _)| *at).collect(),
+                undecided_form,
+                undecided.first().map_or_else(String::new, |(_, open)| {
+                    format!("{confinement}, where the patterns' coverage of {open} is not decided")
+                }),
+                "cover every generator krust counts",
+            ),
+        ];
+        for (covers, form, confinement, extent) in &groups {
+            covered_symbols(
+                &CoveredGroup {
+                    heads: &heads,
+                    covers,
+                    form: *form,
+                    confinement,
+                    extent,
+                    sort,
+                    generators,
+                },
+                declarations,
+                &equations,
+                &mut met,
+                &mut found,
+                &mut watches,
+            );
+        }
+    }
+    (found, watches)
+}
+
+/// The positions of one confinement whose coverage is one kind ([`no_junk_coverage_sentences`]):
+/// covered, or not decided; the form and description a sentence found there carries, and how far
+/// the patterns cover.
+struct CoveredGroup<'c, 'm> {
+    heads: &'c BTreeMap<(Cover, CoverPath<'m>), BTreeSet<&'m Symbol>>,
+    covers: &'c [(Cover, &'c [(&'m Symbol, usize)])],
+    form: UndecidedForm,
+    confinement: &'c str,
+    extent: &'c str,
+    sort: &'c Sort,
+    generators: &'c [(&'m str, Vec<Sort>)],
+}
+
+/// The sentences found at `group`'s positions ([`no_junk_coverage_sentences`]): one per symbol at
+/// the confined sort the run leaves as written, not met at an earlier group (`met`), and the
+/// symbols the run may compute, watched ([`CoverageWatch`]).
+fn covered_symbols(
+    group: &CoveredGroup<'_, '_>,
+    declarations: &BTreeMap<&str, Declared<'_>>,
+    equations: &BTreeMap<&str, Vec<EquationAxiom<'_>>>,
+    met: &mut BTreeSet<String>,
+    found: &mut Vec<Found>,
+    watches: &mut Vec<CoverageWatch>,
+) {
+    let CoveredGroup {
+        heads,
+        covers,
+        form,
+        confinement,
+        extent,
+        sort,
+        generators,
+    } = group;
+    if covers.is_empty() {
+        return;
+    }
+    {
         // The symbols at `D` the run may compute, watched where it meets them ([`CoverageWatch`]).
         let mut watched = BTreeSet::new();
         for (&name, declared) in declarations {
             if declared.result_sort != *sort
                 || declared.parametric
                 || generators.iter().any(|(generator, _)| *generator == name)
+                || met.contains(name)
             {
                 continue;
             }
@@ -8786,7 +9322,7 @@ fn no_junk_coverage_sentences(
             // another applies too is an overlap ([`UndecidedForm::EquationArgumentEquated`]'s
             // question), not a value the run leaves open.
             let Some((cover, path)) = covers.iter().find(|(cover, path)| {
-                !written_at(&heads, *cover, path).any(|head| head.name == name)
+                !written_at(heads, *cover, path).any(|head| head.name == name)
             }) else {
                 continue;
             };
@@ -8796,12 +9332,13 @@ fn no_junk_coverage_sentences(
                 .map(|(context, position)| format!("the argument {position} of {}", context.name))
                 .collect::<Vec<_>>()
                 .join(" within ");
+            met.insert(name.to_owned());
             found.push((
                 UndecidedSentence {
                     form: *form,
                     sentence: format!(
                         "{confinement}, beside {name}, whose application no equation computes, \
-                         where {} cover every generator at {position}",
+                         where {} {extent} at {position}",
                         cover.name(),
                     ),
                 },
@@ -8811,7 +9348,7 @@ fn no_junk_coverage_sentences(
         if !watched.is_empty() {
             watches.push(CoverageWatch {
                 form: *form,
-                confinement: confinement.clone(),
+                confinement: (*confinement).to_owned(),
                 covers: covers
                     .iter()
                     .map(|(cover, path)| {
@@ -8820,7 +9357,7 @@ fn no_junk_coverage_sentences(
                             path.iter()
                                 .map(|(context, position)| ((*context).clone(), *position))
                                 .collect(),
-                            written_at(&heads, *cover, path)
+                            written_at(heads, *cover, path)
                                 .map(|head| head.name.clone())
                                 .collect(),
                         )
@@ -8830,7 +9367,6 @@ fn no_junk_coverage_sentences(
             });
         }
     }
-    (found, watches)
 }
 
 /// The equation axioms that are not left-linear beside a sibling of the same number they are not
