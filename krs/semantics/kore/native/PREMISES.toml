@@ -1115,6 +1115,11 @@ t396-nojunk-member-generator-dropped = ["defaults"]
 # junk with every instance of a sort-parametric constructor among the generators ((14),
 # "Sort-parametric constructors"), read at its instance at S (rule t396-ctor-instance-at-sort).
 t396-ctor-instance-at-sort-dropped = ["defaults"]
+# KDVARMEM: kk:t396-ctor-attribute-alone's decided default constructors-unless-equated states no
+# junk with every instance of a sort-parametric overload member carrying neither function{}() nor
+# hook{}() among the generators ((14), KCore 2026-12-05), refused where kore.k does not read it
+# (rule t396-member-parametric-unread).
+t396-member-parametric-unread-dropped = ["defaults"]
 t711-injection-leaf-taken = ["defaults"]
 # T244STEP: kk:t244-eq-many-valued-no-functional's bound (function{}(), at most one value) read at the step's
 # one-value fact of a term an unconditioned equation equates with a function's application (k-rust-a8's

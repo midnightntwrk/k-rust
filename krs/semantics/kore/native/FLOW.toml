@@ -3669,6 +3669,30 @@ reason = "KK-NOBASE-VAR-RESULT-UNREAD (PARNOBASE): a plain S whose one construct
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c5510-kdvarmem-var-result-member-base-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-MEMBER-PARAMETRIC-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-OVL-MEMBER-PARAMETRIC-UNREAD"
+reason = "KK-OVL-MEMBER-PARAMETRIC-UNREAD (KDVARMEM): a plain S whose one constructor without sort parameters s takes S, beside the overload members h{Q}() : Q and k{Q}(Q) : Q carrying anywhere{}() only, start go. By t396 (14) (KCore, 2026-12-05) h{S}() : S is a generator at S of no argument, so S has a finite term and the end is {go} under every reading. kore.k's generator readers do not read a sort-parametric member (ctorSym's isPlainSym, cycResIs's declared result), so the run refuses before any step, never nomodel (the answer before KDVARMEM). A precision gap, closed by reading members at their instances"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5512-kdvarmem-unmarked-param-member-ctor-cycle-conditioned/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-MEMBER-PARAMETRIC-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-OVL-MEMBER-PARAMETRIC-UNREAD"
+reason = "KK-OVL-MEMBER-PARAMETRIC-UNREAD (KDVARMEM): c4927's text with its family's members Q, L and R of result T given a sort parameter, anywhere{}() only, start check(Y, c(Y)). By t396 (14) every instance is a generator of T, the family is not closed at any instance, and Q, L, R the constant a with c(a) = a is a model: the default end is the conditioned list (strict open on t396, t407, t710). cycMemberOpen asks ctorSym, which admits no declaration with sort parameters, so T read clean and the run answered {other}; now it refuses before any step. A precision gap, closed by reading members at their instances"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5513-kdvarmem-var-result-member-other-family-conditioned/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-MEMBER-PARAMETRIC-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-OVL-MEMBER-PARAMETRIC-UNREAD"
+reason = "KK-OVL-MEMBER-PARAMETRIC-UNREAD (KDVARMEM): c5431's family {Qa, c} of result A without M, beside a second family {H{Q}(Q) : Q, K{Q}(Q) : Q} carrying anywhere{}() only, start check(Y, c(z(), inj{A,B}(Y))). By t396 (14) H{A} is a generator of A, which nothing parts from c's terms, so e = H{A}(inj(z)) = c(z, inj(e)) is a model beside the free one: the default end is the conditioned list (strict open on t400). cycOvlOthers and cycMembersApart select members by cycResIs, which never selects a var-result member; the run refuses before any step. A precision gap, closed by reading members at their instances"
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c5415-parprobe-nojunk-sort-arg-instance-valued-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
