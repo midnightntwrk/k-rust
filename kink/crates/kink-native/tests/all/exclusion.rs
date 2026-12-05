@@ -622,6 +622,23 @@ fn k_rust_backend() -> PathBuf {
 /// decides from the hook, the arguments and the outcome as before. So the classifier's set,
 /// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and the census are unchanged, and no definition-level
 /// status moves.
+///
+/// Re-pin for k-rust's DECPART (2026-12-05; `b07d841e2a`, `f9e2159dc5`; 1f4f3627 -> 6042a468):
+/// the text of `chosen_value` differs in its scoped arm alone, which is gone: `BYTES.decodeBytes`
+/// with an undescribed `\bottom` was classified `outside-domain`, and the comment before the
+/// `\bottom` arm now gives the reason. `decodeBytes(E, B)` recovers the String that `B` encodes
+/// in `E` (domains.md 2012) and is declared not total (2015), so Bytes that encode no String,
+/// ill-formed code units or a trailing partial code unit, are where it has no value: the points
+/// of the registry rows decodebytes-ill-formed-input (kk:t541-decodebytes-ill-formed) and
+/// decodebytes-partial-code-unit (kk:t542-decodebytes-partial-code-unit), decided `no-value`,
+/// which k-rust's evaluator now reads at every declaration, a default-mode run recording the
+/// reading and a strict run stopping there. A reading a run records is an open point, not a
+/// chosen value, so the hook leaves the classifier's set ([`K_RUST_DECODEBYTES_ROW_HOOKS`]) and
+/// no evaluator of k-rust's gives an undescribed `\bottom` any more; no arm is added and no
+/// other arm changed. It was a K2 hook alone, never on `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and
+/// never a census hook (domains.md fixes its value, `src/exclusion.rs`), so no kink list and no
+/// definition-level status moves. A run that reached such Bytes carried an `outside-domain` mark
+/// and was excluded by its list; it now goes on under the recorded reading.
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
@@ -683,7 +700,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // (`float::mixed_destination`, `float::signed_zeros`) are gone with their helpers and
     // classes, and its fallthrough is `_ => None` (`K_RUST_MIN_MAX_HOOKS`); no other arm changed.
     // INTEG8 (a0fd1509 -> 1f4f3627): ONEVALUE's signature and T523MINMAX's removed arms where
-    // both land; no other arm changed.
+    // both land; no other arm changed. -> 6042a468 at DECPART, the scoped decodeBytes arm gone,
+    // its points the decided rows t541/t542 (K_RUST_DECODEBYTES_ROW_HOOKS); no other arm changed.
     let digests = [("chosen_value", chosen), ("BinaryOperation::of", of)]
         .map(|(name, text)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
     assert_eq!(
@@ -691,7 +709,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "1f4f3627b8ba1991083d1f6cc02bcc33bfbd51bac194ea7323d0ea7d4cbcca2e".to_owned()
+                "6042a468a489ed03ca1fc9f46ec51c92d1b226c215f6d490c8cbb3683a270866".to_owned()
             ),
             (
                 "BinaryOperation::of",
@@ -733,14 +751,16 @@ fn implementation_chosen_hooks_are_k_rusts() {
         // 12 since the Float conversions: `STRING.float2string` (class `float-spelling`); 14
         // since the JSON conversions: `JSON.string2json` (`json-term`, `json-edge-term`) and
         // `JSON.json2string` (`json-text`); 13 since PENDROWS: `STRING.base2string` is in no arm
-        // (`K_RUST_RADIX_STRING_HOOKS`).
+        // (`K_RUST_RADIX_STRING_HOOKS`). DECPART's `BYTES.decodeBytes` is a K2 hook, subtracted
+        // with its list.
         13 + K_RUST_GAP_K1_HOOKS.len() + K_RUST_GAP_K2_HOOKS.len()
             - K_RUST_GAP_A1_HOOKS.len()
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
             - K_RUST_SILENT_POINT_HOOKS.len()
             - K_RUST_STRING_ROWS_HOOKS.len()
             - K_RUST_STRING_TOKEN_ROW_HOOKS.len()
-            - K_RUST_STATED_DOMAIN_HOOKS.len(),
+            - K_RUST_STATED_DOMAIN_HOOKS.len()
+            - K_RUST_DECODEBYTES_ROW_HOOKS.len(),
         "{hooks:?} {served:?}"
     );
     hooks.extend(served);
@@ -790,6 +810,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
                 && !K_RUST_STRING_ROWS_HOOKS.contains(*hook)
                 && !K_RUST_STRING_TOKEN_ROW_HOOKS.contains(*hook)
                 && !K_RUST_STATED_DOMAIN_HOOKS.contains(*hook)
+                && !K_RUST_DECODEBYTES_ROW_HOOKS.contains(*hook)
         })
         .map(|hook| (*hook).to_owned())
         .collect::<BTreeSet<_>>();
@@ -805,12 +826,27 @@ fn implementation_chosen_hooks_are_k_rusts() {
             - K_RUST_STRING_ROWS_HOOKS.len()
             - K_RUST_STRING_TOKEN_ROW_HOOKS.len()
             - K_RUST_STATED_DOMAIN_HOOKS.len()
+            - K_RUST_DECODEBYTES_ROW_HOOKS.len()
     );
-    // PENDROWS: the one K2 hook still in the scoped arm is `BYTES.decodeBytes`.
-    assert!(
-        chosen.contains("        \"BYTES.decodeBytes\"\n            if matches!(outcome, HookOutcome::Bottom(Undefinedness::Undescribed)) =>"),
+    // DECPART (PENDROWS' successor): no K2 hook is still in a scoped arm. The first arm of the
+    // match takes every `\bottom` and classifies none, no arm reads an undescribed `\bottom`, and
+    // no arm names `BYTES.decodeBytes`.
+    let arms = &chosen[chosen
+        .find("    let class = match hook {\n")
+        .expect("the match")..];
+    assert_eq!(
+        arms.lines().find(|line| line.contains("=>")),
+        Some("        _ if matches!(outcome, HookOutcome::Bottom(_)) => None,"),
         "{chosen}"
     );
+    assert!(
+        !chosen.contains("Undefinedness::Undescribed") && !chosen.contains("\"BYTES.decodeBytes\""),
+        "{chosen}"
+    );
+    let arm_hook_set = arm_hooks(chosen);
+    for hook in K_RUST_GAP_K2_HOOKS {
+        assert!(!arm_hook_set.contains(hook), "{hook}: a K2 hook in an arm");
+    }
     // PENDROWS: the three integer conversions are in no arm, on no kink list and no census hook;
     // `STRING.base2string` was on the census list at 501f18b9 (`decided` below), the other two
     // were K2 hooks alone.
@@ -840,7 +876,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
                 && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(&hook)
                 && !K_RUST_SILENT_POINT_HOOKS.contains(&hook)
                 && !K_RUST_STRING_ROWS_HOOKS.contains(&hook)
-                && !K_RUST_STRING_TOKEN_ROW_HOOKS.contains(&hook),
+                && !K_RUST_STRING_TOKEN_ROW_HOOKS.contains(&hook)
+                && !K_RUST_DECODEBYTES_ROW_HOOKS.contains(&hook),
             "{hook}"
         );
     }
@@ -909,6 +946,27 @@ fn implementation_chosen_hooks_are_k_rusts() {
                 && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(&hook)
                 && !K_RUST_SILENT_POINT_HOOKS.contains(&hook)
                 && !K_RUST_STRING_ROWS_HOOKS.contains(&hook),
+            "{hook}"
+        );
+    }
+    // DECPART: the hook it removed was a K2 hook, and none another's; it is on none of kink's
+    // lists and no census hook, before or after, so no definition-level status moves.
+    for hook in K_RUST_DECODEBYTES_ROW_HOOKS {
+        assert!(
+            K_RUST_GAP_K2_HOOKS.contains(&hook)
+                && !K_RUST_GAP_A1_HOOKS.contains(&hook)
+                && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(&hook)
+                && !K_RUST_SILENT_POINT_HOOKS.contains(&hook)
+                && !K_RUST_STRING_ROWS_HOOKS.contains(&hook)
+                && !K_RUST_STRING_TOKEN_ROW_HOOKS.contains(&hook)
+                && !K_RUST_STATED_DOMAIN_HOOKS.contains(&hook),
+            "{hook}"
+        );
+        assert!(
+            !K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
+                && !IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
+                && !RUN_LIST_HOOKS.contains(&hook)
+                && !census_hook(hook),
             "{hook}"
         );
     }
@@ -1287,6 +1345,15 @@ const K_RUST_RADIX_STRING_HOOKS: [&str; 1] = ["STRING.base2string"];
 /// and is now that decided registry row, which a strict run stops at and a default-mode run
 /// records (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_STRING_TOKEN_ROW_HOOKS: [&str; 1] = ["STRING.string2token"];
+
+/// The hook k-rust's DECPART (`b07d841e2a`; the pending row decode-bytes-undecodable retired at
+/// `f9e2159dc5`) removed from `chosen_value`'s scoped `\bottom` arm, its last: `decodeBytes` of
+/// Bytes that encode no String was an undescribed `\bottom`, classified `outside-domain`, and is
+/// now, at every declaration, the point of the registry rows decodebytes-ill-formed-input
+/// (kk:t541-decodebytes-ill-formed) and decodebytes-partial-code-unit
+/// (kk:t542-decodebytes-partial-code-unit), decided `no-value`, which a strict run stops at and a
+/// default-mode run records (`implementation_chosen_hooks_are_k_rusts`).
+const K_RUST_DECODEBYTES_ROW_HOOKS: [&str; 1] = ["BYTES.decodeBytes"];
 
 /// The hook k-rust rel22 (KCore's row float-nan-literal-identity, kk:t90-float-literal-forms,
 /// point nan-literal-identity, decided `one-positive-nan`) removed from k-rust's `chosen_value`:
