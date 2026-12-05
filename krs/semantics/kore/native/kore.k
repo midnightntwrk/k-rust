@@ -1648,7 +1648,10 @@ module KORE-NATIVE
                  | judge(Sig, Check, Map, List) [symbol(judge)]   // KK-ALIAS: the alias definitions in scope (section 15); the cell declarations in scope, for the errata
                  | verdict(Check, List) [symbol(verdict)]
 
-  rule <k> read(scope(_, X, C, L), Cm) => judge(readSentences(L, sig(.Map, .Map, .List, C)), Cm, aliasDefs(L), cellDecls(L)) </k>
+  // The overload attributes of the scope's axioms are checked here (ovlArgCheck, beside overloadArgs
+  // below, KDOVLARGS): an argument the member set does not read answers its ticket in the verdict,
+  // before any reader runs.
+  rule <k> read(scope(_, X, C, L), Cm) => judge(readSentences(L, sig(.Map, .Map, .List, C)), Cm &&C ovlArgCheck(L), aliasDefs(L), cellDecls(L)) </k>
        <missing> _ => X </missing>
        <attrs> _ => withSymOrder(sortAttrs(L, symAttrs(L)), L) </attrs>
 
@@ -37471,8 +37474,9 @@ module KORE-NATIVE
   rule coneFrom(M, A:KoreSort, ListItem(_) Ws, Sn) => coneFrom(M, A, Ws, Sn) [owise]
 
   // The symbols an overload attribute names: each argument c{}() of a symbol-overload{}()
-  // attribute of an axiom.
-  syntax Set ::= overloadsOf(List)            [function, total, symbol(overloadsOf)]
+  // attribute of an axiom. An argument of any other form never reaches here: the theory read
+  // answers KK-OVL-ARG-FORM-UNREAD first (ovlArgCheck, below).
+  syntax Set ::= overloadsOf(List)           [function, total, symbol(overloadsOf)]
                | overloadsIn(List)            [function, total, symbol(overloadsIn)]
                | overloadArgs(KorePatterns)   [function, total, symbol(overloadArgs)]
   rule overloadsOf(.List) => .Set
@@ -37485,6 +37489,40 @@ module KORE-NATIVE
   rule overloadArgs(.KorePatterns) => .Set
   rule overloadArgs(`kore'Patterns`(`kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns), Ps:KorePatterns)) => SetItem(overloadNamed(C)) |Set overloadArgs(Ps)
   rule overloadArgs(`kore'Patterns`(_:KorePattern, Ps:KorePatterns)) => overloadArgs(Ps) [owise]
+  // KDOVLARGS (k-rust-a8's ask of 2026-12-05: no attribute argument is passed over unread). The
+  // member test (kk:t401-inj-ctor-distinct [ruling.kore] (4), which kk:t396-ctor-attribute-alone
+  // [ruling.kore] (4) and kk:t407-overload-uncovered [ruling.kore] (2) read) takes a symbol's
+  // membership from the arguments of a symbol-overload{}() attribute and from nothing else, so the
+  // member set is exactly what those arguments name. overloadArgs reads one form of argument, C{}()
+  // with no sort argument and no argument; the rule above passes every other form over. An argument
+  // written otherwise (C{S}(), the application of a member at a sort argument, as at
+  // native/controls/c5502-kdmemprobe-sorted-sibling-members-path-member-conditioned; or any other
+  // pattern) may still name a member, and a reader that decides on the member set read without it
+  // decides on a subset: at c5502 Qm and L were then no members, CYCSIB2's rule
+  // [t831-sibling-no-member] parted their sort and the cycle reader refuted the fixed point, done({other}),
+  // a value the text denies. So such an argument is not read as naming nothing: the theory read
+  // answers KK-OVL-ARG-FORM-UNREAD (ovlArgCheck, joined to the verdict's Check at read, as errataCheck
+  // is at judge), checked over every axiom of $MODULE's scope as written, before any reader runs, so no
+  // reader decides on a partial member set.
+  // Reading C{S}() as the member C at the instance S is precision for later. The alternative, the
+  // form passed over as before (mutation kdovlargs-arg-form-skipped, an edit of rule
+  // [kdovlargs-arg-form-unread]), gives done({other}) at c5502, a value against its end, counted under
+  // the waived-kill rule while c5502's expectation waiver stands (FLOW.toml).
+  syntax Check ::= ovlArgCheck(List)           [function, total, symbol(ovlArgCheck)]   // the scope's sentences, a List of KoreSentence (its axioms read)
+                 | ovlArgAttrs(List)           [function, total, symbol(ovlArgAttrs)]   // an axiom's attributes, a List of KoreApp
+                 | ovlArgForms(KorePatterns)   [function, total, symbol(ovlArgForms)]   // a symbol-overload{}() attribute's arguments
+  syntax String ::= ticketOvlArgUnread() [function, total, symbol(ticketOvlArgUnread)]
+  rule ticketOvlArgUnread() => "KK-OVL-ARG-FORM-UNREAD"
+  rule ovlArgCheck(.List) => pass
+  rule ovlArgCheck(ListItem(axiom { _:KoreSortVars } _:KorePattern `kore'Attrs`(As:KoreAppList)) L) => ovlArgAttrs(attrList(As)) &&C ovlArgCheck(L)
+  rule ovlArgCheck(ListItem(_) L) => ovlArgCheck(L) [owise]
+  rule ovlArgAttrs(.List) => pass
+  rule ovlArgAttrs(ListItem(`kore'App`(N:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L) => ovlArgForms(Ps) &&C ovlArgAttrs(L)
+    requires N ==K #token("symbol-overload", "KoreId")
+  rule ovlArgAttrs(ListItem(_) L) => ovlArgAttrs(L) [owise]
+  rule ovlArgForms(.KorePatterns) => pass
+  rule ovlArgForms(`kore'Patterns`(`kore'App`(_:KoreSymbolId, .KoreSorts, .KorePatterns), Ps:KorePatterns)) => ovlArgForms(Ps)
+  rule [kdovlargs-arg-form-unread]: ovlArgForms(`kore'Patterns`(_:KorePattern, _:KorePatterns)) => partial(ticketOvlArgUnread()) [owise]
 
   // Two heads at one place of a match, each at its sort arguments: an injection at S', S against a
   // symbol t401's scope test selects at S' < S, either way round (injCtorApart), is apart by t401
