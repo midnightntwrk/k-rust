@@ -197,11 +197,18 @@ impl<'a> KrunDefinition<'a> {
     /// [`crate::backend::execution::value_claim_warnings`] of the internalized definition; a
     /// caller that wants them takes the three steps itself.
     ///
+    /// The backend holds no text, so nothing it answers reads the text's own sentences
+    /// (`crate::whole_text::read_sentences`, which krun reads beside its backend): an axiom the
+    /// load sets aside and no reader reads is refused before the load
+    /// ([`Backend::refuse_unread_set_aside`]).
+    ///
     /// # Errors
     ///
     /// When a step fails.
     pub fn backend(&self, options: BackendOptions) -> Result<Backend, KrunBackendError> {
         let syntax = self.parse_kore().map_err(KrunBackendError::Parse)?;
+        Backend::refuse_unread_set_aside(&syntax, &self.kore_main_module())
+            .map_err(KrunBackendError::Backend)?;
         let definition = self
             .internalize(&syntax)
             .map_err(KrunBackendError::Backend)?;

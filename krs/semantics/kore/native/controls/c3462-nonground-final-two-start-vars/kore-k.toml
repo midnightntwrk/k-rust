@@ -43,6 +43,16 @@
 #   model, and the strict end is open on kk:t400-ctor-functional. Under one-value, the registry's decided
 #   default (parameter constructor-term-value-count), the end is the finals above, the [default_end]
 #   below. This paragraph is the same in every nonground control T400K3 opens on t400.
+#   Why pair's one-way sentence is written (KDINJSTEPFIX, 2026-12-05). The text also states
+#   \implies(\and(pair(X0, X1), pair(Y0, Y1)), pair(\and(X0, Y0), \and(X1, Y1))), the no confusion of
+#   pair with itself (introduction-to-matching-logic.tex:1017-1027), in native/controls/c5445's :20 form
+#   at two arguments. The argument above takes A := y, B := v as the one valuation at which r's left side
+#   holds pair(y, v). Without the sentence pair carries no attribute and nothing makes it one to one: in a
+#   model with pair(y, v) = pair(y', v'), another pair of values, r's axiom also gives the start a
+#   successor in out(v', y'), and the finals would be bound by \exists, which kore.k answers by the
+#   missing fact's ticket KK-WAVE0-L3-UNSTATED (oneBind, kore.k section 4; native/controls/c5520's
+#   point). This control is about where the start's variables go, not about injectivity, so the sentence
+#   the argument assumed is written, and the ends above stand.
 
 [inputs]
 DEF = { "$file" = "c3462-nonground-final-two-start-vars.kore" }

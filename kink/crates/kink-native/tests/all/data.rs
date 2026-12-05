@@ -929,6 +929,20 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// walk relied on that cover for stays owed. The change removes a route to `true` (the generator
 /// set without `q` left `q{SortInt{}}(0)` uncovered, a wrong value) and adds none, so
 /// `ground_defined` stays one-sided and kink concludes less, never more; re-pinned.
+/// Then, over main 821a462039: `ground_defined`, by MEMGEN (`7405ace9f0`) and MEMGEN-2
+/// (`28ee695aa0`), whose change in the pinned span is `sort_constructors` again: after a sort's
+/// constructors it lists its overload members that carry neither `function{}()` nor a hook
+/// (generators of t396's no junk), and a sort-parametric one makes it `None`. The list only
+/// grows or becomes `None`, so a cover by one case per generator needs as many cases or more:
+/// a route to `true` is removed where a member was uncovered, none is added, and kink concludes
+/// less, never more. And `collect_finite_sort_constructors`, by NOJUNKFORM-2 (`65cc1b7ba8`): a
+/// sort's finite constructor domain is now read from a no-junk listing in every spelling
+/// (`rule::no_junk_listing`: with or without `constructor{}()` or a `\bottom` operand, one
+/// alternative included), where only the attributed spelling with `\bottom` and two
+/// alternatives was read. Each such listing is a written axiom of the definition, holding in
+/// every model, and an `\or` with a diagonal or a fixed argument is still no listing and gives
+/// no domain; so the domains kink's walk now reads more often are premises of the text, and a
+/// conclusion resting on one is sound. Both re-pinned.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1210,7 +1224,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "2c7cf26a06448dc61498b0e1ead5a77011a374b3a6206499612f8b7a504e9114"
+                "1a8c89d22d54052476b0c4fac374a50187f8bae46d02ad801cb1cdd7fcf6eaa9"
             ),
             (
                 "only_top",
@@ -1312,7 +1326,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "collect_finite_sort_constructors",
-                "0dcd725972887df5bb0c9aab80f88fbce263cb6ac834c7631283a58901a855ac"
+                "9728386d3827903369ac72b35e1f87862b7cbcbf9d2106bd078659f0f9e5409b"
             ),
             (
                 "constructor_head",

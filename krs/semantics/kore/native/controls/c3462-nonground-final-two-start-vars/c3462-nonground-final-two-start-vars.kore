@@ -11,6 +11,8 @@ module C3462-NONGROUND-FINAL-TWO-START-VARS
   axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblout{}(K0:SortT{}, K1:SortT{}))) []
   // no element is both a pair-term and an out-term
   axiom{} \not{SortP{}} (\and{SortP{}} (Lblpair{}(X0:SortT{}, X1:SortT{}), Lblout{}(X2:SortT{}, X3:SortT{}))) []
+  // pair is one to one: two pair-terms share an element only at shared arguments
+  axiom{} \implies{SortP{}}(\and{SortP{}}(Lblpair{}(X0:SortT{}, X1:SortT{}), Lblpair{}(Y0:SortT{}, Y1:SortT{})), Lblpair{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}), \and{SortT{}}(X1:SortT{}, Y1:SortT{}))) []
   // r: pair(A, B) => out(B, A)
   axiom{} \rewrites{SortP{}} (Lblpair{}(A:SortT{}, B:SortT{}), Lblout{}(B:SortT{}, A:SortT{})) []
 endmodule []

@@ -1,0 +1,74 @@
+# The end the native kore.k must give the control c5541-kdmemprobe2-nojunk-var-result-ctor-unlisted-nomodel
+# (README.md, "Controls"; KDMEMPROBE2 probe 4, a8's twin of e1's VARCTOR): the module whose theory is
+# read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5541-KDMEMPROBE2-NOJUNK-VAR-RESULT-CTOR-UNLISTED-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5541-kdmemprobe2-nojunk-var-result-ctor-unlisted-nomodel.kore):
+native/controls/c5121-ovlfix8-nojunk-complete-members-listed-apart's (the family g at Exp, p at Int
+with the overload axiom g(inj{Int,Exp}(X)) = p(X) (:26), closed under meets; Int and Key below Exp;
+constants one, key, c and done; one-value sentences written; the hand-written no-junk of Exp (:29),
+every element of Exp c's, done's, some inj{Int,Exp}(i), some inj{Key,Exp}(k), some p(i) or some g(x);
+the harness top and fin; r: top(p(X:Int)) => fin; the start top(c())), with one more symbol
+v{R}() : R carrying constructor{}() (:14), its result a sort variable. No sentence names v.
+v{Exp}(). A symbol whose result is a sort variable has a term at every instance; at R = Exp, v{Exp}()
+is a symbol application of result Exp carrying constructor{}(), a generator of Exp (KCore, 2026-12-05:
+var-result members count per instance; so do var-result constructors, whose instance is a constructor
+of Exp as c is). Its term has at least one value (kk:t396-ctor-attribute-alone, every reading, reason
+(5): at arguments that have values; it has none). :29 does not list it, so the no-junk is incomplete,
+and it states that v{Exp}()'s element is one of the listed generators' elements (KCore's ruling of
+2026-12-04 via a8: a no-junk states no equality only where its generators are complete).
+Under the defaults each listed set is apart from v{Exp}():
+  - c's and done's: kk:t396-ctor-attribute-alone's default constructors-unless-equated states the no
+    confusion of every two symbols of the sort that carry constructor{}() and head no equation (:29 is
+    an \or and heads none; v and c and done head none), so no element is both v{Exp}()'s and c's (or
+    done's).
+  - inj{Int,Exp}(i) and inj{Key,Exp}(k): kk:t401-inj-ctor-distinct's projection (settled; its
+    [ruling] (1)): v{Exp}()'s term is of sort Exp, Exp below neither Int nor Key, and v is a
+    production without the function attribute, no macro or alias, with no anywhere rule, overload
+    attribute, idem or unit. Its [ruling.kore] (4) reads the scope off "a symbol sentence ... with
+    result sort S"; v's declared result is the variable R, whose instance here is Exp, and the end
+    reads that test at the instance, as KCore's narrowing reads a var-result generator per instance.
+    Read off the declaration alone, v{Exp}() would be outside t401's scope, nothing would state it
+    apart from inj{Int,Exp}(1), a model with the two one element would keep :29, and the end would be
+    c5121's {top(c())}.
+  - p(i) and g(x): the family is closed under meets, so the policy meet-closed-family picks
+    overload-equal (kk:t407-overload-uncovered#overload-equal): p(i), p the least member and every
+    argument uncovered, shares no element with a constructor d of Exp outside every family that
+    kk:t228-ctor-distinct's scope holds; g(x) at a covered x is p(i) (:26), and at an uncovered x is
+    apart likewise. v{Exp}() is such a d: t228's scope leaves out only productions with assoc, comm,
+    idem or unit, an overload attribute or an anywhere rule (its reason (4)), and v carries none; a
+    sort parameter is not among them, and v{Exp}() is a constructor of Exp. This is the point the end
+    rests on: were a parametric constructor's instance outside t228's scope, nothing would state p(i)
+    apart from it, a model with p(1) = v{Exp}() would keep :29, and the end would be c5121's {top(c())}.
+So :29 puts v{Exp}()'s element in a set it shares no element with: written facts leave v{Exp}()'s
+application no allowed denotation, kk:t836-written-facts-no-denotation's construct (clause (i), the
+membership form, as at native/controls/c5120-ovlfix8-nojunk-incomplete-member-unlisted-nomodel). No
+model under the defaults.
+The ids. The route needs constructors-unless-equated (v apart from c and done) and overload-equal (v
+apart from p and g), each a default reading of an unsettled entry that supplies an apartness, so both
+entries are named beside t836, their readings recorded among the defaults (t836's naming line, as at
+c5120).
+The strict end. Under t396's stated-laws-only the incomplete :29 is a written sentence that equates v's
+terms with listed ones, so the attribute states nothing of v against c: v{Exp}() = c's element keeps
+every sentence, and the start is final: {top(c())}. Under t407's overload-equal-covered-only nothing is
+stated of p against v (nor against c): models with v{Exp}() = p(1) keep the start final, and c5121's
+model with p(1) = c has r apply. So the strict end is open on t396 and t407, and the [default_end] is
+nomodel{t396, t407, t836}.
+What this probes (KDMEMPROBE2 probe 4). kore.k's completeness test of a written no-junk (ovlNjCtors,
+rule [t407-overload-equal-clean-nojunk-complete]) visits the symbols of result S by cycResIs, which a
+symbol whose result is a sort variable fails, so v{Exp}() is never asked to be listed: the no-junk reads
+as complete, the family clean, and the overload-equal apartness of p(X) from c would answer c5121's
+value {top(c())}, the end of a theory with no model under the defaults.
+What kore.k answers (measured at KDMEMPROBE2, krust 75ce2b3a34, before the control's renumbering from
+c5533): unsupported("KK-WHOLETEXT-NOJUNK-COUNT"), a ticket, no value: another whole-text check refuses
+before the completeness test is read here, so this text does not reach the hole. The control stays as
+the witness the fix lane's ticket must keep answering, and as the end a full reader must give.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered"]
+
+[default_end]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", overload-uncovered-arguments = "overload-equal" }

@@ -33,6 +33,16 @@ goes on to the ground final d. A reader that refused a successor holding a varia
 of the non-ground start (kore.k from 7d63200315, the regression this control was written for, to
 aa8f52497c; measured at aa8f52497c); one that kept r1 applied under the reading gives {}. kore.k at
 ca09a1800c, before 7d63200315, gave {d} under the reading too (measured).
+Why go's one-way sentence is written (KDINJSTEPFIX, 2026-12-05). The text also states
+\implies(\and(go(X0), go(Y0)), go(\and(X0, Y0))), the no confusion of go with itself
+(introduction-to-matching-logic.tex:1017-1027), in native/controls/c5445's :20 form, so X := y is the
+one valuation at which r2's left side go(X) holds go(y). Without it, under undefined-rhs-does-not-block,
+r2's right side h(X) reads X below go, which no fact makes one way, and kore.k answers the missing
+fact's KK-WAVE0-L3-UNSTATED at go(Y) (oneBind, kore.k section 4; native/controls/c5520's point). By
+meaning the end would still be {d} (every h-term steps to d), but the run does not read that far.
+This control is about a successor holding the start's variable, not about injectivity, so the
+sentence is written and both ends stand; under applied-blocks r1, whose right side reads no
+variable, applies first and r2's verdict does not bear.
 '''
 
 [[end]]

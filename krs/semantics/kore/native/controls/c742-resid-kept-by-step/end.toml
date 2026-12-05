@@ -8,9 +8,19 @@ argument = '''
 The text: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); root declared
 with hook{}("FLOAT.root"), a function and not total, at the sorts K's text declares rootFloat
 (domains.md:1607); constants go, and c and e of one argument; the one-value axioms of go, of every
-c-term and of every e-term; the three apart axioms; and the two rewrite axioms go => c(root(2.0, 2))
-and c(X) => e(X), 2.0 a \dv of F and 2 one of N. No name is read (kk:t405-hook-attribute
-[ruling.kore] (1) to (3)).
+c-term and of every e-term; the three apart axioms; c's one-way sentence
+\implies(\and(c(X0), c(Y0)), c(\and(X0, Y0))), the no confusion of c with itself
+(introduction-to-matching-logic.tex:1017-1027), in the form native/controls/c5445's :20 writes; and
+the two rewrite axioms go => c(root(2.0, 2)) and c(X) => e(X), 2.0 a \dv of F and 2 one of N. No
+name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+Why c's one-way sentence is written (KDINJSTEP, 2026-12-05). c and e carry no attribute, so neither
+kk:t396-ctor-attribute-alone nor kk:t493-injective-attribute-alone speaks of them. Without the
+sentence, a model may have c(r) = c(r') for some r' other than the c-term's argument r: the c-term then
+also matches c(X) => e(X) at X = r', and steps to e(r') as well, a final other than e(r). The finals
+would be \exists X. \and(e(X), \ceil(\and(c(X), c(r)))), not e(r) (that text is now
+native/controls/c5520-kdinjstep-noninjective-lhs-step). With the sentence, c(X) meets the c-term only
+at X = r (c(r') and c(r) share an element only within c(\and(r', r)), empty unless r' is r), so every
+step below has the one successor it names, and the ends below stand as argued.
 The value of root(2.0, 2) (KDT843, KCore's ruling of 2026-12-05), as at
 native/controls/c741-resid-dropped-by-step: the square root of 2 is the value of no datum of
 binary64, t522 (4)'s silence, and kk:t843-float-root-inexact's point. Under nearest-even, the

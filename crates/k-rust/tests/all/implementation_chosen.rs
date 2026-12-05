@@ -914,33 +914,32 @@ module MAIN
 endmodule
 "#;
 
-/// A partial hook outside the inputs its description covers has no value the text gives and
-/// does not exclude one: `\bottom` and every value of its sort are models (class
-/// `outside-domain`). k-rust's answer there is `\bottom`, which an execution takes and marks, so
-/// the step that writes it is undefined and its leaf, the unstepped state, carries the mark; an
-/// operand a decided `#if` discards is checked for definedness only, which is the pick itself, so
-/// it marks too (`skip(5)`). In range every hook is determined and unmarked. Where the text
-/// states the undefinedness (`/Int` by zero), `\bottom` is determined and unmarked, and so are
-/// the open points a default-mode run reads (`chrChar` of a non-code-point, `ordChar` off one
-/// code point, `choice` of the empty map, a negative power of 2, `L[I]` past the end, `makeList`
-/// of a negative length), which record a reading instead. A rule
-/// whose left-hand side matches a list update (`st`) applies to a list that holds the value at
-/// the index (`st(0, 1, ListItem(1))`, unmarked); its match against any other list fails only
-/// because k-rust's update outside the indices of a shorter base list is `\bottom`, a pick
-/// (`st(0, 2, ..)`, `st(5, 0, ..)`, marked): the update of no base list at one of its indices is
-/// that list.
+/// No builtin evaluator's `\bottom` is marked: where the text states the undefinedness (`/Int`
+/// by zero, `chrChar` of a non-code-point, `ordChar` off one code point, the integer
+/// conversions off their stated domains, `replaceAtBytes` past its `Bytes`) it is determined,
+/// and the open points a default-mode run reads (`choice` of the empty map, a negative power of
+/// 2, the `LIST` operations off their range, `decodeBytes` of an ill-formed sequence,
+/// `String2Token` naming no element, `replaceAtBytes` at a negative start or at its end bound,
+/// `Bytes2Int` of the empty `Bytes`) record a reading instead. In range every hook is
+/// determined and unmarked. A rule whose left-hand side matches a list update (`st`) applies to
+/// a list that holds the value at the index (`st(0, 1, ListItem(1))`); its match against any
+/// other list (`st(0, 2, ..)`, `st(5, 0, ..)`) reads list-off-range, unmarked too.
 ///
 /// The `LIST` operations off their range (`upd`, `rng`, `ul`, `skip`, `st` and `get` past the
 /// end, `make` of a negative length) and a negative power are no class: they are the open points
 /// list-off-range (kk:t356-list-off-range) and int-pow-negative (kk:t202-int-pow-negative),
 /// whose policy's `no-value` a default-mode run takes and records as a reading, never as a mark
-/// (`the_list_and_power_points_are_readings_not_marks`). Moved: `decodeBytes` off its encoding
-/// (`dec(b"\xff")`) was this definition's marked `outside-domain` case; it is the point of
-/// kk:t541-decodebytes-ill-formed at every declaration, a reading (cause: DECPART), so no
-/// program here is marked now (`DISCARDED_GAP`'s `BN128Add` keeps a marked `outside-domain`
-/// case).
+/// (`the_list_and_power_points_are_readings_not_marks`).
+///
+/// Moved: this was `a_bottom_outside_a_described_domain_is_marked_and_a_determined_one_is_not`,
+/// whose marked case was `decodeBytes` off its encoding (`dec(b"\xff")`), the last builtin
+/// evaluator site of an undescribed `\bottom`; it is the point of
+/// kk:t541-decodebytes-ill-formed at every declaration, a reading (cause: DECPART). A marked
+/// `outside-domain` `\bottom` is a served hook's now: the BN128 sum of a non-point, as a step's
+/// result (`GAP_VALUES`'s `add(1, 3)`) and as a discarded operand (`DISCARDED_GAP`'s
+/// `zb(1, 3)`).
 #[test]
-fn a_bottom_outside_a_described_domain_is_marked_and_a_determined_one_is_not() {
+fn a_builtin_bottom_is_determined_or_read_and_never_marked() {
     for read in ["upd(5)", "upd(-1)", "rng(2)", "rng(-1)", "ul(1)", "ul(-1)"] {
         assert_marked(OUTSIDE_BOTTOM, read, &[]);
     }

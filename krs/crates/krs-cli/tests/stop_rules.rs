@@ -1018,8 +1018,9 @@ fn other_ends_of_a_run_that_took_a_reading_name_it() {
         // A reading at a row the registry does not carry yet (a pending row) is undecided: the
         // other ends name it, and not the decided one beside it. (Moved: it was
         // string-to-int-off-syntax, which left the pending rows when
-        // kk:t466-string-int-conversions-off-syntax settled its point.)
-        let pending = k_rust::k_rust_backend::registry_rows::DECODE_BYTES_UNDECODABLE;
+        // kk:t466-string-int-conversions-off-syntax settled its point, then
+        // decode-bytes-undecodable, which leaves them when t540 settles its point.)
+        let pending = k_rust::k_rust_backend::registry_rows::FLOAT_ROUNDING;
         assert!(
             k_rust::k_rust_backend::registry_rows::pending(pending).is_some()
                 && k_rust::k_rust_backend::open_point::Parameter::named(pending).is_none()

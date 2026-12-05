@@ -2660,6 +2660,17 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
 reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-reach-closure], then rule [t407-overload-equal-injection-unclean]; REACH): c5148's text with h dropped and its sentence written X:T = Y:T, every position of it at T. c2, a constructor from Exp into T with its one way written, carries g's result sort Exp into T, so T is in g's and p's result cones and the sentence's sides count: the family is not clean, and, closed (the pick overload-equal), the injection pair is the ticket. By meaning T is one element, so c2 is constant on Exp, by its one way Exp is one element and p(i) is inj{Int,Exp}(one())'s element in every model, which overload-equal contradicts: the default end is nomodel (end.toml); a ticket, no value. Before REACH the cone read the written subsort pairs alone and kore.k answered the start's finals here (main 7b1de56910), a wrong value. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
 
+# KDINJSTEPFIX (2026-12-05): measured in the desk kcompile of kdinjstep bdc2d31ae6 (krust 75ce2b3a34, answer.ts
+# --expect). c5297's answer moves from the start's finals (equal) to KK-APART-TIED-BY-EQUATION: an over-ticket,
+# sound, no value.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5297-reach-non-injective-map-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision; KK-APART-TIED-BY-EQUATION (rule [kdinjstep-bind-not-one-way], KDINJSTEPFIX): r: top(p(X:Int)) => fin reads X below p, and no stated fact makes p one way (the overload axiom g(inj{Int,Exp}(X)) = p(X) ties it, as the ticket names), so oneBind answers oneWayAt's Why on r's candidate verdict. By meaning r never applies: under overload-equal, {g, p} closed and clean, p(x) is apart from inj{Int,Exp}(v), so the default end is the start's finals (end.toml). kore.k's ticket loses that, no value. Before KDINJSTEPFIX main answered the finals, equal. Closed forward by judging the bind only where the match survives the apart reading"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5295-reach-injective-attribute-sort-variables-nomodel/kore-k.toml"
@@ -3691,6 +3702,15 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-MEMBER
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-OVL-MEMBER-PARAMETRIC-UNREAD"
 reason = "KK-OVL-MEMBER-PARAMETRIC-UNREAD (KDVARMEM): c5431's family {Qa, c} of result A without M, beside a second family {H{Q}(Q) : Q, K{Q}(Q) : Q} carrying anywhere{}() only, start check(Y, c(z(), inj{A,B}(Y))). By t396 (14) H{A} is a generator of A, which nothing parts from c's terms, so e = H{A}(inj(z)) = c(z, inj(e)) is a model beside the free one: the default end is the conditioned list (strict open on t400). cycOvlOthers and cycMembersApart select members by cycResIs, which never selects a var-result member; the run refuses before any step. A precision gap, closed by reading members at their instances"
+
+# VARGUARD (2026-12-05): KDMEMPROBE2's probe 4, brought to main from kdmemprobe2 at 67bc594348.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5541-kdmemprobe2-nojunk-var-result-ctor-unlisted-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT (KDMEMPROBE2 probe 4, VARGUARD; measured on the kcompile of 8d3598d59a, krust 75ce2b3a34): c5121's text (the meet-closed family g at Exp, p at Int, the written no-junk \\or{Exp}(c, done, inj{Int,Exp}, inj{Key,Exp}, p, g), start top(c())) with one more symbol v{R}() : R carrying constructor{}(), which no sentence names and the no-junk does not list. By t396 (14) (KCore, 2026-12-05) v{Exp}() is a constructor of Exp per instance, inside t401's and t228's scopes at that instance, so the no-junk puts its element in a set apart from it (t396's constructors-unless-equated against c and done, t401 (1) against the injections, t407's overload-equal against p and g): nomodel{t396, t407, t836} under the defaults, strict open on t396 and t407. The whole-text count finds v, a symbol of result Exp at an instance, not listed, and the run answers the ticket, never c5121's value {top(c())}. Closed forward by a model check that decides the no model"
 
 [[waiver]]
 check = "expectation"
