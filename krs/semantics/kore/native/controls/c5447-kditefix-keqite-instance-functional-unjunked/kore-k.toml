@@ -1,0 +1,82 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5447-kditefix-keqite-instance-functional-unjunked.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): kompileShape adds pick's
+#   one-value axiom, a written one-value sentence the no model's ids turn on, and S's no-junk sentence,
+#   which this control exists not to write.
+#   The text (a bare :N is a line of c5447-kditefix-keqite-instance-functional-unjunked.kore):
+#   native/controls/c5445-kditeprobe-keqite-instance-total-unjunked's text with pick declared with
+#   function{}() and functional{}() and no total{}() (:11). So: a sort N declared with hook{}("INT.Int")
+#   and a sort B declared with hook{}("BOOL.Bool") (:5, :6); a sort S with no hook and in no subsort pair
+#   (:3); constants go and c of one argument at N (:7, :8); pick{SortX, SortY} declared with
+#   hook{}("KEQUAL.ite") at (B, SortX, SortY) : SortX with function{}() and functional{}() (:11), no
+#   one-value sentence of pick written; the one-value sentences of go and of every c-term (:13, :14); go
+#   apart from c (:16, :19); c one-to-one (:20); and the one rewrite axiom go => c(pick{N, N}(false, 1, 2))
+#   (:18). The start is go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signature, per instance. A symbol declared with sort parameters is one symbol for each instance,
+#   and kk:t405-hook-attribute [ruling.kore] (2)'s test is passed or failed by each instance at its sorts
+#   (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)). ite's Sort is one sort at all its
+#   positions, so pick{N, N} at (B, N, N) : N passes, and pick{S, N} at (B, S, N) : S fails: a production
+#   declared with hook(H) at sorts at which K's text does not state H, kk:t207-hook-result-sort (7), whose
+#   open point KCore's registry decides hook-carries (parameter hook-at-declared-sort).
+#   The one value, of every instance, by functional{}() alone. Each instance is a symbol of the
+#   declaration :11, which carries functional{}() and not total{}(). What functional{}() states with no
+#   written one-value sentence beside it is kk:t397-functional-attribute-alone's open point, decided
+#   functional-axiom by the registry (parameter functional-attribute-meaning): the attribute states the
+#   one-value axiom, exactly one value at every argument. So under it pick{S, N}(b, s, n) is exactly one
+#   element of S at every element b of B, s of S and n of N. function{}() alone states at most one.
+#   The failing instance's no value. Under hook-carries pick{S, N} is the library conditional at its
+#   declared sorts, and where the conditional's value is no element of the declared result sort the graph
+#   holds no pair and the application has no value (t207, the row's scope at (7)). At (false, s, n) the
+#   conditional's value is n. Each sort has its own carrier, and the text writes no subsort pair and no
+#   inj{N, S}, so n is no element of S, and pick{S, N}(false, s, n) has no value. Every carrier is
+#   non-empty (introduction-to-matching-logic.tex:704-707), and go is an element of S and 1 of N, so the
+#   tuple (false, go, 1) is there.
+#   The default end. At pick{S, N}(\dv{B}("false"), go, \dv{N}("1")), the one-value axiom functional{}()
+#   states under functional-axiom gives exactly one element of S, and hook-carries none. No interpretation
+#   of pick satisfies both (introduction-to-matching-logic.tex:704-713), so under the two defaults the
+#   text has no model, whatever its rules and start. kk:t836-written-facts-no-denotation's clause (c)
+#   reaches a hook's no value beside a written one-value sentence or beside the one value a declared
+#   functional{}() states: it is named. kk:t465-total-with-function does not arise: pick carries no
+#   total{}(). kk:t190-eq-ens-total does not bear: the text writes no equation. The route needs two
+#   readings, hook-carries (t207) and functional-axiom (t397); functional{}() is the one supplier of the
+#   one value here, so t397 is recorded beside t207, in defaults, and neither is among the ids. The
+#   default end is nomodel(kk:t836-written-facts-no-denotation).
+#   The strict end. Under t207's rest (7) states nothing at pick{S, N} and a model exists; pick{N, N}
+#   passes, #if false #then 1 #else 2 #fi is 2 (kk:t32-keq-ite; t454 [ruling.kore] (3)), go steps to
+#   c(2) and to no other (kk:t02-step-successors), and c(2) is final by the apart axiom
+#   (kk:t06-final-configuration): {c(\dv{N}("2"))}, where c(2) is one element. Under t397's
+#   stated-laws-only functional{}() states nothing, pick's function{}() states at most one value, which
+#   the hook's no value meets, so a model exists under hook-carries too, and the end is the same
+#   {c(\dv{N}("2"))}. So each of t207 and t397 alone parts the end from the no model, and both are open.
+#   That c(2) is one element there is kk:t400-ctor-functional's question (c is a constructor, :8): under
+#   its at-least-one reading :14's at-most part is set aside, and the at-most part of c's functional{}()
+#   is t397's, which under stated-laws-only gives none, so c(2) may denote more than one element and no
+#   pattern list gives the finals in every model. t400 parts the end only jointly with t397's reading
+#   other than its default (as at native/controls/c5445-kditeprobe-keqite-instance-total-unjunked, KCore
+#   2026-12-05), so it joins the open set and is not recorded. The strict end is open on t207, t397 and
+#   t400.
+#   What the control tells. The run never applies the failing instance pick{S, N}: it applies pick{N, N}
+#   alone. The no model is a fact of the whole text, read from functional{}() on the declaration, so a
+#   reader that finds it only from a written one-value sentence of pick, or only from function{}() beside
+#   total{}(), answers {c(\dv{N}("2"))} here, a value where the default end is a no model.
+#   What kore.k answers. Before ITEFIX's functional route, {c(\dv{N}("2"))} (krust's Default, as a8 and
+#   e1 report it, 2026-12-05): a wrong value; itePNoModel read the failing instance's no value only
+#   against a written one-value sentence (instHeld) or, at ITEFIX's first route, function{}() beside
+#   total{}(). Since that route (rule t397-ite-instance-functional-no-value) a declaration that carries
+#   functional{}() and not both function{}() and total{}() is read like a written sentence at every
+#   failing instance, and t836 is named alone: nomodel(kk:t836-written-facts-no-denotation), by argument
+#   (measurement pending a kcompile and krun of kditefix). This control kills mutation
+#   ite-instance-functional-unwritten-unread, which drops that route.
+
+[inputs]
+DEF = { "$file" = "c5447-kditefix-keqite-instance-functional-unjunked.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5447-KDITEFIX-KEQITE-INSTANCE-FUNCTIONAL-UNJUNKED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

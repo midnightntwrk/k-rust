@@ -1,0 +1,88 @@
+# The end the native kore.k must give the control c5445-kditeprobe-keqite-instance-total-unjunked
+# (README.md, "Controls"): the module whose theory is read, the ends, and the argument for them from the
+# entries' rulings. Written by hand (lane KDITEPROBE, 2026-12-05: native/controls/
+# c5444-kditeprobe-keqite-instance-total-unwritten's text with S's no-junk sentence not written, so
+# that no whole-text no-junk check stands before the no model); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5445-KDITEPROBE-KEQITE-INSTANCE-TOTAL-UNJUNKED"
+argument = '''
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): kompileShape adds pick's
+functional mark and one-value axiom, a written one-value sentence the no model's ids turn on, and S's
+no-junk sentence, which this control exists not to write.
+The text (a bare :N is a line of c5445-kditeprobe-keqite-instance-total-unjunked.kore):
+native/controls/c5444-kditeprobe-keqite-instance-total-unwritten's text with S's no-junk sentence
+(c5444's :21) not written. So: a sort N declared with hook{}("INT.Int") and a sort B declared with
+hook{}("BOOL.Bool") (:5, :6); a sort S with no hook and in no subsort pair (:3); constants go and c of
+one argument at N (:7, :8); pick{SortX, SortY} declared with hook{}("KEQUAL.ite") at
+(B, SortX, SortY) : SortX with function{}() and total{}() and no functional{}() (:11), no one-value
+sentence of pick written; the one-value sentences of go and of every c-term (:13, :14); go apart from
+c (:16, :19); c one-to-one (:20); and the one rewrite axiom go => c(pick{N, N}(false, 1, 2)) (:18).
+The start is go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The signature, per instance. A symbol declared with sort parameters is one symbol for each instance,
+and kk:t405-hook-attribute [ruling.kore] (2)'s test is passed or failed by each instance at its sorts
+(kk:t454-sort-parametric-hook-signature [ruling.kore] (2)). ite's Sort is one sort at all its
+positions, so pick{N, N} at (B, N, N) : N passes, and pick{S, N} at (B, S, N) : S fails (t454
+[ruling.kore] (2) names this declaration's form as so passing and failing): a production declared
+with hook(H) at sorts at which K's text does not state H, kk:t207-hook-result-sort (7), whose open
+point KCore's registry decides hook-carries (parameter hook-at-declared-sort).
+The one value, of every instance. Each instance is a symbol of the declaration :11, which carries
+function{}() and total{}(). kk:t465-total-with-function (settled) states that a symbol carrying
+function{}() and total{}() has exactly one value at every argument: function{}() the at-most part,
+total{}() the at-least part. So pick{S, N}(b, s, n) is exactly one element of S at every element b of
+B, s of S and n of N. No reading is needed for it, and no sentence of the text states it.
+The failing instance's no value. Under hook-carries pick{S, N} is the library conditional at its
+declared sorts, and where the conditional's value is no element of the declared result sort the graph
+holds no pair and the application has no value (t207, the row's scope at (7)). At (false, s, n) the
+conditional's value is n. Each sort has its own carrier, and the text writes no subsort pair and no
+inj{N, S}, so n is no element of S, and pick{S, N}(false, s, n) has no value. Every carrier is
+non-empty (introduction-to-matching-logic.tex:704-707), and go is an element of S and 1 of N, so the
+tuple (false, go, 1) is there. No no-junk sentence is needed for any of this: S's carrier may hold
+more than go and the c-terms, and the tuple is there all the same.
+The default end. At pick{S, N}(\dv{B}("false"), go, \dv{N}("1")), a tuple of elements, total{}()
+states at least one element of S and hook-carries states none. No interpretation of pick satisfies
+both (introduction-to-matching-logic.tex:704-713), so under hook-carries the text has no model,
+whatever its rules and start. The no value falls at a tuple of elements at pick itself, the totalled
+symbol, not through an empty argument, so it contradicts total{}()'s at-least part, and the entry
+that states the one value is t465: it is named, alone. kk:t836-written-facts-no-denotation's clause
+(c) is not named: it reaches a hook's no value beside a written one-value sentence, or beside the one
+value a declared functional{}() states, and the text holds neither; a one value that function{}()
+beside total{}() states is t465's, as at native/controls/c4462-singlesb3-t465-hook-no-value-unapplied
+(t836 reason (6), the narrowed hook form). kk:t397-functional-attribute-alone does not arise: pick
+carries no functional{}(). kk:t190-eq-ens-total does not bear: the text writes no equation. t207's
+hook-carries is the consumed reading, named in defaults, not among the ids. The default end is
+nomodel(kk:t465-total-with-function).
+The strict end. Under rest t207 (7) states nothing at pick{S, N}: each interpretation gives it an
+element of S, which t465 asks, and a model exists. There pick{N, N} passes, #if false #then 1 #else 2
+#fi is 2 (kk:t32-keq-ite; t454 [ruling.kore] (3)), go steps to c(2) and to no other
+(kk:t02-step-successors), and c(2) is final by the apart axiom (kk:t06-final-configuration): the end
+{c(\dv{N}("2"))}. dedup is hook-carries' at (7), so no model. The readings give two ends, so the strict
+end is open on t207, with t397 and t400 beside it (below).
+t397 and t400 in the strict end (KCore, 2026-12-05). Under t207's rest the end {c(\dv{N}("2"))} is
+one final only where c(2) is one element. c is a constructor (:8), so its one value is
+kk:t400-ctor-functional's question: under its at-least-one reading :14's at-most part is set aside,
+and the at-most part of c's functional{}() (:8) is kk:t397-functional-attribute-alone's, which under
+stated-laws-only gives none. So c(2) may denote more than one element and no pattern list gives the
+finals in every model. t397 and t400 part the end only jointly and only under t207's reading other
+than its default (as t03 beside t795 at native/controls/c1531-jsonk-t795-converted), so they join
+the open set and are not recorded: [default_end] records hook-carries alone, under which the text
+has no model whatever c's readings.
+What the control tells. The run never applies the failing instance pick{S, N}: it applies pick{N, N}
+alone, which passes and has the value 2. The no model is a fact of the whole text, so a reader that
+finds it only from a written one-value sentence of pick (c623's route) or only where a run meets the
+failing instance answers {c(\dv{N}("2"))} here, a value where the default end is a no model.
+What kore.k answers. Before ITEFIX, done({c(\dv{N}("2"))}) (krust 75ce2b3a34 krun of kdhooktotal
+6a7a39e4f3's kcompile, answer.ts, 2026-12-05): a wrong value. itePNoModel read the failing instance's
+no value only against a written one-value sentence of pick (instHeld), and none is written; c5444,
+the same text with S's no-junk sentence, answered the no-junk count's ticket before it. Since ITEFIX
+(2026-12-05) the same walk is asked with instHeld set aside where pick's declaration carries
+function{}() and total{}(), and rule t465-ite-instance-total-no-value names t465 alone:
+nomodel(kk:t465-total-with-function), by argument (measurement pending a kcompile and krun of
+kditefix). This control kills mutation ite-instance-total-unwritten-unread, which drops that rule's id.
+'''
+
+[[end]]
+open = ["kk:t207-hook-result-sort", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+nomodel = ["kk:t465-total-with-function"]
+defaults = { hook-at-declared-sort = "hook-carries" }
