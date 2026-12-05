@@ -2069,16 +2069,22 @@ reason = "KK-WHOLETEXT-NOJUNK-ALONE: S's sentence keeps the unlisted pair's guar
 # answer.ts --expect).
 # KDHOOKTOTAL2 (2026-12-05): c623's default end names {t465, t836} (KCore: pick carries function{}()
 # and total{}() at :11, the declaration's attributes every instance's by t454, and the no value falls
-# at element arguments of pick itself). itePNoModel's rule t207-ite-instance-off-sort-no-value names
-# t836 alone: a precision waiver, measured by krust 75ce2b3a34 krun of kdhooktotal 6a7a39e4f3's
-# kcompile, answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c623-keqite-instance-two-params/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }] }
-cites = "kk:t465-total-with-function"
-ticket = "KK-ITE-INSTANCE-TOTAL-UNNAMED"
-reason = "precision; the failing instance pick{S, N} has no value at (false, s, n) under hook-carries, against the written one-value sentence :21 (t836 (c)) and against function{}() beside total{}() on the declaration (t465, settled), two routes of one rank, so the default end is nomodel {t465, t836}; kore.k's itePIds names t836 alone, a strict subset of the end's ids, never a value. Closed forward by naming t465 beside t836 where F's declaration carries function{}() and total{}() (totalFnAttrs), as hooknv-written-total-both does on the run's hook path"
+# at element arguments of pick itself). itePNoModel's rule t207-ite-instance-off-sort-no-value named
+# t836 alone: a precision waiver at KK-ITE-INSTANCE-TOTAL-UNNAMED, measured by krust 75ce2b3a34 krun
+# of kdhooktotal 6a7a39e4f3's kcompile, answer.ts.
+# ITETOTAL (2026-12-05): the waiver and its ticket removed; itePIds names t465 beside t836 where F's
+# declaration carries function{}() and total{}() (totalFnAttrs), so c623 answers {t465, t836}, by
+# argument (measurement pending a kcompile and krun of kditetotal).
+
+# KDITEPROBE (2026-12-05): c623's text with pick's one-value sentence and functional{}() not written,
+# so that the no model rests on function{}() and total{}() alone. itePNoModel needs the written
+# sentence (instHeld) and does not fire; the whole-text no-junk count over S's sentence answers its
+# ticket first. Without S's no-junk sentence the run answers a wrong value (c5445, c5446: no waiver).
+# ITEFIX (2026-12-05): c5444's KK-WHOLETEXT-NOJUNK-COUNT waiver removed. Where F's declaration carries
+# function{}() and total{}(), itePNoModel reads the failing instance with no written sentence (rule
+# t465-ite-instance-total-no-value, t465 alone), and the whole-text no model is answered before the run
+# and before a8-wholetext-ticket, which rewrites only a value end; so c5444, c5445 and c5446 answer
+# nomodel {t465}, by argument (measurement pending a kcompile and krun of kditefix).
 
 # MULTISORT5 (2026-12-04): c1320, c4170 and c4319's KK-WHOLETEXT-NOJUNK-ALONE waivers removed; each
 # answers its end on kdmultisort's merged head 75039bd310 (kore.k unchanged on main 974608ba5f; desktop
