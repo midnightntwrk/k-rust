@@ -4167,6 +4167,9 @@ impl Backend {
                 reading_mode: request.reading_mode.into(),
                 // An execute request names no readings (a search request may, `readings`).
                 named_readings: k_rust_backend::open_point::NamedReadings::default(),
+                // The request's route reads the text's watches at its leaves alone (`rpc`'s
+                // `met_in`): no visited state is reported.
+                watched_symbols: std::collections::BTreeSet::new(),
             };
             let observation = observation_rules
                 .map(|rules| observation_options(definition, rules))

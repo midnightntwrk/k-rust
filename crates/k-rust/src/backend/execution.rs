@@ -2996,6 +2996,17 @@ fn run_backend_with_solver(
 /// NJCOV-2 (1)) refuses likewise where a state holds an application of the symbol at a covered
 /// position, read over the state's term and constraints as KORE patterns.
 pub fn met_in<'a>(text: &TextAnswer, states: impl IntoIterator<Item = &'a Pattern>) -> TextAnswer {
+    met_in_visited(text, states, &[])
+}
+
+/// [`met_in`], where beside `states` the run visited the terms `visited`
+/// (`k_rust_backend::rewrite::ExecutionResult::watched`): a watch that reads every visited state
+/// (`crate::whole_text::CoverageWatch::visited_symbols`, lane OVLCOV) reads them too.
+pub fn met_in_visited<'a>(
+    text: &TextAnswer,
+    states: impl IntoIterator<Item = &'a Pattern>,
+    visited: &[k_rust_backend::term::Term],
+) -> TextAnswer {
     let mut text = text.clone();
     if text.run_met.is_empty() && (text.coverage_met.is_empty() || text.undecided.is_some()) {
         return text;
@@ -3011,8 +3022,20 @@ pub fn met_in<'a>(text: &TextAnswer, states: impl IntoIterator<Item = &'a Patter
                 });
             }
         }
+        // The visited terms, read only by a watch of every visited state: a no-junk watch reads
+        // the finals alone (NJCOV-2e).
+        let with_visited: Vec<_> = visited
+            .iter()
+            .map(k_rust_backend::externalize::term)
+            .chain(externalized.iter().cloned())
+            .collect();
         let met = text.coverage_met.iter().find_map(|(watch, stop, records)| {
-            watch.met_in(&externalized).map(|sentence| {
+            let read = if watch.visited_symbols().is_empty() {
+                &externalized
+            } else {
+                &with_visited
+            };
+            watch.met_in(read).map(|sentence| {
                 let by_constructors =
                     sentence.form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors;
                 (
@@ -3259,6 +3282,14 @@ fn run_backend_in_execution(
         ),
         reading_mode: options.reading_mode,
         named_readings: options.named_readings.clone(),
+        // The symbols whose applications a watch of the text reads in every state the run
+        // visits (`crate::whole_text::CoverageWatch::visited_symbols`, lane OVLCOV).
+        watched_symbols: text
+            .coverage_met
+            .iter()
+            .flat_map(|(watch, _, _)| watch.visited_symbols())
+            .map(|name| k_rust_backend::term::Name::from(name.as_str()))
+            .collect(),
         ..ExecutionOptions::default()
     };
     let live_io = options.execution_input.is_some();
@@ -3284,8 +3315,13 @@ fn run_backend_in_execution(
             },
         )
     };
-    // Every leaf the run reached is a state it met (NJONE-9 (2)).
-    let text = met_in(&text, execution.leaves.iter().map(|leaf| &leaf.pattern));
+    // Every leaf the run reached is a state it met (NJONE-9 (2)); so is every state it visited
+    // that a watch reads there (lane OVLCOV).
+    let text = met_in_visited(
+        &text,
+        execution.leaves.iter().map(|leaf| &leaf.pattern),
+        &execution.watched,
+    );
     if let Some(leaf) = execution
         .leaves
         .iter()

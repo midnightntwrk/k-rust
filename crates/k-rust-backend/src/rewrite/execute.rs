@@ -488,6 +488,12 @@ struct Execution<'a> {
     /// The run's counting solver, whose count of undecided answers a mark reads; `None` for an
     /// execution seeded outside [`execute_counted`].
     undecided: Option<&'a crate::smt::UndecidedCounting<'a>>,
+    /// The distinct visited terms that apply a watched symbol, in the order first visited, and
+    /// the set of them (`ExecutionOptions::watched_symbols`, `ExecutionResult::watched`).
+    watched: (
+        Vec<crate::term::Term>,
+        std::collections::HashSet<crate::term::Term>,
+    ),
     /// After each expansion: the merge table's size, its shallowest recorded depth, and the
     /// depth of the back of `pending`.
     #[cfg(test)]
@@ -721,8 +727,24 @@ impl<'a> Execution<'a> {
             marks: Vec::new(),
             deferred_marks: Vec::new(),
             undecided: None,
+            watched: Default::default(),
             #[cfg(test)]
             merge_census: Vec::new(),
+        }
+    }
+
+    /// Note the term of `state`, a state the run visits, where it applies a watched symbol
+    /// (`ExecutionOptions::watched_symbols`): once per distinct term.
+    fn watch(&mut self, state: &ExecutionState) {
+        let names = &self.options.watched_symbols;
+        if names.is_empty() {
+            return;
+        }
+        let term = &state.pattern.term;
+        let mut applies = false;
+        term.visit_symbols(&mut |symbol| applies |= names.contains(&symbol.name));
+        if applies && self.watched.1.insert(term.clone()) {
+            self.watched.0.push(term.clone());
         }
     }
 
@@ -761,6 +783,7 @@ impl<'a> Execution<'a> {
                 passed_stops: passed_stops_in_order(self.passed_stops),
                 state_matches: finish_matches(self.matcher, self.chain),
                 marks: self.marks,
+                watched: self.watched.0,
             },
             InitialSimplificationStatus {
                 simplified_to_bottom: false,
@@ -825,6 +848,7 @@ impl<'a> Execution<'a> {
                 self.probe_paths(path, depth, leaves_from, &mut []);
                 break;
             }
+            self.watch(&state);
             measure::bump(Counter::RewriteSteps);
             let mut step_timer = timeout_controller.begin_step();
             self.arrival = None;
@@ -4374,6 +4398,7 @@ impl<'a> Execution<'a> {
                 passed_stops: passed_stops_in_order(self.passed_stops),
                 state_matches: finish_matches(self.matcher, self.chain),
                 marks: self.marks,
+                watched: self.watched.0,
             },
             InitialSimplificationStatus {
                 simplified_to_bottom: self.initial_input_count != 0
