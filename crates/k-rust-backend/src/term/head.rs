@@ -1408,8 +1408,9 @@ pub(crate) enum ConstructorGround {
     /// sort (`SymbolAttributes::equated_with_variable`; it heads no left side, so the default
     /// keeps its no confusion). A constructor against a domain value or a collection is not
     /// one: no reading of kk:t396 speaks of that pair ([`Self::Unstated`]). A constructor
-    /// against an injection is none of these: kk:t401-inj-ctor-distinct and kk:t399 are settled
-    /// (ruling a8), so that leaf reads nothing ([`ApartLeaf::Injection`]).
+    /// against an injection is none of these: kk:t401-inj-ctor-distinct is settled (ruling a8),
+    /// so where its convention parts them that leaf reads nothing ([`ApartLeaf::Injection`]),
+    /// and elsewhere the pair is [`Self::Unstated`] ([`Apart::of_roots`]).
     AttributeOnly,
     /// Not kk:t396's: a free constructor's application against a normal-form application of a
     /// production kk:t818-kore-anywhere-apart speaks of ([`anywhere_production_clash`]). Its row
@@ -1480,7 +1481,10 @@ pub(crate) enum ConstructorGround {
     /// `constructor{}()` and is no production kk:t818-kore-anywhere-apart speaks of within its
     /// scope (t396 (6): "under no reading does the attribute state anything … of a symbol that
     /// does not carry it"), or two free constructors whose terms are of different sorts (t396
-    /// (6): nothing "across sorts"; injections are kk:t399's and kk:t401's). The weakest ground:
+    /// (6): nothing "across sorts"; injections are kk:t399's and kk:t401's); also an
+    /// application against an injection that kk:t401-inj-ctor-distinct's convention does not
+    /// part ([`Apart::of_roots`]: outside its scope, or in a text with several
+    /// `sortInjection{}()` symbols, kk:t841-several-sort-injections (4)). The weakest ground:
     /// a route through it separates nothing, and the pair stays undecided unless another step
     /// decides it.
     Unstated,
@@ -1644,7 +1648,8 @@ impl ConstructorGround {
 
     /// The ground of the separation of two fixed roots [`compare_roots`] found distinct, as
     /// [`Apart::of_roots`] grounds it: `None` where neither is a free constructor's application
-    /// or one is an injection. A reader that keeps only whether the roots separate reads it
+    /// or where kk:t401-inj-ctor-distinct's convention parts an application from an injection,
+    /// [`Self::Unstated`] at an application against an injection outside it. A reader that keeps only whether the roots separate reads it
     /// ([`Self::separates`], or [`Self::every_reading`] for a pre-filter that leaves the pair to
     /// a reader that asks), so that a pair no reading of kk:t396 speaks of
     /// ([`Self::Unstated`]) is never separated by its distinct roots alone.
@@ -1658,8 +1663,11 @@ impl ConstructorGround {
 
     /// The ground of two terms whose roots differ, for a reader that knows only the two terms
     /// (a matching failure, `FailReason::DifferentSymbols`): `None` where neither root is a free
-    /// constructor's application, or one is an injection ([`ApartLeaf::Injection`]); otherwise
-    /// as [`Apart::of_roots`] grounds the same pair.
+    /// constructor's application, or one is an injection and the other no application;
+    /// otherwise as [`Apart::of_roots`] grounds the same pair: an application against an
+    /// injection is `None` where kk:t401-inj-ctor-distinct's convention parts them
+    /// ([`Apart::of_convention_injection`], settled, reading nothing) and [`Self::Unstated`]
+    /// elsewhere.
     pub(crate) fn of_differing_roots(left: &Term, right: &Term) -> Option<Self> {
         let injection = |term: &Term| matches!(term.kind(), TermKind::Injection { .. });
         fn symbol(term: &Term) -> Option<&super::Symbol> {
@@ -1667,6 +1675,12 @@ impl ConstructorGround {
                 TermKind::Application { symbol, .. } => Some(symbol),
                 _ => None,
             }
+        }
+        if (injection(left) && symbol(right).is_some())
+            || (symbol(left).is_some() && injection(right))
+        {
+            return Apart::of_convention_injection(left, right)
+                .map_or(Some(Self::Unstated), |_| None);
         }
         if injection(left) || injection(right) {
             return None;
@@ -2592,9 +2606,9 @@ pub(crate) enum ApartLeaf {
     ListLengths,
     /// Two symbols a written sentence states apart ([`Apart::of_stated_symbols`]).
     StatedSymbols,
-    /// An application and an injection: under kk:t401-inj-ctor-distinct's convention
-    /// ([`Apart::of_convention_injection`]), or a free constructor's application against any
-    /// injection. Both rows are settled (ruling a8), so the leaf reads nothing.
+    /// An application and an injection, under kk:t401-inj-ctor-distinct's convention
+    /// ([`Apart::of_convention_injection`]), whether their roots are fixed or not. The row is
+    /// settled (ruling a8), so the leaf reads nothing.
     Injection,
 }
 
@@ -2635,16 +2649,34 @@ impl Apart {
 
     /// Two fixed roots that differ have disjoint denotations. Where one is a free constructor's
     /// application, by that constructor's no confusion, whose ground the route records
-    /// ([`ConstructorGround`]); a free constructor's application against an injection reads
-    /// nothing ([`ApartLeaf::Injection`]).
+    /// ([`ConstructorGround`]).
+    ///
+    /// An application (a free constructor's or a certified equation head's) against an
+    /// injection is not apart by the kinds of the two roots: what parts them is
+    /// kk:t401-inj-ctor-distinct's convention, which holds only of a symbol in its scope at the
+    /// injection's source ([`Self::of_convention_injection`], reading nothing, settled). Outside
+    /// it (a symbol with `anywhere{}()`, `function{}()` or another excluded key, one an overload
+    /// attribute names, one with sort variables, a source not strictly below the result sort,
+    /// or any symbol of a text that declares several `sortInjection{}()` symbols,
+    /// kk:t841-several-sort-injections (4)) no sentence and no reading states the two apart, so
+    /// the pair is [`ConstructorGround::Unstated`]: separated in no scope, which every reader
+    /// of the ground leaves undecided.
     pub(crate) fn of_roots(_witness: RootsDiffer<'_>, left: Fixed<'_>, right: Fixed<'_>) -> Self {
+        let injection = |fixed: Fixed<'_>| matches!(fixed.root, FixedRoot::Injection);
+        let application = |fixed: Fixed<'_>| {
+            matches!(
+                fixed.root,
+                FixedRoot::FreeConstructor | FixedRoot::EquationHead(_)
+            )
+        };
+        if (injection(left) && application(right)) || (application(left) && injection(right)) {
+            return Self::of_convention_injection(left.term, right.term).unwrap_or(Self::at(
+                ApartLeaf::Constructors(ConstructorGround::Unstated),
+            ));
+        }
         let free = |fixed: Fixed<'_>| matches!(fixed.root, FixedRoot::FreeConstructor);
         if !free(left) && !free(right) {
             return Self::at(ApartLeaf::Roots);
-        }
-        let injection = |fixed: Fixed<'_>| matches!(fixed.root, FixedRoot::Injection);
-        if injection(left) || injection(right) {
-            return Self::at(ApartLeaf::Injection);
         }
         Self::at(ApartLeaf::Constructors(
             ConstructorGround::of_constructor_clash(left.term, right.term),
@@ -3811,15 +3843,37 @@ mod tests {
             ),
             Some(ConstructorGround::Unstated)
         );
-        for (left, right) in [(&another, &injection), (&injection, &another)] {
-            assert_eq!(ConstructorGround::of_differing_roots(left, right), None);
-            let RootComparison::Distinct(witness) = compare_roots(value(left), value(right)) else {
-                panic!("a free constructor and an injection differ");
-            };
-            assert_eq!(
-                Apart::of_roots(witness, value(left), value(right)).constructor_ground(),
-                None
-            );
+        // A free constructor against an injection: parted by kk:t401-inj-ctor-distinct's
+        // convention where it holds of the symbol at the injection's source (`parted`), reading
+        // nothing; outside it (`other`, whose convention sources are empty, as in a text with
+        // several `sortInjection{}()` symbols) the pair is separated in no scope.
+        let parted = apply(
+            &symbol("c", 1, |symbol| {
+                symbol.attributes.apart_from_injections =
+                    Arc::new(std::collections::BTreeSet::from([Sort::simple("SortSub")]));
+            }),
+            vec![one.clone()],
+        );
+        for (constructor, ground) in [
+            (&parted, None),
+            (&another, Some(ConstructorGround::Unstated)),
+        ] {
+            for (left, right) in [(constructor, &injection), (&injection, constructor)] {
+                assert_eq!(
+                    ConstructorGround::of_differing_roots(left, right),
+                    ground,
+                    "{left:?} against {right:?}"
+                );
+                let RootComparison::Distinct(witness) = compare_roots(value(left), value(right))
+                else {
+                    panic!("a free constructor and an injection differ");
+                };
+                assert_eq!(
+                    Apart::of_roots(witness, value(left), value(right)).constructor_ground(),
+                    ground,
+                    "{left:?} against {right:?}"
+                );
+            }
         }
         assert_eq!(
             ConstructorGround::of_differing_roots(&one, &injection),
@@ -3852,8 +3906,9 @@ mod tests {
     /// must not be hooked or have domain values."), so no corpus text covers it, and this pin is
     /// no evidence of corpus coverage.
     ///
-    /// The contrast: `inj{Int, Exp}(5)` against `x`, a constructor of `Exp`, is apart under
-    /// every reading (kk:t401-inj-ctor-distinct, settled), so no ground of kk:t396 bears on it
+    /// The contrast: `inj{Int, Exp}(5)` against `x`, a constructor of `Exp` in
+    /// kk:t401-inj-ctor-distinct's scope at `Int`, is apart under every reading (the
+    /// convention, settled), so no ground of kk:t396 bears on it
     /// (`None`), and it separates in every mode, asking nothing.
     #[test]
     fn a_constructor_at_a_hooked_sort_is_apart_from_its_domain_values_under_no_reading() {
@@ -3865,11 +3920,12 @@ mod tests {
             Vec::new(),
         );
         let expression = Sort::simple("SortExp");
-        let other = Term::application(
-            Arc::new(Symbol::constructor("x", Vec::new(), expression)),
-            Vec::new(),
-            Vec::new(),
-        );
+        // `x` is in kk:t401-inj-ctor-distinct's scope at `SortInt`, as a text with one
+        // `sortInjection{}()` symbol and `SortInt < SortExp` records it.
+        let mut x = Symbol::constructor("x", Vec::new(), expression);
+        x.attributes.apart_from_injections =
+            Arc::new(std::collections::BTreeSet::from([Sort::simple("SortInt")]));
+        let other = Term::application(Arc::new(x), Vec::new(), Vec::new());
         let injection = Term::injection(
             Sort::simple("SortInt"),
             expression,
@@ -4220,10 +4276,34 @@ mod tests {
                 }
             }
             (TermKind::Application { .. }, TermKind::Injection { .. }) => {
-                certified_normal_application(left)
+                certified_normal_application(left) && convention_parts(left, right)
             }
             (TermKind::Injection { .. }, TermKind::Application { .. }) => {
-                certified_normal_application(right)
+                certified_normal_application(right) && convention_parts(right, left)
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether kk:t401-inj-ctor-distinct's convention, as the text records it on the symbol,
+    /// parts `application` from `injection`: the symbol has no sort variables, the injection's
+    /// target is its result sort, and its source is one the convention holds at. Outside it an
+    /// application and an injection are not apart by their roots (ruling a8, APARTSTEP-2: an
+    /// `anywhere` head or an overloaded member against an injection is unstated).
+    fn convention_parts(application: &Term, injection: &Term) -> bool {
+        match (application.kind(), injection.kind()) {
+            (
+                TermKind::Application {
+                    symbol,
+                    sort_arguments,
+                    ..
+                },
+                TermKind::Injection { source, target, .. },
+            ) => {
+                sort_arguments.is_empty()
+                    && symbol.sort_variables.is_empty()
+                    && *target == symbol.result_sort
+                    && symbol.attributes.apart_from_injection(source)
             }
             _ => false,
         }
@@ -4236,6 +4316,10 @@ mod tests {
     /// terms under one free constructor, and three injection oracles. The terms leave out the
     /// three pairs the witness deliberately does not decide (asserted in
     /// `structural_distinctness_leaves_algebraic_ill_formed_and_residual_pairs_undecided`).
+    ///
+    /// Moved (cause: APARTSTEP, ruling a8): the predicate's application-against-injection arm
+    /// now holds only where kk:t401-inj-ctor-distinct's convention parts the pair; before it
+    /// held of every free constructor and certified equation head.
     #[test]
     fn structural_distinctness_decides_the_pairs_it_decided_as_a_predicate() {
         // The constructors carry no written no-confusion sentence: their clashes rest on
@@ -4263,9 +4347,19 @@ mod tests {
         let list = internal(&lists, "listItem{}(z{}())");
         assert_eq!(list.shape(), Shape::Collection(CollectionKind::List));
 
-        let c = symbol("c", 1, |_| {});
+        // `c` and `n` are in kk:t401-inj-ctor-distinct's scope at both injection sources, as a
+        // text with one `sortInjection{}()` symbol records it; `d` is in it at none (as every
+        // symbol of a text with several such symbols), and `wrap`, an `anywhere` head, is
+        // outside it.
+        let convention = |symbol: &mut Symbol| {
+            symbol.attributes.apart_from_injections = Arc::new(std::collections::BTreeSet::from([
+                Sort::simple("SortSub"),
+                Sort::simple("SortOther"),
+            ]));
+        };
+        let c = symbol("c", 1, convention);
         let d = symbol("d", 1, |_| {});
-        let n = symbol("n", 0, |_| {});
+        let n = symbol("n", 0, convention);
         let wrap = symbol("wrap", 1, |symbol| {
             symbol.attributes = symbol.attributes.clone().with_anywhere(true);
         });

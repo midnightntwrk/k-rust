@@ -21,6 +21,7 @@ mod recover;
 mod refutation_memo;
 mod roles;
 mod state_match;
+pub mod state_watch;
 mod step;
 mod stop_condition;
 pub(crate) mod unread_cells;
@@ -985,13 +986,6 @@ pub struct ExecutionOptions {
     /// named reading of a start reading ([`Self::start_readings`]) takes it at its start and
     /// steps on. Empty by default.
     pub named_readings: crate::open_point::NamedReadings,
-    /// The symbols, by name, whose applications a caller reads in every state the run visits,
-    /// not only in its leaves: each visited state whose term applies one is reported in
-    /// [`ExecutionResult::watched`], once per distinct term. A caller that decides from the terms
-    /// the run held whether a step it took may have missed a rule names them (k-rust's overload
-    /// watch, lane OVLCOV). Empty by default, and then nothing is read; asking changes nothing
-    /// else in the result.
-    pub watched_symbols: BTreeSet<crate::term::Name>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1041,7 +1035,6 @@ impl Default for ExecutionOptions {
             probe_rules: ProbeRules::default(),
             reading_mode: crate::open_point::ReadingMode::Default,
             named_readings: crate::open_point::NamedReadings::default(),
-            watched_symbols: BTreeSet::new(),
         }
     }
 }
@@ -1498,10 +1491,6 @@ pub struct ExecutionResult {
     /// the answers (`probe`, "Marks"); empty for a run without a probe. A mark is never a leaf:
     /// its path went on, and [`Self::leaves`] holds where it ended.
     pub marks: Vec<ProbeMark>,
-    /// The distinct terms of the states the run visited that apply a symbol
-    /// [`ExecutionOptions::watched_symbols`] names, in the order first visited; empty where it
-    /// names none.
-    pub watched: Vec<crate::term::Term>,
 }
 
 /// A selected stop rule the run went on past ([`ExecutionResult::passed_stops`]): at some step

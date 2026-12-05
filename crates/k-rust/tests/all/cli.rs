@@ -34547,6 +34547,65 @@ fn undecided_hook_files() -> (PathBuf, PathBuf, PathBuf) {
     (root, text, start)
 }
 
+/// TARGETCYC's text: `f(X) = s(f(X))` in kompile's equation form, `f` declared
+/// `functional{}()` with its one-value sentence, beside the rule `go => z`.
+const TARGET_CYCLE_TEXT: &str = r"[]
+module TARGET
+  sort SortS{} []
+  symbol Lblz{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbls{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortS{}) : SortS{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbls{}(K0:SortS{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, X:SortS{}), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lbls{}(Lblf{}(X:SortS{})), \top{SortS{}} ()))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblz{}()) []
+endmodule []
+";
+
+/// TARGETCYC at `kore-exec`, in both modes: `f(X) = s(f(X))` beside `f`'s value at every
+/// argument leaves the text no model under kk:t710-ctor-terms-finite's default `generated`, so
+/// the run's `z` is no answer. krust printed `Lblz{}()` by default (recording t400's one-value
+/// and t397's functional-axiom), a wrong value, and the strict run stopped open at those points.
+/// Now both refuse as an undecided text naming the `equation-value-cycle` form and its ticket
+/// (k-rust-a8's ruling of 2026-12-05), printing no final.
+#[test]
+fn kore_exec_refuses_an_equation_value_cycle_in_both_modes() {
+    let (root, _) = fixture();
+    let text = root.join("target.kore");
+    let start = root.join("start.kore");
+    fs::write(&text, TARGET_CYCLE_TEXT).unwrap();
+    fs::write(&start, "Lblgo{}()\n").unwrap();
+    for strict in [false, true] {
+        let mut args = vec![
+            "kore-exec".as_ref(),
+            text.as_os_str(),
+            "--module".as_ref(),
+            "TARGET".as_ref(),
+            "--pattern".as_ref(),
+            start.as_os_str(),
+        ];
+        if strict {
+            args.push("--strict-readings".as_ref());
+        }
+        let (status, stdout, stderr) = krust_command(&args);
+        assert_eq!(
+            status,
+            Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+            "strict {strict}: {stdout}{stderr}"
+        );
+        assert!(
+            stdout.is_empty()
+                && stderr.contains("undecided text")
+                && stderr.contains("KK-KRUST-L3-EQ-VALUE-CYCLE")
+                && stderr.contains("equation-value-cycle"),
+            "strict {strict}: {stdout}{stderr}"
+        );
+    }
+}
+
 /// A contradicted one value's warning names the fact that states it: c4257's map concatenation,
 /// `function{}()` and no `total{}()`, whose one value only its written sentence states, and
 /// c4110's `chr`, hooked, whose written sentence states it beside `total{}()`, which on a hooked
@@ -36249,6 +36308,59 @@ module NJCOV2-INJ
 endmodule []
 "#;
 
+/// NJCOV-3 (k-rust-a8's ruling, 2026-12-05): the coverage is checked at every state the run
+/// visits. NJCOV2-INJ's text with one more rule, out(X) => fin(): the run's one end, fin(), holds
+/// no application of h, but the state before it, out(f(inj(h(b())))), held one at a covered
+/// position, so kore-exec refuses in both modes, naming that position.
+#[test]
+fn kore_exec_refuses_a_coverage_the_run_meets_at_an_intermediate_state() {
+    let (root, _) = fixture();
+    let text = root.join("mid.kore");
+    let start = root.join("start.kore");
+    let mid = MET_COVERAGE_INJ_TEXT
+        .replace("NJCOV2-INJ", "NJCOV3-MID")
+        .replace(
+            "endmodule []",
+            "  symbol Lblfin{}() : SortQ{} [constructor{}(), functional{}(), injective{}()]\n  \
+         axiom{} \\rewrites{SortQ{}} (Lblout{}(X:SortP{}), Lblfin{}()) []\nendmodule []",
+        );
+    fs::write(&text, mid).unwrap();
+    fs::write(&start, "Lblgo{}()\n").unwrap();
+    for strict in [false, true] {
+        let mut args = vec![
+            "kore-exec".as_ref(),
+            text.as_os_str(),
+            "--module".as_ref(),
+            "NJCOV3-MID".as_ref(),
+            "--pattern".as_ref(),
+            start.as_os_str(),
+        ];
+        if strict {
+            args.push("--strict-readings".as_ref());
+        }
+        let (status, stdout, stderr) = krust_command(&args);
+        // A strict run stops first at the listing's constructor-attribute-meaning count (exit 1,
+        // the open-point halt), whose message still carries the coverage refusal below.
+        assert_eq!(
+            status,
+            Some(if strict {
+                1
+            } else {
+                i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)
+            }),
+            "strict {strict}: {stdout}{stderr}"
+        );
+        assert!(
+            stdout.is_empty()
+                && stderr.contains("KK-KRUST-L3-NOJUNK-COVERAGE")
+                && stderr.contains("Lblh, whose application the run reached unevaluated")
+                && stderr.contains("the argument 0 of inj within the argument 0 of Lblf"),
+            "strict {strict}: {stdout}{stderr}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn kore_exec_refuses_a_coverage_the_run_meets_through_an_injection() {
     let (root, _) = fixture();
@@ -36269,9 +36381,14 @@ fn kore_exec_refuses_a_coverage_the_run_meets_through_an_injection() {
             args.push("--strict-readings".as_ref());
         }
         let (status, stdout, stderr) = krust_command(&args);
+        // As above: a strict run halts at the constructor-attribute-meaning open point first.
         assert_eq!(
             status,
-            Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+            Some(if strict {
+                1
+            } else {
+                i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)
+            }),
             "strict {strict}: {stdout}{stderr}"
         );
         assert!(

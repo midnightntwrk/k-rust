@@ -2987,6 +2987,68 @@ fn run_backend_with_solver(
     })
 }
 
+impl TextAnswer {
+    /// `run`, with every state a run inside it visits watched against the coverages
+    /// [`Self::coverage_met`] (NJCOV-3; `crate::whole_text::state_watch`), and this answer once it
+    /// is done: refused by the first coverage a state met, whose path ended there, as [`met_in`]
+    /// refuses by one an end holds. The caller answers by the answer returned, never by the run's
+    /// result alone, which lacks the paths the watch ended. Where the text is refused already or
+    /// no coverage is watched, `run` runs unwatched and the answer is this one.
+    pub fn watching<T>(&self, run: impl FnOnce() -> T) -> (T, TextAnswer) {
+        let mut text = self.clone();
+        if text.undecided.is_some() || text.coverage_met.is_empty() {
+            return (run(), text);
+        }
+        let (watch, found) = crate::whole_text::state_watch(
+            text.coverage_met
+                .iter()
+                .map(|(watch, _, _)| watch.clone())
+                .collect(),
+        );
+        let output = k_rust_backend::rewrite::state_watch::watching(watch, run);
+        let found = found.borrow_mut().take();
+        if let Some((index, sentence)) = found {
+            // The stop and the record are t396's default reading's, so they are taken only where
+            // the sentence found rests on it, as at an end ([`met_in`]): a watch of the terms
+            // finds sentences of several forms (NJCOV-2e), and an overload watch's own form
+            // refuses in both modes recording nothing (lane OVLCOV).
+            let (_, strict_stop, records) = text.coverage_met[index].clone();
+            let by_constructors =
+                sentence.form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors;
+            text.coverage_found(
+                sentence,
+                strict_stop.filter(|_| by_constructors),
+                records && by_constructors,
+            );
+        }
+        (output, text)
+    }
+
+    /// Refuse by the coverage `sentence` a state of the run met, with the strict stop its
+    /// refusal takes, recording kk:t396-ctor-attribute-alone's constructors-unless-equated where
+    /// `records` ([`Self::coverage_met`]).
+    fn coverage_found(
+        &mut self,
+        sentence: crate::whole_text::UndecidedSentence,
+        strict_stop: Option<Vec<&'static str>>,
+        records: bool,
+    ) {
+        if records {
+            let reading = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED;
+            super::readings::take(reading);
+            if !self.readings.contains(&reading) {
+                self.readings.push(reading);
+            }
+        }
+        self.undecided = Some(UndecidedText {
+            sentence,
+            over: None,
+            strict_stop,
+            value_count: Vec::new(),
+        });
+    }
+}
+
 /// The text's answer `text` once the run reached `states`: a no-junk bound that bears on a symbol
 /// only where the run meets it (KCore's demand route, NJONE-9 (2); [`TextAnswer::met_by`]) refuses
 /// where a state holds an application of the symbol, in its term or its constraints, which the
@@ -2996,17 +3058,6 @@ fn run_backend_with_solver(
 /// NJCOV-2 (1)) refuses likewise where a state holds an application of the symbol at a covered
 /// position, read over the state's term and constraints as KORE patterns.
 pub fn met_in<'a>(text: &TextAnswer, states: impl IntoIterator<Item = &'a Pattern>) -> TextAnswer {
-    met_in_visited(text, states, &[])
-}
-
-/// [`met_in`], where beside `states` the run visited the terms `visited`
-/// (`k_rust_backend::rewrite::ExecutionResult::watched`): a watch that reads every visited state
-/// (`crate::whole_text::CoverageWatch::visited_symbols`, lane OVLCOV) reads them too.
-pub fn met_in_visited<'a>(
-    text: &TextAnswer,
-    states: impl IntoIterator<Item = &'a Pattern>,
-    visited: &[k_rust_backend::term::Term],
-) -> TextAnswer {
     let mut text = text.clone();
     if text.run_met.is_empty() && (text.coverage_met.is_empty() || text.undecided.is_some()) {
         return text;
@@ -3022,20 +3073,8 @@ pub fn met_in_visited<'a>(
                 });
             }
         }
-        // The visited terms, read only by a watch of every visited state: a no-junk watch reads
-        // the finals alone (NJCOV-2e).
-        let with_visited: Vec<_> = visited
-            .iter()
-            .map(k_rust_backend::externalize::term)
-            .chain(externalized.iter().cloned())
-            .collect();
         let met = text.coverage_met.iter().find_map(|(watch, stop, records)| {
-            let read = if watch.visited_symbols().is_empty() {
-                &externalized
-            } else {
-                &with_visited
-            };
-            watch.met_in(read).map(|sentence| {
+            watch.met_in(&externalized).map(|sentence| {
                 let by_constructors =
                     sentence.form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors;
                 (
@@ -3046,19 +3085,7 @@ pub fn met_in_visited<'a>(
             })
         });
         if let Some((sentence, strict_stop, records)) = met {
-            if records {
-                let reading = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED;
-                super::readings::take(reading);
-                if !text.readings.contains(&reading) {
-                    text.readings.push(reading);
-                }
-            }
-            text.undecided = Some(UndecidedText {
-                sentence,
-                over: None,
-                strict_stop,
-                value_count: Vec::new(),
-            });
+            text.coverage_found(sentence, strict_stop, records);
             return text;
         }
     }
@@ -3113,33 +3140,36 @@ fn run_backend_in_execution(
                 },
             },
         };
-        let result = search_pattern_disjunction_with_solver(
-            backend,
-            initial,
-            &target.pattern,
-            SearchOptions {
-                search_type: search.search_type,
-                max_depth: options.depth,
-                max_breadth: options.breadth_limit,
-                max_results: search.bound,
-                max_simplification_iterations: options.max_simplification_iterations,
-                request_names: target.request_names.clone(),
-                evaluation: EvaluationMode::Execution,
-                request_literals: joined_literals(
-                    &options.request_literals,
-                    &target.request_literals,
-                ),
-                // Every match rests on the readings the target is the target under, as on those
-                // of the start, so the search takes them at its start.
-                start_readings: joined_literals(&options.start_readings, &target.readings),
-                // The output below reads each match's substitution, constraints, pattern, depth
-                // and diagnostics, and an incomplete entry's description; none reads a trace.
-                retain_trace: false,
-                reading_mode: options.reading_mode,
-                named_readings: options.named_readings.clone(),
-            },
-            solver,
-        );
+        // Every state the search visits is watched for a coverage it meets (NJCOV-3).
+        let (result, text) = text.watching(|| {
+            search_pattern_disjunction_with_solver(
+                backend,
+                initial,
+                &target.pattern,
+                SearchOptions {
+                    search_type: search.search_type,
+                    max_depth: options.depth,
+                    max_breadth: options.breadth_limit,
+                    max_results: search.bound,
+                    max_simplification_iterations: options.max_simplification_iterations,
+                    request_names: target.request_names.clone(),
+                    evaluation: EvaluationMode::Execution,
+                    request_literals: joined_literals(
+                        &options.request_literals,
+                        &target.request_literals,
+                    ),
+                    // Every match rests on the readings the target is the target under, as on those
+                    // of the start, so the search takes them at its start.
+                    start_readings: joined_literals(&options.start_readings, &target.readings),
+                    // The output below reads each match's substitution, constraints, pattern, depth
+                    // and diagnostics, and an incomplete entry's description; none reads a trace.
+                    retain_trace: false,
+                    reading_mode: options.reading_mode,
+                    named_readings: options.named_readings.clone(),
+                },
+                solver,
+            )
+        });
         for effect in &result.effects {
             match effect {
                 BuiltinEffect::UserLog(message) => eprintln!("{message}"),
@@ -3282,46 +3312,36 @@ fn run_backend_in_execution(
         ),
         reading_mode: options.reading_mode,
         named_readings: options.named_readings.clone(),
-        // The symbols whose applications a watch of the text reads in every state the run
-        // visits (`crate::whole_text::CoverageWatch::visited_symbols`, lane OVLCOV).
-        watched_symbols: text
-            .coverage_met
-            .iter()
-            .flat_map(|(watch, _, _)| watch.visited_symbols())
-            .map(|name| k_rust_backend::term::Name::from(name.as_str()))
-            .collect(),
         ..ExecutionOptions::default()
     };
     let live_io = options.execution_input.is_some();
-    let (execution, initial_simplification) = if let Some(input) = options.execution_input {
-        execute_disjunction_with_solver_and_io_state_and_observer_with_initial_status(
-            backend,
-            initial,
-            execution_options,
-            solver,
-            ExecutionIoState::new(input),
-            |effect| match effect {
-                BuiltinEffect::UserLog(message) => eprintln!("{message}"),
-            },
-        )
-    } else {
-        execute_disjunction_with_solver_and_observer_with_initial_status(
-            backend,
-            initial,
-            execution_options,
-            solver,
-            |effect| match effect {
-                BuiltinEffect::UserLog(message) => eprintln!("{message}"),
-            },
-        )
-    };
-    // Every leaf the run reached is a state it met (NJONE-9 (2)); so is every state it visited
-    // that a watch reads there (lane OVLCOV).
-    let text = met_in_visited(
-        &text,
-        execution.leaves.iter().map(|leaf| &leaf.pattern),
-        &execution.watched,
-    );
+    // Every state the run visits is watched for a coverage it meets (NJCOV-3).
+    let ((execution, initial_simplification), text) = text.watching(|| {
+        if let Some(input) = options.execution_input {
+            execute_disjunction_with_solver_and_io_state_and_observer_with_initial_status(
+                backend,
+                initial,
+                execution_options,
+                solver,
+                ExecutionIoState::new(input),
+                |effect| match effect {
+                    BuiltinEffect::UserLog(message) => eprintln!("{message}"),
+                },
+            )
+        } else {
+            execute_disjunction_with_solver_and_observer_with_initial_status(
+                backend,
+                initial,
+                execution_options,
+                solver,
+                |effect| match effect {
+                    BuiltinEffect::UserLog(message) => eprintln!("{message}"),
+                },
+            )
+        }
+    });
+    // Every leaf the run reached is a state it met (NJONE-9 (2)).
+    let text = met_in(&text, execution.leaves.iter().map(|leaf| &leaf.pattern));
     if let Some(leaf) = execution
         .leaves
         .iter()
