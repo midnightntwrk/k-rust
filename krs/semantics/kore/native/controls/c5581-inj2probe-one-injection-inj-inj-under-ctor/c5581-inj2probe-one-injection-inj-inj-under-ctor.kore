@@ -1,0 +1,23 @@
+[]
+module C5581-INJ2PROBE-ONE-INJECTION-INJ-INJ-UNDER-CTOR
+  sort SortA{} []
+  sort SortC{} []
+  sort SortB{} []
+  sort SortR{} []
+  // one symbol declared with sortInjection{}() (native/controls/c5580's text without inj2)
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblc{}() : SortC{} []
+  symbol Lblf{}(SortB{}) : SortR{} [constructor{}()]
+  symbol Lblone{}() : SortR{} [constructor{}()]
+  // c, every f-term and one denote exactly one element each
+  axiom{R} \exists{R} (Val:SortC{}, \equals{SortC{}, R} (Val:SortC{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortR{}, \equals{SortR{}, R} (Val:SortR{}, Lblf{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortR{}, \equals{SortR{}, R} (Val:SortR{}, Lblone{}())) []
+  // the subsort pairs A < B and C < B, written with inj; no sort is below both A and C
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortA{}, SortB{}} (From:SortA{}))) [subsort{SortA{}, SortB{}}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortC{}, SortB{}} (From:SortC{}))) [subsort{SortC{}, SortB{}}()]
+  // one and every f-term denote no element in common
+  axiom{} \not{SortR{}} (\and{SortR{}} (Lblone{}(), Lblf{}(X0:SortB{}))) []
+  // r: f of any element of A injected into B => one
+  axiom{} \rewrites{SortR{}} (Lblf{}(inj{SortA{}, SortB{}} (X:SortA{})), Lblone{}()) []
+endmodule []

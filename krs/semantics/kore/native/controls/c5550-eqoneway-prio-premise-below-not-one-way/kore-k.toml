@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5550-eqoneway-prio-premise-below-not-one-way.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5550-eqoneway-prio-premise-below-not-one-way.kore):
+#   native/controls/c5551-eqoneway-owise-exists-below-not-one-way's text with e2 the bare-premised f(X0) = 0
+#   where X0 is in Y, priority{}("60") (:24), and e1 marked priority{}("50") (:22). Its sorts, symbols,
+#   one-value axioms (:14-:16), apart axioms (:18-:20) and rewrite axiom go => e(f(c(0))) (:26) are c5551's.
+#   No sentence states that c is one to one. No name is read.
+#   The value of f(c(0)) rests on kk:t12-eq-priority-owise [ruling.kore] (settled), the priority
+#   restriction of equations, of which that entry is the home: e2, of the number 60, enters the theory as
+#   \implies(\and(P2, \not(A_60)), \equals(f(X0), 0)), A_60 the \exists over e1's variables of e1's premise
+#   at X0 (e1 is the one sibling of a smaller number, 50), and its written form does not enter; \exists
+#   ranges over every valuation, so e1 restricts e2 wherever it applies under some matching. So e2 states
+#   f(s) = 0 exactly where no X >Int 0 has s in c(X), which is c5551's e2 premise, and the theory is
+#   c5551's (kk:t425-eq-owise-beside-another-priority is not met: each axiom's marks state one number).
+#   The models M1 (c one to one, f(c(0)) = 0) and M2 (c(0) and c(5) one element, f of it 1, e2's restricted
+#   premise false there) of c5551's argument satisfy every sentence of this theory, so go steps to e(0)'s
+#   element in M1 and to e(1)'s in M2: the finals differ across models. Read unrestricted, e2 would state
+#   f(s) = 0 beside e1's f(s) = 1 in M2, which would leave M2 out and make {e(0)} the end; t12's ruling
+#   gives the restricted reading, and no reading of an unsettled entry gives the other.
+#   The default end. As c5551's: the finals are e(f(c(0)))'s elements, 1 exactly where some X >Int 0 has
+#   c(X) share c(0)'s element and 0 elsewhere; no list of terms is the end, [e(0)] failing in M2; stated
+#   as the interim unsupported("KK-WAVE0-L3-UNSTATED"), the missing one-way fact's ticket, which claims no
+#   finals. Never {e(0)}.
+#   The strict end. As c5551's: open on kk:t400-ctor-functional, whose readings part the end. No other
+#   point bears (f has a value at c(0)'s element in every model).
+#   What this control tells. The wrong value {e(0)}, which kore.k at main (181c250614) answered here, comes
+#   from judging e1's premise at the one valuation X = 0 the match of c(X) against c(0)'s element names,
+#   and so trying e2 at 60, without asking c's one-way fact. Since EQONEWAY kore.k answers the ticket
+#   (kore.k section 7, "A premise judged at one valuation where others may hold": e1's failed premise reads
+#   X, bound below c, which no fact makes one way; the walk stops at the number 50). It kills the mutation
+#   eqoneway-loose-fails-dropped (e1 fails, e2 applies at 60: {e(0)}).
+
+[inputs]
+DEF = { "$file" = "c5550-eqoneway-prio-premise-below-not-one-way.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5550-EQONEWAY-PRIO-PREMISE-BELOW-NOT-ONE-WAY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]
