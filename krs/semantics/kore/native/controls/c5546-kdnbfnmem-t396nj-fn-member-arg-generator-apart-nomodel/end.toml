@@ -1,0 +1,48 @@
+# The end the native kore.k must give the control c5546-kdnbfnmem-t396nj-fn-member-arg-generator-apart-nomodel
+# (README.md, "Controls"; KDNBFNMEM): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5546-KDNBFNMEM-T396NJ-FN-MEMBER-ARG-GENERATOR-APART-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5546-kdnbfnmem-t396nj-fn-member-arg-generator-apart-nomodel.kore):
+native/controls/c5532-kdmemprobe2-t396-nojunk-fn-member-apart-nomodel's with one more symbol d of one
+argument of sort P, of result S, carrying constructor{}() (:7), and the written sentence that no
+element is both a d-term's and f's (:15, at a variable X0 of P). A sort S with no hook, no
+hasDomainValues and nothing below it; c of no argument, of result S, carrying constructor{}() (:6); f
+of no argument, of result S, carrying function{}() (:8); one-value sentences of c and f written (:11,
+:12); the written sentence that no element is both c's and f's (:14); the axiom \top{R}()
+[symbol-overload{}(Lblc{}(), Lblf{}())] (:17), which states nothing (\top denotes every element at
+every valuation) and whose attribute names c and f members of one overload family
+(kk:t407-overload-uncovered [ruling.kore] (2)), a family with a function production and no overload
+axiom; go of P, carrying constructor{}(), the start.
+The generators (KCore, 2026-12-05, narrowed): a generator of kk:t396-ctor-attribute-alone's default no
+junk at S is a symbol of result S carrying constructor{}(), or an overload member of result S that
+carries neither function{}() nor hook{}(). c and d are; f is a member carrying function{}(), so no
+generator. The generators at S are c and d.
+Under constructors-for-sort and constructors-unless-equated (the default; neither c nor d heads an
+equation) every element of S is c's element or an element of d's term at some element of P. f's term
+has one element (:12), so f's element is c's or some d-term's; :14 states it is not c's, and :15, which
+holds at every valuation of X0, states it is no d-term's: written facts leave f's application no
+allowed denotation beside the no junk t396 supplies, kk:t836-written-facts-no-denotation's construct.
+No model: nomodel{t396, t836} (RANK: every route to it needs t396's no junk, and t836 names the
+construct). No count is read: neither c's nor d's at-most part bears. Under stated-laws-only and
+no-confusion the attribute states no no junk: S = {e1, e2, e3}, P = {p}, c = e1, d(p) = e3, f = e2, go
+= p is a model of every sentence, where go is final (no rewrite axiom; kk:t06-final-configuration):
+{go}.
+So the strict end is open on t396, and the [default_end] under constructors-unless-equated is
+nomodel{t396, t836}: c5532's ends.
+What this guards (KDNBFNMEM). d has an argument, so kore.k's colouring check (T396NJ2, t396NbGens)
+refuses S (t396NbBad), and only T396NJ (t396NjAt with t396NjGens) can claim the no model. Where
+t396NjAt leaves out every overload member as f (mutation t396nj-fn-member-skipped), or t396NjGen asks
+f apart from every member of result S, f itself among them (mutation
+t396nj-fn-member-generator-taken), the check does not hold and the run answers {go}, the end of a
+theory with no model under the default. c5532 cannot tell these apart: its generators are nullary
+and T396NJ2 claims its no model whatever T396NJ reads.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone"]
+
+[default_end]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }

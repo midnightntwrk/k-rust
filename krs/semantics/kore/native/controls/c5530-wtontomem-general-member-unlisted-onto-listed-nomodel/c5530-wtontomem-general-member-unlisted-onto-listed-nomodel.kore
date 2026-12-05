@@ -1,0 +1,30 @@
+[]
+module C5530-WTONTOMEM-GENERAL-MEMBER-UNLISTED-ONTO-LISTED-NOMODEL
+  // a two-member family g(Exp), p(Int), Int below Exp, meet-closed; a hand-written no-junk of Exp that lists p and leaves the general member g out; no rewrite axiom
+  sort SortInt{} []
+  sort SortKey{} []
+  sort SortExp{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol one{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol key{}() : SortKey{} [constructor{}(), functional{}()]
+  symbol c{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol done{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol g{}(SortExp{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol p{}(SortInt{}) : SortExp{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortInt{}, SortExp{}}(F:SortInt{})))
+      [subsort{SortInt{}, SortExp{}}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortKey{}, SortExp{}}(F:SortKey{})))
+      [subsort{SortKey{}, SortExp{}}()]
+  // one value of each symbol at every argument, written
+  axiom{R} \exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val:SortInt{}, one{}())) []
+  axiom{R} \exists{R}(Val:SortKey{}, \equals{SortKey{}, R}(Val:SortKey{}, key{}())) []
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, c{}())) []
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, done{}())) []
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, g{}(K0:SortExp{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, p{}(K0:SortInt{}))) [functional{}()]
+  // the overload axiom: g at an injected Int is p there
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortExp{}}(X:SortInt{})), p{}(X:SortInt{}))
+      [symbol-overload{}(g{}(), p{}())]
+  // the hand-written no-junk of Exp: c, done, the injections from Int and Key, and p; not g
+  axiom{} \or{SortExp{}}(c{}(), done{}(), \exists{SortExp{}}(X0:SortInt{}, inj{SortInt{}, SortExp{}}(X0:SortInt{})), \exists{SortExp{}}(X0:SortKey{}, inj{SortKey{}, SortExp{}}(X0:SortKey{})), \exists{SortExp{}}(X0:SortInt{}, p{}(X0:SortInt{})), \bottom{SortExp{}}()) [constructor{}()]
+endmodule []

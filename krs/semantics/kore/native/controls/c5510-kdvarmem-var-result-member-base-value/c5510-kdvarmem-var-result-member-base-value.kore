@@ -1,0 +1,13 @@
+[]
+module C5510-KDVARMEM-VAR-RESULT-MEMBER-BASE-VALUE
+  // S has no hook and no domain values and nothing lies below it; s, its one constructor without sort parameters, takes S
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lbls{}(SortS{}) : SortS{} [constructor{}()]
+  // h and k: sort-parametric overload members whose result is the parameter, each carrying anywhere{}() and neither constructor{}(), function{}() nor hook{}(); h takes no argument, k takes its parameter
+  symbol Lblh{Q}() : Q [anywhere{}()]
+  symbol Lblk{Q}(Q) : Q [anywhere{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  // h and k named by a symbol-overload attribute (the member test reads the attribute's arguments only)
+  axiom{R} \top{R}() [symbol-overload{}(Lblh{}(), Lblk{}())]
+endmodule []

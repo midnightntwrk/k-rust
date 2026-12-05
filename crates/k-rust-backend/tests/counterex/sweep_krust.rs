@@ -48,7 +48,7 @@ use std::{
 
 use z3::ast::Bool;
 
-use super::engine::{Answer, Reading, Text, Theory, Verdict};
+use super::engine::{Answer, Budget, Reading, Text, Theory, Verdict};
 use super::sweep::{
     BOUND, Cache, POINTS, Point, Registry, carriers, category, check, root, tsv, workers,
 };
@@ -59,7 +59,6 @@ use k_rust_kore::kore::{
 };
 
 const INPUT: &str = "/artifacts/kcore-jobs/endcheck-krust-6ed10e7752.tsv";
-const TIMEOUT_MS: u32 = 10_000;
 
 fn env_num(name: &str, default: u64) -> u64 {
     std::env::var(name)
@@ -385,7 +384,7 @@ fn classify(case: &Case) -> (&'static str, String) {
         Ok(t) => t,
         Err(e) => return ("NOT CHECKABLE", e),
     };
-    match theory.search(&Bool::from_bool(true), TIMEOUT_MS) {
+    match theory.search(&Bool::from_bool(true), Budget::sweep()) {
         Verdict::Model(m) => ("MODEL", carriers(&m)),
         Verdict::NoModelUpTo(n) => ("VACUOUS", format!("no model up to {n}")),
         Verdict::Unknown(w) => ("UNKNOWN", format!("vacuity: {w}")),
@@ -681,37 +680,41 @@ fn sweep_krust() {
                         break;
                     }
                     let (dir, rows) = &tasks[i];
-                    let result =
+                    // A Z3 context of the control's own ([`super::sweep`]'s workers): its
+                    // searches' rlimit consumption does not depend on the scheduling.
+                    let result = z3::with_z3_config(&z3::Config::new(), || {
                         catch_unwind(AssertUnwindSafe(|| run_control(dir, rows, &registry)))
-                            .unwrap_or_else(|e| {
-                                let msg = e
-                                    .downcast_ref::<String>()
+                            .map_err(|e| {
+                                e.downcast_ref::<String>()
                                     .cloned()
                                     .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()))
-                                    .unwrap_or_default();
-                                rows.iter()
-                                    .map(|r| Out {
-                                        control: dir.clone(),
-                                        mode: r.mode.clone(),
-                                        kind: r.kind.clone(),
-                                        reason_word: r
-                                            .reason
-                                            .split(' ')
-                                            .next()
-                                            .unwrap_or_default()
-                                            .into(),
-                                        verdict: "NOT CHECKABLE",
-                                        detail: format!("other: panic: {msg}"),
-                                        model: None,
-                                        engine_at_decided: None,
-                                        at_decided: vec![],
-                                        hard: vec![],
-                                        combos: None,
-                                        countrec: None,
-                                        ms: 0,
-                                    })
-                                    .collect()
-                            });
+                                    .unwrap_or_default()
+                            })
+                    })
+                    .unwrap_or_else(|msg| {
+                        rows.iter()
+                            .map(|r| Out {
+                                control: dir.clone(),
+                                mode: r.mode.clone(),
+                                kind: r.kind.clone(),
+                                reason_word: r
+                                    .reason
+                                    .split(' ')
+                                    .next()
+                                    .unwrap_or_default()
+                                    .into(),
+                                verdict: "NOT CHECKABLE",
+                                detail: format!("other: panic: {msg}"),
+                                model: None,
+                                engine_at_decided: None,
+                                at_decided: vec![],
+                                hard: vec![],
+                                combos: None,
+                                countrec: None,
+                                ms: 0,
+                            })
+                            .collect()
+                    });
                     if tx.send(result).is_err() {
                         break;
                     }
