@@ -421,9 +421,30 @@ fn c4111_value_on_no_model() {
                     Pattern::Application { symbol, .. } if symbol.name == "Lblchr"))))
     });
     assert_eq!(m.sentences.len(), before - 1, "one sentence dropped");
+    // chr's declaration (:11) also states the one value twice: total{}() beside function{}()
+    // (kk:t465-total-with-function, reading-free) and functional{}() (kk:t397's functional-axiom).
+    // With :16 alone dropped either still contradicts t174's no value at -1 (KCore, 2026-12-05),
+    // so the contrast drops both attributes as well: chr is then function{}() and its hook only.
+    let mut stripped = 0;
+    for s in &mut m.sentences {
+        if let Sentence::SymbolDeclaration { symbol, attributes, .. } = s {
+            if symbol.name == "Lblchr" {
+                let n = attributes.0.len();
+                attributes.0.retain(|a| {
+                    !matches!(a, Pattern::Application { symbol, .. }
+                        if symbol.name == "total" || symbol.name == "functional")
+                });
+                stripped += n - attributes.0.len();
+            }
+        }
+    }
+    assert_eq!(stripped, 2, "total{{}}() and functional{{}}() dropped from chr");
     let dropped = Text::load(&definition, &module).expect("text in scope");
     for r in readings {
         let v = sweep::check(&dropped, &start, &end, r, None);
         eprintln!("(b) {}: {} | {}", r.label(), v.0, v.1);
+        // No sentence then gives chr a value at -1 (t174), so the text has a model: the end is
+        // checked against it, not reported as a value on a text with no model.
+        assert_ne!(v.0, "VALUE-ON-NO-MODEL", "(b) has a model: {}", v.1);
     }
 }
