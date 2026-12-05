@@ -606,9 +606,9 @@ pub enum ChosenClass {
     /// An outcome of a hook where its description gives none and does not exclude every value
     /// (`\bottom` and every value are models): the values of `ecdsaRecover` and `ecdsaPubKey`
     /// outside their documented inputs and of `rootFloat` in a degree of 0 or below, or in an
-    /// even degree of a negative value or `-0.0` (`docs/amendments.md`, AM-11); and the
-    /// evaluators' `\bottom` at their scoped sites
-    /// ([`Undefinedness::Undescribed`]).
+    /// even degree of a negative value or `-0.0` (`docs/amendments.md`, AM-11); and a served
+    /// hook's `\bottom` outside the inputs its description covers
+    /// ([`Undefinedness::Undescribed`]; no evaluator of this crate gives one).
     OutsideDomain,
     /// The order in which `RANGEMAP.keys_list` and `RANGEMAP.values` list the two or more
     /// range/value pairs of a range map: K's text states none
@@ -819,9 +819,8 @@ pub enum HookOutcome<'a> {
 /// listing is the same in every order), `None` when every model gives it the same value. `total`
 /// says whether the applied symbol is declared `total`, which gives [`ChosenValue::defined`]. The
 /// fold and the evaluation entry read it; a class that needs the value (`rootFloat`'s) does not
-/// fire without it. Of a `\bottom` outcome only an
-/// [`Undescribed`](Undefinedness::Undescribed) one of the scoped sites (`OutsideDomain`) is
-/// classified.
+/// fire without it. No `\bottom` outcome is classified here: only a served hook gives an
+/// [`Undescribed`](Undefinedness::Undescribed) one, whose outcome carries its class.
 ///
 /// A hook a definition's hook table serves (`crate::hook_table`: by default the `KRYPTO`, `HASH`
 /// and `SECP256K1` hooks of `k_rust_hooks_krypto`) is classified by its outcome, never by its name:
@@ -860,9 +859,11 @@ pub enum HookOutcome<'a> {
 ///   contract fixes no names (`substitution::substitutes_under_a_binder`).
 /// - `OutsideDomain`: `rootFloat` of `-0.0` in an even degree (`float::root_outside_domain`;
 ///   a negative value in an even degree and a degree of 0 or below are given no value,
-///   kk:t819-float-root-off-domain, so they reach no class); and the evaluator's `\bottom` at a site where the description covers only some
-///   arguments ([`Undefinedness::Undescribed`]): `decodeBytes` of a sequence the encoding does
-///   not decode (`String2Int` and `String2Base` of a text off the radix's syntax, and
+///   kk:t819-float-root-off-domain, so they reach no class). No evaluator here gives a `\bottom`
+///   of this class ([`Undefinedness::Undescribed`]); a served hook's carries it in its outcome.
+///   (`decodeBytes` of Bytes that encode no String is no class: those Bytes are the points of
+///   kk:t541-decodebytes-ill-formed and kk:t542-decodebytes-partial-code-unit, registry rows;
+///   `String2Int` and `String2Base` of a text off the radix's syntax, and
 ///   `String2Base` and `Base2String` in a radix outside `2..36`, are no class: their sentences
 ///   state the domains, and off them there is no value in every model,
 ///   kk:t466-string-int-conversions-off-syntax and kk:t173-string2base-sign; the `LIST`
@@ -914,19 +915,16 @@ pub fn chosen_value(
     }
     let fires = |class: ChosenClass, fires: bool| fires.then_some(class);
     let class = match hook {
-        // The scoped site, argued at its evaluator: the description covers only some arguments,
-        // so `\bottom` is one model's answer outside them. (`STRING.string2token` gives no
-        // undescribed `\bottom`: a text naming no element of its sort is the open point
-        // string-to-token-no-element, `string::names_no_element`. `String2Int`, `String2Base` and
-        // `Base2String` give none either: off the domains their sentences state they have no
-        // value in every model, kk:t466-string-int-conversions-off-syntax and
+        // No evaluator of this crate gives an undescribed `\bottom`, so a `\bottom` read here is
+        // the application's value in every model: a served hook's undescribed `\bottom` carries
+        // its class in its outcome (`Served`, above). (Moved: `decodeBytes` of Bytes that encode
+        // no String was the scoped site here; those Bytes are the points of
+        // kk:t541-decodebytes-ill-formed and kk:t542-decodebytes-partial-code-unit at every
+        // declaration, registry rows read at its evaluator; cause: DECPART. `String2Token` of a
+        // text naming no element of its sort is the open point string-to-token-no-element, and
+        // `String2Int`, `String2Base` and `Base2String` off the domains their sentences state
+        // have no value in every model, kk:t466-string-int-conversions-off-syntax and
         // kk:t173-string2base-sign, settled.)
-        "BYTES.decodeBytes"
-            if matches!(outcome, HookOutcome::Bottom(Undefinedness::Undescribed)) =>
-        {
-            Some(ChosenClass::OutsideDomain)
-        }
-        // Every other `\bottom` is the application's value in every model.
         _ if matches!(outcome, HookOutcome::Bottom(_)) => None,
         "MAP.keys_list" => fires(ChosenClass::Order, map::lists_several_items(arguments)),
         "MAP.values" => fires(
@@ -1088,7 +1086,7 @@ pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
 /// class its provider's outcome carries ([`HookOutcome::Served`], [`composed_outcome`]). The
 /// `\bottom` outside the arguments a description covers at a `total` symbol has no class in
 /// either. Unlike [`implementation_chosen`], it reads the outcome, so the classes that need one
-/// (the ECDSA failure value, the scoped sites' and the BN128 hooks' `\bottom`)
+/// (the ECDSA failure value and the BN128 hooks' `\bottom`)
 /// are found too. The two routes differ only under a `choice_sampling` seed, which may replace
 /// that `\bottom` by a value where no mode is given.
 pub fn withheld_in_proof(
@@ -2626,20 +2624,13 @@ fn evaluate_composed(
         return evaluation.exit(Ok(member_order(hook)));
     }
     let outcome = composed_outcome(&result, provided.as_ref());
-    // Every scoped site's hook is named in `chosen_value`, so its `\bottom` is never taken as
-    // determined: it is `outside-domain`. A provided outcome carries its class itself.
+    // Only a served hook gives an undescribed `\bottom`, whose outcome carries its class
+    // (`outside-domain`), so it is never taken as determined; `chosen_value` reads every other
+    // `\bottom` as the application's value in every model (moved: `decodeBytes` was the one
+    // evaluator site `chosen_value` classified; cause: DECPART).
     debug_assert!(
-        result != BuiltinResult::Bottom(Undefinedness::Undescribed)
-            || provided.is_some()
-            || chosen_value(
-                hook,
-                arguments,
-                HookOutcome::Bottom(Undefinedness::Undescribed),
-                // The class does not depend on the declaration, which is not asked here.
-                false
-            )
-            .is_some_and(|chosen| chosen.class == ChosenClass::OutsideDomain),
-        "{hook}: an undescribed \\bottom that chosen_value does not classify"
+        result != BuiltinResult::Bottom(Undefinedness::Undescribed) || provided.is_some(),
+        "{hook}: an undescribed \\bottom no hook table served"
     );
     // A provided outcome's class is the provider's statement ([`k_rust_hooks::Outcome`],
     // `HookOutcome::Served`); every other hook's is `chosen_value`'s reading of its evaluator's
@@ -2705,22 +2696,21 @@ fn evaluate_composed(
             crate::path_facts::note(crate::path_facts::PathFact::ChosenValue(chosen));
         }
     }
-    // Under a `choice_sampling` seed that says so, the `\bottom` an evaluator gives outside the
-    // inputs its hook's description covers is replaced by a value of the result sort, which is
-    // as much a model's answer there (`undescribed_value`). It is replaced only where the outcome
-    // is taken: a proof route withheld it above, and at a `total` symbol there is no pick. The
-    // mark above is the one k-rust's own outcome notes; so a run whose definedness check of such
-    // an application dropped its mark (a `suspend`ed evaluation, `crate::path_facts`) changes
-    // under the seed without one.
-    // A provided outcome offers its own alternatives, the argument ones as received.
+    // Under a `choice_sampling` seed that says so, the `\bottom` a served hook gives outside the
+    // inputs its description covers is replaced by a value of the result sort, which is as much
+    // a model's answer there: one of the alternatives its outcome offers, the argument ones as
+    // received. It is replaced only where the outcome is taken: a proof route withheld it above,
+    // and at a `total` symbol there is no pick. The mark above is the one k-rust's own outcome
+    // notes; so a run whose definedness check of such an application dropped its mark (a
+    // `suspend`ed evaluation, `crate::path_facts`) changes under the seed without one. No
+    // evaluator of this crate gives such a `\bottom` (moved: `decodeBytes` of Bytes that encode
+    // no String offered `""`; those Bytes are registry rows' points now, kk:t541 and kk:t542;
+    // cause: DECPART).
     if result == BuiltinResult::Bottom(Undefinedness::Undescribed)
         && let Some(seed) = choice_sampling::seed()
-        && let Some(value) = match provided.as_ref() {
-            Some(provided) => {
-                crate::hook_table::undescribed_alternative(seed, &provided.undescribed).cloned()
-            }
-            None => undescribed_value(hook, arguments),
-        }
+        && let Some(value) = provided.as_ref().and_then(|provided| {
+            crate::hook_table::undescribed_alternative(seed, &provided.undescribed).cloned()
+        })
     {
         choice_sampling::taken(ChosenClass::OutsideDomain);
         if choice_sampling::defines(seed)
@@ -2752,26 +2742,6 @@ fn composed_outcome<'a>(
         }
         (BuiltinResult::Value(value), None) => Some(HookOutcome::Value(value)),
         (BuiltinResult::Bottom(undefinedness), None) => Some(HookOutcome::Bottom(*undefinedness)),
-        _ => None,
-    }
-}
-
-/// A value of `hook`'s result sort that some model gives the application to `arguments`, where
-/// the evaluator's `\bottom` is one model's answer outside the inputs the description covers
-/// (`Undefinedness::Undescribed`), for the test-only chooser (`crate::choice_sampling`). The
-/// description says nothing there, so every value of the sort is a model's; the one built is
-/// the simplest the arguments give: `""` for `decodeBytes`'s `String`. (`String2Token` of a
-/// text naming no element of its sort gives no such `\bottom`: it is the open point
-/// string-to-token-no-element. Nor do `String2Int`, `String2Base` and `Base2String`: off their
-/// stated domains they have no value in every model, kk:t466-string-int-conversions-off-syntax
-/// and kk:t173-string2base-sign, so no model offers one.) `None` for every hook a hook table
-/// serves, whose undescribed outcome states its own alternatives
-/// ([`k_rust_hooks::Undefinedness::Undescribed`], `crate::hook_table::Provided`), which the
-/// composition samples instead (the default table's BN128 sum and product offer their first
-/// argument, the pairing `false`).
-fn undescribed_value(hook: &str, _arguments: &[Term]) -> Option<Term> {
-    match hook {
-        "BYTES.decodeBytes" => Some(Term::string(String::new())),
         _ => None,
     }
 }
@@ -10977,12 +10947,15 @@ mod tests {
         }
     }
 
-    /// GAP K2: an evaluator's `\bottom` at a scoped site (`decodeBytes`) is `outside-domain`, of
-    /// open definedness at a partial symbol and defined at a `total` one; a `\bottom` the text
-    /// determines is no class, at that hook too, and at the integer conversions, whose `\bottom`
-    /// off their stated domains is determined.
+    /// GAP K2: no evaluator of this crate has a scoped site left, so `chosen_value` classifies
+    /// no `\bottom` read without a served outcome, undescribed or stated, at either declaration
+    /// (a served hook's carries its class, `bn128_values_are_determined_and_a_non_point_is_outside_domain`).
+    /// The integer conversions' `\bottom` off their stated domains is determined. Moved:
+    /// `decodeBytes` was the scoped site, its undescribed `\bottom` `outside-domain`; the Bytes
+    /// that encode no String are registry rows' points (kk:t541-decodebytes-ill-formed,
+    /// kk:t542-decodebytes-partial-code-unit), so it gives none (cause: DECPART).
     #[test]
-    fn an_undescribed_bottom_is_outside_domain_and_a_stated_one_is_no_class() {
+    fn an_evaluator_bottom_is_no_class() {
         let undescribed = HookOutcome::Bottom(Undefinedness::Undescribed);
         // Moved: `ordChar` off a single code point was a registry row of kk:t174-chr-off-range,
         // and is a stated `\bottom` since that entry is settled (cause: CHRROWS); `replaceAtBytes` no longer answers an undescribed
@@ -10995,15 +10968,10 @@ mod tests {
         // (kk:t466-string-int-conversions-off-syntax, kk:t173-string2base-sign, settled), so
         // their evaluators answer `Stated` and no outcome of theirs is classified, an
         // undescribed one included (asserted below).
+        // An ill-formed sequence is kk:t541-decodebytes-ill-formed's point at every declaration,
+        // left unevaluated there outside a run's reading scope (moved: the undescribed
+        // `\bottom`; cause: DECPART).
         let hook = "BYTES.decodeBytes";
-        let chosen = chosen_value(hook, &[], undescribed, false).unwrap();
-        assert_eq!(chosen.class, ChosenClass::OutsideDomain, "{hook}");
-        assert!(!chosen.defined && chosen.withheld_in_proof, "{hook}");
-        assert!(chosen_value(hook, &[], undescribed, true).unwrap().defined);
-        // Moved: the evaluator gave that undescribed `\bottom` at `\xff`; an ill-formed sequence
-        // is kk:t541-decodebytes-ill-formed's point at every declaration, left unevaluated
-        // there outside a run's reading scope, so the classification above is reached by no
-        // evaluator outcome of the hook now (cause: DECPART).
         assert!(
             matches!(
                 evaluate_hook(hook, &[Term::string("UTF-8"), bytes::bytes_term(&[0xff])]),
@@ -11027,6 +10995,7 @@ mod tests {
             );
         }
         for hook in [
+            "BYTES.decodeBytes",
             "STRING.string2int",
             "STRING.string2base",
             "STRING.base2string",

@@ -22,6 +22,8 @@ module C4043-KDSIDE6-T05-ENSURES-BLOCKS
   axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortN{}), Lblb{}(Y0:SortN{}))) []
   axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortN{}), Lblc{}(Y0:SortN{}))) []
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(X0:SortN{}), Lblc{}(Y0:SortN{}))) []
+  // a is one to one: two a-terms share an element only at a shared argument
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lbla{}(X0:SortN{}), Lbla{}(Y0:SortN{})), Lbla{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) []
   // r1, r2: go => a(1) and go => a(0) (no priority attribute: 50)
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbla{}(\dv{SortN{}}("1"))) []
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbla{}(\dv{SortN{}}("0"))) []
