@@ -5561,6 +5561,15 @@ fn kequal(
             // A cell and its collection (`cell-below-its-collection`): the two items may be one
             // value though their roots differ, so they are not compared by root either.
             Some(InjectionEquality::Withheld) => return Ok(None),
+            // Several `sortInjection{}()` symbols: which of them the conventions of
+            // kk:t399-inj-coherence-convention and kk:t401-inj-ctor-distinct are about is
+            // unstated (kk:t841-several-sort-injections [ruling] (4)), so two items from
+            // different sources are not compared through their operands either.
+            Some(InjectionEquality::Unknown)
+                if sort_graph.is_some_and(SortGraph::several_sort_injections) =>
+            {
+                return Ok(None);
+            }
             Some(InjectionEquality::Unknown) | None => {
                 // Items of sorts that may share values: compare the injected operands, which
                 // separates two certified normal forms of different heads.

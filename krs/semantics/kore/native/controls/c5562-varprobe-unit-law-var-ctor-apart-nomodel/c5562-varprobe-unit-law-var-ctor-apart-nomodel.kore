@@ -1,0 +1,15 @@
+[]
+module C5562-VARPROBE-UNIT-LAW-VAR-CTOR-APART-NOMODEL
+  sort SortS{} []
+  sort SortP{} []
+  // e and c carry constructor{}(); c also carries unit{}(e())
+  symbol Lble{}() : SortS{} [constructor{}()]
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(Lble{}())]
+  // u: a constructor whose result is a sort variable, one constructor per instance
+  symbol Lblu{R}() : R [constructor{}()]
+  symbol Lbltop{}() : SortP{} [constructor{}()]
+  symbol Lblfin{}() : SortP{} [constructor{}()]
+  // c one way, written with the axiom's sort parameter (kk:t833-erratum-parametric-variant: a fact, no erratum)
+  axiom{R} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblc{}(Y0:SortS{}, Y1:SortS{})), Lblc{}(\and{SortS{}} (X0:SortS{}, Y0:SortS{}), \and{SortS{}} (X1:SortS{}, Y1:SortS{}))) [constructor{}()]
+  axiom{} \rewrites{SortP{}} (Lbltop{}(), Lblfin{}()) []
+endmodule []
