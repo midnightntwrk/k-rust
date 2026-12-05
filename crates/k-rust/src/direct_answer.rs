@@ -328,12 +328,25 @@ pub mod tickets {
     /// its own so the deciding steps (a check that such a unifier has no solution in any model,
     /// or that a critical pair is one value) are counted apart. Proposed spelling, for k-rust-a8.
     pub const EQ_NON_LEFT_LINEAR: &str = "KK-KRUST-L3-EQ-NON-LEFT-LINEAR";
-    /// The text states an axiom carrying `constructor{}()` that the load sets aside
-    /// (`k_rust_backend::rule::constructor_axiom_set_aside`: an `\or`, a `\bottom`, a `\not`, or
-    /// an `\implies` whose conclusion is no `\equals`) and that no whole-text reader reads
+    /// A function equation that, composed with the equations it reaches, states
+    /// `f(T) = C[f(T)]`, `C` a non-empty context of constructors, at the same arguments `T`,
+    /// where some function on the chain has a value at every argument (`crate::whole_text`, the
+    /// `equation-value-cycle` form, lanes TARGETCYC, TARGETCYC-2 and TARGETCYC-2b): under
+    /// kk:t710-ctor-terms-finite's default `generated` no element is a proper subterm of itself,
+    /// so the text has no model, which krust does not decide; no answer that presumes a model is
+    /// reported beside it, in either mode (k-rust-a8's ruling of 2026-12-05). The same at other
+    /// arguments is a known soundness gap until the measure lane (TARGETCYC-4) lands
+    /// (k-rust-a8's decision (ii) of 2026-12-05). Of the class
+    /// [`UNDECIDED`], named on its own so the deciding step (a `nomodel` from the constructors'
+    /// apartness and injectivity) is counted apart. Spelling confirmed by k-rust-a8 (2026-12-05).
+    pub const EQ_VALUE_CYCLE: &str = "KK-KRUST-L3-EQ-VALUE-CYCLE";
+    /// The text states an axiom that the load sets aside
+    /// (`k_rust_backend::rule::constructor_axiom_set_aside`: carrying `constructor{}()`, an `\or`,
+    /// a `\bottom`, a `\not`, or an `\implies` whose conclusion is no `\equals`; without it, only
+    /// a no-junk listing, which every reader reads) and that no whole-text reader reads
     /// (`crate::whole_text`, the `constructor-axiom-unread` form): a no-junk sentence one of whose
     /// operands is no generator listing (an application whose arguments are distinct variables
-    /// its own `\exists` binders bind, each once), or with no `\bottom`; a `\not` or `\implies`
+    /// its own `\exists` binders bind, each once); a `\not` or `\implies`
     /// of no no-confusion, injectivity or no-value shape; a lone `\bottom`. Nothing meets what
     /// it states with the text's other sentences, so whether it leaves the text no model krust
     /// does not decide, and no answer that presumes a model is reported beside it (lane
@@ -345,7 +358,7 @@ pub mod tickets {
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 33] = [
+    pub const ALL: [&str; 34] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -378,6 +391,7 @@ pub mod tickets {
         EQ_ARG_EQUATED,
         NOJUNK_DOMAIN_VALUES,
         EQ_NON_LEFT_LINEAR,
+        EQ_VALUE_CYCLE,
         UNREAD_CONSTRUCTOR_AXIOM,
     ];
 }
@@ -491,7 +505,11 @@ pub const TOTAL_WITH_FUNCTION: &str = "kk:t465-total-with-function";
 /// A record that carries no facts (a producer that does not write them), or none of these (a
 /// one value stated otherwise, by a constructor's reading), names t836 (c), the entry of a
 /// stated one value against a no value.
-fn total_entries(facts: Option<&OneValueFactsOutput>) -> &'static [&'static str] {
+///
+/// The whole-text reader of a hook's silence beside a one-value fact names its entries by the
+/// same table (`crate::whole_text::hook_silence`), from the facts it reads off the declaration and
+/// the written sentences.
+pub(crate) fn total_entries(facts: Option<&OneValueFactsOutput>) -> &'static [&'static str] {
     let facts = facts.copied().unwrap_or_default();
     // Two reading-free routes of equal rank, `function{}()` with `total{}()` (t465) and a written
     // one-value sentence (t836 (c)), are named together where both state the one value (KCore's
@@ -2211,21 +2229,50 @@ fn record_under<S: AsRef<str>>(
     // answers: they apply to every answer from here on ([`whole_text_record`]), the refusals
     // before the search included. The start is read with them: a symbol it applies is applied as
     // an axiom applies it.
-    let sentences =
+    let mut sentences =
         crate::whole_text::read_sentences_from(&definition, module_name, &loaded, Some(&start));
-    let record = run_record(
-        &definition,
-        module_name,
-        loaded,
-        start,
-        start_sort,
-        RunRequest {
-            budget,
-            mode,
-            named: &named,
-            ids,
-        },
-    )?;
+    // An ensures at a one-value head not decided by the whole text
+    // (`crate::whole_text::UndecidedForm::EnsuresAtOneValueHead`) that the existence check
+    // decides false under readings (`crate::whole_text::existence_no_model_resting`): the run
+    // answers that no model before the search, a strict run stopping at the readings' points,
+    // which is the decision the refusal stands in for, and more precise ([`theory_no_model`]).
+    let ensures_decided_resting = refuse_undecided
+        && sentences
+            .undecided
+            .iter()
+            .any(|found| found.form == crate::whole_text::UndecidedForm::EnsuresAtOneValueHead)
+        && crate::whole_text::existence_no_model_resting(&definition, module_name, &loaded, &named)
+            .is_some();
+    let run = || {
+        run_record(
+            &definition,
+            module_name,
+            loaded,
+            start,
+            start_sort,
+            RunRequest {
+                budget,
+                mode,
+                named: &named,
+                ids,
+            },
+        )
+    };
+    // Every state the run visits is watched for a coverage it meets (NJCOV-3), where a coverage
+    // is watched and the record refuses by what is found: the watch ends the path at such a
+    // state, so the run's own record lacks it and is no answer then. The coverage found refuses
+    // whatever the run answered, its finals or not.
+    let record = if refuse_undecided && !sentences.coverage_met.is_empty() {
+        let (watch, found) = crate::whole_text::state_watch(sentences.coverage_met.clone());
+        let record = k_rust_backend::rewrite::state_watch::watching(watch, run);
+        let found = found.borrow_mut().take();
+        if let Some((_, sentence)) = found {
+            sentences = sentences.with_found(sentence);
+        }
+        record?
+    } else {
+        run()?
+    };
     // A no-junk bound that bears on a symbol only where the run meets it (KCore's demand route,
     // NJONE-9 (2)) is found where a final the run reached holds an application of the symbol it
     // left unevaluated: no sentence determined it there.
@@ -2239,6 +2286,17 @@ fn record_under<S: AsRef<str>>(
     } else {
         sentences
     };
+    // That strict stop stands: the refusal is not put over it. Both are no final; elsewhere (a
+    // run that goes on) the refusal stands.
+    let mut sentences = sentences;
+    if ensures_decided_resting
+        && matches!(&record.answer, DirectAnswer::Unsupported { ticket, .. }
+            if *ticket == tickets::STRICT_STOP)
+    {
+        sentences
+            .undecided
+            .retain(|found| found.form != crate::whole_text::UndecidedForm::EnsuresAtOneValueHead);
+    }
     Ok(if refuse_undecided {
         whole_text_record(record, sentences, &named, mode)?
     } else {
@@ -3172,25 +3230,34 @@ const HOOK_CARRIES: ParameterReading =
 /// The answer of a request whose theory has a hooked symbol whose hook gives it no value at some
 /// argument under [`HOOK_CARRIES`] while a fact of the text gives it one value at every argument
 /// (`crate::whole_text::hook_silence`): `nomodel` of the entries that each state it, resting on
-/// that reading ([`no_model_resting_on`]). A request that names the point's other reading
-/// (`rest`, under which the hook states nothing at that argument and the symbol keeps its
-/// models) is not answered here: `None`, and the run goes on as where nothing is found.
+/// that reading, and on kk:t397-functional-attribute-alone's [`FUNCTIONAL_AXIOM`] too where
+/// `functional{}()` alone states the one value
+/// ([`HookSilence::functional_axiom`](crate::whole_text::HookSilence::functional_axiom)), each
+/// recorded where taken and a strict run stopping at the first it does not take
+/// ([`no_model_resting_on`]). A request that names a point's other reading (`rest`, under which
+/// the hook states nothing at that argument and the symbol keeps its models; t397's other
+/// reading, under which `functional{}()` states no value) is not answered here: `None`, and the
+/// run goes on as where nothing is found.
 fn hook_silence_answer(
     found: &crate::whole_text::HookSilence,
     mode: ReadingModeArg,
     named: &NamedReadings,
     ids: Vec<String>,
 ) -> Result<Option<DirectRecord>, DirectFailure> {
-    if named
-        .reading_of(HOOK_CARRIES.parameter)
-        .is_some_and(|asked| asked != HOOK_CARRIES.reading)
-    {
+    let rested_on: Vec<ParameterReading> = std::iter::once(HOOK_CARRIES)
+        .chain(found.functional_axiom.then_some(FUNCTIONAL_AXIOM))
+        .collect();
+    if rested_on.iter().any(|reading| {
+        named
+            .reading_of(reading.parameter)
+            .is_some_and(|asked| asked != reading.reading)
+    }) {
         return Ok(None);
     }
     no_model_resting_on(
         found.entries.clone(),
         format!("{found}: under the reading hook-carries the theory has no model"),
-        [HOOK_CARRIES],
+        rested_on,
         (mode, named, ids),
     )
 }

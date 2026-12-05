@@ -43,8 +43,8 @@ use std::{
 
 use super::engine::{
     Answer, CtorMeaning, DvOutside, FunctionalMeaning, HooklessToken, InjectiveFunction,
-    InjectiveMeaning, OverloadPick, OwiseBeside, PriorityForm, Reading, RuleBlocks, Surrogates,
-    TermsFinite, Text, Theory, TotalMeaning, TwoPriorities, ValueCount, Verdict,
+    BytesNegativeStart, FloatRootInexact, InjectiveMeaning, MintDivZero, OverloadPick, OwiseBeside, PriorityForm, Reading,
+    RuleBlocks, Surrogates, TermsFinite, Text, Theory, TotalMeaning, TwoPriorities, ValueCount, Verdict,
 };
 use z3::ast::Bool;
 
@@ -79,9 +79,12 @@ pub(super) enum Point {
     OwiseRule,
     OwiseEq,
     Surrogates,
+    BytesNegativeStart,
+    MintDivZero,
+    FloatRootInexact,
 }
 
-pub(super) const POINTS: [Point; 16] = [
+pub(super) const POINTS: [Point; 19] = [
     Point::Overload,
     Point::Ctor,
     Point::ValueCount,
@@ -98,6 +101,9 @@ pub(super) const POINTS: [Point; 16] = [
     Point::OwiseRule,
     Point::OwiseEq,
     Point::Surrogates,
+    Point::BytesNegativeStart,
+    Point::MintDivZero,
+    Point::FloatRootInexact,
 ];
 
 impl Point {
@@ -124,6 +130,9 @@ impl Point {
             "kk:t802-string-surrogate-characters" | "kk:t712-chrchar-surrogate" => {
                 Point::Surrogates
             }
+            "kk:t447-replaceat-memset-negative-start" => Point::BytesNegativeStart,
+            "kk:t441-mint-division-by-zero" => Point::MintDivZero,
+            "kk:t843-float-root-inexact" => Point::FloatRootInexact,
             _ => return None,
         })
     }
@@ -146,6 +155,9 @@ impl Point {
             Point::OwiseRule => "t424",
             Point::OwiseEq => "t425",
             Point::Surrogates => "t802",
+            Point::BytesNegativeStart => "t447",
+            Point::MintDivZero => "t441",
+            Point::FloatRootInexact => "t843",
         }
     }
 
@@ -199,6 +211,9 @@ impl Point {
                 &["least-candidate", "priority-attribute", "priority-owise"]
             }
             Point::Surrogates => &["scalar-values-only", "surrogates-are-characters"],
+            Point::BytesNegativeStart => &["no-value", "rest"],
+            Point::MintDivZero => &["no-value", "rest", "some-value", "modulus-dividend"],
+            Point::FloatRootInexact => &["nearest-even", "unnamed-or-none"],
         }
     }
 
@@ -272,6 +287,22 @@ impl Point {
             (Point::Surrogates, "scalar-values-only") => r.surrogates = Surrogates::ScalarValuesOnly,
             (Point::Surrogates, "surrogates-are-characters") => {
                 r.surrogates = Surrogates::SurrogatesAreCharacters
+            }
+            (Point::BytesNegativeStart, "no-value") => {
+                r.bytes_negative_start = BytesNegativeStart::NoValue
+            }
+            (Point::BytesNegativeStart, "rest") => r.bytes_negative_start = BytesNegativeStart::Rest,
+            (Point::MintDivZero, "no-value") => r.mint_div_zero = MintDivZero::NoValue,
+            (Point::FloatRootInexact, "nearest-even") => {
+                r.float_root_inexact = FloatRootInexact::NearestEven
+            }
+            (Point::FloatRootInexact, "unnamed-or-none") => {
+                r.float_root_inexact = FloatRootInexact::UnnamedOrNone
+            }
+            (Point::MintDivZero, "rest") => r.mint_div_zero = MintDivZero::Rest,
+            (Point::MintDivZero, "some-value") => r.mint_div_zero = MintDivZero::SomeValue,
+            (Point::MintDivZero, "modulus-dividend") => {
+                r.mint_div_zero = MintDivZero::ModulusDividend
             }
             (Point::OwiseRule | Point::OwiseEq, n) => {
                 let v = match n {
@@ -685,6 +716,21 @@ pub(super) fn check(
     // unsat with the injectivity laws of symbols with a theory-sorted argument left out (KCore's
     // R3); a model of that relaxed theory only is an infinite image, NOT CHECKABLE. A text
     // without a theory sort keeps VACUOUS (no model up to the bound, information only).
+    // KCore (2026-12-05, on A4's sweep): VALUE-ON-NO-MODEL is a claim that the text has no model,
+    // so it needs a cause no bound makes (a value law false as a closed sentence, `contradicted`).
+    // Without one, finite sorts' injectivity can outgrow the bound (c1063, c1064, c1615): that is
+    // VACUOUS, information only.
+    let on_no_model = |n: usize| {
+        if theory.contradicted {
+            ("VALUE-ON-NO-MODEL", cause(&theory, n), None)
+        } else {
+            (
+                "VACUOUS",
+                format!("no model up to {n} even without injectivity at theory arguments; cause not isolated, so the bound's effect is not excluded"),
+                None,
+            )
+        }
+    };
     let no_model = |n: usize| {
         if !theoryful {
             return ("VACUOUS", format!("no model up to {n}"), None);
@@ -695,7 +741,7 @@ pub(super) fn check(
                 format!("no model up to {n}, injectivity at theory arguments left out"),
                 None,
             ),
-            Verdict::NoModelUpTo(_) => ("VALUE-ON-NO-MODEL", cause(&theory, n), None),
+            Verdict::NoModelUpTo(_) => on_no_model(n),
             Verdict::Model(_) => (
                 "NOT CHECKABLE",
                 "theory: infinite image (a model only without the injectivity laws of symbols with a theory-sorted argument)".to_string(),
@@ -711,6 +757,27 @@ pub(super) fn check(
             "theory: a falsifier where STRING.chr beyond 0x2FFFF is uninterpreted".to_string(),
             None,
         ),
+        // BYTES.int2bytes's bytes are uninterpreted (its length alone is stated).
+        Verdict::Model(_) if text.has_hook("BYTES.int2bytes") => (
+            "NOT CHECKABLE",
+            "theory: a falsifier where BYTES.int2bytes's bytes are uninterpreted".to_string(),
+            None,
+        ),
+        // /sMInt and %sMInt at a negative operand are uninterpreted (t441's "not ruled here").
+        Verdict::Model(_) if text.has_hook("MINT.sdiv") || text.has_hook("MINT.srem") => (
+            "NOT CHECKABLE",
+            "theory: a falsifier where MINT.sdiv/srem at a negative operand are uninterpreted".to_string(),
+            None,
+        ),
+        // A FLOAT hook applied where the encoder leaves it uninterpreted (a weakening).
+        Verdict::Model(_) if !theory.weakened.borrow().is_empty() => (
+            "NOT CHECKABLE",
+            format!(
+                "theory: a falsifier where {:?} are applied at arguments the encoding leaves uninterpreted",
+                theory.weakened.borrow()
+            ),
+            None,
+        ),
         Verdict::Model(m) => ("FALSIFIED", carriers(&m), Some(m)),
         Verdict::Unknown(w) => unknown("falsifier", w),
         Verdict::NoModelUpTo(n) if matches!(answer, Answer::NoModel) => no_model(n),
@@ -718,7 +785,7 @@ pub(super) fn check(
         // full theory (it states more), so its search decides both.
         Verdict::NoModelUpTo(n) if theoryful => {
             match theory.search_with(&Bool::from_bool(true), TIMEOUT_MS, false) {
-                Verdict::NoModelUpTo(_) => ("VALUE-ON-NO-MODEL", cause(&theory, n), None),
+                Verdict::NoModelUpTo(_) => on_no_model(n),
                 Verdict::Unknown(w) => unknown("relaxed", w),
                 Verdict::Model(_) => match theory.search(&Bool::from_bool(true), TIMEOUT_MS) {
                     Verdict::Model(m) => ("QUIET", carriers(&m), None),
@@ -751,6 +818,15 @@ pub(super) fn cause(theory: &Theory, n: usize) -> String {
         .map(|(sym, hook, why)| {
             let at = match hook.as_str() {
                 "STRING.chr" => "-1 (kk:t174-chr-off-range, settled: no value off the code points)",
+                "BYTES.get" | "BYTES.update" | "BYTES.substr" => {
+                    "an index off the valid ones (domains.md:2104-2105, 2115, 2136-2139: #False/#Bottom)"
+                }
+                "BYTES.replaceAt" => {
+                    "a run ending past dest (domains.md:2146-2147: #False), or a negative start (row bytes-negative-start, no-value)"
+                }
+                "MINT.sdiv" | "MINT.srem" | "MINT.udiv" | "MINT.urem" => {
+                    "a zero divisor (row mint-division-by-zero, no-value)"
+                }
                 _ => "a zero divisor (kk:t31, settled: no value)",
             };
             format!("{why} gives {sym} ({hook}) a value at every argument; the hook has none at {at}")
@@ -775,12 +851,20 @@ pub(super) fn category(msg: &str) -> String {
         "finals-form"
     } else if msg.starts_with("parse") {
         "parse error"
+    } else if msg.contains("encoding size:") {
+        "encoding size"
     } else if msg.contains("infinite image") {
         "theory: infinite image"
     } else if msg.contains("Z3 unknown") {
         "theory: Z3 unknown"
     } else if msg.contains("STRING.chr beyond") {
         "theory: chr beyond 0x2FFFF"
+    } else if msg.contains("int2bytes's bytes") {
+        "theory: int2bytes bytes"
+    } else if msg.contains("the encoding leaves uninterpreted") {
+        "theory: FLOAT hook uninterpreted"
+    } else if msg.contains("sdiv/srem at a negative operand") {
+        "theory: signed MInt division at a negative operand"
     } else if msg.contains("theory:") {
         "theory: form"
     } else if msg.contains("unencoded hook") {
@@ -1063,6 +1147,13 @@ fn sweep() {
                         break;
                     }
                     let (dir, phase) = &tasks[i];
+                    // ENDCHECK_TRACE: each task's start and end, to name the one a fatal abort
+                    // (an allocation failure) leaves unfinished.
+                    let trace = std::env::var("ENDCHECK_TRACE").is_ok();
+                    let t0 = Instant::now();
+                    if trace {
+                        eprintln!("task start {i} {dir} phase {phase}");
+                    }
                     let result =
                         catch_unwind(AssertUnwindSafe(|| run_task(dir, *phase, &registry)))
                             .unwrap_or_else(|e| {
@@ -1082,6 +1173,9 @@ fn sweep() {
                                     ms: 0,
                                 }
                             });
+                    if trace {
+                        eprintln!("task end {i} {dir} phase {phase} {} ms", t0.elapsed().as_millis());
+                    }
                     if tx.send(result).is_err() {
                         break;
                     }

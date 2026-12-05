@@ -1,8 +1,9 @@
 # The end the native kore.k must give the control c5342-kdc1345-t836c-t397-decided-replaceat-unnamed-unread
 # (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
 # entries' rulings. Written by hand (lane KDC1345, from kk:t836-written-facts-no-denotation reason (6),
-# "Through functional{}()", KCore's Q-B1 relayed by k-rust-a8, 2026-12-05); it has no catalogue entry.
-# native/tools/expect.ts writes kore-k.toml beside it from this file.
+# "Through functional{}()", KCore's Q-B1 relayed by k-rust-a8, 2026-12-05; default end restated by lane
+# KDONEVALNM, KCore's ruling of 2026-12-05); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
 module = "C5342-KDC1345-T836C-T397-DECIDED-REPLACEAT-UNNAMED-UNREAD"
 argument = '''
 The text: native/controls/c1345-t836c-t397-functional-replaceat-negative-start's, with c taking B in
@@ -12,41 +13,47 @@ one-value sentence of rat is written. B a sort hooked BYTES.Bytes, N one hooked 
 sort with the one constructor bigEndianBytes; i2b declared total with hook{}("BYTES.int2bytes") and its
 one-value sentence; go and c(B) constructors, each one element by a written sentence, apart. go's one
 rewrite axiom is go => c(rat(i2b(5, 0, BE), -1, i2b(2, 0, BE))). No name is read
-(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
-The no value. dest is five zero bytes and src two (kk:t180-int2bytes-length (2)). replaceAt at index -1
-with two bytes: the end index -1 + 2 = 1 is a valid index (kk:t177-bytes-valid-index), and the
-description, "the N elements starting at index", names no element at -1:
-kk:t447-replaceat-memset-negative-start's point, decided by the registry's parameter
-bytes-negative-start, default no-value. Under no-value rat's application is the empty set
-(kk:t405-hook-attribute [ruling] (B)).
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)): B is Bytes's domain and N Int's by their sort hooks.
 The one value. No sentence of rat's one value is written. Under kk:t397-functional-attribute-alone's
 functional-axiom (the registry's decided default, row functional-attribute-meaning) rat's
 functional{}() states \exists Val. Val = rat(K0, K1, K2) at every argument, as though that sentence were
-written, and rat's application is exactly one element of B. No subset of B's carrier is both empty and
-one element (introduction-to-matching-logic.tex:704-713, 960-964), so under the two decided readings
-together the text has no model: kk:t836-written-facts-no-denotation's clause (c) in its hook form, the
-one value the one functional{}() states (its reason (6), "Through functional{}()"). That is the
-default end, named by t836 alone: t447 states the empty value the construct consumes and t397 a value
-count, so both are recorded among the defaults, not named (t836's statement, the roles). rat carries no
-total{}(), so kk:t465-total-with-function does not state the one value.
-Why not the unnamed value. kk:t836-written-facts-no-denotation reason (6)'s bullet "Through
-functional{}()" states this case: a hook's no value at a symbol declared functional{}() without
-total{}(), under t397's functional-axiom, is no model named by t836, functional-axiom recorded. The
-unnamed application, done({c(rat(..))}), is wrong per the entries as they stand. REACH (KCore's
-reading, checked by k-rust-a8 against kk:t441-mint-division-by-zero, t447, kk:t296-total-silent-hook,
-c4111, c4247 and c4262, 2026-12-05) states the same of every decided no value beside a stated one value:
-the [default_end] is the end under the registry's defaults (../SCHEMA.md 2.3), the rows are flat
-readings with no scope clause that limits a no-value to texts silent about the one value, and
-kk:t296-total-silent-hook (5) limits t296 to points where no prose states a value, so it yields no
-other entry's decided reading. Beside a written one-value sentence the end is the same no model
+written, K0, K1 and K2 free. Under stated-laws-only it states nothing.
+The default end (KCore's ruling, 2026-12-05, KDONEVALNM, the c4111 pattern through t397). Take K0 the
+five bytes 0, K1 = 5 and K2 the two bytes 0. Under functional-axiom rat(K0, 5, K2) is exactly one
+element of B (introduction-to-matching-logic.tex:960-964). The hook: rat is BYTES.replaceAt, and K's
+text states its result #False where index + N, N the length of src, is not a valid index
+(domains.md:2146-2147); a valid index of a Bytes of length L is an i with 0 <= i < L
+(kk:t177-bytes-valid-index, settled, its statement, which names the replaceAtBytes sentence). 5 + 2 = 7
+is no valid index of a dest of length 5, and the start 5 is not below zero, the end not equal to the
+length and src not empty, so none of kk:t447-replaceat-memset-negative-start's,
+kk:t178-replaceat-end-bound's or kk:t448-replaceat-empty-off-range's open points is met: rat(K0, 5, K2)
+is the empty set (t405 [ruling] (B)). No subset of B's carrier is both empty and one element
+(tex:704-713), so under functional-axiom the text has no model, whatever its rules and start:
+kk:t836-written-facts-no-denotation's clause (c) in its hook form, the one value the one functional{}()
+states (its reason (6), "Through functional{}()"). t836 is named alone; t177 and t405 supply the
+premise and are not named, and functional-axiom, the one reading the route needs, is recorded among the
+defaults. rat carries no total{}(), so kk:t465-total-with-function does not state the one value.
+bytes-negative-start is not recorded: the route through the run's own application, rat at the index
+-1 (t447's point, decided no-value), needs functional-axiom and no-value both, and the route at an
+invalid end needs functional-axiom alone, so it is the inclusion-minimal one (KCore's RANK rule). Before
+KDONEVALNM the default end recorded both rows: only the run's own application was read.
+Why not the unnamed value. Under functional-axiom the text has no model, so no value is the default end:
+the unnamed application, done({c(rat(..))}), is wrong per the entries as they stand. Beside a written
+one-value sentence the end is the same no model in both modes
 (native/controls/c4247-h2none5-t447-replaceat-negative-start-written-one-value, this point with rat's
-sentence written).
-The strict end. Under t447's rest the application takes some value or none, as each interpretation
-gives; no value is stated, an interpretation in which it is one Bytes satisfies functional{}()'s
-sentence too, and (c) does not bear. Under stated-laws-only functional{}() adds nothing, and with
-no-value the application is empty with no contradiction: the text has a model, and go's rule applied
-has no successor under kk:t03-applied-rule-blocks's decided default applied-blocks ({}), or go is final
-under undefined-rhs-does-not-block ({go}). So the strict end is open on t03, t397 and t447.
+sentence written, where no reading is needed).
+The strict end. Under stated-laws-only functional{}() adds nothing, rat has no stated one value
+anywhere, and the settled no value at an invalid end contradicts nothing. At the run's own application,
+under t447's rest it takes some value or none, as each interpretation gives, and (c) does not bear;
+with no-value the application is empty with no contradiction: the text has a model, and go's rule
+applied has no successor under kk:t03-applied-rule-blocks's decided default applied-blocks ({}), or go
+is final under undefined-rhs-does-not-block ({go}). Under functional-axiom the text has no model. So
+the strict end is open on t03, t397 and t447, jointly.
+What kore.k reads. kore.k meets the clash only at the application the run reaches, rat at the index -1:
+the registry's decided no value there (rule t447-replaceat-negative-start, h2NoneDecided) beside the one
+value functional{}() states under the decided functional-axiom, rule
+t836-decided-no-value-fn-axiom-no-model. The no model is the same, so its answer meets the default end;
+the route kore.k takes is the decided one.
 What this control kills. kdc1345-decided-fn-axiom-unnamed-taken: the decided no value yielding to the
 one value functional{}() states, the end done({c(rat(..))}), a value where the default end has no
 model.
@@ -57,4 +64,4 @@ open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:
 
 [default_end]
 nomodel = ["kk:t836-written-facts-no-denotation"]
-defaults = { bytes-negative-start = "no-value", functional-attribute-meaning = "functional-axiom" }
+defaults = { functional-attribute-meaning = "functional-axiom" }

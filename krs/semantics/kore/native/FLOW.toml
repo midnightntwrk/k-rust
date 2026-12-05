@@ -917,9 +917,9 @@ reason = "measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9
 check = "expectation"
 program = "native/controls/c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
+cites = "kk:t407-overload-uncovered"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9c4d0's, answer.ts --expect; <wholeOpen> holds this ticket alone): t396's constructors-unless-equated states no junk at SortR, whose one constructor is c, so g (:19) and p(v) (:22) are c's element, the overload axiom (:27) puts p(v) into q(inj(v)), and q is written apart from g (:25): no model by the default; g carries no constructor{}(), so no reading parts p from g, form A's partner test fails, the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check reads t396's no junk at SortR against :25 and :27; closed forward. T836I (t836 (i), KCore 2026-12-04): the default end is now nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}, t836's clause (i) stating the no model of the carrier t396's no junk confines (second form, c's at-most part); the same ticket measured again (krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect), so the waiver stands unchanged but for this note. KDLBSWEEP (KCore 2026-12-05): the default end is nomodel{kk:t396-ctor-attribute-alone, kk:t407-overload-uncovered, kk:t836-written-facts-no-denotation}, t407's overload-equal named as the supplier of the second way's apartness (p's terms apart from c); kore.k still reaches this ticket, so the waiver's reaches still match"
+reason = "KDMEMGEN (KCore's ruling of 2026-12-05, as narrowed the same day, t396 (14): an overload member is a generator of t396's default no junk whether or not it carries constructor{}(), where it carries no function{}() and no hook{}(); q carries anywhere{}() alone (:14) and p functional{}() alone (:16), KCore's confirmation at KDMEMGUARD): SortR's generators are c, p and q, both no-model routes collapse, and the default end is the value {w} under t197's and t407's overload-equal (strict open on t197, t397, t400 and t407; end.toml's model). kore.k still answers this ticket (measured again at KDMEMGEN, krust 75ce2b3a34 krun of the desk kcompile c5480 was measured on, whose finGen is main's, answer.ts; finGen counts p and q, which carry no function{}() and no hook{}(), and this text has no no-base sort), so the waiver now waives a ticket where the end is a value, a precision loss, never a value against the end: form A's partner test fails at g, which carries no constructor{}(). Before KDMEMGEN: measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9c4d0's, answer.ts --expect; <wholeOpen> holds this ticket alone): t396's constructors-unless-equated states no junk at SortR, whose one constructor is c, so g (:19) and p(v) (:22) are c's element, the overload axiom (:27) puts p(v) into q(inj(v)), and q is written apart from g (:25): no model by the default; g carries no constructor{}(), so no reading parts p from g, form A's partner test fails, the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check reads t396's no junk at SortR against :25 and :27; closed forward. T836I (t836 (i), KCore 2026-12-04): the default end is now nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}, t836's clause (i) stating the no model of the carrier t396's no junk confines (second form, c's at-most part); the same ticket measured again (krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect), so the waiver stands unchanged but for this note. KDLBSWEEP (KCore 2026-12-05): the default end is nomodel{kk:t396-ctor-attribute-alone, kk:t407-overload-uncovered, kk:t836-written-facts-no-denotation}, t407's overload-equal named as the supplier of the second way's apartness (p's terms apart from c); kore.k still reaches this ticket, so the waiver's reaches still match"
 
 # LAWONESET (KCore's ruling of 2026-12-05): t836 (f)'s "written sentences" (and (g)'s) cover a sentence a
 # convention the naming line names adds, a law, so a no model where t100's unit law or t406's laws make two
@@ -2075,6 +2075,16 @@ reason = "KK-WHOLETEXT-NOJUNK-ALONE: S's sentence keeps the unlisted pair's guar
 # ITETOTAL (2026-12-05): the waiver and its ticket removed; itePIds names t465 beside t836 where F's
 # declaration carries function{}() and total{}() (totalFnAttrs), so c623 answers {t465, t836}, by
 # argument (measurement pending a kcompile and krun of kditetotal).
+
+# KDITEPROBE (2026-12-05): c623's text with pick's one-value sentence and functional{}() not written,
+# so that the no model rests on function{}() and total{}() alone. itePNoModel needs the written
+# sentence (instHeld) and does not fire; the whole-text no-junk count over S's sentence answers its
+# ticket first. Without S's no-junk sentence the run answers a wrong value (c5445, c5446: no waiver).
+# ITEFIX (2026-12-05): c5444's KK-WHOLETEXT-NOJUNK-COUNT waiver removed. Where F's declaration carries
+# function{}() and total{}(), itePNoModel reads the failing instance with no written sentence (rule
+# t465-ite-instance-total-no-value, t465 alone), and the whole-text no model is answered before the run
+# and before a8-wholetext-ticket, which rewrites only a value end; so c5444, c5445 and c5446 answer
+# nomodel {t465}, by argument (measurement pending a kcompile and krun of kditefix).
 
 # MULTISORT5 (2026-12-04): c1320, c4170 and c4319's KK-WHOLETEXT-NOJUNK-ALONE waivers removed; each
 # answers its end on kdmultisort's merged head 75039bd310 (kore.k unchanged on main 974608ba5f; desktop
@@ -3575,6 +3585,7 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-APART-TIED-BY-EQUATION"
 reason = "precision; MEETTIE, the default-apart variant of c5272: g1, g2 constructors NOT written apart, d a function symbol, d() = g2() written and \\in(g1(), d()) the meet. Every reading of t396 states g1 apart from g2 (g1 and g2 head no equation's left side, \\in is no equation, and no sentence equates a g1-term with a g2-term), so with the meet through d the text has no model: end nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} (t396 the apart fact's supplier by role, t836 (f) as widened). The matcher's apart verdict from rule [t396-apart] is withheld by the meet's tie, joined with d() = g2() by LAWGUARD2's closure: kore.k answers KK-APART-TIED-BY-EQUATION, no value (TIEPROBE's probe of this shape measured the start's finals before MEETTIE). Closed forward as at c5270"
+
 
 [[waiver]]
 check = "expectation"
