@@ -10501,27 +10501,39 @@ fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
         }
         other => panic!("f(h(b())) in Default: {other:?}"),
     }
-    // Re-pinned (NJCOV-2d, after the merge of AUDIT396-2): a strict run stops open at
-    // functional-attribute-meaning and constructor-term-value-count together at the first step:
-    // the state it reaches, out(f(h(b()))), is claimed reached only by reading both points, as a
-    // default run does (functional-axiom, one-value). So the strict run never visits the state where
-    // the coverage is met, and it ends at that stop, with or without the whole-text step (was:
-    // the coverage's refusal in both modes). A strict stop states no value; the default run's
-    // refusal is as pinned.
-    for strict in [
-        unrefused(ReadingModeArg::Strict),
-        record(&met, ReadingModeArg::Strict).answer,
-    ] {
-        assert!(
-            matches!(
-                &strict,
-                DirectAnswer::Unsupported { ticket, cause }
-                    if *ticket == tickets::STRICT_STOP
-                        && cause.contains("functional-attribute-meaning")
-                        && cause.contains("constructor-term-value-count")
-            ),
-            "f(h(b())) in Strict: {strict:?}"
-        );
+    // Re-pinned (NJCOV-2d, after the merge of AUDIT396-2): without the whole-text step a strict
+    // run stops open at functional-attribute-meaning and constructor-term-value-count together
+    // at the first step: the state it reaches, out(f(h(b()))), is claimed reached only by reading
+    // both points, as a default run does (functional-axiom, one-value). A strict stop states no
+    // value; the default run's refusal is as pinned.
+    //
+    // Moved (NJCOV-3b, the watch at every visited state; a8 confirmed, 2026-12-05): the strict
+    // run does visit out(f(h(b()))), and the watch refuses there in both modes, naming h at f's
+    // argument 0 (NJCOV-2d pinned the strict stop here, measured without the watch). The refusal
+    // rests on the written no-junk sentence, so it is reading-free and holds in every mode; any
+    // order between a strict stop and a refusal is sound. Neither answer states a value.
+    let strict = unrefused(ReadingModeArg::Strict);
+    assert!(
+        matches!(
+            &strict,
+            DirectAnswer::Unsupported { ticket, cause }
+                if *ticket == tickets::STRICT_STOP
+                    && cause.contains("functional-attribute-meaning")
+                    && cause.contains("constructor-term-value-count")
+        ),
+        "f(h(b())) without the refusal in Strict: {strict:?}"
+    );
+    match record(&met, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "Strict: {cause}");
+            assert!(
+                cause.contains("nojunk-coverage)")
+                    && cause.contains("Lblh, whose application the run reached unevaluated")
+                    && cause.contains("the argument 0 of Lblf"),
+                "Strict: {cause}"
+            );
+        }
+        other => panic!("f(h(b())) in Strict: {other:?}"),
     }
     let unmet = met_coverage_text(
         "NJCOV2-UNMET",
@@ -10549,6 +10561,67 @@ fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
         ),
         "unmet in Strict: {answer:?}"
     );
+}
+
+/// NJCOV-3, the coverage at every state the run visits (k-rust-a8's ruling, 2026-12-05): the run
+/// steps go to out(f(h(b()))), where h(b()) is left unevaluated at f's argument, which f's
+/// equations cover, and then out(X) to fin(), so its one end, fin(), holds no application of h
+/// and the end check finds nothing. The junk met mid-run must equal a generator in every model,
+/// and a step that would fire on that generator does not fire on it, so the run may take a
+/// branch no model takes; the state holding it ends its path and the text refuses at the
+/// coverage in both modes, naming the position the intermediate state held it at. Without the
+/// refusal a default run answers fin().
+///
+/// Re-pinned (NJCOV-3b, after the merge of NJCOV-2d): without the refusal a strict run stops open
+/// at functional-attribute-meaning and constructor-term-value-count together at its first step,
+/// as at `a_coverage_the_run_meets_at_a_function_with_equations_refuses`: out(f(h(b()))) is
+/// claimed reached only by reading both points (was: the final fin()). With the whole-text step
+/// the strict answer is the coverage's refusal, as in a default run. Neither states a value.
+#[test]
+fn a_coverage_the_run_meets_at_an_intermediate_state_refuses() {
+    let mid = met_coverage_text(
+        "NJCOV3-MID",
+        &[
+            r"  axiom{} \rewrites{SortQ{}} (Lblgo{}(), Lblout{}(Lblf{}(Lblh{}(Lblb{}())))) []",
+            r"  axiom{} \rewrites{SortQ{}} (Lblout{}(X:SortP{}), Lblfin{}()) []",
+        ],
+    );
+    let (definition, start, module) = &mid;
+    let unrefused = |mode| {
+        direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+            .unwrap()
+            .answer
+    };
+    let default = unrefused(ReadingModeArg::Default);
+    assert!(
+        matches!(&default, DirectAnswer::Finals(finals) if finals.len() == 1),
+        "fin() without the refusal in Default: {default:?}"
+    );
+    let strict = unrefused(ReadingModeArg::Strict);
+    assert!(
+        matches!(
+            &strict,
+            DirectAnswer::Unsupported { ticket, cause }
+                if *ticket == tickets::STRICT_STOP
+                    && cause.contains("functional-attribute-meaning")
+                    && cause.contains("constructor-term-value-count")
+        ),
+        "fin() without the refusal in Strict: {strict:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&mid, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains("nojunk-coverage)")
+                        && cause.contains("Lblh, whose application the run reached unevaluated")
+                        && cause.contains("the argument 0 of Lblf"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("out(f(h(b()))) mid-run in {mode:?}: {other:?}"),
+        }
+    }
 }
 
 /// t396's confinement at a coverage (NJCOV-2 (2) under k-rust-a8's ruling (B), 2026-12-05): with
