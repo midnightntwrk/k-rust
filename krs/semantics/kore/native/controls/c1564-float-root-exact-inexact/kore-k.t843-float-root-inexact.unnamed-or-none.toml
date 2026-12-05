@@ -1,0 +1,67 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1564-float-root-exact-inexact.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); root at (F, N) : F
+#   declared with hook{}("FLOAT.root"), function and not total, as K's text declares rootFloat
+#   (domains.md:1607); constructors go and c of five arguments, K-shaped; and the one rewrite axiom
+#   go => c(root(2.0, 2), root(8.0, 3), root(18446744073709551616.0, 64), root(1.0, 2^70),
+#   root(2.0, 2^70)), 2^70 written 1180591620717411303424, each literal a \dv of its sort. No name is
+#   read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The literals are data of binary64 (kk:t90-float-literal-forms (2)): 2.0, 8.0 and 1.0, and
+#   18446744073709551616.0, whose value 2^64 is a datum of binary64, so no rounding is met; each is
+#   positive, and each degree is at least 1.
+#   The values, by kk:t522-float-root (settled): at a positive finite F and N >= 1, where the one real
+#   r > 0 with r^N = F is the value of a datum of F's format, rootFloat(F, N) is that datum (its (3));
+#   where it is none, the text states neither a value nor that there is none (its (4)).
+#   - root(8.0, 3): r = 2, the datum 2.0 (t522's own instance).
+#   - root(2^64, 64): r = 2, the datum 2.0.
+#   - root(1.0, 2^70): r = 1, the datum 1.0.
+#   - root(2.0, 2): r = the square root of 2, irrational, the value of no datum: t522's own instance of
+#     (4), a silence, so the application is one Float or none in each interpretation, a residual.
+#   - root(2.0, 2^70): r = 2^(2^-70) lies strictly between 1 and 1 + 2^-52, two adjacent data of
+#     binary64 (r - 1 < 2^-70), so it is the value of no datum: (4) again, a residual.
+#   The strict end. Where a residual has no value, c of it has none (kk:t10-fn-innermost (2)) and go's
+#   right side has no value; whether go's rule has then applied is kk:t03-applied-rule-blocks's point,
+#   which the text does not decide: under applied-blocks go has no successor and is no final, under
+#   undefined-rhs-does-not-block go is final. So the end is open on kk:t03-applied-rule-blocks.
+#   The end under the registry's decided default applied-blocks (parameter
+#   rule-blocks-with-undefined-result). go's rule has no requires and no competitor, so it applies at go.
+#   Where both residuals are one element, c of the five values is go's one successor, which no axiom
+#   rewrites: final (kk:t06-final-configuration). Where one has none, go has no successor and no final.
+#   So in every model the c-term holding the two residual applications denotes exactly the finals, its
+#   definedness condition absorbed, each residual under an application only (../SCHEMA.md 2.3, CONDNF):
+#   {c(root(2.0p53x11, 2), 2.0p53x11, 2.0p53x11, 1.0p53x11, root(2.0p53x11, 1180591620717411303424))},
+#   each literal in its one spelling.
+#   What this control tells. A reader that takes the host's rounded root where the exactness test fails
+#   (mutation t522-inexact-root-accepted) writes the host's datum near the square root of 2 at the first
+#   argument. A degree bound by the precision alone (t522-far-bound-precision-only) leaves
+#   root(2^64, 64), whose root 2.0 is exact, a residual. A degree beyond the format read as giving the
+#   float nearest 1 (t522-far-degree-rounded-one) writes 1.0p53x11 at the last argument.
+#   KDT843 (KCore's ruling of 2026-12-05). The two inexact roots are kk:t843-float-root-inexact's point,
+#   and what this argument calls a residual is the end under its reading unnamed-or-none: the [[end]]
+#   block under that hypothesis, the other points at their decided defaults (t03's applied-blocks among
+#   them), holds the end above. Under nearest-even, the registry's decided default
+#   (float-root-inexact-rounding), each is the datum of binary64 nearest its real root, ties to even:
+#   root(2.0, 2) is 1.4142135623730951454746218587388284504413604736328125p53x11, as at
+#   native/controls/c742-resid-kept-by-step; root(2.0, 2^70) is 1.0p53x11, since r - 1 < 2^-70 is below
+#   2^-53, half of 1's last place above it (the spellings the binding's normalizeEndKoreSpelling gives
+#   krust's correctly rounded roots at this text). Every argument then has a value in every model, go
+#   steps to the c-term holding them, final, and t03's point is not met: the [default_end] below. So
+#   t843's readings part the end, and t03's only under unnamed-or-none (the c1531 pattern): the strict
+#   end is open on both. Since KDT843 the default end kills t843-unnamed-or-none-taken (the two
+#   residuals at the default); t522-inexact-root-accepted (now the nearest datum under unnamed-or-none)
+#   and t522-far-bound-precision-only (the host's root of 2^64 at 64, 2.0, at the default either way; the
+#   residual under unnamed-or-none) are told by the block below only; t522-far-degree-rounded-one is told
+#   by neither, 1.0p53x11 being the default's own value at root(2.0, 2^70): a far root not near 1, such as
+#   root(3.0, 54), is owed.
+
+[inputs]
+DEF = { "$file" = "c1564-float-root-exact-inexact.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1564-FLOAT-ROOT-EXACT-INEXACT"
+READINGS = "readings{}(\"kk:t843-float-root-inexact#unnamed-or-none\")"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblroot\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblroot\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1180591620717411303424\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))))))" } }]

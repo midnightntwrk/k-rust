@@ -20939,6 +20939,10 @@ module KORE-NATIVE
                  | "pTotalAttr"      [symbol(pTotalAttr)]
                  | "pInjectiveAttr"  [symbol(pInjectiveAttr)]
                  | "pCtorAttr"       [symbol(pCtorAttr)]
+  // pRootInexact: kk:t843-float-root-inexact's point (registry parameter float-root-inexact-rounding,
+  // decided nearest-even), fixed by a hypothesis alone (section 14) to the hypothesis read; with none,
+  // or with nearest-even, an inexact root is the datum nearest it (hookAtBy, section 9b's nearBy).
+                 | "pRootInexact"    [symbol(pRootInexact)]
   syntax Map ::= withParam(Map, Param, KItem) [function, total, symbol(withParam)]
   rule withParam(Sg, pNum(I, Id), R) => (Sg:Map [ pNum(I, Id) <- R ])::Map [ pAnyNum <- I ]
   rule withParam(Sg, pNarrow(I, Id, _), R) => (Sg:Map [ pLive(I, Id) <- R ])::Map [ pAnyNum <- I ]
@@ -20949,6 +20953,7 @@ module KORE-NATIVE
   rule entryOf(pTotalAttr) => "kk:t464-total-attribute-alone"
   rule entryOf(pInjectiveAttr) => "kk:t493-injective-attribute-alone"
   rule entryOf(pCtorAttr) => ctorAlone()
+  rule entryOf(pRootInexact) => "kk:t843-float-root-inexact"
   rule entryOf(pResid(_)) => "kk:t13-fn-no-equation"   // a residual's entry is the run's mark, not read
   rule entryOf(pLive(_, Id)) => Id
   rule entryOf(pNarrow(_, Id, _)) => Id
@@ -27255,8 +27260,9 @@ module KORE-NATIVE
   // only guards the calls).
   //
   // The carrier. Between steps a value stands in the term as a \dv of its sort spelled as strDv
-  // spells the string of one character per byte, the code point b for the byte b (dvLitBytes), an
-  // internal form only kore.k's writer builds. It becomes host Bytes in one application only
+  // spells the string of one character per byte, the code point b for the byte b (dvLitBytes): the
+  // \dv that denotes that value (kk:t405-hook-attribute (12)), in the canonical form's one spelling.
+  // It becomes host Bytes in one application only
   // (litArg: textBytes, by Int2Bytes(1, b, LE) at each byte, kk:t180-int2bytes-length, and +Bytes)
   // and a carrier again in encodeH (bytesText, by lengthBytes and the lookup at each valid index,
   // t177). It never goes through the host's String2Bytes or Bytes2String: it was built while
@@ -27264,13 +27270,19 @@ module KORE-NATIVE
   // It is also the value's written form in an end: kk:t835-bytes-end-written-form (settled, G10)
   // writes a Bytes value as that \dv, so canonP keeps it as it is (rule t835-bytes-end-dv, below).
   //
+  // A \dv of a Bytes sort written in a text is read (G11, rule t405-bytes-dv-read, below).
+  // kk:t405-hook-attribute (12), as re-read 2026-11-30 (a8's ruling), and [ruling.kore] (3) at
+  // BYTES.Bytes state its value: \dv{S}(L) denotes the sequence of bytes whose values are the code
+  // points of L's decoded string, in order, one byte per code point, where each is at most 0xFF
+  // (litOf, bytesLit: dvLitBytes); two literals of one decoded string are one element, of two
+  // different ones two (dvMatch reads the decoded strings). That is the carrier's own form, so a
+  // text's \dv and kore.k's carrier are one value form, and ev writes a text's \dv in the carrier's
+  // spelling (dvValue, strDv). A \dv whose decoded string holds a code point above 0xFF holds no
+  // Bytes literal and K's text gives it no denotation (t405 (12), as reason (11) says of an Int \dv
+  // that is no literal): bytesLit gives dvLitNone, and it is held as written (t405-no-literal-held),
+  // its missing one-value fact answered as at Int and Bool (litWhy's dvLitNone).
+  //
   // What is not read, and why.
-  //   - A \dv of a Bytes sort written in a text. kk:t405-hook-attribute (12), as re-read
-  //     2026-11-30 (a8's ruling), states its value: the bytes of its decoded code points, one byte
-  //     per code point, and no denotation at a code point above 0xFF. kore.k does not read it yet:
-  //     dvRead stays false at a Bytes sort, and such a \dv answers KK-WAVE0-S2-DV at the gate, as
-  //     before, a reading kore.k lacks (gap G10), not the text's silence. A Bytes value reaches a term only from an operation
-  //     (.Bytes, Int2Bytes, and the operations over those).
   //   - Endianness and Signedness carry no sort hook (domains.md:2038-2054). K's text declares LE,
   //     BE, Signed and Unsigned with the attributes symbol(littleEndianBytes), symbol(bigEndianBytes),
   //     symbol(signedBytes), symbol(unsignedBytes), which a KORE declaration writes as the attribute
@@ -27329,8 +27341,11 @@ module KORE-NATIVE
   rule bytesText(B:Bytes, I) => chrChar(B[I]) +String bytesText(B, I +Int 1) requires 0 <=Int I andBool I <Int lengthBytes(B)
   rule bytesText(_, I) => "" requires I <Int 0
 
-  // The carrier read back (litOf): the decoded string, each character a byte. dvRead is not
-  // widened, so no \dv a text writes at a Bytes sort reaches this rule. A sort is one domain's by its
+  // A \dv of a Bytes sort is read at the gate (G11; kk:t405-hook-attribute (12) and [ruling.kore] (3)
+  // at BYTES.Bytes), as STRSLICE's dvRead reads a String sort's.
+  rule [t405-bytes-dv-read]: dvRead(At, S:KoreSort) => true requires domainSort(At, S, "BYTES.Bytes") [priority(40)]
+  // A Bytes \dv, written in a text or the carrier, read (litOf): its decoded string, each code point
+  // a byte where every one is at most 0xFF (dvLitBytes), else no denotation (dvLitNone). A sort is one domain's by its
   // one sort hook, and a token sort carries none (tokenSort), so a Bytes sort is neither STRING.String's
   // nor a token sort; the last two conjuncts state that, making this equation, STRSLICE's litOf and
   // t440-distinct-elements apart by complementary literals.
@@ -27349,10 +27364,14 @@ module KORE-NATIVE
   // with hook BYTES.Bytes, \dv{S}(L), L a literal whose decoded code points are the bytes in order,
   // denotes exactly that value in every model (kk:t405-hook-attribute [ruling.kore] (3)), so a final
   // holding the value is written with that \dv in its place, its context kept; a \dv needs no symbol
-  // of the text, so no Bytes value is unwritable (t835 (6)). The carrier is that \dv: the gate
-  // refuses every \dv a text writes at a Bytes sort (dvRead), so the only one a term holds is
-  // kore.k's own, built by strDv (encodeH, dvValue) from the string of one code point per byte, in
-  // the canonical form's one spelling (\xhh off printable ASCII), the spelling an end is compared in.
+  // of the text, so no Bytes value is unwritable (t835 (6)). The carrier is that \dv, and every Bytes
+  // \dv a term holds is written by strDv (encodeH, dvValue) from the string of one code point per
+  // byte, in the canonical form's one spelling (\xhh off printable ASCII), the spelling an end is
+  // compared in: a hook's result by encodeH, and a \dv a text writes (read since G11,
+  // t405-bytes-dv-read) by ev's dvValue, which respells it from its decoded string wherever it
+  // stands, so \dv{S}("\x61") reaches an end as \dv{S}("a"). The one Bytes \dv a term holds as
+  // written is one with no denotation (a code point above 0xFF, dvLitNone; t405-no-literal-held), as
+  // an Int or Bool \dv that is no literal is: it is no value, so no value's spelling applies to it.
   rule [t835-bytes-end-dv]: canonP(_, At, \dv { S:KoreSort } ( L:KoreString )) => canonOk(\dv { S } ( L ))
     requires domainSort(At, S, "BYTES.Bytes")
 
@@ -28419,7 +28438,21 @@ module KORE-NATIVE
   syntax EvRes ::= hookAtBy(Ctx, Map, KoreSymbolId, EvArgs) [function, total, symbol(hookAtBy)]
   rule hookAtBy(_, Sg, F:KoreSymbolId, argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
     requires pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
-  rule hookAtBy(Cx, _, F:KoreSymbolId, A) => hookApp(Cx, F, A) [owise]
+  rule hookAtBy(Cx, Sg, F:KoreSymbolId, A) => nearBy((Sg[pRootInexact] orDefault "") ==K hypRootNone(), F, A, hookApp(Cx, F, A)) [owise]
+  // KDT843: an inexact root (section 15, fRoot: rootFloat at a finite positive operand and N >= 1 whose
+  // real root is the value of no datum of the operand's format) is kk:t843-float-root-inexact's point.
+  // hookValue answers hNearOr(V) there, V what the registry's decided default nearest-even gives: the
+  // datum nearest the real root (the host's correctly rounded root), or the host's limit ticket where
+  // the host computes no root at that format. hookValue reads no readings, so the answer reaches the
+  // readings here, the one frame of an evaluation that holds them (Sg): under no hypothesis and under
+  // nearest-even, V (rule t843-root-nearest-even); under unnamed-or-none, which states nothing there,
+  // the application itself, a residual of unknown definedness as hookRestBy writes hRest (rule
+  // t843-unnamed-or-none-rest), whose fork marks it (pResid) as every residual's does.
+  syntax EvRes ::= evHookNear(EvRes)                        [symbol(evHookNear)]
+                 | nearBy(Bool, KoreSymbolId, EvArgs, EvRes) [function, total, symbol(nearBy)]   // unnamed-or-none assumed, F, its arguments, hookApp's answer
+  rule [t843-root-nearest-even]: nearBy(false, _, _, evHookNear(V)) => V
+  rule [t843-unnamed-or-none-rest]: nearBy(true, F:KoreSymbolId, argVals(Vs:KorePatterns), evHookNear(_)) => residual(F, Vs, resUnknown)
+  rule nearBy(_, _, _, E) => E [owise]
   rule hookAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => collAt(hookOf(cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt("MAP.lookup", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => lookupAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => listAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps) requires listOp(H)
@@ -31877,10 +31910,19 @@ module KORE-NATIVE
   rule hypTotalAtLeastOne() => "kk:t464-total-attribute-alone#at-least-one"
   rule hypInjUnlessEquated() => "kk:t493-injective-attribute-alone#injectivity-unless-equated"
   rule hypCtorsUnlessEquated() => "kk:t396-ctor-attribute-alone#constructors-unless-equated"
+  // KDT843 (KCore's ruling of 2026-12-05): kk:t843-float-root-inexact's two readings, which fix
+  // pRootInexact. nearest-even, the registry's decided default (float-root-inexact-rounding), assumes
+  // what a run with no hypothesis computes; unnamed-or-none leaves an inexact root a residual of
+  // unknown definedness, as t522's some-or-none read alone gave before (nearBy, section 9).
+  syntax String ::= hypRootNearest()  [function, total, symbol(hypRootNearest)]
+                  | hypRootNone()     [function, total, symbol(hypRootNone)]
+  rule hypRootNearest() => "kk:t843-float-root-inexact#nearest-even"
+  rule hypRootNone()    => "kk:t843-float-root-inexact#unnamed-or-none"
   syntax Bool ::= hypRead(String) [function, total, symbol(hypRead)]
   rule hypRead(T) => T ==String hypAppliedBlocks() orBool T ==String hypRhsNoBlock()
                      orBool T ==String hypTotalAtLeastOne() orBool T ==String hypInjUnlessEquated()
                      orBool T ==String hypCtorsUnlessEquated()
+                     orBool T ==String hypRootNearest() orBool T ==String hypRootNone()
   // The parameter a hypothesis read fixes, and its reading.
   syntax Param ::= hypParam(String) [function, symbol(hypParam)]
   syntax KItem ::= hypReading(String) [function, symbol(hypReading)]
@@ -31894,6 +31936,10 @@ module KORE-NATIVE
   rule hypReading(T) => T requires T ==String hypInjUnlessEquated()
   rule hypParam(T) => pCtorAttr requires T ==String hypCtorsUnlessEquated()
   rule hypReading(T) => T requires T ==String hypCtorsUnlessEquated()
+  rule hypParam(T) => pRootInexact requires T ==String hypRootNearest()
+  rule hypParam(T) => pRootInexact requires T ==String hypRootNone()
+  rule hypReading(T) => T requires T ==String hypRootNearest()
+  rule hypReading(T) => T requires T ==String hypRootNone()
 
   // The check, before the text is read: rdPass, or the ticket that refuses the input. An unread
   // hypothesis is told first, so that a clash is only looked for among readings read; either is
@@ -34840,8 +34886,10 @@ module KORE-NATIVE
   rule [t814-two-zeros-sign-unnamed]: fMaxMinZZ(false, _, X, _) => hZeroAny(precisionFloat(X), exponentBitsFloat(X))
   // rootFloat, not total (1607), by kk:t522-float-root (settled): at a finite F of positive value and
   // N >= 1 the Nth root, where the one real r > 0 with r^N = F is the value of a datum of F's format,
-  // is that datum; where it is none the text states neither a value nor that there is none (t522 (4)),
-  // the reading's some-or-none, a residual (rule t522-root-inexact-rest). kore.k asks the host for its
+  // is that datum; where it is none t522 (4) states neither a value nor that there is none, and
+  // kk:t843-float-root-inexact's decided nearest-even gives the datum nearest the root (KDT843, rules
+  // t843-root-inexact-nearest and t843-root-far-nearest; the residual under its unnamed-or-none, read
+  // at nearBy, section 9). kore.k asks the host for its
   // root R and tests in K, exactly, whether R is that datum: R a positive finite datum of F's format
   // with R^N = F (rule t522-root-exact), r being unique. The test is in integers: R = I * 2^U and
   // F = J * 2^V with I and J odd (fOddQ of each significand at its least bit, fUlpOf and fSigAt), and
@@ -34854,8 +34902,9 @@ module KORE-NATIVE
   // For if R = I * 2^U is a datum with R^N = F, then I^N = J and N * U = V; J is odd and below 2^P,
   // and an odd I >= 3 gives I^N >= 3^N > 2^P, so I = 1 = J; and N * U = V with N > |V| leaves U = 0 =
   // V, so F = 1 = R. Conversely at F = 1 the real root is 1, the value of F itself. So there the
-  // answer is F (rule t522-root-far-one), elsewhere the residual (t522-root-far-inexact-rest), and the
-  // host is asked only at N <= P or N <= |V|, where a root 2^(V/N) of a power of two may exist.
+  // answer is F (rule t522-root-far-one), elsewhere no datum is the root (t843's point, rule
+  // t843-root-far-nearest), and the exactness test asks the host only at N <= P or N <= |V|, where a
+  // root 2^(V/N) of a power of two may exist.
   syntax HVal ::= fRoot(FDat, Int)              [function, total, symbol(fRoot)]
                 | fRootBy(Bool, Float, Int)     [function, total, symbol(fRootBy)]    // F > 0 and N >= 1
                 | fRootFar(FQ, Float, Int)      [function, total, symbol(fRootFar)]   // F's odd form, F, N
@@ -34908,13 +34957,35 @@ module KORE-NATIVE
   rule fRootHost(true, F, N) => fRootChk(rootFloat(F, N), F, N)
   rule fRootHost(false, _, _) => hTicket(ticketFloatFormat())
   rule [t522-root-far-one]: fRootFarBy(true, true, F, _) => hFloat(F)
-  rule [t522-root-far-inexact-rest]: fRootFarBy(true, false, _, _) => hRest
+  // KDT843: the degree beyond the format at F other than 1, where the argument above shows the root
+  // is the value of no datum: kk:t843-float-root-inexact's point, decided nearest-even, the datum
+  // nearest the real root, which the host computes at binary32 and binary64 correctly rounded at every
+  // degree (its root is not 1 in general: the 54th root of 2^53 lies between 1 and 2); at another format the
+  // host's limit, ticketFloatFormat. Both under hNearOr, so unnamed-or-none keeps the residual
+  // (nearBy, section 9). Before KDT843 the residual at every reading (t522-root-far-inexact-rest).
+  syntax HVal ::= fRootFarAt(Bool, Float, Int) [function, total, symbol(fRootFarAt)]   // F of binary32 or binary64, F, N
+  rule [t843-root-far-nearest]: fRootFarBy(true, false, F, N) => fRootFarAt(fBinFmt(F), F, N)
+  rule fRootFarAt(true, F, N) => hNearOr(hFloat(rootFloat(F, N)))
+  rule fRootFarAt(false, _, _) => hNearOr(hTicket(ticketFloatFormat()))
   rule fRootChk(R, F, N) => fRootCmp(fOneFmt(R, F) andBool R >Float 0.0 andBool notBool fBeyond(R), R, F, N)
   rule fRootCmp(true, R, F, N)
     => fRootAt(fPowEq(fOddQ(fSigAt(R, fUlpOf(R)), fUlpOf(R)), fOddQ(fSigAt(F, fUlpOf(F)), fUlpOf(F)), N, precisionFloat(F)), R)
   rule fRootCmp(false, _, _, _) => hRest
   rule [t522-root-exact]: fRootAt(true, R) => hFloat(R)
-  rule [t522-root-inexact-rest]: fRootAt(false, _) => hRest
+  // KDT843 (KCore's ruling of 2026-12-05): where R^N = F fails, the real root is the value of no datum
+  // (t522 (4)), and kk:t843-float-root-inexact rules the point: its decided default nearest-even
+  // (registry parameter float-root-inexact-rounding) gives the datum nearest the real root, ties to
+  // even, which is R, the host's root, correctly rounded to nearest (krust's KFloat::root: IEEE
+  // squareRoot at N = 2, an exact rounding at every other degree). No tie arises: a midpoint of two
+  // adjacent data has P + 1 significant bits, an odd significand of which is no Nth root of F's,
+  // which has at most P. t522's some-or-none, which this rule gave before at every reading (rule
+  // t522-root-inexact-rest, rootFloat(2.0, 2) a residual), is t843's unnamed-or-none, which a
+  // hypothesis keeps (hNearOr, read at nearBy, section 9). Alternatives: the consult dropped, the
+  // residual at every reading (t843-unnamed-or-none-taken); the reading unread, the datum under
+  // unnamed-or-none too (t522-inexact-root-accepted).
+  syntax HVal ::= hNearOr(HVal) [symbol(hNearOr)]   // t843's point: the nearest-even answer, the residual under unnamed-or-none
+  rule encodeH(R:KoreSort, hNearOr(V)) => evHookNear(encodeH(R, V))
+  rule [t843-root-inexact-nearest]: fRootAt(false, R) => hNearOr(hFloat(R))
   rule fOddQ(I, U) => fOddQ(I /Int 2, U +Int 1) requires I >Int 0 andBool I %Int 2 ==Int 0
   rule fOddQ(I, U) => fq(I, 1, U) requires notBool (I >Int 0 andBool I %Int 2 ==Int 0)
   rule fPowEq(fq(I, _, U), fq(J, _, V), N, P) => fPowSel(I ==Int 1, N <=Int P, I, U, J, V, N)
@@ -35142,6 +35213,11 @@ module KORE-NATIVE
   syntax Int ::= fIsqrt(Int)        [function, total, symbol(fIsqrt)]       // floor(sqrt(I)), I >= 1
                | fIsqrtN(Int, Int)  [function, total, symbol(fIsqrtN)]      // I, X >= floor(sqrt(I)): Newton's step from X
   rule [t535-pow-datum-host]: fPowAt(true, X, Y) => hFloat(X ^Float Y)
+  // KDT843: where f^g is the value of no datum, kk:t845-float-pow-inexact's point, decided nearest-even
+  // (registry parameter float-pow-inexact-rounding), gives the datum nearest the power, overflow to the
+  // infinity and underflow to the zero of its sign. kore.k does not compute it: K has no exact rational
+  // power, and its host krust leaves ^Float unevaluated there (its declaration reading), so a host call
+  // gives no rounded power. The ticket stays, a limit and no value (KK-WAVE0-S2-FLOAT-POINT-UNREAD).
   rule fPowAt(false, _, _) => hTicket(ticketFloatPointUnread())
   rule fPowDatum(X, Y) => fPowQ(fOddQ(fSigAt(absFloat(X), fUlpOf(X)), fUlpOf(X)), fOddQ(fSigAt(Y, fUlpOf(Y)), fUlpOf(Y)),
                                 precisionFloat(X), exponentBitsFloat(X))

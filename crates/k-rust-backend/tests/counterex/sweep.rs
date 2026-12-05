@@ -43,8 +43,8 @@ use std::{
 
 use super::engine::{
     Answer, CtorMeaning, DvOutside, FunctionalMeaning, HooklessToken, InjectiveFunction,
-    InjectiveMeaning, OverloadPick, OwiseBeside, PriorityForm, Reading, RuleBlocks, Surrogates,
-    TermsFinite, Text, Theory, TotalMeaning, TwoPriorities, ValueCount, Verdict,
+    BytesNegativeStart, InjectiveMeaning, OverloadPick, OwiseBeside, PriorityForm, Reading,
+    RuleBlocks, Surrogates, TermsFinite, Text, Theory, TotalMeaning, TwoPriorities, ValueCount, Verdict,
 };
 use z3::ast::Bool;
 
@@ -79,9 +79,10 @@ pub(super) enum Point {
     OwiseRule,
     OwiseEq,
     Surrogates,
+    BytesNegativeStart,
 }
 
-pub(super) const POINTS: [Point; 16] = [
+pub(super) const POINTS: [Point; 17] = [
     Point::Overload,
     Point::Ctor,
     Point::ValueCount,
@@ -98,6 +99,7 @@ pub(super) const POINTS: [Point; 16] = [
     Point::OwiseRule,
     Point::OwiseEq,
     Point::Surrogates,
+    Point::BytesNegativeStart,
 ];
 
 impl Point {
@@ -124,6 +126,7 @@ impl Point {
             "kk:t802-string-surrogate-characters" | "kk:t712-chrchar-surrogate" => {
                 Point::Surrogates
             }
+            "kk:t447-replaceat-memset-negative-start" => Point::BytesNegativeStart,
             _ => return None,
         })
     }
@@ -146,6 +149,7 @@ impl Point {
             Point::OwiseRule => "t424",
             Point::OwiseEq => "t425",
             Point::Surrogates => "t802",
+            Point::BytesNegativeStart => "t447",
         }
     }
 
@@ -199,6 +203,7 @@ impl Point {
                 &["least-candidate", "priority-attribute", "priority-owise"]
             }
             Point::Surrogates => &["scalar-values-only", "surrogates-are-characters"],
+            Point::BytesNegativeStart => &["no-value", "rest"],
         }
     }
 
@@ -273,6 +278,10 @@ impl Point {
             (Point::Surrogates, "surrogates-are-characters") => {
                 r.surrogates = Surrogates::SurrogatesAreCharacters
             }
+            (Point::BytesNegativeStart, "no-value") => {
+                r.bytes_negative_start = BytesNegativeStart::NoValue
+            }
+            (Point::BytesNegativeStart, "rest") => r.bytes_negative_start = BytesNegativeStart::Rest,
             (Point::OwiseRule | Point::OwiseEq, n) => {
                 let v = match n {
                     "least-candidate" => OwiseBeside::Least,
@@ -711,6 +720,12 @@ pub(super) fn check(
             "theory: a falsifier where STRING.chr beyond 0x2FFFF is uninterpreted".to_string(),
             None,
         ),
+        // BYTES.int2bytes's bytes are uninterpreted (its length alone is stated).
+        Verdict::Model(_) if text.has_hook("BYTES.int2bytes") => (
+            "NOT CHECKABLE",
+            "theory: a falsifier where BYTES.int2bytes's bytes are uninterpreted".to_string(),
+            None,
+        ),
         Verdict::Model(m) => ("FALSIFIED", carriers(&m), Some(m)),
         Verdict::Unknown(w) => unknown("falsifier", w),
         Verdict::NoModelUpTo(n) if matches!(answer, Answer::NoModel) => no_model(n),
@@ -751,6 +766,12 @@ pub(super) fn cause(theory: &Theory, n: usize) -> String {
         .map(|(sym, hook, why)| {
             let at = match hook.as_str() {
                 "STRING.chr" => "-1 (kk:t174-chr-off-range, settled: no value off the code points)",
+                "BYTES.get" | "BYTES.update" | "BYTES.substr" => {
+                    "an index off the valid ones (domains.md:2104-2105, 2115, 2136-2139: #False/#Bottom)"
+                }
+                "BYTES.replaceAt" => {
+                    "a run ending past dest (domains.md:2146-2147: #False), or a negative start (row bytes-negative-start, no-value)"
+                }
                 _ => "a zero divisor (kk:t31, settled: no value)",
             };
             format!("{why} gives {sym} ({hook}) a value at every argument; the hook has none at {at}")
@@ -781,6 +802,8 @@ pub(super) fn category(msg: &str) -> String {
         "theory: Z3 unknown"
     } else if msg.contains("STRING.chr beyond") {
         "theory: chr beyond 0x2FFFF"
+    } else if msg.contains("int2bytes's bytes") {
+        "theory: int2bytes bytes"
     } else if msg.contains("theory:") {
         "theory: form"
     } else if msg.contains("unencoded hook") {
