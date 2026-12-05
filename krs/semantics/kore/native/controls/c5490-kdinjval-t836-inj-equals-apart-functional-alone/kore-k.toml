@@ -81,6 +81,13 @@
 #   rests on the run's path, not on e: the same text without f, its rewrite go => r(inj{C,B}(c1())),
 #   answers done({r(inj{C,B}(c1()))}) on the same kcompile, a wrong value where the default end is the
 #   same no model (lane KDINJVAL's probe, a soundness gap left to a fix lane).
+#   Since KDINJFIX (kore.k section 5, WHOLE836's w836Ap, rule whole836-equals-apart-nomodel) a whole-text
+#   reader reads :34 at its point beside functional{}() alone: inj{A,P}(a1()) against inj{A,P}(a2()) is
+#   judged by the matcher's own fact readers, inj{A,P}'s one way at the written pair A < P (oneWayAt, which
+#   reads no tie item at sort arguments; f's equations tie inj with itself, which that reader does not
+#   consult) and a1 apart from a2 by apartAt (t396's default, ctorApartAt, no tie on a1 or a2), so the
+#   answer is nomodel {t396, t399, t836}, given before the run (by argument, not yet measured; the probe is
+#   native/controls/c5491-kdinjfix-t836-inj-equals-apart-unreached). FLOW.toml's waiver is dropped.
 
 [inputs]
 DEF = { "$file" = "c5490-kdinjval-t836-inj-equals-apart-functional-alone.kore" }
