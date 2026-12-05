@@ -11065,6 +11065,39 @@ fn an_unread_constructor_axiom_refuses_c5326() {
     );
 }
 
+/// NJUNREAD meets FREEGEN-3b's RULE: a written no-confusion sentence at sort parameters,
+/// `\not(\and(c{S}(), d{S}()))` carrying `constructor{}()`, adds nothing only where Layer 1 keeps
+/// the two instances apart (kk:t396-ctor-attribute-alone (4)'s clash, gated). With both plain
+/// constructors it is read; with `c` declared `anywhere{}()`, out of the clash's scope
+/// (kk:t818-kore-anywhere-apart), the sentence states an apartness no reader holds, and it is
+/// found unread. The bare `constructor{}()` attribute is no longer enough.
+#[test]
+fn a_parametric_no_confusion_sentence_is_read_only_where_layer_one_keeps_the_pair_apart() {
+    let text = |c_attributes: &str| {
+        format!(
+            r"[]
+module M
+  sort SortD{{}} []
+  symbol Lblc{{S}}() : SortD{{}} [constructor{{}}(), functional{{}}(){c_attributes}]
+  symbol Lbld{{S}}() : SortD{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{S}} \not{{SortD{{}}}} (\and{{SortD{{}}}} (Lblc{{S}}(), Lbld{{S}}())) [constructor{{}}()]
+endmodule []
+"
+        )
+    };
+    let unread = |definition: &str| {
+        found(definition, "M")
+            .into_iter()
+            .filter(|found| found.form == UndecidedForm::ConstructorAxiomUnread)
+            .map(|found| found.sentence)
+            .collect::<Vec<_>>()
+    };
+    let apart = unread(&text(""));
+    assert!(apart.is_empty(), "{apart:?}");
+    let withheld = unread(&text(", anywhere{}()"));
+    assert_eq!(withheld.len(), 1, "{withheld:?}");
+}
+
 /// NJUNREAD: c5326's text with the no-junk sentence's `\bottom` written, `n` given as `operand`.
 fn diagonal_text(operand: &str) -> (String, String, String) {
     let text = format!(

@@ -11371,6 +11371,7 @@ fn unread_constructor_axioms<'m>(
     declarations: &BTreeMap<&'m str, Declared<'m>>,
 ) -> Vec<Found> {
     let mut found = Vec::new();
+    let apart = Apart::of(errata_declarations, modules, declarations);
     for module in modules {
         for sentence in &module.sentences {
             let Sentence::Axiom {
@@ -11383,7 +11384,7 @@ fn unread_constructor_axioms<'m>(
             };
             if !k_rust_backend::rule::constructor_axiom_set_aside(pattern, attributes)
                 || errata::matching_in(errata_declarations, sentence).is_some()
-                || constructor_axiom_read(pattern, attributes, declarations)
+                || constructor_axiom_read(pattern, attributes, &apart)
             {
                 continue;
             }
@@ -11413,8 +11414,11 @@ fn unread_constructor_axioms<'m>(
 /// - a `\not`: a no-confusion sentence `\not(\and(f(X1, .., Xn), g(Y1, .., Ym)))`, `f` and `g`
 ///   two symbols, the `Xi` and `Yj` pairwise distinct element variables: without sort
 ///   parameters [`apart_everywhere`]'s shape, which the whole-text forms read as written; at
-///   sort parameters only where `f` and `g` both declare `constructor{}()`, whose apartness
-///   kk:t396-ctor-attribute-alone (4) states, the sentence adding nothing to it;
+///   sort parameters only where Layer 1 keeps the instances `f` and `g` apart
+///   ([`Apart::apart`]), kk:t396-ctor-attribute-alone (4)'s clash gated by its precondition, so
+///   that the sentence adds nothing to it. The bare `constructor{}()` is not enough: where the
+///   clash is withheld (a function or overload member, an equated pair) the sentence states an
+///   apartness no reader holds (FREEGEN-3b's RULE: an apartness reading is APART's);
 /// - an `\implies`: the injectivity sentence of its conclusion's head
 ///   ([`written_injectivity`]), which the whole-text forms read as written;
 /// - a `\not` or `\implies` that gives a term no value in a spelling [`no_value_shapes`] finds
@@ -11425,11 +11429,7 @@ fn unread_constructor_axioms<'m>(
 ///
 /// Nothing else: a `\bottom`, an `\or` with another operand (a repeated or free argument, no
 /// `\bottom`), or a `\not` or `\implies` of another shape.
-fn constructor_axiom_read(
-    pattern: &Pattern,
-    attributes: &Attributes,
-    declarations: &BTreeMap<&str, Declared<'_>>,
-) -> bool {
+fn constructor_axiom_read(pattern: &Pattern, attributes: &Attributes, apart: &Apart<'_>) -> bool {
     let no_value = || {
         let mut shapes = Vec::new();
         no_value_shapes(pattern, true, &mut shapes);
@@ -11456,18 +11456,11 @@ fn constructor_axiom_read(
             else {
                 return false;
             };
-            let constructor = |symbol: &Symbol| {
-                declarations
-                    .get(symbol.name.as_str())
-                    .is_some_and(|declared| has_attribute(declared.attributes, "constructor"))
-            };
             first.name != second.name
                 && if first.sort_parameters.is_empty() && second.sort_parameters.is_empty() {
                     apart_everywhere(pattern, &first.name, &second.name)
                 } else {
-                    constructor(first)
-                        && constructor(second)
-                        && apart_at_distinct_variables(arguments)
+                    apart.apart(first, second) && apart_at_distinct_variables(arguments)
                 }
         }
         Pattern::Implies { right, .. } => {
