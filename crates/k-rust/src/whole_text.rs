@@ -889,6 +889,28 @@ pub enum UndecidedForm {
     /// apartness and one way has none, and was dropped silently). Refused in both modes. Last
     /// in form order, so a text with another refusing sentence names that one as before.
     ConstructorAxiomUnread,
+    /// A function equation axiom, no simplification, `f(Ī) = R` ensuring `E`, whose `E` is not
+    /// decided true (some atom of it is neither `\top` nor an atom of the `requires`), at a head
+    /// `f` the text gives a value at every argument (a total function, a written one-value
+    /// sentence, a constructor, or `functional{}()` alone on kk:t397's reading
+    /// `functional-axiom`; [`ensures_at_one_value_heads`]).
+    ///
+    /// The ensures is asserted: the equation states that `f(Ī)` is `R` and `E` holds, and where
+    /// `E` fails it states that `f(Ī)` denotes nothing. The head's fact gives `f(Ī)` a value
+    /// wherever the equation applies, so every model satisfies `E` there, whether or not a run
+    /// ever meets `f` (k-rust-a8's ruling, KCore agreeing: the ensures is part of the head's
+    /// existence sentence). Where `E` is false in every model the text has none: `e() = inj{A,
+    /// P}(a1())` ensuring `inj{A, P}(a1()) = inj{A, P}(a2())` beside A's written no-junk listing
+    /// of a1 and a2 makes a1 and a2 one (injection injectivity) and apart (kk:t396) at once.
+    /// krust does not decide `E`, so the sentence is refused in both modes rather than passed
+    /// into a run that never meets `f` (a wrong value). Deciding it false, a no model recording
+    /// t397's `functional-axiom` where the one value rests on it, is later precision (INJNOMODEL).
+    /// Last in form order, so a text with another refusing sentence resting on no reading names
+    /// that one as before; beside a refusal resting on readings only, this one, resting on none,
+    /// is named first ([`refusing_sentence`]). Where the existence check decides the ensures
+    /// false under readings, a strict run's stop at their points stands over this refusal
+    /// (`direct_answer`).
+    EnsuresAtOneValueHead,
 }
 
 /// A sentence read as written that a written assoc or comm law may contradict at another
@@ -1032,7 +1054,8 @@ impl UndecidedForm {
             | Self::NoJunkCoverageUndecided
             | Self::EquationNonLeftLinear
             | Self::CeilDomainAtOneValueHead
-            | Self::ConstructorAxiomUnread => true,
+            | Self::ConstructorAxiomUnread
+            | Self::EnsuresAtOneValueHead => true,
             // Where t493's unique-output is a generator's only ground, the default has no bound:
             // only a strict run, or one naming unique-output, opens it ([`strict_open_sentence`]).
             Self::NoJunkBound(readings) => !readings.unique_output_only,
@@ -1166,6 +1189,9 @@ impl UndecidedForm {
                 crate::direct_answer::tickets::EQ_NON_LEFT_LINEAR
             }
             Self::ConstructorAxiomUnread => crate::direct_answer::tickets::UNREAD_CONSTRUCTOR_AXIOM,
+            // Whether the ensures holds at every instance is the open matter, of the class
+            // UNDECIDED; no ticket of its own is proposed.
+            Self::EnsuresAtOneValueHead => crate::direct_answer::tickets::UNDECIDED,
         }
     }
 
@@ -1232,6 +1258,7 @@ impl UndecidedForm {
             Self::CeilDomainAtOneValueHead => "ceil-domain-at-one-value-head",
             Self::EquationNonLeftLinearHookless => "equation-non-left-linear-hookless",
             Self::ConstructorAxiomUnread => "constructor-axiom-unread",
+            Self::EnsuresAtOneValueHead => "ensures-at-one-value-head",
         }
     }
 }
@@ -1824,6 +1851,7 @@ pub fn read_sentences_from(
             &modules,
             &declarations,
         ))
+        .chain(ensures_at_one_value_heads(loaded))
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -2284,6 +2312,89 @@ fn proper_domains_at_one_value_heads(loaded: &BackendDefinition) -> Vec<Found> {
                     form: UndecidedForm::CeilDomainAtOneValueHead,
                     sentence: format!(
                         "the ceil axiom {}{} at {}, whose right side is no \\top beside {}'s one value at every argument, which no check meets",
+                        axiom_name(&rule.attributes),
+                        distinct_label(&rule.attributes),
+                        symbol.name,
+                        symbol.name,
+                    ),
+                },
+                None,
+            ))
+        })
+        .collect()
+}
+
+/// The function equations whose asserted `ensures` is not decided beside a head of one value at
+/// every argument ([`UndecidedForm::EnsuresAtOneValueHead`]): an equation of the loaded function
+/// theory with no `simplification` attribute, at a symbol `f` with exactly one value at every
+/// argument of the left side's instance (`SymbolAttributes::exactly_one_value_at`) or whose one
+/// value rests on `functional{}()` alone
+/// (`SymbolAttributes::one_value_rests_on_functional_axiom`), one of whose `ensures` atoms is
+/// neither `\top` nor an atom of its `requires`.
+///
+/// The equation states, wherever it applies, that `f`'s application is its right side and that
+/// its `ensures` holds: where the `ensures` fails, the application denotes nothing there. The
+/// head's fact gives the application a value at every argument, so the text has a model only
+/// where the `ensures` holds wherever the equation applies, which a run decides only at the
+/// applications it meets, and the whole text must judge whether or not a run meets `f`. An
+/// `ensures` each of whose atoms is `\top` or one of the `requires`' atoms holds wherever the
+/// equation applies, and states nothing more. Any other is not decided here, so the sentence is
+/// refused in both modes (k-rust-a8's ruling of 2026-12-05, KCore agreeing; lane INJVAL). Under
+/// kk:t397's other reading a head declared `functional{}()` alone has at most one value, and the
+/// ensures states only where it has one; which reading holds is not opened here, as at
+/// [`proper_domains_at_one_value_heads`]. Each axiom is named once, whatever alternatives the
+/// load builds from it.
+fn ensures_at_one_value_heads(loaded: &BackendDefinition) -> Vec<Found> {
+    fn atoms<'p>(predicate: &'p Predicate, output: &mut Vec<&'p Predicate>) {
+        match predicate {
+            Predicate::And(members) => {
+                for member in members.iter() {
+                    atoms(member, output);
+                }
+            }
+            _ => output.push(predicate),
+        }
+    }
+    loaded
+        .function_theory()
+        .values()
+        .flat_map(BTreeMap::values)
+        .flatten()
+        .filter(|rule| !rule.attributes.simplification)
+        .filter_map(|rule| {
+            let TermKind::Application {
+                symbol,
+                sort_arguments,
+                ..
+            } = rule.lhs.kind()
+            else {
+                return None;
+            };
+            let declared = loaded.symbols().get(&symbol.name)?;
+            if !(declared.attributes.exactly_one_value_at(sort_arguments)
+                || declared.attributes.one_value_rests_on_functional_axiom())
+            {
+                return None;
+            }
+            let mut required = Vec::new();
+            for predicate in rule.requires.iter() {
+                atoms(predicate, &mut required);
+            }
+            let mut ensured = Vec::new();
+            for predicate in rule.ensures.iter() {
+                atoms(predicate, &mut ensured);
+            }
+            if ensured
+                .iter()
+                .all(|atom| **atom == Predicate::True || required.contains(atom))
+            {
+                return None;
+            }
+            Some((
+                UndecidedSentence {
+                    form: UndecidedForm::EnsuresAtOneValueHead,
+                    sentence: format!(
+                        "the equation {}{} at {}, whose ensures is not decided beside {}'s one value at every argument, which states it wherever the equation applies",
                         axiom_name(&rule.attributes),
                         distinct_label(&rule.attributes),
                         symbol.name,
