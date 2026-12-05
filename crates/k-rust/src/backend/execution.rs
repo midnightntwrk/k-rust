@@ -1059,8 +1059,13 @@ impl TextAnswer {
             .then_some(mode == k_rust_backend::open_point::ReadingMode::Strict)
         };
         // Read where the sentence a watch finds is t396's default reading's ([`met_in`]): a
-        // watch of the terms finds sentences of several forms (NJCOV-2e).
-        for (_, stop, records) in &mut self.coverage_met {
+        // watch of the terms finds sentences of several forms (NJCOV-2e). An overload watch
+        // (lane OVLCOV) finds no no-junk sentence: its form refuses in both modes recording
+        // nothing, so it takes neither, at an end or mid-run ([`TextAnswer::watching`]).
+        for (watch, stop, records) in &mut self.coverage_met {
+            if watch.overload.is_some() {
+                continue;
+            }
             match by_constructors(crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors) {
                 Some(true) => *stop = Some(vec![constructor_point]),
                 Some(false) => *records = true,
@@ -3008,18 +3013,8 @@ impl TextAnswer {
         let output = k_rust_backend::rewrite::state_watch::watching(watch, run);
         let found = found.borrow_mut().take();
         if let Some((index, sentence)) = found {
-            // The stop and the record are t396's default reading's, so they are taken only where
-            // the sentence found rests on it, as at an end ([`met_in`]): a watch of the terms
-            // finds sentences of several forms (NJCOV-2e), and an overload watch's own form
-            // refuses in both modes recording nothing (lane OVLCOV).
             let (_, strict_stop, records) = text.coverage_met[index].clone();
-            let by_constructors =
-                sentence.form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors;
-            text.coverage_found(
-                sentence,
-                strict_stop.filter(|_| by_constructors),
-                records && by_constructors,
-            );
+            text.coverage_found(sentence, strict_stop, records);
         }
         (output, text)
     }

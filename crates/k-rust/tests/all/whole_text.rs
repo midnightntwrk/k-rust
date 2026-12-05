@@ -12996,9 +12996,11 @@ endmodule []
 /// rule on sumEI may apply where the run's step found none. Whether the start has a successor is
 /// not decided: refused in both modes (the run alone answered {sumEE(a, inj2(v))}, c4536's wrong
 /// value). The contrasts, measured: sumEE(a, inj(v)), the written injection at the axiom's sorts,
-/// is a decided meeting the run's own step applies (finals {c}); sumEE(a, c), a constructor the
-/// axiom's injection is decided not to meet, answers its start; neither is found by the watch,
-/// nor is sumEE(a, X), which the step leaves to its conditions.
+/// is a decided meeting the run's own step applies (finals {c}); sumEE(a, c), a constructor
+/// beside the axiom's injection, is left undecided by the run's own step, since beside several
+/// `sortInjection{}()` symbols a constructor and inj(..) are not apart (APARTSTEP,
+/// kk:t841-several-sort-injections (4)): an indeterminate step, refused without the watch.
+/// Neither is found by the watch, nor is sumEE(a, X), which the step leaves to its conditions.
 #[test]
 fn an_overload_axiom_meeting_another_injection_refuses_in_both_modes() {
     let inputs = |start: &str| {
@@ -13020,13 +13022,15 @@ fn an_overload_axiom_meeting_another_injection_refuses_in_both_modes() {
         }
         other => panic!("inj2 held: {other:?}"),
     }
-    // The direct record reads the watch at its finals; its strict search stops at the step's
-    // open point before any final, a non-value as before (the execution route, which reads the
-    // stopped state too, refuses there: `cli::kore_exec_withholds_overload_axiom_meet_in_both_modes`).
+    // The direct record reads the watch at every state it visits (NJCOV-3's state watch, which
+    // the overload watch rides on): the start is visited before its step's open point, so the
+    // strict run refuses there too, as the execution route does
+    // (`cli::kore_exec_withholds_overload_axiom_meet_in_both_modes`). It stopped open at the
+    // step's point while the direct route read its finals alone, a non-value either way.
     match record(&inj2, ReadingModeArg::Strict).answer {
         DirectAnswer::Unsupported { ticket, cause } => {
-            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
-            assert!(cause.contains("overload-uncovered-arguments"), "{cause}");
+            assert_eq!(ticket, tickets::UNDECIDED, "{cause}");
+            assert!(cause.contains("(overload-axiom-meet-undecided)"), "{cause}");
         }
         other => panic!("inj2 held, strict: {other:?}"),
     }
@@ -13038,11 +13042,19 @@ fn an_overload_axiom_meeting_another_injection_refuses_in_both_modes() {
         finals(r"LblsumEE{}(Lbla{}(), inj{SortV{}, SortE{}}(Lblv{}()))"),
         vec![parse_pattern(r"Lblc{}()").unwrap()]
     );
-    let constructor = r"LblsumEE{}(Lbla{}(), Lblc{}())";
-    assert_eq!(
-        finals(constructor),
-        vec![parse_pattern(constructor).unwrap()]
-    );
+    // Answered its start before APARTSTEP parted c from inj(..) no longer beside two injections.
+    match record(
+        &inputs(r"LblsumEE{}(Lbla{}(), Lblc{}())"),
+        ReadingModeArg::Default,
+    )
+    .answer
+    {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::UNDECIDED, "{cause}");
+            assert!(cause.contains("an indeterminate step"), "{cause}");
+        }
+        other => panic!("constructor held: {other:?}"),
+    }
     // The watch alone, read at a state holding each term.
     let parsed = parse_definition(OVERLOAD_MEET_TEXT).unwrap();
     let loaded = BackendDefinition::internalize(&parsed, "OVLMEET").unwrap();
