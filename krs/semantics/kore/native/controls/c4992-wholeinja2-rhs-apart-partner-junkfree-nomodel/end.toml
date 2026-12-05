@@ -15,11 +15,15 @@ only written no-confusion; the overload axiom q(inj(K0)) = p(K0) carrying symbol
 (:27); s = v => w (:29). The start is v, which applies neither q nor p.
 The end (KDMEMGEN, KCore's ruling of 2026-12-05). The directory's name keeps "nomodel" from before;
 the end is a value. An overload family's members are generators of kk:t396-ctor-attribute-alone's
-default no junk at their result sort whether or not they carry constructor{}() (t396 [ruling.kore]
-(4): "The no junk, where a reading states it, still counts members among the sort's generators, as
-kompile's written no junk lists them", texts/t197-overload-ctor/kore.txt:86 listing sumEE, which
-carries no constructor{}()); a member is a symbol named among a symbol-overload{}() attribute's
-arguments, here q and p (:27's attribute). So where a reading states no junk at SortR (the default
+default no junk at their result sort whether or not they carry constructor{}(), where they carry no
+function{}() and no hook{}() (t396 [ruling.kore] (4): "The no junk, where a reading states it, still
+counts members among the sort's generators, as kompile's written no junk lists them",
+texts/t197-overload-ctor/kore.txt:86 listing sumEE, which carries no constructor{}(); t396 (14), as
+narrowed the same day: kompile's written no junk lists the anywhere member and not the function one,
+texts/t330-ovl-fun-ctor/kore.txt:122, 124); a member is a symbol named among a symbol-overload{}()
+attribute's arguments, here q and p (:27's attribute). q carries anywhere{}() alone (:14) and p
+functional{}() alone (:16), neither function{}() nor hook{}(), so both are generators (KCore's
+confirmation at KDMEMGUARD, 2026-12-05: {w} stands). So where a reading states no junk at SortR (the default
 constructors-unless-equated, and constructors-for-sort) SortR's generators are c, p and q, not c
 alone, and both no-model routes recorded below collapse: the first needed SortR confined to c's
 element, the second p(v) within c's set. A model, under every reading of t396,
