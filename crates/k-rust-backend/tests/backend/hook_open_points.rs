@@ -2661,13 +2661,13 @@ fn a_contradicted_total_names_the_facts_that_state_its_one_value() {
 /// step has no successor; a strict run stops there. Moved: the point was kk:t712's own row,
 /// default `no-value`, now an alias of `scalar-values-only`, the same value (cause: CHRROWS).
 /// Moved: `no-value` was krust's own pick at a row decided `rest` before (cause: KCore's
-/// rel51). At the `total` `totalChrChar` the declaration excludes the default's no value: the
-/// step applies, and a run in either mode leaves the application unevaluated, a value the
-/// declaration states and the definition does not determine, taking no reading and stopping
-/// nowhere, as at every decided reading a `total` declaration excludes
-/// (`builtin::at_open_point`). Moved: at `totalChrChar` a default-mode run recorded the pick
-/// `unspecified` and a strict run stopped; before that the default-mode run recorded nothing
-/// (cause: KCore's rel51).
+/// rel51). At the `total` `totalChrChar` the declaration's one value meets the decided no value
+/// ([`assert_contradicted_at_total`]): a strict run stops at the point, a default-mode run
+/// records `scalar-values-only` and has no model (control c4111's mechanism). Moved by ruling REACH
+/// (KCore via a8, 2026-12-05): the application was left unevaluated in either mode, taking no
+/// reading and stopping nowhere; before that a default-mode run recorded the pick `unspecified`
+/// and a strict run stopped, and before that the default-mode run recorded nothing (cause:
+/// KCore's rel51).
 #[test]
 fn a_surrogate_number_is_the_point_string_surrogate_code_points() {
     let point = OpenPoint::STRING_SURROGATE_CODE_POINTS;
@@ -2682,20 +2682,12 @@ fn a_surrogate_number_is_the_point_string_surrogate_code_points() {
             "scalar-values-only",
             Pick::NoValue,
         );
-        let application = format!("totalChrChar{{}}({})", int(number));
-        let definition = totals_definition("doneS", &application);
-        let successor = format!(
-            "{:?}",
-            internal_term(&definition, &format!("doneS{{}}({application})"))
+        assert_contradicted_at_total(
+            "doneS",
+            &format!("totalChrChar{{}}({})", int(number)),
+            point,
+            "scalar-values-only",
         );
-        // The end `go` wrote, `doneS(..)`, asks its count (re-pinned, ruling a8).
-        for mode in MODES {
-            assert_eq!(
-                strict_leaves(&run(&definition, "go{}()", mode)),
-                [ended_at(successor.clone(), mode, &[])],
-                "{application} {mode:?}"
-            );
-        }
     }
 }
 
@@ -6191,48 +6183,55 @@ fn definedness(
     })
 }
 
-/// `application`, at a hook's open point whose parameter's choice gives it no value, of a symbol
-/// declared `total`: the declaration excludes that reading, so the application is a defined
-/// value left unevaluated. In both reading modes and both evaluation modes the step applies and
-/// its successor `wrap(application)` is stuck, with no stop and no reading; its `\ceil` is
-/// `\top` in both evaluation modes.
-fn assert_excluded_at_total(wrap: &str, application: &str) {
+/// `application`, at a hook's open point whose parameter's decided reading `reading` gives it no
+/// value, of a symbol declared `total` (ruling REACH, KCore via a8, 2026-12-05): the
+/// declaration's one value meets the decided no value. In both evaluation modes a strict run
+/// stops at the point, recording nothing; a default-mode run takes `reading`, records it, and
+/// its hook's `\bottom` is a ground contradiction of the declaration, so the step from `go()`
+/// has no successor (no model). Outside every reading scope the application's `\ceil` is `\top`,
+/// as the declaration states.
+fn assert_contradicted_at_total(wrap: &str, application: &str, point: OpenPoint, reading: &str) {
+    assert!(
+        !point.parameter().krust_pick(reading),
+        "{application}: {reading} is the row's decided reading, not krust's pick"
+    );
     let definition = totals_definition(wrap, application);
-    let successor = internal_term(&definition, &format!("{wrap}{{}}({application})"));
+    let start = format!("{:?}", internal_term(&definition, "go{}()"));
     for evaluation in [EvaluationMode::Proof, EvaluationMode::Execution] {
-        for mode in MODES {
-            let result = run_in(&definition, mode, evaluation);
-            let [leaf] = result.leaves.as_slice() else {
-                panic!(
-                    "{application} {mode:?} {evaluation:?}: {:#?}",
-                    summary(&result)
-                );
-            };
-            assert_eq!(
-                leaf.pattern.term,
-                successor,
-                "{application} {mode:?} {evaluation:?}: {:#?}",
-                summary(&result)
-            );
-            // No reading of the hook's point; the end the step wrote asks only its count,
-            // recorded in default mode, a strict run's stop at the end (re-pinned, ruling a8).
-            let readings = leaf
-                .readings()
-                .iter()
-                .map(|reading| (reading.parameter, reading.reading))
-                .collect::<Vec<_>>();
-            let ended = match mode {
-                ReadingMode::Default => {
-                    matches!(leaf.halt_reason, HaltReason::Stuck) && readings == [END_COUNT]
-                }
-                ReadingMode::Strict => stopped_at_count(&leaf.halt_reason) && readings.is_empty(),
-            };
-            assert!(
-                ended,
-                "{application} {mode:?} {evaluation:?}: {:#?}",
-                summary(&result)
-            );
-        }
+        let strict = strict_leaves(&run_in(&definition, ReadingMode::Strict, evaluation));
+        assert!(
+            !strict.is_empty()
+                && strict
+                    .iter()
+                    .all(|(_, readings, stop)| readings.is_empty() && *stop == Some(point.into())),
+            "{application} strict {evaluation:?}: {strict:#?}"
+        );
+        let default = run_in(&definition, ReadingMode::Default, evaluation);
+        assert_eq!(
+            hook_contradictions(&default),
+            [(internal_term(&definition, application), true)],
+            "{application} default {evaluation:?}: {:#?}",
+            default.contradicted_claims
+        );
+        let recorded = leaves(&default)
+            .into_iter()
+            .map(|(term, readings, stop)| {
+                let readings = readings
+                    .into_iter()
+                    .map(|(parameter, reading)| (parameter.to_owned(), reading.to_owned()))
+                    .collect::<Vec<_>>();
+                (term, readings, stop)
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            recorded,
+            [(
+                start.clone(),
+                vec![(point.parameter_name().to_owned(), reading.to_owned())],
+                None
+            )],
+            "{application} default {evaluation:?}"
+        );
         assert_eq!(
             definedness(&definition, application, evaluation),
             Predicate::True,
@@ -6241,14 +6240,17 @@ fn assert_excluded_at_total(wrap: &str, application: &str) {
     }
 }
 
-/// At every hook's open point whose parameter's choice gives the application no value, a symbol
-/// declared `total` states a value in every model, which excludes that reading: the application
-/// is a defined value left unevaluated, with no stop in a strict run, no reading in a
-/// default-mode run, and the same in `Proof` and `Execution`. The same applications at the
-/// partial symbols are the points as before: a strict run stops before the step, a default-mode
-/// run takes the choice's reading and records it.
+/// At every hook's open point whose parameter's decided reading gives the application no value,
+/// a symbol declared `total` states a value the reading denies ([`assert_contradicted_at_total`]):
+/// a strict run stops at the point, a default-mode run takes and records the reading and has no
+/// model, the same in `Proof` and `Execution`. The same applications at the partial symbols are
+/// the points as before: a strict run stops before the step, a default-mode run takes the
+/// choice's reading and records it. Moved by ruling REACH (KCore via a8, 2026-12-05): the
+/// declaration was read as excluding the reading, the application a defined value left
+/// unevaluated, with no stop and no reading (the test was
+/// `a_total_declaration_excludes_a_chosen_reading_that_gives_no_value`).
 #[test]
-fn a_total_declaration_excludes_a_chosen_reading_that_gives_no_value() {
+fn a_total_declaration_contradicts_a_decided_reading_that_gives_no_value() {
     let pair = list(&[1, 2]);
     let one = r#"\dv{SortFloat{}}("1.0")"#;
     let quotient = format!("{}, {}", mint("7p8"), mint("0p8"));
@@ -6318,7 +6320,7 @@ fn a_total_declaration_excludes_a_chosen_reading_that_gives_no_value() {
     ];
     let declarations = format!("{SCALARS}\n{TOTALS}");
     for (wrap, total, partial, point, reading) in cases {
-        assert_excluded_at_total(wrap, &total);
+        assert_contradicted_at_total(wrap, &total, point, reading);
         assert_reads_beside(&declarations, wrap, &partial, point, reading, Pick::NoValue);
     }
 }
@@ -6840,10 +6842,11 @@ fn a_discarded_operand_records_a_reading_exactly_where_some_reading_gives_it_no_
 /// that took `rest` and split on the unknown definedness; it takes `description` (cause: KCore's
 /// rel44a, a8's value change of 2026-11-29; the test was
 /// `default_mode_reads_each_decided_default_and_krusts_pick_at_a_rest_row`). At symbols
-/// declared `total`: list-off-range's `no-value` at `totalGet(L, 2)`, which the declaration
-/// excludes, leaves a defined application unevaluated and records nothing, and
-/// replaceat-end-bound's `description` at `totalReplaceAtBytes`, which gives a value, records
-/// it.
+/// declared `total`: list-off-range's `no-value` at `totalGet(L, 2)` is recorded, and the
+/// declaration's one value meets it, so the run has no model (ruling REACH, KCore via a8,
+/// 2026-12-05; moved: the declaration was read as excluding it, the application left unevaluated
+/// recording only the end's count), and replaceat-end-bound's `description` at
+/// `totalReplaceAtBytes`, which gives a value, records it.
 #[test]
 fn default_mode_reads_each_decided_default() {
     let declarations = format!("{SCALARS}\n{REPLACE_AT}");
@@ -6912,7 +6915,7 @@ fn default_mode_reads_each_decided_default() {
         (
             "doneK",
             format!("totalGet{{}}({pair}, {})", int(2)),
-            vec![END_COUNT],
+            vec![(OpenPoint::LIST_OFF_RANGE.parameter_name(), "no-value")],
         ),
         (
             "doneB",
