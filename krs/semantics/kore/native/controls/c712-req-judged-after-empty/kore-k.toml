@@ -24,6 +24,17 @@
 #   The reading's end is reached only where r2's requires, not judged while r1 stood below it (r1
 #   applies, KDREQ2), is judged once r1 has failed. A step that judges it before, to the same
 #   verdict, ends as written under both blocks (measured).
+#   Why go's one-way sentence is written (KDINJSTEPFIX, 2026-12-05). The text also states
+#   \implies(\and(go(X0), go(Y0)), go(\and(X0, Y0))), the no confusion of go with itself
+#   (introduction-to-matching-logic.tex:1017-1027), in native/controls/c5445's :20 form, so X = 1 is the
+#   one valuation at which the left side go(X) holds go(1). Without it, under undefined-rhs-does-not-block,
+#   r2's requires reads X, and kore.k reads a matched verdict whose requires reads a variable below a
+#   symbol no fact makes one way as the missing fact's KK-WAVE0-L3-UNSTATED (oneBind, kore.k section 4).
+#   That reading is conservative here: r2's right side c reads no variable and its requires holds at
+#   X = 1, so every valuation at which go(1) is in r2's left side gives the same successor c, and {c}
+#   would stand without the sentence too; kore.k does not tell a requires that holds at the match's
+#   valuation from one that fails there. The control is about when a requires is judged, not about
+#   injectivity, so the sentence is written and both ends stand.
 
 [inputs]
 DEF = { "$file" = "c712-req-judged-after-empty.kore" }
