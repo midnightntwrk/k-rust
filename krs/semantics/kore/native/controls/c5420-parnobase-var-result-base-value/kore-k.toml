@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5420-parnobase-var-result-base-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5420-parnobase-var-result-base-value.kore):
+#   native/controls/c2198-finfollow-no-base-plain-sort's sort S (no hook, no hasDomainValues, nothing
+#   below it) and its one constructor without sort parameters s(S) : S (:6), beside a sort-parametric
+#   h{Q}(P) : Q (:8), whose result is its parameter and whose argument is P; a sort P with go of no
+#   argument (:9). Every symbol carries constructor{}(). No sentence is an axiom. The start is go.
+#   The theory has a model under every reading. A sort-parametric declaration carrying constructor{}()
+#   gives one generator per instance whose result sort is S (kk:t396-ctor-attribute-alone (14),
+#   "Sort-parametric constructors"); h's instance at S is h{S}(P) : S, which takes P, and at P it is
+#   h{P}(P) : P. Take P the finite terms over go and h{P} (go, h{P}(go), ..), all distinct, and S the
+#   finite terms over s and h{S} whose P arguments are P's elements (h{S}(go), s(h{S}(go)), ..), all
+#   distinct, each symbol its term.
+#     - kk:t396-ctor-attribute-alone. Every symbol carries the attribute and none heads an equation: one
+#       way, at least one value, and apart from the others of its result sort, under every reading; the
+#       distinct terms keep each. Where a reading states no junk (constructors-for-sort,
+#       constructors-unless-equated, the default), S's generators are s and h{S}, P's go and h{P}
+#       (reason (14) with (14)'s sort-parametric note): every element above is one of their terms.
+#     - kk:t710-ctor-terms-finite. Under generated every element is the value of a finite term of those
+#       generators, and each element above is one; one-step holds too.
+#   go is final there (no rewrite axiom; kk:t06-final-configuration), so the end is {go} under every
+#   reading.
+#   What this probes (PARNOBASE, the instance that is a base). kore.k's no-base readers read h at its
+#   instance at S (finInstArgs): its argument sorts with S for Q are (P), which holds no S, so the one-sort
+#   reader (finAllTake) gives false, and the family reader's fixpoint (finFamVarPass) finds S built once P
+#   is (go). A reader that took every constructor whose declared result is a sort variable to take S at
+#   S would find no base at S and answer nomodel(kk:t710-ctor-terms-finite) at a text with models.
+
+[inputs]
+DEF = { "$file" = "c5420-parnobase-var-result-base-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5420-PARNOBASE-VAR-RESULT-BASE-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

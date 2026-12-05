@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4943-ovlfix-unstated-general-least-applies.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4940-ovlfix-unstated-least-members-written's (e1's unstated fixture, its sentences
+#   verbatim, with the same harness), the rule r = top(g(X:Exp)) => fin; the start is top(s(key())). The
+#   family is closed under meets (c4940), the pick of meet-closed-family overload-equal.
+#   The point. The written overload axiom at X = key makes s(key) the set g(inj{Key,Exp}(key)), and
+#   inj{Key,Exp}(key) is an element of Exp at each element of key (the subsort axiom). So every element of
+#   the start is an instance of r's left side top(g(X)), by written sentences alone, and r applies there;
+#   r's right side holds no variable, so every successor is an element of fin's set. fin is written apart
+#   from every top-term, so no rule applies to it and it is final (kk:t06-final-configuration). Neither
+#   reading of t407 that keeps a model is used (overload-equal and overload-equal-covered-only both keep
+#   the written axiom): the end is {fin}. c4940's model is a model under the defaults.
+#   No count of values enters this end (KCore, 2026-12-05). The step needs the start to have elements and
+#   fin to have one: s(key) has an element and fin has one under every reading, kk:t400-ctor-functional's
+#   test ([ruling.kore] (3)) selecting s, key and fin and both its readings stating at least one value
+#   ([ruling.kore] (4)), so that part is reading-free. The finals end names fin's set, whatever its size,
+#   and no step is read from fin. s(key) is wholly g-terms by the written overload axiom, whatever its
+#   size. So neither kk:t400-ctor-functional's at-most part nor kk:t397-functional-attribute-alone's
+#   functional-axiom is used, and neither is recorded or open.
+#   The strict end. Under either distinct (kk:t197-overload-ctor, kk:t407-overload-uncovered) the text has
+#   no model, as c4940 argues. So the strict end is open on t197 and t407; the default end is {fin} under
+#   overload-equal at covered arguments and meet-closed-family's pick overload-equal.
+
+[inputs]
+DEF = { "$file" = "c4943-ovlfix-unstated-general-least-applies.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4943-OVLFIX-UNSTATED-GENERAL-LEAST-APPLIES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"fin\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

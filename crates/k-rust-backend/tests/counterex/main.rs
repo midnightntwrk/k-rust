@@ -11,6 +11,9 @@
 #![cfg(feature = "z3")]
 
 mod engine;
+mod sweep;
+mod sweep_krust;
+mod validation;
 
 use std::path::PathBuf;
 
@@ -30,14 +33,17 @@ const TIMEOUT_MS: u32 = 60_000;
 const DEFAULT: Reading = Reading {
     overload: OverloadPick::OverloadEqual,
     attribute_laws: true,
+    ..Reading::TODAY
 };
 const COVERED_ONLY: Reading = Reading {
     overload: OverloadPick::CoveredOnly,
     attribute_laws: true,
+    ..Reading::TODAY
 };
 const NO_ATTRIBUTE_LAWS: Reading = Reading {
     overload: OverloadPick::CoveredOnly,
     attribute_laws: false,
+    ..Reading::TODAY
 };
 
 fn control(dir: &str) -> (Text, Pattern) {

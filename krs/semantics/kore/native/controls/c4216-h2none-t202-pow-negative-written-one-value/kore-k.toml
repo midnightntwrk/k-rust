@@ -13,24 +13,27 @@
 #   a sentence of the text (kk:t495-bytes-foreign-enum-value's existence ruling, a8, 2026-11-30). (2) The
 #   hook: K's text leaves A ^Int B at B < 0 open (kk:t202-int-pow-negative, unsettled: readings
 #   integer-power, no-value and rest; 2 ^ -1 is no integer). The text does not state pow(2, -1)'s absence.
-#   The strict end. Under no-value the hook gives pow(2, -1) none, which (1) contradicts: that reading's
-#   interpretations are no interpretations of this text. Under integer-power and rest nothing states which
-#   element it is. The strict block is open on kk:t202-int-pow-negative.
+#   The strict end. Under no-value the hook gives pow(2, -1) none, which (1) contradicts: under that
+#   reading the text has no model. Under integer-power and rest nothing states which element it is, and
+#   the end is {c(pow(2, -1))}. The readings part the end, so the strict block is open on
+#   kk:t202-int-pow-negative.
 #   The default end. The registry decides int-pow-negative, whose pick at |A| > 1 is no-value
-#   (t202's [default]); the defaults name that parameter. That no value is a decision, not the text's
-#   statement, and the written one-value sentence excludes its interpretations (k-rust-a8's ruling for
-#   CHRTOTAL2, 2026-11-30, at the written sentence's key; a8's CHRREC ruling of 2026-12-01 sends a decided
-#   no value here as at kk:t802-string-surrogate-characters): pow(2, -1) is exactly one element of N in every
-#   interpretation of the text, and no sentence names it (kk:t296-total-silent-hook (1), (3) and (4): a
-#   default never takes every model from a text that has one). So pow(2, -1) is the unnamed value, the
-#   application itself (../SCHEMA.md 2.3, "A value the text names none of"; kk:t14-total-no-equation's
-#   shape). go's rule gives go the one successor c(pow(2, -1)), one element by the one-value sentences of
-#   pow and of the c-terms, so kk:t03-applied-rule-blocks's point is not met; no left side holds the c-term,
-#   so it is final (kk:t06-final-configuration). The [default_end] is {c(pow(2, -1))}. kore.k reads it at
-#   rule t202-pow-negative-no-value (h2NoneDecided) and rule t802-decided-no-value-unnamed.
+#   (t202's [default]); the defaults name that parameter. The [default_end] is the end under the
+#   registry's defaults (../SCHEMA.md 2.3), and the row is a flat reading (REACH: KCore's reading, checked
+#   by k-rust-a8 against kk:t441-mint-division-by-zero, kk:t447-replaceat-memset-negative-start,
+#   kk:t296-total-silent-hook, c4111, c4247 and c4262, 2026-12-05): t202 has no scope clause that limits
+#   its no-value to texts silent about pow's one value, and kk:t296-total-silent-hook (5) limits t296 to
+#   points where no prose states a value, so it yields no other entry's decided reading. Under no-value
+#   pow(2, -1) is the empty set (kk:t405-hook-attribute [ruling] (B)) and (1) makes it exactly one element
+#   of N; no subset of N's carrier is both (introduction-to-matching-logic.tex:704-713, 960-964), so under
+#   the default assignment the text has no model: kk:t836-written-facts-no-denotation's clause (c) in its
+#   hook form, the hook's no value beside a written one-value sentence. t836, the entry that states the no
+#   model, is named alone; t202's reading is recorded among the defaults. The [default_end] is
+#   nomodel(kk:t836-written-facts-no-denotation). kore.k reads it at rule t202-pow-negative-no-value
+#   (h2NoneDecided) and rule t836-decided-no-value-written-no-model.
 #   What this control kills. t202-decided-no-value-unsorted-taken: the decided no value read as the unsorted
-#   one, pow(2, -1) empty against the written one value, go's rule applied with no successor (the decided
-#   default applied-blocks), {}, not {c(pow(2, -1))}.
+#   one, pow(2, -1) empty with the clash unread, go's rule applied with no successor (the decided default
+#   applied-blocks), {}, not the no model.
 
 [inputs]
 DEF = { "$file" = "c4216-h2none-t202-pow-negative-written-one-value.kore" }
@@ -39,4 +42,4 @@ MODULE = "C4216-H2NONE-T202-POW-NEGATIVE-WRITTEN-ONE-VALUE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblpow\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

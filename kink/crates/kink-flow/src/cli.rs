@@ -913,8 +913,10 @@ const COMPARE_OPTIONS: &[VerbOption] = &[
         "--jobs N|auto",
         "run up to N implementation runs at once (auto: the host's available parallelism; \
          default: 1), each starting only when the host's memory holds its declared memory_mb \
-         beside the runs in flight and the reserve; each run's clock starts when it does, and \
-         the records and the lock are those of one run at a time",
+         (a served row's at most 350 MiB) beside the runs in flight and the reserve; each run's \
+         clock starts when it does, and the records and the lock are those of one run at a \
+         time. An implementation that declares `serve` has its rows asked of a pool of its \
+         servers instead of one process per row (README, \"Serve mode\")",
     ),
     option(
         "--memory-reserve GIB",

@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c4949-ovlfix-generalunstated-least-members
+# (README.md, "Controls"; OVLREC: e1's OVERREC fixtures, committed unrecorded by OVLFIX): the module
+# whose theory is read, the end, and the argument for it from the entries' rulings. Written by hand;
+# it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4949-OVLFIX-GENERALUNSTATED-LEAST-MEMBERS"
+argument = '''
+The text: e1's general-unstated fixture
+(crates/k-rust-backend/tests/fixtures/overload-members-unstated-general-unstated.kore, main
+586f754726), its sentences verbatim: c4940-ovlfix-unstated-least-members-written's without g's one-way
+sentence; the same harness. One rewrite axiom r = top(p(X:Int)) => fin. The start is top(s(key())).
+The family is closed under meets (c4940), so the policy meet-closed-family (registry row
+overload-uncovered-arguments) picks overload-equal.
+The point. r applies where s(key)'s element is some p(x). Without g's one way, c4940's written route
+stops at g: g(inj{Key,Exp}(key)) and g(inj{Int,Exp}(x)) may share an element though their arguments
+are apart (kk:t401-inj-ctor-distinct (2)), and kk:t396-ctor-attribute-alone states no no confusion of
+a member ([ruling.kore] (4), on members). So s(key) against p(x) is t407's point: p and s are least
+members, every argument of each uncovered, and overload-equal states that two productions of one family
+at such arguments share no element. Under the pick r does not apply, and the start is final
+(kk:t06-final-configuration): the finals top(s(key)). No step is taken, so no value count enters the
+end. c4940's model is a model under the defaults.
+Under overload-equal-covered-only nothing is stated: a model with g one element at every injected
+argument, so that p(one) and s(key) are one element, keeps every written sentence (p's and s's one ways
+among them) and r applies there, and c4940's model has them apart, so that reading gives the
+conditioned list.
+The strict end. Under either distinct (kk:t197-overload-ctor, kk:t407-overload-uncovered) the text has
+no model, as c4940 argues. So the strict end is open on t197 and t407; the default end is under
+overload-equal at covered arguments and meet-closed-family's pick overload-equal.
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = ['''top{}(s{}(key{}()))''']
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

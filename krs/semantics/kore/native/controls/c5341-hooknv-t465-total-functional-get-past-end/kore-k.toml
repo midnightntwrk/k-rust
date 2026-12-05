@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5341-hooknv-t465-total-functional-get-past-end.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5340-hooknv-t465-total-get-past-end's, with get declared with function{}(),
+#   total{}(), hook{}("BYTES.get") and functional{}(), and no one-value sentence of get written (so
+#   native/controls/c1346-t836c-t397-functional-get-past-end's text with total{}() added to get). go's
+#   one rewrite axiom is go => c(get(i2b(2, 0, bigEndianBytes), 5)).
+#   The no value. As at c5340: 5 is past the two bytes' length, and K's text states that BYTES.get has
+#   no value there (kk:t177-bytes-valid-index, settled; kk:t405-hook-attribute [ruling] (A), (B)).
+#   The one value. get carries function{}() and total{}() and no sort parameter, so
+#   kk:t465-total-with-function (settled, form means) gives it exactly one value at every argument,
+#   under every reading of every point. functional{}() on get is
+#   kk:t397-functional-attribute-alone's point: under functional-axiom it states the same one value,
+#   under stated-laws-only nothing; either way get(..) is exactly one element by t465, so t397 does not
+#   part the end (native/controls/c1344-t465-total-functional-uninspected's reading). No subset of N's
+#   carrier is both empty and one element: the text has no model (introduction-to-matching-logic.tex:704-713).
+#   The entry that states it is the one that supplies the one value under every reading, t465 (its
+#   reason (5)), named alone (k-rust-a8 relaying KCore's ruling by role, 2026-12-05, case (1): function{}()
+#   with total{}(); kk:t836-written-facts-no-denotation reason (6), "Narrowed (the hook form)": (c) does not
+#   reach a no value beside the one value function{}() beside total{}() states, whether or not the
+#   declaration also carries functional{}()). t836 is not named, and t397 is neither named nor recorded:
+#   the no model holds under both its readings.
+#   No reading parts the end: t177 and t465 are settled, t397's readings agree, and the no model holds
+#   whatever the rules do (kk:t03-applied-rule-blocks changes nothing). The strict end is the no model.
+#   What this control tells. A reader that sent get's one value to t397 once functional{}() is declared
+#   (t836 recording t397, as at c1346) answers nomodel(kk:t836-written-facts-no-denotation) here.
+
+[inputs]
+DEF = { "$file" = "c5341-hooknv-t465-total-functional-get-past-end.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5341-HOOKNV-T465-TOTAL-FUNCTIONAL-GET-PAST-END"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t465-total-with-function\\\"\",\"String\")))" } }]
