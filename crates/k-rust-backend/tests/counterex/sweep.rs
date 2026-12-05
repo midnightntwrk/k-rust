@@ -402,22 +402,22 @@ enum EndSrc {
 }
 
 /// A decided end and the assignment it is taken under.
-struct Decided {
-    label: String,
+pub(super) struct Decided {
+    pub(super) label: String,
     src: EndSrc,
     /// The base assignment, or why the engine cannot take it.
     base: Result<Reading, String>,
-    fixed: BTreeSet<Point>,
+    pub(super) fixed: BTreeSet<Point>,
     /// For a `[default_end]`: the strict block's open ids and their points.
-    open: Vec<(String, Option<Point>)>,
+    pub(super) open: Vec<(String, Option<Point>)>,
     unmapped: Vec<String>,
 }
 
 /// A control's end.toml read into decided ends, open-evidence requests and skipped ends.
-struct Spec {
+pub(super) struct Spec {
     module: String,
     module_absent: bool,
-    decided: Vec<Decided>,
+    pub(super) decided: Vec<Decided>,
     skipped: Vec<String>,
     /// Open ids that get no evidence run, with why.
     open_notes: Vec<(String, String)>,
@@ -516,7 +516,7 @@ fn assignment(
     (Ok(r), fixed, unmapped)
 }
 
-fn read_spec(source: &str, registry: &Registry) -> Result<Spec, String> {
+pub(super) fn read_spec(source: &str, registry: &Registry) -> Result<Spec, String> {
     let table: toml::Table = source.parse().map_err(|e| format!("end.toml: {e}"))?;
     let module = table
         .get("module")
@@ -1106,46 +1106,6 @@ pub(super) fn workers() -> usize {
 
 pub(super) fn tsv(s: &str) -> String {
     s.replace(['\t', '\n'], " ")
-}
-
-/// A reading block's document runs the points its readings do not name at their decided
-/// defaults, so the points the strict block leaves open are held there (not varied as must-hold),
-/// in whichever order the blocks are written; default_end still varies them as open evidence.
-#[test]
-fn reading_blocks_hold_the_strict_open_points() {
-    let registry = Registry::load();
-    let src = r#"
-module = "M"
-argument = "a"
-
-[[end]]
-readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
-finals = ['Lbld{}()']
-
-[[end]]
-open = ["kk:t400-ctor-functional", "kk:t843-float-root-inexact"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
-finals = ['Lbld{}()']
-"#;
-    let spec = read_spec(src, &registry).expect("spec");
-    let block = spec
-        .decided
-        .iter()
-        .find(|d| d.label.contains("readings="))
-        .expect("the reading block");
-    assert!(block.fixed.contains(&Point::Blocks));
-    assert!(block.fixed.contains(&Point::ValueCount));
-    assert!(block.fixed.contains(&Point::FloatRootInexact));
-    assert!(!block.fixed.contains(&Point::Ctor));
-    let default = spec
-        .decided
-        .iter()
-        .find(|d| d.label.starts_with("default_end"))
-        .expect("default_end");
-    assert!(!default.fixed.contains(&Point::FloatRootInexact));
-    assert_eq!(default.open.len(), 2);
 }
 
 #[test]
