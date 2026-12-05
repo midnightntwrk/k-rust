@@ -13604,12 +13604,17 @@ pub struct HookSilence {
     /// The entries whose statements each deny the model: kk:t836-written-facts-no-denotation's
     /// (its clause (c)) where a written sentence states the one value, and
     /// kk:t465-total-with-function's where `function{}()` with `total{}()` does, both where both
-    /// do ([`one_value_fact`]).
+    /// do, and t836's (c) where `functional{}()` alone does under
+    /// kk:t397-functional-attribute-alone's `functional-axiom` ([`one_value_fact`]).
     pub entries: BTreeSet<&'static str>,
     /// Where the hook's operation gives the symbol no value.
     pub silence: String,
     /// What gives the symbol exactly one value at every argument.
     pub one_value: String,
+    /// The one value rests on kk:t397-functional-attribute-alone's reading `functional-axiom` of
+    /// `functional-attribute-meaning`: `functional{}()` alone states it, at every found symbol
+    /// ([`hook_silence`]), so the no model rests on that reading beside `hook-carries`.
+    pub functional_axiom: bool,
 }
 
 impl fmt::Display for HookSilence {
@@ -13651,18 +13656,24 @@ impl fmt::Display for HookSilence {
 /// one-value facts are the symbol's written one-value sentence covering every instance
 /// (kk:t836-written-facts-no-denotation) and `function{}()` together with `total{}()`, with sort
 /// parameters or none ([`TOTAL_FUNCTION_ENTRY`]), whether or not `functional{}()` is declared
-/// too, each fact's entry named ([`one_value_fact`]). No no-junk sentence and no constructor of
-/// a branch's sort is needed: the silence asks only that the branch's sort, the result sort and
-/// the condition's `BOOL.Bool` sort hold an element, which every carrier does. `total{}()` alone
-/// or `functional{}()` with no written sentence and no `function{}()` beside `total{}()` is not
-/// read (their meanings are kk:t464's and kk:t397's points).
+/// too, each fact's entry named ([`one_value_fact`]), and, where neither holds, `functional{}()`
+/// under kk:t397-functional-attribute-alone's `functional-axiom` ([`HookSilence::functional_axiom`]).
+/// No no-junk sentence and no constructor of a branch's sort is needed: the silence asks only
+/// that the branch's sort, the result sort and the condition's `BOOL.Bool` sort hold an element,
+/// which every carrier does. `total{}()` alone (kk:t464's point) or `function{}()` alone is not
+/// read: neither states at least one value.
+///
+/// Where several symbols are found, the no model rests on the fewest readings: the symbols whose
+/// one value rests on no reading are read, each one's entries named, and the symbols whose one
+/// value is `functional{}()`'s under t397 are read only where no other is found (there the no
+/// model rests on t397 too, and their entries are named).
 #[must_use]
 pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence> {
     let modules = closure(definition, module);
     let errata_declarations = errata::Declarations::indexed(definition);
     let theory = theory_axioms(&errata_declarations, &modules);
     let sorts = WrittenSorts::of(&modules);
-    let mut found = modules
+    let found: Vec<HookSilence> = modules
         .iter()
         .flat_map(|module| &module.sentences)
         .filter_map(|sentence| {
@@ -13680,19 +13691,28 @@ pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence
             let silence = argument_outside_domain(hook, argument_sorts, &sorts).or_else(|| {
                 branch_outside_result(hook, symbol, argument_sorts, result_sort, &sorts)
             })?;
-            let (entries, one_value) = one_value_fact(&theory, symbol, attributes)?;
+            let (entries, one_value, functional_axiom) =
+                one_value_fact(&theory, symbol, attributes)?;
             Some(HookSilence {
                 symbol: symbol.name.clone(),
                 hook: hook.to_owned(),
                 entries,
                 silence,
                 one_value,
+                functional_axiom,
             })
-        });
-    // Every entry whose statement denies the model at some found symbol names the no model, so
-    // the first symbol's account carries the union of all the found symbols' entries.
-    let mut first = found.next()?;
-    for other in found {
+        })
+        .collect();
+    // A symbol whose one value rests on no reading states the no model without t397's reading,
+    // so where one is found the symbols resting on it are not read.
+    let reading_free = found.iter().any(|silence| !silence.functional_axiom);
+    let mut read = found
+        .into_iter()
+        .filter(|silence| !reading_free || !silence.functional_axiom);
+    // Every entry whose statement denies the model at some read symbol names the no model, so
+    // the first symbol's account carries the union of all the read symbols' entries.
+    let mut first = read.next()?;
+    for other in read {
         first.entries.extend(other.entries);
     }
     Some(first)
@@ -13700,7 +13720,8 @@ pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence
 
 /// The entries that each, by itself, state the no model beside a silence of `symbol`'s hook, and
 /// the facts that give `symbol`, declared with `attributes`, exactly one value at every argument
-/// of every instance ([`hook_silence`]), where one does. Two facts are read, neither resting on a
+/// of every instance ([`hook_silence`]), where one does, and whether the one value rests on
+/// kk:t397-functional-attribute-alone's `functional-axiom`. Two facts are read that rest on no
 /// reading:
 ///
 /// - a written one-value sentence covering every instance: kk:t836-written-facts-no-denotation's
@@ -13724,11 +13745,21 @@ pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence
 /// (kk:t244-eq-many-valued-no-functional) and total's at-least part (user_manual.md:546-551) hold
 /// verbatim with `functional{}()` present, and no reading of kk:t397-functional-attribute-alone
 /// sets either sentence aside, so the fact rests on no t397 reading.
+///
+/// Where neither holds, `functional{}()` on the declaration is read under t397's reading
+/// `functional-axiom` of `functional-attribute-meaning` (the registry's decided default): the
+/// attribute states the one-value axiom, exactly one value at every argument, of every instance
+/// as `function{}()` with `total{}()` does. Its entry is t836's (c), the entry of a stated one
+/// value against a no value (`crate::direct_answer::total_entries`'s `functional{}()` alone
+/// row), and the one value rests on that reading (the third component). Under t397's other
+/// reading the attribute states nothing and `function{}()` beside it at most one value, which
+/// the hook's no value does not contradict, so the no model rests on the reading (KRS control
+/// c5447, a8 and KCore, 2026-12-05).
 fn one_value_fact(
     theory: &[&Pattern],
     symbol: &Symbol,
     attributes: &Attributes,
-) -> Option<(BTreeSet<&'static str>, String)> {
+) -> Option<(BTreeSet<&'static str>, String, bool)> {
     let every_instance = |parameters: &[Sort]| {
         let mut seen = BTreeSet::new();
         parameters
@@ -13746,7 +13777,11 @@ fn one_value_fact(
         })
     };
     let total_attribute = bare("function") && bare("total");
+    let functional_axiom = !written_sentence && !total_attribute && bare("functional");
     let one_value = match (written_sentence, total_attribute) {
+        (false, false) if functional_axiom => {
+            "functional{}() under kk:t397-functional-attribute-alone's reading functional-axiom"
+        }
         (false, false) => return None,
         (true, false) => "its written one-value sentence",
         (false, true) => "function{}() together with total{}()",
@@ -13755,7 +13790,7 @@ fn one_value_fact(
     let facts = crate::backend::OneValueFactsOutput {
         total_attribute,
         written_sentence,
-        functional_axiom: false,
+        functional_axiom,
         by_condition: false,
     };
     Some((
@@ -13764,6 +13799,7 @@ fn one_value_fact(
             .copied()
             .collect(),
         one_value.to_owned(),
+        functional_axiom,
     ))
 }
 
