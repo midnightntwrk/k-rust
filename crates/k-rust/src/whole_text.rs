@@ -4461,9 +4461,9 @@ type NoJunkVerdict = (String, Option<&'static str>);
 
 /// The no-junk form: a sentence `\or{D}(g1, .., gn, \bottom{D}())` carrying `constructor{}()`,
 /// each `gi` an application under existential binders, beside a symbol declared at `D` without
-/// sort parameters that is no generator, not hooked and no anywhere symbol, and no function
-/// symbol unless decided false by its written one-value sentence or by `function{}()` with
-/// `total{}()`. Each is found with its verdict where decided false ([`no_junk_false`]): the
+/// sort parameters that is no generator, not hooked and no anywhere symbol unless written apart
+/// from every generator (NJMIXED-2), and no function symbol unless decided false by its written
+/// one-value sentence or by `function{}()` with `total{}()`. Each is found with its verdict where decided false ([`no_junk_false`]): the
 /// witness, and the entry of the symbol's element where kk:t400-ctor-functional's readings or
 /// kk:t465-total-with-function's `total{}()` state it. A symbol written apart from every
 /// generator is found as [`UndecidedForm::NoJunkApart`]; else a constructor, at a sentence no
@@ -4532,14 +4532,14 @@ fn no_junk_sentences(
                 let function = has_attribute(declared.attributes, "function");
                 let constructor = has_attribute(declared.attributes, "constructor");
                 let in_theory = errata::matching_in(errata_declarations, sentence).is_none();
-                // A hooked or anywhere symbol is read for neither the decided nor the broad form.
+                // A hooked or anywhere symbol is read for the written apartness only, not for the
+                // broad form.
                 let unread = declared.hooked || has_attribute(declared.attributes, "anywhere");
-                let apart = !unread
-                    && generators.iter().all(|generator| {
-                        axioms
-                            .iter()
-                            .any(|axiom| written_apart(axiom, name, generator))
-                    });
+                let apart = generators.iter().all(|generator| {
+                    axioms
+                        .iter()
+                        .any(|axiom| written_apart(axiom, name, generator))
+                });
                 let selected = loaded
                     .symbols()
                     .get(name)
@@ -4573,7 +4573,12 @@ fn no_junk_sentences(
                 // decided says nothing of the model, while the derivation of [`no_junk_false`]
                 // reads only what states the element, the no-junk sentence and the apart
                 // sentences, none of which a function's equations can weaken (NJWRONG, c4883;
-                // NJWRONG-2, t465's at-least part). A hooked or anywhere symbol is not read.
+                // NJWRONG-2, t465's at-least part). A hooked or anywhere symbol written apart from
+                // every generator is found as any other ([`UndecidedForm::NoJunkApart`], decided
+                // false where [`no_junk_false`] decides it): that derivation reads only written
+                // sentences and what states the element, none of which a hook or `anywhere{}()`
+                // weakens (NJMIXED-2: before, such a symbol was skipped and the run's finals
+                // answered). One not written apart is not read for the broad form.
                 // Neither skip leaves an unlisted constructor unchecked (NJMIXED-2, a8's soundness
                 // ruling of 2026-12-05: a skipped sentence is an unchecked answer). A symbol
                 // carrying `constructor{}()` is a constructor whatever else it carries (KCore's
@@ -4581,10 +4586,10 @@ fn no_junk_sentences(
                 // constructor of the sort where no sentence equates their terms ((4)); for an
                 // anywhere constructor, whose apartness t396 leaves unstated, whether a model
                 // keeps the run's finals is not shown either. So it refuses as the form above, in
-                // both modes. A skipped symbol without `constructor{}()` is no generator, of which
-                // t396 states nothing ((6)): beside it the sentence is at most the measured broad
-                // form, which refuses nothing, so its skip leaves no refusal out.
-                if unread
+                // both modes. A skipped symbol without `constructor{}()`, not written apart from
+                // every generator, is no generator, of which t396 states nothing ((6)): beside it
+                // the sentence is at most the measured broad form, which refuses nothing.
+                if (unread && !apart)
                     || (function
                         && !matches!(verdict, Some((_, None | Some(TOTAL_FUNCTION_ENTRY)))))
                 {
