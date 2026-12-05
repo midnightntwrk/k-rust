@@ -17,38 +17,45 @@ of A < B, C < B (:24, :25) and A < P (:32). f's two equations, f(X0) = inj{C,B}(
 inj{A,B}(X) and f(X0) = inj{A,B}(a1()) where X0 is in inj{C,B}(Y) (:29, :30); e's one equation,
 e() = \and(inj{A,P}(a1()), \equals(inj{A,P}(a1()), inj{A,P}(a2()))) (:34), with no mark; the one
 rewrite axiom go => r(f(inj{A,B}(a2()))) (:36). The start is go. No rule or start applies e.
-e's right side denotes nothing, in every model and under every reading. :34 is e's only equation and
+e's right side denotes nothing under kk:t396-ctor-attribute-alone's decided default. :34 is e's only equation and
 its premise is \top, so it applies (kk:t12-eq-priority-owise [ruling.kore]) and states e() to be the
 set its right side denotes (introduction-to-matching-logic.tex:880-885). That set is inj{A,P}(a1())'s
 where inj{A,P}(a1()) and inj{A,P}(a2()) are one set, and empty elsewhere. Suppose it has an element w.
 Then w is inj(x) for some x of a1(), and inj{A,P}(a1()) is inj{A,P}(a2())'s set, so w is inj(y) for
 some y of a2(). kk:t399-inj-coherence-convention's injectivity at the written pair A < P (its
-[ruling.kore] (5)) gives x = y, an element built both by a1 and by a2. kk:t396-ctor-attribute-alone
-states that no element is both under every reading (its reason (4), "Where no sentence stands against
-it, it holds"): a1 and a2 are two symbols of result sort A that carry constructor{}(), no sentence of
-the theory equates an a1-term with an a2-term (:34 is an equation of e, a symbol without
-constructor{}(), and its inner \equals is a subpattern, not a sentence), and neither heads an
-equation, so constructors-unless-equated's narrowing does not bear. So e() is the empty set. No value
-count of a1 or a2 enters: were a1() empty, the \and would be empty already.
+[ruling.kore] (5)) gives x = y, an element built both by a1 and by a2. No sentence of the text writes
+a1 and a2 apart; t396 (unsettled) states that no element is both under its decided default
+constructors-unless-equated (DEFAULTS.toml's row constructor-attribute-meaning): a1 and a2 are two
+symbols of result sort A that carry constructor{}(), no sentence of the theory equates an a1-term with
+an a2-term (:34 is an equation of e, a symbol without constructor{}(), and its inner \equals is a
+subpattern, not a sentence), and neither heads an equation, so the reading's narrowing does not bear.
+So under that default e() is the empty set. No value count of a1 or a2 enters: were a1() empty, the
+\and would be empty already.
 The default end. e carries function{}(), so kk:t400-ctor-functional's test ([ruling.kore] (3))
 leaves it out, and e's one value rests on functional{}() alone: kk:t397-functional-attribute-alone's
 point. Under t397's decided default functional-axiom the attribute states e() to be exactly one
 element, as though its one-value sentence were written, and e() is the empty set: no set is both, and
 the text has no model, whatever its start. That is kk:t836-written-facts-no-denotation's clause (c)
 (an applying equation's empty value beside a one-value fact, "Through functional{}()"). The ids by
-t836's naming line (KCore with k-rust-a8, 2026-12-05). Named: t836, the construct; t399, whose
-injectivity the emptiness uses, a settled entry; t396, whose no confusion of a1 and a2 the emptiness
-uses, stated under its every reading, so named as at native/controls/c5300-meettie-in-via-d-default-
-apart-nomodel and with no reading recorded. Recorded, not named: t397, whose functional-axiom supplies
-e's count, a count its other reading does not give. One route reaches the no model, so the
-[default_end] is nomodel {t396, t399, t836}, with t397's functional-axiom its one default.
+t836's naming line (KCore with k-rust-a8, 2026-12-05; KCore's ruling on this control, 2026-12-05,
+lane KDINJFIX). Named: t836, the construct; t399, whose injectivity the emptiness uses, a settled
+entry; t396, an unsettled apartness supplier on the route (no no-confusion of a1 and a2 is written,
+so their apartness is t396's default), named and its reading constructors-unless-equated recorded, as
+at native/controls/c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel. Recorded, not named: t397,
+whose functional-axiom supplies e's count, a count its other reading does not give. The non-emptiness
+of a1() and a2() is kk:t400-ctor-functional's at-least part, a count every reading gives, so t400 is
+neither named nor recorded (and the route above does not use it). One route reaches the no model, so
+the [default_end] is nomodel {t396, t399, t836}, recording t396's constructors-unless-equated and
+t397's functional-axiom.
 kk:t401-inj-ctor-distinct does not bear: both sides apply the one injection inj{A,P}, which is neither
 its (1) (a constructor of P against an injection into P) nor its (2) (two injections from different
 sorts). (The brief that set this control, from e1 and a8, gave the default end as nomodel recording
 t397, naming t836 alone, and the \equals false by t399 and t401; the derivation above names t396 and
 t399 beside t836 by t836's naming line, and finds t399 with t396, not t401, behind the false \equals.)
-The strict end. Under t397's stated-laws-only nothing gives e() an element, every sentence holds with
-e() empty, and the run goes on: go steps by :36 to r(f(inj{A,B}(a2()))) (kk:t02-step-successors). :29
+The strict end. Under t396's stated-laws-only no sentence keeps a1 and a2 apart, so they may share an
+element: inj{A,P}(a1()) is inj{A,P}(a2()), the \equals is \top, e() is inj{A,P}(a1())'s one element,
+and a model exists (KCore, 2026-12-05). Under t397's stated-laws-only nothing gives e() an element,
+every sentence holds with e() empty. Either way the run goes on: go steps by :36 to r(f(inj{A,B}(a2()))) (kk:t02-step-successors). :29
 applies at inj{A,B}(a2()); :30 does not, inj{A,B}(a2()) being apart from every inj{C,B}(y) by t401's
 (2) at A < B and C < B, which have no common lower sort. So f(inj{A,B}(a2())) is inj{C,B}(c1()), one
 element by f's written one-value sentence, and the state r(inj{C,B}(c1())), which no rewrite axiom
@@ -57,11 +64,9 @@ selects, so the end there is open on its count (T400-END, k-rust-a8's ruling of 
 native/controls/c3066-kdside2-t234-inner-ceil-defined): under t400's one-value, or t493's unique-output
 (r carries injective{}() without function{}(), kk:t493-injective-attribute-alone's scope), r's term is
 one element and the end is {r(inj{C,B}(c1()))}; under at-least-one and t493's other readings together
-it may denote two elements and no pattern list gives the finals in every model. So t397 parts the end
-(no model against finals), and t400 and t493 part it under t397's stated-laws-only: the strict end is
-open on t397, t400 and t493. No reading of t396 parts it (its no confusion of a1 and a2 holds under
-each, and its no junk, where stated, confines P to inj{A,P}'s image, which e's empty value does not
-contradict).
+it may denote two elements and no pattern list gives the finals in every model. So t396 and t397 each
+part the end (no model against finals), and t400 and t493 part it where the no model fails: the strict
+end is open on t396, t397, t400 and t493 (T400-END's {t397, t400, t493} with t396, KCore, 2026-12-05).
 What this control tells. A reader that judges e only where a run applies it, or that reads an empty
 right side only by its form (\bottom, or its \and with \top), misses the no model, since no rule or
 start applies e and :34's right side is empty by the apartness of two constructors' injections; it
@@ -81,8 +86,8 @@ same no model (lane KDINJVAL's probe, a soundness gap left to a fix lane).
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 nomodel = ["kk:t396-ctor-attribute-alone", "kk:t399-inj-coherence-convention", "kk:t836-written-facts-no-denotation"]
-defaults = { functional-attribute-meaning = "functional-axiom" }
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", functional-attribute-meaning = "functional-axiom" }
