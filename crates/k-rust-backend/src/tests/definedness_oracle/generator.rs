@@ -2469,7 +2469,11 @@ pub(super) fn axiom_templates() -> Vec<(String, Definition)> {
 /// - `root_read_overloaded_patterns`: [`family`] (joining) with `len` and `nilE` rigid: only a
 ///   rigid `len` has tokens, and the scan reads only a rigid `nilE` by its root. `len(nilE) =
 ///   mk(0)` reaches `len(inj(nilN))` through the overload axiom only, so reading `nilE` by its
-///   root mints a token on a term the evaluator rewrites.
+///   root would mint a token on a term the evaluator rewrites. The family is unclean: `len`'s
+///   argument patterns are `\in` premises beside an `anywhere{}()` head, which KCore's premise
+///   rule of 2026-12-05 (OVLTOP-4d, condition (1)) does not exempt, and the load refuses them in
+///   the left side (`verify_function_head`), so overload-equal is not read there and the switch
+///   is recorded as changing nothing (a8's ruling (1) of 2026-12-05: re-recorded not clean).
 pub(super) fn rigid_contrasts() -> Vec<(&'static str, String, Definition)> {
     let base = || {
         Definition::new(&["A"])
@@ -2505,6 +2509,73 @@ pub(super) fn rigid_contrasts() -> Vec<(&'static str, String, Definition)> {
             "rigid contrast family".into(),
             family(base(), true).0.with_rigid_heads(&["len", "nilE"]),
         ),
+    ]
+}
+
+/// `definition` with the equation heads `heads`, already declared, redeclared as functions
+/// (`function{}()`, no `anywhere{}()` on them or their equations), each of whose equations gets
+/// a priority of its own, in the order written: a clean contrast of an overload family template
+/// ([`overload_clean_contrasts`]). Such a head's equations are pairwise separated by their
+/// numbers (kk:t12-eq-priority-owise's restriction), and nothing else names it, so its premises
+/// are exempt (KCore's premise rule of 2026-12-05, OVLTOP-4d) where its right sides are at most
+/// one element, as `mk(n)` is.
+pub(super) fn clean_contrast(mut definition: Definition, heads: &[&str]) -> Definition {
+    for name in heads {
+        let symbol = definition
+            .symbols
+            .iter_mut()
+            .find(|symbol| symbol.name == *name)
+            .unwrap_or_else(|| panic!("{name} is declared"));
+        assert!(symbol.is_head(), "{name} is an equation head");
+        symbol.kind = Kind::Function { total: false };
+        definition.rigid_heads.retain(|rigid| rigid != name);
+        let mut priority = 10;
+        for equation in &mut definition.equations {
+            if equation.root() == *name && equation.overload.is_none() {
+                equation.priority = priority;
+                priority += 10;
+            }
+        }
+    }
+    definition
+}
+
+/// The clean contrasts of the overload family templates (a8's ruling 2 of 2026-12-05,
+/// OVLTOP-4d), each with a member of its family: [`family`], [`diamond`], [`lowered_family`]
+/// and [`injected_inner`] with their equation heads functions of distinct priorities
+/// ([`clean_contrast`]). The rigid contrast family (`rigid_contrasts`) has none: making `len` a
+/// function would remove the rigidity it tests (a8's ruling (1) of 2026-12-05, not (B)), and it
+/// is recorded unclean (`mutations`). Each family must be clean (`SymbolAttributes::overload_family_clean`), so a
+/// silent drift of the clean check fails. [`injected_inner`]'s contrast drops `lo(1) = lo(2)`
+/// besides: an equation of a member equating two of its terms keeps any family unclean.
+pub(super) fn overload_clean_contrasts() -> Vec<(&'static str, Definition, &'static str)> {
+    let base = || {
+        Definition::new(&["A"])
+            .constructor("c", &[], "A")
+            .constructor("d", &[], "A")
+            .constructor("k", &["A"], "A")
+            .constructor("m", &["Int"], "A")
+            .head("f", &["A"], "A")
+    };
+    let mut inner = clean_contrast(injected_inner(base(), true).0, &["use"]);
+    inner.equations.retain(|equation| equation.root() != "lo");
+    vec![
+        (
+            "clean contrast family",
+            clean_contrast(family(base(), true).0, &["len"]),
+            "consE",
+        ),
+        (
+            "clean contrast diamond",
+            clean_contrast(diamond(base(), true).0, &["run"]),
+            "sq",
+        ),
+        (
+            "clean contrast lowered family",
+            clean_contrast(lowered_family(base()).0, &["len", "len2", "len3"]),
+            "consE",
+        ),
+        ("clean contrast injected inner", inner, "go"),
     ]
 }
 

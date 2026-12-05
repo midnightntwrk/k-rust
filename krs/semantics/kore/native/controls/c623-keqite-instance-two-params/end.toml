@@ -36,15 +36,20 @@ no value. Every carrier is non-empty, and go is S's element, so the argument is 
 The default end. Take pick{S, N}(\dv{B}("false"), go, \dv{N}("1")): :21 states exactly one element
 of S and hook-carries states none. No interpretation satisfies both
 (introduction-to-matching-logic.tex:704-713), so the text has no model whatever its start: nomodel.
-kk:t836-written-facts-no-denotation is named because the written one-value sentence :21 is
-contradicted (its clause (c), the empty value stated through a hook), and it alone (KCore's ruling
-of 2026-12-04, under k-rust-a8's rule naming the entries that state the no model).
-kk:t190-eq-ens-total states a no model only where a written equation's ensures gives the no value
-beside total{}(); the text writes no equation, so the total{}() of :11 adds no entry.
-kk:t465-total-with-function's existence entry is for function{}() and total{}() with no
-functional{}() and no axiom; pick carries functional{}() (:11) and its one-value axiom (:21), so it
-is not that entry's text either. t207's hook-carries is the consumed reading, named in defaults, not
-among the ids.
+Two one-value facts are contradicted there, each on a route that needs no reading but t207's
+hook-carries, so both routes are of one rank and the ids are their union (KCore, 2026-12-05).
+(i) The written one-value sentence :21: kk:t836-written-facts-no-denotation's clause (c), the empty
+value stated through a hook. (ii) pick carries function{}() and total{}() (:11), and the attributes
+are the declaration's, so every instance carries them (kk:t454-sort-parametric-hook-signature
+[ruling.kore] (3)): kk:t465-total-with-function (settled, its widened class, functional{}() and
+axioms present or not) gives pick{S, N} exactly one value at every argument. The no value falls at
+the tuple of elements (false, s, n) at pick itself, not through an empty argument, so it
+contradicts total{}()'s at-least part: t465 is named. pick's functional{}() (:11) adds no id:
+kk:t397-functional-attribute-alone is recorded only where it is the one supplier of the one value,
+and here :21 and t465 state it under every reading of t397. kk:t190-eq-ens-total does not bear: the
+text writes no equation. t207's hook-carries is the consumed reading, named in defaults, not among
+the ids. (Until KDHOOKTOTAL2 this end named t836 alone, reading t465 as the entry of function{}() and
+total{}() with no functional{}() and no axiom; t465's class was widened on 2026-12-04.)
 The run's step at pick{N, N} plays no part: a theory has a model or not whatever its start.
 The strict end. Under rest t207 (7) states nothing at pick{S, N}: each interpretation gives it an
 element of S or none, and :21 picks one, so a model exists. There pick{N, N} passes, #if false
@@ -58,5 +63,5 @@ open on t207, whose unsettled point bears through :21's failing instances.
 open = "kk:t207-hook-result-sort"
 
 [default_end]
-nomodel = ["kk:t836-written-facts-no-denotation"]
+nomodel = ["kk:t465-total-with-function", "kk:t836-written-facts-no-denotation"]
 defaults = { hook-at-declared-sort = "hook-carries" }
