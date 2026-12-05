@@ -694,6 +694,21 @@ pub(super) fn check(
     // unsat with the injectivity laws of symbols with a theory-sorted argument left out (KCore's
     // R3); a model of that relaxed theory only is an infinite image, NOT CHECKABLE. A text
     // without a theory sort keeps VACUOUS (no model up to the bound, information only).
+    // KCore (2026-12-05, on A4's sweep): VALUE-ON-NO-MODEL is a claim that the text has no model,
+    // so it needs a cause no bound makes (a value law false as a closed sentence, `contradicted`).
+    // Without one, finite sorts' injectivity can outgrow the bound (c1063, c1064, c1615): that is
+    // VACUOUS, information only.
+    let on_no_model = |n: usize| {
+        if theory.contradicted {
+            ("VALUE-ON-NO-MODEL", cause(&theory, n), None)
+        } else {
+            (
+                "VACUOUS",
+                format!("no model up to {n} even without injectivity at theory arguments; cause not isolated, so the bound's effect is not excluded"),
+                None,
+            )
+        }
+    };
     let no_model = |n: usize| {
         if !theoryful {
             return ("VACUOUS", format!("no model up to {n}"), None);
@@ -704,7 +719,7 @@ pub(super) fn check(
                 format!("no model up to {n}, injectivity at theory arguments left out"),
                 None,
             ),
-            Verdict::NoModelUpTo(_) => ("VALUE-ON-NO-MODEL", cause(&theory, n), None),
+            Verdict::NoModelUpTo(_) => on_no_model(n),
             Verdict::Model(_) => (
                 "NOT CHECKABLE",
                 "theory: infinite image (a model only without the injectivity laws of symbols with a theory-sorted argument)".to_string(),
@@ -733,7 +748,7 @@ pub(super) fn check(
         // full theory (it states more), so its search decides both.
         Verdict::NoModelUpTo(n) if theoryful => {
             match theory.search_with(&Bool::from_bool(true), TIMEOUT_MS, false) {
-                Verdict::NoModelUpTo(_) => ("VALUE-ON-NO-MODEL", cause(&theory, n), None),
+                Verdict::NoModelUpTo(_) => on_no_model(n),
                 Verdict::Unknown(w) => unknown("relaxed", w),
                 Verdict::Model(_) => match theory.search(&Bool::from_bool(true), TIMEOUT_MS) {
                     Verdict::Model(m) => ("QUIET", carriers(&m), None),
@@ -796,6 +811,8 @@ pub(super) fn category(msg: &str) -> String {
         "finals-form"
     } else if msg.starts_with("parse") {
         "parse error"
+    } else if msg.contains("encoding size:") {
+        "encoding size"
     } else if msg.contains("infinite image") {
         "theory: infinite image"
     } else if msg.contains("Z3 unknown") {
@@ -1086,6 +1103,13 @@ fn sweep() {
                         break;
                     }
                     let (dir, phase) = &tasks[i];
+                    // ENDCHECK_TRACE: each task's start and end, to name the one a fatal abort
+                    // (an allocation failure) leaves unfinished.
+                    let trace = std::env::var("ENDCHECK_TRACE").is_ok();
+                    let t0 = Instant::now();
+                    if trace {
+                        eprintln!("task start {i} {dir} phase {phase}");
+                    }
                     let result =
                         catch_unwind(AssertUnwindSafe(|| run_task(dir, *phase, &registry)))
                             .unwrap_or_else(|e| {
@@ -1105,6 +1129,9 @@ fn sweep() {
                                     ms: 0,
                                 }
                             });
+                    if trace {
+                        eprintln!("task end {i} {dir} phase {phase} {} ms", t0.elapsed().as_millis());
+                    }
                     if tx.send(result).is_err() {
                         break;
                     }

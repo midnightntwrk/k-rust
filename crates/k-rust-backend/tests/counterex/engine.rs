@@ -1556,6 +1556,10 @@ pub struct Theory<'t> {
     /// The hooked operations with no value somewhere that a law gives a value at every argument:
     /// (symbol, hook, the law's source).
     pub value_laws: Vec<(String, String, String)>,
+    /// Some value law is false as a closed sentence of its hook alone: a contradiction of the text
+    /// that no carrier bound causes (KCore, 2026-12-05: VALUE-ON-NO-MODEL needs this; a no model
+    /// with no such cause may be the bound's, and is VACUOUS).
+    pub contradicted: bool,
     /// The next theory constant's number ([`Theory::fresh`]).
     counter: std::cell::Cell<usize>,
     /// STRING.chr beyond 0x2FFFF, uninterpreted (Z3's characters end there): its domain and value.
@@ -1569,7 +1573,19 @@ pub struct Theory<'t> {
     int2bytes: FuncDecl,
     /// What the encoding states and leaves out, printed with every model.
     pub notes: Vec<String>,
+    /// The encoding's work so far, in enumerated cells ([`Theory::charge`]); past [`WORK_CAP`]
+    /// the theory is NOT CHECKABLE (encoding size).
+    work: std::cell::Cell<u64>,
 }
+
+/// The most enumerated cells (argument tuples times elements, pairs of tuples for no confusion,
+/// valuations) one theory's encoding builds. The bound is a count, so whether a text is within
+/// it does not depend on the machine, the load or the scheduling; a text past it is NOT
+/// CHECKABLE, never a pass. Measured 2026-12-05: the largest text the sweep decides,
+/// c4913-fnmeet2-kseq-append-value, needs 6.8M cells (under 0.5 GiB); c2160's constructor of
+/// eight Bool arguments needs 10M for its relation alone (6^8 tuples times 6 elements) and its
+/// no confusion the square of the tuples, c850's twenty Bool arguments 6^20.
+pub const WORK_CAP: u64 = 8_000_000;
 
 type Env = BTreeMap<String, (String, Val)>;
 
@@ -1654,6 +1670,7 @@ impl<'t> Theory<'t> {
             constraints: vec![],
             inj_th: vec![],
             value_laws: vec![],
+            contradicted: false,
             counter: std::cell::Cell::new(0),
             chr_hi: (
                 FuncDecl::new("chr>0x2FFFF|defined", &[&z3::Sort::int()], &z3::Sort::bool()),
@@ -1671,6 +1688,7 @@ impl<'t> Theory<'t> {
                 FuncDecl::new("int2bytes|value", &[&i, &i, &z3::Sort::bool()], &b)
             },
             notes: vec![],
+            work: std::cell::Cell::new(0),
         };
         if text.has_hook("BYTES.int2bytes") {
             theory.notes.push(
@@ -1772,8 +1790,13 @@ impl<'t> Theory<'t> {
         }
         theory.conventions()?;
         if trace {
-            eprintln!("trace: conventions {} ms", t0.elapsed().as_millis());
+            eprintln!(
+                "trace: conventions {} ms, work {} cells",
+                t0.elapsed().as_millis(),
+                theory.work.get()
+            );
         }
+        theory.budget()?;
         Ok(theory)
     }
 
@@ -1858,7 +1881,7 @@ impl<'t> Theory<'t> {
         }
         let th: Vec<&'static str> = args.iter().filter_map(|s| self.text.infinite(s)).collect();
         let sizes: Vec<usize> = args.iter().map(|s| self.size(s)).collect();
-        let tuples = tuples(&sizes);
+        let tuples = self.tuples_charged(&sizes, self.bound as u64)?;
         let mut table = vec![];
         let mut funcs = vec![];
         let domain: Vec<z3::Sort> = th.iter().map(|h| z3_sort(h)).collect();
@@ -1977,6 +2000,37 @@ impl<'t> Theory<'t> {
         }
     }
 
+    /// Adds `cells` to the encoding's work; false once the work is past [`WORK_CAP`] (the work
+    /// then stays past it, and [`Theory::budget`] refuses the theory).
+    fn charge(&self, cells: u64) -> bool {
+        self.work.set(self.work.get().saturating_add(cells));
+        self.work.get() <= WORK_CAP
+    }
+
+    /// NOT CHECKABLE where the encoding's work is past [`WORK_CAP`].
+    fn budget(&self) -> Res<()> {
+        if self.work.get() > WORK_CAP {
+            return Err(format!(
+                "NOT CHECKABLE: encoding size: more than {WORK_CAP} enumerated cells at bound {}",
+                self.bound
+            ));
+        }
+        Ok(())
+    }
+
+    /// Every tuple over `sizes`, each charged `per` cells, or NOT CHECKABLE (encoding size)
+    /// before the enumeration where they are past the cap.
+    fn tuples_charged(&self, sizes: &[usize], per: u64) -> Res<Vec<Vec<usize>>> {
+        let n = sizes
+            .iter()
+            .try_fold(1u64, |acc, &k| acc.checked_mul(k as u64))
+            .unwrap_or(u64::MAX);
+        if !self.charge(n.saturating_mul(per.max(1))) {
+            self.budget()?;
+        }
+        Ok(tuples(sizes))
+    }
+
     /// A new theory constant of the sort hook, to be bound by [`Theory::bind`] and nowhere else
     /// free (a free one would be read existentially).
     fn fresh(&self, hook: &str) -> Dynamic {
@@ -2092,6 +2146,12 @@ impl<'t> Theory<'t> {
                 }
                 let combos = combinations(&lists);
                 let mut den = vec![vec![]; self.size(&rel.result)];
+                let cells = (rel.tuples.len() as u64)
+                    .saturating_mul(self.size(&rel.result) as u64)
+                    .saturating_mul(combos.len().max(1) as u64);
+                if !self.charge(cells) {
+                    self.budget()?;
+                }
                 for (t, tuple) in rel.tuples.iter().enumerate() {
                     let parts: Vec<Bool> = tuple
                         .iter()
@@ -2703,7 +2763,8 @@ impl<'t> Theory<'t> {
             .map(|s| self.text.infinite(s).map(|h| self.fresh(h)))
             .collect();
         let sizes: Vec<usize> = sorts.iter().map(|s| self.size(s)).collect();
-        let valuations = tuples(&sizes)
+        let valuations = self
+            .tuples_charged(&sizes, 1)?
             .into_iter()
             .map(|t| {
                 let env: Env = names
@@ -2827,6 +2888,7 @@ impl<'t> Theory<'t> {
         solver.assert(&defined.not());
         solver.assert(&self.free_part(&hook, &xs).not());
         if solver.check() == SatResult::Sat {
+            self.contradicted = true;
             return Bool::from_bool(false);
         }
         self.bind(true, &xs, defined)
@@ -2890,7 +2952,8 @@ impl<'t> Theory<'t> {
                 rows.push((and(&[guard, or(&pd)]), dens));
             }
             let sizes: Vec<usize> = sorts.iter().map(|s| self.size(s)).collect();
-            let table = tuples(&sizes)
+            let table = self
+                .tuples_charged(&sizes, rows.len() as u64)?
                 .iter()
                 .map(|t| {
                     or(&rows
@@ -2927,7 +2990,7 @@ impl<'t> Theory<'t> {
                         "NOT CHECKABLE: t12: sibling equations at different argument sorts".into(),
                     );
                 }
-                for (t, tuple) in tuples(&sizes).iter().enumerate() {
+                for (t, tuple) in self.tuples_charged(&sizes, 1)?.iter().enumerate() {
                     let mut hit = vec![table[t].clone()];
                     hit.extend(tuple.iter().enumerate().map(|(k, &e)| dens[k][e].clone()));
                     if !hit.iter().any(is_false) {
@@ -2950,6 +3013,10 @@ impl<'t> Theory<'t> {
     /// At every active tuple the application denotes exactly one element.
     fn one_value(&self, key: &Key) -> Bool {
         let rel = &self.rels[key];
+        let n = self.size(&rel.result) as u64;
+        if !self.charge((rel.tuples.len() as u64).saturating_mul(n * n)) {
+            return Bool::from_bool(true); // refused by Theory::budget
+        }
         let xs = self.fresh_all(&rel.th);
         let mut parts = vec![];
         for (t, tuple) in rel.tuples.iter().enumerate() {
@@ -2969,6 +3036,9 @@ impl<'t> Theory<'t> {
     /// At every active tuple the application denotes at least one element.
     fn ceil_all(&self, key: &Key) -> Bool {
         let rel = &self.rels[key];
+        if !self.charge((rel.tuples.len() as u64).saturating_mul(self.size(&rel.result) as u64)) {
+            return Bool::from_bool(true); // refused by Theory::budget
+        }
         let xs = self.fresh_all(&rel.th);
         let parts: Vec<Bool> = rel
             .tuples
@@ -2994,15 +3064,24 @@ impl<'t> Theory<'t> {
     ) -> Bool {
         let (rs, rt) = (&self.rels[sigma], &self.rels[tau]);
         let same = sigma == tau;
+        let pairs = (rs.tuples.len() as u64).saturating_mul(rt.tuples.len() as u64);
+        if !self.charge(pairs.saturating_mul(self.size(&rs.result) as u64)) {
+            return Bool::from_bool(true); // refused by Theory::budget
+        }
         // Theory arguments: σ's at xs, τ's at ys, every value of both; where σ is τ and the
-        // enumerated tuples are one, the argument tuples differ only if xs and ys do.
+        // enumerated tuples are one, the argument tuples differ only if xs and ys do. Only then
+        // are xs and ys compared: two different symbols' theory arguments are unrelated (one
+        // may be an Int where the other is a String, as #istream(Int) and #parseInput(String,
+        // String) of one sort), and their no-confusion holds at every pair of argument tuples.
         let xs = self.fresh_all(&rs.th);
         let ys = self.fresh_all(&rt.th);
-        let differ = or(&xs
-            .iter()
-            .zip(&ys)
-            .map(|(x, y)| x.eq(y).not())
-            .collect::<Vec<_>>());
+        let differ = same.then(|| {
+            or(&xs
+                .iter()
+                .zip(&ys)
+                .map(|(x, y)| x.eq(y).not())
+                .collect::<Vec<_>>())
+        });
         let mut parts = vec![];
         for (i, ti) in rs.tuples.iter().enumerate() {
             for (j, tj) in rt.tuples.iter().enumerate() {
@@ -3010,7 +3089,9 @@ impl<'t> Theory<'t> {
                     continue;
                 }
                 let mut g = and(&[guard_sigma(ti), guard_tau(tj)]);
-                if same && i == j {
+                if let Some(differ) = &differ
+                    && i == j
+                {
                     g = and(&[g, differ.clone()]);
                 }
                 for e in 0..self.size(&rs.result) {
@@ -3028,6 +3109,9 @@ impl<'t> Theory<'t> {
     /// The elements of `S` that the injection `key` reaches.
     fn image(&self, key: &Key, e: usize) -> Bool {
         let rel = &self.rels[key];
+        if !self.charge(rel.tuples.len() as u64) {
+            return Bool::from_bool(true); // refused by Theory::budget
+        }
         let xs = self.fresh_all(&rel.th);
         let cells = (0..rel.tuples.len()).map(|t| rel.cell(t, e, &xs)).collect::<Vec<_>>();
         self.bind(false, &xs, or(&cells))
