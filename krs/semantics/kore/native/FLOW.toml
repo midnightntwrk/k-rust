@@ -3576,6 +3576,17 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-APART-TIED-BY-EQUATION"
 reason = "precision; MEETTIE, the default-apart variant of c5272: g1, g2 constructors NOT written apart, d a function symbol, d() = g2() written and \\in(g1(), d()) the meet. Every reading of t396 states g1 apart from g2 (g1 and g2 head no equation's left side, \\in is no equation, and no sentence equates a g1-term with a g2-term), so with the meet through d the text has no model: end nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} (t396 the apart fact's supplier by role, t836 (f) as widened). The matcher's apart verdict from rule [t396-apart] is withheld by the meet's tie, joined with d() = g2() by LAWGUARD2's closure: kore.k answers KK-APART-TIED-BY-EQUATION, no value (TIEPROBE's probe of this shape measured the start's finals before MEETTIE). Closed forward as at c5270"
 
+# KDINJVAL (2026-12-05): e1's FREEGEN-4 shape, an unreached e of functional{}() alone whose one equation's right side
+# is empty by the apartness of two constructors' injections. krust 75ce2b3a34 answers the stated-laws-only finals
+# there in default mode, a wrong value (e1's INJVAL); kore.k answers a ticket.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5490-kdinjval-t836-inj-equals-apart-functional-alone/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision (measured: krust 75ce2b3a34 krun of the kcompile of 8d3598d59a, close to main, the answer cell printed by the binding): the default end is nomodel{kk:t396-ctor-attribute-alone, kk:t399-inj-coherence-convention, kk:t836-written-facts-no-denotation} under t397's functional-axiom, the strict end open on t397, t400 and t493. e() = \\and(inj{A,P}(a1()), \\equals(inj{A,P}(a1()), inj{A,P}(a2()))) is empty by t399's injectivity and t396's no confusion of a1 and a2 (every reading), against e's one value from functional{}() alone; no rule or start applies e. No whole-text check reads it (WHOLE836's (c) reads an empty right side by its form only, never at functional{}() alone), and the run's verdicts are withheld by section 3's tie guard, whose tie reader reads e's equation's sides up to \\and(_, P): kore.k answers KK-APART-TIED-BY-EQUATION, no value. Closed forward by a whole-text reader of an unreached equation's value at its point beside functional{}() alone, recording t397 (t836 (c) through functional{}())"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5276-tieprobe-klop-nonlinear-tie-rewrite-nomodel/kore-k.toml"
