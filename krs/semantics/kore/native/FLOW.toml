@@ -3692,6 +3692,15 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-OVL-MEMBER-PARAMETRIC-UNREAD"
 reason = "KK-OVL-MEMBER-PARAMETRIC-UNREAD (KDVARMEM): c5431's family {Qa, c} of result A without M, beside a second family {H{Q}(Q) : Q, K{Q}(Q) : Q} carrying anywhere{}() only, start check(Y, c(z(), inj{A,B}(Y))). By t396 (14) H{A} is a generator of A, which nothing parts from c's terms, so e = H{A}(inj(z)) = c(z, inj(e)) is a model beside the free one: the default end is the conditioned list (strict open on t400). cycOvlOthers and cycMembersApart select members by cycResIs, which never selects a var-result member; the run refuses before any step. A precision gap, closed by reading members at their instances"
 
+# VARGUARD (2026-12-05): KDMEMPROBE2's probe 4, brought to main from kdmemprobe2 at 67bc594348.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5541-kdmemprobe2-nojunk-var-result-ctor-unlisted-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT (KDMEMPROBE2 probe 4, VARGUARD; measured on the kcompile of 8d3598d59a, krust 75ce2b3a34): c5121's text (the meet-closed family g at Exp, p at Int, the written no-junk \\or{Exp}(c, done, inj{Int,Exp}, inj{Key,Exp}, p, g), start top(c())) with one more symbol v{R}() : R carrying constructor{}(), which no sentence names and the no-junk does not list. By t396 (14) (KCore, 2026-12-05) v{Exp}() is a constructor of Exp per instance, inside t401's and t228's scopes at that instance, so the no-junk puts its element in a set apart from it (t396's constructors-unless-equated against c and done, t401 (1) against the injections, t407's overload-equal against p and g): nomodel{t396, t407, t836} under the defaults, strict open on t396 and t407. The whole-text count finds v, a symbol of result Exp at an instance, not listed, and the run answers the ticket, never c5121's value {top(c())}. Closed forward by a model check that decides the no model"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5415-parprobe-nojunk-sort-arg-instance-valued-nomodel/kore-k.toml"
