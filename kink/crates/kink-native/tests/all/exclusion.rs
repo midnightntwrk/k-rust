@@ -3307,11 +3307,16 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
                 6,
                 "ecce4d60b539b662a2bcd06bba7eba4763b91c92b2f19fb579ed7a3dfc0f975c",
             ),
+            // Re-derived after DECPART (`b07d841e2a`): `decodeBytes` left the row's class for its
+            // own registry rows (`decodebytes-ill-formed-input`, `decodebytes-partial-code-unit`,
+            // `no-value` recorded); the row's crypto members (`ECDSARecover`, `ECDSAPubKey`,
+            // `BN128Add`, `BN128Mul`, `BN128AtePairing`) and their class are unchanged, so the
+            // contract this test pins for the crypto hooks reads the same.
             passage(
                 "## Implementation-chosen hook values",
                 "| `outside-domain` |",
                 1,
-                "22ca3619cae4425ade6858e691ecc522a5b030a2c870e82463e8ff3e9f62b3a2",
+                "9677ccf398d43e486e24470f99c3ec240bd0e9e6ddf9d7e1aa472ba2bcb3cf2b",
             ),
             // Re-derived after FLOATNAN-K-2 (`b40c15573a`, main 5d3dc0ab8f): the sentence no longer
             // counts `minFloat`/`maxFloat` at one NaN operand or `rootFloat` at a NaN among the
