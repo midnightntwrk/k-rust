@@ -5469,7 +5469,7 @@ module KORE-NATIVE
   // and leaves c's t401 apartness from the injections, which the law cannot contradict. The items are
   // read from the stated sentences that are no claim (tiedOf, at the context's facts), in pairedBy's forms (an \equals at the top, under an \implies
   // premise whatever the premise, as the first operand of the body's \and, through a top-level
-  // \forall prefix; each side read up to \and(_, \top)), so an equation under a premise or a \forall
+  // \forall prefix; each side read up to \and(_, P), P a predicate, C19TIE below), so an equation under a premise or a \forall
   // is read too, and so is a written meet, a sentence that holds only where two patterns share an
   // element with no \equals (MEETTIE, below: \in, \ceil(\and), \and and \floor(\and) asserted, bare
   // or under an \implies premise; native/controls/c5270-c5275). The attributes' conventions (the unit law, t406 (5)'s laws, the hook conventions) add
@@ -5520,9 +5520,11 @@ module KORE-NATIVE
   //   (3) a \dv side: the other side's head F denotes a domain value somewhere (tiedDv(F)), so a
   //       verdict that F's term is apart from a domain value is withheld (rule [lawguard2-dv-tied]
   //       at dvMatch). Two \dv literals of one sort stay apart (no item ties two literals).
-  //   (4) a connective side (\or, \and other than \and(_, \top), \not, \exists, \ceil, ..): what
+  //   (4) a connective side (\or, \and other than \and(T, P) with P a predicate, \not, \exists, \ceil, ..): what
   //       it denotes is not read, so the other side's head is taken tied with every head of the
-  //       sort, as at a variable side (tiedVar; conservative, refinable per connective).
+  //       sort, as at a variable side (tiedVar; conservative, refinable per connective). An empty
+  //       side (\bottom, or an \and with an empty operand) is no connective: the equation joins
+  //       nothing (rule [lawguard2-empty-side]).
   //   (5) one way: an F-side of F with arguments that has a variable which neither the other
   //       side nor the premise has (d() = c(X), d(X) = c(X, Y)) makes F's terms at two values
   //       of that variable one element, so F's one way may be contradicted: tiedPair(F, F) (rule
@@ -5655,10 +5657,73 @@ module KORE-NATIVE
   rule tMeetForm(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
   rule tMeetForm(\and { _:KoreSort } ( Ps:KorePatterns )) => notBool firstIsEquality(Ps)
   rule tMeetForm(_) => false [owise]
-  rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) tiedSide(B, A)
-  rule tiedSide(\and { S:KoreSort } ( Ps:KorePatterns ), B:KorePattern) => tiedSide(andTop(\and { S } ( Ps )), B)
-    requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
-  rule tiedSide(A:KorePattern, B:KorePattern) => ListItem(tside(A, andTop(B), freeVars(B, .Set))) [owise]
+  rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) tiedSide(B, A) [owise]
+  // An empty side (C19TIE2). A side that is \bottom, or an \and with an empty operand (\and is
+  // intersection, \bottom the empty set: introduction-to-matching-logic.tex:704-736), denotes the
+  // empty set at every valuation, so the equation states only that the other side is empty where
+  // it holds: no element of the other side's is any term's, and the equation joins nothing. It
+  // gives no edge, no class and no item of its own (rule [lawguard2-empty-side]): read as a
+  // connective (tAny) it made its class variable-like, and through a second equation of the same
+  // head every head that equation joins was tied with every head of the sort
+  // (native/controls/c181-tie-empty-beside-empty: e1's f(X0) = \and(\bottom, \top), kompile's shape
+  // of an empty right side, beside e2's f(X0) = \and(b, a = b) tied b with a and withheld the apart
+  // verdict that decides e2's ensures false). Nor does it make the other side's head one way
+  // (rule [lawguard2-one-way-free-var]): an empty set is no element two values of a variable share.
+  // A written meet reaches tiedSides too (tiedMeet): a meet with an empty operand (\in(A, \bottom))
+  // holds nowhere, so the text has no model; that is no tie either, and no reader of a tie item
+  // decides it, so it gives no item as the equation does.
+  // Mutation lawguard2-empty-side-dropped (the rule never applies, every side pair read again)
+  // reaches c181, where it answers the ticket against {}: precision-only, survivor, needs killer.
+  rule [lawguard2-empty-side]: tiedSides(A:KorePattern, B:KorePattern) => .List
+    requires tSideEmpty(A) orBool tSideEmpty(B)
+  syntax Bool ::= tSideEmpty(KorePattern)                  [function, total, symbol(tSideEmpty)]
+                | tSideEmptyIn(KorePatterns)               [function, total, symbol(tSideEmptyIn)]
+  rule tSideEmpty(\bottom { _:KoreSort } ( )) => true
+  rule tSideEmpty(\and { _:KoreSort } ( Ps:KorePatterns )) => tSideEmptyIn(Ps)
+  rule tSideEmpty(_) => false [owise]
+  rule tSideEmptyIn(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => tSideEmpty(P) orBool tSideEmptyIn(Ps)
+  rule tSideEmptyIn(.KorePatterns) => false
+  // A conditioned side (C19TIE). A side \and{S}(T, P) whose one operand P is a predicate (an
+  // \equals, \in, \ceil, \floor, \top or \bottom: it denotes the empty set or S's whole carrier,
+  // introduction-to-matching-logic.tex:704-736) and whose other operand T is none denotes T's set
+  // where P holds and the empty set elsewhere: a subset of T's set. So every element the side shares
+  // with the other side is an element of T, and the side ties exactly what T would, never another
+  // head's element: it is read as T (tSideCore), not as a connective that may denote any element
+  // (rule [lawguard2-connective-side], which stays the reading of every other \and, \or, \not, ..).
+  // This is kompile's shape of an equation's right side under an ensures, \and(rhs, ensures)
+  // (native/controls/c19-two-open-points: f(X0) = \and(c, a = b) beside f(X0) = b joined b with
+  // every head of the sort). P itself is no stated sentence: the equation holds at a valuation
+  // where P fails by the side's being empty, so P states nothing alone, and its pairs are not read
+  // as ties (read as one, c12's ensures a = b tied a with b and withheld the very apart verdict
+  // that decides the ensures false). A gap, the one the body's operands after an \equals are left
+  // at (below, "Never read"): where another sentence forces the side not empty (f functional, or a
+  // second equation of f at the same arguments read without its restriction), P is forced, and a
+  // pair it equates may share an element. \and(T, \top) is the case P = \top (andTop's reading).
+  // A side with an empty operand (\and(T, \bottom), \and(\bottom, \top)) is empty and gives no edge
+  // before this is read (rule [lawguard2-empty-side]).
+  // Mutation lawguard2-condition-side-dropped (the side read as a connective again) reaches c19,
+  // where it answers the ticket against {b}: precision-only, survivor, needs killer.
+  rule [lawguard2-condition-side]: tiedSide(\and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(P:KorePattern, .KorePatterns)) ), B:KorePattern)
+    => tiedSide(T, B)
+    requires tSideCond(P) andBool notBool tSideCond(T)
+  rule tiedSide(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(T:KorePattern, .KorePatterns)) ), B:KorePattern)
+    => tiedSide(T, B)
+    requires tSideCond(P) andBool notBool tSideCond(T)
+  rule tiedSide(A:KorePattern, B:KorePattern) => ListItem(tside(A, tSideCore(B), freeVars(B, .Set))) [owise]
+  syntax KorePattern ::= tSideCore(KorePattern)            [function, total, symbol(tSideCore)]   // the other side, read as tiedSide reads a side
+  syntax Bool ::= tSideCond(KorePattern)                   [function, total, symbol(tSideCond)]
+  rule tSideCore(\and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(P:KorePattern, .KorePatterns)) )) => tSideCore(T)
+    requires tSideCond(P) andBool notBool tSideCond(T)
+  rule tSideCore(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(T:KorePattern, .KorePatterns)) )) => tSideCore(T)
+    requires tSideCond(P) andBool notBool tSideCond(T)
+  rule tSideCore(P:KorePattern) => P [owise]
+  rule tSideCond(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule tSideCond(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule tSideCond(\ceil { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule tSideCond(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule tSideCond(\top { _:KoreSort } ( )) => true
+  rule tSideCond(\bottom { _:KoreSort } ( )) => true
+  rule tSideCond(_) => false [owise]
   rule tiedPrem(Q:KorePattern, Ss:List) => tiedPremAll(freeVars(Q, .Set), Ss)
   rule tiedPremAll(_, .List) => .List
   rule tiedPremAll(Vs:Set, ListItem(tside(A:KorePattern, B:KorePattern, Ws:Set)) L) => ListItem(tside(A, B, Ws |Set Vs)) tiedPremAll(Vs, L)
