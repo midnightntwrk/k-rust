@@ -24,7 +24,11 @@
 #   one element, so the text has no model: kk:t836-written-facts-no-denotation's clause (c) in its hook
 #   form, the one value the one functional{}() states (its reason (6), "Through functional{}()"). That is
 #   the default end, under both defaults, named by t836. rat carries no total{}(), so
-#   kk:t465-total-with-function does not state the one value.
+#   kk:t465-total-with-function does not state the one value. REACH (KCore's reading, checked by k-rust-a8,
+#   2026-12-05) states the same of every decided no value beside a stated one value, the rows being flat
+#   readings under the registry's defaults (../SCHEMA.md 2.3): with rat's one-value sentence written in
+#   place of functional{}() the default end is this no model too
+#   (native/controls/c4247-h2none5-t447-replaceat-negative-start-written-one-value).
 #   The strict end. Under t447's rest the application takes some value or none, as each
 #   interpretation gives; no value is stated, an interpretation in which it is one Bytes satisfies
 #   functional{}()'s sentence too, and (c) does not bear. Under stated-laws-only functional{}() adds nothing, and with no-value the application

@@ -16,8 +16,10 @@ element exactly where y = c(inj(y)), which the readings of kk:t396-ctor-attribut
 kk:t710-ctor-terms-finite and kk:t711-ctor-cycle-through-inj other than their defaults leave possible
 (t711 (3)'s model); so it is open on the three.
 The default end. Under t396's constructors-unless-equated the no junk at A has the generators z and c,
-at M (kk:t396-ctor-attribute-alone (14)) d and inj{A, M}, and at B inj{A, B} and inj{M, B}; no sort has
-domain values (no hook, no hasDomainValues{}()). t396 states z apart from c and c one way.
+at M (kk:t396-ctor-attribute-alone (14)) d and inj{A, M}; B has no symbol carrying constructor{}(), so
+t396 states no no junk there (KCore's ruling of 2026-12-05: (14)'s generator set applies only at a sort
+with a constructor{}() symbol of that result sort; a sort without one need only be non-empty), and no
+written sentence states one; no sort has domain values (no hook, no hasDomainValues{}()). t396 states z apart from c and c one way.
 kk:t401-inj-ctor-distinct (1), settled, states d's terms apart from inj{A, M}(v): the text declares
 exactly one sortInjection{}() symbol (kk:t841-several-sort-injections [ruling] (4) leaves the convention
 in place there), A is strictly below M and M not below A, and d is in (1)'s scope (it carries
@@ -28,7 +30,8 @@ injection-inclusion inj(v) is v taken as an element of the supersort, so inj{A, 
 inj{M, B}(inj{A, M}(x)) (the triangle, kk:t399-inj-coherence-convention) and inj{M, B}(m) is that
 element only at m = inj{A, M}(x). Were some y c(inj{A, B}(y)), take a least term t whose value is such
 a y: t is not z (z apart from c), so t = c(t_B) with t_B a term of inj{A, B}(y) by c's one way. t_B is
-inj{A, B}(t') with t' a smaller term of y, or inj{M, B}(t_M) with t_M a term of inj{A, M}(y): not d()
+headed by a symbol of result B, an injection (B has no symbol of its own; this reads terms, not a no
+junk at B): inj{A, B}(t') with t' a smaller term of y, or inj{M, B}(t_M) with t_M a term of inj{A, M}(y): not d()
 (apart by t401), so inj{A, M}(t') with t' a smaller term of y. Either way the least t is not least, so
 no y is c(inj(y)) (t711's consequence). r1 applies at no valuation, r2 does, and every element of the
 start steps to other alone; other is apart from check's terms and final (kk:t06-final-configuration).

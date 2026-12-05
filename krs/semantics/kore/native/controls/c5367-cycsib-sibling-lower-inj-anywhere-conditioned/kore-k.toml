@@ -16,7 +16,9 @@
 #   The cycle is possible. Under t396's default constructors-unless-equated the no junk at D has the
 #   generators z and c (no sort is below D), and at M (kk:t396-ctor-attribute-alone (14)) d and inj{D, M};
 #   A and B have no symbol carrying constructor{}(), so the attribute states no no junk there (its
-#   statement is about the result sorts of the symbols that carry it), and every interpretation below
+#   statement is about the result sorts of the symbols that carry it; KCore's ruling of 2026-12-05: (14)'s
+#   generator set applies only at a sort with a constructor{}() symbol of that result sort, a sort without
+#   one need only be non-empty), no written sentence states one, and every interpretation below
 #   makes their elements injected ones anyway. t396 states z apart from c, c one way, and d nothing but
 #   its own no confusion (M's one constructor{}() symbol, of no argument).
 #   kk:t401-inj-ctor-distinct (1) parts an injection's elements from the terms of a constructor its scope
@@ -58,6 +60,9 @@
 #   denies (measured on CYCMID's kcompile at f072328865, krust 75ce2b3a34). Since CYCSIB (rule
 #   [t711-sibling-sorts-parted]) each sort below B beside A with a sort below both is tested as a mid sort
 #   is, and d is not selected by t401's scope test at M.
+#   This control is kink-unknown by the poll cap (its baseline exceeds FLOW.toml's bound); its value is
+#   checked by krust's runs, and the mutant cycsib-sibling-sorts-unparted is killed by the lighter
+#   native/controls/c5369-cycsib-sibling-lower-inj-one-ctor-conditioned.
 
 [inputs]
 DEF = { "$file" = "c5367-cycsib-sibling-lower-inj-anywhere-conditioned.kore" }

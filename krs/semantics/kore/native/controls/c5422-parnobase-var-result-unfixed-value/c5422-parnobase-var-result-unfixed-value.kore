@@ -1,0 +1,10 @@
+[]
+module C5422-PARNOBASE-VAR-RESULT-UNFIXED-VALUE
+  // S has no hook and no domain values and nothing lies below it; s, its one constructor without sort parameters, takes S
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lbls{}(SortS{}) : SortS{} [constructor{}()]
+  // h: sort-parametric, its result the first parameter, its argument the second
+  symbol Lblh{Q, R}(R) : Q [constructor{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+endmodule []

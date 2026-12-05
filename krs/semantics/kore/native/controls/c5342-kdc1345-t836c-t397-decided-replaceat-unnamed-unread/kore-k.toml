@@ -31,10 +31,15 @@
 #   Why not the unnamed value. kk:t836-written-facts-no-denotation reason (6)'s bullet "Through
 #   functional{}()" states this case: a hook's no value at a symbol declared functional{}() without
 #   total{}(), under t397's functional-axiom, is no model named by t836, functional-axiom recorded. The
-#   unnamed application, done({c(rat(..))}), is wrong per the entries as they stand. How this case
-#   relates to native/controls/c4111-chrrec-t802-chr-surrogate-written-one-value, where a decided no value
-#   gives the unnamed value beside a written one-value sentence, awaits a ruling across c35, c1345, c4111
-#   and c4262; this control relies on t836 (6)'s bullet alone.
+#   unnamed application, done({c(rat(..))}), is wrong per the entries as they stand. REACH (KCore's
+#   reading, checked by k-rust-a8 against kk:t441-mint-division-by-zero, t447, kk:t296-total-silent-hook,
+#   c4111, c4247 and c4262, 2026-12-05) states the same of every decided no value beside a stated one value:
+#   the [default_end] is the end under the registry's defaults (../SCHEMA.md 2.3), the rows are flat
+#   readings with no scope clause that limits a no-value to texts silent about the one value, and
+#   kk:t296-total-silent-hook (5) limits t296 to points where no prose states a value, so it yields no
+#   other entry's decided reading. Beside a written one-value sentence the end is the same no model
+#   (native/controls/c4247-h2none5-t447-replaceat-negative-start-written-one-value, this point with rat's
+#   sentence written).
 #   The strict end. Under t447's rest the application takes some value or none, as each interpretation
 #   gives; no value is stated, an interpretation in which it is one Bytes satisfies functional{}()'s
 #   sentence too, and (c) does not bear. Under stated-laws-only functional{}() adds nothing, and with
@@ -42,8 +47,8 @@
 #   has no successor under kk:t03-applied-rule-blocks's decided default applied-blocks ({}), or go is final
 #   under undefined-rhs-does-not-block ({go}). So the strict end is open on t03, t397 and t447.
 #   What this control kills. kdc1345-decided-fn-axiom-unnamed-taken: the decided no value yielding to the
-#   one value functional{}() states as to a written one, the end done({c(rat(..))}), a value where the
-#   default end has no model.
+#   one value functional{}() states, the end done({c(rat(..))}), a value where the default end has no
+#   model.
 
 [inputs]
 DEF = { "$file" = "c5342-kdc1345-t836c-t397-decided-replaceat-unnamed-unread.kore" }

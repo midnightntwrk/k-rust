@@ -1,0 +1,11 @@
+[]
+module C5421-PARNOBASE-VAR-RESULT-PLAIN-SORT-NOMODEL
+  // S and X have no hook and no domain values and nothing lies below either; X is the result of no symbol without sort parameters
+  sort SortS{} []
+  sort SortX{} []
+  sort SortP{} []
+  symbol Lbls{}(SortX{}) : SortS{} [constructor{}()]
+  // h: sort-parametric, its argument and its result both the parameter
+  symbol Lblh{Q}(Q) : Q [constructor{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+endmodule []
