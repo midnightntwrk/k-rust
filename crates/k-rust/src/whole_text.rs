@@ -590,8 +590,9 @@ pub enum UndecidedForm {
     /// equation of this form not decided is not yet found, since krust does not decide the
     /// definedness of a right side, or the truth of an `ensures`, at every instance of a
     /// `requires` (the missing decision of lane NMWHOLE, 2026-12-03). So no refusal names it.
-    /// Also, where the symbol is hooked, the written sentence itself, where the hook's settled
-    /// value at some ground argument is none ([`hooked_existence_sentences`]).
+    /// Also, where the symbol is hooked, the written sentence itself, or the one value
+    /// `function{}()` with `total{}()` states, where the hook's settled value at some ground
+    /// argument is none ([`hooked_existence_sentences`]).
     ExistenceNoValue,
     /// An unconditional ceil axiom, `\ceil(l) = C` with no `requires` and no `simplification`,
     /// that a run refutes at a ground instance where `C` holds ([`refuted_ceil_axiom`]): an
@@ -3793,7 +3794,8 @@ fn existence_sentences_with_causes(
     found
 }
 
-/// The written one-value sentences of hooked symbols decided false
+/// The written one-value sentences of hooked symbols decided false, and the one value
+/// `function{}()` with `total{}()` states of them
 /// ([`UndecidedForm::ExistenceNoValue`]): a hooked symbol `f`, with no sort parameter, whose
 /// one-value sentence `\exists Val. Val = f(V1, .., Vk)` is written at pairwise distinct
 /// variables, and whose hook gives some ground application of it no value with no reading taken.
@@ -3810,6 +3812,14 @@ fn existence_sentences_with_causes(
 /// reading-free evaluation takes no reading and refutes nothing there
 /// ([`BackendDefinition::ground_total_refutations`]), so what a run reads of it stands.
 ///
+/// `function{}()` beside `total{}()` on the declaration states the same one value at every
+/// argument (kk:t465-total-with-function, its statement and reason (5)), with no sentence written
+/// and no reading: the same no value meets it whatever a run reaches, and the text has no model
+/// by t465 (beside t836 (c) where the sentence is written too). Before (lane KONEVAL-REG step 0,
+/// 2026-12-05), such a symbol with no written sentence was not read here, and a run that did not
+/// reach the no value answered a value (INT.powmod declared so, its run at `pm(2, 3, 5)`, gave
+/// `{c(3)}` by default), a wrong value: the text has none.
+///
 /// The tuples are a search, never the decision: each argument ranges over the first values the
 /// hook-law checker generates for its sort (`k_rust_backend::hook_laws::generated_values`, the
 /// edges of a builtin domain), fewer the more arguments, at most [`HOOKED_EXISTENCE_TUPLES`]
@@ -3824,37 +3834,42 @@ fn hooked_existence_sentences(
     loaded
         .symbols()
         .values()
-        .filter(|symbol| {
-            symbol.attributes.hook.is_some()
-                && symbol.sort_variables.is_empty()
-                && theory
-                    .iter()
-                    .any(|axiom| written_existence(axiom, symbol.name.as_ref()))
-        })
+        .filter(|symbol| symbol.attributes.hook.is_some() && symbol.sort_variables.is_empty())
         .flat_map(|symbol| {
+            let written = theory
+                .iter()
+                .any(|axiom| written_existence(axiom, symbol.name.as_ref()));
+            let total = symbol.attributes.total_declared_with_function();
+            if !written && !total {
+                return Vec::new();
+            }
             let Some((witness, _)) = hooked_no_value_witness(loaded, symbol, &|application| {
                 (loaded.ground_total_refutations(application), Vec::new())
             }) else {
                 return Vec::new();
             };
+            let hook = symbol.attributes.hook.as_deref().unwrap_or_default();
             let sentence = UndecidedSentence {
                 form: UndecidedForm::ExistenceNoValue,
-                sentence: format!(
-                    "the written one-value sentence of {}, hooked {}",
-                    symbol.name,
-                    symbol.attributes.hook.as_deref().unwrap_or_default()
-                ),
+                sentence: if written {
+                    format!(
+                        "the written one-value sentence of {}, hooked {hook}",
+                        symbol.name
+                    )
+                } else {
+                    format!(
+                        "the one value function{{}}() with total{{}}() states of {}, hooked {hook}",
+                        symbol.name
+                    )
+                },
             };
             // Where `function{}()` beside `total{}()` states the one value too, each fact meets
             // the no value by itself: both entries name the no model, one finding each (KCore's
             // naming ruling Q-K2, a8 2026-12-05).
-            std::iter::once(WRITTEN_FACTS_ENTRY)
-                .chain(
-                    symbol
-                        .attributes
-                        .total_declared_with_function()
-                        .then_some(TOTAL_FUNCTION_ENTRY),
-                )
+            written
+                .then_some(WRITTEN_FACTS_ENTRY)
+                .into_iter()
+                .chain(total.then_some(TOTAL_FUNCTION_ENTRY))
                 .map(|entry| (sentence.clone(), Some((entry, witness.clone()))))
                 .collect::<Vec<_>>()
         })
