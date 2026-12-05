@@ -13865,12 +13865,43 @@ module {module}
 endmodule []
 "#
     );
-    let inputs = (definition, "top{}(c{}())".to_owned(), module.to_owned());
-    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-        let answer = record(&inputs, mode).answer;
-        assert!(
-            !matches!(answer, DirectAnswer::Finals(_)),
-            "c5541 in {mode:?}: {answer:?}"
-        );
-    }
+    let refused = |name: &str, inputs: &(String, String, String)| {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let answer = record(inputs, mode).answer;
+            let DirectAnswer::Unsupported { ticket, cause, .. } = answer else {
+                panic!("{name} in {mode:?}: {answer:?}")
+            };
+            assert_eq!(ticket, tickets::NOJUNK_COUNT, "{name} in {mode:?}");
+            assert!(
+                cause.contains("(nojunk-unlisted-constructor)")
+                    && cause.contains("v's instance at SortExp{}"),
+                "{name} in {mode:?}: {cause}"
+            );
+        }
+    };
+    refused(
+        "c5541",
+        &(definition, "top{}(c{}())".to_owned(), module.to_owned()),
+    );
+    // No overload family: the written no junk of Exp lists c and done, not v{Exp}(). The
+    // whole-text reader of written no junks finds v's instance beside it as it finds an unlisted
+    // constructor declared at Exp (before VARCTOR it read only those, and the run answered).
+    let plain = format!(
+        r#"[]
+module {module}
+  sort SortExp{{}} []
+  sort SortTop{{}} []
+  symbol c{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol done{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol v{{R}}() : R [constructor{{}}()]
+  symbol top{{}}(SortExp{{}}) : SortTop{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{}} \or{{SortExp{{}}}}(c{{}}(), done{{}}(), \bottom{{SortExp{{}}}}()) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortTop{{}}}}(top{{}}(c{{}}()), top{{}}(done{{}}())) []
+endmodule []
+"#
+    );
+    refused(
+        "no family",
+        &(plain, "top{}(c{}())".to_owned(), module.to_owned()),
+    );
 }

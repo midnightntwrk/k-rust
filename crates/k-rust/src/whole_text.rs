@@ -5261,7 +5261,15 @@ fn no_junk_sentences(
             };
             let generators: BTreeSet<&str> = heads.iter().map(|head| head.name.as_str()).collect();
             for (&name, declared) in declarations {
-                if declared.result_sort != sort
+                // A constructor whose result sort is a sort variable has an instance at `sort`, a
+                // constructor of `sort` as one declared there is (VARCTOR; t396 (14), per
+                // instance): beside the sentence where no head names it, and else read as any
+                // sort-parametric symbol, at every instance it does not list, those at other
+                // sorts too (more refused, never less). Never decided false, as any
+                // sort-parametric symbol.
+                let variable_result = matches!(declared.result_sort, Sort::Variable(_))
+                    && has_attribute(declared.attributes, "constructor");
+                if (declared.result_sort != sort && !variable_result)
                     || has_attribute(declared.attributes, "sortInjection")
                 {
                     continue;
@@ -5269,7 +5277,11 @@ fn no_junk_sentences(
                 // A sort-parametric symbol is listed at the instances the sentence names, each
                 // its own generator (NJINST-K): one it lists at every instance is no symbol
                 // beside the sentence, and one instance it omits is.
-                let unlisted = if declared.parametric {
+                let unlisted = if variable_result && !heads.iter().any(|head| head.name == name) {
+                    Some(format!(
+                        "{name}'s instance at {sort}, its result a sort variable"
+                    ))
+                } else if declared.parametric || variable_result {
                     match unlisted_instances(
                         name,
                         declared.sort_parameters,
