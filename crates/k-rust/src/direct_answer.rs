@@ -2501,6 +2501,62 @@ fn whole_text_record(
         record.readings.sort();
         record.readings.dedup();
     }
+    // A non-left-linear equation separated from its siblings only by two domain values of a
+    // hookless sort (KLOPREF-3): apart under kk:t440's sentence (a) alone. A strict run naming no
+    // reading of hookless-token-literal stops open there; a run naming a reading without (a)
+    // refuses as at a meeting not decided; a default run naming none answers, recording the
+    // registry's distinct-elements; a run naming distinct-texts or distinct-elements answers.
+    if let Some(found) = crate::whole_text::hookless_open_sentence(&sentences.undecided)
+        && !matches!(record.answer, DirectAnswer::NoModel { .. })
+    {
+        let parameter = HOOKLESS_DISTINCT_ELEMENTS.parameter;
+        let asked = named.reading_of(parameter);
+        let cause = || {
+            std::iter::once(format!(
+                "the text states a sentence of its own that could leave it no model and that \
+                 krust does not decide, so no final is established: {found}"
+            ))
+            .chain(own_refusal(&record.answer))
+            .collect::<Vec<_>>()
+            .join("; ")
+        };
+        match asked {
+            None if mode == ReadingModeArg::Strict => {
+                return Ok(DirectRecord {
+                    answer: DirectAnswer::Unsupported {
+                        ticket: tickets::STRICT_STOP,
+                        cause: format!(
+                            "a strict run stops at the open point(s) {parameter}: {}; whether the \
+                             two equations both apply rests on whether two domain values of a \
+                             hookless sort are apart, which the readings of that point state and \
+                             a strict run does not take",
+                            cause()
+                        ),
+                    },
+                    readings: named_ids(named),
+                    picks: Vec::new(),
+                });
+            }
+            None => {
+                record
+                    .readings
+                    .push(reading_id(parameter, HOOKLESS_DISTINCT_ELEMENTS.reading)?);
+                record.readings.sort();
+                record.readings.dedup();
+            }
+            Some(reading) if crate::whole_text::hookless_reading_separates(reading) => {}
+            Some(_) => {
+                return Ok(DirectRecord {
+                    answer: DirectAnswer::Unsupported {
+                        ticket: found.form.ticket(),
+                        cause: cause(),
+                    },
+                    readings: named_ids(named),
+                    picks: Vec::new(),
+                });
+            }
+        }
+    }
     // A collection sort declared with no unit key and no one symbol hooked with its unit hook:
     // valid and loaded with no collection (kk:t794-collection-sort-keys), and no final answered
     // over it (k-rust-a8's rulings A(i) and CLIREDS-9, 2026-12-04), after the two above as at
@@ -3162,6 +3218,22 @@ pub(crate) const CONSTRUCTORS_UNLESS_EQUATED: ParameterReading = ParameterReadin
     OpenPoint::at("constructor-attribute-meaning"),
     "constructors-unless-equated",
 );
+
+/// kk:t440-hookless-token-dv's default `distinct-elements` of `hookless-token-literal`, checked
+/// against the registry at compile time: its sentences (a) and (b), each domain value of a
+/// hookless sort one element and two of different decoded strings apart. A default run takes it
+/// at a non-left-linear equation separated only by such a pair
+/// (`whole_text::UndecidedForm::EquationNonLeftLinearHookless`, KLOPREF-3).
+pub(crate) const HOOKLESS_DISTINCT_ELEMENTS: ParameterReading = ParameterReading::at(
+    OpenPoint::HOOKLESS_TOKEN_LITERAL,
+    k_rust_backend::open_point::DISTINCT_ELEMENTS,
+);
+
+/// kk:t440-hookless-token-dv's `distinct-texts` of `hookless-token-literal`, checked against the
+/// registry at compile time: its sentence (a) alone, which separates as
+/// [`HOOKLESS_DISTINCT_ELEMENTS`] does (`whole_text::hookless_reading_separates`).
+pub(crate) const HOOKLESS_DISTINCT_TEXTS: ParameterReading =
+    ParameterReading::at(OpenPoint::HOOKLESS_TOKEN_LITERAL, "distinct-texts");
 
 /// kk:t710-ctor-terms-finite's default `generated` of `constructor-terms-finite`, checked against
 /// the registry at compile time: every element of a constructor family is the value of a finite

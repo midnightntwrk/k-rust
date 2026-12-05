@@ -10946,9 +10946,12 @@ endmodule []
 /// - `1.0` and `1.00` at `SortFloat{}`, one value (one canonical text): the two meet at
 ///   `X = 1.0`, where they state `a()` and `b()`, which the text writes apart;
 /// - `yes()` and `true` at `SortBool{}`, a function against a domain value: `yes()` may
-///   denote `true`, undecided;
-/// - `"x"` and `"y"` at the hookless token sort `SortTok{}`, whose values' denotation is
-///   kk:t440-hookless-token-dv's open point: no canonical text is read, undecided.
+///   denote `true`, undecided.
+///
+/// `"x"` and `"y"` at the hookless token sort `SortTok{}` are apart only under
+/// kk:t440-hookless-token-dv's sentence (a) (t405 (D) holds only at a hooked sort; KLOPREF-3):
+/// re-pinned from `equation-non-left-linear` to `equation-non-left-linear-hookless`, which
+/// rests on that point (`hookless_non_left_linear_rests_on_t440` pins its answers).
 #[test]
 fn distinct_domain_values_separate_a_non_left_linear_equation() {
     let inputs = |sort: &str, first: &str, second: &str| {
@@ -10986,15 +10989,6 @@ fn distinct_domain_values_separate_a_non_left_linear_equation() {
             inputs("SortBool{}", r"Lblyes{}()", r#"\dv{SortBool{}}("true")"#),
             "only up to",
         ),
-        (
-            "two hookless token values",
-            inputs(
-                "SortTok{}",
-                r#"\dv{SortTok{}}("x")"#,
-                r#"\dv{SortTok{}}("y")"#,
-            ),
-            "only up to",
-        ),
     ] {
         let found = found_of_form(&inputs, UndecidedForm::EquationNonLeftLinear);
         assert!(
@@ -11004,6 +10998,23 @@ fn distinct_domain_values_separate_a_non_left_linear_equation() {
             "{name}: {found:?}"
         );
     }
+    let hookless = inputs(
+        "SortTok{}",
+        r#"\dv{SortTok{}}("x")"#,
+        r#"\dv{SortTok{}}("y")"#,
+    );
+    assert!(
+        found_of_form(&hookless, UndecidedForm::EquationNonLeftLinear).is_empty(),
+        "{:?}",
+        found(&hookless.0, &hookless.2)
+    );
+    let found = found_of_form(&hookless, UndecidedForm::EquationNonLeftLinearHookless);
+    assert!(
+        found.len() == 1
+            && found[0].contains("repeat the variable VarX")
+            && found[0].contains("kk:t440-hookless-token-dv"),
+        "two hookless token values: {found:?}"
+    );
 }
 
 /// A `SortK` constant `dotk` carrying `constructor{}()` alone, as kompile declares `dotk`, and
@@ -11414,5 +11425,151 @@ fn a_no_value_sentence_in_an_unread_spelling_never_keeps_the_run() {
     }
     for (context, outcome) in &table {
         eprintln!("{outcome:?}\t{context}");
+    }
+}
+
+/// KLOPREF-3, KCore's correction to KLOPREF-2: kk:t405-hook-attribute (D) separates two domain
+/// values only at a hooked sort. At `SortTok{}`, declared `hasDomainValues{}()` with no
+/// `hook{}()`, `f(X, X) = a()` beside `f("x", "y") = b()` never both apply only under
+/// kk:t440-hookless-token-dv's sentence (a) (`distinct-texts`, `distinct-elements`); under
+/// `unconstrained` or `every-string-one-element` `"x"` and `"y"` may be one element, where the
+/// two state `a()` and `b()`, which the text writes apart. So:
+/// - a default run naming no reading answers, recording `distinct-elements`;
+/// - a strict run naming none stops open at `hookless-token-literal` (not passed over);
+/// - a run naming `distinct-texts` answers under it; one naming `unconstrained` or
+///   `every-string-one-element` refuses (`KK-KRUST-L3-EQ-NON-LEFT-LINEAR`, or not taken where
+///   krust has no path for that reading), in either mode;
+/// - the whole-text answer of the other routes (`TextAnswer::in_mode`) reads it the same way.
+///
+/// Contrast: `1` and `2` at the hooked `SortInt{}` separate under every reading (t405 (D)), so
+/// both modes answer and no t440 reading is recorded.
+#[test]
+fn hookless_non_left_linear_rests_on_t440() {
+    use k_rust::backend::execution::TextAnswer;
+    use k_rust::k_rust_backend::open_point::NamedReadings;
+    const T440: &str = "kk:t440-hookless-token-dv";
+    let start = r"Lblcheck{}(Lbla{}())";
+    // A constructor `s : S -> S` keeps `SortS{}` infinite, so kk:t396-ctor-attribute-alone's
+    // default no junk does not confine it finitely beside `f` (nojunk-default-bound), and the
+    // run reaches the critical pair this test is about.
+    let text = |sort: &str, first: &str, second: &str| {
+        DV_NON_LEFT_LINEAR
+            .replace("SORT", sort)
+            .replace("FIRST", first)
+            .replace("SECOND", second)
+            .replace(
+                "  symbol Lblyes{}()",
+                "  symbol Lbls{}(SortS{}) : SortS{} [constructor{}(), functional{}()]\n  symbol Lblyes{}()",
+            )
+    };
+    let answers = |record: &DirectRecord| {
+        !matches!(
+            record.answer,
+            DirectAnswer::Unsupported { .. } | DirectAnswer::NoModel { .. }
+        )
+    };
+    let hookless = text(
+        "SortTok{}",
+        r#"\dv{SortTok{}}("x")"#,
+        r#"\dv{SortTok{}}("y")"#,
+    );
+    let default = direct_record(&hookless, "M", start, BUDGET, ReadingModeArg::Default).unwrap();
+    assert!(
+        answers(&default)
+            && default
+                .readings
+                .iter()
+                .any(|id| *id == format!("{T440}#distinct-elements")),
+        "default: {default:?}"
+    );
+    let strict = direct_record(&hookless, "M", start, BUDGET, ReadingModeArg::Strict).unwrap();
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => assert!(
+            *ticket == tickets::STRICT_STOP
+                && cause.contains("hookless-token-literal")
+                && cause.contains("(equation-non-left-linear-hookless)"),
+            "strict: {cause}"
+        ),
+        other => panic!("strict: {other:?}"),
+    }
+    for (reading, refuses) in [
+        ("distinct-texts", false),
+        ("distinct-elements", false),
+        ("unconstrained", true),
+        ("every-string-one-element", true),
+    ] {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            // The fixture's constructors carry `functional{}()`, so a strict run also stops at
+            // t397 and t400, whatever t440 says; the run names those too, which keeps this
+            // about t440.
+            let mut named = vec![format!("{T440}#{reading}")];
+            if matches!(mode, ReadingModeArg::Strict) {
+                named.push("kk:t397-functional-attribute-alone#functional-axiom".to_owned());
+                named.push("kk:t400-ctor-functional#one-value".to_owned());
+            }
+            let record = direct_record_under(&hookless, "M", start, BUDGET, mode, &named).unwrap();
+            if refuses {
+                // Refused at the equation, or the reading not taken at all (krust has no path
+                // that reads t440 so: `CouldNotApply`), which answers nothing either.
+                assert!(
+                    matches!(
+                        &record.answer,
+                        DirectAnswer::Unsupported { ticket, .. }
+                            if *ticket == tickets::EQ_NON_LEFT_LINEAR
+                    ) || matches!(
+                        &record.answer,
+                        DirectAnswer::CouldNotApply { cause, .. }
+                            if cause.contains("hookless-token-literal")
+                    ),
+                    "{reading} {mode:?}: {record:?}"
+                );
+            } else {
+                assert!(answers(&record), "{reading} {mode:?}: {record:?}");
+            }
+        }
+    }
+    let parsed = parse_definition(&hookless).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, "M").unwrap();
+    let whole = TextAnswer::of(read_sentences(&parsed, "M", &loaded));
+    let none = NamedReadings::default();
+    let strict = whole.clone().in_mode(ReadingMode::Strict, &none);
+    assert_eq!(
+        strict
+            .undecided
+            .as_ref()
+            .and_then(|undecided| undecided.strict_stop.clone()),
+        Some(vec!["hookless-token-literal"]),
+        "{strict:?}"
+    );
+    let default = whole.in_mode(ReadingMode::Default, &none);
+    assert!(
+        default.undecided.is_none()
+            && default
+                .readings
+                .iter()
+                .any(|taken| taken.parameter == "hookless-token-literal"
+                    && taken.reading == "distinct-elements"),
+        "{default:?}"
+    );
+    let hooked = text(
+        "SortInt{}",
+        r#"\dv{SortInt{}}("1")"#,
+        r#"\dv{SortInt{}}("2")"#,
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        // As above: a strict run names t397 and t400, which the fixture's constructors need.
+        let named: Vec<String> = if matches!(mode, ReadingModeArg::Strict) {
+            vec![
+                "kk:t397-functional-attribute-alone#functional-axiom".to_owned(),
+                "kk:t400-ctor-functional#one-value".to_owned(),
+            ]
+        } else {
+            Vec::new()
+        };
+        let record = direct_record_under(&hooked, "M", start, BUDGET, mode, &named).unwrap();
+        assert!(
+            answers(&record) && !record.readings.iter().any(|id| id.starts_with(T440)),
+            "hooked {mode:?}: {record:?}"
+        );
     }
 }
