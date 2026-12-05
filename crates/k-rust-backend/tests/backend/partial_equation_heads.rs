@@ -762,13 +762,14 @@ fn a_reducible_left_hand_side_argument_equates_more_instances_than_its_match() {
 /// same term. The decision must end, and does: the argument is normal (the equation needs an
 /// `f` application inside `f`, and an instance of the argument has an injection there).
 ///
-/// `\ceil(f(inj{K,F}(k(c))))` is `\top`: the equation's own pair at its inner `f` joins, so `f`
-/// keeps its claims, and the scan reads the equation's `f(…)` argument by its root, as a step of
-/// the normal-form model matches it. An instance of that argument is an `f` application, never
-/// the injection `inj{K,F}(k(c))`, so no equation reaches the value production's application,
-/// which is defined where its argument is.
+/// `\ceil(f(inj{K,F}(k(c))))` is kept: the scan reads the equation's `f(…)` argument by its
+/// root, an application of the `anywhere{}()` head `f`, outside kk:t401-inj-ctor-distinct's
+/// scope, so no sentence states it apart from the injection `inj{K,F}(k(c))`, and the equation
+/// may reach the value production's application (moved from `\top`, cause: APARTSTEP, ruling a8
+/// (b), an anywhere head against an injection is unstated; the twin of `value_contract`'s
+/// `a_self_nested_left_hand_side_may_reach_an_injection`).
 #[test]
-fn a_self_nested_left_hand_side_is_decided_and_reads_the_nested_head_by_its_root() {
+fn a_self_nested_left_hand_side_is_decided_and_may_reach_an_injection() {
     let source = format!(
         r#"[]
     module MAIN
@@ -791,12 +792,13 @@ fn a_self_nested_left_hand_side_is_decided_and_reads_the_nested_head_by_its_root
         ),
     );
     let definition = internalize(&source).expect("the self-nested definition should internalize");
-    assert_eq!(
-        simplified_predicate(
-            &definition,
-            r"\ceil{SortF{}, SortF{}}(f{}(inj{SortK{}, SortF{}}(k{}(c{}()))))"
-        ),
-        Predicate::True
+    let ceil = simplified_predicate(
+        &definition,
+        r"\ceil{SortF{}, SortF{}}(f{}(inj{SortK{}, SortF{}}(k{}(c{}()))))",
+    );
+    assert!(
+        matches!(ceil, Predicate::Ceil(..)),
+        "the definedness of f(inj(k(c))) is kept as an obligation: {ceil:?}"
     );
 }
 

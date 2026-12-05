@@ -910,7 +910,10 @@ rigid_contrast_mutation!(
 /// load (`verify_function_head`; (C) tried). So the family is recorded unclean, the conservative
 /// outcome, and the harness judges the contrast inside the contract and finds nothing with the
 /// switch or without at every seed. The four clean contrasts
-/// (`generator::overload_clean_contrasts`) keep the clean reading pinned.
+/// (`generator::overload_clean_contrasts`) keep the clean reading pinned. Independently,
+/// APARTSTEP (ruling a8 (a)) no longer reads the root `nilE` apart from the injection by the
+/// kinds of the two roots alone: an overloaded member is outside kk:t401-inj-ctor-distinct's
+/// scope, so the root reading would not mint that token either.
 ///
 /// Survivor, needs killer (a8, 2026-12-05): since this re-recording no test kills the mutant
 /// `root_read_overloaded_patterns`; this test pins that the harness finds nothing either way.
