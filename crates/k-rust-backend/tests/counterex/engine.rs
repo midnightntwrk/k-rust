@@ -28,7 +28,7 @@ use k_rust_kore::kore::ast::{
 };
 use z3::{
     FuncDecl, Params, SatResult, Solver,
-    ast::{Ast, Bool, Dynamic, Int},
+    ast::{Ast, BV, Bool, Dynamic, Int, Seq},
 };
 
 pub type Res<T> = Result<T, String>;
@@ -225,6 +225,35 @@ pub enum Surrogates {
     SurrogatesAreCharacters,
 }
 
+/// Row bytes-negative-start (kk:t447-replaceat-memset-negative-start): replaceAtBytes at a
+/// negative index whose end, index + N with N > 0, is a valid index of dest (memsetBytes is not
+/// encoded).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BytesNegativeStart {
+    /// The registry's default: no value there.
+    NoValue,
+    /// rest: in each interpretation the application there takes some Bytes or none, as the
+    /// interpretation gives (an uninterpreted domain and value, the same at every occurrence).
+    Rest,
+}
+
+/// Row mint-division-by-zero (kk:t441-mint-division-by-zero): /sMInt, %sMInt, /uMInt and %uMInt
+/// at a divisor of N zero bits.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MintDivZero {
+    /// The registry's default: none of the four has a value there.
+    NoValue,
+    /// rest: in each interpretation each of the four there takes some MInt or none, as the
+    /// interpretation gives (an uninterpreted domain and value of the dividend).
+    Rest,
+    /// some-value: each of the four has one value there, which no sentence names (an
+    /// uninterpreted value of the dividend).
+    SomeValue,
+    /// modulus-dividend: %sMInt and %uMInt there are the dividend, its own N bits; /sMInt and
+    /// /uMInt as rest leaves them.
+    ModulusDividend,
+}
+
 /// The readings the theory is built under: one field per registry row, and two switches for
 /// settled conventions.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -251,6 +280,8 @@ pub struct Reading {
     pub owise_rule: OwiseBeside,
     pub owise_eq: OwiseBeside,
     pub surrogates: Surrogates,
+    pub bytes_negative_start: BytesNegativeStart,
+    pub mint_div_zero: MintDivZero,
 }
 
 impl Reading {
@@ -274,6 +305,8 @@ impl Reading {
         owise_rule: OwiseBeside::Least,
         owise_eq: OwiseBeside::Least,
         surrogates: Surrogates::ScalarValuesOnly,
+        bytes_negative_start: BytesNegativeStart::NoValue,
+        mint_div_zero: MintDivZero::NoValue,
     };
 
     /// The decided defaults with finite generation off: the engine's assignment before the
@@ -340,6 +373,12 @@ impl Reading {
         }
         if self.surrogates != d.surrogates {
             out.push(format!("t802={:?}", self.surrogates));
+        }
+        if self.bytes_negative_start != d.bytes_negative_start {
+            out.push(format!("t447={:?}", self.bytes_negative_start));
+        }
+        if self.mint_div_zero != d.mint_div_zero {
+            out.push(format!("t441={:?}", self.mint_div_zero));
         }
         if out.is_empty() {
             "decided defaults".into()
@@ -444,6 +483,9 @@ pub struct Text {
     /// The hooked sorts the engine encodes, with their hook: only BOOL.Bool, a carrier of exactly
     /// the two elements true (element 0) and false (element 1).
     theory: BTreeMap<String, String>,
+    /// The sort-parametric sorts declared with hook{}("MINT.MInt") and one parameter: MInt
+    /// (domains.md:2888). Their instances at a width the text gives are theory sorts.
+    mint_sorts: BTreeSet<String>,
 }
 
 /// The sort hook of Bool, whose domain is the two truth values (domains.md:1103-1114, the
@@ -507,7 +549,144 @@ pub const THEORY_OPS: &[(&str, &[&str], &str)] = &[
     // domains.md:1865-1866, ==String and =/=String, equal or unequal (1860-1861)
     ("STRING.eq", &[STRING_SORT, STRING_SORT], BOOL_SORT),
     ("STRING.ne", &[STRING_SORT, STRING_SORT], BOOL_SORT),
+    // domains.md:2030-2033, ".Bytes", "the byte array of length zero"
+    ("BYTES.empty", &[], BYTES_SORT),
+    // domains.md:2201-2205, lengthBytes, the length of a Bytes
+    ("BYTES.length", &[BYTES_SORT], INT_SORT),
+    // domains.md:2212-2216, +Bytes, "concatenating two `Bytes` objects"
+    ("BYTES.concat", &[BYTES_SORT, BYTES_SORT], BYTES_SORT),
+    // domains.md:2114-2118, B[i], the value of a byte; "#False if `index` is not a valid index"
+    // (kk:t177-bytes-valid-index, settled: 0 <= i < length)
+    ("BYTES.get", &[BYTES_SORT, INT_SORT], INT_SORT),
+    // domains.md:2101-2108, B[i <- v], "#False if `value` is not in the range [0..255] or if
+    // `index` is not a valid index"
+    ("BYTES.update", &[BYTES_SORT, INT_SORT, INT_SORT], BYTES_SORT),
+    // domains.md:2124-2139, substrBytes, the range [startIndex..endIndex), #Bottom at
+    // startIndex < 0, endIndex < startIndex or length < endIndex
+    ("BYTES.substr", &[BYTES_SORT, INT_SORT, INT_SORT], BYTES_SORT),
+    // domains.md:2142-2152, replaceAtBytes, dest with the N bytes starting at index replaced by
+    // src's; #False where index + N is not a valid index, read by the registry's rows
+    // replaceat-end-bound, replaceat-empty-off-range and bytes-negative-start
+    // ([`Theory::replace_at`])
+    ("BYTES.replaceAt", &[BYTES_SORT, INT_SORT, BYTES_SORT], BYTES_SORT),
+    // domains.md:2065-2072, 2083, Int2Bytes(length, I, E), total: at length >= 0 the length
+    // low-order bytes of I in two's complement in byte order E (kk:t180-int2bytes-length,
+    // settled), E one of the two byte orders at each value (row
+    // bytes-conversion-added-enum-constructor, described). Computed at numeral length and I;
+    // elsewhere an uninterpreted function ([`Theory::int2bytes`]), a weakening: no length law
+    // is stated there, so a falsifier is NOT CHECKABLE.
+    ("BYTES.int2bytes", &[INT_SORT, INT_SORT, ENDIANNESS], BYTES_SORT),
+    // MINT, at one width N ([`MINT_SORT`]): "machine integers of arbitrary bit width represented
+    // in 2's complement" (domains.md:2886-2887), a value N bits read unsigned or signed by the
+    // operator (2911-2915). The values are [`Theory::mint_op`]'s.
+    // domains.md:3000, ~MInt, "the bitwise complement" (2977)
+    ("MINT.not", &[MINT_SORT], MINT_SORT),
+    // domains.md:3001, --MInt, "the unary negation" (2978), the residue modulo 2^N (t499)
+    ("MINT.neg", &[MINT_SORT], MINT_SORT),
+    // domains.md:3004, *MInt, "the product" (2981), the residue modulo 2^N (t499)
+    ("MINT.mul", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    // domains.md:3005-3006, /sMInt and %sMInt, quotient and modulus "interpreted as signed
+    // integers" (2982-2983); at a zero divisor row mint-division-by-zero (t441), at a negative
+    // operand not ruled (t441's "Not ruled here"), uninterpreted
+    ("MINT.sdiv", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    ("MINT.srem", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    // domains.md:3007-3008, /uMInt and %uMInt, "interpreted as unsigned integers" (2984-2986); at
+    // a zero divisor row mint-division-by-zero (t441)
+    ("MINT.udiv", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    ("MINT.urem", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    // domains.md:3010-3011, +MInt and -MInt, "the sum", "the difference" (2987-2988), residues
+    ("MINT.add", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    ("MINT.sub", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    // domains.md:3013-3015, <<MInt, >>aMInt, >>lMInt, "the second `MInt` is always interpreted as
+    // positive" (2989-2994): the amount read unsigned, a value at every amount (t499, t500)
+    ("MINT.shl", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    ("MINT.ashr", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    ("MINT.lshr", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    // domains.md:3017, 3019, 3021, &MInt, xorMInt, |MInt, bitwise (2995-2997)
+    ("MINT.and", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    ("MINT.xor", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    ("MINT.or", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    // domains.md:3032-3041, the comparisons, signed or unsigned, and equality (3026-3029)
+    ("MINT.slt", &[MINT_SORT, MINT_SORT], BOOL_SORT),
+    ("MINT.ult", &[MINT_SORT, MINT_SORT], BOOL_SORT),
+    ("MINT.sle", &[MINT_SORT, MINT_SORT], BOOL_SORT),
+    ("MINT.ule", &[MINT_SORT, MINT_SORT], BOOL_SORT),
+    ("MINT.sgt", &[MINT_SORT, MINT_SORT], BOOL_SORT),
+    ("MINT.ugt", &[MINT_SORT, MINT_SORT], BOOL_SORT),
+    ("MINT.sge", &[MINT_SORT, MINT_SORT], BOOL_SORT),
+    ("MINT.uge", &[MINT_SORT, MINT_SORT], BOOL_SORT),
+    ("MINT.eq", &[MINT_SORT, MINT_SORT], BOOL_SORT),
+    ("MINT.ne", &[MINT_SORT, MINT_SORT], BOOL_SORT),
+    // domains.md:3051-3054, sMaxMInt, sMinMInt, uMaxMInt, uMinMInt (3046-3048)
+    ("MINT.smax", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    ("MINT.smin", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    ("MINT.umax", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    ("MINT.umin", &[MINT_SORT, MINT_SORT], MINT_SORT),
+    // domains.md:2923-2924, MInt2Signed and MInt2Unsigned, the signed or unsigned reading
+    // (2911-2915)
+    ("MINT.svalue", &[MINT_SORT], INT_SORT),
+    ("MINT.uvalue", &[MINT_SORT], INT_SORT),
+    // domains.md:2926, Int2MInt, at the width of its sort context (2917-2920), the residue
+    // modulo 2^N (t526)
+    ("MINT.integer", &[INT_SORT], MINT_SORT),
+    // domains.md:2906, bitwidthMInt, "the number of bits of width" (2903)
+    ("MINT.bitwidth", &[MINT_SORT], INT_SORT),
 ];
+
+/// Not a sort hook: the MInt positions of a MINT hook's signature, every one at the one instance
+/// MInt{N} of the declaration (domains.md:2888, `syntax {Width} MInt{Width}`). An instance's own
+/// sort hook is [`mint_hook`]'s, carrying its width; its carrier is Z3's bit-vectors of width N,
+/// each one machine integer of N bits (kk:t810-mint-carrier).
+pub const MINT_SORT: &str = "MINT.MInt";
+
+/// The four MINT divisions, row mint-division-by-zero's (kk:t441-mint-division-by-zero).
+pub const MINT_DIVISIONS: [&str; 4] = ["MINT.sdiv", "MINT.srem", "MINT.udiv", "MINT.urem"];
+
+/// The sort hook of an MInt instance of width `n`: "MINT.MInt/n" (interned, so that it is a
+/// `&'static str` like the other sort hooks).
+fn mint_hook(n: u32) -> &'static str {
+    static HOOKS: std::sync::Mutex<BTreeMap<u32, &'static str>> =
+        std::sync::Mutex::new(BTreeMap::new());
+    let mut hooks = HOOKS.lock().expect("mint hooks");
+    hooks
+        .entry(n)
+        .or_insert_with(|| Box::leak(format!("{MINT_SORT}/{n}").into_boxed_str()))
+}
+
+/// The width of an MInt instance's sort hook.
+fn mint_width(hook: &str) -> Option<u32> {
+    hook.strip_prefix(MINT_SORT)?.strip_prefix('/')?.parse().ok()
+}
+
+/// An MInt literal `[+-]?[0-9]+[pP][0-9]+` (domains.md:2891): its integer and its suffix width.
+fn mint_literal(text: &str) -> Option<(num_bigint::BigInt, u32)> {
+    let at = text.rfind(['p', 'P'])?;
+    let (value, width) = (&text[..at], &text[at + 1..]);
+    let digits = value.strip_prefix(['+', '-']).unwrap_or(value);
+    if digits.is_empty()
+        || !digits.bytes().all(|b| b.is_ascii_digit())
+        || width.is_empty()
+        || !width.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    let v: num_bigint::BigInt = value.strip_prefix('+').unwrap_or(value).parse().ok()?;
+    Some((v, width.parse().ok()?))
+}
+
+/// The sort hook of Bytes: a theory sort whose carrier is Z3's sequences of 8-bit bit-vectors,
+/// each sequence one byte array (domains.md:1996-2001). A sequence of bytes is exactly what a
+/// byte array is, its length, positions and concatenation Z3's.
+pub const BYTES_SORT: &str = "BYTES.Bytes";
+
+/// Not a sort hook: the library's Endianness is a plain sort with the constructors LE and BE
+/// (domains.md:2043-2044). A hooked operation's Endianness argument is any enumerated sort of
+/// the text, and no constructor's name is read (kk:t405-hook-attribute [ruling.kore] (1)-(3)):
+/// each element of that sort is one byte order, which one left to the model, the same at every
+/// conversion (row bytes-conversion-added-enum-constructor, kk:t495-bytes-foreign-enum-value,
+/// default described). The argument is passed to the operation as a Z3 Boolean, true for big
+/// endian.
+pub const ENDIANNESS: &str = "<Endianness>";
 
 /// The argument and result sort hooks of an encoded hook.
 fn hook_signature(hook: &str) -> Option<(Vec<&'static str>, &'static str)> {
@@ -590,6 +769,15 @@ fn sort_name(sort: &Sort, subst: &BTreeMap<String, String>) -> Res<String> {
             .cloned()
             .ok_or_else(|| format!("unbound sort variable {v}")),
         Sort::Application { name, arguments } if arguments.is_empty() => Ok(name.clone()),
+        // An instance H{X} of a sort of one parameter, named as written; the load admits only
+        // MInt's ([`Text::mint_instances`]), every other one being out of scope.
+        Sort::Application { name, arguments } if arguments.len() == 1 => {
+            let x = sort_name(&arguments[0], subst)?;
+            if x.contains('{') {
+                return Err(format!("parametric sort {name}: out of scope"));
+            }
+            Ok(format!("{name}{{{x}}}"))
+        }
         Sort::Application { name, .. } => Err(format!("parametric sort {name}: out of scope")),
     }
 }
@@ -843,9 +1031,11 @@ impl Text {
             equations: vec![],
             dv_sorts: BTreeSet::new(),
             theory: BTreeMap::new(),
+            mint_sorts: BTreeSet::new(),
         };
         let mut seen = BTreeSet::new();
         text.read_module(definition, module, &mut seen)?;
+        text.mint_instances()?;
         text.analyse()?;
         Ok(text)
     }
@@ -874,13 +1064,26 @@ impl Text {
                     attributes,
                 } => {
                     if !parameters.is_empty() {
+                        // MInt (domains.md:2888, `syntax {Width} MInt{Width}
+                        // [hook(MINT.MInt)]`): its instances are read where the text gives
+                        // their width ([`Text::mint_instances`]). Every other parametric sort
+                        // is out of scope.
+                        if parameters.len() == 1
+                            && hook_of(attributes).as_deref() == Some(MINT_SORT)
+                        {
+                            self.mint_sorts.insert(name.clone());
+                            continue;
+                        }
                         return Err(format!("parametric sort {name}: out of scope"));
                     }
                     if *hooked || has_attr(attributes, "hook") {
                         // A hooked sort's domain is the hook's (kk:t405-hook-attribute (A)), its
                         // domain values the hook's values, not t440's tokens.
                         match hook_of(attributes) {
-                            Some(h) if [BOOL_SORT, INT_SORT, STRING_SORT].contains(&h.as_str()) => {
+                            Some(h)
+                                if [BOOL_SORT, INT_SORT, STRING_SORT, BYTES_SORT]
+                                    .contains(&h.as_str()) =>
+                            {
                                 self.theory.insert(name.clone(), h);
                             }
                             h => {
@@ -966,6 +1169,109 @@ impl Text {
         Ok(())
     }
 
+    /// The instances M{X} of the MInt sorts that the text writes, each a theory sort at the width
+    /// the text gives it (row mint-kore-width, decided by-name): X's name, Sort followed by its
+    /// numeral, writes the width, whatever nat{}() X carries; where X's name writes none, an MInt
+    /// literal written at M{X} marks it, its suffix N making M{X} MInt{N} (kk:t800-mint-kore-width
+    /// (3a); domains.md:2878-2882, "the sort of `0p8` is `MInt{8}`"). A sort no mark gives a width,
+    /// literals of two widths at a nameless sort, a name of t800 (8)'s unruled spelling (a leading
+    /// zero) and a width of 0 (kk:t526-int-to-mint (9)) are NOT CHECKABLE. An application of any
+    /// other parametric sort is out of scope, as before.
+    fn mint_instances(&mut self) -> Res<()> {
+        let mut sorts: Vec<Sort> = vec![];
+        let mut literals: Vec<(Sort, String)> = vec![];
+        let visit = |p: &Pattern, sorts: &mut Vec<Sort>, literals: &mut Vec<(Sort, String)>| {
+            p.for_each_sort(|s| sorts.push(s.clone()));
+            k_rust_kore::kore::walk::for_each_post_order(p, |q| {
+                if let Pattern::DomainValue { sort, value } = q
+                    && let Ok(t) = value.as_utf8()
+                {
+                    literals.push((sort.clone(), t.to_string()));
+                }
+            });
+        };
+        for d in self.decls.values() {
+            sorts.extend(d.args.iter().cloned());
+            sorts.push(d.result.clone());
+        }
+        for (_, p, attributes) in &self.axioms {
+            visit(p, &mut sorts, &mut literals);
+            for a in &attributes.0 {
+                visit(a, &mut sorts, &mut literals);
+            }
+        }
+        for r in &self.rules {
+            sorts.push(r.sort.clone());
+            visit(&r.left, &mut sorts, &mut literals);
+            visit(&r.right, &mut sorts, &mut literals);
+        }
+        let mut instances: BTreeSet<(String, String)> = BTreeSet::new();
+        for s in &sorts {
+            let Sort::Application { name, arguments } = s else {
+                continue;
+            };
+            if arguments.is_empty() {
+                continue;
+            }
+            match arguments.as_slice() {
+                [Sort::Application { name: x, arguments: a }]
+                    if a.is_empty() && self.mint_sorts.contains(name) =>
+                {
+                    instances.insert((name.clone(), x.clone()));
+                }
+                // A declaration's own MInt{W}, read at each instance where it is applied.
+                [Sort::Variable(_)] if self.mint_sorts.contains(name) => {}
+                _ => return Err(format!("parametric sort {name}: out of scope")),
+            }
+        }
+        for (m, x) in instances {
+            let at = format!("{m}{{{x}}}");
+            let by_name = x
+                .strip_prefix("Sort")
+                .filter(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()));
+            let width = match by_name {
+                Some(d) if d.starts_with('0') => {
+                    return Err(format!(
+                        "NOT CHECKABLE: t800: the width {x} writes at {at} (a leading zero, or 0) is not ruled"
+                    ));
+                }
+                Some(d) => d.parse::<u32>().map_err(|_| {
+                    format!("NOT CHECKABLE: t800: the width {x} writes at {at} is past a u32")
+                })?,
+                None => {
+                    let marks: BTreeSet<u32> = literals
+                        .iter()
+                        .filter(|(s, _)| {
+                            matches!(s, Sort::Application { name, arguments }
+                                if *name == m && matches!(arguments.as_slice(),
+                                    [Sort::Application { name: y, arguments: b }] if *y == x && b.is_empty()))
+                        })
+                        .filter_map(|(_, t)| mint_literal(t).map(|(_, w)| w))
+                        .collect();
+                    match marks.iter().collect::<Vec<_>>().as_slice() {
+                        [w] if **w > 0 => **w,
+                        [_] => {
+                            return Err(format!("NOT CHECKABLE: t800: a width of 0 at {at} is not ruled"));
+                        }
+                        [] => {
+                            return Err(format!(
+                                "NOT CHECKABLE: t800: {at}'s name writes no width and no MInt literal marks it"
+                            ));
+                        }
+                        _ => {
+                            return Err(format!(
+                                "NOT CHECKABLE: t800 (8): literals of two widths {marks:?} at {at}, whose name writes none"
+                            ));
+                        }
+                    }
+                }
+            };
+            self.sorts.push(at.clone());
+            self.theory.insert(at, mint_hook(width).to_string());
+        }
+        Ok(())
+    }
+
     fn analyse(&mut self) -> Res<()> {
         let none = BTreeMap::new();
         for (_, pattern, attributes) in &self.axioms {
@@ -1030,7 +1336,18 @@ impl Text {
         // hook's alone.
         for (name, d) in &self.decls {
             let at = |s: &Sort, hook: &str| {
-                sort_name(s, &none).is_ok_and(|n| self.theory.get(&n).is_some_and(|h| h == hook))
+                sort_name(s, &none).is_ok_and(|n| {
+                    if hook == ENDIANNESS {
+                        // An enumerated sort of the text, neither hooked nor with domain values.
+                        self.sorts.contains(&n)
+                            && !self.theory.contains_key(&n)
+                            && !self.dv_sorts.contains(&n)
+                    } else if hook == MINT_SORT {
+                        self.theory.get(&n).is_some_and(|h| mint_width(h).is_some())
+                    } else {
+                        self.theory.get(&n).is_some_and(|h| h == hook)
+                    }
+                })
             };
             if let Some(h) = &d.attrs.hook {
                 let (args, result) = hook_signature(h).expect("checked at read");
@@ -1041,6 +1358,24 @@ impl Text {
                 {
                     return Err(format!(
                         "NOT CHECKABLE: unencoded hook {h} at sorts other than the library's (symbol {name})"
+                    ));
+                }
+                // A MINT hook's MInt positions are one MInt{Width} (domains.md:2888-3054): every
+                // one at one width.
+                let widths: BTreeSet<u32> = d
+                    .args
+                    .iter()
+                    .zip(&args)
+                    .chain([(&d.result, &result)])
+                    .filter(|(_, a)| **a == MINT_SORT)
+                    .filter_map(|(s, _)| {
+                        let n = sort_name(s, &none).ok()?;
+                        mint_width(self.theory.get(&n)?)
+                    })
+                    .collect();
+                if widths.len() > 1 {
+                    return Err(format!(
+                        "NOT CHECKABLE: unencoded hook {h} at MInt sorts of widths {widths:?} (symbol {name})"
                     ));
                 }
                 // The conventions the engine states at a hooked Int or String operation are its
@@ -1086,13 +1421,22 @@ impl Text {
         Ok(())
     }
 
-    /// The sort hook of an Int or String sort: a theory sort, whose carrier is Z3's.
+    /// The sort hook of an Int, String, Bytes or MInt sort: a theory sort, whose carrier is Z3's.
     pub fn infinite(&self, sort: &str) -> Option<&'static str> {
         match self.theory.get(sort).map(String::as_str) {
             Some(INT_SORT) => Some(INT_SORT),
             Some(STRING_SORT) => Some(STRING_SORT),
+            Some(BYTES_SORT) => Some(BYTES_SORT),
+            Some(h) => mint_width(h).map(mint_hook),
             _ => None,
         }
+    }
+
+    /// Whether a declared symbol carries this hook.
+    pub fn has_hook(&self, hook: &str) -> bool {
+        self.decls
+            .values()
+            .any(|d| d.attrs.hook.as_deref() == Some(hook))
     }
 
     /// Whether the text has an Int or String sort.
@@ -1188,6 +1532,9 @@ impl Text {
                 .values()
                 .any(|d| d.attrs.total && !d.attrs.function),
             "t802" => self.sorts.iter().any(|s| self.infinite(s) == Some(STRING_SORT)),
+            // memsetBytes is not encoded: the row bears through replaceAtBytes alone.
+            "t447" => self.has_hook("BYTES.replaceAt"),
+            "t441" => MINT_DIVISIONS.iter().any(|h| self.has_hook(h)),
             "t801" => self
                 .decls
                 .values()
@@ -1452,10 +1799,13 @@ enum Val {
 }
 
 fn z3_sort(hook: &str) -> z3::Sort {
-    if hook == INT_SORT {
-        z3::Sort::int()
-    } else {
-        z3::Sort::string()
+    match hook {
+        INT_SORT => z3::Sort::int(),
+        STRING_SORT => z3::Sort::string(),
+        BYTES_SORT => z3::Sort::seq(&z3::Sort::bitvector(8)),
+        ENDIANNESS => z3::Sort::bool(),
+        h if mint_width(h).is_some() => z3::Sort::bitvector(mint_width(h).expect("a width")),
+        _ => unreachable!("no Z3 sort for {hook}"),
     }
 }
 
@@ -1474,13 +1824,36 @@ pub struct Theory<'t> {
     /// The hooked operations with no value somewhere that a law gives a value at every argument:
     /// (symbol, hook, the law's source).
     pub value_laws: Vec<(String, String, String)>,
+    /// Some value law is false as a closed sentence of its hook alone: a contradiction of the text
+    /// that no carrier bound causes (KCore, 2026-12-05: VALUE-ON-NO-MODEL needs this; a no model
+    /// with no such cause may be the bound's, and is VACUOUS).
+    pub contradicted: bool,
     /// The next theory constant's number ([`Theory::fresh`]).
     counter: std::cell::Cell<usize>,
     /// STRING.chr beyond 0x2FFFF, uninterpreted (Z3's characters end there): its domain and value.
     chr_hi: (FuncDecl, FuncDecl),
+    /// BYTES.replaceAt at t447's point under its reading rest: the interpretation's domain and
+    /// value there, uninterpreted functions of (dest, index, src).
+    replace_at_rest: (FuncDecl, FuncDecl),
+    /// BYTES.int2bytes's value at arguments that are not numerals: an uninterpreted function of
+    /// (length, I, big endian). The real operation is one such function, so every model of the
+    /// text stays a model of the encoding (a weakening).
+    int2bytes: FuncDecl,
     /// What the encoding states and leaves out, printed with every model.
     pub notes: Vec<String>,
+    /// The encoding's work so far, in enumerated cells ([`Theory::charge`]); past [`WORK_CAP`]
+    /// the theory is NOT CHECKABLE (encoding size).
+    work: std::cell::Cell<u64>,
 }
+
+/// The most enumerated cells (argument tuples times elements, pairs of tuples for no confusion,
+/// valuations) one theory's encoding builds. The bound is a count, so whether a text is within
+/// it does not depend on the machine, the load or the scheduling; a text past it is NOT
+/// CHECKABLE, never a pass. Measured 2026-12-05: the largest text the sweep decides,
+/// c4913-fnmeet2-kseq-append-value, needs 6.8M cells (under 0.5 GiB); c2160's constructor of
+/// eight Bool arguments needs 10M for its relation alone (6^8 tuples times 6 elements) and its
+/// no confusion the square of the tuples, c850's twenty Bool arguments 6^20.
+pub const WORK_CAP: u64 = 8_000_000;
 
 type Env = BTreeMap<String, (String, Val)>;
 
@@ -1565,13 +1938,32 @@ impl<'t> Theory<'t> {
             constraints: vec![],
             inj_th: vec![],
             value_laws: vec![],
+            contradicted: false,
             counter: std::cell::Cell::new(0),
             chr_hi: (
                 FuncDecl::new("chr>0x2FFFF|defined", &[&z3::Sort::int()], &z3::Sort::bool()),
                 FuncDecl::new("chr>0x2FFFF|value", &[&z3::Sort::int()], &z3::Sort::string()),
             ),
+            replace_at_rest: {
+                let (b, i) = (z3_sort(BYTES_SORT), z3::Sort::int());
+                (
+                    FuncDecl::new("replaceAt|t447-rest|defined", &[&b, &i, &b], &z3::Sort::bool()),
+                    FuncDecl::new("replaceAt|t447-rest|value", &[&b, &i, &b], &b),
+                )
+            },
+            int2bytes: {
+                let (b, i) = (z3_sort(BYTES_SORT), z3::Sort::int());
+                FuncDecl::new("int2bytes|value", &[&i, &i, &z3::Sort::bool()], &b)
+            },
             notes: vec![],
+            work: std::cell::Cell::new(0),
         };
+        if text.has_hook("BYTES.int2bytes") {
+            theory.notes.push(
+                "BYTES.int2bytes: computed at numeral arguments (t180), uninterpreted elsewhere (a falsifier is NOT CHECKABLE)"
+                    .into(),
+            );
+        }
         if bound < 2 && !text.theory.is_empty() {
             return Err("a bound below 2 holds no Bool carrier".into());
         }
@@ -1666,8 +2058,13 @@ impl<'t> Theory<'t> {
         }
         theory.conventions()?;
         if trace {
-            eprintln!("trace: conventions {} ms", t0.elapsed().as_millis());
+            eprintln!(
+                "trace: conventions {} ms, work {} cells",
+                t0.elapsed().as_millis(),
+                theory.work.get()
+            );
         }
+        theory.budget()?;
         Ok(theory)
     }
 
@@ -1752,7 +2149,7 @@ impl<'t> Theory<'t> {
         }
         let th: Vec<&'static str> = args.iter().filter_map(|s| self.text.infinite(s)).collect();
         let sizes: Vec<usize> = args.iter().map(|s| self.size(s)).collect();
-        let tuples = tuples(&sizes);
+        let tuples = self.tuples_charged(&sizes, self.bound as u64)?;
         let mut table = vec![];
         let mut funcs = vec![];
         let domain: Vec<z3::Sort> = th.iter().map(|h| z3_sort(h)).collect();
@@ -1871,6 +2268,37 @@ impl<'t> Theory<'t> {
         }
     }
 
+    /// Adds `cells` to the encoding's work; false once the work is past [`WORK_CAP`] (the work
+    /// then stays past it, and [`Theory::budget`] refuses the theory).
+    fn charge(&self, cells: u64) -> bool {
+        self.work.set(self.work.get().saturating_add(cells));
+        self.work.get() <= WORK_CAP
+    }
+
+    /// NOT CHECKABLE where the encoding's work is past [`WORK_CAP`].
+    fn budget(&self) -> Res<()> {
+        if self.work.get() > WORK_CAP {
+            return Err(format!(
+                "NOT CHECKABLE: encoding size: more than {WORK_CAP} enumerated cells at bound {}",
+                self.bound
+            ));
+        }
+        Ok(())
+    }
+
+    /// Every tuple over `sizes`, each charged `per` cells, or NOT CHECKABLE (encoding size)
+    /// before the enumeration where they are past the cap.
+    fn tuples_charged(&self, sizes: &[usize], per: u64) -> Res<Vec<Vec<usize>>> {
+        let n = sizes
+            .iter()
+            .try_fold(1u64, |acc, &k| acc.checked_mul(k as u64))
+            .unwrap_or(u64::MAX);
+        if !self.charge(n.saturating_mul(per.max(1))) {
+            self.budget()?;
+        }
+        Ok(tuples(sizes))
+    }
+
     /// A new theory constant of the sort hook, to be bound by [`Theory::bind`] and nowhere else
     /// free (a free one would be read existentially).
     fn fresh(&self, hook: &str) -> Dynamic {
@@ -1960,7 +2388,7 @@ impl<'t> Theory<'t> {
                 let lists = self.eval_th_args(arguments, &sorts, subst, env)?;
                 let mut den = vec![vec![]; self.size(&sorts.1)];
                 for (g, terms) in combinations(&lists) {
-                    let (defined, value) = self.theory_op(&hook, &terms);
+                    let (defined, value) = self.theory_op(&hook, &terms, &sorts.1);
                     let v = value.as_bool().expect("a comparison");
                     den[0].push(and(&[g.clone(), defined.clone(), v.clone()]));
                     den[1].push(and(&[g, defined, v.not()]));
@@ -1986,6 +2414,12 @@ impl<'t> Theory<'t> {
                 }
                 let combos = combinations(&lists);
                 let mut den = vec![vec![]; self.size(&rel.result)];
+                let cells = (rel.tuples.len() as u64)
+                    .saturating_mul(self.size(&rel.result) as u64)
+                    .saturating_mul(combos.len().max(1) as u64);
+                if !self.charge(cells) {
+                    self.budget()?;
+                }
                 for (t, tuple) in rel.tuples.iter().enumerate() {
                     let parts: Vec<Bool> = tuple
                         .iter()
@@ -2239,6 +2673,19 @@ impl<'t> Theory<'t> {
             .zip(&sorts.0)
             .map(|(a, s)| {
                 if self.text.infinite(s).is_none() {
+                    // An Endianness argument ([`ENDIANNESS`]; the load admits an enumerated sort
+                    // at no other position): each element of its denotation, as its byte order.
+                    if !self.text.theory.contains_key(s) {
+                        let (_, den) = self.eval(a, subst, env)?;
+                        return Ok(den
+                            .into_iter()
+                            .enumerate()
+                            .map(|(e, d)| {
+                                let big = Bool::new_const(format!("big-endian|{s}|{e}"));
+                                (and(&[self.active[s][e].clone(), d]), Dynamic::from_ast(&big))
+                            })
+                            .collect());
+                    }
                     return Err(format!("NOT CHECKABLE: theory: an argument at {s}"));
                 }
                 self.eval_th(a, subst, env)
@@ -2249,10 +2696,17 @@ impl<'t> Theory<'t> {
     /// A hook row (KCore's R5): whether the operation has a value at the terms, and the value,
     /// as K's text states it (kk:t405-hook-attribute (A); the lines at [`THEORY_OPS`]). Where
     /// domains.md says division by zero is `#False` (1232-1236), settled kk:t31 gives no value.
-    fn theory_op(&self, hook: &str, terms: &[Dynamic]) -> (Bool, Dynamic) {
+    fn theory_op(&self, hook: &str, terms: &[Dynamic], result: &str) -> (Bool, Dynamic) {
+        if hook.starts_with("MINT.") {
+            return self.mint_op(hook, terms, result);
+        }
         let yes = Bool::from_bool(true);
         let int = |k: usize| terms[k].as_int().expect("an Int argument");
         let string = |k: usize| terms[k].as_string().expect("a String argument");
+        let bytes = |k: usize| terms[k].as_seq().expect("a Bytes argument");
+        // A valid index of a Bytes of length L: 0 <= i < L (kk:t177-bytes-valid-index, settled;
+        // domains.md:2104-2105).
+        let valid = |b: &Seq, i: &Int| Bool::and(&[i.ge(Int::from_i64(0)), i.lt(b.length())]);
         let euclid = || (int(0).div(int(1)), int(0).modulo(int(1)));
         // t-division rounds the quotient towards zero (domains.md:1232): where the Euclidean
         // remainder r (0 <= r < |b|) is 0 or a >= 0 the Euclidean quotient q is already a/b
@@ -2285,7 +2739,234 @@ impl<'t> Theory<'t> {
             // A String's length is its number of characters (domains.md:1730-1733), Z3's str.len.
             "STRING.length" => (yes, Dynamic::from_ast(&string(0).length())),
             "STRING.chr" => self.chr(&int(0)),
+            "BYTES.empty" => (yes, Dynamic::from_ast(&Seq::empty(&z3::Sort::bitvector(8)))),
+            "BYTES.length" => (yes, Dynamic::from_ast(&bytes(0).length())),
+            "BYTES.concat" => (yes, Dynamic::from_ast(&Seq::concat(&[bytes(0), bytes(1)]))),
+            "BYTES.get" => {
+                let (b, i) = (bytes(0), int(1));
+                let byte = b.nth(i.clone()).as_bv().expect("a byte");
+                (valid(&b, &i), Dynamic::from_ast(&byte.to_int(false)))
+            }
+            "BYTES.update" => {
+                let (b, i, v) = (bytes(0), int(1), int(2));
+                let in_range = Bool::and(&[v.ge(Int::from_i64(0)), v.le(Int::from_i64(255))]);
+                let one = Int::from_i64(1);
+                let value = Seq::concat(&[
+                    seq_extract(&b, &Int::from_i64(0), &i),
+                    Seq::unit(&BV::from_int(&v, 8)),
+                    seq_extract(&b, &(i.clone() + one.clone()), &(b.length() - i.clone() - one)),
+                ]);
+                (Bool::and(&[valid(&b, &i), in_range]), Dynamic::from_ast(&value))
+            }
+            "BYTES.substr" => {
+                let (b, s, e) = (bytes(0), int(1), int(2));
+                let defined =
+                    Bool::and(&[s.ge(Int::from_i64(0)), e.ge(&s), b.length().ge(&e)]);
+                (defined, Dynamic::from_ast(&seq_extract(&b, &s, &(e.clone() - s.clone()))))
+            }
+            "BYTES.replaceAt" => self.replace_at(&bytes(0), &int(1), &bytes(2)),
+            "BYTES.int2bytes" => {
+                let big = terms[2].as_bool().expect("a byte order");
+                let numeral = |k: usize| int(k).simplify().as_i64();
+                let value = match (numeral(0), numeral(1)) {
+                    (Some(length), Some(i)) if (0..=4096).contains(&length) => {
+                        Dynamic::from_ast(&big.ite(
+                            &bytes_literal(&int2bytes_be(length as usize, i)),
+                            &bytes_literal(
+                                &int2bytes_be(length as usize, i).into_iter().rev().collect::<Vec<_>>(),
+                            ),
+                        ))
+                    }
+                    _ => self.int2bytes.apply(&[&int(0), &int(1), &big]),
+                };
+                (yes, value)
+            }
             _ => unreachable!("THEORY_OPS"),
+        }
+    }
+
+    /// replaceAtBytes(dest, index, src), N = length(src): dest "except the `N` elements starting
+    /// at `index` are replaced with the contents of `src`", "#False if `index` + `N` is not a
+    /// valid index" (domains.md:2142-2147). The registry's decided rows read the #False sentence
+    /// of the replaced positions: at N = 0 nothing is replaced and the value is dest at every
+    /// index (replaceat-empty-off-range, description, kk:t448); at 0 <= index and index + N <=
+    /// length(dest) the run lies in dest, its end included (replaceat-end-bound, description,
+    /// kk:t178). At index < 0 with index + N a valid index (0 <= index + N < length(dest),
+    /// kk:t177) is t447's point, row bytes-negative-start; elsewhere a replaced position lies
+    /// outside dest and there is no value.
+    fn replace_at(&self, dest: &Seq, index: &Int, src: &Seq) -> (Bool, Dynamic) {
+        let zero = Int::from_i64(0);
+        let (n, len) = (src.length(), dest.length());
+        let end = index.clone() + n.clone();
+        let empty = n.eq(&zero);
+        let inside = Bool::and(&[index.ge(&zero), end.le(&len)]);
+        let replaced = Seq::concat(&[
+            seq_extract(dest, &zero, index),
+            src.clone(),
+            seq_extract(dest, &end, &(len.clone() - end.clone())),
+        ]);
+        let computed = empty.ite(dest, &replaced);
+        let stated = Bool::or(&[empty.clone(), inside]);
+        match self.reading.bytes_negative_start {
+            BytesNegativeStart::NoValue => (stated, Dynamic::from_ast(&computed)),
+            BytesNegativeStart::Rest => {
+                let point = Bool::and(&[
+                    empty.not(),
+                    index.lt(&zero),
+                    end.ge(&zero),
+                    end.lt(&len),
+                ]);
+                let args: [&dyn Ast; 3] = [dest, index, src];
+                let defined = self.replace_at_rest.0.apply(&args).as_bool().expect("Boolean");
+                let value = self.replace_at_rest.1.apply(&args).as_seq().expect("a Bytes");
+                (
+                    Bool::or(&[stated, Bool::and(&[point.clone(), defined])]),
+                    Dynamic::from_ast(&point.ite(&value, &computed)),
+                )
+            }
+        }
+    }
+
+    /// A MINT hook at machine integers of one width N, each a Z3 bit-vector of N bits, bit 0 the
+    /// least significant; the unsigned reading is Z3's bv2int, the signed one 2's complement
+    /// (domains.md:2886-2887, 2911-2915; kk:t497-mint-bitwise). The lines are at [`THEORY_OPS`].
+    /// The arithmetic and the left shift are the residue modulo 2^N of the integer result
+    /// (kk:t499-mint-result-outside-width), the right shifts the floor at the amount read unsigned
+    /// (kk:t500-mint-right-shifts), Int2MInt the residue (kk:t526-int-to-mint), MInt2Signed and
+    /// MInt2Unsigned the two readings (kk:t521-mint-to-int), the min/max one of the operands
+    /// (kk:t560-mint-min-max): Z3's bv operations are exactly these values, at every argument.
+    fn mint_op(&self, hook: &str, terms: &[Dynamic], result: &str) -> (Bool, Dynamic) {
+        let yes = || Bool::from_bool(true);
+        let bv = |k: usize| terms[k].as_bv().expect("an MInt argument");
+        let m = |b: BV| (yes(), Dynamic::from_ast(&b));
+        let p = |b: Bool| (yes(), Dynamic::from_ast(&b));
+        match hook {
+            "MINT.not" => m(bv(0).bvnot()),
+            "MINT.neg" => m(bv(0).bvneg()),
+            "MINT.add" => m(bv(0).bvadd(&bv(1))),
+            "MINT.sub" => m(bv(0).bvsub(&bv(1))),
+            "MINT.mul" => m(bv(0).bvmul(&bv(1))),
+            "MINT.shl" => m(bv(0).bvshl(&bv(1))),
+            "MINT.ashr" => m(bv(0).bvashr(&bv(1))),
+            "MINT.lshr" => m(bv(0).bvlshr(&bv(1))),
+            "MINT.and" => m(bv(0).bvand(&bv(1))),
+            "MINT.xor" => m(bv(0).bvxor(&bv(1))),
+            "MINT.or" => m(bv(0).bvor(&bv(1))),
+            "MINT.slt" => p(bv(0).bvslt(&bv(1))),
+            "MINT.ult" => p(bv(0).bvult(&bv(1))),
+            "MINT.sle" => p(bv(0).bvsle(&bv(1))),
+            "MINT.ule" => p(bv(0).bvule(&bv(1))),
+            "MINT.sgt" => p(bv(0).bvsgt(&bv(1))),
+            "MINT.ugt" => p(bv(0).bvugt(&bv(1))),
+            "MINT.sge" => p(bv(0).bvsge(&bv(1))),
+            "MINT.uge" => p(bv(0).bvuge(&bv(1))),
+            "MINT.eq" => p(bv(0).eq(&bv(1))),
+            "MINT.ne" => p(bv(0).eq(&bv(1)).not()),
+            "MINT.smax" => m(bv(0).bvslt(&bv(1)).ite(&bv(1), &bv(0))),
+            "MINT.smin" => m(bv(0).bvslt(&bv(1)).ite(&bv(0), &bv(1))),
+            "MINT.umax" => m(bv(0).bvult(&bv(1)).ite(&bv(1), &bv(0))),
+            "MINT.umin" => m(bv(0).bvult(&bv(1)).ite(&bv(0), &bv(1))),
+            "MINT.svalue" => (yes(), Dynamic::from_ast(&bv(0).to_int(true))),
+            "MINT.uvalue" => (yes(), Dynamic::from_ast(&bv(0).to_int(false))),
+            "MINT.integer" => {
+                let w = self
+                    .text
+                    .infinite(result)
+                    .and_then(mint_width)
+                    .expect("Int2MInt's result an MInt instance, checked at load");
+                m(BV::from_int(&terms[0].as_int().expect("an Int argument"), w))
+            }
+            "MINT.bitwidth" => (yes(), Dynamic::from_ast(&Int::from_u64(bv(0).get_size() as u64))),
+            h if MINT_DIVISIONS.contains(&h) => self.mint_div(h, &bv(0), &bv(1)),
+            _ => unreachable!("THEORY_OPS"),
+        }
+    }
+
+    /// /sMInt, %sMInt, /uMInt, %uMInt (domains.md:3005-3008; 2982-2986). At a nonzero divisor the
+    /// unsigned ones are the quotient, rounded down, and the remainder of the unsigned readings;
+    /// the signed ones are the same where both operands' signed readings are non-negative (the
+    /// two readings then agree), and uninterpreted at a negative operand, whose rounding and sign
+    /// kk:t441-mint-division-by-zero leaves "not ruled here" (a weakening: a falsifier is NOT
+    /// CHECKABLE). At a zero divisor, row mint-division-by-zero ([`MintDivZero`]).
+    fn mint_div(&self, hook: &str, a: &BV, b: &BV) -> (Bool, Dynamic) {
+        let w = a.get_size();
+        let s = z3::Sort::bitvector(w);
+        let zero = BV::from_u64(0, w);
+        let at_zero = b.eq(&zero);
+        let rem = hook.ends_with("rem");
+        let computed = if rem { a.bvurem(b) } else { a.bvudiv(b) };
+        let uninterpreted = |what: &str, args: &[&BV]| {
+            let domain: Vec<&z3::Sort> = args.iter().map(|_| &s).collect();
+            let refs: Vec<&dyn Ast> = args.iter().map(|x| *x as &dyn Ast).collect();
+            let defined = FuncDecl::new(format!("{hook}/{w}|{what}|defined"), &domain, &z3::Sort::bool());
+            let value = FuncDecl::new(format!("{hook}/{w}|{what}|value"), &domain, &s);
+            (
+                defined.apply(&refs).as_bool().expect("Boolean"),
+                value.apply(&refs).as_bv().expect("an MInt"),
+            )
+        };
+        let (defined, value) = if hook.starts_with("MINT.s") {
+            let negative = Bool::or(&[a.bvslt(&zero), b.bvslt(&zero)]);
+            let (d, v) = uninterpreted("negative-operand", &[a, b]);
+            (negative.ite(&d, &Bool::from_bool(true)), negative.ite(&v, &computed))
+        } else {
+            (Bool::from_bool(true), computed)
+        };
+        let (zd, zv) = match self.reading.mint_div_zero {
+            MintDivZero::NoValue => (Bool::from_bool(false), zero.clone()),
+            MintDivZero::ModulusDividend if rem => (Bool::from_bool(true), a.clone()),
+            MintDivZero::Rest | MintDivZero::ModulusDividend => uninterpreted("t441-rest", &[a]),
+            MintDivZero::SomeValue => (Bool::from_bool(true), uninterpreted("t441-some-value", &[a]).1),
+        };
+        (
+            at_zero.ite(&zd, &defined),
+            Dynamic::from_ast(&at_zero.ite(&zv, &value)),
+        )
+    }
+
+    /// The arguments where a hook's domain is no statement of K's text but an interpretation's
+    /// choice (uninterpreted): a value law there constrains the interpretation, and is no
+    /// contradiction ([`Theory::hook_value_law`]).
+    fn free_part(&self, hook: &str, xs: &[Dynamic]) -> Bool {
+        if MINT_DIVISIONS.contains(&hook) {
+            let (a, b) = (xs[0].as_bv().expect("MInt"), xs[1].as_bv().expect("MInt"));
+            let zero = BV::from_u64(0, a.get_size());
+            let at_zero = b.eq(&zero);
+            let zero_free = match self.reading.mint_div_zero {
+                MintDivZero::NoValue | MintDivZero::SomeValue => false,
+                MintDivZero::ModulusDividend => !hook.ends_with("rem"),
+                MintDivZero::Rest => true,
+            };
+            let mut parts = vec![];
+            if zero_free {
+                parts.push(at_zero.clone());
+            }
+            if hook.starts_with("MINT.s") {
+                parts.push(Bool::and(&[
+                    at_zero.not(),
+                    Bool::or(&[a.bvslt(&zero), b.bvslt(&zero)]),
+                ]));
+            }
+            return or(&parts);
+        }
+        match hook {
+            "STRING.chr" => xs[0].as_int().expect("Int").gt(Int::from_i64(0x2FFFF)),
+            "BYTES.replaceAt" if self.reading.bytes_negative_start == BytesNegativeStart::Rest => {
+                let (dest, index, src) = (
+                    xs[0].as_seq().expect("Bytes"),
+                    xs[1].as_int().expect("Int"),
+                    xs[2].as_seq().expect("Bytes"),
+                );
+                let zero = Int::from_i64(0);
+                let end = index.clone() + src.length();
+                Bool::and(&[
+                    src.length().eq(&zero).not(),
+                    index.lt(&zero),
+                    end.ge(&zero),
+                    end.lt(&dest.length()),
+                ])
+            }
+            _ => Bool::from_bool(false),
         }
     }
 
@@ -2338,14 +3019,54 @@ impl<'t> Theory<'t> {
                         let n: Int = text.parse().map_err(|_| "Int numeral".to_string())?;
                         Dynamic::from_ast(&n)
                     }
-                    Some(_) => {
+                    // A Bytes \dv: each character one byte, its code 0 to 255.
+                    Some(BYTES_SORT) => {
+                        let bytes: Vec<u8> = text
+                            .chars()
+                            .map(|c| u8::try_from(c as u32))
+                            .collect::<Result<_, _>>()
+                            .map_err(|_| {
+                                format!("NOT CHECKABLE: theory: a Bytes \\dv {text:?} with a character above 255")
+                            })?;
+                        Dynamic::from_ast(&bytes_literal(&bytes))
+                    }
+                    Some(STRING_SORT) => {
                         let codes: Vec<u32> = text.chars().map(|c| c as u32).collect();
                         if codes.iter().any(|&c| c > 0x2FFFF) {
                             return Err("NOT CHECKABLE: theory: a String \\dv beyond Z3's last character 0x2FFFF".into());
                         }
                         Dynamic::from_ast(&string_literal(&codes))
                     }
-                    None => return Err(format!("\\dv at {sort} read as a theory sort")),
+                    // An MInt literal vpN at MInt{N} (domains.md:2878-2882, 2890-2891): the
+                    // machine integer of N bits whose signed or unsigned reading is v, for
+                    // -2^(N-1) <= v < 2^N (kk:t810-mint-carrier). A suffix other than the
+                    // sort's width makes the \dv no literal of the sort (row
+                    // mint-literal-suffix-against-marks, marks-width), held under t815's
+                    // no-sentence, not encoded; a v outside the range is row
+                    // mint-literal-out-of-range's (t427), which has no Reading field.
+                    Some(h) if mint_width(h).is_some() => {
+                        let n = mint_width(h).expect("a width");
+                        let Some((v, w)) = mint_literal(text) else {
+                            return Err(format!("NOT CHECKABLE: theory: MInt \\dv {text:?} is no MInt literal (t815)"));
+                        };
+                        if w != n {
+                            return Err(format!(
+                                "NOT CHECKABLE: theory: t829 marks-width: \\dv {text:?} at {sort} of width {n} is no literal of the sort (t815's no-sentence, not encoded)"
+                            ));
+                        }
+                        let one = num_bigint::BigInt::from(1);
+                        let top = one.clone() << (n as usize);
+                        if v < -(one << (n as usize - 1)) || v >= top {
+                            return Err(format!(
+                                "NOT CHECKABLE: theory: t427: MInt \\dv {text:?} outside the values of width {n}"
+                            ));
+                        }
+                        let residue = ((v % &top) + &top) % &top;
+                        Dynamic::from_ast(&BV::from_str(n, &residue.to_string()).expect("a numeral"))
+                    }
+                    Some(_) | None => {
+                        return Err(format!("\\dv at {sort} read as a theory sort"));
+                    }
                 };
                 vec![(Bool::from_bool(true), term)]
             }
@@ -2357,7 +3078,7 @@ impl<'t> Theory<'t> {
                 combinations(&lists)
                     .into_iter()
                     .map(|(g, terms)| {
-                        let (defined, value) = self.theory_op(&hook, &terms);
+                        let (defined, value) = self.theory_op(&hook, &terms, &sorts.1);
                         (and(&[g, defined]), value)
                     })
                     .collect()
@@ -2458,7 +3179,8 @@ impl<'t> Theory<'t> {
             .map(|s| self.text.infinite(s).map(|h| self.fresh(h)))
             .collect();
         let sizes: Vec<usize> = sorts.iter().map(|s| self.size(s)).collect();
-        let valuations = tuples(&sizes)
+        let valuations = self
+            .tuples_charged(&sizes, 1)?
             .into_iter()
             .map(|t| {
                 let env: Env = names
@@ -2500,14 +3222,17 @@ impl<'t> Theory<'t> {
                 out.push(restricted);
                 continue;
             }
+            // A written one-value sentence of a hooked theory operation, at distinct variables: a
+            // hook has at most one value, so the sentence states exactly that the hook has a value
+            // at every argument, the law [`Theory::hook_value_law`] decides as a closed sentence
+            // (a quantifier over Bytes is otherwise left to Z3's instantiation).
             if let Some(symbol) = one_value_form(pattern)
-                && let Some((hook, _)) = self.theory_hook(&symbol.name)
+                && self.theory_hook(&symbol.name).is_some()
             {
-                self.value_laws.push((
-                    symbol.name.clone(),
-                    hook,
-                    format!("the written one-value sentence (axiom {i})"),
-                ));
+                let why = format!("the written one-value sentence (axiom {i})");
+                let law = self.hook_value_law(&symbol.name, &why);
+                out.push(law);
+                continue;
             }
             let law = self.holds(pattern, &subst)?;
             if self.th_injectivity(pattern) {
@@ -2557,21 +3282,31 @@ impl<'t> Theory<'t> {
     /// tuple, `\forall args. defined`.
     fn hook_value_law(&mut self, name: &str, why: &str) -> Bool {
         let (hook, sorts) = self.theory_hook(name).expect("hooked");
-        let hooks: Vec<&'static str> = sorts
-            .0
+        // The hook's own argument sorts (an Endianness position a Boolean, both byte orders; an
+        // MInt position the declaration's instance, at its width).
+        let (hooks, _) = hook_signature(&hook).expect("encoded");
+        let hooks: Vec<&'static str> = hooks
             .iter()
-            .map(|s| self.text.infinite(s).expect("theory arguments"))
+            .zip(&sorts.0)
+            .map(|(h, s)| {
+                if *h == MINT_SORT {
+                    self.text.infinite(s).expect("an MInt instance, checked at load")
+                } else {
+                    *h
+                }
+            })
             .collect();
         let xs = self.fresh_all(&hooks);
-        let (defined, _) = self.theory_op(&hook, &xs);
+        let (defined, _) = self.theory_op(&hook, &xs, &sorts.1);
         if matches!(defined.as_bool(), Some(true)) {
             return Bool::from_bool(true);
         }
         self.value_laws
             .push((name.to_string(), hook.clone(), why.to_string()));
         // The law is a closed sentence of the hook alone: where an argument tuple the hook
-        // decides (chr at most 0x2FFFF, not its uninterpreted part) has no value, it is false in
-        // every model, and stated so; otherwise it stands quantified.
+        // decides (not its uninterpreted part, [`Theory::free_part`]: chr beyond 0x2FFFF, replaceAt
+        // at t447's point under rest) has no value, it is false in every model, and stated so;
+        // otherwise it stands quantified.
         let solver = Solver::new();
         let mut params = Params::new();
         params.set_u32("timeout", 10_000);
@@ -2579,10 +3314,9 @@ impl<'t> Theory<'t> {
         let dom = and(&xs.iter().map(|x| self.in_domain(x)).collect::<Vec<_>>());
         solver.assert(&dom);
         solver.assert(&defined.not());
-        if hook == "STRING.chr" {
-            solver.assert(&xs[0].as_int().expect("Int").le(Int::from_i64(0x2FFFF)));
-        }
+        solver.assert(&self.free_part(&hook, &xs).not());
         if solver.check() == SatResult::Sat {
+            self.contradicted = true;
             return Bool::from_bool(false);
         }
         self.bind(true, &xs, defined)
@@ -2646,7 +3380,8 @@ impl<'t> Theory<'t> {
                 rows.push((and(&[guard, or(&pd)]), dens));
             }
             let sizes: Vec<usize> = sorts.iter().map(|s| self.size(s)).collect();
-            let table = tuples(&sizes)
+            let table = self
+                .tuples_charged(&sizes, rows.len() as u64)?
                 .iter()
                 .map(|t| {
                     or(&rows
@@ -2683,7 +3418,7 @@ impl<'t> Theory<'t> {
                         "NOT CHECKABLE: t12: sibling equations at different argument sorts".into(),
                     );
                 }
-                for (t, tuple) in tuples(&sizes).iter().enumerate() {
+                for (t, tuple) in self.tuples_charged(&sizes, 1)?.iter().enumerate() {
                     let mut hit = vec![table[t].clone()];
                     hit.extend(tuple.iter().enumerate().map(|(k, &e)| dens[k][e].clone()));
                     if !hit.iter().any(is_false) {
@@ -2706,6 +3441,10 @@ impl<'t> Theory<'t> {
     /// At every active tuple the application denotes exactly one element.
     fn one_value(&self, key: &Key) -> Bool {
         let rel = &self.rels[key];
+        let n = self.size(&rel.result) as u64;
+        if !self.charge((rel.tuples.len() as u64).saturating_mul(n * n)) {
+            return Bool::from_bool(true); // refused by Theory::budget
+        }
         let xs = self.fresh_all(&rel.th);
         let mut parts = vec![];
         for (t, tuple) in rel.tuples.iter().enumerate() {
@@ -2725,6 +3464,9 @@ impl<'t> Theory<'t> {
     /// At every active tuple the application denotes at least one element.
     fn ceil_all(&self, key: &Key) -> Bool {
         let rel = &self.rels[key];
+        if !self.charge((rel.tuples.len() as u64).saturating_mul(self.size(&rel.result) as u64)) {
+            return Bool::from_bool(true); // refused by Theory::budget
+        }
         let xs = self.fresh_all(&rel.th);
         let parts: Vec<Bool> = rel
             .tuples
@@ -2750,15 +3492,24 @@ impl<'t> Theory<'t> {
     ) -> Bool {
         let (rs, rt) = (&self.rels[sigma], &self.rels[tau]);
         let same = sigma == tau;
+        let pairs = (rs.tuples.len() as u64).saturating_mul(rt.tuples.len() as u64);
+        if !self.charge(pairs.saturating_mul(self.size(&rs.result) as u64)) {
+            return Bool::from_bool(true); // refused by Theory::budget
+        }
         // Theory arguments: σ's at xs, τ's at ys, every value of both; where σ is τ and the
-        // enumerated tuples are one, the argument tuples differ only if xs and ys do.
+        // enumerated tuples are one, the argument tuples differ only if xs and ys do. Only then
+        // are xs and ys compared: two different symbols' theory arguments are unrelated (one
+        // may be an Int where the other is a String, as #istream(Int) and #parseInput(String,
+        // String) of one sort), and their no-confusion holds at every pair of argument tuples.
         let xs = self.fresh_all(&rs.th);
         let ys = self.fresh_all(&rt.th);
-        let differ = or(&xs
-            .iter()
-            .zip(&ys)
-            .map(|(x, y)| x.eq(y).not())
-            .collect::<Vec<_>>());
+        let differ = same.then(|| {
+            or(&xs
+                .iter()
+                .zip(&ys)
+                .map(|(x, y)| x.eq(y).not())
+                .collect::<Vec<_>>())
+        });
         let mut parts = vec![];
         for (i, ti) in rs.tuples.iter().enumerate() {
             for (j, tj) in rt.tuples.iter().enumerate() {
@@ -2766,7 +3517,9 @@ impl<'t> Theory<'t> {
                     continue;
                 }
                 let mut g = and(&[guard_sigma(ti), guard_tau(tj)]);
-                if same && i == j {
+                if let Some(differ) = &differ
+                    && i == j
+                {
                     g = and(&[g, differ.clone()]);
                 }
                 for e in 0..self.size(&rs.result) {
@@ -2784,6 +3537,9 @@ impl<'t> Theory<'t> {
     /// The elements of `S` that the injection `key` reaches.
     fn image(&self, key: &Key, e: usize) -> Bool {
         let rel = &self.rels[key];
+        if !self.charge(rel.tuples.len() as u64) {
+            return Bool::from_bool(true); // refused by Theory::budget
+        }
         let xs = self.fresh_all(&rel.th);
         let cells = (0..rel.tuples.len()).map(|t| rel.cell(t, e, &xs)).collect::<Vec<_>>();
         self.bind(false, &xs, or(&cells))
@@ -3689,6 +4445,53 @@ fn law_sentences(name: &str, d: &Decl) -> Vec<Option<Pattern>> {
 // whose bounds lie outside printable ASCII, so these few calls go to z3-sys and wrap the result
 // (Ast::wrap is unsafe: the AST must be of the wrapper's sort, which each call's Z3 documentation
 // states).
+
+/// seq.extract(s, offset, length): the subsequence of `length` elements from `offset`, read only
+/// where the caller's guard places it inside `s`.
+fn seq_extract(s: &Seq, offset: &Int, length: &Int) -> Seq {
+    let ctx = s.get_ctx();
+    unsafe {
+        let ast = z3_sys::Z3_mk_seq_extract(
+            ctx.get_z3_context(),
+            s.get_z3_ast(),
+            offset.get_z3_ast(),
+            length.get_z3_ast(),
+        )
+        .expect("seq.extract");
+        Seq::wrap(ctx, ast)
+    }
+}
+
+/// Int2Bytes(length, i, BE) at a length of at least 0: the length low-order bytes of i in two's
+/// complement, most significant first (domains.md:2065-2072; kk:t180-int2bytes-length, settled:
+/// Int2Bytes(2, -1, BE) = b"\xff\xff", Int2Bytes(1, 256, BE) = b"\x00"). LE is the reverse.
+fn int2bytes_be(length: usize, i: i64) -> Vec<u8> {
+    (0..length)
+        .rev()
+        .map(|k| {
+            if k < 8 {
+                (i >> (8 * k)) as u8
+            } else if i < 0 {
+                0xff
+            } else {
+                0
+            }
+        })
+        .collect()
+}
+
+/// The Bytes literal of these bytes.
+fn bytes_literal(bytes: &[u8]) -> Seq {
+    let units: Vec<Seq> = bytes
+        .iter()
+        .map(|&b| Seq::unit(&BV::from_u64(u64::from(b), 8)))
+        .collect();
+    match units.len() {
+        0 => Seq::empty(&z3::Sort::bitvector(8)),
+        1 => units[0].clone(),
+        _ => Seq::concat(&units),
+    }
+}
 
 /// str.from_code(n): the one-character String of code n where n is a character, "" elsewhere.
 fn string_from_code(n: &Int) -> z3::ast::String {

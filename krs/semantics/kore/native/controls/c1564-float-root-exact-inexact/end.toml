@@ -40,11 +40,32 @@ What this control tells. A reader that takes the host's rounded root where the e
 argument. A degree bound by the precision alone (t522-far-bound-precision-only) leaves
 root(2^64, 64), whose root 2.0 is exact, a residual. A degree beyond the format read as giving the
 float nearest 1 (t522-far-degree-rounded-one) writes 1.0p53x11 at the last argument.
+KDT843 (KCore's ruling of 2026-12-05). The two inexact roots are kk:t843-float-root-inexact's point,
+and what this argument calls a residual is the end under its reading unnamed-or-none: the [[end]]
+block under that hypothesis, the other points at their decided defaults (t03's applied-blocks among
+them), holds the end above. Under nearest-even, the registry's decided default
+(float-root-inexact-rounding), each is the datum of binary64 nearest its real root, ties to even:
+root(2.0, 2) is 1.4142135623730951454746218587388284504413604736328125p53x11, as at
+native/controls/c742-resid-kept-by-step; root(2.0, 2^70) is 1.0p53x11, since r - 1 < 2^-70 is below
+2^-53, half of 1's last place above it (the spellings the binding's normalizeEndKoreSpelling gives
+krust's correctly rounded roots at this text). Every argument then has a value in every model, go
+steps to the c-term holding them, final, and t03's point is not met: the [default_end] below. So
+t843's readings part the end, and t03's only under unnamed-or-none (the c1531 pattern): the strict
+end is open on both. Since KDT843 the default end kills t843-unnamed-or-none-taken (the two
+residuals at the default); t522-inexact-root-accepted (now the nearest datum under unnamed-or-none)
+and t522-far-bound-precision-only (the host's root of 2^64 at 64, 2.0, at the default either way; the
+residual under unnamed-or-none) are told by the block below only; t522-far-degree-rounded-one is told
+by neither, 1.0p53x11 being the default's own value at root(2.0, 2^70): a far root not near 1, such as
+root(3.0, 54), is owed.
 '''
 
 [[end]]
-open = "kk:t03-applied-rule-blocks"
+open = ["kk:t03-applied-rule-blocks", "kk:t843-float-root-inexact"]
 
 [default_end]
+finals = ['Lblc{}(\dv{SortF{}}("1.4142135623730951454746218587388284504413604736328125p53x11"), \dv{SortF{}}("2.0p53x11"), \dv{SortF{}}("2.0p53x11"), \dv{SortF{}}("1.0p53x11"), \dv{SortF{}}("1.0p53x11"))']
+defaults = { float-root-inexact-rounding = "nearest-even" }
+
+[[end]]
+readings = ["kk:t843-float-root-inexact#unnamed-or-none"]
 finals = ['Lblc{}(Lblroot{}(\dv{SortF{}}("2.0p53x11"), \dv{SortN{}}("2")), \dv{SortF{}}("2.0p53x11"), \dv{SortF{}}("2.0p53x11"), \dv{SortF{}}("1.0p53x11"), Lblroot{}(\dv{SortF{}}("2.0p53x11"), \dv{SortN{}}("1180591620717411303424")))']
-defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

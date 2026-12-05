@@ -2193,14 +2193,11 @@ impl<'v> BaselineSession<'v> {
         self.baseline_data.as_ref().map(|(_, facts)| facts)
     }
 
-    /// The baseline's data facts for `compiled` (the call's baseline compile) loaded as
-    /// `runtime`: the session's, or computed on `runtime`'s selected definition and kept.
-    fn data_of(
-        &mut self,
-        compiled: &ValidatedDefinition,
-        runtime: &mut Runtime,
-    ) -> Result<DataFacts, String> {
-        let digest = compiled.kore_sha256();
+    /// The baseline's data facts for the call's baseline compile loaded as `runtime`: the
+    /// session's, or computed on `runtime`'s selected definition and kept. The compile is
+    /// identified by `runtime`'s digest, its `kore_sha256`.
+    fn data_of(&mut self, runtime: &mut Runtime) -> Result<DataFacts, String> {
+        let digest = runtime.digest;
         if let Some((stored, facts)) = &self.baseline_data
             && *stored == digest
         {
@@ -2435,10 +2432,9 @@ impl<'v> BaselineSession<'v> {
 fn compiled_identity(
     validator: &NativeValidator,
 ) -> Option<(Sha256Digest, k_rust::kompile::CompileOptions)> {
-    validator
-        .compile_baseline()
-        .ok()
-        .map(|compiled| (compiled.kore_sha256(), compiled.compile_options().clone()))
+    let compiled = validator.shared_baseline().ok()?;
+    let digest = validator.baseline_kore_sha256().ok()?;
+    Some((digest, compiled.compile_options().clone()))
 }
 
 /// [`run_campaign_multi`] with each test's baseline run taken through `session` (see
@@ -2829,7 +2825,7 @@ fn alone_refusal(
 /// facts read) and what every mutant of the call is admitted against.
 struct CallSetup {
     manifest: Vec<ManifestTest>,
-    baseline: ValidatedDefinition,
+    baseline: Arc<ValidatedDefinition>,
     runtime: Runtime,
     admission: MutantAdmission,
 }
@@ -2889,10 +2885,13 @@ fn prepare_call(
         ));
     }
     // Every mutant is built claim-free (re-pin R0c-fix-2): the support relation is needed for
-    // every campaign, ground or symbolic.
-    let support = ClaimSupport::new(campaign.validator.baseline());
+    // every campaign, ground or symbolic. It is the validator's, read once per process
+    // ([`NativeValidator::baseline_claim_support`]: a function of the baseline alone).
+    let support = campaign.validator.baseline_claim_support();
 
-    let Ok(baseline) = campaign.validator.compile_baseline() else {
+    // The validator's compiled baseline, shared rather than copied
+    // ([`NativeValidator::shared_baseline`]).
+    let Ok(baseline) = campaign.validator.shared_baseline() else {
         return Err(admission_failure(BaselineAdmission::Invalid));
     };
     let mut runtime = Runtime::prepare_baseline(
@@ -2918,7 +2917,14 @@ fn prepare_call(
             ));
         }
     }
-    runtime.coverage = Some(RuleAuthors::of(&baseline));
+    // The baseline's rule authors, the validator's, read once per process
+    // ([`NativeValidator::baseline_rule_authors`]: `baseline` is its compiled baseline).
+    runtime.coverage = Some(
+        campaign
+            .validator
+            .baseline_rule_authors()
+            .map_err(|_| admission_failure(BaselineAdmission::Invalid))?,
+    );
     if let Some(bindings) = &session.bindings {
         runtime.tables = DefinitionTables::new()
             .with_bindings(bindings.clone())
@@ -2976,7 +2982,7 @@ fn prepare_call(
     // reads it for the ends of the baseline's runs (KINK-OVERLOAD-VALUE: an overload application
     // is data only under the definition's facts), so a program's class does not depend on whether
     // the call has a mutant; a call without one that cannot compute them admits no overload end.
-    let baseline_data = session.data_of(&baseline, &mut runtime);
+    let baseline_data = session.data_of(&mut runtime);
     runtime.data = baseline_data.as_ref().ok().cloned();
     let has_mutant = generations
         .iter()
@@ -3406,11 +3412,15 @@ fn observing(
             unresolved.join(", ")
         )));
     }
-    let kore = parse_definition(&baseline.artifacts().definition_kore)
+    // The baseline's KORE, parsed once per process ([`NativeValidator::baseline_kore`]:
+    // `baseline` is the validator's compiled baseline).
+    let kore = campaign
+        .validator
+        .baseline_kore()
         .map_err(|_| admission_failure(BaselineAdmission::Error))?;
-    let layout = crate::CellLayout::of_parsed(baseline, &kore)
+    let layout = crate::CellLayout::of_parsed(baseline, &kore.parsed)
         .map_err(|refusal| invalid(format!("{refusal:?}")))?;
-    let resolved = observe.resolve(&layout, &kore).map_err(invalid)?;
+    let resolved = observe.resolve(&layout, &kore.parsed).map_err(invalid)?;
     let shared = runtime
         .backend
         .select_definition(None)
@@ -3573,7 +3583,7 @@ fn capture_element(
 ) -> Result<(Element, Option<[u8; 8]>), String> {
     let baseline = campaign
         .validator
-        .compile_baseline()
+        .shared_baseline()
         .map_err(|_| "the baseline does not compile".to_owned())?;
     let mut runtime =
         Runtime::prepare_baseline(campaign, &baseline, options.backend_options(), true)
@@ -4715,7 +4725,7 @@ pub fn claim_free_mutant(
 /// compiled equations (re-pin R0c-fix-4), the module the mutants load, the names of the findings
 /// read as assumed, and the baseline's data facts under them (fz26 KINK-BASELINE-FINDINGS).
 pub struct MutantAdmission {
-    support: ClaimSupport,
+    support: Arc<ClaimSupport>,
     equations: Result<Arc<CompiledEquations>, String>,
     /// The backend's module of every mutant load (the campaign's).
     module: String,
@@ -4754,8 +4764,46 @@ impl MutantAdmission {
             .map(|loaded| DataFacts::of(&loaded.selected, assume_joined))
             .map_err(|_| format!("the baseline does not load for {module}"));
         Self {
-            support: ClaimSupport::new(baseline),
+            support: Arc::new(ClaimSupport::new(baseline)),
             equations: CompiledEquations::of(compiled).map(Arc::new),
+            module: module.to_owned(),
+            solver: kink_native::BACKEND_OPTIONS,
+            assume_joined: assume_joined.to_vec(),
+            data,
+            signature: None,
+        }
+    }
+
+    /// [`Self::new`] of `validator`'s baseline and its compiled baseline, with what is a function
+    /// of them alone read from `validator`'s memos rather than again: the claim support
+    /// ([`NativeValidator::baseline_claim_support`]), the compiled equations
+    /// ([`NativeValidator::baseline_equations`]) and the parsed KORE the load is built from
+    /// ([`NativeValidator::baseline_kore`]). The load itself and the data facts read on it are
+    /// this admission's own, as [`Self::new`] makes them: the facts depend on `assume_joined`, and
+    /// both on the thread the load and the check run on. Where the baseline does not compile, its
+    /// equations are that failure and its data facts are those of a baseline that does not load.
+    #[must_use]
+    pub fn of_validator(
+        validator: &NativeValidator,
+        module: &str,
+        assume_joined: &[String],
+    ) -> Self {
+        let data = validator
+            .shared_baseline()
+            .map_err(|_| Preparation::Infrastructure)
+            .and_then(|compiled| {
+                LoadedSide::load_baseline(
+                    validator,
+                    &compiled,
+                    module,
+                    kink_native::BACKEND_OPTIONS,
+                )
+            })
+            .map(|loaded| DataFacts::of(&loaded.selected, assume_joined))
+            .map_err(|_| format!("the baseline does not load for {module}"));
+        Self {
+            support: validator.baseline_claim_support(),
+            equations: validator.baseline_equations(),
             module: module.to_owned(),
             solver: kink_native::BACKEND_OPTIONS,
             assume_joined: assume_joined.to_vec(),
@@ -4779,7 +4827,7 @@ impl MutantAdmission {
 
     /// The baseline's claim support.
     #[must_use]
-    pub const fn support(&self) -> &ClaimSupport {
+    pub fn support(&self) -> &ClaimSupport {
         &self.support
     }
 }
@@ -6207,7 +6255,7 @@ struct Runtime {
     /// The definition's facts once computed ([`Runtime::facts`]; a refusal is not kept).
     facts: Option<DefinitionFacts>,
     /// The side's rule authors when its runs record coverage (the baseline only).
-    coverage: Option<RuleAuthors>,
+    coverage: Option<Arc<RuleAuthors>>,
     /// The modality of the side's result runs ([`RunOptions::result_modality`]).
     modality: ResultModality,
     /// Whether the side's runs collect one-sided evidence ([`RunOptions::one_sided`]; a mutant's
@@ -6376,9 +6424,15 @@ impl Runtime {
             .validator
             .baseline_load_reads(campaign.module, solver, &loaded.selected)
             .map_err(|_| Preparation::Infrastructure)?;
+        // The compiled baseline's digest, the validator's, computed once per process
+        // ([`NativeValidator::baseline_kore_sha256`]: `baseline` is its compiled baseline).
+        let digest = campaign
+            .validator
+            .baseline_kore_sha256()
+            .map_err(|_| Preparation::Infrastructure)?;
         Self::with_reads(
             campaign,
-            baseline,
+            digest,
             loaded,
             signature,
             LoadReads::clone(&reads),
@@ -6395,13 +6449,14 @@ impl Runtime {
         signature: bool,
     ) -> Result<Self, Preparation> {
         let reads = LoadReads::of(side, &loaded.kore.parsed, &loaded.selected);
-        Self::with_reads(campaign, side, loaded, signature, reads)
+        Self::with_reads(campaign, side.kore_sha256(), loaded, signature, reads)
     }
 
-    /// [`Self::from_loaded`] with `reads`, the reads of `loaded` ([`LoadReads::of`]).
+    /// [`Self::from_loaded`] with `digest`, the side's `kore_sha256`, and `reads`, the reads of
+    /// `loaded` ([`LoadReads::of`]).
     fn with_reads(
         campaign: &Campaign<'_>,
-        side: &ValidatedDefinition,
+        digest: Sha256Digest,
         loaded: LoadedSide,
         signature: bool,
         reads: LoadReads,
@@ -6427,7 +6482,7 @@ impl Runtime {
         };
         // Pin the build's profile so the adapter can detect an unexpected backend profile.
         Ok(Self {
-            digest: side.kore_sha256(),
+            digest,
             backend,
             adapter,
             tables: DefinitionTables::new(),
