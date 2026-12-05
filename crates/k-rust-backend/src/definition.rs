@@ -7722,8 +7722,13 @@ impl BackendDefinition {
             let hooked = sorts
                 .get(&Name::from(name.as_str()))
                 .is_none_or(|info| info.hook.is_some() || info.has_domain_values);
+            // A symbol whose result sort is a sort variable has an instance of result `closed`
+            // (VARCTOR; KCore, 2026-12-05: a generator of variable result counts per instance),
+            // a generator there where it is one: a constructor or a member left unlisted leaves
+            // the sentence incomplete as one of result `closed` does. Read without its instance,
+            // the sentence would count as complete and equate nothing it may equate.
             let generator_left_out = symbols.iter().any(|(name, symbol)| {
-                symbol.result_sort == closed
+                (symbol.result_sort == closed || symbol.result_sort.as_variable().is_some())
                     && !sort_injections.contains(name)
                     && (symbol.attributes.declares_constructor()
                         || overloads.family_index(name).is_some())

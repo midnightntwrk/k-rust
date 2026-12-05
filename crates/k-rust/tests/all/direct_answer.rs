@@ -376,6 +376,14 @@ endmodule []
 /// record does not tell an end's reading from a step's. Where a no model rests on a reading, a
 /// strict run stops on that reading instead
 /// (`a_no_model_that_rests_on_t400s_one_value_records_it`).
+///
+/// Moved (lane KONEVAL-REG step 0, 2026-12-05): the contrast at `65` read the text as keeping its
+/// models. The declaration states one value at every argument, `-1` among them, where the hook's
+/// settled row gives none, so the text has no model whatever the run reaches: at `65` too both
+/// modes answer nomodel {t465}, recording nothing (before, the strict run stopped at the ends'
+/// count; the default run was not pinned). The contrast that keeps the models drops
+/// `total{}()`: `function{}()` alone states no value at `-1`, and the strict run at `65` stops at
+/// the count of its ends.
 #[test]
 fn a_reading_free_no_model_pre_empts_an_ends_count() {
     let off_range = TOTAL_CHR_BESIDE_AN_END.replace("ARGUMENT", "-1");
@@ -395,8 +403,26 @@ fn a_reading_free_no_model_pre_empts_an_ends_count() {
     }
     assert!(strict.readings.is_empty(), "{:?}", strict.readings);
     let in_range = TOTAL_CHR_BESIDE_AN_END.replace("ARGUMENT", "65");
-    let (strict, _) = strict_and_default(&in_range, "M", "Lblgo{}()");
-    assert_stops_at_end_count(&strict, VALUE_COUNT, "strict, in range");
+    let (strict, default) = strict_and_default(&in_range, "M", "Lblgo{}()");
+    for (record, mode) in [(&strict, "strict"), (&default, "default")] {
+        match &record.answer {
+            DirectAnswer::NoModel { entries, cause } => assert_eq!(
+                entries,
+                &BTreeSet::from([k_rust::direct_answer::TOTAL_WITH_FUNCTION]),
+                "{mode}, in range: {cause}"
+            ),
+            other => panic!("{mode}, in range: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "{mode}, in range: {:?}",
+            record.readings
+        );
+    }
+    let partial = in_range.replace("[function{}(), total{}(),", "[function{}(),");
+    assert_ne!(partial, in_range);
+    let (strict, _) = strict_and_default(&partial, "M", "Lblgo{}()");
+    assert_stops_at_end_count(&strict, VALUE_COUNT, "strict, in range, partial");
 }
 
 const GROWING: &str = r"
@@ -2811,6 +2837,77 @@ fn a_default_runs_record_names_krusts_picks_and_a_decided_run_none() {
         assert_eq!(decided.readings, readings, "{program}: {decided:?}");
         assert!(decided.picks.is_empty(), "{program}: {decided:?}");
     }
+}
+
+/// TARGETCYC-4d (k-rust-a8's ruling (1) of 2026-12-05): the prelude's `countAllOccurrences`
+/// equation (`domains.md`:1896-1899) closes a deep cycle on the hooked symbol, which at the empty
+/// needle states `x = 1 +Int x`. That point is the registry row count-empty-needle (kk:t176),
+/// under each of whose readings one sentence yields, so the text loads, and a run that reaches
+/// `countAllOccurrences(S, "")` reads it by the row: a default run gives `n + 1` (3 at `"ab"`),
+/// recording count-empty-needle's `description`; a strict run stops at the row. `s` hides the
+/// constants from the constant folder.
+#[test]
+fn a_run_at_the_empty_needle_reads_count_empty_needle() {
+    const COUNT: &str = r#"
+module MAIN
+  imports INT
+  imports STRING
+  syntax Pgm ::= "count" | doneI(Int)
+  syntax String ::= s(String) [function, total]
+  rule s(S) => S
+  configuration <k> $PGM:Pgm </k>
+  rule count => doneI(countAllOccurrences(s("ab"), s("")))
+endmodule
+"#;
+    let (definition, start) = compile(COUNT, "count");
+    let (strict, default) = strict_and_default(&definition, "MAIN", &start);
+    let DirectAnswer::Finals(ref finals) = default.answer else {
+        panic!("{default:?}");
+    };
+    assert!(
+        printed(finals)
+            .iter()
+            .any(|end| end.contains(r#"\dv{SortInt{}}("3")"#)),
+        "{default:?}"
+    );
+    let description = k_rust_backend::open_point::Parameter::named("count-empty-needle")
+        .unwrap()
+        .reading_id("description");
+    assert!(default.readings.contains(&description), "{default:?}");
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("count-empty-needle"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(strict.readings.is_empty(), "{strict:?}");
+}
+
+/// TARGETCYC-4d: the prelude's modules, loaded whole, hold no `equation-value-cycle` sentence
+/// (k-rust-a8's ruling (2) of 2026-12-05): every cycle of a hooked symbol's written equations
+/// there is ruled by a registry row of its hook, so a text importing them is not refused for one.
+#[test]
+fn the_prelude_holds_no_value_cycle_sentence() {
+    const PRELUDE: &str = r#"
+module MAIN
+  imports DOMAINS
+  imports FLOAT
+  imports BYTES
+  syntax Pgm ::= "go"
+  configuration <k> $PGM:Pgm </k>
+endmodule
+"#;
+    let (definition, _) = compile(PRELUDE, "go");
+    let parsed = parse_definition(&definition).unwrap();
+    let loaded =
+        k_rust_backend::definition::BackendDefinition::internalize(&parsed, "MAIN").unwrap();
+    let cycles: Vec<String> = k_rust::whole_text::undecided_sentences(&parsed, "MAIN", &loaded)
+        .into_iter()
+        .filter(|found| found.form == k_rust::whole_text::UndecidedForm::EquationValueCycle)
+        .map(|found| found.sentence)
+        .collect();
+    assert!(cycles.is_empty(), "{cycles:#?}");
 }
 
 /// Every ticket is a whole name of the tickets' alphabet (`^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$`,
@@ -6606,24 +6703,24 @@ endmodule []
 /// ticket KK-KRUST-L3-NO-VALUE-BESIDE-STATED-ONE-VALUE, recording nothing of the row; before
 /// LP7FIX the declaration was read as excluding the no-value reading and the application was
 /// left defined, a wrong value.
+///
+/// Moved (lane KONEVAL-REG step 0, 2026-12-05): replaceAt also has a settled no value, at an
+/// invalid end (kk:t177-bytes-valid-index), which the one value t465 states at every argument
+/// meets whatever the run reaches: the text has no model by t465 with no reading taken, so both
+/// modes answer nomodel {t465} recording nothing, and the run's own no model, resting on the
+/// row's `no-value`, is outranked (as KONEVAL-K moved c4247, its written-sentence form).
 #[test]
 fn lawprobe7_c1345_total_declared_answers_nomodel_by_t465() {
     let (strict, default) = strict_and_default(C1345_TOTAL_TEXT, "C1345-TOTAL", "Lblgo{}()");
-    match &default.answer {
-        DirectAnswer::NoModel { entries, cause } => {
-            assert_eq!(entries, &BTreeSet::from([T465]), "default: {cause}");
+    for (mode, record) in [("default", &default), ("strict", &strict)] {
+        match &record.answer {
+            DirectAnswer::NoModel { entries, cause } => {
+                assert_eq!(entries, &BTreeSet::from([T465]), "{mode}: {cause}");
+            }
+            other => panic!("{mode}: {other:?}"),
         }
-        other => panic!("default: {other:?}"),
+        assert!(record.readings.is_empty(), "{mode}: {:?}", record.readings);
     }
-    assert!(
-        default
-            .readings
-            .iter()
-            .any(|reading| reading == "kk:t447-replaceat-memset-negative-start#no-value"),
-        "default: {:?}",
-        default.readings
-    );
-    assert_strict_stops_at_one(&strict, BYTES_NEGATIVE_START, "c1345 total");
 }
 
 /// kk:t465-total-with-function.
@@ -8345,6 +8442,58 @@ fn a_written_one_value_beside_an_open_no_value_only_stays_with_the_run() {
         "pow(2, -1), strict: {:?}",
         strict.answer
     );
+}
+
+/// The t465 leg of [`a_written_one_value_beside_a_settled_no_value_of_its_hook_answers_no_model`]:
+/// `function{}()` beside `total{}()` states one value at every argument with no sentence written
+/// (kk:t465-total-with-function, its statement and reason (5)), so a settled no value of the hook
+/// at some argument (INT.powmod's zero modulus, kk:t203-int-powmod; replaceAt's invalid end,
+/// kk:t177-bytes-valid-index; decodeBytes' unlisted encoding name,
+/// kk:t540-bytes-encoding-unlisted-name) meets it whatever the run reaches: `nomodel` named by
+/// t465 alone, recording nothing, in both modes. At `pm(2, -1, 5)` the run reaches kk:t208's open
+/// point too; its no model rests on that reading and is outranked.
+///
+/// Fixed (lane KONEVAL-REG step 0, 2026-12-05): at main cc3d59034c the runs that reach a value
+/// answered it by default (`{c(3)}`, `{c(<5 zero bytes>)}`, `{c("A")}`, recording t400's
+/// `one-value`), wrong values, and stopped strict at t400's point.
+#[test]
+fn a_total_function_beside_a_settled_no_value_of_its_hook_answers_no_model_by_t465() {
+    let cases = [
+        (
+            POWMOD,
+            r#"Lblf{}(\dv{SortN{}}("2"), \dv{SortN{}}("3"), \dv{SortN{}}("5"))"#,
+        ),
+        (
+            POWMOD,
+            r#"Lblf{}(\dv{SortN{}}("2"), \dv{SortN{}}("-1"), \dv{SortN{}}("5"))"#,
+        ),
+        (
+            REPLACE_AT,
+            r#"Lblf{}(\dv{SortB{}}("\x00\x00\x00\x00\x00"), \dv{SortN{}}("1"), \dv{SortB{}}("\x00\x00"))"#,
+        ),
+        (
+            ("BYTES.decodeBytes", "SortT{}, SortB{}", "SortT{}"),
+            r#"Lblf{}(\dv{SortT{}}("UTF-8"), \dv{SortB{}}("A"))"#,
+        ),
+    ];
+    for (hook, application) in cases {
+        let text = hooked_one_value(hook, "function{}(), total{}()", (false, ""), application);
+        let (strict, default) = strict_and_default(&text, "M", "Lblgo{}()");
+        for (mode, record) in [("default", &default), ("strict", &strict)] {
+            let context = format!("{} at {application}, {mode}", hook.0);
+            match &record.answer {
+                DirectAnswer::NoModel { entries, cause } => {
+                    assert_eq!(entries, &BTreeSet::from([T465]), "{context}: {cause}");
+                }
+                other => panic!("{context}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{context}: {:?}",
+                record.readings
+            );
+        }
+    }
 }
 
 /// c2094's shape at a plain sort T (no hook, no `hasDomainValues{}()`): constructors `z` and `s`
