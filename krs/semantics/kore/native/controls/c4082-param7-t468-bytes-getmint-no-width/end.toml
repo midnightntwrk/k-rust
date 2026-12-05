@@ -58,10 +58,16 @@ every end writer uses. kore.k's carrier is that \dv, and since BYTESEND its end 
 t835-bytes-end-dv; it answered the retired KK-WAVE0-S2-BYTES-END before).
 What this control tells. A reader that gave gb{SortW} one unnamed value without a written sentence, or
 no value, would leave this end; before PARAM6 kore.k answered KK-WAVE0-S2-PARAM here.
+t03 in the strict end (KCore's c704 check, 2026-12-05; before it the open set lacked t03, which
+[default_end] already took). go's one rule has no competitor, and where its right side has no value
+whether go is final is kk:t03-applied-rule-blocks's question (kk:t06-final-configuration's
+statement): under applied-blocks go is no final, under undefined-rhs-does-not-block it is, so in a
+model where the application has no value the finals are {} or {go}. The strict end is open on t03
+beside the point above, and [default_end] takes t03's decided default applied-blocks.
 '''
 
 [[end]]
-open = "kk:t468-rand-uuid-results"
+open = ["kk:t03-applied-rule-blocks", "kk:t468-rand-uuid-results"]
 
 [default_end]
 finals = ['Lblc{}(Lblgb{SortW{}}(\dv{SortB{}}("abc"), LblInt2MInt{SortW{}}(\dv{SortN{}}("1"))))']

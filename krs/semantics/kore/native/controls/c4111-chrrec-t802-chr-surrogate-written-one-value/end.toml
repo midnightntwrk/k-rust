@@ -1,60 +1,57 @@
 # The end the native kore.k must give the control c4111-chrrec-t802-chr-surrogate-written-one-value
 # (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
 # entries' rulings. Written by hand (lane CHRREC, from CHRTOTAL2's c2148, with chr's one-value sentence
-# written); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+# written; end restated by lane KDHOOKTOTAL, KCore's finding of 2026-12-05); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C4111-CHRREC-T802-CHR-SURROGATE-WRITTEN-ONE-VALUE"
 argument = '''
 The text: c4110-chrrec-t174-chr-written-one-value's, with go's one rewrite axiom
 go => c(chr(\dv{N}("55296"))). chr is declared with function{}(), total{}(), hook{}("STRING.chr") and
-functional{}() (kompile's mark, KK-KSHAPE) at (N) : T, and chr's one-value sentence is written, \exists Val. Val = chr(K0) at every K0 of N. go and
-every c-term are one element each, and apart. The run starts at go. No name is read
-(kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's by their sort hooks.
-Two things are said of chr(55296). (1) The written one-value sentence at K0 = 55296: chr(55296) is
-exactly one element of T (introduction-to-matching-logic.tex:960-964). That is a written functional
-axiom, so the existence of chr's value here rests on a sentence of the text, as
-kk:t495-bytes-foreign-enum-value's existence ruling asks of a hooked symbol (a8, 2026-11-30); the
-attributes total{}() beside function{}() alone are not read as stating it at a hooked symbol. (2) The
-hook: chrChar(n) is the character whose number is n (domains.md:1738-1739). 55296 is 0xD800, the first
-surrogate: a code point, so no point of kk:t174-chr-off-range's, and the text does not state
-chr(55296)'s absence. Whether a String holds U+D800 is kk:t802-string-surrogate-characters's point,
-which the text leaves open (its readings scalar-values-only, surrogates-are-characters and rest;
-kk:t712-chrchar-surrogate's readings are aliases of t802's, a8, 2026-11-30).
-The strict end. Under surrogates-are-characters chr(55296) is the String of the one character U+D800,
-which no KORE literal writes (kore-syntax.md:33). Under scalar-values-only no String holds a surrogate,
-so no character has the number 55296 and the hook gives chr(55296) no value, which (1) contradicts:
-under that reading the text has no model. Under rest each interpretation chooses. The strict block is
-open on kk:t712-chrchar-surrogate and kk:t802-string-surrogate-characters, t712's readings being t802's
-(../SCHEMA.md 2.3, the open set).
-The default end. The registry decides string-surrogate-code-points = scalar-values-only
-(kk:t802-string-surrogate-characters's [default]); the defaults name that parameter. The [default_end]
-is the end under the registry's defaults (../SCHEMA.md 2.3), and the row is a flat reading (REACH:
-KCore's reading, checked by k-rust-a8 against kk:t441-mint-division-by-zero,
-kk:t447-replaceat-memset-negative-start, kk:t296-total-silent-hook, this control, c4247 and c4262,
-2026-12-05): t802 has no scope clause that limits scalar-values-only to texts silent about chr's one
-value, and kk:t296-total-silent-hook (4) rejects t296's own reading entry-wide while its (5) limits t296
-to points where no prose states a value, so t296 yields no other entry's decided reading. Under
-scalar-values-only chr(55296) is the empty set (kk:t405-hook-attribute [ruling] (B)); (1) makes it
-exactly one element of T; no subset of T's carrier is both (introduction-to-matching-logic.tex:704-713,
-960-964), so under the default assignment the text has no model: kk:t836-written-facts-no-denotation's
-clause (c) in its hook form, the hook's no value beside a written one-value sentence. t836, the entry
-that states the no model, is named alone (chr's total{}() and functional{}() beside the written sentence
-change nothing: the written sentence's no model is t836's, as at
-native/controls/c4110-chrrec-t174-chr-written-one-value); t802's reading is recorded among the defaults.
-This is c4110's end under the default assignment: there kk:t174-chr-off-range, settled, states the
-absence in every model; here the absence is the decided reading's, so the strict end stays open. The
-[default_end] is nomodel(kk:t836-written-facts-no-denotation). kore.k reads it at the hook's decided no
-value (rule t712-chrchar-surrogate-no-value, h2NoneDecided) beside the one value from the written
-sentence (oneValueWhy's first rule): rule t836-decided-no-value-written-no-model.
+functional{}() (kompile's mark, KK-KSHAPE) at (N) : T, and chr's one-value sentence is written,
+\exists Val. Val = chr(K0) at every K0 of N (:16). go and every c-term are one element each, and apart.
+The run starts at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's
+domain and N Int's by their sort hooks.
+The text has no model, under every reading (KCore's finding, 2026-12-05, KDHOOKTOTAL). Take K0 = -1,
+an element of N (t405 [ruling] (D): N is the integers). (1) The written sentence at K0 = -1 states
+chr(-1) to be exactly one element of T (introduction-to-matching-logic.tex:960-964). (2) chr is
+declared with function{}() beside total{}(), which state exactly one value at every argument under
+every reading, whatever else the declaration carries or the text writes
+(kk:t465-total-with-function, settled, its statement and reason (7), the widened class). (3) The hook:
+chr is STRING.chr, and K's text states chrChar to have no value at -1, the number of no code point
+(kk:t174-chr-off-range, settled, its reasons (2), (3) and (5)), so chr(-1) is the empty set
+(t405 [ruling] (B)). No subset of T's carrier is both empty and one element, so (3) beside (1), and (3)
+beside (2), each leave no interpretation of chr (tex:704-713): the text has no model whatever its rules
+and start, and no unsettled entry's reading is used. That holds whatever kk:t802-string-surrogate-
+characters says of 55296: the run's own application chr(55296) does not decide the end.
+Which entries the end names. Two routes reach the no model and neither needs a reading, so they are of
+equal rank and the ids are their union. (3) beside (1) is kk:t836-written-facts-no-denotation's clause
+(c) in its hook form, as at native/controls/c4110-chrrec-t174-chr-written-one-value. (3) beside (2) is
+t465's: its reason (5) states that a fact giving its symbol no value at some argument leaves the text
+no model, and t836 reason (6), "Narrowed (the hook form)", leaves a no value beside the one value
+function{}() beside total{}() states to t465. t174 and t405 supply the premise, the stated absence, and
+are not named (t836's statement, "Recorded likewise, not named"). functional{}() adds nothing: t465
+states the one value under every reading of kk:t397-functional-attribute-alone, so t397 is neither
+named nor recorded. The strict end is nomodel(kk:t465-total-with-function,
+kk:t836-written-facts-no-denotation), and the end under the registry's defaults is the same, with no
+reading recorded: t802's and t712's points are on no inclusion-minimal route (KCore's RANK rule: a
+route's rank is the set of readings it needs; the reading-free routes outrank the surrogate route,
+which needs string-surrogate-code-points = scalar-values-only).
+Before KDHOOKTOTAL the strict end was open on kk:t712-chrchar-surrogate and
+kk:t802-string-surrogate-characters, and the default end nomodel(kk:t836-written-facts-no-denotation)
+under scalar-values-only: the surrogate route alone was read, and the reading-free route at -1 missed.
+The t802 probe this control was built for is kept, narrowed to the probed argument, by
+native/controls/c5440-kdhooktotal-t802-chr-surrogate-point-one-value.
+What kore.k reads. kore.k meets the clash only at the application the run reaches, chr(55296): the hook's
+decided no value there (rule t712-chrchar-surrogate-no-value, h2NoneDecided) beside the one value from
+the written sentence (oneValueWhy's first rule), rule t836-decided-no-value-written-no-model, with t465
+added beside it for a total function whose sentence is written (rule hooknv-written-total-both). The
+no model is the same, so its answer meets the end; the route kore.k takes is the decided one.
 What this control kills. reach-decided-no-value-yields-taken, the decided no value yielding to the
-written one value (the reading REACH reverses): chr(55296) the unnamed value, done({c(chr(55296))}), a
-value where the default end has no model. t802-decided-no-value-unnamed-unread, the clash read as no
-value: chr(55296) empty, go's rule applied with no successor, {} (the decided default applied-blocks),
-not the no model.
+written one value: chr(55296) the unnamed value, done({c(chr(55296))}), a value where the text has no
+model. t802-decided-no-value-unnamed-unread, the clash read as no value: chr(55296) empty, go's rule
+applied with no successor, {}, not the no model. hooknv-written-total-union-dropped, by argument:
+nomodel(kk:t836-written-facts-no-denotation) alone, a different id set.
 '''
 
 [[end]]
-open = ["kk:t712-chrchar-surrogate", "kk:t802-string-surrogate-characters"]
-
-[default_end]
-nomodel = ["kk:t836-written-facts-no-denotation"]
-defaults = { string-surrogate-code-points = "scalar-values-only" }
+nomodel = ["kk:t465-total-with-function", "kk:t836-written-facts-no-denotation"]

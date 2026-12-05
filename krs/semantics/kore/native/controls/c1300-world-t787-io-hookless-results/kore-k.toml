@@ -87,6 +87,11 @@
 #   interpretation gives or none. Either way each application is a value no sentence names or none, so
 #   such a reader is not told apart by this control. A reader that evaluates IO.getc or IO.read to what a
 #   run reads from a descriptor names a value no sentence states, and departs from this end.
+#   t03 in the strict end (KCore's c704 check, 2026-12-05; before it the open set lacked t03, though the
+#   end rests on its default, above). go's one rule has no competitor, and where its right side has no
+#   value whether go is final is kk:t03-applied-rule-blocks's question (kk:t06-final-configuration's
+#   statement): so the strict end is open on t03 beside t787, and [default_end] takes t03's decided
+#   default applied-blocks.
 
 [inputs]
 DEF = { "$file" = "c1300-world-t787-io-hookless-results.kore" }

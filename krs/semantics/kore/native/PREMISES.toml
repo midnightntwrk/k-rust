@@ -89,6 +89,7 @@ t214-outside-order-taken = ["defaults"]
 eq-undefined-premise-holds = ["equations"]
 start-not-evaluated = ["equations"]
 t03-undefined-rhs-does-not-block-taken = ["ends"]
+applied-empty-step-final = ["final"]
 eq-self-application-is-cycle = ["equations"]
 eq-equality-not-read = ["equations"]
 eq-axioms-unapplied = ["equations"]
@@ -326,6 +327,10 @@ t465-hook-no-value-total-named-t836 = ["ends"]
 # HOOKNV: beside a written one-value sentence the stated no value's no model is t836 (c)'s; the
 # mutant names t465 there too, the end's id set broken, so `ends`.
 hooknv-written-sentence-unread = ["ends"]
+# KDHOOKTOTAL (KCore, 2026-12-05): a written sentence and total{}() beside function{}() each give a
+# reading-free route of equal rank to the no model, so the end names both; the mutant drops t465,
+# the end's id set broken, so `ends`.
+hooknv-written-total-union-dropped = ["ends"]
 # REACH (KCore's reading, checked by a8, 2026-12-05; it reverses CHRTOTAL2's and CHRREC's yield): a
 # hook's no value a registry row decides, beside a one value the text states, is the default end's no
 # model, named by the entry that supplies the one value. The first mutant reads the clash as no value

@@ -14585,7 +14585,19 @@ module KORE-NATIVE
   // no final configuration (kk:t06-final-configuration: a rule applies to it); under
   // undefined-rhs-does-not-block (false) they have been tried and failed, and the rules of the
   // next number that match T are tried (the rules of I dropped), T final where none does.
-  rule <k> stepAt(Cx, Rs, Sg, _, _, _, stepEmpty, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>
+  // The point bears whether or not a rule of a larger number matches T: kk:t06-final-configuration's
+  // statement leaves to t03 whether a configuration a rule applies to with a result that has no value
+  // is one to which a rule can be applied, so where no other rule matches T the readings still part,
+  // on whether T is final ({} under applied-blocks, {T} under undefined-rhs-does-not-block:
+  // native/controls/c704-rhs-bottom-inside, go(X) => pair(X, \bottom) alone at go(a), and c75's
+  // d => f(a)). The run with no hypothesis is the default mode (KDEFAULTS), so its end there is the
+  // default's; the strict end, what the text settles, is open(kk:t03-applied-rule-blocks), a
+  // control's [[end]] beside its [default_end], never the default's value alone (KCore's c704
+  // check, 2026-12-05). This rule is applied-blocks's: T is no final configuration and is dropped.
+  // The alternative, T made final with the rules of larger numbers not tried, reads "final" as "has
+  // no successor", which t06's [ruling.kore] rejects ("a configuration with no successor is final
+  // only where no rule applies to it"): the mutation applied-empty-step-final (MUTATIONS.toml).
+  rule [t06-applied-empty-not-final]: <k> stepAt(Cx, Rs, Sg, _, _, _, stepEmpty, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>
     requires (Sg[pBlocks] orDefault blocksDefault()) ==K true
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepEmpty, Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, dropAt(Res, I)), Q, Seen, Fs, FL) ... </k>
@@ -18759,10 +18771,12 @@ module KORE-NATIVE
   // (kk:t127-rule-rhs-bottom [ruling] (1); kk:t308-rule-rhs-bottom-inside [ruling] (1), an
   // application to an argument that denotes nothing denoting nothing, kk:t10-fn-innermost (2)). ev
   // gives it no value (section 7), and an application holding it none either, whatever its other
-  // arguments answer; so the rule matches, applies and gives the configuration no successor, which
+  // arguments answer; so the rule matches and gives the configuration no successor, which
   // still exists (t127 (2), t308 (2) and (3): the result restriction, kk:t02-step-successors
-  // [ruling.kore] (3)). Whether such a rule blocks a larger one is kk:t03-applied-rule-blocks's
-  // point, which the step reads at stepEmpty (section 5) by its decided default. Read on a rule's
+  // [ruling.kore] (3)). Whether such a rule blocks a larger one, and, with no larger one matching,
+  // whether the configuration is final (kk:t06-final-configuration leaves it to t03), is
+  // kk:t03-applied-rule-blocks's point, which the step reads at stepEmpty (section 5, rule
+  // [t06-applied-empty-not-final]) by its decided default. Read on a rule's
   // side alone (B true): a start holding \bottom is no rule's right side, and stays on its ticket.
   rule [t127-rhs-bottom-read]: fnTerm(_, _, \bottom { _:KoreSort } ( ), B) => B
   rule fnTerm(Sy, At, P:KorePattern, B) => fnOther(Sy, At, P, B) [owise]   // an injection (section 16), a \dv of a domain the hooks read (section 11)
@@ -21261,7 +21275,7 @@ module KORE-NATIVE
   // nothing; no text reaches that case (the writer invariant beside readSentence).
   rule hookApp(Cx, F:KoreSymbolId, argVals(Vs:KorePatterns))
     => declEv(cxSy(Cx)::Map [ F ] orDefault F, hookRestBy(F, Vs, declSilentEv(oneValueWhy(cxFa(Cx), F) ==K noWhy, hbFalseBy(hbFalseIn(cxEqs(Cx, F)) orBool hbFalseIn(cxEqualities(Cx, F)),
-              hookNoValueIn(oneValueWhy(cxFa(Cx), F) ==K noWhy, totalUnwritten(cxFa(Cx), F, .KoreSorts), fnAxiomAlone(cxFa(Cx), F, .KoreSorts),
+              hookNoValueIn(oneValueWhy(cxFa(Cx), F) ==K noWhy, totalUnwritten(cxFa(Cx), F, .KoreSorts), fnAxiomAlone(cxFa(Cx), F, .KoreSorts), totalWritten(cxFa(Cx), F, .KoreSorts),
               hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
               hookOf(cxAt(Cx), F), resultIn(cxSy(Cx)::Map [ F ] orDefault F),
               tokArgs(tokDomOf(cxAt(Cx), cxSy(Cx), F), tokCount(oneValueWhy(cxFa(Cx), F) ==K noWhy, fnAttr(cxAt(Cx), F)), hookOf(cxAt(Cx), F),   // STR2TOK, section 17
@@ -21297,9 +21311,12 @@ module KORE-NATIVE
   // Fu; at an instance, instHeld: written at the instance or a schema of it).
   //   - A written one-value sentence: kk:t836-written-facts-no-denotation's clause (c) is exactly
   //     this shape, the hook's stated absence beside a written sentence's exactly one element, so t836
-  //     is named (rule t836-hook-no-value-no-model), whatever attributes the declaration carries
-  //     beside it (native/controls/c4110-chrrec-t174-chr-written-one-value: chr with function{}(),
-  //     total{}(), functional{}() and its sentence written, {t836}).
+  //     is named (rule t836-hook-no-value-no-model). Where the declaration is also a total function's
+  //     (function{}() beside total{}(); totalWritten, the fourth Bool), t465 states the same one value
+  //     with no reading, so two routes of equal rank (neither needs a reading) reach the no model, and
+  //     the end names the union {t465, t836} (KCore, 2026-12-05, KDHOOKTOTAL; rule
+  //     hooknv-written-total-both, totalBeside; native/controls/c4110-chrrec-t174-chr-written-one-value:
+  //     chr with function{}(), total{}(), functional{}() and its sentence written, {t465, t836}).
   //   - Else a total function: kk:t465-total-with-function (settled, form means) states exactly one
   //     value at every argument, total{}() the lower bound and function{}() the upper, under every
   //     reading of every point (kk:t397-functional-attribute-alone's included, so a functional{}()
@@ -21321,12 +21338,27 @@ module KORE-NATIVE
   // The alternatives: mutation t836-hook-no-value-no-model-unread, the clash read as no value, F(Vs)
   // empty and the rule that holds it giving no successor; mutation t465-hook-no-value-total-named-t836,
   // the total function's no model named by t836, as before HOOKNV; mutation
-  // hooknv-written-sentence-unread, a total function named t465 beside a written sentence too.
+  // hooknv-written-sentence-unread, a total function named t465 alone beside a written sentence too;
+  // mutation hooknv-written-total-union-dropped, a total function's written sentence named t836 alone,
+  // as before KDHOOKTOTAL.
   syntax EvRes ::= "evHookNoValueStated"                   [symbol(evHookNoValueStated)]
-                 | hookNoValueIn(Bool, Bool, Bool, EvRes)  [function, total, symbol(hookNoValueIn)]   // the one value stated, F a total function, the one value functional{}()'s alone (KDC1345, below), the marker
+                 | hookNoValueIn(Bool, Bool, Bool, Bool, EvRes)  [function, total, symbol(hookNoValueIn)]   // the one value stated, F a total function with no sentence written, the one value functional{}()'s alone (KDC1345, below), F a total function with its sentence written (KDHOOKTOTAL), the marker
                  | hookNoValueBy(Bool, Bool)               [function, total, symbol(hookNoValueBy)]
-  rule hookNoValueIn(B:Bool, T:Bool, _, evHookNoValueStated) => hookNoValueBy(B, T)
-  rule hookNoValueIn(_, _, _, E) => E [owise]
+                 | totalBeside(Bool, EvRes)                [function, total, symbol(totalBeside)]
+  rule hookNoValueIn(B:Bool, T:Bool, _, W:Bool, evHookNoValueStated) => totalBeside(W, hookNoValueBy(B, T))
+  rule hookNoValueIn(_, _, _, _, E) => E [owise]
+  // A written one-value sentence of a total function (KDHOOKTOTAL; KCore, 2026-12-05): the written
+  // sentence's no model is t836's (clause (c)) and the one value function{}() beside total{}() states
+  // is t465's (its reason (5)), each with no reading, so the end names both. W holds only where
+  // B holds and T does not (totalWritten and totalUnwritten part on the written test), so the no
+  // model it meets is t836's from hookNoValueBy or hookNoValueDecBy; any other result passes.
+  rule [hooknv-written-total-both]: totalBeside(true, evNoModelAt(S:Set)) => evNoModelAt(S |Set SetItem(totalWithFnEntry()))
+  rule totalBeside(_, E) => E [owise]
+  syntax Bool ::= totalWritten(Facts, KoreSymbolId, KoreSorts) [function, total, symbol(totalWritten)]   // the facts, F, the instance's sorts (none at a plain symbol)
+  rule [hooknv-total-written]: totalWritten(facts(Fu, _, _, At, Sy), F:KoreSymbolId, .KoreSorts)
+    => totalFunction(Sy, At, F) andBool F in Fu
+  rule [hooknv-total-written-instance]: totalWritten(facts(Fu, _, _, At, _), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts))
+    => totalFnAttrs(At, F) andBool instHeld(Fu, At, F, `kore'Sorts`(S, Ss))
   rule [t836-hook-no-value-no-model]: hookNoValueBy(true, false) => evNoModelAt(SetItem(writtenFactsNoDen()))   // the no model's ids, a Set (NOMODELSET); t836's one name, section 7
   rule [t465-hook-no-value-total-no-model]: hookNoValueBy(true, true) => evNoModelAt(SetItem(totalWithFnEntry()))   // t465 alone (HOOKNV)
   rule hookNoValueBy(false, _) => vals(.List)
@@ -21360,9 +21392,13 @@ module KORE-NATIVE
   //     t465-decided-no-value-total-no-model; native/controls/c4262-hoursland5-t441-udiv-instance-
   //     total-zero, udiv{W} at a zero divisor under mint-division-by-zero = no-value);
   //   - a written one-value sentence: kk:t836-written-facts-no-denotation's clause (c) in its hook
-  //     form (rule t836-decided-no-value-written-no-model; native/controls/c4111-chrrec-t802-chr-
-  //     surrogate-written-one-value, chr(55296) under string-surrogate-code-points =
-  //     scalar-values-only, and the H2NONE controls c4216 to c4256);
+  //     form (rule t836-decided-no-value-written-no-model; the H2NONE controls c4216 to c4256), and
+  //     t465 beside it where the declaration is a total function's too (totalBeside, above:
+  //     native/controls/c4111-chrrec-t802-chr-surrogate-written-one-value, chr(55296) under
+  //     string-surrogate-code-points = scalar-values-only, {t465, t836}; that text has no model under
+  //     every reading, since its written sentence and total{}() give chr a value at -1 too, where
+  //     kk:t174-chr-off-range, settled, states none, though kore.k meets the clash only at the
+  //     application the run reaches);
   //   - functional{}() alone under t397's functional-axiom (KDC1345): t836's clause (c) through
   //     functional{}() (its reason (6), "Through functional{}()"; rule
   //     t836-decided-no-value-fn-axiom-no-model; native/controls/c1345-t836c-t397-functional-replaceat-
@@ -21383,7 +21419,7 @@ module KORE-NATIVE
   // decided no value read as the unsorted one, empty at a total function too.
   syntax EvRes ::= "evHookNoValueDecided"               [symbol(evHookNoValueDecided)]
                  | hookNoValueDecBy(Bool, Bool, Bool)   [function, total, symbol(hookNoValueDecBy)]   // the one value stated, F a total function, the one value functional{}()'s alone
-  rule hookNoValueIn(B:Bool, T:Bool, A:Bool, evHookNoValueDecided) => hookNoValueDecBy(B, T, A)
+  rule hookNoValueIn(B:Bool, T:Bool, A:Bool, W:Bool, evHookNoValueDecided) => totalBeside(W, hookNoValueDecBy(B, T, A))
   // totalUnwritten and fnAxiomAlone exclude each other (totalFunction, totalFnAttrs), so the arms are apart.
   rule [t465-decided-no-value-total-no-model]: hookNoValueDecBy(true, true, _) => evNoModelAt(SetItem(totalWithFnEntry()))   // t465 alone (REACH, by HOOKNV's role)
   rule [t836-decided-no-value-written-no-model]: hookNoValueDecBy(true, false, false) => evNoModelAt(SetItem(writtenFactsNoDen()))   // t836 alone (REACH)
@@ -35363,7 +35399,7 @@ module KORE-NATIVE
   rule silentAt(_, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, Ss, Vs)))
     requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
   rule silentAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
-    => declEv(cxSy(Cx)::Map [ F ] orDefault F, silentBy(`kore'App`(F, Ss, Vs), declSilentEv(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookNoValueIn(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, totalUnwritten(cxFa(Cx), F, Ss), fnAxiomAlone(cxFa(Cx), F, Ss),   // the fact at the instance, as unnTotal below and mintParamAt read it; fnAxiomAlone: KDC1345, section 9; declSilentEv, section 9 (BYTES1); declEv: hookApp's comment (CASTS2); the declaration a total function's (HOOKNV, section 9)
+    => declEv(cxSy(Cx)::Map [ F ] orDefault F, silentBy(`kore'App`(F, Ss, Vs), declSilentEv(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookNoValueIn(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, totalUnwritten(cxFa(Cx), F, Ss), fnAxiomAlone(cxFa(Cx), F, Ss), totalWritten(cxFa(Cx), F, Ss),   // the fact at the instance, as unnTotal below and mintParamAt read it; fnAxiomAlone: KDC1345, section 9; declSilentEv, section 9 (BYTES1); declEv: hookApp's comment (CASTS2); the declaration a total function's (HOOKNV, section 9)
               hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), resultIn(cxSy(Cx)::Map [ F ] orDefault F),
               unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs)))))))   // the fact at the instance (PARAM6: before, F's own, which no instance's sentence gives)
     requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
@@ -35451,7 +35487,7 @@ module KORE-NATIVE
     requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
   rule mintParamAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
     => declEv(cxSy(Cx)::Map [ F ] orDefault F, mintParamBy(`kore'App`(F, Ss, Vs), declSilentEv(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy,   // hDeclSilent decided by the fact at the instance (H2NONE3, a8 2026-12-02 01:40, t562)
-              hookNoValueIn(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, totalUnwritten(cxFa(Cx), F, Ss), fnAxiomAlone(cxFa(Cx), F, Ss),   // the declaration a total function's, no one-value sentence written at Ss (HOOKNV, section 9); the one value functional{}()'s alone (KDC1345, section 9)
+              hookNoValueIn(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, totalUnwritten(cxFa(Cx), F, Ss), fnAxiomAlone(cxFa(Cx), F, Ss), totalWritten(cxFa(Cx), F, Ss),   // the declaration a total function's, no one-value sentence written at Ss (HOOKNV, section 9); the one value functional{}()'s alone (KDC1345, section 9)
               hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss),
               unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs)))))))
     requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
