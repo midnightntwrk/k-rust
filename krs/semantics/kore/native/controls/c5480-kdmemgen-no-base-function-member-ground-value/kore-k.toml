@@ -1,0 +1,70 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5480-kdmemgen-no-base-function-member-ground-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5480-kdmemgen-no-base-function-member-ground-value.kore):
+#   native/controls/c5323-probec3-no-base-member-ground-value's, with g and m carrying function{}() (:9,
+#   :10). S has no hook, no hasDomainValues and nothing below it; its one symbol carrying constructor{}()
+#   is s(S) : S (:7). g and m are ground symbols of result S carrying function{}() and no
+#   constructor{}(), each with a written one-value sentence (:13, :14), and named members of an overload
+#   family by the arguments of a symbol-overload{}() attribute (:16; kk:t396-ctor-attribute-alone
+#   [ruling.kore] (4), the member test, which reads the attribute's arguments alone). No equation, no
+#   overload equation and no other sentence is written; a sort P with go of no argument, carrying
+#   constructor{}(). The start is go. The directory's name keeps "ground-value" from KDMEMGEN, whose end
+#   was {go}; the end is a no model under the defaults.
+#   The carrier. Every carrier is non-empty (introduction-to-matching-logic.tex:704-707;
+#   kk:t192-sort-no-constructor (1), settled): S has an element in every model.
+#   The generators (KCore's ruling of 2026-12-05, t396 (14) as narrowed). Where a reading states no junk
+#   (constructors-for-sort, and constructors-unless-equated, the registry's default), every element of S
+#   is built by a symbol of result S carrying constructor{}(), or by a member of an overload family at S
+#   that carries no function{}() and no hook{}(), or by an injection into S or a domain value of S. g and
+#   m carry function{}(), so they are not generators (kompile's written no junk lists the anywhere member
+#   and not the function one, texts/t330-ovl-fun-ctor/kore.txt:122, 124: a function member's terms denote
+#   elements the generators already build); nothing lies below S and S has no domain values. S's one
+#   generator is s, which takes S.
+#   Where the readings part.
+#     - kk:t396-ctor-attribute-alone. s carries the attribute, is no member and heads no equation: one
+#       way and at least one value under every reading. constructors-for-sort and constructors-unless-
+#       equated state no junk at S, its generators s alone (above). Under no-confusion and
+#       stated-laws-only no no junk is stated (kk:t710-ctor-terms-finite (5)): S the finite terms over s,
+#       g and m, all distinct, keeps every sentence, and go is final.
+#     - kk:t710-ctor-terms-finite, where no junk is stated. Under generated (the registry's default)
+#       every element of S is the value of a finite term of the generators; every term of s has a proper
+#       subterm at S, so no finite term is at S, and S would have no element, against its non-empty
+#       carrier: the theory has no model. Under one-step no junk is the pattern, every element of S in
+#       s's image: S = Z with s(n) = n + 1 (one way, and onto), g and m any elements (their one-value
+#       sentences hold at any), P = {go}, and go is final (no rewrite axiom; kk:t06-final-configuration).
+#     - kk:t407-overload-uncovered rules families of constructor productions only (its subject: "a family
+#       with a function production is not ruled here"), and g and m carry function{}(): no reading of it
+#       reaches this family. g and m are function symbols with no equation whose one-value sentences are
+#       written, so kk:t13-fn-no-equation's point is never met (the run applies neither), and
+#       kk:t400-ctor-functional's test leaves function symbols out; s's count moves neither the no model
+#       (no finite term at S whatever s's count) nor go's final.
+#   So the readings part, two points bearing (../SCHEMA.md 2.3, "Where a point bears"): the end is
+#   open("kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"). Under the decided defaults
+#   (constructors-unless-equated, generated) the theory has no model, the meeting of t710's generated
+#   statement with a non-empty carrier: nomodel("kk:t710-ctor-terms-finite"), KCore's form for t710's
+#   no-base no model, which names t710 alone and records t396's reading among the defaults, as at
+#   native/controls/c5413-parprobe-no-base-var-result-nomodel.
+#   The contrast. native/controls/c5323-probec3-no-base-member-ground-value is this text with g and m
+#   carrying no function{}(): there they are generators, g is a base, and the end is {go} under every
+#   reading. Here only function{}() parts the two, and it takes g and m out of the no junk.
+#   What this probes (KDMEMGEN, KDMEMGUARD). kore.k's no-base readers (finNoBase, rule
+#   [t710-generated-no-base], and finFamNoBase, rule [t710-generated-no-base-family]) read S's
+#   generators through finGen (rule [t396-nojunk-member-generator]), which counts a member only where it
+#   is a non-function head (ctorSym: no function{}(), no hook{}(), a plain declaration), so g and m are
+#   left out, s is S's only generator, and the run answers nomodel(kk:t710-ctor-terms-finite), this end.
+#   KDMEMGEN dropped that conjunct, counting every member, and would answer {go}, a value at a text with
+#   no model under the defaults; that change was not taken. The mutation
+#   t396-nojunk-member-function-counted restores it, and this control kills it by value.
+
+[inputs]
+DEF = { "$file" = "c5480-kdmemgen-no-base-function-member-ground-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5480-KDMEMGEN-NO-BASE-FUNCTION-MEMBER-GROUND-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t710-ctor-terms-finite\\\"\",\"String\")))" } }]
