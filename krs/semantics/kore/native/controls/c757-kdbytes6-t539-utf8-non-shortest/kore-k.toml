@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c757-kdbytes6-t539-utf8-non-shortest.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -18,6 +19,15 @@
 #   domain: the non-shortest forms the standard says were problematic before Version 3.1 are ill-formed in
 #   the version read (t539-utf8-non-shortest-taken hands C0 AF to the host's decodeBytes, which has no
 #   value there: the run ends in \bottom with no answer).
+#   The strict end (KCore's c704 check, 2026-12-05; this block stated {} before it, the end under two
+#   decided defaults). go having no successor is kk:t03-applied-rule-blocks's point, go => c(..) being
+#   the one rule, at its decided default applied-blocks: under undefined-rhs-does-not-block the rule has
+#   been tried and failed, no rule applies to go, and go is final, {go} (kk:t06-final-configuration
+#   leaves this case to t03). dec's no value is kk:t541-decodebytes-ill-formed's decided no-value: under
+#   its reading maximal-subparts dec has a value and go steps to a c-term. Both points move the end, so
+#   the strict end is open on both, as c751-kdbytes5-t541-decode-ill-formed's, and the default end {}
+#   follows from the registry's decided readings (rows decodebytes-ill-formed-input, no-value, and
+#   rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c757-kdbytes6-t539-utf8-non-shortest.kore" }

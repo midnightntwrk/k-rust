@@ -838,7 +838,9 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
 ///   the nested one-value form `\exists V. V = done()` (a count, exempt by form), or the
 ///   application and nested shapes at `Away`, a sort no member's result sort reaches at any of
 ///   their positions: clean, so a default match fails, recording overload-equal (and
-///   `functional-axiom`, `l` and `r` being rigid by `functional{}()` alone).
+///   `functional-axiom`, `l` and `r` being rigid by `functional{}()` alone). The use records
+///   kk:t400's `one-value` too: its premise is exempt only because `go(c())` denotes one element
+///   (KCore's premise rule of 2026-12-05, OVLTOP-4d).
 /// - KCore's ruling TOPSIDEFIX-2 (OVLTOP-3): a side is read per position. `kb() = c2(Y)`, `c2`
 ///   injective from `Exp` into `Away`, at top sort `Away`, holds at every `Y` only where `Exp` is
 ///   one element, equating the members' terms: unclean (a wrong value before, clean), as is
@@ -1081,8 +1083,42 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
 "
         )
     };
+    // OVLTOP-4d (KCore's premise rule of 2026-12-05): the function `fz : Exp -> B`, of no
+    // one-value fact (at most one value, `function{}()`'s convention), its values at `B`, a sort no member's term reaches, so that its right
+    // sides count nothing whatever the use test gives; `ft`, total, and `pz`, partial, at
+    // `Exp`; and an equation `head(argument) = right` at `sort` under `premise`, with
+    // `attributes`.
+    const PREMISED_HEADS: &str = r"  sort SortB{} []
+  symbol tb{}() : SortB{} [constructor{}(), functional{}()]
+  symbol fb{}() : SortB{} [constructor{}(), functional{}()]
+  symbol fz{}(SortExp{}) : SortB{} [function{}()]
+  symbol ft{}(SortExp{}) : SortExp{} [function{}(), total{}()]
+  symbol pz{}(SortExp{}) : SortExp{} [function{}()]
+";
+    let premised = |head: &str, argument: &str, premise: &str, right: &str, attributes: &str| {
+        let sort = if head == "fz" { "SortB" } else { "SortExp" };
+        format!(
+            r"  axiom{{R}} \implies{{R}}({premise},
+      \equals{{{sort}{{}}, R}}({head}{{}}({argument}), \and{{{sort}{{}}}}({right}, \top{{{sort}{{}}}}()))) [{attributes}]
+"
+        )
+    };
+    // In kompile's shape: the requires clause `Z` is not `c()` of a nullary head; the same of
+    // the argument `X0`, bound by `X0 \in X`; and no requires clause beside that binding.
+    const NULLARY_NOT_C: &str =
+        r"\and{R}(\not{R}(\equals{SortExp{}, R}(Z:SortExp{}, c{}())), \top{R}())";
+    const REQUIRES_NOT_C: &str = r"\and{R}(\not{R}(\equals{SortExp{}, R}(X:SortExp{}, c{}())),
+      \and{R}(\in{SortExp{}, R}(X0:SortExp{}, X:SortExp{}), \top{R}()))";
+    const TOP_BINDS: &str =
+        r"\and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, X:SortExp{}), \top{R}()))";
     const DONE_TOP: &str = r"\and{SortExp{}}(done{}(), \top{SortExp{}}())";
     const BOTTOM: &str = r"\bottom{SortExp{}}()";
+    const BOTTOM_B: &str = r"\bottom{SortB{}}()";
+    // `X0` bound below the constructor `go`, and `fz`'s domain sentence, its domain the whole
+    // sort (a8's ruling 1 of 2026-12-05, OVLTOP-4d).
+    const GO_BINDS: &str = r"\and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, go{}(X:SortExp{})), \top{R}()))";
+    const FZ_DOMAIN: &str = r"  axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortB{}, R}(fz{}(I:SortExp{})), \top{R}())) []
+";
     // A rewrite at `Away` naming `fo` in its left side, with the right side `right`.
     let fo_rewrite = |right: &str| {
         format!(
@@ -1139,10 +1175,6 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
             "variables at a sort embedding no member",
             kseq_ceil(r"\equals{SortOther{}, SortExp{}}(I:SortOther{}, J:SortOther{})"),
         ),
-        // OVLTOP-2: `f(c()) = go(c())` is a use (`f` an opaque function, one equation, a
-        // constructor pattern on the left, no variable on the right), so neither side counts;
-        // `f(c()) = go(Z)`, below, is none and counts.
-        ("use", unary("go{}(c{}())")),
         // OVLTOP-2: the same shapes as the application and nested sides below, at `Away`.
         ("away", AWAY.to_owned()),
         // OVLTOP-3: below an opaque function `fo`, injective in no reading, no hook, whose
@@ -1155,6 +1187,10 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         // counting there; so these are written without `c2` (`away_free`), and the depth-2 case
         // through a sort `Far` that `hf`, opaque, does not make `Away` reach.
         ("away opaque argument", away_free(FO, FO_Y)),
+        // OVLTOP-4d: `kb() = fo(Y)` names `fo`, which so fails the premise rule's (1), and
+        // `fo`'s premise is read: its `X0 \in X`, two bare variables, only binds `X0` and asserts
+        // nothing (a8's answer (a) of 2026-12-05). Contrasts: "away opaque argument bound
+        // twice", "away opaque argument bound under a symbol".
         (
             "away opaque argument, constant equation",
             away_free(&with_fo("c3{}()"), FO_Y),
@@ -1216,6 +1252,69 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         // OVLTOP-4c (a8's item 3): a premise beside a claim that can hold conditions it and
         // asserts nothing. Contrast: "implies bottom".
         ("implies top", premise_implies(r"\top{SortExp{}}()")),
+        // OVLTOP-4d (KCore's premise rule of 2026-12-05): kompile's ordinary equation with a
+        // requires clause, `fz(X0) = tb()` where `X \= c()`, `fz` opaque and of at most one
+        // value (`function{}()`, kk:t244; a8's answer (b) of 2026-12-05), `tb()` at most one
+        // element: the premise is exempt, so clean, as before. Contrasts: "requires clause
+        // beside an overlapping equation", "requires clause beside two values at an at-most-one
+        // head".
+        (
+            "requires clause beside an opaque head",
+            format!(
+                "{PREMISED_HEADS}{}",
+                premised("fz", "X0:SortExp{}", REQUIRES_NOT_C, "tb{}()", "")
+            ),
+        ),
+        // KCore's binding whitelist (d): `fz(X) = tb()` where `X \= c()`, beside the `[owise]`
+        // `fz(Y) = fb()`, which overlaps it but is of another number, so kk:t12-eq-priority-owise's
+        // restriction separates them: the premise is exempt. Contrast: "requires clause beside
+        // an overlapping equation of its number".
+        (
+            "requires clause beside an owise sibling",
+            format!(
+                "{PREMISED_HEADS}{}{}",
+                premised("fz", "X0:SortExp{}", REQUIRES_NOT_C, "tb{}()", ""),
+                premised("fz", "X0:SortExp{}", TOP_BINDS, "fb{}()", "owise{}()")
+            ),
+        ),
+        // a8's answer (b): `fz(X0) = \or(tb(), fb())` under a premise that only binds `X0`:
+        // `fz` is not exempt (two values at a head of at most one), its premise is read and
+        // asserts nothing, and its right side, at `B`, counts nothing: clean. So in "requires
+        // clause beside two values at an at-most-one head" the requires clause alone counts.
+        (
+            "binding beside two values at an at-most-one head",
+            format!(
+                "{PREMISED_HEADS}{}",
+                premised(
+                    "fz",
+                    "X0:SortExp{}",
+                    TOP_BINDS,
+                    r"\or{SortB{}}(tb{}(), fb{}())",
+                    NON_EXECUTABLE
+                )
+            ),
+        ),
+        // a8's answer (b): `fz(X0) = \bottom` under `X0 \in go(X)`, `fz` of at most one value
+        // (`function{}()`): an empty right side is a value `fz` may have, so the premise is
+        // exempt and `X0 \in go(X)` is not read. Contrast: "domain beside an empty value".
+        (
+            "binding under a symbol beside an empty value",
+            format!(
+                "{PREMISED_HEADS}{}",
+                premised("fz", "X0:SortExp{}", GO_BINDS, BOTTOM_B, NON_EXECUTABLE)
+            ),
+        ),
+        // a8's ruling 1 of 2026-12-05 (OVLTOP-4d): the domain sentence `\ceil(fz(I)) = \top`,
+        // wider than every premise region, stands beside `fz`'s equation in condition (1); with
+        // it `fz` has a value everywhere, and `tb()` is exactly one element: exempt, clean. Its
+        // contrast: "domain beside an empty value".
+        (
+            "domain beside one value",
+            format!(
+                "{PREMISED_HEADS}{FZ_DOMAIN}{}",
+                premised("fz", "X0:SortExp{}", GO_BINDS, "tb{}()", NON_EXECUTABLE)
+            ),
+        ),
         // OVLTOP-4c (a8's item 1 (c)): a next state built of `k`, whose one value a written
         // one-value sentence states: inert, as "rewrite equal to done". Contrast: "rewrite equal
         // to a functional-alone symbol".
@@ -1378,6 +1477,126 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         // Was clean (every spine premise was passed over): a wrong value. Contrast: "implies
         // top" (clean).
         ("implies bottom", premise_implies(r"\bottom{SortExp{}}()")),
+        // OVLTOP-4d, KCore's counterexamples to the interim rule (2026-12-05): a premise counts
+        // unless its claim is an equation of a head that passes conditions (1) and (2).
+        // `fz(X) = tb()` where `X \= c()`, beside `fz(Y) = fb()`, `tb()` and `fb()` apart:
+        // the two equations overlap, so `fz` fails (1), and the sentences state `X = c()` at
+        // every `X`. Was clean (the premise passed over): a wrong value. The right sides, at
+        // `B`, count nothing: the premise alone moves it.
+        (
+            "requires clause beside an overlapping equation",
+            format!(
+                "{PREMISED_HEADS}{}{}",
+                premised(
+                    "fz",
+                    "X0:SortExp{}",
+                    REQUIRES_NOT_C,
+                    "tb{}()",
+                    NON_EXECUTABLE
+                ),
+                premised("fz", "X0:SortExp{}", TOP_BINDS, "fb{}()", NON_EXECUTABLE)
+            ),
+        ),
+        // The same, executable and of one number: no clash, and kk:t12's restriction separates
+        // nothing. Contrast: "requires clause beside an owise sibling" (clean).
+        (
+            "requires clause beside an overlapping equation of its number",
+            format!(
+                "{PREMISED_HEADS}{}{}",
+                premised("fz", "X0:SortExp{}", REQUIRES_NOT_C, "tb{}()", ""),
+                premised("fz", "X0:SortExp{}", TOP_BINDS, "fb{}()", "")
+            ),
+        ),
+        // `ft(X) = pz(X)` where `X \= c()`, `ft` total and `pz` partial: `ft` has one value
+        // and `pz(X)` may have none, so (2) fails, and the sentence states `X = c()` wherever
+        // `pz(X)` is empty. Was clean: a wrong value.
+        (
+            "total head beside a partial right side",
+            format!(
+                "{PREMISED_HEADS}{}",
+                premised(
+                    "ft",
+                    "X0:SortExp{}",
+                    REQUIRES_NOT_C,
+                    "pz{}(X0:SortExp{})",
+                    NON_EXECUTABLE
+                )
+            ),
+        ),
+        // a8's answer (b) of 2026-12-05: `fz(X) = \or(tb(), fb())` where `X \= c()`, `fz` of at
+        // most one value by `function{}()` (kk:t244) and its one equation: a right side of two
+        // elements contradicts that count, so the claim is false and the sentence states
+        // `X = c()` at every `X`. Was clean (no one-value fact on `fz`, any right side): a wrong
+        // value. Contrast: "requires clause beside an opaque head" (`tb()`, clean).
+        (
+            "requires clause beside two values at an at-most-one head",
+            format!(
+                "{PREMISED_HEADS}{}",
+                premised(
+                    "fz",
+                    "X0:SortExp{}",
+                    REQUIRES_NOT_C,
+                    r"\or{SortB{}}(tb{}(), fb{}())",
+                    NON_EXECUTABLE
+                )
+            ),
+        ),
+        // a8's ruling 1 of 2026-12-05 (OVLTOP-4d): beside the domain sentence `\ceil(fz(I)) =
+        // \top`, `fz` has a value at every argument, so `fz(X0) = \bottom` under `X0 \in go(X)`
+        // is false wherever the premise holds and states `X0 \notin go(X)`: the premise is read,
+        // `X0` the whole sort `Exp`. Contrasts: "domain beside one value", "binding under a
+        // symbol beside an empty value" (no domain sentence).
+        (
+            "domain beside an empty value",
+            format!(
+                "{PREMISED_HEADS}{FZ_DOMAIN}{}",
+                premised("fz", "X0:SortExp{}", GO_BINDS, BOTTOM_B, NON_EXECUTABLE)
+            ),
+        ),
+        // `k() = \bottom` where `Z \= c()`, `k` of one value: the claim is false, so the
+        // sentence states `Z = c()` at every `Z`. Was clean: a wrong value.
+        (
+            "requires clause beside an empty value",
+            format!(
+                "{K_ALONE}{}",
+                premised("k", "", NULLARY_NOT_C, BOTTOM, NON_EXECUTABLE)
+            ),
+        ),
+        // a8's answer (a) of 2026-12-05 (OVLTOP-4d): `X0 \in X`, two bare element variables, only
+        // binds `X0`, asserting nothing, which keeps "away opaque argument, constant equation"
+        // clean though `kb() = fo(Y)` names `fo`, failing (1). A symbol on one side counts:
+        // `X0 \in go(X)` is the pair `X0`/`go(X)`, `X0` the whole sort `Exp`: unclean,
+        // over-unclean (`fo(go(X)) = c3()` states nothing of `Exp`), the sound direction.
+        (
+            "away opaque argument bound under a symbol",
+            away_free(
+                &format!(
+                    "{FO}{}",
+                    r"  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, go{}(X:SortExp{})), \top{R}())),
+      \equals{SortAway{}, R}(fo{}(X0:SortExp{}), \and{SortAway{}}(c3{}(), \top{SortAway{}}()))) [non-executable{}()]
+"
+                ),
+                FO_Y,
+            ),
+        ),
+        // A second binding of `X0`, `X0 \in W`, is `X \in W` once the first is
+        // taken, two variables at `Exp`, and is read: unclean, over-unclean (the sentences state
+        // nothing of `Exp`), the sound direction.
+        (
+            "away opaque argument bound twice",
+            away_free(
+                &format!(
+                    "{FO}{}",
+                    r"  axiom{R} \implies{R}(
+      \and{R}(\in{SortExp{}, R}(X0:SortExp{}, W:SortExp{}),
+        \and{R}(\in{SortExp{}, R}(X0:SortExp{}, X:SortExp{}), \top{R}())),
+      \equals{SortAway{}, R}(fo{}(X0:SortExp{}), \and{SortAway{}}(c3{}(), \top{SortAway{}}()))) [non-executable{}()]
+"
+                ),
+                FO_Y,
+            ),
+        ),
         // OVLTOP-4c (a8's item 1), one case per condition of the inert-rewrite carve-out, each
         // beside its clean contrast "rewrite equal to done".
         // (a) The relation in a negative position: `\not(φ => done())` states that some element
@@ -1499,20 +1718,58 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
     ];
     for (name, extra) in &clean {
         let (result, readings, opened) = matching(extra, ReadingMode::Default);
+        // `fz`'s premise is exempt only because `tb()` (and `fb()`) is at most one element,
+        // which rests on kk:t400's `one-value` at the constructor: the clean verdict is carried
+        // with it and the default match records it (a8's ruling (ii) of 2026-12-05). Moved:
+        // recorded no `one-value` before (cause OVLTOP-4d (b): `fz`, of at most one value by
+        // `function{}()`, now asks at most one element of its right side).
+        let expected: &[_] = if name.starts_with("requires clause beside an")
+            || *name == "domain beside one value"
+        {
+            &[ONE_VALUE, FUNCTIONAL_AXIOM, OVERLOAD_EQUAL]
+        } else {
+            &[FUNCTIONAL_AXIOM, OVERLOAD_EQUAL]
+        };
         assert!(
-            matches!(result, MatchResult::Failed(_))
-                && readings == [FUNCTIONAL_AXIOM, OVERLOAD_EQUAL]
-                && opened.is_none(),
+            matches!(result, MatchResult::Failed(_)) && readings == expected && opened.is_none(),
             "{name}: {result:?} {readings:?} {opened:?}"
         );
     }
+    // OVLTOP-2: `f(c()) = go(c())` is a use (`f` an opaque function, one equation, a constructor
+    // pattern on the left, no variable on the right), so neither side counts; `f(c()) = go(Z)`,
+    // below, is none and counts. Its premise `X0 \in c()` is exempt (KCore's rule of 2026-12-05,
+    // OVLTOP-4d) only because `go(c())` denotes exactly one element, which rests on kk:t400's
+    // `one-value` at the constructors `go` and `c`: the clean verdict is carried with that
+    // reading, and the default match that uses it records it (a8's ruling (ii) of 2026-12-05).
+    // Moved: recorded no `one-value` before (cause: OVLTOP-4d, the premise read unless exempt).
+    let (result, readings, opened) = matching(&unary("go{}(c{}())"), ReadingMode::Default);
+    assert!(
+        matches!(result, MatchResult::Failed(_))
+            && readings == [ONE_VALUE, FUNCTIONAL_AXIOM, OVERLOAD_EQUAL]
+            && opened.is_none(),
+        "use: {result:?} {readings:?} {opened:?}"
+    );
+    // Strict, as every case below: left open at `functional-attribute-meaning`, asked first.
+    let (result, readings, opened) = matching(&unary("go{}(c{}())"), ReadingMode::Strict);
+    assert!(
+        matches!(result, MatchResult::Indeterminate { .. })
+            && readings.is_empty()
+            && opened == Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()),
+        "use, Strict: {result:?} {readings:?} {opened:?}"
+    );
     for (name, extra) in &unclean {
         let (result, readings, opened) = matching(extra, ReadingMode::Default);
         // Observed: with the executable equations of `k` whose right side holds a variable its
         // left side does not bind, the match is left open naming no point (the cause is not
-        // pinned here); with the non-executable ones, the variable side among them, it names the
+        // pinned here), and so with `fz`'s two executable equations of one number (observed,
+        // OVLTOP-4d); with the non-executable ones, the variable side among them, it names the
         // overload row.
-        let executable = matches!(*name, "variable" | "executable or");
+        let executable = matches!(
+            *name,
+            "variable"
+                | "executable or"
+                | "requires clause beside an overlapping equation of its number"
+        );
         assert!(
             matches!(result, MatchResult::Indeterminate { .. })
                 && readings == [FUNCTIONAL_AXIOM]
@@ -10049,8 +10306,12 @@ fn unary_equation(head: &str, label: &str, argument: &str, right: &str) -> Strin
 ///    `e(c()) = c()`, the two clashing at `m` against `c`, which the fixture's written no
 ///    confusion (`with_constructor_axioms_outside_families`: F2 of `c` against every
 ///    constructor of `Exp` outside its family, F3 of every constructor, `m` among them) states
-///    apart, the pattern `m(X, Y)` injective by its written F3. Nothing more is recorded than
-///    with no sentence added: the clash and the pattern rest on written sentences. A clash or a
+///    apart, the pattern `m(X, Y)` injective by its written F3. The clash and the pattern rest
+///    on written sentences. Its premises (`X0 \in m(X, Y)`, `X0 \in c()`) are exempt only
+///    because `e`, of at most one value (`function{}()`, kk:t244), is given at most one element
+///    by each right side (a8's answer (b) of 2026-12-05, OVLTOP-4d), which at `l(X, c())` and
+///    `c()` rests on kk:t400's `one-value` at the constructors: the default run records it too
+///    (moved: recorded no `one-value` before; cause OVLTOP-4d (b), right by a8's ruling (ii)). A clash or a
 ///    pattern that rests on a reading (kk:t407's member distinctness or injectivity, kk:t396's
 ///    constructors-unless-equated) is not taken: the right side stays a claim, sound and
 ///    imprecise (a precision ticket).
@@ -10113,7 +10374,23 @@ fn an_opaque_equations_right_side_is_a_use_only_where_no_equation_equates_a_memb
             function_argument.clone() + &e_equation("e-z", "Z:SortExp{}", member),
         ),
     ];
-    let clean = [("bare", String::new()), ("7", mkdecls("c{}()"))];
+    let clean = [
+        (
+            "bare",
+            String::new(),
+            &[FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL][..],
+        ),
+        (
+            "7",
+            mkdecls("c{}()"),
+            &[
+                ONE_VALUE,
+                FUNCTIONAL_AXIOM,
+                COVERED_OVERLOAD_EQUAL,
+                OVERLOAD_EQUAL,
+            ][..],
+        ),
+    ];
     // Control 9: clean, so the default run takes overload-equal at the subject; past it, with a
     // function applied in a premise membership of the text (`e`'s `X0 \in k(X)`), the lift is
     // left to the solver, unavailable here (observed; with a constructor argument there, as in
@@ -10140,7 +10417,7 @@ fn an_opaque_equations_right_side_is_a_use_only_where_no_equation_equates_a_memb
             "clean 9, Strict: {strict:#?}"
         );
     }
-    for (case, extra) in clean {
+    for (case, extra, readings) in clean {
         let definition = overload_family_text_with(true, &format!("{USE_HEADS}{extra}"));
         let subject = internal_term(&definition, SUBJECT);
         let default = run(&definition, SUBJECT, ReadingMode::Default);
@@ -10149,7 +10426,7 @@ fn an_opaque_equations_right_side_is_a_use_only_where_no_equation_equates_a_memb
                 default.as_slice(),
                 [leaf] if leaf.pattern.term == subject
                     && matches!(leaf.halt_reason, HaltReason::Stuck)
-                    && leaf.readings() == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
+                    && leaf.readings() == readings
             ),
             "clean {case}, Default: {default:#?}"
         );
