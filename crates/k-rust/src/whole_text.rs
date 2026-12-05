@@ -5760,6 +5760,23 @@ fn no_junk_bound_sentences(
     // no-junk sentence (AUDIT396-2 G1, AUDIT396-4, a8's ruling (B)), read after the written
     // sentences alone ([`default_no_junks`]).
     let defaults = bearing_default_no_junks(errata_declarations, modules);
+    // A sort-parametric generator member is a generator at each instance (t396 (14): the sort
+    // variable names the member at every instance), which [`default_no_junks`] does not count:
+    // reading the theory without those instances would weaken it (a no model read as a value).
+    // Refused in both modes.
+    if let Some(member) = parametric_member(modules) {
+        return (
+            vec![UndecidedSentence {
+                form: UndecidedForm::NoJunkDefaultBound,
+                sentence: format!(
+                    "the sort-parametric overload member {member}: a generator of \
+                     kk:t396-ctor-attribute-alone's default no junk at each of its instances, \
+                     which krust does not count"
+                ),
+            }],
+            Vec::new(),
+        );
+    }
     if written.is_empty() && defaults.is_empty() {
         return (Vec::new(), Vec::new());
     }
@@ -6246,8 +6263,9 @@ fn no_junk_bound_sentences(
 struct DefaultNoJunk<'m> {
     sort: Sort,
     /// The symbols of result sort `sort` that carry `constructor{}()`, those heading an equation
-    /// and those with sort parameters included, then the overload members of result `sort` that
-    /// carry none (t396 [ruling.kore], members bullet): every generator but the injections.
+    /// and those with sort parameters included, then the generator members of result `sort` that
+    /// carry none (t396 [ruling.kore], members bullet; [`no_base::generator_member`]): every
+    /// generator but the injections.
     constructors: Vec<&'m Symbol>,
     /// The sorts below `sort` along the written subsort relation, closed under transitivity: each
     /// injection `inj{S', sort}` from one is a generator.
@@ -6289,9 +6307,11 @@ fn bearing_default_no_junks<'m>(
 /// kk:t396-ctor-attribute-alone's default `constructors-unless-equated` states, over the
 /// generators its reason (14) reads: every symbol of that result sort carrying
 /// `constructor{}()`, those heading an equation included, every overload member of that result
-/// sort, with or without `constructor{}()` (t396 [ruling.kore], members bullet: "The no junk,
-/// where a reading states it, still counts members among the sort's generators"; the member test
-/// is [`no_base::overload_members`], [`no_base::no_base_sort`]'s too), and the injections
+/// sort carrying neither `function{}()` nor `hook{}(..)`, with or without `constructor{}()`
+/// (t396 [ruling.kore], members bullet: "The no junk, where a reading states it, still counts
+/// members among the sort's generators"; (14), narrowed by KCore 2026-12-05: kompile's written no
+/// junk lists no function member; the test is [`no_base::generator_member`],
+/// [`no_base::no_base_sort`]'s too), and the injections
 /// `inj{S', S}` from the sorts below along the written subsort sentences (`subsort{S', S}()`,
 /// closed under transitivity), no erratum's ruling leaving one out. Members alone state no no
 /// junk: a sort where no symbol carries `constructor{}()` has none here. A sort with a written
@@ -6303,8 +6323,10 @@ fn bearing_default_no_junks<'m>(
 /// - a sort with domain values (a sort hook, or `hasDomainValues{}()`): its domain values are
 ///   generators too (t396 (13), (14)), of a number krust does not count;
 /// - a sort with sort parameters, or one declared nowhere;
-/// - every sort, where a constructor's or a member's result sort is a sort variable, which builds
-///   elements at every sort.
+/// - every sort, where a constructor's or a generator member's result sort is a sort variable,
+///   which builds elements at every sort. For such a member, and any sort-parametric generator
+///   member, [`no_junk_bound_sentences`] refuses ([`parametric_member`]): its instances are
+///   counted nowhere here, and reading the theory without them would weaken it.
 ///
 /// A constructor with sort parameters stays among its sort's generators, so its sort is never
 /// confined ([`no_junk_bound_sentences`]'s `bound` reads no sort-parametric generator but an
@@ -6333,12 +6355,13 @@ fn default_no_junks<'m>(
         })
         .collect();
     // The overload members, generators of the no junk whether or not they carry
-    // `constructor{}()` (t396 [ruling.kore], members bullet), by the one member test
-    // ([`no_base::overload_members`]).
+    // `constructor{}()` where they carry neither `function{}()` nor `hook{}(..)` (t396
+    // [ruling.kore], members bullet; (14), narrowed), by the one generator-member test
+    // ([`no_base::generator_member`]).
     let members = no_base::overload_members(sentences());
     let mut constructors: BTreeMap<&Sort, Vec<&'m Symbol>> = BTreeMap::new();
-    // The members that carry no `constructor{}()`, by result sort: generators only at a sort with
-    // a symbol carrying the attribute, where the reading states the no junk.
+    // The generator members that carry no `constructor{}()`, by result sort: generators only at a
+    // sort with a symbol carrying the attribute, where the reading states the no junk.
     let mut member_generators: BTreeMap<&Sort, Vec<&'m Symbol>> = BTreeMap::new();
     for sentence in sentences() {
         let Sentence::SymbolDeclaration {
@@ -6351,7 +6374,7 @@ fn default_no_junks<'m>(
             continue;
         };
         let carries = has_attribute(attributes, "constructor");
-        if (!carries && !members.contains(symbol.name.as_str()))
+        if (!carries && !no_base::generator_member(&members, symbol.name.as_str(), attributes))
             || has_attribute(attributes, "sortInjection")
         {
             continue;
@@ -6418,6 +6441,42 @@ fn default_no_junks<'m>(
             })
         })
         .collect()
+}
+
+/// The first generator member of the theory of `modules` ([`no_base::generator_member`]) that
+/// carries no `constructor{}()` and has sort parameters or a sort variable as result, where some
+/// symbol other than a sort injection carries `constructor{}()` (so that t396's default states a
+/// no junk somewhere, which the member widens at its instances): t396 (14) reads such a member at
+/// each instance (a sort variable in a `symbol-overload{}(..)` argument names the member at every
+/// instance), which [`default_no_junks`] does not count. At a variable result it gives up every
+/// default; at a plain one it counts the member whole, which leaves its sort never confined.
+/// Either reads a weaker theory than the default's.
+fn parametric_member<'m>(modules: &[&'m Module]) -> Option<&'m str> {
+    let sentences = || modules.iter().flat_map(|module| &module.sentences);
+    let members = no_base::overload_members(sentences());
+    let declarations = || {
+        sentences().filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                symbol,
+                result_sort,
+                attributes,
+                ..
+            } if !has_attribute(attributes, "sortInjection") => {
+                Some((symbol, result_sort, attributes))
+            }
+            _ => None,
+        })
+    };
+    if !declarations().any(|(_, _, attributes)| has_attribute(attributes, "constructor")) {
+        return None;
+    }
+    declarations()
+        .find(|(symbol, result_sort, attributes)| {
+            !has_attribute(attributes, "constructor")
+                && no_base::generator_member(&members, symbol.name.as_str(), attributes)
+                && (!symbol.sort_parameters.is_empty() || matches!(result_sort, Sort::Variable(_)))
+        })
+        .map(|(symbol, ..)| symbol.name.as_str())
 }
 
 /// The symbols a sentence of the theory of `modules` demands a value of (KCore's demand route,
@@ -10414,7 +10473,8 @@ fn no_junk_coverage_sentences(
     // a written one is the confinement on its own, its listed generators included). Its
     // generators are the full set KCore settled for the reading ([`default_no_junks`]): every
     // symbol of the sort carrying `constructor{}()`, equation-heading and sort-parametric ones
-    // included, every overload member of the sort (t396 [ruling.kore], members bullet), and each
+    // included, every overload member of the sort carrying neither `function{}()` nor
+    // `hook{}(..)` (t396 [ruling.kore], members bullet; [`no_base::generator_member`]), and each
     // injection `inj{S', S}` from a sort below along the written subsorts. A sort with domain
     // values is given up there. A sort-parametric constructor is read per
     // instance below ([`generator_instances`]); where the text declares several

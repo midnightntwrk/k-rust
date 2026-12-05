@@ -1890,10 +1890,12 @@ impl BackendDefinition {
     /// a sort variable, which builds elements of `sort` at its instances (`c{S}(S) : E`), makes
     /// it `None`: leaving it out would read a cover as complete while `c{S}(x)` is uncovered
     /// (AUDIT396, a8's ruling from KCore: no decision uses a reduced generator set). The overload
-    /// members of result `sort` are generators of that no junk too, with or without
-    /// `constructor{}()` (t396 [ruling.kore], members bullet: "The no junk, where a reading states
-    /// it, still counts members among the sort's generators"), so they are listed after the
-    /// constructors, and one with sort variables makes it `None` alike. The members are the
+    /// members of result `sort` that carry neither `function{}()` nor `hook{}(..)` are generators
+    /// of that no junk too, with or without `constructor{}()` (t396 [ruling.kore], members
+    /// bullet: "The no junk, where a reading states it, still counts members among the sort's
+    /// generators"; (14), narrowed by KCore 2026-12-05: a function member's values are elements
+    /// the generators build, and kompile's written no junk lists none), so they are listed after
+    /// the constructors, and one with sort variables makes it `None` alike. The members are the
     /// symbols the load's overload relation names ([`crate::definition::OverloadGraph`]); members
     /// alone state no no junk, so a sort with no constructor is `None` still.
     fn sort_constructors(&self, sort: &Sort) -> Option<Vec<Name>> {
@@ -1911,7 +1913,13 @@ impl BackendDefinition {
         {
             return None;
         }
-        let member = |symbol: &crate::term::Symbol| self.overloads().is_overloaded(&symbol.name);
+        // A generator member: one carrying neither `function{}()` nor `hook{}(..)` (t396 (14),
+        // KCore's narrowing of 2026-12-05; `k_rust_kore::kore::no_base::generator_member`).
+        let member = |symbol: &crate::term::Symbol| {
+            self.overloads().is_overloaded(&symbol.name)
+                && !symbol.attributes.written_function
+                && symbol.attributes.hook.is_none()
+        };
         if self.symbols().values().any(|symbol| {
             (symbol.attributes.declares_constructor() || member(symbol))
                 && !symbol.is(k_rust_kore::names::WellKnownSymbol::Inj)
@@ -11248,18 +11256,19 @@ mod tests {
     /// attribute is a sentence the load does not read): `p` alone.
     #[test]
     fn a_cover_by_constructors_reads_the_overload_members_of_the_sort() {
-        let text = |overload: &str| {
+        let overloaded = r"axiom{R} \equals{SortPM{}, R}(m{}(X:SortPM{}), n{}(X:SortPM{})) [symbol-overload{}(m{}(), n{}())]";
+        let text = |overload: &str, member: &str| {
             let extra = format!(
                 r"sort SortPM{{}} []
                 symbol p{{}}() : SortPM{{}} [constructor{{}}(), functional{{}}()]
-                symbol m{{}}(SortPM{{}}) : SortPM{{}} [anywhere{{}}(), functional{{}}()]
-                symbol n{{}}(SortPM{{}}) : SortPM{{}} [anywhere{{}}(), functional{{}}()]
+                symbol m{{}}(SortPM{{}}) : SortPM{{}} [{member}]
+                symbol n{{}}(SortPM{{}}) : SortPM{{}} [{member}]
                 {overload}"
             );
             HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra)
         };
-        let generators = |overload: &str| {
-            let syntax = parse_definition(&text(overload)).expect("the text parses");
+        let generators_of = |overload: &str, member: &str| {
+            let syntax = parse_definition(&text(overload, member)).expect("the text parses");
             let definition =
                 BackendDefinition::internalize(&syntax, "MAIN").expect("the text loads");
             let pm = definition
@@ -11273,13 +11282,22 @@ mod tests {
                     .collect::<Vec<String>>()
             })
         };
+        let generators = |overload: &str| generators_of(overload, "anywhere{}(), functional{}()");
         assert_eq!(
-            generators(
-                r"axiom{R} \equals{SortPM{}, R}(m{}(X:SortPM{}), n{}(X:SortPM{})) [symbol-overload{}(m{}(), n{}())]"
-            ),
+            generators(overloaded),
             Some(vec!["p".to_owned(), "m".to_owned(), "n".to_owned()])
         );
         assert_eq!(generators(""), Some(vec!["p".to_owned()]));
+        // MEMGEN-2 (t396 (14), KCore's narrowing of 2026-12-05): a member carrying `function{}()`
+        // is no generator (its values are elements the generators build), so `p` alone, as
+        // without the overload axiom.
+        for function in ["function{}()", "function{}(), total{}()"] {
+            assert_eq!(
+                generators_of(overloaded, function),
+                Some(vec!["p".to_owned()]),
+                "{function}"
+            );
+        }
     }
 
     /// AUDIT396 (a8's ruling from KCore): a cover by constructors is a decision, so it reads the
