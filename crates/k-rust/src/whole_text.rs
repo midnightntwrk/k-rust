@@ -51,14 +51,19 @@
 //!   `constructor{}()` states that every element of `D` is a generator's.
 //!   A symbol `c` at `D` that is neither a generator nor a function (nor hooked) then denotes a
 //!   generator's element; written apart from every generator, it denotes none, and the text has
-//!   no model. The narrow form names a symbol written apart from each generator
-//!   ([`UndecidedForm::NoJunkApart`]); the broad one any such symbol
-//!   ([`UndecidedForm::NoJunkUnlisted`]), but for a constructor, which kk:t396-ctor-attribute-alone
-//!   may part from each listed constructor and each other constructor of the sort, and
-//!   kk:t401-inj-ctor-distinct from a listed injection, where no written sentence does: refused
-//!   ([`UndecidedForm::NoJunkUnlistedConstructor`], WTONTO-K; NJMIXED for mixed generators).
+//!   no model. The narrow form names a symbol written apart from each generator at every
+//!   argument ([`UndecidedForm::NoJunkApart`]; `\not(\and(c(..), g(..)))` at pairwise distinct
+//!   element variables, WAPART). A symbol each generator meets in some written
+//!   `\not(\and(c(..), g(..)))`, one of them short of that shape (a ground argument, a shared
+//!   variable), is refused ([`UndecidedForm::NoJunkApartUnread`]); the broad one any other such
+//!   symbol ([`UndecidedForm::NoJunkUnlisted`]), but for a constructor, which
+//!   kk:t396-ctor-attribute-alone may part from each listed constructor and each other
+//!   constructor of the sort, and kk:t401-inj-ctor-distinct from a listed injection, where no
+//!   written sentence does: refused ([`UndecidedForm::NoJunkUnlistedConstructor`], WTONTO-K;
+//!   NJMIXED for mixed generators).
 //!   A function symbol is read only where its written
-//!   one-value sentence and the apart sentences decide it false (NJWRONG). A written subsort pair
+//!   one-value sentence and the apart sentences decide it false (NJWRONG), but a constructor
+//!   among the hooked, anywhere and function symbols is refused all the same (NJMIXED-2). A written subsort pair
 //!   `F < S` whose injection the sentence at `S` does not list puts `F`'s elements in `S` beyond
 //!   the listed generators', a count krust does not make: refused
 //!   ([`UndecidedForm::NoJunkInjectionUnlisted`]). A sentence whose generators confine its sort
@@ -117,7 +122,11 @@
 //! beside a sibling of its number that a syntactic unification of their argument patterns
 //! neither separates nor shows to state one term where they meet
 //! ([`UndecidedForm::EquationNonLeftLinear`], lanes KLOPREF and KLOPREF-2): where they meet they
-//! may state two values (t836 (a)), and a unifier such as `X = g(X)` is not decided.
+//! may state two values (t836 (a)), and a unifier such as `X = g(X)` is not decided. Where the
+//! only separation is two domain values of a hookless sort, apart under
+//! kk:t440-hookless-token-dv's sentence (a) alone, the answer rests on that point
+//! ([`UndecidedForm::EquationNonLeftLinearHookless`], lane KLOPREF-3): a default run records
+//! `distinct-elements`, a strict run stops open there.
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -426,9 +435,21 @@ pub enum UndecidedForm {
     /// otherwise refused (kk:t398-hooked-algebraic-attribute (1)-(3)).
     HookAlgebraic,
     /// A no-junk sentence at a sort with a symbol, no generator, written apart from every
-    /// generator: no function, or a function decided false by its written one-value sentence or
+    /// generator at every argument (`\not(\and(f(X̄), g(Ȳ)))`, the whole axiom, at pairwise
+    /// distinct element variables none shared across the two sides: WAPART, a8's ruling of
+    /// 2026-12-05): no function, or a function decided false by its written one-value sentence or
     /// by `function{}()` with `total{}()` (kk:t465-total-with-function).
     NoJunkApart,
+    /// A no-junk sentence at a sort with a symbol, no generator and no function, that every
+    /// generator meets in some written `\not(\and(f(..), g(..)))`, but not every generator in a
+    /// sentence of the theory of [`Self::NoJunkApart`]'s shape (WAPART): a ground argument parts
+    /// `f` from those applications of `g` only (`\not(\and(n(), c(b())))`), a variable shared
+    /// across the two sides parts them only on the diagonal (`\not(\and(f(X), g(X)))`), and a
+    /// sentence an erratum's ruling leaves out of the theory states nothing. Such sentences may
+    /// together part `f` from every generator's element (two ground sentences covering a
+    /// two-element argument sort, say), leaving no model, or leave a model; krust decides
+    /// neither, so the text is refused in both modes, never the run's finals.
+    NoJunkApartUnread,
     /// kk:t396-ctor-attribute-alone's default no junk at a sort with `constructor{}()` symbols and
     /// no written no-junk sentence, beside a symbol at that sort, no generator, with an element at
     /// every argument and written apart from every generator
@@ -442,8 +463,11 @@ pub enum UndecidedForm {
     /// [`Self::NoJunkUnlistedConstructor`] is not the form.
     NoJunkUnlisted,
     /// A no-junk sentence, in the theory, at a sort, beside a symbol at the sort that carries
-    /// `constructor{}()` (not `anywhere{}()`), is no generator and no function, and is not
-    /// written apart from every generator (lane WTONTO-K, k-rust-a8's ruling of 2026-12-05, for
+    /// `constructor{}()`, is no generator, and is not written apart from every generator (or,
+    /// hooked, anywhere or a function, is not read for that apartness and is not decided false
+    /// by it: NJMIXED-2, a8's soundness ruling of 2026-12-05; a `constructor{}()` symbol is a
+    /// constructor whatever else it carries, and an anywhere constructor's apartness t396 leaves
+    /// unstated, so its finals are not shown either) (lane WTONTO-K, k-rust-a8's ruling of 2026-12-05, for
     /// generators that all carry `constructor{}()`; lane NJMIXED, a8's ruling (1) of 2026-12-05,
     /// whatever the generators carry). The no-junk sentence states
     /// that every element of the sort is a generator's (introduction-to-matching-logic.tex:732-741).
@@ -823,10 +847,48 @@ pub enum UndecidedForm {
     ///   tied generator, a function, an injection outside that scope, a constructor against a
     ///   domain value, a domain value whose canonical text is not read): the meeting is
     ///   undecided, found.
+    /// - Separated only by two domain values of a hookless sort of different decoded strings,
+    ///   apart under kk:t440-hookless-token-dv's sentence (a) alone (KLOPREF-3): found as
+    ///   [`Self::EquationNonLeftLinearHookless`] where every meeting is so, and as this form
+    ///   beside a meeting undecided under every reading.
     ///
-    /// Refused in both modes. Last in form order, so a text with another refusing sentence names
-    /// that one as before.
+    /// Refused in both modes. After the forms before it in form order, so a text with another
+    /// refusing sentence names that one as before.
     EquationNonLeftLinear,
+    /// A ceil axiom the checks read, `\ceil(f(Ī)) = D` with no `simplification`, whose `D` is not
+    /// `\top`, at a head `f` of exactly one value at every argument (a total function, a written
+    /// one-value sentence, a constructor, or `functional{}()` alone on kk:t397's reading
+    /// `functional-axiom`): outside `D` it gives `f` no value, which the head's
+    /// fact contradicts, so the text has a model only where `D` holds everywhere, which is not
+    /// decided here ([`proper_domains_at_one_value_heads`]). Refused in both modes (a8's ruling
+    /// (b) of 2026-12-05, OVLTOP-4d item 1). After the forms before it in form order, so a text
+    /// with another refusing sentence names that one as before.
+    CeilDomainAtOneValueHead,
+    /// A sentence of [`Self::EquationNonLeftLinear`]'s shape each of whose meetings with a
+    /// sibling the unification separates only by a pair of two domain values of one sort
+    /// declared `hasDomainValues{}()` with no `hook{}()`, of different decoded strings (lane
+    /// KLOPREF-3, KCore's correction to KLOPREF-2: kk:t405-hook-attribute (D) holds only at a
+    /// hooked sort). Whether two such values share an element is kk:t440-hookless-token-dv's
+    /// point `hookless-token-literal`: its sentence (a), held by `distinct-texts` and
+    /// `distinct-elements`, states them apart, so the two equations never both apply; under
+    /// `unconstrained` and `every-string-one-element` they may be one element, and there the two
+    /// may state two values (kk:t836-written-facts-no-denotation (a)), not decided.
+    ///
+    /// Not refused by itself ([`hookless_open_sentence`]): a default run naming no reading of the
+    /// point answers, recording the registry's `distinct-elements`; a strict run naming none stops
+    /// open there; a run naming `distinct-texts` or `distinct-elements` answers under it; a run
+    /// naming another reading refuses, as at [`Self::EquationNonLeftLinear`].
+    EquationNonLeftLinearHookless,
+    /// An axiom carrying `constructor{}()` that the load sets aside
+    /// (`k_rust_backend::rule::constructor_axiom_set_aside`) and that no reader of the text reads
+    /// ([`unread_constructor_axioms`], lane NJUNREAD). The load builds no rule from such an
+    /// axiom, so what it states is met with the text's other sentences only where a whole-text
+    /// reader takes it; elsewhere nothing reads it, and a run's finals would stand beside a
+    /// sentence that may leave the text no model (control c5326: `\or(a, \exists X. f(X, X))`,
+    /// which with the one-value sentences of `a` and `f` and kk:t396-ctor-attribute-alone's
+    /// apartness and one way has none, and was dropped silently). Refused in both modes. Last
+    /// in form order, so a text with another refusing sentence names that one as before.
+    ConstructorAxiomUnread,
 }
 
 /// A sentence read as written that a written assoc or comm law may contradict at another
@@ -949,6 +1011,7 @@ impl UndecidedForm {
             | Self::CollectionLaw
             | Self::HookAlgebraic
             | Self::NoJunkApart
+            | Self::NoJunkApartUnread
             | Self::NoJunkDefaultApart
             | Self::NoJunkUnlistedConstructor
             | Self::NoJunkInjectionUnlisted
@@ -967,7 +1030,9 @@ impl UndecidedForm {
             | Self::NoJunkCoverage
             | Self::NoJunkCoverageByConstructors
             | Self::NoJunkCoverageUndecided
-            | Self::EquationNonLeftLinear => true,
+            | Self::EquationNonLeftLinear
+            | Self::CeilDomainAtOneValueHead
+            | Self::ConstructorAxiomUnread => true,
             // Where t493's unique-output is a generator's only ground, the default has no bound:
             // only a strict run, or one naming unique-output, opens it ([`strict_open_sentence`]).
             Self::NoJunkBound(readings) => !readings.unique_output_only,
@@ -985,7 +1050,10 @@ impl UndecidedForm {
             | Self::WrittenInjectivityShared
             | Self::WrittenNoValue
             // A strict run's open point only ([`constructor_open_sentence`]).
-            | Self::NoJunkUnfree => false,
+            | Self::NoJunkUnfree
+            // Refused only where the run takes no reading holding t440's sentence (a)
+            // ([`hookless_open_sentence`]).
+            | Self::EquationNonLeftLinearHookless => false,
         }
     }
 
@@ -1031,6 +1099,7 @@ impl UndecidedForm {
             | Self::CellSetIdempotence
             | Self::HookAlgebraic => crate::direct_answer::tickets::COLLECTION_SENTENCE,
             Self::NoJunkApart
+            | Self::NoJunkApartUnread
             | Self::NoJunkDefaultApart
             | Self::NoJunkUnlisted
             | Self::NoJunkUnlistedConstructor
@@ -1066,7 +1135,9 @@ impl UndecidedForm {
             // Found only where decided false ([`Self::WrittenNoValue`]): no refusal names it,
             // and it has no ticket of its own.
             Self::WrittenNoValue => crate::direct_answer::tickets::UNDECIDED,
-            Self::CeilAxiomUnread(_) => crate::direct_answer::tickets::UNREAD_CEIL_AXIOM,
+            Self::CeilAxiomUnread(_) | Self::CeilDomainAtOneValueHead => {
+                crate::direct_answer::tickets::UNREAD_CEIL_AXIOM
+            }
             Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
             | Self::WrittenLawMeetsNoConfusion(_)
@@ -1091,7 +1162,10 @@ impl UndecidedForm {
             | Self::NoJunkCoverageUndecided => crate::direct_answer::tickets::NOJUNK_COVERAGE,
             // The meeting of a non-left-linear pattern with its sibling's, which turns on a
             // unifier krust does not solve, named on its own so that step is counted apart.
-            Self::EquationNonLeftLinear => crate::direct_answer::tickets::EQ_NON_LEFT_LINEAR,
+            Self::EquationNonLeftLinear | Self::EquationNonLeftLinearHookless => {
+                crate::direct_answer::tickets::EQ_NON_LEFT_LINEAR
+            }
+            Self::ConstructorAxiomUnread => crate::direct_answer::tickets::UNREAD_CONSTRUCTOR_AXIOM,
         }
     }
 
@@ -1123,6 +1197,7 @@ impl UndecidedForm {
             Self::CellSetIdempotence => "cell-set-idempotence",
             Self::HookAlgebraic => "hook-algebraic",
             Self::NoJunkApart => "nojunk-apart",
+            Self::NoJunkApartUnread => "nojunk-apart-unread",
             Self::NoJunkDefaultApart => "nojunk-default-apart",
             Self::NoJunkUnlisted => "nojunk-unlisted",
             Self::NoJunkUnlistedConstructor => "nojunk-unlisted-constructor",
@@ -1154,6 +1229,9 @@ impl UndecidedForm {
             Self::NoJunkCoverageByConstructors => "nojunk-coverage-constructors",
             Self::NoJunkCoverageUndecided => "nojunk-coverage-undecided",
             Self::EquationNonLeftLinear => "equation-non-left-linear",
+            Self::CeilDomainAtOneValueHead => "ceil-domain-at-one-value-head",
+            Self::EquationNonLeftLinearHookless => "equation-non-left-linear-hookless",
+            Self::ConstructorAxiomUnread => "constructor-axiom-unread",
         }
     }
 }
@@ -1211,6 +1289,33 @@ pub fn constructor_open_sentence(found: &[UndecidedSentence]) -> Option<&Undecid
     found
         .iter()
         .find(|found| found.form == UndecidedForm::NoJunkUnfree)
+}
+
+/// The first of `found` whose answer rests on kk:t440-hookless-token-dv's
+/// `hookless-token-literal` ([`UndecidedForm::EquationNonLeftLinearHookless`], KLOPREF-3): a
+/// strict run that names no reading of the point stops open there; a default run naming none
+/// answers, recording the registry's `distinct-elements`; a run naming a reading that holds the
+/// point's sentence (a) answers under it ([`hookless_reading_separates`]); a run naming another
+/// refuses.
+#[must_use]
+pub fn hookless_open_sentence(found: &[UndecidedSentence]) -> Option<&UndecidedSentence> {
+    found
+        .iter()
+        .find(|found| found.form == UndecidedForm::EquationNonLeftLinearHookless)
+}
+
+/// Whether `reading` of kk:t440-hookless-token-dv's `hookless-token-literal` holds its sentence
+/// (a), two domain values of a hookless sort of different decoded strings sharing no element:
+/// `distinct-texts` (a alone) and `distinct-elements` (both sentences); `unconstrained` and
+/// `every-string-one-element` do not.
+#[must_use]
+pub fn hookless_reading_separates(reading: &str) -> bool {
+    [
+        crate::direct_answer::HOOKLESS_DISTINCT_TEXTS,
+        crate::direct_answer::HOOKLESS_DISTINCT_ELEMENTS,
+    ]
+    .iter()
+    .any(|separating| separating.reading == reading)
 }
 
 /// A sentence of the text's own that krust decides false of every model (module documentation):
@@ -1684,6 +1789,7 @@ pub fn read_sentences_from(
         .chain(written_equality_sentences(&errata_declarations, &modules))
         .chain(equation_tie_sentences(&errata_declarations, &modules))
         .chain(unread_ceil_axioms(loaded))
+        .chain(proper_domains_at_one_value_heads(loaded))
         .chain(convention_laws(
             loaded,
             &errata_declarations,
@@ -1705,6 +1811,11 @@ pub fn read_sentences_from(
         .chain(coverage)
         .chain(non_left_linear_sentences(
             definition,
+            &errata_declarations,
+            &modules,
+            &declarations,
+        ))
+        .chain(unread_constructor_axioms(
             &errata_declarations,
             &modules,
             &declarations,
@@ -1859,6 +1970,8 @@ fn closure<'a>(definition: &'a Definition, module: &str) -> Vec<&'a Module> {
 struct Declared<'a> {
     hooked: bool,
     parametric: bool,
+    /// How many sort parameters the symbol is declared with.
+    sort_parameters: usize,
     argument_sorts: &'a [Sort],
     result_sort: &'a Sort,
     attributes: &'a Attributes,
@@ -1883,6 +1996,7 @@ fn declarations<'a>(modules: &[&'a Module]) -> BTreeMap<&'a str, Declared<'a>> {
                             matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "hook")
                         }),
                     parametric: !symbol.sort_parameters.is_empty(),
+                    sort_parameters: symbol.sort_parameters.len(),
                     argument_sorts,
                     result_sort,
                     attributes,
@@ -2091,6 +2205,84 @@ fn unread_ceil_axioms(loaded: &BackendDefinition) -> Vec<Found> {
     read_rules
         .chain(unlicensed)
         .map(|found| (found, None))
+        .collect()
+}
+
+/// The ceil axioms that state a proper domain at a head of one value everywhere
+/// ([`UndecidedForm::CeilDomainAtOneValueHead`]): a ceil equation `\ceil(f(Ī)) = D` of the loaded
+/// theory with no `simplification` attribute, one the claim check and the definedness walk read
+/// (`definedness::ceil_equation_unread` gives no clause; the others are
+/// [`unread_ceil_axioms`]'), whose right side `D` is not `\top`, at a symbol `f` with exactly one
+/// value at every argument (`SymbolAttributes::exactly_one_value`): `function{}()` beside
+/// `total{}()` (kk:t465-total-with-function's at-least part), a written one-value sentence, or a
+/// constructor (kk:t400-ctor-functional's at-least part, which its readings share), hooked or
+/// not. A ceil equation at a hooked symbol is [`UndecidedForm::HookNeverPaired`]'s too, which
+/// refuses nothing: without this form a run past a proper domain at a hooked total head gave
+/// its finals in default mode, so ruling (b) applies there as well (a8's corrected ruling (2) of
+/// 2026-12-05, OVLTOP-4d item 1), and both forms are found. Seen too: a
+/// head whose one value rests on `functional{}()` alone
+/// (`SymbolAttributes::one_value_rests_on_functional_axiom`). Under kk:t397's reading
+/// `functional-axiom` that head has one value everywhere and the domain meets it as above; under
+/// its other reading the head has no stated value count and the domain is read. Which reading
+/// holds is not opened here: the sentence is refused in both modes, as at a total head (a8's
+/// ruling (3) of 2026-12-05, OVLTOP-4d item 1; a strict opening at kk:t397 is later precision).
+///
+/// The sentence holds exactly where `\ceil(f(Ī))` and `D` denote one set: at an argument where
+/// `D` fails, `f` has no value there. The head's fact gives `f` a value at every argument. So the
+/// text has a model only where `D` holds at every argument in it, and where some argument lies
+/// outside `D` (`\exists K. I = c(K)` beside another constructor of the sort), the written facts
+/// leave `f`'s application there no allowed denotation (kk:t836-written-facts-no-denotation,
+/// beside the entry of the head's fact). Whether `D` is `\top` in every model is not decided
+/// here, so the sentence is refused in both modes rather than read only as where `f` is defined
+/// (a8's ruling (b) of 2026-12-05, OVLTOP-4d item 1: the whole text must see a proper domain at
+/// a total or one-value head, not only leave its overload family unclean). Beside a head of at
+/// most one value (`function{}()` alone) a proper `D` states only where it has a value, and is
+/// read.
+fn proper_domains_at_one_value_heads(loaded: &BackendDefinition) -> Vec<Found> {
+    loaded
+        .ceil_theory()
+        .values()
+        .flat_map(BTreeMap::values)
+        .flatten()
+        .filter(|rule| !rule.attributes.simplification && ceil_equation_unread(rule).is_none())
+        .filter_map(|rule| {
+            let TermKind::Application { symbol, .. } = rule.lhs.kind() else {
+                return None;
+            };
+            let declared = loaded.symbols().get(&symbol.name)?;
+            let proper = match &rule.rhs {
+                RuleRhs::Top => false,
+                RuleRhs::Predicates(predicates) => predicates
+                    .iter()
+                    .any(|predicate| *predicate != Predicate::True),
+                // `\ceil(c(..)) = \bottom` at a head no function is
+                // [`UndecidedForm::WrittenNoValueUnread`]'s, refused there.
+                RuleRhs::Bottom => declared.attributes.is_computed(),
+                _ => true,
+            };
+            // At a hooked symbol too: [`UndecidedForm::HookNeverPaired`] finds the same equation
+            // and only measures it (a8's NMREFUSE (3)), which leaves the run's answer standing
+            // (a8's corrected ruling (2) of 2026-12-05).
+            if !proper
+                || !(declared.attributes.exactly_one_value()
+                    || declared.attributes.one_value_rests_on_functional_axiom())
+            {
+                return None;
+            }
+            Some((
+                UndecidedSentence {
+                    form: UndecidedForm::CeilDomainAtOneValueHead,
+                    sentence: format!(
+                        "the ceil axiom {}{} at {}, whose right side is no \\top beside {}'s one value at every argument, which no check meets",
+                        axiom_name(&rule.attributes),
+                        distinct_label(&rule.attributes),
+                        symbol.name,
+                        symbol.name,
+                    ),
+                },
+                None,
+            ))
+        })
         .collect()
 }
 
@@ -4475,17 +4667,24 @@ fn is_collection_law(
 type NoJunkVerdict = (String, Option<&'static str>);
 
 /// The no-junk form: a sentence `\or{D}(g1, .., gn, \bottom{D}())` carrying `constructor{}()`,
-/// each `gi` an application under existential binders, beside a symbol declared at `D` without
-/// sort parameters that is no generator, not hooked and no anywhere symbol, and no function
+/// each `gi` a generator listing ([`generator_listing`]), beside a symbol declared at `D` that is
+/// no sort injection, not hooked and no anywhere symbol unless written apart from every
+/// generator or met by every generator in a written `\not\and` (NJMIXED-2), and no function
 /// symbol unless decided false by its written one-value sentence or by `function{}()` with
-/// `total{}()`. Each is found with its verdict where decided false ([`no_junk_false`]): the
-/// witness, and the entry of the symbol's element where kk:t400-ctor-functional's readings or
-/// kk:t465-total-with-function's `total{}()` state it. A symbol written apart from every
-/// generator is found as [`UndecidedForm::NoJunkApart`]; else a constructor, at a sentence no
-/// erratum leaves out, whatever the generators carry, as
+/// `total{}()`, and that is no generator: one without sort parameters no `gi` applies, or one with sort parameters some
+/// instance of which no `gi` applies ([`unlisted_instances`]; NJINST-K, read with or without the
+/// `\bottom`, and never decided false). Each is found with its verdict where decided false
+/// ([`no_junk_false`]): the witness, and the entry of the symbol's element where
+/// kk:t400-ctor-functional's readings or kk:t465-total-with-function's `total{}()` state it. A
+/// symbol the theory writes apart from every generator at every argument ([`apart_everywhere`])
+/// is found as [`UndecidedForm::NoJunkApart`]; else one every generator meets in a written
+/// `\not\and` of some other shape ([`written_meets`]) as [`UndecidedForm::NoJunkApartUnread`];
+/// else a constructor, at a sentence no erratum leaves out, whatever the generators carry, as
 /// [`UndecidedForm::NoJunkUnlistedConstructor`], but where [`injection_apart`] decides the pair
 /// ([`UndecidedForm::NoJunkInjectionApart`]'s, which answers); else as
-/// [`UndecidedForm::NoJunkUnlisted`].
+/// [`UndecidedForm::NoJunkUnlisted`]. A hooked or anywhere symbol, or a function not decided
+/// false, carrying `constructor{}()` is found as [`UndecidedForm::NoJunkUnlistedConstructor`] all
+/// the same, on the same terms (NJMIXED-2): no skip leaves an unlisted constructor unchecked.
 fn no_junk_sentences(
     loaded: &BackendDefinition,
     errata_declarations: &errata::Declarations<'_>,
@@ -4513,6 +4712,21 @@ fn no_junk_sentences(
             _ => None,
         })
         .collect();
+    // The text's sorts, over which a sort-parametric symbol's instances range; `None` where a sort
+    // is declared with sort parameters, whose instances are unbounded.
+    let sorts: Option<Vec<Sort>> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SortDeclaration {
+                name, parameters, ..
+            } => Some(parameters.is_empty().then(|| Sort::Application {
+                name: name.clone(),
+                arguments: Vec::new(),
+            })),
+            _ => None,
+        })
+        .collect();
     // The text's `sortInjection{}()` symbols: [`injection_apart`] reads the one, as
     // [`no_junk_injection_sentences`] does.
     let injections: Vec<&str> = declarations
@@ -4534,42 +4748,66 @@ fn no_junk_sentences(
             if !has_attribute(attributes, "constructor") {
                 continue;
             }
-            let Some((sort, generators)) = no_junk(pattern) else {
+            let Some((sort, heads, bottom)) = no_junk_operands(pattern) else {
                 continue;
             };
+            let generators: BTreeSet<&str> = heads.iter().map(|head| head.name.as_str()).collect();
             for (&name, declared) in declarations {
                 if declared.result_sort != sort
-                    || declared.parametric
-                    || declared.hooked
-                    || generators.contains(name)
-                    || has_attribute(declared.attributes, "anywhere")
+                    || has_attribute(declared.attributes, "sortInjection")
                 {
                     continue;
                 }
+                // A sort-parametric symbol is listed at the instances the sentence names, each
+                // its own generator (NJINST-K): one it lists at every instance is no symbol
+                // beside the sentence, and one instance it omits is. The bottom-less form is read
+                // here alone, as the same sentence ([`no_junk_operands`]).
+                // TODO(NJINST-K; lane NOJUNKFORM): a bottom-less no-junk is read by no other
+                // no-junk reader ([`no_junk_heads`] asks for the `\bottom`), so
+                // [`unread_constructor_axioms`] finds it too; reading it everywhere is NOJUNKFORM's.
+                let unlisted = if declared.parametric {
+                    match unlisted_instances(
+                        name,
+                        declared.sort_parameters,
+                        &heads,
+                        sorts.as_deref(),
+                    ) {
+                        Some(unlisted) => Some(unlisted),
+                        None => continue,
+                    }
+                } else if !bottom || generators.contains(name) {
+                    continue;
+                } else {
+                    None
+                };
                 let function = has_attribute(declared.attributes, "function");
+                let constructor = has_attribute(declared.attributes, "constructor");
+                let in_theory = errata::matching_in(errata_declarations, sentence).is_none();
+                // A hooked or anywhere symbol is read for the written apartness only, not for the
+                // broad form.
+                let unread = declared.hooked || has_attribute(declared.attributes, "anywhere");
+                // Apart only at the linear shape, the whole axiom (WAPART, a8 2026-12-05): a
+                // ground argument or a shared variable parts the two at some arguments only, and
+                // reading it as heads apart could answer no model of a text with models.
                 let apart = generators.iter().all(|generator| {
+                    theory
+                        .iter()
+                        .any(|axiom| apart_everywhere(axiom, name, generator))
+                });
+                let met = generators.iter().all(|generator| {
                     axioms
                         .iter()
-                        .any(|axiom| written_apart(axiom, name, generator))
+                        .any(|axiom| written_meets(axiom, name, generator))
                 });
                 let selected = loaded
                     .symbols()
                     .get(name)
                     .is_some_and(|symbol| symbol.attributes.value_count_reader_selects());
-                let verdict = (apart
-                    && errata::matching_in(errata_declarations, sentence).is_none())
-                .then(|| no_junk_false(&theory, declarations, &generators, name, selected))
-                .flatten();
-                // A function symbol is found only where decided false, its element by its written
-                // one-value sentence or by function{}() with total{}(): beside a no-junk sentence
-                // a function's value is commonly a generator's by its equations, so one not
-                // decided says nothing of the model, while the derivation of [`no_junk_false`]
-                // reads only what states the element, the no-junk sentence and the apart
-                // sentences, none of which a function's equations can weaken (NJWRONG, c4883;
-                // NJWRONG-2, t465's at-least part).
-                if function && !matches!(verdict, Some((_, None | Some(TOTAL_FUNCTION_ENTRY)))) {
-                    continue;
-                }
+                // Never decided false at a sort-parametric symbol: the apart sentences are read by
+                // symbol, not by instance, so they do not show which instance they part.
+                let verdict = (apart && unlisted.is_none() && in_theory)
+                    .then(|| no_junk_false(&theory, declarations, &generators, name, selected))
+                    .flatten();
                 // An unlisted constructor beside a no-junk sentence of the theory, whatever its
                 // generators carry: kk:t396-ctor-attribute-alone gives it an element and may part
                 // it from every listed constructor and every other constructor of the sort, and
@@ -4581,30 +4819,85 @@ fn no_junk_sentences(
                 // it from every generator the no model is decided ([`injection_apart`]), and that
                 // decided form answers, not this refusal. A symbol without the attribute is one
                 // t396 states nothing of ((6)): it stays [`UndecidedForm::NoJunkUnlisted`].
-                let decided_by_injection = match (injections.as_slice(), no_junk_heads(pattern)) {
-                    ([injection], Some((_, heads))) => {
+                // Not at a sort-parametric symbol, as its verdict is not: [`injection_apart`] reads
+                // the symbol, not the instance the sentence leaves out. A symbol without sort
+                // parameters is here only beside the `\bottom` form, [`no_junk_heads`]'s.
+                let decided_by_injection = || match injections.as_slice() {
+                    [injection] if unlisted.is_none() => {
                         injection_apart(&theory, loaded, injection, sort, &heads, name, declared)
                             .is_some()
                     }
                     _ => false,
                 };
-                let unlisted_constructor = !function
-                    && has_attribute(declared.attributes, "constructor")
-                    && !decided_by_injection
-                    && errata::matching_in(errata_declarations, sentence).is_none();
+                let unlisted_constructor = constructor && in_theory && !decided_by_injection();
+                // A function symbol is found only where decided false, its element by its written
+                // one-value sentence or by function{}() with total{}(): beside a no-junk sentence
+                // a function's value is commonly a generator's by its equations, so one not
+                // decided says nothing of the model, while the derivation of [`no_junk_false`]
+                // reads only what states the element, the no-junk sentence and the apart
+                // sentences, none of which a function's equations can weaken (NJWRONG, c4883;
+                // NJWRONG-2, t465's at-least part). A hooked or anywhere symbol written apart from
+                // every generator is found as any other ([`UndecidedForm::NoJunkApart`], decided
+                // false where [`no_junk_false`] decides it): that derivation reads only written
+                // sentences and what states the element, none of which a hook or `anywhere{}()`
+                // weakens (NJMIXED-2: before, such a symbol was skipped and the run's finals
+                // answered). One every generator meets in a written `\not\and` of another shape
+                // refuses as [`UndecidedForm::NoJunkApartUnread`], as a plain symbol does (WAPART):
+                // a hook or `anywhere{}()` adds no model to what that sentence may leave none of.
+                // One neither written apart nor met is not read for the broad form.
+                // Neither skip leaves an unlisted constructor unchecked (NJMIXED-2, a8's soundness
+                // ruling of 2026-12-05: a skipped sentence is an unchecked answer). A symbol
+                // carrying `constructor{}()` is a constructor whatever else it carries (KCore's
+                // member ruling), so t396 gives it an element ((5)) and parts it from every other
+                // constructor of the sort where no sentence equates their terms ((4)); for an
+                // anywhere constructor, whose apartness t396 leaves unstated, whether a model
+                // keeps the run's finals is not shown either. So it refuses as the form above, in
+                // both modes. A skipped symbol without `constructor{}()`, not written apart from
+                // every generator, is no generator, of which t396 states nothing ((6)): beside it
+                // the sentence is at most the measured broad form, which refuses nothing.
+                if (unread && !apart && !met)
+                    || (function
+                        && !matches!(verdict, Some((_, None | Some(TOTAL_FUNCTION_ENTRY)))))
+                {
+                    if unlisted_constructor {
+                        let carried = if declared.hooked {
+                            "a hook"
+                        } else if unread {
+                            "anywhere{}()"
+                        } else {
+                            "function{}()"
+                        };
+                        found.push((
+                            UndecidedSentence {
+                                form: UndecidedForm::NoJunkUnlistedConstructor,
+                                sentence: format!(
+                                    "the no-junk axiom {} of the module {}, beside {name}, a \
+                                     constructor carrying {carried}",
+                                    Printer::compact().print_pattern(pattern),
+                                    module.name
+                                ),
+                            },
+                            None,
+                        ));
+                    }
+                    continue;
+                }
                 found.push((
                     UndecidedSentence {
                         form: if apart {
                             UndecidedForm::NoJunkApart
+                        } else if met {
+                            UndecidedForm::NoJunkApartUnread
                         } else if unlisted_constructor {
                             UndecidedForm::NoJunkUnlistedConstructor
                         } else {
                             UndecidedForm::NoJunkUnlisted
                         },
                         sentence: format!(
-                            "the no-junk axiom {} of the module {}, beside {name}",
+                            "the no-junk axiom {} of the module {}, beside {}",
                             Printer::compact().print_pattern(pattern),
-                            module.name
+                            module.name,
+                            unlisted.as_deref().unwrap_or(name)
                         ),
                     },
                     verdict,
@@ -5035,10 +5328,9 @@ fn injection_apart<'a>(
     })
 }
 
-/// The sort and the generators' heads of a no-junk sentence, sort parameters kept: an `\or`
-/// (nested `\or`s at one sort flattened) of a `\bottom` and applications under existential
-/// binders, at least one of them.
-fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
+/// The sort of the `\or` `pattern` and its operands, nested `\or`s at that sort flattened;
+/// `None` where `pattern` is no `\or`.
+fn or_operands(pattern: &Pattern) -> Option<(&Sort, Vec<&Pattern>)> {
     fn operands<'a>(pattern: &'a Pattern, sort: &Sort, output: &mut Vec<&'a Pattern>) {
         match pattern {
             Pattern::Or {
@@ -5057,20 +5349,65 @@ fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
     };
     let mut flat = Vec::new();
     operands(pattern, sort, &mut flat);
+    Some((sort, flat))
+}
+
+/// The symbol whose whole image the no-junk operand `operand` lists:
+/// `\exists X1. .. \exists Xk. g(Y1, .., Ym)` whose arguments `Yi` are pairwise distinct element
+/// variables and whose binders are exactly those variables, each binding one argument (lane
+/// NJUNREAD, the brief's step 2). Such an operand denotes the union of `g`'s values over every
+/// argument tuple, `g`'s whole image (introduction-to-matching-logic.tex:704-715, `\exists` a
+/// union over its variable's carrier). Any other operand is not read as a listing: a repeated
+/// argument (`\exists X. f(X, X)`, f's diagonal), a free variable (universally quantified at the
+/// axiom, a stronger sentence), a binder no argument uses (over an empty carrier the operand is
+/// empty), or an argument that is no variable each denote less, or other, than `g`'s image.
+fn generator_listing(operand: &Pattern) -> Option<&Symbol> {
+    let mut binders = BTreeSet::new();
+    let mut body = operand;
+    while let Pattern::Exists {
+        variable,
+        body: inner,
+        ..
+    } = body
+    {
+        if !binders.insert(variable.as_ref()) {
+            return None;
+        }
+        body = inner;
+    }
+    let Pattern::Application { symbol, arguments } = body else {
+        return None;
+    };
+    let mut arguments_seen = BTreeSet::new();
+    (distinct_variables(arguments, &mut arguments_seen) && arguments_seen == binders)
+        .then_some(symbol)
+}
+
+/// The sort, the generators' heads (sort parameters kept) and whether a `\bottom` is among the
+/// operands, of a no-junk form: an `\or` (nested `\or`s at one sort flattened,
+/// [`or_operands`]) of `\bottom`s and generator listings ([`generator_listing`]), at least one
+/// listing, all at one sort. An `\or` with another operand is not read. `\or` is associative
+/// with unit `\bottom` (introduction-to-matching-logic.tex:732-741: it denotes the union of its
+/// operands), so with or without the `\bottom` the sentence states the same: every element of the
+/// sort is some listed generator's.
+fn no_junk_operands(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>, bool)> {
+    let (sort, flat) = or_operands(pattern)?;
     let mut bottom = false;
     let mut heads = Vec::new();
     for operand in flat {
-        let mut body = operand;
-        while let Pattern::Exists { body: inner, .. } = body {
-            body = inner;
-        }
-        match body {
+        match operand {
             Pattern::Bottom { sort: own } if own == sort => bottom = true,
-            Pattern::Application { symbol, .. } => heads.push(symbol),
-            _ => return None,
+            operand => heads.push(generator_listing(operand)?),
         }
     }
-    (bottom && !heads.is_empty()).then_some((sort, heads))
+    (!heads.is_empty()).then_some((sort, heads, bottom))
+}
+
+/// The sort and the generators' heads of a no-junk sentence, sort parameters kept: the form of
+/// [`no_junk_operands`] with a `\bottom` among the operands. Every no-junk reader but
+/// [`no_junk_sentences`]'s sort-parametric path reads this form alone.
+fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
+    no_junk_operands(pattern).and_then(|(sort, heads, bottom)| bottom.then_some((sort, heads)))
 }
 
 /// The written no-junk sentences at a sort declared `hasDomainValues{}()` with no sort hook
@@ -9537,7 +9874,7 @@ fn non_left_linear_sentences<'m>(
                 continue;
             };
             let number = equation.number();
-            let Some((sibling, why)) = equations
+            let meetings: Vec<(&EquationAxiom<'m>, Meeting)> = equations
                 .iter()
                 .enumerate()
                 .filter(|(other, sibling)| {
@@ -9547,10 +9884,28 @@ fn non_left_linear_sentences<'m>(
                             _ => true,
                         }
                 })
-                .find_map(|(_, sibling)| {
+                .filter_map(|(_, sibling)| {
                     separators
                         .meeting(equation, sibling)
-                        .map(|why| (sibling, why))
+                        .map(|meeting| (sibling, meeting))
+                })
+                .collect();
+            // A sibling whose meeting is open under every reading is named first: the axiom
+            // refuses in both modes. Only where every meeting rests on kk:t440's sentence (a) is
+            // the axiom reading-dependent (KLOPREF-3).
+            let Some((sibling, form, why)) = meetings
+                .iter()
+                .find_map(|(sibling, meeting)| match meeting {
+                    Meeting::Open(why) => {
+                        Some((*sibling, UndecidedForm::EquationNonLeftLinear, why))
+                    }
+                    Meeting::ApartUnderT440(_) => None,
+                })
+                .or_else(|| {
+                    meetings.first().map(|(sibling, meeting)| {
+                        let (Meeting::Open(why) | Meeting::ApartUnderT440(why)) = meeting;
+                        (*sibling, UndecidedForm::EquationNonLeftLinearHookless, why)
+                    })
                 })
             else {
                 continue;
@@ -9564,7 +9919,7 @@ fn non_left_linear_sentences<'m>(
             };
             found.push((
                 UndecidedSentence {
-                    form: UndecidedForm::EquationNonLeftLinear,
+                    form,
                     sentence: format!(
                         "the equation axiom {} of {symbol}, whose argument patterns repeat the \
                          variable {repeated} (not left-linear), beside {} of the same number: \
@@ -9603,6 +9958,10 @@ struct Separators<'m> {
     /// The written sorts and subsort pairs, at whose relation those conventions hold
     /// (kk:t401-inj-ctor-distinct [ruling] (4)).
     sorts: WrittenSorts<'m>,
+    /// The sorts with no sort parameter declared `hasDomainValues{}()` with no `hook{}()`, by
+    /// either keyword: the scope of kk:t440-hookless-token-dv's readings ([ruling.kore] (3)),
+    /// where whether two domain values are apart rests on them ([`Self::hookless_apart`]).
+    hookless_valued: BTreeSet<&'m str>,
 }
 
 /// A nullary sort by its KORE name, for [`k_rust_domain`]'s readers of domain values
@@ -9641,6 +10000,17 @@ enum Unified<'p> {
     Undecided(String),
     /// They meet exactly at the instances of this unifier.
     Unifier(Unifier<'p>),
+}
+
+/// How two equation axioms of one symbol stand where both may apply ([`Separators::meeting`]),
+/// where they are not separated under every reading.
+enum Meeting {
+    /// They are not decided to state one value wherever both apply, under every reading: why.
+    Open(String),
+    /// They are separated only under the readings of kk:t440-hookless-token-dv holding its
+    /// sentence (a), `distinct-texts` and `distinct-elements`; under the others they are not
+    /// decided: why.
+    ApartUnderT440(String),
 }
 
 impl<'m> Separators<'m> {
@@ -9696,6 +10066,24 @@ impl<'m> Separators<'m> {
             .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
             .map(|(name, _)| *name)
             .collect();
+        let hookless_valued = modules
+            .iter()
+            .flat_map(|module| &module.sentences)
+            .filter_map(|sentence| match sentence {
+                Sentence::SortDeclaration {
+                    name,
+                    parameters,
+                    attributes,
+                    ..
+                } if parameters.is_empty()
+                    && attribute_string(attributes, "hook").is_none()
+                    && has_attribute(attributes, "hasDomainValues") =>
+                {
+                    Some(name.as_str())
+                }
+                _ => None,
+            })
+            .collect();
         Separators {
             free,
             constructors,
@@ -9706,6 +10094,7 @@ impl<'m> Separators<'m> {
                 _ => None,
             },
             sorts,
+            hookless_valued,
         }
     }
 
@@ -9720,9 +10109,22 @@ impl<'m> Separators<'m> {
     /// (without a `\and(.., \top)`) must be one term under the unifier: then they state one
     /// value wherever both apply. Anything else, a meeting undecided or a critical pair whose
     /// two sides are not one term, is returned.
-    fn meeting(&self, equation: &EquationAxiom<'_>, sibling: &EquationAxiom<'_>) -> Option<String> {
+    ///
+    /// Where the unification set aside a pair of two domain values of a hookless sort of
+    /// different decoded strings ([`Self::hookless_apart`]), the two are separated under the
+    /// readings of kk:t440-hookless-token-dv holding its sentence (a) and not decided under the
+    /// others: [`Meeting::ApartUnderT440`], unless the rest unifies and the right sides are one
+    /// term under that unifier, which states one value wherever both apply under every reading
+    /// (the set-aside pair only widens where the two are taken to meet).
+    fn meeting(
+        &self,
+        equation: &EquationAxiom<'_>,
+        sibling: &EquationAxiom<'_>,
+    ) -> Option<Meeting> {
         if equation.arguments.len() != sibling.arguments.len() {
-            return Some("its arguments are not as many as the sibling's".to_owned());
+            return Some(Meeting::Open(
+                "its arguments are not as many as the sibling's".to_owned(),
+            ));
         }
         let mut pairs: Vec<(Sided<'_>, Sided<'_>)> = equation
             .arguments
@@ -9742,8 +10144,9 @@ impl<'m> Separators<'m> {
                 }
             }
         }
-        match self.unify(pairs) {
-            Unified::Separated => None,
+        let (unified, hookless) = self.unify(pairs);
+        let open = match unified {
+            Unified::Separated => return None,
             Unified::Undecided(why) => Some(format!(
                 "whether the two meet is not decided, their argument patterns unifying syntactically \
                  only up to {why}"
@@ -9759,7 +10162,17 @@ impl<'m> Separators<'m> {
                     )
                 })
             }
-        }
+        }?;
+        Some(match hookless {
+            Some(pair) => Meeting::ApartUnderT440(format!(
+                "their argument patterns hold {pair}, two domain values of a sort declared \
+                 hasDomainValues{{}}() with no hook{{}}() of different decoded strings, apart \
+                 only under the readings of kk:t440-hookless-token-dv's hookless-token-literal \
+                 that hold its sentence (a) (distinct-texts, distinct-elements); under the others \
+                 {open}"
+            )),
+            None => Meeting::Open(open),
+        })
     }
 
     /// The syntactic unification of `pairs` over the free constructors (Martelli and
@@ -9803,7 +10216,13 @@ impl<'m> Separators<'m> {
     /// none of which separates or is injective by a sentence every model holds. Such a pair is
     /// set aside and the rest go on, which only widens the solutions: a separation found later
     /// still holds, and is returned first.
-    fn unify<'p>(&self, mut pending: Vec<(Sided<'p>, Sided<'p>)>) -> Unified<'p> {
+    ///
+    /// Two domain values of a hookless sort of different decoded strings
+    /// ([`Self::hookless_apart`]) are set aside too, outside the unification's end, and the
+    /// first such pair is returned beside it: they share no element under the readings of
+    /// kk:t440-hookless-token-dv holding its sentence (a), and may under the others
+    /// (KLOPREF-3; kk:t405-hook-attribute (D) holds only at a hooked sort).
+    fn unify<'p>(&self, mut pending: Vec<(Sided<'p>, Sided<'p>)>) -> (Unified<'p>, Option<String>) {
         let mut unifier = Unifier {
             bindings: BTreeMap::new(),
         };
@@ -9811,6 +10230,7 @@ impl<'m> Separators<'m> {
         let mut leave = |why: String| {
             undecided.get_or_insert(why);
         };
+        let mut hookless: Option<String> = None;
         while let Some((one, other)) = pending.pop() {
             let (one, other) = (unifier.resolve(one), unifier.resolve(other));
             if unifier.same(one, other) {
@@ -9858,7 +10278,7 @@ impl<'m> Separators<'m> {
                 ) => {
                     if self.free_constructor(left) && self.free_constructor(right) {
                         if left.name != right.name {
-                            return Unified::Separated;
+                            return (Unified::Separated, None);
                         }
                         if left == right && left_arguments.len() == right_arguments.len() {
                             pending.extend(
@@ -9870,7 +10290,7 @@ impl<'m> Separators<'m> {
                             continue;
                         }
                     } else if self.collection_apart(&unifier, one, other) {
-                        return Unified::Separated;
+                        return (Unified::Separated, None);
                     } else if self
                         .injection
                         .is_some_and(|injection| left.name == injection && right.name == injection)
@@ -9900,11 +10320,11 @@ impl<'m> Separators<'m> {
                             continue;
                         }
                         if !self.common_lower_sort(a, b) {
-                            return Unified::Separated;
+                            return (Unified::Separated, None);
                         }
                     } else if self.injection_apart(left, right) || self.injection_apart(right, left)
                     {
-                        return Unified::Separated;
+                        return (Unified::Separated, None);
                     }
                     leave(format!(
                         "{} against {}",
@@ -9926,7 +10346,16 @@ impl<'m> Separators<'m> {
                     (right_sort, right_value.as_bytes()),
                 ) {
                     Some(true) => {}
-                    Some(false) => return Unified::Separated,
+                    Some(false) => return (Unified::Separated, None),
+                    None if self.hookless_apart(left_sort, right_sort) => {
+                        hookless.get_or_insert_with(|| {
+                            format!(
+                                "{} against {}",
+                                Printer::compact().print_pattern(one.1),
+                                Printer::compact().print_pattern(other.1)
+                            )
+                        });
+                    }
                     None => leave(format!(
                         "{} against {}",
                         Printer::compact().print_pattern(one.1),
@@ -9940,10 +10369,25 @@ impl<'m> Separators<'m> {
                 )),
             }
         }
-        match undecided {
+        let unified = match undecided {
             Some(why) => Unified::Undecided(why),
             None => Unified::Unifier(unifier),
-        }
+        };
+        (unified, hookless)
+    }
+
+    /// Whether two domain values of sorts `left` and `right`, not one term (so of different
+    /// decoded strings, KORE decoding a string literal's escapes at parse), are of one sort in
+    /// kk:t440-hookless-token-dv's scope ([`Self::hookless_valued`], and no sort declaration of
+    /// that name carries a hook): there they share no element under the readings holding its
+    /// sentence (a), `distinct-texts` and `distinct-elements`, and may under `unconstrained` and
+    /// `every-string-one-element`. kk:t405-hook-attribute (D), which separates such values under
+    /// every reading, holds only at a hooked sort ([`Self::domain_values_one`]).
+    fn hookless_apart(&self, left: &Sort, right: &Sort) -> bool {
+        left == right
+            && nullary_sort(left).is_some_and(|name| {
+                self.hookless_valued.contains(name) && self.sorts.declared.get(name) == Some(&None)
+            })
     }
 
     /// Whether `one` and `other` share no element as a hooked collection's unit against a
@@ -10907,52 +11351,213 @@ fn apart_everywhere(axiom: &Pattern, one: &str, other: &str) -> bool {
             || (first.name == other && second.name == one))
 }
 
-/// The sort and the generators' symbols of a no-junk sentence: an `\or` (nested `\or`s at one
-/// sort flattened) of at least two operands, at least one `\bottom` and the others applications
-/// under existential binders, all at one sort.
-fn no_junk(pattern: &Pattern) -> Option<(&Sort, BTreeSet<&str>)> {
-    fn operands<'a>(pattern: &'a Pattern, sort: &Sort, output: &mut Vec<&'a Pattern>) {
-        match pattern {
-            Pattern::Or {
-                sort: own,
-                arguments,
-            } if own == sort => {
-                for argument in arguments {
-                    operands(argument, sort, output);
-                }
-            }
-            other => output.push(other),
-        }
-    }
-    let Pattern::Or { sort, .. } = pattern else {
-        return None;
+/// The instances of the sort-parametric symbol `name`, of `arity` sort parameters, that a no-junk
+/// sentence of the generators' heads `heads` does not list, named; `None` where it lists every
+/// one. A sort-parametric declaration abbreviates the family of its instances, each a symbol of
+/// its own signature (kore-syntax.md:307, 326), and one carrying `constructor{}()` is a generator
+/// at each (kk:t396-ctor-attribute-alone (14), its sort-parametric constructors bullet, KCore's
+/// ruling of 2026-12-05 on PARPROBE, edge (b)): a disjunct `h{A}(..)` lists the instance `h{A}`
+/// and no other. The instances range over the text's sorts, `sorts`, where those are finitely many
+/// (`None` where a sort is declared with sort parameters, whose instances are not: then no
+/// listing is whole). A disjunct at a sort variable of the axiom lists, at each instance of the
+/// axiom, the one instance it names there, so it lists no instance at every instance: it is not
+/// counted.
+fn unlisted_instances(
+    name: &str,
+    arity: usize,
+    heads: &[&Symbol],
+    sorts: Option<&[Sort]>,
+) -> Option<String> {
+    let listed: BTreeSet<&[Sort]> = heads
+        .iter()
+        .filter(|head| head.name == name)
+        .map(|head| head.sort_parameters.as_slice())
+        .collect();
+    let Some(sorts) = sorts.filter(|sorts| !sorts.is_empty()) else {
+        return Some(format!(
+            "{name}, sort-parametric at sorts not all declared, at the instances it does not list"
+        ));
     };
-    let mut flat = Vec::new();
-    operands(pattern, sort, &mut flat);
-    if flat.len() < 2 {
+    let listed_at_sorts = listed
+        .iter()
+        .filter(|instance| instance.iter().all(|sort| sorts.contains(sort)))
+        .count();
+    let instances = u32::try_from(arity)
+        .ok()
+        .and_then(|arity| sorts.len().checked_pow(arity));
+    if instances == Some(listed_at_sorts) {
         return None;
     }
-    let mut bottom = false;
-    let mut generators = BTreeSet::new();
-    for operand in flat {
-        let mut body = operand;
-        while let Pattern::Exists { body: inner, .. } = body {
-            body = inner;
-        }
-        match body {
-            Pattern::Bottom { sort: own } if own == sort => bottom = true,
-            Pattern::Application { symbol, .. } => {
-                generators.insert(symbol.name.as_str());
+    // Some instance is unlisted: name the first few, in the order of `sorts`. Each step past a
+    // listed instance, so at most `listed.len()` steps pass before the first is found.
+    let mut named = Vec::new();
+    let mut index = vec![0usize; arity];
+    'instances: loop {
+        let instance: Vec<Sort> = index.iter().map(|&at| sorts[at].clone()).collect();
+        if !listed.contains(instance.as_slice()) {
+            named.push(format!(
+                "{name}{{{}}}",
+                instance
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+            if named.len() == 3 {
+                break;
             }
-            _ => return None,
+        }
+        for position in (0..arity).rev() {
+            index[position] += 1;
+            if index[position] < sorts.len() {
+                continue 'instances;
+            }
+            index[position] = 0;
+        }
+        break;
+    }
+    Some(format!(
+        "{}, instances of the sort-parametric {name} it does not list",
+        named.join(", ")
+    ))
+}
+
+/// The axioms carrying `constructor{}()` that the load sets aside
+/// ([`k_rust_backend::rule::constructor_axiom_set_aside`]) and that no reader of the text reads
+/// ([`constructor_axiom_read`]), no erratum leaving them out: each found
+/// ([`UndecidedForm::ConstructorAxiomUnread`], lane NJUNREAD). The load builds no rule from such
+/// an axiom, so where no reader takes it nothing meets what it states with the other sentences.
+fn unread_constructor_axioms<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+    declarations: &BTreeMap<&'m str, Declared<'m>>,
+) -> Vec<Found> {
+    let mut found = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if !k_rust_backend::rule::constructor_axiom_set_aside(pattern, attributes)
+                || errata::matching_in(errata_declarations, sentence).is_some()
+                || constructor_axiom_read(pattern, attributes, declarations)
+            {
+                continue;
+            }
+            found.push((
+                UndecidedSentence {
+                    form: UndecidedForm::ConstructorAxiomUnread,
+                    sentence: format!(
+                        "the axiom {} of the module {}, which carries constructor{{}}() and \
+                         which neither the load nor any whole-text reader reads",
+                        Printer::compact().print_pattern(pattern),
+                        module.name
+                    ),
+                },
+                None,
+            ));
         }
     }
-    (bottom && !generators.is_empty()).then_some((sort, generators))
+    found
+}
+
+/// Whether a reader of the text reads `pattern`, an axiom the load sets aside for its
+/// `constructor{}()` ([`unread_constructor_axioms`]), each shape by what it states:
+/// - an `\or`: the no-junk sentence ([`no_junk_heads`]; the bottom-less form of
+///   [`no_junk_operands`] is not taken as read here, NJINST-K reading it at a sort-parametric
+///   symbol alone), or
+///   an `\or` one of whose operands is `\top` at its sort, which denotes the whole carrier at
+///   every valuation and so holds in every model (introduction-to-matching-logic.tex:679,
+///   :704-715): it states nothing (kompile writes it at a sort with domain values);
+/// - a `\not`: a no-confusion sentence `\not(\and(f(X1, .., Xn), g(Y1, .., Ym)))`, `f` and `g`
+///   two symbols, the `Xi` and `Yj` pairwise distinct element variables: without sort
+///   parameters [`apart_everywhere`]'s shape, which the whole-text forms read as written; at
+///   sort parameters only where `f` and `g` both declare `constructor{}()`, whose apartness
+///   kk:t396-ctor-attribute-alone (4) states, the sentence adding nothing to it;
+/// - an `\implies`: the injectivity sentence of its conclusion's head
+///   ([`written_injectivity`]), which the whole-text forms read as written;
+/// - a `\not` or `\implies` that gives a term no value in a spelling [`no_value_shapes`] finds
+///   (`\not(\ceil(c(..)))`, or such a shape under a premise), the axiom no claim
+///   (no `simplification{}()`): [`no_value_sentences`] reads it, deciding it false, refusing
+///   it, or keeping the run where the term is not surely nonempty (a8's rulings 1 and 3 of
+///   2026-12-05, OVLTOP-4d).
+///
+/// Nothing else: a `\bottom`, an `\or` with another operand (a repeated or free argument, no
+/// `\bottom`), or a `\not` or `\implies` of another shape.
+fn constructor_axiom_read(
+    pattern: &Pattern,
+    attributes: &Attributes,
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> bool {
+    let no_value = || {
+        let mut shapes = Vec::new();
+        no_value_shapes(pattern, true, &mut shapes);
+        !shapes.is_empty() && !has_attribute(attributes, "simplification")
+    };
+    match pattern {
+        Pattern::Or { .. } => {
+            no_junk_heads(pattern).is_some()
+                || or_operands(pattern).is_some_and(|(sort, operands)| {
+                    operands
+                        .iter()
+                        .any(|operand| matches!(operand, Pattern::Top { sort: own } if own == sort))
+                })
+        }
+        Pattern::Not { .. } | Pattern::Implies { .. } if no_value() => true,
+        Pattern::Not { argument, .. } => {
+            let Pattern::And { arguments, .. } = argument.as_ref() else {
+                return false;
+            };
+            let [
+                Pattern::Application { symbol: first, .. },
+                Pattern::Application { symbol: second, .. },
+            ] = arguments.as_slice()
+            else {
+                return false;
+            };
+            let constructor = |symbol: &Symbol| {
+                declarations
+                    .get(symbol.name.as_str())
+                    .is_some_and(|declared| has_attribute(declared.attributes, "constructor"))
+            };
+            first.name != second.name
+                && if first.sort_parameters.is_empty() && second.sort_parameters.is_empty() {
+                    apart_everywhere(pattern, &first.name, &second.name)
+                } else {
+                    constructor(first)
+                        && constructor(second)
+                        && apart_at_distinct_variables(arguments)
+                }
+        }
+        Pattern::Implies { right, .. } => {
+            matches!(right.as_ref(), Pattern::Application { symbol, .. }
+                if written_injectivity(pattern, symbol))
+        }
+        _ => false,
+    }
+}
+
+/// Whether the two applications `arguments` take pairwise distinct element variables, all of
+/// them, as arguments.
+fn apart_at_distinct_variables(arguments: &[Pattern]) -> bool {
+    let mut seen = BTreeSet::new();
+    arguments.iter().all(|application| {
+        matches!(application, Pattern::Application { arguments, .. }
+            if distinct_variables(arguments, &mut seen))
+    })
 }
 
 /// Whether `axiom` is `\not(\and(x, y))` with `x` and `y` applications of `one` and `other`, in
-/// either order: the two have no element in common.
-fn written_apart(axiom: &Pattern, one: &str, other: &str) -> bool {
+/// either order, whatever their arguments: the two meet in a written sentence. Not apartness:
+/// with a ground argument or a variable shared across the two sides the sentence parts them at
+/// some arguments only (WAPART, a8 2026-12-05); [`apart_everywhere`] reads the shape that parts
+/// them at every argument.
+fn written_meets(axiom: &Pattern, one: &str, other: &str) -> bool {
     let Pattern::Not { argument, .. } = axiom else {
         return false;
     };
