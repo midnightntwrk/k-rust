@@ -40,7 +40,19 @@
 #   parts alone. Where r's number is below 50, a steps by r alone to b, and b may denote {b1, b2}: the
 #   step reaches b1 only in one model and both in another (likewise c above 50, by q), so no pattern
 #   list gives the finals in every model, and t400 joins the open set (a's own count parts nothing by
-#   itself). Under one-value, the registry's decided default, the default end stays the refusal above.
+#   itself). Under unstated the default end is the refusal above under BOTH readings of t400, by the
+#   class argument alone (KCore, 2026-12-05). The refusal compares the classes of r's number, not
+#   anything within a class: take M1 with n below 50 and M2 with n above 50, one carrier and the same
+#   symbols; n is named by no sentence and changes no pattern without \next or \rewrites, so any pattern
+#   list L denotes one set in both. M1's finals are b's set (r alone steps a to b), M2's are c's set;
+#   b and c are not empty (the at-least parts of their written one-value axioms, kept under both
+#   readings) and apart (written), so b's set is not c's and no L gives the finals in both. One-value
+#   models are at-least-one models, so the pair exists under either reading. That each class also has
+#   no list of its own under at-least-one is a second reason for the same refusal, not another end. The
+#   route uses only at-least parts, so the [default_end] records no t400 reading (DEFREC, KCore's rule
+#   Q-K2 and kk:t836's count wording: a count every reading gives is neither named nor recorded); the
+#   strict end stays open on t400, which parts the ends under unread-is-50 (one-value {b, c},
+#   at-least-one no list).
 
 [inputs]
 DEF = { "$file" = "c185-t409-rule-orders-differ.kore" }

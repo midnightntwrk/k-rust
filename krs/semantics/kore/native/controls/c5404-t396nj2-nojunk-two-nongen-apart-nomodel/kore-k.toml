@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5404-t396nj2-nojunk-two-nongen-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5404-t396nj2-nojunk-two-nongen-apart-nomodel.kore):
+#   native/controls/c5403's without its carrier bound. A sort S with no hook, no hasDomainValues and
+#   nothing below it; c of no argument, of result S, carrying constructor{}() (:7), S's one such symbol;
+#   f and g of no argument, of result S, carrying no attribute (:8, :9), named by no symbol-overload{}()
+#   attribute; written one-value sentences of c, f and g (:12-:14); the written sentence that no element
+#   is both f's and g's (:16). No equation, no rewrite axiom; a sort P with go. The start is go.
+#   The readings part as at c5403 (kk:t396-ctor-attribute-alone's no junk, kk:t400-ctor-functional's
+#   count at c). Under the defaults: S = c's set = {e}; f's and g's sets are not empty and lie in S, so
+#   both are {e}, which :16 denies: kk:t836-written-facts-no-denotation's construct beside the no junk
+#   t396 supplies. No model. Under at-least-one: S = {u, v}, c = {u, v}, f = {u}, g = {v}: {go}. Under
+#   stated-laws-only: S = {u, v}, c = f = {u}, g = {v}: {go}.
+#   The ids as at c5403: nomodel{t396, t836} under constructors-unless-equated and one-value, t400
+#   recorded; the strict end open on t396 and t400.
+#   What this probes (T396NJ2). Neither f nor g is apart from the generator c: the no model comes from
+#   two non-generators that t396's no junk puts on c's one element, written apart from each other. No
+#   carrier bound stands, so no model by form is built; a whole-text reader that reads non-generators
+#   only against the generators answers {go} under the defaults, an end of a theory with no model.
+
+[inputs]
+DEF = { "$file" = "c5404-t396nj2-nojunk-two-nongen-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5404-T396NJ2-NOJUNK-TWO-NONGEN-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

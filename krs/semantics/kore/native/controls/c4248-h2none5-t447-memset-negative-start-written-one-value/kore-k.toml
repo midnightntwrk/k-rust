@@ -15,21 +15,26 @@
 #   (introduction-to-matching-logic.tex:960-964), existence basis (a) of k-rust-a8's ruling of 2026-12-01
 #   23:50. (2) The hook: K's text leaves memset at such a start open
 #   (kk:t447-replaceat-memset-negative-start, unsettled); the text does not state the absence.
-#   The strict end. Under the reading that gives no value there, (1) excludes that reading's
-#   interpretations; under the others nothing states which Bytes it is. The strict block is open on
-#   kk:t447-replaceat-memset-negative-start. kk:t03-applied-rule-blocks's point is met under no reading,
-#   since (1) gives the right side one element in every interpretation.
-#   The default end. The registry decides bytes-negative-start's no-value. That no value is a decision, not
-#   the text's statement, and the written one-value sentence excludes its interpretations (k-rust-a8's
-#   ruling for CHRTOTAL2, 2026-11-30; its CHRREC ruling of 2026-12-01): the application is exactly one
-#   element of B in every interpretation of the text and no sentence names it (kk:t296-total-silent-hook
-#   (1), (3) and (4)), so it is the unnamed value, the application itself, its first argument written as
-#   the value i2b gives (../SCHEMA.md 2.3). go's rule gives go the one successor c(mset("\x00\x00", -1, 2,
-#   0)), one element; no left side holds the c-term, so it is final (kk:t06-final-configuration). kore.k
-#   reads it at rule t447-memset-negative-start (h2NoneDecided) and rule t802-decided-no-value-unnamed.
+#   The strict end. Under the reading that gives no value there, (1) contradicts it and the text has no
+#   model; under the others nothing states which Bytes it is, and the end is c of the application. The
+#   readings part the end, so the strict block is open on kk:t447-replaceat-memset-negative-start.
+#   kk:t03-applied-rule-blocks's point is met under no reading: where the text has a model, (1) gives the
+#   right side one element.
+#   The default end. The registry decides bytes-negative-start's no-value. The [default_end] is the end
+#   under the registry's defaults (../SCHEMA.md 2.3), and the row is a flat reading (REACH: KCore's
+#   reading, checked by k-rust-a8 against kk:t441-mint-division-by-zero, t447 itself,
+#   kk:t296-total-silent-hook, c4111, c4247 and c4262, 2026-12-05): t447 has no scope clause that limits
+#   its no-value to texts silent about mset's one value, and kk:t296-total-silent-hook (5) limits t296 to
+#   points where no prose states a value, so it yields no other entry's decided reading. Under no-value
+#   the application is the empty set (kk:t405-hook-attribute [ruling] (B)) and (1) makes it exactly one
+#   element of B; no subset of B's carrier is both (introduction-to-matching-logic.tex:704-713, 960-964),
+#   so under the default assignment the text has no model: kk:t836-written-facts-no-denotation's clause
+#   (c) in its hook form. t836, the entry that states the no model, is named alone; t447's reading is
+#   recorded among the defaults. kore.k reads it at rule t447-memset-negative-start (h2NoneDecided) and
+#   rule t836-decided-no-value-written-no-model.
 #   What this control kills. t447-decided-no-value-unsorted-taken at its memset edit: the decided no value
-#   read as the unsorted one, the application empty against the written one value, go's rule applied with no
-#   successor (the decided default applied-blocks), {}.
+#   read as the unsorted one, the application empty with the clash unread, go's rule applied with no
+#   successor (the decided default applied-blocks), {}, not the no model.
 
 [inputs]
 DEF = { "$file" = "c4248-h2none5-t447-memset-negative-start-written-one-value.kore" }
@@ -38,4 +43,4 @@ MODULE = "C4248-H2NONE5-T447-MEMSET-NEGATIVE-START-WRITTEN-ONE-VALUE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblmset\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\\x00\\\\x00\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

@@ -67,11 +67,18 @@ What this control tells. t788-closure-none-taken (no value at the FFI hooks) giv
 SortFFIType{} (t798 not read) leaves fc and fv outside the hook convention, at a signature K's text
 does not state FFI.call at (kk:t207-hook-result-sort (7)'s point), and does not give this end by the
 hook convention.
+t03 in the strict end (KCore's c704 check, 2026-12-05; before it neither the open set nor
+[default_end]'s defaults named t03, though the end above rests on its default). go's one rule has no
+competitor, and where its right side has no value whether go is final is
+kk:t03-applied-rule-blocks's question (kk:t06-final-configuration's statement): under applied-blocks
+go is no final, under undefined-rhs-does-not-block it is, so in a model where an application has no
+value the finals are {} or {go}. The strict end is open on t03 beside t788, and [default_end] is
+under t03's decided default applied-blocks (row rule-blocks-with-undefined-result) as well.
 '''
 
 [[end]]
-open = "kk:t788-ffi-world-results"
+open = ["kk:t03-applied-rule-blocks", "kk:t788-ffi-world-results"]
 
 [default_end]
 finals = ['''Lblc{}(Lblfc{}(\dv{SortInt{}}("3"), Lblnil{}(), Lblnil{}(), Lblvoid{}()), Lblfv{}(\dv{SortInt{}}("4"), Lblnil{}(), Lblnil{}(), Lblnil{}(), Lblsint{}()))''']
-defaults = { ffi-world-results = "rest" }
+defaults = { ffi-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
