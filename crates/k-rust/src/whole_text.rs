@@ -115,12 +115,13 @@
 //! ([`UndecidedForm::EquationNonLeftLinear`], lanes KLOPREF and KLOPREF-2): where they meet they
 //! may state two values (t836 (a)), and a unifier such as `X = g(X)` is not decided.
 //! So does a function equation that, composed with the equations it reaches, states
-//! `f(T) = C[f(V)]` for a non-empty constructor context `C` and arguments `V` not structurally
-//! smaller than `T`, where some function on the chain has a value at every argument
-//! ([`UndecidedForm::EquationValueCycle`], lanes TARGETCYC and TARGETCYC-2): under
-//! kk:t710-ctor-terms-finite's default `generated`, wherever the equations apply again, those
-//! values would be terms each a proper subterm of the one before without end (at `V = T`, its
-//! own), and the text may have no model, which a run that never applies `f` does not see.
+//! `f(T) = C[f(T)]` for a non-empty constructor context `C` at the same arguments `T`, where
+//! some function on the chain has a value at every argument
+//! ([`UndecidedForm::EquationValueCycle`], lanes TARGETCYC, TARGETCYC-2 and TARGETCYC-2b): under
+//! kk:t710-ctor-terms-finite's default `generated` that value would be a term that is its own
+//! proper subterm, and the text has no model, which a run that never applies `f` does not see.
+//! The same at other arguments `V` (`f(X) = s(f(s(X)))`) is a known soundness gap, not found
+//! until the measure lane (TARGETCYC-4) lands (k-rust-a8's decision (ii) of 2026-12-05).
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -777,24 +778,28 @@ pub enum UndecidedForm {
     EquationNonLeftLinear,
     /// An equation axiom `f(T) = C[g(U)]`, its premise not decided false, where `C` is a context
     /// of applications of symbols declared `constructor{}()` (possibly empty, under `\and`
-    /// operands) and `g`'s equation axioms close the chain back to `f` at arguments `V` not
-    /// structurally smaller than `T` (every `Vi` a subterm of `Ti` through constructors, some a
-    /// proper one), some context on the way non-empty, and some function on the chain has a
-    /// value at every argument: `functional{}()`, `total{}()`, or its written one-value sentence
-    /// ([`value_cycle_sentences`], lanes TARGETCYC and TARGETCYC-2).
+    /// operands) and `g`'s equation axioms close the chain back to `f` at the same arguments
+    /// `T` (every argument of the closing call tracked as the `Ti` at its own position), some
+    /// context on the way non-empty, and some function on the chain has a value at every
+    /// argument: `functional{}()`, `total{}()`, or its written one-value sentence
+    /// ([`value_cycle_sentences`], lanes TARGETCYC, TARGETCYC-2 and TARGETCYC-2b).
     ///
-    /// Composed, the equations state `f(T) = C'[f(V)]`, `C'` a non-empty constructor context. At
-    /// `V = T` a value of `f(T)` is a constructor term that is its own proper subterm; at another
-    /// `V`, wherever the equations apply again, the values of `f(T)`, `f(V)`, ... are terms each a
-    /// proper subterm of the one before, without end. Under kk:t710-ctor-terms-finite's default
-    /// `generated` (every element the value of a finite term of its constructors) no element is
-    /// either: the text has no model, though a run that never applies `f` answers as if it had
-    /// one. With at most one value only, `f(T) = \bottom` satisfies the chain, and it is not
-    /// found. Refused in both modes, recording no reading (k-rust-a8's ruling of 2026-12-05,
-    /// TARGETCYC, and its correction (3), TARGETCYC-2: refuse but at a structural decrease):
-    /// refusing needs nothing of the constructors; a `nomodel` decision would need them apart and
-    /// injective, and the equations to apply again, which is not built. Last in form order, so a
-    /// text with another refusing sentence names that one as before.
+    /// Composed, the equations state `f(T) = C'[f(T)]`, `C'` a non-empty constructor context: a
+    /// value of `f(T)` is a constructor term that is its own proper subterm. Under
+    /// kk:t710-ctor-terms-finite's default `generated` (every element the value of a finite term
+    /// of its constructors) no element is: the text has no model, though a run that never
+    /// applies `f` answers as if it had one. With at most one value only, `f(T) = \bottom`
+    /// satisfies the chain, and it is not found. Refused in both modes, recording no reading
+    /// (k-rust-a8's ruling of 2026-12-05, TARGETCYC): refusing needs nothing of the
+    /// constructors; a `nomodel` decision would need them apart and injective, which is not built.
+    /// Last in form order, so a text with another refusing sentence names that one as before.
+    ///
+    /// Known soundness gap: a chain closing at other arguments, `f(T) = C'[f(V)]` with `V` not
+    /// `T` (`f(X) = s(f(s(X)))`), is not found, though wherever the equations apply again the
+    /// values of `f(T)`, `f(V)`, ... would be terms each a proper subterm of the one before,
+    /// without end. TARGETCYC-2 refused it but at a structural decrease; that refused texts with
+    /// models (integer countdowns, list cons, hooked list concatenation) and is disabled until
+    /// the measure lane (TARGETCYC-4) lands (k-rust-a8's decision (ii) of 2026-12-05).
     EquationValueCycle,
 }
 
@@ -8328,8 +8333,8 @@ fn non_left_linear_sentences<'m>(
 }
 
 /// The equation axioms that start a chain of equations closing back on their own symbol through
-/// a non-empty constructor context at arguments not structurally smaller, beside a value of some
-/// function on the chain ([`UndecidedForm::EquationValueCycle`], lanes TARGETCYC and TARGETCYC-2,
+/// a non-empty constructor context at the same arguments, beside a value of some function on the
+/// chain ([`UndecidedForm::EquationValueCycle`], lanes TARGETCYC, TARGETCYC-2 and TARGETCYC-2b,
 /// k-rust-a8's rulings of 2026-12-05), one sentence per such axiom, naming the chain; none
 /// decided false.
 ///
@@ -8341,25 +8346,28 @@ fn non_left_linear_sentences<'m>(
 /// applications of symbols declared `constructor{}()` and `\and` operands only (the context), the
 /// step deep where the context holds a constructor. Each `Uj` is tracked as what it is of `T`
 /// ([`ValueCycleTrack`]): `Ti` itself (or the head's own argument `Xi`), a proper subterm of `Ti`
-/// through constructor applications (and `\and` operands) only, or untracked. From `g(U)` the
-/// chain goes on through each equation axiom of `g` that applies at every argument (its arguments
-/// pairwise distinct element variables), whose own variables then stand for `U`: an argument of
-/// its calls that is one of them is tracked as that `Uk`, any other is untracked. The chain closes
-/// where it reaches the starting symbol `f` again, at `f(V)`, through some deep step: composed,
-/// the equations state `f(T) = C[f(V)]`, `C` non-empty, wherever their premises hold. A middle
-/// function's equations whose arguments are patterns are not followed: a chain through one is
-/// not found, which is narrower than the rule, never unsound (the behaviour before TARGETCYC).
+/// through applications of free generator instances (and `\and` operands) only
+/// ([`constructor_subterm`]: free constructors and untied `inj{A, B}`, free by the current tie
+/// check, to become FREEGEN-3a's APART when it lands), or untracked. From `g(U)` the chain goes
+/// on through each equation axiom of `g` that applies at every argument (its arguments pairwise
+/// distinct element variables), whose own variables then stand for `U`: an argument of its calls
+/// that is one of them is tracked as that `Uk`, any other is untracked. The chain closes where it
+/// reaches the starting symbol `f` again, at `f(V)`, through some deep step, with `V` the same
+/// arguments as `T` ([`same_arguments`]: every `Vi` tracked as `Ti`): composed, the equations
+/// state `f(T) = C[f(T)]`, `C` non-empty, wherever their premises hold, and a value of `f(T)`
+/// would be a constructor term that is its own proper subterm, which no element is under
+/// kk:t710-ctor-terms-finite's default `generated`. A middle function's equations whose
+/// arguments are patterns are not followed: a chain through one is not found, which is narrower
+/// than the rule (the behaviour before TARGETCYC).
 ///
-/// It is found unless `V` is structurally smaller than `T` ([`structurally_smaller`]): every
-/// `Vi` tracked as `Ti` or a subterm of it, and some `Vi` as a proper one, so that the sum of the
-/// arguments' constructor sizes strictly decreases at each turn of any mix of such chains and the
-/// descent ends. Otherwise, wherever the equations apply again at `V`, the values of `f(T)`,
-/// `f(V)`, ... are constructor terms each a proper subterm of the one before, without end (at
-/// `V = T`, one term its own proper subterm), which no element is under
-/// kk:t710-ctor-terms-finite's default `generated`. Whether they apply again is not decided: a
-/// `V` the left side does not match (`f(s(X)) = s(f(z))`) may leave a model, and refusing it is
-/// safe (k-rust-a8's correction (3) of 2026-12-05, TARGETCYC-2: refuse but at a structural
-/// decrease).
+/// Known soundness gap (k-rust-a8's decision (ii) of 2026-12-05): a chain closing at other
+/// arguments `V` (`f(X) = s(f(s(X)))`) is not found, though wherever the equations apply again
+/// the values of `f(T)`, `f(V)`, ... would be terms each a proper subterm of the one before,
+/// without end. TARGETCYC-2 refused it but where `V` decreases structurally, which refused texts
+/// with models (integer countdowns, list cons, hooked list concatenation); it is disabled until
+/// the measure lane (TARGETCYC-4) lands. The tracks of proper subterms stay for it: such a
+/// decrease holds only through symbols injective and apart in every model (k-rust-a8's ruling (1)
+/// of 2026-12-05, TARGETCYC-2b), so a tied constructor `c` (`c(X) = X` written) ends the path.
 ///
 /// Found only where some function on the chain has a value at every argument, by
 /// `functional{}()`, `total{}()` or a written one-value sentence: each equation equates two
@@ -8367,8 +8375,8 @@ fn non_left_linear_sentences<'m>(
 /// the chain has more than at most one value, `\bottom` at every link satisfies the chain, and
 /// nothing is found. A premise holding somewhere carries the cycle there; so a chain through an
 /// equation whose premise is not decided false (a `\bottom` conjunct, a membership in an empty
-/// pattern, or an equality of two domain values two by kk:t405-hook-attribute (D)) is found. The
-/// constructors are not read: refusing needs nothing of them.
+/// pattern, or an equality of two domain values two by kk:t405-hook-attribute (D)) is found.
+/// Refusing needs nothing of the constructors.
 fn value_cycle_sentences<'m>(
     definition: &Definition,
     errata_declarations: &errata::Declarations<'_>,
@@ -8402,6 +8410,10 @@ fn value_cycle_sentences<'m>(
         return Vec::new();
     }
     let separators = Separators::of(definition, errata_declarations, modules, declarations);
+    // FREEGEN-3a: the structural-decrease path steps through the instances free by the current
+    // tie check; switch to Layer 1 APART when FREEGEN-3a lands (k-rust-a8's ruling (1) of
+    // 2026-12-05).
+    let free = free_generators(errata_declarations, modules, declarations);
     let holds: Vec<bool> = equations
         .iter()
         .zip(&calls)
@@ -8455,7 +8467,7 @@ fn value_cycle_sentences<'m>(
                         .map_or(&equation.arguments[position], |tuple| tuple[position]);
                     if argument == written || argument == &equation.arguments[position] {
                         Some((position, false))
-                    } else if constructor_subterm(written, argument, &constructors, false) {
+                    } else if constructor_subterm(written, argument, &free, false) {
                         Some((position, true))
                     } else {
                         None
@@ -8497,7 +8509,9 @@ fn value_cycle_sentences<'m>(
                     })
                     .collect();
                 if callee == *symbol {
-                    if deep && value && !structurally_smaller(&tracked, equation.arguments.len()) {
+                    // Only at the same arguments: the varied-argument part waits for the measure
+                    // lane (TARGETCYC-4, k-rust-a8's decision (ii) of 2026-12-05).
+                    if deep && value && same_arguments(&tracked, equation.arguments.len()) {
                         let mut chain = path.clone();
                         chain.push(callee);
                         closed = Some(chain);
@@ -8534,10 +8548,9 @@ fn value_cycle_sentences<'m>(
                 sentence: format!(
                     "the equation axiom {} of the module {} of {symbol}, which with the equation \
                      axioms it reaches ({}) states {symbol}'s application a non-empty context of \
-                     constructors around its application at arguments not structurally smaller, \
-                     where {owner} has a value at every argument ({fact}): a descent no check \
-                     decides, whose values would be terms each a proper subterm of the one \
-                     before, without end",
+                     constructors around its application at the same arguments, where {owner} \
+                     has a value at every argument ({fact}): its value would be a term that is \
+                     its own proper subterm",
                     Printer::compact().print_pattern(equation.pattern),
                     equation.module,
                     chain.join(" -> ")
@@ -8587,8 +8600,8 @@ fn value_cycle_arguments<'m>(equation: &EquationAxiom<'m>) -> Option<Vec<&'m Pat
 
 /// What an argument of a call on a chain is of the starting equation's arguments `T`
 /// ([`value_cycle_sentences`]): `(i, false)` where it is `Ti`, `(i, true)` where it is a proper
-/// subterm of `Ti` through constructor applications ([`constructor_subterm`]); empty where it is
-/// untracked.
+/// subterm of `Ti` through applications of free generator instances ([`constructor_subterm`]);
+/// empty where it is untracked.
 type ValueCycleTrack = Vec<(usize, bool)>;
 
 /// The applications of symbols other than `constructors` that `value` holds under applications
@@ -8619,49 +8632,44 @@ fn context_calls<'p>(
     }
 }
 
-/// Whether `part` stands in `whole` under applications of `constructors` and `\and` operands
-/// only, at least one constructor above it (`under` for the path so far): its value, where both
-/// are elements, is then a proper subterm of `whole`'s value as constructor terms
-/// ([`value_cycle_sentences`]). An application of any other symbol (a function, `inj`) ends the
-/// path: its value need not be greater than its arguments'.
-fn constructor_subterm(
-    whole: &Pattern,
-    part: &Pattern,
-    constructors: &BTreeSet<&str>,
-    under: bool,
-) -> bool {
+/// Whether `part` stands in `whole` under applications of `free` generator instances and `\and`
+/// operands only, at least one generator above it (`under` for the path so far): its value,
+/// where both are elements, is then a proper subterm of `whole`'s value
+/// ([`value_cycle_sentences`], k-rust-a8's ruling (1) of 2026-12-05, TARGETCYC-2b).
+///
+/// The exemption this serves rests on no term being one element with its own proper subterm,
+/// which needs every symbol on the path injective and apart from the others in every model: a
+/// free constructor, and an injection `inj{A, B}` (injective by kk:t399's coherence convention, a
+/// generator by kk:t396 (14)), each where the current tie check leaves that instance free
+/// ([`Free::contains`]; FREEGEN-3a's Layer 1 APART replaces it when it lands). Any other
+/// application ends the path: a function, whose value need not be greater than its arguments',
+/// and a tied generator (`c(X) = X` written, an `idem` or `unit` law, an equation's left side it
+/// heads), which a sentence may make one element with its own argument.
+fn constructor_subterm(whole: &Pattern, part: &Pattern, free: &Free<'_>, under: bool) -> bool {
     if under && whole == part {
         return true;
     }
     match whole {
-        Pattern::Application { symbol, arguments }
-            if constructors.contains(symbol.name.as_str()) =>
-        {
-            arguments
-                .iter()
-                .any(|argument| constructor_subterm(argument, part, constructors, true))
-        }
+        Pattern::Application { symbol, arguments } if free.contains(symbol) => arguments
+            .iter()
+            .any(|argument| constructor_subterm(argument, part, free, true)),
         Pattern::And { arguments, .. } => arguments
             .iter()
-            .any(|argument| constructor_subterm(argument, part, constructors, under)),
+            .any(|argument| constructor_subterm(argument, part, free, under)),
         _ => false,
     }
 }
 
-/// Whether a call's tracked arguments are structurally smaller than the starting equation's
-/// `arity` arguments `T` ([`value_cycle_sentences`], k-rust-a8's correction (3) of 2026-12-05):
-/// at every position `i` the argument is `Ti` or a subterm of it, and at some position a proper
-/// one, so the sum of the arguments' constructor sizes strictly decreases.
-fn structurally_smaller(tracked: &[ValueCycleTrack], arity: usize) -> bool {
+/// Whether a call's tracked arguments are the starting equation's `arity` arguments `T`
+/// themselves ([`value_cycle_sentences`], k-rust-a8's decision (ii) of 2026-12-05): at every
+/// position `i` the argument is tracked as `Ti`. A proper subterm or an untracked argument is
+/// another argument, which the form does not follow until the measure lane (TARGETCYC-4) lands.
+fn same_arguments(tracked: &[ValueCycleTrack], arity: usize) -> bool {
     tracked.len() == arity
         && tracked
             .iter()
             .enumerate()
-            .all(|(position, track)| track.iter().any(|(at, _)| *at == position))
-        && tracked
-            .iter()
-            .enumerate()
-            .any(|(position, track)| track.contains(&(position, true)))
+            .all(|(position, track)| track.contains(&(position, false)))
 }
 
 /// Whether an equation axiom's premise holds at no valuation in any model, by a conjunct
@@ -10449,7 +10457,7 @@ fn branch_outside_result<'s>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use k_rust_kore::kore::parser::parse_definition;
+    use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
     /// The tied generators ([`tied_generators`]) and the tie class ([`tie_class`]) of the module
     /// `M` with the sort `S`, the symbol declarations `declarations`, the function
@@ -10612,5 +10620,54 @@ endmodule []
         );
         assert!(generators.is_empty(), "{generators:?}");
         assert_eq!(class, ["Lblh"]);
+    }
+
+    /// TARGETCYC-2b (k-rust-a8's ruling (1) of 2026-12-05): [`constructor_subterm`]'s path from a
+    /// term down to its proper subterm steps only through generator instances free by the current
+    /// tie check, since no term being one element with its own proper subterm needs every symbol
+    /// on the path injective and apart. Kept for the measure lane (TARGETCYC-4); the form itself
+    /// closes only at the same arguments (decision (ii)).
+    /// - The free constructor `c` and the untied `inj{A, S}` (kk:t399-inj-coherence-convention,
+    ///   a generator by kk:t396-ctor-attribute-alone (14)) step: `X` is a proper subterm of
+    ///   `c(X)` and of `inj{A, S}(w(X))`.
+    /// - Each differing only in the tie, they end the path: `d`, heading an equation's left side
+    ///   (`d(X) = X`); `p`, carrying `idem{}()` (`p(X, X) = X`); `inj{B, S}`, whose instance an
+    ///   equation's left side ties (`inj{B, S}(v(X)) = X`), and `inj{A, S}` beside it stays free.
+    /// - A function `h` ends the path: its value need not be greater than its argument.
+    #[test]
+    fn a_proper_subterm_path_steps_only_through_free_generators() {
+        let text = r#"[]
+module M
+  sort SortS{} []
+  sort SortA{} []
+  sort SortB{} []
+  symbol Lblc{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblp{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}(), idem{}()]
+  symbol Lblw{}(SortS{}) : SortA{} [constructor{}(), functional{}()]
+  symbol Lblv{}(SortS{}) : SortB{} [constructor{}(), functional{}()]
+  symbol Lblh{}(SortS{}) : SortS{} [function{}(), functional{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \top{R} ())), \equals{SortS{}, R} (Lbld{}(X0:SortS{}), \and{SortS{}} (VarX:SortS{}, \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \top{R} ())), \equals{SortS{}, R} (inj{SortB{}, SortS{}} (Lblv{}(X0:SortS{})), \and{SortS{}} (VarX:SortS{}, \top{SortS{}} ()))) []
+endmodule []
+"#;
+        let definition = parse_definition(text).unwrap();
+        let modules = closure(&definition, "M");
+        let errata_declarations = errata::Declarations::indexed(&definition);
+        let declared = declarations(&modules);
+        let free = free_generators(&errata_declarations, &modules, &declared);
+        let x = parse_pattern("X:SortS{}").unwrap();
+        let steps =
+            |whole: &str| constructor_subterm(&parse_pattern(whole).unwrap(), &x, &free, false);
+        assert!(steps("Lblc{}(X:SortS{})"));
+        assert!(steps("Lblc{}(Lblc{}(X:SortS{}))"));
+        assert!(steps("inj{SortA{}, SortS{}} (Lblw{}(X:SortS{}))"));
+        assert!(!steps("X:SortS{}"));
+        assert!(!steps("Lbld{}(X:SortS{})"));
+        assert!(!steps("Lblc{}(Lbld{}(X:SortS{}))"));
+        assert!(!steps("Lblp{}(X:SortS{}, X:SortS{})"));
+        assert!(!steps("inj{SortB{}, SortS{}} (Lblv{}(X:SortS{}))"));
+        assert!(!steps("Lblh{}(X:SortS{})"));
     }
 }

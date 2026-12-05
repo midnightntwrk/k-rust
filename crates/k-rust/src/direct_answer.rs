@@ -325,13 +325,14 @@ pub mod tickets {
     /// or that a critical pair is one value) are counted apart. Proposed spelling, for k-rust-a8.
     pub const EQ_NON_LEFT_LINEAR: &str = "KK-KRUST-L3-EQ-NON-LEFT-LINEAR";
     /// A function equation that, composed with the equations it reaches, states
-    /// `f(T) = C[f(V)]`, `C` a non-empty context of constructors and `V` not structurally smaller
-    /// than `T`, where some function on the chain has a value at every argument
-    /// (`crate::whole_text`, the `equation-value-cycle` form, lanes TARGETCYC and TARGETCYC-2):
-    /// under kk:t710-ctor-terms-finite's default `generated` no element is a proper subterm of
-    /// itself and no descent of proper subterms is endless, so the text has no model wherever the
-    /// equations apply again at `V` (always at `V = T`), which krust does not decide; no answer that presumes a model is reported beside it, in either
-    /// mode (k-rust-a8's ruling of 2026-12-05 and its correction (3)). Of the class
+    /// `f(T) = C[f(T)]`, `C` a non-empty context of constructors, at the same arguments `T`,
+    /// where some function on the chain has a value at every argument (`crate::whole_text`, the
+    /// `equation-value-cycle` form, lanes TARGETCYC, TARGETCYC-2 and TARGETCYC-2b): under
+    /// kk:t710-ctor-terms-finite's default `generated` no element is a proper subterm of itself,
+    /// so the text has no model, which krust does not decide; no answer that presumes a model is
+    /// reported beside it, in either mode (k-rust-a8's ruling of 2026-12-05). The same at other
+    /// arguments is a known soundness gap until the measure lane (TARGETCYC-4) lands
+    /// (k-rust-a8's decision (ii) of 2026-12-05). Of the class
     /// [`UNDECIDED`], named on its own so the deciding step (a `nomodel` from the constructors'
     /// apartness and injectivity) is counted apart. Spelling confirmed by k-rust-a8 (2026-12-05).
     pub const EQ_VALUE_CYCLE: &str = "KK-KRUST-L3-EQ-VALUE-CYCLE";

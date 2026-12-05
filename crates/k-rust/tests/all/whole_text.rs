@@ -10783,18 +10783,19 @@ fn target_cycle_inputs(
 /// everywhere), and one through another function at the same arguments, `f(X) = s(g(X))`,
 /// `g(X) = f(X)`, `g` with no value of its own: the composed equations state `f(X) = s(f(X))`.
 ///
-/// TARGETCYC-2 (a8's correction (3) of 2026-12-05): so are arguments that are not structurally
-/// smaller, `f(X) = s(f(s(X)))` (the gap TARGETCYC logged) and, through `g`,
-/// `f(X) = s(g(X))`, `g(X) = f(s(X))`: `f(x)`, `f(s(x))`, ... would be terms each a proper
-/// subterm of the one before, without end.
-///
 /// It does not fire, and the run's `{z}` stands, where:
 /// - `f` has at most one value (`function{}()` alone, no one-value sentence): `f(X) = \bottom`
 ///   satisfies the cycle;
 /// - the premise is decided false (`requires false = true`, two domain values of `BOOL.Bool`
 ///   two by kk:t405-hook-attribute (D)): the equation states nothing;
 /// - the arguments decrease structurally, `f(s(X)) = s(f(X))`, directly or through `g`
-///   (`f(s(X)) = s(g(X))`, `g(X) = f(X)`): the descent ends.
+///   (`f(s(X)) = s(g(X))`, `g(X) = f(X)`): the descent ends;
+/// - the arguments vary otherwise, `f(X) = s(f(s(X)))` and, through `g`, `f(X) = s(g(X))`,
+///   `g(X) = f(s(X))`: a known soundness gap. `f(x)`, `f(s(x))`, ... would be terms each a proper
+///   subterm of the one before, without end, and TARGETCYC-2 refused these; k-rust-a8's decision
+///   (ii) of 2026-12-05 scopes the form to the same arguments until the measure lane
+///   (TARGETCYC-4) lands, because the structural-decrease exemption refused texts with models
+///   (integer countdowns, list cons, hooked list concatenation). Pinned so they move then.
 #[test]
 fn an_equation_cycle_through_constructors_beside_a_value_refuses() {
     let functional = "function{}(), functional{}()";
@@ -10851,31 +10852,6 @@ fn an_equation_cycle_through_constructors_beside_a_value_refuses() {
             ),
         ),
         ("f = s(g), g = f", scc.clone()),
-        (
-            "varied arguments f(X) = s(f(s(X)))",
-            target_cycle_inputs(
-                functional,
-                true,
-                "",
-                &[target_equation(
-                    "Lblf",
-                    unconditional,
-                    r"Lbls{}(Lblf{}(Lbls{}(X:SortS{})))",
-                )],
-            ),
-        ),
-        (
-            "varied arguments f = s(g), g(X) = f(s(X))",
-            target_cycle_inputs(
-                functional,
-                true,
-                r"symbol Lblg{}(SortS{}) : SortS{} [function{}()]",
-                &[
-                    target_equation("Lblf", unconditional, r"Lbls{}(Lblg{}(X:SortS{}))"),
-                    target_equation("Lblg", unconditional, r"Lblf{}(Lbls{}(X:SortS{}))"),
-                ],
-            ),
-        ),
     ] {
         refuses_inputs(
             name,
@@ -10946,6 +10922,33 @@ fn an_equation_cycle_through_constructors_beside_a_value_refuses() {
                 ],
             ),
         ),
+        // A known soundness gap until TARGETCYC-4 (k-rust-a8's decision (ii) of 2026-12-05):
+        // TARGETCYC-2 refused both; at other arguments the form is not found.
+        (
+            "varied arguments f(X) = s(f(s(X))) (gap until TARGETCYC-4)",
+            target_cycle_inputs(
+                functional,
+                true,
+                "",
+                &[target_equation(
+                    "Lblf",
+                    unconditional,
+                    r"Lbls{}(Lblf{}(Lbls{}(X:SortS{})))",
+                )],
+            ),
+        ),
+        (
+            "varied arguments f = s(g), g(X) = f(s(X)) (gap until TARGETCYC-4)",
+            target_cycle_inputs(
+                functional,
+                true,
+                r"symbol Lblg{}(SortS{}) : SortS{} [function{}()]",
+                &[
+                    target_equation("Lblf", unconditional, r"Lbls{}(Lblg{}(X:SortS{}))"),
+                    target_equation("Lblg", unconditional, r"Lblf{}(Lbls{}(X:SortS{}))"),
+                ],
+            ),
+        ),
     ] {
         assert!(
             found_of_form(&inputs, UndecidedForm::EquationValueCycle).is_empty(),
@@ -10961,7 +10964,7 @@ fn an_equation_cycle_through_constructors_beside_a_value_refuses() {
 }
 
 /// The kompiled texts of k2lean's fixtures hold no `equation-value-cycle` sentence: no function
-/// equation there closes a chain through a constructor at arguments not structurally smaller.
+/// equation there closes a chain through a constructor at the same arguments.
 #[test]
 fn kompiled_fixtures_hold_no_value_cycle_sentence() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
