@@ -1889,7 +1889,13 @@ impl BackendDefinition {
     /// an equation included. So a constructor with sort variables whose result sort is `sort`, or
     /// a sort variable, which builds elements of `sort` at its instances (`c{S}(S) : E`), makes
     /// it `None`: leaving it out would read a cover as complete while `c{S}(x)` is uncovered
-    /// (AUDIT396, a8's ruling from KCore: no decision uses a reduced generator set).
+    /// (AUDIT396, a8's ruling from KCore: no decision uses a reduced generator set). The overload
+    /// members of result `sort` are generators of that no junk too, with or without
+    /// `constructor{}()` (t396 [ruling.kore], members bullet: "The no junk, where a reading states
+    /// it, still counts members among the sort's generators"), so they are listed after the
+    /// constructors, and one with sort variables makes it `None` alike. The members are the
+    /// symbols the load's overload relation names ([`crate::definition::OverloadGraph`]); members
+    /// alone state no no junk, so a sort with no constructor is `None` still.
     fn sort_constructors(&self, sort: &Sort) -> Option<Vec<Name>> {
         let SortNode::Application { name, arguments } = sort.node() else {
             return None;
@@ -1905,8 +1911,9 @@ impl BackendDefinition {
         {
             return None;
         }
+        let member = |symbol: &crate::term::Symbol| self.overloads().is_overloaded(&symbol.name);
         if self.symbols().values().any(|symbol| {
-            symbol.attributes.declares_constructor()
+            (symbol.attributes.declares_constructor() || member(symbol))
                 && !symbol.is(k_rust_kore::names::WellKnownSymbol::Inj)
                 && !symbol.sort_variables.is_empty()
                 && (symbol.result_sort == *sort
@@ -1914,18 +1921,29 @@ impl BackendDefinition {
         }) {
             return None;
         }
-        let constructors: Vec<Name> = self
+        let at_sort = |symbol: &&Arc<crate::term::Symbol>| {
+            !symbol.is(k_rust_kore::names::WellKnownSymbol::Inj)
+                && symbol.sort_variables.is_empty()
+                && symbol.result_sort == *sort
+        };
+        let mut constructors: Vec<Name> = self
             .symbols()
             .values()
-            .filter(|symbol| {
-                symbol.attributes.declares_constructor()
-                    && !symbol.is(k_rust_kore::names::WellKnownSymbol::Inj)
-                    && symbol.sort_variables.is_empty()
-                    && symbol.result_sort == *sort
-            })
+            .filter(|symbol| at_sort(symbol) && symbol.attributes.declares_constructor())
             .map(|symbol| symbol.name.clone())
             .collect();
-        (!constructors.is_empty()).then_some(constructors)
+        if constructors.is_empty() {
+            return None;
+        }
+        constructors.extend(
+            self.symbols()
+                .values()
+                .filter(|symbol| {
+                    at_sort(symbol) && !symbol.attributes.declares_constructor() && member(symbol)
+                })
+                .map(|symbol| symbol.name.clone()),
+        );
+        Some(constructors)
     }
 
     /// The term the evaluation of the ground `term` reaches from the definition's sentences and
@@ -11220,6 +11238,45 @@ mod tests {
         owed("h9-eq");
         assert!(default.readings().is_empty());
         drop(default);
+    }
+
+    /// MEMGEN: the overload members of a sort are generators of kk:t396-ctor-attribute-alone's
+    /// default no junk with or without `constructor{}()` (t396 [ruling.kore], members bullet), so
+    /// a cover by constructors must cover them too: `SortPM`'s generators are the constructor `p`
+    /// and the members `m` and `n` of `m(X) = n(X)` carrying `symbol-overload{}(m, n)`, neither a
+    /// constructor. The contrast, the same axiom without the attribute: `p` alone.
+    #[test]
+    fn a_cover_by_constructors_reads_the_overload_members_of_the_sort() {
+        let text = |overload: &str| {
+            let extra = format!(
+                r"sort SortPM{{}} []
+                symbol p{{}}() : SortPM{{}} [constructor{{}}(), functional{{}}()]
+                symbol m{{}}(SortPM{{}}) : SortPM{{}} [anywhere{{}}(), functional{{}}()]
+                symbol n{{}}(SortPM{{}}) : SortPM{{}} [anywhere{{}}(), functional{{}}()]
+                axiom{{R}} \equals{{SortPM{{}}, R}}(m{{}}(X:SortPM{{}}), n{{}}(X:SortPM{{}})) [{overload}]"
+            );
+            HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra)
+        };
+        let generators = |overload: &str| {
+            let syntax = parse_definition(&text(overload)).expect("the text parses");
+            let definition =
+                BackendDefinition::internalize(&syntax, "MAIN").expect("the text loads");
+            let pm = definition
+                .internalize_term(&parse_pattern("p{}()").expect("a term"), &[])
+                .expect("a term of SortPM")
+                .sort();
+            definition.sort_constructors(&pm).map(|names| {
+                names
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<String>>()
+            })
+        };
+        assert_eq!(
+            generators("symbol-overload{}(m{}(), n{}())"),
+            Some(vec!["p".to_owned(), "m".to_owned(), "n".to_owned()])
+        );
+        assert_eq!(generators(""), Some(vec!["p".to_owned()]));
     }
 
     /// AUDIT396 (a8's ruling from KCore): a cover by constructors is a decision, so it reads the
