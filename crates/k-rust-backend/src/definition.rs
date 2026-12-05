@@ -1744,10 +1744,12 @@ fn ensures_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 /// states that assert nothing of terms ([`states_relation_inert`]: a rewrite or next claim whose
 /// next state is nonempty at every valuation; any other is read, a8's ruling 2 of 2026-12-04,
 /// OVLTOP-4b), and kompile's no-junk axioms, by
-/// their exact form ([`kompile_no_junk`], axiom attribute `constructor{}()`; KCore's ruling Q-O6
-/// (4) of 2026-12-04, OVLTOP-4), which state that a sort's elements are among its generators'
-/// terms, never that two are equal. Kompile's no-confusion axioms are read as stated facts and
-/// do not reach here; any other `constructor{}()` axiom is read as every sentence is.
+/// their exact form ([`kompile_no_junk`]; KCore's ruling Q-O6 (4) of 2026-12-04, OVLTOP-4),
+/// whatever their attributes (kk:t396-ctor-attribute-alone (3): attributes do not change what a
+/// sentence states; k-rust-a8's ruling of 2026-12-05, NOJUNKFORM), which state that a sort's
+/// elements are among its generators' terms, never that two are equal. Kompile's no-confusion
+/// axioms are read as stated facts and do not reach here; any other `constructor{}()` axiom is
+/// read as every sentence is.
 ///
 /// A no-junk states no equality only where its generators are complete (KCore's ruling,
 /// 2026-12-04, OVLCLEAN-5): every term of the sort is then one of its alternatives' already.
@@ -1820,7 +1822,7 @@ fn overload_unclean_by(
 ) {
     if attributes.has(KoreAttribute::SymbolOverload)
         || attributes.has(KoreAttribute::Overload)
-        || (attributes.has(KoreAttribute::Constructor) && kompile_no_junk(pattern))
+        || kompile_no_junk(pattern)
     {
         return;
     }
@@ -7030,7 +7032,8 @@ impl BackendDefinition {
                     && attributes.collection.is_none()
             })
         };
-        // The sort of a no-junk sentence, a `constructor{}()` axiom whose pattern is an `\or` of
+        // The sort of a no-junk sentence, a `constructor{}()` axiom (or one of kompile's no-junk
+        // form whatever its attributes, [`kompile_no_junk`]) whose pattern is an `\or` of
         // generators (each under its `\exists` prefix), where they are not complete (KCore's
         // ruling, 2026-12-04, OVLCLEAN-5). Complete, they list every symbol of the sort that
         // declares `constructor{}()` or is an overload member; for every proper subsort, an
@@ -7192,7 +7195,9 @@ impl BackendDefinition {
             }
         }
         for (position, &(pattern, attributes)) in clean_check.iter().enumerate() {
-            if attributes.has(KoreAttribute::Constructor)
+            // Paired with [`overload_unclean_by`]'s exemption, which reads kompile's no-junk form
+            // whatever the axiom's attributes: every axiom it exempts is checked here too.
+            if (attributes.has(KoreAttribute::Constructor) || kompile_no_junk(pattern))
                 && let Some(sort) = incomplete_no_junk(pattern)
             {
                 unclean_families.extend(members_below(SideSort::Written(&sort)));
@@ -9354,17 +9359,19 @@ fn collect_finite_sort_constructors(
     let index = FixedRootSymbols::of(definition);
     let mut domains = BTreeMap::new();
     for axiom in &definition.axioms {
-        if !axiom.attributes.has(KoreAttribute::Constructor) {
+        // A no-junk sentence: an `\or` the load sets aside, by its `constructor{}()` or by its
+        // no-junk shape whatever its attributes (`rule::no_junk_shaped`). It states that every
+        // value of its sort is an alternative's with or without a `\bottom` operand, `\or`'s unit
+        // (k-rust-a8's ruling of 2026-12-05, lane NOJUNKFORM), and so with one alternative too.
+        if !matches!(axiom.pattern, kore::Pattern::Or { .. })
+            || !crate::rule::constructor_axiom_set_aside(&axiom.pattern, &axiom.attributes)
+        {
             continue;
         }
         let mut alternatives = Vec::new();
         flatten_or(&axiom.pattern, &mut alternatives);
-        if alternatives.len() < 2 {
-            continue;
-        }
         let mut domain_sort = None;
         let mut constructors = BTreeSet::new();
-        let mut has_bottom = false;
         let mut valid = true;
         for alternative in alternatives {
             match alternative {
@@ -9374,7 +9381,6 @@ fn collect_finite_sort_constructors(
                         valid = false;
                         break;
                     };
-                    has_bottom = true;
                     if domain_sort.get_or_insert(sort) != &sort {
                         valid = false;
                         break;
@@ -9421,7 +9427,7 @@ fn collect_finite_sort_constructors(
                 }
             }
         }
-        if valid && has_bottom && !constructors.is_empty() {
+        if valid && !constructors.is_empty() {
             let sort = domain_sort.expect("a nonempty domain has a sort");
             if let Some(domain) = FiniteConstructorDomain::complete(&index, &sort, constructors) {
                 domains.insert(sort, domain);
