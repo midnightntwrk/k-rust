@@ -12845,12 +12845,15 @@ fn a_cycle_at_other_arguments_refuses_unless_a_measure_decides_it_ends() {
 /// through `h` twice (`f(X) = h(h(f(X)))`). Before, the context stopped at `h` and the run
 /// answered `{z}`: a wrong value.
 ///
-/// It is not followed, and the run's `{z}` stands, where `h` is
-/// - opaque (declared `function{}()`, no equation axiom): `h` may be the identity, and
-///   `f(x) = h(f(x))` then has a model;
+/// Since TARGETCYC-4c (k-rust-a8's ruling (a) of 2026-12-05: only a bare call is shallow) it is
+/// refused too where `h` is
+/// - opaque (declared `function{}()`, no equation axiom): `f(x) = h(f(x))` has a model only
+///   where `h` has a fixed point, which is not decided;
 /// - conditional on a premise not decided true (`requires p(X) = true`, `p` opaque): where it
-///   fails, `h`'s value is not stated;
-/// - partial, `h(s(X)) = s(s(X))`: at another argument its value is not stated.
+///   fails, `h`'s value is not stated, and a fixed point is again not decided;
+/// - partial, `h(s(X)) = s(s(X))`: likewise.
+///
+/// Before TARGETCYC-4c these three answered the run's `{z}`, the context stopping at `h`.
 #[test]
 fn an_equation_cycle_through_an_unfolding_function_refuses() {
     let functional = "function{}(), functional{}()";
@@ -12922,6 +12925,153 @@ fn an_equation_cycle_through_an_unfolding_function_refuses() {
             ),
         ),
     ] {
+        refuses_inputs(
+            name,
+            &inputs,
+            UndecidedForm::EquationValueCycle,
+            tickets::EQ_VALUE_CYCLE,
+        );
+        let found = found_of_form(&inputs, UndecidedForm::EquationValueCycle);
+        assert!(
+            found.iter().any(|found| found.contains("(Lblf -> Lblf)")),
+            "{name}: {found:?}"
+        );
+    }
+}
+
+/// TARGETCYC-4c (k-rust-a8's rulings (a) and (c) of 2026-12-05): the cycle search follows a call
+/// through any context, and through middle functions whose equations take pattern arguments;
+/// only a bare call (the right side the call itself, under `\and` operands alone) is shallow.
+/// `f` is functional (its one-value sentence written) beside each.
+///
+/// Refuses (`equation-value-cycle`, both modes):
+/// - `fi(X) = fi(X) +Int 1`, `fi : Int -> Int` functional: deep through a hook, at the same
+///   arguments; no integer is its own successor. Before, the context stopped at `+Int` and the
+///   cycle was not found.
+/// - `f(X) = g(f(X))`, `g` an opaque function: deep through a function, a model only where `g`
+///   has a fixed point, not decided.
+/// - `f(X) = s(g(X))`, `g(s(Y)) = f(s(s(Y)))`: through a middle function with a pattern argument
+///   (before, not followed); `f(x)`, `f(s(s(y)))`, ... grows without end where `x` is `s(y)`.
+///
+/// Answers (the run's `{z}` stands):
+/// - the bare-call cycle `f(z) = f(go)`, `f(go) = f(z)`: no context, not this form;
+/// - `f(s(X)) = g(f(X))`, `g` opaque: deep through a function, but position 0 decreases on the
+///   one closing (measure 1), so the chains end and each value is fixed by the one below;
+/// - `f(s(X)) = s(g(s(X)))`, `g(s(Y)) = f(Y)`: through the pattern-headed middle, `Y` tracked as
+///   a proper subterm of `f`'s argument, so position 0 decreases (measure 1).
+#[test]
+fn the_cycle_search_follows_every_context_and_pattern_arguments() {
+    let functional = "function{}(), functional{}()";
+    let unconditional = r"\top{R} ()";
+    let g = r"symbol Lblg{}(SortS{}) : SortS{} [function{}()]";
+    let hook = r#"hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  symbol Lblfi{}(SortInt{}) : SortInt{} [function{}(), functional{}()]
+  hooked-symbol Lbladd{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.add"), smt-hook{}("+")]
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lblfi{}(K0:SortInt{}))) [functional{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortInt{}, R} (X0:SortInt{}, X:SortInt{}), \top{R} ())), \equals{SortInt{}, R} (Lblfi{}(X0:SortInt{}), \and{SortInt{}} (Lbladd{}(Lblfi{}(X:SortInt{}), \dv{SortInt{}}("1")), \top{SortInt{}} ()))) []"#;
+    for (name, inputs, chain) in [
+        (
+            "fi(X) = fi(X) +Int 1",
+            target_cycle_inputs(functional, true, hook, &[]),
+            "(Lblfi -> Lblfi)",
+        ),
+        (
+            "f(X) = g(f(X)), g opaque",
+            target_cycle_inputs(
+                functional,
+                true,
+                g,
+                &[target_equation(
+                    "Lblf",
+                    unconditional,
+                    r"Lblg{}(Lblf{}(X:SortS{}))",
+                )],
+            ),
+            "(Lblf -> Lblf)",
+        ),
+        (
+            "f(X) = s(g(X)), g(s(Y)) = f(s(s(Y)))",
+            target_cycle_inputs(
+                functional,
+                true,
+                g,
+                &[
+                    target_equation("Lblf", unconditional, r"Lbls{}(Lblg{}(X:SortS{}))"),
+                    target_equation_at(
+                        "Lblg",
+                        r"Lbls{}(Y:SortS{})",
+                        unconditional,
+                        r"Lblf{}(Lbls{}(Lbls{}(Y:SortS{})))",
+                    ),
+                ],
+            ),
+            "(Lblf -> Lblg -> Lblf)",
+        ),
+    ] {
+        refuses_inputs(
+            name,
+            &inputs,
+            UndecidedForm::EquationValueCycle,
+            tickets::EQ_VALUE_CYCLE,
+        );
+        let found = found_of_form(&inputs, UndecidedForm::EquationValueCycle);
+        assert!(
+            found
+                .iter()
+                .any(|found| found.contains(chain) && found.contains("functional{}()")),
+            "{name}: {found:?}"
+        );
+    }
+    for (name, inputs) in [
+        (
+            "bare calls f(z) = f(go), f(go) = f(z)",
+            target_cycle_inputs(
+                functional,
+                true,
+                "",
+                &[
+                    target_equation_at("Lblf", r"Lblz{}()", unconditional, r"Lblf{}(Lblgo{}())"),
+                    target_equation_at("Lblf", r"Lblgo{}()", unconditional, r"Lblf{}(Lblz{}())"),
+                ],
+            ),
+        ),
+        (
+            "f(s(X)) = g(f(X)), g opaque",
+            target_cycle_inputs(
+                functional,
+                true,
+                g,
+                &[target_equation_at(
+                    "Lblf",
+                    r"Lbls{}(X:SortS{})",
+                    unconditional,
+                    r"Lblg{}(Lblf{}(X:SortS{}))",
+                )],
+            ),
+        ),
+        (
+            "f(s(X)) = s(g(s(X))), g(s(Y)) = f(Y)",
+            target_cycle_inputs(
+                functional,
+                true,
+                g,
+                &[
+                    target_equation_at(
+                        "Lblf",
+                        r"Lbls{}(X:SortS{})",
+                        unconditional,
+                        r"Lbls{}(Lblg{}(Lbls{}(X:SortS{})))",
+                    ),
+                    target_equation_at(
+                        "Lblg",
+                        r"Lbls{}(Y:SortS{})",
+                        unconditional,
+                        r"Lblf{}(Y:SortS{})",
+                    ),
+                ],
+            ),
+        ),
+    ] {
         assert!(
             found_of_form(&inputs, UndecidedForm::EquationValueCycle).is_empty(),
             "{name}"
@@ -12935,14 +13085,93 @@ fn an_equation_cycle_through_an_unfolding_function_refuses() {
     }
 }
 
-/// The kompiled texts of k2lean's fixtures hold no `equation-value-cycle` sentence: no function
-/// equation there closes a chain through a constructor at the same arguments.
+/// TARGETCYC-4d (k-rust-a8's ruling (2) of 2026-12-05): a deep cycle of a hooked symbol's
+/// written equations is no exempt sentence. With no registry row ruling the points where it may
+/// fail to descend, it is found naming the hook, an unruled hooked-equation cycle, and the text
+/// is refused in both modes. The refusal names the hook form's ticket, which comes first in form
+/// order: neither equation is shown to agree with a written meaning of its hook (none at
+/// `INT.abs`; none buildable at `ci`'s signature). The cycle sentence is found beside it:
+/// - `hi(X) = hi(X) +Int 1`, `hi` total and hooked `INT.abs`, which no ruling names;
+/// - `ci(X, Y) = 1 +Int ci(X +Int 1, Y)`, `ci` total and hooked `STRING.countAllOccurrences`:
+///   that hook's ruling reads the prelude's equation by its shape (the rest of the haystack
+///   after the first occurrence), so a cycle of another shape at the same hook is unruled; the
+///   ruling is per equation, not per hook.
+///
+/// The prelude's own `countAllOccurrences` cycle loads and is read by count-empty-needle
+/// (`direct_answer::a_run_at_the_empty_needle_reads_count_empty_needle`).
 #[test]
-fn kompiled_fixtures_hold_no_value_cycle_sentence() {
+fn an_unruled_hooked_equation_cycle_is_found_naming_the_hook() {
+    let functional = "function{}(), functional{}()";
+    let add = r#"hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-symbol Lbladd{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.add"), smt-hook{}("+")]"#;
+    let hi = format!(
+        r#"{add}
+  hooked-symbol Lblhi{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}(), hook{{}}("INT.abs")]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortInt{{}}, R}} (X0:SortInt{{}}, X:SortInt{{}}), \top{{R}} ())), \equals{{SortInt{{}}, R}} (Lblhi{{}}(X0:SortInt{{}}), \and{{SortInt{{}}}} (Lbladd{{}}(Lblhi{{}}(X:SortInt{{}}), \dv{{SortInt{{}}}}("1")), \top{{SortInt{{}}}} ()))) []"#
+    );
+    let ci = format!(
+        r#"{add}
+  hooked-symbol Lblci{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}(), hook{{}}("STRING.countAllOccurrences")]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortInt{{}}, R}} (X0:SortInt{{}}, X:SortInt{{}}), \and{{R}} (\in{{SortInt{{}}, R}} (Y0:SortInt{{}}, Y:SortInt{{}}), \top{{R}} ()))), \equals{{SortInt{{}}, R}} (Lblci{{}}(X0:SortInt{{}}, Y0:SortInt{{}}), \and{{SortInt{{}}}} (Lbladd{{}}(\dv{{SortInt{{}}}}("1"), Lblci{{}}(Lbladd{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("1")), Y:SortInt{{}})), \top{{SortInt{{}}}} ()))) []"#
+    );
+    for (name, symbols, hook, chain) in [
+        (
+            "hi(X) = hi(X) +Int 1",
+            hi,
+            "hooked INT.abs",
+            "(Lblhi -> Lblhi)",
+        ),
+        (
+            "ci(X, Y) = 1 +Int ci(X +Int 1, Y)",
+            ci,
+            "hooked STRING.countAllOccurrences",
+            "(Lblci -> Lblci)",
+        ),
+    ] {
+        let inputs = target_cycle_inputs(functional, true, &symbols, &[]);
+        let found = found_of_form(&inputs, UndecidedForm::EquationValueCycle);
+        assert!(
+            found.iter().any(|found| found.contains(hook)
+                && found.contains(chain)
+                && found.contains("an unruled hooked-equation cycle")),
+            "{name}: {found:?}"
+        );
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            match record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(
+                        ticket,
+                        tickets::HOOK_SENTENCE,
+                        "{name} in {mode:?}: {cause}"
+                    );
+                }
+                other => panic!("{name} in {mode:?}: {other:?}"),
+            }
+        }
+    }
+}
+
+/// The kompiled texts of k2lean's fixtures hold no `equation-value-cycle` sentence at the same
+/// arguments: no function equation there closes a chain on its own application.
+///
+/// Since TARGETCYC-4c (every context but a bare call deep, k-rust-a8's ruling (a)) the
+/// recursions there through a hook context (`_orBool_`, `_+Int_`, `_*Int_`) are found at other
+/// arguments (29 sentences in 14 fixtures at 4c's commit): over hooked lists and maps, an
+/// overload member's list (`len`), and a chain of ground constants (`fee(C) = fee(B) *Int 2`).
+/// Those read have models; none is at the same arguments. The prelude's hooked
+/// `countAllOccurrences`, found at 4c, is read by count-empty-needle since TARGETCYC-4d
+/// ([`HookedCycleRuling`] in `whole_text`), and not found.
+#[test]
+fn kompiled_fixtures_hold_no_literal_value_cycle_sentence() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
     let (scanned, hits) = form_hits(&[root], UndecidedForm::EquationValueCycle);
     assert!(scanned > 0);
-    assert!(hits.is_empty(), "{hits:#?}");
+    assert!(
+        hits.iter().all(|hit| hit.contains("at other arguments")
+            && !hit.contains("an unruled hooked-equation cycle")
+            && !hit.contains("countAllOccurrences")),
+        "{hits:#?}"
+    );
 }
 
 /// WAPART: a text with T's no-junk sentence over the one generator c : B -> T, B's no-junk
@@ -13900,4 +14129,165 @@ fn an_overload_axiom_with_no_rule_on_its_lesser_or_one_injection_is_not_watched(
         "  symbol inj2{From, To}(From) : To []\n",
     );
     assert_eq!(watches(&one_injection), 0);
+}
+
+/// VARCTOR: a symbol carrying `constructor{}()` whose result sort is a sort variable, here
+/// `v{S}() : S`, is a constructor at every sort, at its instance there, and so a generator of
+/// kk:t396-ctor-attribute-alone's default no junk at each (t396 (14), per instance). krust does
+/// not count those instances; before VARCTOR every default no junk was given up silently on its
+/// account, and F's, confining F to a, b (and v{F}), was read as missing: k at F, a function with
+/// no equation the start applies, gave the run's finals p(k()) in both modes, where without v the
+/// same text refuses (`nojunk-default-bound`). Now each consumer of the default refuses where it
+/// would read it, naming v: here in both modes (the no-junk count's ticket).
+/// - a sort with no other constructor, Q, has a default no junk too, v{Q} its generator: m at Q,
+///   applied by the start r(m()), refuses alike;
+/// - the contrast: the start p(a()) asks nothing of a default (k and m are applied nowhere the run
+///   meets), and the finals p(a()) stand in both modes.
+#[test]
+fn a_constructor_at_a_sort_variable_result_refuses_where_a_default_no_junk_is_read() {
+    let module = "VARCTOR";
+    let text = |start: &str| {
+        (
+            format!(
+                r#"[]
+module {module}
+  sort SortF{{}} []
+  sort SortQ{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortF{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblb{{}}() : SortF{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblv{{S}}() : S [constructor{{}}(), functional{{}}()]
+  symbol Lblk{{}}() : SortF{{}} [function{{}}()]
+  symbol Lblm{{}}() : SortQ{{}} [function{{}}()]
+  symbol Lblp{{}}(SortF{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblr{{}}(SortQ{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+endmodule []
+"#
+            ),
+            start.to_owned(),
+            module.to_owned(),
+        )
+    };
+    let refused = |name: &str, inputs: &(String, String, String), beside: &str| {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let answer = record(inputs, mode).answer;
+            let DirectAnswer::Unsupported { ticket, cause, .. } = answer else {
+                panic!("{name} in {mode:?}: {answer:?}")
+            };
+            assert_eq!(ticket, tickets::NOJUNK_COUNT, "{name} in {mode:?}");
+            assert!(
+                cause.contains("(nojunk-default-bound)")
+                    && cause.contains(beside)
+                    && cause.contains("variable result sort Lblv"),
+                "{name} in {mode:?}: {cause}"
+            );
+        }
+    };
+    refused("F", &text("Lblp{}(Lblk{}())"), "beside Lblk at SortF{}");
+    refused("Q", &text("Lblr{}(Lblm{}())"), "beside Lblm at SortQ{}");
+    let nothing = text("Lblp{}(Lbla{}())");
+    assert!(
+        !found_forms(&nothing).contains(&UndecidedForm::NoJunkDefaultBound),
+        "nothing asks: {:?}",
+        found(&nothing.0, &nothing.2)
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&nothing, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert!(
+                    format!("{finals:?}").contains("Lbla"),
+                    "nothing asks in {mode:?}: {finals:?}"
+                );
+            }
+            other => panic!("nothing asks in {mode:?}: {other:?}"),
+        }
+    }
+}
+
+/// VARCTOR, KRS's control c5541-kdmemprobe2-nojunk-var-result-ctor-unlisted-nomodel (inlined: it
+/// lives on KRS's probe branch). c5121's text (the overload family g at Exp, p at Int, closed under
+/// meets; the hand-written no junk of Exp listing c, done, the injections from Int and Key, p and
+/// g; the rule top(p(X)) => fin; the start top(c())) with one more symbol `v{R}() : R` carrying
+/// `constructor{}()`. Its instance v{Exp}() is a generator of Exp the written no junk does not
+/// list, so that sentence is incomplete and equates v{Exp}()'s element with a listed one's (KCore,
+/// OVLCLEAN-5); the end under the defaults is no model {t396, t407, t836}, strict open on t396
+/// and t407. Before VARCTOR the completeness test read only the symbols declared of result Exp,
+/// took the no junk as complete and the family clean, and the default mode answered c5121's value
+/// top(c()) by overload-equal's apartness of p(X) from c: a wrong value. Now the instance counts as
+/// unlisted, the family is not clean, and neither mode answers a value.
+#[test]
+fn an_unlisted_constructor_at_a_sort_variable_result_leaves_a_written_no_junk_incomplete() {
+    let module = "C5541";
+    let definition = format!(
+        r#"[]
+module {module}
+  sort SortInt{{}} []
+  sort SortKey{{}} []
+  sort SortExp{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}(), injective{{}}()]
+  symbol one{{}}() : SortInt{{}} [constructor{{}}(), functional{{}}()]
+  symbol key{{}}() : SortKey{{}} [constructor{{}}(), functional{{}}()]
+  symbol c{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol done{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol g{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol p{{}}(SortInt{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol v{{R}}() : R [constructor{{}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, inj{{SortInt{{}}, SortExp{{}}}}(F:SortInt{{}}))) [subsort{{SortInt{{}}, SortExp{{}}}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, inj{{SortKey{{}}, SortExp{{}}}}(F:SortKey{{}}))) [subsort{{SortKey{{}}, SortExp{{}}}}()]
+  axiom{{R}} \exists{{R}}(Val:SortInt{{}}, \equals{{SortInt{{}}, R}}(Val:SortInt{{}}, one{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortKey{{}}, \equals{{SortKey{{}}, R}}(Val:SortKey{{}}, key{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, c{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, done{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, g{{}}(K0:SortExp{{}}))) [functional{{}}()]
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, p{{}}(K0:SortInt{{}}))) [functional{{}}()]
+  axiom{{R}} \equals{{SortExp{{}}, R}}(g{{}}(inj{{SortInt{{}}, SortExp{{}}}}(X:SortInt{{}})), p{{}}(X:SortInt{{}})) [symbol-overload{{}}(g{{}}(), p{{}}())]
+  axiom{{}} \or{{SortExp{{}}}}(c{{}}(), done{{}}(), \exists{{SortExp{{}}}}(X0:SortInt{{}}, inj{{SortInt{{}}, SortExp{{}}}}(X0:SortInt{{}})), \exists{{SortExp{{}}}}(X0:SortKey{{}}, inj{{SortKey{{}}, SortExp{{}}}}(X0:SortKey{{}})), \exists{{SortExp{{}}}}(X0:SortInt{{}}, p{{}}(X0:SortInt{{}})), \exists{{SortExp{{}}}}(X0:SortExp{{}}, g{{}}(X0:SortExp{{}})), \bottom{{SortExp{{}}}}()) [constructor{{}}()]
+  sort SortTop{{}} []
+  symbol top{{}}(SortExp{{}}) : SortTop{{}} [constructor{{}}(), functional{{}}()]
+  symbol fin{{}}() : SortTop{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{}} \not{{SortTop{{}}}}(\and{{SortTop{{}}}}(top{{}}(X0:SortExp{{}}), fin{{}}())) [constructor{{}}()]
+  axiom{{}} \implies{{SortTop{{}}}}(\and{{SortTop{{}}}}(top{{}}(X0:SortExp{{}}), top{{}}(Y0:SortExp{{}})), top{{}}(\and{{SortExp{{}}}}(X0:SortExp{{}}, Y0:SortExp{{}}))) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortTop{{}}}}(top{{}}(p{{}}(X:SortInt{{}})), fin{{}}()) []
+endmodule []
+"#
+    );
+    let refused = |name: &str, inputs: &(String, String, String)| {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let answer = record(inputs, mode).answer;
+            let DirectAnswer::Unsupported { ticket, cause, .. } = answer else {
+                panic!("{name} in {mode:?}: {answer:?}")
+            };
+            assert_eq!(ticket, tickets::NOJUNK_COUNT, "{name} in {mode:?}");
+            assert!(
+                cause.contains("(nojunk-unlisted-constructor)")
+                    && cause.contains("v's instance at SortExp{}"),
+                "{name} in {mode:?}: {cause}"
+            );
+        }
+    };
+    refused(
+        "c5541",
+        &(definition, "top{}(c{}())".to_owned(), module.to_owned()),
+    );
+    // No overload family: the written no junk of Exp lists c and done, not v{Exp}(). The
+    // whole-text reader of written no junks finds v's instance beside it as it finds an unlisted
+    // constructor declared at Exp (before VARCTOR it read only those, and the run answered).
+    let plain = format!(
+        r#"[]
+module {module}
+  sort SortExp{{}} []
+  sort SortTop{{}} []
+  symbol c{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol done{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol v{{R}}() : R [constructor{{}}()]
+  symbol top{{}}(SortExp{{}}) : SortTop{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{}} \or{{SortExp{{}}}}(c{{}}(), done{{}}(), \bottom{{SortExp{{}}}}()) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortTop{{}}}}(top{{}}(c{{}}()), top{{}}(done{{}}())) []
+endmodule []
+"#
+    );
+    refused(
+        "no family",
+        &(plain, "top{}(c{}())".to_owned(), module.to_owned()),
+    );
 }

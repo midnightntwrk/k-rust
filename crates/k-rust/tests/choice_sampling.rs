@@ -104,11 +104,14 @@ endmodule
 /// rounding, and the values and `\bottom`s of hooks outside their described domains, each probe
 /// beside a control on which the value is determined; and the values the amendments AM-1, AM-2
 /// and AM-3 of `docs/amendments.md` determine, as controls. A `\bottom` probe reaches the pick as
-/// a step's result (`add`). Moved: `dec` and `skipd` (`decodeBytes` off its encoding, as a
-/// step's result and as an operand a decided `#if` discards, whose definedness alone is read)
-/// were `outside-domain` probes; at this partial `decodeBytes` too an ill-formed sequence is the
-/// point of kk:t541-decodebytes-ill-formed, whose decided `no-value` a default-mode run takes
-/// and records, so they are controls no seed changes (cause: DECPART). `upd` and `skip` read
+/// a step's result (`add`), and as an operand a decided `#if` discards, whose definedness alone
+/// is read (`skipa`, a `suspend`ed evaluation): the BN128 sum of a non-point, whose served
+/// `\bottom` a seed may replace by the alternative its outcome offers. Moved: `dec` and `skipd`
+/// (`decodeBytes` off its encoding, in those two places) were the `outside-domain` probes; at
+/// this partial `decodeBytes` too an ill-formed sequence is the point of
+/// kk:t541-decodebytes-ill-formed, whose decided `no-value` a default-mode run takes and
+/// records, so they are controls no seed changes, and `skipa` takes `skipd`'s place (cause:
+/// DECPART). `upd` and `skip` read
 /// `Base2String` in a radix outside `2..36`: a `LIST` update off its range is no class but the
 /// parameter list-off-range (kk:t356-list-off-range), a reading no seed changes. Moved: `upd(1)`
 /// and `skip(1)` were `outside-domain` probes; `Base2String` at radix 1 has no value in every
@@ -140,7 +143,7 @@ module MAIN
                | rnd(Float) | f2i(Float) | rt(Float, Int) | fl(Float) | flinf(Float) | rec(Int)
                | pub(Bytes) | sub(Int) | fnd(Int) | rpl(Int) | ord(String) | upd(Int)
                | dec(Bytes) | cnd(String) | skip(Int) | skipd(Bytes) | add(Int, Int)
-               | done(KItem)
+               | skipa(Int, Int) | done(KItem)
   configuration <k> $PGM:Pgm </k>
   rule kec(B) => done(Keccak256(B))
   rule kraw(B) => done(Keccak256raw(B))
@@ -166,6 +169,7 @@ module MAIN
   rule skip(I) => done(#if true #then 1 #else lengthString(Base2String(1, I)) #fi)
   rule skipd(B) => done(#if true #then 1 #else lengthString(decodeBytes("UTF-8", B)) #fi)
   rule add(X, Y) => done(BN128Add(g1(0, 0), g1(X, Y)))
+  rule skipa(X, Y) => done(#if true #then g1(0, 0) #else BN128Add(g1(0, 0), g1(X, Y)) #fi)
 endmodule
 "#;
 
@@ -249,6 +253,7 @@ const POWER: &[Program] = &[
     // no class; an even root of `-0.0` is still outside the described domain.
     program("outside-domain", GAP, "rt(-0.0, 2)"),
     program("outside-domain", GAP, "add(1, 3)"),
+    program("outside-domain", GAP, "skipa(1, 3)"),
 ];
 
 /// Programs beside each probe whose value of the class is determined, and programs whose value
@@ -353,6 +358,7 @@ const CONTROLS: &[Program] = &[
     program("outside-domain", GAP, r#"cnd("a")"#),
     program("outside-domain", GAP, "skip(10)"),
     program("outside-domain", GAP, r#"skipd(b"a")"#),
+    program("outside-domain", GAP, "skipa(1, 2)"),
     // Moved from the probes, where they were `outside-domain`: an ill-formed UTF-8 sequence is
     // kk:t541-decodebytes-ill-formed's point at every declaration, its decided `no-value` a
     // recorded reading and no class, so the step of `dec`, and of `skipd`, whose discarded

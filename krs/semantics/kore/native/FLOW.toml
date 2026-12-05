@@ -271,6 +271,19 @@ cites = "kk:t841-several-sort-injections"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t401 (2)'s convention is about is unstated (t841 [ruling] (4)) and no sentence states that inj{A,T}(a) and inj{B,T}(b) share no element; the end is t423's conditioned list (the start cut by inj{A,T}(a), and c under their meet; end.toml's argument); kore.k's matchOther answers KK-WAVE0-L3-UNSTATED there (rule t841-inj-inj-apart-unstated) without writing the split"
 
+# RMCHPROBE (2026-12-05; kk:t841-several-sort-injections (4) beside kk:t716-rangemap-choice-which-key
+# and kk:t806-rangemap-non-int-arguments): c5600, c5010's text with a second sortInjection{}() symbol,
+# has t423's conditioned list by meaning; kore.k holds both sides at rmKey before the choice matcher
+# (rmChRangeApart and its two labels are not read) and answers the unstated fact's ticket at the step.
+# `reaches` by krust 75ce2b3a34 krun of the eqoneway near def plus answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5600-rmchprobe-two-injections-choice-non-int/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t841-several-sort-injections"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "the text declares inj and inj2 with sortInjection{}(), so whether M's bounds are the hook's Ints, and whether inj{Str,KItem}(\"x\") shares its element with the key ch(M) chooses, are unstated (t841 [ruling] (4), (8)); the end is t423's conditioned list (t(ch(M)) cut by r's left side, and u under their meet; end.toml's argument); kore.k's rmKey holds M's Int bounds (rule t841-range-key-int-unstated) and the String (rule t841-range-key-non-int-unstated), so rmChPair fails and the choice matcher is not taken, and the step answers KK-WAVE0-L3-UNSTATED without writing the split"
+
 # T841 (2026-12-04; kk:t841-several-sort-injections (4) beside kk:t399-inj-coherence-convention's
 # one way): c5060's end is t423's conditioned list by meaning; kore.k answers ticketInj where the one
 # way of inj{A,T} would decide the apart. `reaches` by krust krun of this branch's kore.k plus
