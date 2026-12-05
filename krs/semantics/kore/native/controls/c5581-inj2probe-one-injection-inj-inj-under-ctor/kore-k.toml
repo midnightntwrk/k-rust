@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5581-inj2probe-one-injection-inj-inj-under-ctor.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5580-inj2probe-two-injections-inj-inj-under-ctor's without inj2. Sorts
+#   A, C, B and R; the one injection inj, declared with sortInjection{}(); a constant c of C, f of one
+#   argument at B into R carrying constructor{}(), and a constant one of R carrying constructor{}(); the one-value sentences of
+#   c, of every f-term and of one; the subsort sentences of A < B and C < B, written with inj; the
+#   sentence that one and every f-term share no element; and one rewrite axiom at R,
+#   r: f(inj{A,B}(X:A)) => one. No sort is A or below it and C or below it. The start is
+#   f(inj{C,B}(c)).
+#   The relation is A < B and C < B (kk:t399-inj-coherence-convention [ruling.kore] (4)). A and C are
+#   different and no sort is at or below both, and the text declares exactly one sortInjection{}()
+#   symbol, so kk:t401-inj-ctor-distinct (2) holds at the two pairs by its [ruling.kore] (6):
+#   \not{B}(\and{B}(inj{A,B}(X0:A), inj{C,B}(Y0:C))). Under kk:t396-ctor-attribute-alone's decided
+#   default constructors-unless-equated (registry row constructor-attribute-meaning) f is one to one, so
+#   f(inj{A,B}(x)) shares an element with f(inj{C,B}(c)) only where inj{A,B}(x) and inj{C,B}(c) do,
+#   which t401 (2) denies at every x. So r's left side holds no element of the start, no rule applies,
+#   and the start is final (kk:t06-final-configuration): the default end is {f(inj{C,B}(c))}.
+#   The strict end. Under t396's stated-laws-only f need not be one to one: a model where f maps
+#   f(inj{A,B}(x0)) and f(inj{C,B}(c)) to one element satisfies every written sentence and steps to one.
+#   So the strict end is open on t396. kk:t400-ctor-functional's readings do not part it: the end is the
+#   start as a pattern, under either count.
+
+[inputs]
+DEF = { "$file" = "c5581-inj2probe-one-injection-inj-inj-under-ctor.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5581-INJ2PROBE-ONE-INJECTION-INJ-INJ-UNDER-CTOR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortC\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
