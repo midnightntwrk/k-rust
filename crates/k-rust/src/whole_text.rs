@@ -3911,11 +3911,22 @@ fn existence_sentences_with_causes(
 /// reach the no value answered a value (INT.powmod declared so, its run at `pm(2, 3, 5)`, gave
 /// `{c(3)}` by default), a wrong value: the text has none.
 ///
-/// The tuples are a search, never the decision: each argument ranges over the first values the
-/// hook-law checker generates for its sort (`k_rust_backend::hook_laws::generated_values`, the
-/// edges of a builtin domain), fewer the more arguments, at most [`HOOKED_EXISTENCE_TUPLES`]
-/// tuples. A settled no value elsewhere is not found here, and a symbol with an argument sort of
-/// no generated value is not searched.
+/// The hook's registry decides first ([`HOOK_NO_VALUE_ROWS`], lane KONEVAL-REG step 1, a8's
+/// ruling of 2026-12-05): a settled no-value row of the symbol's hook whose points meet the
+/// carriers of the symbol's argument sorts in every model decides the sentence false, one such
+/// point sufficing by meaning, whether or not any evaluation is searched. The row's
+/// representative is evaluated as the witness; where that evaluation does not refute it, the
+/// bounded search below looks for another, and where none is found the record says the point is
+/// the registry's, without an instance. Before, only the search decided, so a settled no value
+/// outside its tuples, or at an argument sort of no generated value (a map, `MAP.lookup` at a key
+/// it does not bind), was not found, and a run that did not reach it answered a value.
+///
+/// Where no row of the registry meets the symbol's arguments, the search is still the one route:
+/// each argument ranges over the first values the hook-law checker generates for its sort
+/// (`k_rust_backend::hook_laws::generated_values`, the edges of a builtin domain), fewer the more
+/// arguments, at most [`HOOKED_EXISTENCE_TUPLES`] tuples, and a no value it finds by a reading-free
+/// evaluation is a decision. A hook the registry does not rule, its settled no value outside the
+/// tuples, is not found: the registry's gap, which the rows close hook by hook.
 fn hooked_existence_sentences(
     loaded: &BackendDefinition,
     errata_declarations: &errata::Declarations<'_>,
@@ -3934,12 +3945,40 @@ fn hooked_existence_sentences(
             if !written && !total {
                 return Vec::new();
             }
-            let Some((witness, _)) = hooked_no_value_witness(loaded, symbol, &|application| {
-                (loaded.ground_total_refutations(application), Vec::new())
-            }) else {
-                return Vec::new();
-            };
             let hook = symbol.attributes.hook.as_deref().unwrap_or_default();
+            let reading_free =
+                |application: &Term| (loaded.ground_total_refutations(application), Vec::new());
+            // Where the no value is: the registry's row, its point evaluated or another found by
+            // the search, or the search's alone where no row meets the arguments.
+            let point = match registry_no_value(loaded, symbol, hook) {
+                Some((row, representative)) => {
+                    let refuted = representative.as_ref().is_some_and(|application| {
+                        refutes_symbol(&reading_free(application).0, symbol)
+                    });
+                    let instance = representative
+                        .filter(|_| refuted)
+                        .map(|application| print_backend_term(&application))
+                        .or_else(|| {
+                            hooked_no_value_witness(loaded, symbol, &reading_free).map(|(at, _)| at)
+                        });
+                    match instance {
+                        Some(at) => format!(
+                            "at {at}, which its hook gives no value by the settled row {}",
+                            row.entry
+                        ),
+                        None => format!(
+                            "where the settled row {} of its hook gives no value, at a point that \
+                             meets its argument sorts in every model (decided by the hook's \
+                             registry, without an instance)",
+                            row.entry
+                        ),
+                    }
+                }
+                None => match hooked_no_value_witness(loaded, symbol, &reading_free) {
+                    Some((at, _)) => format!("at {at}, which its hook gives no value"),
+                    None => return Vec::new(),
+                },
+            };
             let sentence = UndecidedSentence {
                 form: UndecidedForm::ExistenceNoValue,
                 sentence: if written {
@@ -3961,7 +4000,17 @@ fn hooked_existence_sentences(
                 .then_some(WRITTEN_FACTS_ENTRY)
                 .into_iter()
                 .chain(total.then_some(TOTAL_FUNCTION_ENTRY))
-                .map(|entry| (sentence.clone(), Some((entry, witness.clone()))))
+                .map(|entry| {
+                    let one_value = if entry == TOTAL_FUNCTION_ENTRY {
+                        "the one value that function{}() and total{}() state"
+                    } else {
+                        "the written one-value sentence"
+                    };
+                    (
+                        sentence.clone(),
+                        Some((entry, format!("{point}, against {one_value}"))),
+                    )
+                })
                 .collect::<Vec<_>>()
         })
         .collect()
@@ -3970,10 +4019,181 @@ fn hooked_existence_sentences(
 /// The most ground applications [`hooked_no_value_witness`] evaluates of one symbol.
 const HOOKED_EXISTENCE_TUPLES: usize = 81;
 
+/// Whether `refutations` give `symbol` itself no value.
+fn refutes_symbol(
+    refutations: &[ContradictedTotal],
+    symbol: &k_rust_backend::term::Symbol,
+) -> bool {
+    refutations
+        .iter()
+        .any(|refuted| refuted.symbol() == symbol.name.as_ref())
+}
+
+/// `term` printed as KORE, compactly.
+fn print_backend_term(term: &Term) -> String {
+    Printer::compact().print_pattern(&k_rust_backend::externalize::term(term))
+}
+
+/// A settled row of a hook's registry at whose points the hook has no value, whatever reading is
+/// taken (a sentence of K's text states the absence), with one point of it
+/// ([`HOOK_NO_VALUE_ROWS`]).
+struct HookNoValueRow {
+    /// The hook, as the symbol's `hook{}()` attribute names it.
+    hook: &'static str,
+    /// The catalogue entry whose settled ruling states the no value.
+    entry: &'static str,
+    /// One point of the row, an argument each.
+    representative: &'static [RowArgument],
+}
+
+/// An argument of a [`HookNoValueRow`]'s representative. Each but [`RowArgument::Any`] names the
+/// sort hook the argument's sort must carry: the carrier of a sort so hooked holds every value
+/// of the hook's domain (kk:t405-hook-attribute D), so the point lies in it in every model.
+enum RowArgument {
+    /// A domain value of a sort hooked with the first, written with the second.
+    Literal(&'static str, &'static str),
+    /// The empty collection of a sort hooked with the first, the application of the symbol
+    /// hooked with the second (the collection's unit hook) of that sort.
+    Unit(&'static str, &'static str),
+    /// Any element of the argument's sort: the row's points are at every one. The first value
+    /// the hook-law checker generates for the sort, a constructor term or a domain value, is
+    /// one; where it generates none, the row is not shown to meet the sort.
+    Any,
+}
+
+/// The hook's registry, its settled no-value rows: each states, at every point of a domain the
+/// row's [`RowArgument`]s give one of, that the hook has no value, whatever reading is taken, so
+/// a one-value statement of a symbol so hooked, at argument sorts that carry the domain, is false
+/// at that point ([`hooked_existence_sentences`]). A hook absent here, or a row of it not listed,
+/// is not decided by the registry, and the bounded search is its only route (lane KONEVAL-REG
+/// step 1: the rows of the hooks already pinned, and `MAP.lookup`'s; the rest is the registry's
+/// gap).
+const HOOK_NO_VALUE_ROWS: &[HookNoValueRow] = &[
+    // `A ^%Int B 0` has no value, whatever A and B.
+    HookNoValueRow {
+        hook: "INT.powmod",
+        entry: "kk:t203-int-powmod",
+        representative: &[
+            RowArgument::Literal("INT.Int", "0"),
+            RowArgument::Literal("INT.Int", "0"),
+            RowArgument::Literal("INT.Int", "0"),
+        ],
+    },
+    // `replaceAtBytes(B, I, R)` at an end `I + length(R)` past `B`: no valid index.
+    HookNoValueRow {
+        hook: "BYTES.replaceAt",
+        entry: "kk:t177-bytes-valid-index",
+        representative: &[
+            RowArgument::Literal("BYTES.Bytes", ""),
+            RowArgument::Literal("INT.Int", "0"),
+            RowArgument::Literal("BYTES.Bytes", "a"),
+        ],
+    },
+    // An encoding none of the five listed names.
+    HookNoValueRow {
+        hook: "BYTES.decodeBytes",
+        entry: "kk:t540-bytes-encoding-unlisted-name",
+        representative: &[
+            RowArgument::Literal("STRING.String", "x"),
+            RowArgument::Literal("BYTES.Bytes", ""),
+        ],
+    },
+    HookNoValueRow {
+        hook: "BYTES.encodeBytes",
+        entry: "kk:t540-bytes-encoding-unlisted-name",
+        representative: &[
+            RowArgument::Literal("STRING.String", "x"),
+            RowArgument::Literal("STRING.String", ""),
+        ],
+    },
+    // `chrChar(-1)` and `ordChar("ab")`.
+    HookNoValueRow {
+        hook: "STRING.chr",
+        entry: "kk:t174-chr-off-range",
+        representative: &[RowArgument::Literal("INT.Int", "-1")],
+    },
+    HookNoValueRow {
+        hook: "STRING.ord",
+        entry: "kk:t174-chr-off-range",
+        representative: &[RowArgument::Literal("STRING.String", "ab")],
+    },
+    // `.Map [K]`, whatever K.
+    HookNoValueRow {
+        hook: "MAP.lookup",
+        entry: "kk:t37-map-lookup-missing",
+        representative: &[RowArgument::Unit("MAP.Map", "MAP.unit"), RowArgument::Any],
+    },
+];
+
+/// The settled no-value row of `hook`'s registry ([`HOOK_NO_VALUE_ROWS`]) whose point meets the
+/// carriers of `symbol`'s argument sorts in every model, with that point as an application of
+/// `symbol` where every argument is built: `None` where no row of the hook meets them. An
+/// argument sort that does not carry the hook's domain (a sort named `SortInt` with no hook,
+/// kk:t405-hook-attribute (2)) meets no row: the hook states nothing there.
+fn registry_no_value(
+    loaded: &BackendDefinition,
+    symbol: &std::sync::Arc<k_rust_backend::term::Symbol>,
+    hook: &str,
+) -> Option<(&'static HookNoValueRow, Option<Term>)> {
+    let sort_hook = |sort: &BackendSort| match sort.node() {
+        SortNode::Application { name, arguments } if arguments.is_empty() => {
+            loaded.sorts().get(name)?.hook.as_deref().map(str::to_owned)
+        }
+        SortNode::Application { .. } | SortNode::Variable(_) => None,
+    };
+    HOOK_NO_VALUE_ROWS
+        .iter()
+        .filter(|row| row.hook == hook && row.representative.len() == symbol.argument_sorts.len())
+        .find_map(|row| {
+            let mut arguments = Vec::new();
+            for (argument, sort) in row.representative.iter().zip(&symbol.argument_sorts) {
+                let built = match argument {
+                    RowArgument::Literal(domain, text) => {
+                        if sort_hook(sort).as_deref() != Some(*domain) {
+                            return None;
+                        }
+                        loaded.domain_value(*sort, *text).ok()
+                    }
+                    RowArgument::Unit(domain, unit) => {
+                        if sort_hook(sort).as_deref() != Some(*domain) {
+                            return None;
+                        }
+                        loaded
+                            .symbols()
+                            .values()
+                            .find(|candidate| {
+                                candidate.attributes.hook.as_deref() == Some(*unit)
+                                    && candidate.argument_sorts.is_empty()
+                                    && candidate.sort_variables.is_empty()
+                                    && candidate.result_sort == *sort
+                            })
+                            .map(|unit| {
+                                Term::application(unit.clone(), Vec::<BackendSort>::new(), vec![])
+                            })
+                    }
+                    // Not shown to meet without an element of the sort.
+                    RowArgument::Any => Some(
+                        k_rust_backend::hook_laws::generated_values(loaded, *sort)?
+                            .first()?
+                            .clone(),
+                    ),
+                };
+                arguments.push(built);
+            }
+            let application = arguments
+                .into_iter()
+                .collect::<Option<Vec<_>>>()
+                .map(|arguments| {
+                    Term::application(symbol.clone(), Vec::<BackendSort>::new(), arguments)
+                });
+            Some((row, application))
+        })
+}
+
 /// The first ground application of the hooked `symbol`, its arguments among the generated values
 /// of their sorts ([`hooked_existence_sentences`]), whose evaluation `refute` finds giving that
-/// application no value against its one value, with the witness and the readings the refutation
-/// rests on; `None` where none is found among the tuples searched.
+/// application no value, printed, with the readings the refutation rests on; `None` where none
+/// is found among the tuples searched.
 fn hooked_no_value_witness(
     loaded: &BackendDefinition,
     symbol: &std::sync::Arc<k_rust_backend::term::Symbol>,
@@ -4006,18 +4226,8 @@ fn hooked_no_value_witness(
             .collect();
         let application = Term::application(symbol.clone(), Vec::<BackendSort>::new(), arguments);
         let (refutations, readings) = refute(&application);
-        if refutations
-            .iter()
-            .any(|refuted| refuted.symbol() == symbol.name.as_ref())
-        {
-            let printed =
-                Printer::compact().print_pattern(&k_rust_backend::externalize::term(&application));
-            return Some((
-                format!(
-                    "at {printed}, which its hook gives no value, against the sentence's one value"
-                ),
-                readings,
-            ));
+        if refutes_symbol(&refutations, symbol) {
+            return Some((print_backend_term(&application), readings));
         }
         // The next tuple, the last argument fastest; past the last one the search ends.
         let mut position = arity;

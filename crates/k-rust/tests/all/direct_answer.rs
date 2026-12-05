@@ -8602,6 +8602,83 @@ fn a_total_function_beside_a_settled_no_value_of_its_hook_answers_no_model_by_t4
     }
 }
 
+/// A text whose `f`, hooked `MAP.lookup` over a sort hooked `MAP.Map` of Int keys and values,
+/// is declared `DECLARED`, with `f`'s one-value sentence `ONE_VALUE`, and whose one rule rewrites
+/// `go` to `c(f((1 |-> 2), 1))`.
+const HOOKED_LOOKUP: &str = r#"
+[]
+module M
+  sort SortS{} []
+  hooked-sort SortN{} [hasDomainValues{}(), hook{}("INT.Int")]
+  hooked-sort SortMap{} [hook{}("MAP.Map"), unit{}(Lblunit{}()), element{}(Lblitem{}()), concat{}(Lblcat{}())]
+  hooked-symbol Lblunit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+  hooked-symbol Lblitem{}(SortN{}, SortN{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
+  hooked-symbol Lblcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+  hooked-symbol Lblf{}(SortMap{}, SortN{}) : SortN{} [DECLARED, hook{}("MAP.lookup")]
+  symbol Lblgo{}() : SortS{} [constructor{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}()]
+  ONE_VALUE
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \top{SortS{}}()), Lblc{}(Lblf{}(Lblitem{}(\dv{SortN{}}("1"), \dv{SortN{}}("2")), \dv{SortN{}}("1")))) []
+endmodule []
+"#;
+
+/// `MAP.lookup` has no value at a key its map does not bind, `.Map [1]` among the points
+/// (kk:t37-map-lookup-missing, settled), and the carrier of a sort hooked `MAP.Map` holds the
+/// empty map (kk:t405-hook-attribute D): declared `function{}()` with `total{}()`, or with its
+/// one-value sentence written, `f` states one value where its hook's row states none, and the
+/// text has no model whatever the run reaches (nomodel {t465}, {t836} or both, in both modes,
+/// recording nothing). The run's own point `(1 |-> 2) [1]` has the value 2. No sort of `f`'s
+/// arguments has values the hook-law checker generates, so the bounded search never looked:
+/// before (lane KONEVAL-REG step 1, 2026-12-05) the run answered `{c(2)}`, a wrong value. The
+/// hook's registry row decides it, and the row's representative `.Map [0]` is the witness.
+#[test]
+fn a_one_value_beside_the_registry_row_of_a_collection_hook_answers_no_model() {
+    let written = r"axiom{R} \exists{R} (Val:SortN{}, \equals{SortN{}, R} (Val:SortN{}, Lblf{}(K0:SortMap{}, K1:SortN{}))) []";
+    for (declared, one_value, entries) in [
+        ("function{}(), total{}()", "", vec![T465]),
+        (
+            "function{}()",
+            written,
+            vec!["kk:t836-written-facts-no-denotation"],
+        ),
+        (
+            "function{}(), total{}()",
+            written,
+            vec![T465, "kk:t836-written-facts-no-denotation"],
+        ),
+    ] {
+        let text = HOOKED_LOOKUP
+            .replace("DECLARED", declared)
+            .replace("ONE_VALUE", one_value);
+        let (strict, default) = strict_and_default(&text, "M", "Lblgo{}()");
+        for (mode, record) in [("default", &default), ("strict", &strict)] {
+            let context = format!("{declared}, written {}, {mode}", !one_value.is_empty());
+            match &record.answer {
+                DirectAnswer::NoModel {
+                    entries: found,
+                    cause,
+                } => {
+                    assert_eq!(
+                        found,
+                        &entries.iter().copied().collect::<BTreeSet<_>>(),
+                        "{context}: {cause}"
+                    );
+                    assert!(
+                        cause.contains("kk:t37-map-lookup-missing"),
+                        "{context}: {cause}"
+                    );
+                }
+                other => panic!("{context}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{context}: {:?}",
+                record.readings
+            );
+        }
+    }
+}
+
 /// c2094's shape at a plain sort T (no hook, no `hasDomainValues{}()`): constructors `z` and `s`
 /// of T, r1 `check(X, X) => found` of priority 40 and r2 `check(X, Z) => other`.
 const CYCINJ_PLAIN_TEXT: &str = r#"[]

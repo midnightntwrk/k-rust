@@ -11,10 +11,11 @@ of sort T and result S, carrying constructor{}() (:7); nullary t1 and t2 of resu
 (:9, :10); a written one-value sentence of a, t1 and t2 (:12-:14) and one of d at every argument (:15,
 X free); t1 and t2 written apart (:17); and n, \or{S}(a, \bottom{S}()) (:19), the no-junk form, which
 lists a and not d. No sentence is an equation and no rewrite axiom is written. The start is a.
-The theory has no model. t1 and t2 denote one element each, x1 and x2, and :17 makes them two
-elements. d's one-value sentence at X = x1 and at X = x2 gives d(x1) and d(x2) an element each. n
-denotes the union of its disjuncts, a's set (introduction-to-matching-logic.tex:732-736), one element
-u by a's one-value sentence, and holds only where that is the whole carrier: so d(x1) = d(x2) = {u}.
+Under kk:t400-ctor-functional's one-value reading (the default) the theory has no model. t1 and t2
+denote one element each, x1 and x2, and :17 makes them two elements. d's one-value sentence at X = x1
+and at X = x2 gives d(x1) and d(x2) an element each. n denotes the union of its disjuncts, a's set
+(introduction-to-matching-logic.tex:732-736), one element u by a's one-value sentence (its at-most
+part, which stands under one-value only: see below), and holds only where that is the whole carrier: so d(x1) = d(x2) = {u}.
 kk:t396-ctor-attribute-alone states d's no confusion with itself (injectivity) under every reading:
 no sentence equates two d-terms or a d-term with a variable (n and :17 equate nothing, the one-value
 sentences give each application its own value), so stated-laws-only, no-confusion,
@@ -23,24 +24,40 @@ only in d(x1 and x2) (introduction-to-matching-logic.tex:1021-1027), the empty s
 different elements. u is then in both and in neither: written facts leave d's applications no allowed
 denotation beside the injectivity t396 supplies. a carries no constructor{}(), so t396 states nothing
 of a, and no apart fact enters.
+Under at-least-one the theory has a model (KCore, ENDCHECK, 2026-12-05). a carries no attribute, so
+t400's reader test selects it ([ruling.kore] (3): the test excludes only function, sortInjection,
+anywhere, macro and alias, and does not read constructor{}()), and a's written one-value sentence is
+read as its at-least part ((4)): a may denote several elements, and n, every element is a's, no longer
+confines S to one. T = {v1, v2}, t1 = {v1}, t2 = {v2}, S = {u1, u2}, a = {u1, u2}, d(v1) = {u1},
+d(v2) = {u2}: n and :17 hold, every at-least part holds, d's applications at different arguments are
+apart (t396's injectivity under every reading), and under constructors-for-sort and
+constructors-unless-equated d builds every element of S. (KCore's engine found a model with S = 6 and
+T = 5 elements.) So the end parts on t400.
 The ids, by KCore's RANK rule (the union over the inclusion-minimal reading sets of the routes to the
 end) and the naming line by role (T400UNNAME, k-rust-a8 with KCore, 2026-12-05: an entry whose
 convention supplies an injectivity is named beside t836). No route reaches the no model with written
 sentences alone: they leave the model S = {u}, T = {v1, v2}, a = {u}, t1 = {v1}, t2 = {v2},
 d(v1) = d(v2) = {u}, in which :12-:19 hold. Every route needs t396, the supplier of d's injectivity, and
-every reading of it states it; every element the route uses is a written one-value sentence's. The
-construct is kk:t836-written-facts-no-denotation's (written facts leave an application no allowed
-denotation; its clause (i), a no-junk sentence confining S to the one element of a ground generator
-by the at-most part of a written one-value sentence, so that d's applications at different arguments
-meet). So the end is nomodel{t396, t836}, strict and default alike.
+every reading of it states it, so t396 does not part the end; every route needs a's at-most part,
+which t400 supplies under one-value only, a count its readings part, so t400 is recorded, not named;
+every element the route uses is a written one-value sentence's. The construct is
+kk:t836-written-facts-no-denotation's (written facts leave an application no allowed denotation; its
+clause (i), a no-junk sentence confining S to the one element of a ground generator by the at-most
+part of a written one-value sentence, so that d's applications at different arguments meet). So the
+strict end is open on t400, and the [default_end] under one-value is nomodel{t396, t836}.
 What this tells (WTONTO2). No apart fact parts d from the listed generator, so no whole-text no-junk
 check holds; the whole-text count's wtOnto (rule [wt-nojunk-count-onto]) lets d through as defined
 onto a (its one sentence is its one-value sentence at an element variable) and rebuilds d at each
 argument within a's carrier, giving the one element of C to two arguments, which t396's one-way fact
-denies. Measured done({a}) on 4e499769c5's def, a value at a text with no model; rule
+denies. Measured done({a}) on 4e499769c5's def, a value at a text with no model under the defaults;
+rule
 [wtonto2-ctor-oneway-refused] (WTONTO2) refuses that pass, and kore.k answers
 KK-WTONTO-CTOR-APART-UNREAD (waived).
 '''
 
 [[end]]
+open = ["kk:t400-ctor-functional"]
+
+[default_end]
 nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]
+defaults = { constructor-term-value-count = "one-value" }

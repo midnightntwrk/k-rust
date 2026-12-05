@@ -34688,12 +34688,18 @@ fn kore_exec_answers_no_model_at_a_decided_no_value_beside_a_written_one_value()
                 ],
                 &format!("{name}, search {search}"),
             );
-            // No entry settles the hook's no value here: each is a decided row's reading
-            // (c4111's chrChar of a surrogate cited kk:t174-chr-off-range, an entry of other
-            // numbers, before REACH's pin).
+            // No entry settles the hook's no value at the run's own point: each is a decided
+            // row's reading (c4111's chrChar of a surrogate cited kk:t174-chr-off-range, an entry
+            // of other numbers, before REACH's pin). Since KONEVAL-REG step 1 the hook's registry
+            // row is the witness first, and STRING.chr's row point is chr(-1), which t174 does
+            // settle; so t174 may be named, only at that point. (Moved: cause; the no model is
+            // unchanged.)
+            let t174_at_its_own_point = output.2.contains(
+                r#"Lblchr{}(\dv{SortN{}}("-1")), which its hook gives no value by the settled row kk:t174-chr-off-range"#,
+            );
             assert!(
                 !output.2.contains("NO-VALUE-BESIDE-STATED-ONE-VALUE")
-                    && !output.2.contains("kk:t174-chr-off-range"),
+                    && (!output.2.contains("kk:t174-chr-off-range") || t174_at_its_own_point),
                 "{name}: {}",
                 output.2
             );

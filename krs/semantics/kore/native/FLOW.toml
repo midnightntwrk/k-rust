@@ -3764,7 +3764,8 @@ ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
 reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (T396NJ2, measured 2026-12-05 on the kcompile of 2be15d99b4, krust 75ce2b3a34, answer.ts --expect): a plain S with a and b valued and written apart, the written no-junk sentence \\or{S}(a, b, \\bottom{S}()), d(S) : S a valued function with d(a) = b, d(b) = b and d(\\dv{S}(\"x\")) = a, start go. Under t815's default no-sentence the \\dv's set lies in S, d maps S into b's set, and e makes d's application at the \\dv a's set: no model, nomodel{t836}. The control was written to drive wtIn's \\dv rule through d's argument (KK-NOJUNK-BARE-DV-KEPT); the run stops first at the function-meet guard (d's equations at a and at the \\dv may meet), a ticket, no value: a precision waiver"
 
 # WTONTO2 (2026-12-05): the shapes wtOnto's re-choice let through beside t396's default facts, each
-# measured done({a}) on 4e499769c5's def where the end is nomodel{t396, t836}; rule
+# measured done({a}) on 4e499769c5's def where the end is nomodel{t396, t836} (at c5375 and c5376 the
+# default end, their strict end open on t400 since ENDFIX, 2026-12-05); rule
 # [wtonto2-ctor-oneway-refused] now refuses the count's pass there (precision, no wrong value).
 [[waiver]]
 check = "expectation"
@@ -3796,7 +3797,7 @@ program = "native/controls/c5375-wtonto2-ctor-args-oneway-merged-nomodel/kore-k.
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-CTOR-APART-UNREAD\\\"\",\"String\"))" } }] }
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WTONTO-CTOR-APART-UNREAD"
-reason = "KK-WTONTO-CTOR-APART-UNREAD: the listed generator a carries no constructor{}(), so no apart fact enters and no whole-text no-junk check holds; the whole-text count passes (wtOnto re-chooses d(t1) and d(t2) into a's one element), and rule wtonto2-ctor-oneway-refused refuses that pass, d carrying t396's one-way fact. The end nomodel{t396, t836} stands (d's injectivity against S confined to one element), reached once a whole-text check reads t396's one-way fact beside a no-junk count"
+reason = "KK-WTONTO-CTOR-APART-UNREAD: the listed generator a carries no constructor{}(), so no apart fact enters and no whole-text no-junk check holds; the whole-text count passes (wtOnto re-chooses d(t1) and d(t2) into a's one element), and rule wtonto2-ctor-oneway-refused refuses that pass, d carrying t396's one-way fact. The default end nomodel{t396, t836} stands under t400's one-value (d's injectivity against S confined to one element by a's at-most part; the strict end is open on kk:t400-ctor-functional, whose at-least-one leaves a model, KCore ENDCHECK 2026-12-05), reached once a whole-text check reads t396's one-way fact beside a no-junk count"
 
 [[waiver]]
 check = "expectation"
@@ -3804,7 +3805,7 @@ program = "native/controls/c5376-wtonto2-two-ctors-omitted-one-gen-nomodel/kore-
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-CTOR-APART-UNREAD\\\"\",\"String\"))" } }] }
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WTONTO-CTOR-APART-UNREAD"
-reason = "KK-WTONTO-CTOR-APART-UNREAD: neither unlisted constructor is apart from the listed non-constructor a, so no whole-text no-junk check holds; the whole-text count passes (wtOnto re-chooses d1 and d2 one at a time into a's one element), and rule wtonto2-ctor-oneway-refused refuses that pass, d1 and d2 carrying t396's default facts. The end nomodel{t396, t836} stands (t396 parts d1 and d2, S has one element), reached once a whole-text check reads t396's apartness among unlisted constructors"
+reason = "KK-WTONTO-CTOR-APART-UNREAD: neither unlisted constructor is apart from the listed non-constructor a, so no whole-text no-junk check holds; the whole-text count passes (wtOnto re-chooses d1 and d2 one at a time into a's one element), and rule wtonto2-ctor-oneway-refused refuses that pass, d1 and d2 carrying t396's default facts. The default end nomodel{t396, t836} stands under t400's one-value (t396 parts d1 and d2, S has one element by a's at-most part; the strict end is open on kk:t400-ctor-functional, whose at-least-one leaves a model, KCore ENDCHECK 2026-12-05), reached once a whole-text check reads t396's apartness among unlisted constructors"
 
 # WTONTOMEM (2026-12-05): KDMEMPROBE probe 1, wtOnto's re-choice at an unlisted overload member, measured
 # done({a}) on main at 7b807c66e2 where the default end is nomodel{t407, t836}; rule
