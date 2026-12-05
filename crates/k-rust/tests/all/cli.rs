@@ -36217,9 +36217,15 @@ fn kore_exec_refuses_a_coverage_the_run_meets_at_an_intermediate_state() {
             args.push("--strict-readings".as_ref());
         }
         let (status, stdout, stderr) = krust_command(&args);
+        // A strict run stops first at the listing's constructor-attribute-meaning count (exit 1,
+        // the open-point halt), whose message still carries the coverage refusal below.
         assert_eq!(
             status,
-            Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+            Some(if strict {
+                1
+            } else {
+                i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)
+            }),
             "strict {strict}: {stdout}{stderr}"
         );
         assert!(
@@ -36253,9 +36259,14 @@ fn kore_exec_refuses_a_coverage_the_run_meets_through_an_injection() {
             args.push("--strict-readings".as_ref());
         }
         let (status, stdout, stderr) = krust_command(&args);
+        // As above: a strict run halts at the constructor-attribute-meaning open point first.
         assert_eq!(
             status,
-            Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+            Some(if strict {
+                1
+            } else {
+                i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)
+            }),
             "strict {strict}: {stdout}{stderr}"
         );
         assert!(
