@@ -34914,7 +34914,7 @@ module KORE-NATIVE
   // KDT843: the degree beyond the format at F other than 1, where the argument above shows the root
   // is the value of no datum: kk:t843-float-root-inexact's point, decided nearest-even, the datum
   // nearest the real root, which the host computes at binary32 and binary64 correctly rounded at every
-  // degree (its root is not 1 in general: the 54th root of 2^53 is about 1.98); at another format the
+  // degree (its root is not 1 in general: the 54th root of 2^53 lies between 1 and 2); at another format the
   // host's limit, ticketFloatFormat. Both under hNearOr, so unnamed-or-none keeps the residual
   // (nearBy, section 9). Before KDT843 the residual at every reading (t522-root-far-inexact-rest).
   syntax HVal ::= fRootFarAt(Bool, Float, Int) [function, total, symbol(fRootFarAt)]   // F of binary32 or binary64, F, N

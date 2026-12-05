@@ -14,8 +14,7 @@
 #   binary64, t522 (4)'s silence, and kk:t843-float-root-inexact's point. Under nearest-even, the
 #   registry's decided default (float-root-inexact-rounding), rootFloat(2.0, 2) is the datum of binary64
 #   nearest the square root of 2, ties to even (no tie arises: a midpoint has 54 significant bits, and
-#   its square is no datum), which is 6369051672525773 * 2^-52, written in kore.k's spelling of a Float
-#   value (its exact decimal and p53x11): 1.4142135623730951454746218587388284504413604736328125p53x11
+#   its square is no datum), written in kore.k's spelling of a Float value (its exact decimal and p53x11): 1.4142135623730951454746218587388284504413604736328125p53x11
 #   (the spelling the binding's normalizeEndKoreSpelling gives krust's correctly rounded root at this
 #   text). Under unnamed-or-none it is nothing or one Float no sentence names, per interpretation, a
 #   residual (t522's some-or-none read alone, kore.k's answer at every reading before KDT843).

@@ -64,7 +64,7 @@ open = ["kk:t03-applied-rule-blocks", "kk:t843-float-root-inexact"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("1.4142135623730951454746218587388284504413604736328125p53x11"), \dv{SortF{}}("2.0p53x11"), \dv{SortF{}}("2.0p53x11"), \dv{SortF{}}("1.0p53x11"), \dv{SortF{}}("1.0p53x11"))']
-defaults = { rule-blocks-with-undefined-result = "applied-blocks", float-root-inexact-rounding = "nearest-even" }
+defaults = { float-root-inexact-rounding = "nearest-even" }
 
 [[end]]
 readings = ["kk:t843-float-root-inexact#unnamed-or-none"]
