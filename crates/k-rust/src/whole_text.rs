@@ -7281,7 +7281,8 @@ enum ScanSide<'m> {
     Alias(&'m Pattern),
     /// A sort injection's instance: opposite a constructor it withholds that constructor's clash
     /// with every one, kk:t401-inj-ctor-distinct's injection/constructor pair included; opposite
-    /// a constructor, a variable or an injection it ties the instance itself.
+    /// a constructor, a variable or an injection it marks the instance for the equated-instance
+    /// no-model guard (not a Layer 1 tie: see [`Scan::equation`]).
     Injection(&'m Symbol),
     /// A connective, a set variable, or anything else no term heads: not read, so both sides
     /// tie everything they apply (k-rust-a8's ruling 4, conservative). `\or(c(), d()) = e()`
@@ -7389,10 +7390,19 @@ impl<'m> Scan<'_, 'm> {
             (ScanSide::Constructor(c), ScanSide::Variable(_))
             | (ScanSide::Variable(_), ScanSide::Constructor(c)) => self.every.tie(c),
             // An injection instance's terms equated with a constructor's, a variable's or an
-            // injection's: the instance is tied, that one only (k-rust-a8's per-instance ruling,
-            // NJONE-8; a8 2026-12-05 on FREEGEN-3b's held pins), and Layer 1 no longer reads
-            // kk:t399-inj-coherence-convention's injectivity or kk:t401-inj-ctor-distinct's
-            // apartness at it ([`Separators::injection_kept`]).
+            // injection's. This is no Layer 1 tie: kk:t399-inj-coherence-convention and
+            // kk:t401-inj-ctor-distinct hold whatever the text writes (t401 (4), [ruling.kore]
+            // (7)), and only t396 (4) narrows by an equating sentence, counting sides headed by
+            // `constructor{}()` symbols or variables, which `inj` (`sortInjection{}()`) is not
+            // (k-rust-a8, 2026-12-05). Such a sentence contradicts those conventions where it
+            // holds, so the text may have no model; it is a no-model guard (like the `g() = X`
+            // guard below): the instance, that one only, is withheld from
+            // [`Separators::injection_kept`], which only adds refusals. The precise answer
+            // (INJNOMODEL, not yet given) is a no model that is reading-free where the equated
+            // term's element is one by the conventions alone (t401 [ruling.kore] (7)'s own
+            // shape), and records kk:t397-functional-attribute-alone (the strict mode open there)
+            // where that element rests on `functional{}()` alone, as an ensures beside a
+            // function's value does.
             (ScanSide::Constructor(c), ScanSide::Injection(i))
             | (ScanSide::Injection(i), ScanSide::Constructor(c)) => {
                 self.every.tie(c);
@@ -10367,9 +10377,11 @@ impl<'m> Separators<'m> {
     /// written subsort relation closed under transitivity: where kk:t399-inj-coherence-convention
     /// makes it one-to-one and kk:t401-inj-ctor-distinct sets its terms apart from the
     /// constructors its scope selects (none with several sort injections,
-    /// kk:t841-several-sort-injections (4)), and no sentence ties the instance ([`Scan`]: its
-    /// terms equated with a constructor's, a variable's or an injection's; the instance alone,
-    /// k-rust-a8's per-instance ruling). Layer 1's reading of an injection.
+    /// kk:t841-several-sort-injections (4)). Layer 1's reading of an injection, less the
+    /// instances the equated-instance no-model guard withholds ([`Scan::equation`]: a sentence
+    /// equating the instance's terms with a constructor's, a variable's or an injection's
+    /// contradicts t399 and t401, which no sentence narrows; withheld here, that instance alone,
+    /// until the precise no model, INJNOMODEL, is given). The guard only adds refusals.
     fn injection_kept(&self, injection: &Symbol) -> bool {
         if self.injection.is_some_and(|name| injection.name == name)
             && let [from, into] = injection.sort_parameters.as_slice()

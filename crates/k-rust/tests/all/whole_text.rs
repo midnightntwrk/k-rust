@@ -2467,23 +2467,32 @@ endmodule []
 /// `inj{C, B}` over the two-element A and C, so B is confined finitely; f : B -> B, no generator,
 /// has the covered exempt equations f(inj{A, B}(X)) = inj{C, B}(c1()) and
 /// f(inj{C, B}(Y)) = inj{A, B}(a1()), and the start applies it.
-/// The load refuses a constructor- or injection-headed equation of its own, so each genuine tie
-/// below is written as the ensures of a function's equation, which is asserted (Layer 1 reads
-/// it), the function's value itself stating nothing.
-/// - e() = inj{A, P}(a1()) ensuring inj{A, P}(a1()) = inj{A, P}(a2()), a sentence on the terms
-///   of inj{A, P}, another instance: it ties that instance alone, both of B's injections stay
-///   kept (kk:t399-inj-coherence-convention, kk:t401-inj-ctor-distinct (2): A and C have no
-///   common lower sort), f is determined, and f is not found.
+/// t399 and t401 hold whatever the text writes (kk:t401-inj-ctor-distinct (4) and [ruling.kore]
+/// (7)); only kk:t396-ctor-attribute-alone (4) narrows by an equating sentence, counting sides
+/// headed by `constructor{}()` symbols or variables, and `inj` carries `sortInjection{}()`, so no
+/// sentence ties an injection instance (k-rust-a8, 2026-12-05). A sentence equating two terms of
+/// one instance contradicts those conventions; the load refuses an injection-headed equation of
+/// its own, so such a sentence is written below as the asserted ensures of a function's equation.
+/// - e() = inj{A, P}(a1()) ensuring inj{A, P}(a1()) = inj{A, P}(a2()), another instance: both of
+///   B's injections stay kept (kk:t399-inj-coherence-convention, kk:t401-inj-ctor-distinct (2):
+///   A and C have no common lower sort), f is determined, and f is not found. Its precise
+///   answer is the guard's below with e for k, and nothing gives it yet: the text's direct
+///   answer refuses only beside k, which has no equation here (measured 2026-12-05, without k
+///   the default answer is a final; INJNOMODEL), so it is not pinned.
 /// - k() = inj{A, B}(a1()), k a function generator of a second no-junk sentence of B: a
 ///   function-value equation, which states k's value only and equates no injection terms
 ///   (k-rust-a8's ruling 1 on FREEGEN-3a's readings; confirmed for this pin, 2026-12-05). f's
 ///   two equations stay separated, f is determined, and f is not found (it was found under the
 ///   free set's reading, which tied inj{A, B}).
-/// - k() = inj{C, B}(c1()) ensuring inj{A, B}(a1()) = inj{A, B}(a2()), a sentence on inj{A,
-///   B}'s terms: a genuine tie of inj{A, B} itself, so Layer 1 no longer keeps that instance
-///   ([`Separators::injection_kept`]), f's argument pattern at it is no longer built from kept
-///   symbols, f is not determined, and the bound is found beside f. The control: k's equation
-///   with `\top` for its ensures, nothing found.
+/// - k() = inj{C, B}(c1()) ensuring inj{A, B}(a1()) = inj{A, B}(a2()): the equated-instance
+///   guard's pin. The ensures holds where k has a value, and k's one value rests on
+///   `functional{}()` alone; there t399 makes a1() and a2() one and t396 sets them apart, so the
+///   precise answer is no model recording kk:t397-functional-attribute-alone in the default mode
+///   and open on t397 in the strict one (INJNOMODEL, not yet given). Until then a no-model guard
+///   withholds the instance ([`Separators::injection_kept`]): f's argument pattern at it is no
+///   longer built from kept symbols, f is not determined, the bound is found beside f, and the
+///   direct answer is that refusal in both modes. The control: k's equation with `\top` for its
+///   ensures, nothing found.
 #[test]
 fn a_tie_on_one_injection_instance_leaves_the_others_free() {
     let module = "NJONE-EIGHT-INSTANCE";
@@ -2547,11 +2556,24 @@ endmodule []
     };
     let (found, bounds) = beside_f(&k_ensuring(r"\top{SortB{}} ()"));
     assert!(!found, "k's value alone: {bounds:?}");
-    let this_instance = k_ensuring(
+    // The guard's pin, not a tie: no sentence ties an injection instance.
+    let equated_instance_guard = k_ensuring(
         r"\equals{SortB{}, SortB{}} (inj{SortA{}, SortB{}}(Lbla1{}()), inj{SortA{}, SortB{}}(Lbla2{}()))",
     );
-    let (found, bounds) = beside_f(&this_instance);
-    assert!(found, "this instance: {bounds:?}");
+    let (found, bounds) = beside_f(&equated_instance_guard);
+    assert!(found, "the equated-instance guard: {bounds:?}");
+    // The guard's direct answer, measured 2026-12-05: the refusal at f's equations, in both
+    // modes (acceptable beside the precise answer, Default no model recording t397, Strict open
+    // on t397; INJNOMODEL).
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&equated_instance_guard, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::EQ_ARG_EQUATED, "{mode:?}: {cause}");
+                assert!(cause.contains(" of Lblf, "), "{mode:?}: {cause}");
+            }
+            other => panic!("the equated-instance guard in {mode:?}: {other:?}"),
+        }
+    }
 }
 
 /// NJONE-8 (3, KCore: every decision uses the full generator set): D's no-junk sentence lists
@@ -2601,7 +2623,10 @@ endmodule []
 ///   constructor terms (k-rust-a8's ruling 1 on FREEGEN-3a's readings; confirmed for this pin,
 ///   2026-12-05). a, b and c stay apart by Layer 1, q's three equations are separated, q is
 ///   determined, and nothing is found beside q (it was found under the free set's reading, which
-///   tied b). e, no generator of the first sentence, is found beside it; that is not this pin.
+///   tied b). The bound beside e, no generator of the first sentence, is found too, and by
+///   meaning it should not be: e() = b() fixes e's value at its only argument, b a generator of
+///   the first sentence, so e is determined. A precision gap (NJDETGEN): `determined_symbols`
+///   reads only symbols that are no generator, and e is one (of the second sentence). Not pinned.
 /// - V = c() beside a function h with h() = a() ensuring b() = c(): the ensures is asserted, two
 ///   constructor-headed sides, a genuine tie of b and c (the load refuses a constructor-headed
 ///   equation of its own, so the tie is written as an ensures). Layer 1 keeps neither apart, q's
@@ -2650,8 +2675,7 @@ endmodule []
             .any(|(_, sentence)| sentence.contains("beside Lblq "));
         (found, bounds)
     };
-    // e, no generator of the first no-junk sentence, stands beside it, and that bound is found;
-    // this pin's point is q.
+    // The bound beside e is found too, a precision gap (NJDETGEN, see above): this pin is q's.
     let (found, bounds) = beside_q(&inputs(
         "Lblc{}()",
         r"  symbol Lble{}() : SortD{} [function{}(), functional{}()]
