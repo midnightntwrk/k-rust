@@ -796,6 +796,8 @@ pub(super) fn category(msg: &str) -> String {
         "finals-form"
     } else if msg.starts_with("parse") {
         "parse error"
+    } else if msg.contains("encoding size:") {
+        "encoding size"
     } else if msg.contains("infinite image") {
         "theory: infinite image"
     } else if msg.contains("Z3 unknown") {
