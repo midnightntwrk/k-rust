@@ -1,0 +1,65 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5491-kdinjfix-t836-inj-equals-apart-unreached.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5491-kdinjfix-t836-inj-equals-apart-unreached.kore), hand-written,
+#   with no K-shaping: c5490's text without f and its sentences. Sorts A, C, B, P and Q (:3-:7); the
+#   constants a1, a2 of A and c1, c2 of C, each with constructor{}(), functional{}() and injective{}()
+#   (:10-:13), no one-value or no-confusion sentence of them written; e of P with function{}() and
+#   functional{}() (:15), no one-value sentence of e written; go and r of Q, constructors (:16, :17). The
+#   written no-junk sentences of A ({a1, a2}), C ({c1, c2}) and B (inj{A,B} and inj{C,B}) (:19-:21); the
+#   subsort axioms of A < B, C < B and A < P (:23-:25). e's one equation,
+#   e() = \and(inj{A,P}(a1()), \equals(inj{A,P}(a1()), inj{A,P}(a2()))) (:27), with no mark; the one
+#   rewrite axiom go => r(inj{C,B}(c1())) (:29). The start is go. No rule or start applies e.
+#   e's right side denotes nothing under kk:t396-ctor-attribute-alone's decided default, by c5490's
+#   argument at its :34, which is this text's :27 word for word: :27 is e's only equation, its premise
+#   \top, so it applies (kk:t12-eq-priority-owise [ruling.kore]) and states e() to be the set its right
+#   side denotes (introduction-to-matching-logic.tex:880-885), inj{A,P}(a1())'s where inj{A,P}(a1()) and
+#   inj{A,P}(a2()) are one set and empty elsewhere. An element w of it is inj(x) for x of a1() and inj(y)
+#   for y of a2(); kk:t399-inj-coherence-convention's injectivity at the written pair A < P ([ruling.kore]
+#   (5)) gives x = y, an element built by a1 and by a2. No sentence writes a1 and a2 apart; t396
+#   (unsettled) states that no element is both under its decided default constructors-unless-equated: a1
+#   and a2 carry constructor{}(), no sentence equates an a1-term with an a2-term (:27's inner \equals is a
+#   subpattern, not a sentence), and neither heads an equation. So under that default e() is empty. No
+#   value count of a1 or a2 enters: were a1() empty, the \and would be empty already.
+#   The default end. e carries function{}(), so kk:t400-ctor-functional's test leaves it out, and its one
+#   value rests on functional{}() alone (kk:t397-functional-attribute-alone's point). Under t397's
+#   decided default functional-axiom e() is exactly one element, and it is the empty set: the text has no
+#   model, whatever its start: kk:t836-written-facts-no-denotation's clause (c), through functional{}().
+#   The ids, as KCore ruled them at c5490 (2026-12-05, lane KDINJFIX): named t836, the construct; t399,
+#   settled, whose injectivity the route uses; t396, an unsettled apartness supplier on the route (no
+#   no-confusion is written, so a1 apart from a2 is t396's default), named and its reading recorded, as at
+#   native/controls/c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel. Recorded, not named: t397's
+#   functional-axiom, the count of e. The non-emptiness of a1() and a2() is t400's at-least part, a count
+#   every reading gives: t400 is neither named nor recorded. kk:t401-inj-ctor-distinct does not bear (both
+#   sides apply the one injection inj{A,P}). So the [default_end] is nomodel {t396, t399, t836}, recording
+#   constructors-unless-equated and functional-axiom.
+#   The strict end. Under t396's stated-laws-only a1 and a2 may share an element, so inj{A,P}(a1()) is
+#   inj{A,P}(a2()), the \equals is \top, e() is one element, and a model exists; under t397's
+#   stated-laws-only e() may be empty and every sentence holds. Either way go steps by :29 to
+#   r(inj{C,B}(c1())) (kk:t02-step-successors), which no rewrite axiom applies to, a final state
+#   (kk:t06-final-configuration). r is a rule-written constructor t400's test selects, so the end there is
+#   open on its count (T400-END, as at native/controls/c3066-kdside2-t234-inner-ceil-defined): under t400's
+#   one-value, or t493's unique-output (r carries injective{}() without function{}()), r's term is one
+#   element and the end is {r(inj{C,B}(c1()))}; under at-least-one and t493's other readings it may denote
+#   two. The strict end is open on t396, t397, t400 and t493, as c5490's.
+#   What this control tells. The run never applies e, and :27's right side is empty by the apartness of two
+#   constructors' injections, not by its form. A reader that judges e only where a run applies it, or reads
+#   an empty right side only by its form (\bottom, or its \and with \top), answers {r(inj{C,B}(c1()))}
+#   where the default end is no model: a wrong value. kore.k answered exactly done({r(inj{C,B}(c1()))})
+#   before KDINJFIX (krust 75ce2b3a34 krun of the kcompile of 8d3598d59a, close to main, lane KDINJVAL's
+#   probe PROBE-INJVAL-NO-F, 2026-12-05). KDINJFIX's whole-text reader (kore.k section 5, WHOLE836's
+#   w836Ap, rule whole836-equals-apart-nomodel) reads :27 at its point and answers the no model; the
+#   mutation whole836-equals-apart-unread, the reader dropped, gives the value back, so this control kills
+#   it by value.
+
+[inputs]
+DEF = { "$file" = "c5491-kdinjfix-t836-inj-equals-apart-unreached.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5491-KDINJFIX-T836-INJ-EQUALS-APART-UNREACHED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t399-inj-coherence-convention\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))))" } }]

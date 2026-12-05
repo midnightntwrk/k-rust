@@ -4035,7 +4035,10 @@ module KORE-NATIVE
   rule ovlNjCounts(Fa, X:KoreSymbolId, ListItem(_) L) => ovlNjCounts(Fa, X, L) [owise]
   // guard first (WTCOST): the completeness walk only where the sentence applies the member
   rule ovlNjBy(false, _, _, _) => false
-  rule ovlNjBy(true, Fa, S:KoreSort, Ds:KorePatterns) => notBool ovlNjComplete(Fa, S, ovlNjGens(Ds))
+  // the sentence counts where a sort-parametric overload member occurs (KDVARMEM, ovlMemberParametric,
+  // section 3): ovlNjCtors selects members by cycResIs, which never selects a var-result member, so
+  // the sentence is not read complete there and no family is read clean by it
+  rule ovlNjBy(true, Fa, S:KoreSort, Ds:KorePatterns) => ovlMemberParametric(Fa) orBool notBool ovlNjComplete(Fa, S, ovlNjGens(Ds))
   rule [t407-overload-equal-clean-nojunk-complete]: ovlNjComplete(facts(Fu, _, _, At, Sy), S:KoreSort, Gs:List)
     => finPlainSort(At, S) andBool subPairsKey in_keys(At) andBool ovlNjCtors(At, Sy, Fu, S, Gs, symIds(At)) andBool ovlNjPairs(At, Fu, S, Gs, writtenPairs(At))
   rule ovlNjComplete(_, _, _) => false [owise]
@@ -6526,6 +6529,53 @@ module KORE-NATIVE
   syntax Bool ::= finGen(Set, Map, Map, KoreSymbolId)           [function, total, symbol(finGen)]   // facts' Fu, attributes, symbols, D
   rule [t396-nojunk-member-generator]: finGen(Fu, At, Sy, D:KoreSymbolId)
     => symHas(At, D, #token("constructor", "KoreId")) orBool (overloadNamed(D) in Fu andBool ctorSym(Sy, At, D))
+  // Sort-parametric overload members (KDVARMEM, the interim soundness fix a8 asked for; KCore's
+  // reading of t396 (14) of 2026-12-05). A generator of t396's default no junk at a sort S is a
+  // symbol of result S carrying constructor{}(), or an overload member (an argument of a
+  // symbol-overload{}() attribute, overloadNamed) of result S carrying neither function{}() nor
+  // hook{}(), whatever else it carries (anywhere{}() included). A member with sort parameters, or
+  // whose declared result is a sort variable, counts per instance: h{Q} is a generator at S at each
+  // instance whose result sort is S, under the same condition. finGen's member disjunct reads
+  // ctorSym, which admits only a declaration without sort parameters (isPlainSym), and so do the
+  // cycle readers' member tests (cycMemberOpen, cycSibNoMember through ctorSym; cycMembersApart,
+  // cycOvlOthers and ovlNjCtors through cycResIs, which compares the declared result, never an
+  // instance): such a member is read as no generator anywhere. Reading fewer generators than there
+  // are over-confines the no junk: t710's no-base readers (finAllTake, finFamPass) may find every
+  // generator of S taking S and answer nomodel where an instance is a base
+  // (native/controls/c5510-kdvarmem-var-result-member-base-value: h{Q}() : Q beside s(S) : S, a model
+  // under every reading, measured nomodel{t710} on the kcompile of 8d3598d59a); the cycle readers
+  // may read S clean and refute a cycle such a member's term closes
+  // (native/controls/c5512-kdvarmem-unmarked-param-member-ctor-cycle-conditioned: c4927's text with
+  // its members given a sort parameter, measured {other} against c4927's conditioned list).
+  // Until the readers read members at their instances, the text is refused wherever such a member
+  // occurs (ovlMemberParametric): the whole-text no-model checks that read t396's generators
+  // (finBaseAny, t396NjIds, t396NbIds) give nothing there, a written no-junk sentence applying a member
+  // counts against its family's cleanness (ovlNjBy, so no family is read clean through ovlNjCtors), and the run answers
+  // KK-OVL-MEMBER-PARAMETRIC-UNREAD after the other tickets (ovlParBy, section 5), before any step,
+  // so no cycle or apart reader gives a step's value either. And (a8, 2026-12-05) the ticket is
+  // answered before every whole-text no-model check (rule [t396-member-parametric-before-nomodel],
+  // section 5, beside NOMODELSET), so no check that reaches a generator, cycle or apart reader
+  // answers a no model there; the gates above stay as the readers' own guards. A ticket is sound under every reading; the
+  // scope is the texts with such a member, none in the corpus (measured over every DEF of
+  // texts/, malformed/ and native/controls/ at 17a5877f5b). A member with function{}() or hook{}()
+  // is no generator and refuses nothing. Alternative (MUTATIONS.toml
+  // t396-member-parametric-unread-dropped): the predicate false, the readings before KDVARMEM.
+  syntax Bool ::= ovlMemberParametric(Facts)                    [function, total, symbol(ovlMemberParametric)]
+                | ovlParIn(Set, Map, Map, List)                 [function, total, symbol(ovlParIn)]     // facts' Fu, attributes, symbols, the symbols to read
+                | ovlParDecl(KItem)                             [function, total, symbol(ovlParDecl)]   // the member's entry
+  syntax String ::= ticketOvlParam() [function, total, symbol(ticketOvlParam)]
+  rule ticketOvlParam() => "KK-OVL-MEMBER-PARAMETRIC-UNREAD"
+  rule [t396-member-parametric-unread]: ovlMemberParametric(facts(Fu, _, _, At, Sy)) => ovlParIn(Fu, At, Sy, symIds(At))
+  rule ovlParIn(_, _, _, .List) => false
+  rule ovlParIn(Fu, At, Sy, ListItem(D:KoreSymbolId) L)
+    => (overloadNamed(D) in Fu andBool ovlParDecl(Sy:Map [ D ] orDefault D)
+        andBool notBool fnAttr(At, D) andBool notBool symHasNamed(At, D, #token("hook", "KoreId")))
+       orBool ovlParIn(Fu, At, Sy, L)
+    requires D in_keys(Sy)
+  rule ovlParIn(Fu, At, Sy, ListItem(_) L) => ovlParIn(Fu, At, Sy, L) [owise]
+  // some sort parameter, or a sort variable as the declared result
+  rule ovlParDecl(sym(Vs:KoreSortVars, _:KoreSorts, R:KoreSort, _:Bool)) => varCount(Vs) >Int 0 orBool finVarResult(sym(Vs, .KoreSorts, R, false))
+  rule ovlParDecl(_) => false [owise]
   syntax Set ::= finFamCands(Set, Map, Map, List, Set)          [function, total, symbol(finFamCands)]   // facts' Fu, attributes, symbols, the symbols to read, the candidates so far
                | finFamPass(Set, Map, Map, Set, Set, List)      [function, total, symbol(finFamPass)]    // facts' Fu, attributes, symbols, candidates, those with a finite term, the symbols to read
   syntax Bool ::= finCountNoModel(Facts, KoreSymbolId, String)  [function, total, symbol(finCountNoModel)]
@@ -6653,7 +6703,11 @@ module KORE-NATIVE
   rule finDeclSorts(_) => .KoreSorts [owise]
   // A sort all of whose constructors take it (Bool-dispatched on a constructor C that takes its own
   // result sort S, S with no sort parameter, no hook, no domain values and no sort below it).
-  rule finBaseAny(facts(Fu, Di, In, At, Sy)) => finBaseIn(facts(Fu, Di, In, At, Sy), symIds(At)) orBool finFamNoBase(facts(Fu, Di, In, At, Sy))
+  // Not where a sort-parametric overload member is no generator these readers count (KDVARMEM,
+  // ovlMemberParametric, above): the run answers its ticket there.
+  rule finBaseAny(facts(Fu, Di, In, At, Sy))
+    => notBool ovlMemberParametric(facts(Fu, Di, In, At, Sy))
+       andThenBool (finBaseIn(facts(Fu, Di, In, At, Sy), symIds(At)) orBool finFamNoBase(facts(Fu, Di, In, At, Sy)))
   rule finBaseIn(_, .List) => false
   rule finBaseIn(Fa, ListItem(C:KoreSymbolId) L) => finNoBase(Fa, C) orBool finBaseIn(Fa, L)
   rule finBaseIn(Fa, ListItem(_) L) => finBaseIn(Fa, L) [owise]
@@ -8129,11 +8183,33 @@ module KORE-NATIVE
   // A sort above A (A < M) is a mid sort, where cycMidAt's parting from M's injected elements is the
   // fact needed, and is not tested here. Alternatives (MUTATIONS.toml): cycsib2-target-k-parted (S not
   // K unread) and cycsib2-sibling-member-parted (members at a sibling read as at a mid sort).
+  // A third condition of cycSibAt, M's no junk stated (KDCYCSIBMEM, rule
+  //     [t396-sibling-nojunk-stated]; mutation kdcycsibmem-sibling-nojunk-unread): a symbol of result M
+  //     carries constructor{}(). t831 (1) parts inj{M,B}(g(..)) from inj{A,B}(w) only at a generator
+  //     g of M, so the sibling is parted only where every element of M is a generator's term or an
+  //     injected element, the no junk. kk:t396-ctor-attribute-alone states it at a sort with a symbol
+  //     carrying the attribute; at a sort with none, M need only be non-empty (KCore, 2026-12-05, as
+  //     c5432's end reads it), and M may hold an element m with inj{M,B}(m) = inj{A,B}(e) whatever
+  //     M's symbols are. Which members are generators bears only where the no junk is stated: under
+  //     KCore's narrowed ruling of 2026-12-05 a member carrying function{}() or a hook is none, so
+  //     cycSibNoMember's ctorSym gate stays. In native/controls/c5494-kdcycsibmem-sibling-function-
+  //     symbol-no-junk-unstated-conditioned (c5432 with M's family replaced by one L : D -> M carrying
+  //     function{}()) M has no member, every member test passed, and the run answered {other}, a
+  //     wrong value: L(ζ) = m, e = c(ζ, inj{M,B}(m)) keeps every sentence and has the cycle. Not read:
+  //     a written no-junk sentence at M (a sort with no constructor{}() symbol and a written \or of
+  //     generators); the reader refuses there too, which only gives up a verdict.
   syntax Bool ::= cycSibAt(Facts, KoreSort, KoreSort)            [function, total, symbol(cycSibAt)]        // .., B, M
                 | cycSibPlain(Facts, KoreSort)                    [function, total, symbol(cycSibPlain)]     // .., M
                 | cycSibNoMember(Set, Map, Map, KoreSort, List)   [function, total, symbol(cycSibNoMember)]  // Fu, At, Sy, M, the symbols
+                | cycSibNoJunk(Facts, KoreSort)                   [function, total, symbol(cycSibNoJunk)]    // .., M
+                | cycSibCtorIn(Map, Map, KoreSort, List)          [function, total, symbol(cycSibCtorIn)]    // At, Sy, M, the symbols
   rule [t831-sibling-target-not-k]: cycSibAt(Fa:Facts, B:KoreSort, M:KoreSort)
-    => B =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool cycSibPlain(Fa, M)
+    => B =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool cycSibNoJunk(Fa, M) andBool cycSibPlain(Fa, M)
+  rule [t396-sibling-nojunk-stated]: cycSibNoJunk(facts(_, _, _, At, Sy), M:KoreSort) => cycSibCtorIn(At, Sy, M, symIds(At))
+  rule cycSibCtorIn(_, _, _, .List) => false
+  rule cycSibCtorIn(At, Sy, M:KoreSort, ListItem(H:KoreSymbolId) L)
+    => (symHas(At, H, #token("constructor", "KoreId")) andBool cycResIs(Sy, H, M)) orElseBool cycSibCtorIn(At, Sy, M, L)
+  rule cycSibCtorIn(At, Sy, M:KoreSort, ListItem(_) L) => cycSibCtorIn(At, Sy, M, L) [owise]
   rule [t831-sibling-no-member]: cycSibPlain(facts(Fu, _, _, At, Sy), M:KoreSort)
     => cycSibNoMember(Fu, At, Sy, M, symIds(At))
   rule cycSibNoMember(_, _, _, _, .List) => true
@@ -8834,6 +8910,15 @@ module KORE-NATIVE
   // conditions both, and its default end names both. Where no check holds the run goes on to the
   // tickets (finOpenBy, finApartBy, finVarResBy) and then the rules; a no model that holds is answered before
   // them, so it dominates a ticket (NOMODELSET, as worseEv ranks a no model above one).
+  // The one inversion (KDVARMEM; a8's ruling of 2026-12-05 on KCore's reading of t396 (14) of the
+  // same day): where a sort-parametric overload member occurs (ovlMemberParametric, section 3; rule
+  // [t396-member-parametric-before-nomodel]) the ticket KK-OVL-MEMBER-PARAMETRIC-UNREAD is answered
+  // before any check, outranking every no model. NOMODELSET's order assumes each check's no model is
+  // sound, but on such a text a check may rest on a reader that misses the member's instances as
+  // generators (ctorSym's isPlainSym, cycResIs's declared result): that is how
+  // native/controls/c5510-kdvarmem-var-result-member-base-value answered a wrong
+  // nomodel{kk:t710-ctor-terms-finite}. A ticket is never wrong; no check's reach into the generator,
+  // cycle or apart readers needs tracing there.
   syntax KItem ::= modelOf(Ctx, KoreSort, KorePattern)            [symbol(modelOf)]
                  | wholeAt(Set, Ctx, KoreSort, KorePattern)       [symbol(wholeAt)]
                  | wholeBy(Bool, Set, Ctx, KoreSort, KorePattern) [symbol(wholeBy)]
@@ -8842,11 +8927,15 @@ module KORE-NATIVE
                | wholeJoin(Set, Set)                            [function, total, symbol(wholeJoin)]
                | wholeIf(Bool, String)                          [function, total, symbol(wholeIf)]
                | unitIdsIf(Bool, List, List, Map, Map)          [function, total, symbol(unitIdsIf)]
+  rule [t396-member-parametric-before-nomodel]: <k> modelOf(Cx, _, _) => .K </k>
+       <answer> _ => unsupported(ticketOvlParam()) </answer>
+    requires ovlMemberParametric(cxFa(Cx))
   rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => wholeAt(wholeNoModel(Cx, St, Hs, At, Sy), Cx, S, P) </k>
        <stated> St:List </stated>
        <rules> Hs:List </rules>
        <attrs> At:Map </attrs>
        <symbols> Sy:Map </symbols>
+    requires notBool ovlMemberParametric(cxFa(Cx))
   rule <k> wholeAt(Ids:Set, Cx, S:KoreSort, P:KorePattern) => wholeBy(Ids =/=K .Set, Ids, Cx, S, P) </k>
   rule [nomodelset-whole-nomodel]: <k> wholeBy(true, Ids:Set, _, _, _) => .K </k>
        <answer> _ => nomodel(Ids) </answer>
@@ -9186,7 +9275,7 @@ module KORE-NATIVE
   rule w836Of(Cx) => w836In(Cx, wtEqs(Cx), keysAmong(symIds(cxAt(Cx)), wtEqs(Cx)), w836R(.Set, false))
   rule w836In(_, _, .List, R) => R
   rule w836In(Cx, E, ListItem(F:KoreSymbolId) Ks, R)
-    => w836In(Cx, E, Ks, w836Key(Cx, F, eqsAt(E, F), writtenOne(cxFa(Cx), F), size(eqsAt(E, F)) >=Int 2, R))
+    => w836In(Cx, E, Ks, w836Ap(Cx, F, eqsAt(E, F), w836Key(Cx, F, eqsAt(E, F), writtenOne(cxFa(Cx), F), size(eqsAt(E, F)) >=Int 2, R)))   // w836Ap: KDINJFIX, below
   rule w836In(Cx, E, ListItem(_) Ks, R) => w836In(Cx, E, Ks, R) [owise]
   rule w836Key(Cx, F:KoreSymbolId, L:List, true, O:Bool, R) => w836Key(Cx, F, L, false, O, w836Empty(Cx, F, L, R))
   rule w836Key(Cx, F:KoreSymbolId, L:List, false, true, R) => w836OwiseN(Cx, F, w836OwiseOf(L), R)
@@ -9252,6 +9341,128 @@ module KORE-NATIVE
   rule [whole836-undecided]: w836Val(_, R) => w836Und(R) [owise]
   rule w836Und(w836R(Ids:Set, _)) => w836R(Ids, true)
   rule w836Und(R) => R [owise]   // not reached: every caller gives a w836R
+  // An equation's right side empty by the apartness of two terms it equates, beside a one value
+  // (KDINJFIX; KCore's ruling of 2026-12-05 on native/controls/c5490-kdinjval-t836-inj-equals-apart-
+  // functional-alone; native/controls/c5491-kdinjfix-t836-inj-equals-apart-unreached answered the
+  // value done({r(inj{C,B}(c1()))}) before it). (c) above reads a right side empty by its form only,
+  // so e() = \and(inj{A,P}(a1()), \equals(inj{A,P}(a1()), inj{A,P}(a2()))), a right side that denotes
+  // nothing by the meaning of its \equals, was read nowhere where no run applies e.
+  // What is read (w836Ap; WTCOST: the symbol's shape first, by rule). f a key of the equation axioms
+  // with no hook and function{}() (so kk:t400-ctor-functional's test leaves it out), whose one value is
+  // written (writtenOne) or stated by functional{}() under kk:t397-functional-attribute-alone's
+  // decided functional-axiom (attrOne, rule t836-empty-beside-functional-attribute), and with exactly
+  // one equation, which no sibling restricts (kk:t12-eq-priority-owise [ruling.kore]). Its right side's
+  // conjuncts (conjOf) are searched for \equals(t1, t2) whose sides are ground terms of the one form
+  // eqApSide reads (a constant that carries constructor{}() and no function attribute, or a
+  // sortInjection{}() symbol applied to such a term), one of them also a conjunct of the \and. Any other
+  // conjunct is not read: kompile's ensures \equals(cond, \dv(..)) on a functional symbol stays as before.
+  // Why the right side is then empty. An \and is the intersection of its operands, and \equals(t1, t2)
+  // is the whole carrier where t1 and t2 denote one set and empty elsewhere
+  // (introduction-to-matching-logic.tex:704-736, 880-885). Where t1 and t2 share no element (judged
+  // below) they are one set only if both are empty; then the conjunct t1 (or t2) is empty too, so the
+  // \and is empty at every valuation, with no value count of t1 or t2 used.
+  // The judgment (eqApJudge), with the ids of the facts it uses. Each step asks kore.k's existing
+  // fact readers, the matcher's own (section 18, apartAt; section 16, oneWayAt), so a verdict here is
+  // the one a run gives where it meets the two terms, tie guards included:
+  //   - inj{S1,S2}(u1) against inj{S1,S2}(u2), one injection at one sorts: the injection's one way
+  //     (oneWayAt at its sorts: the convention's one-to-one along the written subsort relation,
+  //     kk:t399-inj-coherence-convention, settled) makes them apart where u1 and u2 are; t399 is named.
+  //   - c() against d(), two constants: apartAt (written apart, or kk:t396-ctor-attribute-alone's
+  //     default constructors-unless-equated, ctorApartAt; withheld where a written equation ties them,
+  //     LAWGUARD, rule [lawguard-apart-tied]). A written apart sentence (dpair) adds no id; else, where
+  //     t396's default states it (ctorApartAt), t396 is named: an unsettled apartness supplier on the
+  //     route, named and its reading recorded (KCore, 2026-12-05, as at native/controls/c4992). Apart
+  //     by any other source (t407's pick), or not decided: undecided.
+  //   - two equal terms: the \equals holds, nothing is read; any other pair (two injections at other
+  //     sorts, an injection against a constant: t401's points, not named here): undecided.
+  // The decision (w836ApEq). Where some conjunct is decided apart, f's one equation applies at its
+  // point (w836Point, as (c) reads it; its premise \top or the \in conjuncts the point takes,
+  // eqApPrem) and states f there to be the empty set, while the written sentence or t397's
+  // functional-axiom states one element there: no set is both, and the text has no model whatever its
+  // rules and start (kk:t836-written-facts-no-denotation's clause (c)). The ids: t836 and those of the
+  // judgment (rule whole836-equals-apart-nomodel); t397's reading is recorded in the end, not named.
+  // Where the form is read but no conjunct is decided, or no point is found, or f carries total{}()
+  // (kk:t465-total-with-function would supply the one value, whose naming here no ruling gives): the
+  // ticket KK-WHOLETEXT-EQ-FORM-UNDECIDED (w836Und), never a value and never an unnamed no model.
+  // Readings. kore.k computes the decided defaults; the strict end (t396's stated-laws-only, under which
+  // a1 and a2 may share an element and the \equals holds; t397's stated-laws-only) is the end.toml's.
+  // The alternative (mutation whole836-equals-apart-unread): the reader dropped, kore.k before
+  // KDINJFIX; killer c5491 by value.
+  syntax W836R ::= w836Ap(Ctx, KoreSymbolId, List, W836R)          [function, total, symbol(w836Ap)]     // .., f, its equations, ..
+                 | w836ApBy(Bool, Ctx, KoreSymbolId, List, W836R)  [function, total, symbol(w836ApBy)]   // f's shape, ..
+                 | w836ApEq(Ctx, KoreSymbolId, W836P, KorePatterns, List, EqApV, W836R) [function, total, symbol(w836ApEq)]   // .., the point, T1..Tn, P's conjuncts, the right side's verdict, ..
+  syntax EqApV ::= eqApIds(Set)                                    [symbol(eqApIds)]   // decided apart, the ids of the facts used
+                 | "eqApNo"                                        [symbol(eqApNo)]    // nothing read, or the terms equal
+                 | "eqApUnd"                                       [symbol(eqApUnd)]   // read and not decided
+                 | eqApRhs(Facts, List, List, EqApV)               [function, total, symbol(eqApRhs)]     // the facts, the conjuncts to visit, all conjuncts, ..
+                 | eqApJoin(EqApV, EqApV)                          [function, total, symbol(eqApJoin)]
+                 | eqApJudge(Facts, KorePattern, KorePattern)      [function, total, symbol(eqApJudge)]
+                 | eqApInj(Why, EqApV)                             [function, total, symbol(eqApInj)]     // the injection's one way, its arguments' verdict
+                 | eqApLeaf(Facts, KoreSymbolId, KoreSymbolId, Why) [function, total, symbol(eqApLeaf)]   // .., c, d, apartAt's verdict
+  syntax Bool ::= eqApSide(Map, Map, KorePattern)                  [function, total, symbol(eqApSide)]    // attributes, symbols, a side
+                | eqApPrem(List, KorePatterns, KorePatterns)       [function, total, symbol(eqApPrem)]    // P's conjuncts, T1..Tn, the point
+                | eqApInAt(KorePattern, KorePattern, KorePatterns, KorePatterns) [function, total, symbol(eqApInAt)]   // V, T, T1..Tn, the point
+  syntax String ::= injCoherence() [function, total, symbol(injCoherence)]
+  rule injCoherence() => "kk:t399-inj-coherence-convention"
+  rule w836Ap(Cx, F:KoreSymbolId, L:List, R)
+    => w836ApBy(size(L) ==Int 1 andBool fnAttr(cxAt(Cx), F) andBool notBool symHasNamed(cxAt(Cx), F, #token("hook", "KoreId"))
+                andBool (writtenOne(cxFa(Cx), F) orBool attrOne(cxFa(Cx), F)), Cx, F, L, R)
+  rule w836ApBy(true, Cx, F:KoreSymbolId, ListItem(eqn(_, _, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _)), R)
+    => w836ApEq(Cx, F, w836Point(cxFa(Cx), Ts, conjOf(P)), Ts, conjOf(P), eqApRhs(cxFa(Cx), conjOf(Q), conjOf(Q), eqApNo), R)
+  rule w836ApBy(_, _, _, _, R) => R [owise]
+  rule w836ApEq(_, _, _, _, _, eqApNo, R) => R
+  rule w836ApEq(_, _, _, _, _, eqApUnd, R) => w836Und(R)
+  rule [whole836-equals-apart-nomodel]: w836ApEq(Cx, F:KoreSymbolId, w836Pt(Vs:KorePatterns), Ts:KorePatterns, Cs:List, eqApIds(I:Set), w836R(Ids:Set, U:Bool))
+    => w836R(Ids |Set I |Set SetItem(writtenFactsNoDen()), U)
+    requires eqApPrem(Cs, Ts, Vs) andBool notBool totalFnAttrs(cxAt(Cx), F)
+  rule w836ApEq(_, _, _, _, _, _, R) => w836Und(R) [owise]   // decided apart, but no point, a premise not the point's, or total{}()
+  // the right side's conjuncts
+  rule eqApRhs(_, .List, _, V) => V
+  rule eqApRhs(Fa, ListItem(\equals { _:KoreSort , _:KoreSort } ( T1:KorePattern , T2:KorePattern )) Cs, All, V)
+    => eqApRhs(Fa, Cs, All, eqApJoin(V, eqApJudge(Fa, T1, T2)))
+    requires eqApSide(cxAtOf(Fa), cxSyOf(Fa), T1) andBool eqApSide(cxAtOf(Fa), cxSyOf(Fa), T2)
+             andBool (listHas(All, T1) orBool listHas(All, T2))
+  rule eqApRhs(Fa, ListItem(_) Cs, All, V) => eqApRhs(Fa, Cs, All, V) [owise]
+  // a decided conjunct makes the \and empty whatever the others are: the union of the decided ones' ids
+  rule eqApJoin(eqApIds(A:Set), eqApIds(B:Set)) => eqApIds(A |Set B)
+  rule eqApJoin(eqApIds(A:Set), eqApNo) => eqApIds(A)
+  rule eqApJoin(eqApIds(A:Set), eqApUnd) => eqApIds(A)
+  rule eqApJoin(eqApNo, W:EqApV) => W
+  rule eqApJoin(eqApUnd, eqApIds(B:Set)) => eqApIds(B)
+  rule eqApJoin(eqApUnd, eqApNo) => eqApUnd
+  rule eqApJoin(eqApUnd, eqApUnd) => eqApUnd
+  rule eqApJoin(_, _) => eqApUnd [owise]   // not reached: eqApJudge ends at one of the three
+  rule eqApSide(At, Sy, `kore'App`(I:KoreSymbolId, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), `kore'Patterns`(U:KorePattern, .KorePatterns)))
+    => injSym(Sy, At, I) andBool eqApSide(At, Sy, U)
+  rule eqApSide(At, _, `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns))
+    => symHas(At, C, #token("constructor", "KoreId")) andBool notBool fnAttr(At, C)
+  rule eqApSide(_, _, _) => false [owise]
+  // the judgment
+  rule eqApJudge(_, T1:KorePattern, T2:KorePattern) => eqApNo requires T1 ==K T2
+  rule eqApJudge(Fa, `kore'App`(I:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(U1:KorePattern, .KorePatterns)), `kore'App`(I, Ss, `kore'Patterns`(U2:KorePattern, .KorePatterns)))
+    => eqApInj(oneWayAt(Fa, I, Ss), eqApJudge(Fa, U1, U2))
+    requires U1 =/=K U2 andBool Ss =/=K .KoreSorts andBool injSym(cxSyOf(Fa), cxAtOf(Fa), I)
+  rule eqApJudge(Fa, `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns), `kore'App`(D:KoreSymbolId, .KoreSorts, .KorePatterns))
+    => eqApLeaf(Fa, C, D, apartAt(Fa, C, .KoreSorts, D, .KoreSorts))
+    requires C =/=K D
+  rule eqApJudge(_, _, _) => eqApUnd [owise]
+  rule eqApInj(noWhy, eqApIds(I:Set)) => eqApIds(I |Set SetItem(injCoherence()))
+  rule eqApInj(_, _) => eqApUnd [owise]
+  rule eqApLeaf(facts(_, Di, _, _, _), C:KoreSymbolId, D:KoreSymbolId, noWhy) => eqApIds(.Set)
+    requires dpair(C, D) in Di
+  rule eqApLeaf(facts(Fu, Di, _, At, _), C:KoreSymbolId, D:KoreSymbolId, noWhy) => eqApIds(SetItem(ctorAlone()))
+    requires notBool dpair(C, D) in Di andBool ctorApartAt(Fu, At, C, D)
+  rule eqApLeaf(_, _, _, _) => eqApUnd [owise]
+  // the premise holds at the point: each conjunct \top, or \in(V, T) where the point's term at V's
+  // place is T
+  rule eqApPrem(.List, _, _) => true
+  rule eqApPrem(ListItem(\top { _:KoreSort } ( )) Cs, Ts:KorePatterns, Vs:KorePatterns) => eqApPrem(Cs, Ts, Vs)
+  rule eqApPrem(ListItem(\in { _:KoreSort , _:KoreSort } ( V:KorePattern , T:KorePattern )) Cs, Ts:KorePatterns, Vs:KorePatterns)
+    => eqApInAt(V, T, Ts, Vs) andBool eqApPrem(Cs, Ts, Vs)
+  rule eqApPrem(_, _, _) => false [owise]
+  rule eqApInAt(V:KorePattern, T:KorePattern, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
+    => #if A ==K V #then B ==K T #else eqApInAt(V, T, As, Bs) #fi
+  rule eqApInAt(_, _, _, _) => false [owise]
   // A function symbol's own sentences whose values meet, decided at the whole text (FNMEET; k-rust-a8's
   // Q63b of 2026-12-04). Before FNMEET two sentences of one function symbol f, f(a) = c1 and
   // f(a) = c2 with c1 and c2 written apart, were read only where a run applies f (the walk's tie, rule
@@ -13700,7 +13911,10 @@ module KORE-NATIVE
                 | t396NjGens(Facts, KoreSymbolId, KoreSort, List, Bool)  [function, total, symbol(t396NjGens)]    // .., f, S, the symbols to visit (G), a constructor of result S met
                 | t396NjGen(Facts, KoreSymbolId, KoreSort, KoreSymbolId) [function, total, symbol(t396NjGen)]     // .., f, S, G
   rule t396NjIds(true, _) => .Set
-  rule t396NjIds(false, facts(Fu, Di, In, At, Sy)) => t396NjIdsBy(t396NjIn(facts(Fu, Di, In, At, Sy), symIds(At)))
+  // none where a sort-parametric overload member is a generator t396NjGen does not read (KDVARMEM,
+  // ovlMemberParametric, section 3): the run answers its ticket there
+  rule t396NjIds(false, facts(Fu, Di, In, At, Sy))
+    => t396NjIdsBy(notBool ovlMemberParametric(facts(Fu, Di, In, At, Sy)) andThenBool t396NjIn(facts(Fu, Di, In, At, Sy), symIds(At)))
   rule [t396nj-default-nojunk-apart]: t396NjIdsBy(true) => SetItem(ctorAlone()) SetItem(writtenFactsNoDen())
   rule t396NjIdsBy(false) => .Set
   rule t396NjIn(_, .List) => false
@@ -13784,7 +13998,10 @@ module KORE-NATIVE
                 | t396NbNjWritten(KoreSort, List)                            [function, total, symbol(t396NbNjWritten)]
                 | t396NbCol(Set, Set, List, List, List, Int, Set)            [function, total, symbol(t396NbCol)]     // written apart and unequal, the facts' apart pairs, generators left, non-generators left, given, N, the generators' colours
                 | t396NbTry(Set, Set, KoreSymbolId, Bool, List, List, List, Int, Set, Int) [function, total, symbol(t396NbTry)]   // .., the symbol, a generator, .., the colour tried
-  rule t396NbIds(facts(Fu, Di, In, At, Sy), St:List) => t396NbIdsBy(t396NbIn(facts(Fu, Di, In, At, Sy), St, symIds(At)))
+  // none where a sort-parametric overload member is a generator, read per instance (KDVARMEM,
+  // ovlMemberParametric, section 3): the run answers its ticket there
+  rule t396NbIds(facts(Fu, Di, In, At, Sy), St:List)
+    => t396NbIdsBy(notBool ovlMemberParametric(facts(Fu, Di, In, At, Sy)) andThenBool t396NbIn(facts(Fu, Di, In, At, Sy), St, symIds(At)))
   rule [t396nb-default-nojunk-colour]: t396NbIdsBy(true) => SetItem(ctorAlone()) SetItem(writtenFactsNoDen())
   rule t396NbIdsBy(false) => .Set
   rule t396NbIn(_, _, .List) => false
@@ -14498,7 +14715,17 @@ module KORE-NATIVE
   syntax KItem ::= finVarResBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finVarResBy)]
   rule <k> finVarResBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketVarResult()) </answer>
-  rule <k> finVarResBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
+  rule <k> finVarResBy(false, Cx, S:KoreSort, P:KorePattern) => ovlParBy(ovlMemberParametric(cxFa(Cx)), Cx, S, P) </k>
+  // KDVARMEM: a sort-parametric overload member, a generator per instance that t710's no-base readers,
+  // t396's no-junk checks and the cycle and apart readers (cycMemberOpen, cycSibNoMember,
+  // cycMembersApart, cycOvlOthers, ovlNjCtors; ctorSym's isPlainSym and cycResIs's declared result
+  // both hide it) do not read (ovlMemberParametric, section 3): its ticket, never a value. A no
+  // model that holds is answered before it (wholeBy); the checks that read t396's generators give
+  // none there. No step is taken, so no step's cycle or apart reader is reached.
+  syntax KItem ::= ovlParBy(Bool, Ctx, KoreSort, KorePattern) [symbol(ovlParBy)]
+  rule <k> ovlParBy(true, _, _, _) => .K </k>
+       <answer> _ => unsupported(ticketOvlParam()) </answer>
+  rule <k> ovlParBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <rules> Hs </rules>
