@@ -2231,6 +2231,18 @@ fn record_under<S: AsRef<str>>(
     // an axiom applies it.
     let mut sentences =
         crate::whole_text::read_sentences_from(&definition, module_name, &loaded, Some(&start));
+    // An ensures at a one-value head not decided by the whole text
+    // (`crate::whole_text::UndecidedForm::EnsuresAtOneValueHead`) that the existence check
+    // decides false under readings (`crate::whole_text::existence_no_model_resting`): the run
+    // answers that no model before the search, a strict run stopping at the readings' points,
+    // which is the decision the refusal stands in for, and more precise ([`theory_no_model`]).
+    let ensures_decided_resting = refuse_undecided
+        && sentences
+            .undecided
+            .iter()
+            .any(|found| found.form == crate::whole_text::UndecidedForm::EnsuresAtOneValueHead)
+        && crate::whole_text::existence_no_model_resting(&definition, module_name, &loaded, &named)
+            .is_some();
     let run = || {
         run_record(
             &definition,
@@ -2274,6 +2286,17 @@ fn record_under<S: AsRef<str>>(
     } else {
         sentences
     };
+    // That strict stop stands: the refusal is not put over it. Both are no final; elsewhere (a
+    // run that goes on) the refusal stands.
+    let mut sentences = sentences;
+    if ensures_decided_resting
+        && matches!(&record.answer, DirectAnswer::Unsupported { ticket, .. }
+            if *ticket == tickets::STRICT_STOP)
+    {
+        sentences
+            .undecided
+            .retain(|found| found.form != crate::whole_text::UndecidedForm::EnsuresAtOneValueHead);
+    }
     Ok(if refuse_undecided {
         whole_text_record(record, sentences, &named, mode)?
     } else {
