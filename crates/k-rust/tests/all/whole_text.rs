@@ -9955,18 +9955,16 @@ fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
         }
         other => panic!("f(h(b())) in Default: {other:?}"),
     }
-    // Re-pinned (NJCOV-2d, after the merge of AUDIT396-2): a strict run stops open at
-    // functional-attribute-meaning and constructor-term-value-count together at the first step:
-    // the state it reaches, out(f(h(b()))), is claimed reached only by reading both points, as a
-    // default run does (functional-axiom, one-value). So the strict run never visits the state where
-    // the coverage is met, and it ends at that stop, with or without the whole-text step (was:
-    // the coverage's refusal in both modes). A strict stop states no value; the default run's
-    // refusal is as pinned.
+    // Re-pinned (NJCOV-2d, after the merge of AUDIT396-2): without the whole-text step a strict
+    // run stops open at functional-attribute-meaning and constructor-term-value-count together
+    // at the first step: the state it reaches, out(f(h(b()))), is claimed reached only by reading
+    // both points, as a default run does (functional-axiom, one-value). A strict stop states no
+    // value; the default run's refusal is as pinned.
     //
-    // Moved (NJCOV-3b, the watch at every visited state): the state out(f(h(b()))) is visited,
-    // and the watch finds the coverage there before the strict stop is answered, so with the
-    // whole-text step the strict run refuses at the coverage (was that stop). Without the
-    // whole-text step it ends at the stop, as above. Neither states a value.
+    // Moved (NJCOV-3b, the watch at every visited state): with the whole-text step the strict
+    // run's answer is the coverage's refusal naming h at f's argument 0 (NJCOV-2d pinned the
+    // strict stop here, measured without the watch), so the watch met out(f(h(b()))) in that
+    // run. Neither answer states a value.
     let strict = unrefused(ReadingModeArg::Strict);
     assert!(
         matches!(
@@ -10030,8 +10028,8 @@ fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
 /// Re-pinned (NJCOV-3b, after the merge of NJCOV-2d): without the refusal a strict run stops open
 /// at functional-attribute-meaning and constructor-term-value-count together at its first step,
 /// as at `a_coverage_the_run_meets_at_a_function_with_equations_refuses`: out(f(h(b()))) is
-/// claimed reached only by reading both points (was: the final fin()). With the watch that state
-/// is visited and refused at the coverage before the stop is answered. Neither states a value.
+/// claimed reached only by reading both points (was: the final fin()). With the whole-text step
+/// the strict answer is the coverage's refusal, as in a default run. Neither states a value.
 #[test]
 fn a_coverage_the_run_meets_at_an_intermediate_state_refuses() {
     let mid = met_coverage_text(
