@@ -25,8 +25,6 @@ pub struct PendingRow {
 
 /// `STRING.string2token` of a text that names no element of the sort.
 pub const STRING_TO_TOKEN_NO_ELEMENT: &str = "string-to-token-no-element";
-/// `BYTES.decodeBytes` of a byte sequence its encoding does not decode.
-pub const DECODE_BYTES_UNDECODABLE: &str = "decode-bytes-undecodable";
 /// `BYTES.int2bytes` at a negative length.
 pub const INT_TO_BYTES_NEGATIVE_LENGTH: &str = "int-to-bytes-negative-length";
 /// `FLOAT.root` at a degree of 0 or below, or an even degree of a negative value or `-0.0`.
@@ -81,10 +79,6 @@ pub const FLOAT_ROUNDING: &str = "float-rounding";
 /// `check.py`). It is kept in sync by hand when the list changes; a test
 /// (`tests/backend/open_points.rs`) fails while the two differ in any name, point or position.
 pub const PENDING_ROWS: &[PendingRow] = &[
-    PendingRow {
-        name: DECODE_BYTES_UNDECODABLE,
-        point: "decodeBytes of a byte sequence its encoding does not decode",
-    },
     PendingRow {
         name: INT_TO_BYTES_NEGATIVE_LENGTH,
         point: "Int2Bytes at a negative length",
@@ -167,7 +161,6 @@ pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
 /// default table's entries that declare the class).
 fn outside_domain_row(hook: &str) -> Option<&'static str> {
     Some(match hook {
-        "BYTES.decodeBytes" => DECODE_BYTES_UNDECODABLE,
         "FLOAT.root" => FLOAT_ROOT_OFF_DOMAIN,
         "KRYPTO.ecdsaPubKey" | "KRYPTO.ecdsaRecover" | "SECP256K1.ecdsaRecover" => ECDSA_OFF_DOMAIN,
         "KRYPTO.bn128add" | "KRYPTO.bn128mul" | "KRYPTO.bn128ate" => BN128_OFF_DOMAIN,
@@ -381,16 +374,20 @@ mod tests {
         for name in ["string-to-int-off-syntax", "radix-conversion-off-domain"] {
             assert!(!is_known_row(name), "{name}");
         }
-        for (hook, expected) in [
-            ("BYTES.decodeBytes", DECODE_BYTES_UNDECODABLE),
-            ("FLOAT.root", FLOAT_ROOT_OFF_DOMAIN),
-        ] {
-            assert_eq!(
-                chosen_row(hook, ChosenClass::OutsideDomain),
-                Some(expected),
-                "{hook}"
-            );
-        }
+        // Moved: BYTES.decodeBytes named the pending row decode-bytes-undecodable; the Bytes that
+        // encode no String are the points of kk:t541-decodebytes-ill-formed and
+        // kk:t542-decodebytes-partial-code-unit at every declaration, registry rows read at the
+        // evaluator, so no site classifies the hook outside-domain and the row is gone
+        // (cause: DECPART).
+        assert_eq!(
+            chosen_row("BYTES.decodeBytes", ChosenClass::OutsideDomain),
+            None
+        );
+        assert!(!is_known_row("decode-bytes-undecodable"));
+        assert_eq!(
+            chosen_row("FLOAT.root", ChosenClass::OutsideDomain),
+            Some(FLOAT_ROOT_OFF_DOMAIN)
+        );
         // The points of kk:t143-float-special-operands are registry readings, no class: no
         // site classifies these hooks outside-domain, and float-rounding names its own row at
         // every hook. (`signFloat` of a NaN is no class either: the registry reading

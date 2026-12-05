@@ -900,15 +900,23 @@ impl ValidatedDefinition {
     /// hook modules' providers when it has any. Every backend kink builds for a side is built
     /// here, so none evaluates a side compiled for modules without them.
     ///
+    /// kink's route answers without reading the text, so before the load it refuses an axiom
+    /// of `parsed`'s theory the load sets aside and no reader reads
+    /// (`Backend::refuse_unread_set_aside`, ticket `constructor-axiom-unread`; k-rust-a8's
+    /// ruling of 2026-12-05, NJROUTES `80f611673c`): the backend builds no rule from such an
+    /// axiom, so a run over it would answer in a theory without it.
+    ///
     /// # Errors
     ///
-    /// The backend's refusal to load `parsed`.
+    /// The refusal of such an axiom, or the backend's refusal to load `parsed`.
     pub fn backend(
         &self,
         parsed: k_rust::kore::ast::Definition,
         module: impl Into<String>,
         options: BackendOptions,
     ) -> Result<Backend, BackendError> {
+        let module = module.into();
+        Backend::refuse_unread_set_aside(&parsed, &module)?;
         match &self.hooks {
             None => Backend::from_definition(parsed, module, options),
             Some(hooks) => Backend::from_definition_with_hook_table(
@@ -922,16 +930,18 @@ impl ValidatedDefinition {
 
     /// `parsed`, this side's compiled KORE, internalized for its main module with the compiler's
     /// rewrite order (`BackendDefinition::internalize_for_source_execution`, krun's route) and
-    /// the side's table, as [`Self::backend`].
+    /// the side's table, as [`Self::backend`], and refusing first, as it does, an axiom the load
+    /// sets aside and no reader reads (`Backend::refuse_unread_set_aside`).
     ///
     /// # Errors
     ///
-    /// Why `parsed` does not internalize.
+    /// The refusal of such an axiom, or why `parsed` does not internalize.
     pub fn internalize_for_source_execution(
         &self,
         parsed: &k_rust::kore::ast::Definition,
     ) -> Result<BackendDefinition, String> {
         let module = k_rust::kast::identifier::encode(&self.definition.main_module);
+        Backend::refuse_unread_set_aside(parsed, &module).map_err(|error| error.to_string())?;
         let order = &self.artifacts.execution_rewrite_order;
         match &self.hooks {
             None => BackendDefinition::internalize_for_source_execution(parsed, &module, order),
