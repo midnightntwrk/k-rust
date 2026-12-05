@@ -1335,6 +1335,17 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-H
 cites = "kk:t340-hook-eq-values"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "t340 (settled, no-model): at x = 3 the hooks give max(24, 0) = 24, an integer distinct from 0 (kk:t715-int-min-max-abs; kk:t405-hook-attribute A and D), so the sentence states two values of one application and the text has no model, the end nomodel(kk:t340-hook-eq-values); kore.k reads the Int variable at 0, 1, -1 and 2 only, reads no grid at max, finds no witness, and answers the interim hook-equation ticket at max(5, 0)"
+# KDHOOKTOTAL (2026-12-05): c4111's t802 probe narrowed to the probed argument. chr's one-value
+# sentence is written at 55296 alone, a ground argument, which kore.k's factOf does not read as a
+# one-value fact, so the run answers the interim hook-equation ticket where the default end is
+# nomodel(kk:t836-written-facts-no-denotation) under string-surrogate-code-points = scalar-values-only.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5440-kdhooktotal-t802-chr-surrogate-point-one-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t802-string-surrogate-characters"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "t802's decided scalar-values-only gives chr(55296) no value, and the written sentence \\exists Val. Val = chr(55296) gives it exactly one element, so the default end is nomodel(kk:t836-written-facts-no-denotation); kore.k records a one-value fact only from a sentence at distinct element variables (factOf), reads the ground sentence as a hook equation it does not decide, and answers the interim ticket (krust krun of a kcompile close to main 012949d9f3)"
 
 # c624-keqite-sentence-applies (KEQUAL.ite where a sentence of the text applies it, KEQSLICE) had an
 # expectation waiver here (ticket KK-ITE-SENTENCE-PER-INSTANCE): ITEINST2 reads the sentence as true

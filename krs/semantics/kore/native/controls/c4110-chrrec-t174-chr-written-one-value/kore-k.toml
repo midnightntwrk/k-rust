@@ -21,18 +21,27 @@
 #   kk:t836-written-facts-no-denotation's clause (c), no value beside a written one-value sentence, in its
 #   hook form: the empty value stated by K's text through a hook that reaches the symbol, at an argument
 #   where the hook's entry rules that it has no value (its statement, and reason (6), "Through a hook",
-#   which walks this control; k-rust-a8's ruling of 2026-12-01), and the end names it: the entry that states
+#   which walks this control; k-rust-a8's ruling of 2026-12-01), and the end names it: an entry that states
 #   the no model, not t174 or t405, which supply the premise (a8). The text is not silent at chr(-1), so
 #   kk:t296-total-silent-hook's point does not reach it (a8, CHRTOTALFIX). No reading of an unsettled
 #   entry is used, so the strict end is the no model.
-#   The no model does not rest on total{}() or functional{}(): the written sentence states chr's one
-#   value, which functional{}() only marks, and a hooked
-#   symbol's total{}() beside function{}() is not read as stating it (kk:t495-bytes-foreign-enum-value's
-#   existence ruling, a8, 2026-11-30: a written functional axiom). kore.k reads it at the hook's stated no
-#   value (rule t836-hook-no-value-no-model), the one value from the written sentence (oneValueWhy's first
-#   rule).
+#   A second route, of equal rank (KCore, 2026-12-05, KDHOOKTOTAL). chr is declared with function{}()
+#   beside total{}(), which state exactly one value at every argument under every reading, whatever else
+#   the declaration carries or the text writes (kk:t465-total-with-function, settled, its statement and
+#   reason (7), the widened class, 2026-12-04; functional{}() beside them changes nothing under any reading
+#   of kk:t397-functional-attribute-alone). So (1) beside t465's one value leaves no model too, and that no
+#   model is t465's (its reason (5); t836 reason (6), "Narrowed (the hook form)", leaves a no value beside
+#   the one value function{}() beside total{}() states to t465). Neither route needs a reading, so the end
+#   names their union: nomodel(kk:t465-total-with-function, kk:t836-written-facts-no-denotation). Before
+#   KDHOOKTOTAL the end named t836 alone, reading the hooked symbol's total{}() beside function{}() as no
+#   statement of its one value (kk:t495-bytes-foreign-enum-value's existence ruling, a8, 2026-11-30), which
+#   t465's widened class has since superseded. kore.k reads it at the hook's stated no value (rule
+#   t836-hook-no-value-no-model), the one value from the written sentence (oneValueWhy's first rule), with
+#   t465 added for the total function whose sentence is written (rule hooknv-written-total-both).
 #   What this control kills. t836-hook-no-value-no-model-unread: the clash read as no value, chr(-1) empty,
 #   go's rule applied with no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), {}.
+#   hooknv-written-sentence-unread: nomodel(kk:t465-total-with-function) alone. hooknv-written-total-union-
+#   dropped, by argument: nomodel(kk:t836-written-facts-no-denotation) alone.
 
 [inputs]
 DEF = { "$file" = "c4110-chrrec-t174-chr-written-one-value.kore" }
@@ -41,4 +50,4 @@ MODULE = "C4110-CHRREC-T174-CHR-WRITTEN-ONE-VALUE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t465-total-with-function\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

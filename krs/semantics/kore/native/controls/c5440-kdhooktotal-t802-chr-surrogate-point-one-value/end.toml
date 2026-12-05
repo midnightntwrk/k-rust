@@ -1,0 +1,54 @@
+# The end the native kore.k must give the control c5440-kdhooktotal-t802-chr-surrogate-point-one-value
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane KDHOOKTOTAL, 2026-12-05: c4111's t802 probe, narrowed to the
+# probed argument once c4111's text was found to have no model under every reading); it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5440-KDHOOKTOTAL-T802-CHR-SURROGATE-POINT-ONE-VALUE"
+argument = '''
+The text: native/controls/c4111-chrrec-t802-chr-surrogate-written-one-value's, with two changes. chr is
+declared with function{}() and hook{}("STRING.chr") alone, as K's text declares it (domains.md:1742):
+no total{}() and no functional{}(). Its one-value sentence is written at the one argument 55296 only,
+\exists Val. Val = chr(\dv{N}("55296")) (:16), not at every K0 of N. go's one rewrite axiom is
+go => c(chr(\dv{N}("55296"))) (:20); go and every c-term are one element each, and apart; the run
+starts at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain
+and N Int's by their sort hooks.
+Why the narrowing. In c4111 the written sentence and total{}() beside function{}()
+(kk:t465-total-with-function) give chr one value at -1 too, where kk:t174-chr-off-range, settled,
+states none, so c4111 has no model under every reading and its end no longer tells t802's readings
+apart (KCore, 2026-12-05). Here nothing states chr's value at any argument but 55296: function{}()
+states at most one value (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)), which an empty set
+meets, so t174's no value at -1 and at every number of no code point contradicts no sentence.
+Two things are said of chr(55296). (1) The written sentence: chr(55296) is exactly one element of T
+(introduction-to-matching-logic.tex:960-964). (2) The hook: chrChar(n) is the character whose number is
+n (domains.md:1738-1739). 55296 is 0xD800, the first surrogate: a code point, so no point of t174's, and
+the text does not state chr(55296)'s absence. Whether a String holds U+D800 is
+kk:t802-string-surrogate-characters's point, which the text leaves open (its readings
+scalar-values-only, surrogates-are-characters and rest; kk:t712-chrchar-surrogate's readings are
+aliases of t802's, a8, 2026-11-30).
+The strict end. Under surrogates-are-characters chr(55296) is the String of the one character U+D800,
+which no KORE literal writes (kore-syntax.md:33). Under scalar-values-only no String holds a surrogate,
+so the hook gives chr(55296) no value, which (1) contradicts: under that reading the text has no model.
+Under rest each interpretation chooses. The ends differ by the reading, so the strict block is open on
+kk:t712-chrchar-surrogate and kk:t802-string-surrogate-characters (../SCHEMA.md 2.3, the open set).
+The default end. The registry decides string-surrogate-code-points = scalar-values-only
+(kk:t802-string-surrogate-characters's [default]), a flat reading (REACH, KCore, checked by k-rust-a8,
+2026-12-05). Under it chr(55296) is the empty set (t405 [ruling] (B)) and (1) makes it one element; no
+subset of T's carrier is both (tex:704-713), so under the default assignment the text has no model:
+kk:t836-written-facts-no-denotation's clause (c) in its hook form, a written one-value sentence beside
+the hook's no value. t836 is named alone: the one value is the written sentence's, at a symbol that is
+no total function, so t465 does not reach it; t802's reading is recorded among the defaults. The
+[default_end] is nomodel(kk:t836-written-facts-no-denotation).
+What kore.k answers. kore.k records a one-value fact only from a sentence whose arguments are distinct
+element variables (factOf, section 3), so the ground sentence (1) is not read as chr's one value, and
+the run answers unsupported("KK-WAVE0-S2-HOOK-EQ") (krust krun of a kcompile close to main
+012949d9f3, 2026-12-05): a ticket where the end is a no model, a precision gap, under FLOW.toml's
+waiver. It kills no mutation until kore.k reads a one-value sentence at ground arguments; c4111 stays
+the value killer of reach-decided-no-value-yields-taken and t802-decided-no-value-unnamed-unread.
+'''
+
+[[end]]
+open = ["kk:t712-chrchar-surrogate", "kk:t802-string-surrogate-characters"]
+
+[default_end]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+defaults = { string-surrogate-code-points = "scalar-values-only" }
