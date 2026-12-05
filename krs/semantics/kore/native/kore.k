@@ -6552,8 +6552,10 @@ module KORE-NATIVE
   // (finBaseAny, t396NjIds, t396NbIds) give nothing there, a written no-junk sentence applying a member
   // counts against its family's cleanness (ovlNjBy, so no family is read clean through ovlNjCtors), and the run answers
   // KK-OVL-MEMBER-PARAMETRIC-UNREAD after the other tickets (ovlParBy, section 5), before any step,
-  // so no cycle or apart reader gives a step's value either. Not traced: a whole-text no-model
-  // check that reaches a cycle or apart reader before the ticket (KDVARMEM's handback). A ticket is sound under every reading; the
+  // so no cycle or apart reader gives a step's value either. And (a8, 2026-12-05) the ticket is
+  // answered before every whole-text no-model check (rule [t396-member-parametric-before-nomodel],
+  // section 5, beside NOMODELSET), so no check that reaches a generator, cycle or apart reader
+  // answers a no model there; the gates above stay as the readers' own guards. A ticket is sound under every reading; the
   // scope is the texts with such a member, none in the corpus (measured over every DEF of
   // texts/, malformed/ and native/controls/ at 17a5877f5b). A member with function{}() or hook{}()
   // is no generator and refuses nothing. Alternative (MUTATIONS.toml
@@ -8886,6 +8888,15 @@ module KORE-NATIVE
   // conditions both, and its default end names both. Where no check holds the run goes on to the
   // tickets (finOpenBy, finApartBy, finVarResBy) and then the rules; a no model that holds is answered before
   // them, so it dominates a ticket (NOMODELSET, as worseEv ranks a no model above one).
+  // The one inversion (KDVARMEM; a8's ruling of 2026-12-05 on KCore's reading of t396 (14) of the
+  // same day): where a sort-parametric overload member occurs (ovlMemberParametric, section 3; rule
+  // [t396-member-parametric-before-nomodel]) the ticket KK-OVL-MEMBER-PARAMETRIC-UNREAD is answered
+  // before any check, outranking every no model. NOMODELSET's order assumes each check's no model is
+  // sound, but on such a text a check may rest on a reader that misses the member's instances as
+  // generators (ctorSym's isPlainSym, cycResIs's declared result): that is how
+  // native/controls/c5510-kdvarmem-var-result-member-base-value answered a wrong
+  // nomodel{kk:t710-ctor-terms-finite}. A ticket is never wrong; no check's reach into the generator,
+  // cycle or apart readers needs tracing there.
   syntax KItem ::= modelOf(Ctx, KoreSort, KorePattern)            [symbol(modelOf)]
                  | wholeAt(Set, Ctx, KoreSort, KorePattern)       [symbol(wholeAt)]
                  | wholeBy(Bool, Set, Ctx, KoreSort, KorePattern) [symbol(wholeBy)]
@@ -8894,11 +8905,15 @@ module KORE-NATIVE
                | wholeJoin(Set, Set)                            [function, total, symbol(wholeJoin)]
                | wholeIf(Bool, String)                          [function, total, symbol(wholeIf)]
                | unitIdsIf(Bool, List, List, Map, Map)          [function, total, symbol(unitIdsIf)]
+  rule [t396-member-parametric-before-nomodel]: <k> modelOf(Cx, _, _) => .K </k>
+       <answer> _ => unsupported(ticketOvlParam()) </answer>
+    requires ovlMemberParametric(cxFa(Cx))
   rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => wholeAt(wholeNoModel(Cx, St, Hs, At, Sy), Cx, S, P) </k>
        <stated> St:List </stated>
        <rules> Hs:List </rules>
        <attrs> At:Map </attrs>
        <symbols> Sy:Map </symbols>
+    requires notBool ovlMemberParametric(cxFa(Cx))
   rule <k> wholeAt(Ids:Set, Cx, S:KoreSort, P:KorePattern) => wholeBy(Ids =/=K .Set, Ids, Cx, S, P) </k>
   rule [nomodelset-whole-nomodel]: <k> wholeBy(true, Ids:Set, _, _, _) => .K </k>
        <answer> _ => nomodel(Ids) </answer>
