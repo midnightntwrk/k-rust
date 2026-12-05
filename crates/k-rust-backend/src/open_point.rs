@@ -154,6 +154,17 @@ open_points! {
     /// as that parameter's does at the same `A` and `B` (`builtin::int_powmod`).
     pub const INT_POWMOD_NEGATIVE: Self = Self::at("int-powmod-negative");
 
+    /// kk:t541-decodebytes-ill-formed: `decodeBytes(E, B)` at one of the five encodings and Bytes
+    /// of whole code units whose code unit sequence is ill-formed in E's form. Read at the
+    /// evaluator (`builtin::bytes`) where the application's declaration claims one value, which
+    /// the decided `no-value` meets (ruling REACH).
+    pub const DECODEBYTES_ILL_FORMED_INPUT: Self = Self::at("decodebytes-ill-formed-input");
+
+    /// kk:t542-decodebytes-partial-code-unit: `decodeBytes(E, B)` at a UTF-16 or UTF-32 name and
+    /// Bytes whose length is no whole number of E's code units. Read as
+    /// [`Self::DECODEBYTES_ILL_FORMED_INPUT`] is.
+    pub const DECODEBYTES_PARTIAL_CODE_UNIT: Self = Self::at("decodebytes-partial-code-unit");
+
     /// kk:t356-list-off-range: a `LIST` operation off the indices its prose describes:
     /// `range` past the list or at a negative count, `L[i]` off the list, `L[i <- v]` and
     /// `updateList` at an index off the list or at a negative one (counted from the end or
@@ -5596,7 +5607,13 @@ pub(crate) fn separates_overload_family(steps: OverloadSteps) -> bool {
     }
     let reading = chosen_reading(point, steps.meet_closed);
     if reading == Some(OVERLOAD_EQUAL) {
-        return answer_readings(point, &[reading]) == Answer::Read;
+        // The clean verdict is used here, and where it rests on readings of kk:t400 (a
+        // premise exempt beside a right side whose one value is that reading's,
+        // `SymbolAttributes::overload_family_clean_rests`), those are asked too, after the row:
+        // a default-mode run records them, a strict one stops at their point (a8's ruling (ii)
+        // of 2026-12-05, OVLTOP-4d).
+        return answer_readings(point, &[reading]) == Answer::Read
+            && written_successor_count_read(steps.clean_rests);
     }
     let _ = answer_readings(point, &[None]);
     false
@@ -5671,6 +5688,9 @@ pub(crate) struct OverloadSteps {
     /// overload equations alone relate its terms. Where one is not, [`separates_overload_family`]
     /// separates and decomposes nothing, whatever the other fields say.
     pub(crate) clean: bool,
+    /// The readings of kk:t400 the clean families' verdicts rest on
+    /// (`SymbolAttributes::overload_family_clean_rests`), asked where the verdict is used.
+    pub(crate) clean_rests: crate::term::WrittenSelectedCount,
 }
 
 impl OverloadSteps {
@@ -5681,6 +5701,12 @@ impl OverloadSteps {
         meet_closed: true,
         written_decomposition: false,
         clean: true,
+        clean_rests: crate::term::WrittenSelectedCount {
+            functional_axiom: false,
+            one_value: false,
+            either_at_functional_axiom: false,
+            either_at_one_value: false,
+        },
     };
 
     /// The steps through the family of `symbol`, as a production of an overload family that
@@ -5700,6 +5726,7 @@ impl OverloadSteps {
             meet_closed,
             written_decomposition: false,
             clean: symbol.attributes.overload_family_clean,
+            clean_rests: symbol.attributes.overload_family_clean_rests,
         })
     }
 }
@@ -5713,6 +5740,7 @@ impl std::ops::BitAnd for OverloadSteps {
             meet_closed: self.meet_closed && other.meet_closed,
             written_decomposition: self.written_decomposition && other.written_decomposition,
             clean: self.clean && other.clean,
+            clean_rests: self.clean_rests.or(other.clean_rests),
         }
     }
 }

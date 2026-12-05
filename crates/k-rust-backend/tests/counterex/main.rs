@@ -10,6 +10,7 @@
 
 #![cfg(feature = "z3")]
 
+mod census;
 mod engine;
 mod sweep;
 mod sweep_krust;
@@ -19,7 +20,7 @@ use std::path::PathBuf;
 
 use engine::{Answer, OverloadPick, Reading, Text, Theory, Verdict};
 use k_rust_kore::kore::{
-    ast::Pattern,
+    ast::{Pattern, Sentence},
     parser::{parse_definition, parse_pattern, parse_sentence},
 };
 
@@ -266,4 +267,184 @@ fn conditioned_finals_of_an_idem_symbol_without_constructor() {
             "no counterexample"
         }
     );
+}
+
+/// Bool as a hooked sort: the carrier is exactly true and false, and a BOOL hook is its truth
+/// function (engine.rs, BOOL_OPS, from domains.md:1105-1129).
+const BOOL_TEXT: &str = r#"[]
+module BOOL-TEXT
+  sort SortS{} []
+  hooked-sort SortB{} [hasDomainValues{}(), hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}()]
+  hooked-symbol Lbland{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), functional{}(), hook{}("BOOL.and")]
+  hooked-symbol Lblimp{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), functional{}(), hook{}("BOOL.implies")]
+  axiom{} \rewrites{SortS{}}(Lblgo{}(), Lblc{}(Lbland{}(\dv{SortB{}}("true"), Lblimp{}(\dv{SortB{}}("true"), \dv{SortB{}}("false"))))) []
+endmodule []
+"#;
+
+#[test]
+#[ignore = "research harness"]
+fn bool_hooks_have_their_truth_values() {
+    let definition = parse_definition(BOOL_TEXT).expect("text parses");
+    let text = Text::load(&definition, "BOOL-TEXT").expect("text in scope");
+    let start = parse_pattern("Lblgo{}()").expect("start parses");
+    let label = "bool text";
+    // true andBool (true impliesBool false) is false: c(false) is the one final in every model.
+    let right = finals(&[r#"Lblc{}(\dv{SortB{}}("false"))"#]);
+    let wrong = finals(&[r#"Lblc{}(\dv{SortB{}}("true"))"#]);
+    assert!(falsify(label, &text, &start, &Answer::NoModel, DEFAULT).is_model());
+    assert!(!falsify(label, &text, &start, &right, DEFAULT).is_model());
+    assert!(falsify(label, &text, &start, &wrong, DEFAULT).is_model());
+    // t815's not-valid is about a \dv at a sort with neither hook nor hasDomainValues: not Bool's.
+    let not_valid = Reading {
+        dv_outside: engine::DvOutside::NotValid,
+        ..DEFAULT
+    };
+    assert!(!falsify(label, &text, &start, &right, not_valid).is_model());
+    assert!(falsify(label, &text, &start, &wrong, not_valid).is_model());
+    // A hooked sort or symbol outside the encoded set is refused at load.
+    let mut definition = parse_definition(BOOL_TEXT).expect("text parses");
+    definition.modules[0].sentences.push(
+        parse_sentence(r#"hooked-symbol Lblnand{}(SortB{}, SortB{}) : SortB{} [function{}(), hook{}("BOOL.nand")]"#)
+            .expect("declaration parses"),
+    );
+    let err = Text::load(&definition, "BOOL-TEXT").err().expect("refused");
+    assert!(
+        err.contains("NOT CHECKABLE: unencoded hook BOOL.nand"),
+        "{err}"
+    );
+}
+
+/// Int hooks at negative operands and a zero divisor (engine.rs, THEORY_OPS): go steps to
+/// c(op(a, b) ==Int v), and c(true) is its one final exactly where op(a, b) is v.
+#[test]
+#[ignore = "research harness"]
+fn int_division_hooks_have_their_values() {
+    let text = |op: &str, a: &str, b: &str, v: &str| {
+        format!(
+            r#"[]
+module INT-TEXT
+  sort SortS{{}} []
+  hooked-sort SortB{{}} [hasDomainValues{{}}(), hook{{}}("BOOL.Bool")]
+  hooked-sort SortI{{}} [hasDomainValues{{}}(), hook{{}}("INT.Int")]
+  symbol Lblgo{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblc{{}}(SortB{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  hooked-symbol Lblop{{}}(SortI{{}}, SortI{{}}) : SortI{{}} [function{{}}(), hook{{}}("INT.{op}")]
+  hooked-symbol Lbleq{{}}(SortI{{}}, SortI{{}}) : SortB{{}} [function{{}}(), total{{}}(), functional{{}}(), hook{{}}("INT.eq")]
+  axiom{{}} \rewrites{{SortS{{}}}}(Lblgo{{}}(), Lblc{{}}(Lbleq{{}}(Lblop{{}}(\dv{{SortI{{}}}}("{a}"), \dv{{SortI{{}}}}("{b}")), \dv{{SortI{{}}}}("{v}")))) []
+endmodule []
+"#
+        )
+    };
+    let start = parse_pattern("Lblgo{}()").expect("start parses");
+    let yes = finals(&[r#"Lblc{}(\dv{SortB{}}("true"))"#]);
+    let no = finals(&[r#"Lblc{}(\dv{SortB{}}("false"))"#]);
+    // t-division rounds towards zero, its remainder takes the dividend's sign; Euclidean
+    // division's remainder is non-negative (domains.md:1232-1236).
+    for (op, a, b, v) in [
+        ("tdiv", "-7", "2", "-3"),
+        ("tmod", "-7", "2", "-1"),
+        ("ediv", "-7", "2", "-4"),
+        ("emod", "-7", "2", "1"),
+        ("tdiv", "7", "-2", "-3"),
+        ("tmod", "7", "-2", "1"),
+        ("ediv", "7", "-2", "-3"),
+        ("emod", "7", "-2", "1"),
+        ("tdiv", "-7", "-2", "3"),
+        ("tmod", "-7", "-2", "-1"),
+        ("ediv", "-7", "-2", "4"),
+        ("emod", "-7", "-2", "1"),
+        ("tdiv", "6", "3", "2"),
+        ("add", "-7", "2", "-5"),
+        ("sub", "-7", "2", "-9"),
+        ("mul", "-7", "2", "-14"),
+    ] {
+        let source = text(op, a, b, v);
+        let definition = parse_definition(&source).expect("text parses");
+        let t = Text::load(&definition, "INT-TEXT").expect("text in scope");
+        let ok = sweep::check(&t, &start, &yes, Reading::DECIDED, None);
+        let bad = sweep::check(&t, &start, &no, Reading::DECIDED, None);
+        assert_eq!((ok.0, bad.0), ("QUIET", "FALSIFIED"), "{op}({a}, {b}) = {v}: {} / {}", ok.1, bad.1);
+    }
+    // At a zero divisor the four divisions have no value (kk:t31): c's argument is empty, go's
+    // rule gives no successor and go is no final (applied-blocks): no finals.
+    for op in ["tdiv", "tmod", "ediv", "emod"] {
+        let source = text(op, "1", "0", "0");
+        let definition = parse_definition(&source).expect("text parses");
+        let t = Text::load(&definition, "INT-TEXT").expect("text in scope");
+        let none = sweep::check(&t, &start, &Answer::Finals(vec![]), Reading::DECIDED, None);
+        let some = sweep::check(&t, &start, &yes, Reading::DECIDED, None);
+        assert_eq!((none.0, some.0), ("QUIET", "FALSIFIED"), "{op}(1, 0): {} / {}", none.1, some.1);
+    }
+}
+
+/// KCore's validation (a) and (b) for VALUE-ON-NO-MODEL on c4111 (KCore's R3, ENDCHECK A3):
+/// (a) the text as written, whose :16 gives chr one value at every Int, against its value end
+/// {c(chr(55296))}, under both readings of string-surrogate-code-points; (b) the same text with
+/// :16's sentence dropped (through the AST). Printed, not tuned; (a) asserted.
+#[test]
+#[ignore = "research harness"]
+fn c4111_value_on_no_model() {
+    use engine::Surrogates;
+    let dir = "c4111-chrrec-t802-chr-surrogate-written-one-value";
+    let base = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/native/controls")
+        .join(dir);
+    let source = std::fs::read_to_string(base.join(format!("{dir}.kore"))).expect("control text");
+    let start = std::fs::read_to_string(base.join("start.kore")).expect("control start");
+    let start = parse_pattern(start.trim()).expect("start parses");
+    let end = finals(&[r#"Lblc{}(Lblchr{}(\dv{SortN{}}("55296")))"#]);
+    let readings = [
+        Reading::DECIDED,
+        Reading {
+            surrogates: Surrogates::SurrogatesAreCharacters,
+            ..Reading::DECIDED
+        },
+    ];
+    let mut definition = parse_definition(&source).expect("text parses");
+    let module = definition.modules.last().expect("a module").name.clone();
+    let written = Text::load(&definition, &module).expect("text in scope");
+    for r in readings {
+        let v = sweep::check(&written, &start, &end, r, None);
+        eprintln!("(a) {}: {} | {}", r.label(), v.0, v.1);
+        assert_eq!(v.0, "VALUE-ON-NO-MODEL", "{}", v.1);
+        assert!(v.1.contains("-1"), "a cause at a non-code-point argument: {}", v.1);
+    }
+    // (b): drop \exists Val. Val = chr(K0), the one-value sentence of chr.
+    let m = definition.modules.last_mut().expect("a module");
+    let before = m.sentences.len();
+    m.sentences.retain(|s| {
+        !matches!(s, Sentence::Axiom { pattern, .. } if matches!(pattern.as_ref(),
+            Pattern::Exists { body, .. } if matches!(body.as_ref(),
+                Pattern::Equals { right, .. } if matches!(right.as_ref(),
+                    Pattern::Application { symbol, .. } if symbol.name == "Lblchr"))))
+    });
+    assert_eq!(m.sentences.len(), before - 1, "one sentence dropped");
+    // chr's declaration (:11) also states the one value twice: total{}() beside function{}()
+    // (kk:t465-total-with-function, reading-free) and functional{}() (kk:t397's functional-axiom).
+    // With :16 alone dropped either still contradicts t174's no value at -1 (KCore, 2026-12-05),
+    // so the contrast drops both attributes as well: chr is then function{}() and its hook only.
+    let mut stripped = 0;
+    for s in &mut m.sentences {
+        if let Sentence::SymbolDeclaration { symbol, attributes, .. } = s {
+            if symbol.name == "Lblchr" {
+                let n = attributes.0.len();
+                attributes.0.retain(|a| {
+                    !matches!(a, Pattern::Application { symbol, .. }
+                        if symbol.name == "total" || symbol.name == "functional")
+                });
+                stripped += n - attributes.0.len();
+            }
+        }
+    }
+    assert_eq!(stripped, 2, "total{{}}() and functional{{}}() dropped from chr");
+    let dropped = Text::load(&definition, &module).expect("text in scope");
+    for r in readings {
+        let v = sweep::check(&dropped, &start, &end, r, None);
+        eprintln!("(b) {}: {} | {}", r.label(), v.0, v.1);
+        // No sentence then gives chr a value at -1 (t174), so the text has a model: the end is
+        // checked against it, not reported as a value on a text with no model.
+        assert_ne!(v.0, "VALUE-ON-NO-MODEL", "(b) has a model: {}", v.1);
+    }
 }

@@ -106,7 +106,7 @@ use k_rust_domain::{KoreKFloatRefusal, kore_k_float_text};
 use k_rust_kore::kore::ast::{Definition, Pattern, Sentence, Sort};
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::end_form::{end_shape_violation, normalize_end};
-use k_rust_kore::kore::no_base::{NO_BASE_ENTRY, NoBaseSort, no_base_sort};
+use k_rust_kore::kore::no_base::{InstancesUnread, NO_BASE_ENTRY, NoBaseSort, no_base_sort};
 use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::query::{applied_symbols, attribute_string};
 use k_rust_kore::kore::unit_law::{
@@ -244,9 +244,13 @@ pub mod tickets {
     /// `ceil-axiom-unread` form): one with a `requires`, a variable of its right side its left
     /// side does not bind, or a right side that is no predicate; or one whose left side holds an
     /// injection at a pair the text writes no subsort for, of which the load keeps no rule
-    /// (CONDAXTICKET-3). Whether it leaves the text no model krust does not decide, so no answer
-    /// that presumes a model is reported beside it (k-rust-a8's rulings Q-M6 and CONDAXTICKET-2
-    /// (1), (2), 2026-12-04, which keep this spelling).
+    /// (CONDAXTICKET-3). Also a ceil axiom they read whose right side is not `\top` at a head of
+    /// one value at every argument, `functional{}()` alone included (the
+    /// `ceil-domain-at-one-value-head` form; a8's rulings (b) and (3) of 2026-12-05, OVLTOP-4d),
+    /// which no check meets with that one value. Whether it leaves the
+    /// text no model krust does not decide, so no answer that presumes a model is reported beside
+    /// it (k-rust-a8's rulings Q-M6 and CONDAXTICKET-2 (1), (2), 2026-12-04, which keep this
+    /// spelling).
     pub const UNREAD_CEIL_AXIOM: &str = "KK-KRUST-L3-UNREAD-CEIL-AXIOM";
     /// The text's theory holds a law a convention adds, keyed on `assoc{}()`, `comm{}()` or
     /// `idem{}()` at an unhooked symbol's declaration where no written axiom states it
@@ -477,8 +481,10 @@ pub const TOTAL_WITH_FUNCTION: &str = "kk:t465-total-with-function";
 /// - `functional{}()` alone: the same t836 (c), under kk:t397-functional-attribute-alone's
 ///   `functional-axiom`, which the run took and recorded where the one value was concluded (a
 ///   strict run stops there), so t397, an open point, is the recorded reading, not an entry;
-/// - `function{}()` with `total{}()` where neither of those states the one value:
-///   [`TOTAL_WITH_FUNCTION`] alone;
+/// - `function{}()` with `total{}()`: [`TOTAL_WITH_FUNCTION`], beside t836 (c) where a written
+///   sentence states the one value too, the two reading-free routes of equal rank named
+///   together (KCore's naming ruling, adopted by a8 2026-12-05, Q-K2), and alone otherwise,
+///   `functional{}()` beside it included (no reading parts the end there);
 /// - and, whatever the fact, [`TOTAL_CONTRADICTED`] where the no value is an equation's
 ///   `ensures` refuted at the instance (`by_condition`), not a `\bottom` right side, a term the
 ///   result reached or a hook.
@@ -488,13 +494,19 @@ pub const TOTAL_WITH_FUNCTION: &str = "kk:t465-total-with-function";
 /// stated one value against a no value.
 fn total_entries(facts: Option<&OneValueFactsOutput>) -> &'static [&'static str] {
     let facts = facts.copied().unwrap_or_default();
-    let stated = facts.written_sentence || facts.functional_axiom;
-    let attribute = facts.total_attribute && !stated;
-    match (facts.by_condition, attribute) {
-        (false, false) => &[EQUATION_TIE],
-        (false, true) => &[TOTAL_WITH_FUNCTION],
-        (true, false) => &[TOTAL_CONTRADICTED, EQUATION_TIE],
-        (true, true) => &[TOTAL_CONTRADICTED, TOTAL_WITH_FUNCTION],
+    // Two reading-free routes of equal rank, `function{}()` with `total{}()` (t465) and a written
+    // one-value sentence (t836 (c)), are named together where both state the one value (KCore's
+    // naming ruling, adopted by a8 2026-12-05, Q-K2). `functional{}()` alone rests on t397's
+    // reading and is named (t836 (c)) only where no `total{}()` states the one value.
+    let attribute = facts.total_attribute;
+    let sentence = facts.written_sentence || !attribute;
+    match (facts.by_condition, attribute, sentence) {
+        (false, true, false) => &[TOTAL_WITH_FUNCTION],
+        (false, true, true) => &[TOTAL_WITH_FUNCTION, EQUATION_TIE],
+        (false, false, _) => &[EQUATION_TIE],
+        (true, true, false) => &[TOTAL_CONTRADICTED, TOTAL_WITH_FUNCTION],
+        (true, true, true) => &[TOTAL_CONTRADICTED, TOTAL_WITH_FUNCTION, EQUATION_TIE],
+        (true, false, _) => &[TOTAL_CONTRADICTED, EQUATION_TIE],
     }
 }
 
@@ -2781,11 +2793,21 @@ fn theory_no_model_under(
     // A sort whose generators build no finite term (`kore::no_base::no_base_sort`): no model
     // under the no junk kk:t396's default states beside kk:t710's `generated`, the theory's and
     // not the start's, so it is answered before the search and before a unit law's fragment
-    // ([`unit_law_run`]), whose model is one of t710's `one-step` only ([`no_base_answer`]).
-    if let Some(found) = no_base_sort(definition, module_name)
-        && let Some(record) = no_base_answer(&found, mode, named, ids.clone())?
-    {
-        return Ok(Some(record));
+    // ([`unit_law_run`]), whose model is one of t710's `one-step` only ([`no_base_answer`]). A
+    // generator at a sort variable whose instances the reader does not read is refused in both
+    // modes ([`no_base_unread_answer`]): a sort it leaves out may be one with no finite term.
+    match no_base_sort(definition, module_name) {
+        Ok(Some(found)) => {
+            if let Some(record) = no_base_answer(&found, mode, named, ids.clone())? {
+                return Ok(Some(record));
+            }
+        }
+        Ok(None) => {}
+        Err(unread) => {
+            if let Some(record) = no_base_unread_answer(&unread, named, ids.clone()) {
+                return Ok(Some(record));
+            }
+        }
     }
     // A hooked symbol whose hook gives it no value at some argument under `hook-carries`, beside
     // a fact that gives it one value at every argument (`crate::whole_text::hook_silence`): no
@@ -3238,6 +3260,53 @@ pub(crate) const HOOKLESS_DISTINCT_TEXTS: ParameterReading =
 const GENERATED: ParameterReading =
     ParameterReading::at(OpenPoint::CONSTRUCTOR_TERMS_FINITE, "generated");
 
+/// The readings a no-base no model rests on, one of each point, with the readings of that point
+/// that state what it needs: a reading of kk:t396's `constructor-attribute-meaning` that states no
+/// junk and kk:t710's [`GENERATED`].
+const NO_BASE_RESTS_ON: [(ParameterReading, &[&str]); 2] = [
+    (
+        CONSTRUCTORS_UNLESS_EQUATED,
+        &[
+            CONSTRUCTORS_FOR_SORT.reading,
+            CONSTRUCTORS_UNLESS_EQUATED.reading,
+        ],
+    ),
+    (GENERATED, &[GENERATED.reading]),
+];
+
+/// Whether the request names a reading of a point of [`NO_BASE_RESTS_ON`] that does not state
+/// what the no-base derivation needs: under it the theory may have a model whatever the sorts'
+/// generators.
+fn no_base_dissolved(named: &NamedReadings) -> bool {
+    NO_BASE_RESTS_ON.iter().any(|(default, meets)| {
+        named
+            .reading_of(default.parameter)
+            .is_some_and(|asked| !meets.contains(&asked))
+    })
+}
+
+/// The refusal of a request whose theory has a generator at a sort variable whose instances
+/// krust's no-base reader does not read (`unread`, `kore::no_base::InstancesUnread`): a sort it
+/// leaves out may have no finite term, and the theory then no model under the readings
+/// [`NO_BASE_RESTS_ON`] names, so no value is answered. `unsupported`, in both modes, naming
+/// [`tickets::DECLARATION`] (a declaration the backend does not read, a sort parameter among
+/// them), recording `ids`, the request's named readings. `None` where the request names a reading
+/// under which the no-base derivation states nothing ([`no_base_dissolved`]): the caller runs on.
+fn no_base_unread_answer(
+    unread: &InstancesUnread<'_>,
+    named: &NamedReadings,
+    ids: Vec<String>,
+) -> Option<DirectRecord> {
+    (!no_base_dissolved(named)).then(|| DirectRecord {
+        answer: DirectAnswer::Unsupported {
+            ticket: tickets::DECLARATION,
+            cause: unread.to_string(),
+        },
+        readings: ids,
+        picks: Vec::new(),
+    })
+}
+
 /// The answer of a request whose theory has a sort whose generators build no finite term
 /// (`found`): `nomodel({kk:t710-ctor-terms-finite})`, recording `ids`, the request's named
 /// readings, and the two readings the derivation rests on, one of each point: a reading of
@@ -3257,21 +3326,8 @@ fn no_base_answer(
     mut ids: Vec<String>,
 ) -> Result<Option<DirectRecord>, DirectFailure> {
     let cause = format!("{found}: the theory has no model");
-    let rested_on: [(ParameterReading, &[&str]); 2] = [
-        (
-            CONSTRUCTORS_UNLESS_EQUATED,
-            &[
-                CONSTRUCTORS_FOR_SORT.reading,
-                CONSTRUCTORS_UNLESS_EQUATED.reading,
-            ],
-        ),
-        (GENERATED, &[GENERATED.reading]),
-    ];
-    if rested_on.iter().any(|(default, meets)| {
-        named
-            .reading_of(default.parameter)
-            .is_some_and(|asked| !meets.contains(&asked))
-    }) {
+    let rested_on = NO_BASE_RESTS_ON;
+    if no_base_dissolved(named) {
         return Ok(None);
     }
     let mut unnamed = Vec::new();
@@ -3557,7 +3613,16 @@ mod tests {
         };
         for (one_value, expected) in [
             (facts(true, false, false, false), &[TOTAL_WITH_FUNCTION][..]),
-            (facts(true, true, false, false), &[T836][..]),
+            // Moved: {t836} alone (cause: KCore's naming ruling, a8 2026-12-05, Q-K2).
+            (
+                facts(true, true, false, false),
+                &[TOTAL_WITH_FUNCTION, T836][..],
+            ),
+            (
+                facts(true, true, false, true),
+                &[TOTAL_CONTRADICTED, TOTAL_WITH_FUNCTION, T836][..],
+            ),
+            (facts(true, false, true, false), &[TOTAL_WITH_FUNCTION][..]),
             (facts(false, true, false, false), &[T836][..]),
             (
                 facts(false, true, false, true),

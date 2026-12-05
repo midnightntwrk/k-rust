@@ -17,23 +17,36 @@ one where they denote two the ends differ: which holds is the fact the text leav
 t425's point is open only where its readings give different ends (../SCHEMA.md 2.3, `open`), and
 here that rests on a missing apart fact, as kk:t423-unstated-fact-conditional-end's ends do; a
 conditioned end is due, which no executor carries before its normal form is ruled.
-The end, an interim. The shared rule of KCore and k-rust-a8 (NORTH-STAR): where whether the
-readings' end sets differ cannot be decided, the answer is unsupported, never open. kore.k's
-ticket for it is KK-EQ-ENDS-UNDECIDED, which retires with the conditioned ends.
-The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t425's point: parameter
-equation-owise-beside-priority, policy least-candidate. e's candidates are 40 and 200, so the
-strict run takes 40 (priority-attribute's pick, N < 200) and makes no fork: e restricts e' at a,
-f(a) = b, and d steps to b. b has no successor: the one rewrite axiom's left side is d, and d and
-b are apart (stated). So no two ends are compared, the unstated fact of b and c is never asked,
-and the end is {b}: {Lblb{}()}. This text no longer reaches KK-EQ-ENDS-UNDECIDED in the strict
-run.
-Why the end stays strict, an interim (k-rust-a8, END-SHAPE): the strict end {b} is kore.k's current
-answer, not a ruling that the text settles the end. Whether t425's readings give different ends here
-is what kore.k cannot yet show (the interim KK-EQ-ENDS-UNDECIDED above), not a decision about a
-value, so the end does not take the open-plus-[default_end] shape of a registry-decided reading. Once
-that gap closes, with the conditioned ends, the strict end becomes open on t425's point beside the
-default end {b}, or a value.
+The strict end, an interim. The strict end takes no reading of t425: the registry's decision of
+t425's point (row equation-owise-beside-priority, policy least-candidate) is a decision of the
+default mode, and the strict end states what the text settles. It settles neither {b} nor {c}:
+the readings part the end in a model where b and c are two elements, and agree in one where they
+are one, and no sentence decides which models there are. So no value is the strict end, and
+open(t425) would claim that the readings alone decide it, which they do not. The shared rule of
+KCore and k-rust-a8 (NORTH-STAR): where whether the readings' end sets differ cannot be decided,
+the answer is unsupported, never open, and never one reading's value. Its ticket is
+KK-EQ-ENDS-UNDECIDED, which retires with the conditioned ends (k-rust-a8's ruling on KCore's
+ENDCHECK rerun, 2026-12-05: before it this block stated {b}, the end under t425's pick, a value the
+strict end does not take).
+The end under the registry's defaults (KDEFAULTS, k-rust-a8's ruling (A): kore.k's run with no
+hypotheses is the registry's decision, the default mode, not the strict end). The registry decides
+t425's point: parameter equation-owise-beside-priority, policy least-candidate, picks
+priority-attribute where N < 200 and priority-owise where N > 200. e's candidates are 40 and 200,
+so the pick is priority-attribute, kk:t425-eq-owise-beside-another-priority#priority-attribute:
+e has 40, restricts e' at a, f(a) = b, and d steps to b. b has no successor: the one rewrite
+axiom's left side is d, and d and b are apart (stated). Under that one reading no two ends are
+compared, the unstated fact of b and c is never asked, and the end is {b}: {Lblb{}()}. So
+[default_end] is {b} under equation-owise-beside-priority = "priority-attribute"; the strict
+document (readings{}()) is written from it.
+What this control tells. Its strict end records that the text alone decides no end here. Under the
+default kore.k's answer {b} and the answer of the mutation t425-priority-owise-taken, {c}, differ as
+patterns, but whether they differ as sets is the fact this text leaves unstated, so c20 is no
+value killer of that mutation; c37-t425-ends-differ, where b and c are stated apart, is.
 '''
 
 [[end]]
+unsupported = "KK-EQ-ENDS-UNDECIDED"
+
+[default_end]
 finals = ["Lblb{}()"]
+defaults = { equation-owise-beside-priority = "priority-attribute" }
