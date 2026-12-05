@@ -500,7 +500,6 @@ endmodule []
         (vec![f("NaN"), f("1.0")], "NaN"),
         (vec![f("Infinity"), f("1.0")], "Infinity"),
         (vec![f("1e3"), f("1.0")], "no point"),
-        (vec![f("-0.0"), f("1.0")], "zero"),
         (vec![f("1.0e-400"), f("1.0")], "rounds to zero"),
         (vec![f("1.0e309"), f("1.0")], "above the threshold"),
         (vec![f("1.0p1x8"), f("1.0p1x8")], "thin format"),
@@ -584,9 +583,9 @@ endmodule []
         let bad = sweep::check(&load(&text(op, a, b, w)), &start, &yes, at(*reading), None);
         assert_eq!((ok.0, bad.0), *expected, "{op}({a}, {b}) = {v} / {w} under {reading:?}: {} / {}", ok.1, bad.1);
     }
-    // rest admits a second value: add has a value (its written one-value sentence), and c of it is
-    // final unless it is nearest-even's datum.
-    let second = format!(
+    // go => c(op(a, b)) and c(v) => d, with op's written one-value sentence: the final is {d}
+    // exactly where op(a, b) is the datum v (c is free to tell any two data apart).
+    let stepped = |op: &str, a: &str, b: &str, v: &str| format!(
         r#"[]
 module FLOAT-TEXT
   sort SortS{{}} []
@@ -594,7 +593,7 @@ module FLOAT-TEXT
   symbol Lblgo{{}}() : SortS{{}} []
   symbol Lblc{{}}(SortF{{}}) : SortS{{}} []
   symbol Lbld{{}}() : SortS{{}} []
-  hooked-symbol Lbladd{{}}(SortF{{}}, SortF{{}}) : SortF{{}} [function{{}}(), hook{{}}("FLOAT.add")]
+  hooked-symbol Lbladd{{}}(SortF{{}}, SortF{{}}) : SortF{{}} [function{{}}(), hook{{}}("FLOAT.{op}")]
   axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblgo{{}}())) []
   axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblc{{}}(K0:SortF{{}}))) []
   axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbld{{}}())) []
@@ -602,13 +601,38 @@ module FLOAT-TEXT
   axiom{{}} \not{{SortS{{}}}} (\and{{SortS{{}}}} (Lblgo{{}}(), Lblc{{}}(X0:SortF{{}}))) []
   axiom{{}} \not{{SortS{{}}}} (\and{{SortS{{}}}} (Lblgo{{}}(), Lbld{{}}())) []
   axiom{{}} \not{{SortS{{}}}} (\and{{SortS{{}}}} (Lblc{{}}(X0:SortF{{}}), Lbld{{}}())) []
-  axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lblc{{}}(Lbladd{{}}(\dv{{SortF{{}}}}("0.1"), \dv{{SortF{{}}}}("0.2")))) []
-  axiom{{}} \rewrites{{SortS{{}}}} (Lblc{{}}(\dv{{SortF{{}}}}("{sum}")), Lbld{{}}()) []
+  axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lblc{{}}(Lbladd{{}}(\dv{{SortF{{}}}}("{a}"), \dv{{SortF{{}}}}("{b}")))) []
+  axiom{{}} \rewrites{{SortS{{}}}} (Lblc{{}}(\dv{{SortF{{}}}}("{v}")), Lbld{{}}()) []
 endmodule []
 "#
     );
-    let t = load(&second);
     let d = finals(&["Lbld{}()"]);
+    // Zeros (row float-zero-literal-sign, written-sign: 0.0 the positive zero, -0.0 the negative
+    // one), told apart by c where ==Float would not: an exact zero by rows float-zero-result-sign
+    // and float-zero-product-sign (kk:t143) under both readings; an underflow by kk:t804's
+    // nearest-even (the zero of the exact result's sign), and some Float or none under rest.
+    let zero_cases: Vec<(&str, &str, &str, &str, &str, FloatInexactArith, (&str, &str))> = vec![
+        ("sub", "1.0", "1.0", "0.0", "-0.0", NearestEven, qf),
+        ("sub", "1.0", "1.0", "0.0", "-0.0", Rest, qf),
+        ("add", "-1.5", "1.5", "0.0", "-0.0", Rest, qf),
+        ("add", "-0.0", "-0.0", "-0.0", "0.0", Rest, qf),
+        ("sub", "-0.0", "0.0", "-0.0", "0.0", Rest, qf),
+        ("add", "-0.0", "0.0", "0.0", "-0.0", Rest, qf),
+        ("mul", "-2.0", "0.0", "-0.0", "0.0", Rest, qf),
+        ("div", "-0.0", "-2.0", "0.0", "-0.0", Rest, qf),
+        ("mul", "1.0e-200", "-1.0e-200", "-0.0", "0.0", NearestEven, qf),
+        ("mul", "1.0e-200", "-1.0e-200", "-0.0", "0.0", Rest, ("FALSIFIED", "FALSIFIED")),
+        // A zero divisor gives an infinity (row float-zero-divisor), not encoded.
+        ("div", "1.0", "0.0", "1.0", "2.0", NearestEven, nc),
+    ];
+    for (op, a, b, v, w, reading, expected) in &zero_cases {
+        let ok = sweep::check(&load(&stepped(op, a, b, v)), &start, &d, at(*reading), None);
+        let bad = sweep::check(&load(&stepped(op, a, b, w)), &start, &d, at(*reading), None);
+        assert_eq!((ok.0, bad.0), *expected, "{op}({a}, {b}) = {v} / {w} under {reading:?}: {} / {}", ok.1, bad.1);
+    }
+    // rest admits a second value: the sum has a value (the one-value sentence), and c of it is
+    // final unless it is nearest-even's datum.
+    let t = load(&stepped("add", "0.1", "0.2", sum));
     let ne = sweep::check(&t, &start, &d, at(NearestEven), None);
     let rest = sweep::check(&t, &start, &d, at(Rest), None);
     assert_eq!((ne.0, rest.0), qf, "second value: {} / {}", ne.1, rest.1);

@@ -881,6 +881,11 @@ fn root_at_numerals(f: &z3::ast::Float, n: &Int) -> Option<(bool, z3::ast::Float
     if near_one { datum(false, &one, &one) } else { None }
 }
 
+/// Whether a Float term is a numeral (its class folds to a constant).
+fn float_numeral(x: &z3::ast::Float) -> bool {
+    x.is_nan().simplify().as_bool().is_some() && x.is_zero().simplify().as_bool().is_some()
+}
+
 /// The Z3 term of the datum I * 2^q of the format pNxM (a format within binary64: exact).
 fn float_datum(negative: bool, i: &num_bigint::BigInt, q: i64, (p, e): (u32, u32)) -> z3::ast::Float {
     let v = datum_f64(i, q);
@@ -3502,6 +3507,14 @@ impl<'t> Theory<'t> {
         let v = v.as_float().expect("a Float");
         let free = match self.reading.float_inexact_arith {
             FloatInexactArith::NearestEven => weak.clone(),
+            // Whether the result is exact is computed at numerals alone (two more roundings of
+            // symbolic operands outgrow Z3's budget): elsewhere the value is uninterpreted, a
+            // weakening.
+            FloatInexactArith::Rest if !(float_numeral(&a) && float_numeral(&b)) => {
+                let yes = Bool::from_bool(true);
+                self.weaken(&yes, hook);
+                yes
+            }
             FloatInexactArith::Rest => Bool::or(&[weak.clone(), inexact]),
         };
         self.weaken(&weak, hook);
@@ -3566,6 +3579,10 @@ impl<'t> Theory<'t> {
                 let (_, weak, inexact) = Self::arith_parts(hook, &a, &b);
                 match self.reading.float_inexact_arith {
                     FloatInexactArith::NearestEven => weak,
+                    // As at [`Theory::float_arith`]: under rest, fresh arguments are free.
+                    FloatInexactArith::Rest if !(float_numeral(&a) && float_numeral(&b)) => {
+                        Bool::from_bool(true)
+                    }
                     FloatInexactArith::Rest => Bool::or(&[weak, inexact]),
                 }
             }
@@ -3689,11 +3706,13 @@ impl<'t> Theory<'t> {
                     }
                     // A Float literal at the sort's format (kk:t90-float-literal-forms (2)): its
                     // rational rounded to the format's nearest datum, ties to even (t90 (3), a8's
-                    // ruling at kk:t537-rat2float-nearest (4)), its written sign applied. Not
-                    // encoded: another format's literal (t726 (2): no datum of this carrier), a
-                    // literal of value 0 or rounding to a zero (kk:t290-float-literal-neg-zero,
-                    // which zero), and one at or above the rounding threshold (row
-                    // float-literal-above-range, t90's out-of-range-literal).
+                    // ruling at kk:t537-rat2float-nearest (4)), its written sign applied. A literal
+                    // of value 0 names the zero of its written sign (row float-zero-literal-sign,
+                    // decided written-sign, kk:t290-float-literal-neg-zero): -0.0 the negative
+                    // zero, 0.0 and +0.0 the positive one. Not encoded: another format's literal
+                    // (t726 (2): no datum of this carrier), a nonzero literal rounding to a zero,
+                    // and one at or above the rounding threshold (row float-literal-above-range,
+                    // t90's out-of-range-literal).
                     Some(h) if float_format(h).is_some() => {
                         let format = float_format(h).expect("a format");
                         let Some((negative, num, den, at)) = float_literal(text) else {
@@ -3705,9 +3724,11 @@ impl<'t> Theory<'t> {
                             ));
                         }
                         if num.bits() == 0 {
-                            return Err(format!("NOT CHECKABLE: theory: t290: which zero the literal {text:?} names"));
-                        }
-                        match round_nearest_even(&num, &den, format) {
+                            let zero = z3::ast::Float::from_f64(if negative { -0.0 } else { 0.0 });
+                            let rne = z3::ast::RoundingMode::round_nearest_ties_to_even();
+                            let (p, e) = format;
+                            Dynamic::from_ast(&zero.to_fp_with_rounding_mode(&rne, &z3::Sort::float(e, p)))
+                        } else { match round_nearest_even(&num, &den, format) {
                             None => {
                                 return Err(format!(
                                     "NOT CHECKABLE: theory: t90 out-of-range-literal: {text:?} at or above the format's threshold"
@@ -3717,7 +3738,7 @@ impl<'t> Theory<'t> {
                                 return Err(format!("NOT CHECKABLE: theory: t290: {text:?} rounds to a zero"));
                             }
                             Some((i, q)) => Dynamic::from_ast(&float_datum(negative, &i, q, format)),
-                        }
+                        } }
                     }
                     Some(_) | None => {
                         return Err(format!("\\dv at {sort} read as a theory sort"));
