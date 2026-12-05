@@ -104,8 +104,11 @@ endmodule
 /// rounding, and the values and `\bottom`s of hooks outside their described domains, each probe
 /// beside a control on which the value is determined; and the values the amendments AM-1, AM-2
 /// and AM-3 of `docs/amendments.md` determine, as controls. A `\bottom` probe reaches the pick as
-/// a step's result (`dec`, `add`), and as an operand a decided `#if` discards, whose
-/// definedness alone is read (`skipd`, a `suspend`ed evaluation). `upd` and `skip` read
+/// a step's result (`add`). Moved: `dec` and `skipd` (`decodeBytes` off its encoding, as a
+/// step's result and as an operand a decided `#if` discards, whose definedness alone is read)
+/// were `outside-domain` probes; at this partial `decodeBytes` too an ill-formed sequence is the
+/// point of kk:t541-decodebytes-ill-formed, whose decided `no-value` a default-mode run takes
+/// and records, so they are controls no seed changes (cause: DECPART). `upd` and `skip` read
 /// `Base2String` in a radix outside `2..36`: a `LIST` update off its range is no class but the
 /// parameter list-off-range (kk:t356-list-off-range), a reading no seed changes. Moved: `upd(1)`
 /// and `skip(1)` were `outside-domain` probes; `Base2String` at radix 1 has no value in every
@@ -246,8 +249,6 @@ const POWER: &[Program] = &[
     // no class; an even root of `-0.0` is still outside the described domain.
     program("outside-domain", GAP, "rt(-0.0, 2)"),
     program("outside-domain", GAP, "add(1, 3)"),
-    program("outside-domain", GAP, r#"dec(b"\xff")"#),
-    program("outside-domain", GAP, r#"skipd(b"\xff")"#),
 ];
 
 /// Programs beside each probe whose value of the class is determined, and programs whose value
@@ -352,6 +353,12 @@ const CONTROLS: &[Program] = &[
     program("outside-domain", GAP, r#"cnd("a")"#),
     program("outside-domain", GAP, "skip(10)"),
     program("outside-domain", GAP, r#"skipd(b"a")"#),
+    // Moved from the probes, where they were `outside-domain`: an ill-formed UTF-8 sequence is
+    // kk:t541-decodebytes-ill-formed's point at every declaration, its decided `no-value` a
+    // recorded reading and no class, so the step of `dec`, and of `skipd`, whose discarded
+    // operand is undefined, has an undefined result that no seed changes (cause: DECPART).
+    program("kk:t541-decodebytes-ill-formed", GAP, r#"dec(b"\xff")"#),
+    program("kk:t541-decodebytes-ill-formed", GAP, r#"skipd(b"\xff")"#),
     // Moved from the probes, where they were `outside-domain`: `Base2String(1, 1)` has no value
     // in every model (kk:t466-string-int-conversions-off-syntax (6), point
     // base2string-radix-off-range, settled), so the step of `upd(1)`, and of `skip(1)`, whose

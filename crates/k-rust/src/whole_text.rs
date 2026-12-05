@@ -261,6 +261,7 @@ use k_rust_kore::kore::ast::{
 };
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::errata;
+use k_rust_kore::kore::no_base;
 use k_rust_kore::kore::printer::Printer;
 use k_rust_kore::kore::query::{
     applied_symbols, attribute, attribute_string, cell_collection_sort, library_collection_sort,
@@ -918,6 +919,18 @@ pub enum UndecidedForm {
     /// (TARGETCYC-4b): a cycle needing one is found, which refuses texts with models (integer
     /// countdowns, list cons, hooked list concatenation) but is never unsound.
     EquationValueCycle,
+    /// A term a state the run visited holds, an application of an overload axiom's greater
+    /// production that the axiom's left side may meet, at a position the run's step does not
+    /// decide: an injection's application beside the one the axiom writes, where the text
+    /// declares several `sortInjection{}()` symbols (kk:t841-several-sort-injections (3)), and a
+    /// rewrite rule's left side applies the lesser production ([`OverloadMeet`], lane OVLCOV,
+    /// k-rust-a8's ruling of 2026-12-05). The axiom holds as written, so the term may be the
+    /// lesser's element and the rule may apply where the step found none: whether the state has
+    /// a successor there is not decided. Found only where the run meets such a term, at any
+    /// state it visits ([`CoverageWatch::state_symbols`], [`state_watch`]). Refused in both
+    /// modes. After the forms before it in form order, so a text with another refusing sentence
+    /// names that one as before.
+    OverloadAxiomMeetUndecided,
     /// An axiom carrying `constructor{}()` that the load sets aside
     /// (`k_rust_backend::rule::constructor_axiom_set_aside`) and that no reader of the text reads
     /// ([`unread_constructor_axioms`], lane NJUNREAD). The load builds no rule from such an
@@ -1094,6 +1107,7 @@ impl UndecidedForm {
             | Self::EquationNonLeftLinear
             | Self::CeilDomainAtOneValueHead
             | Self::EquationValueCycle
+            | Self::OverloadAxiomMeetUndecided
             | Self::ConstructorAxiomUnread
             | Self::EnsuresAtOneValueHead => true,
             // Where t493's unique-output is a generator's only ground, the default has no bound:
@@ -1231,6 +1245,9 @@ impl UndecidedForm {
             // The occurs check over the composed equations, which no check meets with the
             // value facts, named on its own so the deciding step is counted apart.
             Self::EquationValueCycle => crate::direct_answer::tickets::EQ_VALUE_CYCLE,
+            // Whether a rule applies to a term the axiom may meet is the step krust does not
+            // decide: of the class UNDECIDED, no ticket of its own proposed.
+            Self::OverloadAxiomMeetUndecided => crate::direct_answer::tickets::UNDECIDED,
             Self::ConstructorAxiomUnread => crate::direct_answer::tickets::UNREAD_CONSTRUCTOR_AXIOM,
             // Whether the ensures holds at every instance is the open matter, of the class
             // UNDECIDED; no ticket of its own is proposed.
@@ -1301,6 +1318,7 @@ impl UndecidedForm {
             Self::CeilDomainAtOneValueHead => "ceil-domain-at-one-value-head",
             Self::EquationNonLeftLinearHookless => "equation-non-left-linear-hookless",
             Self::EquationValueCycle => "equation-value-cycle",
+            Self::OverloadAxiomMeetUndecided => "overload-axiom-meet-undecided",
             Self::ConstructorAxiomUnread => "constructor-axiom-unread",
             Self::EnsuresAtOneValueHead => "ensures-at-one-value-head",
         }
@@ -1515,6 +1533,10 @@ pub struct CoverageWatch {
     /// instead ([`CoverageTerms`], k-rust-a8's ruling 2 of 2026-12-05), and the fields above are
     /// empty: the sentence it finds carries its own form.
     pub terms: Option<std::sync::Arc<CoverageTerms>>,
+    /// Where set, the watch is of the terms the run holds that an overload axiom's left side may
+    /// meet instead ([`OverloadMeet`], lane OVLCOV), and the fields above are empty: no no-junk
+    /// sentence, the sentence it finds carries its own form.
+    pub overload: Option<std::sync::Arc<OverloadMeet>>,
 }
 
 /// A covered position of a [`CoverageWatch`]: the patterns' kind, the path from the covering
@@ -1538,6 +1560,9 @@ impl CoverageWatch {
     ) -> Option<UndecidedSentence> {
         if let Some(terms) = &self.terms {
             return terms.met_in(states);
+        }
+        if let Some(overload) = &self.overload {
+            return overload.met_in(states);
         }
         // The work: a node with the step that reaches it, or the end of a step's subtree.
         let mut work: Vec<WatchItem<'_>> = states
@@ -1600,6 +1625,238 @@ impl CoverageWatch {
         }
         None
     }
+
+    /// The symbols, by their KORE names, an application of which in a state the run visits has
+    /// [`state_watch`] read that state against the watches (NJCOV-3): a no-junk watch's
+    /// [`Self::symbols`], and an [`OverloadMeet`]'s greater productions (lane OVLCOV: a step
+    /// missed mid-run is the same hole as at a final). One feed of visited states serves both.
+    #[must_use]
+    pub fn state_symbols(&self) -> BTreeSet<String> {
+        self.symbols
+            .iter()
+            .cloned()
+            .chain(
+                self.overload
+                    .iter()
+                    .flat_map(|overload| &overload.axioms)
+                    .map(|axiom| axiom.greater.name.clone()),
+            )
+            .collect()
+    }
+}
+
+/// An overload axiom `g(W1, .., Wn) = l(K..)` ([`OverloadMeet`]) as written: the greater
+/// production `g` at its sort arguments, the lesser production's name, and the left side's
+/// arguments, each a variable or a `sortInjection{}()` symbol's application to a variable.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OverloadLeft {
+    pub greater: Symbol,
+    pub lesser: String,
+    pub arguments: Vec<Pattern>,
+}
+
+/// The overload axioms of a text that declares several `sortInjection{}()` symbols, each beside
+/// a rewrite rule whose left side applies its lesser production (lane OVLCOV, k-rust-a8's ruling
+/// of 2026-12-05).
+///
+/// An overload axiom is a written equation and holds as written (kk:t401-inj-ctor-distinct
+/// [ruling.kore] (4)): `g(K0, inj(K1)) = l(K0, K1)` states that each element of its left side is
+/// the lesser production's element, so wherever the left side may meet a term the run holds,
+/// that term may be the lesser's element, and a rule written on the lesser may apply to it.
+/// Where the text declares one injection symbol, the run's own step reads the axiom: it lifts the
+/// rule's lesser to the greater through the axiom (`inj` alone; `matching::resolve_overloads`)
+/// and compares the injections, and kk:t401-inj-ctor-distinct parts a constructor from them.
+/// Where it declares several, which of them share elements is unstated
+/// (kk:t841-several-sort-injections (3)) and t401's convention adds no sentence (its [ruling]
+/// (4)), so a term holding at a position the axiom writes `J(K)` an application of another
+/// injection, or of `J` at other sorts, or of an injection the run's lift does not write (any but
+/// `inj`), may be the lesser's element while the step reads it as apart. Whether no rule applies
+/// there is then not decided: found as [`UndecidedForm::OverloadAxiomMeetUndecided`], refused in
+/// both modes. At every state the run visits, not only its finals ([`state_watch`], through
+/// [`CoverageWatch::state_symbols`]).
+///
+/// Not found where the left side is decided not to meet the term: a term at an injection's
+/// position that is no injection's application (a constructor's, by the ruling's "decided not
+/// meeting"), and where the run's step decides the meeting itself: `inj` at the axiom's own sorts
+/// (a decided meeting the step's lift applies), a variable or a function's application (which the
+/// step leaves to its conditions). An axiom whose left side writes another shape is not watched.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OverloadMeet {
+    pub axioms: Vec<OverloadLeft>,
+    /// The symbols declared `sortInjection{}()`, two or more.
+    pub injections: BTreeSet<String>,
+}
+
+/// The injection symbol whose application the run's step reads as an injection term
+/// (`k_rust_backend`'s internalization).
+const RUN_INJECTION: &str = "inj";
+
+impl OverloadMeet {
+    /// The sentence found where one of `states` holds an application of an axiom's greater
+    /// production its left side may meet, at a position the step does not decide ([`Self`]);
+    /// `None` elsewhere. The connectives of a state are passed through.
+    fn met_in<'p>(
+        &self,
+        states: impl IntoIterator<Item = &'p Pattern>,
+    ) -> Option<UndecidedSentence> {
+        let mut work: Vec<&Pattern> = states.into_iter().collect();
+        while let Some(node) = work.pop() {
+            work.extend(k_rust_kore::kore::walk::children(node));
+            let Pattern::Application { symbol, arguments } = node else {
+                continue;
+            };
+            for axiom in &self.axioms {
+                if !symbol_instance(&axiom.greater, symbol)
+                    || axiom.arguments.len() != arguments.len()
+                {
+                    continue;
+                }
+                if let Some(position) = self.undecided_meeting(axiom, arguments) {
+                    let printer = Printer::compact();
+                    return Some(UndecidedSentence {
+                        form: UndecidedForm::OverloadAxiomMeetUndecided,
+                        sentence: format!(
+                            "the overload axiom {}({}) = {}(..) may meet {}, which the run \
+                             reached: at its argument {position} an injection's application \
+                             that may share an element with the axiom's (kk:t841 (3)), so the \
+                             term may be {}'s element and a rule on it may apply",
+                            axiom.greater.name,
+                            axiom
+                                .arguments
+                                .iter()
+                                .map(|argument| printer.print_pattern(argument))
+                                .collect::<Vec<_>>()
+                                .join(", "),
+                            axiom.lesser,
+                            printer.print_pattern(node),
+                            axiom.lesser,
+                        ),
+                    });
+                }
+            }
+        }
+        None
+    }
+
+    /// The position at which `axiom`'s left side may meet the greater production's application
+    /// to `held` and the run's step does not decide the meeting, where at every other position
+    /// it may meet too; `None` where some position is decided not to meet, or the step decides
+    /// every one.
+    fn undecided_meeting(&self, axiom: &OverloadLeft, held: &[Pattern]) -> Option<usize> {
+        let mut undecided = None;
+        for (position, (written, held)) in axiom.arguments.iter().zip(held).enumerate() {
+            let Pattern::Application {
+                symbol: written, ..
+            } = written
+            else {
+                // A variable meets every term.
+                continue;
+            };
+            let Pattern::Application { symbol: held, .. } = held else {
+                // A variable, or a connective: the step's own matching decides it.
+                return None;
+            };
+            if !self.injections.contains(&held.name) {
+                // A constructor's application is decided not to meet the injection; a
+                // function's the step leaves to its conditions.
+                return None;
+            }
+            if !(written.name == RUN_INJECTION && written == held) {
+                undecided.get_or_insert(position);
+            }
+        }
+        undecided
+    }
+}
+
+/// The watch of [`OverloadMeet`] over the text `modules`, where it declares several
+/// `sortInjection{}()` symbols and some overload axiom's lesser production is applied in a
+/// rewrite rule's left side; none elsewhere.
+fn overload_meet_watch(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Option<CoverageWatch> {
+    let injections: BTreeSet<String> = declarations
+        .iter()
+        .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
+        .map(|(name, _)| (*name).to_owned())
+        .collect();
+    if injections.len() < 2 {
+        return None;
+    }
+    let theory = || {
+        modules
+            .iter()
+            .flat_map(|module| &module.sentences)
+            .filter(|sentence| errata::matching_in(errata_declarations, sentence).is_none())
+    };
+    // The heads every rewrite rule's left side applies.
+    let mut rule_heads: BTreeSet<&str> = BTreeSet::new();
+    for sentence in theory() {
+        let Sentence::Axiom { pattern, .. } = sentence else {
+            continue;
+        };
+        let mut work = vec![pattern.as_ref()];
+        while let Some(node) = work.pop() {
+            if let Pattern::Rewrites { left, .. } = node {
+                rule_heads.extend(applied_symbols(left));
+            } else {
+                work.extend(k_rust_kore::kore::walk::children(node));
+            }
+        }
+    }
+    let mut axioms = Vec::new();
+    for sentence in theory() {
+        let Sentence::Axiom {
+            pattern,
+            attributes,
+            ..
+        } = sentence
+        else {
+            continue;
+        };
+        let Some(Pattern::Application {
+            arguments: named, ..
+        }) = attribute(attributes, "symbol-overload").or_else(|| attribute(attributes, "overload"))
+        else {
+            continue;
+        };
+        let [_, Pattern::Application { symbol: lesser, .. }] = named.as_slice() else {
+            continue;
+        };
+        let Some((Pattern::Application { symbol, arguments }, _)) = equation_sides(pattern) else {
+            continue;
+        };
+        let written = |argument: &Pattern| match argument {
+            Pattern::Variable(_) => true,
+            Pattern::Application { symbol, arguments } => {
+                injections.contains(&symbol.name)
+                    && matches!(arguments.as_slice(), [Pattern::Variable(_)])
+            }
+            _ => false,
+        };
+        if rule_heads.contains(lesser.name.as_str())
+            && arguments.iter().all(written)
+            && arguments
+                .iter()
+                .any(|argument| !matches!(argument, Pattern::Variable(_)))
+        {
+            axioms.push(OverloadLeft {
+                greater: symbol.clone(),
+                lesser: lesser.name.clone(),
+                arguments: arguments.clone(),
+            });
+        }
+    }
+    (!axioms.is_empty()).then(|| CoverageWatch {
+        form: UndecidedForm::OverloadAxiomMeetUndecided,
+        confinement: String::new(),
+        covers: Vec::new(),
+        symbols: BTreeSet::new(),
+        terms: None,
+        overload: Some(std::sync::Arc::new(OverloadMeet { axioms, injections })),
+    })
 }
 
 /// The first coverage a watch over a run's states found ([`state_watch`]): the index of its
@@ -1619,6 +1876,11 @@ pub type WatchFound = std::rc::Rc<std::cell::RefCell<Option<(usize, UndecidedSen
 /// run is refused whatever else it reaches. A state applying no watched symbol is passed by its
 /// symbols alone, before anything is externalized.
 ///
+/// The same feed reads an overload watch ([`OverloadMeet`], lane OVLCOV): a state applying an
+/// axiom's greater production is read against the watches as one applying a no-junk watch's
+/// symbol is ([`CoverageWatch::state_symbols`]), and the first term the axiom's left side may
+/// meet undecided ends its path and refuses the run alike.
+///
 /// Known gaps (NJCOV-3): the watch sees a state only once its normalization settled it, so an
 /// application at a covered position that arises and is consumed inside one normalization is
 /// never seen; and the kore-rpc wire route (`backend::wire`, its searches) sets no watch.
@@ -1628,7 +1890,7 @@ pub fn state_watch(
 ) -> (k_rust_backend::rewrite::state_watch::StateWatch, WatchFound) {
     let symbols: BTreeSet<String> = watches
         .iter()
-        .flat_map(|watch| watch.symbols.iter().cloned())
+        .flat_map(CoverageWatch::state_symbols)
         .collect();
     let found: WatchFound = std::rc::Rc::default();
     let record = std::rc::Rc::clone(&found);
@@ -1918,6 +2180,11 @@ pub fn read_sentences_from(
     let (coverage, coverage_met) =
         no_junk_coverage_sentences(&errata_declarations, &modules, &declarations);
     sentences.coverage_met = coverage_met;
+    sentences.coverage_met.extend(overload_meet_watch(
+        &errata_declarations,
+        &modules,
+        &declarations,
+    ));
     for (found, verdict) in hook_sentences(loaded, &declarations)
         .into_iter()
         .chain(algebraic_sentences(
@@ -5825,6 +6092,23 @@ fn no_junk_bound_sentences(
     // no-junk sentence (AUDIT396-2 G1, AUDIT396-4, a8's ruling (B)), read after the written
     // sentences alone ([`default_no_junks`]).
     let defaults = bearing_default_no_junks(errata_declarations, modules);
+    // A sort-parametric generator member is a generator at each instance (t396 (14): the sort
+    // variable names the member at every instance), which [`default_no_junks`] does not count:
+    // reading the theory without those instances would weaken it (a no model read as a value).
+    // Refused in both modes.
+    if let Some(member) = parametric_member(modules) {
+        return (
+            vec![UndecidedSentence {
+                form: UndecidedForm::NoJunkDefaultBound,
+                sentence: format!(
+                    "the sort-parametric overload member {member}: a generator of \
+                     kk:t396-ctor-attribute-alone's default no junk at each of its instances, \
+                     which krust does not count"
+                ),
+            }],
+            Vec::new(),
+        );
+    }
     if written.is_empty() && defaults.is_empty() {
         return (Vec::new(), Vec::new());
     }
@@ -6311,7 +6595,9 @@ fn no_junk_bound_sentences(
 struct DefaultNoJunk<'m> {
     sort: Sort,
     /// The symbols of result sort `sort` that carry `constructor{}()`, those heading an equation
-    /// and those with sort parameters included.
+    /// and those with sort parameters included, then the generator members of result `sort` that
+    /// carry none (t396 [ruling.kore], members bullet; [`no_base::generator_member`]): every
+    /// generator but the injections.
     constructors: Vec<&'m Symbol>,
     /// The sorts below `sort` along the written subsort relation, closed under transitivity: each
     /// injection `inj{S', sort}` from one is a generator.
@@ -6350,9 +6636,16 @@ fn bearing_default_no_junks<'m>(
 /// with constructors, the no junk
 /// kk:t396-ctor-attribute-alone's default `constructors-unless-equated` states, over the
 /// generators its reason (14) reads: every symbol of that result sort carrying
-/// `constructor{}()`, those heading an equation included, and the injections `inj{S', S}` from
-/// the sorts below along the written subsort sentences (`subsort{S', S}()`, closed under
-/// transitivity), no erratum's ruling leaving one out. A sort with a written no-junk sentence is
+/// `constructor{}()`, those heading an equation included, every overload member of that result
+/// sort carrying neither `function{}()` nor `hook{}(..)`, with or without `constructor{}()`
+/// (t396 [ruling.kore], members bullet: "The no junk, where a reading states it, still counts
+/// members among the sort's generators"; (14), narrowed by KCore 2026-12-05: kompile's written no
+/// junk lists no function member; the test is [`no_base::generator_member`],
+/// [`no_base::no_base_sort`]'s too), and the injections
+/// `inj{S', S}` from the sorts below along the written subsort sentences (`subsort{S', S}()`,
+/// closed under transitivity), no erratum's ruling leaving one out. Members alone state no no
+/// junk: a sort where no symbol carries `constructor{}()` has none here. A sort with a written
+/// no-junk sentence is
 /// returned too, and its caller drops it (AUDIT396-4, a8's ruling (B): t396 bears only where no
 /// written sentence decides the fact, t816 (3)).
 ///
@@ -6360,8 +6653,10 @@ fn bearing_default_no_junks<'m>(
 /// - a sort with domain values (a sort hook, or `hasDomainValues{}()`): its domain values are
 ///   generators too (t396 (13), (14)), of a number krust does not count;
 /// - a sort with sort parameters, or one declared nowhere;
-/// - every sort, where a constructor's result sort is a sort variable, which builds elements at
-///   every sort.
+/// - every sort, where a constructor's or a generator member's result sort is a sort variable,
+///   which builds elements at every sort. For such a member, and any sort-parametric generator
+///   member, [`no_junk_bound_sentences`] refuses ([`parametric_member`]): its instances are
+///   counted nowhere here, and reading the theory without them would weaken it.
 ///
 /// A constructor with sort parameters stays among its sort's generators, so its sort is never
 /// confined ([`no_junk_bound_sentences`]'s `bound` reads no sort-parametric generator but an
@@ -6389,7 +6684,15 @@ fn default_no_junks<'m>(
             _ => None,
         })
         .collect();
+    // The overload members, generators of the no junk whether or not they carry
+    // `constructor{}()` where they carry neither `function{}()` nor `hook{}(..)` (t396
+    // [ruling.kore], members bullet; (14), narrowed), by the one generator-member test
+    // ([`no_base::generator_member`]).
+    let members = no_base::overload_members(sentences());
     let mut constructors: BTreeMap<&Sort, Vec<&'m Symbol>> = BTreeMap::new();
+    // The generator members that carry no `constructor{}()`, by result sort: generators only at a
+    // sort with a symbol carrying the attribute, where the reading states the no junk.
+    let mut member_generators: BTreeMap<&Sort, Vec<&'m Symbol>> = BTreeMap::new();
     for sentence in sentences() {
         let Sentence::SymbolDeclaration {
             symbol,
@@ -6400,13 +6703,28 @@ fn default_no_junks<'m>(
         else {
             continue;
         };
-        if !has_attribute(attributes, "constructor") || has_attribute(attributes, "sortInjection") {
+        let carries = has_attribute(attributes, "constructor");
+        if (!carries && !no_base::generator_member(&members, symbol.name.as_str(), attributes))
+            || has_attribute(attributes, "sortInjection")
+        {
             continue;
         }
         if matches!(result_sort, Sort::Variable(_)) {
             return Vec::new();
         }
-        constructors.entry(result_sort).or_default().push(symbol);
+        if carries {
+            constructors.entry(result_sort).or_default().push(symbol);
+        } else {
+            member_generators
+                .entry(result_sort)
+                .or_default()
+                .push(symbol);
+        }
+    }
+    for (sort, members) in member_generators {
+        if let Some(found) = constructors.get_mut(sort) {
+            found.extend(members);
+        }
     }
     // The written subsort pairs, lesser to greater.
     let pairs: BTreeSet<(&Sort, &Sort)> = sentences()
@@ -6453,6 +6771,42 @@ fn default_no_junks<'m>(
             })
         })
         .collect()
+}
+
+/// The first generator member of the theory of `modules` ([`no_base::generator_member`]) that
+/// carries no `constructor{}()` and has sort parameters or a sort variable as result, where some
+/// symbol other than a sort injection carries `constructor{}()` (so that t396's default states a
+/// no junk somewhere, which the member widens at its instances): t396 (14) reads such a member at
+/// each instance (a sort variable in a `symbol-overload{}(..)` argument names the member at every
+/// instance), which [`default_no_junks`] does not count. At a variable result it gives up every
+/// default; at a plain one it counts the member whole, which leaves its sort never confined.
+/// Either reads a weaker theory than the default's.
+fn parametric_member<'m>(modules: &[&'m Module]) -> Option<&'m str> {
+    let sentences = || modules.iter().flat_map(|module| &module.sentences);
+    let members = no_base::overload_members(sentences());
+    let declarations = || {
+        sentences().filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                symbol,
+                result_sort,
+                attributes,
+                ..
+            } if !has_attribute(attributes, "sortInjection") => {
+                Some((symbol, result_sort, attributes))
+            }
+            _ => None,
+        })
+    };
+    if !declarations().any(|(_, _, attributes)| has_attribute(attributes, "constructor")) {
+        return None;
+    }
+    declarations()
+        .find(|(symbol, result_sort, attributes)| {
+            !has_attribute(attributes, "constructor")
+                && no_base::generator_member(&members, symbol.name.as_str(), attributes)
+                && (!symbol.sort_parameters.is_empty() || matches!(result_sort, Sort::Variable(_)))
+        })
+        .map(|(symbol, ..)| symbol.name.as_str())
 }
 
 /// The symbols a sentence of the theory of `modules` demands a value of (KCore's demand route,
@@ -10440,8 +10794,10 @@ fn no_junk_coverage_sentences(
     // a written one is the confinement on its own, its listed generators included). Its
     // generators are the full set KCore settled for the reading ([`default_no_junks`]): every
     // symbol of the sort carrying `constructor{}()`, equation-heading and sort-parametric ones
-    // included, and each injection `inj{S', S}` from a sort below along the written subsorts. A
-    // sort with domain values is given up there. A sort-parametric constructor is read per
+    // included, every overload member of the sort carrying neither `function{}()` nor
+    // `hook{}(..)` (t396 [ruling.kore], members bullet; [`no_base::generator_member`]), and each
+    // injection `inj{S', S}` from a sort below along the written subsorts. A sort with domain
+    // values is given up there. A sort-parametric constructor is read per
     // instance below ([`generator_instances`]); where the text declares several
     // `sortInjection{}()` symbols each is listed and counted as itself, and a term the run holds
     // headed by one the patterns do not write, beside one they write, is not decided
@@ -10459,11 +10815,25 @@ fn no_junk_coverage_sentences(
         if written.contains(&default.sort) {
             continue;
         }
-        let names: Vec<&str> = default
+        // The constructors, then the overload members that carry no `constructor{}()`.
+        let (names, members): (Vec<&str>, Vec<&str>) = default
             .constructors
             .iter()
             .map(|symbol| symbol.name.as_str())
-            .collect();
+            .partition(|name| {
+                declarations
+                    .get(name)
+                    .is_none_or(|declared| has_attribute(declared.attributes, "constructor"))
+            });
+        let names = if members.is_empty() {
+            names.join(", ")
+        } else {
+            format!(
+                "{} and the overload members {}",
+                names.join(", "),
+                members.join(", ")
+            )
+        };
         let sort = declarations
             .values()
             .map(|declared| declared.result_sort)
@@ -10484,8 +10854,7 @@ fn no_junk_coverage_sentences(
         confinements.push((
             format!(
                 "the no junk kk:t396-ctor-attribute-alone's default reading \
-                 constructors-unless-equated states at {sort} by its constructors {}{}",
-                names.join(", "),
+                 constructors-unless-equated states at {sort} by its constructors {names}{}",
                 if default.sources.is_empty() {
                     String::new()
                 } else {
@@ -10696,6 +11065,7 @@ fn no_junk_coverage_sentences(
             covers: Vec::new(),
             symbols: BTreeSet::new(),
             terms: Some(std::sync::Arc::new(terms)),
+            overload: None,
         });
     }
     (found, watches)
@@ -11096,6 +11466,7 @@ fn covered_symbols(
                     .collect(),
                 symbols: watched,
                 terms: None,
+                overload: None,
             });
         }
     }
