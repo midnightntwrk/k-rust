@@ -19,7 +19,7 @@ mod validation;
 
 use std::path::PathBuf;
 
-use engine::{Answer, OverloadPick, Reading, Text, Theory, Verdict};
+use engine::{Answer, Budget, OverloadPick, Reading, Text, Theory, Verdict};
 use k_rust_kore::kore::{
     ast::{Pattern, Sentence},
     parser::{parse_definition, parse_pattern, parse_sentence},
@@ -92,7 +92,7 @@ fn falsify(
     let refs: Vec<&Pattern> = patterns.iter().collect();
     let theory = Theory::new(text, reading, BOUND, &refs).expect("theory encodes");
     let query = theory.negation(start, answer).expect("negation encodes");
-    let verdict = theory.search(&query, TIMEOUT_MS);
+    let verdict = theory.search(&query, Budget::wall(TIMEOUT_MS));
     match &verdict {
         Verdict::Model(m) => eprintln!("[{label}] {reading:?}: MODEL falsifying {answer:?}\n{m}"),
         Verdict::NoModelUpTo(n) => {

@@ -9,8 +9,9 @@
 //! default `constructors-unless-equated` state it at every sort with a symbol that carries
 //! `constructor{}()` (the readings' statements), the two others state none. At a sort with a sort
 //! hook the domain values are generators too (t396 (13)), and at each such sort the members of an
-//! overload family of that result are, whether or not they carry the attribute (t396
-//! [ruling.kore] (4), the member test: the arguments of a `symbol-overload{}(..)` attribute).
+//! overload family of that result are, whether or not they carry the attribute, where they carry
+//! neither `function{}()` nor `hook{}(..)` (t396 [ruling.kore] (4), the member test: the
+//! arguments of a `symbol-overload{}(..)` attribute; (14), narrowed: [`generator_member`]).
 //!
 //! The derivation, from those statements and matching logic's semantics alone. Call a sort
 //! grounded where it has a finite term: a sort with no generator (its elements are leaves), a sort
@@ -47,7 +48,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use super::ast::{Definition, Pattern, Sentence, Sort};
+use super::ast::{Attributes, Definition, Pattern, Sentence, Sort};
 use super::query::attribute;
 use super::unit_law::closure;
 use super::walk::children;
@@ -140,6 +141,25 @@ impl fmt::Display for InstancesUnread<'_> {
     }
 }
 
+/// Whether the symbol `name` declared with `attributes`, carrying no `constructor{}()`, is a
+/// generator of t396's no junk as an overload member (`members`, [`overload_members`]): a member
+/// that carries neither `function{}()` nor `hook{}(..)` (kk:t396-ctor-attribute-alone (14),
+/// KCore's narrowing of 2026-12-05: kompile's written no junk lists an `anywhere{}()` member,
+/// never a `function{}()` one). A function member's applications are no elements beside the
+/// generators': each value is one the generators build, which the no junk says, and a hooked
+/// member's values are its hook's results, likewise. Counted, such a member widens the no junk by
+/// a disjunct it does not state, which can make a theory without a model read as having one. The
+/// attributes are the declaration's, the same at every instance of a sort-parametric member.
+/// The one generator-member test of every reader of t396's no junk: [`no_base_sort`] here, and
+/// the default no junk of the whole-text reader. A member test that is not about generators (an
+/// overload family's separation, say) reads [`overload_members`] alone.
+#[must_use]
+pub fn generator_member(members: &BTreeSet<&str>, name: &str, attributes: &Attributes) -> bool {
+    members.contains(name)
+        && attribute(attributes, "function").is_none()
+        && attribute(attributes, "hook").is_none()
+}
+
 /// An argument sort of a generator, as the derivation reads it.
 #[derive(Clone, Copy, Debug)]
 enum Argument<'a> {
@@ -149,6 +169,32 @@ enum Argument<'a> {
     Free,
     /// Any other sort, counted as grounded.
     Other,
+}
+
+/// The members of an overload family among `sentences`: the symbols among the arguments of an
+/// axiom's `symbol-overload{}(..)` attribute, the member test of kk:t396-ctor-attribute-alone
+/// [ruling.kore] (4), which reads those arguments alone (the greater and the lesser symbol of each
+/// pair). Where a reading states no junk it counts among the sort's generators those members that
+/// carry neither `function{}()` nor `hook{}(..)`, whether or not they carry `constructor{}()`
+/// ([`generator_member`], the generator test every reader of t396's no junk takes).
+pub fn overload_members<'a>(
+    sentences: impl IntoIterator<Item = &'a Sentence>,
+) -> BTreeSet<&'a str> {
+    sentences
+        .into_iter()
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom { attributes, .. } => attribute(attributes, "symbol-overload"),
+            _ => None,
+        })
+        .flat_map(|overload| match overload {
+            Pattern::Application { arguments, .. } => arguments.as_slice(),
+            _ => &[],
+        })
+        .filter_map(|argument| match argument {
+            Pattern::Application { symbol, .. } => Some(symbol.name.as_str()),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The first sort, by name, of the theory of `module` in `definition` whose generators build no
@@ -165,26 +211,7 @@ pub fn no_base_sort<'a>(
 ) -> Result<Option<NoBaseSort<'a>>, InstancesUnread<'a>> {
     let modules = closure(definition, module);
     let sentences = || modules.iter().copied().flat_map(|module| &module.sentences);
-    // The members of an overload family: the symbols among the arguments of an axiom's
-    // `symbol-overload{}(..)` attribute, the member test of kk:t396-ctor-attribute-alone
-    // [ruling.kore] (4), which reads those arguments alone. Where a reading states no junk it
-    // counts members among the sort's generators, whether or not they carry `constructor{}()`
-    // (there, and (14)'s note that a member's terms are among the generators): left out, a
-    // member's valued term would have to be built by the other generators.
-    let members: BTreeSet<&str> = sentences()
-        .filter_map(|sentence| match sentence {
-            Sentence::Axiom { attributes, .. } => attribute(attributes, "symbol-overload"),
-            _ => None,
-        })
-        .flat_map(|overload| match overload {
-            Pattern::Application { arguments, .. } => arguments.as_slice(),
-            _ => &[],
-        })
-        .filter_map(|argument| match argument {
-            Pattern::Application { symbol, .. } => Some(symbol.name.as_str()),
-            _ => None,
-        })
-        .collect();
+    let members = overload_members(sentences());
     let plain = |sort: &'a Sort| match sort {
         Sort::Application { name, arguments } if arguments.is_empty() => Some(name.as_str()),
         _ => None,
@@ -211,8 +238,9 @@ pub fn no_base_sort<'a>(
     let mut grounded: BTreeSet<&str> = BTreeSet::new();
     let mut injections: BTreeSet<&str> = BTreeSet::new();
     let mut generators: BTreeMap<&str, Vec<(&str, Vec<Argument<'a>>)>> = BTreeMap::new();
-    // The members that carry no `constructor{}()`, by result sort: generators only at a sort
-    // where a symbol carries the attribute, the sorts where a reading states the no junk.
+    // The generator members ([`generator_member`]) that carry no `constructor{}()`, by result
+    // sort: generators only at a sort where a symbol carries the attribute, the sorts where a
+    // reading states the no junk.
     let mut member_generators: BTreeMap<&str, Vec<(&str, Vec<Argument<'a>>)>> = BTreeMap::new();
     // The generators whose result is a sort variable: name, arguments, the variable, and whether
     // the symbol carries `constructor{}()`.
@@ -247,7 +275,7 @@ pub fn no_base_sort<'a>(
                     injections.insert(symbol.name.as_str());
                 }
                 let carries = attribute(attributes, "constructor").is_some();
-                if !carries && !members.contains(symbol.name.as_str()) {
+                if !carries && !generator_member(&members, symbol.name.as_str(), attributes) {
                     continue;
                 }
                 let name = symbol.name.as_str();
@@ -595,5 +623,40 @@ mod tests {
         assert_eq!(found(members_only), None);
         let above = "symbol Lblv{}(SortV{}) : SortT{} [constructor{}()]";
         assert_eq!(found(&format!("{STEP} {members_only} {above}")), None);
+    }
+
+    /// MEMGEN-2 (t396 (14), KCore's narrowing of 2026-12-05): a member that carries
+    /// `function{}()` or `hook{}(..)` is no generator ([`generator_member`]), so it grounds no sort:
+    /// `s(T) : T` beside such ground members still builds no finite term (c5480's shape). The
+    /// contrast: the same members carrying `anywhere{}()` or `functional{}()` alone are generators
+    /// and ground T, as does a member carrying `constructor{}()` beside `function{}()`.
+    #[test]
+    fn a_function_or_hooked_member_is_no_generator() {
+        let overload = "axiom{R} \\top{R}() [symbol-overload{}(Lblg{}(), Lblm{}())]";
+        let with = |attributes: &str| {
+            format!(
+                "{STEP} symbol Lblg{{}}() : SortT{{}} [{attributes}] \
+                 symbol Lblm{{}}() : SortT{{}} [{attributes}] {overload}"
+            )
+        };
+        for not_generator in [
+            "function{}()",
+            "function{}(), total{}()",
+            "hook{}(\"INT.foo\")",
+            "anywhere{}(), function{}()",
+        ] {
+            assert_eq!(
+                found(&with(not_generator)),
+                Some(vec!["SortT".to_owned()]),
+                "{not_generator}"
+            );
+        }
+        for generator in [
+            "anywhere{}()",
+            "functional{}()",
+            "constructor{}(), function{}()",
+        ] {
+            assert_eq!(found(&with(generator)), None, "{generator}");
+        }
     }
 }

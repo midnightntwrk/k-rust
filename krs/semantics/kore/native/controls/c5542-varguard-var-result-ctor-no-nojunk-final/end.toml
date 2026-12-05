@@ -1,0 +1,49 @@
+# The end the native kore.k must give the control c5542-varguard-var-result-ctor-no-nojunk-final
+# (README.md, "Controls"; VARGUARD's value-side probe of c5541): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5542-VARGUARD-VAR-RESULT-CTOR-NO-NOJUNK-FINAL"
+argument = '''
+The text (a bare :N is a line of c5542-varguard-var-result-ctor-no-nojunk-final.kore):
+native/controls/c5541-kdmemprobe2-nojunk-var-result-ctor-unlisted-nomodel's with its hand-written
+no-junk of Exp left out: the family g at Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) =
+p(X) (:26), closed under meets; Int and Key below Exp; constants one, key, c and done; one-value
+sentences written; the harness top and fin; r: top(p(X:Int)) => fin (:37); the start top(c()); and
+v{R}() : R carrying constructor{}() (:14), its result a sort variable. No sentence names v.
+Why this variant. At c5541 kore.k stops at the whole-text no-junk count (KK-WHOLETEXT-NOJUNK-COUNT):
+a written no-junk at any sort S meets v{S}, a symbol of result S at an instance, which the count
+reads as not listed whatever the sentence lists (a disjunct v{S}() lists the instance, never the id).
+With no written no-junk the count has nothing to read and the run reaches the step, so a value is
+possible here, as at c5121.
+v{R}() (KCore, 2026-12-05: var-result constructors count per instance). At each sort S, v{S}() is a
+constructor of S, inside kk:t228-ctor-distinct's and kk:t401-inj-ctor-distinct's scopes at that
+instance; its term has at least one value (kk:t396-ctor-attribute-alone, reason (5)). Under t396's
+default constructors-unless-equated the no junk of each sort counts v's instance among its
+generators (one more generator, apart from the others) and states nothing that removes a model: the
+model of c5121's argument with one more element v{S} in each sort S, apart from every other, keeps
+every written sentence and t396's and kk:t710-ctor-terms-finite's default facts (v takes no
+argument, so its term is finite).
+The point. Nothing places v's element against p's, and r's left side does not apply v. The step
+asks only whether top(p(X)) meets top(c()): top is one way by its written sentence, so whether some
+p(i) shares an element with c. The family is closed under meets, so the policy meet-closed-family
+(registry row overload-uncovered-arguments) picks overload-equal
+(kk:t407-overload-uncovered#overload-equal): p is the least member, every argument uncovered, and c a
+constructor of Exp outside every family that t228's scope holds, so p(i) shares no element with c.
+r does not apply and the start is final (kk:t06-final-configuration): the finals top(c()), c5121's.
+The strict end. Under overload-equal-covered-only nothing is stated of p against c: the model with
+p(1) = c (g at every argument c, v{Exp} apart from c) keeps every sentence, and r applies there (the
+end holds fin); the model above has the end {top(c())}. So the strict end is open on
+kk:t407-overload-uncovered, as c5121's; v changes neither end.
+What this probes. Only that the bare declaration of a constructor whose result is a sort variable
+makes no reader give another value than c5121's, past the whole-text count. No step meets v's
+application, so it is no evidence about kore.k's t228 or t401 scope tests at a var-result instance.
+What kore.k answers (measured at VARGUARD on the kcompile of 8d3598d59a, krust 75ce2b3a34): the
+finals top(c()), the default end.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+finals = ['''top{}(c{}())''']
+defaults = { overload-uncovered-arguments = "overload-equal" }

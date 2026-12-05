@@ -347,6 +347,9 @@ pub fn backend(
 ) -> Result<Backend, String> {
     let syntax = parse_definition(definition_kore)
         .map_err(|error| format!("could not parse KORE definition: {error}"))?;
+    // This route answers without reading the text, so an axiom the load sets aside and no reader
+    // reads is refused here, before either load (`Backend::refuse_unread_set_aside`).
+    Backend::refuse_unread_set_aside(&syntax, module_name).map_err(display_error)?;
     let table = hooks::registered_hook_table()?;
     let Some(order) = rewrite_order else {
         // A session over the syntax evaluates every definition it internalizes with the table:
@@ -827,6 +830,43 @@ mod tests {
             BackendOptions::default(),
         )
         .unwrap();
+    }
+
+    /// The text of `TEST`, with `value` and `pair` and the `constructor{}()` `\or` whose `pair`
+    /// operand is `generator`.
+    fn no_junk_text(generator: &str) -> String {
+        format!(
+            r"[]
+            module TEST
+              sort SortK{{}} []
+              symbol value{{}}() : SortK{{}} [constructor{{}}()]
+              symbol pair{{}}(SortK{{}}, SortK{{}}) : SortK{{}} [constructor{{}}()]
+              axiom{{}} \or{{SortK{{}}}} (value{{}}(), {generator}, \bottom{{SortK{{}}}}()) [constructor{{}}()]
+            endmodule []"
+        )
+    }
+
+    /// NJROUTES (k-rust-a8's ruling of 2026-12-05): this route answers without reading the text,
+    /// so an axiom the load sets aside and no reader reads, the `\or` listing `pair`'s diagonal
+    /// alone, is refused before the load on both of its branches, with the whole text's ticket
+    /// and form (`Backend::refuse_unread_set_aside`); the listing of `pair`'s whole image loads.
+    #[test]
+    fn an_unread_set_aside_axiom_is_refused_on_both_branches() {
+        let diagonal = no_junk_text(r"\exists{SortK{}} (X:SortK{}, pair{}(X:SortK{}, X:SortK{}))");
+        let listing = no_junk_text(
+            r"\exists{SortK{}} (X:SortK{}, \exists{SortK{}} (Y:SortK{}, pair{}(X:SortK{}, Y:SortK{})))",
+        );
+        for order in [None, Some(&[][..])] {
+            let Err(refused) = backend(&diagonal, "TEST", order, BackendOptions::default()) else {
+                panic!("{order:?}: the diagonal loads");
+            };
+            assert!(
+                refused.contains(k_rust::direct_answer::tickets::UNREAD_CONSTRUCTOR_AXIOM)
+                    && refused.ends_with("(constructor-axiom-unread)"),
+                "{order:?}: {refused}"
+            );
+            backend(&listing, "TEST", order, BackendOptions::default()).unwrap();
+        }
     }
 
     /// Printing and reparsing go through the pretty printer, which indents every nesting level,
