@@ -55,6 +55,12 @@
 #   The reading any-member has this end's pattern by meaning, so this control does not tell it; c1281
 #   does (t788-any-member-taken). A reading that gives #write #free's .K departs from this end
 #   too (t778 (9)).
+#   t03 in the strict end (KCore's c704 check, 2026-12-05; before it the open set lacked t03, which
+#   [default_end] already took). go's one rule has no competitor, and where its right side has no value
+#   whether go is final is kk:t03-applied-rule-blocks's question (kk:t06-final-configuration's
+#   statement): under applied-blocks go is no final, under undefined-rhs-does-not-block it is, so in a
+#   model where an application has no value the finals are {} or {go}. The strict end is open on t03
+#   beside the point above, and [default_end] takes t03's decided default applied-blocks.
 
 [inputs]
 DEF = { "$file" = "c1430-world-t788-ffi-bytes-rest.kore" }
