@@ -152,6 +152,56 @@ fn stale_fingerprint_is_rejected_before_compilation() {
 mod kink_tier {
     use super::*;
 
+    /// NJROUTES (k-rust-a8's ruling of 2026-12-05, `80f611673c`): kink's two routes that load a
+    /// side's KORE and answer without reading the text, `ValidatedDefinition::backend` and
+    /// `internalize_for_source_execution`, refuse before the load an axiom the load sets aside
+    /// and no reader reads: here a `constructor{}()` `\or` one of whose operands is `g`'s
+    /// diagonal, which lists no generator's whole image (`constructor-axiom-unread`). The
+    /// contrast: the same text with the listing of `a`, `f` and `g`'s whole images loads.
+    #[test]
+    #[ignore = "kink"]
+    fn a_side_route_refuses_an_axiom_the_load_sets_aside_unread() {
+        use kink_native::BACKEND_OPTIONS;
+        let validator = validator();
+        let compiled = validator.compile_baseline().expect("counter.k compiles");
+        let module = k_rust::kast::identifier::encode("COUNTER");
+        let text = |no_junk: &str| {
+            format!(
+                r"[]
+module {module}
+  sort SortS{{}} []
+  symbol Lbla{{}}() : SortS{{}} [constructor{{}}()]
+  symbol Lblf{{}}(SortS{{}}) : SortS{{}} [constructor{{}}()]
+  symbol Lblg{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [constructor{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbla{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblf{{}}(K0:SortS{{}}))) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblg{{}}(K0:SortS{{}}, K1:SortS{{}}))) []
+  axiom{{}} \or{{SortS{{}}}} (Lbla{{}}(), \exists{{SortS{{}}}} (X:SortS{{}}, Lblf{{}}(X:SortS{{}})), {no_junk}, \bottom{{SortS{{}}}}()) [constructor{{}}()]
+endmodule []
+"
+            )
+        };
+        let diagonal = text(r"\exists{SortS{}} (X:SortS{}, Lblg{}(X:SortS{}, X:SortS{}))");
+        let listed = text(
+            r"\exists{SortS{}} (X:SortS{}, \exists{SortS{}} (Y:SortS{}, Lblg{}(X:SortS{}, Y:SortS{})))",
+        );
+        let parse = |text: &str| k_rust::kore::parser::parse_definition(text).expect("KORE parses");
+        let refused = compiled
+            .backend(parse(&diagonal), module.clone(), BACKEND_OPTIONS)
+            .map(drop)
+            .expect_err("the diagonal is set aside unread")
+            .to_string();
+        assert!(refused.contains("constructor-axiom-unread"), "{refused}");
+        let refused = compiled
+            .internalize_for_source_execution(&parse(&diagonal))
+            .map(drop)
+            .expect_err("the diagonal is set aside unread");
+        assert!(refused.contains("constructor-axiom-unread"), "{refused}");
+        compiled
+            .backend(parse(&listed), module, BACKEND_OPTIONS)
+            .expect("the listing loads");
+    }
+
     /// KPERF-1: the compiled baseline's equations and its representation check are read once
     /// per validator and shared after: every later call, and a clone made after, gives the same
     /// `Arc`, and what is shared is what a fresh read of the compiled baseline gives.
