@@ -1,8 +1,8 @@
 # The ends the native kore.k must give the control c742-resid-kept-by-step (README.md, "Controls"):
-# the module whose theory is read, one [[end]] block per assignment of readings (the strict one, and
-# t03's undefined-rhs-does-not-block), and the argument for them from the entries' rulings. Written
-# by hand; it has no catalogue entry. native/tools/expect.ts writes one document per block beside it
-# from this file (kore-k.toml for the strict block).
+# the module whose theory is read, one [[end]] block per assignment of readings (the strict one, t03's
+# undefined-rhs-does-not-block, t843's unnamed-or-none, and the two jointly), and the argument for them
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# one document per block beside it from this file (kore-k.toml for the strict block).
 module = "C742-RESID-KEPT-BY-STEP"
 argument = '''
 The text: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); root declared
@@ -11,60 +11,66 @@ with hook{}("FLOAT.root"), a function and not total, at the sorts K's text decla
 c-term and of every e-term; the three apart axioms; and the two rewrite axioms go => c(root(2.0, 2))
 and c(X) => e(X), 2.0 a \dv of F and 2 one of N. No name is read (kk:t405-hook-attribute
 [ruling.kore] (1) to (3)).
-The value of root(2.0, 2). The square root of 2 is irrational, the value of no datum of binary64,
-and no rounding is stated: kk:t522-float-root (settled) gives rootFloat there the reading's
-some-or-none, rootFloat not being total, so the application is a residual of unknown definedness
-(rule t522-root-inexact-rest), as in native/controls/c1564-float-root-exact-inexact. (Until
-KDFOLLOWB the residual was div(1.0, 0.0), t143's zero divisor under its reading rest; the registry's
-per-case decision gives that quotient a value, Infinity.)
-Strict (t03's decided default applied-blocks). Where the root denotes nothing, go's rule applies
-and gives no successor, and go is no final configuration; where it has a value, go steps to the
-c-term holding it, the c-term to the e-term holding it (c(X) holds it at X that value), and the
-e-term is final, apart from go and every c-term. The pattern e(root(2.0, 2)) denotes nothing exactly
-where the root does, so it denotes the final states in every model, the definedness condition
-carried by the pattern itself (as c1564's c-term does): {e(root(2.0p53x11, 2))}, each operand in its
-one spelling. The step from the c-term keeps the residual, so it is no conditioned end.
-Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block, the other points at their decided
-defaults: where the root has none, go's rule fails and go is final; elsewhere the run ends in the
-e-term. The end is two finals: the e-term e(root(2.0, 2)), whose definedness is the root's and is
-carried by the pattern (absorption, ../SCHEMA.md 2.3), and go under \not(\ceil(root(2.0, 2))), the
-complementary condition, one list in every model (kk:t423-unstated-fact-conditional-end (5)). kore.k
-writes it since EQSILENT3 (rule t03-rhs-undefined-split, kore.k section 5b: the e-term under the
-root's \ceil, absorbed at the final, and go under its \not; krust krun 48414cea98 and answer.ts
---expect). Until then it answered KK-EQ-SILENT (residStepBy, at go's step), under a
-native/FLOW.toml expectation waiver. Until the end was stated by meaning (k-rust-a8's ruling of
-2026-12-01: a ticket is never an end) this block expected that ticket.
-What this control tells. Read the e-term as a successor that drops the residual (mutation
-step-kept-residual-unread), the strict end is KK-EQ-SILENT, though no state is reached where the
-residual has no value.
+The value of root(2.0, 2) (KDT843, KCore's ruling of 2026-12-05), as at
+native/controls/c741-resid-dropped-by-step: the square root of 2 is the value of no datum of
+binary64, t522 (4)'s silence, and kk:t843-float-root-inexact's point. Under nearest-even, the
+registry's decided default (float-root-inexact-rounding), rootFloat(2.0, 2) is the datum of binary64
+nearest the square root of 2, ties to even (no tie arises: a midpoint has 54 significant bits, and
+its square is no datum), written in kore.k's spelling of a Float value (its exact decimal and p53x11): 1.4142135623730951454746218587388284504413604736328125p53x11
+(the spelling the binding's normalizeEndKoreSpelling gives krust's correctly rounded root at this
+text). Under unnamed-or-none it is nothing or one Float no sentence names, per interpretation, a
+residual (t522's some-or-none read alone, kore.k's answer at every reading before KDT843).
+The default end. Under nearest-even go steps to the c-term holding that datum, the c-term to the
+e-term holding it, and the e-term is final, apart from go and every c-term; the root has its value
+in every model, so t03's point is not met, and the end is the e-term at the datum under either reading
+of t03: {e(1.4142135623730951454746218587388284504413604736328125p53x11)}, the value written as the
+\dv kore.k writes for a decided hook value (as native/controls/c1002-float-pow-rem-rat2float's
+0.3333333432674407958984375p24x8).
+Under kk:t843-float-root-inexact#unnamed-or-none, the other points at their decided defaults (t03's
+applied-blocks among them): where the root denotes nothing, go's rule applies and gives no successor,
+and go is no final configuration; where it has a value, the run ends in the e-term holding it. The
+pattern e(root(2.0, 2)) denotes nothing exactly where the root does, so it denotes the final states
+in every model, the definedness condition carried by the pattern itself (absorption, ../SCHEMA.md
+2.3, CONDNF; as c1564's c-term does): {e(root(2.0p53x11, 2))}. The step from the c-term keeps the
+residual, so it is no conditioned end.
+Under unnamed-or-none and kk:t03-applied-rule-blocks#undefined-rhs-does-not-block jointly: where the
+root has none, go's rule fails and go is final; elsewhere the run ends in the e-term. Two finals: the
+e-term e(root(2.0, 2)), its definedness carried by the pattern, and go under \not(\ceil(root(2.0, 2))),
+the complementary condition, one list in every model (kk:t423-unstated-fact-conditional-end (5)).
+kore.k writes it since EQSILENT3 (rule t03-rhs-undefined-split, kore.k section 5b).
 The count of the e-term (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). Under
 kk:t400-ctor-functional's at-least-one, e's written one-value axiom keeps its at-least part alone, so
 where the root is r0, e(r0) may denote {v1, v2}: the c-term's step by c(X) => e(X) reaches v1 only in
-one model and both in another, the definedness condition unaffected, so no pattern list gives the
-finals in every model, and the strict end is open on t400. Under one-value, the registry's decided
-default, the strict end is the one above, the [default_end] below. The block under
-undefined-rhs-does-not-block rests on one-value too; a block with readings states no defaults
-(expect.ts, END_DEFAULTS).
-t03 in the strict end (KCore's c704 check, 2026-12-05; before it neither the open set nor
-[default_end]'s defaults named t03, though the end above rests on its default). What this argument
-calls the strict end is the end under t03's decided default applied-blocks: go's one rule has no
-competitor, and where the root has no value whether go is final is kk:t03-applied-rule-blocks's
-question (kk:t06-final-configuration's statement). Under applied-blocks go is no final, the one
-final e(root(2.0, 2)); under undefined-rhs-does-not-block it is, the two finals of the block below.
-The readings give different ends, so the strict end is open on t03 beside t400, and [default_end]
-is under t03's decided default applied-blocks (row rule-blocks-with-undefined-result) as well as
-t400's one-value.
+one model and both in another, so no pattern list gives the finals in every model. Under one-value,
+the registry's decided default, the ends are the ones above; every block rests on one-value (a block
+with readings states no defaults, expect.ts, END_DEFAULTS).
+The strict end. t843's readings part the end (the e-term at the datum against e(root(2.0, 2))), and
+t400's do; t03's part it only jointly, under t843's unnamed-or-none (the c1531 pattern,
+native/controls/c1531-jsonk-t795-converted): open on t03, t400 and t843.
+What this control tells. Read the e-term as a successor that drops the residual (mutation
+step-kept-residual-unread), the end under unnamed-or-none is KK-EQ-SILENT, though no state is reached
+where the residual has no value. The default end kills t843-unnamed-or-none-taken (taken, the
+residual e(root(2.0, 2))); the blocks under unnamed-or-none kill t522-inexact-root-accepted (taken,
+the e-term at the datum there too).
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t03-applied-rule-blocks", "kk:t400-ctor-functional", "kk:t843-float-root-inexact"]
 
 [default_end]
-defaults = { constructor-term-value-count = "one-value", rule-blocks-with-undefined-result = "applied-blocks" }
-finals =['Lble{}(Lblroot{}(\dv{SortF{}}("2.0p53x11"), \dv{SortN{}}("2")))']
+defaults = { constructor-term-value-count = "one-value", float-root-inexact-rounding = "nearest-even" }
+finals = ['Lble{}(\dv{SortF{}}("1.4142135623730951454746218587388284504413604736328125p53x11"))']
 
 [[end]]
 readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
+finals = ['Lble{}(\dv{SortF{}}("1.4142135623730951454746218587388284504413604736328125p53x11"))']
+
+[[end]]
+readings = ["kk:t843-float-root-inexact#unnamed-or-none"]
+finals = ['Lble{}(Lblroot{}(\dv{SortF{}}("2.0p53x11"), \dv{SortN{}}("2")))']
+
+[[end]]
+readings = ["kk:t843-float-root-inexact#unnamed-or-none", "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
 finals = [
   'Lble{}(Lblroot{}(\dv{SortF{}}("2.0p53x11"), \dv{SortN{}}("2")))',
   '\and{SortS{}}(Lblgo{}(), \not{SortS{}}(\ceil{SortF{}, SortS{}}(Lblroot{}(\dv{SortF{}}("2.0p53x11"), \dv{SortN{}}("2")))))',

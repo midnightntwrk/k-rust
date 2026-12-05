@@ -1058,8 +1058,10 @@ impl TextAnswer {
                 && named.reading_of(constructor_point).is_none())
             .then_some(mode == k_rust_backend::open_point::ReadingMode::Strict)
         };
-        for (watch, stop, records) in &mut self.coverage_met {
-            match by_constructors(watch.form) {
+        // Read where the sentence a watch finds is t396's default reading's ([`met_in`]): a
+        // watch of the terms finds sentences of several forms (NJCOV-2e).
+        for (_, stop, records) in &mut self.coverage_met {
+            match by_constructors(crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors) {
                 Some(true) => *stop = Some(vec![constructor_point]),
                 Some(false) => *records = true,
                 None => {}
@@ -3010,9 +3012,15 @@ pub fn met_in<'a>(text: &TextAnswer, states: impl IntoIterator<Item = &'a Patter
             }
         }
         let met = text.coverage_met.iter().find_map(|(watch, stop, records)| {
-            watch
-                .met_in(&externalized)
-                .map(|sentence| (sentence, stop.clone(), *records))
+            watch.met_in(&externalized).map(|sentence| {
+                let by_constructors =
+                    sentence.form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors;
+                (
+                    sentence,
+                    stop.clone().filter(|_| by_constructors),
+                    *records && by_constructors,
+                )
+            })
         });
         if let Some((sentence, strict_stop, records)) = met {
             if records {

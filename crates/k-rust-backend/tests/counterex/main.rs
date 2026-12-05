@@ -10,6 +10,7 @@
 
 #![cfg(feature = "z3")]
 
+mod bytes;
 mod census;
 mod engine;
 mod sweep;

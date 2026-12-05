@@ -60,6 +60,22 @@ entry = "t03-applied-rule-blocks"
 reading = "undefined-rhs-does-not-block"
 point = "t03-applied-rule-blocks"
 
+# KDT843 (KCore's ruling of 2026-12-05): kk:t843-float-root-inexact's two readings, which fix kore.k's
+# pRootInexact (section 14): nearest-even, the decided default, assumes what the strict run computes;
+# unnamed-or-none leaves an inexact root the residual (kore.k section 9, nearBy).
+
+[[hypothesis]]
+id = "kk:t843-float-root-inexact#nearest-even"
+entry = "t843-float-root-inexact"
+reading = "nearest-even"
+point = "t843-float-root-inexact"
+
+[[hypothesis]]
+id = "kk:t843-float-root-inexact#unnamed-or-none"
+entry = "t843-float-root-inexact"
+reading = "unnamed-or-none"
+point = "t843-float-root-inexact"
+
 # KDEFAULTS (k-rust-a8's ruling, 2026-11-27): kore.k computes these three decided defaults in every
 # run (kore.k section 3); each row is the default's hypothesis, which assumes what the strict run
 # computes. The entries' other readings have no row: kore.k does not compute them.
