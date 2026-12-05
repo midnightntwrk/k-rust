@@ -340,6 +340,17 @@ pub mod tickets {
     /// [`UNDECIDED`], named on its own so the deciding step (a `nomodel` from the constructors'
     /// apartness and injectivity) is counted apart. Spelling confirmed by k-rust-a8 (2026-12-05).
     pub const EQ_VALUE_CYCLE: &str = "KK-KRUST-L3-EQ-VALUE-CYCLE";
+    /// A cycle of [`EQ_VALUE_CYCLE`]'s at a hooked symbol whose written equations no registry
+    /// row of the hook rules (`crate::whole_text`, the `hooked-equation-cycle-unruled` form,
+    /// lanes TARGETCYC-4d and HOOKCYC): the written equations count beside the hook's value, and
+    /// where the cycle may fail to descend they ask a fixed point the hook's value need not
+    /// satisfy, which would leave the text no model; krust does not decide it, and no answer that
+    /// presumes a model is reported beside it, in either mode. A ruled cycle
+    /// (`k_rust_backend::registry_rows::HOOKED_CYCLE_RULINGS`) is not found. Named on its own so
+    /// the instances reach KCore apart (k-rust-a8's ruling of 2026-12-05). Where a hook form is
+    /// found at the same equation (the equation not shown true of the hook), [`HOOK_SENTENCE`]
+    /// names the refusal first.
+    pub const HOOK_CYCLE_UNRULED: &str = "KK-KRUST-L3-HOOK-CYCLE-UNRULED";
     /// The text states an axiom that the load sets aside
     /// (`k_rust_backend::rule::constructor_axiom_set_aside`: carrying `constructor{}()`, an `\or`,
     /// a `\bottom`, a `\not`, or an `\implies` whose conclusion is no `\equals`; without it, only
@@ -358,7 +369,7 @@ pub mod tickets {
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 34] = [
+    pub const ALL: [&str; 35] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -392,6 +403,7 @@ pub mod tickets {
         NOJUNK_DOMAIN_VALUES,
         EQ_NON_LEFT_LINEAR,
         EQ_VALUE_CYCLE,
+        HOOK_CYCLE_UNRULED,
         UNREAD_CONSTRUCTOR_AXIOM,
     ];
 }
@@ -2867,7 +2879,12 @@ fn theory_no_model_under(
     // sentence krust reads without it (`kore::unit_law::hooked_unit_laws_unread`, HOOKUNIT): the
     // text's own refusal stands there.
     if let TopMeetings::ReadingBased(found) = unit_law_top_meetings(definition, module_name)
-        && unread_unit_laws(definition, module_name).is_none()
+        && unread_unit_laws(
+            definition,
+            module_name,
+            &crate::whole_text::apart_every_reading(loaded),
+        )
+        .is_none()
         && hooked_unit_laws_unread(definition, module_name).is_empty()
         && let Some(record) = unit_law_answer(&found, mode, named, ids.clone())?
     {

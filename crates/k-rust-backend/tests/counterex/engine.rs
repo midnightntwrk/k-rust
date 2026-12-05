@@ -1163,9 +1163,11 @@ fn number(attributes: &Attributes, reading: &Reading, rule: bool) -> Option<i64>
 }
 
 /// An ensures conjunct as kk:t03-applied-rule-blocks reads it: \top{S}() or
-/// \equals{SortBool{}, S}(e, \dv{SortBool{}}("true")).
-fn is_ensures(pattern: &Pattern) -> bool {
-    let bool_sort = |s: &Sort| matches!(s, Sort::Application { name, arguments } if name == "SortBool" && arguments.is_empty());
+/// \equals{B, S}(e, \dv{B}("true")), B a sort declared with hook{}("BOOL.Bool"). The sort is
+/// known by its hook, not its name (kk:t405-hook-attribute [ruling.kore] (1) to (3): no name is
+/// read); `theory` is [`Text`]'s map of hooked sorts to their hooks.
+fn is_ensures(pattern: &Pattern, theory: &BTreeMap<String, String>) -> bool {
+    let bool_sort = |s: &Sort| matches!(s, Sort::Application { name, arguments } if arguments.is_empty() && theory.get(name).is_some_and(|h| h == BOOL_SORT));
     match pattern {
         Pattern::Top { .. } => true,
         Pattern::Equals {
@@ -1183,7 +1185,7 @@ fn is_ensures(pattern: &Pattern) -> bool {
 /// R°, a right side without its ensures (kk:t03-applied-rule-blocks [ruling.kore], App' under
 /// undefined-rhs-does-not-block): under the \exists binders at its top, \and(Q, E) with E of the
 /// ensures form is Q, a pattern that is no \and is itself, and another \and is open.
-fn without_ensures(right: &Pattern) -> Res<Pattern> {
+fn without_ensures(right: &Pattern, theory: &BTreeMap<String, String>) -> Res<Pattern> {
     match right {
         Pattern::Exists {
             sort,
@@ -1192,10 +1194,10 @@ fn without_ensures(right: &Pattern) -> Res<Pattern> {
         } => Ok(Pattern::Exists {
             sort: sort.clone(),
             variable: variable.clone(),
-            body: Box::new(without_ensures(body)?),
+            body: Box::new(without_ensures(body, theory)?),
         }),
         Pattern::And { arguments, .. } => match arguments.as_slice() {
-            [q, e] if is_ensures(e) => Ok(q.clone()),
+            [q, e] if is_ensures(e, theory) => Ok(q.clone()),
             _ => Err("NOT CHECKABLE: t03 undefined-rhs-does-not-block: a right side whose written form does not show its ensures (App' open)".into()),
         },
         other => Ok(other.clone()),
@@ -4587,7 +4589,7 @@ impl<'t> Theory<'t> {
             free_variables(&rule.left, &mut vec![], &mut fl);
             let bare = match self.reading.blocks {
                 RuleBlocks::AppliedBlocks => None,
-                RuleBlocks::UndefinedRhsDoesNotBlock => Some(without_ensures(&rule.right)?),
+                RuleBlocks::UndefinedRhsDoesNotBlock => Some(without_ensures(&rule.right, &self.text.theory)?),
             };
             let mut parts = vec![vec![]; n];
             let mut list = vec![];
@@ -4765,7 +4767,23 @@ impl<'t> Theory<'t> {
         }
         for ((name, params), rel) in &self.rels {
             if !rel.th.is_empty() {
-                out.push_str(&format!("  {name}: theory arguments {:?} (not listed)\n", rel.th));
+                if std::env::var("ENDCHECK_TRACE").is_err() {
+                    out.push_str(&format!("  {name}: theory arguments {:?} (not listed)\n", rel.th));
+                    continue;
+                }
+                // Under ENDCHECK_TRACE, each element's Boolean function of the theory arguments,
+                // as the model interprets it (an uninterpreted function, so the value is exact; the
+                // run's sets are not printed, since a step at a theory-sorted variable is an
+                // \exists that Z3's model evaluation does not decide).
+                out.push_str(&format!("  {name}: theory arguments {:?}\n", rel.th));
+                for (t, fs) in rel.funcs.iter().enumerate() {
+                    for (e, f) in fs.iter().enumerate() {
+                        if let Some(fi) = model.get_func_interp(f) {
+                            let fi = fi.to_string().replace('\n', " ");
+                            out.push_str(&format!("    tuple {t}, {}.{e}: {fi}\n", rel.result));
+                        }
+                    }
+                }
                 continue;
             }
             for (t, tuple) in rel.tuples.iter().enumerate() {
