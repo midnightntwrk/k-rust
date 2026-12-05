@@ -91,11 +91,16 @@ pub enum ProgramStartError {
     /// ([`program_start`], step 2) is applied there at an argument that is no instance of the
     /// form its one equation states it at.
     Unreduced { symbol: String },
+    /// The whole text answers before the start is built, with this answer's text: "no model" by
+    /// a sentence of its own decided false, or the refusal at a sentence not read or a no-junk
+    /// hazard (`crate::backend::execution::TextAnswer::presuming_a_model`, [`program_start`]).
+    Text(String),
 }
 
 impl ProgramStartError {
     /// The case, as one kebab-case word: `program-text`, `import-order`, `definition`,
-    /// `program`, `program-sort`, `missing`, `unreduced`, or the refusal's ([`refusal_cause`]).
+    /// `program`, `program-sort`, `missing`, `unreduced`, `text`, or the refusal's
+    /// ([`refusal_cause`]).
     pub fn cause(&self) -> &'static str {
         match self {
             Self::ProgramText(_) => "program-text",
@@ -106,6 +111,7 @@ impl ProgramStartError {
             Self::Refused(refusal) => refusal_cause(refusal),
             Self::Missing { .. } => "missing",
             Self::Unreduced { .. } => "unreduced",
+            Self::Text(_) => "text",
         }
     }
 
@@ -121,7 +127,9 @@ impl ProgramStartError {
             ("message".to_owned(), Node::String(self.to_string())),
         ];
         let fields: Vec<(&str, Node)> = match self {
-            Self::ProgramText(_) | Self::Definition(_) | Self::Program(_) => Vec::new(),
+            Self::ProgramText(_) | Self::Definition(_) | Self::Program(_) | Self::Text(_) => {
+                Vec::new()
+            }
             Self::ImportOrder { module, import } => vec![
                 ("entry", text(import_order_entry())),
                 ("module", text(module)),
@@ -221,6 +229,11 @@ impl fmt::Display for ProgramStartError {
                 "the $PGM initializer applies the projection `{symbol}` at an argument that is \
                  no instance of the form its one equation states it at"
             ),
+            Self::Text(answer) => write!(
+                f,
+                "the text answers before the start is built, so the initializers' equations are \
+                 not unfolded over it: {answer}"
+            ),
         }
     }
 }
@@ -245,9 +258,26 @@ pub fn program_start(
     if let Some(error) = import_after_sentence(definition) {
         return Err(error);
     }
-    let definition = BackendDefinition::internalize(definition, module)
+    let loaded = BackendDefinition::internalize(definition, module)
         .map_err(ProgramStartError::Definition)?;
-    program_start_of(&definition, program)
+    // The start is the initializers' equations unfolded, a simplification over the theory: a
+    // step an equation states stays a consequence where more sentences hold, but one taken
+    // because no sentence is read that says otherwise is not, and the unfolding does not say
+    // which it took. So the whole text answers first, in default mode, naming no reading, and a
+    // sentence not read or a no-junk hazard refuses the start (k-rust-a8's ruling (B) of
+    // 2026-12-05, lane FACADEWATCH, the minimal form; the theory's no model resting on a
+    // reading, `crate::direct_answer::theory_no_model`, is not read here, the run that takes
+    // the start reads it).
+    crate::backend::execution::TextAnswer::of(crate::whole_text::read_sentences(
+        definition, module, &loaded,
+    ))
+    .in_mode(
+        ReadingMode::Default,
+        &crate::k_rust_backend::open_point::NamedReadings::default(),
+    )
+    .presuming_a_model()
+    .map_err(|answer| ProgramStartError::Text(answer.to_string()))?;
+    program_start_of(&loaded, program)
 }
 
 /// The first import, in the text's order, that follows another sentence of its module.

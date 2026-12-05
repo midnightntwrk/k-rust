@@ -755,6 +755,12 @@ export interface ExecutionRemainder {
 }
 
 export interface ExecutionResult {
+  /**
+   * `false` where the backend holds no text of the module (created with a `rewriteOrder`): the
+   * run's states were not watched against the text's coverages and overload axioms, so each
+   * state is a raw step result, not an answer. Absent where the run was checked.
+   */
+  checked?: false
   /** The reading of `leaves` selected by `ExecuteOptions.resultModality`. */
   modality: 'state-set' | 'path-set'
   leaves: ExecutionLeaf[]
@@ -1599,6 +1605,8 @@ export type SearchIncomplete =
   | { kind: 'smt'; state: SearchState; error: SmtFailure }
 
 export interface SearchResult {
+  /** As `ExecutionResult.checked`. */
+  checked?: false
   schemaVersion: number
   modality: 'state-set'
   states: SearchState[]
@@ -1634,6 +1642,8 @@ export interface SimplifyResult {
 }
 
 export interface PathSearchResult {
+  /** As `ExecutionResult.checked`. */
+  checked?: false
   schemaVersion: number
   modality: 'path-set'
   witnesses: PathWitness[]
@@ -1670,6 +1680,8 @@ export interface SearchMatch {
 }
 
 export interface PatternSearchResult {
+  /** As `ExecutionResult.checked`. */
+  checked?: false
   schemaVersion: number
   modality: 'state-set'
   matches: SearchMatch[]
@@ -1706,6 +1718,8 @@ export interface PathSearchMatch {
 }
 
 export interface PathPatternSearchResult {
+  /** As `ExecutionResult.checked`. */
+  checked?: false
   schemaVersion: number
   modality: 'path-set'
   matches: PathSearchMatch[]

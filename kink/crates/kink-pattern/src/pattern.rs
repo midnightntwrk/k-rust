@@ -96,19 +96,24 @@ impl EventVocabulary {
 ///
 /// `sort_of` takes a pattern's syntactic sort when it has one, reads `inj{From, To}` as `To`,
 /// and otherwise looks up the result sort of a non-parametric symbol.
+///
+/// The table is shared behind an [`std::sync::Arc`]: it is never changed once built, so a clone
+/// (every [`EvaluationContext`] clone, one per test run and side) is the same table, not a copy.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct SymbolSorts {
-    symbols: BTreeMap<String, (Vec<Sort>, Sort)>,
+    symbols: std::sync::Arc<BTreeMap<String, (Vec<Sort>, Sort)>>,
 }
 
 impl SymbolSorts {
     /// Builds the table from `(symbol, argument sorts, result sort)` rows.
     pub fn new(symbols: impl IntoIterator<Item = (String, Vec<Sort>, Sort)>) -> Self {
         Self {
-            symbols: symbols
-                .into_iter()
-                .map(|(name, arguments, result)| (name, (arguments, result)))
-                .collect(),
+            symbols: std::sync::Arc::new(
+                symbols
+                    .into_iter()
+                    .map(|(name, arguments, result)| (name, (arguments, result)))
+                    .collect(),
+            ),
         }
     }
 

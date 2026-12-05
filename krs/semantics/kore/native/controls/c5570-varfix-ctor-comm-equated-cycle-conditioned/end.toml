@@ -1,0 +1,52 @@
+# The end the native kore.k must give the control c5570-varfix-ctor-comm-equated-cycle-conditioned
+# (README.md, "Controls"; VARFIX, site cycSortClean): the module whose theory is read, the end, and
+# the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5570-VARFIX-CTOR-COMM-EQUATED-CYCLE-CONDITIONED"
+argument = '''
+The text (a bare :N is a line of c5570-varfix-ctor-comm-equated-cycle-conditioned.kore):
+native/controls/c5560-varprobe-ctor-equated-cycle-conditioned's, with u{R}(R, R) : R carrying
+constructor{}() and comm{}() (:9) in place of u{R}() : R, and with no equation and no one-value
+sentence of u: sorts T and P; z and c(T) of T and check(T, T), found and other of P carrying
+constructor{}(), each with its one-value sentence (:13-:17). No written no junk. r1 check(X, X) =>
+found of priority 40, r2 check(X, Z) => other. The start is check(Y, c(Y)), Y an element variable of T.
+u{R} (KCore, 2026-12-05: a var-result constructor is one constructor per instance, kk:t454 (1),
+kk:t407 [ruling.kore] (2)): u{T}(T, T) : T is a constructor of T, u{P}(P, P) : P one of P.
+What comm{}() states. kk:t406-ctor-algebraic-attribute [ruling.kore] (5) adds, at each instance,
+u{S}(K1, K2) = u{S}(K2, K1), a sentence of the theory whose left side u{S} heads (as at
+native/controls/c4996-convlaw-comm-ctor-apart-undecided, at a symbol of no sort parameter).
+The point. r2 matches the start at every valuation, r1 exactly where y = c(y) (check one way, found
+and other apart from its terms, under t396's default). Under t396's default constructors-unless-equated
+u{T} heads an equation, so the attribute states neither u{T}'s no confusion nor c apart from u{T}; z
+and c head none, so c is one way and z, c apart. A model: T the elements z_0, z_1, .. and e, z = z_0,
+c(z_n) = z_(n+1), c(e) = e, u{T}(x, x') = e at every x, x' (commutative); P the constructor terms of
+check, found and other, pairwise apart, with u{P}(p, p') = found at every p, p' (commutative; found
+is apart from check's terms and other, which u{P}, heading an equation, is not asked to be). Every
+element of T is the value of a finite term of T's generators z, c and u{T} (the no junk counts a
+constructor heading an equation among them): e is u{T}(z(), z()). So kk:t710-ctor-terms-finite's
+generated holds, and at Y = e the start meets check(X, X). In the term model of z, c and u{T} modulo
+commutativity no y is c(y), and at Y = z_0 the start does not meet it. So the finals at every
+valuation are the list: found under the predicate that the start meets \exists X. check(X, X), other
+under its \not (kk:t423-unstated-fact-conditional-end's form, as at native/controls/c4927).
+The strict end. Under t396's stated-laws-only the law's sides are two u-terms: it withholds u's one
+way only, u stays apart from c and z, T's generators are pairwise apart and one way but for u, and
+y = c(y) has no solution: {other}. Under no-confusion u{T} is one way whatever sentence stands, and
+u{T}(z, c(z)) = u{T}(c(z), z) gives z = c(z), which z apart from c denies: no model. So the strict
+end is open on t396, and the default end is the list.
+What this guards (VARFIX, site cycSortClean). kore.k's cycSortClean read the symbols of result T by
+their declared result, so it skipped u (result R) and read T clean although u{T} heads the law; cycFam
+then took c as a constructor of an acyclic family and refuted y = c(y), {other}, an end the model
+above denies. c5560 reaches the same site through a written equation, which the off-form gate answers
+first; here the equation is a convention's (rule [t406-conv-law-equated] marks u, whatever its
+declaration's shape), so the run reaches the cycle reader. Rule [varfix-sort-clean-instance] counts
+u{T} as a symbol of T, which heads an equation: T is not clean and section 4b splits on the unstated
+fact. Predicted, not measured at VARFIX: the conditioned list; the mutant
+varfix-sort-clean-instance-dropped is expected to answer {other}.
+'''
+
+[[end]]
+open = "kk:t396-ctor-attribute-alone"
+
+[default_end]
+finals = ['\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{})))))', '\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{}))))))']
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }
