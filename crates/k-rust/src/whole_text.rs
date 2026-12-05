@@ -62,7 +62,8 @@
 //!   written sentence does: refused ([`UndecidedForm::NoJunkUnlistedConstructor`], WTONTO-K;
 //!   NJMIXED for mixed generators).
 //!   A function symbol is read only where its written
-//!   one-value sentence and the apart sentences decide it false (NJWRONG). A written subsort pair
+//!   one-value sentence and the apart sentences decide it false (NJWRONG), but a constructor
+//!   among the hooked, anywhere and function symbols is refused all the same (NJMIXED-2). A written subsort pair
 //!   `F < S` whose injection the sentence at `S` does not list puts `F`'s elements in `S` beyond
 //!   the listed generators', a count krust does not make: refused
 //!   ([`UndecidedForm::NoJunkInjectionUnlisted`]). A sentence whose generators confine its sort
@@ -462,8 +463,11 @@ pub enum UndecidedForm {
     /// [`Self::NoJunkUnlistedConstructor`] is not the form.
     NoJunkUnlisted,
     /// A no-junk sentence, in the theory, at a sort, beside a symbol at the sort that carries
-    /// `constructor{}()` (not `anywhere{}()`), is no generator and no function, and is not
-    /// written apart from every generator (lane WTONTO-K, k-rust-a8's ruling of 2026-12-05, for
+    /// `constructor{}()`, is no generator, and is not written apart from every generator (or,
+    /// hooked, anywhere or a function, is not read for that apartness and is not decided false
+    /// by it: NJMIXED-2, a8's soundness ruling of 2026-12-05; a `constructor{}()` symbol is a
+    /// constructor whatever else it carries, and an anywhere constructor's apartness t396 leaves
+    /// unstated, so its finals are not shown either) (lane WTONTO-K, k-rust-a8's ruling of 2026-12-05, for
     /// generators that all carry `constructor{}()`; lane NJMIXED, a8's ruling (1) of 2026-12-05,
     /// whatever the generators carry). The no-junk sentence states
     /// that every element of the sort is a generator's (introduction-to-matching-logic.tex:732-741).
@@ -4657,9 +4661,10 @@ type NoJunkVerdict = (String, Option<&'static str>);
 
 /// The no-junk form: a sentence `\or{D}(g1, .., gn, \bottom{D}())` carrying `constructor{}()`,
 /// each `gi` a generator listing ([`generator_listing`]), beside a symbol declared at `D` that is
-/// not hooked, no anywhere symbol and no sort injection, and no function symbol unless decided
-/// false by its written one-value sentence or by `function{}()` with `total{}()`, and that is no
-/// generator: one without sort parameters no `gi` applies, or one with sort parameters some
+/// no sort injection, not hooked and no anywhere symbol unless written apart from every
+/// generator or met by every generator in a written `\not\and` (NJMIXED-2), and no function
+/// symbol unless decided false by its written one-value sentence or by `function{}()` with
+/// `total{}()`, and that is no generator: one without sort parameters no `gi` applies, or one with sort parameters some
 /// instance of which no `gi` applies ([`unlisted_instances`]; NJINST-K, read with or without the
 /// `\bottom`, and never decided false). Each is found with its verdict where decided false
 /// ([`no_junk_false`]): the witness, and the entry of the symbol's element where
@@ -4670,7 +4675,9 @@ type NoJunkVerdict = (String, Option<&'static str>);
 /// else a constructor, at a sentence no erratum leaves out, whatever the generators carry, as
 /// [`UndecidedForm::NoJunkUnlistedConstructor`], but where [`injection_apart`] decides the pair
 /// ([`UndecidedForm::NoJunkInjectionApart`]'s, which answers); else as
-/// [`UndecidedForm::NoJunkUnlisted`].
+/// [`UndecidedForm::NoJunkUnlisted`]. A hooked or anywhere symbol, or a function not decided
+/// false, carrying `constructor{}()` is found as [`UndecidedForm::NoJunkUnlistedConstructor`] all
+/// the same, on the same terms (NJMIXED-2): no skip leaves an unlisted constructor unchecked.
 fn no_junk_sentences(
     loaded: &BackendDefinition,
     errata_declarations: &errata::Declarations<'_>,
@@ -4740,8 +4747,6 @@ fn no_junk_sentences(
             let generators: BTreeSet<&str> = heads.iter().map(|head| head.name.as_str()).collect();
             for (&name, declared) in declarations {
                 if declared.result_sort != sort
-                    || declared.hooked
-                    || has_attribute(declared.attributes, "anywhere")
                     || has_attribute(declared.attributes, "sortInjection")
                 {
                     continue;
@@ -4769,6 +4774,11 @@ fn no_junk_sentences(
                     None
                 };
                 let function = has_attribute(declared.attributes, "function");
+                let constructor = has_attribute(declared.attributes, "constructor");
+                let in_theory = errata::matching_in(errata_declarations, sentence).is_none();
+                // A hooked or anywhere symbol is read for the written apartness only, not for the
+                // broad form.
+                let unread = declared.hooked || has_attribute(declared.attributes, "anywhere");
                 // Apart only at the linear shape, the whole axiom (WAPART, a8 2026-12-05): a
                 // ground argument or a shared variable parts the two at some arguments only, and
                 // reading it as heads apart could answer no model of a text with models.
@@ -4788,21 +4798,9 @@ fn no_junk_sentences(
                     .is_some_and(|symbol| symbol.attributes.value_count_reader_selects());
                 // Never decided false at a sort-parametric symbol: the apart sentences are read by
                 // symbol, not by instance, so they do not show which instance they part.
-                let verdict = (apart
-                    && unlisted.is_none()
-                    && errata::matching_in(errata_declarations, sentence).is_none())
-                .then(|| no_junk_false(&theory, declarations, &generators, name, selected))
-                .flatten();
-                // A function symbol is found only where decided false, its element by its written
-                // one-value sentence or by function{}() with total{}(): beside a no-junk sentence
-                // a function's value is commonly a generator's by its equations, so one not
-                // decided says nothing of the model, while the derivation of [`no_junk_false`]
-                // reads only what states the element, the no-junk sentence and the apart
-                // sentences, none of which a function's equations can weaken (NJWRONG, c4883;
-                // NJWRONG-2, t465's at-least part).
-                if function && !matches!(verdict, Some((_, None | Some(TOTAL_FUNCTION_ENTRY)))) {
-                    continue;
-                }
+                let verdict = (apart && unlisted.is_none() && in_theory)
+                    .then(|| no_junk_false(&theory, declarations, &generators, name, selected))
+                    .flatten();
                 // An unlisted constructor beside a no-junk sentence of the theory, whatever its
                 // generators carry: kk:t396-ctor-attribute-alone gives it an element and may part
                 // it from every listed constructor and every other constructor of the sort, and
@@ -4817,17 +4815,66 @@ fn no_junk_sentences(
                 // Not at a sort-parametric symbol, as its verdict is not: [`injection_apart`] reads
                 // the symbol, not the instance the sentence leaves out. A symbol without sort
                 // parameters is here only beside the `\bottom` form, [`no_junk_heads`]'s.
-                let decided_by_injection = match injections.as_slice() {
+                let decided_by_injection = || match injections.as_slice() {
                     [injection] if unlisted.is_none() => {
                         injection_apart(&theory, loaded, injection, sort, &heads, name, declared)
                             .is_some()
                     }
                     _ => false,
                 };
-                let unlisted_constructor = !function
-                    && has_attribute(declared.attributes, "constructor")
-                    && !decided_by_injection
-                    && errata::matching_in(errata_declarations, sentence).is_none();
+                let unlisted_constructor = constructor && in_theory && !decided_by_injection();
+                // A function symbol is found only where decided false, its element by its written
+                // one-value sentence or by function{}() with total{}(): beside a no-junk sentence
+                // a function's value is commonly a generator's by its equations, so one not
+                // decided says nothing of the model, while the derivation of [`no_junk_false`]
+                // reads only what states the element, the no-junk sentence and the apart
+                // sentences, none of which a function's equations can weaken (NJWRONG, c4883;
+                // NJWRONG-2, t465's at-least part). A hooked or anywhere symbol written apart from
+                // every generator is found as any other ([`UndecidedForm::NoJunkApart`], decided
+                // false where [`no_junk_false`] decides it): that derivation reads only written
+                // sentences and what states the element, none of which a hook or `anywhere{}()`
+                // weakens (NJMIXED-2: before, such a symbol was skipped and the run's finals
+                // answered). One every generator meets in a written `\not\and` of another shape
+                // refuses as [`UndecidedForm::NoJunkApartUnread`], as a plain symbol does (WAPART):
+                // a hook or `anywhere{}()` adds no model to what that sentence may leave none of.
+                // One neither written apart nor met is not read for the broad form.
+                // Neither skip leaves an unlisted constructor unchecked (NJMIXED-2, a8's soundness
+                // ruling of 2026-12-05: a skipped sentence is an unchecked answer). A symbol
+                // carrying `constructor{}()` is a constructor whatever else it carries (KCore's
+                // member ruling), so t396 gives it an element ((5)) and parts it from every other
+                // constructor of the sort where no sentence equates their terms ((4)); for an
+                // anywhere constructor, whose apartness t396 leaves unstated, whether a model
+                // keeps the run's finals is not shown either. So it refuses as the form above, in
+                // both modes. A skipped symbol without `constructor{}()`, not written apart from
+                // every generator, is no generator, of which t396 states nothing ((6)): beside it
+                // the sentence is at most the measured broad form, which refuses nothing.
+                if (unread && !apart && !met)
+                    || (function
+                        && !matches!(verdict, Some((_, None | Some(TOTAL_FUNCTION_ENTRY)))))
+                {
+                    if unlisted_constructor {
+                        let carried = if declared.hooked {
+                            "a hook"
+                        } else if unread {
+                            "anywhere{}()"
+                        } else {
+                            "function{}()"
+                        };
+                        found.push((
+                            UndecidedSentence {
+                                form: UndecidedForm::NoJunkUnlistedConstructor,
+                                sentence: format!(
+                                    "the no-junk axiom {} of the module {}, beside {name}, a \
+                                     constructor carrying {carried}",
+                                    Printer::compact().print_pattern(pattern),
+                                    module.name
+                                ),
+                            },
+                            None,
+                        ));
+                    }
+                    continue;
+                }
                 found.push((
                     UndecidedSentence {
                         form: if apart {
