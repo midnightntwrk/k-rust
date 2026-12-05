@@ -3670,6 +3670,30 @@ reason = "KK-NOBASE-VAR-RESULT-UNREAD (PARNOBASE): a plain S whose one construct
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c5510-kdvarmem-var-result-member-base-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-MEMBER-PARAMETRIC-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-OVL-MEMBER-PARAMETRIC-UNREAD"
+reason = "KK-OVL-MEMBER-PARAMETRIC-UNREAD (KDVARMEM): a plain S whose one constructor without sort parameters s takes S, beside the overload members h{Q}() : Q and k{Q}(Q) : Q carrying anywhere{}() only, start go. By t396 (14) (KCore, 2026-12-05) h{S}() : S is a generator at S of no argument, so S has a finite term and the end is {go} under every reading. kore.k's generator readers do not read a sort-parametric member (ctorSym's isPlainSym, cycResIs's declared result), so the run refuses before any step, never nomodel (the answer before KDVARMEM). A precision gap, closed by reading members at their instances"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5512-kdvarmem-unmarked-param-member-ctor-cycle-conditioned/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-MEMBER-PARAMETRIC-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-OVL-MEMBER-PARAMETRIC-UNREAD"
+reason = "KK-OVL-MEMBER-PARAMETRIC-UNREAD (KDVARMEM): c4927's text with its family's members Q, L and R of result T given a sort parameter, anywhere{}() only, start check(Y, c(Y)). By t396 (14) every instance is a generator of T, the family is not closed at any instance, and Q, L, R the constant a with c(a) = a is a model: the default end is the conditioned list (strict open on t396, t407, t710). cycMemberOpen asks ctorSym, which admits no declaration with sort parameters, so T read clean and the run answered {other}; now it refuses before any step. A precision gap, closed by reading members at their instances"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5513-kdvarmem-var-result-member-other-family-conditioned/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-MEMBER-PARAMETRIC-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-OVL-MEMBER-PARAMETRIC-UNREAD"
+reason = "KK-OVL-MEMBER-PARAMETRIC-UNREAD (KDVARMEM): c5431's family {Qa, c} of result A without M, beside a second family {H{Q}(Q) : Q, K{Q}(Q) : Q} carrying anywhere{}() only, start check(Y, c(z(), inj{A,B}(Y))). By t396 (14) H{A} is a generator of A, which nothing parts from c's terms, so e = H{A}(inj(z)) = c(z, inj(e)) is a model beside the free one: the default end is the conditioned list (strict open on t400). cycOvlOthers and cycMembersApart select members by cycResIs, which never selects a var-result member; the run refuses before any step. A precision gap, closed by reading members at their instances"
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c5415-parprobe-nojunk-sort-arg-instance-valued-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
@@ -3743,6 +3767,26 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WTONTO-CTOR-APART-UNREAD"
 reason = "KK-WTONTO-CTOR-APART-UNREAD: neither unlisted constructor is apart from the listed non-constructor a, so no whole-text no-junk check holds; the whole-text count passes (wtOnto re-chooses d1 and d2 one at a time into a's one element), and rule wtonto2-ctor-oneway-refused refuses that pass, d1 and d2 carrying t396's default facts. The end nomodel{t396, t836} stands (t396 parts d1 and d2, S has one element), reached once a whole-text check reads t396's apartness among unlisted constructors"
 
+# WTONTOMEM (2026-12-05): KDMEMPROBE probe 1, wtOnto's re-choice at an unlisted overload member, measured
+# done({a}) on main at 7b807c66e2 where the default end is nomodel{t407, t836}; rule
+# [wtontomem-member-refused] now refuses the count's pass there (precision, no wrong value). `reaches`
+# predicted from the rule, to be confirmed by the desk-kc run of the lane's kore.k.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5500-kdmemprobe-wtonto-member-args-omitted-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-MEMBER-APART-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WTONTO-MEMBER-APART-UNREAD"
+reason = "KK-WTONTO-MEMBER-APART-UNREAD: d(T) and e, unlisted anywhere{}() members of the closed family {d, e}, are no constructors t396 parts (members left out), so rule wtonto2-ctor-oneway-refused does not hold; the whole-text count passes (wtOnto re-chooses d(v) and e into a's one element), and rule wtontomem-member-refused refuses that pass, d and e overload members that are non-function heads. The default end nomodel{t407, t836} stands (overload-equal parts d(v) and e from the constructor a outside every family, and the no junk makes both a's), reached once a whole-text check reads t407's apartness beside a no-junk count"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5530-wtontomem-general-member-unlisted-onto-listed-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-MEMBER-APART-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WTONTO-MEMBER-APART-UNREAD"
+reason = "KK-WTONTO-MEMBER-APART-UNREAD: g, the general member of the closed family {g, p}, is unlisted by the written no-junk of Exp, which lists p; wtOnto reads g's one-value sentence and its overload axiom g(inj{Int,Exp}(X)) = p(X) (a listed injection's term, a listed generator's term) and lets g through, the whole-text count passes, and rule wtontomem-member-refused refuses that pass, g an overload member that is a non-function head. The default end nomodel{t407, t836} stands (g at p(one())'s element, an uncovered argument, is apart from every listed generator under overload-equal, and the no junk makes it one of them), reached once a whole-text check reads t407's apartness beside a no-junk count"
+
 # T842W2 (2026-12-05): t842's widened class read by kore.k section 5 (rules [t842-term-bound-nomodel],
 # [t842-lower-not-forall-nomodel], [t842-lower-exists-apart-nomodel]) and its guard
 # KK-WHOLETEXT-CARRIER-BOUND (rule [t842-bound-unread-ticket]) where a bound stands that no rule decides
@@ -3786,3 +3830,24 @@ mutation = "t842-lower-exists-apart-dropped"
 cites = "kk:t842-carrier-bound-nomodel"
 ticket = "KK-WHOLETEXT-CARRIER-BOUND"
 reason = "survivor, needs killer (T842W2, measured at c1342): the mutant drops the lower side (gamma) only, and wherever a (gamma) sentence stands beside a bound (i) or (ii) at its sort, the sentence is of no form the guard allows (cbAllowed: a bound, a one-value sentence, an apart sentence), so the guard KK-WHOLETEXT-CARRIER-BOUND (rule t842-bound-unread-ticket) holds and where no other whole-text check holds the mutant's run ends in that ticket: a ticket answer is never a kill. At c1342 kore.k answers nomodel(kk:t842-carrier-bound-nomodel) and the mutant the guard's ticket, a precision loss and no wrong value. Killer: c1342's D beside a no model another whole-text check decides (c4310's shape), where kore.k answers the union nomodel{that check's id, t842} and the mutant nomodel{that id}, two ends that are no ticket (derived, not measured)"
+
+# KDOVLARGS (2026-12-05): an argument of a symbol-overload{}() attribute that the member set does not
+# read (another form than C{}() with no sort argument) answers KK-OVL-ARG-FORM-UNREAD at the theory read
+# (rule [kdovlargs-arg-form-unread]), where kore.k answered done({other}) before (KDMEMPROBE probe 2).
+# `reaches` derived from the rule (the verdict's partial ticket is the answer, no run starts), not yet
+# measured by a kcompile of KDOVLARGS's kore.k.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5502-kdmemprobe-sorted-sibling-members-path-member-conditioned/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-ARG-FORM-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t401-inj-ctor-distinct"
+ticket = "KK-OVL-ARG-FORM-UNREAD"
+reason = "precision; KDOVLARGS: c5431's text with M's members named in the attribute as LblQm{SortM{}}() and LblL{SortM{}}(); the end is c5431's (strict open on kk:t400-ctor-functional, the two-final conditioned list under one-value). The member test reads membership from the attribute's arguments (kk:t401-inj-ctor-distinct [ruling.kore] (4)); kore.k's member set reads only C{}(), so the theory read answers KK-OVL-ARG-FORM-UNREAD before any reader runs rather than decide on a partial member set (before KDOVLARGS: done({other}), a wrong value). No value. Closed forward by reading C{S}() as the member C at the instance S"
+
+[[waiver]]
+check = "mutation"
+mutation = "kdovlargs-arg-form-skipped"
+while_waived = ["native/controls/c5502-kdmemprobe-sorted-sibling-members-path-member-conditioned/kore-k.toml"]
+cites = "kk:t401-inj-ctor-distinct"
+ticket = "KK-OVL-ARG-FORM-UNREAD"
+reason = "killed by value under the waived-kill rule (a8, 2026-11-30) at c5502 alone: there the mutant ends done({other}) (kore.k before KDOVLARGS, measured by KDMEMPROBE) against the end, c5431's two-final conditioned list under one-value, where kore.k answers KK-OVL-ARG-FORM-UNREAD under c5502's expectation waiver; kink-flow counts a waived program towards no kill, so this waiver stands while that expectation waiver does, and lapses into c5502's kill when kore.k reads C{S}() as the member C at S"

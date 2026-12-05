@@ -261,6 +261,7 @@ use k_rust_kore::kore::ast::{
 };
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::errata;
+use k_rust_kore::kore::no_base;
 use k_rust_kore::kore::printer::Printer;
 use k_rust_kore::kore::query::{
     applied_symbols, attribute, attribute_string, cell_collection_sort, library_collection_sort,
@@ -586,6 +587,8 @@ pub enum UndecidedForm {
     /// equation of this form not decided is not yet found, since krust does not decide the
     /// definedness of a right side, or the truth of an `ensures`, at every instance of a
     /// `requires` (the missing decision of lane NMWHOLE, 2026-12-03). So no refusal names it.
+    /// Also, where the symbol is hooked, the written sentence itself, where the hook's settled
+    /// value at some ground argument is none ([`hooked_existence_sentences`]).
     ExistenceNoValue,
     /// An unconditional ceil axiom, `\ceil(l) = C` with no `requires` and no `simplification`,
     /// that a run refutes at a ground instance where `C` holds ([`refuted_ceil_axiom`]): an
@@ -2195,6 +2198,11 @@ pub fn read_sentences_from(
             &declarations,
         ))
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
+        .chain(hooked_existence_sentences(
+            loaded,
+            &errata_declarations,
+            &modules,
+        ))
         .chain(written_equality_sentences(&errata_declarations, &modules))
         .chain(equation_tie_sentences(&errata_declarations, &modules))
         .chain(unread_ceil_axioms(loaded))
@@ -3759,6 +3767,141 @@ fn existence_sentences_with_causes(
         }
     }
     found
+}
+
+/// The written one-value sentences of hooked symbols decided false
+/// ([`UndecidedForm::ExistenceNoValue`]): a hooked symbol `f`, with no sort parameter, whose
+/// one-value sentence `\exists Val. Val = f(V1, .., Vk)` is written at pairwise distinct
+/// variables, and whose hook gives some ground application of it no value with no reading taken.
+///
+/// The sentence quantifies over every argument: it states that `f` has exactly one element at
+/// each tuple of its argument sorts' elements (introduction-to-matching-logic.tex:960-964), and
+/// every carrier holds the domain values of its sort's hook (kk:t405-hook-attribute (3)). Where
+/// the hook's row at a tuple is settled no value (a sentence of K's text states the absence, as
+/// kk:t203-int-powmod's zero modulus or kk:t177-bytes-valid-index's invalid end of
+/// `replaceAtBytes`), `f` there is the empty set (kk:t405-hook-attribute [ruling] (B)) and one
+/// element: no subset is both, so the text has no model, whatever a run reaches
+/// (kk:t836-written-facts-no-denotation's clause (c), in its hook form; KCore's ruling via a8,
+/// 2026-12-05, lane KONEVAL). A row a reading decides, an open point, is no such fact: a
+/// reading-free evaluation takes no reading and refutes nothing there
+/// ([`BackendDefinition::ground_total_refutations`]), so what a run reads of it stands.
+///
+/// The tuples are a search, never the decision: each argument ranges over the first values the
+/// hook-law checker generates for its sort (`k_rust_backend::hook_laws::generated_values`, the
+/// edges of a builtin domain), fewer the more arguments, at most [`HOOKED_EXISTENCE_TUPLES`]
+/// tuples. A settled no value elsewhere is not found here, and a symbol with an argument sort of
+/// no generated value is not searched.
+fn hooked_existence_sentences(
+    loaded: &BackendDefinition,
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+) -> Vec<Found> {
+    let theory = theory_axioms(errata_declarations, modules);
+    loaded
+        .symbols()
+        .values()
+        .filter(|symbol| {
+            symbol.attributes.hook.is_some()
+                && symbol.sort_variables.is_empty()
+                && theory
+                    .iter()
+                    .any(|axiom| written_existence(axiom, symbol.name.as_ref()))
+        })
+        .flat_map(|symbol| {
+            let Some((witness, _)) = hooked_no_value_witness(loaded, symbol, &|application| {
+                (loaded.ground_total_refutations(application), Vec::new())
+            }) else {
+                return Vec::new();
+            };
+            let sentence = UndecidedSentence {
+                form: UndecidedForm::ExistenceNoValue,
+                sentence: format!(
+                    "the written one-value sentence of {}, hooked {}",
+                    symbol.name,
+                    symbol.attributes.hook.as_deref().unwrap_or_default()
+                ),
+            };
+            // Where `function{}()` beside `total{}()` states the one value too, each fact meets
+            // the no value by itself: both entries name the no model, one finding each (KCore's
+            // naming ruling Q-K2, a8 2026-12-05).
+            std::iter::once(WRITTEN_FACTS_ENTRY)
+                .chain(
+                    symbol
+                        .attributes
+                        .total_declared_with_function()
+                        .then_some(TOTAL_FUNCTION_ENTRY),
+                )
+                .map(|entry| (sentence.clone(), Some((entry, witness.clone()))))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// The most ground applications [`hooked_no_value_witness`] evaluates of one symbol.
+const HOOKED_EXISTENCE_TUPLES: usize = 81;
+
+/// The first ground application of the hooked `symbol`, its arguments among the generated values
+/// of their sorts ([`hooked_existence_sentences`]), whose evaluation `refute` finds giving that
+/// application no value against its one value, with the witness and the readings the refutation
+/// rests on; `None` where none is found among the tuples searched.
+fn hooked_no_value_witness(
+    loaded: &BackendDefinition,
+    symbol: &std::sync::Arc<k_rust_backend::term::Symbol>,
+    refute: &dyn Fn(&Term) -> Refutations,
+) -> Option<(String, Vec<ParameterReading>)> {
+    let arity = symbol.argument_sorts.len();
+    // The values per argument, so that their product stays within the bound: 8, 8, 6, 4, 3, 2, 2.
+    let per_argument = match arity {
+        0 | 1 => 8,
+        2 => 6,
+        3 => 4,
+        4 => 3,
+        5 | 6 => 2,
+        _ => return None,
+    };
+    let candidates: Vec<Vec<Term>> = symbol
+        .argument_sorts
+        .iter()
+        .map(|sort| {
+            k_rust_backend::hook_laws::generated_values(loaded, *sort)
+                .map(|values| values.iter().take(per_argument).cloned().collect())
+        })
+        .collect::<Option<_>>()?;
+    let mut indices = vec![0_usize; arity];
+    for _ in 0..HOOKED_EXISTENCE_TUPLES {
+        let arguments = indices
+            .iter()
+            .zip(&candidates)
+            .map(|(index, values)| values[*index].clone())
+            .collect();
+        let application = Term::application(symbol.clone(), Vec::<BackendSort>::new(), arguments);
+        let (refutations, readings) = refute(&application);
+        if refutations
+            .iter()
+            .any(|refuted| refuted.symbol() == symbol.name.as_ref())
+        {
+            let printed =
+                Printer::compact().print_pattern(&k_rust_backend::externalize::term(&application));
+            return Some((
+                format!(
+                    "at {printed}, which its hook gives no value, against the sentence's one value"
+                ),
+                readings,
+            ));
+        }
+        // The next tuple, the last argument fastest; past the last one the search ends.
+        let mut position = arity;
+        loop {
+            let at = position.checked_sub(1)?;
+            position = at;
+            indices[at] += 1;
+            if indices[at] < candidates[at].len() {
+                break;
+            }
+            indices[at] = 0;
+        }
+    }
+    None
 }
 
 /// The `total` claims the evaluation of a ground instance refutes, with the readings the
@@ -6091,6 +6234,23 @@ fn no_junk_bound_sentences(
     // no-junk sentence (AUDIT396-2 G1, AUDIT396-4, a8's ruling (B)), read after the written
     // sentences alone ([`default_no_junks`]).
     let defaults = bearing_default_no_junks(errata_declarations, modules);
+    // A sort-parametric generator member is a generator at each instance (t396 (14): the sort
+    // variable names the member at every instance), which [`default_no_junks`] does not count:
+    // reading the theory without those instances would weaken it (a no model read as a value).
+    // Refused in both modes.
+    if let Some(member) = parametric_member(modules) {
+        return (
+            vec![UndecidedSentence {
+                form: UndecidedForm::NoJunkDefaultBound,
+                sentence: format!(
+                    "the sort-parametric overload member {member}: a generator of \
+                     kk:t396-ctor-attribute-alone's default no junk at each of its instances, \
+                     which krust does not count"
+                ),
+            }],
+            Vec::new(),
+        );
+    }
     if written.is_empty() && defaults.is_empty() {
         return (Vec::new(), Vec::new());
     }
@@ -6577,7 +6737,9 @@ fn no_junk_bound_sentences(
 struct DefaultNoJunk<'m> {
     sort: Sort,
     /// The symbols of result sort `sort` that carry `constructor{}()`, those heading an equation
-    /// and those with sort parameters included.
+    /// and those with sort parameters included, then the generator members of result `sort` that
+    /// carry none (t396 [ruling.kore], members bullet; [`no_base::generator_member`]): every
+    /// generator but the injections.
     constructors: Vec<&'m Symbol>,
     /// The sorts below `sort` along the written subsort relation, closed under transitivity: each
     /// injection `inj{S', sort}` from one is a generator.
@@ -6616,9 +6778,16 @@ fn bearing_default_no_junks<'m>(
 /// with constructors, the no junk
 /// kk:t396-ctor-attribute-alone's default `constructors-unless-equated` states, over the
 /// generators its reason (14) reads: every symbol of that result sort carrying
-/// `constructor{}()`, those heading an equation included, and the injections `inj{S', S}` from
-/// the sorts below along the written subsort sentences (`subsort{S', S}()`, closed under
-/// transitivity), no erratum's ruling leaving one out. A sort with a written no-junk sentence is
+/// `constructor{}()`, those heading an equation included, every overload member of that result
+/// sort carrying neither `function{}()` nor `hook{}(..)`, with or without `constructor{}()`
+/// (t396 [ruling.kore], members bullet: "The no junk, where a reading states it, still counts
+/// members among the sort's generators"; (14), narrowed by KCore 2026-12-05: kompile's written no
+/// junk lists no function member; the test is [`no_base::generator_member`],
+/// [`no_base::no_base_sort`]'s too), and the injections
+/// `inj{S', S}` from the sorts below along the written subsort sentences (`subsort{S', S}()`,
+/// closed under transitivity), no erratum's ruling leaving one out. Members alone state no no
+/// junk: a sort where no symbol carries `constructor{}()` has none here. A sort with a written
+/// no-junk sentence is
 /// returned too, and its caller drops it (AUDIT396-4, a8's ruling (B): t396 bears only where no
 /// written sentence decides the fact, t816 (3)).
 ///
@@ -6626,8 +6795,10 @@ fn bearing_default_no_junks<'m>(
 /// - a sort with domain values (a sort hook, or `hasDomainValues{}()`): its domain values are
 ///   generators too (t396 (13), (14)), of a number krust does not count;
 /// - a sort with sort parameters, or one declared nowhere;
-/// - every sort, where a constructor's result sort is a sort variable, which builds elements at
-///   every sort.
+/// - every sort, where a constructor's or a generator member's result sort is a sort variable,
+///   which builds elements at every sort. For such a member, and any sort-parametric generator
+///   member, [`no_junk_bound_sentences`] refuses ([`parametric_member`]): its instances are
+///   counted nowhere here, and reading the theory without them would weaken it.
 ///
 /// A constructor with sort parameters stays among its sort's generators, so its sort is never
 /// confined ([`no_junk_bound_sentences`]'s `bound` reads no sort-parametric generator but an
@@ -6655,7 +6826,15 @@ fn default_no_junks<'m>(
             _ => None,
         })
         .collect();
+    // The overload members, generators of the no junk whether or not they carry
+    // `constructor{}()` where they carry neither `function{}()` nor `hook{}(..)` (t396
+    // [ruling.kore], members bullet; (14), narrowed), by the one generator-member test
+    // ([`no_base::generator_member`]).
+    let members = no_base::overload_members(sentences());
     let mut constructors: BTreeMap<&Sort, Vec<&'m Symbol>> = BTreeMap::new();
+    // The generator members that carry no `constructor{}()`, by result sort: generators only at a
+    // sort with a symbol carrying the attribute, where the reading states the no junk.
+    let mut member_generators: BTreeMap<&Sort, Vec<&'m Symbol>> = BTreeMap::new();
     for sentence in sentences() {
         let Sentence::SymbolDeclaration {
             symbol,
@@ -6666,13 +6845,28 @@ fn default_no_junks<'m>(
         else {
             continue;
         };
-        if !has_attribute(attributes, "constructor") || has_attribute(attributes, "sortInjection") {
+        let carries = has_attribute(attributes, "constructor");
+        if (!carries && !no_base::generator_member(&members, symbol.name.as_str(), attributes))
+            || has_attribute(attributes, "sortInjection")
+        {
             continue;
         }
         if matches!(result_sort, Sort::Variable(_)) {
             return Vec::new();
         }
-        constructors.entry(result_sort).or_default().push(symbol);
+        if carries {
+            constructors.entry(result_sort).or_default().push(symbol);
+        } else {
+            member_generators
+                .entry(result_sort)
+                .or_default()
+                .push(symbol);
+        }
+    }
+    for (sort, members) in member_generators {
+        if let Some(found) = constructors.get_mut(sort) {
+            found.extend(members);
+        }
     }
     // The written subsort pairs, lesser to greater.
     let pairs: BTreeSet<(&Sort, &Sort)> = sentences()
@@ -6719,6 +6913,42 @@ fn default_no_junks<'m>(
             })
         })
         .collect()
+}
+
+/// The first generator member of the theory of `modules` ([`no_base::generator_member`]) that
+/// carries no `constructor{}()` and has sort parameters or a sort variable as result, where some
+/// symbol other than a sort injection carries `constructor{}()` (so that t396's default states a
+/// no junk somewhere, which the member widens at its instances): t396 (14) reads such a member at
+/// each instance (a sort variable in a `symbol-overload{}(..)` argument names the member at every
+/// instance), which [`default_no_junks`] does not count. At a variable result it gives up every
+/// default; at a plain one it counts the member whole, which leaves its sort never confined.
+/// Either reads a weaker theory than the default's.
+fn parametric_member<'m>(modules: &[&'m Module]) -> Option<&'m str> {
+    let sentences = || modules.iter().flat_map(|module| &module.sentences);
+    let members = no_base::overload_members(sentences());
+    let declarations = || {
+        sentences().filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                symbol,
+                result_sort,
+                attributes,
+                ..
+            } if !has_attribute(attributes, "sortInjection") => {
+                Some((symbol, result_sort, attributes))
+            }
+            _ => None,
+        })
+    };
+    if !declarations().any(|(_, _, attributes)| has_attribute(attributes, "constructor")) {
+        return None;
+    }
+    declarations()
+        .find(|(symbol, result_sort, attributes)| {
+            !has_attribute(attributes, "constructor")
+                && no_base::generator_member(&members, symbol.name.as_str(), attributes)
+                && (!symbol.sort_parameters.is_empty() || matches!(result_sort, Sort::Variable(_)))
+        })
+        .map(|(symbol, ..)| symbol.name.as_str())
 }
 
 /// The symbols a sentence of the theory of `modules` demands a value of (KCore's demand route,
@@ -10706,8 +10936,10 @@ fn no_junk_coverage_sentences(
     // a written one is the confinement on its own, its listed generators included). Its
     // generators are the full set KCore settled for the reading ([`default_no_junks`]): every
     // symbol of the sort carrying `constructor{}()`, equation-heading and sort-parametric ones
-    // included, and each injection `inj{S', S}` from a sort below along the written subsorts. A
-    // sort with domain values is given up there. A sort-parametric constructor is read per
+    // included, every overload member of the sort carrying neither `function{}()` nor
+    // `hook{}(..)` (t396 [ruling.kore], members bullet; [`no_base::generator_member`]), and each
+    // injection `inj{S', S}` from a sort below along the written subsorts. A sort with domain
+    // values is given up there. A sort-parametric constructor is read per
     // instance below ([`generator_instances`]); where the text declares several
     // `sortInjection{}()` symbols each is listed and counted as itself, and a term the run holds
     // headed by one the patterns do not write, beside one they write, is not decided
@@ -10725,11 +10957,25 @@ fn no_junk_coverage_sentences(
         if written.contains(&default.sort) {
             continue;
         }
-        let names: Vec<&str> = default
+        // The constructors, then the overload members that carry no `constructor{}()`.
+        let (names, members): (Vec<&str>, Vec<&str>) = default
             .constructors
             .iter()
             .map(|symbol| symbol.name.as_str())
-            .collect();
+            .partition(|name| {
+                declarations
+                    .get(name)
+                    .is_none_or(|declared| has_attribute(declared.attributes, "constructor"))
+            });
+        let names = if members.is_empty() {
+            names.join(", ")
+        } else {
+            format!(
+                "{} and the overload members {}",
+                names.join(", "),
+                members.join(", ")
+            )
+        };
         let sort = declarations
             .values()
             .map(|declared| declared.result_sort)
@@ -10750,8 +10996,7 @@ fn no_junk_coverage_sentences(
         confinements.push((
             format!(
                 "the no junk kk:t396-ctor-attribute-alone's default reading \
-                 constructors-unless-equated states at {sort} by its constructors {}{}",
-                names.join(", "),
+                 constructors-unless-equated states at {sort} by its constructors {names}{}",
                 if default.sources.is_empty() {
                     String::new()
                 } else {
