@@ -464,7 +464,10 @@ impl<'a> SyntacticUnifier<'a> {
                 true
             }
             // Two injections into one sort from different sorts denote a common value only
-            // through a value of both source sorts, that is of a common subsort.
+            // through a value of both source sorts, that is of a common subsort. Not where the
+            // text declares several `sortInjection{}()` symbols: which of them that convention
+            // is about is unstated (kk:t841-several-sort-injections [ruling] (4)), so the two
+            // may meet.
             (
                 TermKind::Injection {
                     source: left_source,
@@ -478,6 +481,7 @@ impl<'a> SyntacticUnifier<'a> {
                 },
             ) => {
                 left_target != right_target
+                    || self.definition.sort_graph().several_sort_injections()
                     || self
                         .definition
                         .sort_graph()
