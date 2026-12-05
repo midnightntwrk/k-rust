@@ -5442,7 +5442,15 @@ fn no_junk_sentences(
             };
             let generators: BTreeSet<&str> = heads.iter().map(|head| head.name.as_str()).collect();
             for (&name, declared) in declarations {
-                if declared.result_sort != sort
+                // A constructor whose result sort is a sort variable has an instance at `sort`, a
+                // constructor of `sort` as one declared there is (VARCTOR; t396 (14), per
+                // instance): beside the sentence where no head names it, and else read as any
+                // sort-parametric symbol, at every instance it does not list, those at other
+                // sorts too (more refused, never less). Never decided false, as any
+                // sort-parametric symbol.
+                let variable_result = matches!(declared.result_sort, Sort::Variable(_))
+                    && has_attribute(declared.attributes, "constructor");
+                if (declared.result_sort != sort && !variable_result)
                     || has_attribute(declared.attributes, "sortInjection")
                 {
                     continue;
@@ -5450,7 +5458,11 @@ fn no_junk_sentences(
                 // A sort-parametric symbol is listed at the instances the sentence names, each
                 // its own generator (NJINST-K): one it lists at every instance is no symbol
                 // beside the sentence, and one instance it omits is.
-                let unlisted = if declared.parametric {
+                let unlisted = if variable_result && !heads.iter().any(|head| head.name == name) {
+                    Some(format!(
+                        "{name}'s instance at {sort}, its result a sort variable"
+                    ))
+                } else if declared.parametric || variable_result {
                     match unlisted_instances(
                         name,
                         declared.sort_parameters,
@@ -5689,8 +5701,10 @@ fn no_junk_false(
 /// none (`stated-laws-only`, `no-confusion`). So the sentence is not decided false.
 ///
 /// Given up, nothing found, where the generators are not all symbols an apart sentence names:
-/// where [`default_no_junks`] gives up (domain values, sort parameters, a constructor of variable
-/// result sort), and further where
+/// where [`default_no_junks`] gives up (domain values, sort parameters), and further where
+/// - a constructor of variable result sort, uncounted there ([`DefaultNoJunk::uncounted`]), is not
+///   written apart from `f` in some form ([`apart_loosely`]): its instance at `S` may be `f`'s
+///   element (VARCTOR); where it is, the instance is read as apart, which only refuses more;
 /// - a written subsort sentence puts a sort below `S`: its injection is a generator;
 /// - a constructor at `S` has sort parameters;
 /// - a sentence carries `overload{}(..)` or `symbol-overload{}(..)`: its members are generators.
@@ -5753,6 +5767,19 @@ fn default_no_junk_apart_sentences(
             }) {
                 continue;
             }
+            // A constructor of variable result sort is a generator at `sort` too, at its instance
+            // there, which krust does not count (VARCTOR): the no model needs `symbol` apart from
+            // that instance as well. Where a written sentence states the two apart in some form,
+            // read loosely ([`apart_loosely`]), the no model may stand, and the default is refused
+            // as the counted case is; where none does, the instance may be the element, and
+            // nothing is found.
+            if !default.uncounted.iter().all(|constructor| {
+                theory
+                    .iter()
+                    .any(|axiom| apart_loosely(axiom, symbol, &constructor.name))
+            }) {
+                continue;
+            }
             found.push(UndecidedSentence {
                 form: UndecidedForm::NoJunkDefaultApart,
                 sentence: format!(
@@ -5762,7 +5789,12 @@ fn default_no_junk_apart_sentences(
                      every generator at every argument",
                     generators
                         .iter()
-                        .map(|generator| generator.name.as_str())
+                        .map(|generator| generator.name.clone())
+                        .chain(default.uncounted.iter().map(|constructor| format!(
+                            "{}{{{sort}}}, the instance of a constructor of variable result sort, \
+                             which krust does not count",
+                            constructor.name
+                        )))
                         .collect::<Vec<_>>()
                         .join(", "),
                     element_stated_by(ingredient)
@@ -5771,6 +5803,28 @@ fn default_no_junk_apart_sentences(
         }
     }
     found
+}
+
+/// Whether `axiom` is `\not(\and(a, b))` with `a` and `b` applications of `one` and `other`, in
+/// either order, whatever their sort parameters and arguments: a written apartness of the two in
+/// some form. Looser than [`apart_everywhere`], which reads one at every argument and only where
+/// neither has sort parameters: read where a refusal rests on it, it refuses where the strict
+/// test's apartness holds and more (VARCTOR's instance of a constructor of variable result sort).
+fn apart_loosely(axiom: &Pattern, one: &str, other: &str) -> bool {
+    let Pattern::Not { argument, .. } = axiom else {
+        return false;
+    };
+    let Pattern::And { arguments, .. } = argument.as_ref() else {
+        return false;
+    };
+    let [
+        Pattern::Application { symbol: first, .. },
+        Pattern::Application { symbol: second, .. },
+    ] = arguments.as_slice()
+    else {
+        return false;
+    };
+    (first.name == one && second.name == other) || (first.name == other && second.name == one)
 }
 
 /// What gives a symbol `name` of no sort parameters an element at every argument, for the forms
@@ -6706,15 +6760,41 @@ fn no_junk_bound_sentences(
     let seeded = |sort: &Sort| {
         confined.contains_key(sort) && !firm.contains(sort) && !decided.contains(sort)
     };
+    // The constructors of variable result sort, whose instances no default here counts
+    // (VARCTOR, [`DefaultNoJunk::uncounted`]). Read without them, a default's generators are
+    // fewer, so it confines a sort wherever the full set does and more: each firing below is a
+    // refusal in both modes, so firing over the fewer is sound, and every one names them.
+    let uncounted: BTreeSet<&str> = defaults
+        .iter()
+        .flat_map(|default| &default.uncounted)
+        .map(|symbol| symbol.name.as_str())
+        .collect();
+    let uncounted_note = || {
+        if uncounted.is_empty() {
+            String::new()
+        } else {
+            format!(
+                ", the instance there of the constructor of variable result sort {} a generator \
+                 krust does not count",
+                uncounted.iter().copied().collect::<Vec<_>>().join(", ")
+            )
+        }
+    };
     // Determined as read with the defaults' generators too: NJONE's notion of determined is the
-    // same whichever no junk confines the sort.
-    let determined = determined_symbols(
-        definition,
-        errata_declarations,
-        modules,
-        declarations,
-        &defaults,
-    );
+    // same whichever no junk confines the sort. Not where a default misses its uncounted
+    // generators: left sides covering the fewer would determine a symbol the full set leaves
+    // undetermined, and keep a firing back; there the written sentences' alone are read.
+    let determined = if uncounted.is_empty() {
+        determined_symbols(
+            definition,
+            errata_declarations,
+            modules,
+            declarations,
+            &defaults,
+        )
+    } else {
+        determined.clone()
+    };
     for (pattern, sort, heads, module) in &written {
         if !seeded(sort) || bound(sort, heads, &confined).is_none() {
             continue;
@@ -6728,8 +6808,9 @@ fn no_junk_bound_sentences(
                 format!(
                     "the no-junk axiom {} of the module {module}, whose generators confine its \
                      sort {sort} finitely given kk:t396-ctor-attribute-alone's default no junk at \
-                     a sort they take",
-                    Printer::compact().print_pattern(pattern)
+                     a sort they take{}",
+                    Printer::compact().print_pattern(pattern),
+                    uncounted_note()
                 )
             },
             &mut found,
@@ -6761,7 +6842,8 @@ fn no_junk_bound_sentences(
                     .join(", ");
                 format!(
                     "kk:t396-ctor-attribute-alone's default no junk at {sort}, whose generators \
-                     {generators} confine its sort {sort} finitely"
+                     {generators} confine its sort {sort} finitely{}",
+                    uncounted_note()
                 )
             },
             &mut found,
@@ -6780,6 +6862,13 @@ struct DefaultNoJunk<'m> {
     /// carry none (t396 [ruling.kore], members bullet; [`no_base::generator_member`]): every
     /// generator but the injections.
     constructors: Vec<&'m Symbol>,
+    /// The symbols carrying `constructor{}()` whose result sort is a sort variable: each builds an
+    /// element at every sort, and its instance at `sort` is a generator there too (t396 (14), per
+    /// instance), which `constructors` leaves out (VARCTOR). Where one is, the no junk is read
+    /// over a set missing a generator: its consumers refuse where they would read it (each
+    /// trigger needing every generator alike is necessary for the full set's), and never answer
+    /// from it.
+    uncounted: Vec<&'m Symbol>,
     /// The sorts below `sort` along the written subsort relation, closed under transitivity: each
     /// injection `inj{S', sort}` from one is a generator.
     sources: Vec<Sort>,
@@ -6834,10 +6923,18 @@ fn bearing_default_no_junks<'m>(
 /// - a sort with domain values (a sort hook, or `hasDomainValues{}()`): its domain values are
 ///   generators too (t396 (13), (14)), of a number krust does not count;
 /// - a sort with sort parameters, or one declared nowhere;
-/// - every sort, where a constructor's or a generator member's result sort is a sort variable,
-///   which builds elements at every sort. For such a member, and any sort-parametric generator
-///   member, [`no_junk_bound_sentences`] refuses ([`parametric_member`]): its instances are
-///   counted nowhere here, and reading the theory without them would weaken it.
+/// - every sort, where a generator member's result sort is a sort variable, which builds elements
+///   at every sort. For such a member, and any sort-parametric generator member,
+///   [`no_junk_bound_sentences`] refuses ([`parametric_member`]): its instances are counted
+///   nowhere here, and reading the theory without them would weaken it.
+///
+/// A symbol carrying `constructor{}()` whose result sort is a sort variable (VARCTOR) builds an
+/// element at every sort, and its instance there carries the attribute as a constructor of that
+/// sort does: a generator at each sort (t396 (14), per instance), and a sort with no other
+/// constructor has a default no junk too. Such a constructor is not counted: it is kept apart in
+/// each default's `uncounted` ([`DefaultNoJunk::uncounted`]), where every consumer refuses rather
+/// than read the default without it. Before VARCTOR every default was given up here, silently,
+/// and each consumer read the theory without any, a no junk missing where t396 states one.
 ///
 /// A constructor with sort parameters stays among its sort's generators, so its sort is never
 /// confined ([`no_junk_bound_sentences`]'s `bound` reads no sort-parametric generator but an
@@ -6870,10 +6967,12 @@ fn default_no_junks<'m>(
     // [ruling.kore], members bullet; (14), narrowed), by the one generator-member test
     // ([`no_base::generator_member`]).
     let members = no_base::overload_members(sentences());
-    let mut constructors: BTreeMap<&Sort, Vec<&'m Symbol>> = BTreeMap::new();
+    let mut constructors: BTreeMap<Sort, Vec<&'m Symbol>> = BTreeMap::new();
     // The generator members that carry no `constructor{}()`, by result sort: generators only at a
     // sort with a symbol carrying the attribute, where the reading states the no junk.
     let mut member_generators: BTreeMap<&Sort, Vec<&'m Symbol>> = BTreeMap::new();
+    // The constructors whose result sort is a sort variable, each one at every sort (VARCTOR).
+    let mut uncounted: Vec<&'m Symbol> = Vec::new();
     for sentence in sentences() {
         let Sentence::SymbolDeclaration {
             symbol,
@@ -6891,15 +6990,34 @@ fn default_no_junks<'m>(
             continue;
         }
         if matches!(result_sort, Sort::Variable(_)) {
-            return Vec::new();
+            if !carries {
+                return Vec::new();
+            }
+            uncounted.push(symbol);
+            continue;
         }
         if carries {
-            constructors.entry(result_sort).or_default().push(symbol);
+            constructors
+                .entry(result_sort.clone())
+                .or_default()
+                .push(symbol);
         } else {
             member_generators
                 .entry(result_sort)
                 .or_default()
                 .push(symbol);
+        }
+    }
+    // A constructor at a sort variable is one at every sort: each counted sort has constructors,
+    // and so a default no junk, its members among the generators.
+    if !uncounted.is_empty() {
+        for name in &counted {
+            constructors
+                .entry(Sort::Application {
+                    name: (*name).to_owned(),
+                    arguments: Vec::new(),
+                })
+                .or_default();
         }
     }
     for (sort, members) in member_generators {
@@ -6930,25 +7048,27 @@ fn default_no_junks<'m>(
     constructors
         .into_iter()
         .filter_map(|(sort, constructors)| {
-            let Sort::Application { name, arguments } = sort else {
+            let Sort::Application { name, arguments } = &sort else {
                 return None;
             };
             if !arguments.is_empty() || !counted.contains(name.as_str()) {
                 return None;
             }
             let mut sources: BTreeSet<&Sort> = BTreeSet::new();
-            let mut frontier = vec![sort];
+            let mut frontier = vec![&sort];
             while let Some(greater) = frontier.pop() {
                 for (lesser, target) in &pairs {
-                    if *target == greater && *lesser != sort && sources.insert(*lesser) {
+                    if *target == greater && **lesser != sort && sources.insert(*lesser) {
                         frontier.push(*lesser);
                     }
                 }
             }
+            let sources = sources.into_iter().cloned().collect();
             Some(DefaultNoJunk {
-                sort: sort.clone(),
+                sort,
                 constructors,
-                sources: sources.into_iter().cloned().collect(),
+                uncounted: uncounted.clone(),
+                sources,
             })
         })
         .collect()
@@ -11074,6 +11194,44 @@ fn no_junk_coverage_sentences(
                 generators.push((injection, vec![source.clone(), default.sort.clone()]));
             }
         }
+        // A constructor of variable result sort, at its instance here (VARCTOR, t396 (14) per
+        // instance): its result variable is `sort`, any other sort parameter read per instance
+        // below. Were one missed, the cover would read fewer generators and refuse more, never
+        // less.
+        let mut instances = Vec::new();
+        for constructor in &default.uncounted {
+            let Some(Sort::Variable(variable)) = declarations
+                .get(constructor.name.as_str())
+                .map(|declared| declared.result_sort)
+            else {
+                continue;
+            };
+            let binding = BTreeMap::from([(variable.as_str(), &default.sort)]);
+            let parameters: Vec<Sort> = constructor
+                .sort_parameters
+                .iter()
+                .map(|parameter| substituted_sort(parameter, &binding))
+                .collect();
+            instances.push(format!(
+                "{}{{{}}}",
+                constructor.name,
+                parameters
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+            generators.push((constructor.name.as_str(), parameters));
+        }
+        let names = if instances.is_empty() {
+            names
+        } else {
+            format!(
+                "{names}{}the instances {} of constructors of variable result sort",
+                if names.is_empty() { "" } else { " and " },
+                instances.join(", ")
+            )
+        };
         confinements.push((
             format!(
                 "the no junk kk:t396-ctor-attribute-alone's default reading \
