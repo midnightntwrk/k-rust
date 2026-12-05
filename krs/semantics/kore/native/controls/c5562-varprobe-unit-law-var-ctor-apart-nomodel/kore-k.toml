@@ -1,0 +1,50 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5562-varprobe-unit-law-var-ctor-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5562-varprobe-unit-law-var-ctor-apart-nomodel.kore): sorts S and P;
+#   e of S carrying constructor{}(); c of (S, S) to S carrying constructor{}() and unit{}(e()); u{R}() : R
+#   carrying constructor{}() (:9), its result a sort variable; c's one way written as axiom{R} with the
+#   sort parameter unused (:13); top and fin of P carrying constructor{}(); r: top => fin. No written no
+#   junk. The start is top.
+#   The unit law (kk:t100-ctor-unit [ruling.kore] (2)): c(K, e()) = K and c(e(), K) = K.
+#   c's one way. The sentence at :13 has t100 (4)(b)'s form but for the axiom's sort parameter: by
+#   kk:t833-erratum-parametric-variant (3) it is no erratum and states its pattern, c one way.
+#   u{R}() (KCore, 2026-12-05: one constructor per instance): u{S}() is a constructor of S. It heads no
+#   equation, and neither does e, so under every reading of kk:t396-ctor-attribute-alone u{S} and e build
+#   no common element (no sentence speaks of that pair: the unit law speaks of c), and u{S}() has at least
+#   one value (t396 reason (5)).
+#   No model. Take x of S (no carrier is empty). x is in c(x, e()) and in c(e(), x), so in c(x, a) and
+#   c(b, x) for some a, b of e(); by c's one way in c(x and b, a and x), empty unless x is b: every element
+#   of S is e()'s (kore.k section 3's meeting (b), t100 [ruling.kore] (3)'s steps). u{S}()'s element is
+#   then e()'s, which the apartness denies. So the theory has no model, under every reading of t396 and of
+#   kk:t400-ctor-functional (at least one value suffices) and of kk:t710-ctor-terms-finite. The meeting
+#   needs both the variant's fact and u: without :13 (c heads the unit law, so t396's default states
+#   no one way of it) S = {0, 1}, e = 0, u{S} = 1, c(x, 0) = c(0, x) = x, c(1, 1) = 1 is a model; without
+#   u, S = {0}, e = c(0, 0) = 0 is one. The entry stating the no model of a parametric
+#   variant's fact beside the unit law is t833 ((4), (5); kore.k's rule t833-variant-states-no-model
+#   names it the same way). Which id names it is a naming judgment; that the end is a no model is not.
+#   What this probes (VARPROBE site 3). kore.k's unitClash reads only the symbols of e's declared result
+#   sort (unitOfSort, sameResult) and their values (unitValued, valuedAt); u (result R) is never a
+#   candidate, so meeting (b) finds no symbol apart from e and the run would go on to the value {fin}.
+#   What kore.k answers (measured at VARPROBE on main's def, krust 75ce2b3a34): {fin}, a wrong value,
+#   left unwaived. The twin with u{}() : SortS{} in u's place answers nomodel{kk:t833-erratum-parametric-
+#   variant}, this end. Cause: unitOfSort's filter sameResult compares declared result sorts, so u (result
+#   R) is never in Vs. Fix shape: let unitOfSort keep a constructor whose result is a sort variable as a
+#   symbol of e's sort (the instance u{S}), with valuedAt reading its at-least-one value (t396 (5)) and
+#   apartWhy its default apartness from e at that instance (both carry constructor{}(), neither heads an
+#   equation at S); or, more coarsely, refuse (a ticket) where the text declares such a constructor and a
+#   unit-law symbol is present.
+#   VARFIX (2026-12-05): rule [varfix-unit-candidate-instance] keeps u in unitOfSort where t400's test
+#   selects it (ctorSelected: its one value at every instance by the attribute), and apartWhy reads its
+#   apartness from e on its attributes (ctorApartAt); predicted, not yet measured: this end.
+
+[inputs]
+DEF = { "$file" = "c5562-varprobe-unit-law-var-ctor-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5562-VARPROBE-UNIT-LAW-VAR-CTOR-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t833-erratum-parametric-variant\\\"\",\"String\")))" } }]

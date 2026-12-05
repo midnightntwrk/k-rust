@@ -1391,6 +1391,24 @@ impl RpcService {
         let _haskell_logging = params.haskell_logging;
         let mode = self.request_reading_mode(params.reading_mode);
         let selected = self.ensure_module(params.module.as_deref())?;
+        // The whole text answers before the simplification, as it answers `implies`
+        // ([`Self::over_theory`], then the text's refusal): a step a sentence of the text
+        // supports stays a consequence of the theory where more sentences hold, but a step
+        // taken because no sentence is read that says otherwise (t396's apartness, "no equation
+        // covers so no value", an overload's clean side) is not, and the simplifier does not say
+        // which steps it took. So a sentence not read, or a no-junk hazard, refuses the request
+        // whatever it would simplify to (k-rust-a8's ruling (B) of 2026-12-05, lane FACADEWATCH,
+        // the minimal form; keeping the monotonic steps and withholding only the absence-based
+        // ones is left for later).
+        let text = self.text_answer(params.module.as_deref(), &selected, mode, None)?;
+        self.over_theory(
+            params.module.as_deref(),
+            &selected,
+            mode,
+            (Some(&text), true),
+        )?;
+        text.presuming_a_model()
+            .map_err(|withheld| RpcFault::runtime(withheld.to_string(), None))?;
         let syntax = params.state.0;
         // Simplified with its builtin collections associated, the form the stack is sized for;
         // a fault locates its pattern in the state as received.
@@ -4940,6 +4958,59 @@ endmodule []
                 model,
             ),
             "get-model",
+        );
+    }
+
+    /// FACADEWATCH (k-rust-a8's ruling (B) of 2026-12-05, the minimal form): `simplify` reads
+    /// the whole text first, as `implies` does, and refuses where it refuses, since a step
+    /// taken because no sentence is read that says otherwise is no consequence of the theory.
+    /// Over [`UNDECIDED_HOOK_TEXT`], whose sentence krust does not decide, it refuses with the
+    /// runtime error `execute` gives there; over [`UNFREE_TEXT`] it answers in default mode,
+    /// under t396's reading, and a strict request stops at constructor-attribute-meaning, the
+    /// no-junk hazard a strict run takes no reading of.
+    #[test]
+    fn simplify_answers_the_text_s_refusal_first() {
+        let refused = whole_text_request(
+            UNDECIDED_HOOK_TEXT,
+            "UNDECIDED",
+            "simplify",
+            "state",
+            "Lblgo{}()",
+        );
+        assert!(refused.get("result").is_none(), "{refused:#}");
+        assert_eq!(refused["error"]["code"], -32002, "{refused:#}");
+        let error = refused["error"]["data"]["error"].as_str().unwrap();
+        assert!(
+            error.starts_with("undecided text: ")
+                && error.contains(k_rust::direct_answer::tickets::HOOK_SENTENCE)
+                && error.ends_with(" (hook-not-joined)"),
+            "{error}"
+        );
+        let simplify = |mode: &str| {
+            let mut service = RpcService::with_backend(
+                Backend::new(
+                    UNFREE_TEXT,
+                    "NJONE-SEVEN-UNFREE".to_owned(),
+                    BackendOptions::DEFAULT,
+                )
+                .unwrap(),
+            );
+            let state = encode_kore(&parse_pattern("Lblgo{}()").unwrap()).unwrap();
+            request(
+                &mut service,
+                1,
+                "simplify",
+                json!({ "state": state, "reading-mode": mode }),
+            )
+        };
+        let answered = simplify("default");
+        assert!(answered["result"]["state"].is_object(), "{answered:#}");
+        let stopped = simplify("strict");
+        assert!(stopped.get("result").is_none(), "{stopped:#}");
+        let error = stopped["error"]["data"]["error"].as_str().unwrap();
+        assert!(
+            error.contains("open-point halt open(constructor-attribute-meaning)"),
+            "{error}"
         );
     }
 

@@ -1,0 +1,23 @@
+[]
+module C5560-VARPROBE-CTOR-EQUATED-CYCLE-CONDITIONED
+  sort SortT{} []
+  sort SortP{} []
+  symbol Lblz{}() : SortT{} [constructor{}(), functional{}()]
+  // c: a constructor of T outside every family, the cycle's path
+  symbol Lblc{}(SortT{}) : SortT{} [constructor{}(), functional{}()]
+  // u: a constructor whose result is a sort variable, one constructor per instance
+  symbol Lblu{R}() : R [constructor{}()]
+  symbol Lblcheck{}(SortT{}, SortT{}) : SortP{} [constructor{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}()]
+  symbol Lblother{}() : SortP{} [constructor{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}(K0:SortT{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblu{SortT{}}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortT{}, K1:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblother{}())) []
+  // the instance u{T} heads an equation: u{T}() is c(u{T}())
+  axiom{R} \equals{SortT{}, R} (Lblu{SortT{}}(), Lblc{}(Lblu{SortT{}}())) []
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, X:SortT{}), Lblfound{}()) [priority{}("40")]
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, Z:SortT{}), Lblother{}()) []
+endmodule []

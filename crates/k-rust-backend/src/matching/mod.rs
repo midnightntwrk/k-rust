@@ -1281,6 +1281,14 @@ pub(crate) fn match_injection_equality(
             left.clone(),
             Term::injection(*right_source, *left_source, right.clone()),
         )),
+        // Where the text declares several `sortInjection{}()` symbols, which of them the
+        // conventions of kk:t399-inj-coherence-convention and kk:t401-inj-ctor-distinct are
+        // about is unstated, with no reading (kk:t841-several-sort-injections [ruling] (4);
+        // t399 [ruling.kore] (4) leaves such a text unruled): no sentence parts the two images,
+        // nor makes a common value the injection of a common subsort's value.
+        SortOrder::Incomparable if sorts.several_sort_injections() => {
+            Some(InjectionEquality::Unknown)
+        }
         // Neither source is below the other: a common value is the injection of a value of a
         // common subsort, which a constructor-like operand, built by a constructor of its own
         // sort, is not; and without a common subsort there is no common value.
@@ -4210,8 +4218,13 @@ impl<'a> Matcher<'a> {
     /// no common lower sort in the text's subsort order, neither below the other: then no
     /// element is in both (kk:t401-inj-ctor-distinct (2), settled, as its [ruling.kore] (6)
     /// reads it), whatever their operands denote. The test [`Self::match_differing_injections`]
-    /// refutes such a pair by.
+    /// refutes such a pair by. Never where the text declares several `sortInjection{}()`
+    /// symbols: which of them t401's convention is about is unstated, with no reading
+    /// (kk:t841-several-sort-injections [ruling] (4)), so nothing holds the two apart.
     fn injections_apart_by_sorts(&self, pattern: &Term, subject: &Term) -> bool {
+        if self.sorts.several_sort_injections() {
+            return false;
+        }
         let (
             TermKind::Injection {
                 source: pattern_source,
@@ -4388,6 +4401,15 @@ impl<'a> Matcher<'a> {
                 }
             };
         if !pattern_is_subsort && !subject_is_subsort {
+            // Where the text declares several `sortInjection{}()` symbols, which of them the
+            // conventions of kk:t399-inj-coherence-convention and kk:t401-inj-ctor-distinct are
+            // about is unstated, with no reading (kk:t841-several-sort-injections [ruling] (4)):
+            // no sentence parts the two injections, nor makes a common value the injection of a
+            // common subsort's value, so the pair may share an element and is left open, asking
+            // nothing ([`SortGraph::several_sort_injections`]).
+            if self.sorts.several_sort_injections() {
+                return self.defer(pattern, subject);
+            }
             let overlap = self.sorts.known_overlap(pattern_source, subject_source);
             if self.mode == MatchMode::Evaluate && overlap == Some(true) {
                 match self.lower_normalized_overload_to_sort(subject_term, pattern_source) {

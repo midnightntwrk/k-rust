@@ -902,14 +902,16 @@ fn application_symbol(term: &Term) -> Option<&str> {
 
 /// Run `ask`, an in-process caller's work, isolated from the run ([module documentation](self),
 /// "Isolation"): no coverage, no diagnostic, no path fact, off the run's clock, in a proof
-/// evaluation scope, outside the run's definition scope.
+/// evaluation scope, outside the run's definition scope, and outside the run's state watch
+/// (`state_watch::unwatched`): the work may run another backend over another definition, whose
+/// states the run's watch does not read and whose own caller sets its own watch.
 pub(super) fn isolated<R>(ask: impl FnOnce() -> R) -> R {
     let (answer, _) = crate::coverage::isolated(u64::MAX, || {
         let _proof =
             crate::evaluation::EvaluationScope::enter(crate::evaluation::EvaluationMode::Proof);
         // A probe's answer is the caller's, taken in no reading of an open parameter.
         let _withholding = crate::open_point::ReadingScope::withholding();
-        crate::term::domain::outside_definition_scopes(ask)
+        super::state_watch::unwatched(|| crate::term::domain::outside_definition_scopes(ask))
     });
     answer
 }
