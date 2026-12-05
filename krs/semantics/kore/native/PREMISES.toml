@@ -1535,3 +1535,9 @@ njinst-nojunk-lists-instance-dropped = ["ml-meaning"]
 
 # LAWFIX1 (kore.k section 5b, rule [t401-written-eq-inj-apart-arg]): a written c(P1, .., Pn) = inj{A,T}(t), t valued, inj{A,T}'s one-value sentence written and c t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
 t401-written-eq-inj-apart-arg-dropped = ["conventions", "ml-meaning"]
+# KDSIDE6 (kore.k section 5, rule [t05-ensures-false-applied]): a rule's false ensures dropped, its term part's value a successor (against kk:t05-rule-ensures-result [ruling] (1)).
+t05-ensures-dropped-taken = ["final"]
+# KDSIDE6 (kore.k section 5, rule [t05-ensures-dead-state]): a rule's false ensures read as a failed requires, the next number tried (against kk:t05-rule-ensures-result [ruling] (2)).
+t05-ensures-as-requires-taken = ["final"]
+# KDSIDE6 (kore.k section 5, rule [t05-ensures-false-applied]): a rule's false ensures read as an empty right side, t03's point (against kk:t05-rule-ensures-result [ruling] (2) and kk:t03-applied-rule-blocks [ruling.kore]'s R°).
+t05-ensures-false-as-empty-rhs-taken = ["final"]

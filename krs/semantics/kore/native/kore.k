@@ -2807,6 +2807,43 @@ module KORE-NATIVE
     => isPred(E) andBool litOf(At, S, L) ==K dvLitBool(true)
   rule reqAtBool(_, _) => false [owise]
 
+  // A rule's ensures (KDSIDE6). kompile writes a rule P => R ensures e as the rewrite axiom whose
+  // right side is \and{S}(R, \equals{SortBool{}, S}(e, \dv{SortBool{}}("true"))) (kk:t05-rule-ensures-
+  // result [ruling.kore]; kk:t03-applied-rule-blocks [ruling.kore]: "B is \and{S}(Q, E), two
+  // arguments, and E has the ensures form", Q the RHS and E the ENS). By t05 [ruling] (1) the
+  // transition ends in R #And e: where e is true under the match the result is R's, and where it is
+  // not the result has no value. By t05 [ruling] (2) the rule has applied all the same: it gives no
+  // successor there, and no rule of a larger number is tried. Under both readings of t03 whether the
+  // rule applies rests on R alone, never on e: applied-blocks reads no right side, and
+  // undefined-rhs-does-not-block's App' is \and(L, \ceil(R0)), R0 the right side without its
+  // ensures (t03 [ruling.kore]; its reading undefined-rhs-does-not-block: "A result emptied by the
+  // ensures still applies the rule"). So ensSplit takes the ensures out of a right side, and the
+  // step judges the two parts apart (section 5, stepRule). The split is taken in the written form
+  // only: Q first, no predicate, and E second, \equals(e, true) with e no predicate and true the Bool
+  // literal (litOf, section 11), as reqAtBool reads a requires' literal. In the other order, or with
+  // another second operand, t03 [ruling.kore] says the written text does not show which part is the
+  // ENS, and the candidates' readings part; such a right side is ensNone, read as before (fnTerm
+  // refuses the \and, and it keeps its form's ticket, -CONNECTIVE). An ensures \equals(E, true), E a
+  // predicate (kk:t307-req-predicate-at-bool's form, which that entry rules for a requires only), is
+  // not read either. \top as the ensures is side's (above).
+  syntax EnsSplit ::= ensNone(KorePattern)              [symbol(ensNone)]
+                    | ensPart(KorePattern, KorePattern) [symbol(ensPart)]   // R0, the term part, and the ensures
+  syntax EnsSplit ::= ensSplit(Map, KorePattern) [function, total, symbol(ensSplit)]   // attributes, a right side
+  syntax Bool ::= ensForm(Map, KorePattern)      [function, total, symbol(ensForm)]
+                | ensRead(Map, Map, EnsSplit)    [function, total, symbol(ensRead)]
+  rule [t05-ensures-split]: ensSplit(At, \and { _:KoreSort } ( `kore'Patterns`(Q:KorePattern, `kore'Patterns`(E:KorePattern, .KorePatterns)) ))
+    => ensPart(Q, E)
+    requires ensForm(At, E) andBool notBool isPred(Q)
+  rule ensSplit(_, P:KorePattern) => ensNone(P) [owise]
+  rule ensForm(At, \equals { _:KoreSort , _:KoreSort } ( E:KorePattern , \dv { S:KoreSort } ( L:KoreString ) ))
+    => notBool isPred(E) andBool litOf(At, S, L) ==K dvLitBool(true)
+  rule ensForm(_, _) => false [owise]
+  // The right side as allFormed reads it: the term part as fnTerm reads a right side, and the
+  // ensures as predRead reads a requires' \equals, its two operands terms a right side may hold. The
+  // variables are the left side's (allFormed's own test, on the whole right side).
+  rule ensRead(Sy, At, ensNone(P:KorePattern)) => fnTerm(Sy, At, P, true)
+  rule [t05-ensures-read]: ensRead(Sy, At, ensPart(Q:KorePattern, E:KorePattern)) => fnTerm(Sy, At, Q, true) andBool predRead(Sy, At, E)
+
   // ctorSym(Sy, At, F): F is a non-function head, matched structurally. It is declared by a symbol
   // sentence without sort parameters and carries neither function{}() nor a hook, so no equation of
   // a function evaluates its application: the application is the term of its arguments' values (evApp's
@@ -2850,7 +2887,7 @@ module KORE-NATIVE
   rule allFormed(_, _, .List) => true
   rule allFormed(Sy, At, ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
     => ctorTerm(Sy, At, collHide(Sy, At, lhsTerm(side(L))), true) andBool reqRead(Sy, At, lhsReq(side(L)), lhsTerm(side(L)))
-       andBool fnTerm(Sy, At, side(R), true)
+       andBool ensRead(Sy, At, ensSplit(At, side(R)))
        andBool freeVars(side(R), .Set) <=Set freeVars(side(L), .Set)
        andBool allFormed(Sy, At, Rs)
   rule allFormed(Sy, At, ListItem(_) Rs) => allFormed(Sy, At, Rs) [owise]
@@ -8337,7 +8374,8 @@ module KORE-NATIVE
   //     successor there (the result restriction). Where one rule of that number gives a value, App'
   //     of kk:t03-applied-rule-blocks's two readings holds at T alike (stepEv); where none does,
   //     t03's point is met (section 8). A result with no value through a function's equations is
-  //     empty through its right side, not through an ensures: slice 1 reads no rule ensures.
+  //     empty through its right side, not through an ensures. A result emptied by its rule's ensures
+  //     is no point of t03's: the rule has applied (kk:t05-rule-ensures-result; stepRule, KDSIDE6).
   // Each term the step reaches is of the start's sort, since a rule's two sides are of its sort.
 
   syntax Least ::= "noLeast" [symbol(noLeast)]
@@ -8497,18 +8535,63 @@ module KORE-NATIVE
   //     successor, under undefined-rhs-does-not-block they do not apply, and the number I still
   //     has an applying rule, so no larger rule is tried under either;
   //   stepEmpty: no rule of number I gives a value, t03's point (section 8);
+  //   stepDead: no rule of number I gives a value, and one of them has applied all the same, its
+  //     ensures false where its term part has a value (stepRule, below; kk:t05-rule-ensures-result);
   //   stepStop(E): a right side with no value answer E, or several values (unsupported), the
   //     worse of them (worseEv).
   syntax StepEv ::= succs(List)     [symbol(succs)]
                   | "stepEmpty"     [symbol(stepEmpty)]
+                  | "stepDead"      [symbol(stepDead)]
                   | stepStop(EvRes) [symbol(stepStop)]
   syntax StepEv ::= stepEv(Ctx, Map, List, Int)  [function, total, symbol(stepEv)]
                   | stepAdd(StepEv, EvRes)        [function, total, symbol(stepAdd)]
   rule stepEv(_, _, .List, _) => stepEmpty
   rule stepEv(Cx, Sg, ListItem(res(J, matched(Th), R:KorePattern)) Rs, I)
-    => stepAdd(stepEv(Cx, Sg, Rs, I), ev(Cx, Sg, .List, Th, R))
+    => stepRule(stepEv(Cx, Sg, Rs, I), Cx, Sg, Th, ensSplit(cxAt(Cx), R))
     requires J ==Int I
   rule stepEv(Cx, Sg, ListItem(_) Rs, I) => stepEv(Cx, Sg, Rs, I) [owise]
+  // One matched rule's result (KDSIDE6). A right side with no ensures split off (ensSplit, section 2)
+  // is evaluated as before. One with an ensures E over the term part T denotes T's value where E holds
+  // under the match and nothing where it does not (kk:t05-rule-ensures-result [ruling] (1)); the two
+  // are read apart, since whether the rule applies rests on T alone (t05 (2); kk:t03-applied-rule-
+  // blocks [ruling.kore], App' under either reading):
+  //   - E holds: T's values, as a right side's;
+  //   - E answers no verdict: as ev reads \and (evAnd's andJd, section 7): an empty T still decides,
+  //     else E's answer;
+  //   - E fails: stepFailed, on T's answer.
+  syntax StepEv ::= stepRule(StepEv, Ctx, Map, Map, EnsSplit) [function, total, symbol(stepRule)]
+                  | stepEns(StepEv, Jd, EvRes)                [function, total, symbol(stepEns)]
+                  | stepFailed(StepEv, EvRes)                 [function, total, symbol(stepFailed)]
+                  | stepDeadAdd(StepEv)                       [function, total, symbol(stepDeadAdd)]
+  rule stepRule(S, Cx, Sg, Th, ensNone(R:KorePattern)) => stepAdd(S, ev(Cx, Sg, .List, Th, R))
+  rule stepRule(S, Cx, Sg, Th, ensPart(T:KorePattern, E:KorePattern)) => stepEns(S, jdg(Cx, Sg, .List, Th, E), ev(Cx, Sg, .List, Th, T))
+  rule stepEns(S, jHolds, V) => stepAdd(S, V)
+  rule stepEns(S, jStop(X), V) => stepAdd(S, andJd(jStop(X), V))
+  rule stepEns(S, jFails, V) => stepFailed(S, V)
+  // E is false and T has one element: the rule has applied and its result has no value, so it gives
+  // no successor; the state it applied at is no final configuration (kk:t06-final-configuration: a
+  // rule applies to it), and no rule of a larger number is tried (t05 [ruling] (1), (2); in the
+  // axioms the result restriction, kk:t02-step-successors [ruling.kore] (3), keeps the state with no
+  // successor by that instance). Both readings of kk:t03-applied-rule-blocks agree: T has a value, so
+  // under undefined-rhs-does-not-block the rule has not failed by its right side either. The
+  // alternatives, taken (MUTATIONS.toml): t05-ensures-dropped-taken (the rule run without its
+  // ensures, T's value a successor), t05-ensures-as-requires-taken (stepDead's rule at stepAt,
+  // section 5: the rule not applied, the next number tried) and t05-ensures-false-as-empty-rhs-taken
+  // (the empty result read as t03's point). Where T has no value the ensures changes nothing: T's
+  // empty set is t03's point as at any right side (stepEmpty). Where T answers no value or several,
+  // that answer stands, since under undefined-rhs-does-not-block whether the rule applied rests on it.
+  rule [t05-ensures-false-applied]: stepFailed(S, vals(ListItem(_:KorePattern))) => stepDeadAdd(S)
+  rule stepFailed(S, V) => stepAdd(S, V) [owise]
+  // A dead rule beside the others of its number: another's value is a successor (succs); with none
+  // the number has an applying rule, so stepDead, whether the others gave nothing (stepEmpty, whose
+  // rules then apply or not as t03 reads, leaving no successor either way) or were dead too.
+  rule stepDeadAdd(stepEmpty) => stepDead
+  rule stepDeadAdd(stepDead) => stepDead
+  rule stepDeadAdd(succs(Us)) => succs(Us)
+  rule stepDeadAdd(stepStop(E)) => stepStop(E)
+  rule stepAdd(stepDead, vals(.List)) => stepDead
+  rule stepAdd(stepDead, vals(ListItem(V:KorePattern))) => succs(ListItem(V))
+  rule stepAdd(stepDead, E) => stepStop(E) requires notBool isValue(E)
   rule stepAdd(stepStop(E1), E2) => stepStop(worseEv(E2, E1)) requires notBool isValue(E2)
   rule stepAdd(stepStop(E1), E2) => stepStop(E1) requires isValue(E2)
   rule stepAdd(stepEmpty, E) => stepStop(E) requires notBool isValue(E)
@@ -14625,6 +14708,13 @@ module KORE-NATIVE
   // only where no rule applies to it"): the mutation applied-empty-step-final (MUTATIONS.toml).
   rule [t06-applied-empty-not-final]: <k> stepAt(Cx, Rs, Sg, _, _, _, stepEmpty, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>
     requires (Sg[pBlocks] orDefault blocksDefault()) ==K true
+  // A rule of the least number I applied with a false ensures and none gave a value (stepDead, rule
+  // t05-ensures-false-applied, KDSIDE6): T is a dead state under either reading of
+  // kk:t03-applied-rule-blocks, whose point bears only on a right side whose term part has no value
+  // (t03 [ruling.kore], R0 the right side without its ensures). T has no successor, is no final
+  // configuration (kk:t06-final-configuration), and no rule of a larger number is tried
+  // (kk:t05-rule-ensures-result [ruling] (2)). No pBlocks test: t03 does not bear.
+  rule [t05-ensures-dead-state]: <k> stepAt(Cx, Rs, Sg, _, _, _, stepDead, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepEmpty, Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, dropAt(Res, I)), Q, Seen, Fs, FL) ... </k>
     requires (Sg[pBlocks] orDefault blocksDefault()) ==K false andBool freeVars(T, .Set) ==K .Set
@@ -23241,7 +23331,7 @@ module KORE-NATIVE
                 | declGate(Bool, Bool, SymDecl, String, String)               [function, total, symbol(declGate)]
   rule rulesGate(_, _, .List) => formed
   rule rulesGate(Sy, At, ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
-    => lhsGate(Sy, At, collHide(Sy, At, lhsTerm(side(L)))) &&G reqGate(Sy, At, lhsReq(side(L)), lhsTerm(side(L))) &&G rhsGate(Sy, At, side(R), true)
+    => lhsGate(Sy, At, collHide(Sy, At, lhsTerm(side(L)))) &&G reqGate(Sy, At, lhsReq(side(L)), lhsTerm(side(L))) &&G ensGate(Sy, At, ensSplit(At, side(R)))
        &&G varsGate(freeVars(side(R), .Set) <=Set freeVars(side(L), .Set)) &&G rulesGate(Sy, At, Rs)
   // A rule's requires, as reqRead reads it (section 2): \equals of two terms walked as a right side's,
   // its variables the term part's; since SIDE2 (KDSIDE3) the predicates predRead reads, their terms
@@ -23299,6 +23389,11 @@ module KORE-NATIVE
   rule eqReqGate(_, _, _, _, _) => notRead(ticketUnbuilt()) [owise]   // its one caller passes \equals: the two rules cover it
   rule reqVarsGate(true) => formed
   rule reqVarsGate(false) => notRead(ticketUnboundVar())
+  // A right side as ensRead reads it (section 2, KDSIDE6): with no ensures split off, walked as before;
+  // else the term part walked, and the ensures as predGate walks a requires' \equals.
+  syntax Gate ::= ensGate(Map, Map, EnsSplit) [function, total, symbol(ensGate)]
+  rule ensGate(Sy, At, ensNone(P:KorePattern)) => rhsGate(Sy, At, P, true)
+  rule ensGate(Sy, At, ensPart(Q:KorePattern, E:KorePattern)) => rhsGate(Sy, At, Q, true) &&G predGate(Sy, At, E)
   rule rulesGate(Sy, At, ListItem(_) Rs) => rulesGate(Sy, At, Rs) [owise]
   rule varsGate(true) => formed
   rule varsGate(false) => notRead(ticketUnboundVar())

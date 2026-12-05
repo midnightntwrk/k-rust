@@ -9534,3 +9534,27 @@ misunderstanding = "NJINST (kore.k section 5b, rule [njinst-nojunk-lists-instanc
   file = "kore.k"
   find = '''  rule [njinst-nojunk-lists-instance]: njGenIn(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Xs:KorePatterns), B:Set) => SetItem(njInst(F, Ss))'''
   replace = '''  rule [njinst-nojunk-lists-instance]: njGenIn(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Xs:KorePatterns), B:Set) => SetItem(F)'''
+
+[[mutation]]
+id = "t05-ensures-dropped-taken"
+misunderstanding = "KDSIDE6 (kore.k section 5, rule [t05-ensures-false-applied]): a rule's ensures is dropped, so that where it is false under the match the rule's result is its term part's value, a successor as if the rule had no ensures. Against kk:t05-rule-ensures-result [ruling] (1): the transition ends in RHS #And ENS, which has no value where ENS is false; its reasons (3) and (5) read the manual's licence for a concrete tool to ignore the clause (user_manual.md:1163-1164) as permitting a superset, not as another transition. The edit adds the term part's one value at a false ensures instead of the dead state. Expected killers, by argument (not run: the mutant needs a kcompiled definition of KDSIDE6's kore.k): native/controls/c4042-kdside6-t05-ensures-dead (go => a(1), go => a(0), a(X) => b(X) ensures X >Int 0; default end {b(1)}, taken a(0) steps to b(0), {b(0), b(1)}) and c4043-kdside6-t05-ensures-blocks (c4042's rules and a(X) => c(X) [priority(60)]; {b(1)}, taken {b(0), b(1)}), each by its kore-k.toml and by its t03 undefined-rhs-does-not-block document alike. [premise: final]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t05-ensures-false-applied]: stepFailed(S, vals(ListItem(_:KorePattern))) => stepDeadAdd(S)'''
+  replace = '''  rule [t05-ensures-false-applied]: stepFailed(S, vals(ListItem(V:KorePattern))) => stepAdd(S, vals(ListItem(V)))'''
+
+[[mutation]]
+id = "t05-ensures-as-requires-taken"
+misunderstanding = "KDSIDE6 (kore.k section 5, rule [t05-ensures-dead-state]): a rule's ensures is read as a further requires, so that where it is false under the match the rule does not apply, the rules of the next number are tried, and the configuration is final where none applies. Against kk:t05-rule-ensures-result [ruling] (1) and (2): the ensures is a post-condition added if the rule applies, and the rule is applied where it makes the term undefined (user_manual.md:1159-1163), so a false ensures leaves the rule applied with an empty result, and only a rule shown not to apply lets a larger number be tried (user_manual.md:1722-1724); kk:c43-ensures reason (4) excludes this reading by name. The edit makes the step at a dead state drop the least number's rules and judge the next number's, as at a rule that does not apply. Expected killers, by argument (not run: the mutant needs a kcompiled definition of KDSIDE6's kore.k): native/controls/c4042-kdside6-t05-ensures-dead (default end {b(1)}; taken, a(0) is final, {a(0), b(1)}) and c4043-kdside6-t05-ensures-blocks ({b(1)}; taken, a(X) => c(X) [priority(60)] is tried at a(0), {b(1), c(0)}), each by its kore-k.toml and by its t03 undefined-rhs-does-not-block document alike. [premise: final]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t05-ensures-dead-state]: <k> stepAt(Cx, Rs, Sg, _, _, _, stepDead, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>'''
+  replace = '''  rule [t05-ensures-dead-state]: <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepDead, Q, Seen, Fs, FL) => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, dropAt(Res, I)), Q, Seen, Fs, FL) ... </k>'''
+
+[[mutation]]
+id = "t05-ensures-false-as-empty-rhs-taken"
+misunderstanding = "KDSIDE6 (kore.k section 5, rule [t05-ensures-false-applied]): a rule whose ensures is false under the match is read as a rule whose whole right side has no value, so that kk:t03-applied-rule-blocks's point decides whether it applied: under applied-blocks (the decided default) it applies and gives no successor, under undefined-rhs-does-not-block it has been tried and failed and the next number is tried. Against kk:t05-rule-ensures-result [ruling] (2), whichever reading t03 takes: a false ensures does not stop the rule from applying, and t03's readings part only on whether the right side without its ensures has a value (t03 [ruling.kore]: undefined-rhs-does-not-block's App' is \\and(L, \\ceil(R°)), R° the right side without its ensures; its reading undefined-rhs-does-not-block: a result emptied by the ensures still applies the rule). The edit adds an empty value at a false ensures (t03's stepEmpty) instead of the dead state. In default mode it gives the same ends (applied-blocks drops the state either way), so the kore-k.toml documents do not kill it. Expected killers, by argument (not run: the mutant needs a kcompiled definition of KDSIDE6's kore.k): the t03 documents kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml of native/controls/c4042-kdside6-t05-ensures-dead ({b(1)}; taken, a(0) is final, {a(0), b(1)}) and of c4043-kdside6-t05-ensures-blocks ({b(1)}; taken, a(X) => c(X) [priority(60)] is tried at a(0), {b(1), c(0)}). [premise: final]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t05-ensures-false-applied]: stepFailed(S, vals(ListItem(_:KorePattern))) => stepDeadAdd(S)'''
+  replace = '''  rule [t05-ensures-false-applied]: stepFailed(S, vals(ListItem(_:KorePattern))) => stepAdd(S, vals(.List))'''
