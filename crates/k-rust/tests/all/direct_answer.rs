@@ -6864,24 +6864,24 @@ endmodule []
 /// (`definition::ensures_side_heads`): the theory's no model, answered before the search
 /// (`whole_text::existence_no_model_resting`). The contrast differs only in the cause: with
 /// `\not(\and(g1(), g2()))` written, the apartness is the text's own, no reading, and both modes
-/// answer the same nomodel recording nothing.
+/// answer the same nomodel recording nothing. That nomodel is the run's contradicted claim of
+/// `h`'s one value, which `total{}()` beside `function{}()` and the written one-value sentence
+/// both state, so it names kk:t465-total-with-function too (moved: {t190, t836}; cause: KCore's
+/// naming ruling, adopted by a8 2026-12-05, Q-K2, the two reading-free routes named together).
 #[test]
 fn an_ensures_refuted_by_a_clash_only_the_attribute_states_rests_on_its_reading() {
     const T396: &str = "kk:t396-ctor-attribute-alone#constructors-unless-equated";
-    let no_model = |record: &DirectRecord, context: &str| match &record.answer {
+    let no_model = |record: &DirectRecord, context: &str, expected: &[&str]| match &record.answer {
         DirectAnswer::NoModel { entries, cause } => assert_eq!(
             entries,
-            &BTreeSet::from([
-                "kk:t190-eq-ens-total",
-                "kk:t836-written-facts-no-denotation"
-            ]),
+            &expected.iter().copied().collect::<BTreeSet<_>>(),
             "{context}: {cause}"
         ),
         other => panic!("{context}: {other:?}"),
     };
     let unwritten = ENSURES_AGAINST_CONSTRUCTORS.replace("APART\n", "");
     let (strict, default) = strict_and_default(&unwritten, "M", "Lblh{}()");
-    no_model(&default, "unwritten, default");
+    no_model(&default, "unwritten, default", &THEORY_ENTRIES);
     assert_eq!(default.readings, [T396]);
     match &strict.answer {
         DirectAnswer::Unsupported { ticket, cause } => {
@@ -6900,10 +6900,25 @@ fn an_ensures_refuted_by_a_clash_only_the_attribute_states_rests_on_its_reading(
     );
     let (strict, default) = strict_and_default(&written, "M", "Lblh{}()");
     for (record, mode) in [(&strict, "strict"), (&default, "default")] {
-        no_model(record, &format!("written, {mode}"));
+        no_model(record, &format!("written, {mode}"), &RUN_ENTRIES);
         assert!(record.readings.is_empty(), "{mode}: {:?}", record.readings);
     }
 }
+
+/// The entries of [`ENSURES_AGAINST_CONSTRUCTORS`]'s no model answered before the search, the
+/// existence sentence decided false (`whole_text::existence_no_model_resting`).
+const THEORY_ENTRIES: [&str; 2] = [
+    "kk:t190-eq-ens-total",
+    "kk:t836-written-facts-no-denotation",
+];
+
+/// The entries of [`ENSURES_AGAINST_CONSTRUCTORS`]'s no model a run answers, its contradicted
+/// claim of `h`'s one value, which `total{}()` and the written sentence both state.
+const RUN_ENTRIES: [&str; 3] = [
+    "kk:t190-eq-ens-total",
+    "kk:t465-total-with-function",
+    "kk:t836-written-facts-no-denotation",
+];
 
 /// [`ENSURES_AGAINST_CONSTRUCTORS`] with no apartness written, from the start `g1()`, which
 /// evaluates no `h()`: the no model is the theory's, not the run's, so it holds from every start.
@@ -6966,17 +6981,15 @@ fn ensures_against_constructors_from_another_start_takes_the_reading() {
 /// `constructors-unless-equated`, a strict run stops at `constructor-attribute-meaning`. Before,
 /// both answered that nomodel recording nothing: in strict mode a silent pick of t396's point.
 /// With `\not(\and(g1(), g2()))` written the apartness is the text's own, and both modes answer
-/// the same nomodel recording nothing.
+/// the same nomodel recording nothing, the run's, naming kk:t465-total-with-function too
+/// ([`RUN_ENTRIES`]; moved: {t190, t836}; cause: KCore's naming ruling, a8 2026-12-05, Q-K2).
 #[test]
 fn ensures_against_constructors_through_functions_takes_the_reading() {
     const T396: &str = "kk:t396-ctor-attribute-alone#constructors-unless-equated";
-    let no_model = |record: &DirectRecord, context: &str| match &record.answer {
+    let no_model = |record: &DirectRecord, context: &str, expected: &[&str]| match &record.answer {
         DirectAnswer::NoModel { entries, cause } => assert_eq!(
             entries,
-            &BTreeSet::from([
-                "kk:t190-eq-ens-total",
-                "kk:t836-written-facts-no-denotation"
-            ]),
+            &expected.iter().copied().collect::<BTreeSet<_>>(),
             "{context}: {cause}"
         ),
         other => panic!("{context}: {other:?}"),
@@ -6997,7 +7010,7 @@ fn ensures_against_constructors_through_functions_takes_the_reading() {
             )
     };
     let (strict, default) = strict_and_default(&through_d1(""), "M", "Lblh{}()");
-    no_model(&default, "unwritten, default");
+    no_model(&default, "unwritten, default", &THEORY_ENTRIES);
     assert_eq!(default.readings, [T396]);
     match &strict.answer {
         DirectAnswer::Unsupported { ticket, cause } => {
@@ -7014,7 +7027,7 @@ fn ensures_against_constructors_through_functions_takes_the_reading() {
         through_d1("  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lblg1{}(), Lblg2{}())) []\n");
     let (strict, default) = strict_and_default(&written, "M", "Lblh{}()");
     for (record, mode) in [(&strict, "strict"), (&default, "default")] {
-        no_model(record, &format!("written, {mode}"));
+        no_model(record, &format!("written, {mode}"), &RUN_ENTRIES);
         assert!(record.readings.is_empty(), "{mode}: {:?}", record.readings);
     }
 }
