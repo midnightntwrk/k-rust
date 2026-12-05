@@ -36312,6 +36312,16 @@ endmodule []
 /// visits. NJCOV2-INJ's text with one more rule, out(X) => fin(): the run's one end, fin(), holds
 /// no application of h, but the state before it, out(f(inj(h(b())))), held one at a covered
 /// position, so kore-exec refuses in both modes, naming that position.
+///
+/// Moved (lane STRICTREST, k-rust-a8's ruling of 2026-12-05: the strict stop is keyed on what the
+/// decision rests on, the same mid-run and at an end). The refusal rests on written sentences
+/// alone: the no-junk axiom of D, written (a sentence of the theory under every reading, whatever
+/// attribute it carries), and f's equations as written, whose patterns inj(z()) and inj(s(X))
+/// cover inj{D, T} of every generator of D. No apartness enters: whichever generator's element
+/// h(b()) is, f's equations state done() there. So a strict run refuses as a default run does
+/// (exit 6), as the direct route already did; the halt at constructor-attribute-meaning (exit 1,
+/// re-pinned at 302419cbcc) was the mid-run watch taking t396's stop whatever the decision rested
+/// on, an over-stop under a mislabeled message (a count resting on at-most parts).
 #[test]
 fn kore_exec_refuses_a_coverage_the_run_meets_at_an_intermediate_state() {
     let (root, _) = fixture();
@@ -36339,19 +36349,15 @@ fn kore_exec_refuses_a_coverage_the_run_meets_at_an_intermediate_state() {
             args.push("--strict-readings".as_ref());
         }
         let (status, stdout, stderr) = krust_command(&args);
-        // A strict run stops first at the listing's constructor-attribute-meaning count (exit 1,
-        // the open-point halt), whose message still carries the coverage refusal below.
+        // Written sentences alone: refused in both modes, no open-point halt.
         assert_eq!(
             status,
-            Some(if strict {
-                1
-            } else {
-                i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)
-            }),
+            Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
             "strict {strict}: {stdout}{stderr}"
         );
         assert!(
             stdout.is_empty()
+                && !stderr.contains("open-point halt")
                 && stderr.contains("KK-KRUST-L3-NOJUNK-COVERAGE")
                 && stderr.contains("Lblh, whose application the run reached unevaluated")
                 && stderr.contains("the argument 0 of inj within the argument 0 of Lblf"),
@@ -36381,7 +36387,78 @@ fn kore_exec_refuses_a_coverage_the_run_meets_through_an_injection() {
             args.push("--strict-readings".as_ref());
         }
         let (status, stdout, stderr) = krust_command(&args);
-        // As above: a strict run halts at the constructor-attribute-meaning open point first.
+        // As above: written sentences alone, refused in both modes (moved, lane STRICTREST).
+        assert_eq!(
+            status,
+            Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+            "strict {strict}: {stdout}{stderr}"
+        );
+        assert!(
+            stdout.is_empty()
+                && !stderr.contains("open-point halt")
+                && stderr.contains("undecided text")
+                && stderr.contains("KK-KRUST-L3-NOJUNK-COVERAGE")
+                && stderr.contains("Lblh, whose application the run reached unevaluated")
+                && stderr.contains("the argument 0 of inj within the argument 0 of Lblf"),
+            "strict {strict}: {stdout}{stderr}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Lane STRICTREST (k-rust-a8's ruling of 2026-12-05: the strict stop is keyed on what the
+/// decision rests on, mid-run and at an end): a coverage the run meets whose question rests on
+/// kk:t396-ctor-attribute-alone's default no junk. The written no junk of D lists d and
+/// inj{L{P}, D}; no sentence is written at L{P}, whose generators krust does not count, so only
+/// t396's default could make nil{P}() its one element and g(inj{L{P}, D}(nil{P}())) cover it.
+/// The run reaches g(k(e2())), k's one equation at e1 alone: a default run refuses at the
+/// coverage (exit 6), a strict run naming no reading of constructor-attribute-meaning halts open
+/// there (exit 1), the coverage named. Beside the two pins above (written sentences alone,
+/// refused in both modes), the stop stays where the decision rests on t396.
+#[test]
+fn kore_exec_halts_at_t396_at_a_coverage_resting_on_its_default() {
+    const TEXT: &str = r"[]
+module UNCOUNTED-MET
+  sort SortD{} []
+  sort SortP{} []
+  sort SortE{} []
+  sort SortL{S} []
+  symbol Lbld{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblnil{S}() : SortL{S} [constructor{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{} \or{SortD{}} (Lbld{}(), \exists{SortD{}} (X:SortL{SortP{}}, inj{SortL{SortP{}}, SortD{}}(X:SortL{SortP{}})), \bottom{SortD{}}()) [constructor{}()]
+  symbol Lble1{}() : SortE{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lble2{}() : SortE{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortE{}) : SortD{} [function{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblk{}(K0:SortE{}))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortE{}, R} (X0:SortE{}, Lble1{}()), \top{R} ())), \equals{SortD{}, R} (Lblk{}(X0:SortE{}), \and{SortD{}} (Lbld{}(), \top{SortD{}} ()))) []
+  symbol Lblgo{}() : SortP{} []
+  symbol Lbla{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblg{}(SortD{}) : SortP{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblgo{}())) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblg{}(Lblk{}(Lble2{}()))) []
+  axiom{} \rewrites{SortP{}} (Lblg{}(Lbld{}()), Lbla{}()) []
+  axiom{} \rewrites{SortP{}} (Lblg{}(inj{SortL{SortP{}}, SortD{}}(Lblnil{SortP{}}())), Lbla{}()) []
+endmodule []
+";
+    let (root, _) = fixture();
+    let text = root.join("uncounted.kore");
+    let start = root.join("start.kore");
+    fs::write(&text, TEXT).unwrap();
+    fs::write(&start, "Lblgo{}()\n").unwrap();
+    for strict in [false, true] {
+        let mut args = vec![
+            "kore-exec".as_ref(),
+            text.as_os_str(),
+            "--module".as_ref(),
+            "UNCOUNTED-MET".as_ref(),
+            "--pattern".as_ref(),
+            start.as_os_str(),
+        ];
+        if strict {
+            args.push("--strict-readings".as_ref());
+        }
+        let (status, stdout, stderr) = krust_command(&args);
         assert_eq!(
             status,
             Some(if strict {
@@ -36393,10 +36470,9 @@ fn kore_exec_refuses_a_coverage_the_run_meets_through_an_injection() {
         );
         assert!(
             stdout.is_empty()
-                && stderr.contains("undecided text")
-                && stderr.contains("KK-KRUST-L3-NOJUNK-COVERAGE")
-                && stderr.contains("Lblh, whose application the run reached unevaluated")
-                && stderr.contains("the argument 0 of inj within the argument 0 of Lblf"),
+                && stderr.contains("nojunk-coverage-constructors")
+                && stderr.contains("Lblk")
+                && stderr.contains("open-point halt open(constructor-attribute-meaning)") == strict,
             "strict {strict}: {stdout}{stderr}"
         );
     }
