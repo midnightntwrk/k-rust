@@ -1,0 +1,18 @@
+[]
+module C5546-KDNBFNMEM-T396NJ-FN-MEMBER-ARG-GENERATOR-APART-NOMODEL
+  // c5532's text with a second constructor d of one argument, f written apart from it as well
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lblc{}() : SortS{} [constructor{}()]
+  symbol Lbld{}(SortP{}) : SortS{} [constructor{}()]
+  symbol Lblf{}() : SortS{} [function{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  // c and f each denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}())) []
+  // no element is both c's and f's, and none is both a d-term's and f's
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(), Lblf{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbld{}(X0:SortP{}), Lblf{}())) []
+  // the attribute alone names c and f members of one overload family; \top states nothing
+  axiom{R} \top{R}() [symbol-overload{}(Lblc{}(), Lblf{}())]
+endmodule []

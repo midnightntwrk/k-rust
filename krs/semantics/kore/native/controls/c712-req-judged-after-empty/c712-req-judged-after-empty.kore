@@ -17,6 +17,8 @@ module C712-REQ-JUDGED-AFTER-EMPTY
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblc{}())) []
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lbld{}())) []
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(), Lbld{}())) []
+  // go is one to one: two go-terms share an element only at a shared argument
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblgo{}(X0:SortN{}), Lblgo{}(Y0:SortN{})), Lblgo{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) []
   // r1: go(X) => #Bottom (no priority attribute: 50), kk:t127-rule-rhs-bottom's rule
   axiom{} \rewrites{SortS{}} (Lblgo{}(X:SortN{}), \bottom{SortS{}}()) []
   // r2: go(X) => c requires X >Int 0, of priority 60, as kompile writes it

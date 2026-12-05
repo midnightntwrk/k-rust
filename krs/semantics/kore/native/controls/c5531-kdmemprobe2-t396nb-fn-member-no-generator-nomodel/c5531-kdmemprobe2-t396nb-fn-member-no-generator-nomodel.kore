@@ -1,0 +1,18 @@
+[]
+module C5531-KDMEMPROBE2-T396NB-FN-MEMBER-NO-GENERATOR-NOMODEL
+  // c5400's text and fm, a nullary function of result S with one value, named with c by a symbol-overload attribute on a \top axiom
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lblc{}() : SortS{} [constructor{}()]
+  symbol Lblf{}() : SortS{} []
+  symbol Lblfm{}() : SortS{} [function{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  // c, f and fm each denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblfm{}())) []
+  // f and c do not denote one set
+  axiom{R} \not{R} (\equals{SortS{}, R} (Lblf{}(), Lblc{}())) []
+  // the attribute alone names c and fm members of one overload family; \top states nothing
+  axiom{R} \top{R}() [symbol-overload{}(Lblc{}(), Lblfm{}())]
+endmodule []

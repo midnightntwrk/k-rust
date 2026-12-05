@@ -199,6 +199,10 @@ pub(crate) fn build_backend(
     };
     // The KORE text declares the main module by its encoded name, the frontend by its K name.
     let kore_main_module = kore_module_name(&definition.main_module);
+    // A campaign judges runs without reading the text, so an axiom the load sets aside and no
+    // reader reads is refused here, on either route (`Backend::refuse_unread_set_aside`).
+    Backend::refuse_unread_set_aside(&definition.kore, &kore_main_module)
+        .map_err(|error| refused(&error))?;
     match &definition.route {
         BackendRoute::SourceExecution {
             execution_rewrite_order,

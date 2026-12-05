@@ -1549,6 +1549,12 @@ lawfix2-written-var-eq-apart-dropped = ["ml-meaning"]
 t396nj-default-nojunk-apart-dropped = ["defaults", "ml-meaning"]
 # T396NJ2 (kore.k section 5b, rule [t396nb-default-nojunk-colour]): valued nullary symbols of a plain sort whose generators are nullary of one value, no colouring by the generators' elements keeping the written apart and unequal pairs apart, read without t396's default no junk at the sort, as if an element could lie outside every generator's term (against the default reading and the apart and equality sentences' matching-logic meaning).
 t396nb-default-nojunk-colour-dropped = ["defaults", "ml-meaning"]
+# KDNBFNMEM (kore.k section 5b, rule [t396-nojunk-generator]): an overload member carrying function{}() or hook{}() taken as a generator of t396's default no junk, against t396 (14) as narrowed (KCore's ruling of 2026-12-05).
+t396nb-fn-member-generator-taken = ["defaults", "ml-meaning"]
+# KDNBFNMEM (kore.k section 5b, t396NjAt): a function or hook overload member left out as T396NJ's non-generator f, as if it were a generator (against t396 (14) as narrowed and the apart sentence's matching-logic meaning).
+t396nj-fn-member-skipped = ["defaults", "ml-meaning"]
+# KDNBFNMEM (kore.k section 5b, t396NjGen): f asked apart from a function or hook overload member of its sort, itself among them, as if that member were a generator (against t396 (14) as narrowed).
+t396nj-fn-member-generator-taken = ["defaults", "ml-meaning"]
 # T396NJ (kore.k section 5b, rule [t396nj-dv-plain-not-kept]): a \dv at a restricted sort with no domain values classed as kept by the cut to the generators, as if it were a generator (against t396 (14), t815's default no-sentence and the cut model's meaning).
 t396nj-dv-plain-kept = ["defaults", "ml-meaning"]
 # SETAUDIT (kore.k section 3b, linvUseHead): Seen SetItem(H) built whatever H is, as if a Set concatenation of overlapping operands had a value (kk:t35-set-concat-overlap) or a conjunction of no value had one where another conjunct is false.
@@ -1573,3 +1579,5 @@ t05-ensures-as-requires-taken = ["final"]
 t05-ensures-false-as-empty-rhs-taken = ["final"]
 # EQONEWAY (kore.k section 7, rule [eqoneway-loose-fails]): a premise, or a premise's \exists, taken as failing at every valuation where it fails at the one the match names, though a variable it reads is bound below a symbol no fact makes one way (against kk:t11-eq-applies and kk:t12-eq-priority-owise [ruling.kore]: an equation applies at every valuation at which its premise holds, and A_p's \exists ranges over every valuation).
 eqoneway-loose-fails-dropped = ["ml-meaning"]
+# KDINJSTEPFIX (kore.k section 4, rule [kdinjstep-bind-not-one-way]): a matched verdict taken as the left side's only valuation where a variable the right side or requires reads sits below a symbol no fact makes one way (against kk:t02-step-successors [ruling.kore] (1), (2): the axiom holds at every valuation).
+kdinjstep-bind-not-one-way-dropped = ["ml-meaning"]

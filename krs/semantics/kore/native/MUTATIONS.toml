@@ -9356,6 +9356,34 @@ misunderstanding = "T396NJ2: the rule t396nb-default-nojunk-colour answers no id
   find = '''  rule [t396nb-default-nojunk-colour]: t396NbIdsBy(true) => SetItem(ctorAlone()) SetItem(writtenFactsNoDen())'''
   replace = '''  rule [t396nb-default-nojunk-colour]: t396NbIdsBy(true) => .Set'''
 
+# KDNBFNMEM (2026-12-05): the generator test of T396NJ and T396NJ2 (rule [t396-nojunk-generator],
+# t396NbGen) and T396NJ's two readers of it (t396NjAt, t396NjGen), each reverted at its own site.
+[[mutation]]
+id = "t396nb-fn-member-generator-taken"
+misunderstanding = "KDNBFNMEM: rule [t396-nojunk-generator] (t396NbGen) takes every overload member of result S as a generator of kk:t396-ctor-attribute-alone's default no junk, a member carrying function{}() or hook{}() among them (kore.k before KDNBFNMEM). Against t396 (14) as narrowed (KCore's ruling of 2026-12-05): a member is a generator only where it carries no function{}() and no hook{}(); a function member's term is no part of S's carrier by any reading of t396, so it is a valued non-generator like any function symbol. The edit drops the two attribute conjuncts, for T396NJ2's colouring (t396NbAt, t396NbGens, t396NbOthers) and T396NJ's t396NjAt and t396NjGen alike. Expected killer by value (by argument, unmeasured): native/controls/c5531-kdmemprobe2-t396nb-fn-member-no-generator-nomodel (c5400's text, c the one constructor of S and f written unequal to c, both of one value, beside fm : S carrying function{}(), one-valued, named with c by a symbol-overload{}() attribute on a \\top axiom): its [default_end] is nomodel {kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}, S = {c's element} leaving f none; under the edit fm is a second generator, a second colour, f takes it, the colouring is found and the run answers go's finals {go} (KDMEMPROBE2's measured answer on main before KDNBFNMEM, krust 75ce2b3a34)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       orBool (overloadNamed(G) in Fu andBool notBool fnAttr(At, G) andBool notBool symHasNamed(At, G, #token("hook", "KoreId")))'''
+  replace = '''       orBool overloadNamed(G) in Fu'''
+
+[[mutation]]
+id = "t396nj-fn-member-skipped"
+misunderstanding = "KDNBFNMEM: T396NJ's t396NjAt leaves out every overload member as the non-generator f, a member carrying function{}() or hook{}() among them (kore.k before KDNBFNMEM: notBool overloadNamed(F) in Fu). Against t396 (14) as narrowed (KCore's ruling of 2026-12-05): such a member is no generator, so the no junk puts its element in some generator's term exactly as it does a plain function symbol's, and a written apart sentence from every generator leaves it no denotation. The edit adds the conjunct back beside notBool t396NbGen. Expected killer by value (by argument, unmeasured): native/controls/c5546-kdnbfnmem-t396nj-fn-member-arg-generator-apart-nomodel (S's generators c and d(P), f : S carrying function{}(), one-valued, a member of c's family by a \\top axiom's attribute, written apart from c and from d(X0)): its [default_end] is nomodel {kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}; d has an argument, so T396NJ2 refuses S (t396NbBad), and under the edit T396NJ visits no f, so the run answers go's finals {go}. native/controls/c5532 does not kill it: T396NJ2 claims its no model whatever T396NJ reads."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => (F in Fu andBool notBool t396NbGen(At, Fu, F)
+        andBool finPlainSort(At, S)'''
+  replace = '''    => (F in Fu andBool notBool t396NbGen(At, Fu, F) andBool notBool overloadNamed(F) in Fu
+        andBool finPlainSort(At, S)'''
+
+[[mutation]]
+id = "t396nj-fn-member-generator-taken"
+misunderstanding = "KDNBFNMEM: T396NJ's t396NjGen asks f written apart from every overload member of result S, as if each were a generator of t396's no junk, a member carrying function{}() or hook{}() among them and f itself where f is one (kore.k before KDNBFNMEM). Against t396 (14) as narrowed (KCore's ruling of 2026-12-05): such a member is no generator, so the no junk needs f apart from the generators only. The edit restores the old test at t396NjGen's site alone. Expected killer by value (by argument, unmeasured): native/controls/c5546-kdnbfnmem-t396nj-fn-member-arg-generator-apart-nomodel: f is a member carrying function{}() of result S, so under the edit t396NjGens asks dpair(f, f), which no sentence gives, the check does not hold, T396NJ2 refuses S (d has an argument), and the run answers go's finals {go} where the [default_end] is nomodel {kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       #else notBool (t396NbGen(At, Fu, G) andBool cycResIs(Sy, G, S)) orBool dpair(F, G) in Di #fi'''
+  replace = '''       #else notBool ((symHas(At, G, #token("constructor", "KoreId")) orBool overloadNamed(G) in Fu) andBool cycResIs(Sy, G, S)) orBool dpair(F, G) in Di #fi'''
+
 [[mutation]]
 id = "t396nj-dv-plain-kept"
 misunderstanding = "T396NJ: the read sentences' classifier wtCl gives a \\dv class 2 (its denotation kept in the cut model) at every sort, as if a domain value were a generator at a restricted sort with no domain values. By meaning kk:t396-ctor-attribute-alone (14) counts domain values among the generators only at a sort with domain values (a hook or hasDomainValues{}()); at a plain S, under kk:t815-dv-outside-domain's default no-sentence, a \\dv is a pattern of S no convention constrains, whose set may lie outside the generators' carrier C, and the cut to C drops it. Expected killer native/controls/c5327-probec3-nojunk-bare-dv-kept-nomodel: under the rule the set-aside no longer passes the written no-junk sentence n at the sentence g(\\dv{S}(\"x\")) = c, and the run answers the ticket KK-WHOLETEXT-NOJUNK-READS (FLOW.toml's waiver, measured on the kcompile of 44b55ab8e5); with the \\dv kept, done({b()}) (PROBEC3's measured answer), a value where the default end is no model. Measured once (T396NJ, 2026-12-05; kink-flow 0e2b4add35 run --only t396nj-dv-plain-kept --full --program c5327, at kdt396nj 8b08c18266, KRUST_GATE_Z3=system, nice 19): killed 1 (answer projection; the kore-text projection reports error at c5327), survived 0."
@@ -9647,3 +9675,11 @@ misunderstanding = '''EQONEWAY (kore.k section 7, rule [eqoneway-loose-fails], r
 file = "kore.k"
 find = '''  rule [eqoneway-loose-fails]: looseFails(why(A:Answer)) => jStop(evStop(A))'''
 replace = '''  rule [eqoneway-loose-fails]: looseFails(why(_:Answer)) => jFails'''
+
+[[mutation]]
+id = "kdinjstep-bind-not-one-way-dropped"
+misunderstanding = '''KDINJSTEPFIX (kore.k section 4, rule [kdinjstep-bind-not-one-way], read by oneBind at results, residResultsBy, condRes's W3 and reqSplitAt): a rule's matched verdict taken as the only valuation of its left side, though a variable the right side or the requires reads sits below a symbol no fact makes one way. Against kk:t02-step-successors [ruling.kore] (1), (2): the rewrite axiom holds at every valuation, and where f(a) and f(b) may share an element the state is also in the left side at X = b, whose successor R[b/X] the run at the match's valuation never builds (the finals are \exists X. \and(R, \ceil(\and(L, T))), kk:t423-unstated-fact-conditional-end (5)). The edit keeps the verdict matched whatever the path's Why. Killers: native/controls/c5520-kdinjstep-noninjective-lhs-step and c5521-kdinjstep-noninjective-lhs-step-int, whose kore-k.toml expect KK-WAVE0-L3-UNSTATED, where the mutant answers {e(r)} and {e(1)}, a value of the model where c is one to one alone. [premise: ml-meaning]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''  rule [kdinjstep-bind-not-one-way]: oneBindBy(why(A:Answer), _) => undecided(A)'''
+replace = '''  rule [kdinjstep-bind-not-one-way]: oneBindBy(why(_:Answer), M:Match) => M'''

@@ -7709,6 +7709,79 @@ module KORE-NATIVE
   rule andDone(_, _, acc(Th, false, false, noWhy)) => matched(Th)
   rule andDone(Fa, P:KorePattern, accs(As)) => mDone(andEach(Fa, P, As, mAcc(.List, noWhy)))   // each alternative's verdict, joined
 
+  // A rule's matched verdict read with its right side and requires (KDINJSTEPFIX). matched(Th) says
+  // every element of T is in L at Th (above); it does not say Th is the only valuation that holds
+  // one. The axiom L => R holds at every valuation of L's variables (kk:t02-step-successors
+  // [ruling.kore] (1), (2)), so each element s of T has a successor in R at every valuation at
+  // which s is in L, and by the closure only there. Where a variable X of L sits below a symbol f
+  // (on the path from L's root to X) that no fact makes one way, f(a) and f(b) may share an element
+  // for some b other than the subterm a the match bound: s is then also in L at X = b. Where R
+  // (its ensures included, section 2) or the requires reads X, that other valuation gives R[b/X]
+  // or another requires verdict, which the run at Th never builds, and an end from Th alone is a
+  // wrong value (native/controls/c5520-kdinjstep-noninjective-lhs-step: go => c(r), c(X) => e(X),
+  // c no one-way fact, ends in e(r) only in a model where c is one to one). The finals are then
+  // \exists X. \and(R, \ceil(\and(L, T))) (kk:t423-unstated-fact-conditional-end (5)), which no end
+  // shape of ../SCHEMA.md 2.3 writes: the verdict is the missing fact's undecided answer, the Why
+  // oneWayAt gives (KK-WAVE0-L3-UNSTATED at a plain symbol; an unread injection's or a tied
+  // symbol's own ticket), as apartBelow passes it. A valuation that names X at one occurrence on a
+  // path of one-way symbols fixes X's subterm: every valuation at which s is in L binds X there to
+  // the same subterm (one way: f(a) and f(b) share an element only where a and b do), so such an X is
+  // read freely. A variable R and the requires do not read changes nothing (c741: c(X) => d steps
+  // to d at every valuation), and neither does a verdict other than matched: apart and undecided
+  // are kept. The symbols on a path are walked as oneWayIn walks them: an application's head at its
+  // sorts, a conjunction's operands, and at a collection pattern its element patterns' arguments
+  // (each alternative of the split is a valuation of its own, matchedAll, so the element and the
+  // frame are bound at it). The facts are oneWayAt's, the decided defaults included (t396's
+  // constructors-unless-equated, t493's injectivity-unless-equated, t801's: section 3).
+  syntax Match ::= oneBind(Facts, KorePattern, KorePattern, Match)  [function, total, symbol(oneBind)]   // facts, the rule's left side and right side, the verdict
+                 | oneBindBy(Why, Match)                             [function, total, symbol(oneBindBy)]
+  syntax Why ::= bindWhy(Facts, KorePattern, Set)                   [function, total, symbol(bindWhy)]   // facts, L's term part, the variables read
+               | bindAt(Facts, KorePattern, Set, Set, Why)          [function, total, symbol(bindAt)]    // .., the variables bound one way, the path's Why
+               | bindAtAll(Facts, KorePatterns, Set, Set, Why)      [function, total, symbol(bindAtAll)]
+               | bindAtEls(Facts, List, Set, Set, Why)              [function, total, symbol(bindAtEls)]
+  syntax Set ::= owVars(Facts, KorePattern)                         [function, total, symbol(owVars)]    // the variables with an occurrence on a one-way path
+               | owVarsAll(Facts, KorePatterns)                     [function, total, symbol(owVarsAll)]
+               | owVarsEls(Facts, List)                             [function, total, symbol(owVarsEls)]
+               | owVarsBy(Why, Facts, KorePatterns)                 [function, total, symbol(owVarsBy)]
+               | reqVars(Req)                                       [function, total, symbol(reqVars)]
+  rule oneBind(Fa, L:KorePattern, R:KorePattern, matched(Th)) => oneBindBy(bindWhy(Fa, lhsTerm(L), freeVars(R, .Set) |Set reqVars(lhsReq(L))), matched(Th))
+  rule oneBind(Fa, L:KorePattern, R:KorePattern, matchedAll(Ths)) => oneBindBy(bindWhy(Fa, lhsTerm(L), freeVars(R, .Set) |Set reqVars(lhsReq(L))), matchedAll(Ths))
+  rule oneBind(_, _, _, M:Match) => M [owise]
+  rule [kdinjstep-bind-not-one-way]: oneBindBy(why(A:Answer), _) => undecided(A)
+  rule oneBindBy(noWhy, M:Match) => M
+  rule reqVars(req(Q:KorePattern)) => freeVars(Q, .Set)
+  rule reqVars(_) => .Set [owise]
+  rule bindWhy(_, _, .Set) => noWhy
+  rule bindWhy(Fa, P:KorePattern, Vs:Set) => bindAt(Fa, P, Vs, owVars(Fa, P), noWhy) [owise]
+  rule bindAt(_, `kore'ElemVar`(X:KoreId, S:KoreSort), Vs, Ow, W) => W
+    requires `kore'ElemVar`(X, S) in Vs andBool notBool `kore'ElemVar`(X, S) in Ow
+  rule bindAt(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), Vs, Ow, W) => bindAtAll(Fa, Ps, Vs, Ow, worse(W, oneWayAt(Fa, F, Ss)))
+    requires notBool collPat(Fa, `kore'App`(F, Ss, Ps))
+  rule bindAt(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), Vs, Ow, W)
+    => bindAtEls(Fa, ppEls(patParts(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, Ss, Ps))), Vs, Ow, W)
+    requires collPat(Fa, `kore'App`(F, Ss, Ps))
+  rule bindAt(Fa, \and { _:KoreSort } ( Ps:KorePatterns ), Vs, Ow, W) => bindAtAll(Fa, Ps, Vs, Ow, W)
+  rule bindAt(_, _, _, _, _) => noWhy [owise]
+  rule bindAtAll(_, .KorePatterns, _, _, _) => noWhy
+  rule bindAtAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), Vs, Ow, W) => worse(bindAt(Fa, P, Vs, Ow, W), bindAtAll(Fa, Ps, Vs, Ow, W))
+  rule bindAtEls(_, .List, _, _, _) => noWhy
+  rule bindAtEls(Fa, ListItem(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L, Vs, Ow, W) => worse(bindAtAll(Fa, Ps, Vs, Ow, W), bindAtEls(Fa, L, Vs, Ow, W))
+  rule bindAtEls(Fa, ListItem(_) L, Vs, Ow, W) => bindAtEls(Fa, L, Vs, Ow, W) [owise]
+  rule owVars(_, `kore'ElemVar`(X:KoreId, S:KoreSort)) => SetItem(`kore'ElemVar`(X, S))
+  rule owVars(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => owVarsBy(oneWayAt(Fa, F, Ss), Fa, Ps)
+    requires notBool collPat(Fa, `kore'App`(F, Ss, Ps))
+  rule owVars(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => owVarsEls(Fa, ppEls(patParts(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, Ss, Ps))))
+    requires collPat(Fa, `kore'App`(F, Ss, Ps))
+  rule owVars(Fa, \and { _:KoreSort } ( Ps:KorePatterns )) => owVarsAll(Fa, Ps)
+  rule owVars(_, _) => .Set [owise]
+  rule owVarsBy(noWhy, Fa, Ps:KorePatterns) => owVarsAll(Fa, Ps)
+  rule owVarsBy(_, _, _) => .Set [owise]
+  rule owVarsAll(_, .KorePatterns) => .Set
+  rule owVarsAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => owVars(Fa, P) |Set owVarsAll(Fa, Ps)
+  rule owVarsEls(_, .List) => .Set
+  rule owVarsEls(Fa, ListItem(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L) => owVarsAll(Fa, Ps) |Set owVarsEls(Fa, L)
+  rule owVarsEls(Fa, ListItem(_) L) => owVarsEls(Fa, L) [owise]
+
   syntax KorePattern  ::= subst(Map, KorePattern)    [function, total, symbol(subst)]
   syntax KorePatterns ::= substAll(Map, KorePatterns) [function, total, symbol(substAll)]
   rule subst(Th, `kore'ElemVar`(X:KoreId, S:KoreSort)) => {Th:Map [ `kore'ElemVar`(X, S) ]}:>KorePattern
@@ -8464,7 +8537,7 @@ module KORE-NATIVE
   syntax List ::= results(Ctx, Map, List, KorePattern) [function, total, symbol(results)]
   rule results(_, _, .List, _) => .List
   rule results(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
-    => resOf(I, lhsReq(L), ccMatch(Cx, lhsTerm(L), T, match(cxFa(Cx), lhsTerm(L), T)), R) results(Cx, Sg, Rs, T)
+    => resOf(I, lhsReq(L), oneBind(cxFa(Cx), L, R, ccMatch(Cx, lhsTerm(L), T, match(cxFa(Cx), lhsTerm(L), T))), R) results(Cx, Sg, Rs, T)
   rule results(Cx, Sg, ListItem(_) Rs, T:KorePattern) => results(Cx, Sg, Rs, T) [owise]
   // A rule's verdicts at T: one for each valuation of its left side (kk:t38-collection-patterns
   // [ruling] "a rule gives a successor for each such substitution", reason (2): the axiom holds at
@@ -13879,11 +13952,15 @@ module KORE-NATIVE
   // finAllTake reads it; the check is refused there). Under kk:t396-ctor-attribute-alone's default
   // constructors-unless-equated (as under constructors-for-sort) the attribute states S's no junk:
   // every element of S is an element of a term of S's generators (t396 (14)): the symbols of result S
-  // that carry constructor{}(), the overload members of result S, the injections along the written
-  // subsorts (none at S) and the domain values (S has none). An equation withholds only the no
+  // that carry constructor{}(), the overload members of result S that carry neither function{}() nor
+  // hook{}() (KCore's narrowing of 2026-12-05; rule [t396-nojunk-generator], t396NbGen, the one
+  // generator test both checks read), the injections along the written subsorts (none at S) and the
+  // domain values (S has none). An equation withholds only the no
   // confusion (the default's statement as rule t710-generated-no-base reads it: no equation guard).
-  // Let f be a symbol of result S with no sort parameter that is no generator (no constructor{}(),
-  // not overloadNamed), with a written one-value sentence (f in Fu: only a written one-value sentence
+  // Let f be a symbol of result S with no sort parameter that is no generator (notBool t396NbGen: a
+  // member carrying function{}() or hook{}() is a non-generator like any function symbol, KDNBFNMEM,
+  // native/controls/c5546-kdnbfnmem-t396nj-fn-member-arg-generator-apart-nomodel; c5532 is the
+  // nullary form, which T396NJ2 below decides as well), with a written one-value sentence (f in Fu: only a written one-value sentence
   // puts a bare symbol there, section 3), and written apart from every generator G by an axiom
   // \not(\and(f(X..), G(Y..))) at distinct variables (dpair in Di: only a written apart sentence puts
   // one there, section 3). The carriers are not empty (introduction-to-matching-logic.tex:704-707), so
@@ -13906,7 +13983,9 @@ module KORE-NATIVE
   // model needs c's at-most part, which t400's count or t397's functional-axiom gives, recorded where
   // it bears), and f valued only by t400's at-least part; at nullary generators of one value the
   // colouring check below (t396NbIds, T396NJ2) reads both. Alternative (MUTATIONS.toml
-  // t396nj-default-nojunk-apart-dropped): the check never holds.
+  // t396nj-default-nojunk-apart-dropped): the check never holds. Alternatives (KDNBFNMEM):
+  // t396nj-fn-member-skipped (t396NjAt leaves out every overload member as f) and
+  // t396nj-fn-member-generator-taken (t396NjGen asks f apart from every member of result S).
   syntax Set  ::= t396NjIds(Bool, Facts)                                 [function, total, symbol(t396NjIds)]     // njApartNoModelIn's value, the facts
                 | t396NjIdsBy(Bool)                                      [function, total, symbol(t396NjIdsBy)]
   syntax Bool ::= t396NjIn(Facts, List)                                  [function, total, symbol(t396NjIn)]      // the facts, the symbols to visit (f)
@@ -13926,7 +14005,7 @@ module KORE-NATIVE
     requires F in_keys(Sy)
   rule t396NjIn(Fa, ListItem(_) L) => t396NjIn(Fa, L) [owise]
   rule t396NjAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(.KoreSortVars, _:KoreSorts, S:KoreSort, _:Bool))
-    => (F in Fu andBool notBool symHas(At, F, #token("constructor", "KoreId")) andBool notBool overloadNamed(F) in Fu
+    => (F in Fu andBool notBool t396NbGen(At, Fu, F)
         andBool finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu)
        andThenBool t396NjGens(facts(Fu, Di, In, At, Sy), F, S, symIds(At), false)   // guard first (WTCOST, cost only): the walk only past the cheap conjuncts
   rule t396NjAt(_, _, _) => false [owise]
@@ -13942,7 +14021,7 @@ module KORE-NATIVE
   // variable refuses the check
   rule t396NjGen(facts(Fu, Di, _, At, Sy), F:KoreSymbolId, S:KoreSort, G:KoreSymbolId)
     => #if symHas(At, G, #token("constructor", "KoreId")) andBool finVarResult(Sy:Map [ G ] orDefault G) #then false
-       #else notBool ((symHas(At, G, #token("constructor", "KoreId")) orBool overloadNamed(G) in Fu) andBool cycResIs(Sy, G, S)) orBool dpair(F, G) in Di #fi
+       #else notBool (t396NbGen(At, Fu, G) andBool cycResIs(Sy, G, S)) orBool dpair(F, G) in Di #fi
   // t396's own no junk at a sort of nullary generators, read as a colouring (T396NJ2; one of the
   // whole-text checks, wholeNoModel, read beside t396NjIds;
   // native/controls/c5400-t396nj2-nojunk-fn-diseq-nomodel to c5404). Let S be as at T396NJ above: no sort
@@ -13950,7 +14029,9 @@ module KORE-NATIVE
   // of result S carrying constructor{}(), under kk:t396-ctor-attribute-alone's default
   // constructors-unless-equated, which states S's no junk: every element of S is an element of a
   // term of a generator (t396 (14): the symbols of result S that carry constructor{}(), the overload
-  // members of result S; no injection, no domain value). Let every generator at S be a nullary
+  // members of result S carrying neither function{}() nor hook{}(), t396NbGen; no injection, no
+  // domain value; a function member is a non-generator f below, native/controls/c5531 and c5532).
+  // Let every generator at S be a nullary
   // symbol with no sort parameter whose term has exactly one element (oneValueWhy's noWhy: its
   // written one-value sentence, or the labelled defaults of t400, t397, t493 and t465 that state it;
   // a constructor whose result is a sort variable, a generator with arguments or with a value not
@@ -14019,7 +14100,15 @@ module KORE-NATIVE
         andBool t396NbValued(facts(Fu, Di, In, At, Sy), F))
        andThenBool t396NbSort(facts(Fu, Di, In, At, Sy), St, S, t396NbGens(facts(Fu, Di, In, At, Sy), S, symIds(At)))
   rule t396NbAt(_, _, _, _) => false [owise]
-  rule t396NbGen(At, Fu, G:KoreSymbolId) => symHas(At, G, #token("constructor", "KoreId")) orBool overloadNamed(G) in Fu
+  // G a generator of t396's no junk (KDNBFNMEM, as narrowed by KCore's ruling of 2026-12-05): G
+  // carries constructor{}(), or G is an overload member carrying neither function{}() nor hook{}().
+  // A member that is a function or hooked symbol is no generator: no reading of t396 lists its terms
+  // among S's elements, so it is a valued non-generator like any other function symbol (c5531's fm).
+  // A member's sort parameters and result are read where its entry is (t396NbGens), not here.
+  // Alternative (MUTATIONS.toml t396nb-fn-member-generator-taken): every member is a generator.
+  rule [t396-nojunk-generator]: t396NbGen(At, Fu, G:KoreSymbolId)
+    => symHas(At, G, #token("constructor", "KoreId"))
+       orBool (overloadNamed(G) in Fu andBool notBool fnAttr(At, G) andBool notBool symHasNamed(At, G, #token("hook", "KoreId")))
   rule t396NbValued(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
     => F in Fu orBool ctorSelected(Sy, At, F) orBool oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy
   rule t396NbSort(facts(Fu, Di, In, At, Sy), St:List, S:KoreSort, Gs:List)
@@ -14932,7 +15021,7 @@ module KORE-NATIVE
   rule residResults(Cx, Sg, Rs, T:KorePattern) => results(Cx, Sg, Rs, T) [owise]
   rule residResultsBy(_, _, _, .List, _) => .List
   rule residResultsBy(Cx, Sg, D, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
-    => resOf(I, lhsReq(L), residMatch(cxFa(Cx), lhsTerm(L), D, match(cxFa(Cx), lhsTerm(L), T)), R) residResultsBy(Cx, Sg, D, Rs, T)
+    => resOf(I, lhsReq(L), oneBind(cxFa(Cx), L, R, residMatch(cxFa(Cx), lhsTerm(L), D, match(cxFa(Cx), lhsTerm(L), T))), R) residResultsBy(Cx, Sg, D, Rs, T)
   rule residResultsBy(Cx, Sg, D, ListItem(_) Rs, T:KorePattern) => residResultsBy(Cx, Sg, D, Rs, T) [owise]
   syntax Match ::= residMatch(Facts, KorePattern, KItem, Match) [function, total, symbol(residMatch)]
                  | residApart(Bool, Match)                       [function, total, symbol(residApart)]
@@ -15713,7 +15802,7 @@ module KORE-NATIVE
   // W3: a rule with a requires whose term part matches T at Th, and whose requires instantiated
   // by Th (or its \not) is one of the state's predicates.
   rule condRes(conds(S:KoreSort, Ps, _, _), Cx, Sg, I, L:KorePattern, R:KorePattern, T:KorePattern)
-    => condReqRes(Cx, Sg, I, L, R, T, condReqAt(Ps, S, lhsReq(L), match(cxFa(Cx), lhsTerm(L), T)))
+    => condReqRes(Cx, Sg, I, L, R, T, condReqAt(Ps, S, lhsReq(L), oneBind(cxFa(Cx), L, R, match(cxFa(Cx), lhsTerm(L), T))))
     requires lhsReq(L) =/=K noReq
   syntax CondReq ::= crTaken(Map) [symbol(crTaken)]   // the requires holds under the state's predicates, at the match's valuation
                    | "crCut"      [symbol(crCut)]     // it does not hold
@@ -17292,8 +17381,8 @@ module KORE-NATIVE
                  | reqSplitWhere(Ctx, Map, Req, Match, KorePattern)              [function, total, symbol(reqSplitWhere)]
                  | reqSplitBy(ReqEq, CondSort, Jd, CondSet)                      [function, total, symbol(reqSplitBy)]
   rule reqSplitAt(_, _, .List, _, _) => noSplit
-  rule reqSplitAt(Cx, Sg, ListItem(rl(J, L:KorePattern, _)) Rs, least(I), T:KorePattern)
-    => splitOne(reqSplitWhere(Cx, Sg, lhsReq(L), match(cxFa(Cx), lhsTerm(L), T), T), reqSplitAt(Cx, Sg, Rs, least(I), T))
+  rule reqSplitAt(Cx, Sg, ListItem(rl(J, L:KorePattern, R:KorePattern)) Rs, least(I), T:KorePattern)
+    => splitOne(reqSplitWhere(Cx, Sg, lhsReq(L), oneBind(cxFa(Cx), L, R, match(cxFa(Cx), lhsTerm(L), T)), T), reqSplitAt(Cx, Sg, Rs, least(I), T))
     requires J ==Int I andBool lhsReq(L) =/=K noReq
   rule reqSplitAt(Cx, Sg, ListItem(_) Rs, Lo, T:KorePattern) => reqSplitAt(Cx, Sg, Rs, Lo, T) [owise]
   rule reqSplitWhere(Cx, Sg, req(Q:KorePattern), matched(Th), T:KorePattern)

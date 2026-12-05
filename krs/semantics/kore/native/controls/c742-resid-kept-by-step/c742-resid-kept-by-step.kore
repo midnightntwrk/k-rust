@@ -17,6 +17,8 @@ module C742-RESID-KEPT-BY-STEP
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}))) []
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lble{}(X0:SortF{}))) []
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortF{}), Lble{}(Y0:SortF{}))) []
+  // c is one to one: two c-terms share an element only at a shared argument
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}), Lblc{}(Y0:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) []
   // go steps to c of the square root of 2.0
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblroot{}(\dv{SortF{}}("2.0"), \dv{SortN{}}("2")))) []
   // every c-term steps to the e-term of its argument, which it keeps
