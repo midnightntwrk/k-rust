@@ -893,9 +893,9 @@ misunderstanding = "owise{}() replaces an equation's written premise by 'where n
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _), Vs:KorePatterns)
-    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy))))'''
+    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))'''
   replace = '''rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, As), Vs:KorePatterns)
-    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, #if hasBare(As, #token("owise", "KoreId")) #then \top { #token("R", "KoreId") } ( ) #else P #fi, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy))))'''
+    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, #if hasBare(As, #token("owise", "KoreId")) #then \top { #token("R", "KoreId") } ( ) #else P #fi, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))'''
 
 [[mutation]]
 id = "t425-priority-attribute-taken"
@@ -9683,6 +9683,14 @@ misunderstanding = '''KDINJSTEPFIX (kore.k section 4, rule [kdinjstep-bind-not-o
 file = "kore.k"
 find = '''  rule [kdinjstep-bind-not-one-way]: oneBindBy(why(A:Answer), _) => undecided(A)'''
 replace = '''  rule [kdinjstep-bind-not-one-way]: oneBindBy(why(_:Answer), M:Match) => M'''
+
+[[mutation]]
+id = "eqtwice-args-loose-dropped"
+misunderstanding = '''EQTWICE (kore.k section 7, rule [eqtwice-args-loose], read by jdgEq through twiceArgs): a variable an equation's argument patterns bind twice, at two apart values, taken as failing the equation at every valuation, though a binding sits below a symbol no fact makes one way. Against kk:t11-eq-applies and kk:t12-eq-priority-owise [ruling.kore] (the equation axiom holds at every valuation, and A_p's \exists ranges over every valuation): where c(a) and c(b) may share an element, both arguments are in their patterns at one X, so the conflict is one model's verdict (c(0) = c(5) is a model of the killer's text, where g(c(0), c(5)) is 1, not 0). The edit keeps the conflict whatever the bindings' Why. Expected killer, by argument (not run: the mutant needs a kcompiled definition of EQTWICE's kore.k): native/controls/c5590-eqtwice-args-twice-below-not-one-way, whose kore-k.toml expects KK-WAVE0-L3-UNSTATED, where the mutant answers {e(0)}, the value of the model where c is one to one alone (kore.k before EQTWICE answered it on the kcompile of 4b729dd316). [premise: ml-meaning]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''  rule [eqtwice-args-loose]: twiceBy(Th, W, pj(_, jStop(evStop(A:Answer)))) => acc(Th, false, false, worse(W, why(A)))'''
+replace = '''  rule [eqtwice-args-loose]: twiceBy(Th, W, pj(_, jStop(evStop(_:Answer)))) => acc(Th, false, true, W)'''
 
 [[mutation]]
 id = "varfix-var-ctor-instance-dropped"
