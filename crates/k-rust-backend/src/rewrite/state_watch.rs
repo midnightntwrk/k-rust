@@ -50,6 +50,23 @@ pub fn watching<T>(watch: StateWatch, action: impl FnOnce() -> T) -> T {
     action()
 }
 
+/// Run `action` with no watch set, the one in force restored after: an in-process caller's work
+/// a run asks isolated from it (`probe::isolated`), which may run another backend's operations
+/// over another definition, whose states are no states of the watched run.
+pub(crate) fn unwatched<T>(action: impl FnOnce() -> T) -> T {
+    let previous = WATCH.with(|slot| slot.borrow_mut().take());
+    let _restore = Restore(previous);
+    action()
+}
+
+/// Whether a caller set a watch on this thread ([`watching`]). A caller that would set its own
+/// leaves the one in force where there is one, so that the caller who set it learns of what it
+/// finds (a nested [`watching`] would hide the outer watch for its extent).
+#[must_use]
+pub fn is_set() -> bool {
+    WATCH.with(|slot| slot.borrow().is_some())
+}
+
 /// Whether the watch set on this thread holds of `state`; `false` where none is set. The watch
 /// is cloned out of the slot before it is asked, so it may itself run what asks again.
 pub(crate) fn holds(state: &Pattern) -> bool {
@@ -71,11 +88,11 @@ mod tests {
             term: crate::term::Term::bool(true),
             constraints: Vec::new(),
         };
-        assert!(!holds(&state));
+        assert!(!holds(&state) && !is_set());
         let inner_asked = Rc::new(Cell::new(0));
         let counted = Rc::clone(&inner_asked);
         watching(Rc::new(|_| true), || {
-            assert!(holds(&state));
+            assert!(holds(&state) && is_set());
             watching(
                 Rc::new(move |_| {
                     counted.set(counted.get() + 1);
@@ -86,6 +103,6 @@ mod tests {
             assert!(holds(&state));
         });
         assert_eq!(inner_asked.get(), 1);
-        assert!(!holds(&state));
+        assert!(!holds(&state) && !is_set());
     }
 }
