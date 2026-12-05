@@ -9864,6 +9864,12 @@ endmodule []
 /// form, its first two argument patterns repeating `VarX`, beside `k() = g(k())`, with the
 /// sibling `SIBLING` stands in for (empty: none). `a` and `b` are written apart; `c`, `d` and `g`
 /// are free constructors. The start `check(a())` rewrites to `found()` without applying `f`.
+///
+/// `k` carries `function{}()` alone, with no one-value sentence (k-rust-a8's ruling (2) of
+/// 2026-12-05, TARGETCYC-2b): with one, `k() = g(k())` makes `k()`'s value a term that is its own
+/// proper subterm, which under kk:t710-ctor-terms-finite's default `generated` no element is, so
+/// the text had no model and the `equation-value-cycle` form refused it. KLOPREF's pins are about
+/// non-left-linearity; the value cycle has its own pins.
 const NON_LEFT_LINEAR: &str = r"[]
 module M
   sort SortS{} []
@@ -9881,7 +9887,6 @@ module M
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) [functional{}()]
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}())) [functional{}()]
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}(K0:SortS{}))) [functional{}()]
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}(K0:SortS{}, K1:SortS{}, K2:SortS{}))) [functional{}()]
   axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
@@ -9911,22 +9916,19 @@ fn non_left_linear_inputs(sibling: Option<(&str, &str)>) -> (String, String, Str
 
 /// KLOPREF: an equation that is not left-linear (`f(X, X, c()) = a()`) beside a sibling of its
 /// number (`f(X, g(X), c()) = b()`) is refused in both modes (`equation-non-left-linear`): the
-/// two meet at `(u, u, c())` where `u` is `g(u)`, which `k() = g(k())` gives, and state `a` and
-/// `b` there, which are written apart: no model (kk:t836-written-facts-no-denotation (a)). The
-/// run gives `found()` without the refusal.
+/// two meet at `(u, u, c())` wherever an element `u` is `g(u)`, and state `a` and `b` there,
+/// which are written apart: no model (kk:t836-written-facts-no-denotation (a)). Whether such an
+/// element exists, the unification `X = g(X)` failing by the occurs check alone, is not decided:
+/// `k() = g(k())` gives one where `k` has a value, which the text leaves open. The run gives
+/// `found()` without the refusal.
 ///
-/// It does not fire where:
+/// It does not fire, and the run's `found()` stands, where:
 /// - the equation stands alone: one equation at a repeated variable states one value wherever
 ///   it applies;
 /// - the sibling's third argument is `d()`, apart from `c()` as two free constructors are, under
 ///   every reading of kk:t396-ctor-attribute-alone, whatever `VarX` is: the two never meet;
 /// - the sibling carries `owise{}()`, a greater number: kk:t12-eq-priority-owise restricts it to
 ///   where the first does not apply.
-///
-/// There the text is still refused, by the later `equation-value-cycle` form (TARGETCYC):
-/// `k() = g(k())` beside `k`'s written one-value sentence, `g` a constructor, makes `k()`'s value
-/// a term that is its own proper subterm, which under kk:t710-ctor-terms-finite's default
-/// `generated` no element is. The run's `found()` stood before TARGETCYC.
 #[test]
 fn a_non_left_linear_equation_beside_an_unseparated_sibling_refuses() {
     let meets = non_left_linear_inputs(Some((r"Lblc{}()", "")));
@@ -9971,11 +9973,10 @@ fn a_non_left_linear_equation_beside_an_unseparated_sibling_refuses() {
             found_of_form(&inputs, UndecidedForm::EquationNonLeftLinear).is_empty(),
             "{name}"
         );
-        refuses_inputs(
-            name,
-            &inputs,
-            UndecidedForm::EquationValueCycle,
-            tickets::EQ_VALUE_CYCLE,
+        let answer = record(&inputs, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{name}: {answer:?}"
         );
     }
 }
@@ -10171,16 +10172,17 @@ fn a_non_left_linear_critical_pair_of_one_term_does_not_fire() {
         "{:?}",
         found(&agreeing.0, &agreeing.2)
     );
-    // Never refused at this form. The text is refused by the later `equation-value-cycle` form
-    // (TARGETCYC): the fixture's `k() = g(k())` beside `k`'s written one-value sentence, `g` a
-    // constructor, leaves no model under kk:t710-ctor-terms-finite's default `generated`. The
-    // default run's finals stood before TARGETCYC.
-    refuses_inputs(
-        "agreeing",
-        &agreeing,
-        UndecidedForm::EquationValueCycle,
-        tickets::EQ_VALUE_CYCLE,
-    );
+    // The default run's finals stand; a strict run stops earlier at the constructors' open
+    // points, never at this form.
+    let answer = record(&agreeing, ReadingModeArg::Default).answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
+    match record(&agreeing, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, .. } => {
+            assert_ne!(ticket, tickets::EQ_NON_LEFT_LINEAR);
+        }
+        DirectAnswer::Finals(_) => {}
+        other => panic!("Strict: {other:?}"),
+    }
     let apart = non_left_linear_beside(&sibling(r"Lblb{}()"));
     refuses_inputs(
         "critical pair apart",
