@@ -37355,7 +37355,8 @@ module KORE-NATIVE
   // reader decides on a partial member set.
   // Reading C{S}() as the member C at the instance S is precision for later. The alternative, the
   // form passed over as before (mutation kdovlargs-arg-form-skipped, an edit of rule
-  // [kdovlargs-arg-form-unread]), is killed by value at c5502.
+  // [kdovlargs-arg-form-unread]), gives done({other}) at c5502, a value against its end, counted under
+  // the waived-kill rule while c5502's expectation waiver stands (FLOW.toml).
   syntax Check ::= ovlArgCheck(List)           [function, total, symbol(ovlArgCheck)]   // the scope's sentences, a List of KoreSentence (its axioms read)
                  | ovlArgAttrs(List)           [function, total, symbol(ovlArgAttrs)]   // an axiom's attributes, a List of KoreApp
                  | ovlArgForms(KorePatterns)   [function, total, symbol(ovlArgForms)]   // a symbol-overload{}() attribute's arguments
