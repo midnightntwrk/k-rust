@@ -225,7 +225,10 @@ fn every_malformed_native_program_is_refused_naming_its_entry() {
 
 /// A valid text whose load fails is no refusal: validity names no entry, so the load's own error
 /// decides, and the cause is the load's. Here the load reads an `\or` axiom without
-/// `constructor{}()` as no axiom it supports.
+/// `constructor{}()` and of no no-junk shape (a `\top` operand) as no axiom it supports. (Before
+/// NOJUNKFORM the text wrote `\or(a, \bottom)`, a no-junk sentence the load now sets aside
+/// whatever its attributes and the whole text reads: its run gives `{a}`, as in
+/// `whole_text::a_no_junk_sentence_is_read_by_its_meaning_not_its_spelling`.)
 #[test]
 fn a_valid_text_whose_load_fails_answers_the_loads_own_cause() {
     let text = r"
@@ -233,7 +236,7 @@ fn a_valid_text_whose_load_fails_answers_the_loads_own_cause() {
 module M
   sort SortS{} []
   symbol Lbla{}() : SortS{} [constructor{}()]
-  axiom{} \or{SortS{}}(Lbla{}(), \bottom{SortS{}}()) []
+  axiom{} \or{SortS{}}(Lbla{}(), \top{SortS{}}()) []
 endmodule []
 ";
     assert_eq!(
