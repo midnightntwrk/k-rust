@@ -265,6 +265,20 @@ pub enum FloatRootInexact {
     UnnamedOrNone,
 }
 
+/// Row float-inexact-arithmetic-rounding (kk:t804-float-inexact-arithmetic): +Float, -Float,
+/// *Float and /Float at two operands of one format whose exact sum, difference, product or
+/// quotient is no datum of that format.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FloatInexactArith {
+    /// The registry's default: the exact result rounded to the nearest datum of the format, ties
+    /// to even, an underflow giving the zero of the exact result's sign and an overflow the
+    /// infinity of its sign (IEEE 754's roundTiesToEven).
+    NearestEven,
+    /// rest: in each interpretation some Float or no value (an uninterpreted domain and value of
+    /// the operands).
+    Rest,
+}
+
 /// The readings the theory is built under: one field per registry row, and two switches for
 /// settled conventions.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -294,6 +308,7 @@ pub struct Reading {
     pub bytes_negative_start: BytesNegativeStart,
     pub mint_div_zero: MintDivZero,
     pub float_root_inexact: FloatRootInexact,
+    pub float_inexact_arith: FloatInexactArith,
 }
 
 impl Reading {
@@ -320,6 +335,7 @@ impl Reading {
         bytes_negative_start: BytesNegativeStart::NoValue,
         mint_div_zero: MintDivZero::NoValue,
         float_root_inexact: FloatRootInexact::NearestEven,
+        float_inexact_arith: FloatInexactArith::NearestEven,
     };
 
     /// The decided defaults with finite generation off: the engine's assignment before the
@@ -395,6 +411,9 @@ impl Reading {
         }
         if self.float_root_inexact != d.float_root_inexact {
             out.push(format!("t843={:?}", self.float_root_inexact));
+        }
+        if self.float_inexact_arith != d.float_inexact_arith {
+            out.push(format!("t804={:?}", self.float_inexact_arith));
         }
         if out.is_empty() {
             "decided defaults".into()
@@ -656,6 +675,14 @@ pub const THEORY_OPS: &[(&str, &[&str], &str)] = &[
     // datum r > 0 with r^N = F where there is one; row float-root-inexact-rounding, kk:t843,
     // where there is none)
     ("FLOAT.root", &[FLOAT_SORT, INT_SORT], FLOAT_SORT),
+    // domains.md:1565-1566, 1569-1570, *Float, /Float, +Float, -Float, "the product", "quotient",
+    // "the sum", "difference" of two floats (1556-1559), at operands of the one format: where the
+    // exact result is a datum, that datum; where it is none, row float-inexact-arithmetic-rounding
+    // (kk:t804-float-inexact-arithmetic; [`Theory::float_arith`])
+    ("FLOAT.mul", &[FLOAT_SORT, FLOAT_SORT], FLOAT_SORT),
+    ("FLOAT.div", &[FLOAT_SORT, FLOAT_SORT], FLOAT_SORT),
+    ("FLOAT.add", &[FLOAT_SORT, FLOAT_SORT], FLOAT_SORT),
+    ("FLOAT.sub", &[FLOAT_SORT, FLOAT_SORT], FLOAT_SORT),
     // domains.md:1641-1645, <=Float, <Float, >=Float, >Float, ==Float: IEEE 754's comparisons
     // (1631-1638: NaN unequal to every value, 0.0 ==Float -0.0); at an infinite operand row
     // float-infinity-token-order (kk:t144), not encoded, uninterpreted
@@ -674,6 +701,10 @@ pub const THEORY_OPS: &[(&str, &[&str], &str)] = &[
 /// infinities). A text whose literals write two formats, or none, is NOT CHECKABLE, as is every
 /// hook that changes format (none of them is encoded).
 pub const FLOAT_SORT: &str = "FLOAT.Float";
+
+/// The four FLOAT arithmetic hooks, row float-inexact-arithmetic-rounding's
+/// (kk:t804-float-inexact-arithmetic).
+pub const FLOAT_ARITH: [&str; 4] = ["FLOAT.add", "FLOAT.sub", "FLOAT.mul", "FLOAT.div"];
 
 /// The sort hook of a Float sort read at the format pNxM: "FLOAT.Float/N/M" (interned).
 fn float_hook(p: u32, e: u32) -> &'static str {
@@ -848,6 +879,11 @@ fn root_at_numerals(f: &z3::ast::Float, n: &Int) -> Option<(bool, z3::ast::Float
         &fnum * (&two_p * 2 + &n) > &fden * &two_p * 2
     };
     if near_one { datum(false, &one, &one) } else { None }
+}
+
+/// Whether a Float term is a numeral (its class folds to a constant).
+fn float_numeral(x: &z3::ast::Float) -> bool {
+    x.is_nan().simplify().as_bool().is_some() && x.is_zero().simplify().as_bool().is_some()
 }
 
 /// The Z3 term of the datum I * 2^q of the format pNxM (a format within binary64: exact).
@@ -1850,6 +1886,7 @@ impl Text {
             "t447" => self.has_hook("BYTES.replaceAt"),
             "t441" => MINT_DIVISIONS.iter().any(|h| self.has_hook(h)),
             "t843" => self.has_hook("FLOAT.root"),
+            "t804" => FLOAT_ARITH.iter().any(|h| self.has_hook(h)),
             "t801" => self
                 .decls
                 .values()
@@ -3393,6 +3430,9 @@ impl<'t> Theory<'t> {
         if hook == "FLOAT.root" {
             return self.float_root(&terms[0], &terms[1]);
         }
+        if FLOAT_ARITH.contains(&hook) {
+            return self.float_arith(hook, terms);
+        }
         let (a, b) = (fl(0), fl(1));
         let value = match hook {
             "FLOAT.le" => a.le(&b),
@@ -3409,6 +3449,78 @@ impl<'t> Theory<'t> {
             infinite.ite(&d, &Bool::from_bool(true)),
             Dynamic::from_ast(&infinite.ite(&v.as_bool().expect("Boolean"), &value)),
         )
+    }
+
+    /// +Float, -Float, *Float or /Float at operands a, b of the one format: (the value under
+    /// nearest-even, where the encoder leaves the hook uninterpreted, whether the exact result is
+    /// no datum). The value is Z3's fp.add, fp.sub, fp.mul or fp.div at roundNearestTiesToEven,
+    /// IEEE 754's correctly rounded operation.
+    /// - Where the exact result is a nonzero datum every rounding gives that datum: the value the
+    ///   sentences compute (domains.md:1556-1559), under every reading.
+    /// - Where it is 0, which zero is kk:t143-float-special-operands's, decided by the registry:
+    ///   row float-zero-result-sign (per-case: an exact zero sum or difference is the positive
+    ///   zero, but the negative zero where both addends are negative zeros) and row
+    ///   float-zero-product-sign (operand-signs: an exact zero product or quotient has the
+    ///   product of the operands' signs). Both are IEEE 754's signs of an exact zero at
+    ///   roundTiesToEven, which Z3's RNE result has.
+    /// - Where it is no datum, row float-inexact-arithmetic-rounding (kk:t804): nearest-even is the
+    ///   RNE result, an underflow included (the zero of the exact result's sign); an overflow,
+    ///   which nearest-even takes to an infinity, is left uninterpreted (the infinities are not
+    ///   encoded: kk:t144-float-comparisons' row float-infinity-token-order). rest leaves the
+    ///   value to the interpretation.
+    /// - An infinite or NaN operand (kk:t849-float-arith-infinite-operand,
+    ///   kk:t837-float-arith-nan-operand) and a zero divisor (row float-zero-divisor, kk:t143) give
+    ///   infinite or NaN results, not encoded: uninterpreted.
+    ///
+    /// The exact result is no datum exactly where the rounding towards negative and towards
+    /// positive part: they agree at a nonzero datum, and at an exact 0 both give a zero; at an
+    /// inexact result they are its two neighbours (a datum and the next one, or a zero and the
+    /// least subnormal at an underflow, or the largest finite datum and an infinity at an
+    /// overflow), never both zeros.
+    fn arith_parts(hook: &str, a: &z3::ast::Float, b: &z3::ast::Float) -> (z3::ast::Float, Bool, Bool) {
+        use z3::ast::RoundingMode as M;
+        let op = |m: &M| match hook {
+            "FLOAT.add" => a.add_with_rounding_mode(b, m),
+            "FLOAT.sub" => a.sub_with_rounding_mode(b, m),
+            "FLOAT.mul" => a.mul_with_rounding_mode(b, m),
+            "FLOAT.div" => a.div_with_rounding_mode(b, m),
+            _ => unreachable!("FLOAT_ARITH"),
+        };
+        let r = op(&M::round_nearest_ties_to_even());
+        let (down, up) = (op(&M::round_towards_negative()), op(&M::round_towards_positive()));
+        let exact = Bool::or(&[down.eq(&up), Bool::and(&[down.is_zero(), up.is_zero()])]);
+        let mut special = vec![a.is_infinite(), a.is_nan(), b.is_infinite(), b.is_nan()];
+        if hook == "FLOAT.div" {
+            special.push(b.is_zero());
+        }
+        let special = Bool::or(&special);
+        // Under nearest-even an infinite RNE result at finite operands is an overflow.
+        let weak = Bool::or(&[special.clone(), r.is_infinite(), r.is_nan()]);
+        (r, weak, Bool::and(&[special.not(), exact.not()]))
+    }
+
+    /// A FLOAT arithmetic hook ([`Theory::arith_parts`]): the RNE result, uninterpreted where the
+    /// encoder leaves it so (a weakening), and under rest uninterpreted at an inexact result
+    /// (the reading's freedom, no weakening).
+    fn float_arith(&self, hook: &str, terms: &[Dynamic]) -> (Bool, Dynamic) {
+        let (a, b) = (terms[0].as_float().expect("a Float"), terms[1].as_float().expect("a Float"));
+        let (r, weak, inexact) = Self::arith_parts(hook, &a, &b);
+        let (d, v) = self.float_free(hook, &[&terms[0], &terms[1]], &r.get_sort());
+        let v = v.as_float().expect("a Float");
+        let free = match self.reading.float_inexact_arith {
+            FloatInexactArith::NearestEven => weak.clone(),
+            // Whether the result is exact is computed at numerals alone (two more roundings of
+            // symbolic operands outgrow Z3's budget): elsewhere the value is uninterpreted, a
+            // weakening.
+            FloatInexactArith::Rest if !(float_numeral(&a) && float_numeral(&b)) => {
+                let yes = Bool::from_bool(true);
+                self.weaken(&yes, hook);
+                yes
+            }
+            FloatInexactArith::Rest => Bool::or(&[weak.clone(), inexact]),
+        };
+        self.weaken(&weak, hook);
+        (free.ite(&d, &Bool::from_bool(true)), Dynamic::from_ast(&free.ite(&v, &r)))
     }
 
     /// rootFloat(F, N) at numerals F, a positive finite nonzero datum, and N >= 1: where the real
@@ -3464,6 +3576,18 @@ impl<'t> Theory<'t> {
         match hook {
             // rootFloat is computed at numerals alone: at fresh arguments every tuple is free.
             "FLOAT.root" => Bool::from_bool(true),
+            "FLOAT.add" | "FLOAT.sub" | "FLOAT.mul" | "FLOAT.div" => {
+                let (a, b) = (xs[0].as_float().expect("Float"), xs[1].as_float().expect("Float"));
+                let (_, weak, inexact) = Self::arith_parts(hook, &a, &b);
+                match self.reading.float_inexact_arith {
+                    FloatInexactArith::NearestEven => weak,
+                    // As at [`Theory::float_arith`]: under rest, fresh arguments are free.
+                    FloatInexactArith::Rest if !(float_numeral(&a) && float_numeral(&b)) => {
+                        Bool::from_bool(true)
+                    }
+                    FloatInexactArith::Rest => Bool::or(&[weak, inexact]),
+                }
+            }
             "FLOAT.le" | "FLOAT.lt" | "FLOAT.ge" | "FLOAT.gt" | "FLOAT.eq" => {
                 let (a, b) = (xs[0].as_float().expect("Float"), xs[1].as_float().expect("Float"));
                 Bool::or(&[a.is_infinite(), b.is_infinite()])
@@ -3584,11 +3708,13 @@ impl<'t> Theory<'t> {
                     }
                     // A Float literal at the sort's format (kk:t90-float-literal-forms (2)): its
                     // rational rounded to the format's nearest datum, ties to even (t90 (3), a8's
-                    // ruling at kk:t537-rat2float-nearest (4)), its written sign applied. Not
-                    // encoded: another format's literal (t726 (2): no datum of this carrier), a
-                    // literal of value 0 or rounding to a zero (kk:t290-float-literal-neg-zero,
-                    // which zero), and one at or above the rounding threshold (row
-                    // float-literal-above-range, t90's out-of-range-literal).
+                    // ruling at kk:t537-rat2float-nearest (4)), its written sign applied. A literal
+                    // of value 0 names the zero of its written sign (row float-zero-literal-sign,
+                    // decided written-sign, kk:t290-float-literal-neg-zero): -0.0 the negative
+                    // zero, 0.0 and +0.0 the positive one. Not encoded: another format's literal
+                    // (t726 (2): no datum of this carrier), a nonzero literal rounding to a zero,
+                    // and one at or above the rounding threshold (row float-literal-above-range,
+                    // t90's out-of-range-literal).
                     Some(h) if float_format(h).is_some() => {
                         let format = float_format(h).expect("a format");
                         let Some((negative, num, den, at)) = float_literal(text) else {
@@ -3600,9 +3726,11 @@ impl<'t> Theory<'t> {
                             ));
                         }
                         if num.bits() == 0 {
-                            return Err(format!("NOT CHECKABLE: theory: t290: which zero the literal {text:?} names"));
-                        }
-                        match round_nearest_even(&num, &den, format) {
+                            let zero = z3::ast::Float::from_f64(if negative { -0.0 } else { 0.0 });
+                            let rne = z3::ast::RoundingMode::round_nearest_ties_to_even();
+                            let (p, e) = format;
+                            Dynamic::from_ast(&zero.to_fp_with_rounding_mode(&rne, &z3::Sort::float(e, p)))
+                        } else { match round_nearest_even(&num, &den, format) {
                             None => {
                                 return Err(format!(
                                     "NOT CHECKABLE: theory: t90 out-of-range-literal: {text:?} at or above the format's threshold"
@@ -3612,7 +3740,7 @@ impl<'t> Theory<'t> {
                                 return Err(format!("NOT CHECKABLE: theory: t290: {text:?} rounds to a zero"));
                             }
                             Some((i, q)) => Dynamic::from_ast(&float_datum(negative, &i, q, format)),
-                        }
+                        } }
                     }
                     Some(_) | None => {
                         return Err(format!("\\dv at {sort} read as a theory sort"));

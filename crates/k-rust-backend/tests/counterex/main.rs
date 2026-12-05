@@ -500,7 +500,6 @@ endmodule []
         (vec![f("NaN"), f("1.0")], "NaN"),
         (vec![f("Infinity"), f("1.0")], "Infinity"),
         (vec![f("1e3"), f("1.0")], "no point"),
-        (vec![f("-0.0"), f("1.0")], "zero"),
         (vec![f("1.0e-400"), f("1.0")], "rounds to zero"),
         (vec![f("1.0e309"), f("1.0")], "above the threshold"),
         (vec![f("1.0p1x8"), f("1.0p1x8")], "thin format"),
@@ -514,6 +513,134 @@ endmodule []
         };
         assert!(got.0 == "NOT CHECKABLE" && got.1.contains("NOT CHECKABLE"), "{why}: {got:?}");
     }
+}
+
+/// +Float, -Float, *Float and /Float at one format (engine.rs, `Theory::float_arith`): go steps to
+/// b(op(a, b) ==Float v), and b(true) is its one final exactly where op(a, b) is v. An exact
+/// result is the datum under both readings of row float-inexact-arithmetic-rounding (kk:t804);
+/// an inexact one is the RNE datum under nearest-even (0.1 +Float 0.2, the even of the two data
+/// its exact sum lies midway between, kk:t804's answer), and an overflow, which nearest-even takes
+/// to an infinity, is left uninterpreted (NOT CHECKABLE). Under rest the inexact sum is some
+/// Float or none: with add's written one-value sentence, go => c(add(0.1, 0.2)) and the rule
+/// c(nearest-even's datum) => d, the final {d} is QUIET under nearest-even and FALSIFIED under
+/// rest, whose model gives the sum a second value.
+#[test]
+#[ignore = "research harness"]
+fn float_arith_has_its_values() {
+    use engine::FloatInexactArith::{self, *};
+    let text = |op: &str, a: &str, b: &str, v: &str| {
+        format!(
+            r#"[]
+module FLOAT-TEXT
+  sort SortS{{}} []
+  hooked-sort SortB{{}} [hasDomainValues{{}}(), hook{{}}("BOOL.Bool")]
+  hooked-sort SortF{{}} [hasDomainValues{{}}(), hook{{}}("FLOAT.Float")]
+  symbol Lblgo{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblb{{}}(SortB{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  hooked-symbol Lblop{{}}(SortF{{}}, SortF{{}}) : SortF{{}} [function{{}}(), hook{{}}("FLOAT.{op}")]
+  hooked-symbol Lbleq{{}}(SortF{{}}, SortF{{}}) : SortB{{}} [function{{}}(), hook{{}}("FLOAT.eq")]
+  axiom{{}} \rewrites{{SortS{{}}}}(Lblgo{{}}(), Lblb{{}}(Lbleq{{}}(Lblop{{}}(\dv{{SortF{{}}}}("{a}"), \dv{{SortF{{}}}}("{b}")), \dv{{SortF{{}}}}("{v}")))) []
+endmodule []
+"#
+        )
+    };
+    let load = |source: &str| {
+        let definition = parse_definition(source).expect("text parses");
+        Text::load(&definition, "FLOAT-TEXT").expect("text in scope")
+    };
+    let start = parse_pattern("Lblgo{}()").expect("start parses");
+    let yes = finals(&["Lblb{}(\\dv{SortB{}}(\"true\"))"]);
+    let at = |reading: FloatInexactArith| Reading { float_inexact_arith: reading, ..Reading::DECIDED };
+    let qf = ("QUIET", "FALSIFIED");
+    let nc = ("NOT CHECKABLE", "NOT CHECKABLE");
+    // The binary64 sum of 0.1 and 0.2 under nearest-even: 5404319552844596 * 2^-54, the even of the
+    // two data its exact sum 10808639105689191 * 2^-55 lies midway between; 0.3's datum is the
+    // other one, 5404319552844595 * 2^-54 (kk:t804, reading nearest-even's answer).
+    let sum = "0.3000000000000000444089209850062616169452667236328125";
+    // (hook, a, b, the value by meaning, another value, reading, verdicts at the two).
+    let cases: Vec<(&str, &str, &str, &str, &str, FloatInexactArith, (&str, &str))> = vec![
+        // Exact results: the datum, under both readings.
+        ("add", "1.5", "2.25", "3.75", "3.5", NearestEven, qf),
+        ("add", "1.5", "2.25", "3.75", "3.5", Rest, qf),
+        ("sub", "5.0", "0.5", "4.5", "5.5", Rest, qf),
+        ("mul", "1.5", "-2.0", "-3.0", "3.0", Rest, qf),
+        ("div", "1.0", "4.0", "0.25", "0.5", Rest, qf),
+        ("add", "0.5f", "0.25f", "0.75f", "0.5f", Rest, qf),
+        // Inexact under nearest-even: the RNE datum, the even one at a tie.
+        ("add", "0.1", "0.2", sum, "0.3", NearestEven, qf),
+        ("add", "0.1", "0.2", "0.30000000000000004", "0.29999999999999998", NearestEven, qf),
+        ("add", "9007199254740992.0", "1.0", "9007199254740992.0", "9007199254740994.0", NearestEven, qf),
+        ("add", "9007199254740992.0", "3.0", "9007199254740996.0", "9007199254740994.0", NearestEven, qf),
+        ("div", "1.0", "3.0", "0.333333333333333314829616256247390992939472198486328125", "0.33333333333333337", NearestEven, qf),
+        ("add", "0.1f", "0.2f", "0.300000011920928955078125f", "0.29999998f", NearestEven, qf),
+        // An overflow (nearest-even's infinity) and a zero divisor: uninterpreted.
+        ("mul", "1.7976931348623157e308", "2.0", "1.0", "2.0", NearestEven, nc),
+        // Under rest the inexact sum's free value reaches ==Float, uninterpreted at an infinity.
+        ("add", "0.1", "0.2", sum, "0.3", Rest, nc),
+    ];
+    for (op, a, b, v, w, reading, expected) in &cases {
+        let ok = sweep::check(&load(&text(op, a, b, v)), &start, &yes, at(*reading), None);
+        let bad = sweep::check(&load(&text(op, a, b, w)), &start, &yes, at(*reading), None);
+        assert_eq!((ok.0, bad.0), *expected, "{op}({a}, {b}) = {v} / {w} under {reading:?}: {} / {}", ok.1, bad.1);
+    }
+    // go => c(op(a, b)) and c(v) => d, with op's written one-value sentence: the final is {d}
+    // exactly where op(a, b) is the datum v (c is free to tell any two data apart).
+    let stepped = |op: &str, a: &str, b: &str, v: &str| {
+        let lhs = if v.is_empty() { "X:SortF{}".to_string() } else { format!("\\dv{{SortF{{}}}}(\"{v}\")") };
+        format!(
+        r#"[]
+module FLOAT-TEXT
+  sort SortS{{}} []
+  hooked-sort SortF{{}} [hook{{}}("FLOAT.Float")]
+  symbol Lblgo{{}}() : SortS{{}} []
+  symbol Lblc{{}}(SortF{{}}) : SortS{{}} []
+  symbol Lbld{{}}() : SortS{{}} []
+  hooked-symbol Lbladd{{}}(SortF{{}}, SortF{{}}) : SortF{{}} [function{{}}(), hook{{}}("FLOAT.{op}")]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblgo{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblc{{}}(K0:SortF{{}}))) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbld{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortF{{}}, \equals{{SortF{{}}, R}} (Val:SortF{{}}, Lbladd{{}}(K0:SortF{{}}, K1:SortF{{}}))) []
+  axiom{{}} \not{{SortS{{}}}} (\and{{SortS{{}}}} (Lblgo{{}}(), Lblc{{}}(X0:SortF{{}}))) []
+  axiom{{}} \not{{SortS{{}}}} (\and{{SortS{{}}}} (Lblgo{{}}(), Lbld{{}}())) []
+  axiom{{}} \not{{SortS{{}}}} (\and{{SortS{{}}}} (Lblc{{}}(X0:SortF{{}}), Lbld{{}}())) []
+  axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lblc{{}}(Lbladd{{}}(\dv{{SortF{{}}}}("{a}"), \dv{{SortF{{}}}}("{b}")))) []
+  axiom{{}} \rewrites{{SortS{{}}}} (Lblc{{}}({lhs}), Lbld{{}}()) []
+endmodule []
+"#
+        )
+    };
+    let d = finals(&["Lbld{}()"]);
+    // Zeros (row float-zero-literal-sign, written-sign: 0.0 the positive zero, -0.0 the negative
+    // one), told apart by c where ==Float would not: an exact zero by rows float-zero-result-sign
+    // and float-zero-product-sign (kk:t143) under both readings; an underflow by kk:t804's
+    // nearest-even (the zero of the exact result's sign), and some Float or none under rest.
+    let zero_cases: Vec<(&str, &str, &str, &str, &str, FloatInexactArith, (&str, &str))> = vec![
+        ("sub", "1.0", "1.0", "0.0", "-0.0", NearestEven, qf),
+        ("sub", "1.0", "1.0", "0.0", "-0.0", Rest, qf),
+        ("add", "-1.5", "1.5", "0.0", "-0.0", Rest, qf),
+        ("add", "-0.0", "-0.0", "-0.0", "0.0", Rest, qf),
+        ("sub", "-0.0", "0.0", "-0.0", "0.0", Rest, qf),
+        ("add", "-0.0", "0.0", "0.0", "-0.0", Rest, qf),
+        ("mul", "-2.0", "0.0", "-0.0", "0.0", Rest, qf),
+        ("div", "-0.0", "-2.0", "0.0", "-0.0", Rest, qf),
+        ("mul", "1.0e-200", "-1.0e-200", "-0.0", "0.0", NearestEven, qf),
+        ("mul", "1.0e-200", "-1.0e-200", "-0.0", "0.0", Rest, ("FALSIFIED", "FALSIFIED")),
+        // A zero divisor gives an infinity (row float-zero-divisor), not encoded.
+        ("div", "1.0", "0.0", "1.0", "2.0", NearestEven, nc),
+    ];
+    for (op, a, b, v, w, reading, expected) in &zero_cases {
+        let ok = sweep::check(&load(&stepped(op, a, b, v)), &start, &d, at(*reading), None);
+        let bad = sweep::check(&load(&stepped(op, a, b, w)), &start, &d, at(*reading), None);
+        assert_eq!((ok.0, bad.0), *expected, "{op}({a}, {b}) = {v} / {w} under {reading:?}: {} / {}", ok.1, bad.1);
+    }
+    // rest admits a second value: the sum has a value (the one-value sentence: with every c-term
+    // stepping to d, {d} is QUIET), and c of it is final unless it is nearest-even's datum.
+    let any = sweep::check(&load(&stepped("add", "0.1", "0.2", "")), &start, &d, at(Rest), None);
+    assert_eq!(any.0, "QUIET", "the sum has a value under rest: {}", any.1);
+    let t = load(&stepped("add", "0.1", "0.2", sum));
+    let ne = sweep::check(&t, &start, &d, at(NearestEven), None);
+    let rest = sweep::check(&t, &start, &d, at(Rest), None);
+    assert_eq!((ne.0, rest.0), qf, "second value: {} / {}", ne.1, rest.1);
 }
 
 /// MINT hooks at widths 4 and 8 (engine.rs, THEORY_OPS, `Theory::mint_op`): go steps to

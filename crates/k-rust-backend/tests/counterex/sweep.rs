@@ -50,7 +50,7 @@ use std::{
 
 use super::engine::{
     Answer, Budget, CtorMeaning, DvOutside, FunctionalMeaning, HooklessToken, InjectiveFunction,
-    BytesNegativeStart, FloatRootInexact, InjectiveMeaning, MintDivZero, OverloadPick, OwiseBeside, PriorityForm, Reading,
+    BytesNegativeStart, FloatInexactArith, FloatRootInexact, InjectiveMeaning, MintDivZero, OverloadPick, OwiseBeside, PriorityForm, Reading,
     RuleBlocks, Surrogates, TermsFinite, Text, Theory, TotalMeaning, TwoPriorities, ValueCount, Verdict,
 };
 use z3::ast::Bool;
@@ -88,9 +88,10 @@ pub(super) enum Point {
     BytesNegativeStart,
     MintDivZero,
     FloatRootInexact,
+    FloatInexactArith,
 }
 
-pub(super) const POINTS: [Point; 19] = [
+pub(super) const POINTS: [Point; 20] = [
     Point::Overload,
     Point::Ctor,
     Point::ValueCount,
@@ -110,6 +111,7 @@ pub(super) const POINTS: [Point; 19] = [
     Point::BytesNegativeStart,
     Point::MintDivZero,
     Point::FloatRootInexact,
+    Point::FloatInexactArith,
 ];
 
 impl Point {
@@ -139,6 +141,7 @@ impl Point {
             "kk:t447-replaceat-memset-negative-start" => Point::BytesNegativeStart,
             "kk:t441-mint-division-by-zero" => Point::MintDivZero,
             "kk:t843-float-root-inexact" => Point::FloatRootInexact,
+            "kk:t804-float-inexact-arithmetic" => Point::FloatInexactArith,
             _ => return None,
         })
     }
@@ -164,6 +167,7 @@ impl Point {
             Point::BytesNegativeStart => "t447",
             Point::MintDivZero => "t441",
             Point::FloatRootInexact => "t843",
+            Point::FloatInexactArith => "t804",
         }
     }
 
@@ -220,6 +224,7 @@ impl Point {
             Point::BytesNegativeStart => &["no-value", "rest"],
             Point::MintDivZero => &["no-value", "rest", "some-value", "modulus-dividend"],
             Point::FloatRootInexact => &["nearest-even", "unnamed-or-none"],
+            Point::FloatInexactArith => &["nearest-even", "rest"],
         }
     }
 
@@ -305,6 +310,10 @@ impl Point {
             (Point::FloatRootInexact, "unnamed-or-none") => {
                 r.float_root_inexact = FloatRootInexact::UnnamedOrNone
             }
+            (Point::FloatInexactArith, "nearest-even") => {
+                r.float_inexact_arith = FloatInexactArith::NearestEven
+            }
+            (Point::FloatInexactArith, "rest") => r.float_inexact_arith = FloatInexactArith::Rest,
             (Point::MintDivZero, "rest") => r.mint_div_zero = MintDivZero::Rest,
             (Point::MintDivZero, "some-value") => r.mint_div_zero = MintDivZero::SomeValue,
             (Point::MintDivZero, "modulus-dividend") => {
