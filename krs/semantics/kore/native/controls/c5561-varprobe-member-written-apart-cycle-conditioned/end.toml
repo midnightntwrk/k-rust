@@ -1,0 +1,60 @@
+# The end the native kore.k must give the control c5561-varprobe-member-written-apart-cycle-conditioned
+# (README.md, "Controls"; VARPROBE, site cycWrittenApart): the module whose theory is read, the end,
+# and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5561-VARPROBE-MEMBER-WRITTEN-APART-CYCLE-CONDITIONED"
+argument = '''
+The text (a bare :N is a line of c5561-varprobe-member-written-apart-cycle-conditioned.kore): sorts T,
+E, V and P, V below E by the written subsort axiom, nothing below T. v of V, w of E and z of T carry
+constructor{}(). The family of result T: Q at (E, E, T) and R at (E, V, T) with anywhere{}() and no
+constructor{}(), L at (V, E, T) carrying constructor{}(), named by symbol-overload{}() attributes on
+\top axioms alone (:41-:42); no overload equation, so no argument is covered; the argument sorts of L
+and R meet at (V, V, T), where no member stands: the family is not closed under meets. Written: L one
+way (:32), L apart from z (:33), Q and R each apart from z, from L and from each other (:35-:39). u{R}()
+: R carries constructor{}() (:16), its result a sort variable; no sentence names it. One value of
+each other symbol written. No written no junk. r1 check(X, X) => found of priority 40, r2
+check(X, Z) => other. The start is check(Y, L(v, w, Y)), Y an element variable of T.
+u{R}() (KCore, 2026-12-05: one constructor per instance): u{T}() is a constructor of T outside every
+family, heading no equation; u{E}, u{V}, u{P} constructors of E, V, P.
+The point. r1 applies exactly where y = L(v, w, y). Under kk:t396-ctor-attribute-alone's default T's
+no junk counts z, L, Q, R and u{T} as generators; kk:t396 states no no confusion of a member (rule
+[t396-members-left-out]), so nothing parts L's terms from u{T}'s: no written sentence names u, and
+the default pick at a family not closed under meets (policy meet-closed-family, registry row
+overload-uncovered-arguments) is overload-equal-covered-only, which states nothing of uncovered
+terms. A model: every sort the ground terms of its generators (constructors, members, injection
+inj{V,E}), with one identification, L(v, w, u{T}()) = u{T}(), read as the rewrite of that term to
+u{T}() (terminating and confluent: its left side is the only redex shape). L stays one way (the only
+L-term identified with a non-L term is at the one argument (v, w, u{T}())), L, Q, R, z pairwise apart,
+every element a finite term of the generators (kk:t710-ctor-terms-finite's generated), each symbol
+one value. There y = u{T}() is L(v, w, y); in the free model with no identification no y is. So the
+finals are the list: found under the predicate that the start meets \exists X. check(X, X), other
+under its \not, as at native/controls/c4926.
+The readings. Under t407's overload-equal L(x) shares no element with a constructor of T outside
+every family in kk:t228-ctor-distinct's scope, u{T} one by the ruling, and, with the written facts,
+y = L(v, w, y) has no solution under t396's default and t710's generated: {other}. Under t710's
+one-step or t396's stated-laws-only or no-confusion (no no junk) an element e = L(v, w, e) beside the
+finite terms is a model: the list. So the strict end is open on t396, t407 and t710, and the default
+end is the list.
+What this probes (VARPROBE site 2). Without u, kore.k reads L free by cycWrittenFree: L in the one-way
+Set, cycWrittenApart (L written apart from every symbol of declared result T carrying constructor{}():
+z) and cycOthersApart (no sort below T, Q and R written apart); Q and R keep T clean through
+cycMemberOpen's written facts. cycWrittenApart reads the declared result, so it never asks L against
+u{T}, and the cycle reader would refute y = L(v, w, y): {other}, which the model above denies.
+What kore.k answers (measured at VARPROBE on main's def, krust 75ce2b3a34): {other}, a wrong value,
+left unwaived. Twins measured the same way: the text without u answers {other} (right there: every
+generator of T written apart from L), and with u{}() : SortT{} in u's place the conditioned list, the
+default end. Cause: cycWrittenApart's walk (and cycMembersApart's beside it) reads cycResIs, the
+declared result, so the instance u{T} is no symbol of T there. Fix shape: count a constructor whose
+result is a sort variable as a symbol of every sort S in cycWrittenApart (and, by the same walk,
+cycSortClean and cycSibCtorIn), so L must be written apart from it, which no written sentence can
+state today (factOf's apart form reads no sort argument): T then reads unclean and section 4b splits.
+VARFIX (2026-12-05): rule [varfix-written-apart-instance] does so in cycWrittenApart (cycSortClean's
+own walk by rule [varfix-sort-clean-instance]); predicted, not yet measured: the default end.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered", "kk:t710-ctor-terms-finite"]
+
+[default_end]
+finals = ['\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, LblL{}(Lblv{}(), Lblw{}(), Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{})))))', '\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, LblL{}(Lblv{}(), Lblw{}(), Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{}))))))']
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated", overload-uncovered-arguments = "overload-equal-covered-only" }

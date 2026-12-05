@@ -2193,10 +2193,14 @@ impl<'v> BaselineSession<'v> {
         self.baseline_data.as_ref().map(|(_, facts)| facts)
     }
 
-    /// The baseline's data facts for the call's baseline compile loaded as `runtime`: the
-    /// session's, or computed on `runtime`'s selected definition and kept. The compile is
-    /// identified by `runtime`'s digest, its `kore_sha256`.
-    fn data_of(&mut self, runtime: &mut Runtime) -> Result<DataFacts, String> {
+    /// The baseline's data facts for the call's baseline compile loaded as `runtime` for
+    /// `module`: the session's, or those of `runtime`'s selected definition, kept. The compile is
+    /// identified by `runtime`'s digest, its `kore_sha256`. `runtime` is a load of the session
+    /// validator's compiled baseline ([`Runtime::prepare_baseline`]), so the facts of its
+    /// selected definition are the validator's ([`NativeValidator::baseline_data_facts`]): read
+    /// once per process for a load and a check that met no stack stop, and on this load where
+    /// it met one.
+    fn data_of(&mut self, runtime: &mut Runtime, module: &str) -> Result<DataFacts, String> {
         let digest = runtime.digest;
         if let Some((stored, facts)) = &self.baseline_data
             && *stored == digest
@@ -2207,7 +2211,12 @@ impl<'v> BaselineSession<'v> {
             .backend
             .select_definition(None)
             .map_err(|error| error.to_string())?;
-        let facts = DataFacts::of(&definition, &self.assume_joined);
+        let facts = DataFacts::clone(&self.validator.baseline_data_facts(
+            module,
+            runtime.solver,
+            &definition,
+            &self.assume_joined,
+        ));
         self.baseline_data = Some((digest, facts.clone()));
         Ok(facts)
     }
@@ -2903,9 +2912,15 @@ fn prepare_call(
     .map_err(|_| admission_failure(BaselineAdmission::Error))?;
     // The plain-symbol withhold ([`kink_native::plain`]): no verdict is drawn from a baseline
     // that declares a plain symbol no written sentence states to have one value. A definition
-    // that does not select here is left to the steps below, which refuse it as they did.
+    // that does not select here is left to the steps below, which refuse it as they did. The
+    // symbols are the validator's, read once per process for a load with no stack stop
+    // ([`NativeValidator::baseline_plain`]: `runtime` loads its compiled baseline).
     if let Ok(definition) = runtime.backend.select_definition(None) {
-        let plain = kink_native::plain::plain_without_one_value(&definition);
+        let plain = campaign.validator.baseline_plain(
+            campaign.module,
+            options.run.backend_options(),
+            &definition,
+        );
         if !plain.is_empty() {
             return Err(CampaignFailure::new(
                 CampaignFailureKind::BaselineInvalid,
@@ -2982,7 +2997,7 @@ fn prepare_call(
     // reads it for the ends of the baseline's runs (KINK-OVERLOAD-VALUE: an overload application
     // is data only under the definition's facts), so a program's class does not depend on whether
     // the call has a mutant; a call without one that cannot compute them admits no overload end.
-    let baseline_data = session.data_of(&mut runtime);
+    let baseline_data = session.data_of(&mut runtime, campaign.module);
     runtime.data = baseline_data.as_ref().ok().cloned();
     let has_mutant = generations
         .iter()
@@ -4738,7 +4753,7 @@ pub struct MutantAdmission {
     /// stop condition ([`crate::condition`]); `None` when the campaign has none, and on an
     /// admission [`Self::new`] builds, which checks claim-free mutants and runs none, so that a
     /// mutant run under a condition against it is never admitted.
-    signature: Option<KoreSignature>,
+    signature: Option<Arc<KoreSignature>>,
 }
 
 impl MutantAdmission {
@@ -4799,7 +4814,14 @@ impl MutantAdmission {
                     kink_native::BACKEND_OPTIONS,
                 )
             })
-            .map(|loaded| DataFacts::of(&loaded.selected, assume_joined))
+            .map(|loaded| {
+                DataFacts::clone(&validator.baseline_data_facts(
+                    module,
+                    kink_native::BACKEND_OPTIONS,
+                    &loaded.selected,
+                    assume_joined,
+                ))
+            })
             .map_err(|_| format!("the baseline does not load for {module}"));
         Self {
             support: validator.baseline_claim_support(),
@@ -6289,7 +6311,7 @@ struct Runtime {
     data: Option<DataFacts>,
     /// The KORE symbols declared `function` without a hook: the symbols equations define, whose
     /// application left in a leaf's state is one no equation reduces (a run's [`LeafCensus`]).
-    functions: BTreeSet<String>,
+    functions: Arc<BTreeSet<String>>,
     /// The side's context freezers ([`Freezers`]): the other side of a pair reads one its own
     /// definition does not declare as a fresh free constructor when it judges this side's ends
     /// ([`judge_across`], PJ-35).
@@ -6299,7 +6321,7 @@ struct Runtime {
     /// The declarations a stop condition's read signature is read from
     /// ([`crate::condition`], "Reading a mutant's cells"); `None` on a side loaded for a
     /// campaign without a stop condition or an observation declaration.
-    signature: Option<KoreSignature>,
+    signature: Option<Arc<KoreSignature>>,
     /// The campaign's observation declaration as the side's result runs observe it
     /// ([`RunOptions::observe`]); `None` without one.
     observe: Option<Arc<Observing>>,
@@ -6468,7 +6490,7 @@ impl Runtime {
             selected: _,
             solver,
         } = loaded;
-        let signature = signature.then(|| KoreSignature::of(&kore.parsed));
+        let signature = signature.then(|| Arc::new(KoreSignature::of(&kore.parsed)));
         let LoadReads {
             exclusions,
             freezers,
@@ -6497,7 +6519,7 @@ impl Runtime {
             baseline_max_polls: None,
             exclusions,
             data: None,
-            functions: kore.functions.clone(),
+            functions: Arc::clone(&kore.functions),
             freezers,
             solver,
             signature,

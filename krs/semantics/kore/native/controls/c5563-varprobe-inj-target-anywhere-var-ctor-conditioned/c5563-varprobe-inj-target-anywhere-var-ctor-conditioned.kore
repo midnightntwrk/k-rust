@@ -1,0 +1,25 @@
+[]
+module C5563-VARPROBE-INJ-TARGET-ANYWHERE-VAR-CTOR-CONDITIONED
+  sort SortA{} []
+  sort SortB{} []
+  sort SortP{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblz{}() : SortA{} [constructor{}()]
+  symbol Lblc{}(SortB{}) : SortA{} [constructor{}()]
+  // b: c5363's constant of B made a constructor whose result is a sort variable, carrying anywhere{}() beside constructor{}()
+  symbol Lblb{R}() : R [anywhere{}(), constructor{}()]
+  symbol Lblcheck{}(SortA{}, SortA{}) : SortP{} [constructor{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}()]
+  symbol Lblother{}() : SortP{} [constructor{}()]
+  // the subsort pair A < B
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortA{}, SortB{}} (From:SortA{}))) [subsort{SortA{}, SortB{}}()]
+  // each symbol has exactly one value at every argument (b at its instance B)
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lblc{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblb{SortB{}}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortA{}, K1:SortA{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblother{}())) []
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortA{}, X:SortA{}), Lblfound{}()) [priority{}("40")]
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortA{}, Z:SortA{}), Lblother{}()) []
+endmodule []

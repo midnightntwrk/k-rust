@@ -3884,3 +3884,15 @@ while_waived = ["native/controls/c5502-kdmemprobe-sorted-sibling-members-path-me
 cites = "kk:t401-inj-ctor-distinct"
 ticket = "KK-OVL-ARG-FORM-UNREAD"
 reason = "killed by value under the waived-kill rule (a8, 2026-11-30) at c5502 alone: there the mutant ends done({other}) (kore.k before KDOVLARGS, measured by KDMEMPROBE) against the end, c5431's two-final conditioned list under one-value, where kore.k answers KK-OVL-ARG-FORM-UNREAD under c5502's expectation waiver; kink-flow counts a waived program towards no kill, so this waiver stands while that expectation waiver does, and lapses into c5502's kill when kore.k reads C{S}() as the member C at S"
+
+# VARPROBE (2026-12-05), brought to main by VARFIX: site 1 of the VARGUARD audit (cycSortClean and a
+# var-result constructor that heads an equation). The probe's equation u{T}() = c(u{T}()) is a sentence
+# no equation reader takes (its head applied at a sort argument), so the off-form gate answers before
+# the cycle reader runs. VARFIX's rule [varfix-sort-clean-instance] guards the site; c5570 reaches it.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5560-varprobe-ctor-equated-cycle-conditioned/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-EQ-OFF-FORM"
+reason = "precision (measured, VARPROBE on main's def t843/kc, krust 75ce2b3a34): the end is open on kk:t396-ctor-attribute-alone, the default end the two-final conditioned list (y = u{T}() is c(y) by the written equation); kore.k answers KK-EQ-OFF-FORM, no value: the equation's head u is applied at the sort argument SortT{}, which no equation reader takes, so the run never reaches cycSortClean. The same text with u{}() : SortT{} answers KK-WAVE0-S2-NONGROUND, also no value. Since VARFIX cycSortClean counts the instance u{T} (rule [varfix-sort-clean-instance]), so the site reads T unclean once reached (c5570 reaches it through comm{}()'s law). Closed forward by reading an equation headed at a var-result instance"
