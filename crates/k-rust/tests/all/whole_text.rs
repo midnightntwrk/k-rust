@@ -13160,7 +13160,7 @@ fn an_unruled_hooked_equation_cycle_is_found_naming_the_hook() {
 /// overload member's list (`len`), and a chain of ground constants (`fee(C) = fee(B) *Int 2`).
 /// Those read have models; none is at the same arguments. The prelude's hooked
 /// `countAllOccurrences`, found at 4c, is read by count-empty-needle since TARGETCYC-4d
-/// ([`HookedCycleRuling`] in `whole_text`), and not found.
+/// (`k_rust_backend::registry_rows::HOOKED_CYCLE_RULINGS`), and not found.
 #[test]
 fn kompiled_fixtures_hold_no_literal_value_cycle_sentence() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
