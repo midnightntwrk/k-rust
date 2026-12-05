@@ -60,10 +60,16 @@ application has none, an end conditioned on the applications' definedness, which
 KK-EQ-SILENT; so the end rests on t03's default as well as t789's. A reading that names
 #variables(.K) the empty set or #unifiable(k5, k5) true, which no sentence states, departs from this
 end too: its final holds that value in place of the residual.
+t03 in the strict end (KCore's c704 check, 2026-12-05; before it the open set lacked t03, which
+[default_end] already took). go's one rule has no competitor, and where its right side has no value
+whether go is final is kk:t03-applied-rule-blocks's question (kk:t06-final-configuration's
+statement): under applied-blocks go is no final, under undefined-rhs-does-not-block it is, so in a
+model where an application has no value the finals are {} or {go}. The strict end is open on t03
+beside the point above, and [default_end] takes t03's decided default applied-blocks.
 '''
 
 [[end]]
-open = "kk:t789-unification-world-results"
+open = ["kk:t03-applied-rule-blocks", "kk:t789-unification-world-results"]
 
 [default_end]
 finals = ['''Lblc{}(Lblrv{}(Lblk5{}()), Lblvs{}(dotk{}()), Lblmv{}(dotk{}()), Lblvm{}(Lblk5{}()), Lblrn{}(\dv{SortInt{}}("5"), Lblsunit{}()), Lblfz{}(\dv{SortInt{}}("5"), dotk{}()), Lblun{}(Lblk5{}(), Lblk5{}()))''']

@@ -53,6 +53,15 @@
 #   expected that ticket.
 #   What this control tells. Read the c-term's successor d as d in every model (mutation
 #   step-dropped-residual-unchecked), the strict end is {d}, unconditioned, as if the root had a value.
+#   t03 in the strict end (KCore's c704 check, 2026-12-05; before it neither the open set nor
+#   [default_end]'s defaults named t03, though the end above rests on its default). What this argument
+#   calls the strict end is the end under t03's decided default applied-blocks: go's one rule has no
+#   competitor, and where the root has no value whether go is final is kk:t03-applied-rule-blocks's
+#   question (kk:t06-final-configuration's statement). Under applied-blocks go is no final, the one
+#   conditioned final above; under undefined-rhs-does-not-block it is, the two finals of the block
+#   below. The readings give different ends, so the strict end is open on t03 beside t400, and
+#   [default_end] is under t03's decided default applied-blocks (row rule-blocks-with-undefined-result)
+#   as well as t400's one-value.
 
 [inputs]
 DEF = { "$file" = "c741-resid-dropped-by-step.kore" }

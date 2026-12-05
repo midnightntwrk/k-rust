@@ -1,0 +1,31 @@
+[]
+module C5433-CYCSIB3-MEMBER-K-INJ-TARGET-CONDITIONED
+  sort SortA{} []
+  sort SortK{} []
+  sort SortP{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblz{}() : SortA{} [constructor{}()]
+  symbol Lblc{}(SortK{}) : SortA{} [constructor{}()]
+  // the family {Qk, L} of result SortK{}, named by the symbol-overload attribute alone (no overload equation): closed under meets, (K) and (A) meeting at L's
+  symbol LblQk{}(SortK{}) : SortK{} [anywhere{}()]
+  symbol LblL{}(SortA{}) : SortK{} [constructor{}()]
+  symbol Lblcheck{}(SortA{}, SortA{}) : SortP{} [constructor{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}()]
+  symbol Lblother{}() : SortP{} [constructor{}()]
+  // the subsort pair A < K, K being SortK{}
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, inj{SortA{}, SortK{}} (From:SortA{}))) [subsort{SortA{}, SortK{}}()]
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lblc{}(K0:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, LblQk{}(K0:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, LblL{}(K0:SortA{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortA{}, K1:SortA{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblother{}())) []
+  // L named by the symbol-overload attribute (the member test reads the attribute's arguments only)
+  axiom{R} \top{R}() [symbol-overload{}(LblQk{}(), LblL{}())]
+  // r1: check(X, X) => found, of priority 40
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortA{}, X:SortA{}), Lblfound{}()) [priority{}("40")]
+  // r2: check(X, Z) => other (no priority attribute: 50), tried only where r1 does not apply
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortA{}, Z:SortA{}), Lblother{}()) []
+endmodule []

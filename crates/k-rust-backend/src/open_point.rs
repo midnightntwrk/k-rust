@@ -5596,7 +5596,13 @@ pub(crate) fn separates_overload_family(steps: OverloadSteps) -> bool {
     }
     let reading = chosen_reading(point, steps.meet_closed);
     if reading == Some(OVERLOAD_EQUAL) {
-        return answer_readings(point, &[reading]) == Answer::Read;
+        // The clean verdict is used here, and where it rests on readings of kk:t400 (a
+        // premise exempt beside a right side whose one value is that reading's,
+        // `SymbolAttributes::overload_family_clean_rests`), those are asked too, after the row:
+        // a default-mode run records them, a strict one stops at their point (a8's ruling (ii)
+        // of 2026-12-05, OVLTOP-4d).
+        return answer_readings(point, &[reading]) == Answer::Read
+            && written_successor_count_read(steps.clean_rests);
     }
     let _ = answer_readings(point, &[None]);
     false
@@ -5671,6 +5677,9 @@ pub(crate) struct OverloadSteps {
     /// overload equations alone relate its terms. Where one is not, [`separates_overload_family`]
     /// separates and decomposes nothing, whatever the other fields say.
     pub(crate) clean: bool,
+    /// The readings of kk:t400 the clean families' verdicts rest on
+    /// (`SymbolAttributes::overload_family_clean_rests`), asked where the verdict is used.
+    pub(crate) clean_rests: crate::term::WrittenSelectedCount,
 }
 
 impl OverloadSteps {
@@ -5681,6 +5690,12 @@ impl OverloadSteps {
         meet_closed: true,
         written_decomposition: false,
         clean: true,
+        clean_rests: crate::term::WrittenSelectedCount {
+            functional_axiom: false,
+            one_value: false,
+            either_at_functional_axiom: false,
+            either_at_one_value: false,
+        },
     };
 
     /// The steps through the family of `symbol`, as a production of an overload family that
@@ -5700,6 +5715,7 @@ impl OverloadSteps {
             meet_closed,
             written_decomposition: false,
             clean: symbol.attributes.overload_family_clean,
+            clean_rests: symbol.attributes.overload_family_clean_rests,
         })
     }
 }
@@ -5713,6 +5729,7 @@ impl std::ops::BitAnd for OverloadSteps {
             meet_closed: self.meet_closed && other.meet_closed,
             written_decomposition: self.written_decomposition && other.written_decomposition,
             clean: self.clean && other.clean,
+            clean_rests: self.clean_rests.or(other.clean_rests),
         }
     }
 }
