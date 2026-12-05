@@ -1648,7 +1648,10 @@ module KORE-NATIVE
                  | judge(Sig, Check, Map, List) [symbol(judge)]   // KK-ALIAS: the alias definitions in scope (section 15); the cell declarations in scope, for the errata
                  | verdict(Check, List) [symbol(verdict)]
 
-  rule <k> read(scope(_, X, C, L), Cm) => judge(readSentences(L, sig(.Map, .Map, .List, C)), Cm, aliasDefs(L), cellDecls(L)) </k>
+  // The overload attributes of the scope's axioms are checked here (ovlArgCheck, beside overloadArgs
+  // below, KDOVLARGS): an argument the member set does not read answers its ticket in the verdict,
+  // before any reader runs.
+  rule <k> read(scope(_, X, C, L), Cm) => judge(readSentences(L, sig(.Map, .Map, .List, C)), Cm &&C ovlArgCheck(L), aliasDefs(L), cellDecls(L)) </k>
        <missing> _ => X </missing>
        <attrs> _ => withSymOrder(sortAttrs(L, symAttrs(L)), L) </attrs>
 
@@ -4035,7 +4038,10 @@ module KORE-NATIVE
   rule ovlNjCounts(Fa, X:KoreSymbolId, ListItem(_) L) => ovlNjCounts(Fa, X, L) [owise]
   // guard first (WTCOST): the completeness walk only where the sentence applies the member
   rule ovlNjBy(false, _, _, _) => false
-  rule ovlNjBy(true, Fa, S:KoreSort, Ds:KorePatterns) => notBool ovlNjComplete(Fa, S, ovlNjGens(Ds))
+  // the sentence counts where a sort-parametric overload member occurs (KDVARMEM, ovlMemberParametric,
+  // section 3): ovlNjCtors selects members by cycResIs, which never selects a var-result member, so
+  // the sentence is not read complete there and no family is read clean by it
+  rule ovlNjBy(true, Fa, S:KoreSort, Ds:KorePatterns) => ovlMemberParametric(Fa) orBool notBool ovlNjComplete(Fa, S, ovlNjGens(Ds))
   rule [t407-overload-equal-clean-nojunk-complete]: ovlNjComplete(facts(Fu, _, _, At, Sy), S:KoreSort, Gs:List)
     => finPlainSort(At, S) andBool subPairsKey in_keys(At) andBool ovlNjCtors(At, Sy, Fu, S, Gs, symIds(At)) andBool ovlNjPairs(At, Fu, S, Gs, writtenPairs(At))
   rule ovlNjComplete(_, _, _) => false [owise]
@@ -6526,6 +6532,53 @@ module KORE-NATIVE
   syntax Bool ::= finGen(Set, Map, Map, KoreSymbolId)           [function, total, symbol(finGen)]   // facts' Fu, attributes, symbols, D
   rule [t396-nojunk-member-generator]: finGen(Fu, At, Sy, D:KoreSymbolId)
     => symHas(At, D, #token("constructor", "KoreId")) orBool (overloadNamed(D) in Fu andBool ctorSym(Sy, At, D))
+  // Sort-parametric overload members (KDVARMEM, the interim soundness fix a8 asked for; KCore's
+  // reading of t396 (14) of 2026-12-05). A generator of t396's default no junk at a sort S is a
+  // symbol of result S carrying constructor{}(), or an overload member (an argument of a
+  // symbol-overload{}() attribute, overloadNamed) of result S carrying neither function{}() nor
+  // hook{}(), whatever else it carries (anywhere{}() included). A member with sort parameters, or
+  // whose declared result is a sort variable, counts per instance: h{Q} is a generator at S at each
+  // instance whose result sort is S, under the same condition. finGen's member disjunct reads
+  // ctorSym, which admits only a declaration without sort parameters (isPlainSym), and so do the
+  // cycle readers' member tests (cycMemberOpen, cycSibNoMember through ctorSym; cycMembersApart,
+  // cycOvlOthers and ovlNjCtors through cycResIs, which compares the declared result, never an
+  // instance): such a member is read as no generator anywhere. Reading fewer generators than there
+  // are over-confines the no junk: t710's no-base readers (finAllTake, finFamPass) may find every
+  // generator of S taking S and answer nomodel where an instance is a base
+  // (native/controls/c5510-kdvarmem-var-result-member-base-value: h{Q}() : Q beside s(S) : S, a model
+  // under every reading, measured nomodel{t710} on the kcompile of 8d3598d59a); the cycle readers
+  // may read S clean and refute a cycle such a member's term closes
+  // (native/controls/c5512-kdvarmem-unmarked-param-member-ctor-cycle-conditioned: c4927's text with
+  // its members given a sort parameter, measured {other} against c4927's conditioned list).
+  // Until the readers read members at their instances, the text is refused wherever such a member
+  // occurs (ovlMemberParametric): the whole-text no-model checks that read t396's generators
+  // (finBaseAny, t396NjIds, t396NbIds) give nothing there, a written no-junk sentence applying a member
+  // counts against its family's cleanness (ovlNjBy, so no family is read clean through ovlNjCtors), and the run answers
+  // KK-OVL-MEMBER-PARAMETRIC-UNREAD after the other tickets (ovlParBy, section 5), before any step,
+  // so no cycle or apart reader gives a step's value either. And (a8, 2026-12-05) the ticket is
+  // answered before every whole-text no-model check (rule [t396-member-parametric-before-nomodel],
+  // section 5, beside NOMODELSET), so no check that reaches a generator, cycle or apart reader
+  // answers a no model there; the gates above stay as the readers' own guards. A ticket is sound under every reading; the
+  // scope is the texts with such a member, none in the corpus (measured over every DEF of
+  // texts/, malformed/ and native/controls/ at 17a5877f5b). A member with function{}() or hook{}()
+  // is no generator and refuses nothing. Alternative (MUTATIONS.toml
+  // t396-member-parametric-unread-dropped): the predicate false, the readings before KDVARMEM.
+  syntax Bool ::= ovlMemberParametric(Facts)                    [function, total, symbol(ovlMemberParametric)]
+                | ovlParIn(Set, Map, Map, List)                 [function, total, symbol(ovlParIn)]     // facts' Fu, attributes, symbols, the symbols to read
+                | ovlParDecl(KItem)                             [function, total, symbol(ovlParDecl)]   // the member's entry
+  syntax String ::= ticketOvlParam() [function, total, symbol(ticketOvlParam)]
+  rule ticketOvlParam() => "KK-OVL-MEMBER-PARAMETRIC-UNREAD"
+  rule [t396-member-parametric-unread]: ovlMemberParametric(facts(Fu, _, _, At, Sy)) => ovlParIn(Fu, At, Sy, symIds(At))
+  rule ovlParIn(_, _, _, .List) => false
+  rule ovlParIn(Fu, At, Sy, ListItem(D:KoreSymbolId) L)
+    => (overloadNamed(D) in Fu andBool ovlParDecl(Sy:Map [ D ] orDefault D)
+        andBool notBool fnAttr(At, D) andBool notBool symHasNamed(At, D, #token("hook", "KoreId")))
+       orBool ovlParIn(Fu, At, Sy, L)
+    requires D in_keys(Sy)
+  rule ovlParIn(Fu, At, Sy, ListItem(_) L) => ovlParIn(Fu, At, Sy, L) [owise]
+  // some sort parameter, or a sort variable as the declared result
+  rule ovlParDecl(sym(Vs:KoreSortVars, _:KoreSorts, R:KoreSort, _:Bool)) => varCount(Vs) >Int 0 orBool finVarResult(sym(Vs, .KoreSorts, R, false))
+  rule ovlParDecl(_) => false [owise]
   syntax Set ::= finFamCands(Set, Map, Map, List, Set)          [function, total, symbol(finFamCands)]   // facts' Fu, attributes, symbols, the symbols to read, the candidates so far
                | finFamPass(Set, Map, Map, Set, Set, List)      [function, total, symbol(finFamPass)]    // facts' Fu, attributes, symbols, candidates, those with a finite term, the symbols to read
   syntax Bool ::= finCountNoModel(Facts, KoreSymbolId, String)  [function, total, symbol(finCountNoModel)]
@@ -6653,7 +6706,11 @@ module KORE-NATIVE
   rule finDeclSorts(_) => .KoreSorts [owise]
   // A sort all of whose constructors take it (Bool-dispatched on a constructor C that takes its own
   // result sort S, S with no sort parameter, no hook, no domain values and no sort below it).
-  rule finBaseAny(facts(Fu, Di, In, At, Sy)) => finBaseIn(facts(Fu, Di, In, At, Sy), symIds(At)) orBool finFamNoBase(facts(Fu, Di, In, At, Sy))
+  // Not where a sort-parametric overload member is no generator these readers count (KDVARMEM,
+  // ovlMemberParametric, above): the run answers its ticket there.
+  rule finBaseAny(facts(Fu, Di, In, At, Sy))
+    => notBool ovlMemberParametric(facts(Fu, Di, In, At, Sy))
+       andThenBool (finBaseIn(facts(Fu, Di, In, At, Sy), symIds(At)) orBool finFamNoBase(facts(Fu, Di, In, At, Sy)))
   rule finBaseIn(_, .List) => false
   rule finBaseIn(Fa, ListItem(C:KoreSymbolId) L) => finNoBase(Fa, C) orBool finBaseIn(Fa, L)
   rule finBaseIn(Fa, ListItem(_) L) => finBaseIn(Fa, L) [owise]
@@ -8856,6 +8913,15 @@ module KORE-NATIVE
   // conditions both, and its default end names both. Where no check holds the run goes on to the
   // tickets (finOpenBy, finApartBy, finVarResBy) and then the rules; a no model that holds is answered before
   // them, so it dominates a ticket (NOMODELSET, as worseEv ranks a no model above one).
+  // The one inversion (KDVARMEM; a8's ruling of 2026-12-05 on KCore's reading of t396 (14) of the
+  // same day): where a sort-parametric overload member occurs (ovlMemberParametric, section 3; rule
+  // [t396-member-parametric-before-nomodel]) the ticket KK-OVL-MEMBER-PARAMETRIC-UNREAD is answered
+  // before any check, outranking every no model. NOMODELSET's order assumes each check's no model is
+  // sound, but on such a text a check may rest on a reader that misses the member's instances as
+  // generators (ctorSym's isPlainSym, cycResIs's declared result): that is how
+  // native/controls/c5510-kdvarmem-var-result-member-base-value answered a wrong
+  // nomodel{kk:t710-ctor-terms-finite}. A ticket is never wrong; no check's reach into the generator,
+  // cycle or apart readers needs tracing there.
   syntax KItem ::= modelOf(Ctx, KoreSort, KorePattern)            [symbol(modelOf)]
                  | wholeAt(Set, Ctx, KoreSort, KorePattern)       [symbol(wholeAt)]
                  | wholeBy(Bool, Set, Ctx, KoreSort, KorePattern) [symbol(wholeBy)]
@@ -8864,11 +8930,15 @@ module KORE-NATIVE
                | wholeJoin(Set, Set)                            [function, total, symbol(wholeJoin)]
                | wholeIf(Bool, String)                          [function, total, symbol(wholeIf)]
                | unitIdsIf(Bool, List, List, Map, Map)          [function, total, symbol(unitIdsIf)]
+  rule [t396-member-parametric-before-nomodel]: <k> modelOf(Cx, _, _) => .K </k>
+       <answer> _ => unsupported(ticketOvlParam()) </answer>
+    requires ovlMemberParametric(cxFa(Cx))
   rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => wholeAt(wholeNoModel(Cx, St, Hs, At, Sy), Cx, S, P) </k>
        <stated> St:List </stated>
        <rules> Hs:List </rules>
        <attrs> At:Map </attrs>
        <symbols> Sy:Map </symbols>
+    requires notBool ovlMemberParametric(cxFa(Cx))
   rule <k> wholeAt(Ids:Set, Cx, S:KoreSort, P:KorePattern) => wholeBy(Ids =/=K .Set, Ids, Cx, S, P) </k>
   rule [nomodelset-whole-nomodel]: <k> wholeBy(true, Ids:Set, _, _, _) => .K </k>
        <answer> _ => nomodel(Ids) </answer>
@@ -11230,6 +11300,9 @@ module KORE-NATIVE
   //   - a written carrier bound of kk:t842-carrier-bound-nomodel's forms (i), (ii) or (iii)'s
   //     membership, at a sort where no model is shown by form (cbOpen, section 5, T842W):
   //     KK-WHOLETEXT-CARRIER-BOUND.
+  //   - the count's pass beside an unlisted constructor carrying t396's facts, or an unlisted overload
+  //     member t407 may part (section 5, WTONTO2, WTONTOMEM): KK-WTONTO-CTOR-APART-UNREAD,
+  //     KK-WTONTO-MEMBER-APART-UNREAD.
   // Where several forms are open, the ticket is the least name of those met (wtPick over the names
   // in String order, as lesserTicket orders two tickets that meet); the cell keeps them all.
   // Alternative (MUTATIONS.toml a8-wholetext-ticket-dropped): the bare value stands, as before.
@@ -11242,7 +11315,8 @@ module KORE-NATIVE
                   | ticketWtNjReads()    [function, total, symbol(ticketWtNjReads)]
                   | ticketWtNjAlone()    [function, total, symbol(ticketWtNjAlone)]
                   | ticketWtOntoCtor()   [function, total, symbol(ticketWtOntoCtor)]
-                  | wtTicket(Set)        [function, total, symbol(wtTicket)]
+                  | ticketWtOntoMem()    [function, total, symbol(ticketWtOntoMem)]
+                  | wtTicket(Set)      [function, total, symbol(wtTicket)]
                   | wtPick(List, Set)    [function, total, symbol(wtPick)]
                   | wtPickBy(Bool, String, List, Set) [function, total, symbol(wtPickBy)]
   rule ticketWtHookKept()   => "KK-WHOLETEXT-HOOK-KEPT"
@@ -11253,10 +11327,11 @@ module KORE-NATIVE
   rule ticketWtNjReads()    => "KK-WHOLETEXT-NOJUNK-READS"
   rule ticketWtNjAlone()    => "KK-WHOLETEXT-NOJUNK-ALONE"
   rule ticketWtOntoCtor()   => "KK-WTONTO-CTOR-APART-UNREAD"
+  rule ticketWtOntoMem()    => "KK-WTONTO-MEMBER-APART-UNREAD"
   // the names in String order
   rule wtTicket(Ts) => wtPick(ListItem(ticketWtCarrierBound()) ListItem(ticketWtEqForm()) ListItem(ticketWtFnMeet()) ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
                               ListItem(ticketWtInjEq()) ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads())
-                              ListItem(ticketWtOvlNoConf()) ListItem(ticketWtOntoCtor()), Ts)
+                              ListItem(ticketWtOvlNoConf()) ListItem(ticketWtOntoCtor()) ListItem(ticketWtOntoMem()), Ts)
   rule wtPick(.List, _) => ""
   rule wtPick(ListItem(T:String) L:List, Ts:Set) => wtPickBy(T in Ts, T, L, Ts)
   rule wtPick(ListItem(_) L, Ts) => wtPick(L, Ts) [owise]
@@ -11284,6 +11359,7 @@ module KORE-NATIVE
                | wtNjA(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjA)]   // a base, .., flattened, as written
                | wtNjB(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjB)]   // no over-count
                | wtNjO(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjO)]   // an unlisted constructor with a t396 fact (wtOntoCtorIn)
+               | wtNjM(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjM)]   // an unlisted overload member t407 may part (wtOntoMemIn)
                | wtNjC(Bool, Bool, Map, KoreSort, List)     [function, total, symbol(wtNjC)]      // read forms covered, alone at S, symbols, S, the List
   syntax Map ::= wtEqs(Ctx)   [function, total, symbol(wtEqs)]
                | wtEqls(Ctx)  [function, total, symbol(wtEqls)]
@@ -11364,12 +11440,16 @@ module KORE-NATIVE
   // nullary constructor beside a non-constructor generator has a model), a precision loss only.
   // Not read here, so still let through: one-way facts of other sources (kk:t493's and kk:t801's
   // defaults at a symbol without constructor{}(), injectiveOneWay, injFunctionOneWay) and t401's
-  // convention at an unlisted D beside listed generators not all injections.
+  // convention at an unlisted D beside listed generators not all injections. A member's apartness,
+  // t407's, is asked next (wtNjM, wtOntoMemIn, rule [wtontomem-member-refused], WTONTOMEM).
   // Alternative (MUTATIONS.toml wtonto2-ctor-oneway-unread): the count's pass stands, as before.
   rule wtNjB(true, facts(Fu, Di, In, At, Sy), All, \or { S:KoreSort } ( Ds:KorePatterns ), P)
     => wtNjO(wtOntoCtorIn(Fu, At, Sy, S, njGens(Ds), symIds(At)), facts(Fu, Di, In, At, Sy), All, \or { S } ( Ds ), P)
   rule [wtonto2-ctor-oneway-refused]: wtNjO(true, _, _, _, _) => SetItem(ticketWtOntoCtor())
   rule wtNjO(false, facts(Fu, Di, In, At, Sy), All, \or { S:KoreSort } ( Ds:KorePatterns ), P)
+    => wtNjM(wtOntoMemIn(Fu, At, Sy, S, njGens(Ds), symIds(At)), facts(Fu, Di, In, At, Sy), All, \or { S } ( Ds ), P)
+  rule [wtontomem-member-refused]: wtNjM(true, _, _, _, _) => SetItem(ticketWtOntoMem())
+  rule wtNjM(false, facts(Fu, Di, In, At, Sy), All, \or { S:KoreSort } ( Ds:KorePatterns ), P)
     => wtMultiAfter(wtNjC(njReadsAtA(Fu, At, Sy, \or { S } ( Ds ), wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )), All),
                           wtNjAloneOr(wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, S, P, All), facts(Fu, Di, In, At, Sy), All, P), Sy, S, All),
                     facts(Fu, Di, In, At, Sy), All, \or { S } ( Ds ))
@@ -11383,6 +11463,40 @@ module KORE-NATIVE
   rule wtOntoCtorIn(Fu:Set, At:Map, Sy:Map, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L)
     => (notBool D in Gs andBool cycResIs(Sy, D, S) andBool ctorOneWayAt(Fu, At, D)) orElseBool wtOntoCtorIn(Fu, At, Sy, S, Gs, L)
   rule wtOntoCtorIn(Fu:Set, At:Map, Sy:Map, S:KoreSort, Gs:Set, ListItem(_) L) => wtOntoCtorIn(Fu, At, Sy, S, Gs, L) [owise]
+  // The same refusal where the unlisted D is an overload family member (WTONTOMEM; KDMEMPROBE's
+  // probe 1, native/controls/c5500). ctorOneWayAt leaves members out (rule [t396-members-left-out]:
+  // t396 states neither fact of a member), and a member's separation is kk:t407-overload-uncovered's:
+  // under the pick overload-equal, the decided default at a meet-closed family (registry row
+  // overload-uncovered-arguments), a member's term at arguments no more specific member covers shares
+  // no element with another member's term there nor with a constructor of S outside every family
+  // (rule [t407-family-apart-uncovered], rule [t407-overload-equal-outside], section 3b). These are
+  // convention sentences too, not in the gate's List, and wtOnto's re-choice of D(x) as one element of
+  // C where D(x) meets C nowhere may put a member's uncovered term on a listed constructor's or another
+  // member's element, against them. c5500: d(T) and a nullary e, anywhere{}() members of the closed
+  // family {d, e} named by a \top axiom's symbol-overload{}() attribute alone (no overload equation,
+  // so no argument covered), beside a written \or{S}(a, \bottom) and a constructor a outside every
+  // family, each with a written one-value sentence: by meaning no model under overload-equal (d(v) and
+  // e apart from a, and a's by the no-junk sentence), a model under overload-equal-covered-only (S one
+  // element); measured done({a}) on main at 7b807c66e2, a value where the default end is
+  // nomodel{t407, t836}. Where such a D exists the count's pass is refused with the ticket, whatever
+  // the family's closure, its cleanness and whether an overload equation covers D: a ticket is no
+  // value, and it covers the shape where D heads an overload axiom's left side onto a listed member,
+  // D(inj(K)) = P(K) (wtOnto reads the axiom and re-chooses D's uncovered terms into C). The member
+  // test is t407's scope as ovlOutside reads it: an argument of a symbol-overload{}() attribute
+  // (overloadNamed, kk:t401-inj-ctor-distinct [ruling.kore] (4)) that is a non-function head
+  // (ctorSym: no sort parameter, no function{}(), no hook). A function member is let through as
+  // before: t407 rules constructor families (section 3b) and states nothing of a function's terms, and
+  // rule [ovlinj-onto-equality-right] admits one defined onto C by its overload axiom (c1810's capN).
+  // Wider than the unsound cases (under overload-equal-covered-only, or at an unlisted member whose
+  // every value already lies in C, the count's pass is sound): a precision loss. Deciding the no model
+  // ({t407, t836} by RANK, as wtonto2-nojunk-default-apart-term decides t396's nullary shape) is the
+  // forward step.
+  // Alternative (MUTATIONS.toml wtontomem-member-unread): the count's pass stands at a member, as before.
+  syntax Bool ::= wtOntoMemIn(Set, Map, Map, KoreSort, Set, List)   [function, total, symbol(wtOntoMemIn)]   // the facts' first Set, attributes, symbols, S, the listed generators, the keys
+  rule wtOntoMemIn(_, _, _, _, _, .List) => false
+  rule wtOntoMemIn(Fu:Set, At:Map, Sy:Map, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L)
+    => (notBool D in Gs andBool cycResIs(Sy, D, S) andBool overloadNamed(D) in Fu andBool ctorSym(Sy, At, D)) orElseBool wtOntoMemIn(Fu, At, Sy, S, Gs, L)
+  rule wtOntoMemIn(Fu:Set, At:Map, Sy:Map, S:KoreSort, Gs:Set, ListItem(_) L) => wtOntoMemIn(Fu, At, Sy, S, Gs, L) [owise]
   // No over-count, read over the whole text (WTCOUNT; k-rust-a8's rulings of 2026-12-02 05:45 and
   // 06:25 on WHOLETEXT's COUNT form). njOnlyGens' test (section 5b), with one more symbol let through:
   // a symbol D whose result is S that is no generator but is DEFINED ONTO THE GENERATORS by the text
@@ -11442,7 +11556,9 @@ module KORE-NATIVE
   // one element of C to a constructor D at two arguments, which t396's one-way fact denies, two
   // unlisted constructors re-chosen into one element) are let through here, and the passed count is
   // then refused where any unlisted D of result S has a t396 fact (rule
-  // [wtonto2-ctor-oneway-refused], WTONTO2, at wtNjB: KK-WTONTO-CTOR-APART-UNREAD).
+  // [wtonto2-ctor-oneway-refused], WTONTO2, at wtNjB: KK-WTONTO-CTOR-APART-UNREAD), or is an overload
+  // member that is a non-function head, which t407's overload-equal may part (rule
+  // [wtontomem-member-refused], WTONTOMEM: KK-WTONTO-MEMBER-APART-UNREAD).
   // Alternative (MUTATIONS.toml wtcount-onto-unread): such a D counts as an over-count, as before.
   syntax Bool ::= wtCountOk(Facts, KorePattern, List)                        [function, total, symbol(wtCountOk)]       // the facts, the sentence flattened, the gate's whole List
                 | wtCountBy(Bool, Facts, Set, Map, Map, KoreSort, KorePatterns, List) [function, total, symbol(wtCountBy)] // S plain, the facts, their first Set, attributes, symbols, S, the sentence's patterns, the List
@@ -13804,7 +13920,10 @@ module KORE-NATIVE
                 | t396NjGens(Facts, KoreSymbolId, KoreSort, List, Bool)  [function, total, symbol(t396NjGens)]    // .., f, S, the symbols to visit (G), a constructor of result S met
                 | t396NjGen(Facts, KoreSymbolId, KoreSort, KoreSymbolId) [function, total, symbol(t396NjGen)]     // .., f, S, G
   rule t396NjIds(true, _) => .Set
-  rule t396NjIds(false, facts(Fu, Di, In, At, Sy)) => t396NjIdsBy(t396NjIn(facts(Fu, Di, In, At, Sy), symIds(At)))
+  // none where a sort-parametric overload member is a generator t396NjGen does not read (KDVARMEM,
+  // ovlMemberParametric, section 3): the run answers its ticket there
+  rule t396NjIds(false, facts(Fu, Di, In, At, Sy))
+    => t396NjIdsBy(notBool ovlMemberParametric(facts(Fu, Di, In, At, Sy)) andThenBool t396NjIn(facts(Fu, Di, In, At, Sy), symIds(At)))
   rule [t396nj-default-nojunk-apart]: t396NjIdsBy(true) => SetItem(ctorAlone()) SetItem(writtenFactsNoDen())
   rule t396NjIdsBy(false) => .Set
   rule t396NjIn(_, .List) => false
@@ -13890,7 +14009,10 @@ module KORE-NATIVE
                 | t396NbNjWritten(KoreSort, List)                            [function, total, symbol(t396NbNjWritten)]
                 | t396NbCol(Set, Set, List, List, List, Int, Set)            [function, total, symbol(t396NbCol)]     // written apart and unequal, the facts' apart pairs, generators left, non-generators left, given, N, the generators' colours
                 | t396NbTry(Set, Set, KoreSymbolId, Bool, List, List, List, Int, Set, Int) [function, total, symbol(t396NbTry)]   // .., the symbol, a generator, .., the colour tried
-  rule t396NbIds(facts(Fu, Di, In, At, Sy), St:List) => t396NbIdsBy(t396NbIn(facts(Fu, Di, In, At, Sy), St, symIds(At)))
+  // none where a sort-parametric overload member is a generator, read per instance (KDVARMEM,
+  // ovlMemberParametric, section 3): the run answers its ticket there
+  rule t396NbIds(facts(Fu, Di, In, At, Sy), St:List)
+    => t396NbIdsBy(notBool ovlMemberParametric(facts(Fu, Di, In, At, Sy)) andThenBool t396NbIn(facts(Fu, Di, In, At, Sy), St, symIds(At)))
   rule [t396nb-default-nojunk-colour]: t396NbIdsBy(true) => SetItem(ctorAlone()) SetItem(writtenFactsNoDen())
   rule t396NbIdsBy(false) => .Set
   rule t396NbIn(_, _, .List) => false
@@ -14612,7 +14734,17 @@ module KORE-NATIVE
   syntax KItem ::= finVarResBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finVarResBy)]
   rule <k> finVarResBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketVarResult()) </answer>
-  rule <k> finVarResBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
+  rule <k> finVarResBy(false, Cx, S:KoreSort, P:KorePattern) => ovlParBy(ovlMemberParametric(cxFa(Cx)), Cx, S, P) </k>
+  // KDVARMEM: a sort-parametric overload member, a generator per instance that t710's no-base readers,
+  // t396's no-junk checks and the cycle and apart readers (cycMemberOpen, cycSibNoMember,
+  // cycMembersApart, cycOvlOthers, ovlNjCtors; ctorSym's isPlainSym and cycResIs's declared result
+  // both hide it) do not read (ovlMemberParametric, section 3): its ticket, never a value. A no
+  // model that holds is answered before it (wholeBy); the checks that read t396's generators give
+  // none there. No step is taken, so no step's cycle or apart reader is reached.
+  syntax KItem ::= ovlParBy(Bool, Ctx, KoreSort, KorePattern) [symbol(ovlParBy)]
+  rule <k> ovlParBy(true, _, _, _) => .K </k>
+       <answer> _ => unsupported(ticketOvlParam()) </answer>
+  rule <k> ovlParBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <rules> Hs </rules>
@@ -37358,8 +37490,9 @@ module KORE-NATIVE
   rule coneFrom(M, A:KoreSort, ListItem(_) Ws, Sn) => coneFrom(M, A, Ws, Sn) [owise]
 
   // The symbols an overload attribute names: each argument c{}() of a symbol-overload{}()
-  // attribute of an axiom.
-  syntax Set ::= overloadsOf(List)            [function, total, symbol(overloadsOf)]
+  // attribute of an axiom. An argument of any other form never reaches here: the theory read
+  // answers KK-OVL-ARG-FORM-UNREAD first (ovlArgCheck, below).
+  syntax Set ::= overloadsOf(List)           [function, total, symbol(overloadsOf)]
                | overloadsIn(List)            [function, total, symbol(overloadsIn)]
                | overloadArgs(KorePatterns)   [function, total, symbol(overloadArgs)]
   rule overloadsOf(.List) => .Set
@@ -37372,6 +37505,40 @@ module KORE-NATIVE
   rule overloadArgs(.KorePatterns) => .Set
   rule overloadArgs(`kore'Patterns`(`kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns), Ps:KorePatterns)) => SetItem(overloadNamed(C)) |Set overloadArgs(Ps)
   rule overloadArgs(`kore'Patterns`(_:KorePattern, Ps:KorePatterns)) => overloadArgs(Ps) [owise]
+  // KDOVLARGS (k-rust-a8's ask of 2026-12-05: no attribute argument is passed over unread). The
+  // member test (kk:t401-inj-ctor-distinct [ruling.kore] (4), which kk:t396-ctor-attribute-alone
+  // [ruling.kore] (4) and kk:t407-overload-uncovered [ruling.kore] (2) read) takes a symbol's
+  // membership from the arguments of a symbol-overload{}() attribute and from nothing else, so the
+  // member set is exactly what those arguments name. overloadArgs reads one form of argument, C{}()
+  // with no sort argument and no argument; the rule above passes every other form over. An argument
+  // written otherwise (C{S}(), the application of a member at a sort argument, as at
+  // native/controls/c5502-kdmemprobe-sorted-sibling-members-path-member-conditioned; or any other
+  // pattern) may still name a member, and a reader that decides on the member set read without it
+  // decides on a subset: at c5502 Qm and L were then no members, CYCSIB2's rule
+  // [t831-sibling-no-member] parted their sort and the cycle reader refuted the fixed point, done({other}),
+  // a value the text denies. So such an argument is not read as naming nothing: the theory read
+  // answers KK-OVL-ARG-FORM-UNREAD (ovlArgCheck, joined to the verdict's Check at read, as errataCheck
+  // is at judge), checked over every axiom of $MODULE's scope as written, before any reader runs, so no
+  // reader decides on a partial member set.
+  // Reading C{S}() as the member C at the instance S is precision for later. The alternative, the
+  // form passed over as before (mutation kdovlargs-arg-form-skipped, an edit of rule
+  // [kdovlargs-arg-form-unread]), gives done({other}) at c5502, a value against its end, counted under
+  // the waived-kill rule while c5502's expectation waiver stands (FLOW.toml).
+  syntax Check ::= ovlArgCheck(List)           [function, total, symbol(ovlArgCheck)]   // the scope's sentences, a List of KoreSentence (its axioms read)
+                 | ovlArgAttrs(List)           [function, total, symbol(ovlArgAttrs)]   // an axiom's attributes, a List of KoreApp
+                 | ovlArgForms(KorePatterns)   [function, total, symbol(ovlArgForms)]   // a symbol-overload{}() attribute's arguments
+  syntax String ::= ticketOvlArgUnread() [function, total, symbol(ticketOvlArgUnread)]
+  rule ticketOvlArgUnread() => "KK-OVL-ARG-FORM-UNREAD"
+  rule ovlArgCheck(.List) => pass
+  rule ovlArgCheck(ListItem(axiom { _:KoreSortVars } _:KorePattern `kore'Attrs`(As:KoreAppList)) L) => ovlArgAttrs(attrList(As)) &&C ovlArgCheck(L)
+  rule ovlArgCheck(ListItem(_) L) => ovlArgCheck(L) [owise]
+  rule ovlArgAttrs(.List) => pass
+  rule ovlArgAttrs(ListItem(`kore'App`(N:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L) => ovlArgForms(Ps) &&C ovlArgAttrs(L)
+    requires N ==K #token("symbol-overload", "KoreId")
+  rule ovlArgAttrs(ListItem(_) L) => ovlArgAttrs(L) [owise]
+  rule ovlArgForms(.KorePatterns) => pass
+  rule ovlArgForms(`kore'Patterns`(`kore'App`(_:KoreSymbolId, .KoreSorts, .KorePatterns), Ps:KorePatterns)) => ovlArgForms(Ps)
+  rule [kdovlargs-arg-form-unread]: ovlArgForms(`kore'Patterns`(_:KorePattern, _:KorePatterns)) => partial(ticketOvlArgUnread()) [owise]
 
   // Two heads at one place of a match, each at its sort arguments: an injection at S', S against a
   // symbol t401's scope test selects at S' < S, either way round (injCtorApart), is apart by t401

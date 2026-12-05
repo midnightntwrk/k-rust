@@ -727,6 +727,7 @@ t451-values-refuses-when-one-value = ["defaults"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]
+kdovlargs-arg-form-skipped = ["conventions"]
 t401-idem-unit-in-scope = ["conventions"]
 lhs-and-second-operand-unread = ["final"]
 inj-same-sort-identity = ["t413"]
@@ -1130,6 +1131,11 @@ t396-nojunk-member-function-counted = ["defaults"]
 # junk with every instance of a sort-parametric constructor among the generators ((14),
 # "Sort-parametric constructors"), read at its instance at S (rule t396-ctor-instance-at-sort).
 t396-ctor-instance-at-sort-dropped = ["defaults"]
+# KDVARMEM: kk:t396-ctor-attribute-alone's decided default constructors-unless-equated states no
+# junk with every instance of a sort-parametric overload member carrying neither function{}() nor
+# hook{}() among the generators ((14), KCore 2026-12-05), refused where kore.k does not read it
+# (rule t396-member-parametric-unread).
+t396-member-parametric-unread-dropped = ["defaults"]
 t711-injection-leaf-taken = ["defaults"]
 # T244STEP: kk:t244-eq-many-valued-no-functional's bound (function{}(), at most one value) read at the step's
 # one-value fact of a term an unconditioned equation equates with a function's application (k-rust-a8's
@@ -1499,6 +1505,8 @@ nameprec-value-count-named = ["ml-meaning"]
 wtonto2-nojunk-default-apart-term-dropped = ["defaults", "ml-meaning"]
 # WTONTO2 (kore.k section 5, rule [wtonto2-ctor-oneway-refused]): the whole-text count's pass read as consistency beside an unlisted constructor carrying t396's default facts, as if wtOnto's re-choice within the generators' carrier kept t396's apart and one-way facts (against the default reading and the constructors' no-confusion sentences' matching-logic meaning).
 wtonto2-ctor-oneway-unread = ["defaults", "ml-meaning"]
+# WTONTOMEM (kore.k section 5, rule [wtontomem-member-refused]): the whole-text count's pass read as consistency beside an unlisted overload member that is a non-function head, as if wtOnto's re-choice within the generators' carrier kept t407's overload-equal apartness of the member's uncovered terms (against the default pick and the no-junk sentence's matching-logic meaning).
+wtontomem-member-unread = ["defaults", "ml-meaning"]
 # ACFIX (kore.k section 7, rule [acfix-law-at-lhs]): an equation's left side applying a symbol t406 (5)'s convention adds a law at is matched against the term written alone, as if the law's law-equal terms of the arguments were other elements.
 acfix-law-at-lhs-unread = ["conventions", "ml-meaning"]
 # WREQINJ (kore.k section 5b, rule [t401-written-eq-inj-apart]): a written c() = inj{A,T}(t), c valued by its written one-value sentence and t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
