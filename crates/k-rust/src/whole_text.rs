@@ -2287,7 +2287,7 @@ pub fn read_sentences_from(
             loaded,
             &modules,
         ))
-        .chain(unit_law_unread(definition, module))
+        .chain(unit_law_unread(definition, module, loaded))
         .chain(hooked_unit_law_unread(definition, module))
         .chain(equated_argument_sentences(
             definition,
@@ -2374,10 +2374,10 @@ pub fn read_sentences_from(
     // The forms found only where decided false, some naming an ingredient's entry.
     sentences
         .decided_false
-        .extend(unit_law_sentences(definition, module));
+        .extend(unit_law_sentences(definition, module, loaded));
     sentences
         .decided_false
-        .extend(unit_law_variant_sentences(definition, module));
+        .extend(unit_law_variant_sentences(definition, module, loaded));
     sentences.decided_false.extend(no_junk_injection_sentences(
         &errata_declarations,
         loaded,
@@ -3321,8 +3321,12 @@ const HOOK_VARIABLES: usize = 6;
 /// a meeting at one law says nothing of another, and the answer without the unread law would be
 /// one about a different theory, so the refusal stands before it. A hooked law beside a sentence
 /// read without it ([`hooked_unit_law_unread`]) is unread in the same way.
-fn unit_law_sentences(definition: &Definition, module: &str) -> Vec<FalseSentence> {
-    if unit_law::unread_unit_laws(definition, module).is_some()
+fn unit_law_sentences(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+) -> Vec<FalseSentence> {
+    if unit_law::unread_unit_laws(definition, module, &apart_every_reading(loaded)).is_some()
         || !unit_law::hooked_unit_laws_unread(definition, module).is_empty()
     {
         return Vec::new();
@@ -3374,15 +3378,28 @@ fn unit_law_sentences(definition: &Definition, module: &str) -> Vec<FalseSentenc
 /// beside t100 there. None is found beside a hooked law read without a sentence that may
 /// contradict it ([`hooked_unit_law_unread`]): the variant's no model is a meeting at another
 /// law, which reads nothing of the hooked one (KCore, 2026-12-04: law by law).
-fn unit_law_variant_sentences(definition: &Definition, module: &str) -> Option<FalseSentence> {
+///
+/// (4)(b)'s variant is read beside a constructor that `constructor{}()` states apart from the
+/// unit under every reading of kk:t396-ctor-attribute-alone, as `loaded` classifies the pair's
+/// clash (`unit_law::VariantCase::OneWayConstructor`), at its instance at the law's sort where
+/// its result sort is a sort variable (VARUNIT, c5562: before, no such constructor was read, and
+/// a default run answered past the no model). The element is t396 reason (5)'s, every
+/// reading's, so t833 is named alone.
+fn unit_law_variant_sentences(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+) -> Option<FalseSentence> {
     if !unit_law::hooked_unit_laws_unread(definition, module).is_empty() {
         return None;
     }
-    let found = unit_law::variant_no_model(definition, module)?;
+    let found =
+        unit_law::variant_no_model_by_attribute(definition, module, &apart_every_reading(loaded))?;
     let ingredient = found.ingredient();
     let (other, apart_from_unit) = match found.case {
         unit_law::VariantCase::Apart { other } => (other, String::new()),
-        unit_law::VariantCase::OneWay { other } => {
+        unit_law::VariantCase::OneWay { other }
+        | unit_law::VariantCase::OneWayConstructor { other, .. } => {
             (other, format!(", none of {}()'s", found.law.unit))
         }
     };
@@ -3401,6 +3418,16 @@ fn unit_law_variant_sentences(definition: &Definition, module: &str) -> Option<F
             }
         ),
     })
+}
+
+/// Whether `loaded` classifies the clash of two symbols as `constructor{}()`'s apartness under
+/// every reading of kk:t396-ctor-attribute-alone, the unit-law readers' test
+/// (`unit_law::variant_no_model_by_attribute`, `unit_law::unread_unit_laws`).
+pub(crate) fn apart_every_reading(loaded: &BackendDefinition) -> impl Fn(&str, &str) -> bool {
+    |other, unit| {
+        loaded.constructors_apart_by_attribute(other, unit)
+            == Some(AttributeApartness::EveryReading)
+    }
 }
 
 /// The unit-law form not decided ([`UndecidedForm::UnitLawUnread`]): a theory that carries an
@@ -3428,12 +3455,16 @@ fn unit_law_variant_sentences(definition: &Definition, module: &str) -> Option<F
 /// does not decide (no element to start from, a pattern using a sort variable, an alias head)
 /// stands at the silence the fragments do not read, and its law is found here unless it meets
 /// otherwise.
-fn unit_law_unread(definition: &Definition, module: &str) -> Option<Found> {
+fn unit_law_unread(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+) -> Option<Found> {
     let unit_law::UnreadUnitLaws {
         outside,
         unmet,
         shapeless,
-    } = unit_law::unread_unit_laws(definition, module)?;
+    } = unit_law::unread_unit_laws(definition, module, &apart_every_reading(loaded))?;
     let laws = unmet
         .iter()
         .map(|law| format!("{} with {}", law.symbol, law.unit))

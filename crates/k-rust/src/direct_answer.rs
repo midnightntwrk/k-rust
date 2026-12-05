@@ -2867,7 +2867,12 @@ fn theory_no_model_under(
     // sentence krust reads without it (`kore::unit_law::hooked_unit_laws_unread`, HOOKUNIT): the
     // text's own refusal stands there.
     if let TopMeetings::ReadingBased(found) = unit_law_top_meetings(definition, module_name)
-        && unread_unit_laws(definition, module_name).is_none()
+        && unread_unit_laws(
+            definition,
+            module_name,
+            &crate::whole_text::apart_every_reading(loaded),
+        )
+        .is_none()
         && hooked_unit_laws_unread(definition, module_name).is_empty()
         && let Some(record) = unit_law_answer(&found, mode, named, ids.clone())?
     {

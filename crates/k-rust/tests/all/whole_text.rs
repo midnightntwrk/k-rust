@@ -9425,6 +9425,90 @@ fn c4226_is_refused_at_its_unread_unit_law() {
     }
 }
 
+/// c5562's text (krs native control c5562-varprobe-unit-law-var-ctor-apart-nomodel), with the
+/// constructor `third` put in `u`'s place: `None` keeps `u{R}() : R`, `Some("")` drops it, and
+/// `Some(declaration)` writes that declaration instead.
+fn c5562_text(third: Option<&str>) -> (String, String, String) {
+    let third = third.unwrap_or("symbol Lblu{R}() : R [constructor{}()]");
+    (
+        format!(
+            "[]\nmodule M\n  sort SortS{{}} []\n  sort SortP{{}} []\n  \
+             symbol Lble{{}}() : SortS{{}} [constructor{{}}()]\n  \
+             symbol Lblc{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [constructor{{}}(), unit{{}}(Lble{{}}())]\n  \
+             {third}\n  \
+             symbol Lbltop{{}}() : SortP{{}} [constructor{{}}()]\n  \
+             symbol Lblfin{{}}() : SortP{{}} [constructor{{}}()]\n  \
+             axiom{{R}} \\implies{{SortS{{}}}} (\\and{{SortS{{}}}} (Lblc{{}}(X0:SortS{{}}, X1:SortS{{}}), Lblc{{}}(Y0:SortS{{}}, Y1:SortS{{}})), Lblc{{}}(\\and{{SortS{{}}}} (X0:SortS{{}}, Y0:SortS{{}}), \\and{{SortS{{}}}} (X1:SortS{{}}, Y1:SortS{{}}))) [constructor{{}}()]\n  \
+             axiom{{}} \\rewrites{{SortP{{}}}} (Lbltop{{}}(), Lblfin{{}}()) []\nendmodule []\n"
+        ),
+        "Lbltop{}()".to_owned(),
+        "M".to_owned(),
+    )
+}
+
+/// VARUNIT, c5562: `c` carries `unit{}(e())`, `c` one way is written under `axiom{R}` (the
+/// parametric variant, a fact by kk:t833-erratum-parametric-variant (3)), and `u{R}() : R`
+/// carries `constructor{}()`. Its instance `u{S}` is a constructor of `S` (KCore, 2026-12-05),
+/// apart from `e` under every reading of kk:t396-ctor-attribute-alone, with an element by its
+/// reason (5); by t833 (5)'s (b) steps every element of `S` is `e()`'s, `u{S}()`'s too, which
+/// the apartness denies: no model, `nomodel{t833}` in both modes, recording no reading
+/// (c5562's end.toml). Before, the variant reader read no instance of `u` at `S` and only a
+/// written apartness, so a default run answered the value `{fin}` (a wrong value) and a strict
+/// one stopped at constructor-attribute-meaning.
+///
+/// The sibling with a constructor `x` of `S` in `u`'s place is the same no model, and was the
+/// same wrong value (the variant reader read no apartness of `constructor{}()`).
+#[test]
+fn c5562_the_unit_law_beside_a_variable_result_constructor_has_no_model() {
+    answers_variant_no_model("c5562", &c5562_text(None), None);
+    answers_variant_no_model(
+        "c5562 with x of S for u",
+        &c5562_text(Some("symbol Lblx{}() : SortS{} [constructor{}()]")),
+        None,
+    );
+    let parsed = parse_definition(&c5562_text(None).0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, "M").unwrap();
+    let sentences = read_sentences(&parsed, "M", &loaded);
+    assert!(
+        sentences.decided_false.iter().any(|found| found.sentence
+            == "an axiom whose sort parameters its pattern does not use states Lblc one way, \
+                beside the unit law of Lblc with Lble and the constructor Lblu{SortS{}} apart \
+                from Lble under every reading of kk:t396-ctor-attribute-alone"),
+        "{sentences:?}"
+    );
+}
+
+/// c5562's contrast without `u`: `S = {0}`, `e = c(0, 0) = 0` is a model, so nothing is decided
+/// false and no no model is answered. The answers are those of the text before VARUNIT, which
+/// reads nothing new here (no variable-result constructor, no constructor of `S` but `c` and
+/// `e`): a strict run stops at constructor-attribute-meaning (the meeting of `c` apart from `e`
+/// that only `constructors-for-sort` states), and a default run, which takes no such reading,
+/// refuses before running, since the parametric variant puts the theory in neither unit-law
+/// fragment, at the silence sort-parameter-variant. `{fin}` would be a correct value; the
+/// refusal is a precision gap of the fragment test, not of this lane.
+#[test]
+fn c5562_without_the_variable_result_constructor_keeps_its_answers() {
+    let inputs = c5562_text(Some(""));
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, "M").unwrap();
+    let sentences = read_sentences(&parsed, "M", &loaded);
+    assert!(sentences.decided_false.is_empty(), "{sentences:?}");
+    match record(&inputs, ReadingModeArg::Default).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::DECLARATION, "{cause}");
+            assert!(cause.contains("sort-parameter-variant"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("constructor-attribute-meaning"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
 /// UNITCONTRA-2's decided control: two unit laws outside the fragments, each with its own
 /// meeting resting on no reading, each a sentence decided false, and the no model names the
 /// union of their entries. `c` at `S` is written one way and `y`, written apart from `e` with no
