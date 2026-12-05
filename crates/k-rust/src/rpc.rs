@@ -4011,12 +4011,20 @@ mod tests {
         done.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
     }
 
+    /// The protocol tests' text. It writes no no-junk sentence at SortState, so
+    /// kk:t396-ctor-attribute-alone's default no junk confines SortState to its generators; with
+    /// `next` alone that is one element, and `state`, no generator, would be demanded a value of
+    /// a finite sort (nojunk-default-bound, NOJUNK-COUNT). The unused recursive constructor
+    /// `more` keeps SortState infinite, so these tests keep testing the protocol (AUDIT396-5's
+    /// pattern).
     const DEFINITION: &str = r#"[]
         module TEST
           sort SortState{} []
           symbol state{}() : SortState{}
             [function{}(), total{}(), injective{}(), no-evaluators{}()]
           symbol next{}() : SortState{}
+            [constructor{}(), total{}(), injective{}()]
+          symbol more{}(SortState{}) : SortState{}
             [constructor{}(), total{}(), injective{}()]
           axiom{} \rewrites{SortState{}}(
             \and{SortState{}}(state{}(), \top{SortState{}}()),
@@ -4168,6 +4176,11 @@ mod tests {
         ))
     }
 
+    /// A text whose start applies the console hook `IO.write`. SortK writes no no-junk sentence;
+    /// with `dotk` its only generator, t396's default no junk would confine SortK to one element
+    /// and refuse the start's `write`, no generator, before the hook is met (nojunk-default-bound).
+    /// The unused recursive constructor `more` keeps SortK infinite, so the test keeps testing
+    /// the unsupported hook (AUDIT396-5's pattern).
     fn console_hook_service() -> RpcService {
         RpcService::new(BackendSession::new(
             parse_definition(
@@ -4177,6 +4190,7 @@ mod tests {
                   hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                   sort SortK{} []
                   symbol dotk{}() : SortK{} [constructor{}(), total{}()]
+                  symbol more{}(SortK{}) : SortK{} [constructor{}(), total{}(), injective{}()]
                   hooked-symbol write{}(SortInt{}, SortString{}) : SortK{}
                     [function{}(), total{}(), hook{}("IO.write")]
                 endmodule []"#,
