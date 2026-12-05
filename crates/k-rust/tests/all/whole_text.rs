@@ -12753,14 +12753,23 @@ fn the_cycle_search_follows_every_context_and_pattern_arguments() {
     }
 }
 
-/// The kompiled texts of k2lean's fixtures hold no `equation-value-cycle` sentence: no function
-/// equation there closes a chain through a constructor at the same arguments.
+/// The kompiled texts of k2lean's fixtures hold no `equation-value-cycle` sentence at the same
+/// arguments: no function equation there closes a chain on its own application.
+///
+/// Since TARGETCYC-4c (every context but a bare call deep, k-rust-a8's ruling (a)) the
+/// structural recursions there through a hook context (`_orBool_`, `_+Int_`, `_andBool_`) over
+/// hooked lists, maps and integers are found at other arguments (29 sentences in 14 fixtures
+/// at 4c's commit): each has a model, and is refused only because the measures over integers and
+/// hooked collections are not read yet (TARGETCYC-4b, the known over-refusal, never unsound).
 #[test]
-fn kompiled_fixtures_hold_no_value_cycle_sentence() {
+fn kompiled_fixtures_hold_no_literal_value_cycle_sentence() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
     let (scanned, hits) = form_hits(&[root], UndecidedForm::EquationValueCycle);
     assert!(scanned > 0);
-    assert!(hits.is_empty(), "{hits:#?}");
+    assert!(
+        hits.iter().all(|hit| hit.contains("at other arguments")),
+        "{hits:#?}"
+    );
 }
 
 /// WAPART: a text with T's no-junk sentence over the one generator c : B -> T, B's no-junk
