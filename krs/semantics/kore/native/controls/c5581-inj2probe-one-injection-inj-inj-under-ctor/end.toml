@@ -10,7 +10,9 @@ argument at B into R carrying constructor{}(), and a constant one of R carrying 
 c, of every f-term and of one; the subsort sentences of A < B and C < B, written with inj; the
 sentence that one and every f-term share no element; and one rewrite axiom at R,
 r: f(inj{A,B}(X:A)) => one. No sort is A or below it and C or below it. The start is
-f(inj{C,B}(c)).
+f(inj{C,B}(c)). one carries constructor{}() so that R's generators are f and one (with one plain
+and written apart from f, t396's default no junk at R leaves no model: rule
+t396nj-default-nojunk-apart, as c5580's argument says).
 The relation is A < B and C < B (kk:t399-inj-coherence-convention [ruling.kore] (4)). A and C are
 different and no sort is at or below both, and the text declares exactly one sortInjection{}()
 symbol, so kk:t401-inj-ctor-distinct (2) holds at the two pairs by its [ruling.kore] (6):

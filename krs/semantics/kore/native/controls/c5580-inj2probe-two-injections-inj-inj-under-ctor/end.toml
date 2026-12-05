@@ -12,10 +12,13 @@ the subsort sentences of A < B and C < B with the attributes subsort{A, B}() and
 written with inj; the sentence that one and every f-term share no element; and one rewrite axiom at
 R, r: f(inj{A,B}(X:A)) => one. No sort is A or below it and C or below it. The start is
 f(inj{C,B}(c)), one element by c's, the subsort sentence's and f's one-value sentences.
+one carries constructor{}() so that R's generators are f and one: with one a plain symbol, written
+apart from f, kk:t396-ctor-attribute-alone's default no junk at R (f the only generator) leaves no
+model (rule t396nj-default-nojunk-apart, nomodel {t396, t836}, measured on the first draft of this
+text), right by meaning and beside the point probed here.
 The point. r's left side at X := x holds the start's element where f(inj{A,B}(x)) and
-f(inj{C,B}(c)) share it. Under kk:t396-ctor-attribute-alone's decided default
-constructors-unless-equated (registry row constructor-attribute-meaning) f is one to one, so that is
-where inj{A,B}(x) and inj{C,B}(c) share an element. No written sentence relates the two:
+f(inj{C,B}(c)) share it. Under t396's decided default constructors-unless-equated f is one to one,
+so that is where inj{A,B}(x) and inj{C,B}(c) share an element. No written sentence relates the two:
 kk:t401-inj-ctor-distinct (2) would add \not{B}(\and{B}(inj{A,B}(X0:A), inj{C,B}(Y0:C))) at the
 injection of K's account of subsorts (its [ruling.kore] (6): A < B and C < B of the closed written
 relation, A and C different, no sort at or below both), but which symbol that convention is about,
@@ -42,11 +45,13 @@ What kore.k computes (measured, INJ2PROBE, krust 75ce2b3a34 krun of the t843 des
 main 9ab820faf4): matchOther meets inj{A,B}(X) against inj{C,B}(c), injInjApart holds, injSymIn
 gives severalSyms, so rule t841-inj-inj-apart-unstated answers the unstated fact, and section 5b
 writes the split, r's right side reading no variable: the two finals above.
-The strict end. kk:t396-ctor-attribute-alone's readings part it (under stated-laws-only f need not
-be one to one, and f(inj{A,B}(x)) may hold f(inj{C,B}(c))'s element in a model where the images are
-apart), and kk:t400-ctor-functional's do (under at-least-one one's written one-value sentence keeps
-its at-least part alone, and the successor's elements differ between models, as at
-native/controls/c4138-injapart-two-injections-inj-inj): open on t396 and t400.
+The strict end. The two conditions are stated over the f-terms themselves, so they hold whether or
+not f is one to one: t396's readings do not part the end. kk:t400-ctor-functional's do (under
+at-least-one one's written one-value sentence keeps its at-least part alone, and the successor's
+elements differ between models, as at native/controls/c4138-injapart-two-injections-inj-inj): open
+on t400. The end was first recorded as the interim unsupported("KK-WAVE0-L3-UNSTATED"), and
+re-recorded as the conditioned list once kore.k was measured writing it: both are sound, the list
+is the end.
 What this control tells. It probes whether the matcher reads t401 (2) at two injections of
 incomparable sources below a constructor, with the left side's injection applied to a variable,
 only where the text declares exactly one sortInjection{}() symbol (matchOther, rule
@@ -54,10 +59,10 @@ t841-inj-inj-apart-unstated). native/controls/c5581 is the same text without inj
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional"]
+open = "kk:t400-ctor-functional"
 
 [default_end]
-defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value" }
+defaults = { constructor-term-value-count = "one-value" }
 finals = [
   '''\and{SortR{}}(Lblf{}(inj{SortC{}, SortB{}}(Lblc{}())), \not{SortR{}}(\exists{SortR{}}(X:SortA{}, Lblf{}(inj{SortA{}, SortB{}}(X:SortA{})))))''',
   '''\and{SortR{}}(Lblone{}(), \ceil{SortR{}, SortR{}}(\and{SortR{}}(Lblf{}(inj{SortC{}, SortB{}}(Lblc{}())), \exists{SortR{}}(X:SortA{}, Lblf{}(inj{SortA{}, SortB{}}(X:SortA{}))))))''',
