@@ -11086,6 +11086,9 @@ module KORE-NATIVE
   //   - a written carrier bound of kk:t842-carrier-bound-nomodel's forms (i), (ii) or (iii)'s
   //     membership, at a sort where no model is shown by form (cbOpen, section 5, T842W):
   //     KK-WHOLETEXT-CARRIER-BOUND.
+  //   - the count's pass beside an unlisted constructor carrying t396's facts, or an unlisted overload
+  //     member t407 may part (section 5, WTONTO2, WTONTOMEM): KK-WTONTO-CTOR-APART-UNREAD,
+  //     KK-WTONTO-MEMBER-APART-UNREAD.
   // Where several forms are open, the ticket is the least name of those met (wtPick over the names
   // in String order, as lesserTicket orders two tickets that meet); the cell keeps them all.
   // Alternative (MUTATIONS.toml a8-wholetext-ticket-dropped): the bare value stands, as before.
@@ -11098,7 +11101,8 @@ module KORE-NATIVE
                   | ticketWtNjReads()    [function, total, symbol(ticketWtNjReads)]
                   | ticketWtNjAlone()    [function, total, symbol(ticketWtNjAlone)]
                   | ticketWtOntoCtor()   [function, total, symbol(ticketWtOntoCtor)]
-                  | wtTicket(Set)        [function, total, symbol(wtTicket)]
+                  | ticketWtOntoMem()    [function, total, symbol(ticketWtOntoMem)]
+                  | wtTicket(Set)      [function, total, symbol(wtTicket)]
                   | wtPick(List, Set)    [function, total, symbol(wtPick)]
                   | wtPickBy(Bool, String, List, Set) [function, total, symbol(wtPickBy)]
   rule ticketWtHookKept()   => "KK-WHOLETEXT-HOOK-KEPT"
@@ -11109,10 +11113,11 @@ module KORE-NATIVE
   rule ticketWtNjReads()    => "KK-WHOLETEXT-NOJUNK-READS"
   rule ticketWtNjAlone()    => "KK-WHOLETEXT-NOJUNK-ALONE"
   rule ticketWtOntoCtor()   => "KK-WTONTO-CTOR-APART-UNREAD"
+  rule ticketWtOntoMem()    => "KK-WTONTO-MEMBER-APART-UNREAD"
   // the names in String order
   rule wtTicket(Ts) => wtPick(ListItem(ticketWtCarrierBound()) ListItem(ticketWtEqForm()) ListItem(ticketWtFnMeet()) ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
                               ListItem(ticketWtInjEq()) ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads())
-                              ListItem(ticketWtOvlNoConf()) ListItem(ticketWtOntoCtor()), Ts)
+                              ListItem(ticketWtOvlNoConf()) ListItem(ticketWtOntoCtor()) ListItem(ticketWtOntoMem()), Ts)
   rule wtPick(.List, _) => ""
   rule wtPick(ListItem(T:String) L:List, Ts:Set) => wtPickBy(T in Ts, T, L, Ts)
   rule wtPick(ListItem(_) L, Ts) => wtPick(L, Ts) [owise]
@@ -11140,6 +11145,7 @@ module KORE-NATIVE
                | wtNjA(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjA)]   // a base, .., flattened, as written
                | wtNjB(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjB)]   // no over-count
                | wtNjO(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjO)]   // an unlisted constructor with a t396 fact (wtOntoCtorIn)
+               | wtNjM(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjM)]   // an unlisted overload member t407 may part (wtOntoMemIn)
                | wtNjC(Bool, Bool, Map, KoreSort, List)     [function, total, symbol(wtNjC)]      // read forms covered, alone at S, symbols, S, the List
   syntax Map ::= wtEqs(Ctx)   [function, total, symbol(wtEqs)]
                | wtEqls(Ctx)  [function, total, symbol(wtEqls)]
@@ -11220,12 +11226,16 @@ module KORE-NATIVE
   // nullary constructor beside a non-constructor generator has a model), a precision loss only.
   // Not read here, so still let through: one-way facts of other sources (kk:t493's and kk:t801's
   // defaults at a symbol without constructor{}(), injectiveOneWay, injFunctionOneWay) and t401's
-  // convention at an unlisted D beside listed generators not all injections.
+  // convention at an unlisted D beside listed generators not all injections. A member's apartness,
+  // t407's, is asked next (wtNjM, wtOntoMemIn, rule [wtontomem-member-refused], WTONTOMEM).
   // Alternative (MUTATIONS.toml wtonto2-ctor-oneway-unread): the count's pass stands, as before.
   rule wtNjB(true, facts(Fu, Di, In, At, Sy), All, \or { S:KoreSort } ( Ds:KorePatterns ), P)
     => wtNjO(wtOntoCtorIn(Fu, At, Sy, S, njGens(Ds), symIds(At)), facts(Fu, Di, In, At, Sy), All, \or { S } ( Ds ), P)
   rule [wtonto2-ctor-oneway-refused]: wtNjO(true, _, _, _, _) => SetItem(ticketWtOntoCtor())
   rule wtNjO(false, facts(Fu, Di, In, At, Sy), All, \or { S:KoreSort } ( Ds:KorePatterns ), P)
+    => wtNjM(wtOntoMemIn(Fu, At, Sy, S, njGens(Ds), symIds(At)), facts(Fu, Di, In, At, Sy), All, \or { S } ( Ds ), P)
+  rule [wtontomem-member-refused]: wtNjM(true, _, _, _, _) => SetItem(ticketWtOntoMem())
+  rule wtNjM(false, facts(Fu, Di, In, At, Sy), All, \or { S:KoreSort } ( Ds:KorePatterns ), P)
     => wtMultiAfter(wtNjC(njReadsAtA(Fu, At, Sy, \or { S } ( Ds ), wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )), All),
                           wtNjAloneOr(wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, S, P, All), facts(Fu, Di, In, At, Sy), All, P), Sy, S, All),
                     facts(Fu, Di, In, At, Sy), All, \or { S } ( Ds ))
@@ -11239,6 +11249,40 @@ module KORE-NATIVE
   rule wtOntoCtorIn(Fu:Set, At:Map, Sy:Map, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L)
     => (notBool D in Gs andBool cycResIs(Sy, D, S) andBool ctorOneWayAt(Fu, At, D)) orElseBool wtOntoCtorIn(Fu, At, Sy, S, Gs, L)
   rule wtOntoCtorIn(Fu:Set, At:Map, Sy:Map, S:KoreSort, Gs:Set, ListItem(_) L) => wtOntoCtorIn(Fu, At, Sy, S, Gs, L) [owise]
+  // The same refusal where the unlisted D is an overload family member (WTONTOMEM; KDMEMPROBE's
+  // probe 1, native/controls/c5500). ctorOneWayAt leaves members out (rule [t396-members-left-out]:
+  // t396 states neither fact of a member), and a member's separation is kk:t407-overload-uncovered's:
+  // under the pick overload-equal, the decided default at a meet-closed family (registry row
+  // overload-uncovered-arguments), a member's term at arguments no more specific member covers shares
+  // no element with another member's term there nor with a constructor of S outside every family
+  // (rule [t407-family-apart-uncovered], rule [t407-overload-equal-outside], section 3b). These are
+  // convention sentences too, not in the gate's List, and wtOnto's re-choice of D(x) as one element of
+  // C where D(x) meets C nowhere may put a member's uncovered term on a listed constructor's or another
+  // member's element, against them. c5500: d(T) and a nullary e, anywhere{}() members of the closed
+  // family {d, e} named by a \top axiom's symbol-overload{}() attribute alone (no overload equation,
+  // so no argument covered), beside a written \or{S}(a, \bottom) and a constructor a outside every
+  // family, each with a written one-value sentence: by meaning no model under overload-equal (d(v) and
+  // e apart from a, and a's by the no-junk sentence), a model under overload-equal-covered-only (S one
+  // element); measured done({a}) on main at 7b807c66e2, a value where the default end is
+  // nomodel{t407, t836}. Where such a D exists the count's pass is refused with the ticket, whatever
+  // the family's closure, its cleanness and whether an overload equation covers D: a ticket is no
+  // value, and it covers the shape where D heads an overload axiom's left side onto a listed member,
+  // D(inj(K)) = P(K) (wtOnto reads the axiom and re-chooses D's uncovered terms into C). The member
+  // test is t407's scope as ovlOutside reads it: an argument of a symbol-overload{}() attribute
+  // (overloadNamed, kk:t401-inj-ctor-distinct [ruling.kore] (4)) that is a non-function head
+  // (ctorSym: no sort parameter, no function{}(), no hook). A function member is let through as
+  // before: t407 rules constructor families (section 3b) and states nothing of a function's terms, and
+  // rule [ovlinj-onto-equality-right] admits one defined onto C by its overload axiom (c1810's capN).
+  // Wider than the unsound cases (under overload-equal-covered-only, or at an unlisted member whose
+  // every value already lies in C, the count's pass is sound): a precision loss. Deciding the no model
+  // ({t407, t836} by RANK, as wtonto2-nojunk-default-apart-term decides t396's nullary shape) is the
+  // forward step.
+  // Alternative (MUTATIONS.toml wtontomem-member-unread): the count's pass stands at a member, as before.
+  syntax Bool ::= wtOntoMemIn(Set, Map, Map, KoreSort, Set, List)   [function, total, symbol(wtOntoMemIn)]   // the facts' first Set, attributes, symbols, S, the listed generators, the keys
+  rule wtOntoMemIn(_, _, _, _, _, .List) => false
+  rule wtOntoMemIn(Fu:Set, At:Map, Sy:Map, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L)
+    => (notBool D in Gs andBool cycResIs(Sy, D, S) andBool overloadNamed(D) in Fu andBool ctorSym(Sy, At, D)) orElseBool wtOntoMemIn(Fu, At, Sy, S, Gs, L)
+  rule wtOntoMemIn(Fu:Set, At:Map, Sy:Map, S:KoreSort, Gs:Set, ListItem(_) L) => wtOntoMemIn(Fu, At, Sy, S, Gs, L) [owise]
   // No over-count, read over the whole text (WTCOUNT; k-rust-a8's rulings of 2026-12-02 05:45 and
   // 06:25 on WHOLETEXT's COUNT form). njOnlyGens' test (section 5b), with one more symbol let through:
   // a symbol D whose result is S that is no generator but is DEFINED ONTO THE GENERATORS by the text
@@ -11298,7 +11342,9 @@ module KORE-NATIVE
   // one element of C to a constructor D at two arguments, which t396's one-way fact denies, two
   // unlisted constructors re-chosen into one element) are let through here, and the passed count is
   // then refused where any unlisted D of result S has a t396 fact (rule
-  // [wtonto2-ctor-oneway-refused], WTONTO2, at wtNjB: KK-WTONTO-CTOR-APART-UNREAD).
+  // [wtonto2-ctor-oneway-refused], WTONTO2, at wtNjB: KK-WTONTO-CTOR-APART-UNREAD), or is an overload
+  // member that is a non-function head, which t407's overload-equal may part (rule
+  // [wtontomem-member-refused], WTONTOMEM: KK-WTONTO-MEMBER-APART-UNREAD).
   // Alternative (MUTATIONS.toml wtcount-onto-unread): such a D counts as an over-count, as before.
   syntax Bool ::= wtCountOk(Facts, KorePattern, List)                        [function, total, symbol(wtCountOk)]       // the facts, the sentence flattened, the gate's whole List
                 | wtCountBy(Bool, Facts, Set, Map, Map, KoreSort, KorePatterns, List) [function, total, symbol(wtCountBy)] // S plain, the facts, their first Set, attributes, symbols, S, the sentence's patterns, the List

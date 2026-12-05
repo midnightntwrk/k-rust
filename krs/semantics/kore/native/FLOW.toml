@@ -3742,6 +3742,26 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WTONTO-CTOR-APART-UNREAD"
 reason = "KK-WTONTO-CTOR-APART-UNREAD: neither unlisted constructor is apart from the listed non-constructor a, so no whole-text no-junk check holds; the whole-text count passes (wtOnto re-chooses d1 and d2 one at a time into a's one element), and rule wtonto2-ctor-oneway-refused refuses that pass, d1 and d2 carrying t396's default facts. The end nomodel{t396, t836} stands (t396 parts d1 and d2, S has one element), reached once a whole-text check reads t396's apartness among unlisted constructors"
 
+# WTONTOMEM (2026-12-05): KDMEMPROBE probe 1, wtOnto's re-choice at an unlisted overload member, measured
+# done({a}) on main at 7b807c66e2 where the default end is nomodel{t407, t836}; rule
+# [wtontomem-member-refused] now refuses the count's pass there (precision, no wrong value). `reaches`
+# predicted from the rule, to be confirmed by the desk-kc run of the lane's kore.k.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5500-kdmemprobe-wtonto-member-args-omitted-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-MEMBER-APART-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WTONTO-MEMBER-APART-UNREAD"
+reason = "KK-WTONTO-MEMBER-APART-UNREAD: d(T) and e, unlisted anywhere{}() members of the closed family {d, e}, are no constructors t396 parts (members left out), so rule wtonto2-ctor-oneway-refused does not hold; the whole-text count passes (wtOnto re-chooses d(v) and e into a's one element), and rule wtontomem-member-refused refuses that pass, d and e overload members that are non-function heads. The default end nomodel{t407, t836} stands (overload-equal parts d(v) and e from the constructor a outside every family, and the no junk makes both a's), reached once a whole-text check reads t407's apartness beside a no-junk count"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5530-wtontomem-general-member-unlisted-onto-listed-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-MEMBER-APART-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WTONTO-MEMBER-APART-UNREAD"
+reason = "KK-WTONTO-MEMBER-APART-UNREAD: g, the general member of the closed family {g, p}, is unlisted by the written no-junk of Exp, which lists p; wtOnto reads g's one-value sentence and its overload axiom g(inj{Int,Exp}(X)) = p(X) (a listed injection's term, a listed generator's term) and lets g through, the whole-text count passes, and rule wtontomem-member-refused refuses that pass, g an overload member that is a non-function head. The default end nomodel{t407, t836} stands (g at p(one())'s element, an uncovered argument, is apart from every listed generator under overload-equal, and the no junk makes it one of them), reached once a whole-text check reads t407's apartness beside a no-junk count"
+
 # T842W2 (2026-12-05): t842's widened class read by kore.k section 5 (rules [t842-term-bound-nomodel],
 # [t842-lower-not-forall-nomodel], [t842-lower-exists-apart-nomodel]) and its guard
 # KK-WHOLETEXT-CARRIER-BOUND (rule [t842-bound-unread-ticket]) where a bound stands that no rule decides

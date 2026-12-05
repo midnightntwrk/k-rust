@@ -1,0 +1,59 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5530-wtontomem-general-member-unlisted-onto-listed-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5530-wtontomem-general-member-unlisted-onto-listed-nomodel.kore):
+#   native/controls/c5120-ovlfix8-nojunk-incomplete-member-unlisted-nomodel's text less its harness (the
+#   sort Top, top, fin, their two written sentences and the rewrite axiom r), so no rewrite axiom is
+#   written. Sorts Int, Key and Exp with Int and Key below Exp by the subsort axioms (:14-:17) and the
+#   one sortInjection{}() symbol inj (:7); constructors one of Int, key of Key, c and done of Exp (:8-:11);
+#   the two-member family g(Exp) and p(Int) of result Exp, both carrying constructor{}() and
+#   functional{}() (:12, :13), with the overload axiom g(inj{Int,Exp}(X)) = p(X) (:26-:27); written
+#   one-value sentences of one, key, c, done, and of g and p at every argument (:19-:24); and a
+#   hand-written no-junk of Exp (:29): every element of Exp is c's, done's, some inj{Int,Exp}(i), some
+#   inj{Key,Exp}(k) or some p(i). It lists p and not g. The start is c.
+#   The default pick. The family is closed under meets (Int below Exp, p at the meet), so the policy
+#   meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal
+#   (kk:t407-overload-uncovered#overload-equal), as at c5120. p is the least member, every argument of p
+#   uncovered: p(i) shares no element with inj{Int,Exp}(j) at every i and j. one has an element (:19), so
+#   p(one()) has one, y (:24); y is no inj{Int,Exp}(j), so it is an argument of g that no more specific
+#   overload covers. There g(y), one element by :23, shares no element with p's terms (the other
+#   member's), with c or done (constructors of Exp outside every family that kk:t228-ctor-distinct's
+#   scope holds), or with inj{Int,Exp}(i) and inj{Key,Exp}(k) (Int and Key below Exp, Exp below
+#   neither). The written no-junk (:29), a sentence of the theory that holds at every valuation
+#   (k-rust-a8's ruling 3 of 2026-12-03), makes it one of exactly those. So under overload-equal the
+#   text has no model, whatever kk:t396-ctor-attribute-alone and kk:t710-ctor-terms-finite read: the
+#   contradiction uses neither, and t396 states no fact of a member. It is
+#   kk:t836-written-facts-no-denotation's construct (clause (i), its first form, the membership alone:
+#   the written no-junk puts g(y)'s element, given by written one-value sentences, in some listed
+#   generator's set, and t407's overload-equal makes that application apart from every generator), and
+#   both routes need the one reading overload-equal, so the default end names t407 and t836, the
+#   reading recorded among the defaults, as at c5120.
+#   The strict end. Under overload-equal-covered-only nothing is stated of the members at uncovered
+#   arguments, and Int = {1}, Key = {k}, Exp = {c, done, i1, k1}, g every argument to c and p(1) = c
+#   satisfies :14-:29 (the overload axiom: g(i1) = c = p(1); the no-junk: every element listed; c and
+#   done apart and apart from the injected elements, as kk:t396-ctor-attribute-alone's and
+#   kk:t401-inj-ctor-distinct's conventions may state), the model c5120's argument gives. No rewrite
+#   axiom is written, so the start c is final there (kk:t06-final-configuration): {c}. So the strict end
+#   is open on kk:t407-overload-uncovered, and in default mode the theory has no model.
+#   What this probes (WTONTOMEM, the coordinator's second shape on the t407 route). The whole-text
+#   count's wtOnto (rule [wt-nojunk-count-onto]) reads g's sentences: its one-value sentence at an
+#   element variable, and its overload axiom, an equality with g heading the left side, the argument
+#   inj{Int,Exp}(X) a listed injection's term and the right side p(X) a listed generator's, so g is let
+#   through as defined onto the listed generators' carrier C, and its terms at uncovered arguments are
+#   re-chosen into C against overload-equal's apartness, which the gate's List does not hold. Where the
+#   count passes, main at 7b807c66e2 answers the start's finals {c} at a text with no model under the
+#   default (predicted from the rules, not measured: the text's harness removed, the matcher's
+#   KK-OVL-UNCOVERED at r's pattern, c5120's answer, is not reached). rule [wtontomem-member-refused]
+#   refuses the pass, g an unlisted overload member that is a non-function head: a ticket, no value.
+
+[inputs]
+DEF = { "$file" = "c5530-wtontomem-general-member-unlisted-onto-listed-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5530-WTONTOMEM-GENERAL-MEMBER-UNLISTED-ONTO-LISTED-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
