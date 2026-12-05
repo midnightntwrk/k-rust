@@ -590,6 +590,8 @@ pub enum UndecidedForm {
     /// equation of this form not decided is not yet found, since krust does not decide the
     /// definedness of a right side, or the truth of an `ensures`, at every instance of a
     /// `requires` (the missing decision of lane NMWHOLE, 2026-12-03). So no refusal names it.
+    /// Also, where the symbol is hooked, the written sentence itself, where the hook's settled
+    /// value at some ground argument is none ([`hooked_existence_sentences`]).
     ExistenceNoValue,
     /// An unconditional ceil axiom, `\ceil(l) = C` with no `requires` and no `simplification`,
     /// that a run refutes at a ground instance where `C` holds ([`refuted_ceil_axiom`]): an
@@ -824,7 +826,11 @@ pub enum UndecidedForm {
     /// patterns may all match, so an answer would rest on a coverage not checked: refused in both
     /// modes (k-rust-a8's ruling of 2026-12-05, NJCOV-2c: never answer unchecked). Where the no
     /// junk is t396's default reading's, the same is [`Self::NoJunkCoverageByConstructors`],
-    /// resting on that reading as it does, its sentence naming what is not decided.
+    /// resting on that reading as it does, its sentence naming what is not decided; so it is
+    /// where the question left open rests on that reading below a written no junk: a sort below
+    /// that no sentence is written at, whose generators krust does not count or which t396's
+    /// default confines, or a part covered only by that default (lane STRICTREST: the strict
+    /// stop is keyed on what the decision rests on, not on the confinement's own form).
     NoJunkCoverageUndecided,
     /// An equation axiom of a symbol `f`, no simplification, that is not left-linear: its
     /// argument patterns (its head's arguments, and the patterns its memberships `\in(Xi, Pi)`
@@ -1896,7 +1902,13 @@ pub type WatchFound = std::rc::Rc<std::cell::RefCell<Option<(usize, UndecidedSen
 ///
 /// Known gaps (NJCOV-3): the watch sees a state only once its normalization settled it, so an
 /// application at a covered position that arises and is consumed inside one normalization is
-/// never seen; and the kore-rpc wire route (`backend::wire`, its searches) sets no watch.
+/// never seen; and the facade's own execute and search requests (`backend::Backend::execute_kore`,
+/// `search_kore` and their JSON forms, `backend::wire`, which the JavaScript hosts and the fuzzer
+/// call) set no watch and read no sentence of the text, leaving the text's answer to the host
+/// (`backend::Backend::text_sentences`), which a host outside the process cannot watch by. The
+/// kore-rpc server's `execute` (`rpc`) and the direct route, which calls the facade's search
+/// inside its own watch, are watched (lane RPCWATCH pins the server: a coverage met mid-run in
+/// default mode, where a strict run stops before it, and an overload meet in both modes).
 #[must_use]
 pub fn state_watch(
     watches: Vec<CoverageWatch>,
@@ -2209,6 +2221,11 @@ pub fn read_sentences_from(
             &declarations,
         ))
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
+        .chain(hooked_existence_sentences(
+            loaded,
+            &errata_declarations,
+            &modules,
+        ))
         .chain(written_equality_sentences(&errata_declarations, &modules))
         .chain(equation_tie_sentences(&errata_declarations, &modules))
         .chain(unread_ceil_axioms(loaded))
@@ -2252,6 +2269,7 @@ pub fn read_sentences_from(
             &errata_declarations,
             &modules,
             &declarations,
+            true,
         ))
         .chain(ensures_at_one_value_heads(loaded))
     {
@@ -3773,6 +3791,141 @@ fn existence_sentences_with_causes(
         }
     }
     found
+}
+
+/// The written one-value sentences of hooked symbols decided false
+/// ([`UndecidedForm::ExistenceNoValue`]): a hooked symbol `f`, with no sort parameter, whose
+/// one-value sentence `\exists Val. Val = f(V1, .., Vk)` is written at pairwise distinct
+/// variables, and whose hook gives some ground application of it no value with no reading taken.
+///
+/// The sentence quantifies over every argument: it states that `f` has exactly one element at
+/// each tuple of its argument sorts' elements (introduction-to-matching-logic.tex:960-964), and
+/// every carrier holds the domain values of its sort's hook (kk:t405-hook-attribute (3)). Where
+/// the hook's row at a tuple is settled no value (a sentence of K's text states the absence, as
+/// kk:t203-int-powmod's zero modulus or kk:t177-bytes-valid-index's invalid end of
+/// `replaceAtBytes`), `f` there is the empty set (kk:t405-hook-attribute [ruling] (B)) and one
+/// element: no subset is both, so the text has no model, whatever a run reaches
+/// (kk:t836-written-facts-no-denotation's clause (c), in its hook form; KCore's ruling via a8,
+/// 2026-12-05, lane KONEVAL). A row a reading decides, an open point, is no such fact: a
+/// reading-free evaluation takes no reading and refutes nothing there
+/// ([`BackendDefinition::ground_total_refutations`]), so what a run reads of it stands.
+///
+/// The tuples are a search, never the decision: each argument ranges over the first values the
+/// hook-law checker generates for its sort (`k_rust_backend::hook_laws::generated_values`, the
+/// edges of a builtin domain), fewer the more arguments, at most [`HOOKED_EXISTENCE_TUPLES`]
+/// tuples. A settled no value elsewhere is not found here, and a symbol with an argument sort of
+/// no generated value is not searched.
+fn hooked_existence_sentences(
+    loaded: &BackendDefinition,
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+) -> Vec<Found> {
+    let theory = theory_axioms(errata_declarations, modules);
+    loaded
+        .symbols()
+        .values()
+        .filter(|symbol| {
+            symbol.attributes.hook.is_some()
+                && symbol.sort_variables.is_empty()
+                && theory
+                    .iter()
+                    .any(|axiom| written_existence(axiom, symbol.name.as_ref()))
+        })
+        .flat_map(|symbol| {
+            let Some((witness, _)) = hooked_no_value_witness(loaded, symbol, &|application| {
+                (loaded.ground_total_refutations(application), Vec::new())
+            }) else {
+                return Vec::new();
+            };
+            let sentence = UndecidedSentence {
+                form: UndecidedForm::ExistenceNoValue,
+                sentence: format!(
+                    "the written one-value sentence of {}, hooked {}",
+                    symbol.name,
+                    symbol.attributes.hook.as_deref().unwrap_or_default()
+                ),
+            };
+            // Where `function{}()` beside `total{}()` states the one value too, each fact meets
+            // the no value by itself: both entries name the no model, one finding each (KCore's
+            // naming ruling Q-K2, a8 2026-12-05).
+            std::iter::once(WRITTEN_FACTS_ENTRY)
+                .chain(
+                    symbol
+                        .attributes
+                        .total_declared_with_function()
+                        .then_some(TOTAL_FUNCTION_ENTRY),
+                )
+                .map(|entry| (sentence.clone(), Some((entry, witness.clone()))))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// The most ground applications [`hooked_no_value_witness`] evaluates of one symbol.
+const HOOKED_EXISTENCE_TUPLES: usize = 81;
+
+/// The first ground application of the hooked `symbol`, its arguments among the generated values
+/// of their sorts ([`hooked_existence_sentences`]), whose evaluation `refute` finds giving that
+/// application no value against its one value, with the witness and the readings the refutation
+/// rests on; `None` where none is found among the tuples searched.
+fn hooked_no_value_witness(
+    loaded: &BackendDefinition,
+    symbol: &std::sync::Arc<k_rust_backend::term::Symbol>,
+    refute: &dyn Fn(&Term) -> Refutations,
+) -> Option<(String, Vec<ParameterReading>)> {
+    let arity = symbol.argument_sorts.len();
+    // The values per argument, so that their product stays within the bound: 8, 8, 6, 4, 3, 2, 2.
+    let per_argument = match arity {
+        0 | 1 => 8,
+        2 => 6,
+        3 => 4,
+        4 => 3,
+        5 | 6 => 2,
+        _ => return None,
+    };
+    let candidates: Vec<Vec<Term>> = symbol
+        .argument_sorts
+        .iter()
+        .map(|sort| {
+            k_rust_backend::hook_laws::generated_values(loaded, *sort)
+                .map(|values| values.iter().take(per_argument).cloned().collect())
+        })
+        .collect::<Option<_>>()?;
+    let mut indices = vec![0_usize; arity];
+    for _ in 0..HOOKED_EXISTENCE_TUPLES {
+        let arguments = indices
+            .iter()
+            .zip(&candidates)
+            .map(|(index, values)| values[*index].clone())
+            .collect();
+        let application = Term::application(symbol.clone(), Vec::<BackendSort>::new(), arguments);
+        let (refutations, readings) = refute(&application);
+        if refutations
+            .iter()
+            .any(|refuted| refuted.symbol() == symbol.name.as_ref())
+        {
+            let printed =
+                Printer::compact().print_pattern(&k_rust_backend::externalize::term(&application));
+            return Some((
+                format!(
+                    "at {printed}, which its hook gives no value, against the sentence's one value"
+                ),
+                readings,
+            ));
+        }
+        // The next tuple, the last argument fastest; past the last one the search ends.
+        let mut position = arity;
+        loop {
+            let at = position.checked_sub(1)?;
+            position = at;
+            indices[at] += 1;
+            if indices[at] < candidates[at].len() {
+                break;
+            }
+            indices[at] = 0;
+        }
+    }
+    None
 }
 
 /// The `total` claims the evaluation of a ground instance refutes, with the readings the
@@ -10349,34 +10502,62 @@ enum Coverage {
     /// ruling 4 of 2026-12-05, NJCOV-2e).
     Covered { by_default: bool },
     /// Every form of every generator krust counts is matched, and whether the rest are is not
-    /// decided: what is not decided.
-    Undecided(String),
+    /// decided: what is not decided. `by_default` where the question rests on t396's default no
+    /// junk somewhere below: a carrier only that reading could confine (a sort whose generators
+    /// krust does not count, or one t396's default confines), or a part covered only by it
+    /// (k-rust-a8's ruling of 2026-12-05, lane STRICTREST: a decision resting on t396 stops at
+    /// its point in a strict run, wherever it is found).
+    Undecided { open: String, by_default: bool },
     /// Some form of some generator is matched by no pattern.
     Uncovered,
 }
 
 impl Coverage {
-    /// Every one of `parts` holds: uncovered where one is, else undecided where one is; covered
-    /// by default where one rests on it.
+    /// Every one of `parts` holds: uncovered where one is, else undecided where one is; resting
+    /// on t396's default where one part does.
     fn all(parts: impl IntoIterator<Item = Self>) -> Self {
         let mut all = Self::Covered { by_default: false };
         for part in parts {
-            match (&all, part) {
-                (_, Self::Uncovered) => return Self::Uncovered,
-                (Self::Covered { .. }, part @ Self::Undecided(_)) => all = part,
+            all = match (all, part) {
+                (_, Self::Uncovered) | (Self::Uncovered, _) => return Self::Uncovered,
                 (Self::Covered { by_default }, Self::Covered { by_default: below }) => {
-                    all = Self::Covered {
-                        by_default: *by_default || below,
-                    };
+                    Self::Covered {
+                        by_default: by_default || below,
+                    }
                 }
-                _ => {}
-            }
+                (
+                    Self::Covered { by_default },
+                    Self::Undecided {
+                        open,
+                        by_default: below,
+                    },
+                )
+                | (
+                    Self::Undecided {
+                        open,
+                        by_default: below,
+                    },
+                    Self::Covered { by_default },
+                ) => Self::Undecided {
+                    open,
+                    by_default: by_default || below,
+                },
+                (
+                    Self::Undecided { open, by_default },
+                    Self::Undecided {
+                        by_default: below, ..
+                    },
+                ) => Self::Undecided {
+                    open,
+                    by_default: by_default || below,
+                },
+            };
         }
         all
     }
 
-    /// One of `parts` holds: covered where one is (one resting on no default reading first),
-    /// else undecided where one is.
+    /// One of `parts` holds: covered where one is, else undecided where one is; one resting on
+    /// no default reading first in each.
     fn any(parts: impl IntoIterator<Item = Self>) -> Self {
         let mut any = Self::Uncovered;
         for part in parts {
@@ -10386,7 +10567,15 @@ impl Coverage {
                 }
                 (Self::Covered { .. }, _) => {}
                 (_, part @ Self::Covered { .. }) => any = part,
-                (Self::Uncovered, part @ Self::Undecided(_)) => any = part,
+                (Self::Uncovered, part @ Self::Undecided { .. })
+                | (
+                    Self::Undecided {
+                        by_default: true, ..
+                    },
+                    part @ Self::Undecided {
+                        by_default: false, ..
+                    },
+                ) => any = part,
                 _ => {}
             }
         }
@@ -10523,22 +10712,28 @@ impl<'m> CoverageSorts<'_, 'm> {
                     .iter()
                     .any(|uncounted| sort_instance_of(uncounted, sort))
             {
-                Coverage::Undecided(format!(
-                    "the generators of {sort}, whose elements krust does not count"
-                ))
+                // No sentence is written at the sort (else a confinement would confine it): what
+                // could confine its constructors' elements is t396's default no junk alone, so
+                // the question rests on that reading (lane STRICTREST).
+                Coverage::Undecided {
+                    open: format!("the generators of {sort}, whose elements krust does not count"),
+                    by_default: true,
+                }
             } else {
                 Coverage::Uncovered
             };
         }
-        // An argument's carrier confined by t396's default no junk: the cover rests on that
-        // reading (k-rust-a8's ruling 4 of 2026-12-05).
+        // An argument's carrier confined by t396's default no junk: the cover, or the question
+        // left open there, rests on that reading (k-rust-a8's ruling 4 of 2026-12-05; lane
+        // STRICTREST).
         Coverage::any(confined.into_iter().map(|confinement| {
+            let by_default = confinement.3 == UndecidedForm::NoJunkCoverageByConstructors;
             match self.of_generators(cover, path, confinement) {
-                Coverage::Covered { .. }
-                    if confinement.3 == UndecidedForm::NoJunkCoverageByConstructors =>
-                {
-                    Coverage::Covered { by_default: true }
-                }
+                Coverage::Covered { .. } if by_default => Coverage::Covered { by_default: true },
+                Coverage::Undecided { open, .. } if by_default => Coverage::Undecided {
+                    open,
+                    by_default: true,
+                },
                 coverage => coverage,
             }
         }))
@@ -10984,10 +11179,12 @@ fn no_junk_coverage_sentences(
     for confinement in &confinements {
         // The positions covered (resting on t396's default no junk below, or not), and those
         // whose coverage is not decided (k-rust-a8, 2026-12-05: never answered unchecked), each
-        // with what is not decided.
+        // with what is not decided, resting on t396's default below or not (lane STRICTREST:
+        // a question only that reading opens takes its form, and its strict stop).
         let mut covered = Vec::new();
         let mut by_default = Vec::new();
         let mut undecided = Vec::new();
+        let mut undecided_by_default = Vec::new();
         let mut term_forms = BTreeMap::new();
         let undecided_form = if confinement.3 == UndecidedForm::NoJunkCoverage {
             UndecidedForm::NoJunkCoverageUndecided
@@ -11005,9 +11202,19 @@ fn no_junk_coverage_sentences(
                     by_default.push((*cover, *path));
                     (UndecidedForm::NoJunkCoverageByConstructors, true)
                 }
-                Coverage::Undecided(open) => {
+                Coverage::Undecided {
+                    open,
+                    by_default: false,
+                } => {
                     undecided.push(((*cover, *path), open));
                     (undecided_form, false)
+                }
+                Coverage::Undecided {
+                    open,
+                    by_default: true,
+                } => {
+                    undecided_by_default.push(((*cover, *path), open));
+                    (UndecidedForm::NoJunkCoverageByConstructors, false)
                 }
                 Coverage::Uncovered => (undecided_form, false),
             };
@@ -11048,6 +11255,20 @@ fn no_junk_coverage_sentences(
                 undecided.first().map_or_else(String::new, |(_, open)| {
                     format!("{confinement}, where the patterns' coverage of {open} is not decided")
                 }),
+                "cover every generator krust counts",
+            ),
+            (
+                undecided_by_default.iter().map(|(at, _)| *at).collect(),
+                UndecidedForm::NoJunkCoverageByConstructors,
+                undecided_by_default
+                    .first()
+                    .map_or_else(String::new, |(_, open)| {
+                        format!(
+                            "{confinement}, where the patterns' coverage of {open} is not \
+                             decided, a question resting on kk:t396-ctor-attribute-alone's \
+                             default no junk"
+                        )
+                    }),
                 "cover every generator krust counts",
             ),
         ];
@@ -14078,17 +14299,43 @@ fn unlisted_instances(
     ))
 }
 
+/// The first axiom of the theory of `module` in `definition` that the load sets aside and no
+/// reader reads ([`UndecidedForm::ConstructorAxiomUnread`]), found as [`read_sentences`] finds
+/// it, by the same test (`unread_constructor_axioms`). A route that loads the definition and
+/// answers without reading the text (`read_sentences`) refuses the load where there is one
+/// (`crate::backend::Backend::refuse_unread_set_aside`; k-rust-a8's ruling of 2026-12-05, lane
+/// NJROUTES): the load builds no rule from such an axiom, so a run there would answer in a theory
+/// without the sentence, a value the sentence may contradict. A route that reads the text needs
+/// no such gate: the form is among its refusals.
+///
+/// Such a route runs none of the readers that decide a sentence ([`no_value_sentences`]), so
+/// an axiom only they read (`\not(\ceil(c(..)))`, which gives `c(..)` no value) is unread there
+/// and found here too; the sentences the forms read as written (no-junk listings, no-confusion,
+/// injectivity, a `\top` operand) are not.
+#[must_use]
+pub fn unread_set_aside_axiom(definition: &Definition, module: &str) -> Option<UndecidedSentence> {
+    let modules = closure(definition, module);
+    let declarations = declarations(&modules);
+    let errata_declarations = errata::Declarations::indexed(definition);
+    unread_constructor_axioms(&errata_declarations, &modules, &declarations, false)
+        .into_iter()
+        .next()
+        .map(|(found, _)| found)
+}
+
 /// The axioms that the load sets aside ([`k_rust_backend::rule::constructor_axiom_set_aside`])
 /// and that no reader of the text reads ([`constructor_axiom_read`]), no erratum leaving them
 /// out: each found ([`UndecidedForm::ConstructorAxiomUnread`], lane NJUNREAD). The load builds
 /// no rule from such an axiom, so where no reader takes it nothing meets what it states with the
 /// other sentences. Each carries `constructor{}()`: one without it is set aside only where it is
 /// a no-junk listing ([`no_junk_heads`]'s predicate, k-rust-a8's ruling (b) of 2026-12-05,
-/// NOJUNKFORM-2), which every no-junk reader reads; any other the load refuses.
+/// NOJUNKFORM-2), which every no-junk reader reads; any other the load refuses. `deciding` says
+/// whether the readers that decide a sentence ([`no_value_sentences`]) run beside this one.
 fn unread_constructor_axioms<'m>(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
     declarations: &BTreeMap<&'m str, Declared<'m>>,
+    deciding: bool,
 ) -> Vec<Found> {
     let mut found = Vec::new();
     let apart = Apart::of(errata_declarations, modules, declarations);
@@ -14104,7 +14351,7 @@ fn unread_constructor_axioms<'m>(
             };
             if !k_rust_backend::rule::constructor_axiom_set_aside(pattern, attributes)
                 || errata::matching_in(errata_declarations, sentence).is_some()
-                || constructor_axiom_read(pattern, attributes, &apart)
+                || constructor_axiom_read(pattern, attributes, &apart, deciding)
             {
                 continue;
             }
@@ -14153,8 +14400,18 @@ fn unread_constructor_axioms<'m>(
 /// confinement), or a `\not` or `\implies` of another shape. So a `constructor{}()` `\or` one of
 /// whose operands lists no generator's whole image is refused, never skipped (k-rust-a8's ruling
 /// of 2026-12-05, lane NOJUNKFORM: a loaded-but-unread spelling is a gap, read it or refuse).
-fn constructor_axiom_read(pattern: &Pattern, attributes: &Attributes, apart: &Apart<'_>) -> bool {
+/// Where `deciding` is false, [`no_value_sentences`] does not run, and the no-value shapes are
+/// unread too.
+fn constructor_axiom_read(
+    pattern: &Pattern,
+    attributes: &Attributes,
+    apart: &Apart<'_>,
+    deciding: bool,
+) -> bool {
     let no_value = || {
+        if !deciding {
+            return false;
+        }
         let mut shapes = Vec::new();
         no_value_shapes(pattern, true, &mut shapes);
         !shapes.is_empty() && !has_attribute(attributes, "simplification")

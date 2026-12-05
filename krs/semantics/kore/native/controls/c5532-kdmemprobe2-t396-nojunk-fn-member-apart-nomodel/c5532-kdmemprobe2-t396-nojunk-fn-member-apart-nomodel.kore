@@ -1,0 +1,16 @@
+[]
+module C5532-KDMEMPROBE2-T396-NOJUNK-FN-MEMBER-APART-NOMODEL
+  // c5325's text with f a function, named with c by a symbol-overload attribute on a \top axiom
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lblc{}() : SortS{} [constructor{}()]
+  symbol Lblf{}() : SortS{} [function{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  // c and f each denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}())) []
+  // no element is both c's and f's
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(), Lblf{}())) []
+  // the attribute alone names c and f members of one overload family; \top states nothing
+  axiom{R} \top{R}() [symbol-overload{}(Lblc{}(), Lblf{}())]
+endmodule []

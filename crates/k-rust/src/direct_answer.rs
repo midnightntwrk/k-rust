@@ -2384,6 +2384,32 @@ fn whole_text_record(
         Ok(readings)
     };
     if !decided_false.is_empty() {
+        // A run's no model that rests on readings the request did not name is outranked by a
+        // sentence decided false resting on none (KCore R3): the answer is that sentence's, and
+        // records nothing the run took (as `backend::readings::reported` reports a text's own no
+        // model on the CLI routes). A run's no model resting on no reading is of the same rank,
+        // and the two are joined.
+        let named_only = named_ids(named);
+        let run_rests_on_readings = record
+            .readings
+            .iter()
+            .any(|reading| !named_only.contains(reading));
+        if !value_count_only
+            && run_rests_on_readings
+            && let DirectAnswer::NoModel { entries, cause } = &mut record.answer
+        {
+            *entries = decided_false;
+            *cause = false_causes
+                .into_iter()
+                .chain(std::iter::once(format!(
+                    "the run's own no model, resting on readings, is outranked: {}",
+                    std::mem::take(cause)
+                )))
+                .collect::<Vec<_>>()
+                .join("; ");
+            record.readings = with_one_value(named_only)?;
+            return Ok(record);
+        }
         if let DirectAnswer::NoModel { entries, cause } = &mut record.answer {
             entries.extend(decided_false);
             *cause = std::iter::once(std::mem::take(cause))
