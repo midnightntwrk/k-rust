@@ -13879,11 +13879,15 @@ module KORE-NATIVE
   // finAllTake reads it; the check is refused there). Under kk:t396-ctor-attribute-alone's default
   // constructors-unless-equated (as under constructors-for-sort) the attribute states S's no junk:
   // every element of S is an element of a term of S's generators (t396 (14)): the symbols of result S
-  // that carry constructor{}(), the overload members of result S, the injections along the written
-  // subsorts (none at S) and the domain values (S has none). An equation withholds only the no
+  // that carry constructor{}(), the overload members of result S that carry neither function{}() nor
+  // hook{}() (KCore's narrowing of 2026-12-05; rule [t396-nojunk-generator], t396NbGen, the one
+  // generator test both checks read), the injections along the written subsorts (none at S) and the
+  // domain values (S has none). An equation withholds only the no
   // confusion (the default's statement as rule t710-generated-no-base reads it: no equation guard).
-  // Let f be a symbol of result S with no sort parameter that is no generator (no constructor{}(),
-  // not overloadNamed), with a written one-value sentence (f in Fu: only a written one-value sentence
+  // Let f be a symbol of result S with no sort parameter that is no generator (notBool t396NbGen: a
+  // member carrying function{}() or hook{}() is a non-generator like any function symbol, KDNBFNMEM,
+  // native/controls/c5546-kdnbfnmem-t396nj-fn-member-arg-generator-apart-nomodel; c5532 is the
+  // nullary form, which T396NJ2 below decides as well), with a written one-value sentence (f in Fu: only a written one-value sentence
   // puts a bare symbol there, section 3), and written apart from every generator G by an axiom
   // \not(\and(f(X..), G(Y..))) at distinct variables (dpair in Di: only a written apart sentence puts
   // one there, section 3). The carriers are not empty (introduction-to-matching-logic.tex:704-707), so
@@ -13906,7 +13910,9 @@ module KORE-NATIVE
   // model needs c's at-most part, which t400's count or t397's functional-axiom gives, recorded where
   // it bears), and f valued only by t400's at-least part; at nullary generators of one value the
   // colouring check below (t396NbIds, T396NJ2) reads both. Alternative (MUTATIONS.toml
-  // t396nj-default-nojunk-apart-dropped): the check never holds.
+  // t396nj-default-nojunk-apart-dropped): the check never holds. Alternatives (KDNBFNMEM):
+  // t396nj-fn-member-skipped (t396NjAt leaves out every overload member as f) and
+  // t396nj-fn-member-generator-taken (t396NjGen asks f apart from every member of result S).
   syntax Set  ::= t396NjIds(Bool, Facts)                                 [function, total, symbol(t396NjIds)]     // njApartNoModelIn's value, the facts
                 | t396NjIdsBy(Bool)                                      [function, total, symbol(t396NjIdsBy)]
   syntax Bool ::= t396NjIn(Facts, List)                                  [function, total, symbol(t396NjIn)]      // the facts, the symbols to visit (f)
@@ -13926,7 +13932,7 @@ module KORE-NATIVE
     requires F in_keys(Sy)
   rule t396NjIn(Fa, ListItem(_) L) => t396NjIn(Fa, L) [owise]
   rule t396NjAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(.KoreSortVars, _:KoreSorts, S:KoreSort, _:Bool))
-    => (F in Fu andBool notBool symHas(At, F, #token("constructor", "KoreId")) andBool notBool overloadNamed(F) in Fu
+    => (F in Fu andBool notBool t396NbGen(At, Fu, F)
         andBool finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu)
        andThenBool t396NjGens(facts(Fu, Di, In, At, Sy), F, S, symIds(At), false)   // guard first (WTCOST, cost only): the walk only past the cheap conjuncts
   rule t396NjAt(_, _, _) => false [owise]
@@ -13942,7 +13948,7 @@ module KORE-NATIVE
   // variable refuses the check
   rule t396NjGen(facts(Fu, Di, _, At, Sy), F:KoreSymbolId, S:KoreSort, G:KoreSymbolId)
     => #if symHas(At, G, #token("constructor", "KoreId")) andBool finVarResult(Sy:Map [ G ] orDefault G) #then false
-       #else notBool ((symHas(At, G, #token("constructor", "KoreId")) orBool overloadNamed(G) in Fu) andBool cycResIs(Sy, G, S)) orBool dpair(F, G) in Di #fi
+       #else notBool (t396NbGen(At, Fu, G) andBool cycResIs(Sy, G, S)) orBool dpair(F, G) in Di #fi
   // t396's own no junk at a sort of nullary generators, read as a colouring (T396NJ2; one of the
   // whole-text checks, wholeNoModel, read beside t396NjIds;
   // native/controls/c5400-t396nj2-nojunk-fn-diseq-nomodel to c5404). Let S be as at T396NJ above: no sort
@@ -13950,7 +13956,9 @@ module KORE-NATIVE
   // of result S carrying constructor{}(), under kk:t396-ctor-attribute-alone's default
   // constructors-unless-equated, which states S's no junk: every element of S is an element of a
   // term of a generator (t396 (14): the symbols of result S that carry constructor{}(), the overload
-  // members of result S; no injection, no domain value). Let every generator at S be a nullary
+  // members of result S carrying neither function{}() nor hook{}(), t396NbGen; no injection, no
+  // domain value; a function member is a non-generator f below, native/controls/c5531 and c5532).
+  // Let every generator at S be a nullary
   // symbol with no sort parameter whose term has exactly one element (oneValueWhy's noWhy: its
   // written one-value sentence, or the labelled defaults of t400, t397, t493 and t465 that state it;
   // a constructor whose result is a sort variable, a generator with arguments or with a value not
@@ -14019,7 +14027,15 @@ module KORE-NATIVE
         andBool t396NbValued(facts(Fu, Di, In, At, Sy), F))
        andThenBool t396NbSort(facts(Fu, Di, In, At, Sy), St, S, t396NbGens(facts(Fu, Di, In, At, Sy), S, symIds(At)))
   rule t396NbAt(_, _, _, _) => false [owise]
-  rule t396NbGen(At, Fu, G:KoreSymbolId) => symHas(At, G, #token("constructor", "KoreId")) orBool overloadNamed(G) in Fu
+  // G a generator of t396's no junk (KDNBFNMEM, as narrowed by KCore's ruling of 2026-12-05): G
+  // carries constructor{}(), or G is an overload member carrying neither function{}() nor hook{}().
+  // A member that is a function or hooked symbol is no generator: no reading of t396 lists its terms
+  // among S's elements, so it is a valued non-generator like any other function symbol (c5531's fm).
+  // A member's sort parameters and result are read where its entry is (t396NbGens), not here.
+  // Alternative (MUTATIONS.toml t396nb-fn-member-generator-taken): every member is a generator.
+  rule [t396-nojunk-generator]: t396NbGen(At, Fu, G:KoreSymbolId)
+    => symHas(At, G, #token("constructor", "KoreId"))
+       orBool (overloadNamed(G) in Fu andBool notBool fnAttr(At, G) andBool notBool symHasNamed(At, G, #token("hook", "KoreId")))
   rule t396NbValued(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
     => F in Fu orBool ctorSelected(Sy, At, F) orBool oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy
   rule t396NbSort(facts(Fu, Di, In, At, Sy), St:List, S:KoreSort, Gs:List)
