@@ -851,8 +851,10 @@ pub struct RuleIndex {
 /// Two keys that differ at one position separate the rule from the subject only as the matcher
 /// would, and the matcher's separation of two such heads rests on what
 /// [`ConstructorGround::of_differing_root_symbols`] says of their roots: at two different sorts
-/// the injections above them are compared first, refuted by the sort order or as a constructor
-/// against an injection, which reads nothing of kk:t396; at one sort, two different
+/// the injections above them are compared first, refuted by the sort order, or as an
+/// application against an injection only where kk:t401-inj-ctor-distinct's convention parts
+/// them (`HeadRoot::convention_parts`; elsewhere nothing separates them and the index keeps
+/// the rule), which reads nothing of kk:t396; at one sort, two different
 /// constructors are apart by a written no-confusion sentence or by `kseq`/`dotk` reading-free,
 /// and otherwise (a constructor with no such sentence, or against a domain value, a collection
 /// or an `anywhere` head) only by `constructor{}()`'s reading `constructors-unless-equated`.
@@ -860,10 +862,12 @@ pub struct RuleIndex {
 /// where it is taken, decides it.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 enum HeadRoot {
-    /// One root: its sort and, where it is an application, its symbol.
+    /// One root: its sort and, where it is an application, its symbol; with the source sort of
+    /// the outermost injection above it at the key's position, where one is.
     Term {
         sort: Sort,
         symbol: Option<Arc<Symbol>>,
+        injected: Option<Sort>,
     },
     /// A conjunction of two terms of one sort whose roots are different free constructors
     /// apart on a written or reading-free ground ([`ConstructorGround::WrittenAxiom`],
@@ -877,11 +881,19 @@ enum HeadRoot {
 impl HeadRoot {
     fn of(term: &Term) -> Option<Self> {
         match term.kind() {
-            TermKind::Injection { term, .. } => Self::of(term),
+            TermKind::Injection { source, term, .. } => match Self::of(term)? {
+                Self::Term { sort, symbol, .. } => Some(Self::Term {
+                    sort,
+                    symbol,
+                    injected: Some(*source),
+                }),
+                Self::Empty => Some(Self::Empty),
+            },
             TermKind::Variable(_) | TermKind::And(..) => None,
             TermKind::Application { symbol, .. } => Some(Self::Term {
                 sort: term.sort(),
                 symbol: Some(symbol.clone()),
+                injected: None,
             }),
             TermKind::DomainValue { .. }
             | TermKind::Map { .. }
@@ -889,6 +901,7 @@ impl HeadRoot {
             | TermKind::Set { .. } => Some(Self::Term {
                 sort: term.sort(),
                 symbol: None,
+                injected: None,
             }),
         }
     }
@@ -904,10 +917,12 @@ impl HeadRoot {
                 Self::Term {
                     sort: left_sort,
                     symbol: Some(left),
+                    ..
                 },
                 Self::Term {
                     sort: right_sort,
                     symbol: Some(right),
+                    ..
                 },
             ) if left_sort == right_sort
                 && left.attributes.head_role() == HeadRole::FreeConstructor
@@ -923,20 +938,55 @@ impl HeadRoot {
         }
     }
 
+    /// Whether kk:t401-inj-ctor-distinct's convention parts the two roots, where one is under
+    /// an injection at the key's position and the other is an application there: `Some(true)`
+    /// where it holds of the application's symbol at the injection's source
+    /// (`SymbolAttributes::apart_from_injection`, settled, reading nothing), `Some(false)`
+    /// where it does not, which leaves the two apart in no scope (`head::Apart::of_roots`), and
+    /// `None` for every other pair.
+    fn convention_parts(rule: &Self, subject: &Self) -> Option<bool> {
+        let parts = |injected: &Self, application: &Self| match (injected, application) {
+            (
+                Self::Term {
+                    injected: Some(source),
+                    ..
+                },
+                Self::Term {
+                    symbol: Some(symbol),
+                    injected: None,
+                    ..
+                },
+            ) => Some(
+                symbol.sort_variables.is_empty() && symbol.attributes.apart_from_injection(source),
+            ),
+            _ => None,
+        };
+        parts(rule, subject).or_else(|| parts(subject, rule))
+    }
+
     /// Whether the separation of the rule's root `rule` from the subject's root `subject`, whose
-    /// keys differ, rests on `constructor{}()`'s reading alone (the type documentation); an
-    /// unknown root is taken to. A root that denotes nothing ([`Self::Empty`]) rests on none.
+    /// keys differ, rests on `constructor{}()`'s reading alone (the type documentation), or on
+    /// nothing at all: an application against an injection kk:t401-inj-ctor-distinct's
+    /// convention does not part ([`Self::convention_parts`]); an unknown root is taken to. A
+    /// root that denotes nothing ([`Self::Empty`]) rests on none.
     fn separation_reads_the_attribute(rule: Option<&Self>, subject: Option<&Self>) -> bool {
         match (rule, subject) {
             (Some(Self::Empty), _) | (_, Some(Self::Empty)) => false,
+            (Some(rule), Some(subject))
+                if let Some(parted) = Self::convention_parts(rule, subject) =>
+            {
+                !parted
+            }
             (
                 Some(Self::Term {
                     sort: rule_sort,
                     symbol: rule_symbol,
+                    ..
                 }),
                 Some(Self::Term {
                     sort: subject_sort,
                     symbol: subject_symbol,
+                    ..
                 }),
             ) => {
                 rule_sort == subject_sort
@@ -1052,6 +1102,10 @@ pub enum KeptSeparation {
     /// Two free constructors of one sort with no written no-confusion sentence between them:
     /// apart by `constructor{}()` alone, kk:t396's point.
     ConstructorsWithoutApartness { rule: Name, subject: Name },
+    /// An application against an injection that kk:t401-inj-ctor-distinct's convention does not
+    /// part (outside its scope, or in a text with several `sortInjection{}()` symbols,
+    /// kk:t841-several-sort-injections (4)): apart in no scope, which the matcher holds back.
+    ApplicationAgainstInjection,
     /// Any other pair: the roots' symbols, `None` for a domain value or a collection.
     Other {
         rule: Option<Name>,
@@ -1061,14 +1115,21 @@ pub enum KeptSeparation {
 
 impl KeptSeparation {
     fn of(rule: Option<&HeadRoot>, subject: Option<&HeadRoot>) -> Self {
+        if let (Some(rule), Some(subject)) = (rule, subject)
+            && HeadRoot::convention_parts(rule, subject) == Some(false)
+        {
+            return Self::ApplicationAgainstInjection;
+        }
         let (
             Some(HeadRoot::Term {
                 sort: rule_sort,
                 symbol: rule_symbol,
+                ..
             }),
             Some(HeadRoot::Term {
                 sort: subject_sort,
                 symbol: subject_symbol,
+                ..
             }),
         ) = (rule, subject)
         else {
