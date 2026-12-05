@@ -1,9 +1,5 @@
 [
   {
-    "name": "decode-bytes-undecodable",
-    "point": "decodeBytes of a byte sequence its encoding does not decode"
-  },
-  {
     "name": "int-to-bytes-negative-length",
     "point": "Int2Bytes at a negative length"
   },

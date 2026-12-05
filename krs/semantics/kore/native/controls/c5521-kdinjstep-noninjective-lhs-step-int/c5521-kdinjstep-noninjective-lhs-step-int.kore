@@ -1,0 +1,22 @@
+[]
+module C5521-KDINJSTEP-NONINJECTIVE-LHS-STEP-INT
+  // native/controls/c5520-kdinjstep-noninjective-lhs-step's point with no function in the run: the c-term's argument is the Int literal 1
+  sort SortS{} []
+  // N is Int's domain, by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  symbol Lble{}(SortN{}) : SortS{} []
+  // go, every c-term and every e-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}(K0:SortN{}))) []
+  // no element is two of go, a c-term and an e-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lble{}(X0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortN{}), Lble{}(Y0:SortN{}))) []
+  // go steps to c(1); no sentence states that c is one to one
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(\dv{SortN{}}("1"))) []
+  // every c-term steps to the e-term of its argument
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortN{}), Lble{}(X:SortN{})) []
+endmodule []
