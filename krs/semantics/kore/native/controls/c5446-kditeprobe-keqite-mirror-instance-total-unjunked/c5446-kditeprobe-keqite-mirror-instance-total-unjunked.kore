@@ -1,0 +1,22 @@
+[]
+module C5446-KDITEPROBE-KEQITE-MIRROR-INSTANCE-TOTAL-UNJUNKED
+  sort SortS{} []
+  // N is Int's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // pick is KEQUAL.ite by its hook, declared with two sort parameters, its result the second one, and
+  // with function{}() and total{}() alone beside the hook: no functional{}(), and no one-value sentence
+  // of pick is written
+  hooked-symbol Lblpick{SortX, SortY}(SortB{}, SortX, SortY) : SortY [function{}(), total{}(), hook{}("KEQUAL.ite")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c(pick{N, N}(true, 1, 2))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblpick{SortN{}, SortN{}}(\dv{SortB{}}("true"), \dv{SortN{}}("1"), \dv{SortN{}}("2")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+endmodule []
