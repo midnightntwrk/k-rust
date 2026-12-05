@@ -14101,12 +14101,15 @@ endmodule []
 /// shares one with some inj(y), which is unstated (kk:t841-several-sort-injections (3)), so the
 /// rule on sumEI may apply where the run's step found none. Whether the start has a successor is
 /// not decided: refused in both modes (the run alone answered {sumEE(a, inj2(v))}, c4536's wrong
-/// value). The contrasts, measured: sumEE(a, inj(v)), the written injection at the axiom's sorts,
-/// is a decided meeting the run's own step applies (finals {c}); sumEE(a, c), a constructor
-/// beside the axiom's injection, is left undecided by the run's own step, since beside several
-/// `sortInjection{}()` symbols a constructor and inj(..) are not apart (APARTSTEP,
-/// kk:t841-several-sort-injections (4)): an indeterminate step, refused without the watch.
-/// Neither is found by the watch, nor is sumEE(a, X), which the step leaves to its conditions.
+/// value). sumEE(a, c), a constructor beside the axiom's injection, may meet the axiom's left side
+/// alike (lane OVLALIGN): beside several `sortInjection{}()` symbols which of them t401's
+/// convention parts c from is unstated (kk:t841-several-sort-injections (4)), so c and inj(y) may
+/// share an element, and the watch finds it at the start, refused in both modes (before OVLALIGN
+/// the watch read c as decided apart and the run's own step refused it as an indeterminate step).
+/// The contrasts, measured: sumEE(a, inj(v)), the written injection at the axiom's sorts, is a
+/// decided meeting the run's own step applies (finals {c}); neither it nor sumEE(a, X) is found by
+/// the watch, nor (OVLALIGN) is sumEE(a, f) with f a `function{}()` symbol: the step leaves the
+/// last two to its conditions.
 #[test]
 fn an_overload_axiom_meeting_another_injection_refuses_in_both_modes() {
     let inputs = |start: &str| {
@@ -14148,23 +14151,34 @@ fn an_overload_axiom_meeting_another_injection_refuses_in_both_modes() {
         finals(r"LblsumEE{}(Lbla{}(), inj{SortV{}, SortE{}}(Lblv{}()))"),
         vec![parse_pattern(r"Lblc{}()").unwrap()]
     );
-    // Answered its start before APARTSTEP parted c from inj(..) no longer beside two injections.
-    match record(
-        &inputs(r"LblsumEE{}(Lbla{}(), Lblc{}())"),
-        ReadingModeArg::Default,
-    )
-    .answer
-    {
-        DirectAnswer::Unsupported { ticket, cause } => {
-            assert_eq!(ticket, tickets::UNDECIDED, "{cause}");
-            assert!(cause.contains("an indeterminate step"), "{cause}");
+    // Answered its start before APARTSTEP parted c from inj(..) no longer beside two injections;
+    // refused as an indeterminate step after it, until OVLALIGN's watch found the meeting at the
+    // start, before the step.
+    let constructor = inputs(r"LblsumEE{}(Lbla{}(), Lblc{}())");
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&constructor, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::UNDECIDED, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains("(overload-axiom-meet-undecided)")
+                        && cause.contains("neither an injection nor a function"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("constructor held, {mode:?}: {other:?}"),
         }
-        other => panic!("constructor held: {other:?}"),
     }
-    // The watch alone, read at a state holding each term.
-    let parsed = parse_definition(OVERLOAD_MEET_TEXT).unwrap();
-    let loaded = BackendDefinition::internalize(&parsed, "OVLMEET").unwrap();
-    let met_at = |held: &str| {
+    // The watch alone, read at a state holding each term, in the text and in the text with a
+    // function f of SortE.
+    let with_function = OVERLOAD_MEET_TEXT.replace(
+        "  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]\n",
+        "  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]\n  \
+         symbol Lblf{}() : SortE{} [function{}()]\n",
+    );
+    assert_ne!(with_function, OVERLOAD_MEET_TEXT);
+    let met_at_in = |text: &str, held: &str| {
+        let parsed = parse_definition(text).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, "OVLMEET").unwrap();
         let state = parse_pattern(held).unwrap();
         read_sentences(&parsed, "OVLMEET", &loaded)
             .coverage_met_in(&[&state])
@@ -14173,17 +14187,23 @@ fn an_overload_axiom_meeting_another_injection_refuses_in_both_modes() {
             .filter(|found| found.form == UndecidedForm::OverloadAxiomMeetUndecided)
             .count()
     };
-    assert_eq!(
-        met_at(r"LblsumEE{}(Lbla{}(), inj2{SortV{}, SortE{}}(Lblv{}()))"),
-        1
-    );
+    let met_at = |held: &str| met_at_in(OVERLOAD_MEET_TEXT, held);
+    for held in [
+        r"LblsumEE{}(Lbla{}(), inj2{SortV{}, SortE{}}(Lblv{}()))",
+        r"LblsumEE{}(Lbla{}(), Lblc{}())",
+    ] {
+        assert_eq!(met_at(held), 1, "{held}");
+    }
     for held in [
         r"LblsumEE{}(Lbla{}(), inj{SortV{}, SortE{}}(Lblv{}()))",
-        r"LblsumEE{}(Lbla{}(), Lblc{}())",
         r"LblsumEE{}(Lbla{}(), X:SortE{})",
     ] {
         assert_eq!(met_at(held), 0, "{held}");
     }
+    assert_eq!(
+        met_at_in(&with_function, r"LblsumEE{}(Lbla{}(), Lblf{}())"),
+        0
+    );
 }
 
 /// No watch where nothing the axiom's left side may meet is applied in a rule (lane OVLCOV): the

@@ -20923,9 +20923,11 @@ module KORE-NATIVE
 
   // One equation at Vs: its argument patterns matched against Vs (each Ti a term of
   // constructor-like symbols and variables; a function symbol there is unsupported), then its
-  // premise judged with the valuation matching gives. An argument apart from its pattern, or a
-  // variable matched twice at two apart values, makes the premise fail, whatever another argument
-  // answers. The matcher is the step's (section 4), with its fact-based verdicts.
+  // premise judged with the valuation matching gives. An argument apart from its pattern makes the
+  // premise fail, whatever another argument answers; so does a variable matched twice at two apart
+  // values where both bindings are one way, and where one is loose the conflict is the missing
+  // fact's answer (twiceArgs, EQTWICE below). The matcher is the step's (section 4), with its
+  // fact-based verdicts.
   // The valuation's looseness marks (EQONEWAY, below: loose) are read inside the premise only and
   // taken off the valuation the verdict carries (eqUnmark), so the right side is evaluated at the
   // valuation alone.
@@ -20935,7 +20937,7 @@ module KORE-NATIVE
                 | eqUnmark(List, EqJd)                            [function, total, symbol(eqUnmark)]
                 | eqOf(PJ)                                        [function, total, symbol(eqOf)]
   rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _), Vs:KorePatterns)
-    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy))))
+    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))
     requires ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
   rule eqUnmark(Vs:List, eqHolds(Th)) => eqHolds(unmarkLoose(Th, Vs))
   rule eqUnmark(_, J) => J [owise]
@@ -21335,10 +21337,11 @@ module KORE-NATIVE
   // symbols is fixed by it: every valuation at which X0 is in T binds X there to the same subterm,
   // so it is not loose (occJoin). The mark is a key of the valuation of its own sort, loose(X) |->
   // its Why, as exWit's (section 7): no rule reading an element variable's binding reads it, and
-  // eqUnmark takes the marks off before the right side is evaluated. Not read: a variable matched
-  // twice in the argument patterns (argsJd's conflict, eqFails as before) and a premise's \floor or
-  // \forall bodies beyond what judgeRest sees. The alternative, a failed premise taken as failing
-  // at every valuation (kore.k before EQONEWAY), is mutation eqoneway-loose-fails-dropped.
+  // eqUnmark takes the marks off before the right side is evaluated. A variable matched twice in
+  // the argument patterns at two apart values is EQTWICE's (twiceArgs, below). Not read: a
+  // premise's \floor or \forall bodies beyond what judgeRest sees. The alternative, a failed
+  // premise taken as failing at every valuation (kore.k before EQONEWAY), is mutation
+  // eqoneway-loose-fails-dropped.
   syntax Loose ::= loose(KItem) [symbol(loose)]   // the variable, an element variable
   syntax VOcc ::= "occNone"   [symbol(occNone)]   // no occurrence of the variable
                 | occAt(Why)  [symbol(occAt)]     // its occurrences' Why: noWhy where one is on a one-way path
@@ -21397,6 +21400,44 @@ module KORE-NATIVE
   rule occJoin(occAt(why(_:Answer)), occAt(noWhy)) => occAt(noWhy)
   rule occJoin(occAt(why(A1:Answer)), occAt(why(A2:Answer))) => occAt(worse(why(A1), why(A2)))
   rule occJoin(_, _) => occAt(why(unsupported(ticketUnbuilt()))) [owise]   // a VOcc of no other form: none is built
+
+  // A variable met in two argument patterns at two apart values (EQTWICE). matchArgs merges each
+  // argument's valuation into one (mergeSub), and two bindings of X whose values sameAt finds
+  // apart set the accumulator's conflict flag, which argsJd reads as the premise failing. That
+  // holds at every valuation only where each binding is one way. Where X sits in an argument
+  // pattern Ti below a symbol c that no fact makes one way, Vi is in Ti at X = b, not only at the
+  // subterm a the match bound, wherever c(a) and c(b) share an element; so a valuation may put
+  // both arguments in their patterns at one X, and the equation applies there in such a model
+  // (kk:t11-eq-applies: an equation axiom holds at every valuation), while A_p's \exists over the
+  // equation's variables (kk:t12-eq-priority-owise [ruling.kore]) holds there too.
+  // native/controls/c5590-eqtwice-args-twice-below-not-one-way: c with no one-way fact, g(c(X),
+  // c(X)) = 1, g(Y, Z) = 0 [owise], at g(c(0), c(5)): 0 where c is one to one, 1 where c(0) = c(5),
+  // a model of every sentence; {e(0)} is one model's (kore.k before EQTWICE). So, where the
+  // conflict flag is set and no argument is apart, the arguments are merged again one at a time
+  // as an \in conjunct's term is (boundBy and merged, above), each binding marked with its own
+  // argument pattern's Why (varWhy; the argument's value is the equation's argument, itself
+  // bound one way, noWhy): a second binding at another value, where either binding is loose,
+  // is the loose Why's undecided answer, and where both are one way it fails. Each binding's Why
+  // is its own pattern's, never the join over every argument (markArgs's occJoin): g(c(X), d(X))
+  // with c one way and d not fixes X at c's subterm, and d(a) may still share d(b)'s element. A
+  // definite conflict beside a loose one fails (jAnd: jFails absorbs a stop), and an argument
+  // apart still fails (argsJd). A variable bound loose and then one way at one value keeps its
+  // loose mark (merged keeps the first binding's), so a third binding at another value is
+  // undecided where it might be decided: a lost value, never a wrong one.
+  // native/controls/c5591-eqtwice-args-twice-below-ctor, the same text with go, c and e
+  // constructors, keeps the value {e(0)}. The alternative, the conflict failing whatever the
+  // bindings' Why (kore.k before EQTWICE), is mutation eqtwice-args-loose-dropped.
+  syntax Acc ::= twiceArgs(Facts, KorePatterns, KorePatterns, Acc) [function, total, symbol(twiceArgs)]   // facts, the argument patterns, the arguments, matchArgs's verdict
+               | twiceBy(Map, Why, PJ)                             [function, total, symbol(twiceBy)]
+  syntax PJ ::= argsMerged(Facts, PJ, KorePatterns, KorePatterns)  [function, total, symbol(argsMerged)]
+  rule twiceArgs(Fa, Ts:KorePatterns, Vs:KorePatterns, acc(Th, false, true, W)) => twiceBy(Th, W, argsMerged(Fa, pj(.Map, jHolds), Ts, Vs))
+  rule twiceArgs(_, _, _, A) => A [owise]
+  rule [eqtwice-args-loose]: twiceBy(Th, W, pj(_, jStop(evStop(A:Answer)))) => acc(Th, false, false, worse(W, why(A)))
+  rule twiceBy(Th, W, pj(_, jFails)) => acc(Th, false, true, W)
+  rule twiceBy(Th, W, _) => acc(Th, false, false, worse(W, why(unsupported(ticketUnbuilt())))) [owise]   // jHolds, or a stop of another form: none is built (mergeSub found a conflict)
+  rule argsMerged(Fa, pj(Th, J), `kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(V:KorePattern, Vs:KorePatterns))
+    => argsMerged(Fa, boundBy(Fa, Th, match(Fa, P, V), J, P, noWhy), Ps, Vs)
+  rule argsMerged(_, R, _, _) => R [owise]   // the numbers agree: the patterns are valid
 
   rule judgeRest(_, _, _, .List, R) => R
   rule judgeRest(Cx, Sg, Stk, ListItem(C:KorePattern) Cs, pj(Th, J))

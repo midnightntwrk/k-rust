@@ -54,7 +54,10 @@
 //! `Th`, so each returned substitution is a unifier (soundness), and every common instance is an
 //! instance of one returned substitution (completeness), except where the answer is
 //! [`UnresolvedShape`]: a shape the unifier does not decide completely, for which the caller
-//! assumes nothing.
+//! assumes nothing. The rules that read an injection or compare two sorts rest on the injection
+//! conventions (injectivity, coherence, apartness), which a definition declaring several
+//! `sortInjection{}()` symbols is outside: there they answer
+//! [`UnresolvedShape::SeveralSortInjections`].
 
 use std::sync::Arc;
 
@@ -101,6 +104,16 @@ pub enum UnresolvedShape {
     /// entry the rest of the left-hand side does not fix), whose right-hand side or `ensures`
     /// reads a variable the choice of matching decides: the equation with itself is a peak.
     SeveralMatches,
+    /// An equation the injection conventions would decide, an injection at either root or two
+    /// terms of different sorts, in a definition that declares more than one `sortInjection{}()`
+    /// symbol ([`crate::matching::SortGraph::several_sort_injections`]). Which symbol the
+    /// conventions are about is then unstated (kk:t841-several-sort-injections [ruling] (4)),
+    /// and a text that declares more than one is outside their scope
+    /// (kk:t399-inj-coherence-convention [ruling.kore] (4), which kk:t401-inj-ctor-distinct
+    /// [ruling.kore] (4) takes): no injection is known one-to-one or coherent along a chain, none
+    /// apart from another injection or from a constructor's terms. No rule of the unifier holds
+    /// without them, so the equation is not decided.
+    SeveralSortInjections,
 }
 
 impl std::fmt::Display for UnresolvedShape {
@@ -122,6 +135,9 @@ impl std::fmt::Display for UnresolvedShape {
             Self::Budget => formatter.write_str("more unifier branches than the check explores"),
             Self::SeveralMatches => formatter.write_str(
                 "a map or set pattern that matches one collection in several ways, with a result that depends on the choice",
+            ),
+            Self::SeveralSortInjections => formatter.write_str(
+                "an injection or a comparison across sorts beside several sortInjection symbols, where no injection convention holds",
             ),
         }
     }
@@ -400,6 +416,18 @@ impl Unifier<'_> {
             .ok_or(UnresolvedShape::SortVariable)
     }
 
+    /// Whether the injection conventions (injectivity, coherence along subsort chains, apartness
+    /// of two images and of an image from a constructor's terms) hold: not in a definition that
+    /// declares more than one `sortInjection{}()` symbol, whose equations they would decide
+    /// answer [`UnresolvedShape::SeveralSortInjections`].
+    fn within_injection_conventions(&self) -> Result<(), UnresolvedShape> {
+        if self.definition.sort_graph().several_sort_injections() {
+            Err(UnresolvedShape::SeveralSortInjections)
+        } else {
+            Ok(())
+        }
+    }
+
     /// Whether comparisons through the overload axioms of `symbol`'s family are allowed.
     fn may_lift(&self, symbol: &Name) -> Result<(), UnresolvedShape> {
         let family = self.families.family(symbol);
@@ -437,6 +465,18 @@ impl Unifier<'_> {
             return self.variable(problem, variable, &left);
         }
         let (left_sort, right_sort) = (left.sort(), right.sort());
+        // Every rule below that reads an injection or compares two sorts rests on a convention:
+        // injectivity (an injection against one from the same sort, decomposed), coherence (one
+        // from a lower sort, recomposed; a term of a lower sort, injected) and apartness (two
+        // from sorts without a common subsort, or one against a constructor's term, a domain
+        // value or a collection, a clash). Beside several `sortInjection{}()` symbols none of
+        // them holds ([`UnresolvedShape::SeveralSortInjections`]).
+        if left_sort != right_sort
+            || matches!(left.kind(), TermKind::Injection { .. })
+            || matches!(right.kind(), TermKind::Injection { .. })
+        {
+            self.within_injection_conventions()?;
+        }
         if left_sort != right_sort {
             // Values of two sorts are equal only through injections into the greater one.
             if self.below(&left_sort, &right_sort)? {
@@ -569,6 +609,10 @@ impl Unifier<'_> {
         if *variable_sort == other_sort {
             return Ok(solved(problem, variable, other.clone()));
         }
+        // A value of another sort is reached through an injection (composed with the value's
+        // own, by coherence) or through a common subsort (by apartness): beside several
+        // `sortInjection{}()` symbols neither holds ([`Self::step`]).
+        self.within_injection_conventions()?;
         if self.below(&other_sort, variable_sort)? {
             let value = Term::injection(other_sort, *variable_sort, other.clone());
             return Ok(solved(problem, variable, value));

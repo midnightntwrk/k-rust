@@ -4704,15 +4704,16 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         ..ProofTimings::new(options.smt)
     };
     let started = Instant::now();
-    let definition = {
-        let _phase =
-            tracing::info_span!("phase", name = tracing::field::display("internalize")).entered();
-        Backend::internalize_definition_with_hook_table(
-            &syntax,
-            &options.module,
-            hook_modules.table(),
-        )?
-    };
+    // The phase also covers the reading of the text's own sentences and of the theory below, as
+    // krun's internalize phase does: that work runs algorithms (the no-junk readers print the
+    // sentences they name), and every algorithm of a trace sits in a named phase.
+    let internalize_phase =
+        tracing::info_span!("phase", name = tracing::field::display("internalize")).entered();
+    let definition = Backend::internalize_definition_with_hook_table(
+        &syntax,
+        &options.module,
+        hook_modules.table(),
+    )?;
     timings.internalize_seconds = started.elapsed().as_secs_f64();
     for warning in k_rust::backend::execution::value_claim_warnings(&definition) {
         eprintln!("{warning}");
@@ -4767,6 +4768,7 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
     })?;
     text.decided_no_model()
         .map_err(|answer| answer as Box<dyn Error>)?;
+    drop(internalize_phase);
     let setup_phase =
         tracing::info_span!("phase", name = tracing::field::display("proof_setup")).entered();
     let setup_started = Instant::now();

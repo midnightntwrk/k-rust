@@ -941,9 +941,10 @@ pub enum UndecidedForm {
     EquationValueCycle,
     /// A term a state the run visited holds, an application of an overload axiom's greater
     /// production that the axiom's left side may meet, at a position the run's step does not
-    /// decide: an injection's application beside the one the axiom writes, where the text
-    /// declares several `sortInjection{}()` symbols (kk:t841-several-sort-injections (3)), and a
-    /// rewrite rule's left side applies the lesser production ([`OverloadMeet`], lane OVLCOV,
+    /// decide: an injection's application beside the one the axiom writes, or an application of
+    /// a symbol that is neither an injection nor a function, where the text declares several
+    /// `sortInjection{}()` symbols (kk:t841-several-sort-injections (3), (4)), and a rewrite
+    /// rule's left side applies the lesser production ([`OverloadMeet`], lanes OVLCOV, OVLALIGN,
     /// k-rust-a8's ruling of 2026-12-05). The axiom holds as written, so the term may be the
     /// lesser's element and the rule may apply where the step found none: whether the state has
     /// a successor there is not decided. Found only where the run meets such a term, at any
@@ -1690,21 +1691,29 @@ pub struct OverloadLeft {
 /// (kk:t841-several-sort-injections (3)) and t401's convention adds no sentence (its [ruling]
 /// (4)), so a term holding at a position the axiom writes `J(K)` an application of another
 /// injection, or of `J` at other sorts, or of an injection the run's lift does not write (any but
-/// `inj`), may be the lesser's element while the step reads it as apart. Whether no rule applies
-/// there is then not decided: found as [`UndecidedForm::OverloadAxiomMeetUndecided`], refused in
-/// both modes. At every state the run visits, not only its finals ([`state_watch`], through
-/// [`CoverageWatch::state_symbols`]).
+/// `inj`), may be the lesser's element while the step reads it as apart. So may a term holding
+/// there an application of a symbol that is neither an injection nor a function (a constructor,
+/// an `anywhere` head; lane OVLALIGN): which `sortInjection{}()` symbol t401's convention parts a
+/// constructor from is unstated beside several (kk:t841-several-sort-injections (4)), so it parts
+/// none, and no written sentence the watch reads parts that application from `J(K)`, which
+/// denotes, at some `K`, any element of `J`'s image: the two may share an element. Whether no rule
+/// applies there is then not decided: found as [`UndecidedForm::OverloadAxiomMeetUndecided`],
+/// refused in both modes. At every state the run visits, not only its finals ([`state_watch`],
+/// through [`CoverageWatch::state_symbols`]).
 ///
-/// Not found where the left side is decided not to meet the term: a term at an injection's
-/// position that is no injection's application (a constructor's, by the ruling's "decided not
-/// meeting"), and where the run's step decides the meeting itself: `inj` at the axiom's own sorts
-/// (a decided meeting the step's lift applies), a variable or a function's application (which the
+/// Not found where the run's step decides the meeting itself: `inj` at the axiom's own sorts (a
+/// decided meeting the step's lift applies), a variable or a function's application (which the
 /// step leaves to its conditions). An axiom whose left side writes another shape is not watched.
+/// A written sentence parting a constructor from `J(K)` (`\not(\and(c(..), J{S, T}(X)))`) is not
+/// read: such a meeting is found undecided, which refuses where the text may decide it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct OverloadMeet {
     pub axioms: Vec<OverloadLeft>,
     /// The symbols declared `sortInjection{}()`, two or more.
     pub injections: BTreeSet<String>,
+    /// The symbols declared `function{}()`, whose applications the run's step leaves to its
+    /// conditions; every other application at an injection's position may meet it.
+    pub functions: BTreeSet<String>,
 }
 
 /// The injection symbol whose application the run's step reads as an injection term
@@ -1733,13 +1742,24 @@ impl OverloadMeet {
                 }
                 if let Some(position) = self.undecided_meeting(axiom, arguments) {
                     let printer = Printer::compact();
+                    let held = match &arguments[position] {
+                        Pattern::Application { symbol, .. }
+                            if self.injections.contains(&symbol.name) =>
+                        {
+                            "an injection's application that may share an element with the \
+                             axiom's (kk:t841 (3))"
+                        }
+                        _ => {
+                            "an application of neither an injection nor a function, which no \
+                             sentence parts from the axiom's injection (kk:t841 (4))"
+                        }
+                    };
                     return Some(UndecidedSentence {
                         form: UndecidedForm::OverloadAxiomMeetUndecided,
                         sentence: format!(
                             "the overload axiom {}({}) = {}(..) may meet {}, which the run \
-                             reached: at its argument {position} an injection's application \
-                             that may share an element with the axiom's (kk:t841 (3)), so the \
-                             term may be {}'s element and a rule on it may apply",
+                             reached: at its argument {position} {held}, so the term may be {}'s \
+                             element and a rule on it may apply",
                             axiom.greater.name,
                             axiom
                                 .arguments
@@ -1760,8 +1780,10 @@ impl OverloadMeet {
 
     /// The position at which `axiom`'s left side may meet the greater production's application
     /// to `held` and the run's step does not decide the meeting, where at every other position
-    /// it may meet too; `None` where some position is decided not to meet, or the step decides
-    /// every one.
+    /// it may meet too; `None` where the step decides some position (a variable, a connective or
+    /// a function's application held there), or every one. No position is decided not to meet:
+    /// beside several `sortInjection{}()` symbols nothing the watch reads parts an application
+    /// from an injection's ([`OverloadMeet`]).
     fn undecided_meeting(&self, axiom: &OverloadLeft, held: &[Pattern]) -> Option<usize> {
         let mut undecided = None;
         for (position, (written, held)) in axiom.arguments.iter().zip(held).enumerate() {
@@ -1776,11 +1798,14 @@ impl OverloadMeet {
                 // A variable, or a connective: the step's own matching decides it.
                 return None;
             };
-            if !self.injections.contains(&held.name) {
-                // A constructor's application is decided not to meet the injection; a
-                // function's the step leaves to its conditions.
+            if self.functions.contains(&held.name) {
+                // A function's application the step leaves to its conditions.
                 return None;
             }
+            // Another injection's application, or `J`'s at other sorts, may share an element
+            // with `J(K)` (kk:t841 (3)); a constructor's or another non-function's may too, since
+            // nothing the watch reads parts it from an injection beside several (kk:t841 (4)).
+            // Only `inj` at the axiom's own sorts is a meeting the step's lift decides.
             if !(written.name == RUN_INJECTION && written == held) {
                 undecided.get_or_insert(position);
             }
@@ -1869,13 +1894,22 @@ fn overload_meet_watch(
             });
         }
     }
+    let functions = declarations
+        .iter()
+        .filter(|(_, declared)| has_attribute(declared.attributes, "function"))
+        .map(|(name, _)| (*name).to_owned())
+        .collect();
     (!axioms.is_empty()).then(|| CoverageWatch {
         form: UndecidedForm::OverloadAxiomMeetUndecided,
         confinement: String::new(),
         covers: Vec::new(),
         symbols: BTreeSet::new(),
         terms: None,
-        overload: Some(std::sync::Arc::new(OverloadMeet { axioms, injections })),
+        overload: Some(std::sync::Arc::new(OverloadMeet {
+            axioms,
+            injections,
+            functions,
+        })),
     })
 }
 
@@ -1926,6 +1960,10 @@ pub fn state_watch(
     let watch = move |state: &k_rust_backend::rewrite::Pattern| {
         if record.borrow().is_some() {
             return true;
+        }
+        // No watched symbol: no state applies, so none is walked.
+        if symbols.is_empty() {
+            return false;
         }
         let mut applies = false;
         let mut visit = |symbol: &k_rust_backend::term::Symbol| {
