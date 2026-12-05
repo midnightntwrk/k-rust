@@ -34638,6 +34638,46 @@ fn kore_exec_names_the_written_one_value_sentence_it_contradicts() {
     }
 }
 
+/// REACH (KCore via a8, 2026-12-05) on the `kore-exec` route, run and search: a registry row's
+/// decided reading that gives a hook application no value, beside its written one-value sentence,
+/// leaves the text no model, naming the contradicted sentence (the entries, {t836}, are pinned on
+/// the direct route). Moved: c4111, c4216, c4217 and c4247 printed the unnamed value with a warning under
+/// ticket KK-KRUST-L3-NO-VALUE-BESIDE-STATED-ONE-VALUE, and c4245 and c4256 printed it with no
+/// warning, `decodeBytes` reading no row (`direct_answer::REACH_CONTROLS` pins both modes on the
+/// direct route).
+#[test]
+fn kore_exec_answers_no_model_at_a_decided_no_value_beside_a_written_one_value() {
+    for name in [
+        "c4111-chrrec-t802-chr-surrogate-written-one-value",
+        "c4216-h2none-t202-pow-negative-written-one-value",
+        "c4217-h2none-t208-powmod-negative-written-one-value",
+        "c4245-h2none4-t541-decode-ill-formed-written-one-value",
+        "c4247-h2none5-t447-replaceat-negative-start-written-one-value",
+        "c4256-h2none5-t542-decode-partial-written-one-value",
+    ] {
+        for search in [false, true] {
+            let output = whole_text_kore_exec(name, search);
+            assert_no_model(
+                &output,
+                &[
+                    "the written one-value sentence of ",
+                    " is contradicted on this input",
+                ],
+                &format!("{name}, search {search}"),
+            );
+            // No entry settles the hook's no value here: each is a decided row's reading
+            // (c4111's chrChar of a surrogate cited kk:t174-chr-off-range, an entry of other
+            // numbers, before REACH's pin).
+            assert!(
+                !output.2.contains("NO-VALUE-BESIDE-STATED-ONE-VALUE")
+                    && !output.2.contains("kk:t174-chr-off-range"),
+                "{name}: {}",
+                output.2
+            );
+        }
+    }
+}
+
 /// A sentence of the text's own that krust decides false of every model leaves the text no model
 /// (kk:t340-hook-eq-values, kk:t836-written-facts-no-denotation), and a theory with no model has no final
 /// configuration in any model (kk:t340-hook-eq-values [ruling] (6)), so `kore-exec`, run or

@@ -1138,12 +1138,25 @@ fn a_totality_resting_on_functional_alone_is_asked_only_where_the_outcome_depend
             k_rust_backend::simplify::simplify(&definition, term, SimplificationOptions::default());
     };
     // Where the declaration decides the outcome, a default-mode scope takes the reading and
-    // records it, and a strict scope stops there.
+    // records it, beside decodebytes-ill-formed-input's `no-value`, the decided row the claimed
+    // one value makes the evaluator read (ruling REACH), whose no value the one value then meets;
+    // a strict scope stops at that row first. Moved: the evaluator gave the scoped `\bottom` and
+    // read no row, the default scope recording `functional-axiom` alone and the strict scope
+    // stopping at t397's point.
     let outside = application(r"\xff");
     {
         let scope = ReadingScope::enter(ReadingMode::Default);
         simplify(&outside);
-        assert_eq!(scope.readings(), [reading]);
+        assert_eq!(
+            scope.readings(),
+            [
+                ParameterReading {
+                    parameter: "decodebytes-ill-formed-input",
+                    reading: "no-value",
+                },
+                reading
+            ]
+        );
         assert_eq!(scope.opened(), None);
     }
     {
@@ -1151,7 +1164,7 @@ fn a_totality_resting_on_functional_alone_is_asked_only_where_the_outcome_depend
         simplify(&outside);
         assert_eq!(
             scope.opened(),
-            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
+            Some(OpenPoint::DECODEBYTES_ILL_FORMED_INPUT.into())
         );
     }
     // Where the description gives the value, the same symbol's totality does not matter: no

@@ -1133,11 +1133,29 @@ fn read_base(base: &BigInt) -> Option<u32> {
 /// INT's syntax, `String2Base` off its radix's digits and `Base2String` at a radix outside
 /// `2..36` (its points string2int-off-syntax, string2base-off-digits, string2base-empty and
 /// base2string-radix-off-range); kk:t173-string2base-sign for `String2Base` at a radix outside
-/// `2..36` (its point string2base-radix-off-range). `None` for any other hook. Only read where
-/// the hook stated no value at those arguments (a `total` symbol's contradicted claim,
-/// `simplify::ContradictedTotal::hook_entry`).
+/// `2..36` (its point string2base-radix-off-range). `None` for any other hook, and for `chrChar`
+/// of a surrogate's number, whose no value is string-surrogate-code-points' decided reading
+/// (kk:t802-string-surrogate-characters), recorded where the run takes it and no entry that
+/// settles it (ruling REACH). Only read where the hook stated no value at those arguments (a
+/// `total` symbol's contradicted claim, `simplify::ContradictedTotal::hook_entry`).
 pub(crate) fn stated_no_value_entry(hook: &str, arguments: &[Term]) -> Option<&'static str> {
     match hook {
+        // The argument is the integer the hook read (its sort is the integers by its hook, which
+        // the message's reader, outside the evaluation, has no sort table to tell), so its
+        // domain value's text is read as one.
+        "STRING.chr"
+            if arguments
+                .first()
+                .and_then(|argument| match argument.kind() {
+                    crate::term::TermKind::DomainValue { value, .. } => {
+                        value.as_utf8().ok()?.parse::<u32>().ok()
+                    }
+                    _ => None,
+                })
+                .is_some_and(|number| (0xd800..=0xdfff).contains(&number)) =>
+        {
+            None
+        }
         "STRING.chr" | "STRING.ord" => Some("kk:t174-chr-off-range"),
         "STRING.string2int" | "STRING.base2string" => {
             Some("kk:t466-string-int-conversions-off-syntax")
@@ -1940,35 +1958,22 @@ mod tests {
         }
         // At a symbol declared `total` (the application's scope, `crate::builtin::Application`)
         // the declaration's one value meets `scalar-values-only`'s no value, which it does not
-        // exclude: withheld, claiming no definedness, in both modes, with no reading (a8's
-        // interim ruling, 2026-12-05; re-pinned at LP7FIX from "excluded, defined").
-        for (hook, argument) in [("STRING.chr", int_term(0xd800.into()))] {
-            for mode in [ReadingMode::Default, ReadingMode::Strict] {
-                assert!(
-                    matches!(
-                        in_mode(mode, || {
-                            let _application = crate::builtin::Application::enter(
-                                true,
-                                std::slice::from_ref(&argument),
-                            );
-                            super::evaluate(hook, std::slice::from_ref(&argument), total)
-                        }),
-                        Ok((
-                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                                defined: false,
-                                defined_at_defined_arguments: false,
-                                point: None,
-                                ref detail,
-                                ..
-                            }),
-                            ref readings
-                        )) if readings.is_empty()
-                            && detail.contains("KK-KRUST-L3-NO-VALUE-BESIDE-STATED-ONE-VALUE")
-                    ),
-                    "{hook} {mode:?}"
-                );
-            }
-        }
+        // exclude: the point is answered as at a partial symbol, a strict run stopping and a
+        // default-mode run taking, recording and giving the no value, which the step that took
+        // it meets with the one value (ruling REACH, KCore via a8, 2026-12-05). Re-pinned from
+        // a withholding in both modes under ticket KK-KRUST-L3-NO-VALUE-BESIDE-STATED-ONE-VALUE
+        // (a8's interim ruling, which REACH replaces).
+        let argument = int_term(0xd800.into());
+        assert_reads(
+            OpenPoint::STRING_SURROGATE_CODE_POINTS,
+            crate::open_point::SCALAR_VALUES_ONLY,
+            &stated,
+            || {
+                let _application =
+                    crate::builtin::Application::enter(true, std::slice::from_ref(&argument));
+                super::evaluate("STRING.chr", std::slice::from_ref(&argument), total)
+            },
+        );
     }
 
     /// `substrString` has its value on the valid indices `0 <= start < end <= length`, and the
