@@ -380,6 +380,142 @@ endmodule []
     }
 }
 
+/// FLOAT hooks at one format (engine.rs, THEORY_OPS, `Theory::float_op`): go steps to c(op(args))
+/// or b(op(args)), and the final holding the value by meaning is QUIET, another one FALSIFIED.
+/// rootFloat by kk:t522-float-root (3) where the root is a datum, by row
+/// float-root-inexact-rounding (kk:t843) where it is none, under both readings; the comparisons
+/// by IEEE 754 (domains.md:1631-1638); literals rounded to nearest, ties to even (kk:t90 (3)).
+/// Where the encoder leaves a hook uninterpreted (a negative root operand) a falsifier is NOT
+/// CHECKABLE; literals the encoding leaves out make the text NOT CHECKABLE.
+#[test]
+#[ignore = "research harness"]
+fn float_hooks_have_their_values() {
+    use engine::FloatRootInexact::{self, *};
+    // op's arguments (sort kind, literal), its result's kind.
+    // A Float result is compared with v by ==Float (go => b(op(args) ==Float v)): a final
+    // holding a Float makes c's injectivity at the Float carrier outgrow the bound (infinite
+    // image, NOT CHECKABLE).
+    let text = |op: &str, args: &[(&str, &str)], res: &str, v: &str| {
+        let sort = |k: &str| if k == "F" { "SortF{}" } else { "SortN{}" };
+        let arg_sorts: Vec<&str> = args.iter().map(|(k, _)| sort(k)).collect();
+        let arg_dvs: Vec<String> = args.iter().map(|(k, a)| format!("\\dv{{{}}}(\"{a}\")", sort(k))).collect();
+        let r = if res == "F" { "SortF{}" } else { "SortB{}" };
+        let applied = format!("Lblop{{}}({})", arg_dvs.join(", "));
+        let body = if res == "F" { format!("Lbleq{{}}({applied}, \\dv{{SortF{{}}}}(\"{v}\"))") } else { applied };
+        format!(
+            r#"[]
+module FLOAT-TEXT
+  sort SortS{{}} []
+  hooked-sort SortB{{}} [hasDomainValues{{}}(), hook{{}}("BOOL.Bool")]
+  hooked-sort SortN{{}} [hasDomainValues{{}}(), hook{{}}("INT.Int")]
+  hooked-sort SortF{{}} [hasDomainValues{{}}(), hook{{}}("FLOAT.Float")]
+  symbol Lblgo{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblb{{}}(SortB{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  hooked-symbol Lblop{{}}({}) : {r} [function{{}}(), hook{{}}("FLOAT.{op}")]
+  hooked-symbol Lbleq{{}}(SortF{{}}, SortF{{}}) : SortB{{}} [function{{}}(), hook{{}}("FLOAT.eq")]
+  axiom{{}} \rewrites{{SortS{{}}}}(Lblgo{{}}(), Lblb{{}}({body})) []
+endmodule []
+"#,
+            arg_sorts.join(", "),
+        )
+    };
+    let load = |source: &str| {
+        let definition = parse_definition(source).expect("text parses");
+        Text::load(&definition, "FLOAT-TEXT")
+    };
+    let start = parse_pattern("Lblgo{}()").expect("start parses");
+    let fin = |res: &str, v: &str| {
+        if res == "F" {
+            finals(&[&format!("Lblc{{}}(\\dv{{SortF{{}}}}(\"{v}\"))")])
+        } else {
+            finals(&[&format!("Lblb{{}}(\\dv{{SortB{{}}}}(\"{v}\"))")])
+        }
+    };
+    let f = |a: &'static str| ("F", a);
+    let n = |a: &'static str| ("N", a);
+    let at = |reading: FloatRootInexact| Reading { float_root_inexact: reading, ..Reading::DECIDED };
+    // (hook, arguments, result kind, the value by meaning, another value, reading, expected
+    // verdicts at the value and at the other one).
+    type Case = (&'static str, Vec<(&'static str, &'static str)>, &'static str, &'static str, &'static str, FloatRootInexact, (&'static str, &'static str));
+    let qf = ("QUIET", "FALSIFIED");
+    let sqrt2 = "1.4142135623730951454746218587388284504413604736328125";
+    let big = "1180591620717411303424"; // 2^70
+    let cases: Vec<Case> = vec![
+        // t522 (3): the root a datum, under both readings.
+        ("root", vec![f("4.0"), n("2")], "F", "2.0", "2.5", NearestEven, qf),
+        ("root", vec![f("4.0"), n("2")], "F", "2.0", "2.5", UnnamedOrNone, qf),
+        ("root", vec![f("2.25"), n("2")], "F", "1.5", "1.0", NearestEven, qf),
+        ("root", vec![f("8.0"), n("3")], "F", "2.0", "2.5", NearestEven, qf),
+        ("root", vec![f("0.125f"), n("3")], "F", "0.5f", "0.25f", NearestEven, qf),
+        ("root", vec![f("0.125p24x8"), n("3")], "F", "0.5f", "0.25f", UnnamedOrNone, qf),
+        ("root", vec![f("5.0"), n("1")], "F", "5.0", "2.0", NearestEven, qf),
+        ("root", vec![f("18446744073709551616.0"), n("64")], "F", "2.0", "1.0", NearestEven, qf),
+        ("root", vec![f("1.0"), n(big)], "F", "1.0", "2.0", UnnamedOrNone, qf),
+        // t843: the root no datum. nearest-even: the nearest datum; unnamed-or-none: none or a
+        // Float no sentence names, so the nearest datum's final is falsified too.
+        ("root", vec![f("2.0"), n("2")], "F", sqrt2, "1.4142135623730951", NearestEven, ("QUIET", "QUIET")),
+        ("root", vec![f("2.0"), n("2")], "F", sqrt2, "1.5", NearestEven, qf),
+        // (Under unnamed-or-none the root's free value reaches ==Float, uninterpreted at an
+        // infinity: NOT CHECKABLE here; c741 tells the reading's FALSIFIED.)
+        ("root", vec![f("2.0"), n("2")], "F", sqrt2, "1.5", UnnamedOrNone, ("NOT CHECKABLE", "NOT CHECKABLE")),
+        ("root", vec![f("3.0"), n("2")], "F", "1.7320508075688772", "1.7320508075688774", NearestEven, qf),
+        ("root", vec![f("2.0f"), n("2")], "F", "1.41421353816986083984375f", "1.4142136f", NearestEven, ("QUIET", "FALSIFIED")),
+        ("root", vec![f("2.0"), n(big)], "F", "1.0", "1.0000000000000002", NearestEven, qf),
+        ("root", vec![f("0.5"), n(big)], "F", "1.0", "0.9999999999999999", NearestEven, qf),
+        ("root", vec![f("2.0"), n(big)], "F", "1.0", "1.5", UnnamedOrNone, ("NOT CHECKABLE", "NOT CHECKABLE")),
+        // Uninterpreted by the encoder (kk:t819): a falsifier is NOT CHECKABLE.
+        ("root", vec![f("-4.0"), n("2")], "F", "2.0", "-2.0", NearestEven, ("NOT CHECKABLE", "NOT CHECKABLE")),
+        ("root", vec![f("4.0"), n("0")], "F", "2.0", "1.0", NearestEven, ("NOT CHECKABLE", "NOT CHECKABLE")),
+        // The comparisons; literals rounded to nearest, ties to even (t90 (2), (3)).
+        ("lt", vec![f("1.0"), f("2.0")], "B", "true", "false", NearestEven, qf),
+        ("lt", vec![f("2.0"), f("1.0")], "B", "false", "true", NearestEven, qf),
+        ("le", vec![f("1.0"), f("1.0")], "B", "true", "false", NearestEven, qf),
+        ("ge", vec![f(".5"), f("1.0")], "B", "false", "true", NearestEven, qf),
+        ("gt", vec![f("3.0"), f("2.5")], "B", "true", "false", NearestEven, qf),
+        ("gt", vec![f("-3.0"), f("2.5")], "B", "false", "true", NearestEven, qf),
+        ("eq", vec![f("1.0"), f("2.0")], "B", "false", "true", NearestEven, qf),
+        ("eq", vec![f("0.1"), f("0.1000000000000000055511151231257827")], "B", "true", "false", NearestEven, qf),
+        ("eq", vec![f("1.5e3"), f("1500.0")], "B", "true", "false", NearestEven, qf),
+        ("eq", vec![f("9007199254740993.0"), f("9007199254740992.0")], "B", "true", "false", NearestEven, qf),
+        ("eq", vec![f("9007199254740995.0"), f("9007199254740996.0")], "B", "true", "false", NearestEven, qf),
+        ("eq", vec![f("1.7976931348623158e308"), f("1.7976931348623157e308")], "B", "true", "false", NearestEven, qf),
+        ("lt", vec![f("1.0p10x5"), f("1.0009p10x5")], "B", "false", "true", NearestEven, qf),
+        ("lt", vec![f("1.0p10x5"), f("1.002p10x5")], "B", "true", "false", NearestEven, qf),
+    ];
+    for (op, args, res, v, w, reading, expected) in &cases {
+        let (ok, bad) = if *res == "F" {
+            let yes = fin("B", "true");
+            let tv = load(&text(op, args, res, v)).expect("text in scope");
+            let tw = load(&text(op, args, res, w)).expect("text in scope");
+            (sweep::check(&tv, &start, &yes, at(*reading), None), sweep::check(&tw, &start, &yes, at(*reading), None))
+        } else {
+            let t = load(&text(op, args, res, "")).expect("text in scope");
+            (sweep::check(&t, &start, &fin(res, v), at(*reading), None), sweep::check(&t, &start, &fin(res, w), at(*reading), None))
+        };
+        assert_eq!((ok.0, bad.0), *expected, "{op}{args:?} = {v} / {w} under {reading:?}: {} / {}", ok.1, bad.1);
+    }
+    // Spellings and formats the encoding leaves out: NOT CHECKABLE at load or at the theory.
+    for (args, why) in [
+        (vec![f("1.0"), f("1.0f")], "two formats"),
+        (vec![f("NaN"), f("1.0")], "NaN"),
+        (vec![f("Infinity"), f("1.0")], "Infinity"),
+        (vec![f("1e3"), f("1.0")], "no point"),
+        (vec![f("-0.0"), f("1.0")], "zero"),
+        (vec![f("1.0e-400"), f("1.0")], "rounds to zero"),
+        (vec![f("1.0e309"), f("1.0")], "above the threshold"),
+        (vec![f("1.0p1x8"), f("1.0p1x8")], "thin format"),
+    ] {
+        let got = match load(&text("lt", &args, "B", "")) {
+            Err(e) => ("NOT CHECKABLE", e),
+            Ok(t) => {
+                let c = sweep::check(&t, &start, &fin("B", "true"), Reading::DECIDED, None);
+                (c.0, c.1)
+            }
+        };
+        assert!(got.0 == "NOT CHECKABLE" && got.1.contains("NOT CHECKABLE"), "{why}: {got:?}");
+    }
+}
+
 /// MINT hooks at widths 4 and 8 (engine.rs, THEORY_OPS, `Theory::mint_op`): go steps to
 /// c(op(args) == v), and c(true) is its one final exactly where op(args) is v. The width is the
 /// result sort's name's (Sort4, Sort8; row mint-kore-width, by-name). At a zero divisor each

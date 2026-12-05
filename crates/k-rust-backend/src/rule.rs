@@ -1841,7 +1841,8 @@ pub enum NextNotEntailed {
 
 /// An axiom that is no rewrite, no equation under an implication, no sentence read as a fact of
 /// the theory (`stated_facts_of`), and no sentence its attributes give a role: `\exists Y. z \in
-/// Q(..)`, a bare `\equals` with no attributes, an `\or` or `\not` without `constructor{}()`, an
+/// Q(..)`, a bare `\equals` with no attributes, an `\or` without `constructor{}()` that is no
+/// no-junk listing ([`no_junk_listing`]), a `\not` without `constructor{}()`, an
 /// implication whose conclusion is no equation. The load reads it only after validity, so its
 /// text is valid KORE (`BackendDefinition::internalize`), and the axiom is a sentence of the
 /// theory like any other: it holds in every model and may leave the theory fewer models than its
@@ -7112,22 +7113,123 @@ fn parse_constrained_variables(
 
 /// Whether the load sets aside the axiom `pattern` carrying `attributes`: it carries
 /// `constructor{}()` and is an `\or`, a `\bottom`, a `\not`, or an `\implies` whose conclusion is
-/// no `\equals` (kompile's no-junk, no-confusion and injectivity sentences are of these shapes).
+/// no `\equals` (kompile's no-junk, no-confusion and injectivity sentences are of these shapes),
+/// or, without it, it is a no-junk listing ([`no_junk_listing`]). An attribute-less `\or` with
+/// any other operand (a diagonal, a free or fixed argument) is no such listing and is refused
+/// at the load as a sentence of the theory it does not read (k-rust-a8's ruling (b) of
+/// 2026-12-05, NOJUNKFORM-2: listings only).
 /// No rule is built from such an axiom, so the backend reads none of it: whether the text's
 /// other readers read what it states is the whole text's matter (`k_rust::whole_text`, the
 /// `constructor-axiom-unread` form), which asks this same test so the two never part.
 #[must_use]
 pub fn constructor_axiom_set_aside(pattern: &kore::Pattern, attributes: &kore::Attributes) -> bool {
-    attributes.has(KoreAttribute::Constructor)
-        && match pattern {
-            kore::Pattern::Or { .. } | kore::Pattern::Bottom { .. } | kore::Pattern::Not { .. } => {
-                true
-            }
-            kore::Pattern::Implies { right, .. } => {
-                !matches!(right.as_ref(), kore::Pattern::Equals { .. })
-            }
-            _ => false,
+    if !attributes.has(KoreAttribute::Constructor) {
+        return no_junk_listing(pattern, attributes).is_some();
+    }
+    match pattern {
+        kore::Pattern::Or { .. } | kore::Pattern::Bottom { .. } | kore::Pattern::Not { .. } => true,
+        kore::Pattern::Implies { right, .. } => {
+            !matches!(right.as_ref(), kore::Pattern::Equals { .. })
         }
+        _ => false,
+    }
+}
+
+/// The sort `S` and the generators' heads, left to right with their sort parameters, of the
+/// axiom `pattern` carrying `attributes` where it is a no-junk listing: with no `\forall`
+/// prefix, an `\or{S}` whose operands, nested `\or`s at `S` flattened, are each `\bottom{S}()`
+/// or a generator listing, at least one a listing. A listing is `\exists{S} X1. .. \exists{S}
+/// Xk. g(Y1, .., Yk)` whose arguments are pairwise distinct element variables and whose binders
+/// bind exactly those variables, each once, in any order (`\exists` binders commute). It denotes
+/// the union of `g`'s values over every argument tuple, `g`'s whole image
+/// (introduction-to-matching-logic.tex:704-715); a repeated argument (a diagonal), a free
+/// variable, a binder no argument uses or an argument that is no variable each denote less, or
+/// other, than that image, and the `\or` is then no listing.
+///
+/// An axiom holds where its pattern denotes the whole carrier, and `\or` is associative with
+/// unit `\bottom` (introduction-to-matching-logic.tex:732-741), so a listing states that every
+/// element of `S` is in some generator's image, with or without a `\bottom` operand, and
+/// whatever its attributes (kk:t396-ctor-attribute-alone (3)); it equates no two terms, each
+/// generator ranging over all its arguments (KCore's ruling Q-O6 (4) of 2026-12-04). An axiom
+/// carrying `simplification{}()` is a claim, not a sentence (kk:t217), and is no listing here.
+///
+/// This is the one predicate by which every reader selects a no-junk sentence (k-rust-a8's
+/// ruling (a) of 2026-12-05, NOJUNKFORM-2): the load's setting aside
+/// ([`constructor_axiom_set_aside`]), the overload-cleanliness exemption and its completeness
+/// check (`definition::overload_unclean_by`, `incomplete_no_junk`), the finite constructor
+/// domains (`definition::collect_finite_sort_constructors`), and the whole text's confinement
+/// readers (`k_rust::whole_text`), so no sentence is exempt where it is not also counted.
+#[must_use]
+pub fn no_junk_listing<'p>(
+    pattern: &'p kore::Pattern,
+    attributes: &kore::Attributes,
+) -> Option<(&'p kore::Sort, Vec<&'p kore::Symbol>)> {
+    fn operands<'p>(
+        pattern: &'p kore::Pattern,
+        sort: &kore::Sort,
+        out: &mut Vec<&'p kore::Pattern>,
+    ) {
+        match pattern {
+            kore::Pattern::Or {
+                sort: own,
+                arguments,
+            } if own == sort => {
+                for argument in arguments {
+                    operands(argument, sort, out);
+                }
+            }
+            other => out.push(other),
+        }
+    }
+    fn listing<'p>(operand: &'p kore::Pattern, sort: &kore::Sort) -> Option<&'p kore::Symbol> {
+        let mut binders = Vec::<&kore::Variable>::new();
+        let mut body = operand;
+        while let kore::Pattern::Exists {
+            sort: own,
+            variable,
+            body: inner,
+        } = body
+        {
+            if own != sort || binders.iter().any(|seen| seen.name == variable.name) {
+                return None;
+            }
+            binders.push(variable);
+            body = inner;
+        }
+        let kore::Pattern::Application { symbol, arguments } = body else {
+            return None;
+        };
+        let mut seen = Vec::<&kore::Variable>::new();
+        for argument in arguments {
+            let kore::Pattern::Variable(variable) = argument else {
+                return None;
+            };
+            if variable.kind != kore::VariableKind::Element
+                || seen.contains(&variable)
+                || !binders.contains(&variable)
+            {
+                return None;
+            }
+            seen.push(variable);
+        }
+        (seen.len() == binders.len()).then_some(symbol)
+    }
+    if attributes.has(KoreAttribute::Simplification) {
+        return None;
+    }
+    let kore::Pattern::Or { sort, .. } = pattern else {
+        return None;
+    };
+    let mut flat = Vec::new();
+    operands(pattern, sort, &mut flat);
+    let mut heads = Vec::new();
+    for operand in flat {
+        match operand {
+            kore::Pattern::Bottom { sort: own } if own == sort => {}
+            operand => heads.push(listing(operand, sort)?),
+        }
+    }
+    (!heads.is_empty()).then_some((sort, heads))
 }
 
 fn is_injection(pattern: &kore::Pattern) -> bool {
