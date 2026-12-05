@@ -5968,6 +5968,77 @@ fn a_sort_parametric_total_ite_silent_at_an_unapplied_instance_answers_no_model_
     }
 }
 
+/// KRS's control c5447 (KDITEFIX), and its mirror at `(B, X, Y) : Y`: c5445's text with `pick`
+/// declared `function{}()` and `functional{}()`, no `total{}()`. No written sentence and no
+/// `total{}()` states `pick`'s one value; `functional{}()` alone states it under
+/// kk:t397-functional-attribute-alone's `functional-axiom` (the registry's default), of every
+/// instance, and under `hook-carries` the failing instance `pick{S, N}` has no value at a false
+/// (mirror: true) condition: no model under the two readings, named by
+/// kk:t836-written-facts-no-denotation (c) alone (no `total{}()`, so not t465). Default:
+/// `nomodel` {t836}, recording both readings. Strict, naming none: a stop at
+/// hook-at-declared-sort, recording none (c5447's end is open on t207, t397 and t400); naming
+/// `hook-carries` alone: a stop at functional-attribute-meaning, t397 not taken, recording
+/// `hook-carries`; naming both: the no model. Before, the whole-text reader did not read
+/// `functional{}()` alone and a default run answered the wrong value `{c(2)}` (mirror: `{c(1)}`).
+/// The contrast with `function{}()` alone is
+/// [`a_sort_parametric_total_ite_silent_at_an_unapplied_instance_answers_no_model_by_t465`]'s.
+#[test]
+fn a_sort_parametric_functional_ite_silent_at_an_unapplied_instance_answers_no_model_by_t397() {
+    let (control_text, control_start, control_module) = case_inputs(
+        &catalogue()
+            .join("native/controls/c5447-kditefix-keqite-instance-functional-unjunked/kore-k.toml"),
+    );
+    let mirror = ite_two_parameters_unwritten("SortY", "true", "function{}(), functional{}(), ");
+    let t836 = BTreeSet::from(["kk:t836-written-facts-no-denotation"]);
+    let both = [hook_carries_id(), FUNCTIONAL_AXIOM.to_owned()];
+    for (case, text, module, start) in [
+        ("c5447", &control_text, &*control_module, &*control_start),
+        ("c5447 mirror", &mirror, "M", "Lblgo{}()"),
+    ] {
+        let run = |mode, readings: &[String]| {
+            direct_record_under(text, module, start, BUDGET, mode, readings).unwrap()
+        };
+        let stops_at = |record: &DirectRecord, parameter: &str, recorded: &[String]| {
+            match &record.answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(*ticket, tickets::STRICT_STOP, "{case}: {cause}");
+                    assert!(
+                        cause.contains(&format!("the open point {parameter}:")),
+                        "{case}: {cause}"
+                    );
+                }
+                other => panic!("{case}, strict: {other:?}"),
+            }
+            assert_eq!(record.readings, recorded, "{case}");
+        };
+        let no_model = |record: &DirectRecord, mode: &str| {
+            match &record.answer {
+                DirectAnswer::NoModel { entries, cause } => {
+                    assert_eq!(entries, &t836, "{case}, {mode}: {cause}");
+                    assert!(
+                        cause.contains("functional{}() under kk:t397-functional-attribute-alone"),
+                        "{case}, {mode}: {cause}"
+                    );
+                }
+                other => panic!("{case}, {mode}: {other:?}"),
+            }
+            assert_eq!(record.readings, both, "{case}, {mode}");
+        };
+        no_model(&run(ReadingModeArg::Default, &[]), "default");
+        stops_at(
+            &run(ReadingModeArg::Strict, &[]),
+            HOOK_AT_DECLARED_SORT,
+            &[],
+        );
+        stops_at(
+            &run(ReadingModeArg::Strict, &[hook_carries_id()]),
+            FUNCTIONAL_MEANING,
+            &[hook_carries_id()],
+        );
+        no_model(&run(ReadingModeArg::Strict, &both), "strict, both named");
+    }
+}
+
 /// KRS's LAWPROBE5 controls c5193 and c5197, each a written law at a rule's left side whose
 /// theory has no model under the reading that ends it (c5193: default nomodel {t396, t836},
 /// strict open on t396; c5197: nomodel {t401, t836} under every reading). In each the law is a

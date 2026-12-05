@@ -3181,25 +3181,34 @@ const HOOK_CARRIES: ParameterReading =
 /// The answer of a request whose theory has a hooked symbol whose hook gives it no value at some
 /// argument under [`HOOK_CARRIES`] while a fact of the text gives it one value at every argument
 /// (`crate::whole_text::hook_silence`): `nomodel` of the entries that each state it, resting on
-/// that reading ([`no_model_resting_on`]). A request that names the point's other reading
-/// (`rest`, under which the hook states nothing at that argument and the symbol keeps its
-/// models) is not answered here: `None`, and the run goes on as where nothing is found.
+/// that reading, and on kk:t397-functional-attribute-alone's [`FUNCTIONAL_AXIOM`] too where
+/// `functional{}()` alone states the one value
+/// ([`HookSilence::functional_axiom`](crate::whole_text::HookSilence::functional_axiom)), each
+/// recorded where taken and a strict run stopping at the first it does not take
+/// ([`no_model_resting_on`]). A request that names a point's other reading (`rest`, under which
+/// the hook states nothing at that argument and the symbol keeps its models; t397's other
+/// reading, under which `functional{}()` states no value) is not answered here: `None`, and the
+/// run goes on as where nothing is found.
 fn hook_silence_answer(
     found: &crate::whole_text::HookSilence,
     mode: ReadingModeArg,
     named: &NamedReadings,
     ids: Vec<String>,
 ) -> Result<Option<DirectRecord>, DirectFailure> {
-    if named
-        .reading_of(HOOK_CARRIES.parameter)
-        .is_some_and(|asked| asked != HOOK_CARRIES.reading)
-    {
+    let rested_on: Vec<ParameterReading> = std::iter::once(HOOK_CARRIES)
+        .chain(found.functional_axiom.then_some(FUNCTIONAL_AXIOM))
+        .collect();
+    if rested_on.iter().any(|reading| {
+        named
+            .reading_of(reading.parameter)
+            .is_some_and(|asked| asked != reading.reading)
+    }) {
         return Ok(None);
     }
     no_model_resting_on(
         found.entries.clone(),
         format!("{found}: under the reading hook-carries the theory has no model"),
-        [HOOK_CARRIES],
+        rested_on,
         (mode, named, ids),
     )
 }
