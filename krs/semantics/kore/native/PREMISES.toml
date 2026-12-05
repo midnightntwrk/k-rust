@@ -533,6 +533,9 @@ t405-int-ctor-ctor-unmentioned-taken = ["silent"]
 # mutant (rest, each interpretation's own map, no reading) breaks a BYTES hook's settled value, as
 # t184's mutants do, so `hooks`.
 t461-rest-evidence = ["hooks"]
+# G11: a Bytes \dv left unread breaks t405 (12)'s settled value of a BYTES.Bytes literal, as
+# int-literal-kept-as-written breaks Int's, so `hooks`.
+t405-bytes-dv-unread = ["hooks"]
 t143-abs-zero-rest-taken = ["defaults"]
 t728-field-taken = ["defaults"]
 t532-argument-order-abscissa-first-taken = ["defaults"]
@@ -943,9 +946,11 @@ t143-float2int-non-finite-no-value-taken = ["defaults"]
 # FLOATHOST2 (kore.k, FLOATHOST): the guards before the host is called, each a settled entry's scope
 # (t247, t522, t523, t535, t536, t537) or the exactness argument at fRootFar; no registry row.
 t247-zero-tested-on-operand = ["hooks"]
-t522-inexact-root-accepted = ["hooks"]
+t522-inexact-root-accepted = ["readings"]
 t522-far-bound-precision-only = ["hooks"]
 t522-far-degree-rounded-one = ["hooks"]
+# KDT843 (kore.k, fRootAt): t843's point, decided nearest-even, consulted at an inexact root.
+t843-unnamed-or-none-taken = ["defaults"]
 t523-two-formats-called = ["hooks"]
 t523-zero-called = ["hooks"]
 t536-zero-divisor-unchecked = ["hooks"]
@@ -1537,3 +1542,9 @@ njinst-nojunk-lists-instance-dropped = ["ml-meaning"]
 
 # LAWFIX1 (kore.k section 5b, rule [t401-written-eq-inj-apart-arg]): a written c(P1, .., Pn) = inj{A,T}(t), t valued, inj{A,T}'s one-value sentence written and c t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
 t401-written-eq-inj-apart-arg-dropped = ["conventions", "ml-meaning"]
+# KDSIDE6 (kore.k section 5, rule [t05-ensures-false-applied]): a rule's false ensures dropped, its term part's value a successor (against kk:t05-rule-ensures-result [ruling] (1)).
+t05-ensures-dropped-taken = ["final"]
+# KDSIDE6 (kore.k section 5, rule [t05-ensures-dead-state]): a rule's false ensures read as a failed requires, the next number tried (against kk:t05-rule-ensures-result [ruling] (2)).
+t05-ensures-as-requires-taken = ["final"]
+# KDSIDE6 (kore.k section 5, rule [t05-ensures-false-applied]): a rule's false ensures read as an empty right side, t03's point (against kk:t05-rule-ensures-result [ruling] (2) and kk:t03-applied-rule-blocks [ruling.kore]'s R°).
+t05-ensures-false-as-empty-rhs-taken = ["final"]

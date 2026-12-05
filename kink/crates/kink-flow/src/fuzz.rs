@@ -1424,7 +1424,17 @@ fn side_exclusion(
     module: &str,
     solver: k_rust::backend::BackendOptions,
 ) -> Result<(ValidatedLoad, Option<(Exclusion, String)>), String> {
-    let load = DefinitionExclusions::load_validated(side, module, solver)?;
+    side_exclusion_of(
+        side,
+        DefinitionExclusions::load_validated(side, module, solver)?,
+    )
+}
+
+/// [`side_exclusion`] of the side `side` on its load `load`.
+fn side_exclusion_of(
+    side: &ValidatedDefinition,
+    load: ValidatedLoad,
+) -> Result<(ValidatedLoad, Option<(Exclusion, String)>), String> {
     let excluded = load.exclusions.definition_exclusion().map(|exclusion| {
         // What makes it hold, as every kink-flow document says it (`crate::exclusion`).
         let detail = crate::exclusion::detail(
@@ -2710,9 +2720,10 @@ pub fn fuzz_front(
             }
             // The names every later step judges under: the flow's and the command line's (the
             // campaign, the filter and the confirmation read the same set; final review N1).
-            let admission = MutantAdmission::new(
-                baseline,
-                &spec.compiled,
+            // `spec.compiled` is `spec.validator`'s compiled baseline, so the admission reads what
+            // is a function of it alone from the validator's memos (KPERF-4).
+            let admission = MutantAdmission::of_validator(
+                &spec.validator,
                 &k_rust::kast::identifier::encode(&manifest.spec.main_module),
                 &assumed_names_k(manifest, options),
             )
@@ -2770,7 +2781,16 @@ pub fn fuzz_front(
     // Each side's load, in side order, kept for the witness filter.
     let mut loads = Vec::new();
     for (role, side) in sides_to_check {
-        let mut loaded = side_exclusion(side, &module, manifest.budget.backend_options());
+        // The baseline's load reads what is a function of `spec.compiled` alone (its parse, and
+        // the exclusions of a load with no stack stop) from `spec.validator`, whose compiled
+        // baseline it is (KPERF-4); the load is its own.
+        let mut loaded = if role == "baseline" {
+            spec.validator
+                .baseline_validated_load(&module, manifest.budget.backend_options())
+                .and_then(|load| side_exclusion_of(side, load))
+        } else {
+            side_exclusion(side, &module, manifest.budget.backend_options())
+        };
         // The stop names one observation on the baseline (admission checked it there) and on
         // the mutant: a name that labels no rewrite rule of the mutant leaves the stop undefined
         // on it, and `run` does not admit the mutant rather than run it untruncated.

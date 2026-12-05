@@ -2609,11 +2609,32 @@ endmodule []
 /// `inj{C, B}` over the two-element A and C, so B is confined finitely; f : B -> B, no generator,
 /// has the covered exempt equations f(inj{A, B}(X)) = inj{C, B}(c1()) and
 /// f(inj{C, B}(Y)) = inj{A, B}(a1()), and the start applies it.
-/// - e() = inj{A, P}(a1()), e a function generator of P's no-junk sentence, ties inj{A, P},
-///   another instance: both of B's injections stay free, f is determined, and f is not found.
-/// - k() = inj{A, B}(a1()), k a function generator of a second no-junk sentence of B, ties
-///   inj{A, B} itself: f's argument patterns are no longer free terms, f is not determined, and
-///   the bound is found beside f.
+/// t399 and t401 hold whatever the text writes (kk:t401-inj-ctor-distinct (4) and [ruling.kore]
+/// (7)); only kk:t396-ctor-attribute-alone (4) narrows by an equating sentence, counting sides
+/// headed by `constructor{}()` symbols or variables, and `inj` carries `sortInjection{}()`, so no
+/// sentence ties an injection instance (k-rust-a8, 2026-12-05). A sentence equating two terms of
+/// one instance contradicts those conventions; the load refuses an injection-headed equation of
+/// its own, so such a sentence is written below as the asserted ensures of a function's equation.
+/// - e() = inj{A, P}(a1()) ensuring inj{A, P}(a1()) = inj{A, P}(a2()), another instance: both of
+///   B's injections stay kept (kk:t399-inj-coherence-convention, kk:t401-inj-ctor-distinct (2):
+///   A and C have no common lower sort), f is determined, and f is not found. Its precise
+///   answer is the guard's below with e for k, and nothing gives it yet: the text's direct
+///   answer refuses only beside k, which has no equation here (measured 2026-12-05, without k
+///   the default answer is a final; INJNOMODEL), so it is not pinned.
+/// - k() = inj{A, B}(a1()), k a function generator of a second no-junk sentence of B: a
+///   function-value equation, which states k's value only and equates no injection terms
+///   (k-rust-a8's ruling 1 on FREEGEN-3a's readings; confirmed for this pin, 2026-12-05). f's
+///   two equations stay separated, f is determined, and f is not found (it was found under the
+///   free set's reading, which tied inj{A, B}).
+/// - k() = inj{C, B}(c1()) ensuring inj{A, B}(a1()) = inj{A, B}(a2()): the equated-instance
+///   guard's pin. The ensures holds where k has a value, and k's one value rests on
+///   `functional{}()` alone; there t399 makes a1() and a2() one and t396 sets them apart, so the
+///   precise answer is no model recording kk:t397-functional-attribute-alone in the default mode
+///   and open on t397 in the strict one (INJNOMODEL, not yet given). Until then a no-model guard
+///   withholds the instance ([`Separators::injection_kept`]): f's argument pattern at it is no
+///   longer built from kept symbols, f is not determined, the bound is found beside f, and the
+///   direct answer is that refusal in both modes. The control: k's equation with `\top` for its
+///   ensures, nothing found.
 #[test]
 fn a_tie_on_one_injection_instance_leaves_the_others_free() {
     let module = "NJONE-EIGHT-INSTANCE";
@@ -2651,29 +2672,50 @@ endmodule []
         );
         (definition, "Lblgo{}()".to_owned(), module.to_owned())
     };
+    let beside_f = |inputs: &(String, String, String)| {
+        let bounds = no_junk_bounds(inputs);
+        let found = bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblf "));
+        (found, bounds)
+    };
     let other_instance = inputs(
         r"  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, inj{SortA{}, SortP{}} (From:SortA{}))) [subsort{SortA{}, SortP{}}()]
-  axiom{} \or{SortP{}} (Lble{}(), \exists{SortP{}} (X:SortA{}, inj{SortA{}, SortP{}}(X:SortA{})), \bottom{SortP{}}()) [constructor{}()]
-  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortP{}, R} (Lble{}(), \and{SortP{}} (inj{SortA{}, SortP{}}(Lbla1{}()), \top{SortP{}} ()))) []",
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortP{}, R} (Lble{}(), \and{SortP{}} (inj{SortA{}, SortP{}}(Lbla1{}()), \equals{SortP{}, SortP{}} (inj{SortA{}, SortP{}}(Lbla1{}()), inj{SortA{}, SortP{}}(Lbla2{}()))))) []",
     );
-    let bounds = no_junk_bounds(&other_instance);
-    assert!(
-        !bounds
-            .iter()
-            .any(|(_, sentence)| sentence.contains("beside Lblf ")),
-        "another instance: {bounds:?}"
-    );
-    let this_instance = inputs(
+    let (found, bounds) = beside_f(&other_instance);
+    assert!(!found, "another instance: {bounds:?}");
+    let function_value = inputs(
         r"  axiom{} \or{SortB{}} (\exists{SortB{}} (X:SortA{}, inj{SortA{}, SortB{}}(X:SortA{})), \exists{SortB{}} (Y:SortC{}, inj{SortC{}, SortB{}}(Y:SortC{})), Lblk{}(), \bottom{SortB{}}()) [constructor{}()]
   axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortB{}, R} (Lblk{}(), \and{SortB{}} (inj{SortA{}, SortB{}}(Lbla1{}()), \top{SortB{}} ()))) []",
     );
-    let bounds = no_junk_bounds(&this_instance);
-    assert!(
-        bounds
-            .iter()
-            .any(|(_, sentence)| sentence.contains("beside Lblf ")),
-        "this instance: {bounds:?}"
+    let (found, bounds) = beside_f(&function_value);
+    assert!(!found, "k's value: {bounds:?}");
+    let k_ensuring = |ensures: &str| {
+        inputs(&format!(
+            r"  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \top{{R}} ()), \equals{{SortB{{}}, R}} (Lblk{{}}(), \and{{SortB{{}}}} (inj{{SortC{{}}, SortB{{}}}}(Lblc1{{}}()), {ensures}))) []"
+        ))
+    };
+    let (found, bounds) = beside_f(&k_ensuring(r"\top{SortB{}} ()"));
+    assert!(!found, "k's value alone: {bounds:?}");
+    // The guard's pin, not a tie: no sentence ties an injection instance.
+    let equated_instance_guard = k_ensuring(
+        r"\equals{SortB{}, SortB{}} (inj{SortA{}, SortB{}}(Lbla1{}()), inj{SortA{}, SortB{}}(Lbla2{}()))",
     );
+    let (found, bounds) = beside_f(&equated_instance_guard);
+    assert!(found, "the equated-instance guard: {bounds:?}");
+    // The guard's direct answer, measured 2026-12-05: the refusal at f's equations, in both
+    // modes (acceptable beside the precise answer, Default no model recording t397, Strict open
+    // on t397; INJNOMODEL).
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&equated_instance_guard, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::EQ_ARG_EQUATED, "{mode:?}: {cause}");
+                assert!(cause.contains(" of Lblf, "), "{mode:?}: {cause}");
+            }
+            other => panic!("the equated-instance guard in {mode:?}: {other:?}"),
+        }
+    }
 }
 
 /// NJONE-8 (3, KCore: every decision uses the full generator set): D's no-junk sentence lists
@@ -2719,8 +2761,19 @@ endmodule []
 ///   b's: that gives q's value and makes no two generator terms one, so b stays free (it tied b
 ///   under NJONE-4) and nothing is found.
 /// - V = c() beside a function generator e (a second no-junk sentence of D lists a, b, c, e) with
-///   e() = b(): another generator's term equated with b's ties b, so q's equation at b() applies
-///   q, and q is found.
+///   e() = b(): a function-value equation, which states e's value only and equates no
+///   constructor terms (k-rust-a8's ruling 1 on FREEGEN-3a's readings; confirmed for this pin,
+///   2026-12-05). a, b and c stay apart by Layer 1, q's three equations are separated, q is
+///   determined, and nothing is found beside q (it was found under the free set's reading, which
+///   tied b). The bound beside e, no generator of the first sentence, is found too, and by
+///   meaning it should not be: e() = b() fixes e's value at its only argument, b a generator of
+///   the first sentence, so e is determined. A precision gap (NJDETGEN): `determined_symbols`
+///   reads only symbols that are no generator, and e is one (of the second sentence). Not pinned.
+/// - V = c() beside a function h with h() = a() ensuring b() = c(): the ensures is asserted, two
+///   constructor-headed sides, a genuine tie of b and c (the load refuses a constructor-headed
+///   equation of its own, so the tie is written as an ensures). Layer 1 keeps neither apart, q's
+///   equations at b() and c() are no longer at terms kept apart, q is not determined, and q is
+///   found. The control: h's equation with `\top` for its ensures, nothing found beside q.
 #[test]
 fn a_no_junk_bound_counts_an_equation_at_a_tied_constructor() {
     let module = "NJONE-FOUR-TIED";
@@ -2757,19 +2810,34 @@ endmodule []
             no_junk_bounds(&untied)
         );
     }
-    let tied = inputs(
+    let beside_q = |inputs: &(String, String, String)| {
+        let bounds = no_junk_bounds(inputs);
+        let found = bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblq "));
+        (found, bounds)
+    };
+    // The bound beside e is found too, a precision gap (NJDETGEN, see above): this pin is q's.
+    let (found, bounds) = beside_q(&inputs(
         "Lblc{}()",
         r"  symbol Lble{}() : SortD{} [function{}(), functional{}()]
   axiom{} \or{SortD{}} (Lbla{}(), Lblb{}(), Lblc{}(), Lble{}(), \bottom{SortD{}}()) [constructor{}()]
   axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lble{}(), \and{SortD{}} (Lblb{}(), \top{SortD{}} ()))) []",
-    );
-    let bounds = no_junk_bounds(&tied);
-    assert!(
-        bounds
-            .iter()
-            .any(|(_, sentence)| sentence.contains("beside Lblq ")),
-        "{bounds:?}"
-    );
+    ));
+    assert!(!found, "e's value: {bounds:?}");
+    let h = |ensures: &str| {
+        inputs(
+            "Lblc{}()",
+            &format!(
+                r"  symbol Lblh{{}}() : SortD{{}} [function{{}}(), functional{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \top{{R}} ()), \equals{{SortD{{}}, R}} (Lblh{{}}(), \and{{SortD{{}}}} (Lbla{{}}(), {ensures}))) []"
+            ),
+        )
+    };
+    let (found, bounds) = beside_q(&h(r"\top{SortD{}} ()"));
+    assert!(!found, "h's value alone: {bounds:?}");
+    let (found, bounds) = beside_q(&h(r"\equals{SortD{}, SortD{}} (Lblb{}(), Lblc{}())"));
+    assert!(found, "b() = c(): {bounds:?}");
 }
 
 /// NJONE-3, KCore/a8 (soundness): a rewrite's right side applying a symbol not a generator at a
@@ -4074,7 +4142,7 @@ fn an_overload_axiom_missing_one_of_the_three_written_sentences_keeps_the_run() 
         // confines it to the elements of a, p(v) and inj{V,E}(v) beside q, no generator, whose
         // functional axiom demands a value (AUDIT396-2 G1: t396's default no junk confines
         // SortE): a refusal gained in each contrast, in both modes, no value.
-        keeps_the_run_or_refuses_at_a_default_bound(&context, &inputs, Some("SortE{}"));
+        keeps_the_run_or_refuses_at_a_default_bound(&context, &inputs, Some("SortE{}"), false);
     }
 }
 
@@ -4106,8 +4174,10 @@ fn an_overload_axiom_reaching_an_apart_value_through_an_equation_answers_no_mode
 /// The contrasts: c1810's text with capN's equation under a requires, `\bottom` in place of its
 /// `\top`, which holds at no valuation, so the equation states nothing of capN(z) and capN(z) may
 /// be any element apart from inf; and c4510's text, c1810's without capGas's no-confusion with inf.
-/// In neither is the overload axiom decided false. The first keeps the run's own answer in each
-/// mode; c4510 refuses in both at t396's default no junk of Gas (AUDIT396-5).
+/// In neither is the overload axiom decided false. The first keeps the run's own answer in the
+/// default mode, and the strict run stops at Gas's open no-junk point, capGas being out of t396
+/// (4)'s clash (FREEGEN-3b); c4510 refuses in both at t396's default no junk of Gas
+/// (AUDIT396-5).
 #[test]
 fn an_overload_axiom_whose_equation_does_not_reach_an_apart_value_keeps_the_run() {
     let unapplied = edited("c1810-kdoverload-t330-capgas-overload", |definition| {
@@ -4152,17 +4222,25 @@ fn an_overload_axiom_whose_equation_does_not_reach_an_apart_value_keeps_the_run(
                 .all(|found| found.form != UndecidedForm::WrittenEqualityApart),
             "{context}: {sentences:?}"
         );
-        keeps_the_run_or_refuses_at_a_default_bound(context, &inputs, default_bound);
+        // Moved (FREEGEN-3b, Layer 1): capGas is an overload member, out of t396 (4)'s clash
+        // (its last bullets), so its terms are not kept apart in every model and Gas's no-junk
+        // point is open (nojunk-unfree), which a strict run does not take: c1810's strict run
+        // now stops there (a refusal, sound) instead of keeping capN(z).
+        let strict_unfree = context.starts_with("c1810");
+        keeps_the_run_or_refuses_at_a_default_bound(context, &inputs, default_bound, strict_unfree);
     }
 }
 
 /// In both modes `inputs` answer the run's own answer, no nomodel; or, where `default_bound`
 /// names a sort, refuse with the no-junk count's ticket at t396's default no junk there
-/// ([`UndecidedForm::NoJunkDefaultBound`], AUDIT396-2 G1).
+/// ([`UndecidedForm::NoJunkDefaultBound`], AUDIT396-2 G1); or, where `strict_unfree` holds, the
+/// strict run refuses at an open no-junk point whose constructors Layer 1 does not keep apart
+/// ([`UndecidedForm::NoJunkUnfree`]).
 fn keeps_the_run_or_refuses_at_a_default_bound(
     context: &str,
     inputs: &(String, String, String),
     default_bound: Option<&str>,
+    strict_unfree: bool,
 ) {
     let (definition, start, module) = inputs;
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
@@ -4171,6 +4249,17 @@ fn keeps_the_run_or_refuses_at_a_default_bound(
             !matches!(answer, DirectAnswer::NoModel { .. }),
             "{context} in {mode:?}: {answer:?}"
         );
+        if strict_unfree && matches!(mode, ReadingModeArg::Strict) {
+            match &answer {
+                DirectAnswer::Unsupported { cause, .. } => assert!(
+                    cause.contains("constructor-attribute-meaning")
+                        && cause.contains("nojunk-unfree"),
+                    "{context} in {mode:?}: {cause}"
+                ),
+                other => panic!("{context} in {mode:?}: {other:?}"),
+            }
+            continue;
+        }
         if let Some(sort) = default_bound {
             match &answer {
                 DirectAnswer::Unsupported { ticket, cause } => {
@@ -9603,19 +9692,17 @@ fn an_equation_overlap_through_an_equated_argument_refuses() {
         UndecidedForm::EquationArgumentEquated,
         tickets::EQ_ARG_EQUATED,
     );
+    // Moved (FREEGEN-3b): `a() = b()` is a function-value equation (`a` a function heads it),
+    // which equates no constructor terms (t396 (4); k-rust-a8's ruling 1), so Layer 1 keeps `b`
+    // apart and the tie class, which reads Layer 1, no longer holds it. The equation applying
+    // `a` is still found and the text still refuses.
     let found = found(&inputs.0, &inputs.2);
     assert_eq!(
         found.iter().map(|found| found.form).collect::<Vec<_>>(),
-        [
-            UndecidedForm::EquationArgumentEquated,
-            UndecidedForm::EquationArgumentEquated
-        ],
+        [UndecidedForm::EquationArgumentEquated],
         "{found:?}"
     );
-    assert!(
-        found[0].sentence.contains("applies Lbla") && found[1].sentence.contains("applies Lblb"),
-        "{found:?}"
-    );
+    assert!(found[0].sentence.contains("applies Lbla"), "{found:?}");
 }
 
 /// Contrasts of [`an_equation_overlap_through_an_equated_argument_refuses`]: `a` a free
@@ -10414,27 +10501,39 @@ fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
         }
         other => panic!("f(h(b())) in Default: {other:?}"),
     }
-    // Re-pinned (NJCOV-2d, after the merge of AUDIT396-2): a strict run stops open at
-    // functional-attribute-meaning and constructor-term-value-count together at the first step:
-    // the state it reaches, out(f(h(b()))), is claimed reached only by reading both points, as a
-    // default run does (functional-axiom, one-value). So the strict run never visits the state where
-    // the coverage is met, and it ends at that stop, with or without the whole-text step (was:
-    // the coverage's refusal in both modes). A strict stop states no value; the default run's
-    // refusal is as pinned.
-    for strict in [
-        unrefused(ReadingModeArg::Strict),
-        record(&met, ReadingModeArg::Strict).answer,
-    ] {
-        assert!(
-            matches!(
-                &strict,
-                DirectAnswer::Unsupported { ticket, cause }
-                    if *ticket == tickets::STRICT_STOP
-                        && cause.contains("functional-attribute-meaning")
-                        && cause.contains("constructor-term-value-count")
-            ),
-            "f(h(b())) in Strict: {strict:?}"
-        );
+    // Re-pinned (NJCOV-2d, after the merge of AUDIT396-2): without the whole-text step a strict
+    // run stops open at functional-attribute-meaning and constructor-term-value-count together
+    // at the first step: the state it reaches, out(f(h(b()))), is claimed reached only by reading
+    // both points, as a default run does (functional-axiom, one-value). A strict stop states no
+    // value; the default run's refusal is as pinned.
+    //
+    // Moved (NJCOV-3b, the watch at every visited state; a8 confirmed, 2026-12-05): the strict
+    // run does visit out(f(h(b()))), and the watch refuses there in both modes, naming h at f's
+    // argument 0 (NJCOV-2d pinned the strict stop here, measured without the watch). The refusal
+    // rests on the written no-junk sentence, so it is reading-free and holds in every mode; any
+    // order between a strict stop and a refusal is sound. Neither answer states a value.
+    let strict = unrefused(ReadingModeArg::Strict);
+    assert!(
+        matches!(
+            &strict,
+            DirectAnswer::Unsupported { ticket, cause }
+                if *ticket == tickets::STRICT_STOP
+                    && cause.contains("functional-attribute-meaning")
+                    && cause.contains("constructor-term-value-count")
+        ),
+        "f(h(b())) without the refusal in Strict: {strict:?}"
+    );
+    match record(&met, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "Strict: {cause}");
+            assert!(
+                cause.contains("nojunk-coverage)")
+                    && cause.contains("Lblh, whose application the run reached unevaluated")
+                    && cause.contains("the argument 0 of Lblf"),
+                "Strict: {cause}"
+            );
+        }
+        other => panic!("f(h(b())) in Strict: {other:?}"),
     }
     let unmet = met_coverage_text(
         "NJCOV2-UNMET",
@@ -10462,6 +10561,67 @@ fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
         ),
         "unmet in Strict: {answer:?}"
     );
+}
+
+/// NJCOV-3, the coverage at every state the run visits (k-rust-a8's ruling, 2026-12-05): the run
+/// steps go to out(f(h(b()))), where h(b()) is left unevaluated at f's argument, which f's
+/// equations cover, and then out(X) to fin(), so its one end, fin(), holds no application of h
+/// and the end check finds nothing. The junk met mid-run must equal a generator in every model,
+/// and a step that would fire on that generator does not fire on it, so the run may take a
+/// branch no model takes; the state holding it ends its path and the text refuses at the
+/// coverage in both modes, naming the position the intermediate state held it at. Without the
+/// refusal a default run answers fin().
+///
+/// Re-pinned (NJCOV-3b, after the merge of NJCOV-2d): without the refusal a strict run stops open
+/// at functional-attribute-meaning and constructor-term-value-count together at its first step,
+/// as at `a_coverage_the_run_meets_at_a_function_with_equations_refuses`: out(f(h(b()))) is
+/// claimed reached only by reading both points (was: the final fin()). With the whole-text step
+/// the strict answer is the coverage's refusal, as in a default run. Neither states a value.
+#[test]
+fn a_coverage_the_run_meets_at_an_intermediate_state_refuses() {
+    let mid = met_coverage_text(
+        "NJCOV3-MID",
+        &[
+            r"  axiom{} \rewrites{SortQ{}} (Lblgo{}(), Lblout{}(Lblf{}(Lblh{}(Lblb{}())))) []",
+            r"  axiom{} \rewrites{SortQ{}} (Lblout{}(X:SortP{}), Lblfin{}()) []",
+        ],
+    );
+    let (definition, start, module) = &mid;
+    let unrefused = |mode| {
+        direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+            .unwrap()
+            .answer
+    };
+    let default = unrefused(ReadingModeArg::Default);
+    assert!(
+        matches!(&default, DirectAnswer::Finals(finals) if finals.len() == 1),
+        "fin() without the refusal in Default: {default:?}"
+    );
+    let strict = unrefused(ReadingModeArg::Strict);
+    assert!(
+        matches!(
+            &strict,
+            DirectAnswer::Unsupported { ticket, cause }
+                if *ticket == tickets::STRICT_STOP
+                    && cause.contains("functional-attribute-meaning")
+                    && cause.contains("constructor-term-value-count")
+        ),
+        "fin() without the refusal in Strict: {strict:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&mid, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains("nojunk-coverage)")
+                        && cause.contains("Lblh, whose application the run reached unevaluated")
+                        && cause.contains("the argument 0 of Lblf"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("out(f(h(b()))) mid-run in {mode:?}: {other:?}"),
+        }
+    }
 }
 
 /// t396's confinement at a coverage (NJCOV-2 (2) under k-rust-a8's ruling (B), 2026-12-05): with
@@ -11423,6 +11583,39 @@ fn an_unread_constructor_axiom_refuses_c5326() {
         UndecidedForm::ConstructorAxiomUnread,
         tickets::UNREAD_CONSTRUCTOR_AXIOM,
     );
+}
+
+/// NJUNREAD meets FREEGEN-3b's RULE: a written no-confusion sentence at sort parameters,
+/// `\not(\and(c{S}(), d{S}()))` carrying `constructor{}()`, adds nothing only where Layer 1 keeps
+/// the two instances apart (kk:t396-ctor-attribute-alone (4)'s clash, gated). With both plain
+/// constructors it is read; with `c` declared `anywhere{}()`, out of the clash's scope
+/// (kk:t818-kore-anywhere-apart), the sentence states an apartness no reader holds, and it is
+/// found unread. The bare `constructor{}()` attribute is no longer enough.
+#[test]
+fn a_parametric_no_confusion_sentence_is_read_only_where_layer_one_keeps_the_pair_apart() {
+    let text = |c_attributes: &str| {
+        format!(
+            r"[]
+module M
+  sort SortD{{}} []
+  symbol Lblc{{S}}() : SortD{{}} [constructor{{}}(), functional{{}}(){c_attributes}]
+  symbol Lbld{{S}}() : SortD{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{S}} \not{{SortD{{}}}} (\and{{SortD{{}}}} (Lblc{{S}}(), Lbld{{S}}())) [constructor{{}}()]
+endmodule []
+"
+        )
+    };
+    let unread = |definition: &str| {
+        found(definition, "M")
+            .into_iter()
+            .filter(|found| found.form == UndecidedForm::ConstructorAxiomUnread)
+            .map(|found| found.sentence)
+            .collect::<Vec<_>>()
+    };
+    let apart = unread(&text(""));
+    assert!(apart.is_empty(), "{apart:?}");
+    let withheld = unread(&text(", anywhere{}()"));
+    assert_eq!(withheld.len(), 1, "{withheld:?}");
 }
 
 /// NJUNREAD: c5326's text with the no-junk sentence's `\bottom` written, `n` given as `operand`.

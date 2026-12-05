@@ -21,6 +21,7 @@ mod recover;
 mod refutation_memo;
 mod roles;
 mod state_match;
+pub mod state_watch;
 mod step;
 mod stop_condition;
 pub(crate) mod unread_cells;
