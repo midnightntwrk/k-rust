@@ -362,6 +362,135 @@ endmodule []
         assert!(Arc::ptr_eq(&support, &clone.baseline_claim_support()));
     }
 
+    /// KPERF-5: the plain symbols and the data facts of a load of the compiled baseline that met
+    /// no stack stop (and whose check met none) are read once per validator and key (module,
+    /// solver options and, for the facts, the assumed names in order) and shared after, on any
+    /// thread, by a clone made after and by every other such load; and what is shared is what a
+    /// fresh read of each load gives.
+    #[test]
+    #[ignore = "kink"]
+    fn baseline_plain_and_data_facts_memos_are_fresh_reads() {
+        use kink_native::BACKEND_OPTIONS;
+        use kink_native::data::DataFacts;
+        use kink_native::exclusion::DefinitionExclusions;
+        use kink_native::plain::plain_without_one_value;
+        use std::sync::Arc;
+        let validator = validator();
+        let compiled = validator.compile_baseline().expect("counter.k compiles");
+        let module = k_rust::kast::identifier::encode("COUNTER");
+        let load = |solver| {
+            let fresh =
+                k_rust::kore::parser::parse_definition(&compiled.artifacts().definition_kore)
+                    .expect("counter.k's KORE parses");
+            let mut backend = compiled
+                .backend(fresh, module.clone(), solver)
+                .expect("counter.k loads");
+            backend.select_definition(None).expect("its default module")
+        };
+        // The facts as a fresh read gives them: every reading a caller makes of them.
+        let same = |memo: &DataFacts, fresh: &DataFacts| {
+            assert_eq!(format!("{memo:?}"), format!("{fresh:?}"));
+            assert!(!memo.differs(fresh) && !fresh.differs(memo));
+            assert_eq!(memo.refused_names(), fresh.refused_names());
+            assert_eq!(memo.assume_joined(), fresh.assume_joined());
+            assert_eq!(memo.has_data(), fresh.has_data());
+        };
+        let first = load(BACKEND_OPTIONS);
+        assert_eq!(DefinitionExclusions::load_stack_stops(&first), 0);
+        let plain = validator.baseline_plain(&module, BACKEND_OPTIONS, &first);
+        assert_eq!(*plain, *plain_without_one_value(&first));
+        let none: Vec<String> = Vec::new();
+        let named = vec!["no-such-finding".to_owned()];
+        let facts = validator.baseline_data_facts(&module, BACKEND_OPTIONS, &first, &none);
+        assert!(!facts.stack_stopped());
+        same(&facts, &DataFacts::of(&first, &none));
+        let assumed = validator.baseline_data_facts(&module, BACKEND_OPTIONS, &first, &named);
+        same(&assumed, &DataFacts::of(&first, &named));
+        assert!(!Arc::ptr_eq(&facts, &assumed), "the names are part of the key");
+        assert_ne!(assumed.refused_names(), facts.refused_names());
+        // Another load, on another thread: no stack stop, so both reads are shared, and they are
+        // what that load gives.
+        let (second, shared_plain, shared_facts) = std::thread::scope(|scope| {
+            scope
+                .spawn(|| {
+                    let second = load(BACKEND_OPTIONS);
+                    let plain = validator.baseline_plain(&module, BACKEND_OPTIONS, &second);
+                    let facts =
+                        validator.baseline_data_facts(&module, BACKEND_OPTIONS, &second, &none);
+                    (second, plain, facts)
+                })
+                .join()
+                .expect("the thread")
+        });
+        assert_eq!(DefinitionExclusions::load_stack_stops(&second), 0);
+        assert!(Arc::ptr_eq(&plain, &shared_plain));
+        assert_eq!(*shared_plain, *plain_without_one_value(&second));
+        assert!(Arc::ptr_eq(&facts, &shared_facts));
+        same(&shared_facts, &DataFacts::of(&second, &none));
+        let clone = validator.clone();
+        assert!(Arc::ptr_eq(
+            &plain,
+            &clone.baseline_plain(&module, BACKEND_OPTIONS, &first)
+        ));
+        assert!(Arc::ptr_eq(
+            &facts,
+            &clone.baseline_data_facts(&module, BACKEND_OPTIONS, &first, &none)
+        ));
+        assert!(Arc::ptr_eq(
+            &assumed,
+            &clone.baseline_data_facts(&module, BACKEND_OPTIONS, &first, &named)
+        ));
+        // Other solver options are another key.
+        let units = kink_native::backend_options(std::num::NonZeroU32::new(7).expect("nonzero"));
+        let other = load(units);
+        let other_facts = validator.baseline_data_facts(&module, units, &other, &none);
+        assert!(!Arc::ptr_eq(&facts, &other_facts));
+        same(&other_facts, &DataFacts::of(&other, &none));
+        assert!(!Arc::ptr_eq(
+            &plain,
+            &validator.baseline_plain(&module, units, &other)
+        ));
+    }
+
+    /// KPERF-4's `baseline_validated_load` is `DefinitionExclusions::load_validated` of the
+    /// compiled baseline: the same parse, the same exclusions, and a backend whose selected
+    /// definition reads the same (its plain symbols and its data facts).
+    #[test]
+    #[ignore = "kink"]
+    fn baseline_validated_load_is_load_validated_of_the_compiled_baseline() {
+        use kink_native::BACKEND_OPTIONS;
+        use kink_native::data::DataFacts;
+        use kink_native::exclusion::DefinitionExclusions;
+        use kink_native::plain::plain_without_one_value;
+        let validator = validator();
+        let compiled = validator.compile_baseline().expect("counter.k compiles");
+        let module = k_rust::kast::identifier::encode("COUNTER");
+        let units = kink_native::backend_options(std::num::NonZeroU32::new(7).expect("nonzero"));
+        for solver in [BACKEND_OPTIONS, units] {
+            let mut fresh = DefinitionExclusions::load_validated(&compiled, &module, solver)
+                .expect("counter.k loads");
+            let mut memo = validator
+                .baseline_validated_load(&module, solver)
+                .expect("counter.k loads");
+            assert_eq!(memo.kore, fresh.kore);
+            assert_eq!(memo.exclusions, fresh.exclusions);
+            let fresh = fresh.backend.select_definition(None).expect("selects");
+            let memo = memo.backend.select_definition(None).expect("selects");
+            assert_eq!(
+                DefinitionExclusions::load_stack_stops(&memo),
+                DefinitionExclusions::load_stack_stops(&fresh)
+            );
+            assert_eq!(
+                plain_without_one_value(&memo),
+                plain_without_one_value(&fresh)
+            );
+            assert_eq!(
+                format!("{:?}", DataFacts::of(&memo, &[])),
+                format!("{:?}", DataFacts::of(&fresh, &[]))
+            );
+        }
+    }
+
     /// F-01: `compile_baseline` memoises its result inside the validator. The memo returns
     /// exactly what a fresh k-rust compile of that validator's own baseline under its own
     /// options returns, never the result of another baseline or of other options, and a
