@@ -36416,6 +36416,163 @@ fn kore_exec_refuses_a_coverage_the_run_meets_through_an_injection() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// Lane INJAPART: sorts A, C < B, both subsort axioms written with `inj`, a second
+/// `sortInjection{}()` symbol `inj2` that no sentence names, constructors a : A, c : C and b,
+/// b2 : B, f : B -> R a constructor, and the one rule f(inj{A,B}(X)) => one().
+const SEVERAL_INJECTIONS_TEXT: &str = r#"[]
+module INJAPART
+  sort SortA{} []
+  sort SortC{} []
+  sort SortB{} []
+  sort SortR{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol inj2{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortA{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortC{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortB{} [constructor{}(), functional{}()]
+  symbol Lblb2{}() : SortB{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortB{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblone{}() : SortR{} [constructor{}(), functional{}()]
+  symbol Lbltwo{}() : SortR{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortA{}, SortB{}} (From:SortA{}))) [subsort{SortA{}, SortB{}}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortC{}, SortB{}} (From:SortC{}))) [subsort{SortC{}, SortB{}}()]
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortC{}, \equals{SortC{}, R} (Val:SortC{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblb2{}())) []
+  axiom{R} \exists{R} (Val:SortR{}, \equals{SortR{}, R} (Val:SortR{}, Lblone{}())) []
+  axiom{R} \exists{R} (Val:SortR{}, \equals{SortR{}, R} (Val:SortR{}, Lbltwo{}())) []
+  axiom{R} \exists{R} (Val:SortR{}, \equals{SortR{}, R} (Val:SortR{}, Lblf{}(K:SortB{}))) []
+  axiom{} \rewrites{SortR{}} (Lblf{}(inj{SortA{}, SortB{}}(X:SortA{})), Lblone{}()) []
+endmodule []
+"#;
+
+/// One `kore-exec` run of `text` at the module INJAPART from `start`, in strict mode or not:
+/// its exit status, stdout, stderr and readings report rows.
+fn injapart_run(
+    root: &Path,
+    text: &str,
+    start: &str,
+    strict: bool,
+) -> (Option<i32>, String, String, Vec<String>) {
+    let (text_path, start_path, report) = (
+        root.join("text.kore"),
+        root.join("start.kore"),
+        root.join("readings.json"),
+    );
+    fs::write(&text_path, text).unwrap();
+    fs::write(&start_path, format!("{start}\n")).unwrap();
+    let mut args = vec![
+        "kore-exec".as_ref(),
+        text_path.as_os_str(),
+        "--module".as_ref(),
+        "INJAPART".as_ref(),
+        "--pattern".as_ref(),
+        start_path.as_os_str(),
+        "--report-readings".as_ref(),
+        report.as_os_str(),
+    ];
+    if strict {
+        args.push("--strict-readings".as_ref());
+    }
+    let (status, stdout, stderr) = krust_command(&args);
+    let readings = readings_of_report(&fs::read_to_string(&report).unwrap());
+    fs::remove_file(&report).unwrap();
+    (status, stdout, stderr, readings)
+}
+
+/// Lane INJAPART (wrong value): from f(inj{C,B}(c)) both modes answered the final
+/// f(inj{C,B}(c)), recording nothing. That rests on inj{A,B}(X) and inj{C,B}(c) being apart,
+/// which is kk:t401-inj-ctor-distinct (2), a convention about the text's sort injection; with two
+/// `sortInjection{}()` symbols declared, used or not, which of them it is about is unstated with
+/// no reading (kk:t841-several-sort-injections [ruling] (4); kk:t399-inj-coherence-convention
+/// [ruling.kore] (4) leaves such a text unruled). Nothing else parts the two (injections carry no
+/// `constructor{}()`, so kk:t396-ctor-attribute-alone has no bearing), so neither mode answers:
+/// the rule's match is left open and the run halts in both, at no open point and recording no
+/// reading.
+///
+/// Contrasts: the same text without `inj2` answers f(inj{C,B}(c)) in both modes recording
+/// nothing (t401 (2), settled and a convention, parts A and C, which have no common lower sort in
+/// the written subsort relation); from f(b2) the run halts (t401 (1)'s scope is empty beside
+/// several injections, kk:t841 (4)); from f(inj2{A,B}(a)) a default run refuses at the no junk
+/// coverage and a strict one stops at constructor-attribute-meaning; from f(inj2{C,B}(c)) it
+/// halts; and the rule f(b) => two() from f(b2) answers f(b2), b and b2 free constructors
+/// apart under every reading.
+#[test]
+fn kore_exec_parts_no_injections_beside_several_sort_injections() {
+    let (root, _) = fixture();
+    let one_injection = SEVERAL_INJECTIONS_TEXT.replace(
+        "  symbol inj2{From, To}(From) : To [sortInjection{}()]\n",
+        "",
+    );
+    assert_ne!(one_injection, SEVERAL_INJECTIONS_TEXT);
+    let free_rule = SEVERAL_INJECTIONS_TEXT.replace(
+        r"\rewrites{SortR{}} (Lblf{}(inj{SortA{}, SortB{}}(X:SortA{})), Lblone{}())",
+        r"\rewrites{SortR{}} (Lblf{}(Lblb{}()), Lbltwo{}())",
+    );
+    assert_ne!(free_rule, SEVERAL_INJECTIONS_TEXT);
+    let injc = "Lblf{}(inj{SortC{}, SortB{}}(Lblc{}()))";
+    let b2 = "Lblf{}(Lblb2{}())";
+    for strict in [false, true] {
+        // The wrong value: halted, the rule's match left open, no reading.
+        let (status, stdout, stderr, readings) =
+            injapart_run(&root, SEVERAL_INJECTIONS_TEXT, injc, strict);
+        assert_eq!(status, Some(1), "strict {strict}: {stdout}{stderr}");
+        assert!(
+            stdout.is_empty()
+                && !stderr.contains("open-point halt")
+                && stderr.contains("matched with an undecided remainder")
+                && stderr.contains(
+                    "inj{SortA{}, SortB{}}(Rule-hX:SortA{}) = inj{SortC{}, SortB{}}(Lblc{}())"
+                ),
+            "strict {strict}: {stdout}{stderr}"
+        );
+        assert!(readings.is_empty(), "strict {strict}: {readings:?}");
+        // One injection symbol: apart by t401 (2), a convention, no reading.
+        let (status, stdout, stderr, readings) = injapart_run(&root, &one_injection, injc, strict);
+        assert_eq!(status, Some(0), "strict {strict}: {stdout}{stderr}");
+        assert_eq!(stdout.trim(), injc, "strict {strict}: {stderr}");
+        assert!(readings.is_empty(), "strict {strict}: {readings:?}");
+        // f(b2) and f(inj2{C,B}(c)) beside several injections: halted.
+        for start in [b2, "Lblf{}(inj2{SortC{}, SortB{}}(Lblc{}()))"] {
+            let (status, stdout, stderr, _) =
+                injapart_run(&root, SEVERAL_INJECTIONS_TEXT, start, strict);
+            assert_eq!(status, Some(1), "{start} strict {strict}: {stdout}{stderr}");
+            assert!(
+                stdout.is_empty() && stderr.contains("matched with an undecided remainder"),
+                "{start} strict {strict}: {stdout}{stderr}"
+            );
+        }
+        // f(inj2{A,B}(a)): refused at the coverage by default, stopped at t396 when strict.
+        let (status, stdout, stderr, _) = injapart_run(
+            &root,
+            SEVERAL_INJECTIONS_TEXT,
+            "Lblf{}(inj2{SortA{}, SortB{}}(Lbla{}()))",
+            strict,
+        );
+        assert!(stdout.is_empty(), "strict {strict}: {stdout}{stderr}");
+        if strict {
+            assert_eq!(status, Some(1), "{stderr}");
+            assert!(
+                stderr.contains("open-point halt open(constructor-attribute-meaning)"),
+                "{stderr}"
+            );
+        } else {
+            assert_eq!(
+                status,
+                Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+                "{stderr}"
+            );
+            assert!(stderr.contains("KK-KRUST-L3-NOJUNK-COVERAGE"), "{stderr}");
+        }
+        // Free constructors b and b2: apart under every reading.
+        let (status, stdout, stderr, _) = injapart_run(&root, &free_rule, b2, strict);
+        assert_eq!(status, Some(0), "strict {strict}: {stdout}{stderr}");
+        assert_eq!(stdout.trim(), b2, "strict {strict}: {stderr}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// Lane STRICTREST (k-rust-a8's ruling of 2026-12-05: the strict stop is keyed on what the
 /// decision rests on, mid-run and at an end): a coverage the run meets whose question rests on
 /// kk:t396-ctor-attribute-alone's default no junk. The written no junk of D lists d and

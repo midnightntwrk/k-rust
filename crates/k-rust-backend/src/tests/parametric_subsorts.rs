@@ -473,3 +473,73 @@ fn l_injection_equality_separates_only_established_incomparable_sources() {
         Some(InjectionEquality::Unknown),
     );
 }
+
+/// The text of sorts `SortA`, `SortC` < `SortB`, both subsort axioms written with `inj`, and
+/// `extra` added to its symbols.
+fn incomparable_sources(extra: &str) -> BackendDefinition {
+    load(&format!(
+        r#"[] module MAIN
+            sort SortA{{}} []
+            sort SortC{{}} []
+            sort SortB{{}} []
+            symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+            {extra}
+            symbol Lbla{{}}() : SortA{{}} [constructor{{}}(), functional{{}}()]
+            symbol Lblc{{}}() : SortC{{}} [constructor{{}}(), functional{{}}()]
+            {}
+            {}
+        endmodule []"#,
+        subsort_axiom("SortA{}", "SortB{}"),
+        subsort_axiom("SortC{}", "SortB{}"),
+    ))
+}
+
+/// `inj{A,B}(X)` against `inj{C,B}(c)`, `A` and `C` with no common lower sort. Where the text
+/// declares one `sortInjection{}()` symbol, kk:t401-inj-ctor-distinct (2) (settled, a
+/// convention, so no reading) holds the two images apart: the match fails and the equation is
+/// `Distinct`. Where it declares a second one, `inj2`, which no sentence names, which of the two
+/// that convention is about is unstated, with no reading (kk:t841-several-sort-injections
+/// [ruling] (4)): no sentence parts the two, so the match is left open, not failed, and the
+/// equation is `Unknown`.
+#[test]
+fn incomparable_injections_are_parted_only_beside_one_sort_injection() {
+    for (extra, several) in [
+        ("", false),
+        ("symbol inj2{From, To}(From) : To [sortInjection{}()]", true),
+    ] {
+        let definition = incomparable_sources(extra);
+        assert_eq!(definition.sort_graph().several_sort_injections(), several);
+        let pattern = checked_term(&definition, "inj{SortA{}, SortB{}}(X:SortA{})");
+        let subject = checked_term(&definition, "inj{SortC{}, SortB{}}(Lblc{}())");
+        let ground = checked_term(&definition, "inj{SortA{}, SortB{}}(Lbla{}())");
+        let matched =
+            match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject);
+        let equality = [&pattern, &ground]
+            .map(|left| match_injection_equality(Some(definition.sort_graph()), left, &subject));
+        if several {
+            assert!(
+                matches!(
+                    matched,
+                    MatchResult::Indeterminate { .. } | MatchResult::Undecided(_)
+                ),
+                "{matched:?}"
+            );
+            assert_eq!(
+                equality,
+                [
+                    Some(InjectionEquality::Unknown),
+                    Some(InjectionEquality::Unknown)
+                ]
+            );
+        } else {
+            assert!(matches!(matched, MatchResult::Failed(_)), "{matched:?}");
+            assert_eq!(
+                equality,
+                [
+                    Some(InjectionEquality::Distinct),
+                    Some(InjectionEquality::Distinct)
+                ]
+            );
+        }
+    }
+}
