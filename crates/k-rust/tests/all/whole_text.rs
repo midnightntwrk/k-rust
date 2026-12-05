@@ -11919,6 +11919,104 @@ fn an_equation_cycle_through_constructors_beside_a_value_refuses() {
     }
 }
 
+/// TARGETCYC-3 (k-rust-a8's ruling of 2026-12-05): `f(X) = h(f(X))` with `h(Y) = s(Y)`, `f`
+/// functional, is `f(X) = s(f(X))`: every value of `h(a)` is `s(a)`, so `f(x)`'s value would be
+/// a term its own proper subterm, no model under kk:t710-ctor-terms-finite's default
+/// `generated`. The context now goes through `h`'s argument, which every equation of `h`
+/// unfolds unconditionally to a non-empty constructor context; refused in both modes, also
+/// through `h` twice (`f(X) = h(h(f(X)))`). Before, the context stopped at `h` and the run
+/// answered `{z}`: a wrong value.
+///
+/// It is not followed, and the run's `{z}` stands, where `h` is
+/// - opaque (declared `function{}()`, no equation axiom): `h` may be the identity, and
+///   `f(x) = h(f(x))` then has a model;
+/// - conditional on a premise not decided true (`requires p(X) = true`, `p` opaque): where it
+///   fails, `h`'s value is not stated;
+/// - partial, `h(s(X)) = s(s(X))`: at another argument its value is not stated.
+#[test]
+fn an_equation_cycle_through_an_unfolding_function_refuses() {
+    let functional = "function{}(), functional{}()";
+    let unconditional = r"\top{R} ()";
+    let h = r"symbol Lblh{}(SortS{}) : SortS{} [function{}()]";
+    let through_h = target_equation("Lblf", unconditional, r"Lblh{}(Lblf{}(X:SortS{}))");
+    let h_unfolds = target_equation("Lblh", unconditional, r"Lbls{}(X:SortS{})");
+    let target = target_cycle_inputs(functional, true, h, &[through_h.clone(), h_unfolds.clone()]);
+    refuses_inputs(
+        "f = h(f), h = s",
+        &target,
+        UndecidedForm::EquationValueCycle,
+        tickets::EQ_VALUE_CYCLE,
+    );
+    let found = found_of_form(&target, UndecidedForm::EquationValueCycle);
+    assert!(
+        found.len() == 1
+            && found[0].contains("(Lblf -> Lblf)")
+            && found[0].contains("Lblf has a value at every argument (functional{}())"),
+        "{found:?}"
+    );
+    refuses_inputs(
+        "f = h(h(f)), h = s",
+        &target_cycle_inputs(
+            functional,
+            true,
+            h,
+            &[
+                target_equation("Lblf", unconditional, r"Lblh{}(Lblh{}(Lblf{}(X:SortS{})))"),
+                h_unfolds.clone(),
+            ],
+        ),
+        UndecidedForm::EquationValueCycle,
+        tickets::EQ_VALUE_CYCLE,
+    );
+    let p_true = r#"\equals{SortBool{}, R} (Lblp{}(X:SortS{}), \dv{SortBool{}}("true"))"#;
+    for (name, inputs) in [
+        (
+            "opaque h",
+            target_cycle_inputs(functional, true, h, std::slice::from_ref(&through_h)),
+        ),
+        (
+            "h conditional on p(X) = true, p opaque",
+            target_cycle_inputs(
+                functional,
+                true,
+                &format!("{h}\n  symbol Lblp{{}}(SortS{{}}) : SortBool{{}} [function{{}}()]"),
+                &[
+                    through_h.clone(),
+                    target_equation("Lblh", p_true, r"Lbls{}(X:SortS{})"),
+                ],
+            ),
+        ),
+        (
+            "partial h(s(X)) = s(s(X))",
+            target_cycle_inputs(
+                functional,
+                true,
+                h,
+                &[
+                    through_h.clone(),
+                    target_equation_at(
+                        "Lblh",
+                        r"Lbls{}(X:SortS{})",
+                        unconditional,
+                        r"Lbls{}(Lbls{}(X:SortS{}))",
+                    ),
+                ],
+            ),
+        ),
+    ] {
+        assert!(
+            found_of_form(&inputs, UndecidedForm::EquationValueCycle).is_empty(),
+            "{name}"
+        );
+        match record(&inputs, ReadingModeArg::Default).answer {
+            DirectAnswer::Finals(finals) => {
+                assert!(format!("{finals:?}").contains("Lblz"), "{name}: {finals:?}");
+            }
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+}
+
 /// The kompiled texts of k2lean's fixtures hold no `equation-value-cycle` sentence: no function
 /// equation there closes a chain through a constructor at the same arguments.
 #[test]
