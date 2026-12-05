@@ -1556,6 +1556,10 @@ pub struct Theory<'t> {
     /// The hooked operations with no value somewhere that a law gives a value at every argument:
     /// (symbol, hook, the law's source).
     pub value_laws: Vec<(String, String, String)>,
+    /// Some value law is false as a closed sentence of its hook alone: a contradiction of the text
+    /// that no carrier bound causes (KCore, 2026-12-05: VALUE-ON-NO-MODEL needs this; a no model
+    /// with no such cause may be the bound's, and is VACUOUS).
+    pub contradicted: bool,
     /// The next theory constant's number ([`Theory::fresh`]).
     counter: std::cell::Cell<usize>,
     /// STRING.chr beyond 0x2FFFF, uninterpreted (Z3's characters end there): its domain and value.
@@ -1666,6 +1670,7 @@ impl<'t> Theory<'t> {
             constraints: vec![],
             inj_th: vec![],
             value_laws: vec![],
+            contradicted: false,
             counter: std::cell::Cell::new(0),
             chr_hi: (
                 FuncDecl::new("chr>0x2FFFF|defined", &[&z3::Sort::int()], &z3::Sort::bool()),
@@ -2883,6 +2888,7 @@ impl<'t> Theory<'t> {
         solver.assert(&defined.not());
         solver.assert(&self.free_part(&hook, &xs).not());
         if solver.check() == SatResult::Sat {
+            self.contradicted = true;
             return Bool::from_bool(false);
         }
         self.bind(true, &xs, defined)
