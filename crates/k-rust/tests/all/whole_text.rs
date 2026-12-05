@@ -12845,12 +12845,15 @@ fn a_cycle_at_other_arguments_refuses_unless_a_measure_decides_it_ends() {
 /// through `h` twice (`f(X) = h(h(f(X)))`). Before, the context stopped at `h` and the run
 /// answered `{z}`: a wrong value.
 ///
-/// It is not followed, and the run's `{z}` stands, where `h` is
-/// - opaque (declared `function{}()`, no equation axiom): `h` may be the identity, and
-///   `f(x) = h(f(x))` then has a model;
+/// Since TARGETCYC-4c (k-rust-a8's ruling (a) of 2026-12-05: only a bare call is shallow) it is
+/// refused too where `h` is
+/// - opaque (declared `function{}()`, no equation axiom): `f(x) = h(f(x))` has a model only
+///   where `h` has a fixed point, which is not decided;
 /// - conditional on a premise not decided true (`requires p(X) = true`, `p` opaque): where it
-///   fails, `h`'s value is not stated;
-/// - partial, `h(s(X)) = s(s(X))`: at another argument its value is not stated.
+///   fails, `h`'s value is not stated, and a fixed point is again not decided;
+/// - partial, `h(s(X)) = s(s(X))`: likewise.
+///
+/// Before TARGETCYC-4c these three answered the run's `{z}`, the context stopping at `h`.
 #[test]
 fn an_equation_cycle_through_an_unfolding_function_refuses() {
     let functional = "function{}(), functional{}()";
@@ -12922,6 +12925,153 @@ fn an_equation_cycle_through_an_unfolding_function_refuses() {
             ),
         ),
     ] {
+        refuses_inputs(
+            name,
+            &inputs,
+            UndecidedForm::EquationValueCycle,
+            tickets::EQ_VALUE_CYCLE,
+        );
+        let found = found_of_form(&inputs, UndecidedForm::EquationValueCycle);
+        assert!(
+            found.iter().any(|found| found.contains("(Lblf -> Lblf)")),
+            "{name}: {found:?}"
+        );
+    }
+}
+
+/// TARGETCYC-4c (k-rust-a8's rulings (a) and (c) of 2026-12-05): the cycle search follows a call
+/// through any context, and through middle functions whose equations take pattern arguments;
+/// only a bare call (the right side the call itself, under `\and` operands alone) is shallow.
+/// `f` is functional (its one-value sentence written) beside each.
+///
+/// Refuses (`equation-value-cycle`, both modes):
+/// - `fi(X) = fi(X) +Int 1`, `fi : Int -> Int` functional: deep through a hook, at the same
+///   arguments; no integer is its own successor. Before, the context stopped at `+Int` and the
+///   cycle was not found.
+/// - `f(X) = g(f(X))`, `g` an opaque function: deep through a function, a model only where `g`
+///   has a fixed point, not decided.
+/// - `f(X) = s(g(X))`, `g(s(Y)) = f(s(s(Y)))`: through a middle function with a pattern argument
+///   (before, not followed); `f(x)`, `f(s(s(y)))`, ... grows without end where `x` is `s(y)`.
+///
+/// Answers (the run's `{z}` stands):
+/// - the bare-call cycle `f(z) = f(go)`, `f(go) = f(z)`: no context, not this form;
+/// - `f(s(X)) = g(f(X))`, `g` opaque: deep through a function, but position 0 decreases on the
+///   one closing (measure 1), so the chains end and each value is fixed by the one below;
+/// - `f(s(X)) = s(g(s(X)))`, `g(s(Y)) = f(Y)`: through the pattern-headed middle, `Y` tracked as
+///   a proper subterm of `f`'s argument, so position 0 decreases (measure 1).
+#[test]
+fn the_cycle_search_follows_every_context_and_pattern_arguments() {
+    let functional = "function{}(), functional{}()";
+    let unconditional = r"\top{R} ()";
+    let g = r"symbol Lblg{}(SortS{}) : SortS{} [function{}()]";
+    let hook = r#"hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  symbol Lblfi{}(SortInt{}) : SortInt{} [function{}(), functional{}()]
+  hooked-symbol Lbladd{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.add"), smt-hook{}("+")]
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lblfi{}(K0:SortInt{}))) [functional{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortInt{}, R} (X0:SortInt{}, X:SortInt{}), \top{R} ())), \equals{SortInt{}, R} (Lblfi{}(X0:SortInt{}), \and{SortInt{}} (Lbladd{}(Lblfi{}(X:SortInt{}), \dv{SortInt{}}("1")), \top{SortInt{}} ()))) []"#;
+    for (name, inputs, chain) in [
+        (
+            "fi(X) = fi(X) +Int 1",
+            target_cycle_inputs(functional, true, hook, &[]),
+            "(Lblfi -> Lblfi)",
+        ),
+        (
+            "f(X) = g(f(X)), g opaque",
+            target_cycle_inputs(
+                functional,
+                true,
+                g,
+                &[target_equation(
+                    "Lblf",
+                    unconditional,
+                    r"Lblg{}(Lblf{}(X:SortS{}))",
+                )],
+            ),
+            "(Lblf -> Lblf)",
+        ),
+        (
+            "f(X) = s(g(X)), g(s(Y)) = f(s(s(Y)))",
+            target_cycle_inputs(
+                functional,
+                true,
+                g,
+                &[
+                    target_equation("Lblf", unconditional, r"Lbls{}(Lblg{}(X:SortS{}))"),
+                    target_equation_at(
+                        "Lblg",
+                        r"Lbls{}(Y:SortS{})",
+                        unconditional,
+                        r"Lblf{}(Lbls{}(Lbls{}(Y:SortS{})))",
+                    ),
+                ],
+            ),
+            "(Lblf -> Lblg -> Lblf)",
+        ),
+    ] {
+        refuses_inputs(
+            name,
+            &inputs,
+            UndecidedForm::EquationValueCycle,
+            tickets::EQ_VALUE_CYCLE,
+        );
+        let found = found_of_form(&inputs, UndecidedForm::EquationValueCycle);
+        assert!(
+            found
+                .iter()
+                .any(|found| found.contains(chain) && found.contains("functional{}()")),
+            "{name}: {found:?}"
+        );
+    }
+    for (name, inputs) in [
+        (
+            "bare calls f(z) = f(go), f(go) = f(z)",
+            target_cycle_inputs(
+                functional,
+                true,
+                "",
+                &[
+                    target_equation_at("Lblf", r"Lblz{}()", unconditional, r"Lblf{}(Lblgo{}())"),
+                    target_equation_at("Lblf", r"Lblgo{}()", unconditional, r"Lblf{}(Lblz{}())"),
+                ],
+            ),
+        ),
+        (
+            "f(s(X)) = g(f(X)), g opaque",
+            target_cycle_inputs(
+                functional,
+                true,
+                g,
+                &[target_equation_at(
+                    "Lblf",
+                    r"Lbls{}(X:SortS{})",
+                    unconditional,
+                    r"Lblg{}(Lblf{}(X:SortS{}))",
+                )],
+            ),
+        ),
+        (
+            "f(s(X)) = s(g(s(X))), g(s(Y)) = f(Y)",
+            target_cycle_inputs(
+                functional,
+                true,
+                g,
+                &[
+                    target_equation_at(
+                        "Lblf",
+                        r"Lbls{}(X:SortS{})",
+                        unconditional,
+                        r"Lbls{}(Lblg{}(Lbls{}(X:SortS{})))",
+                    ),
+                    target_equation_at(
+                        "Lblg",
+                        r"Lbls{}(Y:SortS{})",
+                        unconditional,
+                        r"Lblf{}(Y:SortS{})",
+                    ),
+                ],
+            ),
+        ),
+    ] {
         assert!(
             found_of_form(&inputs, UndecidedForm::EquationValueCycle).is_empty(),
             "{name}"
@@ -12935,14 +13085,93 @@ fn an_equation_cycle_through_an_unfolding_function_refuses() {
     }
 }
 
-/// The kompiled texts of k2lean's fixtures hold no `equation-value-cycle` sentence: no function
-/// equation there closes a chain through a constructor at the same arguments.
+/// TARGETCYC-4d (k-rust-a8's ruling (2) of 2026-12-05): a deep cycle of a hooked symbol's
+/// written equations is no exempt sentence. With no registry row ruling the points where it may
+/// fail to descend, it is found naming the hook, an unruled hooked-equation cycle, and the text
+/// is refused in both modes. The refusal names the hook form's ticket, which comes first in form
+/// order: neither equation is shown to agree with a written meaning of its hook (none at
+/// `INT.abs`; none buildable at `ci`'s signature). The cycle sentence is found beside it:
+/// - `hi(X) = hi(X) +Int 1`, `hi` total and hooked `INT.abs`, which no ruling names;
+/// - `ci(X, Y) = 1 +Int ci(X +Int 1, Y)`, `ci` total and hooked `STRING.countAllOccurrences`:
+///   that hook's ruling reads the prelude's equation by its shape (the rest of the haystack
+///   after the first occurrence), so a cycle of another shape at the same hook is unruled; the
+///   ruling is per equation, not per hook.
+///
+/// The prelude's own `countAllOccurrences` cycle loads and is read by count-empty-needle
+/// (`direct_answer::a_run_at_the_empty_needle_reads_count_empty_needle`).
 #[test]
-fn kompiled_fixtures_hold_no_value_cycle_sentence() {
+fn an_unruled_hooked_equation_cycle_is_found_naming_the_hook() {
+    let functional = "function{}(), functional{}()";
+    let add = r#"hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-symbol Lbladd{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.add"), smt-hook{}("+")]"#;
+    let hi = format!(
+        r#"{add}
+  hooked-symbol Lblhi{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}(), hook{{}}("INT.abs")]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortInt{{}}, R}} (X0:SortInt{{}}, X:SortInt{{}}), \top{{R}} ())), \equals{{SortInt{{}}, R}} (Lblhi{{}}(X0:SortInt{{}}), \and{{SortInt{{}}}} (Lbladd{{}}(Lblhi{{}}(X:SortInt{{}}), \dv{{SortInt{{}}}}("1")), \top{{SortInt{{}}}} ()))) []"#
+    );
+    let ci = format!(
+        r#"{add}
+  hooked-symbol Lblci{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}(), hook{{}}("STRING.countAllOccurrences")]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortInt{{}}, R}} (X0:SortInt{{}}, X:SortInt{{}}), \and{{R}} (\in{{SortInt{{}}, R}} (Y0:SortInt{{}}, Y:SortInt{{}}), \top{{R}} ()))), \equals{{SortInt{{}}, R}} (Lblci{{}}(X0:SortInt{{}}, Y0:SortInt{{}}), \and{{SortInt{{}}}} (Lbladd{{}}(\dv{{SortInt{{}}}}("1"), Lblci{{}}(Lbladd{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("1")), Y:SortInt{{}})), \top{{SortInt{{}}}} ()))) []"#
+    );
+    for (name, symbols, hook, chain) in [
+        (
+            "hi(X) = hi(X) +Int 1",
+            hi,
+            "hooked INT.abs",
+            "(Lblhi -> Lblhi)",
+        ),
+        (
+            "ci(X, Y) = 1 +Int ci(X +Int 1, Y)",
+            ci,
+            "hooked STRING.countAllOccurrences",
+            "(Lblci -> Lblci)",
+        ),
+    ] {
+        let inputs = target_cycle_inputs(functional, true, &symbols, &[]);
+        let found = found_of_form(&inputs, UndecidedForm::EquationValueCycle);
+        assert!(
+            found.iter().any(|found| found.contains(hook)
+                && found.contains(chain)
+                && found.contains("an unruled hooked-equation cycle")),
+            "{name}: {found:?}"
+        );
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            match record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(
+                        ticket,
+                        tickets::HOOK_SENTENCE,
+                        "{name} in {mode:?}: {cause}"
+                    );
+                }
+                other => panic!("{name} in {mode:?}: {other:?}"),
+            }
+        }
+    }
+}
+
+/// The kompiled texts of k2lean's fixtures hold no `equation-value-cycle` sentence at the same
+/// arguments: no function equation there closes a chain on its own application.
+///
+/// Since TARGETCYC-4c (every context but a bare call deep, k-rust-a8's ruling (a)) the
+/// recursions there through a hook context (`_orBool_`, `_+Int_`, `_*Int_`) are found at other
+/// arguments (29 sentences in 14 fixtures at 4c's commit): over hooked lists and maps, an
+/// overload member's list (`len`), and a chain of ground constants (`fee(C) = fee(B) *Int 2`).
+/// Those read have models; none is at the same arguments. The prelude's hooked
+/// `countAllOccurrences`, found at 4c, is read by count-empty-needle since TARGETCYC-4d
+/// ([`HookedCycleRuling`] in `whole_text`), and not found.
+#[test]
+fn kompiled_fixtures_hold_no_literal_value_cycle_sentence() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
     let (scanned, hits) = form_hits(&[root], UndecidedForm::EquationValueCycle);
     assert!(scanned > 0);
-    assert!(hits.is_empty(), "{hits:#?}");
+    assert!(
+        hits.iter().all(|hit| hit.contains("at other arguments")
+            && !hit.contains("an unruled hooked-equation cycle")
+            && !hit.contains("countAllOccurrences")),
+        "{hits:#?}"
+    );
 }
 
 /// WAPART: a text with T's no-junk sentence over the one generator c : B -> T, B's no-junk

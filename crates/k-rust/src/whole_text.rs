@@ -136,7 +136,10 @@
 //! So does one closing at other arguments `V` (`f(X) = s(f(s(X)))`) where no well-founded
 //! measure decides the chains end (lane TARGETCYC-4a: a fixed argument position, or a
 //! lexicographic tuple of them, decreasing structurally on every cycle; an edge no equation may
-//! take at its call's arguments left out).
+//! take at its call's arguments left out). The context is any but a bare call's: through a
+//! function or hook (`f(X) = f(X) +Int 1`, `f(X) = g(f(X))`) the chain asks a fixed point not
+//! decided; and the chains go on through every equation that may apply, pattern arguments
+//! included (lane TARGETCYC-4c, k-rust-a8's rulings (a) and (c) of 2026-12-05).
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -897,11 +900,11 @@ pub enum UndecidedForm {
     /// open there; a run naming `distinct-texts` or `distinct-elements` answers under it; a run
     /// naming another reading refuses, as at [`Self::EquationNonLeftLinear`].
     EquationNonLeftLinearHookless,
-    /// An equation axiom `f(T) = C[g(U)]`, its premise not decided false, where `C` is a context
-    /// of applications of symbols declared `constructor{}()` (possibly empty, under `\and`
-    /// operands, and through the argument of a function `h` at which every equation of `h`
-    /// unfolds unconditionally to a non-empty constructor context, lane TARGETCYC-3) and `g`'s
-    /// equation axioms close the chain back to `f`, some context on the way non-empty, some
+    /// An equation axiom `f(T) = C[g(U)]`, its premise not decided false, where `C` is any
+    /// context (empty only for a bare call, under `\and` operands alone; otherwise constructors,
+    /// functions, hooked symbols or other connectives, lane TARGETCYC-4c) and `g`'s equation
+    /// axioms, pattern arguments included, close the chain back to `f`, some context on the way
+    /// non-empty, some
     /// function on the chain has a value at every argument (`functional{}()`, `total{}()`, or
     /// its written one-value sentence), and no well-founded measure decides that the chains end:
     /// no lexicographic tuple of fixed argument positions of `f` decreases as a proper subterm
@@ -912,7 +915,10 @@ pub enum UndecidedForm {
     /// At the same arguments, the equations state `f(T) = C'[f(T)]`, `C'` a non-empty
     /// constructor context: a value of `f(T)` is a constructor term that is its own proper
     /// subterm; at other arguments with no measure, the values may be terms each a proper subterm
-    /// of the one before, without end. Under
+    /// of the one before, without end. Through a function or hook context (`f(X) = f(X) +Int 1`,
+    /// `f(X) = g(f(X))`) the chain states a fixed point of that context, which is not decided
+    /// (none in `Int`; for `g`, one only where `g` has one): refused alike unless a measure
+    /// decides the chains end (k-rust-a8's ruling (a) of 2026-12-05). Under
     /// kk:t710-ctor-terms-finite's default `generated` (every element the value of a finite term
     /// of its constructors) no element is: the text has no model, though a run that never
     /// applies `f` answers as if it had one. With at most one value only, `f(T) = \bottom`
@@ -925,6 +931,13 @@ pub enum UndecidedForm {
     /// Measures over integers, hooked collections and overload members are not read yet
     /// (TARGETCYC-4b): a cycle needing one is found, which refuses texts with models (integer
     /// countdowns, list cons, hooked list concatenation) but is never unsound.
+    ///
+    /// At a hooked symbol the written equations count; a cycle whose every point that may fail
+    /// to descend a registry row of the hook rules is decided by the hook and that row, and not
+    /// found (the prelude's `countAllOccurrences` at count-empty-needle). Any other is found
+    /// naming the hook, an unruled hooked-equation cycle, a ticket for KCore: false of the hook's
+    /// value, it would leave the text no model (lane TARGETCYC-4d, k-rust-a8's ruling of
+    /// 2026-12-05).
     EquationValueCycle,
     /// A term a state the run visited holds, an application of an overload axiom's greater
     /// production that the axiom's left side may meet, at a position the run's step does not
@@ -11857,30 +11870,28 @@ fn non_left_linear_sentences<'m>(
 }
 
 /// The equation axioms that start a chain of equations closing back on their own symbol through
-/// a non-empty constructor context, beside a value of some function on the chain, where no
-/// well-founded measure decides the chains end ([`UndecidedForm::EquationValueCycle`], lanes
-/// TARGETCYC, TARGETCYC-2, TARGETCYC-2b and TARGETCYC-4a, k-rust-a8's rulings and KCore's
+/// a non-empty context, beside a value of some function on the chain, where no well-founded
+/// measure decides the chains end ([`UndecidedForm::EquationValueCycle`], lanes TARGETCYC,
+/// TARGETCYC-2, TARGETCYC-2b, TARGETCYC-4a and TARGETCYC-4c, k-rust-a8's rulings and KCore's
 /// principle of 2026-12-05), one sentence per such axiom, naming a chain; none decided false.
 ///
 /// The axioms are [`equation_axioms`]' (no simplification, no erratum). An axiom's arguments `T`
 /// are, position by position, the right side of the one membership `\in(Xi, Pi)` among the
 /// conjuncts (`\and`, nested) of its premise that binds the argument `Xi`, where kompile writes
 /// one, and the argument itself otherwise (or where several bind it). Its right side calls `g`
-/// where an application `g(U)`, `g` a symbol with equation axioms, stands in it under
-/// applications of symbols declared `constructor{}()` and `\and` operands only (the context), the
-/// step deep where the context holds a constructor. Each `Uj` is tracked as what it is of `T`
-/// ([`ValueCycleTrack`]): `Ti` itself (or the head's own argument `Xi`), a proper subterm of `Ti`
-/// through applications of symbols Layer 1 keeps apart and injective only
-/// ([`constructor_subterm`]), or untracked. From `g(U)` the chain goes on through each equation
-/// axiom of `g` that applies at every argument (its arguments pairwise distinct element
-/// variables), whose own variables then stand for `U`: an argument of its calls that is one of
-/// them is tracked as that `Uj`, any other is untracked. The chain closes where it reaches the
-/// starting symbol `f` again, at `f(V)` (a closing, [`ValueCycleClosing`]), deep where some step
-/// on it is. A middle function's equations whose arguments are patterns are not followed: a
-/// chain through one is not found, which is narrower than the rule (the behaviour before
-/// TARGETCYC). The context also goes through the argument of a function at which it unfolds
-/// ([`value_cycle_unfolding`], lane TARGETCYC-3): `f(X) = h(f(X))` with `h(Y) = s(Y)` is
-/// `f(X) = s(f(X))`.
+/// where an application `g(U)`, `g` a symbol with equation axioms, stands anywhere in it
+/// ([`context_calls`], lane TARGETCYC-4c): the step is shallow only for a bare call (the right
+/// side the application itself, under `\and` operands alone) and deep in every other context,
+/// constructors, functions, hooks and other connectives alike (k-rust-a8's ruling (a) of
+/// 2026-12-05). Each `Uj` is tracked as what it is of `T` ([`ValueCycleTrack`]): `Ti` itself (or
+/// the head's own argument `Xi`), a proper subterm of `Ti` through applications of symbols
+/// Layer 1 keeps apart and injective only ([`constructor_subterm`]), or untracked. From `g(U)`
+/// the chain goes on through each equation axiom of `g` that may apply at the call (measure 4
+/// below), its arguments variables or patterns (ruling (c)): an argument of its calls that is
+/// its head's argument at a position is tracked as that `Uj`, a proper subterm of the pattern
+/// there as a proper subterm of what `Uj` is, any other untracked. Nothing is dropped: what is
+/// not related is followed untracked. The chain closes where it reaches the starting symbol `f`
+/// again, at `f(V)` (a closing, [`ValueCycleClosing`]), deep where some step on it is.
 ///
 /// A step whose call no equation of the callee with calls may meet is no edge (measure 4 of
 /// k-rust-a8's ruling, [`value_cycle_edge_closed`]): such an equation's premise decided false at
@@ -11892,7 +11903,10 @@ fn non_left_linear_sentences<'m>(
 /// Where an infinite sequence of `f`'s applications follows the closings, infinitely many of
 /// them deep, their values would be sets each holding, for every element, an element of the
 /// next that is a proper subterm of it: no element is so under kk:t710-ctor-terms-finite's
-/// default `generated`, a term having finitely many subterms. So, for each symbol `f`, found
+/// default `generated`, a term having finitely many subterms. Through a function or hook context
+/// the composed equation asks a fixed point of that context, which nothing here decides
+/// (`f(X) = f(X) +Int 1` has none); where a measure decides the chains end, each value is fixed
+/// by values below it and asks none. So, for each symbol `f`, found
 /// where some closing of `f`'s equations is deep, some function on some closing has a value, and
 /// no lexicographic tuple of fixed argument positions of `f` decreases on the deep closings and
 /// stays on all the others ([`value_cycle_measure`], measure 1): at `f(T) = C[f(T)]` (the
@@ -11910,6 +11924,12 @@ fn non_left_linear_sentences<'m>(
 /// the cycle there; so a chain through an equation whose premise is not decided false (a
 /// `\bottom` conjunct, a membership in an empty pattern, or an equality of two domain values two
 /// by kk:t405-hook-attribute (D)) is found. Refusing needs nothing of the constructors.
+///
+/// At a hooked `f` (lane TARGETCYC-4d, k-rust-a8's ruling of 2026-12-05) the written equations
+/// count, but the cycle is read through the hook's registry rows: where every closing starts at
+/// an equation whose cycle a row rules at every point it may fail to descend
+/// ([`HOOKED_CYCLE_RULINGS`], read by the equation's shape), the hook and the row decide it and
+/// nothing is found; otherwise it is found naming the hook, an unruled hooked-equation cycle.
 fn value_cycle_sentences<'m>(
     definition: &Definition,
     errata_declarations: &errata::Declarations<'_>,
@@ -11921,21 +11941,15 @@ fn value_cycle_sentences<'m>(
         .iter()
         .flat_map(|(symbol, equations)| equations.iter().map(move |equation| (*symbol, equation)))
         .collect();
-    let constructors: BTreeSet<&str> = declarations
-        .iter()
-        .filter(|(_, declared)| has_attribute(declared.attributes, "constructor"))
-        .map(|(name, _)| *name)
-        .collect();
     let tuples: Vec<Option<Vec<&Pattern>>> = equations
         .iter()
         .map(|(_, equation)| value_cycle_arguments(equation))
         .collect();
-    let unfolding = value_cycle_unfolding(&axioms, &constructors);
     let calls: Vec<Vec<(&str, bool, &[Pattern])>> = equations
         .iter()
         .map(|(_, equation)| {
             let mut calls = Vec::new();
-            context_calls(equation.value, &constructors, &unfolding, false, &mut calls);
+            context_calls(equation.value, false, &mut calls);
             calls.retain(|(symbol, _, _)| axioms.contains_key(symbol));
             calls
         })
@@ -11951,22 +11965,30 @@ fn value_cycle_sentences<'m>(
             !calls.is_empty() && !premise_decided_false(&separators, equation.premise)
         })
         .collect();
-    let everywhere: Vec<bool> = tuples
-        .iter()
-        .map(|tuple| {
-            let mut seen = BTreeSet::new();
-            tuple.as_ref().is_some_and(|tuple| {
-                tuple.iter().all(|pattern| {
-                    matches!(pattern, Pattern::Variable(variable)
-                        if variable.kind == VariableKind::Element && seen.insert(variable))
-                })
-            })
-        })
-        .collect();
     let mut by_symbol: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    // The symbols whose equations call each symbol: a chain from `f` goes on only through a
+    // callee from which `f` is reached again (a prune, nothing on a cycle is left out).
+    let mut callers: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for (index, (symbol, _)) in equations.iter().enumerate() {
         by_symbol.entry(*symbol).or_default().push(index);
+        if holds[index] {
+            for &(callee, _, _) in &calls[index] {
+                callers.entry(callee).or_default().insert(*symbol);
+            }
+        }
     }
+    let reaching = |target: &str| -> BTreeSet<&str> {
+        let mut reached = BTreeSet::new();
+        let mut pending = vec![target];
+        while let Some(symbol) = pending.pop() {
+            for &caller in callers.get(symbol).into_iter().flatten() {
+                if reached.insert(caller) {
+                    pending.push(caller);
+                }
+            }
+        }
+        reached
+    };
     let theory = theory_axioms(errata_declarations, modules);
     let valued = |symbol: &str| -> Option<&'static str> {
         let attributes = declarations.get(symbol).map(|declared| declared.attributes);
@@ -11994,31 +12016,42 @@ fn value_cycle_sentences<'m>(
                 equations[next].1,
             )
     };
+    // What an argument of a call in the equation `index` is of the start's arguments `T`, its
+    // head's arguments being `bound` of them (`None` at the start, whose head's arguments are
+    // `T`): at each head position, where the argument is the head's argument (or the pattern its
+    // membership binds) it is what that is; where it is a proper subterm of that pattern through
+    // symbols Layer 1 keeps apart and injective, it is a proper subterm of what that is (the
+    // equation applies only where the call's argument is an instance of the pattern); otherwise
+    // nothing of it is known there.
+    let track = |index: usize, bound: Option<&[ValueCycleTrack]>, argument: &Pattern| {
+        let head = equations[index].1;
+        let mut track: ValueCycleTrack = Vec::new();
+        for position in 0..head.arguments.len() {
+            let written = tuples[index]
+                .as_ref()
+                .map_or(&head.arguments[position], |tuple| tuple[position]);
+            let of_head: ValueCycleTrack = match bound {
+                None => vec![(position, false)],
+                Some(bound) => bound.get(position).cloned().unwrap_or_default(),
+            };
+            if argument == written || argument == &head.arguments[position] {
+                track.extend(of_head);
+            } else if constructor_subterm(written, argument, &separators, false) {
+                track.extend(of_head.into_iter().map(|(origin, _)| (origin, true)));
+            }
+        }
+        track.sort_unstable();
+        track.dedup();
+        track
+    };
     let mut found = Vec::new();
     for (symbol, starts) in &by_symbol {
+        let reach = reaching(symbol);
         let mut closings: Vec<ValueCycleClosing<'_>> = Vec::new();
         for &start in starts {
             if !holds[start] {
                 continue;
             }
-            let equation = equations[start].1;
-            // What an argument of a call in the starting equation is of its own arguments `T`.
-            let starting = |argument: &Pattern| -> ValueCycleTrack {
-                (0..equation.arguments.len())
-                    .filter_map(|position| {
-                        let written = tuples[start]
-                            .as_ref()
-                            .map_or(&equation.arguments[position], |tuple| tuple[position]);
-                        if argument == written || argument == &equation.arguments[position] {
-                            Some((position, false))
-                        } else if constructor_subterm(written, argument, &separators, false) {
-                            Some((position, true))
-                        } else {
-                            None
-                        }
-                    })
-                    .collect()
-            };
             // Each state: an equation reached, whether a deep step was taken, whether a function
             // on the way has a value, the symbols passed, and what its head's arguments are of
             // `T` (`None` at the start, whose head's arguments are `T`).
@@ -12031,25 +12064,11 @@ fn value_cycle_sentences<'m>(
             )];
             let mut visited = BTreeSet::new();
             while let Some((index, deep, value, path, bound)) = pending.pop() {
-                let current = equations[index].1;
                 for &(callee, step, arguments) in &calls[index] {
                     let deep = deep || step;
                     let tracked: Vec<ValueCycleTrack> = arguments
                         .iter()
-                        .map(|argument| match &bound {
-                            None => starting(argument),
-                            // A middle equation applies at every argument: an argument of its
-                            // call is tracked only where it is one of the head's variables.
-                            Some(bound) => (0..current.arguments.len())
-                                .find(|&position| {
-                                    argument == &current.arguments[position]
-                                        || tuples[index]
-                                            .as_ref()
-                                            .is_some_and(|tuple| argument == tuple[position])
-                                })
-                                .map(|position| bound[position].clone())
-                                .unwrap_or_default(),
-                        })
+                        .map(|argument| track(index, bound.as_deref(), argument))
                         .collect();
                     if callee == *symbol {
                         if starts.iter().any(|&next| applying(index, arguments, next)) {
@@ -12072,16 +12091,25 @@ fn value_cycle_sentences<'m>(
                         }
                         continue;
                     }
+                    if !reach.contains(callee) {
+                        continue;
+                    }
                     let value = value || valued(callee).is_some();
                     for &next in by_symbol.get(callee).into_iter().flatten() {
-                        if everywhere[next]
-                            && equations[next].1.arguments.len() == tracked.len()
-                            && applying(index, arguments, next)
+                        // A call whose arguments are not the callee's tuple (an associative
+                        // application) is followed untracked, never dropped.
+                        let arity = equations[next].1.arguments.len();
+                        let tracked = if tracked.len() == arity {
+                            tracked.clone()
+                        } else {
+                            vec![Vec::new(); arity]
+                        };
+                        if applying(index, arguments, next)
                             && visited.insert((next, deep, value, tracked.clone()))
                         {
                             let mut path = path.clone();
                             path.push(callee);
-                            pending.push((next, deep, value, path, Some(tracked.clone())));
+                            pending.push((next, deep, value, path, Some(tracked)));
                         }
                     }
                 }
@@ -12104,6 +12132,63 @@ fn value_cycle_sentences<'m>(
         else {
             continue;
         };
+        // A cycle at a hooked symbol is read through the hook's registry rows, never exempted
+        // wholesale (k-rust-a8's ruling (2) of 2026-12-05, lane TARGETCYC-4d): where a row rules
+        // every point at which it may fail to descend, the hook and that row decide it; where
+        // none does, it is refused naming the hook, a ticket for KCore.
+        let hook = declarations
+            .get(symbol)
+            .and_then(|declared| attribute_string(declared.attributes, "hook"));
+        if let Some(hook) = hook {
+            let ruling = HOOKED_CYCLE_RULINGS
+                .iter()
+                .find(|ruling| ruling.hook == hook);
+            // Each closing's chain passes `symbol` alone and starts at an equation the ruling
+            // reads by its shape.
+            if let Some(ruling) = ruling
+                && closings.iter().all(|closing| {
+                    closing.chain.iter().all(|link| link == symbol)
+                        && tuples[closing.start].as_ref().is_some_and(|arguments| {
+                            hooked_cycle_ruled(
+                                ruling,
+                                symbol,
+                                equations[closing.start].1,
+                                arguments,
+                                declarations,
+                            )
+                        })
+                })
+            {
+                continue;
+            }
+            for &start in starts {
+                let equation = equations[start].1;
+                let Some(closing) = closings
+                    .iter()
+                    .find(|closing| closing.start == start && closing.deep)
+                else {
+                    continue;
+                };
+                found.push((
+                    UndecidedSentence {
+                        form: UndecidedForm::EquationValueCycle,
+                        sentence: format!(
+                            "the equation axiom {} of the module {} of {symbol}, hooked {hook}, \
+                             which with the equation axioms it reaches ({}) states {symbol}'s \
+                             application a non-empty context around its application, where \
+                             {owner} has a value at every argument ({fact}), and no row of the \
+                             hook's registry rules the points where the cycle may fail to \
+                             descend: an unruled hooked-equation cycle, a ticket for KCore",
+                            Printer::compact().print_pattern(equation.pattern),
+                            equation.module,
+                            closing.chain.join(" -> ")
+                        ),
+                    },
+                    None,
+                ));
+            }
+            continue;
+        }
         for &start in starts {
             let equation = equations[start].1;
             let from_start = || closings.iter().filter(|closing| closing.start == start);
@@ -12122,10 +12207,11 @@ fn value_cycle_sentences<'m>(
             let sentence = if literal.is_some() {
                 format!(
                     "the equation axiom {} of the module {} of {symbol}, which with the equation \
-                     axioms it reaches ({}) states {symbol}'s application a non-empty context of \
-                     constructors around its application at the same arguments, where {owner} \
-                     has a value at every argument ({fact}): its value would be a term that is \
-                     its own proper subterm",
+                     axioms it reaches ({}) states {symbol}'s application a non-empty context \
+                     around its application at the same arguments, where {owner} has a value at \
+                     every argument ({fact}): through constructors its value would be a term \
+                     that is its own proper subterm, and no fixed point of a function or hook \
+                     context is decided",
                     Printer::compact().print_pattern(equation.pattern),
                     equation.module,
                     closing.chain.join(" -> ")
@@ -12133,12 +12219,11 @@ fn value_cycle_sentences<'m>(
             } else {
                 format!(
                     "the equation axiom {} of the module {} of {symbol}, which with the equation \
-                     axioms it reaches ({}) states {symbol}'s application a non-empty context of \
-                     constructors around its application at other arguments, where {owner} has \
-                     a value at every argument ({fact}), and no fixed argument position of \
-                     {symbol}, nor a lexicographic tuple of them, is decided to decrease as a \
-                     proper subterm on every cycle: its values may be terms each a proper \
-                     subterm of the one before, without end",
+                     axioms it reaches ({}) states {symbol}'s application a non-empty context \
+                     around its application at other arguments, where {owner} has a value at \
+                     every argument ({fact}), and no fixed argument position of {symbol}, nor a \
+                     lexicographic tuple of them, is decided to decrease as a proper subterm on \
+                     every cycle: the chains are not decided to end",
                     Printer::compact().print_pattern(equation.pattern),
                     equation.module,
                     closing.chain.join(" -> ")
@@ -12166,6 +12251,172 @@ struct ValueCycleClosing<'m> {
     value: bool,
     tracked: Vec<ValueCycleTrack>,
     chain: Vec<&'m str>,
+}
+
+/// A hooked symbol's written equation whose deep cycle on the symbol descends everywhere but at
+/// points its hook's registry rows rule ([`value_cycle_sentences`], k-rust-a8's ruling of
+/// 2026-12-05, lane TARGETCYC-4d).
+///
+/// At a hooked symbol declared `total`, the hook gives the value; a written equation is a
+/// sentence about that value (kk:t398, its point (3)). Where the cycle descends, each value is
+/// fixed by the hook and by values below it, and asks no fixed point. Where it may fail to
+/// descend, the equation asks one, which the hook's value need not satisfy: there the text would
+/// have no model unless a registry row rules the point, its readings saying which sentence yields
+/// (the equation, the declaration, or neither). A row ruling every such point leaves the cycle
+/// decided by the hook and the row; a run that reaches the point reads it by the row (the
+/// builtin's own reading, which a default-mode run records and a strict run stops at).
+///
+/// The ruling is of one equation, read by its shape, never of every equation at the hook: the
+/// descent is an argument about that right side and premise. The shape names the symbols it
+/// passes by their hooks, so it is read the same wherever the text declares them.
+struct HookedCycleRuling {
+    /// The hook (`hook{}("...")`) of the cycle's symbol.
+    hook: &'static str,
+    /// The equation's right side.
+    value: CycleShape,
+    /// A conjunct of the equation's premise, an equality of the two shapes.
+    premise: (CycleShape, CycleShape),
+    /// The registry rows ruling the points where the cycle may fail to descend.
+    rows: &'static [k_rust_backend::open_point::OpenPoint],
+}
+
+/// A pattern's shape in a [`HookedCycleRuling`].
+enum CycleShape {
+    /// The equation's argument at the position: the head's argument there, or the pattern its
+    /// membership binds ([`value_cycle_arguments`]).
+    Argument(usize),
+    /// A domain value of this text.
+    Literal(&'static str),
+    /// An application of a symbol carrying the hook.
+    Hooked(&'static str, &'static [CycleShape]),
+    /// An application of the equation's own symbol.
+    Own(&'static [CycleShape]),
+}
+
+/// The written equations whose cycles the registry rules ([`HookedCycleRuling`]).
+///
+/// `STRING.countAllOccurrences` (`domains.md`:1896-1899, `function, total`): its equation
+/// `countAllOccurrences(S, T) = 1 +Int countAllOccurrences(substrString(S, findString(S, T, 0)
+/// +Int lengthString(T), lengthString(S)), T)`, where `findString(S, T, 0) >=Int 0`, keeps `T`
+/// and calls itself at the rest of `S` after the first occurrence, which ends within `S`: where
+/// `T` is not `""`, that rest is shorter than `S` by at least `lengthString(T) >= 1`, so the
+/// cycle descends in `lengthString(S)` and ends. At `T = ""` it calls itself at `S` again,
+/// `x = 1 +Int x`: that point is the row count-empty-needle (kk:t176, with findString's empty
+/// needle composed in, search-at-length), under each of whose readings one sentence yields (the
+/// equation's `n + 1`, the declaration's no value, or an unnamed value), so no reading leaves the
+/// text no model.
+const HOOKED_CYCLE_RULINGS: &[HookedCycleRuling] = &[{
+    use CycleShape::{Argument, Hooked, Literal, Own};
+    const FIND: CycleShape = Hooked("STRING.find", &[Argument(0), Argument(1), Literal("0")]);
+    HookedCycleRuling {
+        hook: "STRING.countAllOccurrences",
+        value: Hooked(
+            "INT.add",
+            &[
+                Literal("1"),
+                Own(&[
+                    Hooked(
+                        "STRING.substr",
+                        &[
+                            Argument(0),
+                            Hooked("INT.add", &[FIND, Hooked("STRING.length", &[Argument(1)])]),
+                            Hooked("STRING.length", &[Argument(0)]),
+                        ],
+                    ),
+                    Argument(1),
+                ]),
+            ],
+        ),
+        premise: (Hooked("INT.ge", &[FIND, Literal("0")]), Literal("true")),
+        rows: &[k_rust_backend::open_point::OpenPoint::COUNT_EMPTY_NEEDLE],
+    }
+}];
+
+/// Whether `pattern`, past `\and` operands that are `\top`, has `shape` in the equation of
+/// `symbol` whose arguments are `arguments`, each hook read off `declarations`.
+fn cycle_shape_matches(
+    shape: &CycleShape,
+    pattern: &Pattern,
+    symbol: &str,
+    arguments: &[&Pattern],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> bool {
+    if let Pattern::And {
+        arguments: operands,
+        ..
+    } = pattern
+    {
+        let mut kept = operands
+            .iter()
+            .filter(|operand| !matches!(operand, Pattern::Top { .. }));
+        return match (kept.next(), kept.next()) {
+            (Some(operand), None) => {
+                cycle_shape_matches(shape, operand, symbol, arguments, declarations)
+            }
+            _ => false,
+        };
+    }
+    let applied = |shapes: &[CycleShape], written: &[Pattern]| {
+        shapes.len() == written.len()
+            && shapes.iter().zip(written).all(|(shape, written)| {
+                cycle_shape_matches(shape, written, symbol, arguments, declarations)
+            })
+    };
+    match (shape, pattern) {
+        (CycleShape::Argument(position), pattern) => arguments
+            .get(*position)
+            .is_some_and(|argument| *argument == pattern),
+        (CycleShape::Literal(literal), Pattern::DomainValue { value, .. }) => value == literal,
+        (
+            CycleShape::Hooked(hook, shapes),
+            Pattern::Application {
+                symbol: applied_symbol,
+                arguments: written,
+            },
+        ) => {
+            declarations
+                .get(applied_symbol.name.as_str())
+                .and_then(|declared| attribute_string(declared.attributes, "hook"))
+                == Some(*hook)
+                && applied(shapes, written)
+        }
+        (
+            CycleShape::Own(shapes),
+            Pattern::Application {
+                symbol: applied_symbol,
+                arguments: written,
+            },
+        ) => applied_symbol.name == symbol && applied(shapes, written),
+        _ => false,
+    }
+}
+
+/// Whether `ruling` decides the equation `equation` of the hooked symbol `symbol`, its arguments
+/// `arguments` ([`HookedCycleRuling`]): its right side has the ruling's shape, a conjunct (`\and`,
+/// nested) of its premise is the ruling's equality, and the ruling names a row.
+fn hooked_cycle_ruled(
+    ruling: &HookedCycleRuling,
+    symbol: &str,
+    equation: &EquationAxiom<'_>,
+    arguments: &[&Pattern],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> bool {
+    let matches = |shape: &CycleShape, pattern: &Pattern| {
+        cycle_shape_matches(shape, pattern, symbol, arguments, declarations)
+    };
+    let mut conjuncts = vec![equation.premise];
+    let mut premise = false;
+    while let Some(conjunct) = conjuncts.pop() {
+        match conjunct {
+            Pattern::And { arguments, .. } => conjuncts.extend(arguments),
+            Pattern::Equals { left, right, .. } => {
+                premise |= (matches(&ruling.premise.0, left) && matches(&ruling.premise.1, right))
+                    || (matches(&ruling.premise.0, right) && matches(&ruling.premise.1, left));
+            }
+            _ => {}
+        }
+    }
+    !ruling.rows.is_empty() && premise && matches(&ruling.value, equation.value)
 }
 
 /// Whether a lexicographic tuple of fixed argument positions of `f` decreases on every deep
@@ -12341,183 +12592,53 @@ fn value_cycle_arguments<'m>(equation: &EquationAxiom<'m>) -> Option<Vec<&'m Pat
 
 /// What an argument of a call on a chain is of the starting equation's arguments `T`
 /// ([`value_cycle_sentences`]): `(i, false)` where it is `Ti`, `(i, true)` where it is a proper
-/// subterm of `Ti` through applications of free generator instances ([`constructor_subterm`]);
+/// subterm of `Ti` through applications of apart, injective symbols ([`constructor_subterm`]);
 /// empty where it is untracked.
 type ValueCycleTrack = Vec<(usize, bool)>;
 
-/// The applications of symbols other than `constructors` that `value` holds under applications
-/// of `constructors`, `\and` operands and the arguments of functions at positions where they
-/// unfold (`unfolding`, [`value_cycle_unfolding`]) only, each with whether a constructor (or
-/// such an unfolding) stands above it (`deep` for the context so far) and its arguments, into
-/// `calls` ([`value_cycle_sentences`]).
+/// Every application `value` holds, each with whether it stands in a context (`deep` for the
+/// context so far) and its arguments, into `calls` ([`value_cycle_sentences`], lane TARGETCYC-4c,
+/// k-rust-a8's rulings (a) and (c) of 2026-12-05).
 ///
-/// An application `h(A)` of a function that unfolds at `j` is itself a call, and the context goes
-/// on into `Aj`, deep: every value of `h(A)` is `C'[a]` for the value `a` of `Aj`, `C'` a
-/// non-empty constructor context, so a call inside `Aj` stands under a non-empty constructor
-/// context once `h` is unfolded (lane TARGETCYC-3, k-rust-a8's ruling of 2026-12-05).
+/// Only a bare call is shallow: the right side is the application itself, at most under `\and`
+/// operands, which intersect and wrap nothing around it (a predicate operand is `\top` or
+/// `\bottom`; another term operand only narrows the value to an element of both). Every other
+/// position is deep: an argument of any application (a constructor, a function, a hooked symbol
+/// with no equation, a sort injection) and any operand of another connective (`\or`, `\exists`,
+/// `\ceil`, `\equals`, ...). The search never drops what it cannot read: the applications
+/// within are all recorded, deep. An associative application (`\left-assoc`, `\right-assoc`)
+/// stands for nested applications of its symbol that no written argument tuple is, so it is
+/// recorded with no arguments (untracked at every position) and its operands deep.
 fn context_calls<'p>(
     value: &'p Pattern,
-    constructors: &BTreeSet<&str>,
-    unfolding: &BTreeMap<&str, (usize, Vec<usize>)>,
     deep: bool,
     calls: &mut Vec<(&'p str, bool, &'p [Pattern])>,
 ) {
     match value {
         Pattern::Application { symbol, arguments } => {
-            if constructors.contains(symbol.name.as_str()) {
-                for argument in arguments {
-                    context_calls(argument, constructors, unfolding, true, calls);
-                }
-            } else {
-                calls.push((symbol.name.as_str(), deep, arguments));
-                if let Some((arity, positions)) = unfolding.get(symbol.name.as_str())
-                    && *arity == arguments.len()
-                {
-                    for &position in positions {
-                        context_calls(&arguments[position], constructors, unfolding, true, calls);
-                    }
-                }
+            calls.push((symbol.name.as_str(), deep, arguments));
+            for argument in arguments {
+                context_calls(argument, true, calls);
+            }
+        }
+        Pattern::AssociativeApplication {
+            symbol, arguments, ..
+        } => {
+            calls.push((symbol.name.as_str(), true, &[]));
+            for argument in arguments {
+                context_calls(argument, true, calls);
             }
         }
         Pattern::And { arguments, .. } => {
             for argument in arguments {
-                context_calls(argument, constructors, unfolding, deep, calls);
+                context_calls(argument, deep, calls);
             }
         }
-        _ => {}
-    }
-}
-
-/// The functions [`context_calls`] follows into, each with its arity and the argument positions
-/// `j` at which it unfolds to a non-empty constructor context (lane TARGETCYC-3, k-rust-a8's
-/// ruling of 2026-12-05): `h` has at least one equation axiom ([`equation_axioms`]), and every
-/// one of them
-/// - applies at every argument: its arguments (read as [`value_cycle_arguments`] reads them) are
-///   pairwise distinct element variables, so its left side matches whatever stands there;
-/// - has a premise decided true ([`premise_holds_everywhere`]), not merely not decided false;
-/// - has a right side that holds its variable at `j` under at least one application of a symbol
-///   declared `constructor{}()`, through such applications and `\and` operands only
-///   ([`under_constructors`]).
-///
-/// Then each such equation states, at every valuation, `h(.., a, ..) = C'[a]` (intersected with
-/// the other `\and` operands) for every element `a` at `j`, `C'` non-empty; since every equation
-/// of `h` is of this form, whichever of them a reading of their priorities lets apply, a value of
-/// `h(.., a, ..)` is a value of a non-empty constructor context around `a`. So a cycle
-/// `f(T) = .. h(.., f(V), ..) ..` composes to `f(T) = C[f(V)]` with `C` non-empty wherever `f`'s
-/// value is an element, which is all the form needs. (An empty other argument of `h` gives
-/// `\bottom`, which a function with a value at every argument contradicts: still no model.)
-///
-/// Not followed, which is narrower than the rule and never unsound (the run's answer stands as
-/// before TARGETCYC-3): a function with no equation axiom (opaque, a hook without equations,
-/// which could be the identity and leave a model); one with an equation whose arguments are
-/// patterns (partial: elsewhere its value is not stated); one with an equation whose premise is
-/// not decided true (conditional, `owise`-guarded), even beside a sibling decided false; and an
-/// unfolding whose right side reaches the variable through another function (nested
-/// unfolding, `h(Y) = s(k(Y))`), even where that function unfolds too.
-fn value_cycle_unfolding<'m>(
-    axioms: &BTreeMap<&'m str, Vec<EquationAxiom<'m>>>,
-    constructors: &BTreeSet<&str>,
-) -> BTreeMap<&'m str, (usize, Vec<usize>)> {
-    let mut unfolding = BTreeMap::new();
-    for (symbol, equations) in axioms {
-        let Some(arity) = equations.first().map(|equation| equation.arguments.len()) else {
-            continue;
-        };
-        let Some(tuples) = equations
-            .iter()
-            .map(|equation| {
-                value_cycle_arguments(equation).filter(|tuple| {
-                    let mut seen = BTreeSet::new();
-                    equation.arguments.len() == arity
-                        && tuple.iter().all(|pattern| {
-                            matches!(pattern, Pattern::Variable(variable)
-                                if variable.kind == VariableKind::Element && seen.insert(variable))
-                        })
-                        && premise_holds_everywhere(equation, tuple)
-                })
-            })
-            .collect::<Option<Vec<_>>>()
-        else {
-            continue;
-        };
-        let positions: Vec<usize> = (0..arity)
-            .filter(|&position| {
-                equations.iter().zip(&tuples).all(|(equation, tuple)| {
-                    under_constructors(equation.value, tuple[position], constructors, false)
-                        || under_constructors(
-                            equation.value,
-                            &equation.arguments[position],
-                            constructors,
-                            false,
-                        )
-                })
-            })
-            .collect();
-        if !positions.is_empty() {
-            unfolding.insert(*symbol, (arity, positions));
-        }
-    }
-    unfolding
-}
-
-/// Whether an equation axiom's premise holds at every valuation of its arguments by its form
-/// alone ([`value_cycle_unfolding`]), its arguments `tuple` as [`value_cycle_arguments`] reads
-/// them, pairwise distinct element variables: every conjunct (`\and`, nested) is `\top`, or the
-/// membership `\in(Xi, Yi)` that binds the head's argument variable `Xi` to `tuple`'s `Yi`, `Yi`
-/// none of the head's arguments. Each such membership holds where `Yi` is valued as `Xi`'s
-/// element, and the `Yi` are distinct, so some valuation satisfies them all at every argument.
-/// Anything else (a `requires`, an `owise` guard, a membership in another pattern) is not
-/// decided here, even where it holds.
-fn premise_holds_everywhere(equation: &EquationAxiom<'_>, tuple: &[&Pattern]) -> bool {
-    let mut conjuncts = vec![equation.premise];
-    while let Some(conjunct) = conjuncts.pop() {
-        match conjunct {
-            Pattern::Top { .. } => {}
-            Pattern::And { arguments, .. } => conjuncts.extend(arguments),
-            Pattern::In { left, right, .. } => {
-                let binds = equation
-                    .arguments
-                    .iter()
-                    .zip(tuple)
-                    .any(|(argument, bound)| {
-                        matches!(argument, Pattern::Variable(_))
-                            && argument == left.as_ref()
-                            && *bound == right.as_ref()
-                    });
-                if !binds || equation.arguments.contains(right.as_ref()) {
-                    return false;
-                }
+        other => {
+            for child in k_rust_kore::kore::walk::children(other) {
+                context_calls(child, true, calls);
             }
-            _ => return false,
         }
-    }
-    true
-}
-
-/// Whether `hole` stands in `value` under applications of `constructors` and `\and` operands
-/// only, at least one constructor above it (`under` for the path so far)
-/// ([`value_cycle_unfolding`]). An application of any other symbol ends the path.
-fn under_constructors(
-    value: &Pattern,
-    hole: &Pattern,
-    constructors: &BTreeSet<&str>,
-    under: bool,
-) -> bool {
-    if under && value == hole {
-        return true;
-    }
-    match value {
-        Pattern::Application { symbol, arguments }
-            if constructors.contains(symbol.name.as_str()) =>
-        {
-            arguments
-                .iter()
-                .any(|argument| under_constructors(argument, hole, constructors, true))
-        }
-        Pattern::And { arguments, .. } => arguments
-            .iter()
-            .any(|argument| under_constructors(argument, hole, constructors, under)),
-        _ => false,
     }
 }
 

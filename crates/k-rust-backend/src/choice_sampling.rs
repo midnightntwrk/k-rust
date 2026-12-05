@@ -143,7 +143,7 @@ pub(crate) fn bit(seed: u64) -> bool {
 
 /// A second binary choice, independent of [`bit`]: whether an application k-rust leaves
 /// undefined outside the inputs its description covers takes a value of its sort instead
-/// (`super::builtin`'s `undescribed_value`). A site that may itself choose `\bottom` under [`bit`]
+/// (one of the alternatives a served hook's undescribed outcome offers). A site that may itself choose `\bottom` under [`bit`]
 /// would compose with it, so that every combination is one model's.
 pub(crate) fn defines(seed: u64) -> bool {
     seed & 2 == 2
