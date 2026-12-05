@@ -2617,10 +2617,16 @@ endmodule []
 /// its own, so such a sentence is written below as the asserted ensures of a function's equation.
 /// - e() = inj{A, P}(a1()) ensuring inj{A, P}(a1()) = inj{A, P}(a2()), another instance: both of
 ///   B's injections stay kept (kk:t399-inj-coherence-convention, kk:t401-inj-ctor-distinct (2):
-///   A and C have no common lower sort), f is determined, and f is not found. Its precise
-///   answer is the guard's below with e for k, and nothing gives it yet: the text's direct
-///   answer refuses only beside k, which has no equation here (measured 2026-12-05, without k
-///   the default answer is a final; INJNOMODEL), so it is not pinned.
+///   A and C have no common lower sort), f is determined, and f is not found. The text has no
+///   model: e's value rests on `functional{}()`, so the ensures holds, and t399 makes a1() and
+///   a2() one where A's written listing and t396 set them apart. Its precise answer is the
+///   guard's below with e for k (INJNOMODEL, not yet given). The run never meets e and answered
+///   a final (a wrong value, found 2026-12-05); the ensures, asserted at a head of one value, is
+///   part of e's existence and is now refused undecided in both modes
+///   (`ensures-at-one-value-head`, INJVAL). The answers are pinned beside k's value
+///   (k() = inj{C, B}(c1()), `\top` for its ensures; k with no equation refuses on its own). The
+///   control: e's equation with `\top` for its ensures answers as the text without it, a final
+///   in the default mode.
 /// - k() = inj{A, B}(a1()), k a function generator of a second no-junk sentence of B: a
 ///   function-value equation, which states k's value only and equates no injection terms
 ///   (k-rust-a8's ruling 1 on FREEGEN-3a's readings; confirmed for this pin, 2026-12-05). f's
@@ -2679,12 +2685,50 @@ endmodule []
             .any(|(_, sentence)| sentence.contains("beside Lblf "));
         (found, bounds)
     };
-    let other_instance = inputs(
-        r"  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, inj{SortA{}, SortP{}} (From:SortA{}))) [subsort{SortA{}, SortP{}}()]
-  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortP{}, R} (Lble{}(), \and{SortP{}} (inj{SortA{}, SortP{}}(Lbla1{}()), \equals{SortP{}, SortP{}} (inj{SortA{}, SortP{}}(Lbla1{}()), inj{SortA{}, SortP{}}(Lbla2{}()))))) []",
-    );
+    let subsort_a_p = r"  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, inj{SortA{}, SortP{}} (From:SortA{}))) [subsort{SortA{}, SortP{}}()]";
+    let e_equation = |ensures: &str| {
+        format!(
+            r"  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \top{{R}} ()), \equals{{SortP{{}}, R}} (Lble{{}}(), \and{{SortP{{}}}} (inj{{SortA{{}}, SortP{{}}}}(Lbla1{{}}()), {ensures}))) []"
+        )
+    };
+    let e_equated = r"\equals{SortP{}, SortP{}} (inj{SortA{}, SortP{}}(Lbla1{}()), inj{SortA{}, SortP{}}(Lbla2{}()))";
+    let other_instance = inputs(&format!("{subsort_a_p}\n{}", e_equation(e_equated)));
     let (found, bounds) = beside_f(&other_instance);
     assert!(!found, "another instance: {bounds:?}");
+    // The answers, at texts where k has its value too (k's equation with `\top` for its
+    // ensures), so that without e's ensures the default answer is a final.
+    let k_value = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortB{}, R} (Lblk{}(), \and{SortB{}} (inj{SortC{}, SortB{}}(Lblc1{}()), \top{SortB{}} ()))) []";
+    let e_ensuring = |ensures: &str| {
+        inputs(&format!(
+            "{subsort_a_p}\n{}\n{k_value}",
+            e_equation(ensures)
+        ))
+    };
+    // e's ensures, not decided, is refused in both modes: never a final from a run that never
+    // meets e (INJVAL; the precise answer is no model, INJNOMODEL).
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&e_ensuring(e_equated), mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::UNDECIDED, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains(" at Lble, ") && cause.contains("(ensures-at-one-value-head)"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("another instance in {mode:?}: {other:?}"),
+        }
+    }
+    // The control: e's ensures `\top` states e's value only, and the answer is the text's
+    // without e's equation, a final in the default mode.
+    let e_value_alone = e_ensuring(r"\top{SortP{}} ()");
+    let without_e = inputs(&format!("{subsort_a_p}\n{k_value}"));
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let answered = record(&e_value_alone, mode).answer;
+        assert_eq!(answered, record(&without_e, mode).answer, "{mode:?}");
+        if mode == ReadingModeArg::Default {
+            assert!(matches!(answered, DirectAnswer::Finals(_)), "{answered:?}");
+        }
+    }
     let function_value = inputs(
         r"  axiom{} \or{SortB{}} (\exists{SortB{}} (X:SortA{}, inj{SortA{}, SortB{}}(X:SortA{})), \exists{SortB{}} (Y:SortC{}, inj{SortC{}, SortB{}}(Y:SortC{})), Lblk{}(), \bottom{SortB{}}()) [constructor{}()]
   axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortB{}, R} (Lblk{}(), \and{SortB{}} (inj{SortA{}, SortB{}}(Lbla1{}()), \top{SortB{}} ()))) []",

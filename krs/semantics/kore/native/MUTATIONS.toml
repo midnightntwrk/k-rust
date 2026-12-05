@@ -1010,6 +1010,16 @@ misunderstanding = "A KEQUAL.ite symbol declared with two sort parameters at (B,
     => false andBool (symHas(At, F, #token("functional", "KoreId")) andBool notBool totalFnAttrs(At, F)) andThenBool itePFails(facts(Fu, Di, In, At, Sy), F, true)'''
 
 [[mutation]]
+id = "whole836-equals-apart-unread"
+misunderstanding = "A function symbol f whose one value is written or stated by functional{}() alone, with one equation whose right side is \\and(t1, \\equals(t1, t2)), t1 and t2 ground terms of constructor constants and one injection apart by its one way and the constants' no confusion, is judged only where a run applies f, so a text whose rules and start never reach f answers a value (kore.k before KDINJFIX: WHOLE836's (c) reads an empty right side by its form alone). Against kk:t836-written-facts-no-denotation's clause (c) at the whole text (WHOLE836's ruling: the whole-text rule holds of each text and every run): an \\and is the intersection of its operands and \\equals(t1, t2) is empty where t1 and t2 are not one set (introduction-to-matching-logic.tex:704-736, 880-885); t1 and t2 share no element by kk:t399-inj-coherence-convention's one-to-one injection and kk:t396-ctor-attribute-alone's default no confusion, and were both empty the conjunct t1 would be, so the right side is empty at every valuation, the equation applies at its point, and f's one value there (kk:t397-functional-attribute-alone's decided functional-axiom) meets the empty set: no model whatever the start, nomodel {t396, t399, t836}. The edit makes w836Ap's shape test false (kore.k section 5), as the reader's removal would. native/controls/c5491-kdinjfix-t836-inj-equals-apart-unreached kills it, by argument: its default end is nomodel {t396, t399, t836}, and taken the run reaches go => r(inj{C,B}(c1())) and answers done({r(inj{C,B}(c1()))}), a value (kore.k's answer before KDINJFIX, krust 75ce2b3a34 krun of the kcompile of 8d3598d59a, lane KDINJVAL's probe). Not yet measured by a krun of the mutant's own kcompile [premise: equations]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+    => w836ApBy(size(L) ==Int 1 andBool fnAttr(cxAt(Cx), F) andBool notBool symHasNamed(cxAt(Cx), F, #token("hook", "KoreId"))'''
+  replace = '''
+    => w836ApBy(false andBool size(L) ==Int 1 andBool fnAttr(cxAt(Cx), F) andBool notBool symHasNamed(cxAt(Cx), F, #token("hook", "KoreId"))'''
+
+[[mutation]]
 id = "eq-simplification-read"
 misunderstanding = "a simplification axiom of the equation form is an equation axiom of its function (against kk:t217-simp-ens and kk:t12-eq-priority-owise [ruling.kore]: a claim, neither restricted nor a competitor). native/controls/c15-simplification-claim kills it"
   [[mutation.edit]]
