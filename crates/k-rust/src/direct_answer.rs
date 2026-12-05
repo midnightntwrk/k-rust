@@ -335,8 +335,8 @@ pub mod tickets {
     /// kk:t710-ctor-terms-finite's default `generated` no element is a proper subterm of itself,
     /// so the text has no model, which krust does not decide; no answer that presumes a model is
     /// reported beside it, in either mode (k-rust-a8's ruling of 2026-12-05). The same at other
-    /// arguments is a known soundness gap until the measure lane (TARGETCYC-4) lands
-    /// (k-rust-a8's decision (ii) of 2026-12-05). Of the class
+    /// arguments where no measure decides the chains end (TARGETCYC-4a), and through any
+    /// context but a bare call, functions and hooks included (TARGETCYC-4c). Of the class
     /// [`UNDECIDED`], named on its own so the deciding step (a `nomodel` from the constructors'
     /// apartness and injectivity) is counted apart. Spelling confirmed by k-rust-a8 (2026-12-05).
     pub const EQ_VALUE_CYCLE: &str = "KK-KRUST-L3-EQ-VALUE-CYCLE";

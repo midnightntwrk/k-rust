@@ -52,6 +52,16 @@ would try r4 at a(0), {b(1), c(0)}; one that ran r3 without its ensures would st
 {b(0), b(1)}; one that took r3's empty result for t03's point would try r4 at a(0) under
 undefined-rhs-does-not-block, {b(1), c(0)} in the second block. Before KDSIDE6 kore.k answered the
 form ticket KK-WAVE0-S2-CONNECTIVE at r3's right side.
+Why a's one-way sentence is written (KDINJSTEPFIX, 2026-12-05). The text also states
+\implies(\and(a(X0), a(Y0)), a(\and(X0, Y0))), the no confusion of a with itself
+(introduction-to-matching-logic.tex:1017-1027), in native/controls/c5445's :20 form. The argument
+above takes X = 1 (X = 0) as the one valuation at which r3's and r4's left side a(X) holds a(1)
+(a(0)). Without the sentence a carries no attribute and nothing makes it one to one: in a model with
+a(1) = a(0), r3 holds that element at X = 1 and at X = 0, its ensures true at one and false at the
+other, so the run at one valuation does not give the step; kore.k answers the missing fact's ticket
+KK-WAVE0-L3-UNSTATED there (oneBind, kore.k section 4: r3's right side, its ensures included, reads
+X; native/controls/c5520's point). This control is about a rule's ensures (kk:t05-rule-ensures-result),
+not about injectivity, so the sentence its argument assumed is written, and the ends above stand.
 '''
 
 [[end]]

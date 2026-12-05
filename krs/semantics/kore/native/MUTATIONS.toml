@@ -893,9 +893,9 @@ misunderstanding = "owise{}() replaces an equation's written premise by 'where n
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _), Vs:KorePatterns)
-    => argsJd(Cx, Sg, Stk, P, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))'''
+    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy))))'''
   replace = '''rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, As), Vs:KorePatterns)
-    => argsJd(Cx, Sg, Stk, #if hasBare(As, #token("owise", "KoreId")) #then \top { #token("R", "KoreId") } ( ) #else P #fi, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))'''
+    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, #if hasBare(As, #token("owise", "KoreId")) #then \top { #token("R", "KoreId") } ( ) #else P #fi, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy))))'''
 
 [[mutation]]
 id = "t425-priority-attribute-taken"
@@ -8167,7 +8167,7 @@ misunderstanding = "a premise's \\exists Y. (Y = X /\\ ..), Y bound by no \\in c
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t750-exists-witness-equals]: bindIns(Cx, Sg, Stk, Th, ListItem(\equals { S1:KoreSort , S2:KoreSort } ( `kore'ElemVar`(Y:KoreId, S:KoreSort) , `kore'ElemVar`(X:KoreId, S) )) Cs, Rest, J)
-    => bindIns(Cx, Sg, Stk, Th:Map [ `kore'ElemVar`(Y, S) <- Th:Map [ `kore'ElemVar`(X, S) ] ], Cs,
+    => bindIns(Cx, Sg, Stk, markLoose(Th:Map [ `kore'ElemVar`(Y, S) <- Th:Map [ `kore'ElemVar`(X, S) ] ], `kore'ElemVar`(Y, S), looseOf(Th, `kore'ElemVar`(X, S))), Cs,
                Rest ListItem(\equals { S1 , S2 } ( `kore'ElemVar`(Y, S) , `kore'ElemVar`(X, S) )), J)'''
   replace = '''rule [t750-exists-witness-equals]: bindIns(Cx, Sg, Stk, Th, ListItem(\equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(Y:KoreId, S:KoreSort) , `kore'ElemVar`(X:KoreId, S) )) Cs, Rest, J)
     => bindIns(Cx, Sg, Stk, Th, Cs, Rest, jAnd(J, jFails))'''
@@ -9667,3 +9667,19 @@ misunderstanding = "KDSIDE6 (kore.k section 5, rule [t05-ensures-false-applied])
   file = "kore.k"
   find = '''  rule [t05-ensures-false-applied]: stepFailed(S, vals(ListItem(_:KorePattern))) => stepDeadAdd(S)'''
   replace = '''  rule [t05-ensures-false-applied]: stepFailed(S, vals(ListItem(_:KorePattern))) => stepAdd(S, vals(.List))'''
+
+[[mutation]]
+id = "eqoneway-loose-fails-dropped"
+misunderstanding = '''EQONEWAY (kore.k section 7, rule [eqoneway-loose-fails], read by judgeRest, merged, boundBy and premCondAt): an equation's premise, or a premise's \exists, judged failed at the one valuation the match names, though a variable it reads is bound below a symbol no fact makes one way. Against kk:t11-eq-applies and kk:t12-eq-priority-owise [ruling.kore] (A_p's \exists ranges over every valuation): where c(a) and c(b) may share an element the premise may hold at X = b, so the failure is one model's verdict (c(0) = c(5) is a model of both killers' texts, where the value is 1, not 0). The edit keeps the failure whatever the binding's Why. Killers: native/controls/c5550-eqoneway-prio-premise-below-not-one-way and c5551-eqoneway-owise-exists-below-not-one-way, whose kore-k.toml expect KK-WAVE0-L3-UNSTATED, where the mutant answers {e(0)}, the value of the model where c is one to one alone. [premise: ml-meaning]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''  rule [eqoneway-loose-fails]: looseFails(why(A:Answer)) => jStop(evStop(A))'''
+replace = '''  rule [eqoneway-loose-fails]: looseFails(why(_:Answer)) => jFails'''
+
+[[mutation]]
+id = "kdinjstep-bind-not-one-way-dropped"
+misunderstanding = '''KDINJSTEPFIX (kore.k section 4, rule [kdinjstep-bind-not-one-way], read by oneBind at results, residResultsBy, condRes's W3 and reqSplitAt): a rule's matched verdict taken as the only valuation of its left side, though a variable the right side or the requires reads sits below a symbol no fact makes one way. Against kk:t02-step-successors [ruling.kore] (1), (2): the rewrite axiom holds at every valuation, and where f(a) and f(b) may share an element the state is also in the left side at X = b, whose successor R[b/X] the run at the match's valuation never builds (the finals are \exists X. \and(R, \ceil(\and(L, T))), kk:t423-unstated-fact-conditional-end (5)). The edit keeps the verdict matched whatever the path's Why. Killers: native/controls/c5520-kdinjstep-noninjective-lhs-step and c5521-kdinjstep-noninjective-lhs-step-int, whose kore-k.toml expect KK-WAVE0-L3-UNSTATED, where the mutant answers {e(r)} and {e(1)}, a value of the model where c is one to one alone. [premise: ml-meaning]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''  rule [kdinjstep-bind-not-one-way]: oneBindBy(why(A:Answer), _) => undecided(A)'''
+replace = '''  rule [kdinjstep-bind-not-one-way]: oneBindBy(why(_:Answer), M:Match) => M'''

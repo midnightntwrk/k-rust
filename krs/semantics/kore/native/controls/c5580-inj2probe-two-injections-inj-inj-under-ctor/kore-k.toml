@@ -1,0 +1,66 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5580-inj2probe-two-injections-inj-inj-under-ctor.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts A, C, B and R; inj and inj2, each declared with sortInjection{}() in the prelude's
+#   shape (inj first), no sentence naming inj2; a constant c of C, f of one argument at B into R carrying
+#   constructor{}(), and a constant one of R carrying constructor{}(); the one-value sentences of c, of every f-term and of one;
+#   the subsort sentences of A < B and C < B with the attributes subsort{A, B}() and subsort{C, B}(),
+#   written with inj; the sentence that one and every f-term share no element; and one rewrite axiom at
+#   R, r: f(inj{A,B}(X:A)) => one. No sort is A or below it and C or below it. The start is
+#   f(inj{C,B}(c)), one element by c's, the subsort sentence's and f's one-value sentences.
+#   one carries constructor{}() so that R's generators are f and one: with one a plain symbol, written
+#   apart from f, kk:t396-ctor-attribute-alone's default no junk at R (f the only generator) leaves no
+#   model (rule t396nj-default-nojunk-apart, nomodel {t396, t836}, measured on the first draft of this
+#   text), right by meaning and beside the point probed here.
+#   The point. r's left side at X := x holds the start's element where f(inj{A,B}(x)) and
+#   f(inj{C,B}(c)) share it. Under t396's decided default constructors-unless-equated f is one to one,
+#   so that is where inj{A,B}(x) and inj{C,B}(c) share an element. No written sentence relates the two:
+#   kk:t401-inj-ctor-distinct (2) would add \not{B}(\and{B}(inj{A,B}(X0:A), inj{C,B}(Y0:C))) at the
+#   injection of K's account of subsorts (its [ruling.kore] (6): A < B and C < B of the closed written
+#   relation, A and C different, no sort at or below both), but which symbol that convention is about,
+#   where the text declares two symbols carrying sortInjection{}(), is unstated
+#   (kk:t841-several-sort-injections [ruling] (4)); keying it on the symbol the subsort sentences name,
+#   or on the first declared, is a choice of scope, not a sentence (t841 reason (4)). A model where the
+#   two images are apart (B the free terms over the injections) and one where inj{A,B}(x0) is
+#   inj{C,B}(c)'s element for some x0 of A (A with that element added) both satisfy every written
+#   sentence, the apartness of one from the f-terms included. So the point is unstated, with no reading
+#   (t841 [ruling.kore] (2)), and the end is kk:t423-unstated-fact-conditional-end's form (t841
+#   [ruling] (8)).
+#   The default end (t423 (5)-(7), ../SCHEMA.md 2.3's W1 and W2, as
+#   native/controls/c4138-injapart-two-injections-inj-inj writes them). r's left side at all valuations
+#   is \exists X:A. f(inj{A,B}(X)), and the start is one element, so in each model the start is in that
+#   set or shares nothing with it. Where it shares nothing, r does not apply (kk:t02-step-successors)
+#   and the start is final: \and{R}(f(inj{C,B}(c)), \not{R}(\exists{R} X:A. f(inj{A,B}(X)))). Where it
+#   is in it, r applies and the one successor is one's one element (r's right side reads no variable,
+#   so every valuation gives it); one is final, r's left side being an f-term, apart from one by the
+#   written sentence: \and{R}(one, \ceil{R,R}(\and{R}(f(inj{C,B}(c)), \exists{R} X:A.
+#   f(inj{A,B}(X))))). Both conditions are patterns of the text's symbols with no \next, \rewrites or
+#   \mu, each the same set in every model. It is never {f(inj{C,B}(c))} (the reading that takes t401 (2)
+#   at every sortInjection{}() symbol) nor {one}: either is a value the text does not support.
+#   What kore.k computes (measured, INJ2PROBE, krust 75ce2b3a34 krun of the t843 desk kcompile near
+#   main 9ab820faf4): matchOther meets inj{A,B}(X) against inj{C,B}(c), injInjApart holds, injSymIn
+#   gives severalSyms, so rule t841-inj-inj-apart-unstated answers the unstated fact, and section 5b
+#   writes the split, r's right side reading no variable: the two finals above.
+#   The strict end. The two conditions are stated over the f-terms themselves, so they hold whether or
+#   not f is one to one: t396's readings do not part the end. kk:t400-ctor-functional's do (under
+#   at-least-one one's written one-value sentence keeps its at-least part alone, and the successor's
+#   elements differ between models, as at native/controls/c4138-injapart-two-injections-inj-inj): open
+#   on t400. The end was first recorded as the interim unsupported("KK-WAVE0-L3-UNSTATED"), and
+#   re-recorded as the conditioned list once kore.k was measured writing it: both are sound, the list
+#   is the end.
+#   What this control tells. It probes whether the matcher reads t401 (2) at two injections of
+#   incomparable sources below a constructor, with the left side's injection applied to a variable,
+#   only where the text declares exactly one sortInjection{}() symbol (matchOther, rule
+#   t841-inj-inj-apart-unstated). native/controls/c5581 is the same text without inj2.
+
+[inputs]
+DEF = { "$file" = "c5580-inj2probe-two-injections-inj-inj-under-ctor.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5580-INJ2PROBE-TWO-INJECTIONS-INJ-INJ-UNDER-CTOR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortR\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortC\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortR\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Exists`(`kore'Sort'App`(#token(\"SortR\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortR\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortR\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortR\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortR\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortC\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortR\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortA\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

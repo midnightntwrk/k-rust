@@ -1,0 +1,35 @@
+# The ends the native kore.k must give the control c5581-inj2probe-one-injection-inj-inj-under-ctor
+# (README.md, "Controls"; INJ2PROBE, kk:t401-inj-ctor-distinct (2)): the module whose theory is read,
+# the strict end and the default-mode end, and the argument for them from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C5581-INJ2PROBE-ONE-INJECTION-INJ-INJ-UNDER-CTOR"
+argument = '''
+The text: native/controls/c5580-inj2probe-two-injections-inj-inj-under-ctor's without inj2. Sorts
+A, C, B and R; the one injection inj, declared with sortInjection{}(); a constant c of C, f of one
+argument at B into R carrying constructor{}(), and a constant one of R carrying constructor{}(); the one-value sentences of
+c, of every f-term and of one; the subsort sentences of A < B and C < B, written with inj; the
+sentence that one and every f-term share no element; and one rewrite axiom at R,
+r: f(inj{A,B}(X:A)) => one. No sort is A or below it and C or below it. The start is
+f(inj{C,B}(c)). one carries constructor{}() so that R's generators are f and one (with one plain
+and written apart from f, t396's default no junk at R leaves no model: rule
+t396nj-default-nojunk-apart, as c5580's argument says).
+The relation is A < B and C < B (kk:t399-inj-coherence-convention [ruling.kore] (4)). A and C are
+different and no sort is at or below both, and the text declares exactly one sortInjection{}()
+symbol, so kk:t401-inj-ctor-distinct (2) holds at the two pairs by its [ruling.kore] (6):
+\not{B}(\and{B}(inj{A,B}(X0:A), inj{C,B}(Y0:C))). Under kk:t396-ctor-attribute-alone's decided
+default constructors-unless-equated (registry row constructor-attribute-meaning) f is one to one, so
+f(inj{A,B}(x)) shares an element with f(inj{C,B}(c)) only where inj{A,B}(x) and inj{C,B}(c) do,
+which t401 (2) denies at every x. So r's left side holds no element of the start, no rule applies,
+and the start is final (kk:t06-final-configuration): the default end is {f(inj{C,B}(c))}.
+The strict end. Under t396's stated-laws-only f need not be one to one: a model where f maps
+f(inj{A,B}(x0)) and f(inj{C,B}(c)) to one element satisfies every written sentence and steps to one.
+So the strict end is open on t396. kk:t400-ctor-functional's readings do not part it: the end is the
+start as a pattern, under either count.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone"]
+
+[default_end]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }
+finals = ["Lblf{}(inj{SortC{}, SortB{}}(Lblc{}()))"]
