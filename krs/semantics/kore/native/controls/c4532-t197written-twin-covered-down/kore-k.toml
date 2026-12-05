@@ -14,11 +14,20 @@
 #   kk:t407-overload-uncovered's readings bear (e5's scope rule, a8 2026-12-03); kore.k's whole-text check
 #   of a written no-confusion is not met.
 #   The default end. By :22 the start is the element sumEI(a, v). r's left side matches it at E = a,
-#   I = v: r applies, and the successor is c, one element. c and sumEI both carry constructor{}() and no
-#   overload attribute names c, so they are apart under kk:t396-ctor-attribute-alone's default
-#   constructors-unless-equated (sumEI heads the left side of no no-claim equation; :22 has sumEE there)
-#   and under its other readings alike (c641's argument), so r does not apply to c: the finals {c}, under
-#   the registry's decided readings (overload-equal; meet-closed-family's pick overload-equal).
+#   I = v: r applies, and the successor is c, one element. Whether r applies to c is whether c's element
+#   is some sumEI(e, i), and no written sentence states c apart from sumEI's terms. sumEI is a member,
+#   among the arguments of :22's symbol-overload{}(), so no reading of kk:t396-ctor-attribute-alone states
+#   its no confusion with c (t396 [ruling.kore] (4)'s member bullet, k-rust-a8 2026-12-04: a member's no
+#   confusion, with its family or with the sort's other constructors, is kk:t407-overload-uncovered's
+#   point; corrected by KDC4901, 2026-12-05, from an argument that read c apart from sumEI by t396's
+#   constructors-unless-equated). t407 separates them: the family {sumEE, sumEI} is closed under meets
+#   (the argument sorts (SortE, SortE) and (SortE, SortV) meet at (SortE, SortV), where sumEI stands), so
+#   the policy meet-closed-family picks overload-equal, under which a member's terms at arguments no more
+#   specific overload covers (every argument of sumEI, the least member) share no element with a
+#   constructor of the sort outside every family that heads no equation, c here (kore.k's rule
+#   [t407-overload-equal-outside], as at c4536-t197written-twin-ovldown-inj2). So r does not apply to c:
+#   the finals {c}, under the registry's decided readings (overload-equal; meet-closed-family's pick
+#   overload-equal), which this end's defaults already name.
 #   The strict end. Under distinct the members share no element at covered arguments; :22
 #   holds as written (t197 [ruling] (4)) and with :18 makes sumEE(e, inj(i)) the non-empty set
 #   sumEI(e, i): no model. The readings that give no model are thus t197's distinct and

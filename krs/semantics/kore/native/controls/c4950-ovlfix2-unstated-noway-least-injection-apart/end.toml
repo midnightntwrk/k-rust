@@ -29,8 +29,17 @@ Under overload-equal-covered-only nothing is stated of p against an injection: a
 with Exp = {a, e, c, d}, inj{Int,Exp}(one) = a, inj{Key,Exp}(key) = e, p(one) = s(key) = e, g = e
 everywhere, c and done the elements c and d, satisfies every written sentence and has the start's
 subject a p-term (r applies: the end holds fin); one with p(one) = a has none (the end {start}). So
-no end is the same in every model: the strict end is open on kk:t407-overload-uncovered; in default
-mode it is the finals top(inj{Key,Exp}(key())).
+no end is the same in every model under t407's readings.
+kk:t197-overload-ctor bears too (KCore, 2026-12-05): no no-confusion of a member pair is written, so
+the text is in its scope. Under its distinct the members share no element at any argument, covered
+ones included, while the written overload axiom at X = key makes g(inj{Key,Exp}(key)) the set s(key),
+which has an element under every reading: kk:t400-ctor-functional's test ([ruling.kore] (3)) selects s
+and key (constructor{}() and functional{}(), none of the attributes it excludes), both its readings
+state at least one value ([ruling.kore] (4)), and inj gives key's element one element (the subsort
+axiom). So under t197's distinct the text has no model, and t197's point moves the end as t407's does.
+The strict end is open on kk:t197-overload-ctor and kk:t407-overload-uncovered; in default mode, under
+t197's overload-equal at covered arguments and meet-closed-family's pick overload-equal, it is the
+finals top(inj{Key,Exp}(key())).
 What kore.k reached before OVLFIX2: the conditioned finals list of overload-equal-covered-only. Two
 gaps led there: ovlMeet read the pair p, s (Int against Key, neither below the other) as not
 decided (noSorts), so the family was read neither meet-closed nor open; and the pair p against
@@ -38,8 +47,8 @@ inj{Key,Exp}(..) took no t407 pick.
 '''
 
 [[end]]
-open = "kk:t407-overload-uncovered"
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
 
 [default_end]
 finals = ['''top{}(inj{SortKey{}, SortExp{}}(key{}()))''']
-defaults = { overload-uncovered-arguments = "overload-equal" }
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

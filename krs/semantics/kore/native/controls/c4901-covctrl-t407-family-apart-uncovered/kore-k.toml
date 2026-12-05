@@ -12,29 +12,66 @@
 #   its symbol-overload{}() attribute; no overload axiom links L and R. The constant v of SortV and the
 #   constant c of SortE, each one element; one value of Q, L and R at every argument. No member stands at
 #   (SortV, SortV), and no sentence states distinctness among Q, L and R, nor writes the members'
-#   no-confusion, so the uncovered-arguments point bears (t407 [ruling] (7)). One rewrite axiom
-#   r = L(X, Y) => c. The start is R(inj(v), v).
+#   no-confusion, nor states c apart from any member's terms, so the uncovered-arguments point bears
+#   (t407 [ruling] (7)). One rewrite axiom r = L(X, Y) => c. The start is R(inj(v), v).
 #   The start is an L-term, by the written sentences alone. inj(v) is one element of SortE (the subsort
 #   axiom at From = v, v one element), and v is one element of SortV. The second overload axiom at
 #   K0 = inj(v), K1 = v: R(inj(v), v) = Q(inj(v), inj(v)). The first at K0 = v, K1 = inj(v):
 #   Q(inj(v), inj(v)) = L(v, inj(v)). Each axiom holds at every valuation of its element variables, and
 #   the patterns put for them each denote one element, so in every model R(inj(v), v) = L(v, inj(v)), one
 #   element (R's one-value sentence): the two members' terms meet at Q's, the third member. So r applies
-#   to the start, at X = v and Y = inj(v), and the start steps to c's element (r's right side holds no
-#   variable; c is one element); r is the one rewrite axiom, so c is the one successor.
-#   c is final. c is apart from every L-term as kore.k reads it (two constructors, L heading no
-#   equation's left side, under kk:t396-ctor-attribute-alone's default constructors-unless-equated), as in
-#   c640-ovl-not-meet-closed's argument, so r does not apply to c and no other rule exists
-#   (kk:t06-final-configuration). The end is {c}.
+#   to the start in every model, at X = v and Y = inj(v), and the start steps to c's element (r's right
+#   side holds no variable; c is one element); r is the one rewrite axiom, so c is the one successor, and
+#   the start is final in no model.
+#   Whether c is final is a fact the text does not state. r applies to c exactly where c's element is some
+#   L(x, y). c carries constructor{}(), heads no equation and is named by no overload attribute; L is a
+#   member, among the arguments of symbol-overload{}(LblQ{}(), LblL{}()). kk:t396-ctor-attribute-alone
+#   [ruling.kore] (4)'s member bullet (k-rust-a8, 2026-12-04, from KCore's second read): no reading of t396
+#   states a member's no confusion, neither with its family nor with the sort's other symbols that carry
+#   the attribute, so no reading of t396 states c apart from L's terms; a member's no confusion is
+#   kk:t407-overload-uncovered's point, as at c640-ovl-not-meet-closed (T396MEM). The family is not closed
+#   under meets (the argument sorts of L, (V, E), and of R, (E, V), have the lower bound (V, V), and no
+#   member stands there), so the registry's policy meet-closed-family (row overload-uncovered-arguments)
+#   picks overload-equal-covered-only, under which nothing is stated of L's terms at uncovered arguments,
+#   and every argument of L is uncovered (L is the least member of its branch). No written sentence states
+#   it either.
+#   Both ways have models. KCore's countermodel (a8's relay, 2026-12-05; checked to bound 6): SortV = {v},
+#   SortE six elements, L(v, .) a bijection of SortE with c = L(v, x) for some x, every written sentence
+#   holding. There the start steps to c, and c, an L-term, steps to c again by r: no state reached is
+#   final, and the run reaches no final. (Taking L(v, .) one cyclic permutation through inj(v)'s element,
+#   Q(y, inj(v)) and R(y, v) both L(v, y), Q free elsewhere, and inj(v)'s element other than c's, every
+#   element is a finite term over inj(v) and L, every symbol one-valued, and L and R one way, so the model
+#   keeps t396's default no junk, kk:t710-ctor-terms-finite's default generated and
+#   kk:t493-injective-attribute-alone's injectivity of L and R too: the decided readings do not exclude
+#   it.) In the free model, where c is no L-term, c is final (kk:t06-final-configuration) and the end is
+#   {c}. So the finals vary across the models of the decided theory, and the end {c} this control stated
+#   until KDC4901 rested on a fact no entry states.
+#   The end's form (kk:t423-unstated-fact-conditional-end (6)(ii)). The other facts the run uses are
+#   written (one value of v, c, Q, L and R, the overload axioms), so t423's limit (7) is not met, and one
+#   pattern over the text's own symbols, with no \next, \rewrites or \mu, denotes the finals in every
+#   model: c cut by r's left side, ../SCHEMA.md 2.3's W1, L's variables bound by \exists inside the \not
+#   in order of first occurrence in L, the first outermost, spelled as c640-ovl-not-meet-closed's finals
+#   spell that cut: \and{SortE{}}(c, \not{SortE{}}(\exists X. \exists Y. L(X, Y))). c is one element, and
+#   the bound L(X, Y) denotes the union of L's instances, so in each model c is within that union or shares
+#   no element with it. Where it shares none the pattern denotes c's element, the one final; where c is
+#   within it the pattern denotes nothing, and no final is reached.
+#   No W2 predicate. c640's second final carries \ceil of the start meeting L's terms because there the
+#   match of r's left side against the start Q(a, a) is itself undecided, and W2 writes the successor of an
+#   undecided match, taken, under the predicate that the start meets the left side. Here that match is
+#   decided: R(inj(v), v) = L(v, inj(v)) in every model (above), so the start is within \exists X Y.
+#   L(X, Y) in every model, and the run takes the step in every model with no split. W2's predicate,
+#   \ceil{SortE{}, SortE{}}(\and{SortE{}}(R(inj(v), v), \exists X. \exists Y. L(X, Y))), would denote the
+#   whole carrier in every model: the end would denote the same finals with it. But the normal form does
+#   not drop it (absorption reads only \ceil of a subterm of the state, and no law reads a fact of the
+#   text's theory, ../SCHEMA.md 2.3 "What stays out"), so the two spellings compare apart, and W1 and W2
+#   spell a condition only for a match the theory leaves undecided: the one final is c cut, alone.
 #   The readings of kk:t407-overload-uncovered. The start is L(v, inj(v)) and R(inj(v), v), each at
 #   arguments no overload more specific than L or R covers (none is). Under overload-equal, L's and R's
 #   terms there share no element, against the written equalities above: the text has no model. Under
 #   distinct, the members' terms share no element at any argument: no model either. Under
-#   overload-equal-covered-only nothing is stated of them beyond the written sentences, and the end is
-#   {c}. The readings part the end, so the strict end is open on t407. The family is not closed under
-#   meets (the argument sorts of L and R have the lower bound (SortV, SortV) and no member stands there),
-#   so the registry's policy meet-closed-family (row overload-uncovered-arguments) picks
-#   overload-equal-covered-only, and the default end is {c}.
+#   overload-equal-covered-only, the decided pick, the end is the conditioned one above. The readings part
+#   the end, so the strict end is open on t407, and the default end is the conditioned end. No reading of
+#   t396 states c apart from L's terms or not apart (the member bullet above), so t396 does not part it.
 #   What kore.k computes, and why this control. kore.k matches r's left side L(X, Y) against the start's
 #   head R. L and R are two members no overload axiom links directly (neither ovlPair(L, R) nor
 #   ovlPair(R, L)), so section 4's match rule for heads apart asks apartAt, which (neither head an
@@ -43,10 +80,13 @@
 #   at a third member's, which no rule reads; the verdict is unsupported("KK-OVL-UNCOVERED"). That ticket
 #   is pinned by native/FLOW.toml's expectation waiver; it is a less precise answer than the end below,
 #   never another value. Here the terms do meet: reading the meet through Q's two overload axioms would
-#   give the end {c}. MUTATIONS.toml's mutant t407-family-apart-uncovered-taken-apart (COVFIX,
-#   2026-12-04) reads the two members apart (the rule's right side noWhy, no reason): by this argument r
-#   does not apply and the run ends {R(inj(v), v)}, another value than the end, a kill by value
-#   (measured once, kink-flow d3137a3b2b: killed by this control).
+#   take the start to c, and c against L(X, Y) is then the unstated fact, on which section 5b's split
+#   writes the cut final above. MUTATIONS.toml's mutant t407-family-apart-uncovered-taken-apart (COVFIX,
+#   2026-12-04) reads the two members apart (the rule's right side noWhy, no reason): r then does not apply
+#   and the run ends {R(inj(v), v)}, an unconditioned final, another value than the end below (in the
+#   free model {R(inj(v), v)} against {c}, in KCore's countermodel against no final), a kill by value
+#   (measured once, kink-flow d3137a3b2b: killed by this control; the corrected end leaves the mutant's
+#   value end other than it, so the kill stands unmeasured again).
 
 [inputs]
 DEF = { "$file" = "c4901-covctrl-t407-family-apart-uncovered.kore" }
@@ -55,4 +95,4 @@ MODULE = "C4901-COVCTRL-T407-FAMILY-APART-UNCOVERED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Exists`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortV\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Exists`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha1\",\"KoreId\"),`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"LblL\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortV\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha1\",\"KoreId\"),`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

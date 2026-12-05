@@ -15,8 +15,9 @@ Where the readings part.
   - kk:t396-ctor-attribute-alone. Under every reading each symbol is one way, has at least one value
     at every argument and is apart from the others (no sentence equates any). constructors-for-sort
     and constructors-unless-equated (the registry's default) also state no junk at S. A
-    sort-parametric symbol carrying constructor{}() is a generator at each of its instances whose
-    result sort is S (KCore's ruling of 2026-12-05 on PARPROBE, edge (b)); h's one such instance is
+    sort-parametric declaration carrying constructor{}() gives one generator per instance whose
+    result sort is S (kk:t396-ctor-attribute-alone (14), "Sort-parametric constructors"; KCore's
+    ruling of 2026-12-05 on PARPROBE, edge (b)); h's one such instance is
     h{S}(S) : S, which takes S. So S's generators are s and h{S} (reason (14): no injection into S, no
     domain value of S), and each takes S. Were h{S} not counted, s alone would be, which takes S too.
   - kk:t710-ctor-terms-finite, where no junk is stated. Under generated (the registry's default)
@@ -33,12 +34,15 @@ open("kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"). Under the dec
 (constructors-unless-equated, generated) the theory has no model, the meeting of t710's generated
 statement with a non-empty carrier: nomodel("kk:t710-ctor-terms-finite") (KCore's form for t710's
 no-base no model).
-What this probes (PARPROBE (B), the instance that takes S). kore.k's no-base reader gives false at
-every text with a constructor whose declared result is a sort variable (finAllTake's second rule;
-finFamVarFree for the family rule): it reads such a constructor as a generator at S that takes no S.
-Here its one instance at S takes S, so it adds no base, and S has none: a reader that answers the
-start's finals {go} gives a value at a text with no model under the defaults. Where the reader does not
-instantiate, KCore's ruling asks a refusal with a ticket, not the value.
+What this probes (PARPROBE (B), the instance that takes S). Since PARNOBASE kore.k's no-base readers
+read a constructor whose declared result is a sort variable at its instance at S (finInstArgs, rule
+[t396-ctor-instance-at-sort]): h{S}'s argument sorts are (S), so the one-sort reader (finAllTake)
+finds every generator at S taking S and answers nomodel(kk:t710-ctor-terms-finite). Before PARNOBASE
+the readers gave false at every text with such a constructor, reading it as a generator at S that
+takes no S, and the run answered the start's finals {go}, a value at a text with no model under the
+defaults (measured, PARPROBE; mutation t396-ctor-instance-at-sort-dropped restores that reading).
+Where the readers do not instantiate, KCore's ruling asks a refusal with a ticket, not the value
+(KK-NOBASE-VAR-RESULT-UNREAD; controls c5421, c5422).
 '''
 
 [[end]]
