@@ -337,6 +337,11 @@ pub(super) struct UnifierTally {
     /// KK-KRUST-L3-UNSTATED-APARTNESS). Within the scope the matcher takes the row's default
     /// `congruence-apart`, and its refutations are checked as every other failure is.
     pub(super) withheld_anywhere_apartness: usize,
+    /// Matches withheld on an injection against an equation head's normal form (the
+    /// signature's `anywhere{}()` value production `w`), either way round: an `anywhere` head is
+    /// outside kk:t401-inj-ctor-distinct's scope, so no sentence states the two apart (ruling
+    /// a8 (b), APARTSTEP), and the match is undecided (`UndecidedReason::UnstatedApartness`).
+    pub(super) withheld_injection_apartness: usize,
     /// A sample of the deferrals.
     pub(super) deferrals: Vec<String>,
     pub(super) failures: Vec<String>,
@@ -612,6 +617,23 @@ pub(super) fn run_matcher(cases: u64, seed: u64) -> UnifierTally {
             )) => {
                 tally.withheld_anywhere_apartness += 1;
             }
+            // An injection against an equation head's application at the roots: an `anywhere`
+            // head is outside kk:t401's scope, so the pair is unstated (ruling a8 (b)).
+            MatchResult::Undecided(crate::matching::UndecidedReason::UnstatedApartness)
+                if {
+                    let head = |term: &crate::term::Term| {
+                        matches!(term.kind(), crate::term::TermKind::Application { symbol, .. }
+                            if symbol.attributes.head_role() == crate::term::HeadRole::EquationHead)
+                    };
+                    let injection = |term: &crate::term::Term| {
+                        matches!(term.kind(), crate::term::TermKind::Injection { .. })
+                    };
+                    (injection(&pattern_term) && head(&subject_term))
+                        || (head(&pattern_term) && injection(&subject_term))
+                } =>
+            {
+                tally.withheld_injection_apartness += 1;
+            }
             // The definitions and subjects here are closed and the subjects ground: no sort
             // variable and no shared variable is there to leave a pair undecided.
             MatchResult::Undecided(reason) => {
@@ -683,10 +705,11 @@ fn the_matcher_agrees_with_the_axioms_on_normal_form_subjects() {
         let seed = super::environment("KRUST_DEFINEDNESS_ORACLE_SEED", super::DEFAULT_SEED);
         let tally = run_matcher(cases * 200, seed);
         eprintln!(
-            "matcher (seed {seed:#x}): {} matches, {} deferred on an equation-head application of the pattern, {} withheld outside kk:t818's scope (KK-KRUST-L3-UNSTATED-APARTNESS), {} other deferrals, {} failures",
+            "matcher (seed {seed:#x}): {} matches, {} deferred on an equation-head application of the pattern, {} withheld outside kk:t818's scope (KK-KRUST-L3-UNSTATED-APARTNESS), {} withheld on an injection against an anywhere head (ruling a8 (b)), {} other deferrals, {} failures",
             tally.matches,
             tally.deferred_heads,
             tally.withheld_anywhere_apartness,
+            tally.withheld_injection_apartness,
             tally.deferred,
             tally.failures.len()
         );
