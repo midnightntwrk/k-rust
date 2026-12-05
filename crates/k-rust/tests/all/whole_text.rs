@@ -10545,27 +10545,39 @@ fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
         }
         other => panic!("f(h(b())) in Default: {other:?}"),
     }
-    // Re-pinned (NJCOV-2d, after the merge of AUDIT396-2): a strict run stops open at
-    // functional-attribute-meaning and constructor-term-value-count together at the first step:
-    // the state it reaches, out(f(h(b()))), is claimed reached only by reading both points, as a
-    // default run does (functional-axiom, one-value). So the strict run never visits the state where
-    // the coverage is met, and it ends at that stop, with or without the whole-text step (was:
-    // the coverage's refusal in both modes). A strict stop states no value; the default run's
-    // refusal is as pinned.
-    for strict in [
-        unrefused(ReadingModeArg::Strict),
-        record(&met, ReadingModeArg::Strict).answer,
-    ] {
-        assert!(
-            matches!(
-                &strict,
-                DirectAnswer::Unsupported { ticket, cause }
-                    if *ticket == tickets::STRICT_STOP
-                        && cause.contains("functional-attribute-meaning")
-                        && cause.contains("constructor-term-value-count")
-            ),
-            "f(h(b())) in Strict: {strict:?}"
-        );
+    // Re-pinned (NJCOV-2d, after the merge of AUDIT396-2): without the whole-text step a strict
+    // run stops open at functional-attribute-meaning and constructor-term-value-count together
+    // at the first step: the state it reaches, out(f(h(b()))), is claimed reached only by reading
+    // both points, as a default run does (functional-axiom, one-value). A strict stop states no
+    // value; the default run's refusal is as pinned.
+    //
+    // Moved (NJCOV-3b, the watch at every visited state; a8 confirmed, 2026-12-05): the strict
+    // run does visit out(f(h(b()))), and the watch refuses there in both modes, naming h at f's
+    // argument 0 (NJCOV-2d pinned the strict stop here, measured without the watch). The refusal
+    // rests on the written no-junk sentence, so it is reading-free and holds in every mode; any
+    // order between a strict stop and a refusal is sound. Neither answer states a value.
+    let strict = unrefused(ReadingModeArg::Strict);
+    assert!(
+        matches!(
+            &strict,
+            DirectAnswer::Unsupported { ticket, cause }
+                if *ticket == tickets::STRICT_STOP
+                    && cause.contains("functional-attribute-meaning")
+                    && cause.contains("constructor-term-value-count")
+        ),
+        "f(h(b())) without the refusal in Strict: {strict:?}"
+    );
+    match record(&met, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "Strict: {cause}");
+            assert!(
+                cause.contains("nojunk-coverage)")
+                    && cause.contains("Lblh, whose application the run reached unevaluated")
+                    && cause.contains("the argument 0 of Lblf"),
+                "Strict: {cause}"
+            );
+        }
+        other => panic!("f(h(b())) in Strict: {other:?}"),
     }
     let unmet = met_coverage_text(
         "NJCOV2-UNMET",
@@ -10593,6 +10605,67 @@ fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
         ),
         "unmet in Strict: {answer:?}"
     );
+}
+
+/// NJCOV-3, the coverage at every state the run visits (k-rust-a8's ruling, 2026-12-05): the run
+/// steps go to out(f(h(b()))), where h(b()) is left unevaluated at f's argument, which f's
+/// equations cover, and then out(X) to fin(), so its one end, fin(), holds no application of h
+/// and the end check finds nothing. The junk met mid-run must equal a generator in every model,
+/// and a step that would fire on that generator does not fire on it, so the run may take a
+/// branch no model takes; the state holding it ends its path and the text refuses at the
+/// coverage in both modes, naming the position the intermediate state held it at. Without the
+/// refusal a default run answers fin().
+///
+/// Re-pinned (NJCOV-3b, after the merge of NJCOV-2d): without the refusal a strict run stops open
+/// at functional-attribute-meaning and constructor-term-value-count together at its first step,
+/// as at `a_coverage_the_run_meets_at_a_function_with_equations_refuses`: out(f(h(b()))) is
+/// claimed reached only by reading both points (was: the final fin()). With the whole-text step
+/// the strict answer is the coverage's refusal, as in a default run. Neither states a value.
+#[test]
+fn a_coverage_the_run_meets_at_an_intermediate_state_refuses() {
+    let mid = met_coverage_text(
+        "NJCOV3-MID",
+        &[
+            r"  axiom{} \rewrites{SortQ{}} (Lblgo{}(), Lblout{}(Lblf{}(Lblh{}(Lblb{}())))) []",
+            r"  axiom{} \rewrites{SortQ{}} (Lblout{}(X:SortP{}), Lblfin{}()) []",
+        ],
+    );
+    let (definition, start, module) = &mid;
+    let unrefused = |mode| {
+        direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+            .unwrap()
+            .answer
+    };
+    let default = unrefused(ReadingModeArg::Default);
+    assert!(
+        matches!(&default, DirectAnswer::Finals(finals) if finals.len() == 1),
+        "fin() without the refusal in Default: {default:?}"
+    );
+    let strict = unrefused(ReadingModeArg::Strict);
+    assert!(
+        matches!(
+            &strict,
+            DirectAnswer::Unsupported { ticket, cause }
+                if *ticket == tickets::STRICT_STOP
+                    && cause.contains("functional-attribute-meaning")
+                    && cause.contains("constructor-term-value-count")
+        ),
+        "fin() without the refusal in Strict: {strict:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&mid, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains("nojunk-coverage)")
+                        && cause.contains("Lblh, whose application the run reached unevaluated")
+                        && cause.contains("the argument 0 of Lblf"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("out(f(h(b()))) mid-run in {mode:?}: {other:?}"),
+        }
+    }
 }
 
 /// t396's confinement at a coverage (NJCOV-2 (2) under k-rust-a8's ruling (B), 2026-12-05): with
@@ -10770,6 +10843,12 @@ endmodule []
 /// form, its first two argument patterns repeating `VarX`, beside `k() = g(k())`, with the
 /// sibling `SIBLING` stands in for (empty: none). `a` and `b` are written apart; `c`, `d` and `g`
 /// are free constructors. The start `check(a())` rewrites to `found()` without applying `f`.
+///
+/// `k` carries `function{}()` alone, with no one-value sentence (k-rust-a8's ruling (2) of
+/// 2026-12-05, TARGETCYC-2b): with one, `k() = g(k())` makes `k()`'s value a term that is its own
+/// proper subterm, which under kk:t710-ctor-terms-finite's default `generated` no element is, so
+/// the text had no model and the `equation-value-cycle` form refused it. KLOPREF's pins are about
+/// non-left-linearity; the value cycle has its own pins.
 const NON_LEFT_LINEAR: &str = r"[]
 module M
   sort SortS{} []
@@ -10787,7 +10866,6 @@ module M
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) [functional{}()]
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}())) [functional{}()]
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}(K0:SortS{}))) [functional{}()]
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}(K0:SortS{}, K1:SortS{}, K2:SortS{}))) [functional{}()]
   axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
@@ -10817,9 +10895,11 @@ fn non_left_linear_inputs(sibling: Option<(&str, &str)>) -> (String, String, Str
 
 /// KLOPREF: an equation that is not left-linear (`f(X, X, c()) = a()`) beside a sibling of its
 /// number (`f(X, g(X), c()) = b()`) is refused in both modes (`equation-non-left-linear`): the
-/// two meet at `(u, u, c())` where `u` is `g(u)`, which `k() = g(k())` gives, and state `a` and
-/// `b` there, which are written apart: no model (kk:t836-written-facts-no-denotation (a)). The
-/// run gives `found()` without the refusal.
+/// two meet at `(u, u, c())` wherever an element `u` is `g(u)`, and state `a` and `b` there,
+/// which are written apart: no model (kk:t836-written-facts-no-denotation (a)). Whether such an
+/// element exists, the unification `X = g(X)` failing by the occurs check alone, is not decided:
+/// `k() = g(k())` gives one where `k` has a value, which the text leaves open. The run gives
+/// `found()` without the refusal.
 ///
 /// It does not fire, and the run's `found()` stands, where:
 /// - the equation stands alone: one equation at a repeated variable states one value wherever
@@ -11461,7 +11541,7 @@ fn a_written_sentence_giving_a_residue_constructor_term_no_value_is_refused() {
 #[test]
 fn kompiled_fixtures_hold_no_non_left_linear_sentence() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
-    let (scanned, hits) = non_left_linear_hits(&[root]);
+    let (scanned, hits) = form_hits(&[root], UndecidedForm::EquationNonLeftLinear);
     assert!(scanned > 0);
     assert!(hits.is_empty(), "{hits:#?}");
 }
@@ -11472,16 +11552,9 @@ fn kompiled_fixtures_hold_no_non_left_linear_sentence() {
 #[ignore = "a scan of kcore's f2-examples, run by hand"]
 fn f2_examples_hold_no_non_left_linear_sentence() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kcore/kcore-spec/f2-examples");
-    let (scanned, hits) = non_left_linear_hits(&[root]);
+    let (scanned, hits) = form_hits(&[root], UndecidedForm::EquationNonLeftLinear);
     assert!(scanned > 0);
     assert!(hits.is_empty(), "{hits:#?}");
-}
-
-/// The kompiled texts under `roots` (each `definition.kore`, or `*.kore` beside it) whose last
-/// module, kompile's main module, loads: how many, and the `equation-non-left-linear` sentences
-/// found in them.
-fn non_left_linear_hits(roots: &[PathBuf]) -> (usize, Vec<String>) {
-    form_hits(roots, UndecidedForm::EquationNonLeftLinear)
 }
 
 /// The kompiled texts under `roots` (each `definition.kore`, or `*.kore` beside it) whose last
@@ -11838,6 +11911,362 @@ fn a_no_value_sentence_in_an_unread_spelling_never_keeps_the_run() {
     for (context, outcome) in &table {
         eprintln!("{outcome:?}\t{context}");
     }
+}
+
+/// TARGETCYC's text: `S` with the constructors `z`, `s(S)` and `go`, the function `f : S -> S`
+/// declared with `F_ATTRIBUTES`, `F_EXISTS` in place of its one-value sentence, `SYMBOLS` among
+/// the declarations, `EQUATIONS` as its equation axioms, and the rule `go => z`.
+const TARGET_CYCLE: &str = r"[]
+module TARGET
+  sort SortS{} []
+  hooked-sort SortBool{} [hook{}(BOOLHOOK), hasDomainValues{}()]
+  symbol Lblz{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbls{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortS{}) : SortS{} [F_ATTRIBUTES]
+  SYMBOLS
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbls{}(K0:SortS{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  F_EXISTS
+  EQUATIONS
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblz{}()) []
+endmodule []
+";
+
+/// `f`'s one-value sentence, as kompile writes it.
+const TARGET_F_EXISTS: &str = r"axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}(K0:SortS{}))) [functional{}()]";
+
+/// An equation axiom of `head : S -> S` in kompile's form, `head(X0)` with `\in(X0, X)`, the
+/// premise's first conjunct `requires` and the right side `value`.
+fn target_equation(head: &str, requires: &str, value: &str) -> String {
+    target_equation_at(head, "X:SortS{}", requires, value)
+}
+
+/// [`target_equation`] at the argument pattern `left`: `head(X0)` with `\in(X0, left)`.
+fn target_equation_at(head: &str, left: &str, requires: &str, value: &str) -> String {
+    format!(
+        r"axiom{{R}} \implies{{R}} (\and{{R}} ({requires}, \and{{R}} (\in{{SortS{{}}, R}} (X0:SortS{{}}, {left}), \top{{R}} ())), \equals{{SortS{{}}, R}} ({head}{{}}(X0:SortS{{}}), \and{{SortS{{}}}} ({value}, \top{{SortS{{}}}} ()))) []"
+    )
+}
+
+/// [`TARGET_CYCLE`] filled in, with the start `go`.
+fn target_cycle_inputs(
+    f_attributes: &str,
+    f_exists: bool,
+    symbols: &str,
+    equations: &[String],
+) -> (String, String, String) {
+    (
+        TARGET_CYCLE
+            .replace("BOOLHOOK", r#""BOOL.Bool""#)
+            .replace("F_ATTRIBUTES", f_attributes)
+            .replace("F_EXISTS", if f_exists { TARGET_F_EXISTS } else { "" })
+            .replace("SYMBOLS", symbols)
+            .replace("EQUATIONS", &equations.join("\n  ")),
+        r"Lblgo{}()".to_owned(),
+        "TARGET".to_owned(),
+    )
+}
+
+/// TARGETCYC (k-rust-a8's ruling of 2026-12-05): `f(X) = s(f(X))` beside `f`'s value at every
+/// argument (`functional{}()` and its one-value sentence) leaves the text no model under
+/// kk:t710-ctor-terms-finite's default `generated`, `f(x)`'s value being a term that is its own
+/// proper subterm. krust answered `{z}` by default (the run never applies `f`), recording t400's
+/// one-value and t397's functional-axiom: a wrong value. Now refused in both modes
+/// (`equation-value-cycle`, its own ticket), recording no reading. The strict run stopped open
+/// at kk:t397's and kk:t400's points before; the whole-text refusal now comes first.
+///
+/// So is the cycle under a premise not decided false (`requires true = true`, which holds
+/// everywhere), and one through another function at the same arguments, `f(X) = s(g(X))`,
+/// `g(X) = f(X)`, `g` with no value of its own: the composed equations state `f(X) = s(f(X))`.
+///
+/// It does not fire, and the run's `{z}` stands, where:
+/// - `f` has at most one value (`function{}()` alone, no one-value sentence): `f(X) = \bottom`
+///   satisfies the cycle;
+/// - the premise is decided false (`requires false = true`, two domain values of `BOOL.Bool`
+///   two by kk:t405-hook-attribute (D)): the equation states nothing;
+/// - the arguments decrease structurally, `f(s(X)) = s(f(X))`, directly or through `g`
+///   (`f(s(X)) = s(g(X))`, `g(X) = f(X)`): the descent ends;
+/// - the arguments vary otherwise, `f(X) = s(f(s(X)))` and, through `g`, `f(X) = s(g(X))`,
+///   `g(X) = f(s(X))`: a known soundness gap. `f(x)`, `f(s(x))`, ... would be terms each a proper
+///   subterm of the one before, without end, and TARGETCYC-2 refused these; k-rust-a8's decision
+///   (ii) of 2026-12-05 scopes the form to the same arguments until the measure lane
+///   (TARGETCYC-4) lands, because the structural-decrease exemption refused texts with models
+///   (integer countdowns, list cons, hooked list concatenation). Pinned so they move then.
+#[test]
+fn an_equation_cycle_through_constructors_beside_a_value_refuses() {
+    let functional = "function{}(), functional{}()";
+    let unconditional = r"\top{R} ()";
+    let cycle = target_equation("Lblf", unconditional, r"Lbls{}(Lblf{}(X:SortS{}))");
+    let target = target_cycle_inputs(functional, true, "", std::slice::from_ref(&cycle));
+    refuses_inputs(
+        "target",
+        &target,
+        UndecidedForm::EquationValueCycle,
+        tickets::EQ_VALUE_CYCLE,
+    );
+    assert!(tickets::ALL.contains(&tickets::EQ_VALUE_CYCLE));
+    let found = found_of_form(&target, UndecidedForm::EquationValueCycle);
+    assert!(
+        found.len() == 1
+            && found[0].contains("(Lblf -> Lblf)")
+            && found[0].contains("Lblf has a value at every argument (functional{}())"),
+        "{found:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&target, mode).answer {
+            DirectAnswer::Unsupported { cause, .. } => {
+                assert!(
+                    cause.contains("(equation-value-cycle)"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+    let true_true = r#"\equals{SortBool{}, R} (\dv{SortBool{}}("true"), \dv{SortBool{}}("true"))"#;
+    let scc = target_cycle_inputs(
+        functional,
+        true,
+        r"symbol Lblg{}(SortS{}) : SortS{} [function{}()]",
+        &[
+            target_equation("Lblf", unconditional, r"Lbls{}(Lblg{}(X:SortS{}))"),
+            target_equation("Lblg", unconditional, r"Lblf{}(X:SortS{})"),
+        ],
+    );
+    for (name, inputs) in [
+        (
+            "premise not decided",
+            target_cycle_inputs(
+                functional,
+                true,
+                "",
+                &[target_equation(
+                    "Lblf",
+                    true_true,
+                    r"Lbls{}(Lblf{}(X:SortS{}))",
+                )],
+            ),
+        ),
+        ("f = s(g), g = f", scc.clone()),
+    ] {
+        refuses_inputs(
+            name,
+            &inputs,
+            UndecidedForm::EquationValueCycle,
+            tickets::EQ_VALUE_CYCLE,
+        );
+    }
+    let found = found_of_form(&scc, UndecidedForm::EquationValueCycle);
+    assert!(
+        found.len() == 2
+            && found
+                .iter()
+                .any(|found| found.contains("(Lblf -> Lblg -> Lblf)"))
+            && found
+                .iter()
+                .any(|found| found.contains("(Lblg -> Lblf -> Lblg)")),
+        "{found:?}"
+    );
+    let false_true =
+        r#"\equals{SortBool{}, R} (\dv{SortBool{}}("false"), \dv{SortBool{}}("true"))"#;
+    for (name, inputs) in [
+        (
+            "at most one value",
+            target_cycle_inputs("function{}()", false, "", std::slice::from_ref(&cycle)),
+        ),
+        (
+            "premise decided false",
+            target_cycle_inputs(
+                functional,
+                true,
+                "",
+                &[target_equation(
+                    "Lblf",
+                    false_true,
+                    r"Lbls{}(Lblf{}(X:SortS{}))",
+                )],
+            ),
+        ),
+        (
+            "structural decrease f(s(X)) = s(f(X))",
+            target_cycle_inputs(
+                functional,
+                true,
+                "",
+                &[target_equation_at(
+                    "Lblf",
+                    r"Lbls{}(X:SortS{})",
+                    unconditional,
+                    r"Lbls{}(Lblf{}(X:SortS{}))",
+                )],
+            ),
+        ),
+        (
+            "structural decrease through g, f(s(X)) = s(g(X)), g(X) = f(X)",
+            target_cycle_inputs(
+                functional,
+                true,
+                r"symbol Lblg{}(SortS{}) : SortS{} [function{}()]",
+                &[
+                    target_equation_at(
+                        "Lblf",
+                        r"Lbls{}(X:SortS{})",
+                        unconditional,
+                        r"Lbls{}(Lblg{}(X:SortS{}))",
+                    ),
+                    target_equation("Lblg", unconditional, r"Lblf{}(X:SortS{})"),
+                ],
+            ),
+        ),
+        // A known soundness gap until TARGETCYC-4 (k-rust-a8's decision (ii) of 2026-12-05):
+        // TARGETCYC-2 refused both; at other arguments the form is not found.
+        (
+            "varied arguments f(X) = s(f(s(X))) (gap until TARGETCYC-4)",
+            target_cycle_inputs(
+                functional,
+                true,
+                "",
+                &[target_equation(
+                    "Lblf",
+                    unconditional,
+                    r"Lbls{}(Lblf{}(Lbls{}(X:SortS{})))",
+                )],
+            ),
+        ),
+        (
+            "varied arguments f = s(g), g(X) = f(s(X)) (gap until TARGETCYC-4)",
+            target_cycle_inputs(
+                functional,
+                true,
+                r"symbol Lblg{}(SortS{}) : SortS{} [function{}()]",
+                &[
+                    target_equation("Lblf", unconditional, r"Lbls{}(Lblg{}(X:SortS{}))"),
+                    target_equation("Lblg", unconditional, r"Lblf{}(Lbls{}(X:SortS{}))"),
+                ],
+            ),
+        ),
+    ] {
+        assert!(
+            found_of_form(&inputs, UndecidedForm::EquationValueCycle).is_empty(),
+            "{name}"
+        );
+        match record(&inputs, ReadingModeArg::Default).answer {
+            DirectAnswer::Finals(finals) => {
+                assert!(format!("{finals:?}").contains("Lblz"), "{name}: {finals:?}");
+            }
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+}
+
+/// TARGETCYC-3 (k-rust-a8's ruling of 2026-12-05): `f(X) = h(f(X))` with `h(Y) = s(Y)`, `f`
+/// functional, is `f(X) = s(f(X))`: every value of `h(a)` is `s(a)`, so `f(x)`'s value would be
+/// a term its own proper subterm, no model under kk:t710-ctor-terms-finite's default
+/// `generated`. The context now goes through `h`'s argument, which every equation of `h`
+/// unfolds unconditionally to a non-empty constructor context; refused in both modes, also
+/// through `h` twice (`f(X) = h(h(f(X)))`). Before, the context stopped at `h` and the run
+/// answered `{z}`: a wrong value.
+///
+/// It is not followed, and the run's `{z}` stands, where `h` is
+/// - opaque (declared `function{}()`, no equation axiom): `h` may be the identity, and
+///   `f(x) = h(f(x))` then has a model;
+/// - conditional on a premise not decided true (`requires p(X) = true`, `p` opaque): where it
+///   fails, `h`'s value is not stated;
+/// - partial, `h(s(X)) = s(s(X))`: at another argument its value is not stated.
+#[test]
+fn an_equation_cycle_through_an_unfolding_function_refuses() {
+    let functional = "function{}(), functional{}()";
+    let unconditional = r"\top{R} ()";
+    let h = r"symbol Lblh{}(SortS{}) : SortS{} [function{}()]";
+    let through_h = target_equation("Lblf", unconditional, r"Lblh{}(Lblf{}(X:SortS{}))");
+    let h_unfolds = target_equation("Lblh", unconditional, r"Lbls{}(X:SortS{})");
+    let target = target_cycle_inputs(functional, true, h, &[through_h.clone(), h_unfolds.clone()]);
+    refuses_inputs(
+        "f = h(f), h = s",
+        &target,
+        UndecidedForm::EquationValueCycle,
+        tickets::EQ_VALUE_CYCLE,
+    );
+    let found = found_of_form(&target, UndecidedForm::EquationValueCycle);
+    assert!(
+        found.len() == 1
+            && found[0].contains("(Lblf -> Lblf)")
+            && found[0].contains("Lblf has a value at every argument (functional{}())"),
+        "{found:?}"
+    );
+    refuses_inputs(
+        "f = h(h(f)), h = s",
+        &target_cycle_inputs(
+            functional,
+            true,
+            h,
+            &[
+                target_equation("Lblf", unconditional, r"Lblh{}(Lblh{}(Lblf{}(X:SortS{})))"),
+                h_unfolds.clone(),
+            ],
+        ),
+        UndecidedForm::EquationValueCycle,
+        tickets::EQ_VALUE_CYCLE,
+    );
+    let p_true = r#"\equals{SortBool{}, R} (Lblp{}(X:SortS{}), \dv{SortBool{}}("true"))"#;
+    for (name, inputs) in [
+        (
+            "opaque h",
+            target_cycle_inputs(functional, true, h, std::slice::from_ref(&through_h)),
+        ),
+        (
+            "h conditional on p(X) = true, p opaque",
+            target_cycle_inputs(
+                functional,
+                true,
+                &format!("{h}\n  symbol Lblp{{}}(SortS{{}}) : SortBool{{}} [function{{}}()]"),
+                &[
+                    through_h.clone(),
+                    target_equation("Lblh", p_true, r"Lbls{}(X:SortS{})"),
+                ],
+            ),
+        ),
+        (
+            "partial h(s(X)) = s(s(X))",
+            target_cycle_inputs(
+                functional,
+                true,
+                h,
+                &[
+                    through_h.clone(),
+                    target_equation_at(
+                        "Lblh",
+                        r"Lbls{}(X:SortS{})",
+                        unconditional,
+                        r"Lbls{}(Lbls{}(X:SortS{}))",
+                    ),
+                ],
+            ),
+        ),
+    ] {
+        assert!(
+            found_of_form(&inputs, UndecidedForm::EquationValueCycle).is_empty(),
+            "{name}"
+        );
+        match record(&inputs, ReadingModeArg::Default).answer {
+            DirectAnswer::Finals(finals) => {
+                assert!(format!("{finals:?}").contains("Lblz"), "{name}: {finals:?}");
+            }
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+}
+
+/// The kompiled texts of k2lean's fixtures hold no `equation-value-cycle` sentence: no function
+/// equation there closes a chain through a constructor at the same arguments.
+#[test]
+fn kompiled_fixtures_hold_no_value_cycle_sentence() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
+    let (scanned, hits) = form_hits(&[root], UndecidedForm::EquationValueCycle);
+    assert!(scanned > 0);
+    assert!(hits.is_empty(), "{hits:#?}");
 }
 
 /// WAPART: a text with T's no-junk sentence over the one generator c : B -> T, B's no-junk

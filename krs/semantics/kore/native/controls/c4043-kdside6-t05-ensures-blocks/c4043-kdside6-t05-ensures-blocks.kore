@@ -1,0 +1,32 @@
+[]
+module C4043-KDSIDE6-T05-ENSURES-BLOCKS
+  sort SortS{} []
+  // N is Int's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lbla{}(SortN{}) : SortS{} []
+  symbol Lblb{}(SortN{}) : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // gt is INT.gt by its hook, at (N, N) : B
+  hooked-symbol Lblgt{}(SortN{}, SortN{}) : SortB{} [function{}(), total{}(), hook{}("INT.gt")]
+  // go, every a-term, every b-term and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  // no element is two of go, an a-term, a b-term and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbla{}(X0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblb{}(X0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortN{}), Lblb{}(Y0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortN{}), Lblc{}(Y0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(X0:SortN{}), Lblc{}(Y0:SortN{}))) []
+  // r1, r2: go => a(1) and go => a(0) (no priority attribute: 50)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbla{}(\dv{SortN{}}("1"))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbla{}(\dv{SortN{}}("0"))) []
+  // r3: a(X) => b(X) ensures X >Int 0 (50), the ensures a conjunct of the right side, as kompile writes it
+  axiom{} \rewrites{SortS{}} (Lbla{}(X:SortN{}), \and{SortS{}} (Lblb{}(X:SortN{}), \equals{SortB{}, SortS{}} (Lblgt{}(X:SortN{}, \dv{SortN{}}("0")), \dv{SortB{}}("true")))) []
+  // r4: a(X) => c(X), of priority 60
+  axiom{} \rewrites{SortS{}} (Lbla{}(X:SortN{}), Lblc{}(X:SortN{})) [priority{}("60")]
+endmodule []
