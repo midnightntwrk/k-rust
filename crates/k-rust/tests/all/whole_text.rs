@@ -2617,10 +2617,16 @@ endmodule []
 /// its own, so such a sentence is written below as the asserted ensures of a function's equation.
 /// - e() = inj{A, P}(a1()) ensuring inj{A, P}(a1()) = inj{A, P}(a2()), another instance: both of
 ///   B's injections stay kept (kk:t399-inj-coherence-convention, kk:t401-inj-ctor-distinct (2):
-///   A and C have no common lower sort), f is determined, and f is not found. Its precise
-///   answer is the guard's below with e for k, and nothing gives it yet: the text's direct
-///   answer refuses only beside k, which has no equation here (measured 2026-12-05, without k
-///   the default answer is a final; INJNOMODEL), so it is not pinned.
+///   A and C have no common lower sort), f is determined, and f is not found. The text has no
+///   model: e's value rests on `functional{}()`, so the ensures holds, and t399 makes a1() and
+///   a2() one where A's written listing and t396 set them apart. Its precise answer is the
+///   guard's below with e for k (INJNOMODEL, not yet given). The run never meets e and answered
+///   a final (a wrong value, found 2026-12-05); the ensures, asserted at a head of one value, is
+///   part of e's existence and is now refused undecided in both modes
+///   (`ensures-at-one-value-head`, INJVAL). The answers are pinned beside k's value
+///   (k() = inj{C, B}(c1()), `\top` for its ensures; k with no equation refuses on its own). The
+///   control: e's equation with `\top` for its ensures answers as the text without it, a final
+///   in the default mode.
 /// - k() = inj{A, B}(a1()), k a function generator of a second no-junk sentence of B: a
 ///   function-value equation, which states k's value only and equates no injection terms
 ///   (k-rust-a8's ruling 1 on FREEGEN-3a's readings; confirmed for this pin, 2026-12-05). f's
@@ -2679,12 +2685,50 @@ endmodule []
             .any(|(_, sentence)| sentence.contains("beside Lblf "));
         (found, bounds)
     };
-    let other_instance = inputs(
-        r"  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, inj{SortA{}, SortP{}} (From:SortA{}))) [subsort{SortA{}, SortP{}}()]
-  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortP{}, R} (Lble{}(), \and{SortP{}} (inj{SortA{}, SortP{}}(Lbla1{}()), \equals{SortP{}, SortP{}} (inj{SortA{}, SortP{}}(Lbla1{}()), inj{SortA{}, SortP{}}(Lbla2{}()))))) []",
-    );
+    let subsort_a_p = r"  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, inj{SortA{}, SortP{}} (From:SortA{}))) [subsort{SortA{}, SortP{}}()]";
+    let e_equation = |ensures: &str| {
+        format!(
+            r"  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \top{{R}} ()), \equals{{SortP{{}}, R}} (Lble{{}}(), \and{{SortP{{}}}} (inj{{SortA{{}}, SortP{{}}}}(Lbla1{{}}()), {ensures}))) []"
+        )
+    };
+    let e_equated = r"\equals{SortP{}, SortP{}} (inj{SortA{}, SortP{}}(Lbla1{}()), inj{SortA{}, SortP{}}(Lbla2{}()))";
+    let other_instance = inputs(&format!("{subsort_a_p}\n{}", e_equation(e_equated)));
     let (found, bounds) = beside_f(&other_instance);
     assert!(!found, "another instance: {bounds:?}");
+    // The answers, at texts where k has its value too (k's equation with `\top` for its
+    // ensures), so that without e's ensures the default answer is a final.
+    let k_value = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortB{}, R} (Lblk{}(), \and{SortB{}} (inj{SortC{}, SortB{}}(Lblc1{}()), \top{SortB{}} ()))) []";
+    let e_ensuring = |ensures: &str| {
+        inputs(&format!(
+            "{subsort_a_p}\n{}\n{k_value}",
+            e_equation(ensures)
+        ))
+    };
+    // e's ensures, not decided, is refused in both modes: never a final from a run that never
+    // meets e (INJVAL; the precise answer is no model, INJNOMODEL).
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&e_ensuring(e_equated), mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::UNDECIDED, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains(" at Lble, ") && cause.contains("(ensures-at-one-value-head)"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("another instance in {mode:?}: {other:?}"),
+        }
+    }
+    // The control: e's ensures `\top` states e's value only, and the answer is the text's
+    // without e's equation, a final in the default mode.
+    let e_value_alone = e_ensuring(r"\top{SortP{}} ()");
+    let without_e = inputs(&format!("{subsort_a_p}\n{k_value}"));
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let answered = record(&e_value_alone, mode).answer;
+        assert_eq!(answered, record(&without_e, mode).answer, "{mode:?}");
+        if mode == ReadingModeArg::Default {
+            assert!(matches!(answered, DirectAnswer::Finals(_)), "{answered:?}");
+        }
+    }
     let function_value = inputs(
         r"  axiom{} \or{SortB{}} (\exists{SortB{}} (X:SortA{}, inj{SortA{}, SortB{}}(X:SortA{})), \exists{SortB{}} (Y:SortC{}, inj{SortC{}, SortB{}}(Y:SortC{})), Lblk{}(), \bottom{SortB{}}()) [constructor{}()]
   axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortB{}, R} (Lblk{}(), \and{SortB{}} (inj{SortA{}, SortB{}}(Lbla1{}()), \top{SortB{}} ()))) []",
@@ -12151,6 +12195,10 @@ fn target_cycle_inputs(
 /// So is the cycle under a premise not decided false (`requires true = true`, which holds
 /// everywhere), and one through another function at the same arguments, `f(X) = s(g(X))`,
 /// `g(X) = f(X)`, `g` with no value of its own: the composed equations state `f(X) = s(f(X))`.
+/// So are, since TARGETCYC-4a, cycles at other arguments no measure decides to end,
+/// `f(X) = s(f(s(X)))` and, through `g`, `f(X) = s(g(X))`, `g(X) = f(s(X))`: `f(x)`,
+/// `f(s(x))`, ... would be terms each a proper subterm of the one before, without end (a known
+/// soundness gap from TARGETCYC-2b, where they answered `{z}`).
 ///
 /// It does not fire, and the run's `{z}` stands, where:
 /// - `f` has at most one value (`function{}()` alone, no one-value sentence): `f(X) = \bottom`
@@ -12158,13 +12206,7 @@ fn target_cycle_inputs(
 /// - the premise is decided false (`requires false = true`, two domain values of `BOOL.Bool`
 ///   two by kk:t405-hook-attribute (D)): the equation states nothing;
 /// - the arguments decrease structurally, `f(s(X)) = s(f(X))`, directly or through `g`
-///   (`f(s(X)) = s(g(X))`, `g(X) = f(X)`): the descent ends;
-/// - the arguments vary otherwise, `f(X) = s(f(s(X)))` and, through `g`, `f(X) = s(g(X))`,
-///   `g(X) = f(s(X))`: a known soundness gap. `f(x)`, `f(s(x))`, ... would be terms each a proper
-///   subterm of the one before, without end, and TARGETCYC-2 refused these; k-rust-a8's decision
-///   (ii) of 2026-12-05 scopes the form to the same arguments until the measure lane
-///   (TARGETCYC-4) lands, because the structural-decrease exemption refused texts with models
-///   (integer countdowns, list cons, hooked list concatenation). Pinned so they move then.
+///   (`f(s(X)) = s(g(X))`, `g(X) = f(X)`): the descent ends.
 #[test]
 fn an_equation_cycle_through_constructors_beside_a_value_refuses() {
     let functional = "function{}(), functional{}()";
@@ -12221,6 +12263,31 @@ fn an_equation_cycle_through_constructors_beside_a_value_refuses() {
             ),
         ),
         ("f = s(g), g = f", scc.clone()),
+        (
+            "varied arguments f(X) = s(f(s(X)))",
+            target_cycle_inputs(
+                functional,
+                true,
+                "",
+                &[target_equation(
+                    "Lblf",
+                    unconditional,
+                    r"Lbls{}(Lblf{}(Lbls{}(X:SortS{})))",
+                )],
+            ),
+        ),
+        (
+            "varied arguments f = s(g), g(X) = f(s(X))",
+            target_cycle_inputs(
+                functional,
+                true,
+                r"symbol Lblg{}(SortS{}) : SortS{} [function{}()]",
+                &[
+                    target_equation("Lblf", unconditional, r"Lbls{}(Lblg{}(X:SortS{}))"),
+                    target_equation("Lblg", unconditional, r"Lblf{}(Lbls{}(X:SortS{}))"),
+                ],
+            ),
+        ),
     ] {
         refuses_inputs(
             name,
@@ -12291,32 +12358,111 @@ fn an_equation_cycle_through_constructors_beside_a_value_refuses() {
                 ],
             ),
         ),
-        // A known soundness gap until TARGETCYC-4 (k-rust-a8's decision (ii) of 2026-12-05):
-        // TARGETCYC-2 refused both; at other arguments the form is not found.
+    ] {
+        assert!(
+            found_of_form(&inputs, UndecidedForm::EquationValueCycle).is_empty(),
+            "{name}"
+        );
+        match record(&inputs, ReadingModeArg::Default).answer {
+            DirectAnswer::Finals(finals) => {
+                assert!(format!("{finals:?}").contains("Lblz"), "{name}: {finals:?}");
+            }
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+}
+
+/// An equation axiom of `head : S, second -> S` in kompile's form, `head(X0, X1)` with
+/// `\in(X0, left0)` and `\in(X1, left1)`, the premise's first conjunct `requires`, the right side
+/// `value` and the attributes `attributes`.
+fn target_equation2(
+    head: &str,
+    second: &str,
+    [left0, left1]: [&str; 2],
+    requires: &str,
+    value: &str,
+    attributes: &str,
+) -> String {
+    format!(
+        r"axiom{{R}} \implies{{R}} (\and{{R}} ({requires}, \and{{R}} (\in{{SortS{{}}, R}} (X0:SortS{{}}, {left0}), \and{{R}} (\in{{{second}, R}} (X1:{second}, {left1}), \top{{R}} ()))), \equals{{SortS{{}}, R}} ({head}{{}}(X0:SortS{{}}, X1:{second}), \and{{SortS{{}}}} ({value}, \top{{SortS{{}}}} ()))) [{attributes}]"
+    )
+}
+
+/// TARGETCYC-4a (k-rust-a8's rule of 2026-12-05, measures 1 and 4, KCore's principle): a cycle
+/// at other arguments is refused unless a well-founded measure decides its chains end. `k` and
+/// `b` are functional (their one-value sentences written), so a cycle that does not end leaves
+/// no model under kk:t710-ctor-terms-finite's default `generated`.
+///
+/// Answers (the run's `{z}` stands):
+/// - a fixed position decreasing structurally while another grows,
+///   `k(s(X), Y) = s(k(X, s(Y)))` (measure 1, position 0; `s` apart and injective);
+/// - a premise-contradicting edge, `b(X, B) = s(b(s(X), false))` under `requires B = true`: at
+///   the call, `false = true` is two domain values two by kk:t405-hook-attribute (D), so no
+///   equation of `b` applies there (measure 4); no position decreases;
+/// - that edge's owise sibling alone, `b(s(X), B) = s(b(X, true))` [owise], position 0 decreasing.
+///
+/// Refuses (`equation-value-cycle`, both modes):
+/// - alternating positions, `k(s(X), Y) = s(k(X, s(Y)))` beside `k(z, s(Y)) = s(k(s(z), Y))`:
+///   `k(s(z), w)`, `k(z, s(w))`, `k(s(z), w)`, ... has no end, and no fixed position decreases on
+///   both;
+/// - the premise-contradicting edge beside its owise sibling: the owise premise holds exactly
+///   where `B = true` fails (kk:t12-eq-priority-owise), so `b(s(x), false)` goes on to
+///   `b(x, true)` and back without end; the edge stays and position 0 grows on it.
+#[test]
+fn a_cycle_at_other_arguments_refuses_unless_a_measure_decides_it_ends() {
+    let unconditional = r"\top{R} ()";
+    let symbols = r"symbol Lblk{}(SortS{}, SortS{}) : SortS{} [function{}(), functional{}()]
+  symbol Lblb{}(SortS{}, SortBool{}) : SortS{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}(K0:SortS{}, K1:SortBool{}))) [functional{}()]";
+    let inputs = |equations: &[String]| {
+        target_cycle_inputs("function{}(), functional{}()", true, symbols, equations)
+    };
+    let descent = target_equation2(
+        "Lblk",
+        "SortS{}",
+        [r"Lbls{}(X:SortS{})", "Y:SortS{}"],
+        unconditional,
+        r"Lbls{}(Lblk{}(X:SortS{}, Lbls{}(Y:SortS{})))",
+        "",
+    );
+    let back = target_equation2(
+        "Lblk",
+        "SortS{}",
+        [r"Lblz{}()", r"Lbls{}(Y:SortS{})"],
+        unconditional,
+        r"Lbls{}(Lblk{}(Lbls{}(Lblz{}()), Y:SortS{}))",
+        "",
+    );
+    let b_true = r#"\equals{SortBool{}, R} (B:SortBool{}, \dv{SortBool{}}("true"))"#;
+    let flips = target_equation2(
+        "Lblb",
+        "SortBool{}",
+        ["X:SortS{}", "B:SortBool{}"],
+        b_true,
+        r#"Lbls{}(Lblb{}(Lbls{}(X:SortS{}), \dv{SortBool{}}("false")))"#,
+        "",
+    );
+    let owise = target_equation2(
+        "Lblb",
+        "SortBool{}",
+        [r"Lbls{}(X:SortS{})", "B:SortBool{}"],
+        &format!(r"\not{{R}} ({b_true})"),
+        r#"Lbls{}(Lblb{}(X:SortS{}, \dv{SortBool{}}("true")))"#,
+        "owise{}()",
+    );
+    for (name, inputs) in [
         (
-            "varied arguments f(X) = s(f(s(X))) (gap until TARGETCYC-4)",
-            target_cycle_inputs(
-                functional,
-                true,
-                "",
-                &[target_equation(
-                    "Lblf",
-                    unconditional,
-                    r"Lbls{}(Lblf{}(Lbls{}(X:SortS{})))",
-                )],
-            ),
+            "k(s(X), Y) = s(k(X, s(Y)))",
+            inputs(std::slice::from_ref(&descent)),
         ),
         (
-            "varied arguments f = s(g), g(X) = f(s(X)) (gap until TARGETCYC-4)",
-            target_cycle_inputs(
-                functional,
-                true,
-                r"symbol Lblg{}(SortS{}) : SortS{} [function{}()]",
-                &[
-                    target_equation("Lblf", unconditional, r"Lbls{}(Lblg{}(X:SortS{}))"),
-                    target_equation("Lblg", unconditional, r"Lblf{}(Lbls{}(X:SortS{}))"),
-                ],
-            ),
+            "b(X, B) = s(b(s(X), false)) requires B = true",
+            inputs(std::slice::from_ref(&flips)),
+        ),
+        (
+            "b(s(X), B) = s(b(X, true)) [owise] alone",
+            inputs(std::slice::from_ref(&owise)),
         ),
     ] {
         assert!(
@@ -12329,6 +12475,33 @@ fn an_equation_cycle_through_constructors_beside_a_value_refuses() {
             }
             other => panic!("{name}: {other:?}"),
         }
+    }
+    for (name, inputs, chain) in [
+        (
+            "alternating positions",
+            inputs(&[descent.clone(), back]),
+            "(Lblk -> Lblk)",
+        ),
+        (
+            "the premise-contradicting edge beside its owise sibling",
+            inputs(&[flips, owise]),
+            "(Lblb -> Lblb)",
+        ),
+    ] {
+        refuses_inputs(
+            name,
+            &inputs,
+            UndecidedForm::EquationValueCycle,
+            tickets::EQ_VALUE_CYCLE,
+        );
+        let found = found_of_form(&inputs, UndecidedForm::EquationValueCycle);
+        assert!(
+            !found.is_empty()
+                && found.iter().all(|found| found.contains(chain)
+                    && found.contains("at other arguments")
+                    && found.contains("functional{}()")),
+            "{name}: {found:?}"
+        );
     }
 }
 
