@@ -795,6 +795,17 @@ point = "irrational-angle"
 reading = "kk:t532-float-atan2/irrational-angle#nearest-even"
 labels = ["KORE-NATIVE.t532-irrational-angle-nearest-even"]
 
+# KDT843 (kore.k, fRootAt, fRootFarAt, nearBy; KCore's ruling of 2026-12-05): rootFloat at a finite
+# positive operand and N >= 1 whose real root is the value of no datum is the datum nearest it, the
+# host's correctly rounded root at binary32 and binary64. Alternatives: unnamed-or-none, read under its
+# hypothesis (rule t843-unnamed-or-none-rest); t843-unnamed-or-none-taken (the residual at the
+# defaults), killed by native/controls/c741-resid-dropped-by-step.
+[[default]]
+entry = "kk:t843-float-root-inexact"
+parameter = "float-root-inexact-rounding"
+reading = "kk:t843-float-root-inexact#nearest-even"
+labels = ["KORE-NATIVE.t843-root-inexact-nearest", "KORE-NATIVE.t843-root-far-nearest", "KORE-NATIVE.t843-root-nearest-even"]
+
 # FLOATROUND (kore.k, fTotAt; k-rust-a8's FLOAT-rounding ruling of 2026-12-02 02:00): expFloat,
 # sinFloat, cosFloat and atanFloat at a finite nonzero datum (kk:t725-float-exp-sin-cos-atan (4))
 # are the datum nearest the real value, ties to even. FLOATSUP (2026-12-03, after e1's INTEG11): at

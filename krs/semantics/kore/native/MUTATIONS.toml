@@ -6479,11 +6479,11 @@ misunderstanding = "kk:t247-float-round-integral (4)'s zero is read as a propert
 
 [[mutation]]
 id = "t522-inexact-root-accepted"
-misunderstanding = "kk:t522-float-root's value is read as the host's rounded root wherever the host gives one: the exactness test R^N = F is dropped at its failing branch, though t522 (4) states neither a value nor that there is none where the real root is the value of no datum, and names no rounding (kk:t140-float-ieee-references (3)). The edit is at rule t522-root-inexact-rest (kore.k, FLOATHOST). native/controls/c1564-float-root-exact-inexact kills it: under its default end root(2.0, 2) stands as the residual; taken, the host's datum near the square root of 2 stands there (krust krun of the mutant's own kcompile)"
+misunderstanding = "An inexact root is read as the host's rounded root under every reading: kk:t843-float-root-inexact's unnamed-or-none, assumed as a hypothesis, is not read, though under it t522 (4)'s silence stands and the application is nothing or one Float no sentence names. Before KDT843 (KCore's ruling of 2026-12-05, t843 bearing at root(2.0, 2)) the edit dropped the exactness test at rule t522-root-inexact-rest, whose some-or-none every run took; that silence is now t843's unnamed-or-none, and the default nearest-even gives the host's datum. The edit is at rule t843-unnamed-or-none-rest (kore.k, hookAtBy's nearBy). native/controls/c741-resid-dropped-by-step and c742-resid-kept-by-step kill it by argument at their blocks under kk:t843-float-root-inexact#unnamed-or-none (the conditioned finals; taken, {d} and the e-term at the nearest datum), as c1564-float-root-exact-inexact does at its own (to be measured by krust krun of the mutant's own kcompile)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t522-root-inexact-rest]: fRootAt(false, _) => hRest'''
-  replace = '''rule [t522-root-inexact-rest]: fRootAt(false, R) => hFloat(R)'''
+  find = '''rule [t843-unnamed-or-none-rest]: nearBy(true, F:KoreSymbolId, argVals(Vs:KorePatterns), evHookNear(_)) => residual(F, Vs, resUnknown)'''
+  replace = '''rule [t843-unnamed-or-none-rest]: nearBy(true, F:KoreSymbolId, argVals(Vs:KorePatterns), evHookNear(V)) => V'''
 
 [[mutation]]
 id = "t522-far-bound-precision-only"
@@ -6495,11 +6495,19 @@ misunderstanding = "The degree beyond which only F = 1 has an exact root is read
 
 [[mutation]]
 id = "t522-far-degree-rounded-one"
-misunderstanding = "rootFloat at a degree beyond the format is read as the float nearest 1, where the real root lies within half a unit of 1: that is a rounding, which kk:t522-float-root (4) does not state (the root of F other than 1 is the value of no datum there, kore.k's argument at fRootFar). The edit is at rule t522-root-far-inexact-rest (kore.k, FLOATHOST2). native/controls/c1564-float-root-exact-inexact kills it: root(2.0, 2^70) stands as the residual under its default end; taken, 1.0p53x11 (krust krun of the mutant's own kcompile)"
+misunderstanding = "rootFloat at a degree beyond the format is read as the float nearest 1, as if the real root always lay within half a unit of 1: kk:t843-float-root-inexact's nearest-even gives the datum nearest the real root, which is 1 only where the degree is large enough (the 2^70th root of 2.0), not at the 54th root of 3.0 (about 1.0205) nor the 1001st root of 2^1000 (about 1.9986). The edit is at fRootFarAt (kore.k, KDT843; before it, at rule t522-root-far-inexact-rest, whose residual c1564-float-root-exact-inexact's default end held at root(2.0, 2^70)). Since KDT843 c1564's far roots round to 1.0p53x11 under the default, so it no longer kills this mutant: a far argument whose root is not near 1 is owed (KDT843's hand-back)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t522-root-far-inexact-rest]: fRootFarBy(true, false, _, _) => hRest'''
-  replace = '''rule [t522-root-far-inexact-rest]: fRootFarBy(true, false, F, _) => hFloat(Int2Float(1, precisionFloat(F), exponentBitsFloat(F)))'''
+  find = '''rule fRootFarAt(true, F, N) => hNearOr(hFloat(rootFloat(F, N)))'''
+  replace = '''rule fRootFarAt(true, F, _) => hNearOr(hFloat(Int2Float(1, precisionFloat(F), exponentBitsFloat(F))))'''
+
+[[mutation]]
+id = "t843-unnamed-or-none-taken"
+misunderstanding = "An inexact root is read under kk:t843-float-root-inexact's unnamed-or-none, t522's some-or-none at every reading as before KDT843 (the consult of t843's point dropped): its decided default nearest-even (registry parameter float-root-inexact-rounding; KCore's ruling of 2026-12-05) is not consulted, though at the defaults \\ceil(root(2.0, 2)) is top in every model. The edit is at rule t843-root-inexact-nearest (kore.k, FLOATHOST), which then answers the residual whatever the readings. native/controls/c741-resid-dropped-by-step kills it by argument: its default end is {d}; taken, d under \\ceil(root(2.0, 2)), the conditioned final kore.k gave before KDT843 (c742-resid-kept-by-step and c1564-float-root-exact-inexact likewise: the residual in place of the nearest datum; to be measured by krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t843-root-inexact-nearest]: fRootAt(false, R) => hNearOr(hFloat(R))'''
+  replace = '''rule [t843-root-inexact-nearest]: fRootAt(false, _) => hRest'''
 
 [[mutation]]
 id = "t523-two-formats-called"
