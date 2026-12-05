@@ -3591,6 +3591,107 @@ fn an_unlisted_constructor_contrasts_complete_listing_and_decided_apartness() {
     );
 }
 
+/// The symbols `d` of T of the kinds the no-junk reading once skipped, each carrying
+/// `constructor{}()`: with `function{}()` (no sentence decides the no-junk sentence false by it),
+/// with `anywhere{}()`, and hooked.
+const SKIPPED_KIND_CONSTRUCTORS: [(&str, &str); 3] = [
+    (
+        "d a constructor carrying function{}()",
+        r"  symbol Lbld{}() : SortT{} [constructor{}(), function{}()]",
+    ),
+    (
+        "d a constructor carrying anywhere{}()",
+        r"  symbol Lbld{}() : SortT{} [constructor{}(), anywhere{}()]",
+    ),
+    (
+        "d a hooked constructor",
+        r#"  hooked-symbol Lbld{}() : SortT{} [constructor{}(), hook{}("NJMIXED2.d")]"#,
+    ),
+];
+
+/// The same kinds without `constructor{}()`.
+const SKIPPED_KIND_OTHERS: [(&str, &str); 3] = [
+    (
+        "d a function",
+        r"  symbol Lbld{}() : SortT{} [function{}()]",
+    ),
+    (
+        "d an anywhere symbol",
+        r"  symbol Lbld{}() : SortT{} [anywhere{}()]",
+    ),
+    (
+        "d a hooked function",
+        r#"  hooked-symbol Lbld{}() : SortT{} [function{}(), hook{}("NJMIXED2.d")]"#,
+    ),
+];
+
+/// NJMIXED's complete listing (c and b constructors, written one value, and inj{A,T}), the
+/// symbol `d` declared `d_declared` beside it, listed among the generators where `d_listed` holds.
+fn complete_listing_beside(d_declared: &str, d_listed: bool) -> (String, String, String) {
+    let listed = if d_listed {
+        format!(r"Lblc{{}}(), Lbld{{}}(), {ONTO_B_AND_INJECTION}")
+    } else {
+        format!(r"Lblc{{}}(), {ONTO_B_AND_INJECTION}")
+    };
+    onto_one_injection(
+        &listed,
+        r"constructor{}()",
+        &format!("{B_CONSTRUCTOR_DECLARED}\n{d_declared}"),
+    )
+}
+
+/// NJMIXED-2 (a8, 2026-12-05): an unlisted constructor beside a no-junk sentence of the theory
+/// refuses whatever else it carries. NJMIXED's complete listing of T (c, b, inj{A,T}) beside a
+/// constructor d of T it does not list, d carrying `function{}()`, `anywhere{}()` or a hook: a
+/// `constructor{}()` symbol is a constructor whatever else it carries (KCore's member ruling), so
+/// kk:t396-ctor-attribute-alone gives d an element and parts it from c and b where no sentence
+/// equates their terms, and the no-junk sentence makes that element a generator's; for the
+/// anywhere constructor, whose apartness t396 leaves unstated, whether a model keeps the run's
+/// finals is not shown either. Each refuses in both modes
+/// ([`UndecidedForm::NoJunkUnlistedConstructor`]). Measured on main's build (e7a702b720) before
+/// the fix: each skipped the no-junk reading and answered the run's finals `{done}` in the
+/// default mode, unchecked (the strict run stopped at go's and done's own open point).
+#[test]
+fn an_unlisted_constructor_of_a_once_skipped_kind_refuses() {
+    for (name, d_declared) in SKIPPED_KIND_CONSTRUCTORS {
+        refuses_inputs(
+            name,
+            &complete_listing_beside(d_declared, false),
+            UndecidedForm::NoJunkUnlistedConstructor,
+            tickets::NOJUNK_COUNT,
+        );
+    }
+}
+
+/// NJMIXED-2's contrasts, which keep answering: each constructor d of the case above listed among
+/// the generators, so no constructor is unlisted; and d of each kind without `constructor{}()`,
+/// unlisted, which is no generator and of which t396 states nothing ((6)), so the sentence beside
+/// it refuses nothing. No refusing sentence is found, and the default run gives its finals. The
+/// hooked d without `constructor{}()` carries `function{}()`: the load refuses a hook without it.
+#[test]
+fn a_no_junk_sentence_beside_no_unlisted_constructor_of_a_once_skipped_kind_keeps_the_run() {
+    let cases = SKIPPED_KIND_CONSTRUCTORS
+        .iter()
+        .map(|(name, d_declared)| (*name, complete_listing_beside(d_declared, true)))
+        .chain(
+            SKIPPED_KIND_OTHERS
+                .iter()
+                .map(|(name, d_declared)| (*name, complete_listing_beside(d_declared, false))),
+        );
+    for (name, inputs) in cases {
+        let refused: Vec<UndecidedSentence> = found(&inputs.0, &inputs.2)
+            .into_iter()
+            .filter(|found| found.form.refuses())
+            .collect();
+        assert!(refused.is_empty(), "{name}: {refused:?}");
+        let answer = record(&inputs, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{name}: {answer:?}"
+        );
+    }
+}
+
 /// The contrasts, each differing from c5080 only in the cause: the no-junk sentence also lists c,
 /// so c's element is c's own generator's; or c is declared `function{}()`, which takes it out of
 /// t401's scope test, so its element may be inj{A,T}'s. Either has a model, and the run's finals
