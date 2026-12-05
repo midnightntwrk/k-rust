@@ -11605,30 +11605,71 @@ fn a_no_junk_sentence_is_read_by_its_meaning_not_its_spelling() {
     }
 }
 
-/// NOJUNKFORM: an axiom of the no-junk shape, `constructor{}()` written or not and `\bottom`
-/// written or not, one of whose operands lists no generator's whole image (`\exists X. g(X, X)`,
-/// g's diagonal), is refused in both modes (`constructor-axiom-unread`), never skipped: the load
-/// sets it aside, and no reader reads it. The contrast, `\exists X. \exists Y. g(X, Y)` in the
-/// same spellings, is read, its run giving its finals
-/// (`a_no_junk_sentence_is_read_by_its_meaning_not_its_spelling`).
+/// NOJUNKFORM-2 (k-rust-a8's ruling (b) of 2026-12-05: set aside listings only): an `\or`, with
+/// or without `\bottom`, one of whose operands lists no generator's whole image
+/// (`\exists X. g(X, X)`, g's diagonal) is refused in both modes, never skipped. Carrying
+/// `constructor{}()` the load sets it aside and no reader reads it (`constructor-axiom-unread`);
+/// without the attribute the load does not set it aside, it is no no-junk listing, and refuses it
+/// as a sentence of the theory it neither runs nor reads (`krust-theory-sentence-unread`). The
+/// contrast, `\exists X. \exists Y. g(X, Y)` in the same spellings, is read, its run giving its
+/// finals (`a_no_junk_sentence_is_read_by_its_meaning_not_its_spelling`).
 #[test]
 fn a_no_junk_shaped_axiom_with_an_unlisting_operand_is_refused_in_every_spelling() {
     let operands = r"Lbla{}(), \exists{SortS{}} (X:SortS{}, Lblf{}(X:SortS{})), \exists{SortS{}} (X:SortS{}, Lblg{}(X:SortS{}, X:SortS{}))";
-    for (name, attributes, bottom) in [
-        ("no bottom", "constructor{}()", ""),
-        ("no attribute", "", r", \bottom{SortS{}}()"),
-        ("no attribute, no bottom", "", ""),
-    ] {
+    for (name, bottom) in [("bottom", r", \bottom{SortS{}}()"), ("no bottom", "")] {
         refuses_inputs(
             name,
             &spelled_no_junk_text(
                 false,
-                &format!(r"axiom{{}} \or{{SortS{{}}}} ({operands}{bottom}) [{attributes}]"),
+                &format!(r"axiom{{}} \or{{SortS{{}}}} ({operands}{bottom}) [constructor{{}}()]"),
             ),
             UndecidedForm::ConstructorAxiomUnread,
             tickets::UNREAD_CONSTRUCTOR_AXIOM,
         );
+        let inputs = spelled_no_junk_text(
+            false,
+            &format!(r"axiom{{}} \or{{SortS{{}}}} ({operands}{bottom}) []"),
+        );
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let context = format!("{name}, no attribute, {mode:?}");
+            match &record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(*ticket, tickets::AXIOM, "{context}: {cause}");
+                    assert!(
+                        cause.contains("krust-theory-sentence-unread"),
+                        "{context}: {cause}"
+                    );
+                }
+                other => panic!("{context}: {other:?}"),
+            }
+        }
     }
+}
+
+/// NOJUNKFORM-2 (k-rust-a8's ruling (a) of 2026-12-05): an axiom carrying `simplification{}()`
+/// is a claim, not a sentence (kk:t217), so no reader counts it as a confinement, whatever it
+/// spells. With `b` declared and left out, the `\bottom`-terminated listing of `a`, `f` and `g`
+/// carrying `constructor{}()` is found beside `b` as a no-junk sentence; the same listing carrying
+/// `simplification{}()` too is found beside nothing, and is refused as a set-aside axiom no reader
+/// reads (`constructor-axiom-unread`), never counted.
+#[test]
+fn a_simplification_listing_is_counted_by_no_confinement_reader() {
+    let listing = format!(r"\or{{SortS{{}}}} ({LISTED_A_F_G}, \bottom{{SortS{{}}}}())");
+    let forms = |attributes: &str| -> Vec<UndecidedForm> {
+        let inputs = spelled_no_junk_text(true, &format!(r"axiom{{}} {listing} [{attributes}]"));
+        found(&inputs.0, &inputs.2)
+            .into_iter()
+            .map(|found| found.form)
+            .collect()
+    };
+    let sentence = forms("constructor{}()");
+    assert!(!sentence.is_empty(), "{sentence:?}");
+    assert!(
+        !sentence.contains(&UndecidedForm::ConstructorAxiomUnread),
+        "{sentence:?}"
+    );
+    let claim = forms("constructor{}(), simplification{}()");
+    assert_eq!(claim, [UndecidedForm::ConstructorAxiomUnread], "{claim:?}");
 }
 
 /// NOJUNKFORM: a no-junk sentence of one operand, `\exists X. f(X)` as the whole axiom, states

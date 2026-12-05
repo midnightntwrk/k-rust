@@ -1744,9 +1744,10 @@ fn ensures_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 /// states that assert nothing of terms ([`states_relation_inert`]: a rewrite or next claim whose
 /// next state is nonempty at every valuation; any other is read, a8's ruling 2 of 2026-12-04,
 /// OVLTOP-4b), and kompile's no-junk axioms, by
-/// their exact form ([`kompile_no_junk`]; KCore's ruling Q-O6 (4) of 2026-12-04, OVLTOP-4),
-/// whatever their attributes (kk:t396-ctor-attribute-alone (3): attributes do not change what a
-/// sentence states; k-rust-a8's ruling of 2026-12-05, NOJUNKFORM), which state that a sort's
+/// their exact listing form ([`crate::rule::no_junk_listing`]; KCore's ruling Q-O6 (4) of
+/// 2026-12-04, OVLTOP-4), whatever their attributes (kk:t396-ctor-attribute-alone (3):
+/// attributes do not change what a sentence states; k-rust-a8's ruling (a) of 2026-12-05,
+/// NOJUNKFORM-2, the shape condition kept), which state that a sort's
 /// elements are among its generators' terms, never that two are equal. Kompile's no-confusion
 /// axioms are read as stated facts and do not reach here; any other `constructor{}()` axiom is
 /// read as every sentence is.
@@ -1827,7 +1828,7 @@ fn overload_unclean_by(
 ) {
     if attributes.has(KoreAttribute::SymbolOverload)
         || attributes.has(KoreAttribute::Overload)
-        || kompile_no_junk(pattern)
+        || crate::rule::no_junk_listing(pattern, attributes).is_some()
     {
         return;
     }
@@ -2657,63 +2658,6 @@ fn surely_nonempty(pattern: &kore::Pattern, total: &dyn Fn(&str) -> bool) -> boo
         }
         _ => false,
     }
-}
-
-/// Whether the axiom `pattern` is a no-junk sentence in kompile's exact shape (KCore's ruling
-/// Q-O6 (4) of 2026-12-04, OVLTOP-4): with no `\forall` prefix, an `\or{S}` whose operands are
-/// `\bottom{S}()` and generators, each an application whose arguments are
-/// exactly the pairwise different element variables of its own `\exists{S}` prefix, in their
-/// order. It asserts coverage, every element of `S` in some generator's image, and no sharing:
-/// each generator ranges over all its arguments, so a term of its head is in its own image. The
-/// caller exempts it by form, beside a completeness check of its generators
-/// (`incomplete_no_junk`). Any other shape is counted: an alternative at a fixed argument
-/// (`l(X, c())`) or a bare variable makes every term outside it equal to some alternative's.
-///
-/// The `\or` is read through nested `\or`s at `S`, and `\bottom{S}()` operands are dropped
-/// wherever they stand (OVLTOP-4c, item 0): `\or` is associative with unit `\bottom`, so
-/// `\or(c(), \or(d(), \bottom))` denotes what kompile's flat `\or(c(), d(), \bottom)` does and
-/// asserts the same coverage. At least one generator is required.
-fn kompile_no_junk(pattern: &kore::Pattern) -> bool {
-    let kore::Pattern::Or { sort, .. } = pattern else {
-        return false;
-    };
-    let mut generators = Vec::new();
-    let mut work = vec![pattern];
-    while let Some(node) = work.pop() {
-        match node {
-            kore::Pattern::Or {
-                sort: or_sort,
-                arguments,
-            } if or_sort == sort => work.extend(arguments.iter().rev()),
-            kore::Pattern::Bottom { sort: bottom_sort } if bottom_sort == sort => {}
-            other => generators.push(other),
-        }
-    }
-    !generators.is_empty()
-        && generators.into_iter().all(|generator| {
-            let mut bound = Vec::<&kore::Variable>::new();
-            let mut node = generator;
-            while let kore::Pattern::Exists {
-                sort: exists_sort,
-                variable,
-                body,
-            } = node
-            {
-                if exists_sort != sort
-                    || variable.kind != kore::VariableKind::Element
-                    || bound.iter().any(|seen| seen.name == variable.name)
-                {
-                    return false;
-                }
-                bound.push(variable);
-                node = body;
-            }
-            matches!(node, kore::Pattern::Application { arguments, .. }
-            if arguments.len() == bound.len()
-                && arguments.iter().zip(&bound).all(|(argument, variable)| {
-                    matches!(argument, kore::Pattern::Variable(found) if found == *variable)
-                }))
-        })
 }
 
 /// The operand `t` of `\exists V. body` where `body` is `V = t` (or `t = V`) in the
@@ -7722,8 +7666,8 @@ impl BackendDefinition {
                     && attributes.collection.is_none()
             })
         };
-        // The sort of a no-junk sentence, a `constructor{}()` axiom (or one of kompile's no-junk
-        // form whatever its attributes, [`kompile_no_junk`]) whose pattern is an `\or` of
+        // The sort of a no-junk sentence, a `constructor{}()` axiom (or a no-junk listing
+        // whatever its attributes, [`crate::rule::no_junk_listing`]) whose pattern is an `\or` of
         // generators (each under its `\exists` prefix), where they are not complete (KCore's
         // ruling, 2026-12-04, OVLCLEAN-5). Complete, they list every symbol of the sort that
         // declares `constructor{}()` or is an overload member; for every proper subsort, an
@@ -7897,9 +7841,11 @@ impl BackendDefinition {
             }
         }
         for (position, &(pattern, attributes)) in clean_check.iter().enumerate() {
-            // Paired with [`overload_unclean_by`]'s exemption, which reads kompile's no-junk form
-            // whatever the axiom's attributes: every axiom it exempts is checked here too.
-            if (attributes.has(KoreAttribute::Constructor) || kompile_no_junk(pattern))
+            // Paired with [`overload_unclean_by`]'s exemption, which selects by the one no-junk
+            // predicate ([`crate::rule::no_junk_listing`]) whatever the axiom's attributes: every
+            // axiom it exempts is checked here too.
+            if (attributes.has(KoreAttribute::Constructor)
+                || crate::rule::no_junk_listing(pattern, attributes).is_some())
                 && let Some(sort) = incomplete_no_junk(pattern)
             {
                 unclean_families.extend(members_below(SideSort::Written(&sort)));
@@ -10068,13 +10014,12 @@ fn collect_finite_sort_constructors(
     let index = FixedRootSymbols::of(definition);
     let mut domains = BTreeMap::new();
     for axiom in &definition.axioms {
-        // A no-junk sentence: an `\or` the load sets aside, by its `constructor{}()` or by its
-        // no-junk shape whatever its attributes (`rule::no_junk_shaped`). It states that every
-        // value of its sort is an alternative's with or without a `\bottom` operand, `\or`'s unit
-        // (k-rust-a8's ruling of 2026-12-05, lane NOJUNKFORM), and so with one alternative too.
-        if !matches!(axiom.pattern, kore::Pattern::Or { .. })
-            || !crate::rule::constructor_axiom_set_aside(&axiom.pattern, &axiom.attributes)
-        {
+        // A no-junk sentence, selected by the one predicate every confinement reader shares
+        // ([`crate::rule::no_junk_listing`]; k-rust-a8's ruling (a) of 2026-12-05,
+        // NOJUNKFORM-2): a listing, with or without `constructor{}()` and a `\bottom` operand,
+        // `\or`'s unit, and so with one alternative too; never a simplification, a claim. An
+        // `\or` with a diagonal or a fixed argument is no listing and gives no domain.
+        if crate::rule::no_junk_listing(&axiom.pattern, &axiom.attributes).is_none() {
             continue;
         }
         let mut alternatives = Vec::new();

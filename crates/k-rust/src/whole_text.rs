@@ -879,7 +879,7 @@ pub enum UndecidedForm {
     /// open there; a run naming `distinct-texts` or `distinct-elements` answers under it; a run
     /// naming another reading refuses, as at [`Self::EquationNonLeftLinear`].
     EquationNonLeftLinearHookless,
-    /// An axiom carrying `constructor{}()`, or of the no-junk shape, that the load sets aside
+    /// An axiom carrying `constructor{}()` that the load sets aside
     /// (`k_rust_backend::rule::constructor_axiom_set_aside`) and that no reader of the text reads
     /// ([`unread_constructor_axioms`], lane NJUNREAD). The load builds no rule from such an
     /// axiom, so what it states is met with the text's other sentences only where a whole-text
@@ -4667,7 +4667,7 @@ fn is_collection_law(
 type NoJunkVerdict = (String, Option<&'static str>);
 
 /// The no-junk form: a sentence `\or{D}(g1, .., gn)` ([`no_junk_heads`]: a `\bottom{D}()` operand
-/// or `constructor{}()` written or not), each `gi` a generator listing ([`generator_listing`]),
+/// or `constructor{}()` written or not), each `gi` a generator listing,
 /// beside a symbol declared at `D` that is no sort injection, not hooked and no anywhere symbol
 /// unless written apart from every generator or met by every generator in a written `\not\and`
 /// (NJMIXED-2), and no function symbol unless decided false by its written one-value sentence or
@@ -4738,10 +4738,15 @@ fn no_junk_sentences(
     let mut found = Vec::new();
     for module in modules {
         for sentence in &module.sentences {
-            let Sentence::Axiom { pattern, .. } = sentence else {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
                 continue;
             };
-            let Some((sort, heads)) = no_junk_heads(pattern) else {
+            let Some((sort, heads)) = no_junk_heads(pattern, attributes) else {
                 continue;
             };
             let generators: BTreeSet<&str> = heads.iter().map(|head| head.name.as_str()).collect();
@@ -5192,13 +5197,18 @@ fn no_junk_injection_sentences(
     let mut found = Vec::new();
     for module in modules {
         for sentence in &module.sentences {
-            let Sentence::Axiom { pattern, .. } = sentence else {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
                 continue;
             };
             if errata::matching_in(errata_declarations, sentence).is_some() {
                 continue;
             }
-            let Some((sort, heads)) = no_junk_heads(pattern) else {
+            let Some((sort, heads)) = no_junk_heads(pattern, attributes) else {
                 continue;
             };
             for (&name, declared) in declarations {
@@ -5334,58 +5344,24 @@ fn or_operands(pattern: &Pattern) -> Option<(&Sort, Vec<&Pattern>)> {
     Some((sort, flat))
 }
 
-/// The symbol whose whole image the no-junk operand `operand` lists:
-/// `\exists X1. .. \exists Xk. g(Y1, .., Ym)` whose arguments `Yi` are pairwise distinct element
-/// variables and whose binders are exactly those variables, each binding one argument (lane
-/// NJUNREAD, the brief's step 2). Such an operand denotes the union of `g`'s values over every
-/// argument tuple, `g`'s whole image (introduction-to-matching-logic.tex:704-715, `\exists` a
-/// union over its variable's carrier). Any other operand is not read as a listing: a repeated
-/// argument (`\exists X. f(X, X)`, f's diagonal), a free variable (universally quantified at the
-/// axiom, a stronger sentence), a binder no argument uses (over an empty carrier the operand is
-/// empty), or an argument that is no variable each denote less, or other, than `g`'s image.
-fn generator_listing(operand: &Pattern) -> Option<&Symbol> {
-    let mut binders = BTreeSet::new();
-    let mut body = operand;
-    while let Pattern::Exists {
-        variable,
-        body: inner,
-        ..
-    } = body
-    {
-        if !binders.insert(variable.as_ref()) {
-            return None;
-        }
-        body = inner;
-    }
-    let Pattern::Application { symbol, arguments } = body else {
-        return None;
-    };
-    let mut arguments_seen = BTreeSet::new();
-    (distinct_variables(arguments, &mut arguments_seen) && arguments_seen == binders)
-        .then_some(symbol)
-}
-
-/// The sort and the generators' heads (sort parameters kept) of a no-junk sentence: an `\or`
-/// (nested `\or`s at one sort flattened, [`or_operands`]) of `\bottom`s and generator listings
-/// ([`generator_listing`]), at least one listing, all at one sort. An `\or` with another operand
-/// is not read. `\or` is associative with unit `\bottom` (introduction-to-matching-logic.tex:
-/// 732-741: it denotes the union of its operands), and an axiom holds where its pattern denotes
-/// the whole carrier, so with or without a `\bottom` the sentence states the same: every element
-/// of the sort is some listed generator's. Its attributes do not change that either
-/// (kk:t396-ctor-attribute-alone (3)): every no-junk reader reads the sentence by this form alone,
-/// with or without `constructor{}()` (k-rust-a8's ruling of 2026-12-05, lane NOJUNKFORM). An
-/// axiom of the no-junk shape this form does not read is refused
-/// ([`unread_constructor_axioms`]).
-fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
-    let (sort, flat) = or_operands(pattern)?;
-    let mut heads = Vec::new();
-    for operand in flat {
-        match operand {
-            Pattern::Bottom { sort: own } if own == sort => {}
-            operand => heads.push(generator_listing(operand)?),
-        }
-    }
-    (!heads.is_empty()).then_some((sort, heads))
+/// The sort and the generators' heads (sort parameters kept, left to right) of the axiom
+/// `pattern` carrying `attributes` where it is a no-junk sentence: the one predicate every
+/// confinement reader, the load and the backend's overload-cleanliness exemption share
+/// ([`k_rust_backend::rule::no_junk_listing`]; k-rust-a8's ruling (a) of 2026-12-05,
+/// NOJUNKFORM-2), so no sentence is set aside or exempt there and left uncounted here. It is an
+/// `\or` of `\bottom`s and generator listings, each `\exists X1. .. \exists Xk. g(Y1, .., Yk)`
+/// over pairwise distinct element variables its binders bind, each once, which denotes `g`'s
+/// whole image (introduction-to-matching-logic.tex:704-715). With or without a `\bottom`
+/// operand, `\or`'s unit (:732-741), and with or without `constructor{}()`
+/// (kk:t396-ctor-attribute-alone (3)), it states that every element of the sort is some listed
+/// generator's. An axiom carrying `simplification{}()` is a claim (kk:t217) and never one.
+/// A `constructor{}()` `\or` of another shape is refused ([`unread_constructor_axioms`]); an
+/// attribute-less one at the load.
+fn no_junk_heads<'p>(
+    pattern: &'p Pattern,
+    attributes: &Attributes,
+) -> Option<(&'p Sort, Vec<&'p Symbol>)> {
+    k_rust_backend::rule::no_junk_listing(pattern, attributes)
 }
 
 /// The written no-junk sentences at a sort declared `hasDomainValues{}()` with no sort hook
@@ -5432,13 +5408,20 @@ fn no_junk_domain_value_sentences(
     let mut found = Vec::new();
     for module in modules {
         for sentence in &module.sentences {
-            let Sentence::Axiom { pattern, .. } = sentence else {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
                 continue;
             };
             if errata::matching_in(errata_declarations, sentence).is_some() {
                 continue;
             }
-            let Some((sort @ Sort::Application { name, .. }, _)) = no_junk_heads(pattern) else {
+            let Some((sort @ Sort::Application { name, .. }, _)) =
+                no_junk_heads(pattern, attributes)
+            else {
                 continue;
             };
             if !valued.contains(name.as_str()) {
@@ -5578,13 +5561,18 @@ fn no_junk_bound_sentences(
     let mut written: Vec<(&Pattern, &Sort, Vec<&Symbol>, &str)> = Vec::new();
     for module in modules {
         for sentence in &module.sentences {
-            let Sentence::Axiom { pattern, .. } = sentence else {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
                 continue;
             };
             if errata::matching_in(errata_declarations, sentence).is_some() {
                 continue;
             }
-            if let Some((sort, heads)) = no_junk_heads(pattern) {
+            if let Some((sort, heads)) = no_junk_heads(pattern, attributes) {
                 written.push((pattern, sort, heads, module.name.as_str()));
             }
         }
@@ -6085,10 +6073,12 @@ fn bearing_default_no_junks<'m>(
         .iter()
         .flat_map(|module| &module.sentences)
         .filter_map(|sentence| match sentence {
-            Sentence::Axiom { pattern, .. }
-                if errata::matching_in(errata_declarations, sentence).is_none() =>
-            {
-                no_junk_heads(pattern).map(|(sort, _)| sort)
+            Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } if errata::matching_in(errata_declarations, sentence).is_none() => {
+                no_junk_heads(pattern, attributes).map(|(sort, _)| sort)
             }
             _ => None,
         })
@@ -6535,10 +6525,12 @@ pub(crate) fn generators<'m>(
         .iter()
         .flat_map(|module| &module.sentences)
         .filter_map(|sentence| match sentence {
-            Sentence::Axiom { pattern, .. }
-                if errata::matching_in(errata_declarations, sentence).is_none() =>
-            {
-                no_junk_heads(pattern)
+            Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } if errata::matching_in(errata_declarations, sentence).is_none() => {
+                no_junk_heads(pattern, attributes)
             }
             _ => None,
         })
@@ -7034,7 +7026,7 @@ fn determined_symbols<'m>(
             if errata::matching_in(errata_declarations, sentence).is_some() {
                 continue;
             }
-            if let Some((_, heads)) = no_junk_heads(pattern) {
+            if let Some((_, heads)) = no_junk_heads(pattern, attributes) {
                 signatures.push(heads);
                 continue;
             }
@@ -7464,13 +7456,18 @@ fn no_junk_unlisted_injection_sentences(
     let mut found = Vec::new();
     for module in modules {
         for sentence in &module.sentences {
-            let Sentence::Axiom { pattern, .. } = sentence else {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
                 continue;
             };
             if errata::matching_in(errata_declarations, sentence).is_some() {
                 continue;
             }
-            let Some((sort, heads)) = no_junk_heads(pattern) else {
+            let Some((sort, heads)) = no_junk_heads(pattern, attributes) else {
                 continue;
             };
             let listed: BTreeSet<&Sort> = heads
@@ -9036,13 +9033,18 @@ fn no_junk_coverage_sentences(
     let mut confinements: Vec<Confinement<'_>> = Vec::new();
     for module in modules {
         for sentence in &module.sentences {
-            let Sentence::Axiom { pattern, .. } = sentence else {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
                 continue;
             };
             if errata::matching_in(errata_declarations, sentence).is_some() {
                 continue;
             }
-            let Some((sort, generators)) = no_junk_heads(pattern) else {
+            let Some((sort, generators)) = no_junk_heads(pattern, attributes) else {
                 continue;
             };
             confinements.push((
@@ -11362,11 +11364,13 @@ fn unlisted_instances(
     ))
 }
 
-/// The axioms that the load sets aside, for their `constructor{}()` or their no-junk shape
-/// ([`k_rust_backend::rule::constructor_axiom_set_aside`]), and that no reader of the text reads
-/// ([`constructor_axiom_read`]), no erratum leaving them out: each found
-/// ([`UndecidedForm::ConstructorAxiomUnread`], lane NJUNREAD). The load builds no rule from such
-/// an axiom, so where no reader takes it nothing meets what it states with the other sentences.
+/// The axioms that the load sets aside ([`k_rust_backend::rule::constructor_axiom_set_aside`])
+/// and that no reader of the text reads ([`constructor_axiom_read`]), no erratum leaving them
+/// out: each found ([`UndecidedForm::ConstructorAxiomUnread`], lane NJUNREAD). The load builds
+/// no rule from such an axiom, so where no reader takes it nothing meets what it states with the
+/// other sentences. Each carries `constructor{}()`: one without it is set aside only where it is
+/// a no-junk listing ([`no_junk_heads`]'s predicate, k-rust-a8's ruling (b) of 2026-12-05,
+/// NOJUNKFORM-2), which every no-junk reader reads; any other the load refuses.
 fn unread_constructor_axioms<'m>(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
@@ -11393,15 +11397,10 @@ fn unread_constructor_axioms<'m>(
                 UndecidedSentence {
                     form: UndecidedForm::ConstructorAxiomUnread,
                     sentence: format!(
-                        "the axiom {} of the module {}, which {} and which neither the load nor \
-                         any whole-text reader reads",
+                        "the axiom {} of the module {}, which carries constructor{{}}() and \
+                         which neither the load nor any whole-text reader reads",
                         Printer::compact().print_pattern(pattern),
-                        module.name,
-                        if has_attribute(attributes, "constructor") {
-                            "carries constructor{}()"
-                        } else {
-                            "has the no-junk shape"
-                        }
+                        module.name
                     ),
                 },
                 None,
@@ -11432,10 +11431,10 @@ fn unread_constructor_axioms<'m>(
 ///   2026-12-05, OVLTOP-4d).
 ///
 /// Nothing else: a `\bottom`, an `\or` with another operand (a repeated or free argument, a
-/// binder no argument uses), or a `\not` or `\implies` of another shape. So an axiom of the
-/// no-junk shape (`k_rust_backend::rule::no_junk_shaped`) one of whose operands lists no
-/// generator's whole image is refused, never skipped (k-rust-a8's ruling of 2026-12-05, lane
-/// NOJUNKFORM: a loaded-but-unread spelling is a gap, read it or refuse).
+/// binder no argument uses), a `simplification{}()` `\or` (a claim, which no reader counts as a
+/// confinement), or a `\not` or `\implies` of another shape. So a `constructor{}()` `\or` one of
+/// whose operands lists no generator's whole image is refused, never skipped (k-rust-a8's ruling
+/// of 2026-12-05, lane NOJUNKFORM: a loaded-but-unread spelling is a gap, read it or refuse).
 fn constructor_axiom_read(
     pattern: &Pattern,
     attributes: &Attributes,
@@ -11448,7 +11447,7 @@ fn constructor_axiom_read(
     };
     match pattern {
         Pattern::Or { .. } => {
-            no_junk_heads(pattern).is_some()
+            no_junk_heads(pattern, attributes).is_some()
                 || or_operands(pattern).is_some_and(|(sort, operands)| {
                     operands
                         .iter()

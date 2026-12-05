@@ -181,6 +181,32 @@ fn the_form_without_its_constructor_attribute_is_left_out_the_same() {
     );
 }
 
+/// NOJUNKFORM-2 (k-rust-a8's ruling (a) of 2026-12-05): the finite constructor domains select a
+/// no-junk sentence by the one predicate every confinement reader shares
+/// ([`crate::rule::no_junk_listing`]). The optional cell's sentence with `inj` applied at a fixed
+/// `<bal>` argument carries `constructor{}()`, so the load sets it aside, yet it lists no
+/// generator's whole image, so no reader counts it and it gives no domain; without the attribute
+/// the load refuses it, no listing. The listing carrying `simplification{}()` is a claim
+/// (kk:t217), not a sentence: it gives no domain either.
+#[test]
+fn only_a_no_junk_listing_gives_a_finite_domain() {
+    let optional = Sort::simple("SortAcctCellOpt");
+    let fixed = |attributes: &str| {
+        load(&[format!(
+            r"axiom{{}} \or{{SortAcctCellOpt{{}}}}(LblnoAcctCell{{}}(), \exists{{SortAcctCellOpt{{}}}}(I:SortIdCell{{}}, inj{{SortAcctCell{{}}, SortAcctCellOpt{{}}}}(Lbl'-LT-'acct'-GT-'{{}}(I:SortIdCell{{}}, Lbl'-LT-'bal'-GT-'{{}}()))), \bottom{{SortAcctCellOpt{{}}}}()) [{attributes}]"
+        )])
+    };
+    let attributed = fixed("constructor{}()").unwrap();
+    assert!(attributed.finite_constructor_heads(&optional).is_none());
+    assert!(fixed("").is_err());
+    let claim = load(&[optional_no_junk("constructor{}(), simplification{}()")]);
+    assert!(
+        !claim
+            .as_ref()
+            .is_ok_and(|claim| claim.finite_constructor_heads(&optional).is_some())
+    );
+}
+
 /// A text without the sentence leaves nothing out.
 #[test]
 fn a_text_without_the_sentence_leaves_nothing_out() {

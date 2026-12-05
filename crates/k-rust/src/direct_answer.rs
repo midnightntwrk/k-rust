@@ -330,8 +330,8 @@ pub mod tickets {
     pub const EQ_NON_LEFT_LINEAR: &str = "KK-KRUST-L3-EQ-NON-LEFT-LINEAR";
     /// The text states an axiom that the load sets aside
     /// (`k_rust_backend::rule::constructor_axiom_set_aside`: carrying `constructor{}()`, an `\or`,
-    /// a `\bottom`, a `\not`, or an `\implies` whose conclusion is no `\equals`; or, whatever its
-    /// attributes, an `\or` of the no-junk shape) and that no whole-text reader reads
+    /// a `\bottom`, a `\not`, or an `\implies` whose conclusion is no `\equals`; without it, only
+    /// a no-junk listing, which every reader reads) and that no whole-text reader reads
     /// (`crate::whole_text`, the `constructor-axiom-unread` form): a no-junk sentence one of whose
     /// operands is no generator listing (an application whose arguments are distinct variables
     /// its own `\exists` binders bind, each once); a `\not` or `\implies`
