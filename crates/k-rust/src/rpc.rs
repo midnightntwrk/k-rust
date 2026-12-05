@@ -4671,6 +4671,151 @@ endmodule []
         assert_eq!(contrast["result"]["satisfiable"], "Sat", "{contrast:#}");
     }
 
+    /// The `execute` responses for `start` over a server of `text` whose default module is
+    /// `module`, in each of the three ways a request is strict or not: a default server and a
+    /// default request, a default server and a strict request, a strict server (whose mode is a
+    /// floor) and a default request. Each is named for the pin's message.
+    fn execute_in_each_mode(text: &str, module: &str, start: &str) -> Vec<(&'static str, Value)> {
+        use k_rust::backend::ReadingModeArg::{Default, Strict};
+        let state = encode_kore(&parse_pattern(start).unwrap()).unwrap();
+        [
+            ("default", Default, "default"),
+            ("strict request", Default, "strict"),
+            ("strict server", Strict, "default"),
+        ]
+        .into_iter()
+        .map(|(name, server, request_mode)| {
+            let mut service = RpcService::with_backend(
+                Backend::new(text, module.to_owned(), BackendOptions::DEFAULT).unwrap(),
+            )
+            .with_reading_mode(server);
+            let params = json!({ "state": state, "reading-mode": request_mode });
+            (name, request(&mut service, 1, "execute", params))
+        })
+        .collect()
+    }
+
+    /// NJCOV-3 over the wire (lane RPCWATCH; k-rust-a8's ruling of 2026-12-05: the no-junk
+    /// coverage is checked at every state the run visits): NJCOV2-INJ's text (whole_text's
+    /// `MET_COVERAGE_INJ_TEXT`) with one more rule, out(X) => fin(). The run's one end, fin(),
+    /// holds no application of h, and the start go() holds none either, so neither the start's
+    /// reading nor the ends' check finds it; only the visited state out(f(inj(h(b())))) holds one
+    /// at a covered position. A default `execute` refuses with the coverage, naming that position,
+    /// and gives no state. A strict one (by its request or by the server's floor) takes no step:
+    /// the step from go() rests on readings a strict run does not take, so the run stops at its
+    /// start, depth 0, naming those open points, and never visits the state the coverage is met
+    /// at, nor gives fin(). (kore-exec's strict run of the same text does step past go() and
+    /// refuses there, at t396's constructor-attribute-meaning, its message carrying the
+    /// coverage; both are stops, neither a value.)
+    #[test]
+    fn execute_refuses_a_coverage_the_run_meets_at_an_intermediate_state() {
+        const MET_COVERAGE_MID_TEXT: &str = r#"[]
+module NJCOV3-MID
+  sort SortD{} []
+  sort SortT{} []
+  sort SortE{} []
+  sort SortP{} []
+  sort SortQ{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblz{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbls{}(SortD{}) : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortE{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortE{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblh{}(SortE{}) : SortD{} [function{}()]
+  symbol Lblf{}(SortT{}) : SortP{} [function{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblf{}(K0:SortT{}))) []
+  symbol Lbldone{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgo{}() : SortQ{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblout{}(SortP{}) : SortQ{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortD{}, SortT{}} (From:SortD{}))) [subsort{SortD{}, SortT{}}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblh{}(K0:SortE{}))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortE{}, R} (X0:SortE{}, Lbla{}()), \top{R} ())), \equals{SortD{}, R} (Lblh{}(X0:SortE{}), \and{SortD{}} (Lblz{}(), \top{SortD{}} ()))) []
+  axiom{} \or{SortD{}} (Lblz{}(), \exists{SortD{}} (X:SortD{}, Lbls{}(X:SortD{})), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortT{}, R} (X0:SortT{}, inj{SortD{}, SortT{}} (Lblz{}())), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortT{}), \and{SortP{}} (Lbldone{}(), \top{SortP{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortT{}, R} (X0:SortT{}, inj{SortD{}, SortT{}} (Lbls{}(X:SortD{}))), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortT{}), \and{SortP{}} (Lbldone{}(), \top{SortP{}} ()))) []
+  axiom{} \rewrites{SortQ{}} (Lblgo{}(), Lblout{}(Lblf{}(inj{SortD{}, SortT{}} (Lblh{}(Lblb{}()))))) []
+  symbol Lblfin{}() : SortQ{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortQ{}} (Lblout{}(X:SortP{}), Lblfin{}()) []
+endmodule []
+"#;
+        for (mode, response) in
+            execute_in_each_mode(MET_COVERAGE_MID_TEXT, "NJCOV3-MID", "Lblgo{}()")
+        {
+            if mode != "default" {
+                let result = &response["result"];
+                assert!(
+                    result["reason"] == "aborted"
+                        && result["depth"] == 0
+                        && result["state"]["term"]["term"]["name"] == "Lblgo"
+                        && result["open-points"]
+                            .as_array()
+                            .is_some_and(|points| { !points.is_empty() }),
+                    "{mode}: {response:#}"
+                );
+                continue;
+            }
+            assert!(response.get("result").is_none(), "{mode}: {response:#}");
+            assert_eq!(response["error"]["code"], -32002, "{mode}: {response:#}");
+            let error = response["error"]["data"]["error"].as_str().unwrap();
+            assert!(
+                error.starts_with("undecided text: ")
+                    && error.contains(k_rust::direct_answer::tickets::NOJUNK_COVERAGE)
+                    && error.contains("Lblh, whose application the run reached unevaluated")
+                    && error.contains("the argument 0 of inj within the argument 0 of Lblf"),
+                "{mode}: {error}"
+            );
+        }
+    }
+
+    /// OVLCOV over the wire (lane RPCWATCH; k-rust-a8's ruling of 2026-12-05): an overload axiom
+    /// holds as written, so where its left side sumEE(K0, inj(K1)) may meet a state term at
+    /// another injection, sumEE(a, inj2(v)), the rule on sumEI may apply where the run's step
+    /// found none (kk:t841-several-sort-injections (3)). c4536's start is the run's one state and
+    /// leaf; its midway variant adds sumEE(X, inj2(Y)) => d, which the step applies at the start,
+    /// so the start is only visited and d is the one end. Every `execute` refuses with
+    /// overload-axiom-meet-undecided in both modes (the overload watch takes no strict stop), and
+    /// none gives a state.
+    #[test]
+    fn execute_withholds_an_overload_axiom_meet_in_both_modes() {
+        let name = "c4536-t197written-twin-ovldown-inj2";
+        let directory = std::env::var_os("KRS_KORE_ROOT")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| {
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore")
+            })
+            .join("native/controls")
+            .join(name);
+        let control = std::fs::read_to_string(directory.join(format!("{name}.kore"))).unwrap();
+        let start = std::fs::read_to_string(directory.join("start.kore")).unwrap();
+        let midway = control.replace(
+            "endmodule []",
+            r"  symbol Lbld{}() : SortE{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lbld{}())) []
+  axiom{} \rewrites{SortE{}} (LblsumEE{}(X:SortE{}, inj2{SortV{}, SortE{}}(Y:SortV{})), Lbld{}()) []
+endmodule []",
+        );
+        assert_ne!(midway, control, "c4536's text closes with `endmodule []`");
+        for (context, text) in [("c4536", &control), ("midway", &midway)] {
+            for (mode, response) in execute_in_each_mode(text, &name.to_uppercase(), &start) {
+                assert!(
+                    response.get("result").is_none(),
+                    "{context}, {mode}: {response:#}"
+                );
+                assert_eq!(
+                    response["error"]["code"], -32002,
+                    "{context}, {mode}: {response:#}"
+                );
+                let error = response["error"]["data"]["error"].as_str().unwrap();
+                assert!(
+                    error.starts_with("undecided text: ")
+                        && error.contains(k_rust::direct_answer::tickets::UNDECIDED)
+                        && error.contains("overload-axiom-meet-undecided"),
+                    "{context}, {mode}: {error}"
+                );
+            }
+        }
+    }
+
     /// whole_text's NJONE-SEVEN-UNFREE text (NJONE-7, KCore's t396 bullet): D = z | s(D) | e, e
     /// a function generator tied to s(z), so D's generators are not all free and h, applied by
     /// go => r(h()), is not determined. A default request answers under t396's
