@@ -1,5 +1,46 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5441-kdhooktotal2-t465-ceil-domain-total-head.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): kompileShape adds f's
+#   functional mark and one-value axiom, a written one-value sentence the no model's ids turn on.
+#   The text (a bare :N is a line of c5441-kdhooktotal2-t465-ceil-domain-total-head.kore): one sort S with
+#   no hook; c of (S) and the constant d (:4, :5); f of (S) to S declared with function{}() and total{}()
+#   and nothing else (:7); the one-value sentences of d and of every c-term (:9, :10); every c-term apart
+#   from d (:12); the domain sentence \implies(\top, \ceil(f(I)) = \exists K. I = c(K)) (:14); and the one
+#   rewrite axiom d => c(d) (:16). The start is d. No sentence applies f in a rule or the start, and no
+#   one-value sentence of f is written.
+#   f at d. Every written axiom holds at every valuation, and \implies(\top, P) denotes what P denotes
+#   (introduction-to-matching-logic.tex:679-684). Take I at d's element (d has one, :9). For every element
+#   k of S, c(k) is one element (:10) and shares none with d (:12), so the equality I = c(K) is the empty
+#   set at every K, and \exists K of it is the empty set. :14 then states \ceil(f(d)) empty: f(d) denotes
+#   nothing. f carries function{}() and total{}(): kk:t465-total-with-function (settled) gives it exactly one
+#   value at every argument, d's element among them, its total{}() the at-least part. No subset of S's
+#   carrier is both empty and one element (tex:704-713), so the text has no model, whatever its start.
+#   The ids. The no value falls at a tuple of elements (d's) at the totalled symbol f itself, not through
+#   an empty argument, so it contradicts t465's at-least part, and t465 is the entry that states the no
+#   model (its [ruling] statement: a sentence that gives such a symbol no value at some argument makes the
+#   text have no model; native/controls/c35-h0b-int-add-sort's end names it so, KCore's rule of
+#   2026-12-05). kk:t836-written-facts-no-denotation is not named: no one-value sentence of f is written,
+#   and its clause (c) leaves a one value of function{}() beside total{}() to t465. No other route
+#   supplies f's one value: f carries function{}(), so kk:t400-ctor-functional's test does not select it
+#   (its [ruling.kore] (3)), and no functional{}(). The facts of c and d are written. No point is open and
+#   no default is used, so the end is nomodel(kk:t465-total-with-function) in both modes.
+#   The contrast. With total{}() removed, f carries function{}() alone, at most one value: f(d) empty is a
+#   model, d steps to c(d) and to no other (kk:t02-step-successors), and c(d) is final, no left side
+#   matching it (:12; kk:t06-final-configuration): the end {c(d)}. A run that misses the no model gives
+#   those finals.
+#   What kore.k answers. kore.k does not read the domain sentence, and answers unsupported("KK-EQ-OFF-FORM")
+#   here and at the contrast alike (krust 75ce2b3a34 krun of a kcompile close to main and of kdhooktotal
+#   6a7a39e4f3's kore.k, 2026-12-05): a ticket, no wrong value, under FLOW.toml's waiver. It kills no
+#   mutation.
+
 [inputs]
 DEF = { "$file" = "c5441-kdhooktotal2-t465-ceil-domain-total-head.kore" }
 PGM = { "$file" = "start.kore" }
 MODULE = "C5441-KDHOOKTOTAL2-T465-CEIL-DOMAIN-TOTAL-HEAD"
 READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t465-total-with-function\\\"\",\"String\")))" } }]

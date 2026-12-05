@@ -20,17 +20,18 @@ one-value's \exists Val. Val = f(K0), at-least-one's \ceil(f(K0))), and d has it
 is empty and non-empty under every reading, and no subset of S's carrier is both (tex:704-713): the
 text has no model, whatever its start, as at native/controls/c4537-t197written-noval-t397-open, whose
 p is selected by the same test.
-The ids. The no model is kk:t836-written-facts-no-denotation's construct, a written sentence giving an
-application no value beside the element an attribute states (its clause (c), the one value read from
-an attribute), and it is named alone (KCore, 2026-12-05). t400 supplies a count every one of its
+The ids. The no model is kk:t836-written-facts-no-denotation's clause (c): its reason bullet "Through
+a written definedness sentence" admits \ceil(t) equated to a pattern that denotes nothing at the
+argument under every reading, as :14 at d, as the empty value an equation with an empty right side
+states, beside the at-least part of a one-value fact; here that part is t400's. t836 is named alone
+(KCore, 2026-12-05). t400 supplies a count every one of its
 readings gives, so it is neither named nor recorded (t836's statement, "Recorded, not named").
 kk:t397-functional-attribute-alone's functional-axiom would state f's one value too, but the route
 through t400's lower bound needs no reading, so t397 is not recorded and no reading of it parts the end
 (it could only add the at-most part). No point is open: the end is nomodel(t836) in both modes, with no
-default recorded. An entry gap, KCore's to send to e5 (2026-12-05): t836 (c)'s narrowing names the
-empty value stated by an equation that applies or by K's text through a hook; a written definedness
-sentence that is \bottom at the argument, as :14 at d, fixes the empty value the same way, and this
-control is an instance of it.
+default recorded. (Before main f5a3dd8306, t836 (c)'s narrowing named the empty value stated by an
+equation that applies or by K's text through a hook only; this control was one of the instances
+KCore sent to e5 for that bullet.)
 The contrast. kk:t400-ctor-functional's test selects f however it is marked but by the attributes it
 excludes, so removing functional{}() leaves the no model. The contrast that gives finals is c5441's:
 f with function{}() alone, outside t400's test, where f(d) empty is a model and the end is {c(d)}

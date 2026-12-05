@@ -26,15 +26,18 @@ empty set, which no carrier is (carriers are non-empty, tex:704-713): the text h
 its start.
 The ids (KCore, 2026-12-05). The minimal contradiction is :16 at X = 0 with the hook's stated value
 (t405 (A)) and Bool's distinct values (t405 (D)), every one of them settled, so the end is the same in
-both modes and nothing is recorded. It is kk:t836-written-facts-no-denotation's construct: a written
-sentence that states a value of an application the text makes apart from the value it has, the shape
-of its clause (e), the value stated through a hook as its clause (g) admits a value so stated; t836 is
-named. kk:t465-total-with-function is not named: total{}() beside function{}() only restates the
-non-emptiness the hook's value already gives, and without the hook's value total{}() and :16 have a
-model (ne(0, 0) = {true}), so t465 is no independent minimal route. An entry gap, KCore's to send to
-e5 (2026-12-05): t836's clauses name an equation or an equality against the value, not a written
-definedness sentence that holds at the argument only where the value is another; this control is an
-instance of it, beside native/controls/c5442-kdhooktotal2-t836-ceil-domain-functional-head.
+both modes and nothing is recorded. It is kk:t836-written-facts-no-denotation's clause (e), by its
+reason bullet "Under its own definedness, and against a hook's value": :16 is \equals(\ceil(t),
+\equals(t, v)) at t = ne(0, 0) and v = true, which where t has an element states t to be v's set, and
+the value it is against is the one K's text states through INT.ne's hook, decided at the ground
+domain values 0 and 0, on no unsettled reading; true is apart from it (t405 (D)). t836 is named.
+kk:t465-total-with-function is not named (t836's statement now says so at this shape): total{}()
+beside function{}() only restates the non-emptiness the hook's value already gives, and without the
+hook's value total{}() and :16 have a model (ne(0, 0) = {true}), so t465 is no independent minimal
+route, and the ids are the union over independent minimal routes only. (Before main f5a3dd8306, t836's
+clauses named an equation or an equality against the value only; this control was one of the
+instances KCore sent to e5 for that bullet, beside
+native/controls/c5442-kdhooktotal2-t836-ceil-domain-functional-head.)
 The contrast. With \top on :16's right side, \ceil(ne(X, 0)) = \top states ne(X, 0) defined at every X,
 which the hook's value meets: the text has a model, go steps to b and to no other
 (kk:t02-step-successors), and b is final (:14; kk:t06-final-configuration): the end {b}. A run that
