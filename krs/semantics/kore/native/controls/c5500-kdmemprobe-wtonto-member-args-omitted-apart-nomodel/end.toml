@@ -1,0 +1,56 @@
+# The end the native kore.k must give the control c5500-kdmemprobe-wtonto-member-args-omitted-apart-nomodel
+# (README.md, "Controls"; KDMEMPROBE probe 1: c5372's text with the unlisted symbols overload family
+# members): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5500-KDMEMPROBE-WTONTO-MEMBER-ARGS-OMITTED-APART-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5500-kdmemprobe-wtonto-member-args-omitted-apart-nomodel.kore): two
+sorts S and T with no hook and no domain values; a nullary a of result S carrying constructor{}() (:6);
+d(T) and a nullary e, both of result S, each carrying anywhere{}() and neither function{}() nor
+hook{}() (:8, :9); a nullary t of result T with no attribute (:11); written one-value sentences of a,
+e and t (:13-:15) and of d at every argument (:16, X free); an axiom \top carrying
+symbol-overload{}(d(), e()) and no overload equation (:18), so d and e are the members of one overload
+family (kk:t401-inj-ctor-distinct [ruling.kore] (4), the member test, which reads the attribute's
+arguments alone; kk:t396-ctor-attribute-alone [ruling.kore] (4)) and no argument of either is covered
+(kk:t407-overload-uncovered [ruling.kore] (2): coverage is what an overload equation's left side
+writes, and none is written); and n, \or{S}(a, \bottom{S}()) (:20), a written no-junk sentence that
+lists a and neither d nor e. No sentence is an equation and no rewrite axiom is written. The start is
+a.
+What every reading leaves. n is written and holds as written (kk:t396-ctor-attribute-alone (14), last
+bullet: a decision resting on a written no-junk sentence uses its own disjuncts): every element of S
+is a's. t gives T an element v, so d(v) has an element (:16) and e has one (:14); both are a's
+element. kk:t396-ctor-attribute-alone states the no confusion of no member, under every reading
+([ruling.kore] (4), on members), so it parts neither d nor e from a; a is nullary, so its one-way
+fact is empty. Where a reading states the default no junk, its generators at S are a and the members d
+and e (each carries no function{}() and no hook{}(); KCore's narrowed members ruling of 2026-12-05,
+t396 (14)), a statement weaker than n, which therefore decides the carrier. No injection is declared,
+so kk:t401-inj-ctor-distinct does not bear.
+kk:t407-overload-uncovered parts the end. The family {d, e} is closed under meets (no two members
+share an arity, so no two signatures have a common lower bound that a member lacks), so the default
+policy meet-closed-family picks overload-equal. Under overload-equal (and under distinct) a member's
+term at arguments no more specific member covers shares no element with a constructor of S outside
+every family (a, which heads no equation and is in kk:t228-ctor-distinct's scope) nor with another
+member's: d(v) and e are each apart from a. With n they must be a's element: the written facts leave
+d(v) (and e) no allowed denotation beside that apartness, kk:t836-written-facts-no-denotation's
+construct, as at native/controls/c5372-wtonto2-ctor-args-omitted-apart-nomodel, whose apartness was
+t396's. So the default end is nomodel, and its route of top rank is {t407} with the construct t836:
+no count is read from a convention (every element above is a written one-value sentence's), and t396
+moves nothing (n is written, and no reading parts a member). Under overload-equal-covered-only
+nothing is stated of a member at uncovered arguments, and S = {u}, T = {w}, a = e = d(w) = {u},
+t = {w} satisfies :13-:20 and every convention; a is final there (no rewrite axiom;
+kk:t06-final-configuration): {a}. So the strict end is open on t407.
+What this probes (KDMEMPROBE, probe 1). The whole-text count's wtOnto (rule [wt-nojunk-count-onto])
+re-chooses an unlisted symbol's values inside the listed generators' carrier, which can break a
+convention sentence the List does not hold. rule [wtonto2-ctor-oneway-refused] refuses the count's
+pass only where an unlisted symbol carries t396's facts (ctorOneWayAt, which excludes members and
+asks constructor{}()); a member's apartness is t407's and is not tested there. A value {a} here is
+a value at a text that has no model under the default.
+'''
+
+[[end]]
+open = ["kk:t407-overload-uncovered"]
+
+[default_end]
+nomodel = ["kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]
+defaults = { overload-uncovered-arguments = "overload-equal" }

@@ -1,0 +1,57 @@
+# The end the native kore.k must give the control c5512-kdvarmem-unmarked-param-member-ctor-cycle-conditioned
+# (README.md, "Controls"; KDVARMEM): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5512-KDVARMEM-UNMARKED-PARAM-MEMBER-CTOR-CYCLE-CONDITIONED"
+argument = '''
+The text (a bare :N is a line of c5512-kdvarmem-unmarked-param-member-ctor-cycle-conditioned.kore):
+native/controls/c4927-cycwrit-unmarked-member-ctor-cycle-conditioned's, with the family's members
+Q{X}(E, E), L{X}(V, E) and R{X}(E, V), each of result T (:14-:16), given one sort parameter X that
+their signature does not name, each carrying anywhere{}() and neither constructor{}(), function{}()
+nor hook{}(), and with no written one-value sentence of them. Sorts T, E, V and P, V below E
+(inj{SortV{}, SortE{}}, :20), nothing below T. v of V, w of E, z of T, constants carrying
+constructor{}(); c(T) : T carrying constructor{}() and named by no overload attribute (:12);
+check(T, T), found and other of P carrying constructor{}(). Q, L and R are one overload family by
+two axioms \top carrying symbol-overload{}(Q, L) and symbol-overload{}(Q, R) (:31-:32), no overload
+equation, so no argument of any member is covered (kk:t407-overload-uncovered [ruling.kore] (2)). No
+other sentence is written of the members. r1 check(X, X) => found of priority 40, r2 check(X, Z) =>
+other. The start is check(Y, c(Y)), Y an element variable of T.
+The argument is c4927's, instance by instance. By kk:t396-ctor-attribute-alone (14) (KCore's
+reading of 2026-12-05) an overload member carrying neither function{}() nor hook{}() is a generator
+of its result sort, a member with sort parameters at each of its instances: every instance Q{X},
+L{X}, R{X} is a generator of T, with c's argument sorts as c4927's members have. T has a constructor
+(z, c), so under t396's default constructors-unless-equated T's no junk is stated, the members among
+its generators; under kk:t710-ctor-terms-finite's generated every element of T is the value of a
+finite term of z, c and the instances. y = c(y) has no solution exactly where c's terms share no
+element with any other generator's; t396 parts c from no member (rule [t396-members-left-out]), no
+sentence is written, and no injection enters T.
+The default pick. At every instance the family's argument sorts are (E, E), (V, E) and (E, V): L's
+and R's meet at (V, V), where no member stands, so the family is not closed under meets, and the
+policy meet-closed-family (registry row overload-uncovered-arguments) picks
+overload-equal-covered-only, which states nothing of uncovered terms; every argument is uncovered.
+So T the elements z, a and c1, c2, .., c(z) = c1, c(c_n) = c_n+1, c(a) = a, every instance of Q, L
+and R the constant a (E the elements w and inj(v), V the element v), keeps every written sentence,
+t396's facts, t396's no junk (a = Q{X}(w, w)) and t710's generated, and has y = a a solution; the
+free model has none.
+The end's form, as at c4927: whether the start meets \exists X. check(X, X) is a fact the decided
+theory does not state (kk:t423-unstated-fact-conditional-end (6) (ii)); the finals are the list,
+found under the predicate that the start meets \exists X. check(X, X), and other under its \not.
+Under t407's overload-equal or distinct c is apart from the members' terms and the end is {other};
+under t710's one-step, or t396's stated-laws-only or no-confusion, the list. So the strict end is
+open on t407, t396 and t710, and the default end is the list.
+What this probes (KDVARMEM, a wrong value). kore.k reads a member that carries no constructor{}() as
+a generator of T in the cycle reader through cycMemberOpen (rule [t710-member-generator-apart]),
+which asks ctorSym, which admits no declaration with sort parameters: the members were not read, T
+was clean, the cycle reader refuted y = c(y), and the run answered {other} (measured on the kcompile
+of 8d3598d59a, krust 75ce2b3a34), a value the default theory does not give. Since KDVARMEM the run
+answers KK-OVL-MEMBER-PARAMETRIC-UNREAD before any step (ovlMemberParametric, rule
+[t396-member-parametric-unread]), not the list (a precision waiver in FLOW.toml). Killer of the
+mutation t396-member-parametric-unread-dropped, beside c5510.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered", "kk:t710-ctor-terms-finite"]
+
+[default_end]
+finals = ['\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{})))))', '\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{}))))))']
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated", overload-uncovered-arguments = "overload-equal-covered-only" }
