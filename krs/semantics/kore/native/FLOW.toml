@@ -2660,6 +2660,17 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
 reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-reach-closure], then rule [t407-overload-equal-injection-unclean]; REACH): c5148's text with h dropped and its sentence written X:T = Y:T, every position of it at T. c2, a constructor from Exp into T with its one way written, carries g's result sort Exp into T, so T is in g's and p's result cones and the sentence's sides count: the family is not clean, and, closed (the pick overload-equal), the injection pair is the ticket. By meaning T is one element, so c2 is constant on Exp, by its one way Exp is one element and p(i) is inj{Int,Exp}(one())'s element in every model, which overload-equal contradicts: the default end is nomodel (end.toml); a ticket, no value. Before REACH the cone read the written subsort pairs alone and kore.k answered the start's finals here (main 7b1de56910), a wrong value. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
 
+# KDINJSTEPFIX (2026-12-05): measured in the desk kcompile of kdinjstep bdc2d31ae6 (krust 75ce2b3a34, answer.ts
+# --expect). c5297's answer moves from the start's finals (equal) to KK-APART-TIED-BY-EQUATION: an over-ticket,
+# sound, no value.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5297-reach-non-injective-map-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision; KK-APART-TIED-BY-EQUATION (rule [kdinjstep-bind-not-one-way], KDINJSTEPFIX): r: top(p(X:Int)) => fin reads X below p, and no stated fact makes p one way (the overload axiom g(inj{Int,Exp}(X)) = p(X) ties it, as the ticket names), so oneBind answers oneWayAt's Why on r's candidate verdict. By meaning r never applies: under overload-equal, {g, p} closed and clean, p(x) is apart from inj{Int,Exp}(v), so the default end is the start's finals (end.toml). kore.k's ticket loses that, no value. Before KDINJSTEPFIX main answered the finals, equal. Closed forward by judging the bind only where the match survives the apart reading"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5295-reach-injective-attribute-sort-variables-nomodel/kore-k.toml"

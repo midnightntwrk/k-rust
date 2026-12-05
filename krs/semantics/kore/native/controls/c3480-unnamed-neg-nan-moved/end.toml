@@ -43,6 +43,16 @@ denotes the same set in both. So no pattern list gives the finals in every model
 is open on kk:t400-ctor-functional. Under one-value, the registry's decided default (parameter
 constructor-term-value-count), the end is the finals above, the [default_end] below. This paragraph
 is the same in every control T400K3 opens on t400 at a final reached by a step.
+Why c's one-way sentence is written (KDINJSTEPFIX, 2026-12-05). The text also states
+\implies(\and(c(X0), c(Y0)), c(\and(X0, Y0))), the no confusion of c with itself
+(introduction-to-matching-logic.tex:1017-1027), in native/controls/c5445's :20 form; the count
+paragraph above already lists the one-way axioms among the sentences that stand. The step argument
+above ("the successor is d of that same element") takes X := neg(NaN) as the one valuation at which
+c(X) holds the c-term. Without the sentence c carries no attribute and nothing makes it one to one: in
+a model with c(neg(NaN)) = c(f'), f' another Float, the c-term also steps to d(f'), and the finals
+would be bound by \exists, which kore.k answers by the missing fact's ticket KK-WAVE0-L3-UNSTATED
+(oneBind, kore.k section 4; native/controls/c5520's point). This control is about carrying an
+unnamed value through a step, not about injectivity, so the sentence is written and the ends stand.
 '''
 
 [[end]]

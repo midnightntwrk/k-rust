@@ -1,0 +1,64 @@
+# The ends the native kore.k must give the control c5520-kdinjstep-noninjective-lhs-step (README.md,
+# "Controls"; KDINJSTEP, from KCore's ENDCHECK at c742): the module whose theory is read, the strict end
+# and the default-mode end, and the argument for them from the entries' rulings. Written by hand; it has
+# no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5520-KDINJSTEP-NONINJECTIVE-LHS-STEP"
+argument = '''
+The text: native/controls/c742-resid-kept-by-step's as it stood before KDINJSTEP. Sorts F and N
+declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); root declared with hook{}("FLOAT.root"), a
+function and not total; constants go, and c and e of one argument at F, c and e with no attribute; the
+one-value axioms of go, of every c-term and of every e-term; the three apart axioms (go, c-terms and
+e-terms pairwise share no element); and the two rewrite axioms go => c(root(2.0, 2)) and c(X) => e(X).
+No sentence states that c is one to one: c carries neither constructor{}() nor injective{}(), so
+neither kk:t396-ctor-attribute-alone nor kk:t493-injective-attribute-alone speaks of it, and no
+\implies(\and(c(X0), c(Y0)), c(\and(X0, Y0))) is written (as native/controls/c5297's argument reads a
+symbol with no attribute). No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The value of root(2.0, 2) as at c742: under float-root-inexact-rounding's decided default
+nearest-even it is the binary64 datum r nearest the square root of 2 (c742's argument, KDT843).
+The step at the c-term c(r) (kk:t02-step-successors [ruling.kore] (1), (2); the axiom c(X) => e(X)
+holds at every valuation of X). c(r) is one element, s. At each X with s among c(X)'s elements, s has a successor in e(X),
+and by the closure only those. Every c-term is one element (its written axiom), so s is c(X)'s element
+exactly where c(X) and c(r) share one, \ceil(\and(c(X), c(r))). That holds at X = r, and at any other
+X only in a model where c is not one to one there. Both kinds of model exist: M1 with c one to one
+(F's carrier, S the free terms over go, c and e) satisfies every sentence and gives {e(r)}; M2, M1
+with c(r) and c(r') one element for one datum r' other than r (c's one-value and apart axioms still
+hold, e unchanged), gives the finals {e(r), e(r')}, e(r') apart from e(r) there (e's terms of distinct
+arguments may be taken distinct, no sentence identifying them). Every e-term is final (the one rule
+whose left side may hold it is c(X) => e(X), and c-terms and e-terms are apart).
+The default end. In every model under the registry's defaults (constructor-term-value-count =
+one-value, float-root-inexact-rounding = nearest-even; the root has its value, so
+kk:t03-applied-rule-blocks's point is not met) the finals are the elements of
+\exists X:F. \and(e(X), \ceil(\and(c(X), c(r)))), one pattern of the text's symbols with no \next,
+\rewrites or \mu, the same list in every model (kk:t423-unstated-fact-conditional-end (5): the
+condition is the fact the step needs, written as a pattern; here it binds the rule's variable). No list
+of terms is the end: [e(r)] fails in M2. That pattern is not of ../SCHEMA.md 2.3's end shape (a term,
+or \and of one term with conditions; the bound X is under no \not), and no shape there writes a
+final whose term holds a variable the start does not. So the end is stated as the interim
+unsupported("KK-WAVE0-L3-UNSTATED"), the missing fact's ticket, sound because it claims no finals,
+until an end shape for a final bound by \exists is ruled (as native/controls/c20-ends-undecided's
+interim ticket, which retires with the form it waits on). It is never {e(r)}, the value of M1 alone,
+which kore.k at main (17a5877f5b) answered here, binding X to r without asking c's one-way fact.
+Since KDINJSTEPFIX kore.k reads the matched verdict of c(X) => e(X) at c(r) with its right side
+(oneBind, kore.k section 4): X, which e(X) reads, sits below c, which oneWayAt finds no fact for, so the
+verdict is the missing fact's undecided answer, KK-WAVE0-L3-UNSTATED. Section 5b does not split it: the
+left side has a variable the right side reads (condRhsOk), so no conditioned list of SCHEMA 2.3's shapes
+states the step, and the ticket is the run's answer.
+The strict end. kk:t843-float-root-inexact's readings part it (under unnamed-or-none the root is
+nothing or one Float no sentence names, and the finals are those of c742's argument with that value in
+place of r, which differ from nearest-even's in a model where the root is not r), and
+kk:t400-ctor-functional's do (under at-least-one e's and c's at-most parts are set aside, and the
+finals vary across models while every pattern without \next, \rewrites or \mu denotes one set, as at
+c742); kk:t03-applied-rule-blocks's part it jointly under unnamed-or-none (go final where the root
+denotes nothing, under undefined-rhs-does-not-block): open on t03, t400 and t843, as at c742.
+What this control tells. It is to kill a step that binds a left side's variable below a symbol no
+one-way fact covers and steps to a right side that reads it, whose answer is {e(r)}: it kills the
+mutation kdinjstep-bind-not-one-way-dropped (taken, {e(r)}). c741-resid-dropped-by-step, the same text with the right side d, which
+reads no variable, keeps its end {d}: every valuation gives d.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t400-ctor-functional", "kk:t843-float-root-inexact"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", float-root-inexact-rounding = "nearest-even" }
+unsupported = "KK-WAVE0-L3-UNSTATED"
