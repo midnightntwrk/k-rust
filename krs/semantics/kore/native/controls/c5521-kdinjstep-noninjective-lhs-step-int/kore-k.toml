@@ -30,8 +30,11 @@
 #   on t400. No other point bears: every term of the run has its value, so kk:t03-applied-rule-blocks's
 #   point is not met.
 #   What this control tells. As c5520, without the root: the wrong value {e(1)}, which kore.k at main
-#   (17a5877f5b) answers here, comes from the step's binding X to 1 without asking c's one-way fact, not
-#   from the Float argument or the root's reduction to a \dv.
+#   (17a5877f5b) answered here, comes from the step's binding X to 1 without asking c's one-way fact, not
+#   from the Float argument or the root's reduction to a \dv. Since KDINJSTEPFIX kore.k answers the ticket
+#   (oneBind, kore.k section 4: X, which e(X) reads, sits below c, which no fact makes one way; the left side
+#   has a variable the right side reads, so section 5b does not split). It kills the mutation
+#   kdinjstep-bind-not-one-way-dropped (taken, {e(1)}).
 
 [inputs]
 DEF = { "$file" = "c5521-kdinjstep-noninjective-lhs-step-int.kore" }

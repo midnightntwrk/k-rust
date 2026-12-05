@@ -1560,3 +1560,5 @@ t05-ensures-dropped-taken = ["final"]
 t05-ensures-as-requires-taken = ["final"]
 # KDSIDE6 (kore.k section 5, rule [t05-ensures-false-applied]): a rule's false ensures read as an empty right side, t03's point (against kk:t05-rule-ensures-result [ruling] (2) and kk:t03-applied-rule-blocks [ruling.kore]'s R°).
 t05-ensures-false-as-empty-rhs-taken = ["final"]
+# KDINJSTEPFIX (kore.k section 4, rule [kdinjstep-bind-not-one-way]): a matched verdict taken as the left side's only valuation where a variable the right side or requires reads sits below a symbol no fact makes one way (against kk:t02-step-successors [ruling.kore] (1), (2): the axiom holds at every valuation).
+kdinjstep-bind-not-one-way-dropped = ["ml-meaning"]

@@ -7652,6 +7652,79 @@ module KORE-NATIVE
   rule andDone(_, _, acc(Th, false, false, noWhy)) => matched(Th)
   rule andDone(Fa, P:KorePattern, accs(As)) => mDone(andEach(Fa, P, As, mAcc(.List, noWhy)))   // each alternative's verdict, joined
 
+  // A rule's matched verdict read with its right side and requires (KDINJSTEPFIX). matched(Th) says
+  // every element of T is in L at Th (above); it does not say Th is the only valuation that holds
+  // one. The axiom L => R holds at every valuation of L's variables (kk:t02-step-successors
+  // [ruling.kore] (1), (2)), so each element s of T has a successor in R at every valuation at
+  // which s is in L, and by the closure only there. Where a variable X of L sits below a symbol f
+  // (on the path from L's root to X) that no fact makes one way, f(a) and f(b) may share an element
+  // for some b other than the subterm a the match bound: s is then also in L at X = b. Where R
+  // (its ensures included, section 2) or the requires reads X, that other valuation gives R[b/X]
+  // or another requires verdict, which the run at Th never builds, and an end from Th alone is a
+  // wrong value (native/controls/c5520-kdinjstep-noninjective-lhs-step: go => c(r), c(X) => e(X),
+  // c no one-way fact, ends in e(r) only in a model where c is one to one). The finals are then
+  // \exists X. \and(R, \ceil(\and(L, T))) (kk:t423-unstated-fact-conditional-end (5)), which no end
+  // shape of ../SCHEMA.md 2.3 writes: the verdict is the missing fact's undecided answer, the Why
+  // oneWayAt gives (KK-WAVE0-L3-UNSTATED at a plain symbol; an unread injection's or a tied
+  // symbol's own ticket), as apartBelow passes it. A valuation that names X at one occurrence on a
+  // path of one-way symbols fixes X's subterm: every valuation at which s is in L binds X there to
+  // the same subterm (one way: f(a) and f(b) share an element only where a and b do), so such an X is
+  // read freely. A variable R and the requires do not read changes nothing (c741: c(X) => d steps
+  // to d at every valuation), and neither does a verdict other than matched: apart and undecided
+  // are kept. The symbols on a path are walked as oneWayIn walks them: an application's head at its
+  // sorts, a conjunction's operands, and at a collection pattern its element patterns' arguments
+  // (each alternative of the split is a valuation of its own, matchedAll, so the element and the
+  // frame are bound at it). The facts are oneWayAt's, the decided defaults included (t396's
+  // constructors-unless-equated, t493's injectivity-unless-equated, t801's: section 3).
+  syntax Match ::= oneBind(Facts, KorePattern, KorePattern, Match)  [function, total, symbol(oneBind)]   // facts, the rule's left side and right side, the verdict
+                 | oneBindBy(Why, Match)                             [function, total, symbol(oneBindBy)]
+  syntax Why ::= bindWhy(Facts, KorePattern, Set)                   [function, total, symbol(bindWhy)]   // facts, L's term part, the variables read
+               | bindAt(Facts, KorePattern, Set, Set, Why)          [function, total, symbol(bindAt)]    // .., the variables bound one way, the path's Why
+               | bindAtAll(Facts, KorePatterns, Set, Set, Why)      [function, total, symbol(bindAtAll)]
+               | bindAtEls(Facts, List, Set, Set, Why)              [function, total, symbol(bindAtEls)]
+  syntax Set ::= owVars(Facts, KorePattern)                         [function, total, symbol(owVars)]    // the variables with an occurrence on a one-way path
+               | owVarsAll(Facts, KorePatterns)                     [function, total, symbol(owVarsAll)]
+               | owVarsEls(Facts, List)                             [function, total, symbol(owVarsEls)]
+               | owVarsBy(Why, Facts, KorePatterns)                 [function, total, symbol(owVarsBy)]
+               | reqVars(Req)                                       [function, total, symbol(reqVars)]
+  rule oneBind(Fa, L:KorePattern, R:KorePattern, matched(Th)) => oneBindBy(bindWhy(Fa, lhsTerm(L), freeVars(R, .Set) |Set reqVars(lhsReq(L))), matched(Th))
+  rule oneBind(Fa, L:KorePattern, R:KorePattern, matchedAll(Ths)) => oneBindBy(bindWhy(Fa, lhsTerm(L), freeVars(R, .Set) |Set reqVars(lhsReq(L))), matchedAll(Ths))
+  rule oneBind(_, _, _, M:Match) => M [owise]
+  rule [kdinjstep-bind-not-one-way]: oneBindBy(why(A:Answer), _) => undecided(A)
+  rule oneBindBy(noWhy, M:Match) => M
+  rule reqVars(req(Q:KorePattern)) => freeVars(Q, .Set)
+  rule reqVars(_) => .Set [owise]
+  rule bindWhy(_, _, .Set) => noWhy
+  rule bindWhy(Fa, P:KorePattern, Vs:Set) => bindAt(Fa, P, Vs, owVars(Fa, P), noWhy) [owise]
+  rule bindAt(_, `kore'ElemVar`(X:KoreId, S:KoreSort), Vs, Ow, W) => W
+    requires `kore'ElemVar`(X, S) in Vs andBool notBool `kore'ElemVar`(X, S) in Ow
+  rule bindAt(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), Vs, Ow, W) => bindAtAll(Fa, Ps, Vs, Ow, worse(W, oneWayAt(Fa, F, Ss)))
+    requires notBool collPat(Fa, `kore'App`(F, Ss, Ps))
+  rule bindAt(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), Vs, Ow, W)
+    => bindAtEls(Fa, ppEls(patParts(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, Ss, Ps))), Vs, Ow, W)
+    requires collPat(Fa, `kore'App`(F, Ss, Ps))
+  rule bindAt(Fa, \and { _:KoreSort } ( Ps:KorePatterns ), Vs, Ow, W) => bindAtAll(Fa, Ps, Vs, Ow, W)
+  rule bindAt(_, _, _, _, _) => noWhy [owise]
+  rule bindAtAll(_, .KorePatterns, _, _, _) => noWhy
+  rule bindAtAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), Vs, Ow, W) => worse(bindAt(Fa, P, Vs, Ow, W), bindAtAll(Fa, Ps, Vs, Ow, W))
+  rule bindAtEls(_, .List, _, _, _) => noWhy
+  rule bindAtEls(Fa, ListItem(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L, Vs, Ow, W) => worse(bindAtAll(Fa, Ps, Vs, Ow, W), bindAtEls(Fa, L, Vs, Ow, W))
+  rule bindAtEls(Fa, ListItem(_) L, Vs, Ow, W) => bindAtEls(Fa, L, Vs, Ow, W) [owise]
+  rule owVars(_, `kore'ElemVar`(X:KoreId, S:KoreSort)) => SetItem(`kore'ElemVar`(X, S))
+  rule owVars(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => owVarsBy(oneWayAt(Fa, F, Ss), Fa, Ps)
+    requires notBool collPat(Fa, `kore'App`(F, Ss, Ps))
+  rule owVars(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => owVarsEls(Fa, ppEls(patParts(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, Ss, Ps))))
+    requires collPat(Fa, `kore'App`(F, Ss, Ps))
+  rule owVars(Fa, \and { _:KoreSort } ( Ps:KorePatterns )) => owVarsAll(Fa, Ps)
+  rule owVars(_, _) => .Set [owise]
+  rule owVarsBy(noWhy, Fa, Ps:KorePatterns) => owVarsAll(Fa, Ps)
+  rule owVarsBy(_, _, _) => .Set [owise]
+  rule owVarsAll(_, .KorePatterns) => .Set
+  rule owVarsAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => owVars(Fa, P) |Set owVarsAll(Fa, Ps)
+  rule owVarsEls(_, .List) => .Set
+  rule owVarsEls(Fa, ListItem(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L) => owVarsAll(Fa, Ps) |Set owVarsEls(Fa, L)
+  rule owVarsEls(Fa, ListItem(_) L) => owVarsEls(Fa, L) [owise]
+
   syntax KorePattern  ::= subst(Map, KorePattern)    [function, total, symbol(subst)]
   syntax KorePatterns ::= substAll(Map, KorePatterns) [function, total, symbol(substAll)]
   rule subst(Th, `kore'ElemVar`(X:KoreId, S:KoreSort)) => {Th:Map [ `kore'ElemVar`(X, S) ]}:>KorePattern
@@ -8385,7 +8458,7 @@ module KORE-NATIVE
   syntax List ::= results(Ctx, Map, List, KorePattern) [function, total, symbol(results)]
   rule results(_, _, .List, _) => .List
   rule results(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
-    => resOf(I, lhsReq(L), ccMatch(Cx, lhsTerm(L), T, match(cxFa(Cx), lhsTerm(L), T)), R) results(Cx, Sg, Rs, T)
+    => resOf(I, lhsReq(L), oneBind(cxFa(Cx), L, R, ccMatch(Cx, lhsTerm(L), T, match(cxFa(Cx), lhsTerm(L), T))), R) results(Cx, Sg, Rs, T)
   rule results(Cx, Sg, ListItem(_) Rs, T:KorePattern) => results(Cx, Sg, Rs, T) [owise]
   // A rule's verdicts at T: one for each valuation of its left side (kk:t38-collection-patterns
   // [ruling] "a rule gives a successor for each such substitution", reason (2): the axiom holds at
@@ -14778,7 +14851,7 @@ module KORE-NATIVE
   rule residResults(Cx, Sg, Rs, T:KorePattern) => results(Cx, Sg, Rs, T) [owise]
   rule residResultsBy(_, _, _, .List, _) => .List
   rule residResultsBy(Cx, Sg, D, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
-    => resOf(I, lhsReq(L), residMatch(cxFa(Cx), lhsTerm(L), D, match(cxFa(Cx), lhsTerm(L), T)), R) residResultsBy(Cx, Sg, D, Rs, T)
+    => resOf(I, lhsReq(L), oneBind(cxFa(Cx), L, R, residMatch(cxFa(Cx), lhsTerm(L), D, match(cxFa(Cx), lhsTerm(L), T))), R) residResultsBy(Cx, Sg, D, Rs, T)
   rule residResultsBy(Cx, Sg, D, ListItem(_) Rs, T:KorePattern) => residResultsBy(Cx, Sg, D, Rs, T) [owise]
   syntax Match ::= residMatch(Facts, KorePattern, KItem, Match) [function, total, symbol(residMatch)]
                  | residApart(Bool, Match)                       [function, total, symbol(residApart)]
@@ -15559,7 +15632,7 @@ module KORE-NATIVE
   // W3: a rule with a requires whose term part matches T at Th, and whose requires instantiated
   // by Th (or its \not) is one of the state's predicates.
   rule condRes(conds(S:KoreSort, Ps, _, _), Cx, Sg, I, L:KorePattern, R:KorePattern, T:KorePattern)
-    => condReqRes(Cx, Sg, I, L, R, T, condReqAt(Ps, S, lhsReq(L), match(cxFa(Cx), lhsTerm(L), T)))
+    => condReqRes(Cx, Sg, I, L, R, T, condReqAt(Ps, S, lhsReq(L), oneBind(cxFa(Cx), L, R, match(cxFa(Cx), lhsTerm(L), T))))
     requires lhsReq(L) =/=K noReq
   syntax CondReq ::= crTaken(Map) [symbol(crTaken)]   // the requires holds under the state's predicates, at the match's valuation
                    | "crCut"      [symbol(crCut)]     // it does not hold
@@ -17138,8 +17211,8 @@ module KORE-NATIVE
                  | reqSplitWhere(Ctx, Map, Req, Match, KorePattern)              [function, total, symbol(reqSplitWhere)]
                  | reqSplitBy(ReqEq, CondSort, Jd, CondSet)                      [function, total, symbol(reqSplitBy)]
   rule reqSplitAt(_, _, .List, _, _) => noSplit
-  rule reqSplitAt(Cx, Sg, ListItem(rl(J, L:KorePattern, _)) Rs, least(I), T:KorePattern)
-    => splitOne(reqSplitWhere(Cx, Sg, lhsReq(L), match(cxFa(Cx), lhsTerm(L), T), T), reqSplitAt(Cx, Sg, Rs, least(I), T))
+  rule reqSplitAt(Cx, Sg, ListItem(rl(J, L:KorePattern, R:KorePattern)) Rs, least(I), T:KorePattern)
+    => splitOne(reqSplitWhere(Cx, Sg, lhsReq(L), oneBind(cxFa(Cx), L, R, match(cxFa(Cx), lhsTerm(L), T)), T), reqSplitAt(Cx, Sg, Rs, least(I), T))
     requires J ==Int I andBool lhsReq(L) =/=K noReq
   rule reqSplitAt(Cx, Sg, ListItem(_) Rs, Lo, T:KorePattern) => reqSplitAt(Cx, Sg, Rs, Lo, T) [owise]
   rule reqSplitWhere(Cx, Sg, req(Q:KorePattern), matched(Th), T:KorePattern)

@@ -37,7 +37,12 @@ final whose term holds a variable the start does not. So the end is stated as th
 unsupported("KK-WAVE0-L3-UNSTATED"), the missing fact's ticket, sound because it claims no finals,
 until an end shape for a final bound by \exists is ruled (as native/controls/c20-ends-undecided's
 interim ticket, which retires with the form it waits on). It is never {e(r)}, the value of M1 alone,
-which kore.k at main (17a5877f5b) answers here, binding X to r without asking c's one-way fact.
+which kore.k at main (17a5877f5b) answered here, binding X to r without asking c's one-way fact.
+Since KDINJSTEPFIX kore.k reads the matched verdict of c(X) => e(X) at c(r) with its right side
+(oneBind, kore.k section 4): X, which e(X) reads, sits below c, which oneWayAt finds no fact for, so the
+verdict is the missing fact's undecided answer, KK-WAVE0-L3-UNSTATED. Section 5b does not split it: the
+left side has a variable the right side reads (condRhsOk), so no conditioned list of SCHEMA 2.3's shapes
+states the step, and the ticket is the run's answer.
 The strict end. kk:t843-float-root-inexact's readings part it (under unnamed-or-none the root is
 nothing or one Float no sentence names, and the finals are those of c742's argument with that value in
 place of r, which differ from nearest-even's in a model where the root is not r), and
@@ -46,8 +51,8 @@ finals vary across models while every pattern without \next, \rewrites or \mu de
 c742); kk:t03-applied-rule-blocks's part it jointly under unnamed-or-none (go final where the root
 denotes nothing, under undefined-rhs-does-not-block): open on t03, t400 and t843, as at c742.
 What this control tells. It is to kill a step that binds a left side's variable below a symbol no
-one-way fact covers and steps to a right side that reads it, whose answer is {e(r)} (the fix and its
-mutant are not written yet). c741-resid-dropped-by-step, the same text with the right side d, which
+one-way fact covers and steps to a right side that reads it, whose answer is {e(r)}: it kills the
+mutation kdinjstep-bind-not-one-way-dropped (taken, {e(r)}). c741-resid-dropped-by-step, the same text with the right side d, which
 reads no variable, keeps its end {d}: every valuation gives d.
 '''
 
