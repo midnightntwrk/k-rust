@@ -2132,8 +2132,20 @@ module KORE-NATIVE
   rule numOfMarks(marks(nums(N, _, span(Lo, Hi)), true)) => withOwise(N, span(Lo, Hi))
     requires N =/=K SetItem(200) andBool size(N) <Int 2
   // owise{}() beside two or more numbers: t410's form, owise's 200 a candidate beside them
-  // (t424 reason (6) and [ruling.kore], "where they state two or more").
-  rule numOfMarks(marks(nums(N, K, span(Lo, Hi)), true)) => nums(N |Set SetItem(200), K, joinSpan(span(Lo, Hi), span(200, 200)))
+  // (t424 reason (6) and [ruling.kore], "where they state two or more"). Which of owise's number
+  // and the stated numbers holds is kk:t424-rewrite-owise-beside-another-priority's point, so this
+  // rule is t424's decided default at this form (row rule-owise-beside-priority, policy
+  // least-candidate: "owise beside two or more numbers is the least of them all"), beside t410's,
+  // which ruleNum's [t410-priority-default] and eqDecidedNum's [t410-priority-default-equation] take
+  // over the joined candidates. The least is a stated number (the pick priority-attribute) where one
+  // is below 200, and 200 (priority-owise) where every one is above (k-rust-a8's ruling on KCore's
+  // ENDCHECK rerun, 2026-12-05: c6-t424-6-inside and c121-kdprio-owise-above-two record those picks
+  // in their [default_end]; the answer carries no reading, so the record is the end's,
+  // native/DEFAULTS.toml's t424 row citing this label). The alternatives at this site, taken
+  // (MUTATIONS.toml): priority-attribute, 200 no candidate (owise-200-not-a-candidate-beside-two,
+  // killed by c121), and priority-owise, 200 the only number (t424-priority-owise-taken-beside,
+  // killed by c6). Equation axioms read the same marks (eqNum), so the rule serves them too.
+  rule [t424-least-candidate-beside-two]: numOfMarks(marks(nums(N, K, span(Lo, Hi)), true)) => nums(N |Set SetItem(200), K, joinSpan(span(Lo, Hi), span(200, 200)))
     requires N =/=K SetItem(200) andBool size(N) >=Int 2
   rule numOfMarks(marks(badNum, _)) => badNum
   rule numOfMarks(marks(unreadNum, _)) => unreadNum
@@ -17724,7 +17736,13 @@ module KORE-NATIVE
   //     the ticket of readings whose ends this definition could not compare, and no fork compares
   //     ends now (every fork is of one reading); it stands where a total function has no rule
   //     otherwise: endsOf's [owise] (section 8), classesAt at no class (numReadings gives 0
-  //     always), needsOf where anyNeeds held, evOfEnd beside keptEnd of no-model ends.
+  //     always), needsOf where anyNeeds held, evOfEnd beside keptEnd of no-model ends. It is also
+  //     the strict end of native/controls/c20-ends-undecided (k-rust-a8's ruling on KCore's
+  //     ENDCHECK rerun, 2026-12-05): t425's readings part its end only where b and c are two
+  //     elements, which no sentence states, and the strict end takes no policy pick. kore.k makes no
+  //     strict run that withholds a decided default (section 14, KDEFAULTS): its run there takes
+  //     t425's least-candidate pick, priority-attribute, and answers c20's [default_end] {b}, so no
+  //     rule here answers the ticket; the strict end is the text column, recorded in end.toml.
   //   KK-EQ-OPEN-SET-PARTIAL: only a lower bound on the open set is known: an open point named
   //     where it is met, without a fork (partialAnswer).
   syntax String ::= ticketEqS1()            [function, total, symbol(ticketEqS1)]

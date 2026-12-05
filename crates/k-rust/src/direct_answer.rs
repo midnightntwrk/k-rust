@@ -480,8 +480,10 @@ pub const TOTAL_WITH_FUNCTION: &str = "kk:t465-total-with-function";
 /// - `functional{}()` alone: the same t836 (c), under kk:t397-functional-attribute-alone's
 ///   `functional-axiom`, which the run took and recorded where the one value was concluded (a
 ///   strict run stops there), so t397, an open point, is the recorded reading, not an entry;
-/// - `function{}()` with `total{}()` where neither of those states the one value:
-///   [`TOTAL_WITH_FUNCTION`] alone;
+/// - `function{}()` with `total{}()`: [`TOTAL_WITH_FUNCTION`], beside t836 (c) where a written
+///   sentence states the one value too, the two reading-free routes of equal rank named
+///   together (KCore's naming ruling, adopted by a8 2026-12-05, Q-K2), and alone otherwise,
+///   `functional{}()` beside it included (no reading parts the end there);
 /// - and, whatever the fact, [`TOTAL_CONTRADICTED`] where the no value is an equation's
 ///   `ensures` refuted at the instance (`by_condition`), not a `\bottom` right side, a term the
 ///   result reached or a hook.
@@ -491,13 +493,19 @@ pub const TOTAL_WITH_FUNCTION: &str = "kk:t465-total-with-function";
 /// stated one value against a no value.
 fn total_entries(facts: Option<&OneValueFactsOutput>) -> &'static [&'static str] {
     let facts = facts.copied().unwrap_or_default();
-    let stated = facts.written_sentence || facts.functional_axiom;
-    let attribute = facts.total_attribute && !stated;
-    match (facts.by_condition, attribute) {
-        (false, false) => &[EQUATION_TIE],
-        (false, true) => &[TOTAL_WITH_FUNCTION],
-        (true, false) => &[TOTAL_CONTRADICTED, EQUATION_TIE],
-        (true, true) => &[TOTAL_CONTRADICTED, TOTAL_WITH_FUNCTION],
+    // Two reading-free routes of equal rank, `function{}()` with `total{}()` (t465) and a written
+    // one-value sentence (t836 (c)), are named together where both state the one value (KCore's
+    // naming ruling, adopted by a8 2026-12-05, Q-K2). `functional{}()` alone rests on t397's
+    // reading and is named (t836 (c)) only where no `total{}()` states the one value.
+    let attribute = facts.total_attribute;
+    let sentence = facts.written_sentence || !attribute;
+    match (facts.by_condition, attribute, sentence) {
+        (false, true, false) => &[TOTAL_WITH_FUNCTION],
+        (false, true, true) => &[TOTAL_WITH_FUNCTION, EQUATION_TIE],
+        (false, false, _) => &[EQUATION_TIE],
+        (true, true, false) => &[TOTAL_CONTRADICTED, TOTAL_WITH_FUNCTION],
+        (true, true, true) => &[TOTAL_CONTRADICTED, TOTAL_WITH_FUNCTION, EQUATION_TIE],
+        (true, false, _) => &[TOTAL_CONTRADICTED, EQUATION_TIE],
     }
 }
 
@@ -3604,7 +3612,16 @@ mod tests {
         };
         for (one_value, expected) in [
             (facts(true, false, false, false), &[TOTAL_WITH_FUNCTION][..]),
-            (facts(true, true, false, false), &[T836][..]),
+            // Moved: {t836} alone (cause: KCore's naming ruling, a8 2026-12-05, Q-K2).
+            (
+                facts(true, true, false, false),
+                &[TOTAL_WITH_FUNCTION, T836][..],
+            ),
+            (
+                facts(true, true, false, true),
+                &[TOTAL_CONTRADICTED, TOTAL_WITH_FUNCTION, T836][..],
+            ),
+            (facts(true, false, true, false), &[TOTAL_WITH_FUNCTION][..]),
             (facts(false, true, false, false), &[T836][..]),
             (
                 facts(false, true, false, true),
