@@ -8183,11 +8183,33 @@ module KORE-NATIVE
   // A sort above A (A < M) is a mid sort, where cycMidAt's parting from M's injected elements is the
   // fact needed, and is not tested here. Alternatives (MUTATIONS.toml): cycsib2-target-k-parted (S not
   // K unread) and cycsib2-sibling-member-parted (members at a sibling read as at a mid sort).
+  // A third condition of cycSibAt, M's no junk stated (KDCYCSIBMEM, rule
+  //     [t396-sibling-nojunk-stated]; mutation kdcycsibmem-sibling-nojunk-unread): a symbol of result M
+  //     carries constructor{}(). t831 (1) parts inj{M,B}(g(..)) from inj{A,B}(w) only at a generator
+  //     g of M, so the sibling is parted only where every element of M is a generator's term or an
+  //     injected element, the no junk. kk:t396-ctor-attribute-alone states it at a sort with a symbol
+  //     carrying the attribute; at a sort with none, M need only be non-empty (KCore, 2026-12-05, as
+  //     c5432's end reads it), and M may hold an element m with inj{M,B}(m) = inj{A,B}(e) whatever
+  //     M's symbols are. Which members are generators bears only where the no junk is stated: under
+  //     KCore's narrowed ruling of 2026-12-05 a member carrying function{}() or a hook is none, so
+  //     cycSibNoMember's ctorSym gate stays. In native/controls/c5494-kdcycsibmem-sibling-function-
+  //     symbol-no-junk-unstated-conditioned (c5432 with M's family replaced by one L : D -> M carrying
+  //     function{}()) M has no member, every member test passed, and the run answered {other}, a
+  //     wrong value: L(ζ) = m, e = c(ζ, inj{M,B}(m)) keeps every sentence and has the cycle. Not read:
+  //     a written no-junk sentence at M (a sort with no constructor{}() symbol and a written \or of
+  //     generators); the reader refuses there too, which only gives up a verdict.
   syntax Bool ::= cycSibAt(Facts, KoreSort, KoreSort)            [function, total, symbol(cycSibAt)]        // .., B, M
                 | cycSibPlain(Facts, KoreSort)                    [function, total, symbol(cycSibPlain)]     // .., M
                 | cycSibNoMember(Set, Map, Map, KoreSort, List)   [function, total, symbol(cycSibNoMember)]  // Fu, At, Sy, M, the symbols
+                | cycSibNoJunk(Facts, KoreSort)                   [function, total, symbol(cycSibNoJunk)]    // .., M
+                | cycSibCtorIn(Map, Map, KoreSort, List)          [function, total, symbol(cycSibCtorIn)]    // At, Sy, M, the symbols
   rule [t831-sibling-target-not-k]: cycSibAt(Fa:Facts, B:KoreSort, M:KoreSort)
-    => B =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool cycSibPlain(Fa, M)
+    => B =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool cycSibNoJunk(Fa, M) andBool cycSibPlain(Fa, M)
+  rule [t396-sibling-nojunk-stated]: cycSibNoJunk(facts(_, _, _, At, Sy), M:KoreSort) => cycSibCtorIn(At, Sy, M, symIds(At))
+  rule cycSibCtorIn(_, _, _, .List) => false
+  rule cycSibCtorIn(At, Sy, M:KoreSort, ListItem(H:KoreSymbolId) L)
+    => (symHas(At, H, #token("constructor", "KoreId")) andBool cycResIs(Sy, H, M)) orElseBool cycSibCtorIn(At, Sy, M, L)
+  rule cycSibCtorIn(At, Sy, M:KoreSort, ListItem(_) L) => cycSibCtorIn(At, Sy, M, L) [owise]
   rule [t831-sibling-no-member]: cycSibPlain(facts(Fu, _, _, At, Sy), M:KoreSort)
     => cycSibNoMember(Fu, At, Sy, M, symIds(At))
   rule cycSibNoMember(_, _, _, _, .List) => true
@@ -9253,7 +9275,7 @@ module KORE-NATIVE
   rule w836Of(Cx) => w836In(Cx, wtEqs(Cx), keysAmong(symIds(cxAt(Cx)), wtEqs(Cx)), w836R(.Set, false))
   rule w836In(_, _, .List, R) => R
   rule w836In(Cx, E, ListItem(F:KoreSymbolId) Ks, R)
-    => w836In(Cx, E, Ks, w836Key(Cx, F, eqsAt(E, F), writtenOne(cxFa(Cx), F), size(eqsAt(E, F)) >=Int 2, R))
+    => w836In(Cx, E, Ks, w836Ap(Cx, F, eqsAt(E, F), w836Key(Cx, F, eqsAt(E, F), writtenOne(cxFa(Cx), F), size(eqsAt(E, F)) >=Int 2, R)))   // w836Ap: KDINJFIX, below
   rule w836In(Cx, E, ListItem(_) Ks, R) => w836In(Cx, E, Ks, R) [owise]
   rule w836Key(Cx, F:KoreSymbolId, L:List, true, O:Bool, R) => w836Key(Cx, F, L, false, O, w836Empty(Cx, F, L, R))
   rule w836Key(Cx, F:KoreSymbolId, L:List, false, true, R) => w836OwiseN(Cx, F, w836OwiseOf(L), R)
@@ -9319,6 +9341,128 @@ module KORE-NATIVE
   rule [whole836-undecided]: w836Val(_, R) => w836Und(R) [owise]
   rule w836Und(w836R(Ids:Set, _)) => w836R(Ids, true)
   rule w836Und(R) => R [owise]   // not reached: every caller gives a w836R
+  // An equation's right side empty by the apartness of two terms it equates, beside a one value
+  // (KDINJFIX; KCore's ruling of 2026-12-05 on native/controls/c5490-kdinjval-t836-inj-equals-apart-
+  // functional-alone; native/controls/c5491-kdinjfix-t836-inj-equals-apart-unreached answered the
+  // value done({r(inj{C,B}(c1()))}) before it). (c) above reads a right side empty by its form only,
+  // so e() = \and(inj{A,P}(a1()), \equals(inj{A,P}(a1()), inj{A,P}(a2()))), a right side that denotes
+  // nothing by the meaning of its \equals, was read nowhere where no run applies e.
+  // What is read (w836Ap; WTCOST: the symbol's shape first, by rule). f a key of the equation axioms
+  // with no hook and function{}() (so kk:t400-ctor-functional's test leaves it out), whose one value is
+  // written (writtenOne) or stated by functional{}() under kk:t397-functional-attribute-alone's
+  // decided functional-axiom (attrOne, rule t836-empty-beside-functional-attribute), and with exactly
+  // one equation, which no sibling restricts (kk:t12-eq-priority-owise [ruling.kore]). Its right side's
+  // conjuncts (conjOf) are searched for \equals(t1, t2) whose sides are ground terms of the one form
+  // eqApSide reads (a constant that carries constructor{}() and no function attribute, or a
+  // sortInjection{}() symbol applied to such a term), one of them also a conjunct of the \and. Any other
+  // conjunct is not read: kompile's ensures \equals(cond, \dv(..)) on a functional symbol stays as before.
+  // Why the right side is then empty. An \and is the intersection of its operands, and \equals(t1, t2)
+  // is the whole carrier where t1 and t2 denote one set and empty elsewhere
+  // (introduction-to-matching-logic.tex:704-736, 880-885). Where t1 and t2 share no element (judged
+  // below) they are one set only if both are empty; then the conjunct t1 (or t2) is empty too, so the
+  // \and is empty at every valuation, with no value count of t1 or t2 used.
+  // The judgment (eqApJudge), with the ids of the facts it uses. Each step asks kore.k's existing
+  // fact readers, the matcher's own (section 18, apartAt; section 16, oneWayAt), so a verdict here is
+  // the one a run gives where it meets the two terms, tie guards included:
+  //   - inj{S1,S2}(u1) against inj{S1,S2}(u2), one injection at one sorts: the injection's one way
+  //     (oneWayAt at its sorts: the convention's one-to-one along the written subsort relation,
+  //     kk:t399-inj-coherence-convention, settled) makes them apart where u1 and u2 are; t399 is named.
+  //   - c() against d(), two constants: apartAt (written apart, or kk:t396-ctor-attribute-alone's
+  //     default constructors-unless-equated, ctorApartAt; withheld where a written equation ties them,
+  //     LAWGUARD, rule [lawguard-apart-tied]). A written apart sentence (dpair) adds no id; else, where
+  //     t396's default states it (ctorApartAt), t396 is named: an unsettled apartness supplier on the
+  //     route, named and its reading recorded (KCore, 2026-12-05, as at native/controls/c4992). Apart
+  //     by any other source (t407's pick), or not decided: undecided.
+  //   - two equal terms: the \equals holds, nothing is read; any other pair (two injections at other
+  //     sorts, an injection against a constant: t401's points, not named here): undecided.
+  // The decision (w836ApEq). Where some conjunct is decided apart, f's one equation applies at its
+  // point (w836Point, as (c) reads it; its premise \top or the \in conjuncts the point takes,
+  // eqApPrem) and states f there to be the empty set, while the written sentence or t397's
+  // functional-axiom states one element there: no set is both, and the text has no model whatever its
+  // rules and start (kk:t836-written-facts-no-denotation's clause (c)). The ids: t836 and those of the
+  // judgment (rule whole836-equals-apart-nomodel); t397's reading is recorded in the end, not named.
+  // Where the form is read but no conjunct is decided, or no point is found, or f carries total{}()
+  // (kk:t465-total-with-function would supply the one value, whose naming here no ruling gives): the
+  // ticket KK-WHOLETEXT-EQ-FORM-UNDECIDED (w836Und), never a value and never an unnamed no model.
+  // Readings. kore.k computes the decided defaults; the strict end (t396's stated-laws-only, under which
+  // a1 and a2 may share an element and the \equals holds; t397's stated-laws-only) is the end.toml's.
+  // The alternative (mutation whole836-equals-apart-unread): the reader dropped, kore.k before
+  // KDINJFIX; killer c5491 by value.
+  syntax W836R ::= w836Ap(Ctx, KoreSymbolId, List, W836R)          [function, total, symbol(w836Ap)]     // .., f, its equations, ..
+                 | w836ApBy(Bool, Ctx, KoreSymbolId, List, W836R)  [function, total, symbol(w836ApBy)]   // f's shape, ..
+                 | w836ApEq(Ctx, KoreSymbolId, W836P, KorePatterns, List, EqApV, W836R) [function, total, symbol(w836ApEq)]   // .., the point, T1..Tn, P's conjuncts, the right side's verdict, ..
+  syntax EqApV ::= eqApIds(Set)                                    [symbol(eqApIds)]   // decided apart, the ids of the facts used
+                 | "eqApNo"                                        [symbol(eqApNo)]    // nothing read, or the terms equal
+                 | "eqApUnd"                                       [symbol(eqApUnd)]   // read and not decided
+                 | eqApRhs(Facts, List, List, EqApV)               [function, total, symbol(eqApRhs)]     // the facts, the conjuncts to visit, all conjuncts, ..
+                 | eqApJoin(EqApV, EqApV)                          [function, total, symbol(eqApJoin)]
+                 | eqApJudge(Facts, KorePattern, KorePattern)      [function, total, symbol(eqApJudge)]
+                 | eqApInj(Why, EqApV)                             [function, total, symbol(eqApInj)]     // the injection's one way, its arguments' verdict
+                 | eqApLeaf(Facts, KoreSymbolId, KoreSymbolId, Why) [function, total, symbol(eqApLeaf)]   // .., c, d, apartAt's verdict
+  syntax Bool ::= eqApSide(Map, Map, KorePattern)                  [function, total, symbol(eqApSide)]    // attributes, symbols, a side
+                | eqApPrem(List, KorePatterns, KorePatterns)       [function, total, symbol(eqApPrem)]    // P's conjuncts, T1..Tn, the point
+                | eqApInAt(KorePattern, KorePattern, KorePatterns, KorePatterns) [function, total, symbol(eqApInAt)]   // V, T, T1..Tn, the point
+  syntax String ::= injCoherence() [function, total, symbol(injCoherence)]
+  rule injCoherence() => "kk:t399-inj-coherence-convention"
+  rule w836Ap(Cx, F:KoreSymbolId, L:List, R)
+    => w836ApBy(size(L) ==Int 1 andBool fnAttr(cxAt(Cx), F) andBool notBool symHasNamed(cxAt(Cx), F, #token("hook", "KoreId"))
+                andBool (writtenOne(cxFa(Cx), F) orBool attrOne(cxFa(Cx), F)), Cx, F, L, R)
+  rule w836ApBy(true, Cx, F:KoreSymbolId, ListItem(eqn(_, _, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _)), R)
+    => w836ApEq(Cx, F, w836Point(cxFa(Cx), Ts, conjOf(P)), Ts, conjOf(P), eqApRhs(cxFa(Cx), conjOf(Q), conjOf(Q), eqApNo), R)
+  rule w836ApBy(_, _, _, _, R) => R [owise]
+  rule w836ApEq(_, _, _, _, _, eqApNo, R) => R
+  rule w836ApEq(_, _, _, _, _, eqApUnd, R) => w836Und(R)
+  rule [whole836-equals-apart-nomodel]: w836ApEq(Cx, F:KoreSymbolId, w836Pt(Vs:KorePatterns), Ts:KorePatterns, Cs:List, eqApIds(I:Set), w836R(Ids:Set, U:Bool))
+    => w836R(Ids |Set I |Set SetItem(writtenFactsNoDen()), U)
+    requires eqApPrem(Cs, Ts, Vs) andBool notBool totalFnAttrs(cxAt(Cx), F)
+  rule w836ApEq(_, _, _, _, _, _, R) => w836Und(R) [owise]   // decided apart, but no point, a premise not the point's, or total{}()
+  // the right side's conjuncts
+  rule eqApRhs(_, .List, _, V) => V
+  rule eqApRhs(Fa, ListItem(\equals { _:KoreSort , _:KoreSort } ( T1:KorePattern , T2:KorePattern )) Cs, All, V)
+    => eqApRhs(Fa, Cs, All, eqApJoin(V, eqApJudge(Fa, T1, T2)))
+    requires eqApSide(cxAtOf(Fa), cxSyOf(Fa), T1) andBool eqApSide(cxAtOf(Fa), cxSyOf(Fa), T2)
+             andBool (listHas(All, T1) orBool listHas(All, T2))
+  rule eqApRhs(Fa, ListItem(_) Cs, All, V) => eqApRhs(Fa, Cs, All, V) [owise]
+  // a decided conjunct makes the \and empty whatever the others are: the union of the decided ones' ids
+  rule eqApJoin(eqApIds(A:Set), eqApIds(B:Set)) => eqApIds(A |Set B)
+  rule eqApJoin(eqApIds(A:Set), eqApNo) => eqApIds(A)
+  rule eqApJoin(eqApIds(A:Set), eqApUnd) => eqApIds(A)
+  rule eqApJoin(eqApNo, W:EqApV) => W
+  rule eqApJoin(eqApUnd, eqApIds(B:Set)) => eqApIds(B)
+  rule eqApJoin(eqApUnd, eqApNo) => eqApUnd
+  rule eqApJoin(eqApUnd, eqApUnd) => eqApUnd
+  rule eqApJoin(_, _) => eqApUnd [owise]   // not reached: eqApJudge ends at one of the three
+  rule eqApSide(At, Sy, `kore'App`(I:KoreSymbolId, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), `kore'Patterns`(U:KorePattern, .KorePatterns)))
+    => injSym(Sy, At, I) andBool eqApSide(At, Sy, U)
+  rule eqApSide(At, _, `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns))
+    => symHas(At, C, #token("constructor", "KoreId")) andBool notBool fnAttr(At, C)
+  rule eqApSide(_, _, _) => false [owise]
+  // the judgment
+  rule eqApJudge(_, T1:KorePattern, T2:KorePattern) => eqApNo requires T1 ==K T2
+  rule eqApJudge(Fa, `kore'App`(I:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(U1:KorePattern, .KorePatterns)), `kore'App`(I, Ss, `kore'Patterns`(U2:KorePattern, .KorePatterns)))
+    => eqApInj(oneWayAt(Fa, I, Ss), eqApJudge(Fa, U1, U2))
+    requires U1 =/=K U2 andBool Ss =/=K .KoreSorts andBool injSym(cxSyOf(Fa), cxAtOf(Fa), I)
+  rule eqApJudge(Fa, `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns), `kore'App`(D:KoreSymbolId, .KoreSorts, .KorePatterns))
+    => eqApLeaf(Fa, C, D, apartAt(Fa, C, .KoreSorts, D, .KoreSorts))
+    requires C =/=K D
+  rule eqApJudge(_, _, _) => eqApUnd [owise]
+  rule eqApInj(noWhy, eqApIds(I:Set)) => eqApIds(I |Set SetItem(injCoherence()))
+  rule eqApInj(_, _) => eqApUnd [owise]
+  rule eqApLeaf(facts(_, Di, _, _, _), C:KoreSymbolId, D:KoreSymbolId, noWhy) => eqApIds(.Set)
+    requires dpair(C, D) in Di
+  rule eqApLeaf(facts(Fu, Di, _, At, _), C:KoreSymbolId, D:KoreSymbolId, noWhy) => eqApIds(SetItem(ctorAlone()))
+    requires notBool dpair(C, D) in Di andBool ctorApartAt(Fu, At, C, D)
+  rule eqApLeaf(_, _, _, _) => eqApUnd [owise]
+  // the premise holds at the point: each conjunct \top, or \in(V, T) where the point's term at V's
+  // place is T
+  rule eqApPrem(.List, _, _) => true
+  rule eqApPrem(ListItem(\top { _:KoreSort } ( )) Cs, Ts:KorePatterns, Vs:KorePatterns) => eqApPrem(Cs, Ts, Vs)
+  rule eqApPrem(ListItem(\in { _:KoreSort , _:KoreSort } ( V:KorePattern , T:KorePattern )) Cs, Ts:KorePatterns, Vs:KorePatterns)
+    => eqApInAt(V, T, Ts, Vs) andBool eqApPrem(Cs, Ts, Vs)
+  rule eqApPrem(_, _, _) => false [owise]
+  rule eqApInAt(V:KorePattern, T:KorePattern, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
+    => #if A ==K V #then B ==K T #else eqApInAt(V, T, As, Bs) #fi
+  rule eqApInAt(_, _, _, _) => false [owise]
   // A function symbol's own sentences whose values meet, decided at the whole text (FNMEET; k-rust-a8's
   // Q63b of 2026-12-04). Before FNMEET two sentences of one function symbol f, f(a) = c1 and
   // f(a) = c2 with c1 and c2 written apart, were read only where a run applies f (the walk's tie, rule

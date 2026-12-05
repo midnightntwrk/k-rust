@@ -1,0 +1,30 @@
+[]
+module C5491-KDINJFIX-T836-INJ-EQUALS-APART-UNREACHED
+  sort SortA{} []
+  sort SortC{} []
+  sort SortB{} []
+  sort SortP{} []
+  sort SortQ{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // a1, a2, c1 and c2 carry constructor{}(); no one-value or no-confusion sentence of them is written
+  symbol Lbla1{}() : SortA{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla2{}() : SortA{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc1{}() : SortC{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc2{}() : SortC{} [constructor{}(), functional{}(), injective{}()]
+  // e carries function{}() beside functional{}(), and no sentence of the text states its one value
+  symbol Lble{}() : SortP{} [function{}(), functional{}()]
+  symbol Lblgo{}() : SortQ{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortB{}) : SortQ{} [constructor{}(), functional{}(), injective{}()]
+  // the no-junk sentences of A, C and B
+  axiom{} \or{SortA{}} (Lbla1{}(), Lbla2{}(), \bottom{SortA{}}()) [constructor{}()]
+  axiom{} \or{SortC{}} (Lblc1{}(), Lblc2{}(), \bottom{SortC{}}()) [constructor{}()]
+  axiom{} \or{SortB{}} (\exists{SortB{}} (X:SortA{}, inj{SortA{}, SortB{}}(X:SortA{})), \exists{SortB{}} (Y:SortC{}, inj{SortC{}, SortB{}}(Y:SortC{})), \bottom{SortB{}}()) [constructor{}()]
+  // A and C below B, A below P
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortA{}, SortB{}} (From:SortA{}))) [subsort{SortA{}, SortB{}}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortC{}, SortB{}} (From:SortC{}))) [subsort{SortC{}, SortB{}}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, inj{SortA{}, SortP{}} (From:SortA{}))) [subsort{SortA{}, SortP{}}()]
+  // e() = inj{A,P}(a1()) where inj{A,P}(a1()) and inj{A,P}(a2()) are one set: e's one equation, with no mark
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortP{}, R} (Lble{}(), \and{SortP{}} (inj{SortA{}, SortP{}}(Lbla1{}()), \equals{SortP{}, SortP{}} (inj{SortA{}, SortP{}}(Lbla1{}()), inj{SortA{}, SortP{}}(Lbla2{}()))))) []
+  // go steps to r(inj{C,B}(c1())); no sentence applies e in a rule or the start
+  axiom{} \rewrites{SortQ{}} (Lblgo{}(), Lblr{}(inj{SortC{}, SortB{}}(Lblc1{}()))) []
+endmodule []

@@ -934,10 +934,13 @@ endmodule
 /// end, `make` of a negative length) and a negative power are no class: they are the open points
 /// list-off-range (kk:t356-list-off-range) and int-pow-negative (kk:t202-int-pow-negative),
 /// whose policy's `no-value` a default-mode run takes and records as a reading, never as a mark
-/// (`the_list_and_power_points_are_readings_not_marks`).
+/// (`the_list_and_power_points_are_readings_not_marks`). Moved: `decodeBytes` off its encoding
+/// (`dec(b"\xff")`) was this definition's marked `outside-domain` case; it is the point of
+/// kk:t541-decodebytes-ill-formed at every declaration, a reading (cause: DECPART), so no
+/// program here is marked now (`DISCARDED_GAP`'s `BN128Add` keeps a marked `outside-domain`
+/// case).
 #[test]
 fn a_bottom_outside_a_described_domain_is_marked_and_a_determined_one_is_not() {
-    let outside = |hook: &str| [mark(hook, "outside-domain")];
     for read in ["upd(5)", "upd(-1)", "rng(2)", "rng(-1)", "ul(1)", "ul(-1)"] {
         assert_marked(OUTSIDE_BOTTOM, read, &[]);
     }
@@ -966,11 +969,10 @@ fn a_bottom_outside_a_described_domain_is_marked_and_a_determined_one_is_not() {
     assert_marked(OUTSIDE_BOTTOM, r#"s2b("ff", 16)"#, &[]);
     assert_marked(OUTSIDE_BOTTOM, "b2s(9, 10)", &[]);
     assert_marked(OUTSIDE_BOTTOM, "b2s(-5, 2)", &[]);
-    assert_marked(
-        OUTSIDE_BOTTOM,
-        r#"dec(b"\xff")"#,
-        &outside("BYTES.decodeBytes"),
-    );
+    // Moved: `decodeBytes("UTF-8", b"\xff")` was an `outside-domain` mark; at this partial
+    // `decodeBytes` too it is the point of kk:t541-decodebytes-ill-formed, a reading, no mark
+    // (`the_registered_hook_points_are_readings_not_marks`; cause: DECPART).
+    assert_marked(OUTSIDE_BOTTOM, r#"dec(b"\xff")"#, &[]);
     assert_marked(OUTSIDE_BOTTOM, r#"dec(b"a")"#, &[]);
     // Moved: a partial `String2Token` of a text naming no element of its hooked sort is the open
     // point string-to-token-no-element (kk:t529-string2token-hooked-sort), a reading, no longer
@@ -2609,13 +2611,16 @@ fn the_list_and_power_points_are_readings_not_marks() {
 /// kk:t174-chr-off-range, kk:t206-collection-order-choice, kk:t178-replaceat-end-bound and
 /// kk:t445-bytes2int-empty: `choice(.Map)` (collection-order-and-choice, `empty-no-value`), `replaceAtBytes` whose end is
 /// the length (replaceat-end-bound, `description`, the replaced `Bytes`) and
-/// `Bytes2Int(.Bytes, BE, Unsigned)` (bytes-to-int-empty, `zero`) are open points whose default a
+/// `Bytes2Int(.Bytes, BE, Unsigned)` (bytes-to-int-empty, `zero`) and the partial
+/// `decodeBytes("UTF-8", b"\xff")` (decodebytes-ill-formed-input, `no-value`,
+/// kk:t541-decodebytes-ill-formed; moved: an `outside-domain` mark, cause: DECPART) are open
+/// points whose default a
 /// default-mode run takes and records on every leaf, with no mark. A strict run stops at each,
 /// taking no reading: before the step at a partial hook, and, at the `total` `Bytes2Int`, when it
 /// simplifies the step's result. (Moved: each was a silent `\bottom`, an `outside-domain` mark,
 /// AM-7's value, or a silent 0.)
 ///
-/// Where the reading gives no value (`ord`, `chr`, `cho`), the rule applies with an undefined
+/// Where the reading gives no value (`ord`, `chr`, `cho`, `dec`), the rule applies with an undefined
 /// result, so the step also takes rule-blocks-with-undefined-result's default `applied-blocks`
 /// (kk:t03-applied-rule-blocks): the start has no successor and is not final, where under
 /// `undefined-rhs-does-not-block` it would be final. Each such leaf records it beside the
@@ -2643,6 +2648,13 @@ fn the_registered_hook_points_are_readings_not_marks() {
         ),
         ("rpl(1)", "replaceat-end-bound", "description", false, false),
         ("b2i", "bytes-to-int-empty", "zero", true, false),
+        (
+            r#"dec(b"\xff")"#,
+            "decodebytes-ill-formed-input",
+            "no-value",
+            false,
+            true,
+        ),
     ] {
         let (kore, initial) = compile(source, program);
         let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
