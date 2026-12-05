@@ -135,7 +135,7 @@ pub struct NativeValidator {
     /// The plain symbols without a one-value fact of the compiled baseline's loads that met no
     /// stack stop, by the module and the solver options of the load
     /// ([`NativeValidator::baseline_plain`]).
-    baseline_plain: Mutex<Vec<(String, BackendOptions, Arc<[String]>)>>,
+    baseline_plain: Mutex<Vec<BaselinePlain>>,
     /// The data facts of the compiled baseline's loads that met no stack stop, whose check met
     /// none, by the module and the solver options of the load and the assumed names, in order
     /// ([`NativeValidator::baseline_data_facts`]).
@@ -143,6 +143,10 @@ pub struct NativeValidator {
     ahead: Mutex<Vec<Ahead>>,
     next_chunk: AtomicU64,
 }
+
+/// One entry of [`NativeValidator::baseline_plain`]'s memo: the load's module and solver
+/// options, and the plain symbols without a one-value fact.
+type BaselinePlain = (String, BackendOptions, Arc<[String]>);
 
 /// One entry of [`NativeValidator::baseline_data_facts`]'s memo: the load's module and solver
 /// options, the assumed names in the order given, and the facts.
