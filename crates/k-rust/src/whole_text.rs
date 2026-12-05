@@ -1942,6 +1942,7 @@ pub fn read_sentences_from(
             &errata_declarations,
             &modules,
             &declarations,
+            true,
         ))
     {
         match verdict {
@@ -13257,12 +13258,17 @@ fn unlisted_instances(
 /// NJROUTES): the load builds no rule from such an axiom, so a run there would answer in a theory
 /// without the sentence, a value the sentence may contradict. A route that reads the text needs
 /// no such gate: the form is among its refusals.
+///
+/// Such a route runs none of the readers that decide a sentence ([`no_value_sentences`]), so
+/// an axiom only they read (`\not(\ceil(c(..)))`, which gives `c(..)` no value) is unread there
+/// and found here too; the sentences the forms read as written (no-junk listings, no-confusion,
+/// injectivity, a `\top` operand) are not.
 #[must_use]
 pub fn unread_set_aside_axiom(definition: &Definition, module: &str) -> Option<UndecidedSentence> {
     let modules = closure(definition, module);
     let declarations = declarations(&modules);
     let errata_declarations = errata::Declarations::indexed(definition);
-    unread_constructor_axioms(&errata_declarations, &modules, &declarations)
+    unread_constructor_axioms(&errata_declarations, &modules, &declarations, false)
         .into_iter()
         .next()
         .map(|(found, _)| found)
@@ -13274,11 +13280,13 @@ pub fn unread_set_aside_axiom(definition: &Definition, module: &str) -> Option<U
 /// no rule from such an axiom, so where no reader takes it nothing meets what it states with the
 /// other sentences. Each carries `constructor{}()`: one without it is set aside only where it is
 /// a no-junk listing ([`no_junk_heads`]'s predicate, k-rust-a8's ruling (b) of 2026-12-05,
-/// NOJUNKFORM-2), which every no-junk reader reads; any other the load refuses.
+/// NOJUNKFORM-2), which every no-junk reader reads; any other the load refuses. `deciding` says
+/// whether the readers that decide a sentence ([`no_value_sentences`]) run beside this one.
 fn unread_constructor_axioms<'m>(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
     declarations: &BTreeMap<&'m str, Declared<'m>>,
+    deciding: bool,
 ) -> Vec<Found> {
     let mut found = Vec::new();
     let apart = Apart::of(errata_declarations, modules, declarations);
@@ -13294,7 +13302,7 @@ fn unread_constructor_axioms<'m>(
             };
             if !k_rust_backend::rule::constructor_axiom_set_aside(pattern, attributes)
                 || errata::matching_in(errata_declarations, sentence).is_some()
-                || constructor_axiom_read(pattern, attributes, &apart)
+                || constructor_axiom_read(pattern, attributes, &apart, deciding)
             {
                 continue;
             }
@@ -13343,8 +13351,18 @@ fn unread_constructor_axioms<'m>(
 /// confinement), or a `\not` or `\implies` of another shape. So a `constructor{}()` `\or` one of
 /// whose operands lists no generator's whole image is refused, never skipped (k-rust-a8's ruling
 /// of 2026-12-05, lane NOJUNKFORM: a loaded-but-unread spelling is a gap, read it or refuse).
-fn constructor_axiom_read(pattern: &Pattern, attributes: &Attributes, apart: &Apart<'_>) -> bool {
+/// Where `deciding` is false, [`no_value_sentences`] does not run, and the no-value shapes are
+/// unread too.
+fn constructor_axiom_read(
+    pattern: &Pattern,
+    attributes: &Attributes,
+    apart: &Apart<'_>,
+    deciding: bool,
+) -> bool {
     let no_value = || {
+        if !deciding {
+            return false;
+        }
         let mut shapes = Vec::new();
         no_value_shapes(pattern, true, &mut shapes);
         !shapes.is_empty() && !has_attribute(attributes, "simplification")

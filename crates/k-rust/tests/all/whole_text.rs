@@ -11902,10 +11902,10 @@ fn a_route_that_reads_no_text_refuses_an_unread_set_aside_axiom_at_the_load() {
         .map_err(|error| format!("{error:?}"))
     };
     let (text, _, module) = spelled_no_junk_text(false, diagonal);
-    let found =
+    let unread =
         k_rust::whole_text::unread_set_aside_axiom(&parse_definition(&text).unwrap(), &module)
             .expect("the diagonal is set aside and read by no reader");
-    assert_eq!(found.form, UndecidedForm::ConstructorAxiomUnread);
+    assert_eq!(unread.form, UndecidedForm::ConstructorAxiomUnread);
     let refused = k_rust::backend::Backend::refuse_unread_set_aside(
         &parse_definition(&text).unwrap(),
         &module,
@@ -11930,6 +11930,22 @@ fn a_route_that_reads_no_text_refuses_an_unread_set_aside_axiom_at_the_load() {
         None
     );
     krun_backend(&text).unwrap();
+    // `\not(\ceil(a()))` gives `a()` no value. The whole text reads it (`no_value_sentences`,
+    // which decides it), so it is no `constructor-axiom-unread` there; a route that reads no
+    // text runs no such reader, and refuses it.
+    let no_value = r"axiom{R} \not{R} (\ceil{SortS{}, R} (Lbla{}())) [constructor{}()]";
+    let (text, _, module) = spelled_no_junk_text(false, no_value);
+    assert!(
+        !found(&text, &module)
+            .iter()
+            .any(|found| found.form == UndecidedForm::ConstructorAxiomUnread)
+    );
+    assert!(
+        k_rust::whole_text::unread_set_aside_axiom(&parse_definition(&text).unwrap(), &module)
+            .is_some()
+    );
+    let krun = krun_backend(&text).unwrap_err();
+    assert!(krun.contains("constructor-axiom-unread"), "{krun}");
 }
 
 /// NOJUNKFORM: a no-junk sentence of one operand, `\exists X. f(X)` as the whole axiom, states
