@@ -117,7 +117,11 @@
 //! beside a sibling of its number that a syntactic unification of their argument patterns
 //! neither separates nor shows to state one term where they meet
 //! ([`UndecidedForm::EquationNonLeftLinear`], lanes KLOPREF and KLOPREF-2): where they meet they
-//! may state two values (t836 (a)), and a unifier such as `X = g(X)` is not decided.
+//! may state two values (t836 (a)), and a unifier such as `X = g(X)` is not decided. Where the
+//! only separation is two domain values of a hookless sort, apart under
+//! kk:t440-hookless-token-dv's sentence (a) alone, the answer rests on that point
+//! ([`UndecidedForm::EquationNonLeftLinearHookless`], lane KLOPREF-3): a default run records
+//! `distinct-elements`, a strict run stops open there.
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -823,10 +827,29 @@ pub enum UndecidedForm {
     ///   tied generator, a function, an injection outside that scope, a constructor against a
     ///   domain value, a domain value whose canonical text is not read): the meeting is
     ///   undecided, found.
+    /// - Separated only by two domain values of a hookless sort of different decoded strings,
+    ///   apart under kk:t440-hookless-token-dv's sentence (a) alone (KLOPREF-3): found as
+    ///   [`Self::EquationNonLeftLinearHookless`] where every meeting is so, and as this form
+    ///   beside a meeting undecided under every reading.
     ///
     /// Refused in both modes. Last in form order, so a text with another refusing sentence names
     /// that one as before.
     EquationNonLeftLinear,
+    /// A sentence of [`Self::EquationNonLeftLinear`]'s shape each of whose meetings with a
+    /// sibling the unification separates only by a pair of two domain values of one sort
+    /// declared `hasDomainValues{}()` with no `hook{}()`, of different decoded strings (lane
+    /// KLOPREF-3, KCore's correction to KLOPREF-2: kk:t405-hook-attribute (D) holds only at a
+    /// hooked sort). Whether two such values share an element is kk:t440-hookless-token-dv's
+    /// point `hookless-token-literal`: its sentence (a), held by `distinct-texts` and
+    /// `distinct-elements`, states them apart, so the two equations never both apply; under
+    /// `unconstrained` and `every-string-one-element` they may be one element, and there the two
+    /// may state two values (kk:t836-written-facts-no-denotation (a)), not decided.
+    ///
+    /// Not refused by itself ([`hookless_open_sentence`]): a default run naming no reading of the
+    /// point answers, recording the registry's `distinct-elements`; a strict run naming none stops
+    /// open there; a run naming `distinct-texts` or `distinct-elements` answers under it; a run
+    /// naming another reading refuses, as at [`Self::EquationNonLeftLinear`].
+    EquationNonLeftLinearHookless,
     /// An axiom carrying `constructor{}()` that the load sets aside
     /// (`k_rust_backend::rule::constructor_axiom_set_aside`) and that no reader of the text reads
     /// ([`unread_constructor_axioms`], lane NJUNREAD). The load builds no rule from such an
@@ -996,7 +1019,10 @@ impl UndecidedForm {
             | Self::WrittenInjectivityShared
             | Self::WrittenNoValue
             // A strict run's open point only ([`constructor_open_sentence`]).
-            | Self::NoJunkUnfree => false,
+            | Self::NoJunkUnfree
+            // Refused only where the run takes no reading holding t440's sentence (a)
+            // ([`hookless_open_sentence`]).
+            | Self::EquationNonLeftLinearHookless => false,
         }
     }
 
@@ -1102,7 +1128,9 @@ impl UndecidedForm {
             | Self::NoJunkCoverageUndecided => crate::direct_answer::tickets::NOJUNK_COVERAGE,
             // The meeting of a non-left-linear pattern with its sibling's, which turns on a
             // unifier krust does not solve, named on its own so that step is counted apart.
-            Self::EquationNonLeftLinear => crate::direct_answer::tickets::EQ_NON_LEFT_LINEAR,
+            Self::EquationNonLeftLinear | Self::EquationNonLeftLinearHookless => {
+                crate::direct_answer::tickets::EQ_NON_LEFT_LINEAR
+            }
             Self::ConstructorAxiomUnread => crate::direct_answer::tickets::UNREAD_CONSTRUCTOR_AXIOM,
         }
     }
@@ -1166,6 +1194,7 @@ impl UndecidedForm {
             Self::NoJunkCoverageByConstructors => "nojunk-coverage-constructors",
             Self::NoJunkCoverageUndecided => "nojunk-coverage-undecided",
             Self::EquationNonLeftLinear => "equation-non-left-linear",
+            Self::EquationNonLeftLinearHookless => "equation-non-left-linear-hookless",
             Self::ConstructorAxiomUnread => "constructor-axiom-unread",
         }
     }
@@ -1224,6 +1253,33 @@ pub fn constructor_open_sentence(found: &[UndecidedSentence]) -> Option<&Undecid
     found
         .iter()
         .find(|found| found.form == UndecidedForm::NoJunkUnfree)
+}
+
+/// The first of `found` whose answer rests on kk:t440-hookless-token-dv's
+/// `hookless-token-literal` ([`UndecidedForm::EquationNonLeftLinearHookless`], KLOPREF-3): a
+/// strict run that names no reading of the point stops open there; a default run naming none
+/// answers, recording the registry's `distinct-elements`; a run naming a reading that holds the
+/// point's sentence (a) answers under it ([`hookless_reading_separates`]); a run naming another
+/// refuses.
+#[must_use]
+pub fn hookless_open_sentence(found: &[UndecidedSentence]) -> Option<&UndecidedSentence> {
+    found
+        .iter()
+        .find(|found| found.form == UndecidedForm::EquationNonLeftLinearHookless)
+}
+
+/// Whether `reading` of kk:t440-hookless-token-dv's `hookless-token-literal` holds its sentence
+/// (a), two domain values of a hookless sort of different decoded strings sharing no element:
+/// `distinct-texts` (a alone) and `distinct-elements` (both sentences); `unconstrained` and
+/// `every-string-one-element` do not.
+#[must_use]
+pub fn hookless_reading_separates(reading: &str) -> bool {
+    [
+        crate::direct_answer::HOOKLESS_DISTINCT_TEXTS,
+        crate::direct_answer::HOOKLESS_DISTINCT_ELEMENTS,
+    ]
+    .iter()
+    .any(|separating| separating.reading == reading)
 }
 
 /// A sentence of the text's own that krust decides false of every model (module documentation):
@@ -9217,7 +9273,7 @@ fn non_left_linear_sentences<'m>(
                 continue;
             };
             let number = equation.number();
-            let Some((sibling, why)) = equations
+            let meetings: Vec<(&EquationAxiom<'m>, Meeting)> = equations
                 .iter()
                 .enumerate()
                 .filter(|(other, sibling)| {
@@ -9227,10 +9283,28 @@ fn non_left_linear_sentences<'m>(
                             _ => true,
                         }
                 })
-                .find_map(|(_, sibling)| {
+                .filter_map(|(_, sibling)| {
                     separators
                         .meeting(equation, sibling)
-                        .map(|why| (sibling, why))
+                        .map(|meeting| (sibling, meeting))
+                })
+                .collect();
+            // A sibling whose meeting is open under every reading is named first: the axiom
+            // refuses in both modes. Only where every meeting rests on kk:t440's sentence (a) is
+            // the axiom reading-dependent (KLOPREF-3).
+            let Some((sibling, form, why)) = meetings
+                .iter()
+                .find_map(|(sibling, meeting)| match meeting {
+                    Meeting::Open(why) => {
+                        Some((*sibling, UndecidedForm::EquationNonLeftLinear, why))
+                    }
+                    Meeting::ApartUnderT440(_) => None,
+                })
+                .or_else(|| {
+                    meetings.first().map(|(sibling, meeting)| {
+                        let (Meeting::Open(why) | Meeting::ApartUnderT440(why)) = meeting;
+                        (*sibling, UndecidedForm::EquationNonLeftLinearHookless, why)
+                    })
                 })
             else {
                 continue;
@@ -9244,7 +9318,7 @@ fn non_left_linear_sentences<'m>(
             };
             found.push((
                 UndecidedSentence {
-                    form: UndecidedForm::EquationNonLeftLinear,
+                    form,
                     sentence: format!(
                         "the equation axiom {} of {symbol}, whose argument patterns repeat the \
                          variable {repeated} (not left-linear), beside {} of the same number: \
@@ -9283,6 +9357,10 @@ struct Separators<'m> {
     /// The written sorts and subsort pairs, at whose relation those conventions hold
     /// (kk:t401-inj-ctor-distinct [ruling] (4)).
     sorts: WrittenSorts<'m>,
+    /// The sorts with no sort parameter declared `hasDomainValues{}()` with no `hook{}()`, by
+    /// either keyword: the scope of kk:t440-hookless-token-dv's readings ([ruling.kore] (3)),
+    /// where whether two domain values are apart rests on them ([`Self::hookless_apart`]).
+    hookless_valued: BTreeSet<&'m str>,
 }
 
 /// A nullary sort by its KORE name, for [`k_rust_domain`]'s readers of domain values
@@ -9321,6 +9399,17 @@ enum Unified<'p> {
     Undecided(String),
     /// They meet exactly at the instances of this unifier.
     Unifier(Unifier<'p>),
+}
+
+/// How two equation axioms of one symbol stand where both may apply ([`Separators::meeting`]),
+/// where they are not separated under every reading.
+enum Meeting {
+    /// They are not decided to state one value wherever both apply, under every reading: why.
+    Open(String),
+    /// They are separated only under the readings of kk:t440-hookless-token-dv holding its
+    /// sentence (a), `distinct-texts` and `distinct-elements`; under the others they are not
+    /// decided: why.
+    ApartUnderT440(String),
 }
 
 impl<'m> Separators<'m> {
@@ -9376,6 +9465,24 @@ impl<'m> Separators<'m> {
             .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
             .map(|(name, _)| *name)
             .collect();
+        let hookless_valued = modules
+            .iter()
+            .flat_map(|module| &module.sentences)
+            .filter_map(|sentence| match sentence {
+                Sentence::SortDeclaration {
+                    name,
+                    parameters,
+                    attributes,
+                    ..
+                } if parameters.is_empty()
+                    && attribute_string(attributes, "hook").is_none()
+                    && has_attribute(attributes, "hasDomainValues") =>
+                {
+                    Some(name.as_str())
+                }
+                _ => None,
+            })
+            .collect();
         Separators {
             free,
             constructors,
@@ -9386,6 +9493,7 @@ impl<'m> Separators<'m> {
                 _ => None,
             },
             sorts,
+            hookless_valued,
         }
     }
 
@@ -9400,9 +9508,22 @@ impl<'m> Separators<'m> {
     /// (without a `\and(.., \top)`) must be one term under the unifier: then they state one
     /// value wherever both apply. Anything else, a meeting undecided or a critical pair whose
     /// two sides are not one term, is returned.
-    fn meeting(&self, equation: &EquationAxiom<'_>, sibling: &EquationAxiom<'_>) -> Option<String> {
+    ///
+    /// Where the unification set aside a pair of two domain values of a hookless sort of
+    /// different decoded strings ([`Self::hookless_apart`]), the two are separated under the
+    /// readings of kk:t440-hookless-token-dv holding its sentence (a) and not decided under the
+    /// others: [`Meeting::ApartUnderT440`], unless the rest unifies and the right sides are one
+    /// term under that unifier, which states one value wherever both apply under every reading
+    /// (the set-aside pair only widens where the two are taken to meet).
+    fn meeting(
+        &self,
+        equation: &EquationAxiom<'_>,
+        sibling: &EquationAxiom<'_>,
+    ) -> Option<Meeting> {
         if equation.arguments.len() != sibling.arguments.len() {
-            return Some("its arguments are not as many as the sibling's".to_owned());
+            return Some(Meeting::Open(
+                "its arguments are not as many as the sibling's".to_owned(),
+            ));
         }
         let mut pairs: Vec<(Sided<'_>, Sided<'_>)> = equation
             .arguments
@@ -9422,8 +9543,9 @@ impl<'m> Separators<'m> {
                 }
             }
         }
-        match self.unify(pairs) {
-            Unified::Separated => None,
+        let (unified, hookless) = self.unify(pairs);
+        let open = match unified {
+            Unified::Separated => return None,
             Unified::Undecided(why) => Some(format!(
                 "whether the two meet is not decided, their argument patterns unifying syntactically \
                  only up to {why}"
@@ -9439,7 +9561,17 @@ impl<'m> Separators<'m> {
                     )
                 })
             }
-        }
+        }?;
+        Some(match hookless {
+            Some(pair) => Meeting::ApartUnderT440(format!(
+                "their argument patterns hold {pair}, two domain values of a sort declared \
+                 hasDomainValues{{}}() with no hook{{}}() of different decoded strings, apart \
+                 only under the readings of kk:t440-hookless-token-dv's hookless-token-literal \
+                 that hold its sentence (a) (distinct-texts, distinct-elements); under the others \
+                 {open}"
+            )),
+            None => Meeting::Open(open),
+        })
     }
 
     /// The syntactic unification of `pairs` over the free constructors (Martelli and
@@ -9483,7 +9615,13 @@ impl<'m> Separators<'m> {
     /// none of which separates or is injective by a sentence every model holds. Such a pair is
     /// set aside and the rest go on, which only widens the solutions: a separation found later
     /// still holds, and is returned first.
-    fn unify<'p>(&self, mut pending: Vec<(Sided<'p>, Sided<'p>)>) -> Unified<'p> {
+    ///
+    /// Two domain values of a hookless sort of different decoded strings
+    /// ([`Self::hookless_apart`]) are set aside too, outside the unification's end, and the
+    /// first such pair is returned beside it: they share no element under the readings of
+    /// kk:t440-hookless-token-dv holding its sentence (a), and may under the others
+    /// (KLOPREF-3; kk:t405-hook-attribute (D) holds only at a hooked sort).
+    fn unify<'p>(&self, mut pending: Vec<(Sided<'p>, Sided<'p>)>) -> (Unified<'p>, Option<String>) {
         let mut unifier = Unifier {
             bindings: BTreeMap::new(),
         };
@@ -9491,6 +9629,7 @@ impl<'m> Separators<'m> {
         let mut leave = |why: String| {
             undecided.get_or_insert(why);
         };
+        let mut hookless: Option<String> = None;
         while let Some((one, other)) = pending.pop() {
             let (one, other) = (unifier.resolve(one), unifier.resolve(other));
             if unifier.same(one, other) {
@@ -9538,7 +9677,7 @@ impl<'m> Separators<'m> {
                 ) => {
                     if self.free_constructor(left) && self.free_constructor(right) {
                         if left.name != right.name {
-                            return Unified::Separated;
+                            return (Unified::Separated, None);
                         }
                         if left == right && left_arguments.len() == right_arguments.len() {
                             pending.extend(
@@ -9550,7 +9689,7 @@ impl<'m> Separators<'m> {
                             continue;
                         }
                     } else if self.collection_apart(&unifier, one, other) {
-                        return Unified::Separated;
+                        return (Unified::Separated, None);
                     } else if self
                         .injection
                         .is_some_and(|injection| left.name == injection && right.name == injection)
@@ -9580,11 +9719,11 @@ impl<'m> Separators<'m> {
                             continue;
                         }
                         if !self.common_lower_sort(a, b) {
-                            return Unified::Separated;
+                            return (Unified::Separated, None);
                         }
                     } else if self.injection_apart(left, right) || self.injection_apart(right, left)
                     {
-                        return Unified::Separated;
+                        return (Unified::Separated, None);
                     }
                     leave(format!(
                         "{} against {}",
@@ -9606,7 +9745,16 @@ impl<'m> Separators<'m> {
                     (right_sort, right_value.as_bytes()),
                 ) {
                     Some(true) => {}
-                    Some(false) => return Unified::Separated,
+                    Some(false) => return (Unified::Separated, None),
+                    None if self.hookless_apart(left_sort, right_sort) => {
+                        hookless.get_or_insert_with(|| {
+                            format!(
+                                "{} against {}",
+                                Printer::compact().print_pattern(one.1),
+                                Printer::compact().print_pattern(other.1)
+                            )
+                        });
+                    }
                     None => leave(format!(
                         "{} against {}",
                         Printer::compact().print_pattern(one.1),
@@ -9620,10 +9768,25 @@ impl<'m> Separators<'m> {
                 )),
             }
         }
-        match undecided {
+        let unified = match undecided {
             Some(why) => Unified::Undecided(why),
             None => Unified::Unifier(unifier),
-        }
+        };
+        (unified, hookless)
+    }
+
+    /// Whether two domain values of sorts `left` and `right`, not one term (so of different
+    /// decoded strings, KORE decoding a string literal's escapes at parse), are of one sort in
+    /// kk:t440-hookless-token-dv's scope ([`Self::hookless_valued`], and no sort declaration of
+    /// that name carries a hook): there they share no element under the readings holding its
+    /// sentence (a), `distinct-texts` and `distinct-elements`, and may under `unconstrained` and
+    /// `every-string-one-element`. kk:t405-hook-attribute (D), which separates such values under
+    /// every reading, holds only at a hooked sort ([`Self::domain_values_one`]).
+    fn hookless_apart(&self, left: &Sort, right: &Sort) -> bool {
+        left == right
+            && nullary_sort(left).is_some_and(|name| {
+                self.hookless_valued.contains(name) && self.sorts.declared.get(name) == Some(&None)
+            })
     }
 
     /// Whether `one` and `other` share no element as a hooked collection's unit against a
