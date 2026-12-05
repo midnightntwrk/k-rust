@@ -1577,8 +1577,11 @@ pub struct Theory<'t> {
 /// The most enumerated cells (argument tuples times elements, pairs of tuples for no confusion,
 /// valuations) one theory's encoding builds. The bound is a count, so whether a text is within
 /// it does not depend on the machine, the load or the scheduling; a text past it is NOT
-/// CHECKABLE, never a pass.
-pub const WORK_CAP: u64 = 4_000_000;
+/// CHECKABLE, never a pass. Measured 2026-12-05: the largest text the sweep decides,
+/// c4913-fnmeet2-kseq-append-value, needs 6.8M cells (under 0.5 GiB); c2160's constructor of
+/// eight Bool arguments needs 10M for its relation alone (6^8 tuples times 6 elements) and its
+/// no confusion the square of the tuples, c850's twenty Bool arguments 6^20.
+pub const WORK_CAP: u64 = 8_000_000;
 
 type Env = BTreeMap<String, (String, Val)>;
 
