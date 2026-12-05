@@ -5,7 +5,8 @@
 module = "C264-STRSLICE-T176-REPLACEALL-EMPTY"
 argument = '''
 Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): as c207: rpa's added
-one-value axiom gives rpa("ab", "", "x") a value, which t176's reading 1898-holds denies.
+one-value axiom gives rpa("ab", "", "x") a value, beside which t176's reading 1898-holds makes the
+text have no model (t465).
 The text: a sort T declared with hook{}("STRING.String"); rpa declared with
 hook{}("STRING.replaceAll") at (T, T, T) : T, function{}() and total{}(); constants go and c of one
 argument at T; the one-value axioms of go and of every c-term; the apart axiom \not(\and(go,

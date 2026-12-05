@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5400-t396nj2-nojunk-fn-diseq-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5400-t396nj2-nojunk-fn-diseq-nomodel.kore): native/controls/c5325's
+#   with its apart sentence replaced by a written disequality. A sort S with no hook, no hasDomainValues
+#   and nothing below it; c of no argument, of result S, carrying constructor{}() (:7), S's one such
+#   symbol; f of no argument, of result S, carrying no attribute (:8) and named by no symbol-overload{}()
+#   attribute; each with a written one-value sentence (:11, :12); and the written sentence that f and c
+#   do not denote one set (:14). No written no-junk sentence, no equation, no rewrite axiom; a sort P with
+#   go of no argument, carrying constructor{}(). The start is go.
+#   Where the readings part.
+#     - kk:t396-ctor-attribute-alone: under constructors-for-sort and constructors-unless-equated (the
+#       default; c heads no equation) the attribute states S's no junk, its generators (14) c alone (no
+#       injection, no domain value, no overload member). Under stated-laws-only and no-confusion it
+#       states none.
+#     - kk:t400-ctor-functional: c and f pass its reader's test (no function{}() and none of the other
+#       attributes (3) reads). Under one-value (the default) c's written one-value sentence states that c
+#       denotes exactly one element. Under at-least-one a written one-value sentence of a selected symbol
+#       is read as its at-least part, its at-most part an erratum ((1), (4)).
+#   Under the defaults: every element of S is c's element (the no junk), and c's set is one element e
+#   (its at-most part), so S = {e}. f's set is not empty (its at-least part, which both readings of t400
+#   give) and lies in S, so it is {e}, c's set, and :14 states it is not: written facts leave f's
+#   application no allowed denotation beside the no junk t396 supplies,
+#   kk:t836-written-facts-no-denotation's construct. No model.
+#   Under at-least-one: S = {u, v}, c's set {u, v}, f's set {u} satisfies every sentence (:14 holds, the
+#   two sets differ), go final: {go}. Under stated-laws-only: S = {u, v}, c = {u}, f = {v}: {go}.
+#   The ids (KCore's RANK rule; KCore's ruling of 2026-12-05 at T396NJ2 (a)): every route to the no model
+#   needs t396's no junk, and t836 names the construct; t400 supplies c's at-most part, a count its
+#   readings part, so it is recorded, not named. So the strict end is open on t396 and t400, and the
+#   [default_end] under constructors-unless-equated and one-value is nomodel{t396, t836}.
+#   What this probes (T396NJ2 (a)). T396NJ's reader takes f off a generator only by a written apart
+#   sentence (dpair); a reader that does not read the disequality answers {go} under the defaults, an end
+#   of a theory with no model there.
+
+[inputs]
+DEF = { "$file" = "c5400-t396nj2-nojunk-fn-diseq-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5400-T396NJ2-NOJUNK-FN-DISEQ-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

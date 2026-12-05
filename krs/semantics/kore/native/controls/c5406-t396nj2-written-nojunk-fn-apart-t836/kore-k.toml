@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5406-t396nj2-written-nojunk-fn-apart-t836.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5406-t396nj2-written-nojunk-fn-apart-t836.kore):
+#   native/controls/c5325's with a written no-junk sentence of S. A sort S with no hook, no
+#   hasDomainValues and nothing below it; c of no argument, of result S, carrying constructor{}() (:7);
+#   f of no argument, of result S, carrying no attribute (:8), named by no symbol-overload{}() attribute;
+#   written one-value sentences of c and f (:11, :12); the written sentence that no element is both c's
+#   and f's (:14); and \or{S}(c, \bottom{S}()) (:16), the no-junk form, as kompile writes one. A sort P
+#   with go; the start is go.
+#   The theory has no model under every reading of every entry. :16 holds only where c's set is S's
+#   whole carrier (introduction-to-matching-logic.tex:704-715, 732-736). f's set is not empty (the
+#   at-least part of :12, which every reading of kk:t400-ctor-functional keeps) and lies in S, so it
+#   meets c's set, which :14 denies. Written facts leave f's application no allowed denotation,
+#   kk:t836-written-facts-no-denotation's construct (as at native/controls/c3573, rule
+#   t192-nojunk-apart-term). No reading is read: the no junk is written, the apartness is written, the
+#   element is the written sentence's at-least part.
+#   The ids (KCore's RANK rule): the written route needs no entry's reading, so t836 alone names the no
+#   model. t396's default would state the same no junk, but no route needs it: it is not named (KCore's
+#   ruling of 2026-12-05 at c5325, the rank of the written route over t396's). The end in both modes is
+#   nomodel{t836}.
+#   What this probes (T396NJ2 (e)). Two whole-text checks hold here: the written no-junk check
+#   (njApartNoModelIn, t836) and T396NJ's default no-junk check (t396, t836). T396NJ's ids are dropped
+#   where the written check holds (t396NjIds's first argument); a run without that rank answers
+#   nomodel{t396, t836}, naming an entry no route needs.
+
+[inputs]
+DEF = { "$file" = "c5406-t396nj2-written-nojunk-fn-apart-t836.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5406-T396NJ2-WRITTEN-NOJUNK-FN-APART-T836"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

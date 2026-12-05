@@ -1,0 +1,50 @@
+# The end the native kore.k must give the control c5423-parnobase-var-result-family-nomodel
+# (README.md, "Controls"; PARNOBASE): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5423-PARNOBASE-VAR-RESULT-FAMILY-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5423-parnobase-var-result-family-nomodel.kore):
+native/controls/c5105-probe2-no-base-mutual's sorts T and U (no hook, no hasDomainValues, nothing
+below either) and their constructors without sort parameters s(U) : T (:7) and r(T) : U (:8),
+beside a sort-parametric h{Q}(Q) : Q (:10), whose argument and result are both its parameter; a sort
+P with go of no argument (:11). Every symbol carries constructor{}(). No sentence is an axiom. The
+start is go.
+The carrier. Every carrier is non-empty (introduction-to-matching-logic.tex:704-707;
+kk:t192-sort-no-constructor (1), settled): T and U have an element in every model.
+Where the readings part.
+  - kk:t396-ctor-attribute-alone. Under every reading each symbol is one way, has at least one value
+    at every argument and is apart from the others of its result sort (no sentence equates any).
+    constructors-for-sort and constructors-unless-equated (the registry's default) also state no junk
+    at T and U. A sort-parametric declaration carrying constructor{}() gives one generator per
+    instance whose result sort is the sort read (kk:t396-ctor-attribute-alone (14), "Sort-parametric
+    constructors"): T's generators are s and h{T}(T) : T, U's r and h{U}(U) : U (reason (14): no
+    injection into either, no domain value).
+  - kk:t710-ctor-terms-finite, where no junk is stated. Under generated (the registry's default)
+    every element of T and U is the value of a finite term of the family's generators (t710 (1));
+    every generator at T takes T or U and every one at U takes U or T, so every term at either has a
+    proper subterm at one of them, no finite term is at T or U, and they would have no element,
+    against their non-empty carriers: the theory has no model. Under one-step no junk is the pattern,
+    every element in the image of one generator: T = U = Z with s(x) = r(x) = 2x and
+    h{T}(n) = h{U}(n) = 2n + 1 (each one way, the two at a sort apart, every element in one image);
+    P = N with go = 0 and h{P}(n) = n + 1. go is final (no rewrite axiom;
+    kk:t06-final-configuration).
+  - Under t396's no-confusion and stated-laws-only no no junk is stated (t710 (5)): the same model, go
+    final.
+So the readings part, two points bearing (../SCHEMA.md 2.3, "Where a point bears"): the end is
+open("kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"). Under the decided defaults
+(constructors-unless-equated, generated) the theory has no model: nomodel("kk:t710-ctor-terms-finite").
+What this probes (PARNOBASE, the family read through an instance). Neither s nor r takes its own
+result sort, so the one-sort reader is not reached; the family reader (rule
+[t710-generated-no-base-family]) reads h at its instance at each candidate (finFamVarPass,
+finInstArgs): h{T} takes T and h{U} takes U, so no pass builds either and both are left out. Before
+PARNOBASE the family reader gave false at any text with such a declaration (finFamVarFree), and the
+run answered go's finals.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
+
+[default_end]
+nomodel = ["kk:t710-ctor-terms-finite"]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated" }

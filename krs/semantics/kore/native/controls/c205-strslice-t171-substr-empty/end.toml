@@ -5,8 +5,8 @@
 module = "C205-STRSLICE-T171-SUBSTR-EMPTY"
 argument = '''
 Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): sub's added one-value axiom
-gives sub("abc", 1, 1) a value, which t171's reading prose-holds denies; the argument holds that
-reading open.
+gives sub("abc", 1, 1) a value, beside which t171's reading prose-holds makes the text have no
+model (t465); the argument holds that reading open.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); sub
 declared with hook{}("STRING.substr") at (T, N, N) : T, function{}() and total{}(); constants go and
 c of one argument at T; the one-value axioms of go and of every c-term; the apart axiom
