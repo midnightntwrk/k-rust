@@ -1,0 +1,27 @@
+[]
+module C5550-EQONEWAY-PRIO-PREMISE-BELOW-NOT-ONE-WAY
+  // f's first equation's premise binds X below c, which no sentence makes one to one; the second equation is of a larger number
+  sort SortS{} []
+  // N is Int's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  symbol Lble{}(SortN{}) : SortS{} []
+  symbol Lblf{}(SortS{}) : SortN{} [function{}()]
+  hooked-symbol Lblgt{}(SortN{}, SortN{}) : SortB{} [function{}(), total{}(), hook{}("INT.gt")]
+  // go, every c-term and every e-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}(K0:SortN{}))) []
+  // no element is two of go, a c-term and an e-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lble{}(X0:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortN{}), Lble{}(Y0:SortN{}))) []
+  // e1: f(X0) = 1 where X0 is in c(X) and X >Int 0, priority 50
+  axiom{R} \implies{R} (\and{R} (\equals{SortB{}, R} (Lblgt{}(X:SortN{}, \dv{SortN{}}("0")), \dv{SortB{}}("true")), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lblc{}(X:SortN{})), \top{R} ())), \equals{SortN{}, R} (Lblf{}(X0:SortS{}), \and{SortN{}} (\dv{SortN{}}("1"), \top{SortN{}} ()))) [priority{}("50")]
+  // e2: f(X0) = 0 where X0 is in Y, priority 60
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Y:SortS{}), \top{R} ())), \equals{SortN{}, R} (Lblf{}(X0:SortS{}), \and{SortN{}} (\dv{SortN{}}("0"), \top{SortN{}} ()))) [priority{}("60")]
+  // go steps to e(f(c(0)))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lble{}(Lblf{}(Lblc{}(\dv{SortN{}}("0"))))) []
+endmodule []
