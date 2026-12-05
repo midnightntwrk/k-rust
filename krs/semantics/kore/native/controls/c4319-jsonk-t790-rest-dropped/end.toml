@@ -82,10 +82,16 @@ model the finals are what d conjoined with \ceil(R), for each such R, denotes
 final of c2080 and c4001), not the unconditioned d: the end is d only in the models where every such
 application has a value, and by-id's d claims a final in every model. Each mutant's final differs from
 this one by value.
+t03 in the strict end (KCore's c704 check, 2026-12-05; before it the open set lacked t03). go's one
+rule has no competitor, and under by-kywd or rest, where an application resting on t468's rest has no
+value, whether go is final is kk:t03-applied-rule-blocks's question (kk:t06-final-configuration's
+statement): no final under applied-blocks, as above, go final under undefined-rhs-does-not-block. So
+t03 parts the end under a reading of t790 other than its default and joins the open set. Under by-id
+every application has a value, t03's point is not met, and [default_end] rests on no reading of t03.
 '''
 
 [[end]]
-open = ["kk:t790-hook-constant-recognition", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t790-hook-constant-recognition", "kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 finals = ['Lbld{}()']

@@ -47,10 +47,16 @@ c(X) => d drop a residual of unknown definedness, a conditioned end (KK-EQ-SILEN
 that does not read Foo < JSON as t803's text answers the ticket KK-WAVE0-S2-JSON-ARG. The go step
 alone, as at c1530, would not tell them apart: the residual written as the application ends as the
 unnamed value does where nothing inspects it (c1531's measurement), hence the second rule.
+t03 in the strict end (KCore's c704 check, 2026-12-05; before it the open set lacked t03). go's one
+rule has no competitor, and under t803's inherited-constructors, where j2s(null) has no value, whether
+go is final is kk:t03-applied-rule-blocks's question (kk:t06-final-configuration's statement): no
+final under applied-blocks, go final under undefined-rhs-does-not-block. So t03 parts the end under a
+reading of t803 other than its default and joins the open set. Under own-sort-productions every
+application has a value, t03's point is not met, and [default_end] rests on no reading of t03.
 '''
 
 [[end]]
-open = "kk:t803-json-sort-subsort-only"
+open = ["kk:t03-applied-rule-blocks", "kk:t803-json-sort-subsort-only"]
 
 [default_end]
 finals = ['Lbld{}()']
