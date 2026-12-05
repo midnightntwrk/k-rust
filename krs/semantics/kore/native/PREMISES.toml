@@ -1579,3 +1579,13 @@ t05-ensures-as-requires-taken = ["final"]
 t05-ensures-false-as-empty-rhs-taken = ["final"]
 # KDINJSTEPFIX (kore.k section 4, rule [kdinjstep-bind-not-one-way]): a matched verdict taken as the left side's only valuation where a variable the right side or requires reads sits below a symbol no fact makes one way (against kk:t02-step-successors [ruling.kore] (1), (2): the axiom holds at every valuation).
 kdinjstep-bind-not-one-way-dropped = ["ml-meaning"]
+# VARFIX (kore.k section 4, rule [varfix-var-ctor-instance]): a constructor whose declared result is a sort variable read as a symbol of no sort (against one symbol per instance, KCore 2026-12-05, kk:t454 (1)).
+varfix-var-ctor-instance-dropped = ["ml-meaning"]
+# VARFIX (kore.k section 4, rule [varfix-sort-clean-instance]): S read clean beside a var-result constructor heading an equation at S, as if its instance were no symbol of S (against one symbol per instance).
+varfix-sort-clean-instance-dropped = ["ml-meaning"]
+# VARFIX (kore.k section 4, rule [varfix-written-apart-instance]): a member read written apart from every generator of S beside a var-result constructor, as if its instance were no symbol of S (against one symbol per instance).
+varfix-written-apart-instance-dropped = ["ml-meaning"]
+# VARFIX (kore.k section 4, rule [varfix-ctors-selected-instance]): B read parted from its injections beside a var-result constructor outside t401's scope, as if its instance were no symbol of B (against one symbol per instance).
+varfix-ctors-selected-instance-dropped = ["ml-meaning"]
+# VARFIX (kore.k section 17, rule [varfix-unit-candidate-instance]): the unit law's candidates read by declared result alone, as if a var-result constructor's instance were no symbol of e's sort (against one symbol per instance).
+varfix-unit-candidate-instance-dropped = ["ml-meaning"]
