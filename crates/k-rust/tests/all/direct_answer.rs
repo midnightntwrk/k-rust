@@ -1544,6 +1544,132 @@ fn a_sort_whose_generators_build_no_finite_term_has_no_model_under_generated() {
     }
 }
 
+/// PARPROBE-K (KRS's PARPROBE (B), c5410..c5414): a sort-parametric symbol that carries
+/// `constructor{}()` is a generator at each of its instances whose result sort is the sort
+/// (kk:t396-ctor-attribute-alone (14) read at the instances; KCore's ruling of 2026-12-05 on
+/// PARPROBE, edge (b)), beside `s(S) : S`. Measured 2026-12-05 before the fix, `kore-exec`
+/// answered `{go}` in both modes at all five (the direct record shares its no-model check,
+/// `theory_no_model`, and was not measured apart): c5413 (`h{Q}(Q) : Q`, whose one
+/// instance at S takes S) and c5414 (`h{Q}(Q, S) : S`, taking S at every instance) were WRONG
+/// VALUES, the no-base reader returning nothing at a constructor at a sort variable and grounding
+/// a sort-parametric constructor's result. Now both answer end.toml's `[default_end]`,
+/// `nomodel("kk:t710-ctor-terms-finite")` recording both defaults, and a strict run stops at the
+/// two points (its `[[end]]` is open on them). The bases keep `{go}` in both modes, end.toml's
+/// end: c5410 (`h{Q}() : S`), c5411 (`h{Q}(Q) : S`, its instance at P a ground base) and c5412
+/// (the family's `h{Q}(Q) : T`).
+///
+/// PARNOBASE's controls (c5420..c5423) read the same way, each end.toml's end: `h{Q}(Q) : Q`
+/// adds no base, so c5421's X (the result of no other symbol, so S whose one `s` takes X) and
+/// c5423's mutual T and U have none, `nomodel` by default and the strict stop; `h{Q}(P) : Q`
+/// (c5420) and `h{Q, R}(R) : Q`, its R grounded by P (c5422), are bases at every sort, `{go}`.
+///
+/// Where the reader cannot enumerate the instances, it refuses in both modes, naming
+/// `tickets::DECLARATION`: c5413's text beside an unhooked sort with parameters `L{E}`, each of
+/// whose instances has the generator `h{L{E}}` the reader does not read.
+#[test]
+fn parprobe_sort_parametric_constructors_are_generators_at_each_instance() {
+    const T396: &str = "kk:t396-ctor-attribute-alone#constructors-unless-equated";
+    const T710: &str = "kk:t710-ctor-terms-finite#generated";
+    for control in [
+        "c5413-parprobe-no-base-var-result-nomodel",
+        "c5414-parprobe-no-base-param-takes-sort-nomodel",
+        "c5421-parnobase-var-result-plain-sort-nomodel",
+        "c5423-parnobase-var-result-family-nomodel",
+    ] {
+        assert_eq!(
+            control_open_entries(control),
+            ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"],
+            "{control}"
+        );
+        let default = control_record(control, ReadingModeArg::Default);
+        match &default.answer {
+            DirectAnswer::NoModel { entries, cause } => {
+                assert_eq!(
+                    entries,
+                    &BTreeSet::from(["kk:t710-ctor-terms-finite"]),
+                    "{control}: {cause}"
+                );
+                assert!(
+                    cause.contains("the sort Sort") && cause.contains("Lblh"),
+                    "{control}: {cause}"
+                );
+            }
+            other => panic!("{control} Default: {other:?}"),
+        }
+        assert_eq!(default.readings, [T396, T710], "{control}");
+        let strict = control_record(control, ReadingModeArg::Strict);
+        match &strict.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                assert!(
+                    cause.contains("constructor-attribute-meaning")
+                        && cause.contains("constructor-terms-finite"),
+                    "{control}: {cause}"
+                );
+            }
+            other => panic!("{control} Strict: {other:?}"),
+        }
+        assert!(
+            strict.readings.is_empty(),
+            "{control}: {:?}",
+            strict.readings
+        );
+    }
+    for control in [
+        "c5410-parprobe-no-base-param-nullary-value",
+        "c5411-parprobe-no-base-param-arg-value",
+        "c5412-parprobe-no-base-family-param-arg-value",
+        "c5420-parnobase-var-result-base-value",
+        "c5422-parnobase-var-result-unfixed-value",
+    ] {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(
+                        printed(finals),
+                        control_finals(control),
+                        "{control} {mode:?}"
+                    );
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{control} {mode:?}: {:?}",
+                record.readings
+            );
+        }
+    }
+    let (text, start, module) = case_inputs(
+        &catalogue().join("native/controls/c5413-parprobe-no-base-var-result-nomodel/kore-k.toml"),
+    );
+    let parametric = text.replacen(
+        "  sort SortP{} []\n",
+        "  sort SortP{} []\n  sort SortL{E} []\n",
+        1,
+    );
+    assert_ne!(parametric, text, "the edit applies");
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = direct_record(&parametric, &module, &start, BUDGET, mode).unwrap();
+        match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::DECLARATION, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains("Lblh") && cause.contains("SortL"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("parametric {mode:?}: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+    }
+}
+
 /// c4924 (OVLCTRL): `check(Y, L(v, Y))` against r1's `check(X, X)` asks `Y = L(v, Y)`, a cycle
 /// through `L`, a member of the overload family `{Q, L}` (closed under meets) whose sort `T`
 /// writes no no junk. Refuting it rests on three facts, none written (KCore's ruling of
@@ -5290,7 +5416,10 @@ fn a_clean_overload_familys_decomposition_rests_on_its_injectivity() {
 /// as with no sentence at all ([`an_unclean_overload_family_never_answers_its_start_as_final`]'s
 /// contrast). So it does beside the projection's exact domain, `\ceil(project:Exp(I)) = \exists
 /// K. I = kseq(inj{Exp,KItem}(K), dotk)`, which k-rust's kompile writes beside it: the inverse
-/// defined on the image and nowhere else satisfies both.
+/// defined on the image and nowhere else satisfies both. Under KCore's premise rule (OVLTOP-4d
+/// item 1) the domain sentence stands beside `project:Exp`'s equation in the rule's condition (1)
+/// because its domain is exact (a8's ruling 1 of 2026-12-05), so the equation's premise
+/// membership `X0 \in kseq(inj(K), dotk)` is exempt and not read as a pair.
 ///
 /// Each contrast differs in one cause and leaves the family unclean, so the run stays undecided
 /// at kk:t407's point with no `overload-equal` recorded:
@@ -7161,6 +7290,112 @@ fn njapart396_t396_default_no_junk_beside_an_apart_symbol_is_refused() {
                 assert_eq!(ticket, tickets::AXIOM, "not-equals {mode:?}: {cause}")
             }
             other => panic!("not-equals {mode:?}: {other:?}"),
+        }
+    }
+}
+
+/// c5416's text with its edits marked: `{h}` is `h`'s declaration and `{n}` the operands of the
+/// written no-junk sentence n at S after `a`.
+fn njinst_text(h: &str, n: &str) -> String {
+    format!(
+        r#"[]
+module NJINST
+  sort SortS{{}} []
+  sort SortA{{}} []
+  sort SortB{{}} []
+  symbol Lbla{{}}() : SortS{{}} [constructor{{}}()]
+  symbol Lblp{{}}() : SortA{{}} [constructor{{}}()]
+  symbol Lblq{{}}() : SortB{{}} [constructor{{}}()]
+  {h}
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbla{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortA{{}}, \equals{{SortA{{}}, R}} (Val:SortA{{}}, Lblp{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortB{{}}, \equals{{SortB{{}}, R}} (Val:SortB{{}}, Lblq{{}}())) []
+  axiom{{}} \or{{SortS{{}}}} (Lbla{{}}(), {n}) [constructor{{}}()]
+endmodule []
+"#
+    )
+}
+
+/// `h` sort-parametric, its parameter its argument sort, as c5415 and c5416 declare it.
+const NJINST_PARAMETRIC: &str = r"symbol Lblh{Q}(Q) : SortS{} [constructor{}()]";
+
+/// Whether `record` is the refusal at a written no-junk sentence beside an unlisted constructor
+/// (`UndecidedForm::NoJunkUnlistedConstructor`), naming `instance`, recording no reading.
+fn refused_at_unlisted_instance(
+    label: &str,
+    record: &k_rust::direct_answer::DirectRecord,
+    instance: &str,
+) {
+    match &record.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{label}: {cause}");
+            assert!(
+                cause.contains("(nojunk-unlisted-constructor)"),
+                "{label}: {cause}"
+            );
+            assert!(cause.contains(instance), "{label}: {cause}");
+        }
+        other => panic!("{label}: {other:?}"),
+    }
+    assert!(record.readings.is_empty(), "{label}: {:?}", record.readings);
+}
+
+/// NJINST-K (PARPROBE's c5415, c5416): sorts S, A, B; constructors `a : S`, `p : A`, `q : B` and
+/// the sort-parametric `h{Q}(Q) : S`; the written no-junk n, `\or{S}(a, \exists X:A. h{A}(X))`.
+/// A sort-parametric symbol carrying `constructor{}()` is a generator at each of its instances
+/// (kk:t396-ctor-attribute-alone (14)), so n lists the instance `h{A}` only: `h{B}(q)` has an
+/// element (c5415 writes its one-value sentence; at c5416 every reading of t396 gives it one), n
+/// puts it in `a`'s or `h{A}`'s image, and t396 parts it from both under every reading. KCore's
+/// end: nomodel{t396, t836}, both modes. krust answered `{a}` in both modes (a WRONG VALUE): n has
+/// no `\bottom` operand, so no no-junk reader read it, and the reader of an unlisted symbol
+/// skipped every sort-parametric symbol. It now finds `h{B}` unlisted and refuses in both modes
+/// at the no-junk count (WTONTO-K's form; a8's ruling of 2026-12-05, refuse first), as it does
+/// with a `\bottom` written in n.
+///
+/// `h` listed at no instance (n is `\or{S}(a, \bottom)`) refuses alike: the reader used to pass
+/// every sort-parametric symbol over. The contrasts, which answer `{a}`: n listing `h` at every
+/// instance over the text's sorts (S, A, B), and `h` declared without sort parameters at the
+/// argument sort A, listed whole by n.
+#[test]
+fn njinst_no_junk_listing_one_instance_of_a_parametric_constructor_is_refused() {
+    let at = |text: &str, mode| direct_record(text, "NJINST", "Lbla{}()", BUDGET, mode).unwrap();
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        for control in [
+            "c5415-parprobe-nojunk-sort-arg-instance-valued-nomodel",
+            "c5416-parprobe-nojunk-sort-arg-instance-nomodel",
+        ] {
+            let context = format!("{control} {mode:?}");
+            assert_eq!(control_end_in(control, mode), None, "{context}");
+            refused_at_unlisted_instance(&context, &control_record(control, mode), "SortB{}");
+        }
+        let bottom = njinst_text(
+            NJINST_PARAMETRIC,
+            r"\exists{SortS{}} (X:SortA{}, Lblh{SortA{}}(X:SortA{})), \bottom{SortS{}}()",
+        );
+        refused_at_unlisted_instance(&format!("bottom {mode:?}"), &at(&bottom, mode), "SortB{}");
+        // Listed at no instance: the reader once passed every sort-parametric symbol over.
+        let none = njinst_text(NJINST_PARAMETRIC, r"\bottom{SortS{}}()");
+        refused_at_unlisted_instance(&format!("none {mode:?}"), &at(&none, mode), "SortA{}");
+        // Listed at every instance over the text's sorts: no symbol beside n.
+        let every = njinst_text(
+            NJINST_PARAMETRIC,
+            r"\exists{SortS{}} (X:SortS{}, Lblh{SortS{}}(X:SortS{})), \exists{SortS{}} (X:SortA{}, Lblh{SortA{}}(X:SortA{})), \exists{SortS{}} (X:SortB{}, Lblh{SortB{}}(X:SortB{})), \bottom{SortS{}}()",
+        );
+        match &at(&every, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(finals), ["Lbla{}()"], "every {mode:?}")
+            }
+            other => panic!("every {mode:?}: {other:?}"),
+        }
+        let plain = njinst_text(
+            r"symbol Lblh{}(SortA{}) : SortS{} [constructor{}()]",
+            r"\exists{SortS{}} (X:SortA{}, Lblh{}(X:SortA{})), \bottom{SortS{}}()",
+        );
+        match &at(&plain, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(finals), ["Lbla{}()"], "plain {mode:?}")
+            }
+            other => panic!("plain {mode:?}: {other:?}"),
         }
     }
 }
