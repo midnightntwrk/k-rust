@@ -392,11 +392,16 @@ endmodule []
 fn float_hooks_have_their_values() {
     use engine::FloatRootInexact::{self, *};
     // op's arguments (sort kind, literal), its result's kind.
-    let text = |op: &str, args: &[(&str, &str)], res: &str| {
+    // A Float result is compared with v by ==Float (go => b(op(args) ==Float v)): a final
+    // holding a Float makes c's injectivity at the Float carrier outgrow the bound (infinite
+    // image, NOT CHECKABLE).
+    let text = |op: &str, args: &[(&str, &str)], res: &str, v: &str| {
         let sort = |k: &str| if k == "F" { "SortF{}" } else { "SortN{}" };
         let arg_sorts: Vec<&str> = args.iter().map(|(k, _)| sort(k)).collect();
         let arg_dvs: Vec<String> = args.iter().map(|(k, a)| format!("\\dv{{{}}}(\"{a}\")", sort(k))).collect();
-        let (r, wrap) = if res == "F" { ("SortF{}", "Lblc") } else { ("SortB{}", "Lblb") };
+        let r = if res == "F" { "SortF{}" } else { "SortB{}" };
+        let applied = format!("Lblop{{}}({})", arg_dvs.join(", "));
+        let body = if res == "F" { format!("Lbleq{{}}({applied}, \\dv{{SortF{{}}}}(\"{v}\"))") } else { applied };
         format!(
             r#"[]
 module FLOAT-TEXT
@@ -405,14 +410,13 @@ module FLOAT-TEXT
   hooked-sort SortN{{}} [hasDomainValues{{}}(), hook{{}}("INT.Int")]
   hooked-sort SortF{{}} [hasDomainValues{{}}(), hook{{}}("FLOAT.Float")]
   symbol Lblgo{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
-  symbol Lblc{{}}(SortF{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
   symbol Lblb{{}}(SortB{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
   hooked-symbol Lblop{{}}({}) : {r} [function{{}}(), hook{{}}("FLOAT.{op}")]
-  axiom{{}} \rewrites{{SortS{{}}}}(Lblgo{{}}(), {wrap}{{}}(Lblop{{}}({}))) []
+  hooked-symbol Lbleq{{}}(SortF{{}}, SortF{{}}) : SortB{{}} [function{{}}(), hook{{}}("FLOAT.eq")]
+  axiom{{}} \rewrites{{SortS{{}}}}(Lblgo{{}}(), Lblb{{}}({body})) []
 endmodule []
 "#,
             arg_sorts.join(", "),
-            arg_dvs.join(", "),
         )
     };
     let load = |source: &str| {
@@ -451,12 +455,14 @@ endmodule []
         // Float no sentence names, so the nearest datum's final is falsified too.
         ("root", vec![f("2.0"), n("2")], "F", sqrt2, "1.4142135623730951", NearestEven, ("QUIET", "QUIET")),
         ("root", vec![f("2.0"), n("2")], "F", sqrt2, "1.5", NearestEven, qf),
-        ("root", vec![f("2.0"), n("2")], "F", sqrt2, "1.5", UnnamedOrNone, ("FALSIFIED", "FALSIFIED")),
+        // (Under unnamed-or-none the root's free value reaches ==Float, uninterpreted at an
+        // infinity: NOT CHECKABLE here; c741 tells the reading's FALSIFIED.)
+        ("root", vec![f("2.0"), n("2")], "F", sqrt2, "1.5", UnnamedOrNone, ("NOT CHECKABLE", "NOT CHECKABLE")),
         ("root", vec![f("3.0"), n("2")], "F", "1.7320508075688772", "1.7320508075688774", NearestEven, qf),
         ("root", vec![f("2.0f"), n("2")], "F", "1.41421353816986083984375f", "1.4142136f", NearestEven, ("QUIET", "FALSIFIED")),
         ("root", vec![f("2.0"), n(big)], "F", "1.0", "1.0000000000000002", NearestEven, qf),
         ("root", vec![f("0.5"), n(big)], "F", "1.0", "0.9999999999999999", NearestEven, qf),
-        ("root", vec![f("2.0"), n(big)], "F", "1.0", "1.5", UnnamedOrNone, ("FALSIFIED", "FALSIFIED")),
+        ("root", vec![f("2.0"), n(big)], "F", "1.0", "1.5", UnnamedOrNone, ("NOT CHECKABLE", "NOT CHECKABLE")),
         // Uninterpreted by the encoder (kk:t819): a falsifier is NOT CHECKABLE.
         ("root", vec![f("-4.0"), n("2")], "F", "2.0", "-2.0", NearestEven, ("NOT CHECKABLE", "NOT CHECKABLE")),
         ("root", vec![f("4.0"), n("0")], "F", "2.0", "1.0", NearestEven, ("NOT CHECKABLE", "NOT CHECKABLE")),
@@ -477,9 +483,15 @@ endmodule []
         ("lt", vec![f("1.0p10x5"), f("1.002p10x5")], "B", "true", "false", NearestEven, qf),
     ];
     for (op, args, res, v, w, reading, expected) in &cases {
-        let t = load(&text(op, args, res)).expect("text in scope");
-        let ok = sweep::check(&t, &start, &fin(res, v), at(*reading), None);
-        let bad = sweep::check(&t, &start, &fin(res, w), at(*reading), None);
+        let (ok, bad) = if *res == "F" {
+            let yes = fin("B", "true");
+            let tv = load(&text(op, args, res, v)).expect("text in scope");
+            let tw = load(&text(op, args, res, w)).expect("text in scope");
+            (sweep::check(&tv, &start, &yes, at(*reading), None), sweep::check(&tw, &start, &yes, at(*reading), None))
+        } else {
+            let t = load(&text(op, args, res, "")).expect("text in scope");
+            (sweep::check(&t, &start, &fin(res, v), at(*reading), None), sweep::check(&t, &start, &fin(res, w), at(*reading), None))
+        };
         assert_eq!((ok.0, bad.0), *expected, "{op}{args:?} = {v} / {w} under {reading:?}: {} / {}", ok.1, bad.1);
     }
     // Spellings and formats the encoding leaves out: NOT CHECKABLE at load or at the theory.
@@ -493,7 +505,7 @@ endmodule []
         (vec![f("1.0e309"), f("1.0")], "above the threshold"),
         (vec![f("1.0p1x8"), f("1.0p1x8")], "thin format"),
     ] {
-        let got = match load(&text("lt", &args, "B")) {
+        let got = match load(&text("lt", &args, "B", "")) {
             Err(e) => ("NOT CHECKABLE", e),
             Ok(t) => {
                 let c = sweep::check(&t, &start, &fin("B", "true"), Reading::DECIDED, None);
