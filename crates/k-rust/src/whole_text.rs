@@ -1440,6 +1440,10 @@ pub struct CoverageWatch {
     pub covers: Vec<WatchedCover>,
     /// The symbols at `D` watched, by their KORE names.
     pub symbols: BTreeSet<String>,
+    /// Where set, the watch is of the terms the run holds at every confinement's positions
+    /// instead ([`CoverageTerms`], k-rust-a8's ruling 2 of 2026-12-05), and the fields above are
+    /// empty: the sentence it finds carries its own form.
+    pub terms: Option<std::sync::Arc<CoverageTerms>>,
 }
 
 /// A covered position of a [`CoverageWatch`]: the patterns' kind, the path from the covering
@@ -1461,6 +1465,9 @@ impl CoverageWatch {
         &self,
         states: impl IntoIterator<Item = &'p Pattern>,
     ) -> Option<UndecidedSentence> {
+        if let Some(terms) = &self.terms {
+            return terms.met_in(states);
+        }
         // The work: a node with the step that reaches it, or the end of a step's subtree.
         let mut work: Vec<WatchItem<'_>> = states
             .into_iter()
@@ -1800,7 +1807,11 @@ pub fn read_sentences_from(
         ))
         .chain(unit_law_unread(definition, module))
         .chain(hooked_unit_law_unread(definition, module))
-        .chain(equated_argument_sentences(&errata_declarations, &modules))
+        .chain(equated_argument_sentences(
+            definition,
+            &errata_declarations,
+            &modules,
+        ))
         .chain(coverage)
         .chain(non_left_linear_sentences(
             definition,
@@ -1854,8 +1865,14 @@ pub fn read_sentences_from(
             &modules,
             &declarations,
         ));
-    let (bounds, run_met) =
-        no_junk_bound_sentences(&errata_declarations, loaded, &modules, &declarations, start);
+    let (bounds, run_met) = no_junk_bound_sentences(
+        definition,
+        &errata_declarations,
+        loaded,
+        &modules,
+        &declarations,
+        start,
+    );
     sentences.undecided.extend(bounds);
     sentences.run_met = run_met;
     // A written no-junk sentence at a hookless sort with domain values (AUDIT396-2, G2): last,
@@ -1960,7 +1977,7 @@ fn closure<'a>(definition: &'a Definition, module: &str) -> Vec<&'a Module> {
 }
 
 /// A symbol's written declaration, as the forms read it.
-struct Declared<'a> {
+pub(crate) struct Declared<'a> {
     hooked: bool,
     parametric: bool,
     /// How many sort parameters the symbol is declared with.
@@ -5589,6 +5606,7 @@ fn no_junk_domain_value_sentences(
 /// ([`UndecidedForm::NoJunkDefaultBound`]). Its t396 bullet is not read: that point is the written
 /// sentences'.
 fn no_junk_bound_sentences(
+    definition: &Definition,
     errata_declarations: &errata::Declarations<'_>,
     loaded: &BackendDefinition,
     modules: &[&Module],
@@ -5765,7 +5783,8 @@ fn no_junk_bound_sentences(
     // whose confinements rest on t396's default somewhere, over those and the defaults too, so
     // that a symbol whose equations cover a default's generators is determined there as under a
     // written no junk (AUDIT396-3, a8's ruling G1).
-    let determined = determined_symbols(errata_declarations, modules, declarations, &[]);
+    let determined =
+        determined_symbols(definition, errata_declarations, modules, declarations, &[]);
     let started: BTreeSet<&str> = start.map(applied_symbols).unwrap_or_default();
     let applied: BTreeSet<&str> = modules
         .iter()
@@ -5804,7 +5823,8 @@ fn no_junk_bound_sentences(
     // The symbols a sentence of the theory demands a value of (KCore's demand route, NJONE-9
     // (1)), none determined: toward a finite bound only these, and those the start applies, count
     // before the run; the others count where the run meets them ((2), [`RunMet`]).
-    let demanded: BTreeSet<&str> = demanded_symbols(errata_declarations, modules, declarations);
+    let demanded: BTreeSet<&str> =
+        demanded_symbols(definition, errata_declarations, modules, declarations);
     // What demands a value of the symbol `name`, not in `determined`, toward a finite bound
     // before the run: a sentence first, else the start.
     let demander = |name: &str, determined: &BTreeSet<&str>| {
@@ -5821,7 +5841,17 @@ fn no_junk_bound_sentences(
     let mut run_met: Vec<RunMet> = Vec::new();
     let at = |sort: &Sort, name: &str| matches!(sort, Sort::Application { name: own, arguments } if own == name && arguments.is_empty());
     // The generators no sentence may make one element with another term (the t396 bullet).
-    let free = free_generators(errata_declarations, modules, declarations);
+    let free = free_generators(definition, errata_declarations, modules, declarations);
+    // Infinitely many terms are infinitely many elements in every model only where the
+    // constructors are apart and injective there: Layer 1 ([`Apart`]), beside the free set.
+    let apart = Apart::of(errata_declarations, modules, declarations);
+    let unfree = |head: &Symbol| {
+        !free.contains(head)
+            || (declarations
+                .get(head.name.as_str())
+                .is_some_and(|declared| has_attribute(declared.attributes, "constructor"))
+                && !apart.unequated(head))
+    };
     // Whether the generators `heads` build infinitely many terms: some takes a sort not confined
     // finitely (its own, where it is recursive).
     let infinite = |heads: &[&Symbol]| {
@@ -5932,11 +5962,7 @@ fn no_junk_bound_sentences(
                             && !has_attribute(declared.attributes, "function")
                     })
             };
-            if !infinite(heads)
-                || !heads
-                    .iter()
-                    .any(|head| !free.contains(head) && constructor(head))
-            {
+            if !infinite(heads) || !heads.iter().any(|head| unfree(head) && constructor(head)) {
                 continue;
             }
             for (&name, declared) in declarations {
@@ -5951,7 +5977,7 @@ fn no_junk_bound_sentences(
                 };
                 let tied = heads
                     .iter()
-                    .filter(|head| !free.contains(head))
+                    .filter(|head| unfree(head))
                     .map(|head| instance_name(head))
                     .collect::<Vec<_>>()
                     .join(", ");
@@ -6032,7 +6058,13 @@ fn no_junk_bound_sentences(
     };
     // Determined as read with the defaults' generators too: NJONE's notion of determined is the
     // same whichever no junk confines the sort.
-    let determined = determined_symbols(errata_declarations, modules, declarations, &defaults);
+    let determined = determined_symbols(
+        definition,
+        errata_declarations,
+        modules,
+        declarations,
+        &defaults,
+    );
     for (pattern, sort, heads, module) in &written {
         if !seeded(sort) || bound(sort, heads, &confined).is_none() {
             continue;
@@ -6259,19 +6291,21 @@ fn default_no_junks<'m>(
 ///   value, and so `R` must; where `f` has none, `R` without a value leaves `f(t1, .., tn)`
 ///   without one, which no sentence denies. The application `f(t1, .., tn)` itself demands
 ///   nothing where the equation gives its value, its arguments (read through their memberships)
-///   built from free generators and element variables ([`free_built`]) and no sibling of its
-///   number giving another value there ([`conflicting`]); otherwise (an argument a function or
-///   a tied generator builds, which another equation may make one with another argument, or a
-///   sibling of one number) it demands;
+///   built from constructors and injections Layer 1 keeps apart and element variables
+///   ([`Separators::apart_built`]: an apartness claim, so APART, never the free set) and no
+///   sibling of its number giving another value there ([`conflicting`]); otherwise (an argument
+///   a function or a constructor not kept apart builds, which another equation may make one with
+///   another argument, or a sibling of one number) it demands;
 /// - every other sentence (a written apartness or meet, a no-junk sentence, a claim, ...)
 ///   demands at every application it holds.
 fn demanded_symbols<'m>(
+    definition: &Definition,
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
     declarations: &BTreeMap<&'m str, Declared<'m>>,
 ) -> BTreeSet<&'m str> {
     let generators = generators(errata_declarations, modules);
-    let free = free_generators(errata_declarations, modules, declarations);
+    let separators = Separators::of(definition, errata_declarations, modules, declarations);
     let read: Vec<(&'m Pattern, &'m Attributes, bool)> = modules
         .iter()
         .flat_map(|module| &module.sentences)
@@ -6328,7 +6362,7 @@ fn demanded_symbols<'m>(
     }
     let conflicted: BTreeSet<&str> = equations
         .iter()
-        .filter(|(_, defined)| conflicting(defined))
+        .filter(|(_, defined)| conflicting(defined, &separators))
         .map(|(&name, _)| name)
         .collect();
     let mut demanded: BTreeSet<&'m str> = BTreeSet::new();
@@ -6356,7 +6390,7 @@ fn demanded_symbols<'m>(
                 && equation
                     .arguments
                     .iter()
-                    .all(|argument| free_built(argument, &free))
+                    .all(|argument| separators.apart_built(argument))
         });
         equation_demands(pattern, &generators, &one_value, gives_value, &mut demanded);
     }
@@ -6452,12 +6486,26 @@ impl Free<'_> {
 /// generator, `function{}()` listed in a no-junk sentence, is never free: its terms are values of
 /// its equations, not elements it builds.
 fn free_generators<'m>(
+    definition: &Definition,
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
     declarations: &BTreeMap<&'m str, Declared<'m>>,
 ) -> Free<'m> {
-    let candidates = generators(errata_declarations, modules)
-        .into_iter()
+    Free {
+        candidates: free_candidates(&generators(errata_declarations, modules), declarations),
+        ties: tied_generators(definition, errata_declarations, modules, declarations),
+    }
+}
+
+/// The generators among `generators` that may be free: declared `constructor{}()` or
+/// `sortInjection{}()`, and not `function{}()`.
+fn free_candidates<'m>(
+    generators: &BTreeSet<&'m str>,
+    declarations: &BTreeMap<&'m str, Declared<'m>>,
+) -> BTreeSet<&'m str> {
+    generators
+        .iter()
+        .copied()
         .filter(|name| {
             // Freeness rests on kk:t396-ctor-attribute-alone (constructors) and
             // kk:t401-inj-ctor-distinct (injections): a listed symbol declaring neither is not
@@ -6468,17 +6516,709 @@ fn free_generators<'m>(
                         || has_attribute(declared.attributes, "sortInjection"))
             })
         })
+        .collect()
+}
+
+/// The convention laws whose attributes tie generators: a law equates its terms with others.
+const LAWS: [&str; 6] = [
+    "assoc",
+    "comm",
+    "idem",
+    "unit",
+    "overload",
+    "symbol-overload",
+];
+
+/// The tied generators of the theory of `modules` by KCore's whitelist (2026-12-05, sound by
+/// construction; k-rust-a8's rulings (ii-a) to (ii-c) of 2026-12-05 with KCore's riders): a
+/// generator instance not tied by a convention law ([`law_ties`]) is free only where every
+/// occurrence of it in a sentence of the theory (no `simplification{}()` claim,
+/// kk:t217-simp-ens; no erratum) is one of:
+/// - its own one-value sentence `\exists V. \equals(V, g(X1, .., Xn))` (a functional or a
+///   subsort sentence, [`one_value_head`]);
+/// - the no-junk `\or` ([`no_junk_heads`]);
+/// - a written apartness `\not(\and(a(..), b(..)))` or injectivity
+///   `\implies(\and(c(..), c(..)), c(..))` over variables ([`apartness_or_injectivity`]);
+/// - a `\rewrites` axiom: by kk:t02 (2)/(3) a rule constrains only `\next`, restricted to the
+///   instances whose result has a value, so it never makes two terms one element nor forces its
+///   left side empty. A written `\next` (`\implies(P, \next(Q))` too) is no rule and not listed;
+/// - in an equation of a function `f` ([`function_equation`]): an argument pattern of its left
+///   side (a head argument, or `P` of a membership `\in(Xi, P)` of an argument variable on the
+///   premise's `\and` spine); another premise conjunct where `f` is exempt
+///   ([`Decided::exempt`]); its right side where `f` meets (d) ([`Decided::met`]) and the left
+///   side is linear (INTERIM: a non-linear left side ties its right side's generators).
+///
+/// Any other occurrence ties the instance it writes ([`Ties::tie`]); an alias's body ties too.
+///
+/// (d) reads the separation of `f`'s equations ([`Separators::separated`]), which reads Layer 1's
+/// apartness ([`Apart`], k-rust-a8's ruling (d) of 2026-12-05: t396 (4)'s clash gated by its own
+/// syntactic precondition) and never the free set: one pass, no fixed point, and no generator
+/// free on its own account.
+pub(crate) fn tied_generators<'m>(
+    definition: &Definition,
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+    declarations: &BTreeMap<&'m str, Declared<'m>>,
+) -> Ties<'m> {
+    let generators = generators(errata_declarations, modules);
+    let functions: BTreeSet<&'m str> = declarations
+        .iter()
+        .filter(|(name, declared)| {
+            has_attribute(declared.attributes, "function") && !generators.contains(*name)
+        })
+        .map(|(name, _)| *name)
         .collect();
-    Free {
-        candidates,
-        ties: tied_generators(errata_declarations, modules),
+    let axioms = equation_axioms(errata_declarations, modules);
+    let namings = Namings::of(errata_declarations, modules, declarations, &functions);
+    let exempt = namings.exempt(&functions, &axioms);
+    // (d)'s separation reads Layer 1's apartness only ([`Apart`]), never the free set it
+    // decides: one pass, no fixed point.
+    let separators = Separators::of(definition, errata_declarations, modules, declarations);
+    let decided = Decided {
+        met: namings.met(&separators, &functions, &axioms),
+        exempt,
+    };
+    unlisted_ties(
+        errata_declarations,
+        modules,
+        &generators,
+        &functions,
+        &decided,
+    )
+}
+
+/// The functions whose equations' premises and right sides the whitelist lists
+/// ([`tied_generators`]).
+struct Decided<'m> {
+    /// The functions meeting (d): their equations pairwise separated
+    /// ([`Separators::separated`]) and nothing else naming them ([`Namings`]).
+    met: BTreeSet<&'m str>,
+    /// The functions whose premises are exempt (k-rust-a8's ruling (ii-b), with KCore's rider
+    /// that it rests on no freeness under decision): named nowhere else ([`Namings`]: opaque),
+    /// every right side a domain value (one element, and two of different texts apart by
+    /// kk:t405-hook-attribute (D)) with nothing but `\top` beside it, and any two equations of a
+    /// number apart (kk:t12-eq-priority-owise [ruling.kore]) or of one right side. Then a model
+    /// makes every claim `f(args) = t` true at every valuation, whatever the premises' generator
+    /// terms denote, so a premise states nothing of them.
+    exempt: BTreeSet<&'m str>,
+}
+
+/// Who names each function, read once (KCore's ruling Q-O11: every sentence a symbol occurs in
+/// gives its values; (ii-c)): the functions some sentence names outside what (d) allows, and,
+/// for each function, the functions of another group ([`Self::group`]) whose equation's right
+/// side names it.
+struct Namings<'m> {
+    /// Named by a sentence that is neither its group's equation, its own one-value sentence, a
+    /// `\rewrites` axiom (kk:t02: a rule states nothing of a function's values), nor the right
+    /// side of a linear equation of another function; or carrying a `hook` or a convention law,
+    /// or named by one, which gives it values beside its equations.
+    blocked: BTreeSet<&'m str>,
+    /// For each function, the functions outside its group whose linear equation's right side
+    /// names it.
+    callers: BTreeMap<&'m str, BTreeSet<&'m str>>,
+    /// Each function's group: the strongly connected component of "occurs in an equation of"
+    /// (KCore's rider on (ii-c): a mutually recursive group is one symbol under the
+    /// self-recursion checks, and never admits its members on each other's account).
+    group: BTreeMap<&'m str, usize>,
+}
+
+impl<'m> Namings<'m> {
+    fn of(
+        errata_declarations: &errata::Declarations<'_>,
+        modules: &[&'m Module],
+        declarations: &BTreeMap<&'m str, Declared<'m>>,
+        functions: &BTreeSet<&'m str>,
+    ) -> Self {
+        let mut blocked: BTreeSet<&'m str> = functions
+            .iter()
+            .copied()
+            .filter(|name| {
+                declarations.get(name).is_some_and(|declared| {
+                    attribute(declared.attributes, "hook").is_some()
+                        || LAWS
+                            .iter()
+                            .any(|law| has_attribute(declared.attributes, law))
+                })
+            })
+            .collect();
+        // (callee, caller, only in the caller's right side, the caller's left side linear)
+        let mut occurrences: Vec<(&'m str, &'m str, bool, bool)> = Vec::new();
+        let mut edges: BTreeMap<&'m str, BTreeSet<&'m str>> = BTreeMap::new();
+        let counts = |pattern: &'m Pattern| {
+            let mut found: BTreeMap<&'m str, usize> = BTreeMap::new();
+            for symbol in applied(pattern) {
+                if functions.contains(symbol.name.as_str()) {
+                    *found.entry(symbol.name.as_str()).or_default() += 1;
+                }
+            }
+            found
+        };
+        for module in modules {
+            for sentence in &module.sentences {
+                let (pattern, attributes) = match sentence {
+                    Sentence::Axiom {
+                        pattern,
+                        attributes,
+                        ..
+                    } => (pattern.as_ref(), attributes),
+                    Sentence::AliasDeclaration { right, .. } => {
+                        blocked.extend(counts(right).into_keys());
+                        continue;
+                    }
+                    Sentence::SymbolDeclaration { attributes, .. } => {
+                        for law in LAWS {
+                            if let Some(named) = attribute(attributes, law) {
+                                blocked.extend(
+                                    applied_symbols(named)
+                                        .into_iter()
+                                        .filter(|name| functions.contains(name)),
+                                );
+                            }
+                        }
+                        continue;
+                    }
+                    _ => continue,
+                };
+                if has_attribute(attributes, "simplification")
+                    || errata::matching_in(errata_declarations, sentence).is_some()
+                {
+                    continue;
+                }
+                let body = without_forall(pattern);
+                if matches!(body, Pattern::Rewrites { .. }) || one_value_head(body).is_some() {
+                    continue;
+                }
+                let Some(equation) = function_equation(body, functions) else {
+                    blocked.extend(counts(body).into_keys());
+                    continue;
+                };
+                let caller = equation.head.name.as_str();
+                let linear = left_linear(equation.arguments, equation.premise);
+                let in_right = counts(equation.right);
+                let mut all = counts(body);
+                if let Some(count) = all.get_mut(caller) {
+                    *count -= 1;
+                }
+                for (callee, count) in all {
+                    if callee == caller || count == 0 {
+                        continue;
+                    }
+                    edges.entry(caller).or_default().insert(callee);
+                    let only_right = in_right.get(callee).copied().unwrap_or(0) == count;
+                    occurrences.push((callee, caller, only_right, linear));
+                }
+            }
+        }
+        let group = components(functions, &edges);
+        let mut callers: BTreeMap<&'m str, BTreeSet<&'m str>> = BTreeMap::new();
+        for (callee, caller, only_right, linear) in occurrences {
+            if group.get(callee) == group.get(caller) {
+                continue;
+            }
+            if only_right && linear {
+                callers.entry(callee).or_default().insert(caller);
+            } else {
+                blocked.insert(callee);
+            }
+        }
+        Namings {
+            blocked,
+            callers,
+            group,
+        }
     }
+
+    /// The functions meeting (d) at `separators`: the least fixed point from none (KCore's rider
+    /// on (ii-c)) of the groups whose members are not blocked, have their equations pairwise
+    /// separated ([`Separators::separated`]), and are named outside the group only by right
+    /// sides of functions already meeting (d).
+    fn met(
+        &self,
+        separators: &Separators<'_>,
+        functions: &BTreeSet<&'m str>,
+        axioms: &BTreeMap<&'m str, Vec<EquationAxiom<'m>>>,
+    ) -> BTreeSet<&'m str> {
+        let mut members: BTreeMap<usize, Vec<&'m str>> = BTreeMap::new();
+        for name in functions {
+            members.entry(self.group[name]).or_default().push(name);
+        }
+        let candidates: Vec<&Vec<&'m str>> = members
+            .values()
+            .filter(|group| {
+                group.iter().all(|name| {
+                    !self.blocked.contains(name)
+                        && axioms.get(name).is_none_or(|equations| {
+                            equations.iter().enumerate().all(|(index, equation)| {
+                                equations[index + 1..]
+                                    .iter()
+                                    .all(|sibling| separators.separated(equation, sibling))
+                            })
+                        })
+                })
+            })
+            .collect();
+        let mut met = BTreeSet::new();
+        loop {
+            let before = met.len();
+            for group in &candidates {
+                if met.contains(group[0]) {
+                    continue;
+                }
+                let admitted = group.iter().all(|name| {
+                    self.callers
+                        .get(name)
+                        .is_none_or(|callers| callers.iter().all(|caller| met.contains(caller)))
+                });
+                if admitted {
+                    met.extend(group.iter().copied());
+                }
+            }
+            if met.len() == before {
+                return met;
+            }
+        }
+    }
+
+    /// The functions whose premises are exempt ([`Decided::exempt`]).
+    fn exempt(
+        &self,
+        functions: &BTreeSet<&'m str>,
+        axioms: &BTreeMap<&'m str, Vec<EquationAxiom<'m>>>,
+    ) -> BTreeSet<&'m str> {
+        functions
+            .iter()
+            .copied()
+            .filter(|name| {
+                !self.blocked.contains(name)
+                    && !self.callers.contains_key(name)
+                    && axioms.get(name).is_some_and(|equations| {
+                        equations
+                            .iter()
+                            .all(|equation| domain_value_side(equation.value).is_some())
+                            && equations.iter().enumerate().all(|(index, equation)| {
+                                equations[index + 1..].iter().all(|sibling| {
+                                    matches!(
+                                        (equation.number(), sibling.number()),
+                                        (Some(one), Some(other)) if one != other
+                                    ) || domain_value_side(equation.value)
+                                        == domain_value_side(sibling.value)
+                                })
+                            })
+                    })
+            })
+            .collect()
+    }
+}
+
+/// The domain value a right side states, alone or with `\top` conjuncts beside it.
+fn domain_value_side(side: &Pattern) -> Option<&Pattern> {
+    let one = match side {
+        Pattern::And { arguments, .. } => {
+            let mut rest = arguments
+                .iter()
+                .filter(|operand| !matches!(operand, Pattern::Top { .. }));
+            match (rest.next(), rest.next()) {
+                (Some(one), None) => one,
+                _ => return None,
+            }
+        }
+        _ => side,
+    };
+    matches!(one, Pattern::DomainValue { .. }).then_some(one)
+}
+
+/// The strongly connected components of the graph `edges` over `nodes`, each node's by number.
+fn components<'m>(
+    nodes: &BTreeSet<&'m str>,
+    edges: &BTreeMap<&'m str, BTreeSet<&'m str>>,
+) -> BTreeMap<&'m str, usize> {
+    // Kosaraju: the nodes by finishing order, then the reversed graph from the last finished.
+    let mut order: Vec<&'m str> = Vec::new();
+    let mut seen: BTreeSet<&'m str> = BTreeSet::new();
+    for &root in nodes {
+        if !seen.insert(root) {
+            continue;
+        }
+        let mut stack: Vec<(&'m str, Vec<&'m str>)> = vec![(
+            root,
+            edges.get(root).into_iter().flatten().copied().collect(),
+        )];
+        while let Some((node, pending)) = stack.last_mut() {
+            if let Some(next) = pending.pop() {
+                if nodes.contains(next) && seen.insert(next) {
+                    let successors = edges.get(next).into_iter().flatten().copied().collect();
+                    stack.push((next, successors));
+                }
+            } else {
+                order.push(*node);
+                stack.pop();
+            }
+        }
+    }
+    let mut reversed: BTreeMap<&'m str, Vec<&'m str>> = BTreeMap::new();
+    for (from, targets) in edges {
+        for to in targets {
+            reversed.entry(to).or_default().push(from);
+        }
+    }
+    let mut component: BTreeMap<&'m str, usize> = BTreeMap::new();
+    for (number, &root) in order.iter().rev().enumerate() {
+        if component.contains_key(root) {
+            continue;
+        }
+        let mut stack = vec![root];
+        component.insert(root, number);
+        while let Some(node) = stack.pop() {
+            for &from in reversed.get(node).into_iter().flatten() {
+                if nodes.contains(from) && !component.contains_key(from) {
+                    component.insert(from, number);
+                    stack.push(from);
+                }
+            }
+        }
+    }
+    component
+}
+
+/// An equation of a function as the whitelist reads it: `\implies(P, \equals(f(T1, .., Tn), Q))`
+/// with `f` among `functions` (kk:t12-eq-priority-owise [ruling.kore]'s key form).
+struct FunctionEquation<'m> {
+    head: &'m Symbol,
+    arguments: &'m [Pattern],
+    premise: &'m Pattern,
+    /// `Q` up to its `\top` conjuncts, or `Q`'s first operand where other conjuncts stand beside
+    /// it (an ensures).
+    right: &'m Pattern,
+    /// The conjuncts of `Q` beside [`Self::right`] that are no `\top`.
+    beside: Vec<&'m Pattern>,
+}
+
+/// The equation of a function [`FunctionEquation`] reads in `body`.
+fn function_equation<'m>(
+    body: &'m Pattern,
+    functions: &BTreeSet<&str>,
+) -> Option<FunctionEquation<'m>> {
+    let Pattern::Implies {
+        left: premise,
+        right,
+        ..
+    } = body
+    else {
+        return None;
+    };
+    let Pattern::Equals {
+        left: applied,
+        right: value,
+        ..
+    } = right.as_ref()
+    else {
+        return None;
+    };
+    let Pattern::Application {
+        symbol: head,
+        arguments,
+    } = applied.as_ref()
+    else {
+        return None;
+    };
+    if !functions.contains(head.name.as_str()) {
+        return None;
+    }
+    let (right, beside) = match value.as_ref() {
+        Pattern::And {
+            arguments: parts, ..
+        } if !parts.is_empty() => (
+            &parts[0],
+            parts[1..]
+                .iter()
+                .filter(|part| !matches!(part, Pattern::Top { .. }))
+                .collect(),
+        ),
+        value => (value, Vec::new()),
+    };
+    Some(FunctionEquation {
+        head,
+        arguments,
+        premise,
+        right,
+        beside,
+    })
+}
+
+/// The conjuncts of `premise` read through nested `\and`s.
+fn premise_conjuncts(premise: &Pattern) -> Vec<&Pattern> {
+    let mut found = Vec::new();
+    let mut pending = vec![premise];
+    while let Some(conjunct) = pending.pop() {
+        match conjunct {
+            Pattern::And { arguments, .. } => pending.extend(arguments),
+            other => found.push(other),
+        }
+    }
+    found
+}
+
+/// The pattern `P` of a membership `\in(X, P)` whose `X` is one of `arguments`' variables: an
+/// argument pattern of the equation's left side.
+fn argument_membership<'p>(conjunct: &'p Pattern, arguments: &[Pattern]) -> Option<&'p Pattern> {
+    match conjunct {
+        Pattern::In { left, right, .. } if matches!(left.as_ref(), Pattern::Variable(member) if arguments.iter().any(|argument| matches!(argument, Pattern::Variable(own) if own == member))) => {
+            Some(right)
+        }
+        _ => None,
+    }
+}
+
+/// Whether an equation's left side, its head arguments with each argument variable read as the
+/// patterns its premise's memberships put it in ([`argument_membership`]), repeats no element
+/// variable.
+fn left_linear(arguments: &[Pattern], premise: &Pattern) -> bool {
+    let memberships: Vec<&Pattern> = premise_conjuncts(premise)
+        .into_iter()
+        .filter(|conjunct| argument_membership(conjunct, arguments).is_some())
+        .collect();
+    let mut sides: Vec<&Pattern> = Vec::new();
+    for argument in arguments {
+        let bound: Vec<&Pattern> = memberships
+            .iter()
+            .filter_map(|conjunct| match conjunct {
+                Pattern::In { left, right, .. } if left.as_ref() == argument => {
+                    Some(right.as_ref())
+                }
+                _ => None,
+            })
+            .collect();
+        if bound.is_empty() {
+            sides.push(argument);
+        } else {
+            sides.extend(bound);
+        }
+    }
+    let mut seen = BTreeSet::new();
+    let mut linear = true;
+    for side in sides {
+        k_rust_kore::kore::walk::for_each_post_order(side, |node| {
+            if let Pattern::Variable(variable) = node
+                && variable.kind == VariableKind::Element
+                && !seen.insert(variable.name.clone())
+            {
+                linear = false;
+            }
+        });
+    }
+    linear
+}
+
+/// `pattern` past its top-level `\forall` binders.
+fn without_forall(pattern: &Pattern) -> &Pattern {
+    let mut body = pattern;
+    while let Pattern::Forall { body: inner, .. } = body {
+        body = inner;
+    }
+    body
+}
+
+/// The head `g` of a one-value sentence `\exists V. \equals(V, g(X1, .., Xn))`, the `Xi`
+/// pairwise distinct element variables other than `V` (either side order).
+fn one_value_head(body: &Pattern) -> Option<&Symbol> {
+    let Pattern::Exists { variable, body, .. } = body else {
+        return None;
+    };
+    let Pattern::Equals { left, right, .. } = body.as_ref() else {
+        return None;
+    };
+    let applied = match (left.as_ref(), right.as_ref()) {
+        (Pattern::Variable(own), applied) | (applied, Pattern::Variable(own))
+            if *own == **variable =>
+        {
+            applied
+        }
+        _ => return None,
+    };
+    let Pattern::Application { symbol, arguments } = applied else {
+        return None;
+    };
+    let mut seen = BTreeSet::new();
+    arguments
+        .iter()
+        .all(|argument| {
+            matches!(argument, Pattern::Variable(own) if *own != **variable && own.kind == VariableKind::Element && seen.insert(own.name.as_str()))
+        })
+        .then_some(symbol)
+}
+
+/// Whether `body` is a written apartness `\not(\and(a(..), b(..)))` of two different symbols, or
+/// an injectivity `\implies(\and(c(X1, ..), c(Y1, ..)), c(\and(X1, Y1), ..))`, each argument an
+/// element variable (an `\and` of two in the injectivity's conclusion).
+fn apartness_or_injectivity(body: &Pattern) -> bool {
+    fn variables(arguments: &[Pattern]) -> bool {
+        arguments
+            .iter()
+            .all(|argument| matches!(argument, Pattern::Variable(own) if own.kind == VariableKind::Element))
+    }
+    fn pair(pattern: &Pattern) -> Option<(&Symbol, &Symbol)> {
+        match pattern {
+            Pattern::And { arguments, .. } => match arguments.as_slice() {
+                [
+                    Pattern::Application {
+                        symbol: one,
+                        arguments: one_arguments,
+                    },
+                    Pattern::Application {
+                        symbol: other,
+                        arguments: other_arguments,
+                    },
+                ] if variables(one_arguments) && variables(other_arguments) => Some((one, other)),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+    match body {
+        Pattern::Not { argument, .. } => pair(argument).is_some_and(|(one, other)| one != other),
+        Pattern::Implies { left, right, .. } => match (pair(left), right.as_ref()) {
+            (
+                Some((one, other)),
+                Pattern::Application {
+                    symbol, arguments, ..
+                },
+            ) => {
+                one == other
+                    && symbol == one
+                    && arguments.iter().all(|argument| match argument {
+                        Pattern::And { arguments, .. } => variables(arguments),
+                        _ => false,
+                    })
+            }
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// The applications in `pattern`, at every depth.
+fn applied(pattern: &Pattern) -> Vec<&Symbol> {
+    let mut found = Vec::new();
+    let mut pending = vec![pattern];
+    while let Some(node) = pending.pop() {
+        if let Pattern::Application { symbol, .. }
+        | Pattern::AssociativeApplication { symbol, .. } = node
+        {
+            found.push(symbol);
+        }
+        pending.extend(k_rust_kore::kore::walk::children(node));
+    }
+    found
+}
+
+/// The ties of the occurrences [`tied_generators`]' whitelist does not list, at `decided`, with
+/// the convention laws' ([`law_ties`]).
+fn unlisted_ties<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+    generators: &BTreeSet<&'m str>,
+    functions: &BTreeSet<&'m str>,
+    decided: &Decided<'m>,
+) -> Ties<'m> {
+    let mut tied = law_ties(modules, generators);
+    let tie_all = |tied: &mut Ties<'m>, pattern: &'m Pattern| {
+        for symbol in applied(pattern) {
+            if generators.contains(symbol.name.as_str()) {
+                tied.tie(symbol);
+            }
+        }
+    };
+    for module in modules {
+        for sentence in &module.sentences {
+            let (pattern, attributes) = match sentence {
+                Sentence::Axiom {
+                    pattern,
+                    attributes,
+                    ..
+                } => (pattern.as_ref(), attributes),
+                Sentence::AliasDeclaration { right, .. } => {
+                    tie_all(&mut tied, right);
+                    continue;
+                }
+                _ => continue,
+            };
+            if has_attribute(attributes, "simplification")
+                || errata::matching_in(errata_declarations, sentence).is_some()
+            {
+                continue;
+            }
+            let body = without_forall(pattern);
+            if matches!(body, Pattern::Rewrites { .. })
+                || one_value_head(body).is_some()
+                || (has_attribute(attributes, "constructor") && no_junk_heads(body).is_some())
+                || apartness_or_injectivity(body)
+            {
+                continue;
+            }
+            let Some(equation) = function_equation(body, functions) else {
+                tie_all(&mut tied, body);
+                continue;
+            };
+            let name = equation.head.name.as_str();
+            for conjunct in premise_conjuncts(equation.premise) {
+                if !matches!(conjunct, Pattern::Top { .. })
+                    && argument_membership(conjunct, equation.arguments).is_none()
+                    && !decided.exempt.contains(name)
+                {
+                    tie_all(&mut tied, conjunct);
+                }
+            }
+            if !(decided.met.contains(name) && left_linear(equation.arguments, equation.premise)) {
+                tie_all(&mut tied, equation.right);
+            }
+            for conjunct in equation.beside {
+                tie_all(&mut tied, conjunct);
+            }
+        }
+    }
+    tied.every.retain(|name| generators.contains(name));
+    tied
+}
+
+/// The ties of the convention laws: a generator whose declaration carries `assoc`, `comm`,
+/// `idem`, `unit`, `overload` or `symbol-overload`, or that such an attribute of any sentence
+/// names (a unit law's unit, an overload's members), is tied at every instance: the law equates
+/// its terms with others.
+fn law_ties<'m>(modules: &[&'m Module], generators: &BTreeSet<&'m str>) -> Ties<'m> {
+    let mut tied = Ties::default();
+    for module in modules {
+        for sentence in &module.sentences {
+            let attributes = match sentence {
+                Sentence::Axiom { attributes, .. } => attributes,
+                Sentence::SymbolDeclaration {
+                    symbol, attributes, ..
+                } => {
+                    if LAWS.iter().any(|law| has_attribute(attributes, law)) {
+                        tied.every.insert(symbol.name.as_str());
+                    }
+                    attributes
+                }
+                _ => continue,
+            };
+            for law in LAWS {
+                if let Some(named) = attribute(attributes, law) {
+                    tied.every.extend(
+                        applied_symbols(named)
+                            .into_iter()
+                            .filter(|name| *name != law),
+                    );
+                }
+            }
+        }
+    }
+    tied.every.retain(|name| generators.contains(name));
+    tied
 }
 
 /// The tied generators of a theory, each instance apart (k-rust-a8's per-instance ruling,
 /// NJONE-8): `inj{A, B}` and `inj{C, B}` are two generators, two functions of the model, and a
 /// sentence equating terms of one makes no term of the other one element with another.
-#[derive(Default)]
+#[derive(Default, Clone, PartialEq)]
 pub(crate) struct Ties<'m> {
     /// The generators every instance of which is tied: one without sort parameters, one a
     /// convention law of its declaration ties, and one tied at an instance whose sort arguments
@@ -6583,125 +7323,565 @@ pub(crate) fn generators<'m>(
     declared.chain(listed).collect()
 }
 
-/// The tied generators of the theory of `modules` (k-rust-a8's rule, NJONE-5 (2), 2026-12-05;
-/// shared by the no-junk bound's free generators and the overload lanes' tie classes): the
-/// generators ([`generators`]) that some sentence may make one element with another term. A
-/// generator is tied iff:
-/// - a sentence of the theory not marked `simplification{}()` (a claim, no sentence of the
-///   theory: kk:t217-simp-ens), in the forms [`equation_sides`] reads at the sentence's own
-///   equation position (`\equals` at the top, kompile's `\implies(P, \equals(..))`, an ensures
-///   beside it, a `\forall` prefix), equates a term it heads, on EITHER side, with a term whose
-///   head is another generator, a variable, a connective or a domain value: `\equals(K, c(K,
-///   e()))` ties c. Only an other side headed by a function (a symbol declared `function{}()`
-///   that is no generator) leaves it free: `append(kseq(..), T) = kseq(..)` gives append's
-///   value and makes no two generator terms one;
-/// - (a) such a sentence's equation has a LEFT side it heads, whatever the other side: the
-///   equation gives its terms the other side's element, which another equation may make some
-///   generator's (`c(X) = h(X)` beside `h(c0()) = b()` gives `c(c0()) = b()`, two generator terms
-///   one, though `h` is a function). kompile's `\implies(P, \equals(l, r))` has the left side `l`;
-///   a bare `\equals`, which has no orientation ([`oriented_equation`]), has both sides left. So
-///   `append(kseq(..), T) = kseq(..)` ties no generator: `append` heads its left side (k-rust-a8's
-///   clause, e1 2026-12-05; OVLAP-3's tie class holds it too);
-/// - a convention law names it: its declaration carries `assoc`, `comm`, `idem`, `unit`,
-///   `overload` or `symbol-overload`, or such an attribute of any sentence names it (a unit
-///   law's unit, an overload's members): the law equates its terms with others.
+/// APART, Layer 1 (k-rust-a8's ruling (d) of 2026-12-05 with KCore's second read): the pairs
+/// of constructor instances that share no element in every model of the theory, by
+/// kk:t396-ctor-attribute-alone (4)'s clash gated by the entry's own syntactic precondition, a
+/// finite per-pair scan with no fixed point. It is apartness only; the whitelist's free set
+/// ([`Free`]) is existence only and never stands in for it.
 ///
-/// Ties are per instance ([`Ties`]): an equation ties the instance of a parametric generator it
-/// writes, `inj{A, B}` and not `inj{C, B}`, and every instance where that instance's sort
-/// arguments hold a sort variable; an equation between two instances ties both. A law of a
-/// declaration, or one naming a symbol, ties every instance.
-pub(crate) fn tied_generators<'m>(
-    errata_declarations: &errata::Declarations<'_>,
-    modules: &[&'m Module],
-) -> Ties<'m> {
-    let generators = generators(errata_declarations, modules);
-    let functions: BTreeSet<&str> = modules
-        .iter()
-        .flat_map(|module| &module.sentences)
-        .filter_map(|sentence| match sentence {
-            Sentence::SymbolDeclaration {
-                symbol, attributes, ..
-            } if has_attribute(attributes, "function")
-                && !generators.contains(symbol.name.as_str()) =>
-            {
-                Some(symbol.name.as_str())
-            }
-            _ => None,
-        })
-        .collect();
-    // The generator instance `side` heads, unless `other` is a function's term.
-    let tying = |side: &'m Pattern, other: &Pattern| {
-        let head = side_symbol(side).filter(|head| generators.contains(head.name.as_str()))?;
-        match side_head(other) {
-            Some(other) if functions.contains(other) => None,
-            _ => Some(head),
-        }
-    };
-    const LAWS: [&str; 6] = [
-        "assoc",
-        "comm",
-        "idem",
-        "unit",
-        "overload",
-        "symbol-overload",
-    ];
-    let mut tied = Ties::default();
-    for module in modules {
-        for sentence in &module.sentences {
-            let attributes = match sentence {
-                Sentence::Axiom {
-                    pattern,
-                    attributes,
-                    ..
-                } => {
-                    if !has_attribute(attributes, "simplification")
-                        && errata::matching_in(errata_declarations, sentence).is_none()
-                        && let Some((left, right)) = equation_sides(pattern)
-                    {
-                        for head in tying(left, right).into_iter().chain(tying(right, left)) {
-                            tied.tie(head);
-                        }
-                        // Clause (a): a generator instance heading a left side, whatever the
-                        // other side. A bare `\equals` has no orientation: both its sides are
-                        // left sides.
-                        let left_sides: &[&'m Pattern] = if oriented_equation(pattern) {
-                            &[left]
-                        } else {
-                            &[left, right]
-                        };
-                        for head in left_sides
-                            .iter()
-                            .filter_map(|side| side_symbol(side))
-                            .filter(|head| generators.contains(head.name.as_str()))
+/// A pair `(c, d)` of instances of constructors in scope ([`Self::scope`]) passes where no
+/// sentence of the theory (no `simplification{}()` claim, kk:t217-simp-ens; no erratum) and no
+/// convention law equates a `c`-term with a `d`-term ([`Self::of`]); `(c, c)` passing is `c`'s
+/// injectivity. Counting more only withholds the clash.
+#[derive(Clone)]
+pub(crate) struct Apart<'m> {
+    /// The constructors kk:t396-ctor-attribute-alone (4) speaks of, each with its result sort:
+    /// declared `constructor{}()`, and neither `function{}()`, `anywhere{}()`
+    /// (kk:t818-kore-anywhere-apart) nor an overload member or declarer (t396 (4)'s last
+    /// bullets). Every other symbol is out: never apart by this clash.
+    scope: BTreeMap<&'m str, &'m Sort>,
+    /// The instances a sentence equates against every constructor, themselves included: a
+    /// variable side, the left side of an equation, a law with a variable side (unit, idem), a
+    /// sentence the scan cannot read.
+    every: Ties<'m>,
+    /// The written instance pairs a sentence equates, each side headed by a constructor in
+    /// scope (assoc and comm give `(s, s)`).
+    pairs: Vec<(&'m Symbol, &'m Symbol)>,
+}
+
+impl<'m> Apart<'m> {
+    /// The scan. Each sentence is walked at its polarity: an `\equals` (or `\in`) in a positive
+    /// position equates its sides, kompile's `\implies(\and(P, \top), \and(\equals(l, r), ens))`
+    /// included; a premise asserts nothing. A side is read through its `\top` conjuncts, and a
+    /// side `\and(t, P)` is headed by `t` (`P` read as a positive constraint). Then:
+    /// - two sides headed by constructors in scope equate the pair; a variable side against a
+    ///   constructor side equates that constructor with every one; two different variable sides
+    ///   equate every constructor of their sorts;
+    /// - a side with anything else at its top (a function, a domain value, a connective, a
+    ///   symbol out of scope) makes a function-value equation, which equates no pair (t396 (4),
+    ///   "What a sentence equates"), and nothing in it counts, its premise included (k-rust-a8's
+    ///   ruling 1 on FREEGEN-3a's readings: memberships and kompile's negated owise patterns
+    ///   too); an ensures beside it, which is asserted, still counts. Its one guard is no rider
+    ///   but a no-model guard (ruling 2, [`Scan::equation`]): `g() = X`, a value-side variable
+    ///   bound neither by the arguments nor by the premise. An injection side withholds the
+    ///   clash of a constructor opposite it;
+    /// - the left-head rider: a constructor heading the left side of any equation (both sides of
+    ///   an unoriented one), whatever the other side, is equated with every one;
+    /// - a positive `\ceil`/`\floor`, a positive application or variable at a predicate
+    ///   position, a fixed point, or a side headed by an alias: not decided, so every
+    ///   constructor it applies is equated with every one.
+    ///
+    /// The whitelisted forms equate nothing and are not walked: a `\rewrites` axiom
+    /// (kk:t02: it constrains only `\next`), a one-value sentence, the no-junk `\or`, a written
+    /// apartness or injectivity. Convention laws (kk:t100-ctor-unit, t406): a unit or idem law
+    /// has a variable side, so its symbol is equated with every one; assoc and comm equate the
+    /// symbol with itself, declared or written as an axiom carrying `assoc{}()`/`comm{}()`
+    /// whose two sides `c` heads (ruling 3: `(c, c)` only, no left-head rider).
+    pub(crate) fn of(
+        errata_declarations: &errata::Declarations<'_>,
+        modules: &[&'m Module],
+        declarations: &BTreeMap<&'m str, Declared<'m>>,
+    ) -> Self {
+        let mut out: BTreeSet<&'m str> = BTreeSet::new();
+        let mut aliases: BTreeMap<&'m str, &'m Pattern> = BTreeMap::new();
+        for module in modules {
+            for sentence in &module.sentences {
+                let attributes = match sentence {
+                    Sentence::AliasDeclaration { alias, right, .. } => {
+                        aliases.insert(alias.name.as_str(), right);
+                        continue;
+                    }
+                    Sentence::Axiom { attributes, .. } => attributes,
+                    Sentence::SymbolDeclaration {
+                        symbol, attributes, ..
+                    } => {
+                        if has_attribute(attributes, "overload")
+                            || has_attribute(attributes, "symbol-overload")
                         {
-                            tied.tie(head);
+                            out.insert(symbol.name.as_str());
+                        }
+                        attributes
+                    }
+                    _ => continue,
+                };
+                for law in ["overload", "symbol-overload"] {
+                    if let Some(named) = attribute(attributes, law) {
+                        out.extend(
+                            applied_symbols(named)
+                                .into_iter()
+                                .filter(|name| *name != law),
+                        );
+                    }
+                }
+            }
+        }
+        let scope: BTreeMap<&'m str, &'m Sort> = declarations
+            .iter()
+            .filter(|(name, declared)| {
+                has_attribute(declared.attributes, "constructor")
+                    && !has_attribute(declared.attributes, "function")
+                    && !has_attribute(declared.attributes, "anywhere")
+                    && !out.contains(*name)
+            })
+            .map(|(name, declared)| (*name, declared.result_sort))
+            .collect();
+        let injections: BTreeSet<&'m str> = declarations
+            .iter()
+            .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
+            .map(|(name, _)| *name)
+            .collect();
+        let mut scan = Scan {
+            premise: None,
+            injections: &injections,
+            scope: &scope,
+            aliases: &aliases,
+            every: Ties::default(),
+            pairs: Vec::new(),
+        };
+        for module in modules {
+            for sentence in &module.sentences {
+                match sentence {
+                    Sentence::Axiom {
+                        pattern,
+                        attributes,
+                        ..
+                    } => {
+                        if has_attribute(attributes, "simplification")
+                            || errata::matching_in(errata_declarations, sentence).is_some()
+                        {
+                            continue;
+                        }
+                        let body = without_forall(pattern);
+                        if matches!(body, Pattern::Rewrites { .. })
+                            || one_value_head(body).is_some()
+                            || (has_attribute(attributes, "constructor")
+                                && no_junk_heads(body).is_some())
+                            || apartness_or_injectivity(body)
+                        {
+                            continue;
+                        }
+                        // t406's assoc and comm laws written as axioms (k-rust-a8's ruling 3 on
+                        // FREEGEN-3a's readings): each equates a term of `c` only with another
+                        // term of `c`, its arguments rearranged, so they give `(c, c)` only.
+                        if (has_attribute(attributes, "assoc") || has_attribute(attributes, "comm"))
+                            && let Some((left, right)) = equation_sides(body)
+                            && let (ScanSide::Constructor(c), ScanSide::Constructor(d)) =
+                                (scan.side(left).0, scan.side(right).0)
+                            && c == d
+                        {
+                            scan.pairs.push((c, d));
+                            continue;
+                        }
+                        scan.premise = None;
+                        scan.walk(pattern, true, false);
+                        for law in ["assoc", "comm", "idem", "unit"] {
+                            if let Some(named) = attribute(attributes, law) {
+                                for name in applied_symbols(named) {
+                                    if name != law {
+                                        scan.every_named(name);
+                                    }
+                                }
+                            }
                         }
                     }
-                    attributes
-                }
-                Sentence::SymbolDeclaration {
-                    symbol, attributes, ..
-                } => {
-                    if LAWS.iter().any(|law| has_attribute(attributes, law)) {
-                        tied.every.insert(symbol.name.as_str());
+                    Sentence::SymbolDeclaration {
+                        symbol, attributes, ..
+                    } => {
+                        if has_attribute(attributes, "unit") || has_attribute(attributes, "idem") {
+                            scan.every_named(symbol.name.as_str());
+                        }
+                        if has_attribute(attributes, "assoc") || has_attribute(attributes, "comm") {
+                            scan.pairs.push((symbol, symbol));
+                        }
+                        // A law's attribute naming other symbols (a unit law's unit): not read
+                        // here, so they are equated with every one.
+                        for law in ["assoc", "comm", "idem", "unit"] {
+                            if let Some(named) = attribute(attributes, law) {
+                                for name in applied_symbols(named) {
+                                    if name != law {
+                                        scan.every_named(name);
+                                    }
+                                }
+                            }
+                        }
                     }
-                    attributes
+                    _ => {}
                 }
-                _ => continue,
-            };
-            for law in LAWS {
-                if let Some(named) = attribute(attributes, law) {
-                    tied.every.extend(
-                        applied_symbols(named)
-                            .into_iter()
-                            .filter(|name| *name != law),
-                    );
+            }
+        }
+        let Scan { every, pairs, .. } = scan;
+        Apart {
+            scope,
+            every,
+            pairs,
+        }
+    }
+
+    /// Whether the instance `symbol` is a constructor in scope that no sentence equates with
+    /// every constructor: what kk:t401-inj-ctor-distinct's scope selects at a constructor.
+    pub(crate) fn constructor(&self, symbol: &Symbol) -> bool {
+        self.scope.contains_key(symbol.name.as_str()) && !self.every.ties(symbol)
+    }
+
+    /// Whether the instances `one` and `other` pass the scan: for two different names, they
+    /// share no element in every model; for one instance, it is injective in every model.
+    pub(crate) fn apart(&self, one: &Symbol, other: &Symbol) -> bool {
+        self.constructor(one)
+            && self.constructor(other)
+            && !self.pairs.iter().any(|(p, q)| {
+                (instance_meets(p, one) && instance_meets(q, other))
+                    || (instance_meets(p, other) && instance_meets(q, one))
+            })
+    }
+
+    /// Whether the instance `symbol` passes the scan against every constructor, itself
+    /// included: apart from all of them and injective.
+    pub(crate) fn unequated(&self, symbol: &Symbol) -> bool {
+        self.constructor(symbol)
+            && !self
+                .pairs
+                .iter()
+                .any(|(p, q)| instance_meets(p, symbol) || instance_meets(q, symbol))
+    }
+
+    /// Whether every instance of the symbol `name` passes the scan against every constructor
+    /// ([`Self::unequated`]), for readers by name.
+    fn unequated_name(&self, name: &str) -> bool {
+        self.scope.contains_key(name)
+            && !self.every.every.contains(name)
+            && !self.every.instances.iter().any(|(tied, _)| *tied == name)
+            && !self
+                .pairs
+                .iter()
+                .any(|(one, other)| one.name == name || other.name == name)
+    }
+}
+
+/// Whether the written instance `written` may be the instance `query`: one name, and the same
+/// sort arguments or a sort variable among either's (it stands for every instance).
+fn instance_meets(written: &Symbol, query: &Symbol) -> bool {
+    written.name == query.name
+        && (written.sort_parameters == query.sort_parameters
+            || written.sort_parameters.iter().any(has_sort_variable)
+            || query.sort_parameters.iter().any(has_sort_variable))
+}
+
+/// [`Apart::of`]'s walk over one sentence.
+struct Scan<'s, 'm> {
+    /// The premise of the function-value equation being read, for the no-model guard of
+    /// [`Self::equation`].
+    premise: Option<&'m Pattern>,
+    /// The symbols declared `sortInjection{}()`.
+    injections: &'s BTreeSet<&'m str>,
+    scope: &'s BTreeMap<&'m str, &'m Sort>,
+    aliases: &'s BTreeMap<&'m str, &'m Pattern>,
+    every: Ties<'m>,
+    pairs: Vec<(&'m Symbol, &'m Symbol)>,
+}
+
+/// The head of an equation's side as [`Scan`] reads it.
+enum ScanSide<'m> {
+    Constructor(&'m Symbol),
+    Variable(&'m Variable),
+    Alias(&'m Pattern),
+    /// A sort injection's instance: opposite a constructor it withholds that constructor's clash
+    /// with every one, kk:t401-inj-ctor-distinct's injection/constructor pair included; opposite
+    /// a constructor, a variable or an injection it marks the instance for the equated-instance
+    /// no-model guard (not a Layer 1 tie: see [`Scan::equation`]).
+    Injection(&'m Symbol),
+    /// A connective, a set variable, or anything else no term heads: not read, so both sides
+    /// tie everything they apply (k-rust-a8's ruling 4, conservative). `\or(c(), d()) = e()`
+    /// makes `c()`, `d()` and `e()` one element, so it is no function-value equation.
+    Unread,
+    /// A function, a symbol out of scope or a domain value: a function-value equation.
+    Other,
+}
+
+impl<'m> Scan<'_, 'm> {
+    /// Equate every instance of the symbol `name` with every constructor.
+    fn every_named(&mut self, name: &'m str) {
+        self.every.every.insert(name);
+    }
+
+    /// Equate every constructor in scope applied in `pattern` with every one.
+    fn every_applied(&mut self, pattern: &'m Pattern) {
+        for symbol in applied(pattern) {
+            if self.scope.contains_key(symbol.name.as_str()) {
+                self.every.tie(symbol);
+            }
+            if let Some(body) = self.aliases.get(symbol.name.as_str()) {
+                for inner in applied(body) {
+                    if self.scope.contains_key(inner.name.as_str()) {
+                        self.every.tie(inner);
+                    }
                 }
             }
         }
     }
-    tied.every.retain(|name| generators.contains(name));
-    tied
+
+    /// Equate every constructor in scope of the sort `sort` (every one, where it holds a sort
+    /// variable) with every one.
+    fn every_of_sort(&mut self, sort: &Sort) {
+        let names: Vec<&'m str> = self
+            .scope
+            .iter()
+            .filter(|(_, result)| {
+                **result == sort || has_sort_variable(sort) || has_sort_variable(result)
+            })
+            .map(|(name, _)| *name)
+            .collect();
+        self.every.every.extend(names);
+    }
+
+    /// A side's head, and the constraints beside it (`\and(t, P)` is headed by `t`).
+    fn side(&self, side: &'m Pattern) -> (ScanSide<'m>, Vec<&'m Pattern>) {
+        let mut rest = Vec::new();
+        let mut head = side;
+        while let Pattern::And { arguments, .. } = head {
+            let Some((first, others)) = arguments.split_first() else {
+                return (ScanSide::Unread, rest);
+            };
+            rest.extend(others);
+            head = first;
+        }
+        let read = match head {
+            Pattern::Application { symbol, .. }
+            | Pattern::AssociativeApplication { symbol, .. } => {
+                if self.scope.contains_key(symbol.name.as_str()) {
+                    ScanSide::Constructor(symbol)
+                } else if self.injections.contains(symbol.name.as_str()) {
+                    ScanSide::Injection(symbol)
+                } else if let Some(body) = self.aliases.get(symbol.name.as_str()) {
+                    ScanSide::Alias(body)
+                } else {
+                    ScanSide::Other
+                }
+            }
+            Pattern::Variable(variable) if variable.kind == VariableKind::Element => {
+                ScanSide::Variable(variable)
+            }
+            Pattern::DomainValue { .. } | Pattern::String(_) => ScanSide::Other,
+            _ => ScanSide::Unread,
+        };
+        (read, rest)
+    }
+
+    /// An equation (or membership) `left = right` at a positive position; `oriented` where
+    /// `left` is its left side (kompile's consequent), else both sides are left sides;
+    /// `predicate` where its operands are predicates (its operand sort is its result sort, as in
+    /// kompile's `\ceil(p(Y)) = \exists V. Y = T` domain sentence): two predicates equivalent,
+    /// no element made one with another, so its unread sides equate no pair.
+    fn equation(&mut self, left: &'m Pattern, right: &'m Pattern, oriented: bool, predicate: bool) {
+        let read = |side: ScanSide<'m>| match side {
+            ScanSide::Unread if predicate => ScanSide::Other,
+            side => side,
+        };
+        let (one, one_rest) = self.side(left);
+        let (other, other_rest) = self.side(right);
+        let (one, other) = (read(one), read(other));
+        let function_left = matches!(one, ScanSide::Other);
+        for predicate in one_rest.into_iter().chain(other_rest) {
+            self.walk(predicate, true, false);
+        }
+        // The left-head rider, a function-valued other side included.
+        if let ScanSide::Constructor(symbol) = one {
+            self.every.tie(symbol);
+        }
+        if !oriented && let ScanSide::Constructor(symbol) = other {
+            self.every.tie(symbol);
+        }
+        match (one, other) {
+            (ScanSide::Constructor(c), ScanSide::Constructor(d)) => self.pairs.push((c, d)),
+            (ScanSide::Constructor(c), ScanSide::Variable(_))
+            | (ScanSide::Variable(_), ScanSide::Constructor(c)) => self.every.tie(c),
+            // An injection instance's terms equated with a constructor's, a variable's or an
+            // injection's. This is no Layer 1 tie: kk:t399-inj-coherence-convention and
+            // kk:t401-inj-ctor-distinct hold whatever the text writes (t401 (4), [ruling.kore]
+            // (7)), and only t396 (4) narrows by an equating sentence, counting sides headed by
+            // `constructor{}()` symbols or variables, which `inj` (`sortInjection{}()`) is not
+            // (k-rust-a8, 2026-12-05). Such a sentence contradicts those conventions where it
+            // holds, so the text may have no model; it is a no-model guard (like the `g() = X`
+            // guard below): the instance, that one only, is withheld from
+            // [`Separators::injection_kept`], which only adds refusals. The precise answer
+            // (INJNOMODEL, not yet given) is a no model that is reading-free where the equated
+            // term's element is one by the conventions alone (t401 [ruling.kore] (7)'s own
+            // shape), and records kk:t397-functional-attribute-alone (the strict mode open there)
+            // where that element rests on `functional{}()` alone, as an ensures beside a
+            // function's value does.
+            (ScanSide::Constructor(c), ScanSide::Injection(i))
+            | (ScanSide::Injection(i), ScanSide::Constructor(c)) => {
+                self.every.tie(c);
+                self.every.tie(i);
+            }
+            (ScanSide::Injection(i), ScanSide::Variable(_))
+            | (ScanSide::Variable(_), ScanSide::Injection(i)) => self.every.tie(i),
+            (ScanSide::Injection(i), ScanSide::Injection(j)) => {
+                self.every.tie(i);
+                self.every.tie(j);
+            }
+            (ScanSide::Variable(x), ScanSide::Variable(y)) => {
+                if x != y {
+                    self.every_of_sort(&x.sort);
+                    self.every_of_sort(&y.sort);
+                }
+            }
+            (ScanSide::Unread, other) | (other, ScanSide::Unread) => {
+                self.every_applied(left);
+                self.every_applied(right);
+                match other {
+                    ScanSide::Variable(x) => self.every_of_sort(&x.sort),
+                    ScanSide::Injection(i) => self.every.tie(i),
+                    _ => {}
+                }
+            }
+            (ScanSide::Alias(body), other) | (other, ScanSide::Alias(body)) => {
+                self.every_applied(body);
+                match other {
+                    ScanSide::Constructor(c) | ScanSide::Injection(c) => self.every.tie(c),
+                    ScanSide::Variable(x) => self.every_of_sort(&x.sort),
+                    ScanSide::Alias(body) => self.every_applied(body),
+                    ScanSide::Other | ScanSide::Unread => {}
+                }
+            }
+            // A function-value equation equates no constructor terms (t396 (4), "What a sentence
+            // equates"; k-rust-a8's ruling 1 on FREEGEN-3a's readings). One guard, which is no
+            // Layer 1 rider but a no-model guard (ruling 2): a variable that stands in the value
+            // side and neither in the function side's arguments nor in the premise (`g() = X`)
+            // makes every element of its sort one, and the text then has no model with two;
+            // every constructor of its sort, and every one the value side applies, is withheld
+            // so that no consumer answers a value on that text. Relaxable if the owner adopts
+            // "assumes a model".
+            (ScanSide::Other, _) | (_, ScanSide::Other) => {
+                let (function_side, value_side) = if function_left {
+                    (left, right)
+                } else {
+                    (right, left)
+                };
+                let mut bound = function_side.free_variables();
+                if let Some(premise) = self.premise {
+                    bound.extend(premise.free_variables());
+                }
+                let unbound: Vec<Variable> = value_side
+                    .free_variables()
+                    .into_iter()
+                    .filter(|variable| {
+                        variable.kind == VariableKind::Element && !bound.contains(variable)
+                    })
+                    .collect();
+                if !unbound.is_empty() {
+                    for variable in &unbound {
+                        self.every_of_sort(&variable.sort);
+                    }
+                    self.every_applied(value_side);
+                }
+            }
+        }
+    }
+
+    /// Whether `conclusion`, an implication's right side, is a function-value equation: its
+    /// `\equals` (through `\and`'s first operand and `\forall`) has a side headed by something
+    /// other than a constructor in scope, a variable, an injection or an alias
+    /// ([`ScanSide::Other`]). Its premise then counts for nothing (k-rust-a8's ruling 1 on
+    /// FREEGEN-3a's readings): it is never asserted, and the equation it conditions equates no
+    /// constructor terms, so neither do its memberships or kompile's negated owise patterns.
+    fn function_value(&self, conclusion: &'m Pattern) -> bool {
+        match conclusion {
+            Pattern::Equals {
+                operand_sort,
+                result_sort,
+                left,
+                right,
+            } => [left, right]
+                .into_iter()
+                .any(|side| match self.side(side).0 {
+                    ScanSide::Other => true,
+                    ScanSide::Unread => Sort::eq(operand_sort, result_sort),
+                    _ => false,
+                }),
+            Pattern::And { arguments, .. } => arguments
+                .first()
+                .is_some_and(|first| self.function_value(first)),
+            Pattern::Forall { body, .. } => self.function_value(body),
+            _ => false,
+        }
+    }
+
+    /// Walk `pattern` at a predicate position of polarity `positive`; `oriented` where an
+    /// `\equals` there is a consequent (an implication's right side, through `\and`'s first
+    /// operand and `\forall`).
+    fn walk(&mut self, pattern: &'m Pattern, positive: bool, oriented: bool) {
+        match pattern {
+            Pattern::Equals {
+                operand_sort,
+                result_sort,
+                left,
+                right,
+            } => {
+                if positive {
+                    self.equation(left, right, oriented, Sort::eq(operand_sort, result_sort));
+                }
+            }
+            Pattern::In {
+                operand_sort,
+                result_sort,
+                left,
+                right,
+            } => {
+                if positive {
+                    self.equation(left, right, false, Sort::eq(operand_sort, result_sort));
+                }
+            }
+            Pattern::Implies { left, right, .. } => {
+                let outer = self.premise;
+                if self.function_value(right) {
+                    self.premise = Some(left);
+                } else {
+                    self.walk(left, !positive, false);
+                }
+                self.walk(right, positive, true);
+                self.premise = outer;
+            }
+            Pattern::Not { argument, .. } => self.walk(argument, !positive, false),
+            Pattern::Next { argument, .. } => self.walk(argument, positive, false),
+            Pattern::And { arguments, .. } => {
+                for (index, argument) in arguments.iter().enumerate() {
+                    self.walk(argument, positive, oriented && index == 0);
+                }
+            }
+            Pattern::Or { arguments, .. } => {
+                for argument in arguments {
+                    self.walk(argument, positive, false);
+                }
+            }
+            Pattern::Iff { left, right, .. } => {
+                for side in [left, right] {
+                    self.walk(side, true, false);
+                    self.walk(side, false, false);
+                }
+            }
+            Pattern::Forall { body, .. } | Pattern::Exists { body, .. } => {
+                self.walk(body, positive, oriented);
+            }
+            Pattern::Rewrites { .. } | Pattern::Top { .. } | Pattern::Bottom { .. } => {}
+            Pattern::Ceil { argument, .. } | Pattern::Floor { argument, .. } => {
+                if positive {
+                    self.every_applied(argument);
+                }
+            }
+            Pattern::Mu { body, .. } | Pattern::Nu { body, .. } => self.every_applied(body),
+            Pattern::Variable(variable) => {
+                if positive && variable.kind == VariableKind::Element {
+                    self.every_of_sort(&variable.sort);
+                }
+            }
+            Pattern::Application { .. } | Pattern::AssociativeApplication { .. } => {
+                if positive {
+                    self.every_applied(pattern);
+                }
+            }
+            Pattern::DomainValue { .. } | Pattern::String(_) => {}
+        }
+    }
 }
 
 /// The two sides of an equation axiom, in the forms KRS's `tiedBy` reads: an `\equals` at the
@@ -6720,17 +7900,6 @@ fn equation_sides(pattern: &Pattern) -> Option<(&Pattern, &Pattern)> {
             _ => None,
         },
         _ => None,
-    }
-}
-
-/// Whether the equation [`equation_sides`] reads in `pattern` is oriented: kompile's
-/// `\implies(P, \equals(l, r))` (through a `\forall` prefix) states `r` as `l`'s value, so `l` is
-/// its left side. A bare `\equals` states only that its sides are one set, with no orientation.
-fn oriented_equation(pattern: &Pattern) -> bool {
-    match pattern {
-        Pattern::Implies { .. } => true,
-        Pattern::Forall { body, .. } => oriented_equation(body),
-        _ => false,
     }
 }
 
@@ -6812,10 +7981,12 @@ fn equation_number(attributes: &Attributes) -> Option<u64> {
 
 /// Whether two of the defining equations `defined` of one symbol may both apply at one argument
 /// and give different right sides: their numbers are one, or one is open, and their left sides
-/// share an instance ([`overlap`]). Equations of different numbers are separated by the priority
+/// may share an instance in some model ([`Separators::share_instance`], Layer 1's apartness: two
+/// different spellings are apart only where APART or a hook's convention keeps them so).
+/// Equations of different numbers are separated by the priority
 /// restriction (kk:t12-eq-priority-owise [ruling.kore]): the larger number applies only where no
 /// smaller one does, so they never both give a value there.
-fn conflicting(defined: &[DefiningEquation<'_>]) -> bool {
+fn conflicting(defined: &[DefiningEquation<'_>], separators: &Separators<'_>) -> bool {
     defined.iter().enumerate().any(|(index, first)| {
         defined[index + 1..].iter().any(|second| {
             let one_number = match (first.number, second.number) {
@@ -6824,11 +7995,7 @@ fn conflicting(defined: &[DefiningEquation<'_>]) -> bool {
             };
             one_number
                 && first.right != second.right
-                && first
-                    .arguments
-                    .iter()
-                    .zip(&second.arguments)
-                    .all(|(one, other)| overlap(one, other))
+                && separators.share_instance(&first.arguments, &second.arguments)
         })
     })
 }
@@ -6959,7 +8126,8 @@ fn projection_domain(axiom: &Pattern) -> Option<(&Symbol, &Variable, &Pattern)> 
 /// ([`no_junk_bound_sentences`]). A symbol `p`, not hooked, is determined where:
 /// - (a) it is a projection: unary, with exactly one defining equation, the left inverse
 ///   `\implies(\in(X0, T), p(X0) = V)` (no requires, no ensures, no `owise{}()`), `T` built from
-///   free generators and element variables ([`free_generators`], [`free_built`]) with `V` its one
+///   constructors and injections Layer 1 keeps apart and element variables
+///   ([`Separators::apart_built`]; "empty elsewhere" is an apartness claim) with `V` its one
 ///   variable, of `p`'s result sort; and exactly one exact-domain sentence
 ///   `\ceil(p(Y)) = \exists V. Y = T` with the same `V` and `T` ([`projection_domain`]). `p(t)`
 ///   is `t`'s `V` where `t` is an instance of `T`, and empty elsewhere; or
@@ -6993,13 +8161,14 @@ fn projection_domain(axiom: &Pattern) -> Option<(&Symbol, &Variable, &Pattern)> 
 /// is stays unsaid, and a default with injections is not read (fewer no junks, fewer symbols
 /// determined).
 fn determined_symbols<'m>(
+    definition: &Definition,
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
     declarations: &BTreeMap<&'m str, Declared<'m>>,
     defaults: &[DefaultNoJunk<'m>],
 ) -> BTreeSet<&'m str> {
     let generators = generators(errata_declarations, modules);
-    let free = free_generators(errata_declarations, modules, declarations);
+    let separators = Separators::of(definition, errata_declarations, modules, declarations);
     // The defaults' injections, one instance `inj{S', S}` per source.
     let injection: Option<&str> = {
         let mut injections = declarations
@@ -7153,7 +8322,7 @@ fn determined_symbols<'m>(
             .filter(|(name, defined)| {
                 let domain = domains.get(name).map_or(&[][..], Vec::as_slice);
                 if domain.is_empty() {
-                    return covered_equations(defined, &free, &values, &signatures, &arity);
+                    return covered_equations(defined, &separators, &values, &signatures, &arity);
                 }
                 let ([equation], [(bound, shape)]) = (defined.as_slice(), domain) else {
                     return false;
@@ -7168,7 +8337,7 @@ fn determined_symbols<'m>(
                     && !equation.prioritized
                     && value == *bound
                     && *argument == *shape
-                    && free_built(argument, &free)
+                    && separators.apart_built(argument)
                     && declarations
                         .get(name)
                         .is_some_and(|declared| value.sort == *declared.result_sort)
@@ -7226,7 +8395,7 @@ fn decided_hook(declared: &Declared<'_>, modules: &[&Module]) -> bool {
 /// ([`determined_symbols`] (b)).
 fn covered_equations(
     defined: &[DefiningEquation<'_>],
-    free: &Free<'_>,
+    separators: &Separators<'_>,
     values: &BTreeSet<&str>,
     signatures: &[Vec<&Symbol>],
     arity: &dyn Fn(&Symbol) -> Option<usize>,
@@ -7251,13 +8420,13 @@ fn covered_equations(
             && equation
                 .arguments
                 .iter()
-                .all(|argument| free_built(argument, free))
+                .all(|argument| separators.apart_built(argument))
             && built_of(equation.right, values, &bound)
     });
     // No two equations of one number whose left sides share an instance give different right
     // sides: that would equate two generator terms through the symbol. Siblings of different
     // numbers are separated (kk:t12-eq-priority-owise, NJONE-9 (2)): `priority{}(..)` is read.
-    if !exempt || conflicting(defined) {
+    if !exempt || conflicting(defined, separators) {
         return false;
     }
     let rows: Vec<Vec<Cell<'_>>> = defined
@@ -7295,29 +8464,6 @@ fn built_of(pattern: &Pattern, builders: &BTreeSet<&str>, bound: &BTreeSet<Varia
                 && arguments
                     .iter()
                     .all(|argument| built_of(argument, builders, bound))
-        }
-        _ => false,
-    }
-}
-
-/// Whether two linear patterns of free generators and variables, with no variable in common,
-/// share an instance.
-fn overlap(one: &Pattern, other: &Pattern) -> bool {
-    match (one, other) {
-        (Pattern::Variable(_), _) | (_, Pattern::Variable(_)) => true,
-        (
-            Pattern::Application { symbol, arguments },
-            Pattern::Application {
-                symbol: own,
-                arguments: owns,
-            },
-        ) => {
-            symbol == own
-                && arguments.len() == owns.len()
-                && arguments
-                    .iter()
-                    .zip(owns)
-                    .all(|(one, other)| overlap(one, other))
         }
         _ => false,
     }
@@ -7414,18 +8560,6 @@ fn covered_by<'p>(
             .collect();
         covered(specialized, signatures, arity)
     })
-}
-
-/// Whether `pattern` is built only from free generators' applications and element variables at
-/// every depth ([`free_generators`]).
-fn free_built(pattern: &Pattern, free: &Free<'_>) -> bool {
-    match pattern {
-        Pattern::Variable(variable) => variable.kind == VariableKind::Element,
-        Pattern::Application { symbol, arguments } => {
-            free.contains(symbol) && arguments.iter().all(|argument| free_built(argument, free))
-        }
-        _ => false,
-    }
 }
 
 /// The no-junk sentences beside a written subsort pair whose injection they do not list
@@ -8460,23 +9594,36 @@ fn equation_tie_sentences(
 /// [ruling.kore]), and the run tries the smaller first and never passes an undecided one, so no
 /// overlap of the two gives a value.
 fn equated_argument_sentences(
+    definition: &Definition,
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
 ) -> Vec<Found> {
     let axioms = equation_axioms(errata_declarations, modules);
-    let tied = tie_class(errata_declarations, modules);
-    let functions: BTreeSet<&str> = declarations(modules)
-        .into_iter()
+    let tied = tie_class(definition, errata_declarations, modules);
+    let declared = declarations(modules);
+    let functions: BTreeSet<&str> = declared
+        .iter()
         .filter(|(_, declared)| has_attribute(declared.attributes, "function"))
-        .map(|(name, _)| name)
+        .map(|(name, _)| *name)
         .collect();
+    let injections: BTreeSet<&str> = declared
+        .iter()
+        .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
+        .map(|(name, _)| *name)
+        .collect();
+    // An injection's spelling decides its pattern only where Layer 1 keeps the instance
+    // ([`Separators::injection_kept`]).
+    let separators = Separators::of(definition, errata_declarations, modules, &declared);
     let applies_equated = |pattern: &Pattern| {
         let mut equated = None;
         k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
             if equated.is_none()
                 && let Pattern::Application { symbol, .. }
                 | Pattern::AssociativeApplication { symbol, .. } = node
-                && (tied.contains(symbol.name.as_str()) || functions.contains(symbol.name.as_str()))
+                && (tied.contains(symbol.name.as_str())
+                    || functions.contains(symbol.name.as_str())
+                    || (injections.contains(symbol.name.as_str())
+                        && !separators.injection_kept(symbol)))
             {
                 equated = Some(symbol.name.clone());
             }
@@ -8603,6 +9750,11 @@ fn covered_forms<'m>(
             .enumerate()
             .filter(|(_, argument)| !matches!(argument, Pattern::Variable(_)));
         let (Some((position, argument)), None) = (written.next(), written.next()) else {
+            // A head applied to variables alone matches each of its applications: noted at the
+            // empty path, for the terms the run holds ([`CoverageTerms`]).
+            if path.is_empty() && arguments.iter().all(|a| matches!(a, Pattern::Variable(_))) {
+                covers.entry((cover, path)).or_default().insert(head);
+            }
             return;
         };
         let Pattern::Application {
@@ -8649,8 +9801,10 @@ fn written_at<'h, 'm>(
 /// one position ([`CoverageSorts`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum Coverage {
-    /// Every form of every generator is matched.
-    Covered,
+    /// Every form of every generator is matched; `by_default` where that rests on t396's default
+    /// no junk at a sort below, an argument's carrier confined only by that reading (k-rust-a8's
+    /// ruling 4 of 2026-12-05, NJCOV-2e).
+    Covered { by_default: bool },
     /// Every form of every generator krust counts is matched, and whether the rest are is not
     /// decided: what is not decided.
     Undecided(String),
@@ -8659,26 +9813,37 @@ enum Coverage {
 }
 
 impl Coverage {
-    /// Every one of `parts` holds: uncovered where one is, else undecided where one is.
+    /// Every one of `parts` holds: uncovered where one is, else undecided where one is; covered
+    /// by default where one rests on it.
     fn all(parts: impl IntoIterator<Item = Self>) -> Self {
-        let mut all = Self::Covered;
+        let mut all = Self::Covered { by_default: false };
         for part in parts {
-            match part {
-                Self::Uncovered => return Self::Uncovered,
-                Self::Undecided(_) if all == Self::Covered => all = part,
+            match (&all, part) {
+                (_, Self::Uncovered) => return Self::Uncovered,
+                (Self::Covered { .. }, part @ Self::Undecided(_)) => all = part,
+                (Self::Covered { by_default }, Self::Covered { by_default: below }) => {
+                    all = Self::Covered {
+                        by_default: *by_default || below,
+                    };
+                }
                 _ => {}
             }
         }
         all
     }
 
-    /// One of `parts` holds: covered where one is, else undecided where one is.
+    /// One of `parts` holds: covered where one is (one resting on no default reading first),
+    /// else undecided where one is.
     fn any(parts: impl IntoIterator<Item = Self>) -> Self {
         let mut any = Self::Uncovered;
         for part in parts {
-            match part {
-                Self::Covered => return Self::Covered,
-                Self::Undecided(_) if any == Self::Uncovered => any = part,
+            match (&any, part) {
+                (_, Self::Covered { by_default: false }) => {
+                    return Self::Covered { by_default: false };
+                }
+                (Self::Covered { .. }, _) => {}
+                (_, part @ Self::Covered { .. }) => any = part,
+                (Self::Uncovered, part @ Self::Undecided(_)) => any = part,
                 _ => {}
             }
         }
@@ -8822,65 +9987,42 @@ impl<'m> CoverageSorts<'_, 'm> {
                 Coverage::Uncovered
             };
         }
-        Coverage::any(
-            confined
-                .into_iter()
-                .map(|confinement| self.of_generators(cover, path, confinement)),
-        )
+        // An argument's carrier confined by t396's default no junk: the cover rests on that
+        // reading (k-rust-a8's ruling 4 of 2026-12-05).
+        Coverage::any(confined.into_iter().map(|confinement| {
+            match self.of_generators(cover, path, confinement) {
+                Coverage::Covered { .. }
+                    if confinement.3 == UndecidedForm::NoJunkCoverageByConstructors =>
+                {
+                    Coverage::Covered { by_default: true }
+                }
+                coverage => coverage,
+            }
+        }))
     }
 
     /// Whether the covering patterns of `cover` match every form of each generator of
-    /// `confinement` at `path` ([`Self::of_generator`]). Where t396's default no junk reads the
-    /// injections from a sort below and the text declares several `sortInjection{}()` symbols,
-    /// which of them injects it is not decided: covering some and not all of them there is
-    /// undecided (k-rust-a8, 2026-12-05: inj along the closed written subsorts, else refuse).
+    /// `confinement` at `path` ([`Self::of_generator`]): each generator is counted as itself,
+    /// every injection among them. Which element a term the run holds there is, a term no
+    /// pattern matches as written, is decided per term where the run meets it ([`CoverageTerms`],
+    /// k-rust-a8's ruling 2 of 2026-12-05), not here.
     fn of_generators(
         &self,
         cover: Cover,
         path: &[(&'m Symbol, usize)],
-        (_, _, generators, form): &Confinement<'_>,
+        (_, _, generators, _): &Confinement<'_>,
     ) -> Coverage {
         if generators.is_empty() {
             return Coverage::Uncovered;
         }
-        let several =
-            *form == UndecidedForm::NoJunkCoverageByConstructors && self.injections.len() > 1;
         let mut parts = Vec::new();
-        let mut injected: BTreeMap<&[Sort], Vec<Coverage>> = BTreeMap::new();
         for generator in generators {
             let coverage = self.of_generator(cover, path, generator);
-            if several && self.injections.contains(&generator.0) {
-                injected
-                    .entry(generator.1.as_slice())
-                    .or_default()
-                    .push(coverage);
-            } else if coverage == Coverage::Uncovered {
+            if coverage == Coverage::Uncovered {
                 // Uncovered whatever the rest is: the others are not read.
                 return Coverage::Uncovered;
-            } else {
-                parts.push(coverage);
             }
-        }
-        for (parameters, coverages) in injected {
-            let covered = coverages
-                .iter()
-                .filter(|coverage| **coverage == Coverage::Covered)
-                .count();
-            parts.push(if covered == coverages.len() {
-                Coverage::Covered
-            } else if coverages.contains(&Coverage::Uncovered) && covered == 0 {
-                Coverage::all(coverages)
-            } else {
-                Coverage::Undecided(format!(
-                    "which of the injections {} at {{{}}} the no junk reads",
-                    self.injections.join(", "),
-                    parameters
-                        .iter()
-                        .map(ToString::to_string)
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ))
-            });
+            parts.push(coverage);
         }
         Coverage::all(parts)
     }
@@ -8911,7 +10053,7 @@ impl<'m> CoverageSorts<'_, 'm> {
             .get(&(cover, path.to_vec()))
             .is_some_and(|ended| ended.iter().any(|symbol| is(symbol)))
         {
-            return Coverage::Covered;
+            return Coverage::Covered { by_default: false };
         }
         let mut passed: BTreeSet<(&Symbol, usize)> = BTreeSet::new();
         for (kind, longer) in self.heads.keys() {
@@ -9127,8 +10269,9 @@ fn no_junk_coverage_sentences(
     // included, and each injection `inj{S', S}` from a sort below along the written subsorts. A
     // sort with domain values is given up there. A sort-parametric constructor is read per
     // instance below ([`generator_instances`]); where the text declares several
-    // `sortInjection{}()` symbols each is listed, and a coverage of some of them and not all at
-    // a sort below is not decided ([`CoverageSorts::of_generators`]).
+    // `sortInjection{}()` symbols each is listed and counted as itself, and a term the run holds
+    // headed by one the patterns do not write, beside one they write, is not decided
+    // ([`CoverageTerms`], kk:t841-several-sort-injections (3)).
     let written: Vec<Sort> = confinements
         .iter()
         .map(|(_, sort, _, _)| (*sort).clone())
@@ -9256,27 +10399,93 @@ fn no_junk_coverage_sentences(
     };
     let mut found = Vec::new();
     let mut watches = Vec::new();
-    for confinement in &confinements {
-        // The positions covered, and those whose coverage is not decided (k-rust-a8, 2026-12-05:
-        // never answered unchecked), each with what is not decided.
-        let mut covered = Vec::new();
-        let mut undecided = Vec::new();
-        for (cover, path) in &paths {
-            match coverage.of_generators(*cover, path, confinement) {
-                Coverage::Covered => covered.push((*cover, *path)),
-                Coverage::Undecided(open) => undecided.push(((*cover, *path), open)),
-                Coverage::Uncovered => {}
-            }
+    let mut terms = CoverageTerms::default();
+    for (cover, path) in &paths {
+        let key = owned_cover_path(*cover, path);
+        if let Some(sort) = path.last().and_then(|(context, position)| {
+            coverage.argument_sort(
+                &(context.name.as_str(), context.sort_parameters.clone()),
+                *position,
+            )
+        }) {
+            terms.sorts.insert(key.clone(), sort);
         }
-        let (confinement, sort, generators, form) = confinement;
-        let mut met: BTreeSet<String> = BTreeSet::new();
-        let undecided_form = if *form == UndecidedForm::NoJunkCoverage {
+        let written: BTreeSet<Symbol> = written_at(&heads, *cover, path).cloned().collect();
+        terms.written.insert(key.clone(), written);
+        if let Some(ended) = heads.get(&(*cover, path.to_vec())) {
+            terms
+                .ended
+                .insert(key, ended.iter().map(|symbol| (*symbol).clone()).collect());
+        }
+    }
+    for ((cover, path), ended) in &heads {
+        if path.is_empty() {
+            terms
+                .whole
+                .extend(ended.iter().map(|symbol| (cover.name(), (*symbol).clone())));
+        }
+    }
+    for confinement in &confinements {
+        // The positions covered (resting on t396's default no junk below, or not), and those
+        // whose coverage is not decided (k-rust-a8, 2026-12-05: never answered unchecked), each
+        // with what is not decided.
+        let mut covered = Vec::new();
+        let mut by_default = Vec::new();
+        let mut undecided = Vec::new();
+        let mut term_forms = BTreeMap::new();
+        let undecided_form = if confinement.3 == UndecidedForm::NoJunkCoverage {
             UndecidedForm::NoJunkCoverageUndecided
         } else {
-            *form
+            confinement.3
         };
+        for (cover, path) in &paths {
+            let at = owned_cover_path(*cover, path);
+            let term_form = match coverage.of_generators(*cover, path, confinement) {
+                Coverage::Covered { by_default: false } => {
+                    covered.push((*cover, *path));
+                    (confinement.3, true)
+                }
+                Coverage::Covered { by_default: true } => {
+                    by_default.push((*cover, *path));
+                    (UndecidedForm::NoJunkCoverageByConstructors, true)
+                }
+                Coverage::Undecided(open) => {
+                    undecided.push(((*cover, *path), open));
+                    (undecided_form, false)
+                }
+                Coverage::Uncovered => (undecided_form, false),
+            };
+            if terms.sorts.get(&at) == Some(confinement.1) {
+                term_forms.insert(at, term_form);
+            }
+        }
+        terms.confinements.push(TermConfinement {
+            description: confinement.0.clone(),
+            sort: confinement.1.clone(),
+            generators: confinement
+                .2
+                .iter()
+                .map(|(name, parameters)| ((*name).to_owned(), parameters.clone()))
+                .collect(),
+            forms: term_forms,
+        });
+        let (confinement, sort, generators, form) = confinement;
+        let mut met: BTreeSet<String> = BTreeSet::new();
         let groups = [
             (covered, *form, confinement.clone(), "cover every generator"),
+            (
+                by_default,
+                UndecidedForm::NoJunkCoverageByConstructors,
+                if *form == UndecidedForm::NoJunkCoverageByConstructors {
+                    confinement.clone()
+                } else {
+                    format!(
+                        "{confinement}, whose cover rests on kk:t396-ctor-attribute-alone's \
+                         default no junk at an argument's sort"
+                    )
+                },
+                "cover every generator",
+            ),
             (
                 undecided.iter().map(|(at, _)| *at).collect(),
                 undecided_form,
@@ -9305,7 +10514,308 @@ fn no_junk_coverage_sentences(
             );
         }
     }
+    if !terms.confinements.is_empty() && !terms.written.is_empty() {
+        terms.injections = injections.iter().map(|name| (*name).to_owned()).collect();
+        watches.push(CoverageWatch {
+            form: UndecidedForm::NoJunkCoverage,
+            confinement: String::new(),
+            covers: Vec::new(),
+            symbols: BTreeSet::new(),
+            terms: Some(std::sync::Arc::new(terms)),
+        });
+    }
     (found, watches)
+}
+
+/// A position of [`CoverageTerms`]: the patterns' kind ([`Cover::name`]) and the path from the
+/// covering pattern's head down.
+type TermPosition = (&'static str, Vec<(Symbol, usize)>);
+
+/// `path` of `cover`'s patterns, owned ([`TermPosition`]).
+fn owned_cover_path(cover: Cover, path: &[(&Symbol, usize)]) -> TermPosition {
+    (
+        cover.name(),
+        path.iter()
+            .map(|(context, position)| ((*context).clone(), *position))
+            .collect(),
+    )
+}
+
+/// A confinement as [`CoverageTerms`] reads it: what states it, its sort, its generators (per
+/// instance), and at each position of its sort the form a term found there takes: the
+/// confinement's own where the patterns cover every generator there, t396's default form where
+/// that cover rests on t396's default no junk below (k-rust-a8's ruling 4 of 2026-12-05), else
+/// [`UndecidedForm::NoJunkCoverageUndecided`] under a written no junk and t396's default form
+/// under that reading (k-rust-a8's ruling 2 of 2026-12-05).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TermConfinement {
+    pub description: String,
+    pub sort: Sort,
+    pub generators: Vec<(String, Vec<Sort>)>,
+    /// With each form, whether the patterns cover every generator at the position.
+    pub forms: BTreeMap<TermPosition, (UndecidedForm, bool)>,
+}
+
+impl TermConfinement {
+    /// Whether `symbol` is one of the generators (an instance of one).
+    fn generates(&self, symbol: &Symbol) -> bool {
+        self.generators.iter().any(|(name, parameters)| {
+            *name == symbol.name
+                && parameters.len() == symbol.sort_parameters.len()
+                && parameters
+                    .iter()
+                    .zip(&symbol.sort_parameters)
+                    .all(|(generator, met)| sort_instance_of(generator, met))
+        })
+    }
+}
+
+/// The no-junk coverage of the terms a run holds (k-rust-a8's rulings 2 and 3 of 2026-12-05,
+/// NJCOV-2e): at a position where a covering pattern ([`Cover`]) writes a generator of a
+/// confinement of the position's sort, the term the run holds there is decided covered where
+/// some pattern matches it as written: a pattern written there with the term's head applied to
+/// variables, or one passing through the head at an argument where the term's argument is
+/// decided covered in its own carrier (ruling 3). A term whose head is a generator no pattern
+/// writes there is decided unmatched, its element a form of that generator; the run's own match
+/// reads it. Every other term is not decided: its head is no generator of the confinement (a
+/// symbol no equation computes, a function the run left unevaluated, an injection the no junk
+/// does not list), so the no junk makes its element a generator's form, which a pattern written
+/// there may match in some model and not in another; or it is an injection the patterns do not
+/// write beside another injection they write at the same sorts, whose elements may be one
+/// another's (kk:t841-several-sort-injections (3): no sentence relates two `sortInjection{}()`
+/// symbols). The run matched neither, so its answer there holds in some models and not in every
+/// one: refused with the form of the confinement at that position ([`TermConfinement`]). Where
+/// the patterns there cover only some generators, only an injection is read: the run's own match
+/// of any other head against a generator's pattern is undecided, and it takes each outcome (a
+/// rule applied and not), while it holds an injection apart from the other generators' forms.
+///
+/// A variable is matched by the run's own unification, which decides each pattern as a
+/// constraint of the state's, so it is not read here; nor is a domain value or a string, whose
+/// match the run decides.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CoverageTerms {
+    /// At each position, its sort, the symbols the patterns write there (ended or passed
+    /// through), and those written applied to variables there.
+    pub sorts: BTreeMap<TermPosition, Sort>,
+    pub written: BTreeMap<TermPosition, BTreeSet<Symbol>>,
+    pub ended: BTreeMap<TermPosition, BTreeSet<Symbol>>,
+    /// The heads of patterns that write every argument as a variable: their applications match.
+    pub whole: BTreeSet<(&'static str, Symbol)>,
+    pub confinements: Vec<TermConfinement>,
+    /// The symbols declared `sortInjection{}()`.
+    pub injections: BTreeSet<String>,
+}
+
+/// How a term at a position stands against the covering patterns ([`CoverageTerms::at`]).
+enum TermMatch {
+    Matched,
+    Unmatched,
+    Undecided(UndecidedSentence),
+}
+
+/// Whether `written`, a symbol a pattern writes, has `met` among its instances.
+fn symbol_instance(written: &Symbol, met: &Symbol) -> bool {
+    written.name == met.name
+        && written.sort_parameters.len() == met.sort_parameters.len()
+        && written
+            .sort_parameters
+            .iter()
+            .zip(&met.sort_parameters)
+            .all(|(written, met)| sort_instance_of(written, met))
+}
+
+impl CoverageTerms {
+    /// The sentence found where one of `states` holds, at a position some covering pattern
+    /// writes from a head the state applies, a term no pattern there is decided to match or not
+    /// ([`Self`]); `None` elsewhere. The connectives of a state are passed through.
+    fn met_in<'p>(
+        &self,
+        states: impl IntoIterator<Item = &'p Pattern>,
+    ) -> Option<UndecidedSentence> {
+        let mut work: Vec<&Pattern> = states.into_iter().collect();
+        while let Some(node) = work.pop() {
+            work.extend(k_rust_kore::kore::walk::children(node));
+            let Pattern::Application { symbol, arguments } = node else {
+                continue;
+            };
+            let kinds: BTreeSet<&'static str> = self
+                .written
+                .keys()
+                .filter(|(_, path)| {
+                    path.first()
+                        .is_some_and(|(head, _)| symbol_instance(head, symbol))
+                })
+                .map(|(kind, _)| *kind)
+                .collect();
+            for kind in kinds {
+                if self
+                    .whole
+                    .iter()
+                    .any(|(whole, head)| *whole == kind && symbol_instance(head, symbol))
+                {
+                    continue;
+                }
+                let mut undecided = None;
+                let mut matched = false;
+                for (position, argument) in arguments.iter().enumerate() {
+                    let heads: BTreeSet<&Symbol> = self
+                        .written
+                        .keys()
+                        .filter(|(at, path)| {
+                            *at == kind
+                                && path.first().is_some_and(|(head, written)| {
+                                    *written == position && symbol_instance(head, symbol)
+                                })
+                        })
+                        .map(|(_, path)| &path[0].0)
+                        .collect();
+                    for head in heads {
+                        match self.at(argument, kind, &[(head.clone(), position)]) {
+                            TermMatch::Matched => matched = true,
+                            TermMatch::Undecided(found) => {
+                                undecided.get_or_insert(found);
+                            }
+                            TermMatch::Unmatched => {}
+                        }
+                    }
+                }
+                if !matched && let Some(found) = undecided {
+                    return Some(found);
+                }
+            }
+        }
+        None
+    }
+
+    /// How `term` at `path` of `kind`'s patterns stands against them ([`Self`]).
+    fn at(&self, term: &Pattern, kind: &'static str, path: &[(Symbol, usize)]) -> TermMatch {
+        let key = (kind, path.to_vec());
+        let Pattern::Application { symbol, arguments } = term else {
+            return match term {
+                Pattern::Variable(_) | Pattern::String(_) => TermMatch::Unmatched,
+                _ => {
+                    let mut matched = TermMatch::Unmatched;
+                    for child in k_rust_kore::kore::walk::children(term) {
+                        match self.at(child, kind, path) {
+                            found @ TermMatch::Undecided(_) => return found,
+                            TermMatch::Matched => matched = TermMatch::Matched,
+                            TermMatch::Unmatched => {}
+                        }
+                    }
+                    matched
+                }
+            };
+        };
+        if self
+            .ended
+            .get(&key)
+            .is_some_and(|ended| ended.iter().any(|written| symbol_instance(written, symbol)))
+        {
+            return TermMatch::Matched;
+        }
+        // Through a pattern passing through the head at an argument (ruling 3).
+        let mut passed = TermMatch::Unmatched;
+        for (at, longer) in self.written.keys() {
+            if *at != kind
+                || longer.len() != path.len() + 1
+                || !longer.starts_with(path)
+                || !symbol_instance(&longer[path.len()].0, symbol)
+            {
+                continue;
+            }
+            let Some(argument) = arguments.get(longer[path.len()].1) else {
+                continue;
+            };
+            match self.at(argument, kind, longer) {
+                TermMatch::Matched => return TermMatch::Matched,
+                found @ TermMatch::Undecided(_) => {
+                    if matches!(passed, TermMatch::Unmatched) {
+                        passed = found;
+                    }
+                }
+                TermMatch::Unmatched => {}
+            }
+        }
+        let written = self.written.get(&key);
+        let written_here = |symbol: &Symbol| {
+            written.is_some_and(|written| written.iter().any(|w| symbol_instance(w, symbol)))
+        };
+        if let Some(sort) = self.sorts.get(&key) {
+            for confinement in &self.confinements {
+                if confinement.sort != *sort
+                    || !written.is_some_and(|written| {
+                        written.iter().any(|written| confinement.generates(written))
+                    })
+                {
+                    continue;
+                }
+                let injection = self.injections.contains(&symbol.name);
+                let beside = injection
+                    && !written_here(symbol)
+                    && written.is_some_and(|written| {
+                        written.iter().any(|other| {
+                            other.name != symbol.name
+                                && self.injections.contains(&other.name)
+                                && other.sort_parameters.len() == symbol.sort_parameters.len()
+                                && other
+                                    .sort_parameters
+                                    .iter()
+                                    .zip(&symbol.sort_parameters)
+                                    .all(|(other, met)| sort_instance_of(other, met))
+                        })
+                    });
+                if confinement.generates(symbol) && !beside {
+                    continue;
+                }
+                let Some((form, covered)) = confinement.forms.get(&key) else {
+                    continue;
+                };
+                // Where the patterns cover only some generators, a term whose head is no
+                // injection is one the run's own match leaves undecided against a generator's
+                // pattern, and it takes each outcome there; an injection it holds apart from
+                // the other generators' forms, which the no junk (or kk:t841's point (3)) leaves
+                // open.
+                if !covered && !injection {
+                    continue;
+                }
+                let position = path
+                    .iter()
+                    .rev()
+                    .map(|(context, position)| {
+                        format!("the argument {position} of {}", context.name)
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" within ");
+                let sentence = if *covered && !beside {
+                    // The sentence [`CoverageWatch::met_in`] finds of a watched symbol, so the
+                    // two find one sentence.
+                    format!(
+                        "{}, beside {}, whose application the run reached unevaluated at \
+                         {position}, where {kind} cover every generator",
+                        confinement.description, symbol.name
+                    )
+                } else {
+                    let why = if beside {
+                        "an injection no pattern there writes, beside one a pattern writes at \
+                         the same sorts, whose elements may be its own"
+                    } else {
+                        "no generator of it, whose element the no junk makes a generator's \
+                         form, which a pattern there may match"
+                    };
+                    format!(
+                        "{}, beside {}, {why}: the run reached it at {position}, where {kind} \
+                         write a generator, matched by neither",
+                        confinement.description, symbol.name
+                    )
+                };
+                return TermMatch::Undecided(UndecidedSentence {
+                    form: *form,
+                    sentence,
+                });
+            }
+        }
+        passed
+    }
 }
 
 /// The positions of one confinement whose coverage is one kind ([`no_junk_coverage_sentences`]):
@@ -9411,6 +10921,7 @@ fn covered_symbols(
                     })
                     .collect(),
                 symbols: watched,
+                terms: None,
             });
         }
     }
@@ -9567,9 +11078,9 @@ fn non_left_linear_sentences<'m>(
 /// What separates two equation axioms' argument patterns at every valuation, under no reading,
 /// for [`non_left_linear_sentences`]' unification (k-rust-a8's ruling of 2026-12-05, KLOPREF-2).
 struct Separators<'m> {
-    /// The free generators ([`free_generators`]), each instance apart; with
-    /// [`Self::constructors`], the free constructors ([`Self::free_constructor`]).
-    free: Free<'m>,
+    /// Layer 1's apartness ([`Apart`]): every distinct-name clash and injectivity step reads
+    /// it, never the whitelist's free set, which is existence only.
+    apart: Apart<'m>,
     /// The symbols declared `constructor{}()`, each with its result sort.
     constructors: BTreeMap<&'m str, &'m Sort>,
     /// The symbols declared `anywhere{}()`, whose terms an anywhere rule may rewrite: outside
@@ -9649,7 +11160,17 @@ impl<'m> Separators<'m> {
         modules: &[&'m Module],
         declarations: &BTreeMap<&'m str, Declared<'m>>,
     ) -> Self {
-        let free = free_generators(errata_declarations, modules, declarations);
+        let apart = Apart::of(errata_declarations, modules, declarations);
+        Self::with(definition, modules, declarations, apart)
+    }
+
+    /// The separators of the theory of `modules` at the apartness `apart` ([`Apart`]).
+    fn with(
+        definition: &Definition,
+        modules: &[&'m Module],
+        declarations: &BTreeMap<&'m str, Declared<'m>>,
+        apart: Apart<'m>,
+    ) -> Self {
         let constructors = declarations
             .iter()
             .filter(|(_, declared)| has_attribute(declared.attributes, "constructor"))
@@ -9714,7 +11235,7 @@ impl<'m> Separators<'m> {
             })
             .collect();
         Separators {
-            free,
+            apart,
             constructors,
             anywhere,
             collections,
@@ -9750,29 +11271,11 @@ impl<'m> Separators<'m> {
         equation: &EquationAxiom<'_>,
         sibling: &EquationAxiom<'_>,
     ) -> Option<Meeting> {
-        if equation.arguments.len() != sibling.arguments.len() {
+        let Some(pairs) = Self::argument_pairs(equation, sibling) else {
             return Some(Meeting::Open(
                 "its arguments are not as many as the sibling's".to_owned(),
             ));
-        }
-        let mut pairs: Vec<(Sided<'_>, Sided<'_>)> = equation
-            .arguments
-            .iter()
-            .zip(sibling.arguments)
-            .map(|(one, other)| ((0, one), (1, other)))
-            .collect();
-        for (side, axiom) in [(0, equation), (1, sibling)] {
-            let mut conjuncts = vec![axiom.premise];
-            while let Some(conjunct) = conjuncts.pop() {
-                match conjunct {
-                    Pattern::And { arguments, .. } => conjuncts.extend(arguments),
-                    Pattern::In { left, right, .. } => {
-                        pairs.push(((side, left.as_ref()), (side, right.as_ref())));
-                    }
-                    _ => {}
-                }
-            }
-        }
+        };
         let (unified, hookless) = self.unify(pairs);
         let open = match unified {
             Unified::Separated => return None,
@@ -9905,7 +11408,7 @@ impl<'m> Separators<'m> {
                         arguments: right_arguments,
                     },
                 ) => {
-                    if self.free_constructor(left) && self.free_constructor(right) {
+                    if self.apart.apart(left, right) {
                         if left.name != right.name {
                             return (Unified::Separated, None);
                         }
@@ -9920,9 +11423,8 @@ impl<'m> Separators<'m> {
                         }
                     } else if self.collection_apart(&unifier, one, other) {
                         return (Unified::Separated, None);
-                    } else if self
-                        .injection
-                        .is_some_and(|injection| left.name == injection && right.name == injection)
+                    } else if self.injection_kept(left)
+                        && self.injection_kept(right)
                         && let (
                             [left_from, left_into],
                             [right_from, right_into],
@@ -10048,12 +11550,101 @@ impl<'m> Separators<'m> {
         })
     }
 
-    /// Whether the instance `symbol` is a free constructor: a free generator ([`Free::contains`],
-    /// untied at that instance) declared `constructor{}()`. Two of different names share no
-    /// element, and one is injective, by kk:t396-ctor-attribute-alone (4) under every reading: no
-    /// sentence equates their terms.
-    fn free_constructor(&self, symbol: &Symbol) -> bool {
-        self.constructors.contains_key(symbol.name.as_str()) && self.free.contains(symbol)
+    /// The pairs [`Self::unify`] unifies for `equation` and `sibling`: their head arguments
+    /// position by position, and each membership `\in(L, P)` among the conjuncts (`\and`,
+    /// nested) of either premise as `L = P`. `None` where their arguments are not as many.
+    fn argument_pairs<'p>(
+        equation: &EquationAxiom<'p>,
+        sibling: &EquationAxiom<'p>,
+    ) -> Option<Vec<(Sided<'p>, Sided<'p>)>> {
+        if equation.arguments.len() != sibling.arguments.len() {
+            return None;
+        }
+        let mut pairs: Vec<(Sided<'_>, Sided<'_>)> = equation
+            .arguments
+            .iter()
+            .zip(sibling.arguments)
+            .map(|(one, other)| ((0, one), (1, other)))
+            .collect();
+        for (side, axiom) in [(0, equation), (1, sibling)] {
+            let mut conjuncts = vec![axiom.premise];
+            while let Some(conjunct) = conjuncts.pop() {
+                match conjunct {
+                    Pattern::And { arguments, .. } => conjuncts.extend(arguments),
+                    Pattern::In { left, right, .. } => {
+                        pairs.push(((side, left.as_ref()), (side, right.as_ref())));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Some(pairs)
+    }
+
+    /// Whether the instance `injection` is the text's one sort injection at a pair `A < S` of the
+    /// written subsort relation closed under transitivity: where kk:t399-inj-coherence-convention
+    /// makes it one-to-one and kk:t401-inj-ctor-distinct sets its terms apart from the
+    /// constructors its scope selects (none with several sort injections,
+    /// kk:t841-several-sort-injections (4)). Layer 1's reading of an injection, less the
+    /// instances the equated-instance no-model guard withholds ([`Scan::equation`]: a sentence
+    /// equating the instance's terms with a constructor's, a variable's or an injection's
+    /// contradicts t399 and t401, which no sentence narrows; withheld here, that instance alone,
+    /// until the precise no model, INJNOMODEL, is given). The guard only adds refusals.
+    fn injection_kept(&self, injection: &Symbol) -> bool {
+        if self.injection.is_some_and(|name| injection.name == name)
+            && let [from, into] = injection.sort_parameters.as_slice()
+            && let (Some(from), Some(into)) = (nullary_sort(from), nullary_sort(into))
+        {
+            self.sorts.below(from, into) && !self.apart.every.ties(injection)
+        } else {
+            false
+        }
+    }
+
+    /// Whether `pattern` is built only from element variables and, at every depth, applications
+    /// of constructors Layer 1 keeps apart from every constructor and injective
+    /// ([`Apart::unequated`]) or of a kept injection ([`Self::injection_kept`]): APART, never
+    /// the free set, which is existence only (k-rust-a8's audit, FREEGEN-3b A).
+    fn apart_built(&self, pattern: &Pattern) -> bool {
+        match pattern {
+            Pattern::Variable(variable) => variable.kind == VariableKind::Element,
+            Pattern::Application { symbol, arguments } => {
+                (self.apart.unequated(symbol) || self.injection_kept(symbol))
+                    && arguments.iter().all(|argument| self.apart_built(argument))
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether the argument tuples `one` and `other` (variables named apart) may share an
+    /// instance in some model: their unification is not decided separated ([`Self::unify`]),
+    /// which reads Layer 1 only.
+    fn share_instance(&self, one: &[&Pattern], other: &[&Pattern]) -> bool {
+        one.len() != other.len()
+            || !matches!(
+                self.unify(
+                    one.iter()
+                        .zip(other)
+                        .map(|(one, other)| ((0, *one), (1, *other)))
+                        .collect()
+                )
+                .0,
+                Unified::Separated
+            )
+    }
+
+    /// Whether `equation` and `sibling`, two equation axioms of one function, are decided apart:
+    /// their marks' numbers both read and different (kk:t12-eq-priority-owise [ruling.kore]: the
+    /// later applies only where the earlier does not), or their argument patterns separated
+    /// ([`Self::unify`]). A requires is left out, so requires-separated siblings do not count.
+    fn separated(&self, equation: &EquationAxiom<'_>, sibling: &EquationAxiom<'_>) -> bool {
+        if let (Some(one), Some(other)) = (equation.number(), sibling.number())
+            && one != other
+        {
+            return true;
+        }
+        Self::argument_pairs(equation, sibling)
+            .is_some_and(|pairs| matches!(self.unify(pairs).0, Unified::Separated))
     }
 
     /// Whether `injection` and `constructor`, the heads of two applications, share no element as
@@ -10061,16 +11652,18 @@ impl<'m> Separators<'m> {
     /// k-rust-a8's ruling of 2026-12-05): the text declares one sort injection (else
     /// kk:t841-several-sort-injections (4)), `A < S` in the written subsort relation closed under
     /// transitivity (kk:t399-inj-coherence-convention [ruling.kore] (4)), and the constructor is
-    /// one t401's scope selects: a free constructor at that instance ([`Self::free_constructor`]:
-    /// no function, untied by an idem or unit law), not `anywhere{}()`, whose declared result
+    /// one t401's scope selects: a constructor Layer 1 keeps at that instance
+    /// ([`Apart::constructor`]: no function, equated by no idem or unit law nor any variable or
+    /// left side), not `anywhere{}()`, whose declared result
     /// sort is `S`.
     fn injection_apart(&self, injection: &Symbol, constructor: &Symbol) -> bool {
         if self.injection.is_some_and(|name| injection.name == name)
             && let [from, into] = injection.sort_parameters.as_slice()
             && let (Some(from), Some(into)) = (nullary_sort(from), nullary_sort(into))
         {
-            self.sorts.below(from, into)
-                && self.free_constructor(constructor)
+            self.injection_kept(injection)
+                && self.sorts.below(from, into)
+                && self.apart.constructor(constructor)
                 && !self.anywhere.contains(constructor.name.as_str())
                 && self
                     .constructors
@@ -10235,18 +11828,34 @@ impl<'p> Unifier<'p> {
 /// leaves the generator free, so the prelude's `append(kseq(K, KS), T) = kseq(K, append(KS, T))`
 /// does not tie `kseq`.
 fn tie_class<'m>(
+    definition: &Definition,
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
 ) -> BTreeSet<&'m str> {
-    const LAWS: [&str; 6] = [
-        "assoc",
-        "comm",
-        "idem",
-        "unit",
-        "overload",
-        "symbol-overload",
-    ];
-    let mut tied = tied_generators(errata_declarations, modules).names();
+    let declared = declarations(modules);
+    // A pattern decided by its spelling is decided apart from the other spellings, an
+    // apartness claim: for a constructor or an injection the class reads Layer 1 only
+    // ([`Apart`]; k-rust-a8's audit, FREEGEN-3b A), never the free set, which is existence
+    // only. A constructor Layer 1 does not keep apart from every one is in the class; an
+    // injection is read per instance where the class is consulted
+    // ([`equated_argument_sentences`], [`Separators::injection_kept`]). The whitelist's ties
+    // are kept for the other generators, which only adds.
+    let mut tied: BTreeSet<&'m str> =
+        tied_generators(definition, errata_declarations, modules, &declared)
+            .names()
+            .into_iter()
+            .filter(|name| {
+                declared.get(name).is_none_or(|declared| {
+                    !has_attribute(declared.attributes, "constructor")
+                        && !has_attribute(declared.attributes, "sortInjection")
+                })
+            })
+            .collect();
+    let apart = Apart::of(errata_declarations, modules, &declared);
+    tied.extend(declared.iter().filter_map(|(name, declared)| {
+        (has_attribute(declared.attributes, "constructor") && !apart.unequated_name(name))
+            .then_some(*name)
+    }));
     for module in modules {
         for sentence in &module.sentences {
             let attributes = match sentence {
@@ -11062,6 +12671,7 @@ fn unread_constructor_axioms<'m>(
     declarations: &BTreeMap<&'m str, Declared<'m>>,
 ) -> Vec<Found> {
     let mut found = Vec::new();
+    let apart = Apart::of(errata_declarations, modules, declarations);
     for module in modules {
         for sentence in &module.sentences {
             let Sentence::Axiom {
@@ -11074,7 +12684,7 @@ fn unread_constructor_axioms<'m>(
             };
             if !k_rust_backend::rule::constructor_axiom_set_aside(pattern, attributes)
                 || errata::matching_in(errata_declarations, sentence).is_some()
-                || constructor_axiom_read(pattern, attributes, declarations)
+                || constructor_axiom_read(pattern, attributes, &apart)
             {
                 continue;
             }
@@ -11106,8 +12716,11 @@ fn unread_constructor_axioms<'m>(
 /// - a `\not`: a no-confusion sentence `\not(\and(f(X1, .., Xn), g(Y1, .., Ym)))`, `f` and `g`
 ///   two symbols, the `Xi` and `Yj` pairwise distinct element variables: without sort
 ///   parameters [`apart_everywhere`]'s shape, which the whole-text forms read as written; at
-///   sort parameters only where `f` and `g` both declare `constructor{}()`, whose apartness
-///   kk:t396-ctor-attribute-alone (4) states, the sentence adding nothing to it;
+///   sort parameters only where Layer 1 keeps the instances `f` and `g` apart
+///   ([`Apart::apart`]), kk:t396-ctor-attribute-alone (4)'s clash gated by its precondition, so
+///   that the sentence adds nothing to it. The bare `constructor{}()` is not enough: where the
+///   clash is withheld (a function or overload member, an equated pair) the sentence states an
+///   apartness no reader holds (FREEGEN-3b's RULE: an apartness reading is APART's);
 /// - an `\implies`: the injectivity sentence of its conclusion's head
 ///   ([`written_injectivity`]), which the whole-text forms read as written;
 /// - a `\not` or `\implies` that gives a term no value in a spelling [`no_value_shapes`] finds
@@ -11118,11 +12731,7 @@ fn unread_constructor_axioms<'m>(
 ///
 /// Nothing else: a `\bottom`, an `\or` with another operand (a repeated or free argument, no
 /// `\bottom`), or a `\not` or `\implies` of another shape.
-fn constructor_axiom_read(
-    pattern: &Pattern,
-    attributes: &Attributes,
-    declarations: &BTreeMap<&str, Declared<'_>>,
-) -> bool {
+fn constructor_axiom_read(pattern: &Pattern, attributes: &Attributes, apart: &Apart<'_>) -> bool {
     let no_value = || {
         let mut shapes = Vec::new();
         no_value_shapes(pattern, true, &mut shapes);
@@ -11149,18 +12758,11 @@ fn constructor_axiom_read(
             else {
                 return false;
             };
-            let constructor = |symbol: &Symbol| {
-                declarations
-                    .get(symbol.name.as_str())
-                    .is_some_and(|declared| has_attribute(declared.attributes, "constructor"))
-            };
             first.name != second.name
                 && if first.sort_parameters.is_empty() && second.sort_parameters.is_empty() {
                     apart_everywhere(pattern, &first.name, &second.name)
                 } else {
-                    constructor(first)
-                        && constructor(second)
-                        && apart_at_distinct_variables(arguments)
+                    apart.apart(first, second) && apart_at_distinct_variables(arguments)
                 }
         }
         Pattern::Implies { right, .. } => {
@@ -11582,9 +13184,10 @@ endmodule []
         let modules = closure(&definition, "M");
         let errata_declarations = errata::Declarations::indexed(&definition);
         let names = |set: BTreeSet<&str>| set.into_iter().map(str::to_owned).collect();
+        let declared = super::declarations(&modules);
         (
-            names(tied_generators(&errata_declarations, &modules).names()),
-            names(tie_class(&errata_declarations, &modules)),
+            names(tied_generators(&definition, &errata_declarations, &modules, &declared).names()),
+            names(tie_class(&definition, &errata_declarations, &modules)),
         )
     }
 
@@ -11620,7 +13223,9 @@ endmodule []
     /// Clause (a) (e1, 2026-12-05): a generator heading the left side of an equation is tied
     /// whatever the other side. `c(X) = h(X)` beside `h(c0()) = b()` gives `c(c0()) = b()`: two
     /// generator terms one, so `c` is no free generator, though a function heads the other side.
-    /// Before the clause `c` read as free.
+    /// Before the clause `c` read as free. Under the whitelist `b` is tied too: `c(X) = h(X)` is
+    /// no equation of a function, so it names `h` outside (d), `h` fails (d) and its right side's
+    /// `b` is tied, the other term of that same `c(c0()) = b()`.
     #[test]
     fn a_generator_heading_a_left_side_is_tied_opposite_a_function() {
         let h_at_c0 = r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lblc0{}()), \top{R} ())), \equals{SortS{}, R} (Lblh{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []"#;
@@ -11628,12 +13233,12 @@ endmodule []
             "{h_at_c0}\n{}",
             r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \top{R} ())), \equals{SortS{}, R} (Lblc{}(X0:SortS{}), \and{SortS{}} (Lblh{}(VarX:SortS{}), \top{SortS{}} ()))) []"#
         );
-        assert_eq!(tied(&kompiled), ["Lblc"]);
+        assert_eq!(tied(&kompiled), ["Lblb", "Lblc"]);
         let bare = format!(
             "{h_at_c0}\n{}",
             r#"  axiom{R} \equals{SortS{}, R} (Lblc{}(X:SortS{}), Lblh{}(X:SortS{})) []"#
         );
-        assert_eq!(tied(&bare), ["Lblc"]);
+        assert_eq!(tied(&bare), ["Lblb", "Lblc"]);
         // Without the equation at c, h's equation alone ties nothing: b heads its right side
         // opposite h, a function.
         assert!(tied(h_at_c0).is_empty());
@@ -11668,6 +13273,305 @@ endmodule []
         assert!(tied.is_empty(), "{tied:?}");
     }
 
+    /// Two kompiled texts: append, kseq and dotk come out free under the whitelist (kseq in
+    /// rewrites, (ii-a); in isSort owise premises, (ii-b); in initKCell's right side, (ii-c)),
+    /// and initKCell is named only by initGeneratedTopCell's right side (KCore's question).
+    #[test]
+    fn kompiled_texts_keep_kseq_and_dotk_free() {
+        for (path, main) in [
+            (
+                "../../kcore/kcore-spec/test/fixtures/kk-t105-concrete-rule/definition.kore",
+                "T105-CONCRETE-RULE",
+            ),
+            (
+                "../../krs/semantics/kore/cases/c16-bool-pattern/definition.kompile-7.1.337-haskell.kore",
+                "CASE",
+            ),
+        ] {
+            let text =
+                std::fs::read_to_string(format!("{}/{path}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+            let definition = parse_definition(&text).unwrap();
+            let modules = closure(&definition, main);
+            let errata_declarations = errata::Declarations::indexed(&definition);
+            let declared = declarations(&modules);
+            let free = free_generators(&definition, &errata_declarations, &modules, &declared);
+            for name in ["kseq", "dotk"] {
+                assert!(
+                    free.candidates.contains(name) && !free.ties.every.contains(name),
+                    "{path}: {name} tied"
+                );
+            }
+            let generators = generators(&errata_declarations, &modules);
+            let functions: BTreeSet<&str> = declared
+                .iter()
+                .filter(|(name, declared)| {
+                    has_attribute(declared.attributes, "function") && !generators.contains(*name)
+                })
+                .map(|(name, _)| *name)
+                .collect();
+            let namings = Namings::of(&errata_declarations, &modules, &declared, &functions);
+            assert!(!namings.blocked.contains("LblinitKCell"), "{path}");
+            assert_eq!(
+                namings.callers.get("LblinitKCell"),
+                Some(&BTreeSet::from(["LblinitGeneratedTopCell"])),
+                "{path}"
+            );
+            // initKCell meets (d) through (ii-c)(1): its one caller, initGeneratedTopCell,
+            // meets (d) itself (KCore's question).
+            let axioms = equation_axioms(&errata_declarations, &modules);
+            // kseq and dotk pass Layer 1's per-pair scan, against every constructor.
+            let apart = Apart::of(&errata_declarations, &modules, &declared);
+            for name in ["kseq", "dotk"] {
+                assert!(
+                    apart.scope.contains_key(name)
+                        && !apart.every.every.contains(name)
+                        && !apart
+                            .pairs
+                            .iter()
+                            .any(|(one, other)| one.name == name || other.name == name),
+                    "{path}: {name} not apart"
+                );
+            }
+            let separators = Separators::with(&definition, &modules, &declared, apart);
+            let met = namings.met(&separators, &functions, &axioms);
+            for name in ["LblinitGeneratedTopCell", "LblinitKCell", "append"] {
+                assert!(met.contains(name), "{path}: {name} fails (d)");
+            }
+        }
+    }
+
+    /// Klop's shape: `append(X, X) = c0()` beside `append(X, c(X)) = b()` are not decided apart
+    /// (the occurs check), so append fails (d) and its right sides' generators are tied; `c`,
+    /// in `g() = c(g())`'s right side and an argument pattern, stays free. Contrast: the first
+    /// equation alone is separated from nothing, yet non-linear (INTERIM), so `c0` is still tied.
+    #[test]
+    fn klops_shape_ties_its_right_sides() {
+        let first = r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, VarX:SortS{}), \top{R} ()))), \equals{SortS{}, R} (Lblappend{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (Lblc0{}(), \top{SortS{}} ()))) []"#;
+        let rest = r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, Lblc{}(VarX:SortS{})), \top{R} ()))), \equals{SortS{}, R} (Lblappend{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\top{R} (), \equals{SortS{}, R} (Lblg{}(), \and{SortS{}} (Lblc{}(Lblg{}()), \top{SortS{}} ()))) []"#;
+        assert_eq!(tied(&format!("{first}\n{rest}")), ["Lblb", "Lblc0"]);
+        assert_eq!(tied(first), ["Lblc0"]);
+    }
+
+    /// A pattern no whitelist form lists ties every generator in it: `\ceil(\and(c0(), b()))`.
+    /// Two equations of `h` at one argument with different right sides are not separated, so
+    /// `h` fails (d) and ties both right sides; one of them alone ties nothing.
+    #[test]
+    fn unlisted_and_overlapping_sentences_tie() {
+        assert_eq!(
+            tied(r#"  axiom{R} \ceil{SortS{}, R} (\and{SortS{}} (Lblc0{}(), Lblb{}())) []"#),
+            ["Lblb", "Lblc0"]
+        );
+        let at_c0 = |value: &str| {
+            format!(
+                r#"  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortS{{}}, R}} (X0:SortS{{}}, Lblc0{{}}()), \top{{R}} ())), \equals{{SortS{{}}, R}} (Lblh{{}}(X0:SortS{{}}), \and{{SortS{{}}}} ({value}, \top{{SortS{{}}}} ()))) []"#
+            )
+        };
+        assert_eq!(
+            tied(&format!("{}\n{}", at_c0("Lblb{}()"), at_c0("Lbldotk{}()"))),
+            ["Lblb", "Lbldotk"]
+        );
+        assert!(tied(&at_c0("Lblb{}()")).is_empty());
+    }
+
+    /// (ii-a): a `\rewrites` axiom is listed, a written `\next` is not.
+    #[test]
+    fn a_written_next_ties_and_a_rewrite_does_not() {
+        assert!(
+            tied(
+                r#"  axiom{} \rewrites{SortS{}} (Lblkseq{}(X:SortS{}, Y:SortS{}), Lbldotk{}()) []"#
+            )
+            .is_empty()
+        );
+        assert_eq!(
+            tied(
+                r#"  axiom{} \implies{SortS{}} (Lblkseq{}(X:SortS{}, Y:SortS{}), \next{SortS{}} (Lbldotk{}())) []"#
+            ),
+            ["Lbldotk", "Lblkseq"]
+        );
+    }
+
+    /// Whether the constructors `one` and `other` pass Layer 1's per-pair scan ([`Apart`]) in
+    /// [`tied`]'s module, with the declarations `extra` and the axioms `sentences` added.
+    fn apart(extra: &str, sentences: &str, one: &str, other: &str) -> bool {
+        let text = format!(
+            r#"[]
+module M
+  sort SortS{{}} []
+  symbol Lblc{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblc0{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblb{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbldotk{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblh{{}}(SortS{{}}) : SortS{{}} [function{{}}(), functional{{}}()]
+  symbol Lblg{{}}() : SortS{{}} [function{{}}(), functional{{}}()]
+{extra}
+{sentences}
+endmodule []
+"#
+        );
+        let definition = parse_definition(&text).unwrap();
+        let modules = closure(&definition, "M");
+        let errata_declarations = errata::Declarations::indexed(&definition);
+        let declared = super::declarations(&modules);
+        let symbol = |name: &str| Symbol {
+            name: name.to_owned(),
+            sort_parameters: Vec::new(),
+        };
+        Apart::of(&errata_declarations, &modules, &declared).apart(&symbol(one), &symbol(other))
+    }
+
+    /// Layer 1's riders (k-rust-a8's ruling (d) with KCore's second read, 2026-12-05): each
+    /// equates the pair it speaks of, so the clash is withheld there; the pairs no sentence
+    /// speaks of stay apart.
+    #[test]
+    fn layer_one_riders_withhold_the_clash() {
+        let oriented = |left: &str, right: &str| {
+            format!(
+                r#"  axiom{{R}} \implies{{R}} (\top{{R}} (), \equals{{SortS{{}}, R}} ({left}, \and{{SortS{{}}}} ({right}, \top{{SortS{{}}}} ()))) []"#
+            )
+        };
+        assert!(apart("", "", "Lblc0", "Lblb"));
+        assert!(apart("", "", "Lblc", "Lblc"));
+        // A constructor/constructor equation: the pair, on either side; the right side's `b`
+        // stays apart from the constructors the equation does not speak of.
+        let pair = oriented("Lblc0{}()", "Lblb{}()");
+        assert!(!apart("", &pair, "Lblc0", "Lblb"));
+        assert!(!apart("", &pair, "Lblb", "Lblc0"));
+        assert!(apart("", &pair, "Lblb", "Lbldotk"));
+        // The left-head rider, a function-valued right side included.
+        let left = oriented("Lblc{}(X:SortS{})", "Lblh{}(X:SortS{})");
+        assert!(!apart("", &left, "Lblc", "Lblb"));
+        assert!(!apart("", &left, "Lblc", "Lblc"));
+        assert!(apart("", &left, "Lblb", "Lbldotk"));
+        // A variable side, on the left or on the right: every constructor.
+        let variable = oriented("X:SortS{}", "Lblc0{}()");
+        assert!(!apart("", &variable, "Lblc0", "Lbldotk"));
+        // A function-value equation counts only where its variable side is bound elsewhere:
+        // `g() = X` alone makes the sort one element.
+        let variable = oriented("Lblg{}()", "X:SortS{}");
+        assert!(!apart("", &variable, "Lblc0", "Lbldotk"));
+        let bound = oriented("Lblh{}(X:SortS{})", "X:SortS{}");
+        assert!(apart("", &bound, "Lblc0", "Lbldotk"));
+        let both = r#"  axiom{R} \equals{SortS{}, R} (X:SortS{}, Y:SortS{}) []"#;
+        assert!(!apart("", both, "Lblb", "Lbldotk"));
+        // A conditional equation in kompile's ensures position counts.
+        let ensures = r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \and{R} (\equals{SortS{}, R} (Lblg{}(), \and{SortS{}} (Lbldotk{}(), \top{SortS{}} ())), \equals{SortS{}, R} (Lblb{}(), Lblc0{}()))) []"#;
+        assert!(!apart("", ensures, "Lblb", "Lblc0"));
+        assert!(apart("", ensures, "Lbldotk", "Lblc"));
+        // t100's unit law: the operation against every constructor, and its unit.
+        let unit = r#"  symbol Lblcat{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}(), unit{}(Lbldotk{}())]"#;
+        assert!(!apart(unit, "", "Lblcat", "Lblb"));
+        assert!(!apart(unit, "", "Lbldotk", "Lblc0"));
+        assert!(apart(unit, "", "Lblb", "Lblc0"));
+        // t406's comm: the operation is not injective, though apart from the others.
+        let comm = r#"  symbol Lblcat{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}(), comm{}()]"#;
+        assert!(!apart(comm, "", "Lblcat", "Lblcat"));
+        assert!(apart(comm, "", "Lblcat", "Lblb"));
+        // An injection opposite a constructor withholds that constructor's clash.
+        let injection = r#"  symbol Lblinj{}(SortS{}) : SortS{} [sortInjection{}()]"#;
+        let at_injection = oriented("Lblinj{}(X:SortS{})", "Lblc0{}()");
+        assert!(!apart(injection, &at_injection, "Lblc0", "Lbldotk"));
+        // A membership of a function equation's argument variable restricts where it applies
+        // and equates nothing, even negated in an owise premise.
+        let owise = r#"  axiom{R} \implies{R} (\and{R} (\not{R} (\or{R} (\exists{R} (Y:SortS{}, \and{R} (\top{R} (), \in{SortS{}, R} (X0:SortS{}, Lblc{}(Y:SortS{})))), \bottom{R} ())), \and{R} (\top{R} (), \in{SortS{}, R} (X0:SortS{}, VarK:SortS{}))), \equals{SortS{}, R} (Lblh{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []"#;
+        assert!(apart("", owise, "Lblc", "Lbldotk"));
+        // An overload member and an anywhere{}() symbol are out of the clash.
+        let overload = r#"  axiom{R} \top{R} () [overload{}(Lblb{}(), Lblc0{}())]"#;
+        assert!(!apart("", overload, "Lblb", "Lbldotk"));
+        let anywhere =
+            r#"  symbol Lblany{}() : SortS{} [constructor{}(), functional{}(), anywhere{}()]"#;
+        assert!(!apart(anywhere, "", "Lblany", "Lbldotk"));
+        // A positive \ceil the scan cannot read: every constructor it applies.
+        let ceil = r#"  axiom{R} \ceil{SortS{}, R} (\and{SortS{}} (Lblc0{}(), Lblb{}())) []"#;
+        assert!(!apart("", ceil, "Lblc0", "Lbldotk"));
+        // Ruling 4: a positive application at a predicate position ties what it applies.
+        let applied = r#"  axiom{R} \or{SortS{}} (Lblc0{}(), \bottom{SortS{}} ()) []"#;
+        assert!(!apart("", applied, "Lblc0", "Lbldotk"));
+        assert!(apart("", applied, "Lblb", "Lbldotk"));
+    }
+
+    /// k-rust-a8's rulings 1 to 3 on FREEGEN-3a's readings (2026-12-05), each with a contrast.
+    #[test]
+    fn function_value_equations_count_for_nothing_and_laws_keep_their_shape() {
+        // Ruling 1: a premise's negated equation is positive, but a function-value equation's
+        // premise counts for nothing; under a constructor-headed conclusion the same premise
+        // counts (a conditional equation still equates).
+        let premise = r#"\not{R} (\equals{SortS{}, R} (Lblc{}(Y:SortS{}), Lblb{}()))"#;
+        let function = format!(
+            r#"  axiom{{R}} \implies{{R}} ({premise}, \equals{{SortS{{}}, R}} (Lblh{{}}(Y:SortS{{}}), \and{{SortS{{}}}} (Lbldotk{{}}(), \top{{SortS{{}}}} ()))) []"#
+        );
+        assert!(apart("", &function, "Lblc", "Lblb"));
+        assert!(apart("", &function, "Lbldotk", "Lblc0"));
+        let constructor = format!(
+            r#"  axiom{{R}} \implies{{R}} ({premise}, \equals{{SortS{{}}, R}} (Lblc0{{}}(), \and{{SortS{{}}}} (Lbldotk{{}}(), \top{{SortS{{}}}} ()))) []"#
+        );
+        assert!(!apart("", &constructor, "Lblc", "Lblb"));
+        // The left-head rider still applies where a constructor heads a function-value
+        // equation's left side.
+        let left = r#"  axiom{R} \implies{R} (\top{R} (), \equals{SortS{}, R} (Lblc0{}(), \and{SortS{}} (Lblg{}(), \top{SortS{}} ()))) []"#;
+        assert!(!apart("", left, "Lblc0", "Lblb"));
+        // A connective side is unread, no function value: `\or(c0(), dotk()) = b()` makes the
+        // three one element (ruling 4's conservative tie); a predicate equation's connectives
+        // (kompile's domain sentence) make no element one with another.
+        let or = r#"  axiom{R} \implies{R} (\top{R} (), \equals{SortS{}, R} (\or{SortS{}} (Lblc0{}(), Lbldotk{}()), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []"#;
+        assert!(!apart("", or, "Lblc0", "Lbldotk"));
+        assert!(!apart("", or, "Lblb", "Lblc"));
+        let domain = r#"  axiom{R} \implies{R} (\top{R} (), \equals{R, R} (\ceil{SortS{}, R} (Lblh{}(Y:SortS{})), \exists{R} (V:SortS{}, \equals{SortS{}, R} (Y:SortS{}, Lblc{}(V:SortS{}))))) []"#;
+        assert!(apart("", domain, "Lblc", "Lblb"));
+        // Ruling 2, the no-model guard: `g() = X` with `X` written twice in the value side is
+        // still unbound (the occurrence count no longer lets it escape); bound by the premise,
+        // it is not.
+        let repeated = r#"  axiom{R} \implies{R} (\top{R} (), \equals{SortS{}, R} (Lblg{}(), \and{SortS{}} (X:SortS{}, \and{SortS{}} (X:SortS{}, \top{SortS{}} ())))) []"#;
+        assert!(!apart("", repeated, "Lblc0", "Lbldotk"));
+        let premised = r#"  axiom{R} \implies{R} (\in{SortS{}, R} (X:SortS{}, Lblc0{}()), \equals{SortS{}, R} (Lblg{}(), \and{SortS{}} (X:SortS{}, \top{SortS{}} ()))) []"#;
+        assert!(apart("", premised, "Lblc0", "Lbldotk"));
+        // Ruling 3: a written associativity law gives (cat, cat) only; without its attribute
+        // the same axiom is an ordinary equation and the left-head rider ties cat.
+        let cat =
+            r#"  symbol Lblcat{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}()]"#;
+        let assoc = |attributes: &str| {
+            format!(
+                r#"  axiom{{R}} \equals{{SortS{{}}, R}} (Lblcat{{}}(Lblcat{{}}(X:SortS{{}}, Y:SortS{{}}), Z:SortS{{}}), Lblcat{{}}(X:SortS{{}}, Lblcat{{}}(Y:SortS{{}}, Z:SortS{{}}))) [{attributes}]"#
+            )
+        };
+        assert!(!apart(cat, &assoc("assoc{}()"), "Lblcat", "Lblcat"));
+        assert!(apart(cat, &assoc("assoc{}()"), "Lblcat", "Lblb"));
+        assert!(!apart(cat, &assoc(""), "Lblcat", "Lblb"));
+        // idem stays a variable side: the operation against every constructor.
+        let idem = r#"  axiom{R} \equals{SortS{}, R} (Lblcat{}(X:SortS{}, X:SortS{}), X:SortS{}) [idem{}()]"#;
+        assert!(!apart(cat, idem, "Lblcat", "Lblb"));
+    }
+
+    /// `h(X) = c(X)` beside `h(c0()) = b()`: function-value equations only, so Layer 1 keeps `c`
+    /// and `b` apart (t396 (4)'s syntactic precondition holds; with the two equations the text
+    /// has no model, KCore's nomodel {t396, t836}). h's two equations meet at `c0()` with right
+    /// sides `c(c0())` and `b()`, apart there, so `h` fails (d) and the whitelist ties both.
+    #[test]
+    fn a_function_between_two_constructors_keeps_them_apart_at_layer_one() {
+        let h = r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \top{R} ())), \equals{SortS{}, R} (Lblh{}(X0:SortS{}), \and{SortS{}} (Lblc{}(VarX:SortS{}), \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lblc0{}()), \top{R} ())), \equals{SortS{}, R} (Lblh{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []"#;
+        assert!(apart("", h, "Lblc", "Lblb"));
+        assert_eq!(tied(h), ["Lblb", "Lblc"]);
+    }
+
+    /// (ii-c): `h(c0()) = b()` named in the right side of `g`, which meets (d), keeps `b` free;
+    /// named by `g`'s two overlapping equations, `g` fails (d), so `h` is named and `b` is tied
+    /// (with `g`'s own right sides' `c0` and `dotk`).
+    #[test]
+    fn a_caller_failing_d_names_its_callee() {
+        let h = r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lblc0{}()), \top{R} ())), \equals{SortS{}, R} (Lblh{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []"#;
+        let g = |argument: &str| {
+            format!(
+                r#"  axiom{{R}} \implies{{R}} (\top{{R}} (), \equals{{SortS{{}}, R}} (Lblg{{}}(), \and{{SortS{{}}}} (Lblh{{}}({argument}), \top{{SortS{{}}}} ()))) []"#
+            )
+        };
+        assert!(tied(&format!("{h}\n{}", g("Lblc0{}()"))).is_empty());
+        assert_eq!(
+            tied(&format!("{h}\n{}\n{}", g("Lblc0{}()"), g("Lbldotk{}()"))),
+            ["Lblb", "Lblc0", "Lbldotk"]
+        );
+    }
+
     /// k-rust-a8's tie rule of 2026-12-05 (OVLAP-3): a generator is tied by an equation on either
     /// side whose other side is headed by another generator, a variable, a connective or a domain
     /// value; a function-headed other side leaves it free, unless the generator heads a left side
@@ -11680,10 +13584,15 @@ endmodule []
         );
         assert_eq!(generators, ["Lblc", "Lbld"]);
         assert_eq!(class, ["Lblc", "Lbld"]);
-        // c5184's written unit law, the variable on the left: cc, on the right only, is tied.
+        // c5184's written unit law, the variable on the left: cc, on the right only, is tied,
+        // and under the whitelist so is e, which occurs in that unlisted sentence (it makes
+        // cc(K, e()) one element with K: e is cc's unit there, no free generator). The tie
+        // class reads Layer 1 (FREEGEN-3b A): the law equates cc-terms with every term but no
+        // e-term with any, so e stays apart from every constructor and out of the class
+        // (re-pinned from [cc, e]: the whitelist's tie is existence only).
         let (generators, class) =
             ties(r#"  axiom{R} \equals{SortS{}, R} (K:SortS{}, Lblcc{}(K:SortS{}, Lble{}())) []"#);
-        assert_eq!(generators, ["Lblcc"]);
+        assert_eq!(generators, ["Lblcc", "Lble"]);
         assert_eq!(class, ["Lblcc"]);
         // A domain value on either side.
         let (generators, _) = ties(
@@ -11691,11 +13600,12 @@ endmodule []
   axiom{R} \equals{SortS{}, R} (\dv{SortS{}}("y"), Lbld{}()) []"#,
         );
         assert_eq!(generators, ["Lblc", "Lbld"]);
-        // A connective on the other side.
+        // A connective on the other side. Under the whitelist the \or's operands are tied too:
+        // c() and d() are one element each, so \or(c(), d()) = e() makes both one with e().
         let (generators, _) = ties(
             r#"  axiom{R} \equals{SortS{}, R} (\or{SortS{}} (Lblc{}(), Lbld{}()), Lble{}()) []"#,
         );
-        assert_eq!(generators, ["Lble"]);
+        assert_eq!(generators, ["Lblc", "Lbld", "Lble"]);
         // The prelude's append: kseq heads only right sides opposite append, a function, and
         // dotk only appears in append's argument, so neither is tied; append, heading the left
         // sides, is in the tie class.

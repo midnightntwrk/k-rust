@@ -1,42 +1,46 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4247-h2none5-t447-replaceat-negative-start-written-one-value.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: B a sort hooked BYTES.Bytes, N one hooked INT.Int, E a plain sort with the one constructor
 #   bigEndianBytes; i2b declared total with hook{}("BYTES.int2bytes") and its one-value sentence; rat from
-#   B, N, B to B declared function{}() and hook{}("BYTES.replaceAt"), and rat's one-value sentence written,
-#   \exists Val. Val = rat(K0, K1, K2) at every argument; go and c(B) constructors, each one element, apart.
-#   go's one rewrite axiom is go => c(rat(i2b(5, 0, bigEndianBytes), -1, i2b(2, 0, bigEndianBytes))). No
-#   name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
-#   i2b(5, 0, bigEndianBytes) is five bytes 0 and i2b(2, 0, bigEndianBytes) two (kk:t180-int2bytes-length
-#   (2); each one value by its written sentence), written \dv{B}("\x00\x00\x00\x00\x00") and
-#   \dv{B}("\x00\x00"). The run is src's two bytes from the index -1 in a dest of length 5: a negative start
-#   whose end, the index 1, is a valid index of dest. Two things are said of rat there. (1) The written
-#   one-value sentence: it is exactly one element of B (introduction-to-matching-logic.tex:960-964),
-#   existence basis (a) of k-rust-a8's ruling of 2026-12-01 23:50. (2) The hook: K's text leaves replaceAt at
-#   such a start open (kk:t447-replaceat-memset-negative-start, unsettled); the text does not state the
-#   absence.
-#   The strict end. Under the reading that gives no value there, (1) contradicts it and the text has no
-#   model; under the others nothing states which Bytes it is, and the end is c of the application. The
-#   readings part the end, so the strict block is open on kk:t447-replaceat-memset-negative-start.
-#   kk:t03-applied-rule-blocks's point is met under no reading: where the text has a model, (1) gives the
-#   right side one element.
-#   The default end. The registry decides bytes-negative-start's no-value. The [default_end] is the end
-#   under the registry's defaults (../SCHEMA.md 2.3), and the row is a flat reading (REACH: KCore's
-#   reading, checked by k-rust-a8 against kk:t441-mint-division-by-zero, t447 itself,
-#   kk:t296-total-silent-hook, c4111, this control and c4262, 2026-12-05): t447 has no scope clause that
-#   limits its no-value to texts silent about rat's one value, and kk:t296-total-silent-hook (5) limits
-#   t296 to points where no prose states a value, so it yields no other entry's decided reading. Under
-#   no-value the application is the empty set (kk:t405-hook-attribute [ruling] (B)) and (1) makes it
-#   exactly one element of B; no subset of B's carrier is both (introduction-to-matching-logic.tex:704-713,
-#   960-964), so under the default assignment the text has no model: kk:t836-written-facts-no-denotation's
-#   clause (c) in its hook form. t836, the entry that states the no model, is named alone; t447's reading is
-#   recorded among the defaults. kore.k reads it at rule t447-replaceat-negative-start (h2NoneDecided) and
-#   rule t836-decided-no-value-written-no-model. native/controls/c1345-t836c-t397-functional-replaceat-
-#   negative-start is this point with functional{}() in place of the written sentence, under t397's
-#   functional-axiom: the same no model.
+#   B, N, B to B declared function{}() and hook{}("BYTES.replaceAt"), not total, and rat's one-value
+#   sentence written, \exists Val. Val = rat(K0, K1, K2) at every argument (:17), K0, K1 and K2 free; go and
+#   c(B) constructors, each one element, apart. go's one rewrite axiom is
+#   go => c(rat(i2b(5, 0, bigEndianBytes), -1, i2b(2, 0, bigEndianBytes))). No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)): B is Bytes's domain and N Int's by their sort hooks.
+#   The text has no model, under every reading (KCore's ruling, 2026-12-05, KDONEVALNM, the c4111
+#   pattern). Take K0 the five bytes 0, K1 = 5 and K2 the two bytes 0, elements of B and N (t405 [ruling]
+#   (D)). (1) The written sentence at those arguments states rat(K0, 5, K2) to be exactly one element of B
+#   (introduction-to-matching-logic.tex:960-964). (2) The hook: rat is BYTES.replaceAt, and K's text states
+#   its result #False where index + N, N the length of src, is not a valid index (domains.md:2146-2147);
+#   a valid index of a Bytes of length L is an i with 0 <= i < L (kk:t177-bytes-valid-index, settled, its
+#   statement, which names the replaceAtBytes sentence). 5 + 2 = 7 is no valid index of a dest of length 5,
+#   and the start 5 is not below zero, the end not equal to the length and src not empty, so none of
+#   kk:t447-replaceat-memset-negative-start's, kk:t178-replaceat-end-bound's or
+#   kk:t448-replaceat-empty-off-range's open points is met: rat(K0, 5, K2) is the empty set (t405 [ruling]
+#   (B)). No subset of B's carrier is both empty and one element, so (2) beside (1) leaves no
+#   interpretation of rat (tex:704-713): the text has no model whatever its rules and start, and no
+#   unsettled entry's reading is used. That holds whatever t447 says of the run's own application at the
+#   index -1, which does not decide the end.
+#   Which entries the end names. The no model is kk:t836-written-facts-no-denotation's clause (c) in its
+#   hook form, the hook's no value beside a written one-value sentence; t836 is named alone. t177 and t405
+#   supply the premise, the stated absence, and are not named (t836's statement, "Recorded likewise, not
+#   named"). rat carries no total{}(), so kk:t465-total-with-function does not state the one value. The
+#   strict end is nomodel(kk:t836-written-facts-no-denotation), and the end under the registry's defaults
+#   is the same, with no reading recorded: the decided row bytes-negative-start is on no inclusion-minimal
+#   route (KCore's RANK rule: the reading-free route at an invalid end outranks the route through the index
+#   -1, which needs it). native/controls/c1345-t836c-t397-functional-replaceat-negative-start is this point
+#   with functional{}() in place of the written sentence: there the one value at the invalid end rests on
+#   t397's functional-axiom, so its strict end stays open.
+#   Before KDONEVALNM the strict end was open on kk:t447-replaceat-memset-negative-start, and the default
+#   end nomodel(kk:t836-written-facts-no-denotation) with bytes-negative-start recorded no-value: only the
+#   run's own application was read, and the settled no value at an invalid end missed.
+#   What kore.k reads. kore.k meets the clash only at the application the run reaches, rat at the index -1:
+#   the registry's decided no value there (rule t447-replaceat-negative-start, h2NoneDecided) beside the one
+#   value from the written sentence, rule t836-decided-no-value-written-no-model. The no model is the same,
+#   so its answer meets the end; the route kore.k takes is the decided one.
 #   What this control kills. t447-decided-no-value-unsorted-taken at its replaceAt edit: the decided no
 #   value read as the unsorted one, the application empty with the clash unread, go's rule applied with no
 #   successor (the decided default applied-blocks), {}, not the no model.

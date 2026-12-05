@@ -2,49 +2,48 @@
 # (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
 # entries' rulings. Written by hand (lane H2NONE5, c752-kdbytes5-t542-decode-partial's point in
 # c4245-h2none4-t541-decode-ill-formed-written-one-value's frame, dec's one-value sentence written and c
-# over the String); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
-# this file.
+# over the String; end restated by lane KDONEVALNM, KCore's ruling of 2026-12-05); it has no catalogue
+# entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C4256-H2NONE5-T542-DECODE-PARTIAL-WRITTEN-ONE-VALUE"
 argument = '''
 The text: c4245-h2none4-t541-decode-ill-formed-written-one-value's (B hooked BYTES.Bytes, N INT.Int, T
 STRING.String, E a plain sort with the one constructor bigEndianBytes; i2b total with its one-value
-sentence; dec from T, B to T declared function{}() and hook{}("BYTES.decodeBytes") with its one-value
-sentence written, \exists Val. Val = dec(K0, K1) at every argument; go and c(T) constructors, each one
-element, apart), with go's one rewrite axiom go => c(dec("UTF-16LE", i2b(1, 65, bigEndianBytes))). No
-name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
-i2b(1, 65, bigEndianBytes) is the one byte 41 (kk:t180-int2bytes-length (2); its one value by its
-written sentence), written \dv{B}("A"). "UTF-16LE" is a listed name (kk:t540-bytes-encoding-unlisted-name),
-and one byte is no whole number of UTF-16 code units (two bytes each). Two things are said of dec there.
-(1) The written one-value sentence: it is exactly one element of T
-(introduction-to-matching-logic.tex:960-964), existence basis (a) of k-rust-a8's ruling of 2026-12-01
-23:50. (2) The hook: K's text leaves decodeBytes at a partial code unit open
-(kk:t542-decodebytes-partial-code-unit, unsettled); the text does not state the absence.
-The strict end. Under the reading that gives no value there, (1) contradicts it and the text has no
-model; under the others nothing named states which String it is, and the end is c of the application.
-The readings part the end, so the strict block is open on kk:t542-decodebytes-partial-code-unit.
-kk:t03-applied-rule-blocks's point is met under no reading: where the text has a model, (1) gives the
-right side one element.
-The default end. The registry decides decodebytes-partial-code-unit's no-value. The [default_end] is
-the end under the registry's defaults (../SCHEMA.md 2.3), and the row is a flat reading (REACH: KCore's
-reading, checked by k-rust-a8 against kk:t441-mint-division-by-zero,
-kk:t447-replaceat-memset-negative-start, kk:t296-total-silent-hook, c4111, c4247 and c4262,
-2026-12-05): t542 has no scope clause that limits its no-value to texts silent about dec's one value,
-and kk:t296-total-silent-hook (5) limits t296 to points where no prose states a value, so it yields no
-other entry's decided reading. Under no-value the application is the empty set
-(kk:t405-hook-attribute [ruling] (B)) and (1) makes it exactly one element of T; no subset of T's
-carrier is both (introduction-to-matching-logic.tex:704-713, 960-964), so under the default assignment
-the text has no model: kk:t836-written-facts-no-denotation's clause (c) in its hook form. t836, the
-entry that states the no model, is named alone; t542's reading is recorded among the defaults. kore.k
-reads it at rule t542-decodebytes-partial-no-value (h2NoneDecided) and rule
-t836-decided-no-value-written-no-model.
+sentence; dec from T, B to T declared function{}() and hook{}("BYTES.decodeBytes"), not total, with its
+one-value sentence written, \exists Val. Val = dec(K0, K1) at every argument (:18), K0 and K1 free; go
+and c(T) constructors, each one element, apart), with go's one rewrite axiom
+go => c(dec("UTF-16LE", i2b(1, 65, bigEndianBytes))). No name is read (kk:t405-hook-attribute
+[ruling.kore] (1) to (3)): T is String's domain and B Bytes's by their sort hooks.
+The text has no model, under every reading (KCore's ruling, 2026-12-05, KDONEVALNM, the c4111
+pattern). Take K0 = "Latin-1" and K1 the empty Bytes, elements of T and B (t405 [ruling] (D)). (1) The
+written sentence at those arguments states dec("Latin-1", .Bytes) to be exactly one element of T
+(introduction-to-matching-logic.tex:960-964). (2) The hook: dec is BYTES.decodeBytes, and at an encoding
+name that is none of the five domains.md lists, decodeBytes has no value, whatever the Bytes, .Bytes
+included (kk:t540-bytes-encoding-unlisted-name, settled, its statement and its third point,
+decodeBytes("Latin-1", .Bytes)), so dec("Latin-1", .Bytes) is the empty set (t405 [ruling] (B)). No
+subset of T's carrier is both empty and one element, so (2) beside (1) leaves no interpretation of dec
+(tex:704-713): the text has no model whatever its rules and start, and no unsettled entry's reading is
+used. That holds whatever kk:t542-decodebytes-partial-code-unit says of the run's own application at the
+one byte 41, no whole UTF-16 code unit, which does not decide the end.
+Which entries the end names. The no model is kk:t836-written-facts-no-denotation's clause (c) in its
+hook form, the hook's no value beside a written one-value sentence; t836 is named alone. t540 and t405
+supply the premise, the stated absence, and are not named (t836's statement, "Recorded likewise, not
+named"). dec carries no total{}(), so kk:t465-total-with-function does not state the one value. The
+strict end is nomodel(kk:t836-written-facts-no-denotation), and the end under the registry's defaults
+is the same, with no reading recorded: the decided row decodebytes-partial-code-unit is on no
+inclusion-minimal route (KCore's RANK rule: the reading-free route at an unlisted name outranks the
+route through the partial code unit, which needs it).
+Before KDONEVALNM the strict end was open on t542, and the default end
+nomodel(kk:t836-written-facts-no-denotation) with decodebytes-partial-code-unit recorded no-value: only
+the run's own application was read, and the settled no value at an unlisted name missed.
+What kore.k reads. kore.k meets the clash only at the application the run reaches,
+dec("UTF-16LE", 41): the registry's decided no value there (rule t542-decodebytes-partial-no-value,
+h2NoneDecided) beside the one value from the written sentence, rule
+t836-decided-no-value-written-no-model. The no model is the same, so its answer meets the end; the
+route kore.k takes is the decided one.
 What this control kills. t542-decided-no-value-unsorted-taken: the decided no value read as the
 unsorted one, the application empty with the clash unread, go's rule applied with no successor (the
 decided default applied-blocks), {}, not the no model.
 '''
 
 [[end]]
-open = ["kk:t542-decodebytes-partial-code-unit"]
-
-[default_end]
 nomodel = ["kk:t836-written-facts-no-denotation"]
-defaults = { decodebytes-partial-code-unit = "no-value" }

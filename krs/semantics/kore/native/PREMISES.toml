@@ -85,6 +85,10 @@ t465-hooked-left-out-taken = ["silent"]
 t465-instance-unread = ["silent"]
 t465-hook-no-value-unread = ["hooks"]
 t207-ite-instance-unread = ["hooks"]
+# ITETOTAL (KCore and the owner, 2026-12-05): at a KEQUAL.ite failing instance written one value, the
+# declaration's function{}() beside total{}() is a second reading-free route of one rank, so the end
+# names {t465, t836}; the mutant drops t465, the end's id set broken, so `ends`.
+ite-instance-total-union-dropped = ["ends"]
 eq-simplification-read = ["equations"]
 t214-outside-order-taken = ["defaults"]
 eq-undefined-premise-holds = ["equations"]
@@ -522,6 +526,9 @@ t405-int-ctor-ctor-unmentioned-taken = ["silent"]
 # mutant (rest, each interpretation's own map, no reading) breaks a BYTES hook's settled value, as
 # t184's mutants do, so `hooks`.
 t461-rest-evidence = ["hooks"]
+# G11: a Bytes \dv left unread breaks t405 (12)'s settled value of a BYTES.Bytes literal, as
+# int-literal-kept-as-written breaks Int's, so `hooks`.
+t405-bytes-dv-unread = ["hooks"]
 t143-abs-zero-rest-taken = ["defaults"]
 t728-field-taken = ["defaults"]
 t532-argument-order-abscissa-first-taken = ["defaults"]
@@ -932,9 +939,11 @@ t143-float2int-non-finite-no-value-taken = ["defaults"]
 # FLOATHOST2 (kore.k, FLOATHOST): the guards before the host is called, each a settled entry's scope
 # (t247, t522, t523, t535, t536, t537) or the exactness argument at fRootFar; no registry row.
 t247-zero-tested-on-operand = ["hooks"]
-t522-inexact-root-accepted = ["hooks"]
+t522-inexact-root-accepted = ["readings"]
 t522-far-bound-precision-only = ["hooks"]
 t522-far-degree-rounded-one = ["hooks"]
+# KDT843 (kore.k, fRootAt): t843's point, decided nearest-even, consulted at an inexact root.
+t843-unnamed-or-none-taken = ["defaults"]
 t523-two-formats-called = ["hooks"]
 t523-zero-called = ["hooks"]
 t536-zero-divisor-unchecked = ["hooks"]

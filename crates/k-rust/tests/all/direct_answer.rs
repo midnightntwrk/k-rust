@@ -6357,48 +6357,248 @@ endmodule []
 "#;
 
 /// c1345 with `rat` declared `total{}()` ([`C1345_TOTAL_TEXT`]): the one value t465 states meets
-/// bytes-negative-start's default `no-value`. Which entry rules that meeting is not settled
-/// (kk:t836-written-facts-no-denotation (c) leaves t465's one value to t465, its reason (6) and
-/// (8); KCore decides whether t465, or kk:t468 and kk:t296, governs a ruled no-value row), so by
-/// a8's interim ruling (2026-12-05) krust withholds the application in both modes, taking and
-/// recording nothing of bytes-negative-start, and never answers a value there. Before LP7FIX the
-/// declaration was read as excluding the no-value reading and the application was left defined.
-///
-/// The default run refuses on the withheld application, naming the ticket; the readings it
-/// records (t397's `functional-axiom`, t400's `one-value`) are the final `c(..)`'s end count's,
-/// not the hook's. A strict run takes no reading and stops at that end count first (t397 and t400
-/// together, which `c(..)`'s count is open on): an unsupported answer, no value, as the ruling
-/// asks, though its cause names the end count's points and not the withheld application.
+/// bytes-negative-start's decided `no-value`. By ruling REACH (KCore via a8, 2026-12-05) the
+/// default end is no model naming {t465}, recording the row's `no-value`; a strict run stops at
+/// the row. Moved: by a8's interim ruling krust withheld the application in both modes under
+/// ticket KK-KRUST-L3-NO-VALUE-BESIDE-STATED-ONE-VALUE, recording nothing of the row; before
+/// LP7FIX the declaration was read as excluding the no-value reading and the application was
+/// left defined, a wrong value.
 #[test]
-fn lawprobe7_c1345_total_declared_withholds_in_both_modes() {
+fn lawprobe7_c1345_total_declared_answers_nomodel_by_t465() {
     let (strict, default) = strict_and_default(C1345_TOTAL_TEXT, "C1345-TOTAL", "Lblgo{}()");
     match &default.answer {
-        DirectAnswer::Unsupported { ticket, cause } => {
-            assert_eq!(*ticket, tickets::HOOK, "default: {cause}");
-            assert!(
-                cause.contains(
-                    "BYTES.replaceAt: the definition does not determine its value: the \
-                     application is at the open point bytes-negative-start"
-                ) && cause.contains("ticket KK-KRUST-L3-NO-VALUE-BESIDE-STATED-ONE-VALUE"),
-                "default: {cause}"
-            );
+        DirectAnswer::NoModel { entries, cause } => {
+            assert_eq!(entries, &BTreeSet::from([T465]), "default: {cause}");
         }
         other => panic!("default: {other:?}"),
     }
     assert!(
-        !default
+        default
             .readings
             .iter()
-            .any(|reading| reading.starts_with("kk:t447-replaceat-memset-negative-start")),
+            .any(|reading| reading == "kk:t447-replaceat-memset-negative-start#no-value"),
         "default: {:?}",
         default.readings
     );
+    assert_strict_stops_at_one(&strict, BYTES_NEGATIVE_START, "c1345 total");
+}
+
+/// kk:t465-total-with-function.
+const T465: &str = "kk:t465-total-with-function";
+
+/// c5340-hooknv-t465-total-get-past-end's text, verbatim (KRS, main 538e7dac44; inline since this
+/// branch predates it): `get`, `BYTES.get` declared `function{}()` and `total{}()`, no one-value
+/// sentence written, at index 5 of two bytes, where kk:t177-bytes-valid-index (settled) states no
+/// value.
+const C5340_TEXT: &str = r#"[]
+module C5340-HOOKNV-T465-TOTAL-GET-PAST-END
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes"), functional{}(), injective{}()]
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes"), functional{}()]
+  // get is BYTES.get, by its hook, declared here with function{}() and total{}() and no functional{}(); no one-value sentence of get is written
+  hooked-symbol Lblget{}(SortB{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.get")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblbigEndianBytes{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // get at index 5 of two bytes, past the end
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblget{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("0"), LblbigEndianBytes{}()), \dv{SortN{}}("5")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbli2b{}(K0:SortN{}, K1:SortN{}, K2:SortE{}))) [functional{}()]
+  axiom{} \or{SortE{}}(LblbigEndianBytes{}(), \bottom{SortE{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, Lblc{}(X0:SortN{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
+"#;
+
+/// c5341-hooknv-t465-total-functional-get-past-end's text, verbatim (KRS, main 538e7dac44;
+/// inline): c5340's with `get` also declared `functional{}()`.
+const C5341_TEXT: &str = r#"[]
+module C5341-HOOKNV-T465-TOTAL-FUNCTIONAL-GET-PAST-END
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes"), functional{}(), injective{}()]
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes"), functional{}()]
+  // get is BYTES.get, by its hook, declared here with function{}(), total{}() and functional{}(); no one-value sentence of get is written
+  hooked-symbol Lblget{}(SortB{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.get"), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblbigEndianBytes{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // get at index 5 of two bytes, past the end
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblget{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("0"), LblbigEndianBytes{}()), \dv{SortN{}}("5")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbli2b{}(K0:SortN{}, K1:SortN{}, K2:SortE{}))) [functional{}()]
+  axiom{} \or{SortE{}}(LblbigEndianBytes{}(), \bottom{SortE{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, Lblc{}(X0:SortN{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
+"#;
+
+/// HOOKNV (KCore's ruling by role, via a8, 2026-12-05): a hook's settled no value at a symbol
+/// declared `function{}()` beside `total{}()` is no model named by {t465} alone, whether or not
+/// the declaration also carries `functional{}()`, which is then neither named nor recorded (the
+/// no model holds under both of t397's readings), and the strict end is the same no model. The
+/// contrast is c1346 (`functional{}()` alone, no `total{}()`), named {t836} recording t397
+/// ([`lawprobe7_c1346_a_functional_hooks_settled_no_value_answers_nomodel_by_default`]).
+#[test]
+fn hooknv_c5340_c5341_a_total_hooks_settled_no_value_is_named_by_t465_alone() {
+    for (text, module) in [
+        (C5340_TEXT, "C5340-HOOKNV-T465-TOTAL-GET-PAST-END"),
+        (
+            C5341_TEXT,
+            "C5341-HOOKNV-T465-TOTAL-FUNCTIONAL-GET-PAST-END",
+        ),
+    ] {
+        let (strict, default) = strict_and_default(text, module, "Lblgo{}()");
+        for (mode, record) in [("default", &default), ("strict", &strict)] {
+            match &record.answer {
+                DirectAnswer::NoModel { entries, cause } => {
+                    assert_eq!(entries, &BTreeSet::from([T465]), "{module} {mode}: {cause}");
+                }
+                other => panic!("{module} {mode}: {other:?}"),
+            }
+            assert!(
+                !record
+                    .readings
+                    .iter()
+                    .any(|reading| reading.starts_with(FUNCTIONAL_MEANING_ENTRY)),
+                "{module} {mode}: {:?}",
+                record.readings
+            );
+        }
+    }
+}
+
+/// REACH (KCore via a8, 2026-12-05): where a registry row's decided reading gives a hook
+/// application no value and the text states it one value, the default end is no model, naming
+/// kk:t836-written-facts-no-denotation (here, a written one-value sentence of the hooked symbol
+/// at every argument; beside kk:t465-total-with-function at c4111, whose `chr` is declared
+/// `total{}()` too) and recording the row's reading; the strict end is open on the row's
+/// entry. Each control below: its row's recorded reading, and the parameter a strict run stops
+/// at. Moved: c4111, c4216, c4217 and c4247 answered a ticket on this route, the application
+/// withheld under KK-KRUST-L3-NO-VALUE-BESIDE-STATED-ONE-VALUE (a8's interim ruling, which REACH
+/// replaces); c4245 and c4256 answered the unnamed value `c(dec(..))`, a wrong value, since
+/// `decodeBytes` read no row at all (its `\bottom` was the scoped `outside-domain` one, which a
+/// declared one value left unevaluated). Each `end.toml`'s `[default_end]` still states the
+/// unnamed value (CHRTOTAL2's yield, which REACH reverses): stale, for KRS.
+const REACH_CONTROLS: &[(&str, &str, &str)] = &[
+    (
+        "c4111-chrrec-t802-chr-surrogate-written-one-value",
+        "kk:t802-string-surrogate-characters#scalar-values-only",
+        "string-surrogate-code-points",
+    ),
+    (
+        "c4216-h2none-t202-pow-negative-written-one-value",
+        "kk:t202-int-pow-negative#no-value",
+        "int-pow-negative",
+    ),
+    (
+        "c4217-h2none-t208-powmod-negative-written-one-value",
+        "kk:t208-int-powmod-negative#no-value",
+        "int-powmod-negative",
+    ),
+    (
+        "c4245-h2none4-t541-decode-ill-formed-written-one-value",
+        "kk:t541-decodebytes-ill-formed#no-value",
+        "decodebytes-ill-formed-input",
+    ),
+    (
+        "c4247-h2none5-t447-replaceat-negative-start-written-one-value",
+        "kk:t447-replaceat-memset-negative-start#no-value",
+        BYTES_NEGATIVE_START,
+    ),
+    (
+        "c4256-h2none5-t542-decode-partial-written-one-value",
+        "kk:t542-decodebytes-partial-code-unit#no-value",
+        "decodebytes-partial-code-unit",
+    ),
+];
+
+/// [`REACH_CONTROLS`] on the direct route, in both modes.
+#[test]
+fn reach_a_decided_no_value_beside_a_written_one_value_answers_nomodel() {
+    for (control, row, parameter) in REACH_CONTROLS {
+        let default = control_record(control, ReadingModeArg::Default);
+        match &default.answer {
+            DirectAnswer::NoModel { entries, cause } => {
+                // c4111's `chr` is declared `total{}()` beside `function{}()` too: the two
+                // reading-free routes are named together (KCore's naming ruling, a8 2026-12-05,
+                // Q-K2).
+                let expected = if control.starts_with("c4111-") {
+                    BTreeSet::from([T465, T836])
+                } else {
+                    BTreeSet::from([T836])
+                };
+                assert_eq!(entries, &expected, "{control}: {cause}");
+            }
+            other => panic!("{control} default: {other:?}"),
+        }
+        assert!(
+            default.readings.iter().any(|reading| reading == row),
+            "{control} default: {:?}",
+            default.readings
+        );
+        let strict = control_record(control, ReadingModeArg::Strict);
+        assert_strict_stops_at_one(&strict, parameter, control);
+    }
+}
+
+/// A strict record that stops at the one parameter `parameter`, recording nothing.
+#[track_caller]
+fn assert_strict_stops_at_one(record: &DirectRecord, parameter: &str, context: &str) {
+    match &record.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{context} strict: {cause}");
+            assert!(
+                cause.contains(&format!("strict stop at the parameter {parameter})")),
+                "{context} strict: {cause}"
+            );
+        }
+        other => panic!("{context} strict: {other:?}"),
+    }
     assert!(
-        matches!(&strict.answer, DirectAnswer::Unsupported { ticket, .. } if *ticket == tickets::STRICT_STOP),
-        "strict: {:?}",
-        strict.answer
+        record.readings.is_empty(),
+        "{context} strict: {:?}",
+        record.readings
     );
-    assert!(strict.readings.is_empty(), "strict: {:?}", strict.readings);
+}
+
+/// REACH's scope guard: a value resting on a decided SOME-value row is kept. c1265's
+/// `String2Token("abc")` at a sort hooked `INT.Int` is, under kk:t529-string2token-hooked-sort's
+/// decided `unnamed-element`, one element no sentence names, so the final `c(s2n("abc"))` stands
+/// in default mode, recording the row, as `end.toml` states.
+#[test]
+fn reach_keeps_the_unnamed_value_of_a_decided_some_value_row() {
+    let control = "c1265-str2tok-t529-off-literal-unstated";
+    let default = control_record(control, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(
+                printed(finals),
+                control_default_mode_finals(control),
+                "{control}"
+            );
+        }
+        other => panic!("{control} default: {other:?}"),
+    }
+    assert!(
+        default
+            .readings
+            .iter()
+            .any(|reading| reading == "kk:t529-string2token-hooked-sort#unnamed-element"),
+        "{control}: {:?}",
+        default.readings
+    );
 }
 
 /// c1346-t836c-t397-functional-get-past-end's text, verbatim (KRS, main).
@@ -6750,24 +6950,24 @@ endmodule []
 /// (`definition::ensures_side_heads`): the theory's no model, answered before the search
 /// (`whole_text::existence_no_model_resting`). The contrast differs only in the cause: with
 /// `\not(\and(g1(), g2()))` written, the apartness is the text's own, no reading, and both modes
-/// answer the same nomodel recording nothing.
+/// answer the same nomodel recording nothing. That nomodel is the run's contradicted claim of
+/// `h`'s one value, which `total{}()` beside `function{}()` and the written one-value sentence
+/// both state, so it names kk:t465-total-with-function too (moved: {t190, t836}; cause: KCore's
+/// naming ruling, adopted by a8 2026-12-05, Q-K2, the two reading-free routes named together).
 #[test]
 fn an_ensures_refuted_by_a_clash_only_the_attribute_states_rests_on_its_reading() {
     const T396: &str = "kk:t396-ctor-attribute-alone#constructors-unless-equated";
-    let no_model = |record: &DirectRecord, context: &str| match &record.answer {
+    let no_model = |record: &DirectRecord, context: &str, expected: &[&str]| match &record.answer {
         DirectAnswer::NoModel { entries, cause } => assert_eq!(
             entries,
-            &BTreeSet::from([
-                "kk:t190-eq-ens-total",
-                "kk:t836-written-facts-no-denotation"
-            ]),
+            &expected.iter().copied().collect::<BTreeSet<_>>(),
             "{context}: {cause}"
         ),
         other => panic!("{context}: {other:?}"),
     };
     let unwritten = ENSURES_AGAINST_CONSTRUCTORS.replace("APART\n", "");
     let (strict, default) = strict_and_default(&unwritten, "M", "Lblh{}()");
-    no_model(&default, "unwritten, default");
+    no_model(&default, "unwritten, default", &THEORY_ENTRIES);
     assert_eq!(default.readings, [T396]);
     match &strict.answer {
         DirectAnswer::Unsupported { ticket, cause } => {
@@ -6786,10 +6986,25 @@ fn an_ensures_refuted_by_a_clash_only_the_attribute_states_rests_on_its_reading(
     );
     let (strict, default) = strict_and_default(&written, "M", "Lblh{}()");
     for (record, mode) in [(&strict, "strict"), (&default, "default")] {
-        no_model(record, &format!("written, {mode}"));
+        no_model(record, &format!("written, {mode}"), &RUN_ENTRIES);
         assert!(record.readings.is_empty(), "{mode}: {:?}", record.readings);
     }
 }
+
+/// The entries of [`ENSURES_AGAINST_CONSTRUCTORS`]'s no model answered before the search, the
+/// existence sentence decided false (`whole_text::existence_no_model_resting`).
+const THEORY_ENTRIES: [&str; 2] = [
+    "kk:t190-eq-ens-total",
+    "kk:t836-written-facts-no-denotation",
+];
+
+/// The entries of [`ENSURES_AGAINST_CONSTRUCTORS`]'s no model a run answers, its contradicted
+/// claim of `h`'s one value, which `total{}()` and the written sentence both state.
+const RUN_ENTRIES: [&str; 3] = [
+    "kk:t190-eq-ens-total",
+    "kk:t465-total-with-function",
+    "kk:t836-written-facts-no-denotation",
+];
 
 /// [`ENSURES_AGAINST_CONSTRUCTORS`] with no apartness written, from the start `g1()`, which
 /// evaluates no `h()`: the no model is the theory's, not the run's, so it holds from every start.
@@ -6852,17 +7067,15 @@ fn ensures_against_constructors_from_another_start_takes_the_reading() {
 /// `constructors-unless-equated`, a strict run stops at `constructor-attribute-meaning`. Before,
 /// both answered that nomodel recording nothing: in strict mode a silent pick of t396's point.
 /// With `\not(\and(g1(), g2()))` written the apartness is the text's own, and both modes answer
-/// the same nomodel recording nothing.
+/// the same nomodel recording nothing, the run's, naming kk:t465-total-with-function too
+/// ([`RUN_ENTRIES`]; moved: {t190, t836}; cause: KCore's naming ruling, a8 2026-12-05, Q-K2).
 #[test]
 fn ensures_against_constructors_through_functions_takes_the_reading() {
     const T396: &str = "kk:t396-ctor-attribute-alone#constructors-unless-equated";
-    let no_model = |record: &DirectRecord, context: &str| match &record.answer {
+    let no_model = |record: &DirectRecord, context: &str, expected: &[&str]| match &record.answer {
         DirectAnswer::NoModel { entries, cause } => assert_eq!(
             entries,
-            &BTreeSet::from([
-                "kk:t190-eq-ens-total",
-                "kk:t836-written-facts-no-denotation"
-            ]),
+            &expected.iter().copied().collect::<BTreeSet<_>>(),
             "{context}: {cause}"
         ),
         other => panic!("{context}: {other:?}"),
@@ -6883,7 +7096,7 @@ fn ensures_against_constructors_through_functions_takes_the_reading() {
             )
     };
     let (strict, default) = strict_and_default(&through_d1(""), "M", "Lblh{}()");
-    no_model(&default, "unwritten, default");
+    no_model(&default, "unwritten, default", &THEORY_ENTRIES);
     assert_eq!(default.readings, [T396]);
     match &strict.answer {
         DirectAnswer::Unsupported { ticket, cause } => {
@@ -6900,7 +7113,7 @@ fn ensures_against_constructors_through_functions_takes_the_reading() {
         through_d1("  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lblg1{}(), Lblg2{}())) []\n");
     let (strict, default) = strict_and_default(&written, "M", "Lblh{}()");
     for (record, mode) in [(&strict, "strict"), (&default, "default")] {
-        no_model(record, &format!("written, {mode}"));
+        no_model(record, &format!("written, {mode}"), &RUN_ENTRIES);
         assert!(record.readings.is_empty(), "{mode}: {:?}", record.readings);
     }
 }
