@@ -1855,6 +1855,72 @@ endmodule []
     answers("q covering F's default generators", &without_k, "Lblg");
 }
 
+/// MEMGEN: an overload member is a generator of kk:t396-ctor-attribute-alone's default no junk
+/// whether or not it carries `constructor{}()` (t396 [ruling.kore], members bullet: "The no junk,
+/// where a reading states it, still counts members among the sort's generators"; the member test
+/// is the arguments of a `symbol-overload{}(..)` attribute, `kore::no_base::overload_members`).
+/// The text is native/controls/c4992's: c, the one symbol of SortR carrying `constructor{}()`, a
+/// constant; g at SortR, functional, no constructor; q at SortT (anywhere) and p at SortV, the
+/// members of `q(inj(K0)) = p(K0)` carrying `symbol-overload{}(q, p)`, neither carrying
+/// `constructor{}()`. The default no junk's generators are c, q and p; q takes SortT, which
+/// nothing confines, so SortR is not confined finitely and nothing fires beside g (before, c alone
+/// was read as the generators, SortR confined to c's one element, and g refused
+/// `nojunk-default-bound` in both modes, a sort over-confined). The contrast is the same text
+/// without the attribute: q and p are no members, c alone generates SortR, and the default bound
+/// still fires beside g.
+#[test]
+fn an_overload_member_without_the_constructor_attribute_is_a_default_generator() {
+    let module = "MEMGEN";
+    let text = |overload: &str| {
+        (
+            format!(
+                r#"[]
+module {module}
+  sort SortR{{}} []
+  sort SortT{{}} []
+  sort SortV{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  symbol Lblc{{}}() : SortR{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblg{{}}() : SortR{{}} [functional{{}}()]
+  symbol Lblv{{}}() : SortV{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblw{{}}() : SortV{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblq{{}}(SortT{{}}) : SortR{{}} [anywhere{{}}()]
+  symbol Lblp{{}}(SortV{{}}) : SortR{{}} [functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, inj{{SortV{{}}, SortT{{}}}} (From:SortV{{}}))) [subsort{{SortV{{}}, SortT{{}}}}()]
+  axiom{{R}} \exists{{R}} (Val:SortR{{}}, \equals{{SortR{{}}, R}} (Val:SortR{{}}, Lblc{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortR{{}}, \equals{{SortR{{}}, R}} (Val:SortR{{}}, Lblg{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortV{{}}, \equals{{SortV{{}}, R}} (Val:SortV{{}}, Lblv{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortV{{}}, \equals{{SortV{{}}, R}} (Val:SortV{{}}, Lblw{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortR{{}}, \equals{{SortR{{}}, R}} (Val:SortR{{}}, Lblp{{}}(K0:SortV{{}}))) [functional{{}}()]
+  axiom{{}} \not{{SortV{{}}}} (\and{{SortV{{}}}} (Lblv{{}}(), Lblw{{}}())) []
+  axiom{{}} \not{{SortR{{}}}} (\and{{SortR{{}}}} (Lblq{{}}(X0:SortT{{}}), Lblg{{}}())) []
+  axiom{{R}} \equals{{SortR{{}}, R}} (Lblq{{}}(inj{{SortV{{}}, SortT{{}}}} (K0:SortV{{}})), Lblp{{}}(K0:SortV{{}})) [{overload}]
+  axiom{{}} \rewrites{{SortV{{}}}} (Lblv{{}}(), Lblw{{}}()) []
+endmodule []
+"#
+            ),
+            "Lblv{}()".to_owned(),
+            module.to_owned(),
+        )
+    };
+    let members = text("symbol-overload{}(Lblq{}(), Lblp{}())");
+    assert!(
+        !found_forms(&members).contains(&UndecidedForm::NoJunkDefaultBound),
+        "members: {:?}",
+        found(&members.0, &members.2)
+    );
+    let unmarked = text("");
+    let fired = found(&unmarked.0, &unmarked.2);
+    assert!(
+        fired
+            .iter()
+            .any(|found| found.form == UndecidedForm::NoJunkDefaultBound
+                && found.sentence.contains("whose generators Lblc confine")
+                && found.sentence.contains("beside Lblg")),
+        "no attribute: {fired:?}"
+    );
+}
+
 /// NJONE-3 (3): two generators a and b of D's no-junk sentence forced equal by a written
 /// equality, beside f(a()) = 1 and f(b()) = 2 and the run go => box(f(a())). f at the one element
 /// a() and b() denote is 1 and 2, which the domain tells apart: no model (kk:t836's clause (a), two

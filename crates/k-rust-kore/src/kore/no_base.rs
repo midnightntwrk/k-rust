@@ -151,6 +151,34 @@ enum Argument<'a> {
     Other,
 }
 
+/// The members of an overload family among `sentences`: the symbols among the arguments of an
+/// axiom's `symbol-overload{}(..)` attribute, the member test of kk:t396-ctor-attribute-alone
+/// [ruling.kore] (4), which reads those arguments alone (the greater and the lesser symbol of each
+/// pair). Where a reading states no junk it counts members among the sort's generators, whether or
+/// not they carry `constructor{}()` (there, and (14)'s note that a member's terms are among the
+/// generators): left out, a member's valued term would have to be built by the other generators.
+/// The one member test of every reader of t396's no junk: [`no_base_sort`] here, and the default
+/// no junk of the whole-text reader.
+pub fn overload_members<'a>(
+    sentences: impl IntoIterator<Item = &'a Sentence>,
+) -> BTreeSet<&'a str> {
+    sentences
+        .into_iter()
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom { attributes, .. } => attribute(attributes, "symbol-overload"),
+            _ => None,
+        })
+        .flat_map(|overload| match overload {
+            Pattern::Application { arguments, .. } => arguments.as_slice(),
+            _ => &[],
+        })
+        .filter_map(|argument| match argument {
+            Pattern::Application { symbol, .. } => Some(symbol.name.as_str()),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The first sort, by name, of the theory of `module` in `definition` whose generators build no
 /// finite term (the module's header); `Ok(None)` where there is none or the theory holds what the
 /// derivation does not read and takes as grounded.
@@ -165,26 +193,7 @@ pub fn no_base_sort<'a>(
 ) -> Result<Option<NoBaseSort<'a>>, InstancesUnread<'a>> {
     let modules = closure(definition, module);
     let sentences = || modules.iter().copied().flat_map(|module| &module.sentences);
-    // The members of an overload family: the symbols among the arguments of an axiom's
-    // `symbol-overload{}(..)` attribute, the member test of kk:t396-ctor-attribute-alone
-    // [ruling.kore] (4), which reads those arguments alone. Where a reading states no junk it
-    // counts members among the sort's generators, whether or not they carry `constructor{}()`
-    // (there, and (14)'s note that a member's terms are among the generators): left out, a
-    // member's valued term would have to be built by the other generators.
-    let members: BTreeSet<&str> = sentences()
-        .filter_map(|sentence| match sentence {
-            Sentence::Axiom { attributes, .. } => attribute(attributes, "symbol-overload"),
-            _ => None,
-        })
-        .flat_map(|overload| match overload {
-            Pattern::Application { arguments, .. } => arguments.as_slice(),
-            _ => &[],
-        })
-        .filter_map(|argument| match argument {
-            Pattern::Application { symbol, .. } => Some(symbol.name.as_str()),
-            _ => None,
-        })
-        .collect();
+    let members = overload_members(sentences());
     let plain = |sort: &'a Sort| match sort {
         Sort::Application { name, arguments } if arguments.is_empty() => Some(name.as_str()),
         _ => None,
