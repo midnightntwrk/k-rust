@@ -340,12 +340,13 @@ pub mod tickets {
     /// [`UNDECIDED`], named on its own so the deciding step (a `nomodel` from the constructors'
     /// apartness and injectivity) is counted apart. Spelling confirmed by k-rust-a8 (2026-12-05).
     pub const EQ_VALUE_CYCLE: &str = "KK-KRUST-L3-EQ-VALUE-CYCLE";
-    /// The text states an axiom carrying `constructor{}()` that the load sets aside
-    /// (`k_rust_backend::rule::constructor_axiom_set_aside`: an `\or`, a `\bottom`, a `\not`, or
-    /// an `\implies` whose conclusion is no `\equals`) and that no whole-text reader reads
+    /// The text states an axiom that the load sets aside
+    /// (`k_rust_backend::rule::constructor_axiom_set_aside`: carrying `constructor{}()`, an `\or`,
+    /// a `\bottom`, a `\not`, or an `\implies` whose conclusion is no `\equals`; without it, only
+    /// a no-junk listing, which every reader reads) and that no whole-text reader reads
     /// (`crate::whole_text`, the `constructor-axiom-unread` form): a no-junk sentence one of whose
     /// operands is no generator listing (an application whose arguments are distinct variables
-    /// its own `\exists` binders bind, each once), or with no `\bottom`; a `\not` or `\implies`
+    /// its own `\exists` binders bind, each once); a `\not` or `\implies`
     /// of no no-confusion, injectivity or no-value shape; a lone `\bottom`. Nothing meets what
     /// it states with the text's other sentences, so whether it leaves the text no model krust
     /// does not decide, and no answer that presumes a model is reported beside it (lane
@@ -3180,25 +3181,34 @@ const HOOK_CARRIES: ParameterReading =
 /// The answer of a request whose theory has a hooked symbol whose hook gives it no value at some
 /// argument under [`HOOK_CARRIES`] while a fact of the text gives it one value at every argument
 /// (`crate::whole_text::hook_silence`): `nomodel` of the entries that each state it, resting on
-/// that reading ([`no_model_resting_on`]). A request that names the point's other reading
-/// (`rest`, under which the hook states nothing at that argument and the symbol keeps its
-/// models) is not answered here: `None`, and the run goes on as where nothing is found.
+/// that reading, and on kk:t397-functional-attribute-alone's [`FUNCTIONAL_AXIOM`] too where
+/// `functional{}()` alone states the one value
+/// ([`HookSilence::functional_axiom`](crate::whole_text::HookSilence::functional_axiom)), each
+/// recorded where taken and a strict run stopping at the first it does not take
+/// ([`no_model_resting_on`]). A request that names a point's other reading (`rest`, under which
+/// the hook states nothing at that argument and the symbol keeps its models; t397's other
+/// reading, under which `functional{}()` states no value) is not answered here: `None`, and the
+/// run goes on as where nothing is found.
 fn hook_silence_answer(
     found: &crate::whole_text::HookSilence,
     mode: ReadingModeArg,
     named: &NamedReadings,
     ids: Vec<String>,
 ) -> Result<Option<DirectRecord>, DirectFailure> {
-    if named
-        .reading_of(HOOK_CARRIES.parameter)
-        .is_some_and(|asked| asked != HOOK_CARRIES.reading)
-    {
+    let rested_on: Vec<ParameterReading> = std::iter::once(HOOK_CARRIES)
+        .chain(found.functional_axiom.then_some(FUNCTIONAL_AXIOM))
+        .collect();
+    if rested_on.iter().any(|reading| {
+        named
+            .reading_of(reading.parameter)
+            .is_some_and(|asked| asked != reading.reading)
+    }) {
         return Ok(None);
     }
     no_model_resting_on(
         found.entries.clone(),
         format!("{found}: under the reading hook-carries the theory has no model"),
-        [HOOK_CARRIES],
+        rested_on,
         (mode, named, ids),
     )
 }

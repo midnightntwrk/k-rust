@@ -11681,6 +11681,221 @@ fn a_no_junk_operand_lists_a_generator_only_at_distinct_bound_variables() {
     }
 }
 
+/// NOJUNKFORM: a text of constructors `a`, `f(S)`, `g(S, S)` of one sort `S`, each with its
+/// one-value sentence, with `axiom` written; `omitted` adds a constructor `b` with its one-value
+/// sentence, which no no-junk operand below lists.
+fn spelled_no_junk_text(omitted: bool, axiom: &str) -> (String, String, String) {
+    let b = if omitted {
+        r"
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []"
+    } else {
+        ""
+    };
+    let text = format!(
+        r"[]
+module M
+  sort SortS{{}} []
+  symbol Lbla{{}}() : SortS{{}} [constructor{{}}()]
+  symbol Lblf{{}}(SortS{{}}) : SortS{{}} [constructor{{}}()]
+  symbol Lblg{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [constructor{{}}()]{b}
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbla{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblf{{}}(K0:SortS{{}}))) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblg{{}}(K0:SortS{{}}, K1:SortS{{}}))) []
+  {axiom}
+endmodule []
+"
+    );
+    (text, "Lbla{}()".to_owned(), "M".to_owned())
+}
+
+/// The listing operands of [`spelled_no_junk_text`]'s no-junk sentence: `a`, `f` and `g`, each
+/// at distinct bound variables.
+const LISTED_A_F_G: &str = r"Lbla{}(), \exists{SortS{}} (X:SortS{}, Lblf{}(X:SortS{})), \exists{SortS{}} (X:SortS{}, \exists{SortS{}} (Y:SortS{}, Lblg{}(X:SortS{}, Y:SortS{})))";
+
+/// What a test compares of two answers whose causes print a sentence in its own spelling: the
+/// answer's kind with its ticket, entry, entries or finals.
+fn answer_shape(answer: &DirectAnswer) -> String {
+    match answer {
+        DirectAnswer::Finals(finals) => format!("finals {finals:?}"),
+        DirectAnswer::Refused { entry, .. } => format!("refused {entry}"),
+        DirectAnswer::Unsupported { ticket, .. } => format!("unsupported {ticket}"),
+        DirectAnswer::NoModel { entries, .. } => format!("nomodel {entries:?}"),
+        other => format!("{other:?}"),
+    }
+}
+
+/// NOJUNKFORM (k-rust-a8's ruling of 2026-12-05): an axiom holds where its pattern denotes the
+/// whole carrier, `\or` is associative with unit `\bottom`, and attributes do not change what a
+/// sentence states (kk:t396-ctor-attribute-alone (3)). So `\or(a, f.., g..)` states the same no
+/// junk with or without a `\bottom` operand, nested or flat, with or without `constructor{}()`,
+/// and every spelling is read as the `\bottom`-terminated `constructor{}()` one kompile writes:
+/// the same forms found and the same answer in both modes. Before, the spellings without the
+/// `\bottom` were found `constructor-axiom-unread` (refused) and those without the attribute were
+/// refused at the load (`krust-theory-sentence-unread`). The cause, by contrast: with every
+/// symbol of `S` listed no sentence is found and the run gives its finals; with `b` declared and
+/// left out, the no-junk sentence is found beside `b` in every spelling.
+#[test]
+fn a_no_junk_sentence_is_read_by_its_meaning_not_its_spelling() {
+    let bottom = r"\bottom{SortS{}}()";
+    let nested = r"Lbla{}(), \or{SortS{}} (\exists{SortS{}} (X:SortS{}, Lblf{}(X:SortS{})), \exists{SortS{}} (X:SortS{}, \exists{SortS{}} (Y:SortS{}, Lblg{}(X:SortS{}, Y:SortS{}))))";
+    let spellings = [
+        (
+            "no bottom",
+            format!(r"axiom{{}} \or{{SortS{{}}}} ({LISTED_A_F_G}) [constructor{{}}()]"),
+        ),
+        (
+            "nested, no bottom",
+            format!(r"axiom{{}} \or{{SortS{{}}}} ({nested}) [constructor{{}}()]"),
+        ),
+        (
+            "no attribute",
+            format!(r"axiom{{}} \or{{SortS{{}}}} ({LISTED_A_F_G}, {bottom}) []"),
+        ),
+        (
+            "no attribute, no bottom",
+            format!(r"axiom{{}} \or{{SortS{{}}}} ({LISTED_A_F_G}) []"),
+        ),
+    ];
+    let kompiled =
+        format!(r"axiom{{}} \or{{SortS{{}}}} ({LISTED_A_F_G}, {bottom}) [constructor{{}}()]");
+    for omitted in [false, true] {
+        let reference = spelled_no_junk_text(omitted, &kompiled);
+        let forms = |inputs: &(String, String, String)| -> Vec<UndecidedForm> {
+            found(&inputs.0, &inputs.2)
+                .into_iter()
+                .map(|found| found.form)
+                .collect()
+        };
+        let reference_forms = forms(&reference);
+        assert!(
+            !reference_forms.contains(&UndecidedForm::ConstructorAxiomUnread),
+            "{reference_forms:?}"
+        );
+        assert_eq!(reference_forms.is_empty(), !omitted, "{reference_forms:?}");
+        let reference_answers: Vec<String> = [ReadingModeArg::Default, ReadingModeArg::Strict]
+            .into_iter()
+            .map(|mode| answer_shape(&record(&reference, mode).answer))
+            .collect();
+        if !omitted {
+            assert!(
+                reference_answers
+                    .iter()
+                    .all(|answer| answer.starts_with("finals")),
+                "{reference_answers:?}"
+            );
+        }
+        for (name, axiom) in &spellings {
+            let context = format!("{name}, b omitted: {omitted}");
+            let inputs = spelled_no_junk_text(omitted, axiom);
+            assert_eq!(forms(&inputs), reference_forms, "{context}");
+            let answers: Vec<String> = [ReadingModeArg::Default, ReadingModeArg::Strict]
+                .into_iter()
+                .map(|mode| answer_shape(&record(&inputs, mode).answer))
+                .collect();
+            assert_eq!(answers, reference_answers, "{context}");
+        }
+    }
+}
+
+/// NOJUNKFORM-2 (k-rust-a8's ruling (b) of 2026-12-05: set aside listings only): an `\or`, with
+/// or without `\bottom`, one of whose operands lists no generator's whole image
+/// (`\exists X. g(X, X)`, g's diagonal) is refused in both modes, never skipped. Carrying
+/// `constructor{}()` the load sets it aside and no reader reads it (`constructor-axiom-unread`);
+/// without the attribute the load does not set it aside, it is no no-junk listing, and refuses it
+/// as a sentence of the theory it neither runs nor reads (`krust-theory-sentence-unread`). The
+/// contrast, `\exists X. \exists Y. g(X, Y)` in the same spellings, is read, its run giving its
+/// finals (`a_no_junk_sentence_is_read_by_its_meaning_not_its_spelling`).
+#[test]
+fn a_no_junk_shaped_axiom_with_an_unlisting_operand_is_refused_in_every_spelling() {
+    let operands = r"Lbla{}(), \exists{SortS{}} (X:SortS{}, Lblf{}(X:SortS{})), \exists{SortS{}} (X:SortS{}, Lblg{}(X:SortS{}, X:SortS{}))";
+    for (name, bottom) in [("bottom", r", \bottom{SortS{}}()"), ("no bottom", "")] {
+        refuses_inputs(
+            name,
+            &spelled_no_junk_text(
+                false,
+                &format!(r"axiom{{}} \or{{SortS{{}}}} ({operands}{bottom}) [constructor{{}}()]"),
+            ),
+            UndecidedForm::ConstructorAxiomUnread,
+            tickets::UNREAD_CONSTRUCTOR_AXIOM,
+        );
+        let inputs = spelled_no_junk_text(
+            false,
+            &format!(r"axiom{{}} \or{{SortS{{}}}} ({operands}{bottom}) []"),
+        );
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let context = format!("{name}, no attribute, {mode:?}");
+            match &record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(*ticket, tickets::AXIOM, "{context}: {cause}");
+                    assert!(
+                        cause.contains("krust-theory-sentence-unread"),
+                        "{context}: {cause}"
+                    );
+                }
+                other => panic!("{context}: {other:?}"),
+            }
+        }
+    }
+}
+
+/// NOJUNKFORM-2 (k-rust-a8's ruling (a) of 2026-12-05): an axiom carrying `simplification{}()`
+/// is a claim, not a sentence (kk:t217), so no reader counts it as a confinement, whatever it
+/// spells. With `b` declared and left out, the `\bottom`-terminated listing of `a`, `f` and `g`
+/// carrying `constructor{}()` is found beside `b` as a no-junk sentence; the same listing carrying
+/// `simplification{}()` too is found beside nothing, and is refused as a set-aside axiom no reader
+/// reads (`constructor-axiom-unread`), never counted.
+#[test]
+fn a_simplification_listing_is_counted_by_no_confinement_reader() {
+    let listing = format!(r"\or{{SortS{{}}}} ({LISTED_A_F_G}, \bottom{{SortS{{}}}}())");
+    let forms = |attributes: &str| -> Vec<UndecidedForm> {
+        let inputs = spelled_no_junk_text(true, &format!(r"axiom{{}} {listing} [{attributes}]"));
+        found(&inputs.0, &inputs.2)
+            .into_iter()
+            .map(|found| found.form)
+            .collect()
+    };
+    let sentence = forms("constructor{}()");
+    assert!(!sentence.is_empty(), "{sentence:?}");
+    assert!(
+        !sentence.contains(&UndecidedForm::ConstructorAxiomUnread),
+        "{sentence:?}"
+    );
+    let claim = forms("constructor{}(), simplification{}()");
+    assert_eq!(claim, [UndecidedForm::ConstructorAxiomUnread], "{claim:?}");
+}
+
+/// NOJUNKFORM: a no-junk sentence of one operand, `\exists X. f(X)` as the whole axiom, states
+/// what `\or(\exists X. f(X))` would: every element of `S` is f's. It is not read as a no-junk
+/// sentence yet: the load refuses it, with or without `constructor{}()`, as a sentence of the
+/// theory it neither runs nor reads (`krust-theory-sentence-unread`), in both modes, so no answer
+/// stands beside it. The cause: the same operand beside `a` and `g` under an `\or` is read
+/// (`a_no_junk_sentence_is_read_by_its_meaning_not_its_spelling`).
+#[test]
+fn a_one_operand_no_junk_sentence_is_refused_at_the_load() {
+    for attributes in ["constructor{}()", ""] {
+        let inputs = spelled_no_junk_text(
+            false,
+            &format!(
+                r"axiom{{}} \exists{{SortS{{}}}} (X:SortS{{}}, Lblf{{}}(X:SortS{{}})) [{attributes}]"
+            ),
+        );
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let context = format!("[{attributes}] {mode:?}");
+            match &record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(*ticket, tickets::AXIOM, "{context}: {cause}");
+                    assert!(
+                        cause.contains("krust-theory-sentence-unread"),
+                        "{context}: {cause}"
+                    );
+                }
+                other => panic!("{context}: {other:?}"),
+            }
+        }
+    }
+}
+
 /// NJUNREAD step 1: each other constructor-attributed shape the load sets aside, read or
 /// refused. Read: a no-junk sentence with `\top` (it holds in every model), a no-confusion
 /// sentence at distinct variables, an injectivity sentence, a `\not(\ceil(..))` (the no-value
