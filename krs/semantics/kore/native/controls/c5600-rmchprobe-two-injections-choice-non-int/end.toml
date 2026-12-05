@@ -45,11 +45,14 @@ share none. Where they share none, r does not apply (kk:t02-step-successors) and
 \and{S}(t(ch(M)), \not{S}(t(inj{Str,KItem}("x")))). Where they share it, r applies and u is final:
 \and{S}(u, \ceil{S,S}(\and{S}(t(ch(M)), t(inj{Str,KItem}("x"))))) (the inner \and's operands in
 A4's order). In M3 both denote nothing. Neither
-holds \next, \rewrites or \mu. Both are stated over ch(M) itself, which in each interpretation is the
-one element t716's and t469's readings choose (t716 (2): the same at every occurrence), so they give
-the finals of every model under every reading of t716 (value-order, least-first, rest) and of t469
-(choice-key, choice-range, rest): no reading parts the end, and it is strict. t and u carry
-functional{}(), so kk:t400-ctor-functional's readings do not part it either (c5010 as well).
+holds \next, \rewrites or \mu. The pair is the form native/controls/c2131-choicekeys-t716-bound-key-open
+writes for this text family with u final (r's left side a t-term, apart from the constructor u), under
+no default but t469's and t716's. Here, unlike at c2131 and c5010, no reading parts it: M is held
+(whether it has a value at all is the unstated fact's, M3), so no reading of t716 (value-order,
+least-first, rest) or of t469 (choice-key, choice-range, rest) names ch(M)'s element by a written
+term that also denotes nothing where M does; each reading's finals are what these two patterns
+denote in each of its models (as at native/controls/c4390-injapart4-int-key, "No reading parts
+it"). The end is strict.
 What kore.k computes. Both sides stop at rmKey before the choice matcher (section 12 (d)) is read:
 each bound of M is an Int literal under an injection, so rule [t841-range-key-int-unstated] gives
 evRangeRest, the map is no entry list, and rmChSide gives rmChOther; "x" meets t806's non-Int test
