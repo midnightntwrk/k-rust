@@ -34844,6 +34844,69 @@ fn kore_exec_withholds_no_junk_collection_count_controls_by_mode() {
     }
 }
 
+/// c4536 (lane OVLCOV, k-rust-a8's ruling of 2026-12-05): an overload axiom holds as written, so
+/// a term its left side may meet may be the lesser production's element, and a rule on that may
+/// apply where the run's step found none; refused in both modes at a final and mid-run.
+#[test]
+fn kore_exec_withholds_overload_axiom_meet_in_both_modes() {
+    // c4536 (lane OVLCOV): the start sumEE(a, inj2(v)) is the run's one state and leaf. Before,
+    // the default run answered it as a final, {sumEE(a, inj2(v))}, and the strict run stopped
+    // open at overload-uncovered-arguments; the overload axiom's left side sumEE(K0, inj(K1)) may
+    // meet it (kk:t841-several-sort-injections (3)), so the rule on sumEI may apply there.
+    let name = "c4536-t197written-twin-ovldown-inj2";
+    let directory = native_control(name);
+    let control = (
+        directory.join(format!("{name}.kore")),
+        directory.join("start.kore"),
+        "C4536-T197WRITTEN-TWIN-OVLDOWN-INJ2".to_owned(),
+    );
+    // Mid-run: the same shape with a rule sumEE(X, inj2(Y)) => d, which the step applies at the
+    // start, so the start is visited and no final; the rule on sumEI may apply there too, a
+    // missed step as at a final. Before, both runs answered as at c4536 but the default gave {d}.
+    let (root, _) = fixture();
+    let mid = root.join("mid.kore");
+    fs::write(
+        &mid,
+        super::whole_text::OVERLOAD_MEET_TEXT.replace(
+            "endmodule []",
+            r"  symbol Lbld{}() : SortE{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lbld{}())) []
+  axiom{} \rewrites{SortE{}} (LblsumEE{}(X:SortE{}, inj2{SortV{}, SortE{}}(Y:SortV{})), Lbld{}()) []
+endmodule []",
+        ),
+    )
+    .unwrap();
+    let start = root.join("start.kore");
+    fs::write(
+        &start,
+        r"LblsumEE{}(Lbla{}(), inj2{SortV{}, SortE{}}(Lblv{}()))",
+    )
+    .unwrap();
+    let midway = (mid, start, "OVLMEET".to_owned());
+    for (context, (definition, start, module)) in [("c4536", &control), ("midway", &midway)] {
+        for strict in [false, true] {
+            let mut args = vec![
+                "kore-exec".as_ref(),
+                definition.as_os_str(),
+                "--module".as_ref(),
+                module.as_ref(),
+                "--pattern".as_ref(),
+                start.as_os_str(),
+            ];
+            if strict {
+                args.push("--strict-readings".as_ref());
+            }
+            assert_whole_text_refusal(
+                &krust_command(&args),
+                k_rust::direct_answer::tickets::UNDECIDED,
+                "overload-axiom-meet-undecided",
+                &format!("{context}, strict {strict}"),
+            );
+        }
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// A "no model" by a sentence of the text's own decided false of every model holds under every
 /// reading, so it consumes none (a8's Ruling 1): `kore-exec` in the default mode reports no
 /// reading there (`--report-readings`), though its run took some on the way, as the direct
