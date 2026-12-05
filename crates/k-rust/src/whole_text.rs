@@ -7279,9 +7279,10 @@ enum ScanSide<'m> {
     Constructor(&'m Symbol),
     Variable(&'m Variable),
     Alias(&'m Pattern),
-    /// A sort injection: opposite a constructor it withholds that constructor's clash with
-    /// every one, kk:t401-inj-ctor-distinct's injection/constructor pair included.
-    Injection,
+    /// A sort injection's instance: opposite a constructor it withholds that constructor's clash
+    /// with every one, kk:t401-inj-ctor-distinct's injection/constructor pair included; opposite
+    /// a constructor, a variable or an injection it ties the instance itself.
+    Injection(&'m Symbol),
     /// A connective, a set variable, or anything else no term heads: not read, so both sides
     /// tie everything they apply (k-rust-a8's ruling 4, conservative). `\or(c(), d()) = e()`
     /// makes `c()`, `d()` and `e()` one element, so it is no function-value equation.
@@ -7343,7 +7344,7 @@ impl<'m> Scan<'_, 'm> {
                 if self.scope.contains_key(symbol.name.as_str()) {
                     ScanSide::Constructor(symbol)
                 } else if self.injections.contains(symbol.name.as_str()) {
-                    ScanSide::Injection
+                    ScanSide::Injection(symbol)
                 } else if let Some(body) = self.aliases.get(symbol.name.as_str()) {
                     ScanSide::Alias(body)
                 } else {
@@ -7385,9 +7386,23 @@ impl<'m> Scan<'_, 'm> {
         }
         match (one, other) {
             (ScanSide::Constructor(c), ScanSide::Constructor(d)) => self.pairs.push((c, d)),
-            (ScanSide::Constructor(c), ScanSide::Variable(_) | ScanSide::Injection)
-            | (ScanSide::Variable(_) | ScanSide::Injection, ScanSide::Constructor(c)) => {
-                self.every.tie(c)
+            (ScanSide::Constructor(c), ScanSide::Variable(_))
+            | (ScanSide::Variable(_), ScanSide::Constructor(c)) => self.every.tie(c),
+            // An injection instance's terms equated with a constructor's, a variable's or an
+            // injection's: the instance is tied, that one only (k-rust-a8's per-instance ruling,
+            // NJONE-8; a8 2026-12-05 on FREEGEN-3b's held pins), and Layer 1 no longer reads
+            // kk:t399-inj-coherence-convention's injectivity or kk:t401-inj-ctor-distinct's
+            // apartness at it ([`Separators::injection_kept`]).
+            (ScanSide::Constructor(c), ScanSide::Injection(i))
+            | (ScanSide::Injection(i), ScanSide::Constructor(c)) => {
+                self.every.tie(c);
+                self.every.tie(i);
+            }
+            (ScanSide::Injection(i), ScanSide::Variable(_))
+            | (ScanSide::Variable(_), ScanSide::Injection(i)) => self.every.tie(i),
+            (ScanSide::Injection(i), ScanSide::Injection(j)) => {
+                self.every.tie(i);
+                self.every.tie(j);
             }
             (ScanSide::Variable(x), ScanSide::Variable(y)) => {
                 if x != y {
@@ -7398,17 +7413,19 @@ impl<'m> Scan<'_, 'm> {
             (ScanSide::Unread, other) | (other, ScanSide::Unread) => {
                 self.every_applied(left);
                 self.every_applied(right);
-                if let ScanSide::Variable(x) = other {
-                    self.every_of_sort(&x.sort);
+                match other {
+                    ScanSide::Variable(x) => self.every_of_sort(&x.sort),
+                    ScanSide::Injection(i) => self.every.tie(i),
+                    _ => {}
                 }
             }
             (ScanSide::Alias(body), other) | (other, ScanSide::Alias(body)) => {
                 self.every_applied(body);
                 match other {
-                    ScanSide::Constructor(c) => self.every.tie(c),
+                    ScanSide::Constructor(c) | ScanSide::Injection(c) => self.every.tie(c),
                     ScanSide::Variable(x) => self.every_of_sort(&x.sort),
                     ScanSide::Alias(body) => self.every_applied(body),
-                    ScanSide::Injection | ScanSide::Other | ScanSide::Unread => {}
+                    ScanSide::Other | ScanSide::Unread => {}
                 }
             }
             // A function-value equation equates no constructor terms (t396 (4), "What a sentence
@@ -10213,9 +10230,8 @@ impl<'m> Separators<'m> {
                         }
                     } else if self.collection_apart(&unifier, one, other) {
                         return Unified::Separated;
-                    } else if self
-                        .injection
-                        .is_some_and(|injection| left.name == injection && right.name == injection)
+                    } else if self.injection_kept(left)
+                        && self.injection_kept(right)
                         && let (
                             [left_from, left_into],
                             [right_from, right_into],
@@ -10352,13 +10368,15 @@ impl<'m> Separators<'m> {
     /// written subsort relation closed under transitivity: where kk:t399-inj-coherence-convention
     /// makes it one-to-one and kk:t401-inj-ctor-distinct sets its terms apart from the
     /// constructors its scope selects (none with several sort injections,
-    /// kk:t841-several-sort-injections (4)). Layer 1's reading of an injection.
+    /// kk:t841-several-sort-injections (4)), and no sentence ties the instance ([`Scan`]: its
+    /// terms equated with a constructor's, a variable's or an injection's; the instance alone,
+    /// k-rust-a8's per-instance ruling). Layer 1's reading of an injection.
     fn injection_kept(&self, injection: &Symbol) -> bool {
         if self.injection.is_some_and(|name| injection.name == name)
             && let [from, into] = injection.sort_parameters.as_slice()
             && let (Some(from), Some(into)) = (nullary_sort(from), nullary_sort(into))
         {
-            self.sorts.below(from, into)
+            self.sorts.below(from, into) && !self.apart.every.ties(injection)
         } else {
             false
         }
@@ -10423,7 +10441,8 @@ impl<'m> Separators<'m> {
             && let [from, into] = injection.sort_parameters.as_slice()
             && let (Some(from), Some(into)) = (nullary_sort(from), nullary_sort(into))
         {
-            self.sorts.below(from, into)
+            self.injection_kept(injection)
+                && self.sorts.below(from, into)
                 && self.apart.constructor(constructor)
                 && !self.anywhere.contains(constructor.name.as_str())
                 && self
