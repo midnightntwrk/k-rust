@@ -2850,15 +2850,12 @@ endmodule
         .unwrap()
         .reading_id("description");
     assert!(default.readings.contains(&description), "{default:?}");
-    match strict.answer {
-        DirectAnswer::Unsupported {
-            ref ticket,
-            ref cause,
-        } => {
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(*ticket, tickets::STRICT_STOP, "{cause}");
             assert!(cause.contains("count-empty-needle"), "{cause}");
         }
-        ref other => panic!("{other:?}"),
+        other => panic!("{other:?}"),
     }
     assert!(strict.readings.is_empty(), "{strict:?}");
 }
