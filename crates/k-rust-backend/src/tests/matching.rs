@@ -4738,6 +4738,7 @@ fn an_overload_member_clash_rests_on_the_overload_row() {
         let member = Some(ConstructorGround::OverloadMember {
             not_meet_closed,
             unclean: false,
+            clean_rests: crate::term::WrittenSelectedCount::default(),
         });
         for (left, right, expected) in [
             (
