@@ -535,7 +535,8 @@ fn generated_collection_collisions_have_negative_shape_flags() {
 /// free constructors of one and two arguments, an `anywhere` symbol with and without the
 /// evaluated mark), so that keys of one skeleton, equal keys and keys of different skeletons
 /// are all frequent, and keys that are not rigid (variables, function applications, and maps,
-/// sets and lists, bare or below a constructor). [`KeyCoverage`] counts these classes.
+/// sets and lists, bare or below a constructor). [`KeyCoverage`] counts these classes. Every
+/// injection injects from its operand's sort ([`injections_are_well_sorted`]).
 fn grouping_key() -> impl Strategy<Value = Term> {
     use proptest::prelude::*;
     let sorts = || {
@@ -625,8 +626,9 @@ fn grouping_key() -> impl Strategy<Value = Term> {
                 .prop_map(move |elements| Term::set(sets.clone(), elements, None)),
             1 => prop::collection::vec(inner.clone(), 0..3)
                 .prop_map(move |items| Term::list(lists.clone(), items, None)),
-            3 => (sorts(), sorts(), inner.clone())
-                .prop_map(|(source, target, term)| Term::injection(source, target, term)),
+            // An injection's source is its operand's sort, as `inj{From, To}(From)` declares.
+            3 => (sorts(), inner.clone())
+                .prop_map(|(target, term)| Term::injection(term.sort(), target, term)),
             3 => inner.clone().prop_map(move |term| Term::application(loc.clone(), vec![], vec![term])),
             2 => (inner.clone(), inner.clone())
                 .prop_map(move |(left, right)| Term::application(pair.clone(), vec![], vec![left, right])),
@@ -642,6 +644,39 @@ fn grouping_key() -> impl Strategy<Value = Term> {
         ]
     });
     prop_oneof![3 => templates, 1 => random]
+}
+
+/// Whether every injection in `term` injects from its operand's sort, as a text's
+/// `inj{From, To}(From)` declares: an injection whose source is another sort than its operand's
+/// is no term of any text, and the matcher, which lifts a pattern through a subject's injection
+/// by its source, assumes it never meets one.
+fn injections_are_well_sorted(term: &Term) -> bool {
+    match term.kind() {
+        TermKind::Injection { source, term, .. } => {
+            *source == term.sort() && injections_are_well_sorted(term)
+        }
+        TermKind::And(left, right) => {
+            injections_are_well_sorted(left) && injections_are_well_sorted(right)
+        }
+        TermKind::Application { arguments, .. } => arguments.iter().all(injections_are_well_sorted),
+        TermKind::Map { entries, rest, .. } => {
+            entries.iter().all(|(key, value)| {
+                injections_are_well_sorted(key) && injections_are_well_sorted(value)
+            }) && rest.iter().all(injections_are_well_sorted)
+        }
+        TermKind::Set { elements, rest, .. } => {
+            elements.iter().all(injections_are_well_sorted)
+                && rest.iter().all(injections_are_well_sorted)
+        }
+        TermKind::List { heads, rest, .. } => {
+            heads.iter().all(injections_are_well_sorted)
+                && rest.iter().all(|(middle, tail)| {
+                    injections_are_well_sorted(middle)
+                        && tail.iter().all(injections_are_well_sorted)
+                })
+        }
+        TermKind::DomainValue { .. } | TermKind::Variable(_) => true,
+    }
 }
 
 /// A map, a set and a list definition over the sort `SortKItem`, for keys that hold a
@@ -772,6 +807,7 @@ fn grouped_disequalities_are_the_pairwise_ones() {
     for case in 0..CASES {
         let keys = strategy.new_tree(&mut runner).expect("a case").current();
         for key in &keys {
+            assert!(injections_are_well_sorted(key), "{key:?}");
             coverage.count(key);
         }
         let set = Term::set(set_definition.clone(), keys, None);
@@ -887,7 +923,8 @@ fn reading_groups_state_and_record_what_the_pairwise_checks_do() {
 /// The grouping states the pairwise disequalities on each generated key beside its one-edit
 /// neighbours (`generators::one_edit_neighbours`: a collection's rest or definition, one sort, a
 /// variable's name, one symbol or one domain value changed at any depth), keys that agree on
-/// every field but one and so share a skeleton or differ in it by that field alone.
+/// every field but one and so share a skeleton or differ in it by that field alone. The
+/// neighbours kept are well-sorted ones ([`injections_are_well_sorted`]).
 #[test]
 fn grouped_disequalities_are_the_pairwise_ones_on_one_edit_neighbours() {
     use proptest::prelude::*;
@@ -906,10 +943,13 @@ fn grouped_disequalities_are_the_pairwise_ones_on_one_edit_neighbours() {
             .expect("a case")
             .current();
         let mut keys = vec![key.clone()];
+        // An edit of an injection's source, or of the sort of the term it injects, leaves the
+        // injection ill-sorted: no text holds that neighbour, so it is dropped.
         keys.extend(
             one_edit_neighbours(&key)
                 .into_iter()
-                .map(|(_, neighbour)| neighbour),
+                .map(|(_, neighbour)| neighbour)
+                .filter(injections_are_well_sorted),
         );
         neighbours += keys.len() - 1;
         let set = Term::set(set_definition.clone(), keys, None);

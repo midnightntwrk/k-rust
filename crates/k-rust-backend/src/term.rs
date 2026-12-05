@@ -1678,6 +1678,15 @@ impl SymbolAttributes {
         self
     }
 
+    /// These attributes with the source sorts at which kk:t401-inj-ctor-distinct's convention
+    /// holds of the symbol set to `sources` ([`Self::apart_from_injection`]), for a symbol built
+    /// without a text, as internalizing a text records them.
+    #[must_use]
+    pub fn with_injection_sources_apart(mut self, sources: BTreeSet<Sort>) -> Self {
+        self.apart_from_injections = Arc::new(sources);
+        self
+    }
+
     /// These attributes with the KORE `anywhere` attribute set to `anywhere`.
     ///
     /// The flag is private, so a struct literal cannot set it; the builder is the way:
@@ -6290,7 +6299,8 @@ fn same_application<'t>(left: &'t Term, right: &'t Term) -> head::SameApplicatio
 /// ([`head::Apart::of_convention_injection`]), under the same gate as a stated pair: the
 /// convention's sentence is of the stated form F2's shape, and makes the two disjoint, not
 /// different values where both may be empty. A free constructor's application and an
-/// injection have fixed roots, which [`apart_step`] separates before this is asked.
+/// injection have fixed roots, which [`apart_step`] compares before this is asked, by the same
+/// convention ([`head::Apart::of_roots`]).
 #[inline]
 fn stated_apart_step<'t>(left: &'t Term, right: &'t Term) -> ApartStep<'t> {
     if let Some(same) = head::SameApplication::of_stated_one_way(left, right) {
@@ -6363,8 +6373,9 @@ fn apart_step<'t>(
             {
                 // A pair no reading of kk:t396 speaks of (a free constructor against a domain
                 // value, a collection, a symbol without `constructor{}()` outside kk:t818's
-                // scope, or one of another sort, t396 (6) and (13)) is not apart by its roots:
-                // the search goes on to the next pair, which may decide.
+                // scope, or one of another sort, t396 (6) and (13)), and an application against
+                // an injection kk:t401-inj-ctor-distinct's convention does not part, is not apart
+                // by its roots: the search goes on to the next pair, which may decide.
                 let apart = head::Apart::of_roots(witness, left_root, right_root);
                 if apart.constructor_ground() == Some(head::ConstructorGround::Unstated) {
                     ApartStep::Undecided

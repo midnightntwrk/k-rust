@@ -5747,7 +5747,20 @@ fn hook_carries_id() -> String {
 fn assert_hook_silence_ends(control: &str, nomodel: &[&str]) {
     let (text, start, module) =
         case_inputs(&catalogue().join(format!("native/controls/{control}/kore-k.toml")));
-    let (strict, default) = strict_and_default(&text, &module, &start);
+    assert_hook_silence_text_ends(control, &text, &module, &start, nomodel);
+}
+
+/// [`assert_hook_silence_ends`] of the text `text`, its module `module` and its start `start`,
+/// `control` naming it in a failure.
+#[track_caller]
+fn assert_hook_silence_text_ends(
+    control: &str,
+    text: &str,
+    module: &str,
+    start: &str,
+    nomodel: &[&str],
+) {
+    let (strict, default) = strict_and_default(text, module, start);
     match &default.answer {
         DirectAnswer::NoModel { entries, cause } => {
             assert_eq!(
@@ -5850,19 +5863,25 @@ endmodule []
 /// element of `N` and none of `S`: under `hook-carries` no value there, against the one-value
 /// sentence, so no model, whatever the run's own instance `pick{N, N}` computes.
 ///
-/// The ends are KCore's (KRS's correction of c623's end.toml, which still states the finals
-/// `c(2)` of the run alone, has not landed): under the default, `nomodel` of
-/// kk:t836-written-facts-no-denotation alone (the written one-value sentence; `pick` has no
-/// equation, so kk:t190-eq-ens-total, an equation's ensures-false against `total`, does not
-/// bear), recording `hook-carries`; strict, open on kk:t207-hook-result-sort. Under `rest` a model
-/// exists and the end is `{c(2)}`. When the end.toml correction lands, read these from it as the
-/// c4462 pin does. The contrast declares `pick` with one sort parameter at `(B, X, X) : X`, at
-/// whose every instance both branches are of the result sort: the run ends at `c(2)`.
+/// The ends are c623's end.toml's: under the default, `nomodel` of
+/// kk:t836-written-facts-no-denotation (the written one-value sentence) and
+/// kk:t465-total-with-function (`pick`'s `function{}()` with `total{}()`, carried by every
+/// instance), the two reading-free facts named together (KCore's naming ruling, a8 2026-12-05,
+/// Q-K2); `pick` has no equation, so kk:t190-eq-ens-total, an equation's ensures-false against
+/// `total`, does not bear. Recording `hook-carries`; strict, open on kk:t207-hook-result-sort.
+/// Under `rest` a model exists and the end is `{c(2)}`. Moved: {t836} alone (cause: the
+/// whole-text reader read `function{}()` with `total{}()` only at a symbol with no sort
+/// parameter, and named a written sentence's entry alone beside it; lane KDITE-K). The contrast
+/// declares `pick` with one sort parameter at `(B, X, X) : X`, at whose every instance both
+/// branches are of the result sort: the run ends at `c(2)`.
 #[test]
 fn an_ite_whose_branch_lies_outside_its_result_sort_at_an_instance_answers_no_model() {
     assert_hook_silence_ends(
         "c623-keqite-instance-two-params",
-        &["kk:t836-written-facts-no-denotation"],
+        &[
+            "kk:t465-total-with-function",
+            "kk:t836-written-facts-no-denotation",
+        ],
     );
     assert_hook_valued_ends(ITE_AT_ONE_PARAMETER, "M", &[r#"Lblc{}(\dv{SortN{}}("2"))"#]);
 }
@@ -5884,6 +5903,70 @@ module M
   axiom{R, SortX} \exists{R}(Val:SortX, \equals{SortX, R}(Val:SortX, Lblpick{SortX}(K0:SortB{}, K1:SortX, K2:SortX))) [functional{}()]
 endmodule []
 "#;
+
+/// The text of KRS's controls c5445 (`result` `SortX`, `condition` `false`) and c5446 (`result`
+/// `SortY`, `condition` `true`): c623's with no one-value sentence of `pick`, no `functional{}()`
+/// on it and no no-junk sentence of `S`, `pick{X, Y}` hooked `KEQUAL.ite` at `(B, X, Y) : result`
+/// with `attributes` beside the hook, and the one rule `go => c(pick{N, N}(condition, 1, 2))`.
+fn ite_two_parameters_unwritten(result: &str, condition: &str, attributes: &str) -> String {
+    format!(
+        r#"[]
+module M
+  sort SortS{{}} []
+  hooked-sort SortN{{}} [hook{{}}("INT.Int")]
+  hooked-sort SortB{{}} [hook{{}}("BOOL.Bool")]
+  symbol Lblgo{{}}() : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblc{{}}(SortN{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  hooked-symbol Lblpick{{SortX, SortY}}(SortB{{}}, SortX, SortY) : {result} [{attributes}hook{{}}("KEQUAL.ite")]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblgo{{}}())) [functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblc{{}}(K0:SortN{{}}))) [functional{{}}()]
+  axiom{{}} \not{{SortS{{}}}} (\and{{SortS{{}}}} (Lblgo{{}}(), Lblc{{}}(X0:SortN{{}}))) []
+  axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lblc{{}}(Lblpick{{SortN{{}}, SortN{{}}}}(\dv{{SortB{{}}}}("{condition}"), \dv{{SortN{{}}}}("1"), \dv{{SortN{{}}}}("2")))) []
+  axiom{{}} \not{{SortS{{}}}}(\and{{SortS{{}}}}(Lblgo{{}}(), Lblc{{}}(Y0:SortN{{}}))) [constructor{{}}()]
+  axiom{{}} \implies{{SortS{{}}}}(\and{{SortS{{}}}}(Lblc{{}}(X0:SortN{{}}), Lblc{{}}(Y0:SortN{{}})), Lblc{{}}(\and{{SortN{{}}}}(X0:SortN{{}}, Y0:SortN{{}}))) [constructor{{}}()]
+endmodule []
+"#
+    )
+}
+
+/// c5445 and c5446 (KRS's KDITEPROBE controls): `pick{X, Y}`, hooked `KEQUAL.ite` at
+/// `(B, X, Y) : X` (c5445) or `: Y` (c5446), declared `function{}()` and `total{}()` with no
+/// `functional{}()` and no written one-value sentence, and `S` with no no-junk sentence. Each
+/// instance of the declaration carries the two attributes (kk:t454-sort-parametric-hook-signature
+/// [ruling.kore] (2)), so kk:t465-total-with-function gives `pick{S, N}` (c5445; `pick{N, S}` at
+/// c5446) exactly one element of `S` at every argument; under `hook-carries` the conditional's
+/// value at a false (c5446: true) condition is an element of `N`, none of `S`, so no value there.
+/// Every carrier is nonempty (introduction-to-matching-logic.tex:704-707), whatever `S` holds
+/// beyond `go` and the c-terms, so such a tuple of elements is there: no model under
+/// `hook-carries`, by t465 alone (no written sentence, so not t836). The run applies only the
+/// passing instance `pick{N, N}`. Default: `nomodel` {t465}, recording `hook-carries`; strict:
+/// open on kk:t207-hook-result-sort, no finals. Before, the whole-text reader read the two
+/// attributes only at a symbol with no sort parameter, and a default run answered the wrong value
+/// `{c(2)}` (c5446: `{c(1)}`).
+///
+/// The contrast differs in `total{}()` alone: with `function{}()` and no `total{}()` no fact
+/// states a value of `pick{S, N}`, the hook's silence contradicts nothing, and the run ends at
+/// `c(2)` (`c(1)`) in both modes, `hook-carries` unrecorded.
+#[test]
+fn a_sort_parametric_total_ite_silent_at_an_unapplied_instance_answers_no_model_by_t465() {
+    for (control, result, condition, finals) in [
+        ("c5445", "SortX", "false", r#"Lblc{}(\dv{SortN{}}("2"))"#),
+        ("c5446", "SortY", "true", r#"Lblc{}(\dv{SortN{}}("1"))"#),
+    ] {
+        assert_hook_silence_text_ends(
+            control,
+            &ite_two_parameters_unwritten(result, condition, "function{}(), total{}(), "),
+            "M",
+            "Lblgo{}()",
+            &["kk:t465-total-with-function"],
+        );
+        assert_hook_valued_ends(
+            &ite_two_parameters_unwritten(result, condition, "function{}(), "),
+            "M",
+            &[finals],
+        );
+    }
+}
 
 /// KRS's LAWPROBE5 controls c5193 and c5197, each a written law at a rule's left side whose
 /// theory has no model under the reading that ends it (c5193: default nomodel {t396, t836},
@@ -7933,3 +8016,115 @@ module CYCINJ-PLAIN-DV
   axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, Z:SortT{}), Lblother{}()) []
 endmodule []
 "#;
+
+/// APARTSTEP's text: a sort A below T (written with `inj`), constructors `a` of A, `z` and
+/// `s(T)` of T, and of P `get(T)`, `check(T, T)`, `yes`, `no`, `found` and `other`, each with a
+/// written one-value sentence; r1 `get(inj{A, T}(a)) => yes` of priority 40, r2 `get(Z) => no`,
+/// r3 `check(X, X) => found` of priority 40, r4 `check(X, Z) => other`. With `several`, the text
+/// also declares `inj2` with `sortInjection{}()`.
+fn apartstep_text(several: bool) -> String {
+    let second = if several {
+        "  symbol inj2{From, To}(From) : To [sortInjection{}()]\n"
+    } else {
+        ""
+    };
+    format!(
+        r#"[]
+module APARTSTEP
+  sort SortA{{}} []
+  sort SortT{{}} []
+  sort SortP{{}} []
+{second}  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  symbol Lbla{{}}() : SortA{{}} [constructor{{}}()]
+  symbol Lblz{{}}() : SortT{{}} [constructor{{}}()]
+  symbol Lbls{{}}(SortT{{}}) : SortT{{}} [constructor{{}}()]
+  symbol Lblget{{}}(SortT{{}}) : SortP{{}} [constructor{{}}()]
+  symbol Lblcheck{{}}(SortT{{}}, SortT{{}}) : SortP{{}} [constructor{{}}()]
+  symbol Lblyes{{}}() : SortP{{}} [constructor{{}}()]
+  symbol Lblno{{}}() : SortP{{}} [constructor{{}}()]
+  symbol Lblfound{{}}() : SortP{{}} [constructor{{}}()]
+  symbol Lblother{{}}() : SortP{{}} [constructor{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, inj{{SortA{{}}, SortT{{}}}} (From:SortA{{}}))) [subsort{{SortA{{}}, SortT{{}}}}()]
+  axiom{{R}} \exists{{R}} (Val:SortA{{}}, \equals{{SortA{{}}, R}} (Val:SortA{{}}, Lbla{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lblz{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lbls{{}}(K0:SortT{{}}))) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblget{{}}(K0:SortT{{}}))) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblcheck{{}}(K0:SortT{{}}, K1:SortT{{}}))) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblyes{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblno{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblfound{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblother{{}}())) []
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblget{{}}(inj{{SortA{{}}, SortT{{}}}}(Lbla{{}}())), Lblyes{{}}()) [priority{{}}("40")]
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblget{{}}(Z:SortT{{}}), Lblno{{}}()) []
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblcheck{{}}(X:SortT{{}}, X:SortT{{}}), Lblfound{{}}()) [priority{{}}("40")]
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblcheck{{}}(X:SortT{{}}, Z:SortT{{}}), Lblother{{}}()) []
+endmodule []
+"#
+    )
+}
+
+/// APARTSTEP's starts: `get(s(z))` (r1's injection against `s`'s application) and
+/// `check(s(z), inj{A, T}(a))` (r3's two occurrences of X bound to the two).
+const APARTSTEP_STARTS: [&str; 2] = [
+    "Lblget{}(Lbls{}(Lblz{}()))",
+    "Lblcheck{}(Lbls{}(Lblz{}()), inj{SortA{}, SortT{}}(Lbla{}()))",
+];
+
+/// APARTSTEP (soundness): an application and an injection are apart by their roots only where
+/// kk:t401-inj-ctor-distinct's convention parts them. With two `sortInjection{}()` symbols the
+/// convention adds no sentence (kk:t841-several-sort-injections (4)), and nothing else states
+/// `s(z)` apart from `inj{A, T}(a)`: one interpretation has `s(z) = inj(a)`, so r1 and r3 may
+/// apply. Before the fix both starts answered the lower rule's one final in default mode
+/// (`{no}`, `{other}`, recording only t400's one-value): a WRONG VALUE, the matcher, the rule
+/// index and the apartness search each parting the pair by its root kinds. Now neither answers
+/// that one final, and a strict run stops. The contrast, one injection, is parted by the
+/// convention (settled, recording nothing of its own) and keeps its answers.
+#[test]
+fn apartstep_application_against_injection_rests_on_the_convention() {
+    let several = apartstep_text(true);
+    for (start, parted) in APARTSTEP_STARTS
+        .into_iter()
+        .zip(["Lblno{}()", "Lblother{}()"])
+    {
+        let record = direct_record(
+            &several,
+            "APARTSTEP",
+            start,
+            BUDGET,
+            ReadingModeArg::Default,
+        )
+        .unwrap();
+        if let DirectAnswer::Finals(finals) = &record.answer {
+            assert_ne!(
+                printed(finals),
+                [parted],
+                "several {start}: {:?}",
+                record.readings
+            );
+        }
+        let strict =
+            direct_record(&several, "APARTSTEP", start, BUDGET, ReadingModeArg::Strict).unwrap();
+        assert!(
+            matches!(strict.answer, DirectAnswer::Unsupported { .. }),
+            "several {start} strict: {:?}",
+            strict.answer
+        );
+    }
+    let one = apartstep_text(false);
+    for (start, parted) in APARTSTEP_STARTS
+        .into_iter()
+        .zip(["Lblno{}()", "Lblother{}()"])
+    {
+        let record =
+            direct_record(&one, "APARTSTEP", start, BUDGET, ReadingModeArg::Default).unwrap();
+        match &record.answer {
+            DirectAnswer::Finals(finals) => assert_eq!(printed(finals), [parted], "{start}"),
+            other => panic!("one {start}: {other:?}"),
+        }
+        assert_eq!(
+            record.readings,
+            ["kk:t400-ctor-functional#one-value"],
+            "{start}"
+        );
+    }
+}
