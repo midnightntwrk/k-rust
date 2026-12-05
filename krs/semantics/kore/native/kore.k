@@ -27260,8 +27260,9 @@ module KORE-NATIVE
   // only guards the calls).
   //
   // The carrier. Between steps a value stands in the term as a \dv of its sort spelled as strDv
-  // spells the string of one character per byte, the code point b for the byte b (dvLitBytes), an
-  // internal form only kore.k's writer builds. It becomes host Bytes in one application only
+  // spells the string of one character per byte, the code point b for the byte b (dvLitBytes): the
+  // \dv that denotes that value (kk:t405-hook-attribute (12)), in the canonical form's one spelling.
+  // It becomes host Bytes in one application only
   // (litArg: textBytes, by Int2Bytes(1, b, LE) at each byte, kk:t180-int2bytes-length, and +Bytes)
   // and a carrier again in encodeH (bytesText, by lengthBytes and the lookup at each valid index,
   // t177). It never goes through the host's String2Bytes or Bytes2String: it was built while
@@ -27269,13 +27270,19 @@ module KORE-NATIVE
   // It is also the value's written form in an end: kk:t835-bytes-end-written-form (settled, G10)
   // writes a Bytes value as that \dv, so canonP keeps it as it is (rule t835-bytes-end-dv, below).
   //
+  // A \dv of a Bytes sort written in a text is read (G11, rule t405-bytes-dv-read, below).
+  // kk:t405-hook-attribute (12), as re-read 2026-11-30 (a8's ruling), and [ruling.kore] (3) at
+  // BYTES.Bytes state its value: \dv{S}(L) denotes the sequence of bytes whose values are the code
+  // points of L's decoded string, in order, one byte per code point, where each is at most 0xFF
+  // (litOf, bytesLit: dvLitBytes); two literals of one decoded string are one element, of two
+  // different ones two (dvMatch reads the decoded strings). That is the carrier's own form, so a
+  // text's \dv and kore.k's carrier are one value form, and ev writes a text's \dv in the carrier's
+  // spelling (dvValue, strDv). A \dv whose decoded string holds a code point above 0xFF holds no
+  // Bytes literal and K's text gives it no denotation (t405 (12), as reason (11) says of an Int \dv
+  // that is no literal): bytesLit gives dvLitNone, and it is held as written (t405-no-literal-held),
+  // its missing one-value fact answered as at Int and Bool (litWhy's dvLitNone).
+  //
   // What is not read, and why.
-  //   - A \dv of a Bytes sort written in a text. kk:t405-hook-attribute (12), as re-read
-  //     2026-11-30 (a8's ruling), states its value: the bytes of its decoded code points, one byte
-  //     per code point, and no denotation at a code point above 0xFF. kore.k does not read it yet:
-  //     dvRead stays false at a Bytes sort, and such a \dv answers KK-WAVE0-S2-DV at the gate, as
-  //     before, a reading kore.k lacks (gap G10), not the text's silence. A Bytes value reaches a term only from an operation
-  //     (.Bytes, Int2Bytes, and the operations over those).
   //   - Endianness and Signedness carry no sort hook (domains.md:2038-2054). K's text declares LE,
   //     BE, Signed and Unsigned with the attributes symbol(littleEndianBytes), symbol(bigEndianBytes),
   //     symbol(signedBytes), symbol(unsignedBytes), which a KORE declaration writes as the attribute
@@ -27334,8 +27341,11 @@ module KORE-NATIVE
   rule bytesText(B:Bytes, I) => chrChar(B[I]) +String bytesText(B, I +Int 1) requires 0 <=Int I andBool I <Int lengthBytes(B)
   rule bytesText(_, I) => "" requires I <Int 0
 
-  // The carrier read back (litOf): the decoded string, each character a byte. dvRead is not
-  // widened, so no \dv a text writes at a Bytes sort reaches this rule. A sort is one domain's by its
+  // A \dv of a Bytes sort is read at the gate (G11; kk:t405-hook-attribute (12) and [ruling.kore] (3)
+  // at BYTES.Bytes), as STRSLICE's dvRead reads a String sort's.
+  rule [t405-bytes-dv-read]: dvRead(At, S:KoreSort) => true requires domainSort(At, S, "BYTES.Bytes") [priority(40)]
+  // A Bytes \dv, written in a text or the carrier, read (litOf): its decoded string, each code point
+  // a byte where every one is at most 0xFF (dvLitBytes), else no denotation (dvLitNone). A sort is one domain's by its
   // one sort hook, and a token sort carries none (tokenSort), so a Bytes sort is neither STRING.String's
   // nor a token sort; the last two conjuncts state that, making this equation, STRSLICE's litOf and
   // t440-distinct-elements apart by complementary literals.
@@ -27354,10 +27364,14 @@ module KORE-NATIVE
   // with hook BYTES.Bytes, \dv{S}(L), L a literal whose decoded code points are the bytes in order,
   // denotes exactly that value in every model (kk:t405-hook-attribute [ruling.kore] (3)), so a final
   // holding the value is written with that \dv in its place, its context kept; a \dv needs no symbol
-  // of the text, so no Bytes value is unwritable (t835 (6)). The carrier is that \dv: the gate
-  // refuses every \dv a text writes at a Bytes sort (dvRead), so the only one a term holds is
-  // kore.k's own, built by strDv (encodeH, dvValue) from the string of one code point per byte, in
-  // the canonical form's one spelling (\xhh off printable ASCII), the spelling an end is compared in.
+  // of the text, so no Bytes value is unwritable (t835 (6)). The carrier is that \dv, and every Bytes
+  // \dv a term holds is written by strDv (encodeH, dvValue) from the string of one code point per
+  // byte, in the canonical form's one spelling (\xhh off printable ASCII), the spelling an end is
+  // compared in: a hook's result by encodeH, and a \dv a text writes (read since G11,
+  // t405-bytes-dv-read) by ev's dvValue, which respells it from its decoded string wherever it
+  // stands, so \dv{S}("\x61") reaches an end as \dv{S}("a"). The one Bytes \dv a term holds as
+  // written is one with no denotation (a code point above 0xFF, dvLitNone; t405-no-literal-held), as
+  // an Int or Bool \dv that is no literal is: it is no value, so no value's spelling applies to it.
   rule [t835-bytes-end-dv]: canonP(_, At, \dv { S:KoreSort } ( L:KoreString )) => canonOk(\dv { S } ( L ))
     requires domainSort(At, S, "BYTES.Bytes")
 

@@ -1,0 +1,28 @@
+[]
+module C2085-G11-BYTES-DV-READ
+  sort SortS{} []
+  // B is Bytes's domain and N Int's, by their sort hooks; E and G are plain sorts holding BE and
+  // Unsigned, with the ids and keywords kompile writes for them
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  sort SortG{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortB{}) : SortS{} []
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes")]
+  symbol LblunsignedBytes{}() : SortG{} [constructor{}(), symbol'Kywd'{}("unsignedBytes")]
+  // len, get and b2i are BYTES.length, BYTES.get and BYTES.bytes2int, by their hooks
+  hooked-symbol Lbllen{}(SortB{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.length")]
+  hooked-symbol Lblget{}(SortB{}, SortN{}) : SortN{} [function{}(), hook{}("BYTES.get")]
+  hooked-symbol Lblb2i{}(SortB{}, SortE{}, SortG{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.bytes2int")]
+  // go, every c-term, BE and Unsigned denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortN{}, K5:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblbigEndianBytes{}())) []
+  axiom{R} \exists{R} (Val:SortG{}, \equals{SortG{}, R} (Val:SortG{}, LblunsignedBytes{}())) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortB{}))) []
+  // the Bytes literal of the bytes ff 00 09: its length and its three bytes; the literal "ab" read
+  // big endian unsigned; and the bytes 61 ff written by a \x escape and an eight-digit escape
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllen{}(\dv{SortB{}}("\xff\x00\t")), Lblget{}(\dv{SortB{}}("\xff\x00\t"), \dv{SortN{}}("0")), Lblget{}(\dv{SortB{}}("\xff\x00\t"), \dv{SortN{}}("1")), Lblget{}(\dv{SortB{}}("\xff\x00\t"), \dv{SortN{}}("2")), Lblb2i{}(\dv{SortB{}}("ab"), LblbigEndianBytes{}(), LblunsignedBytes{}()), \dv{SortB{}}("\x61\U000000ff"))) []
+endmodule []

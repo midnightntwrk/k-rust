@@ -526,6 +526,9 @@ t405-int-ctor-ctor-unmentioned-taken = ["silent"]
 # mutant (rest, each interpretation's own map, no reading) breaks a BYTES hook's settled value, as
 # t184's mutants do, so `hooks`.
 t461-rest-evidence = ["hooks"]
+# G11: a Bytes \dv left unread breaks t405 (12)'s settled value of a BYTES.Bytes literal, as
+# int-literal-kept-as-written breaks Int's, so `hooks`.
+t405-bytes-dv-unread = ["hooks"]
 t143-abs-zero-rest-taken = ["defaults"]
 t728-field-taken = ["defaults"]
 t532-argument-order-abscissa-first-taken = ["defaults"]

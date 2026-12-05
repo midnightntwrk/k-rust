@@ -5,7 +5,7 @@
 # hand. A stale range only mislabels a group; it never changes an answer. Keep it current when a
 # section moves; a binding route that reads comment ranges (queued with e1) is the durable source.
 
-kore_k_at = "c5f5792ee4f4b9e3414b8620137b3f727d7ad61f"
+kore_k_at = "1b377795aa0ab6599784331b6f3290f47933d6c8"
 
 [[section]]
 name = "answers"
@@ -225,36 +225,36 @@ first_line = 27247
 
 [[section]]
 name = "12 (c). the total MAP and SET operations (lane KKCOLLQ)"
-first_line = 29990
+first_line = 30004
 
 [[section]]
 name = "FLOATSLICE: FLOAT values and hooks"
-first_line = 32650
+first_line = 32664
 
 [[section]]
 name = "KEQSLICE: KEQUAL.ite at an instance"
-first_line = 35347
+first_line = 35361
 
 [[section]]
 name = "KDPARAM: a silent hook at an instance"
-first_line = 35452
+first_line = 35466
 
 [[section]]
 name = "MINTWIDTH: a MINT hook at an instance"
-first_line = 35508
+first_line = 35522
 
 [[section]]
 name = "PARAM2: LIST's MInt variants at an instance"
-first_line = 35607
+first_line = 35621
 
 [[section]]
 name = "PARAM5, PARAM6: a MINT hook at an instance of no width"
-first_line = 35663
+first_line = 35677
 
 [[section]]
 name = "SUBSTSLICE: SUBSTITUTION.substOne and substMany at an instance"
-first_line = 36170
+first_line = 36184
 
 [[section]]
 name = "TOKENSLICE: hookless tokens and the token hooks"
-first_line = 36577
+first_line = 36591
