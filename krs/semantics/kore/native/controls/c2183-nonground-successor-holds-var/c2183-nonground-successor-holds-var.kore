@@ -15,6 +15,8 @@ module C2183-NONGROUND-SUCCESSOR-HOLDS-VAR
   axiom{} \not{SortP{}} (\and{SortP{}} (Lblgo{}(X0:SortT{}), Lblh{}(Y0:SortT{}))) []
   axiom{} \not{SortP{}} (\and{SortP{}} (Lblgo{}(X0:SortT{}), Lbld{}())) []
   axiom{} \not{SortP{}} (\and{SortP{}} (Lblh{}(X0:SortT{}), Lbld{}())) []
+  // go is one to one: two go-terms share an element only at a shared argument
+  axiom{} \implies{SortP{}}(\and{SortP{}}(Lblgo{}(X0:SortT{}), Lblgo{}(Y0:SortT{})), Lblgo{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}))) []
   // r1: go(X) => #Bottom (no priority attribute: 50), kk:t127-rule-rhs-bottom's rule
   axiom{} \rewrites{SortP{}} (Lblgo{}(X:SortT{}), \bottom{SortP{}}()) []
   // r2: go(X) => h(X), of priority 60: its successor holds the start's variable
