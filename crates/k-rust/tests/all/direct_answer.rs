@@ -6267,7 +6267,8 @@ fn hooknv_c5340_c5341_a_total_hooks_settled_no_value_is_named_by_t465_alone() {
 /// REACH (KCore via a8, 2026-12-05): where a registry row's decided reading gives a hook
 /// application no value and the text states it one value, the default end is no model, naming
 /// kk:t836-written-facts-no-denotation (here, a written one-value sentence of the hooked symbol
-/// at every argument) and recording the row's reading; the strict end is open on the row's
+/// at every argument; beside kk:t465-total-with-function at c4111, whose `chr` is declared
+/// `total{}()` too) and recording the row's reading; the strict end is open on the row's
 /// entry. Each control below: its row's recorded reading, and the parameter a strict run stops
 /// at. Moved: c4111, c4216, c4217 and c4247 answered a ticket on this route, the application
 /// withheld under KK-KRUST-L3-NO-VALUE-BESIDE-STATED-ONE-VALUE (a8's interim ruling, which REACH
@@ -6315,7 +6316,15 @@ fn reach_a_decided_no_value_beside_a_written_one_value_answers_nomodel() {
         let default = control_record(control, ReadingModeArg::Default);
         match &default.answer {
             DirectAnswer::NoModel { entries, cause } => {
-                assert_eq!(entries, &BTreeSet::from([T836]), "{control}: {cause}");
+                // c4111's `chr` is declared `total{}()` beside `function{}()` too: the two
+                // reading-free routes are named together (KCore's naming ruling, a8 2026-12-05,
+                // Q-K2).
+                let expected = if control.starts_with("c4111-") {
+                    BTreeSet::from([T465, T836])
+                } else {
+                    BTreeSet::from([T836])
+                };
+                assert_eq!(entries, &expected, "{control}: {cause}");
             }
             other => panic!("{control} default: {other:?}"),
         }

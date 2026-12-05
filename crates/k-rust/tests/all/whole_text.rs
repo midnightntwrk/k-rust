@@ -7393,18 +7393,23 @@ fn the_entries_of_a_refuted_ensures_are_t190_beside_the_fact() {
 
 /// c4110: `chr`, hooked `STRING.chr`, declared `function{}()` with `total{}()` and stated one
 /// value by a written sentence, whose hook gives `chr` no value off the code points
-/// (kk:t174-chr-off-range): the written sentence states the one value, so the answer is
-/// end.toml's {t836} alone in both modes, neither t465 (a written sentence beside the attributes)
-/// nor t190 (a hook's no value, no `ensures`). Before, every ground `total` record named t190.
+/// (kk:t174-chr-off-range, settled): `total{}()` beside `function{}()` and the written sentence
+/// both state the one value, two reading-free routes of equal rank, so the answer is no model
+/// named {t465, t836} in both modes (KCore's naming ruling, adopted by a8 2026-12-05, Q-K2), not
+/// t190 (a hook's no value, no `ensures`). Moved: {t836} alone, end.toml's set, which is stale
+/// under that ruling (for KRS). Before that, every ground `total` record named t190.
 #[test]
-fn a_hooked_total_with_a_written_sentence_names_t836_alone() {
+fn a_hooked_total_with_a_written_sentence_names_t465_and_t836() {
     const CONTROL: &str = "c4110-chrrec-t174-chr-written-one-value";
     let inputs = control(CONTROL);
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let answer = record(&inputs, mode).answer;
         assert_eq!(
             no_model_ids(&answer),
-            Some(end_no_model(CONTROL)),
+            ids(&[
+                "kk:t465-total-with-function",
+                "kk:t836-written-facts-no-denotation"
+            ]),
             "{mode:?}: {answer:?}"
         );
     }
