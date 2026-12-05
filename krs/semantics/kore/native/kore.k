@@ -8904,7 +8904,7 @@ module KORE-NATIVE
          ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), writtenFactsNoDen()))        // WREQINJ: the same, t836 (f) beside t401 at equal rank (KCore 2026-12-04, LAWFIX1)
          ListItem(wevIds(cxFa(Cx), St))                                               // LAWFIX2: a written V = c(..) beside c apart from a valued d; t836, t396 beside it where t396's default parts them
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))              // SINGLESB3: t465 alone, t836 (c) leaving it to t465 (NAMEPREC)
-         ListItem(itePNoModel(cxFa(Cx)))                                              // C623: KEQUAL.ite's written one-value schema at a failing instance, t836 (c); t465 beside it at function{}() and total{}() (ITETOTAL)
+         ListItem(itePNoModel(cxFa(Cx)))                                              // C623: KEQUAL.ite's written one-value schema at a failing instance, t836 (c); t465 beside it at function{}() and total{}() (ITETOTAL), alone where none is written (ITEFIX)
          ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(wieNm in wclVerdicts(cxFa(Cx), St), convLawEntry()))           // C5006: a convention law of t406 (5) against written sentences
          ListItem(wholeIf(wieNm in wlwVerdicts(cxFa(Cx), St), writtenFactsNoDen()))      // CONVLAW3: a written law's instances against written sentences, t836 (f), (g)
@@ -9012,55 +9012,86 @@ module KORE-NATIVE
   // function{}() and total{}() t836 is named alone. kk:t190-eq-ens-total does not bear: it states a
   // no model only where a written equation's ensures gives the no value beside total{}(), and this
   // check reads no equation (instHeld reads the inst facts factInst draws from written one-value
-  // sentences alone). The check holds only where F's one-value sentence is written at the instance
-  // (instHeld); a failing instance of a total F with no such sentence is not read here. Under t207's
-  // rest the failing instance states nothing and a model exists (c623's strict end, open on t207).
-  // The alternatives: mutation t207-ite-instance-unread, the failing instance's no value not read
-  // against the written sentence, the run going on to the rules and the start; mutation
-  // ite-instance-total-union-dropped, t836 named alone beside function{}() and total{}() (before
-  // ITETOTAL).
+  // sentences alone).
+  // No written sentence (ITEFIX; a wrong value before it, native/controls/
+  // c5445-kditeprobe-keqite-instance-total-unjunked and its mirror c5446 answering a final). t465's
+  // route above asks no written sentence: function{}() and total{}() are the declaration's, so every
+  // instance's, and the failing instance's no value at (false, s, b) falls at a tuple of elements at
+  // F itself whether or not F's one-value sentence is written. So where totalFnAttrs holds the same
+  // walk is asked again with instHeld set aside (its last argument true: any sort S1 noIntegerSort
+  // takes is a failing instance's point, the declaration's attributes standing in for the written
+  // sentence), still inside itePDecl's form (two distinct sort variables, B passing BOOL.Bool's test),
+  // so a declaration at one sort variable, the library's form, is never read here. Where no sentence
+  // is written at a failing instance, t465 is named alone (rule t465-ite-instance-total-no-value):
+  // t836 (c) reaches a hook's no value beside a written one value, and there is none (a one value
+  // that function{}() beside total{}() states is t465's, t836 reason (6), the narrowed hook form).
+  // Where a sentence is written the rule above names both. Under t207's rest the failing instance
+  // states nothing and a model exists (c623's strict end, open). The alternatives: mutation
+  // t207-ite-instance-unread, the failing instance's no value not read against the written
+  // sentence, the run going on to the rules and the start; mutation ite-instance-total-union-dropped,
+  // t836 named alone beside function{}() and total{}() (before ITETOTAL); mutation
+  // ite-instance-total-unwritten-unread, no id where no sentence is written (before ITEFIX).
+  // functional{}() alone (ITEFIX2; a8 and e1, 2026-12-05; native/controls/
+  // c5447-kditefix-keqite-instance-functional-unjunked, a final before it). Where F's declaration
+  // carries functional{}() and not function{}() beside total{}(), and no sentence is written,
+  // kk:t397-functional-attribute-alone's decided functional-axiom gives every instance the one-value
+  // axiom, as a written schema of F would (the attribute is the declaration's, every instance's,
+  // t454 [ruling.kore] (3), as rule t397-functional-attribute-meaning reads it at oneValueWhy). The
+  // failing instance's no value at (false, s, b) meets it, and t836 (c) (the hook's no value beside
+  // the one value a declared functional{}() states) is named, rule t397-ite-instance-functional-no-value
+  // feeding the written route's rule. t397's reading is recorded, not named; its rest gives no one
+  // value and a model, so the end is open on t397. Where function{}() and total{}() are also there,
+  // t465 supplies the one value under every reading of t397, functional{}() is not the one supplier
+  // and adds no id (as at c623). The alternative: mutation ite-instance-functional-unwritten-unread,
+  // the route dropped, the run going on to the start (before ITEFIX2).
   syntax Set ::= itePNoModel(Facts)                       [function, total, symbol(itePNoModel)]
                | itePNoModelIn(Facts, List)               [function, total, symbol(itePNoModelIn)]
-               | itePIds(Bool, Bool)                      [function, total, symbol(itePIds)]   // the check holds, F's declaration carries function{}() and total{}()
-  syntax Bool ::= itePFails(Facts, KoreSymbolId)          [function, total, symbol(itePFails)]
-                | itePDecl(Facts, KoreSymbolId, KItem)    [function, total, symbol(itePDecl)]   // facts, F, F's declaration
-                | itePWit(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, List)        [function, total, symbol(itePWit)]        // .., F's variables, the result's, B, the symbols left
-                | itePWitAt(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, KItem)     [function, total, symbol(itePWitAt)]      // .., a symbol's declaration
-                | itePWitSorts(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, KoreSorts) [function, total, symbol(itePWitSorts)] // .., its sorts left
+               | itePIds(Bool, Bool)                      [function, total, symbol(itePIds)]   // the check holds at a written sentence or at functional{}() alone; it holds at function{}() and total{}() on F's declaration
+  syntax Bool ::= itePFails(Facts, KoreSymbolId, Bool)    [function, total, symbol(itePFails)]   // .., F, no written sentence asked (ITEFIX)
+                | itePFnl(Facts, KoreSymbolId)            [function, total, symbol(itePFnl)]     // functional{}() the one supplier at a failing instance (ITEFIX2)
+                | itePDecl(Facts, KoreSymbolId, KItem, Bool) [function, total, symbol(itePDecl)]   // facts, F, F's declaration, ..
+                | itePWit(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, List, Bool)        [function, total, symbol(itePWit)]        // .., F's variables, the result's, B, the symbols left, ..
+                | itePWitAt(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, KItem, Bool)     [function, total, symbol(itePWitAt)]      // .., a symbol's declaration, ..
+                | itePWitSorts(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, KoreSorts, Bool) [function, total, symbol(itePWitSorts)] // .., its sorts left, ..
   syntax KoreSorts ::= itePInst(KoreSortVars, KoreId, KoreSort, KoreSort) [function, total, symbol(itePInst)]   // the variables, the result's, S1, B
   rule itePNoModel(facts(Fu, Di, In, At, Sy)) => itePNoModelIn(facts(Fu, Di, In, At, Sy), symIds(At))
   rule itePNoModelIn(_, .List) => .Set
   rule itePNoModelIn(facts(Fu, Di, In, At, Sy), ListItem(F:KoreSymbolId) L)
-    => itePIds(itePFails(facts(Fu, Di, In, At, Sy), F), totalFnAttrs(At, F)) |Set itePNoModelIn(facts(Fu, Di, In, At, Sy), L)
+    => itePIds(itePFails(facts(Fu, Di, In, At, Sy), F, false) orElseBool itePFnl(facts(Fu, Di, In, At, Sy), F),
+               totalFnAttrs(At, F) andThenBool itePFails(facts(Fu, Di, In, At, Sy), F, true))
+       |Set itePNoModelIn(facts(Fu, Di, In, At, Sy), L)
+  rule [t397-ite-instance-functional-no-value]: itePFnl(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
+    => (symHas(At, F, #token("functional", "KoreId")) andBool notBool totalFnAttrs(At, F)) andThenBool itePFails(facts(Fu, Di, In, At, Sy), F, true)
   rule itePNoModelIn(Fa, ListItem(_) L) => itePNoModelIn(Fa, L) [owise]
-  rule itePFails(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
-    => hookIs(At, F, "KEQUAL.ite") andThenBool itePDecl(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F)
+  rule itePFails(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, A:Bool)
+    => hookIs(At, F, "KEQUAL.ite") andThenBool itePDecl(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F, A)
     requires F in_keys(Sy)
-  rule itePFails(_, _) => false [owise]
-  rule itePDecl(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(Vs:KoreSortVars, `kore'Sorts`(B:KoreSort, `kore'Sorts`(X:KoreId, `kore'Sorts`(Y:KoreId, .KoreSorts))), R:KoreSort, _))
-    => itePWit(facts(Fu, Di, In, At, Sy), F, Vs, X, B, symIds(At))
+  rule itePFails(_, _, _) => false [owise]
+  rule itePDecl(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(Vs:KoreSortVars, `kore'Sorts`(B:KoreSort, `kore'Sorts`(X:KoreId, `kore'Sorts`(Y:KoreId, .KoreSorts))), R:KoreSort, _), A:Bool)
+    => itePWit(facts(Fu, Di, In, At, Sy), F, Vs, X, B, symIds(At), A)
     requires R ==K X andBool X =/=K Y andBool sigSort(At, B, "BOOL.Bool")
-  rule itePDecl(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(Vs:KoreSortVars, `kore'Sorts`(B:KoreSort, `kore'Sorts`(X:KoreId, `kore'Sorts`(Y:KoreId, .KoreSorts))), R:KoreSort, _))
-    => itePWit(facts(Fu, Di, In, At, Sy), F, Vs, Y, B, symIds(At))
+  rule itePDecl(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(Vs:KoreSortVars, `kore'Sorts`(B:KoreSort, `kore'Sorts`(X:KoreId, `kore'Sorts`(Y:KoreId, .KoreSorts))), R:KoreSort, _), A:Bool)
+    => itePWit(facts(Fu, Di, In, At, Sy), F, Vs, Y, B, symIds(At), A)
     requires R ==K Y andBool X =/=K Y andBool sigSort(At, B, "BOOL.Bool")
-  rule itePDecl(_, _, _) => false [owise]
-  rule itePWit(_, _, _, _, _, .List) => false
-  rule itePWit(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, ListItem(G:KoreSymbolId) L)
-    => itePWitAt(facts(Fu, Di, In, At, Sy), F, Vs, V, B, Sy:Map [ G ] orDefault G) orElseBool itePWit(facts(Fu, Di, In, At, Sy), F, Vs, V, B, L)
-  rule itePWit(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, ListItem(_) L) => itePWit(Fa, F, Vs, V, B, L) [owise]
-  rule itePWitAt(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, sym(_, As:KoreSorts, R:KoreSort, _))
-    => itePWitSorts(Fa, F, Vs, V, B, `kore'Sorts`(R, As))
-  rule itePWitAt(_, _, _, _, _, _) => false [owise]   // an alias
-  rule itePWitSorts(_, _, _, _, _, .KoreSorts) => false
-  rule itePWitSorts(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, `kore'Sorts`(`kore'Sort'App`(N:KoreId, .KoreSorts), Ss:KoreSorts))
-    => (noIntegerSort(Fu, At, `kore'Sort'App`(N, .KoreSorts)) andThenBool instHeld(Fu, At, F, itePInst(Vs, V, `kore'Sort'App`(N, .KoreSorts), B)))
-       orElseBool itePWitSorts(facts(Fu, Di, In, At, Sy), F, Vs, V, B, Ss)
-  rule itePWitSorts(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, `kore'Sorts`(_:KoreSort, Ss:KoreSorts)) => itePWitSorts(Fa, F, Vs, V, B, Ss) [owise]
+  rule itePDecl(_, _, _, _) => false [owise]
+  rule itePWit(_, _, _, _, _, .List, _) => false
+  rule itePWit(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, ListItem(G:KoreSymbolId) L, A:Bool)
+    => itePWitAt(facts(Fu, Di, In, At, Sy), F, Vs, V, B, Sy:Map [ G ] orDefault G, A) orElseBool itePWit(facts(Fu, Di, In, At, Sy), F, Vs, V, B, L, A)
+  rule itePWit(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, ListItem(_) L, A:Bool) => itePWit(Fa, F, Vs, V, B, L, A) [owise]
+  rule itePWitAt(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, sym(_, As:KoreSorts, R:KoreSort, _), A:Bool)
+    => itePWitSorts(Fa, F, Vs, V, B, `kore'Sorts`(R, As), A)
+  rule itePWitAt(_, _, _, _, _, _, _) => false [owise]   // an alias
+  rule itePWitSorts(_, _, _, _, _, .KoreSorts, _) => false
+  rule itePWitSorts(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, `kore'Sorts`(`kore'Sort'App`(N:KoreId, .KoreSorts), Ss:KoreSorts), A:Bool)
+    => (noIntegerSort(Fu, At, `kore'Sort'App`(N, .KoreSorts)) andThenBool (A orElseBool instHeld(Fu, At, F, itePInst(Vs, V, `kore'Sort'App`(N, .KoreSorts), B))))
+       orElseBool itePWitSorts(facts(Fu, Di, In, At, Sy), F, Vs, V, B, Ss, A)
+  rule itePWitSorts(Fa, F:KoreSymbolId, Vs:KoreSortVars, V:KoreId, B:KoreSort, `kore'Sorts`(_:KoreSort, Ss:KoreSorts), A:Bool) => itePWitSorts(Fa, F, Vs, V, B, Ss, A) [owise]
   rule itePInst(.KoreSortVars, _, _, _) => .KoreSorts
   rule itePInst(`kore'SortVars`(W:KoreId, Ws:KoreSortVars), V:KoreId, S1:KoreSort, B:KoreSort)
     => `kore'Sorts`(#if W ==K V #then S1 #else B #fi, itePInst(Ws, V, S1, B))
   rule [t207-ite-instance-off-sort-no-value]: itePIds(true, T:Bool) => SetItem(writtenFactsNoDen()) |Set wholeIf(T, totalWithFnEntry())
-  rule itePIds(false, _) => .Set
+  rule [t465-ite-instance-total-no-value]: itePIds(false, true) => SetItem(totalWithFnEntry())
+  rule itePIds(false, false) => .Set
   // An empty equation beside a written one-value sentence, and two owise equations, decided at the
   // whole text (WHOLE836; k-rust-a8's ruling 1 of 2026-12-04, binding: the whole-text rule holds of
   // each text and every run, not of the path a run takes). Before WHOLE836 the two forms were read

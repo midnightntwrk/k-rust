@@ -89,6 +89,13 @@ t207-ite-instance-unread = ["hooks"]
 # declaration's function{}() beside total{}() is a second reading-free route of one rank, so the end
 # names {t465, t836}; the mutant drops t465, the end's id set broken, so `ends`.
 ite-instance-total-union-dropped = ["ends"]
+# ITEFIX (2026-12-05): at a KEQUAL.ite failing instance of a declaration with function{}() and
+# total{}() and no written one-value sentence, the hook's no value is not read against t465's one
+# value; a value where the end is a no model, as t465-hook-no-value-unread, so `hooks`.
+ite-instance-total-unwritten-unread = ["hooks"]
+# ITEFIX2 (2026-12-05): the same at functional{}() alone, the one value t397's decided
+# functional-axiom states; a value where the end is a no model, so `hooks`.
+ite-instance-functional-unwritten-unread = ["hooks"]
 eq-simplification-read = ["equations"]
 t214-outside-order-taken = ["defaults"]
 eq-undefined-premise-holds = ["equations"]
