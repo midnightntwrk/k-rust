@@ -11308,6 +11308,188 @@ fn a_no_value_sentence_in_an_unread_spelling_never_keeps_the_run() {
     }
 }
 
+/// NJCOV-2c's probe: sorts D, P and A, h a one-value symbol at D that is no generator, go one
+/// value at P, a a constructor at P and g : D -> P a constructor, the declarations `declarations`
+/// and the sentences `sentences` beside them, and the rule go => g(h()); started at go. The
+/// rules written in `sentences` rewrite g at D's forms, so where they cover every generator of D
+/// the run leaves g(h()) as written though the no junk makes h()'s element a covered one.
+fn coverage_instance_text(
+    module: &str,
+    declarations: &str,
+    sentences: &[&str],
+) -> (String, String, String) {
+    let definition = format!(
+        r"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+{declarations}
+  symbol Lblh{{}}() : SortD{{}} []
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lbla{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblg{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblg{{}}(Lblh{{}}())) []
+{}
+endmodule []
+",
+        sentences.join("\n")
+    );
+    (definition, "Lblgo{}()".to_owned(), module.to_owned())
+}
+
+/// `inputs` refuse at a coverage of t396's default no junk
+/// ([`UndecidedForm::NoJunkCoverageByConstructors`]): a default run refuses recording the
+/// reading, and a strict run stops (at that reading's point, or an earlier one).
+fn refuses_at_constructor_coverage(context: &str, inputs: &(String, String, String)) {
+    assert!(
+        found_forms(inputs).contains(&UndecidedForm::NoJunkCoverageByConstructors),
+        "{context}: {:?}",
+        found(&inputs.0, &inputs.2)
+    );
+    match record(inputs, ReadingModeArg::Default).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "{context}: {cause}");
+            assert!(
+                cause.contains("nojunk-coverage-constructors"),
+                "{context}: {cause}"
+            );
+        }
+        other => panic!("{context}: {other:?}"),
+    }
+    match record(inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{context} in Strict: {cause}");
+        }
+        other => panic!("{context} in Strict: {other:?}"),
+    }
+}
+
+/// `inputs` find no coverage form, and a default run answers as the run does without the
+/// whole-text refusal (here the run's own stop at the match of g(h()) it leaves undecided).
+fn finds_no_coverage(context: &str, inputs: &(String, String, String)) {
+    let forms = found_forms(inputs);
+    assert!(
+        !forms.iter().any(|form| form.name().contains("coverage")),
+        "{context}: {forms:?}"
+    );
+    let (definition, start, module) = inputs;
+    let refused = record(inputs, ReadingModeArg::Default).answer;
+    let unrefused = direct_record_unrefused(
+        definition,
+        module,
+        start,
+        BUDGET,
+        ReadingModeArg::Default,
+        &[] as &[&str],
+    )
+    .unwrap()
+    .answer;
+    assert_eq!(summary(&refused), summary(&unrefused), "{context}");
+}
+
+/// A sort-parametric constructor gives one generator per instance (kk:t396-ctor-attribute-alone
+/// (14); k-rust-a8's ruling of 2026-12-05, NJCOV-2c): c{S}(S) at D, beside z, is c{D} and c{P} over
+/// the text's sorts. The rules g(z()), g(c{D}(X)) and g(c{P}(Y)) cover every one, so t396's default
+/// no junk makes h()'s element one they rewrite, and an answer leaving g(h()) as written would be
+/// wrong: refused at the coverage (no coverage was found before, the generator read at its sort
+/// variable, which no rule writes). The cause: without the rule at c{P} the instance c{P} is
+/// uncovered, so h()'s element may be one no rule rewrites: no coverage is found, and the run
+/// answers as its own steps decide.
+#[test]
+fn a_sort_parametric_constructor_is_covered_per_instance() {
+    const DECLARATIONS: &str = r"  symbol Lblz{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{S}(S) : SortD{} [constructor{}()]";
+    const AT_Z: &str = r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lblz{}()), Lbla{}()) []";
+    const AT_C_D: &str =
+        r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lblc{SortD{}}(X:SortD{})), Lbla{}()) []";
+    const AT_C_P: &str =
+        r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lblc{SortP{}}(Y:SortP{})), Lbla{}()) []";
+    refuses_at_constructor_coverage(
+        "every instance",
+        &coverage_instance_text("PARAM-ALL", DECLARATIONS, &[AT_Z, AT_C_D, AT_C_P]),
+    );
+    finds_no_coverage(
+        "c{P} uncovered",
+        &coverage_instance_text("PARAM-SOME", DECLARATIONS, &[AT_Z, AT_C_D]),
+    );
+}
+
+/// The injections into D along the written subsorts are generators whose forms are the elements
+/// of the sort below (kk:t396-ctor-attribute-alone (14); k-rust-a8's ruling of 2026-12-05,
+/// NJCOV-2c: inj{A, D} of each generator of A). A's elements are a1's and a2-terms' by t396's
+/// default no junk (a2 recursive, so D is not finitely confined), and the rules g(d()),
+/// g(inj{A, D}(a1())) and g(inj{A, D}(a2(X))) cover every element of D: refused at the coverage
+/// (no coverage was found before, inj's argument read against D's generators). Without the rule at
+/// a2 the injection's forms inj{A, D}(a2(..)) are uncovered, and no coverage is found.
+#[test]
+fn an_injection_is_covered_by_the_generators_of_the_sort_below() {
+    const DECLARATIONS: &str = r"  sort SortA{} []
+  symbol Lbld{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla1{}() : SortA{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla2{}(SortA{}) : SortA{} [constructor{}(), functional{}(), injective{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, inj{SortA{}, SortD{}} (From:SortA{}))) [subsort{SortA{}, SortD{}}()]";
+    const AT_D: &str = r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lbld{}()), Lbla{}()) []";
+    const AT_A1: &str =
+        r"  axiom{} \rewrites{SortP{}} (Lblg{}(inj{SortA{}, SortD{}}(Lbla1{}())), Lbla{}()) []";
+    const AT_A2: &str = r"  axiom{} \rewrites{SortP{}} (Lblg{}(inj{SortA{}, SortD{}}(Lbla2{}(X:SortA{}))), Lbla{}()) []";
+    refuses_at_constructor_coverage(
+        "every element of A",
+        &coverage_instance_text("INJ-ALL", DECLARATIONS, &[AT_D, AT_A1, AT_A2]),
+    );
+    finds_no_coverage(
+        "a2 uncovered",
+        &coverage_instance_text("INJ-SOME", DECLARATIONS, &[AT_D, AT_A1]),
+    );
+}
+
+/// Where the sort below is one whose generators krust does not count, the coverage is not decided
+/// and refused in both modes (k-rust-a8's ruling of 2026-12-05, NJCOV-2c: never answered
+/// unchecked; [`UndecidedForm::NoJunkCoverageUndecided`]). The written no junk of D lists d and
+/// inj{L{P}, D}; L{P} is an instance of the sort-parametric sort L, whose generators krust does
+/// not count (t396's default no junk is given up at a sort with sort parameters), so whether
+/// g(inj{L{P}, D}(nil{P}())) covers L{P}'s elements is not decided. The cause: with the rule
+/// g(inj{L{P}, D}(X)) at every element of L{P} the coverage is decided, refused at
+/// [`UndecidedForm::NoJunkCoverage`].
+#[test]
+fn a_coverage_through_a_sort_whose_generators_are_not_counted_refuses() {
+    const DECLARATIONS: &str = r"  sort SortL{S} []
+  symbol Lbld{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblnil{S}() : SortL{S} [constructor{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{} \or{SortD{}} (Lbld{}(), \exists{SortD{}} (X:SortL{SortP{}}, inj{SortL{SortP{}}, SortD{}}(X:SortL{SortP{}})), \bottom{SortD{}}()) [constructor{}()]";
+    const AT_D: &str = r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lbld{}()), Lbla{}()) []";
+    const AT_A1: &str = r"  axiom{} \rewrites{SortP{}} (Lblg{}(inj{SortL{SortP{}}, SortD{}}(Lblnil{SortP{}}())), Lbla{}()) []";
+    const AT_A: &str = r"  axiom{} \rewrites{SortP{}} (Lblg{}(inj{SortL{SortP{}}, SortD{}}(X:SortL{SortP{}})), Lbla{}()) []";
+    let inputs = coverage_instance_text("UNCOUNTED", DECLARATIONS, &[AT_D, AT_A1]);
+    assert!(
+        found_forms(&inputs).contains(&UndecidedForm::NoJunkCoverageUndecided),
+        "{:?}",
+        found(&inputs.0, &inputs.2)
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&inputs, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains("nojunk-coverage-undecided"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+    let decided = coverage_instance_text("UNCOUNTED-VAR", DECLARATIONS, &[AT_D, AT_A]);
+    let forms = found_forms(&decided);
+    assert!(
+        forms.contains(&UndecidedForm::NoJunkCoverage)
+            && !forms.contains(&UndecidedForm::NoJunkCoverageUndecided),
+        "{forms:?}"
+    );
+}
+
 /// KLOPREF-3, KCore's correction to KLOPREF-2: kk:t405-hook-attribute (D) separates two domain
 /// values only at a hooked sort. At `SortTok{}`, declared `hasDomainValues{}()` with no
 /// `hook{}()`, `f(X, X) = a()` beside `f("x", "y") = b()` never both apply only under
