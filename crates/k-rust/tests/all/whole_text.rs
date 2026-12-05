@@ -11893,6 +11893,12 @@ fn f2_examples_hold_no_non_left_linear_sentence() {
 /// The kompiled texts under `roots` (each `definition.kore`, or `*.kore` beside it) whose last
 /// module, kompile's main module, loads: how many, and the sentences of `form` found in them.
 fn form_hits(roots: &[PathBuf], form: UndecidedForm) -> (usize, Vec<String>) {
+    let (scanned, hits) = forms_hits(roots, &[form]);
+    (scanned, hits.into_iter().map(|(_, hit)| hit).collect())
+}
+
+/// [`form_hits`] of each of `forms` in one scan, each hit beside its form.
+fn forms_hits(roots: &[PathBuf], forms: &[UndecidedForm]) -> (usize, Vec<(UndecidedForm, String)>) {
     let mut documents = Vec::new();
     for root in roots {
         for entry in fs::read_dir(root).unwrap().flatten() {
@@ -11928,8 +11934,13 @@ fn form_hits(roots: &[PathBuf], form: UndecidedForm) -> (usize, Vec<String>) {
         hits.extend(
             undecided_sentences(&parsed, &module, &loaded)
                 .into_iter()
-                .filter(|found| found.form == form)
-                .map(|found| format!("{}: {}", document.display(), found.sentence)),
+                .filter(|found| forms.contains(&found.form))
+                .map(|found| {
+                    (
+                        found.form,
+                        format!("{}: {}", document.display(), found.sentence),
+                    )
+                }),
         );
     }
     (scanned, hits)
@@ -13174,7 +13185,9 @@ fn the_cycle_search_follows_every_context_and_pattern_arguments() {
 /// fail to descend, it is found naming the hook, an unruled hooked-equation cycle, and the text
 /// is refused in both modes. The refusal names the hook form's ticket, which comes first in form
 /// order: neither equation is shown to agree with a written meaning of its hook (none at
-/// `INT.abs`; none buildable at `ci`'s signature). The cycle sentence is found beside it:
+/// `INT.abs`; none buildable at `ci`'s signature). The cycle sentence is found beside it, in its
+/// own form `hooked-equation-cycle-unruled`, whose ticket (`KK-KRUST-L3-HOOK-CYCLE-UNRULED`, lane
+/// HOOKCYC) names the refusal where no hook form comes first:
 /// - `hi(X) = hi(X) +Int 1`, `hi` total and hooked `INT.abs`, which no ruling names;
 /// - `ci(X, Y) = 1 +Int ci(X +Int 1, Y)`, `ci` total and hooked `STRING.countAllOccurrences`:
 ///   that hook's ruling reads the prelude's equation by its shape (the rest of the haystack
@@ -13213,12 +13226,17 @@ fn an_unruled_hooked_equation_cycle_is_found_naming_the_hook() {
         ),
     ] {
         let inputs = target_cycle_inputs(functional, true, &symbols, &[]);
-        let found = found_of_form(&inputs, UndecidedForm::EquationValueCycle);
+        let found = found_of_form(&inputs, UndecidedForm::HookedEquationCycleUnruled);
         assert!(
             found.iter().any(|found| found.contains(hook)
                 && found.contains(chain)
                 && found.contains("an unruled hooked-equation cycle")),
             "{name}: {found:?}"
+        );
+        // Found in its own form only, never also as a cycle of an unhooked symbol.
+        assert!(
+            found_of_form(&inputs, UndecidedForm::EquationValueCycle).is_empty(),
+            "{name}"
         );
         for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
             match record(&inputs, mode).answer {
@@ -13233,6 +13251,15 @@ fn an_unruled_hooked_equation_cycle_is_found_naming_the_hook() {
             }
         }
     }
+    // Where no hook form comes first, the refusal names the form's own ticket, by which the
+    // instances reach KCore (lane HOOKCYC, k-rust-a8's ruling of 2026-12-05).
+    assert_eq!(
+        UndecidedForm::HookedEquationCycleUnruled.ticket(),
+        tickets::HOOK_CYCLE_UNRULED
+    );
+    assert!(UndecidedForm::HookedEquationCycleUnruled.refuses());
+    assert!(UndecidedForm::HookNeverPaired < UndecidedForm::HookedEquationCycleUnruled);
+    assert!(tickets::ALL.contains(&tickets::HOOK_CYCLE_UNRULED));
 }
 
 /// The kompiled texts of k2lean's fixtures hold no `equation-value-cycle` sentence at the same
@@ -13244,16 +13271,24 @@ fn an_unruled_hooked_equation_cycle_is_found_naming_the_hook() {
 /// overload member's list (`len`), and a chain of ground constants (`fee(C) = fee(B) *Int 2`).
 /// Those read have models; none is at the same arguments. The prelude's hooked
 /// `countAllOccurrences`, found at 4c, is read by count-empty-needle since TARGETCYC-4d
-/// ([`HookedCycleRuling`] in `whole_text`), and not found.
+/// (`k_rust_backend::registry_rows::HOOKED_CYCLE_RULINGS`), and not found; no other cycle of a
+/// hooked symbol's equations is there (no `hooked-equation-cycle-unruled` sentence).
 #[test]
 fn kompiled_fixtures_hold_no_literal_value_cycle_sentence() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
-    let (scanned, hits) = form_hits(&[root], UndecidedForm::EquationValueCycle);
+    let (scanned, hits) = forms_hits(
+        &[root],
+        &[
+            UndecidedForm::EquationValueCycle,
+            UndecidedForm::HookedEquationCycleUnruled,
+        ],
+    );
     assert!(scanned > 0);
     assert!(
-        hits.iter().all(|hit| hit.contains("at other arguments")
-            && !hit.contains("an unruled hooked-equation cycle")
-            && !hit.contains("countAllOccurrences")),
+        hits.iter()
+            .all(|(form, hit)| *form == UndecidedForm::EquationValueCycle
+                && hit.contains("at other arguments")
+                && !hit.contains("countAllOccurrences")),
         "{hits:#?}"
     );
 }
