@@ -20,6 +20,51 @@ const ALLOW_RAW_K: &str = "allow-raw-k = true\n";
 const DOLLAR_IDS: &str = include_str!("../../../tests/cli/fixtures/dollar-ids/src/lib.rs");
 
 #[test]
+fn missing_timings_filename_is_rejected_before_writing_reports() {
+    let commands = [
+        &["run"][..],
+        #[cfg(feature = "kink")]
+        &["kink", "coverage"][..],
+    ];
+    for command in commands {
+        for suffix in [
+            &["--timings", "--output", "json"][..],
+            &["--timings", "-h"][..],
+            &["--timings"][..],
+            &["--timings="][..],
+        ] {
+            let temporary = temp_dir();
+            let output = krs_command!()
+                .current_dir(temporary.path())
+                .args(command)
+                .args([
+                    "--package",
+                    "p",
+                    "--definition",
+                    "main",
+                    "--counters",
+                    "counters.json",
+                ])
+                .args(suffix)
+                .output()
+                .unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(!output.status.success(), "{command:?} {suffix:?}");
+            assert!(
+                stderr.contains("--timings requires a filename"),
+                "{command:?} {suffix:?}: {stderr}"
+            );
+            assert!(output.stdout.is_empty(), "{command:?} {suffix:?}");
+            let files = fs::read_dir(temporary.path())
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name())
+                .collect::<Vec<_>>();
+            assert!(files.is_empty(), "{command:?} {suffix:?}: {files:?}");
+        }
+    }
+}
+
+#[test]
 fn authored_fixtures_satisfy_ir_and_lowering_contracts() {
     let target = shared_fixture_target();
     for (name, source, metadata) in [

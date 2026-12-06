@@ -1198,6 +1198,14 @@ fn option_value(parser: &mut lexopt::Parser, role: &str) -> Result<String, Usage
     utf8(parser.value()?, role)
 }
 
+// An attached value or a path such as `./--output` names a dash-prefixed file explicitly.
+fn timings_path(value: Option<&str>, attached: bool) -> Result<PathBuf, UsageError> {
+    value
+        .filter(|value| !value.is_empty() && (attached || *value == "-" || !value.starts_with('-')))
+        .map(PathBuf::from)
+        .ok_or_else(|| usage("--timings requires a filename"))
+}
+
 fn parse(arguments: Vec<OsString>) -> Result<ParseResult, UsageError> {
     let mut parser = lexopt::Parser::from_args(arguments);
     let command = match parser.next()? {
@@ -1306,11 +1314,15 @@ fn parse_run(parser: &mut lexopt::Parser, kind: CommandKind) -> Result<ParseResu
                 PathBuf::from(option_value(parser, "output")?),
                 "--output",
             )?,
-            Long("timings") => set_once(
-                &mut options.measure.timings,
-                PathBuf::from(option_value(parser, "timings")?),
-                "--timings",
-            )?,
+            Long("timings") => {
+                let (value, attached) = match parser.optional_value() {
+                    Some(value) => (Some(value), true),
+                    None => (parser.raw_args()?.next(), false),
+                };
+                let value = value.map(|value| utf8(value, "timings")).transpose()?;
+                let path = timings_path(value.as_deref(), attached)?;
+                set_once(&mut options.measure.timings, path, "--timings")?;
+            }
             Long("counters") => set_once(
                 &mut options.measure.counters,
                 PathBuf::from(option_value(parser, "counters")?),
@@ -2463,7 +2475,7 @@ fn finish_run(kind: CommandKind, options: RunOptions) -> Result<ParseResult, Usa
 
 /// The options of `krs kink` that are krs's own and take a value, as `--name`.
 #[cfg(feature = "kink")]
-const KINK_VALUE_OPTIONS: [&str; 12] = [
+const KINK_VALUE_OPTIONS: [&str; 11] = [
     "--manifest-path",
     "--package",
     "--package-id",
@@ -2474,7 +2486,6 @@ const KINK_VALUE_OPTIONS: [&str; 12] = [
     "--message-format",
     "--registration",
     "--corpus",
-    "--timings",
     "--counters",
 ];
 
@@ -2521,6 +2532,15 @@ fn parse_kink_verb(
             }
             _ => (argument.clone(), None),
         };
+        if name == "--timings" {
+            let is_attached = inline.is_some();
+            let value = inline.or_else(|| arguments.next());
+            let path =
+                timings_path(value.as_deref(), is_attached).map_err(|error| error.to_string())?;
+            set_once(&mut options.measure.timings, path, "--timings")
+                .map_err(|error| error.to_string())?;
+            continue;
+        }
         if KINK_VALUE_OPTIONS.contains(&name.as_str()) {
             let value = match inline {
                 Some(value) => value,
@@ -2760,7 +2780,6 @@ fn kink_selection(
             set_once(&mut options.registration, selected, name)
         }
         "--corpus" => set_once(corpus, PathBuf::from(value), name),
-        "--timings" => set_once(&mut options.measure.timings, PathBuf::from(value), name),
         "--counters" => set_once(&mut options.measure.counters, PathBuf::from(value), name),
         _ => unreachable!("kink_selection is called only for KINK_VALUE_OPTIONS"),
     }
@@ -3776,6 +3795,29 @@ mod tests {
             .err()
             .is_some_and(|error| matches!(error, UsageError::Value(_)) && error.command().is_none())
         );
+    }
+
+    #[test]
+    fn timings_accepts_explicit_filenames() {
+        for (arguments, expected) in [
+            (&["--timings", "timings.json"][..], "timings.json"),
+            (&["--timings=--output"][..], "--output"),
+            (&["--timings", "./--output"][..], "./--output"),
+            (&["--timings", "-"][..], "-"),
+        ] {
+            let selection = ["--package", "p", "--definition", "d"];
+            let run_args = [&["run", "input.k"][..], &selection, arguments].concat();
+            assert_eq!(run(&run_args).1.timings, Some(PathBuf::from(expected)));
+
+            #[cfg(feature = "kink")]
+            {
+                let kink_args = [&["kink", "report"][..], &selection, arguments].concat();
+                let Ok(ParseResult::Kink(_, measure)) = parse_args(&kink_args) else {
+                    panic!("could not parse {kink_args:?}");
+                };
+                assert_eq!(measure.timings, Some(PathBuf::from(expected)));
+            }
+        }
     }
 
     #[test]
