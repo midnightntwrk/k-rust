@@ -2282,6 +2282,36 @@ fn a_kills_evidence_follows_a_renamed_field_that_the_k_does_not_carry() {
     assert_ne!(source, "outcome-cache");
 }
 
+#[test]
+fn baselines_only_skips_krs_mutation_prevalidation() {
+    let mut files = story_files();
+    files.push((
+        "kink/MUTATIONS.toml".to_owned(),
+        STORY_MUTATIONS.as_bytes().to_vec(),
+    ));
+    let project = project_of("story-plus-baselines-only", "NAT", &files);
+    let timings = project.path().join("timings.json");
+    let output = project.kink(
+        "run",
+        &["--baselines-only", "--timings", timings.to_str().unwrap()],
+    );
+
+    assert_status(&output, 0);
+    let document = json(&output);
+    assert_eq!(document["scope"], "baselines-only", "{document:#}");
+    assert!(document["mutations"].is_null(), "{document:#}");
+    let timings: Value = serde_json::from_str(&fs::read_to_string(timings).unwrap()).unwrap();
+    assert!(
+        timings["spans"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|span| span["id"] != "kink.krs-checks"),
+        "{timings:#}"
+    );
+    assert!(!project.path().join("kink/.kink-flow/krs-judge").exists());
+}
+
 /// After an edit of the specification, the command builds the edited package once and runs
 /// every patch whose anchored text the edit left unchanged, with no build of its own; a patch
 /// whose anchored text changed is reported stale, naming the KRS item and the Rust position of

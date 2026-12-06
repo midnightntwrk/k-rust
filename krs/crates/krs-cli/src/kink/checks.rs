@@ -2007,8 +2007,11 @@ impl RunList<'_> {
 pub(crate) fn run_list(command: &kink_flow::FlowCommand) -> Option<RunList<'_>> {
     match command {
         kink_flow::FlowCommand::Run {
-            mutations, options, ..
-        } => Some(RunList {
+            mutations,
+            options,
+            mode,
+            ..
+        } if *mode != kink_flow::search::RunMode::BaselinesOnly => Some(RunList {
             path: mutations.as_path(),
             only: &options.only,
         }),
