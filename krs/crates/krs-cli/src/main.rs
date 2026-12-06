@@ -261,7 +261,9 @@ Usage:
   krs kink check   --package P --definition D [--corpus DIR] [--mutations PATH] [--cache DIR]
                    [--locked]
   krs kink coverage --package P --definition D [--corpus DIR] [--tier 1|2] [--depth N]
-                   [--verify] [--cache DIR] [--output json|text|verdicts] [--locked]
+                   [--verify] [--lock FILE] [--compile-workers N]
+                   [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR]
+                   [--output json|text|verdicts] [--locked]
   krs kink run     --package P --definition D [--corpus DIR] [--mutations PATH] [--baselines-only]
                    [--only ID]... [--verify] [--full [--program ID]... [--programs-from SUMMARY]]
                    [--from DOCUMENT]... [--lock FILE] [--compile-workers N]
@@ -473,8 +475,9 @@ const KINK_VERB_USAGE: [(&str, &str); 11] = [
     ),
     (
         "coverage",
-        "krs kink coverage --package P --definition D [--corpus DIR] [--tier 1|2] [--depth N] [--verify] \
-         [--cache DIR] [--output json|text|verdicts] [--locked]",
+        "krs kink coverage --package P --definition D [--corpus DIR] [--tier 1|2] [--depth N] \
+         [--verify] [--lock FILE] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
+         [--progress] [--cache DIR] [--output json|text|verdicts] [--locked]",
     ),
     (
         "run",

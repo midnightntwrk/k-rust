@@ -1868,6 +1868,7 @@ fn prepare(
     say(front.progress, Line::PruneCoverage);
     let coverage_options = CoverageOptions {
         cache: options.cache.clone(),
+        compile_workers: options.compile_workers,
         ..CoverageOptions::default()
     };
     let coverage_lock = locks.iter().find(|lock| lock.kind == LockKind::Coverage);

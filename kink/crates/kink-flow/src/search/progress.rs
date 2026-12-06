@@ -34,6 +34,8 @@ type Line<'a> = &'a (dyn Fn(&str) + Sync);
 pub(super) struct Progress<'a> {
     /// The command's progress, `None` without `--progress`.
     line: Option<Line<'a>>,
+    /// Whether the search is `coverage`'s condition flips (false: `run`'s mutations).
+    flips: bool,
     /// The mutation now searched: its place (from 1), how many the run selected, and its id.
     turn: Option<(usize, usize, String)>,
     /// Each slice of the run that ended within [`WINDOW`]: when it started, when it ended and
@@ -57,17 +59,32 @@ impl<'a> Progress<'a> {
         }
     }
 
+    /// The progress of `coverage`'s condition-flip search that prints to `line`, or nothing with
+    /// `None`.
+    pub(super) fn for_flips(line: Option<Line<'a>>) -> Self {
+        Self {
+            line,
+            flips: true,
+            ..Self::default()
+        }
+    }
+
     /// The mutation at `position` (from 0) of `count` starts being searched.
     pub(super) fn start_mutation(&mut self, position: usize, count: usize, id: &str) {
         self.started.get_or_insert_with(Instant::now);
         self.turn = Some((position + 1, count, id.to_owned()));
     }
 
-    /// The lines' start: ``run: mutation i of N, `id` ``.
+    /// The lines' start: ``run: mutation i of N, `id` `` (or ``coverage: flip i of N, `id` ``).
     fn prefix(&self) -> Option<(Line<'a>, String)> {
         let line = self.line?;
         let (place, count, id) = self.turn.as_ref()?;
-        Some((line, format!("run: mutation {place} of {count}, `{id}`")))
+        let text = if self.flips {
+            format!("coverage: flip {place} of {count}, `{id}`")
+        } else {
+            format!("run: mutation {place} of {count}, `{id}`")
+        };
+        Some((line, text))
     }
 
     /// A slice of the mutation's live call starts; what its heartbeat prints, with `done` of
@@ -129,9 +146,10 @@ impl<'a> Progress<'a> {
         let left = if last { 0 } else { total.saturating_sub(done) };
         #[allow(clippy::cast_precision_loss)]
         let eta = estimate(left as f64, rate / 60.0);
+        let unit = if self.flips { "flip" } else { "mutation" };
         line(&format!(
             "{prefix}: slice {slice} of {slices} ({done} of {total} programs), {live} live this \
-             slice, {rate:.1} programs/min over the last 10 min, ETA for this mutation {eta}"
+             slice, {rate:.1} programs/min over the last 10 min, ETA for this {unit} {eta}"
         ));
     }
 
@@ -148,7 +166,11 @@ impl<'a> Progress<'a> {
                 .turn
                 .as_ref()
                 .map_or_else(String::new, |(place, count, id)| {
-                    format!("run: mutation {place} of {count}, `{id}`: ")
+                    if self.flips {
+                        format!("coverage: flip {place} of {count}, `{id}`: ")
+                    } else {
+                        format!("run: mutation {place} of {count}, `{id}`: ")
+                    }
                 });
             for run in recording.mutants.iter().flat_map(|(_, runs)| runs) {
                 if run.requests > 1 {
@@ -180,9 +202,15 @@ impl<'a> Progress<'a> {
         };
         #[allow(clippy::cast_precision_loss)]
         let eta = estimate(count.saturating_sub(done) as f64, rate / 3600.0);
-        line(&format!(
-            "run: {done} of {count} mutations, {rate:.1}/h, ETA {eta}"
-        ));
+        if self.flips {
+            line(&format!(
+                "coverage: {done} of {count} flips, {rate:.1}/h, ETA {eta}"
+            ));
+        } else {
+            line(&format!(
+                "run: {done} of {count} mutations, {rate:.1}/h, ETA {eta}"
+            ));
+        }
     }
 }
 

@@ -1416,6 +1416,13 @@ pub(crate) struct DerivedContext<'a, 's> {
     /// The front end's vocabulary, which says whether the definition declares a `finished` end
     /// (`crate::cli::FrontEnd::implementations`).
     pub vocabulary: Option<&'a (dyn Vocabulary + Sync)>,
+    /// Bounded parallel jobs (`--jobs`, [`crate::jobs::Jobs`]); `None` runs serially.
+    pub jobs: Option<crate::jobs::Jobs>,
+    /// How many threads compile flip mutants ahead of their turn (`--compile-workers`; `None`:
+    /// [`DEFAULT_COMPILE_WORKERS`]).
+    pub compile_workers: Option<usize>,
+    /// Progress sink (`--progress`, [`crate::progress::Sink`]).
+    pub progress: crate::progress::Sink<'a>,
 }
 
 /// The kill search of a list a front end derived ([`crate::cli::FrontEnd::derived`]), each
@@ -1426,11 +1433,12 @@ pub(crate) struct DerivedContext<'a, 's> {
 /// by which list holds it, so a derived mutation equal to an authored one reads and writes the
 /// authored one's records: what either learns of a program, the other decides from the cache.
 ///
-/// No memo is consulted and no mutant is compiled ahead: both only save time, and neither moves
-/// a row ([`RunOptions::memo`], [`RunOptions::compile_workers`]). Each row carries
-/// `recorded_killer` and `killer_change` against `recorded`, as a run's row does
-/// ([`Search::record_fields`]). Nothing is written but the outcome records: no run report, and
-/// no lock, which the caller settles ([`crate::lock::Lock::settle`]).
+/// Mutants compile ahead when `compile_workers` allows (`DEFAULT_COMPILE_WORKERS` by default), and
+/// when `jobs` is set, bounded parallel program execution within each flip and work-ahead leads
+/// across flips share the command's one admission, as in `run --jobs`. Neither moves a row, cache
+/// key, or lock entry. Each row carries `recorded_killer` and `killer_change` against `recorded`,
+/// as a run's row does ([`Search::record_fields`]). Nothing is written but the outcome records: no
+/// run report, and no lock, which the caller settles ([`crate::lock::Lock::settle`]).
 pub(crate) fn search_derived(
     context: DerivedContext<'_, '_>,
     mutations: &[(&Mutation, &Result<ResolvedMutation, InvalidMutation>)],
@@ -1446,6 +1454,9 @@ pub(crate) fn search_derived(
         recorded,
         spelling,
         vocabulary,
+        jobs,
+        compile_workers,
+        progress,
     } = context;
     let verify = mode == RunMode::Verify;
     let (tier1, tier1_reason) = match tier1_store(manifest, spec, cache, update.execution) {
@@ -1491,35 +1502,111 @@ pub(crate) fn search_derived(
         support: ClaimSupport::new(spec.validator.baseline()),
         spelling,
         projected: None,
-        jobs: None,
+        jobs: jobs.map(|jobs| std::sync::Arc::new(crate::jobs::Admission::new(jobs))),
         lead: None,
         mutant_ran: false,
         call_limit: None,
-        progress: progress::Progress::default(),
+        progress: progress::Progress::for_flips(progress),
         finished: Finished::new(vocabulary, manifest),
         // A derived search judges under no projection, so every request is cut at its first
         // decided difference, as without projections.
         stops: BTreeMap::new(),
         stop_override: BTreeMap::new(),
     };
+    let workers = spec
+        .validator
+        .compile_workers(compile_workers.unwrap_or(DEFAULT_COMPILE_WORKERS));
+    let chunk = workers * kink_native::AHEAD_PER_WORKER;
+    let mut ahead = None;
+    let leads = search.jobs.clone().map(|admission| {
+        let window = admission.jobs().ceiling.get();
+        super::ahead::Leads::new(admission, window, search.lead_runs())
+    });
+    let parts = search.worker_parts();
     let mut rows = Vec::new();
     let mut stopped = None;
     let mut ok = true;
-    for (mutation, resolution) in mutations {
-        let (mut row, corpus_error) = search.search_one(mutation, resolution);
-        search.record_fields(&mut row, mutation);
-        if row.get("cache_error").is_some()
-            || (row["status"] == "error" && row["reason"] == "no-comparable-program")
-        {
-            ok = false;
+    std::thread::scope(|scope| {
+        let _closing = leads.as_ref().map(super::ahead::Leads::closing);
+        if let Some(leads) = &leads {
+            for worker in 0..leads.window().saturating_sub(1).max(1) {
+                let _ = std::thread::Builder::new()
+                    .name(format!("kink-flow-flip-lead-{worker}"))
+                    .stack_size(kink_corpus::cli::DEFINITION_STACK_BYTES)
+                    .spawn_scoped(scope, || leads.work(&parts));
+            }
         }
-        rows.push(row);
-        if corpus_error {
-            stopped = Some(mutation.id.clone());
-            ok = false;
-            break;
+        for (position, &(mutation, resolution)) in mutations.iter().enumerate() {
+            if workers > 1 && position % chunk == 0 {
+                drop(ahead.take());
+                let patches = mutations[position..mutations.len().min(position + chunk)]
+                    .iter()
+                    .flat_map(|(mutation, resolution)| search.live_compiles(mutation, resolution))
+                    .collect::<Vec<_>>();
+                ahead = Some(spec.validator.compile_ahead(&patches, workers));
+            }
+            if let Some(leads) = &leads {
+                let window_end = mutations.len().min(position + 1 + leads.window());
+                for (turn, &(next, resolution)) in mutations
+                    .iter()
+                    .enumerate()
+                    .take(window_end)
+                    .skip(position + 1)
+                {
+                    if let Ok(resolved) = resolution
+                        && !leads.queued(turn)
+                        && let Some(job) = search.lead_job(turn, next, resolved)
+                    {
+                        leads.push(job);
+                    }
+                }
+                search.lead = leads.take(position);
+            }
+            search
+                .progress
+                .start_mutation(position, mutations.len(), &mutation.id);
+            let (mut row, corpus_error) = search.search_one(mutation, resolution);
+            search.lead = None;
+            search.record_fields(&mut row, mutation);
+            if let Some(progress) = progress {
+                let status = match row["status"].as_str() {
+                    Some("killed") => Some(crate::flips::DISTINGUISHED),
+                    Some("survived") => Some(crate::flips::UNDISTINGUISHED),
+                    Some("equivalent" | "unkillable") => Some(crate::flips::EQUIVALENT),
+                    Some(INVALID_MUTATION | "not-admitted") => Some(crate::flips::REFUSED),
+                    Some(_) => Some(crate::flips::UNKNOWN),
+                    None => None,
+                };
+                say(
+                    Some(progress),
+                    Line::CoverageFlipRow {
+                        position,
+                        count: mutations.len(),
+                        id: &mutation.id,
+                        status,
+                    },
+                );
+                search.progress.mutation_done(position + 1, mutations.len());
+                if leads.is_some()
+                    && let Some(admission) = &search.jobs
+                {
+                    say(Some(progress), Line::AheadSoFar(admission.ahead_stats()));
+                }
+            }
+            if row.get("cache_error").is_some()
+                || (row["status"] == "error" && row["reason"] == "no-comparable-program")
+            {
+                ok = false;
+            }
+            rows.push(row);
+            if corpus_error {
+                stopped = Some(mutation.id.clone());
+                ok = false;
+                break;
+            }
         }
-    }
+    });
+    drop(ahead);
     if !search.mismatches.is_empty() {
         ok = false;
     }
@@ -1705,7 +1792,7 @@ struct Narrowed(bool);
 /// `progress` gets `run: resolved n of N` as each resolution is made, n counted under one lock,
 /// so the lines are `1 of N` to `N of N` in order whatever thread made each: they depend on the
 /// list and the cache (which mutations the memo settled), never on time. No output reads them.
-fn resolve_live(
+pub(crate) fn resolve_live(
     manifest: &FlowManifest,
     loaded: &kink_corpus::LoadedSource,
     mutations: &[&Mutation],

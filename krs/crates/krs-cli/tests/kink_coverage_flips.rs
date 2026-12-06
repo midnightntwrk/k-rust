@@ -486,3 +486,200 @@ fn fuzz_kill_resolves_a_flip_id() {
         "{document:#}"
     );
 }
+
+fn untimed(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            object.remove("admitted_on_reserve");
+            for (key, member) in object.iter_mut() {
+                if matches!(key.as_str(), "wall_ms" | "baseline_ms" | "call_wall_ms") {
+                    *member = Value::Null;
+                } else {
+                    untimed(member);
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(untimed),
+        _ => {}
+    }
+}
+
+fn relative_files(root: &Path) -> Vec<String> {
+    fn walk(base: &Path, dir: &Path, out: &mut Vec<String>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(base, &path, out);
+            } else {
+                out.push(
+                    path.strip_prefix(base)
+                        .unwrap()
+                        .to_string_lossy()
+                        .into_owned(),
+                );
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(root, root, &mut out);
+    out.sort();
+    out
+}
+
+/// Parallel `krs kink coverage --jobs N --compile-workers M --progress` produces the exact same
+/// rule, requirement, syntax, and flip verdicts, cache keys, and byte-identical `kink.lock` as
+/// `--jobs 1 --compile-workers 1`, preserves recorded-killer priority on `--locked` replay, and
+/// emits flip progress lines on stderr only when `--progress` is requested.
+#[test]
+fn parallel_coverage_matches_serial_verdicts_cache_and_lock_and_reports_progress() {
+    let serial = Package::new();
+    let parallel = Package::new();
+
+    let serial_out = serial.kink("coverage", &["--jobs", "1", "--compile-workers", "1"]);
+    assert_eq!(
+        status(&serial_out),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&serial_out.stderr)
+    );
+    assert!(
+        !String::from_utf8_lossy(&serial_out.stderr).contains("coverage: flip "),
+        "stderr without --progress should not print flip progress: {}",
+        String::from_utf8_lossy(&serial_out.stderr)
+    );
+
+    let parallel_out = parallel.kink(
+        "coverage",
+        &["--jobs", "4", "--compile-workers", "2", "--progress"],
+    );
+    assert_eq!(
+        status(&parallel_out),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&parallel_out.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&parallel_out.stderr);
+    assert!(
+        stderr.contains("coverage: tier 1 and condition flips on "),
+        "{stderr}"
+    );
+    assert!(stderr.contains("coverage: searching "), "{stderr}");
+    assert!(stderr.contains("coverage: flip 1 of "), "{stderr}");
+    assert!(stderr.contains(" flips, "), "{stderr}");
+
+    let mut serial_doc = json_of(&serial_out);
+    let mut parallel_doc = json_of(&parallel_out);
+    assert_eq!(parallel_doc["admitted_on_reserve"], json!(true));
+    assert!(serial_doc.get("admitted_on_reserve").is_none());
+    untimed(&mut serial_doc);
+    untimed(&mut parallel_doc);
+    assert_eq!(parallel_doc["families"], serial_doc["families"]);
+    assert_eq!(parallel_doc["summary"], serial_doc["summary"]);
+    assert_eq!(parallel_doc["programs"], serial_doc["programs"]);
+
+    let serial_lock = fs::read(serial.directory.path().join("kink/kink.lock")).unwrap();
+    let parallel_lock = fs::read(parallel.directory.path().join("kink/kink.lock")).unwrap();
+    assert_eq!(parallel_lock, serial_lock);
+
+    let serial_outcomes = relative_files(&serial.directory.path().join("kink/.kink-flow/outcomes"));
+    let parallel_outcomes =
+        relative_files(&parallel.directory.path().join("kink/.kink-flow/outcomes"));
+    assert!(!serial_outcomes.is_empty());
+    assert_eq!(parallel_outcomes, serial_outcomes);
+
+    // Locked replay under `--jobs 4` preserves recorded-killer priority and passes unchanged.
+    let replay = parallel.kink(
+        "coverage",
+        &["--locked", "--jobs", "4", "--compile-workers", "2"],
+    );
+    assert_eq!(
+        status(&replay),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&replay.stderr)
+    );
+    let replay_doc = json_of(&replay);
+    assert_eq!(replay_doc["lock"]["status"], "unchanged", "{replay_doc:#}");
+}
+
+/// On a toy KRS definition and corpus, `krs kink query` uses claimed-first witness selection
+/// without scanning earlier unclaimed programs, preserves exhaustive checks for `--full` and
+/// `expect = "no"`, and keeps locked replays deterministic.
+#[test]
+fn krs_kink_query_uses_claimed_first_witness_and_locked_replay() {
+    let package = Package::new();
+    let corpus = package.directory.path().join("kink");
+    // `peek` is the LAST case in `CASES` (index 6); earlier cases (`irq`, `idle`, `vec`, `mark`,
+    // `tag`) also reach `<acc> I:Int </acc> requires I >Int 0`.
+    fs::write(
+        corpus.join("PATTERNS.toml"),
+        "[[pattern]]\nid = \"positive-acc\"\npattern = \"<acc> I:Int </acc> requires I >Int 0\"\n\
+         programs = [\"peek\"]\n\n\
+         [[pattern]]\nid = \"never-halted\"\npattern = \"<halted> true </halted>\"\n\
+         expect = \"no\"\n",
+    )
+    .unwrap();
+
+    let cold = package.kink("query", &[]);
+    assert_eq!(
+        status(&cold),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&cold.stderr)
+    );
+    let cold_doc = json_of(&cold);
+    let positive_rows: Vec<&str> = cold_doc["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["pattern"] == "positive-acc")
+        .map(|row| row["program"].as_str().unwrap())
+        .collect();
+    assert_eq!(positive_rows, vec!["peek"], "{cold_doc:#}");
+    let never_rows: Vec<&str> = cold_doc["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["pattern"] == "never-halted")
+        .map(|row| row["program"].as_str().unwrap())
+        .collect();
+    assert_eq!(never_rows.len(), CASES.len(), "{cold_doc:#}");
+
+    let positive_obligation = cold_doc["obligations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["id"] == "positive-acc")
+        .unwrap();
+    assert_eq!(positive_obligation["witness"], "peek", "{cold_doc:#}");
+    assert_eq!(cold_doc["lock"]["status"], "created", "{cold_doc:#}");
+    let lock_bytes = fs::read(corpus.join("kink.lock")).unwrap();
+
+    // `--full --locked` checks every case, lists earlier hitters too, keeps `peek` as witness, and
+    // leaves `kink.lock` unchanged.
+    let full = package.kink("query", &["--full", "--locked"]);
+    assert_eq!(
+        status(&full),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&full.stderr)
+    );
+    let full_doc = json_of(&full);
+    assert_eq!(full_doc["lock"]["status"], "unchanged", "{full_doc:#}");
+    let full_obligation = full_doc["obligations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["id"] == "positive-acc")
+        .unwrap();
+    assert_eq!(full_obligation["witness"], "peek", "{full_doc:#}");
+    let hitters = full_obligation["hitters"].as_array().unwrap();
+    assert!(
+        hitters.len() > 1,
+        "earlier cases also hit: {full_obligation:#}"
+    );
+    assert_eq!(fs::read(corpus.join("kink.lock")).unwrap(), lock_bytes);
+}

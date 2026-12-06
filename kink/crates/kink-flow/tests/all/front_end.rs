@@ -196,14 +196,20 @@ fn kink_flow_options_parse_with_the_front_end_files() {
     assert_eq!(options.mutations, Some(dir.join("MUTATIONS.toml")));
     // coverage takes its tier and its three renderings; it reads no mutation list, and `results`,
     // the verb it replaced, is refused naming it.
-    let FlowCommand::Coverage { options, output } = FlowCommand::parse(
+    let FlowCommand::Coverage {
+        options,
+        output,
+        progress,
+    } = FlowCommand::parse(
         "coverage",
         mutations(&dir),
         &strings(&["--tier", "1", "--output", "text"]),
     )
-    .unwrap() else {
+    .unwrap()
+    else {
         panic!("coverage");
     };
+    assert!(!progress);
     assert_eq!(options.tier, kink_flow::coverage::Tier::One);
     assert_eq!(output, OutputFormat::Text);
     assert!(

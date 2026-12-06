@@ -199,6 +199,7 @@ fn coverage(dir: &Path) -> (Value, u8) {
             &FlowCommand::Coverage {
                 options: CoverageOptions::default(),
                 output: OutputFormat::Json,
+                progress: false,
             },
             &FrontEnd::default(),
         )

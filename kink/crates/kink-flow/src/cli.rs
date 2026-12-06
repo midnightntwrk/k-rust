@@ -69,7 +69,8 @@ macro_rules! usage_line {
         "usage: kink-flow --version | kink-flow check FLOW.toml [FLOW.toml]... [--mutations \
          MUTATIONS] [--cache DIR] | kink-flow \
          coverage FLOW.toml [--tier 1|2] [--depth N] [--verify] [--lock FILE [--locked]] \
-         [--cache DIR] [--output json|text|verdicts] | kink-flow run \
+         [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR] \
+         [--output json|text|verdicts] | kink-flow run \
          FLOW.toml MUTATIONS [--only ID]... [--verify] \
          [--full [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
          [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow run \
@@ -700,6 +701,28 @@ const COVERAGE_OPTIONS: &[VerbOption] = &[
         "--locked",
         "with --lock: write nothing, and exit 1 when the run would change FILE",
     ),
+    option(
+        "--compile-workers N",
+        "compile condition-flip mutants ahead of their turn on up to N threads (default: 4)",
+    ),
+    option(
+        "--jobs N|auto",
+        "run up to N baseline result runs, or condition-flip resolutions and mutant runs, at once \
+         (auto: the host's available parallelism; default: 1), each on its own thread and starting \
+         only when the host's memory holds [budget] memory_mb beside the runs in flight and the \
+         reserve; a run that met a stack stop is made again alone, and the document, the records \
+         and the lock are those of one run at a time",
+    ),
+    option(
+        "--memory-reserve GIB",
+        "with --jobs: the memory, in GiB (a positive decimal), kept free when admitting a run \
+         (default: a tenth of the host's total)",
+    ),
+    option(
+        "--progress",
+        "print a line on stderr as each phase starts and as each baseline and condition flip is \
+         decided (also without the flag when stderr is a terminal)",
+    ),
     CACHE,
     option(
         "--output json|text|verdicts",
@@ -1163,7 +1186,8 @@ impl Verb {
             Self::Check => "check FLOW.toml [FLOW.toml]... [--mutations MUTATIONS] [--cache DIR]",
             Self::Coverage => {
                 "coverage FLOW.toml [--tier 1|2] [--depth N] [--verify] [--lock FILE \
-                 [--locked]] [--cache DIR] [--output json|text|verdicts]"
+                 [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
+                 [--progress] [--cache DIR] [--output json|text|verdicts]"
             }
             Self::Run => {
                 "run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full [--program ID]... \
@@ -1242,9 +1266,9 @@ impl Verb {
                  space was explored within the budget, so a claim of it is refuted) or `unknown` \
                  with its cause (a bounded or open run is never `no`). Every pattern is also an \
                  obligation of the corpus, discharged by a witness: the recorded one while it \
-                 still hits, else the first program in corpus order that hits; the query stops \
-                 at it unless --full. With --lock, kink.lock's [query] section records each \
-                 obligation and its witness."
+                 still hits, else the first claimed program in corpus order that hits, else the \
+                 first program in corpus order that hits; the query stops at it unless --full. \
+                 With --lock, kink.lock's [query] section records each obligation and its witness."
             }
             Self::Fuzz => {
                 "Hole values of a template whose program is a witness of the job: it kills a \
@@ -1523,6 +1547,10 @@ pub enum FlowCommand {
     Coverage {
         options: CoverageOptions,
         output: OutputFormat,
+        /// `--progress`: a line on stderr as coverage passes its phases, baselines, and condition
+        /// flips ([`FrontEnd::progress`]), which the command line also prints when stderr is a
+        /// terminal.
+        progress: bool,
     },
     Run {
         mutations: PathBuf,
@@ -1591,8 +1619,12 @@ impl FlowCommand {
                 Ok(Self::Check(options))
             }
             Verb::Coverage => {
-                let (options, output) = coverage_options(options)?;
-                Ok(Self::Coverage { options, output })
+                let (options, output, progress) = coverage_options(options)?;
+                Ok(Self::Coverage {
+                    options,
+                    output,
+                    progress,
+                })
             }
             Verb::Run => {
                 let (options, mode, output, progress) = run_options(options)?;
@@ -1841,16 +1873,16 @@ impl FlowCommand {
     }
 
     /// Whether a command line prints the command's progress on stderr ([`FrontEnd::progress`]):
-    /// a `run`, `prune` or `admit` given `--progress`, or one whose stderr is a terminal, where
-    /// someone watches a run that can take minutes. A run whose stderr is read by a program (a CI
-    /// step, an agent, a recorded output) reports progress only when asked, so what it reads
-    /// stays the refusals and notes alone.
+    /// a `coverage`, `run`, `prune` or `admit` given `--progress`, or one whose stderr is a
+    /// terminal, where someone watches a run that can take minutes. A run whose stderr is read by
+    /// a program (a CI step, an agent, a recorded output) reports progress only when asked, so
+    /// what it reads stays the refusals and notes alone.
     #[must_use]
     pub fn shows_progress(&self) -> bool {
         match self {
-            Self::Run { progress, .. } | Self::Prune { progress, .. } => {
-                *progress || std::io::stderr().is_terminal()
-            }
+            Self::Coverage { progress, .. }
+            | Self::Run { progress, .. }
+            | Self::Prune { progress, .. } => *progress || std::io::stderr().is_terminal(),
             Self::Admit(options) => options.progress || std::io::stderr().is_terminal(),
             _ => false,
         }
@@ -2811,10 +2843,11 @@ fn output_format(value: Option<&String>) -> Result<OutputFormat, String> {
     }
 }
 
-fn coverage_options(args: &[String]) -> Result<(CoverageOptions, OutputFormat), String> {
+fn coverage_options(args: &[String]) -> Result<(CoverageOptions, OutputFormat, bool), String> {
     let mut options = CoverageOptions::default();
     let mut tier = None;
     let mut output = None;
+    let mut progress = false;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         listed(Verb::Coverage, arg)?;
@@ -2849,6 +2882,23 @@ fn coverage_options(args: &[String]) -> Result<(CoverageOptions, OutputFormat), 
                 );
             }
             "--verify" if !options.verify => options.verify = true,
+            "--compile-workers" if options.compile_workers.is_none() => {
+                let value = args.next().ok_or("--compile-workers needs a number")?;
+                options.compile_workers = Some(
+                    value
+                        .parse::<usize>()
+                        .ok()
+                        .filter(|workers| *workers >= 1)
+                        .ok_or_else(|| {
+                            format!("--compile-workers {value:?}: expected a positive integer")
+                        })?,
+                );
+            }
+            "--jobs" if options.jobs.is_none() => options.jobs = Some(jobs_value(args.next())?),
+            "--memory-reserve" if options.memory_reserve_kib.is_none() => {
+                options.memory_reserve_kib = Some(memory_reserve_value(args.next())?);
+            }
+            "--progress" if !progress => progress = true,
             "--cache" if options.cache.is_none() => {
                 let directory = args.next().ok_or("--cache needs a directory")?;
                 options.cache = Some(PathBuf::from(directory));
@@ -2862,6 +2912,11 @@ fn coverage_options(args: &[String]) -> Result<(CoverageOptions, OutputFormat), 
         }
     }
     options.tier = tier.unwrap_or_default();
+    if options.memory_reserve_kib.is_some() && options.jobs.is_none() {
+        return Err(
+            "--memory-reserve is the memory --jobs keeps free between jobs: give --jobs".to_owned(),
+        );
+    }
     if options.locked {
         // `--locked` asks whether a run with the manifest's own settings writes the lock: a run
         // that computes no flip, or another depth, cannot answer it.
@@ -2883,7 +2938,7 @@ fn coverage_options(args: &[String]) -> Result<(CoverageOptions, OutputFormat), 
             );
         }
     }
-    Ok((options, output.unwrap_or_default()))
+    Ok((options, output.unwrap_or_default(), progress))
 }
 
 /// Every id of `only` names a mutation of the list at `mutations`, or the usage error naming the
@@ -3864,6 +3919,7 @@ pub fn coverage(manifest: &Path, options: &CoverageOptions) -> (Value, u8) {
         &FlowCommand::Coverage {
             options: options.clone(),
             output: OutputFormat::Json,
+            progress: false,
         },
     )
 }
@@ -4748,6 +4804,49 @@ mod tests {
                 .err()
                 .as_deref(),
             Some("--cases and --work each set the campaign's one budget: give one of them, once")
+        );
+    }
+
+    /// `coverage` accepts `--jobs`, `--memory-reserve`, `--compile-workers`, and `--progress`,
+    /// mirroring `run`'s validation and `shows_progress`.
+    #[test]
+    fn coverage_parses_jobs_compile_workers_and_progress() {
+        let parse = |args: &[&str]| {
+            coverage_options(&args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>())
+        };
+        let (options, output, progress) = parse(&[
+            "--jobs",
+            "3",
+            "--memory-reserve",
+            "2",
+            "--compile-workers",
+            "2",
+            "--progress",
+            "--output",
+            "text",
+        ])
+        .unwrap();
+        assert_eq!(options.jobs, std::num::NonZeroUsize::new(3));
+        assert_eq!(options.memory_reserve_kib, Some(2 * 1024 * 1024));
+        assert_eq!(options.compile_workers, Some(2));
+        assert_eq!(output, OutputFormat::Text);
+        assert!(progress);
+
+        let command = FlowCommand::parse(
+            "coverage",
+            CommandFiles::default(),
+            &["--progress".to_owned()],
+        )
+        .unwrap();
+        assert!(command.shows_progress());
+
+        assert_eq!(
+            parse(&["--memory-reserve", "2"]).err().as_deref(),
+            Some("--memory-reserve is the memory --jobs keeps free between jobs: give --jobs")
+        );
+        assert_eq!(
+            parse(&["--compile-workers", "0"]).err().as_deref(),
+            Some("--compile-workers \"0\": expected a positive integer")
         );
     }
 }

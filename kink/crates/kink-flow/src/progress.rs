@@ -111,6 +111,43 @@ pub enum Line<'a> {
     },
     /// `run --jobs`: what work ahead did so far.
     AheadSoFar(AheadStats),
+    /// `coverage`: the coverage command's start.
+    CoverageStarts {
+        /// Whether tier 2 (condition flips) will run.
+        tier_two: bool,
+        /// The corpus's programs.
+        programs: usize,
+    },
+    /// `coverage`: the front end is spelling and judging the in-scope condition flips.
+    CoveragePreparingFlips {
+        /// In-scope flip obligations to judge.
+        obligations: usize,
+    },
+    /// `coverage`: resolving the admitted condition flips against `definition.k`.
+    CoverageFlipsResolving {
+        /// Admitted flips to resolve.
+        count: usize,
+    },
+    /// `coverage`: starting the kill search over the reached condition flips.
+    CoverageFlipsStart {
+        /// Flips that enter the kill search.
+        to_run: usize,
+        /// Flips deduced unreached without a mutant run.
+        unreached: usize,
+        /// Flips refused before running.
+        refused: usize,
+    },
+    /// `coverage`: one condition flip's verdict is decided.
+    CoverageFlipRow {
+        /// Its place among the searched flips, from 0.
+        position: usize,
+        /// The searched flips.
+        count: usize,
+        /// Its id.
+        id: &'a str,
+        /// Its coverage flip status (`distinguished`, `undistinguished`, ...).
+        status: Option<&'a str>,
+    },
     /// `prune --full`: the mutation list's `run --full`.
     PruneRunFull,
     /// `prune --full`: the patterns' `query --full`.
@@ -207,7 +244,9 @@ pub fn say(sink: Sink<'_>, line: Line<'_>) {
         }
         Line::SettledFromMemo { from_memo: 0, .. }
         | Line::ResolvingAgain { again: 0 }
-        | Line::BubbleParses { live: 0, .. } => return,
+        | Line::BubbleParses { live: 0, .. }
+        | Line::CoveragePreparingFlips { obligations: 0 }
+        | Line::CoverageFlipsResolving { count: 0 } => return,
         Line::SettledFromMemo {
             from_memo,
             considered,
@@ -272,6 +311,43 @@ pub fn say(sink: Sink<'_>, line: Line<'_>) {
             stats.budget,
             stats.ceiling,
             stats.memory,
+        ),
+        Line::CoverageStarts {
+            tier_two: true,
+            programs,
+        } => format!(
+            "coverage: tier 1 and condition flips on {}",
+            plural(programs, "program"),
+        ),
+        Line::CoverageStarts {
+            tier_two: false,
+            programs,
+        } => format!("coverage: tier 1 on {}", plural(programs, "program")),
+        Line::CoveragePreparingFlips { obligations } => format!(
+            "coverage: spelling and judging {} in-scope",
+            plural(obligations, "condition flip"),
+        ),
+        Line::CoverageFlipsResolving { count } => format!(
+            "coverage: resolving {}",
+            plural(count, "admitted condition flip"),
+        ),
+        Line::CoverageFlipsStart {
+            to_run,
+            unreached,
+            refused,
+        } => format!(
+            "coverage: searching {} ({unreached} unreached, {refused} refused)",
+            plural(to_run, "condition flip"),
+        ),
+        Line::CoverageFlipRow {
+            position,
+            count,
+            id,
+            status,
+        } => format!(
+            "coverage: flip {} of {count}, `{id}`: {}",
+            position + 1,
+            status.unwrap_or("no status"),
         ),
         Line::PruneRunFull => "prune: run --full of the mutation list".to_owned(),
         Line::PruneQueryFull => "prune: query --full of the patterns".to_owned(),

@@ -94,13 +94,16 @@
 //! that matches it", an existential over the corpus of the shape of a mutant's "some program
 //! tells it apart", and a witness discharges it as a killer discharges a mutant. Let w be the
 //! pattern's recorded witness (the `[query]` section of the lock, [`crate::lock`]). The witness
-//! is w when w names a program of the corpus and w hits, else the first program in corpus order
-//! that hits, else none ([`obligation`]): a function of the record and the corpus, not of what
-//! was asked or in which order, so adding a program moves no witness while w still hits, and
+//! is w when w names an eligible program of the corpus and w hits, else the first claimed program
+//! (`programs`) in corpus order that hits, else the first program in corpus order that hits, else
+//! none ([`obligation`]): a function of the record, the pattern's claims, and the corpus, not of
+//! what was asked or in which order, so adding a program moves no witness while w still hits, and
 //! deleting w re-opens the obligation. Its status is `hit`, `open` (every program answered a final
 //! `no`) or `undecided`. The pattern's claims (`programs`) are asked first, then the obligation's
-//! walk: w first, then corpus order, until the first hit ([`walk_order`]), reusing every answer a
-//! claim gave; `--full` asks every pair and lists every hitter, with the same witness. A program
+//! walk: w first, then claimed programs in corpus order (reusing every answer a claim gave, so a
+//! hitting claim discharges the obligation with no further corpus scan), then the remaining
+//! programs in corpus order, until the first hit ([`walk_order`]); `--full` asks every pair and
+//! lists every hitter, with the same witness. A program
 //! whose entry states that it must be rejected before it runs (`expect = { rejected = ... }`,
 //! PJ-32) runs nothing by its statement: no pattern is asked of it, the walk leaves it out, the
 //! obligation is `open` when every other program answered a final `no`, and a claim naming it is
@@ -822,25 +825,14 @@ fn query_unnamed(
         let mut answered: Vec<(usize, Value)> = Vec::new();
         // Where each claimed program's row is in `rows`, by corpus index.
         let mut claimed_rows: Vec<(usize, usize)> = Vec::new();
-        let claims = entry
-            .programs
-            .iter()
-            .flatten()
-            .map(|program_id| {
-                manifest
-                    .programs
-                    .iter()
-                    .position(|p| &p.id == program_id)
-                    .expect("check_programs: every claimed program exists")
-            })
-            .collect::<Vec<_>>();
+        let claims = claimed_indices(manifest, entry);
         let recorded_witness = recorded.get(&entry.id).map(String::as_str);
         // An invalid pattern never runs: it is answered for its claims, or, without claims, for
         // every program, and its obligation is undecided either way.
         let walk = if lowered.is_err() && entry.programs.is_some() {
             Vec::new()
         } else {
-            walk_order(manifest, &asked, recorded_witness, options.full)
+            walk_order(manifest, &asked, &claims, recorded_witness, options.full)
         };
         for (index, claim) in claims
             .into_iter()
@@ -1041,25 +1033,68 @@ fn chain_steps(steps: &[crate::pattern::StepText], lowered: Option<&LoweredChain
     )
 }
 
-/// The order a pattern's obligation asks the corpus in: its recorded witness first, where it
-/// names a program of the corpus, then every other program in corpus order. Under `--full`
-/// every program is asked, in corpus order. The order decides only what is asked, not the
-/// witness ([`obligation`]). A program whose entry states that it must be rejected before it
-/// runs, or whose run refutes its own expectation, is never asked ([`asked_programs`]).
-fn walk_order(
+/// The corpus indices of the programs `entry` explicitly claims (`programs`), in `entry.programs`
+/// order.
+fn claimed_indices(manifest: &FlowManifest, entry: &PatternEntry) -> Vec<usize> {
+    entry
+        .programs
+        .iter()
+        .flatten()
+        .filter_map(|program_id| manifest.programs.iter().position(|p| &p.id == program_id))
+        .collect()
+}
+
+/// The canonical witness preference order over `asked`: the recorded witness first (where it
+/// names an eligible program of `asked`), then explicitly claimed programs (`claims`) in corpus
+/// order, then every remaining program of `asked` in corpus order.
+///
+/// Both [`walk_order`] (for non-`--full` short-circuiting) and [`obligation`] (for witness
+/// selection and `clock_stopped` dependency) use this exact order, so `query` and `query --full`
+/// always agree on the witness and `kink.lock`.
+fn preference_order(
     manifest: &FlowManifest,
     asked: &[usize],
+    claims: &[usize],
     recorded: Option<&str>,
-    full: bool,
 ) -> Vec<usize> {
     let first = recorded
-        .filter(|_| !full)
         .and_then(|id| manifest.programs.iter().position(|p| p.id == id))
         .filter(|index| asked.contains(index));
     first
         .into_iter()
-        .chain(asked.iter().copied().filter(|index| Some(*index) != first))
+        .chain(
+            asked
+                .iter()
+                .copied()
+                .filter(|index| Some(*index) != first && claims.contains(index)),
+        )
+        .chain(
+            asked
+                .iter()
+                .copied()
+                .filter(|index| Some(*index) != first && !claims.contains(index)),
+        )
         .collect()
+}
+
+/// The order a pattern's obligation asks the corpus in: without `--full`, [`preference_order`]
+/// (recorded witness, then claimed programs in corpus order, then remaining programs in corpus
+/// order); under `--full`, every program of `asked` in corpus order. The order decides only what
+/// is asked, not the witness ([`obligation`]). A program whose entry states that it must be
+/// rejected before it runs, or whose run refutes its own expectation, is never asked
+/// ([`asked_programs`]).
+fn walk_order(
+    manifest: &FlowManifest,
+    asked: &[usize],
+    claims: &[usize],
+    recorded: Option<&str>,
+    full: bool,
+) -> Vec<usize> {
+    if full {
+        asked.to_vec()
+    } else {
+        preference_order(manifest, asked, claims, recorded)
+    }
 }
 
 /// The programs a pattern can be asked of, by corpus index, in corpus order: every program but
@@ -1082,9 +1117,10 @@ fn asked_programs(manifest: &FlowManifest, rows: &[ProgramRow]) -> Vec<usize> {
 /// `{id, status, witness, recorded_witness, witness_change, hitters, unanswered, expect,
 /// expectation, clock_stopped}`.
 ///
-/// - The witness is the recorded witness where it hit, else the first program in corpus order
-///   that hit: a function of the corpus and the record, not of what else was asked or in which
-///   order, so a query and a `--full` one give the same.
+/// - The witness is the first hitter in [`preference_order`]: the recorded witness where it hit,
+///   else the first claimed program in corpus order that hit, else the first program in corpus
+///   order that hit: a function of the corpus, the pattern's claims and the record, not of what
+///   else was asked or in which order, so a query and a `--full` one give the same.
 /// - `status`: `hit` with a witness, `open` when every program of the corpus it can ask
 ///   ([`asked_programs`]) answered a final `no`, else `undecided` (no hit, and some program's answer is `unknown`, an error or
 ///   `invalid-pattern`).
@@ -1096,9 +1132,9 @@ fn asked_programs(manifest: &FlowManifest, rows: &[ProgramRow]) -> Vec<usize> {
 ///   cached, and did not hit) or `not-run` (its search never ran: the pattern is invalid).
 /// - `clock_stopped`: the runs the clock stopped that the status and witness depend on
 ///   (`{program, run}`, `run` `search` or `baseline`, in corpus order): for a hit by the recorded
-///   witness none; for another hit each search it stopped of the recorded witness or of a
-///   program before the witness in corpus order (it could have hit); for `undecided` each run it
-///   stopped (a search could have hit, a baseline could have licensed a `no`); for `open` none.
+///   witness none; for another hit each search it stopped of a program strictly ahead of the
+///   witness in [`preference_order`] (it could have hit); for `undecided` each run it stopped (a
+///   search could have hit, a baseline could have licensed a `no`); for `open` none.
 fn obligation(
     manifest: &FlowManifest,
     entry: &PatternEntry,
@@ -1118,6 +1154,8 @@ fn obligation(
     by_index.sort_by_key(|(index, _)| *index);
     let id_of = |index: usize| manifest.programs[index].id.clone();
     let hit = |row: &Value| row["answer"] == "hit";
+    let claims = claimed_indices(manifest, entry);
+    let priority = preference_order(manifest, asked, &claims, recorded);
     let recorded_index = recorded.and_then(|id| manifest.programs.iter().position(|p| p.id == id));
     let recorded_row = recorded_index.and_then(|at| {
         answered
@@ -1125,14 +1163,12 @@ fn obligation(
             .find(|(index, _)| *index == at)
             .map(|(_, row)| row)
     });
-    let witness_index = recorded_index
-        .filter(|_| recorded_row.is_some_and(hit))
-        .or_else(|| {
-            by_index
-                .iter()
-                .find(|(_, row)| hit(row))
-                .map(|(index, _)| *index)
-        });
+    let witness_index = priority.iter().copied().find(|at| {
+        answered
+            .iter()
+            .find(|(index, _)| *index == *at)
+            .is_some_and(|(_, row)| hit(row))
+    });
     let witness = witness_index.map(id_of);
     let every_no =
         by_index.len() == asked.len() && by_index.iter().all(|(_, row)| row["answer"] == "no");
@@ -1161,13 +1197,18 @@ fn obligation(
     };
     let clock_stopped: Vec<Value> = match (status, witness_index) {
         ("hit", Some(at)) if Some(at) == recorded_index => Vec::new(),
-        ("hit", Some(at)) => by_index
-            .iter()
-            .filter(|(index, row)| {
-                row["clock_stopped"] == "search" && (*index < at || Some(*index) == recorded_index)
-            })
-            .filter_map(stop)
-            .collect(),
+        ("hit", Some(at)) => {
+            let ahead = priority
+                .iter()
+                .take_while(|&&index| index != at)
+                .copied()
+                .collect::<Vec<_>>();
+            by_index
+                .iter()
+                .filter(|(index, row)| row["clock_stopped"] == "search" && ahead.contains(index))
+                .filter_map(stop)
+                .collect()
+        }
         ("undecided", _) => by_index.iter().filter_map(stop).collect(),
         _ => Vec::new(),
     };
@@ -2160,6 +2201,83 @@ mod tests {
         assert_eq!(undecided["expectation"]["verdict"], "inconclusive");
         assert_eq!(undecided["clock_stopped"], json!([]));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Claimed-first witness selection: recorded witness first, then explicitly claimed programs
+    /// in corpus order, then remaining programs in corpus order; `clock_stopped` tracks only
+    /// searches strictly ahead of the witness in that preference order.
+    #[test]
+    fn claimed_first_witness_priority_and_clock_stopped() {
+        let manifest = witness_manifest(); // A (0), B (1), C (2)
+        let mut claimed = entry(None);
+        claimed.programs = Some(vec!["C".into(), "B".into()]);
+
+        // Without a record, claimed programs come before unclaimed corpus programs in corpus order.
+        assert_eq!(
+            walk_order(&manifest, &[0, 1, 2], &[2, 1], None, false),
+            vec![1, 2, 0]
+        );
+        // Recorded witness still comes first, even when unclaimed.
+        assert_eq!(
+            walk_order(&manifest, &[0, 1, 2], &[2, 1], Some("A"), false),
+            vec![0, 1, 2]
+        );
+        // `--full` walks in corpus order regardless of claims or recorded witness.
+        assert_eq!(
+            walk_order(&manifest, &[0, 1, 2], &[2, 1], Some("A"), true),
+            vec![0, 1, 2]
+        );
+
+        // A, B, and C all hit: without a record, B (first claimed in corpus order) wins over A.
+        let all_hit = [
+            answered(0, "A", "hit", None),
+            answered(1, "B", "hit", None),
+            answered(2, "C", "hit", None),
+        ];
+        let picked = obligation(&manifest, &claimed, None, &all_hit, true, &[0, 1, 2]);
+        assert_eq!(picked["witness"], "B");
+        assert_eq!(picked["hitters"], json!(["A", "B", "C"]));
+        // With recorded witness A, A still wins over claimed programs.
+        let kept = obligation(&manifest, &claimed, Some("A"), &all_hit, true, &[0, 1, 2]);
+        assert_eq!(kept["witness"], "A");
+        assert!(kept["witness_change"].is_null());
+
+        // Timeout on earlier unclaimed program A does not taint claimed witness C when B is `no`.
+        let unclaimed_timeout = [
+            answered(0, "A", "unknown", Some("search")),
+            answered(1, "B", "no", None),
+            answered(2, "C", "hit", None),
+        ];
+        let clean = obligation(
+            &manifest,
+            &claimed,
+            None,
+            &unclaimed_timeout,
+            true,
+            &[0, 1, 2],
+        );
+        assert_eq!(clean["witness"], "C");
+        assert_eq!(clean["clock_stopped"], json!([]));
+
+        // Timeout on earlier claimed program B DOES taint later claimed witness C.
+        let claimed_timeout = [
+            answered(0, "A", "no", None),
+            answered(1, "B", "unknown", Some("search")),
+            answered(2, "C", "hit", None),
+        ];
+        let tainted = obligation(
+            &manifest,
+            &claimed,
+            None,
+            &claimed_timeout,
+            true,
+            &[0, 1, 2],
+        );
+        assert_eq!(tainted["witness"], "C");
+        assert_eq!(
+            tainted["clock_stopped"],
+            json!([{"program": "B", "run": "search"}])
+        );
     }
 
     /// The cap of partial occurrences per path is counted. countdown's path keeps one

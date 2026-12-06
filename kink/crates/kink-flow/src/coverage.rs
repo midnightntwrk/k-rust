@@ -366,9 +366,11 @@ use crate::{
     flips::{Derived, DerivedList, FLIPS_TIER_ONE, Judged},
     lock::{Lock, LockKind, Settle},
     manifest::{CitationForm, DeepKind, FlowManifest},
+    progress::{Line, say},
     results::{
-        BaselineRunner, ProgramRow, RESULT_SCHEMA_VERSION, ResultClass, cache_directory,
-        data_marked, result_cache_value, runner_refusal, sentence_value, update_results,
+        BaselineRunner, ProgramRow, RESULT_SCHEMA_VERSION, ResultClass, StoredRuns,
+        cache_directory, data_marked, result_cache_value, runner_refusal, sentence_value,
+        update_results_with,
     },
 };
 use k_rust::{
@@ -514,6 +516,19 @@ pub struct CoverageOptions {
     pub lock: Option<PathBuf>,
     /// `--locked`: compare the run with its lock, and leave the lock unwritten.
     pub locked: bool,
+    /// How many threads compile flip mutants ahead of their turn (`--compile-workers`; `None`:
+    /// [`crate::search::DEFAULT_COMPILE_WORKERS`]). 1 compiles each mutant in its own campaign
+    /// call, on the calling thread. Every document, record and lock is the same for every value.
+    pub compile_workers: Option<usize>,
+    /// `--jobs N`: up to N jobs at once, each on a worker thread, as the host's memory admits
+    /// them ([`crate::jobs`]; `None` or 1: the serial run, exactly). Every live baseline result
+    /// run and every live flip resolution and mutant run is such a job. Every coverage document
+    /// (but its wall-clock members and `admitted_on_reserve`), outcome record, result record and
+    /// lock is the same for every N.
+    pub jobs: Option<std::num::NonZeroUsize>,
+    /// `--memory-reserve GIB`, in KiB: the memory `--jobs` keeps free when admitting a job
+    /// (`None`: a tenth of the host's total).
+    pub memory_reserve_kib: Option<u64>,
 }
 
 impl CoverageOptions {
@@ -647,6 +662,13 @@ pub fn coverage_front(
     front: &FrontEnd<'_>,
     lock: Option<&Lock>,
 ) -> (Value, bool) {
+    // `--jobs` above one ([`crate::jobs`]); `None`: the serial run.
+    let jobs = crate::jobs::Jobs::of(
+        options.jobs,
+        options.memory_reserve_kib,
+        manifest.budget.memory_mb,
+    );
+    let on_reserve = jobs.as_ref().is_some_and(crate::jobs::Jobs::on_reserve);
     // Every document names the stop, a refused specification's too, as `check` and `run` do.
     let stopped = |mut document: Value| {
         if let Some(stop) = manifest.stop_value() {
@@ -658,12 +680,22 @@ pub fn coverage_front(
         if let Some(projections) = manifest.projections_value() {
             document["projections"] = projections;
         }
+        if on_reserve {
+            document[crate::compare::ADMITTED_ON_RESERVE] = json!(true);
+        }
         document
     };
     // Tier 2 is computed only where it runs: the front end derives the flips and tier 1 alone
     // was not asked for.
     let tier_two = matches!(front.derived, Derived::Flips(_) | Derived::Planned { .. })
         && options.tier == Tier::Two;
+    say(
+        front.progress,
+        Line::CoverageStarts {
+            tier_two,
+            programs: manifest.programs.len(),
+        },
+    );
     // The depth every baseline run of the command collects at: the deepest family's.
     let depth = manifest.coverage.collection_depth(options.depth);
     let settings = settings(manifest, options.depth, tier_two);
@@ -678,6 +710,7 @@ pub fn coverage_front(
             Value::Null,
         ))
     };
+    say(front.progress, Line::AdmittingSpecification);
     let (mut record, admitted) = admit_spec(manifest);
     let Some((spec, mut inputs)) = admitted else {
         return (refused(&record), false);
@@ -703,6 +736,12 @@ pub fn coverage_front(
     };
     let prepared = match (front.derived, derived) {
         (Derived::Planned { prepare, .. }, Derived::Unjudged(obligations)) if tier_two => {
+            say(
+                front.progress,
+                Line::CoveragePreparingFlips {
+                    obligations: obligations.entries.len(),
+                },
+            );
             let mut list = prepare(manifest, obligations);
             list.not_generated.clone_from(&obligations.not_generated);
             for entry in &mut list.entries {
@@ -796,6 +835,7 @@ pub fn coverage_front(
     }
     let mut inputs = inputs.session(&spec);
     let cache = cache_directory(manifest, options.cache.as_deref());
+    say(front.progress, Line::PreparingBaselineRunner);
     let runner = match BaselineRunner::with_depth(&spec, manifest, depth) {
         Ok(runner) => runner,
         Err(e) => {
@@ -803,14 +843,16 @@ pub fn coverage_front(
             return (refused(&record), false);
         }
     };
-    let update = update_results(
+    let update = update_results_with(
         &spec,
         manifest,
         &mut inputs,
         &runner,
         &cache,
         options.verify,
-        None,
+        front.progress,
+        jobs.as_ref(),
+        StoredRuns::Kept,
     );
     let mut ok = update.ok();
     let items = rule_items(&spec, manifest, &scope, &update.rows);
@@ -1119,6 +1161,9 @@ pub fn coverage_front(
                     recorded: lock.map(Lock::killers).unwrap_or_default(),
                     spelling: front.spelling,
                     vocabulary: front.implementations,
+                    jobs,
+                    compile_workers: options.compile_workers,
+                    progress: front.progress,
                 },
             );
             ok &= searched;
@@ -1225,9 +1270,55 @@ fn run_flips(
         })
         .map(|(program, _)| program.id.clone())
         .collect::<Vec<_>>();
+    let admitted = list
+        .entries
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| matches!(entry.judged, Judged::Admitted { .. }))
+        .map(|(index, entry)| {
+            (
+                index,
+                entry.mutation().expect("an admitted flip has its edits"),
+            )
+        })
+        .collect::<Vec<_>>();
+    let mut resolved_admitted = {
+        say(
+            context.progress,
+            Line::CoverageFlipsResolving {
+                count: admitted.len(),
+            },
+        );
+        let mutations = admitted
+            .iter()
+            .map(|(_, mutation)| mutation)
+            .collect::<Vec<_>>();
+        let resolutions = context.jobs.map(|jobs| {
+            crate::jobs::Admission::new(
+                jobs.for_resolutions(context.manifest.budget.resolve_memory_mb),
+            )
+        });
+        crate::search::resolve_live(
+            context.manifest,
+            &context.spec.loaded,
+            &mutations,
+            resolutions.as_ref(),
+            context.progress,
+        )
+        .into_iter()
+        .zip(admitted)
+        .map(|(resolution, (index, mutation))| {
+            let resolution =
+                resolution.and_then(|resolved| resolved.run_refusal().map_or(Ok(resolved), Err));
+            (index, (mutation, resolution))
+        })
+        .collect::<BTreeMap<_, _>>()
+    };
     let mut items = Vec::new();
     let mut runs = Vec::new();
-    for entry in &list.entries {
+    let mut unreached_count = 0usize;
+    let mut refused_count = 0usize;
+    for (entry_index, entry) in list.entries.iter().enumerate() {
         let occurrences = entry
             .occurrences
             .iter()
@@ -1252,12 +1343,12 @@ fn run_flips(
                 item["reason"] = json!(reason);
                 item["next"] = json!(next);
                 item["detail"] = json!(detail);
+                refused_count += 1;
             }
             Judged::Admitted { .. } => {
-                let mutation = entry.mutation().expect("an admitted flip has its edits");
-                let resolution =
-                    crate::mutation::resolve(context.manifest, &context.spec.loaded, &mutation)
-                        .and_then(|resolved| resolved.run_refusal().map_or(Ok(resolved), Err));
+                let (mutation, resolution) = resolved_admitted
+                    .remove(&entry_index)
+                    .expect("every admitted flip was resolved");
                 match &resolution {
                     Err(invalid) => {
                         item["status"] = json!(crate::flips::REFUSED);
@@ -1265,11 +1356,13 @@ fn run_flips(
                         item["judge"] = json!("kink-flow");
                         item["reason"] = json!(invalid.reason.as_str());
                         item["detail"] = json!(invalid.detail);
+                        refused_count += 1;
                     }
                     Ok(resolved) => {
                         item["digest"] = json!(resolved.digest.to_string());
                         if unreached {
                             item["status"] = json!(crate::flips::UNREACHED);
+                            unreached_count += 1;
                         } else {
                             runs.push((items.len(), mutation, resolution));
                         }
@@ -1279,6 +1372,14 @@ fn run_flips(
         }
         items.push(item);
     }
+    say(
+        context.progress,
+        Line::CoverageFlipsStart {
+            to_run: runs.len(),
+            unreached: unreached_count,
+            refused: refused_count,
+        },
+    );
     // A flip decided before any run (refused or unreached) keeps no killer: its recorded one,
     // if any, was not run (`killer_change` `not-run`, as a run's row decided before any run).
     for item in &mut items {

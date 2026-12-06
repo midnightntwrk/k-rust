@@ -2494,6 +2494,87 @@ fn a_witness_is_kept_while_it_hits_and_moves_when_it_is_gone() {
     assert_eq!(again["lock"]["status"], "unchanged");
 }
 
+/// Claimed-first witness selection: on a positive pattern with explicit `programs`, a hitting
+/// claimed program discharges the obligation without scanning earlier unclaimed programs, and
+/// `--full` agrees on the exact same witness and lock. A saved lock witness still has first
+/// priority, refuted claims fall back to corpus order, and `expect = "no"` stays exhaustive.
+#[test]
+fn claimed_hitting_program_discharges_obligation_without_scanning_earlier_programs() {
+    let dir = fixture("witness", "claimed-first");
+    // Corpus order is A (3), B (7), C (8). `above-five` hits both B and C, but claims C.
+    write(
+        &dir.join("PATTERNS.toml"),
+        "[[pattern]]\nid = \"above-five\"\npattern = \"<k> I:Int </k> requires I >Int 5\"\n\
+         programs = [\"C\"]\n\n\
+         [[pattern]]\nid = \"refuted-fallback\"\npattern = \"<k> I:Int </k> requires I >Int 5\"\n\
+         programs = [\"A\"]\n\n\
+         [[pattern]]\nid = \"never-hundred\"\npattern = \"<k> 100 </k>\"\nexpect = \"no\"\n",
+    );
+
+    // Cold non-`--full` query: `above-five` asks ONLY C (not A or B), `refuted-fallback` asks A
+    // then falls back to B, and `never-hundred` asks A, B, C exhaustively.
+    let (document, status) = locked_query(&dir, false, false);
+    assert_eq!(status, EXIT_NO, "{document:#}");
+    assert_eq!(
+        answers(&document),
+        expect(&[
+            ("above-five", "C", "hit"),
+            ("refuted-fallback", "A", NO),
+            ("refuted-fallback", "B", "hit"),
+            ("never-hundred", "A", NO),
+            ("never-hundred", "B", NO),
+            ("never-hundred", "C", NO),
+        ])
+    );
+    assert_eq!(
+        obligations(&document),
+        owed(&[
+            ("above-five", "hit", Some("C")),
+            ("refuted-fallback", "hit", Some("B")),
+            ("never-hundred", "open", None),
+        ])
+    );
+    assert_eq!(
+        document["refuted_claims"],
+        json!([{"pattern": "refuted-fallback", "program": "A"}])
+    );
+    let lock_after_cold = fs::read_to_string(dir.join("kink.lock")).unwrap();
+
+    // `--full --locked` asks every pair, lists both hitters in corpus order, keeps witness C, and
+    // leaves `kink.lock` unchanged (byte-identical).
+    let (full_doc, status) = locked_query(&dir, true, true);
+    assert_eq!(status, EXIT_NO, "{full_doc:#}");
+    assert_eq!(full_doc["lock"]["status"], "unchanged", "{full_doc:#}");
+    assert_eq!(obligation(&full_doc, "above-five")["witness"], "C");
+    assert_eq!(
+        obligation(&full_doc, "above-five")["hitters"],
+        json!(["B", "C"])
+    );
+    assert_eq!(
+        fs::read_to_string(dir.join("kink.lock")).unwrap(),
+        lock_after_cold
+    );
+
+    // A saved lock witness (B) still takes priority over claimed C while B hits.
+    let kept_lock = lock_after_cold.replace(
+        "id = \"above-five\"\nstatus = \"hit\"\nwitness = \"C\"",
+        "id = \"above-five\"\nstatus = \"hit\"\nwitness = \"B\"",
+    );
+    write(&dir.join("kink.lock"), &kept_lock);
+    let (replayed, status) = locked_query(&dir, true, false);
+    assert_eq!(status, EXIT_NO, "{replayed:#}");
+    assert_eq!(replayed["lock"]["status"], "unchanged", "{replayed:#}");
+    assert_eq!(obligation(&replayed, "above-five")["witness"], "B");
+    assert!(obligation(&replayed, "above-five")["witness_change"].is_null());
+    assert_eq!(
+        answers(&replayed)
+            .into_iter()
+            .filter(|(pattern, _, _)| pattern == "above-five")
+            .collect::<Vec<_>>(),
+        expect(&[("above-five", "C", "hit"), ("above-five", "B", "hit")])
+    );
+}
+
 /// FB54-WITNESS: `expect = "no"` is a claim about the corpus, checked as a mutation's `expect`
 /// is: unmet on a hit (exit 1), whatever the lock says; and it may not stand beside `programs`.
 /// `--only` and `--verify` leave the lock unwritten.
