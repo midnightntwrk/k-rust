@@ -12532,20 +12532,25 @@ fn value_cycle_sentences<'m>(
             None
         }
     };
-    // Whether the equation `next` may apply at the call `arguments` of the equation `caller`: it
-    // has calls, its premise is not decided false, and it is not decided false there (measure 4).
-    let applying = |caller: usize,
-                    arguments: &[Pattern],
-                    next: usize|
+    // The written caller, call occurrence and callee determine whether an edge may apply.
+    // Different starting equations and tracked arguments can revisit the same edge.
+    let mut applicability = BTreeMap::new();
+    let mut applying = |caller: usize,
+                        call: usize,
+                        next: usize|
      -> Result<bool, k_rust_backend::stop::StopCause> {
         checkpoint()?;
         Ok(holds[next]
-            && !value_cycle_edge_closed(
-                &separators,
-                equations[caller].1,
-                arguments,
-                equations[next].1,
-            ))
+            && *applicability
+                .entry((caller, call, next))
+                .or_insert_with(|| {
+                    !value_cycle_edge_closed(
+                        &separators,
+                        equations[caller].1,
+                        calls[caller][call].2,
+                        equations[next].1,
+                    )
+                }))
     };
     // What an argument of a call in the equation `index` is of the start's arguments `T`, its
     // head's arguments being `bound` of them (`None` at the start, whose head's arguments are
@@ -12597,7 +12602,7 @@ fn value_cycle_sentences<'m>(
             let mut visited = BTreeSet::new();
             while let Some((index, deep, value, path, bound)) = pending.pop() {
                 checkpoint()?;
-                for &(callee, step, arguments) in &calls[index] {
+                for (call, &(callee, step, arguments)) in calls[index].iter().enumerate() {
                     let deep = deep || step;
                     let tracked: Vec<ValueCycleTrack> = arguments
                         .iter()
@@ -12606,7 +12611,7 @@ fn value_cycle_sentences<'m>(
                     if callee == *symbol {
                         let mut closes = false;
                         for &next in starts {
-                            if applying(index, arguments, next)? {
+                            if applying(index, call, next)? {
                                 closes = true;
                                 break;
                             }
@@ -12644,7 +12649,7 @@ fn value_cycle_sentences<'m>(
                         } else {
                             vec![Vec::new(); arity]
                         };
-                        if applying(index, arguments, next)?
+                        if applying(index, call, next)?
                             && visited.insert((next, deep, value, tracked.clone()))
                         {
                             let mut path = path.clone();
