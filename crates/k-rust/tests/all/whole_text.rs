@@ -12637,6 +12637,24 @@ fn target_cycle_inputs(
     )
 }
 
+#[test]
+fn value_cycle_names_the_first_available_existence_basis() {
+    let cycle = target_equation("Lblf", r"\top{R} ()", r"Lbls{}(Lblf{}(X:SortS{}))");
+    for (attributes, basis) in [
+        ("function{}()", "its written one-value sentence"),
+        ("function{}(), total{}()", "total{}()"),
+        ("function{}(), total{}(), functional{}()", "functional{}()"),
+    ] {
+        let inputs = target_cycle_inputs(attributes, true, "", std::slice::from_ref(&cycle));
+        let found = found_of_form(&inputs, UndecidedForm::EquationValueCycle);
+        assert_eq!(found.len(), 1, "{attributes}: {found:?}");
+        assert!(
+            found[0].contains(&format!("Lblf has a value at every argument ({basis})")),
+            "{attributes}: {found:?}"
+        );
+    }
+}
+
 /// TARGETCYC (k-rust-a8's ruling of 2026-12-05): `f(X) = s(f(X))` beside `f`'s value at every
 /// argument (`functional{}()` and its one-value sentence) leaves the text no model under
 /// kk:t710-ctor-terms-finite's default `generated`, `f(x)`'s value being a term that is its own

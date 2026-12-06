@@ -12515,17 +12515,18 @@ fn value_cycle_sentences<'m>(
         }
         reached
     };
-    let theory = theory_axioms(errata_declarations, modules);
+    let existence_heads: BTreeSet<&str> = theory_axioms(errata_declarations, modules)
+        .into_iter()
+        .filter_map(existence_head)
+        .map(|head| head.name.as_str())
+        .collect();
     let valued = |symbol: &str| -> Option<&'static str> {
         let attributes = declarations.get(symbol).map(|declared| declared.attributes);
         if attributes.is_some_and(|attributes| has_attribute(attributes, "functional")) {
             Some("functional{}()")
         } else if attributes.is_some_and(|attributes| has_attribute(attributes, "total")) {
             Some("total{}()")
-        } else if theory
-            .iter()
-            .any(|axiom| existence_head(axiom).is_some_and(|head| head.name == symbol))
-        {
+        } else if existence_heads.contains(symbol) {
             Some("its written one-value sentence")
         } else {
             None
