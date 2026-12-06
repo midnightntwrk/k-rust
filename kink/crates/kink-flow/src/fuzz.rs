@@ -2144,11 +2144,14 @@ pub fn fuzz_derived(
     let derived = match front.derived {
         crate::flips::Derived::Flips(derived) => Ok(derived),
         crate::flips::Derived::None(reason) => Err(reason),
+        crate::flips::Derived::Unjudged(_) | crate::flips::Derived::Planned { .. } => {
+            Err("the front end supplied only flip obligations")
+        }
     };
     let entry = derived
         .ok()
         .and_then(|derived| derived.entries.iter().find(|entry| entry.id == mutation));
-    let refuse = |refusal: Refusal, status: Option<&str>, action: String| {
+    let refuse = |refusal: Refusal, status: Option<&str>, action: String, flip: bool| {
         let mut document = document();
         document["job"] = json!({
             "kind": "kill",
@@ -2158,7 +2161,7 @@ pub fn fuzz_derived(
                 PathMode::OnePath => "one-path",
             },
             "mutation": mutation,
-            "flip": entry.is_some(),
+            "flip": flip,
             "expect": null,
         });
         if let Some(status) = status {
@@ -2212,6 +2215,7 @@ pub fn fuzz_derived(
                  under its flips family",
                 front.spelling.command(Verb::Coverage)
             ),
+            false,
         );
     };
     match &entry.judged {
@@ -2219,17 +2223,57 @@ pub fn fuzz_derived(
             reason,
             next,
             detail,
-        } => refuse(
-            Refusal::new("mutation", reason.clone(), detail.clone()),
-            Some(crate::flips::REFUSED),
-            format!(
-                "no mutant stands for a refused flip (`{}` lists it refused){}",
-                front.spelling.command(Verb::Coverage),
-                next.as_ref()
-                    .map(|next| format!(": {next}"))
-                    .unwrap_or_default()
-            ),
-        ),
+        } => {
+            // Refused flips return here instead of entering fuzz_front, which scopes admitted
+            // flips after admitting the specification.
+            let coverage_action = if entry.has_scope_sentences() {
+                let (record, admitted) = admit_spec(manifest);
+                let Some((spec, _)) = admitted else {
+                    let refusal = specification_refusal(&record);
+                    let spec = refusal.value();
+                    let (mut document, ok) = refuse(
+                        refusal,
+                        None,
+                        format!(
+                            "fix the specification: `{}` gives the same refusal",
+                            front.spelling.verb(Verb::Check)
+                        ),
+                        true,
+                    );
+                    document["spec"] = spec;
+                    return (document, ok);
+                };
+                let scope = crate::coverage::scope::Scope::of(&spec, manifest, front.invariants);
+                if let Some(not) = crate::flips::outside_scope(entry, &spec, &scope) {
+                    return refuse(
+                        excluded_flip(&not),
+                        None,
+                        format!(
+                            "name a flip `{}` lists under its flips family",
+                            front.spelling.command(Verb::Coverage)
+                        ),
+                        false,
+                    );
+                }
+                format!(
+                    " (`{}` lists it refused)",
+                    front.spelling.command(Verb::Coverage)
+                )
+            } else {
+                String::new()
+            };
+            refuse(
+                Refusal::new("mutation", reason.clone(), detail.clone()),
+                Some(crate::flips::REFUSED),
+                format!(
+                    "no mutant stands for a refused flip{coverage_action}{}",
+                    next.as_ref()
+                        .map(|next| format!(": {next}"))
+                        .unwrap_or_default()
+                ),
+                true,
+            )
+        }
         crate::flips::Judged::Admitted { .. } => {
             let list = MutationList {
                 mutations: entry.mutation().into_iter().collect(),
@@ -2251,6 +2295,29 @@ pub fn fuzz_derived(
             )
         }
     }
+}
+
+fn specification_refusal(record: &kink_corpus::admission::AdmissionRecord) -> Refusal {
+    record.refusal.as_ref().map_or_else(
+        || Refusal::new("spec", "refused", ""),
+        |r| Refusal {
+            stage: "spec",
+            reason: r.reason.clone(),
+            detail: format!("{}: {}", r.stage, r.detail),
+        },
+    )
+}
+
+fn excluded_flip(not: &Value) -> Refusal {
+    Refusal::new(
+        "mutation",
+        "unknown-mutation",
+        format!(
+            "no condition flip the front end derives has this id: it is not generated ({}): {}",
+            not["reason"].as_str().unwrap_or_default(),
+            not["detail"].as_str().unwrap_or_default()
+        ),
+    )
 }
 
 /// [`fuzz_job`] for a front end ([`FrontEnd`]): next steps take its spelling, and a kill job of
@@ -2396,14 +2463,7 @@ pub fn fuzz_front(
     };
     let (record, admitted) = admit_spec(manifest);
     let Some((spec, mut inputs)) = admitted else {
-        let refusal = record.refusal.as_ref().map_or_else(
-            || Refusal::new("spec", "refused", ""),
-            |r| Refusal {
-                stage: "spec",
-                reason: r.reason.clone(),
-                detail: format!("{}: {}", r.stage, r.detail),
-            },
-        );
+        let refusal = specification_refusal(&record);
         document["spec"] = refusal.value();
         document["stopped"] = json!("refused");
         document["action"] = json!(format!(
@@ -2437,16 +2497,7 @@ pub fn fuzz_front(
                 crate::flips::outside_scope(entry, &spec, &scope)
             })
     {
-        let refusal = Refusal::new(
-            "mutation",
-            "unknown-mutation",
-            format!(
-                "no condition flip the front end derives has this id: it is not generated ({}): \
-                 {}",
-                not["reason"].as_str().unwrap_or_default(),
-                not["detail"].as_str().unwrap_or_default()
-            ),
-        );
+        let refusal = excluded_flip(&not);
         document["job"]["flip"] = json!(false);
         return refuse(
             document,

@@ -833,6 +833,21 @@ pub(crate) struct Baseline<'a> {
     pub(crate) sources: &'a DiagnosticSources,
 }
 
+/// The emitted rule table follows the Definition IR's rule sentence order.
+pub(crate) fn emitted_rule_keys<'a>(
+    baseline: &Baseline<'a>,
+) -> impl Iterator<Item = (SourceMapKey, &'a EmittedRule)> {
+    baseline
+        .lowered
+        .definition()
+        .modules()
+        .iter()
+        .flat_map(krs_ir_levels::DefinitionModule::sentences)
+        .filter(|sentence| matches!(sentence, krs_ir_levels::DefinitionSentence::Rule(_)))
+        .map(|sentence| sentence.origin().key().clone())
+        .zip(&baseline.emitted.rules)
+}
+
 /// The front end's checks over one baseline.
 pub(crate) struct KrsChecks<'a> {
     emitted: &'a EmittedDefinition,
@@ -900,16 +915,7 @@ impl<'a> KrsChecks<'a> {
             );
         }
         // The rule table lists the Definition IR's rule sentences in their order.
-        let keys = baseline
-            .lowered
-            .definition()
-            .modules()
-            .iter()
-            .flat_map(krs_ir_levels::DefinitionModule::sentences)
-            .filter(|sentence| matches!(sentence, krs_ir_levels::DefinitionSentence::Rule(_)))
-            .map(|sentence| sentence.origin().key().clone());
-        let sentences = keys
-            .zip(&emitted.rules)
+        let sentences = emitted_rule_keys(baseline)
             .filter_map(|(key, rule)| {
                 let range = nodes.get(&key)?.range.clone();
                 Some((key, Sentence { range, rule }))

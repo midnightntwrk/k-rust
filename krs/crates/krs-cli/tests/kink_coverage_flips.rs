@@ -349,8 +349,7 @@ fn every_occurrence_names_the_guard_node_of_the_flipped_atom() {
 /// The coverage output is a function of the definition and the corpus: a second run, deciding
 /// every flip from the outcome cache, renders the same verdicts, and a copy of the package in
 /// another directory, run cold, gives the same flips (apart from how many runs were live) and
-/// the same rendering. Under `--tier 1` the family shows how many obligations it has and no
-/// status.
+/// the same rendering.
 #[test]
 fn the_flips_and_their_coverage_are_byte_stable() {
     let (package, document) = covered();
@@ -377,12 +376,54 @@ fn the_flips_and_their_coverage_are_byte_stable() {
         "{}",
         String::from_utf8_lossy(&warm.stdout)
     );
+}
 
-    let tier_one = json_of(&package.kink("coverage", &["--tier", "1"]));
-    let family = &tier_one["families"]["flips"];
+/// A cold baseline run still counts flips and validates their waiver IDs and citations.
+#[test]
+fn tier_one_uses_flip_obligations_without_populating_the_judge_cache() {
+    let package = Package::new();
+    let corpus = package.directory.path().join("kink");
+    let manifest = corpus.join("FLOW.toml");
+    let mut flow = fs::read_to_string(&manifest).unwrap();
+    flow.push_str(
+        r#"
+[citations]
+form = "kk"
+
+[[waiver]]
+check = "obligation"
+item = "rule:crate::boundary_wake"
+cites = ["flip--boundary_halted+boundary_wake--Requested"]
+reason = "The corpus never halts the machine"
+
+[[waiver]]
+check = "obligation"
+item = "flip--boundary_halted+boundary_wake--Requested"
+cites = ["rule:crate::boundary_wake"]
+reason = "The corpus never halts the machine"
+"#,
+    );
+    fs::write(&manifest, flow).unwrap();
+
+    let output = package.kink("coverage", &["--tier", "1"]);
+    let document = json_of(&output);
+    assert_eq!(status(&output), Some(0), "{document:#}");
+    let family = &document["families"]["flips"];
     assert_eq!(family["run"], false, "{family:#}");
     assert_eq!(family["obligations"], 13, "{family:#}");
     assert_eq!(family["items"], json!([]), "{family:#}");
+    assert_eq!(document["summary"]["failed_waivers"], json!([]));
+    let judge_cache = corpus.join(".kink-flow/krs-judge");
+    assert!(!judge_cache.exists(), "{}", judge_cache.display());
+
+    let output = package.kink("coverage", &[]);
+    let document = json_of(&output);
+    assert_eq!(status(&output), Some(0), "{document:#}");
+    assert_eq!(
+        document["families"]["flips"]["obligations"],
+        family["obligations"]
+    );
+    assert!(fs::read_dir(judge_cache).unwrap().next().is_some());
 }
 
 /// `fuzz --kill <flip-id>` resolves a derived flip to its admitted edits and searches for a case

@@ -1535,6 +1535,7 @@ mod kink_tier {
                             path: "0".to_owned(),
                         },
                     }],
+                    sentences: None,
                     judged: Judged::Admitted {
                         edits: vec![EditSpec {
                             file: None,

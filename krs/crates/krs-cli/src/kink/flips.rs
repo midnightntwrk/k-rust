@@ -3,7 +3,7 @@
 //! keeps the sentences apart ([`krs_compiler::guard_families`]).
 //!
 //! A flip asks whether the corpus notices that a condition's two outcomes are swapped where the
-//! definition tests it. Every flip is computed from the definition on every command, so it has
+//! definition tests it. Each command that needs flips computes them from the definition, so each flip has
 //! no list file and no misunderstanding: the rule that generates it is its justification.
 //!
 //! A flip that changes only claim helpers (equations of a function only claims apply,
@@ -39,7 +39,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use kink_corpus::LoadedSource;
-use kink_flow::flips::SentenceRef;
+use kink_flow::flips::{DerivedEntry, DerivedList, SentenceRef};
 use kink_flow::{EditAction, EditSpec, FlowManifest, InvalidMutation, Mutation};
 use krs_compiler::{
     AtomKind, FamilyKind, FamilySentence, Flip, FlipOperator, GuardAtom, GuardFamily,
@@ -49,7 +49,7 @@ use krs_ir::{ApplicationRef, BuiltinOperation, SourceMapKey};
 use krs_ir_levels::{SemanticModule, SemanticRule, SemanticTerm, SemanticTermKind};
 use serde_json::{Value, json};
 
-use super::checks::{Baseline, KrsChecks, NEXT_NOT_JUDGED, NOT_JUDGED};
+use super::checks::{Baseline, KrsChecks, NEXT_NOT_JUDGED, NOT_JUDGED, emitted_rule_keys};
 use crate::EmittedRule;
 
 /// The condition flips of a definition: every flip obligation of its guard families, each
@@ -165,21 +165,7 @@ impl DerivedFlips {
     /// Why the definition has no flip, or `None` when it has one.
     #[must_use]
     pub fn none_reason(&self) -> Option<String> {
-        if !self.flips.is_empty() {
-            return None;
-        }
-        Some(if self.families == 0 {
-            "no sentence of the definition has a guard or a k::bits! argument, so no sentences \
-             are kept apart by a condition a flip could negate"
-                .to_owned()
-        } else {
-            format!(
-                "the definition's {} guard famil{} generate no flip ({} not generated)",
-                self.families,
-                if self.families == 1 { "y" } else { "ies" },
-                self.not_generated.len()
-            )
-        })
+        none_reason(self.families, self.flips.len(), self.not_generated.len())
     }
 
     /// The flips as one JSON value, a function of the definition and the build alone.
@@ -192,6 +178,24 @@ impl DerivedFlips {
             "none": self.none_reason(),
         })
     }
+}
+
+fn none_reason(families: usize, flips: usize, not_generated: usize) -> Option<String> {
+    if flips != 0 {
+        return None;
+    }
+    Some(if families == 0 {
+        "no sentence of the definition has a guard or a k::bits! argument, so no sentences \
+             are kept apart by a condition a flip could negate"
+            .to_owned()
+    } else {
+        format!(
+            "the definition's {} guard famil{} generate no flip ({} not generated)",
+            families,
+            if families == 1 { "y" } else { "ies" },
+            not_generated
+        )
+    })
 }
 
 impl DerivedFlip {
@@ -285,29 +289,151 @@ fn edit_value(edit: &EditSpec) -> Value {
 /// The flips of `baseline`'s definition, each judged by `checks` after kink-flow resolves its
 /// patch against the corpus `manifest` bound to `definition.k`, whose specification is `loaded`;
 /// a flip that changes only `manifest`'s claim helpers is not generated ([`claim_helper_flip`]).
-pub(crate) fn derive(
-    baseline: &Baseline<'_>,
-    checks: &KrsChecks<'_>,
+pub(crate) fn derive<'a>(
+    baseline: &Baseline<'a>,
+    checks: &KrsChecks<'a>,
     manifest: &FlowManifest,
     loaded: &LoadedSource,
 ) -> DerivedFlips {
-    let modules = baseline.retained.pre_derivation();
-    let families = guard_families(modules);
-    let speller = Speller::new(baseline, checks, manifest, loaded);
-    let mut derived = DerivedFlips {
-        families: families.len(),
-        flips: Vec::new(),
-        not_generated: Vec::new(),
-    };
-    for family in &families {
-        let labels = family
-            .sentences
+    let plan = FlipPlan::new(baseline, manifest, loaded);
+    plan.judge(baseline, checks, manifest, loaded, &plan.obligations)
+}
+
+/// The generator's flip obligations and their intended sentences, independent of spelling.
+pub(crate) struct FlipPlan {
+    families: Vec<GuardFamily>,
+    slots: Vec<(usize, usize)>,
+    not_generated: Vec<FlipNotGenerated>,
+    pub(crate) obligations: DerivedList<()>,
+}
+
+impl FlipPlan {
+    pub(crate) fn new(
+        baseline: &Baseline<'_>,
+        manifest: &FlowManifest,
+        loaded: &LoadedSource,
+    ) -> Self {
+        let families = guard_families(baseline.retained.pre_derivation());
+        let emitted_rules = semantic_rule_keys(baseline);
+        let addresses = rule_addresses(loaded);
+
+        let mut plan = Self {
+            families,
+            slots: Vec::new(),
+            not_generated: Vec::new(),
+            obligations: DerivedList::default(),
+        };
+        for (family_index, family) in plan.families.iter().enumerate() {
+            let rules = family
+                .sentences
+                .iter()
+                .map(|sentence| emitted_rules.get(&sentence.key).map(|(_, rule)| *rule))
+                .collect::<Vec<_>>();
+            let labels = family
+                .sentences
+                .iter()
+                .zip(&rules)
+                .map(|(sentence, rule)| {
+                    rule.map_or_else(
+                        || sentence.rule.item_name().to_owned(),
+                        |rule| rule.label.clone(),
+                    )
+                })
+                .collect::<Vec<_>>();
+            let addresses = rules
+                .iter()
+                .map(|rule| {
+                    let rule = (*rule)?;
+                    rule_address(&addresses, rule).cloned()
+                })
+                .collect::<Vec<_>>();
+            for (flip_index, flip) in family.obligations.iter().enumerate() {
+                if let Some(not) = claim_helper_flip(family, flip, &labels, &rules, manifest) {
+                    plan.not_generated.push(not);
+                    continue;
+                }
+                let atom = FlipAtom::of(&family.atoms[flip.atom].kind);
+                let text = match &atom {
+                    FlipAtom::Boolean { head } => head.clone(),
+                    FlipAtom::Bit { column, bit } => {
+                        format!("bit {bit} of argument {}", column + 1)
+                    }
+                };
+                let sentences = flip
+                    .sentences
+                    .iter()
+                    .map(|&index| addresses[index].clone())
+                    .collect::<Option<Vec<_>>>()
+                    .unwrap_or_default();
+                let atom = atom.value();
+                plan.obligations.entries.push(DerivedEntry {
+                    id: flip.id.clone(),
+                    operator: flip.operator.as_str().to_owned(),
+                    text,
+                    atom,
+                    occurrences: Vec::new(),
+                    sentences: Some(sentences),
+                    judged: (),
+                });
+                plan.slots.push((family_index, flip_index));
+            }
+            for not in &family.not_generated {
+                plan.not_generated.push(FlipNotGenerated {
+                    reason: not.reason.as_str(),
+                    id: None,
+                    atom: not.atom.map(|atom| FlipAtom::of(&family.atoms[atom].kind)),
+                    sentences: not
+                        .sentences
+                        .iter()
+                        .map(|&sentence| labels[sentence].clone())
+                        .collect(),
+                    pair: not
+                        .pair
+                        .map(|[left, right]| [labels[left].clone(), labels[right].clone()]),
+                    detail: not.detail.clone(),
+                });
+            }
+        }
+        plan.obligations.none = none_reason(
+            plan.families.len(),
+            plan.slots.len(),
+            plan.not_generated.len(),
+        );
+        plan.obligations.not_generated = plan
+            .not_generated
             .iter()
-            .map(|sentence| speller.label(sentence))
-            .collect::<Vec<_>>();
-        for flip in &family.obligations {
-            if let Some(not) = claim_helper_flip(family, flip, &labels, &speller, manifest) {
-                derived.not_generated.push(not);
+            .map(FlipNotGenerated::value)
+            .collect();
+        plan
+    }
+
+    pub(crate) fn judge<'a>(
+        &self,
+        baseline: &Baseline<'a>,
+        checks: &KrsChecks<'a>,
+        manifest: &FlowManifest,
+        loaded: &LoadedSource,
+        selected: &DerivedList<()>,
+    ) -> DerivedFlips {
+        let mut derived = DerivedFlips {
+            families: self.families.len(),
+            flips: Vec::with_capacity(selected.entries.len()),
+            not_generated: self.not_generated.clone(),
+        };
+        if selected.entries.is_empty() {
+            return derived;
+        }
+        let selected = selected
+            .entries
+            .iter()
+            .map(|entry| entry.id.as_str())
+            .collect::<BTreeSet<_>>();
+        let modules = baseline.retained.pre_derivation();
+        let speller = Speller::new(baseline, checks, manifest, loaded);
+        for &(family_index, flip_index) in &self.slots {
+            let family = &self.families[family_index];
+            let flip = &family.obligations[flip_index];
+            if !selected.contains(flip.id.as_str()) {
                 continue;
             }
             let atom = &family.atoms[flip.atom];
@@ -322,12 +448,12 @@ pub(crate) fn derive(
                     digest: String::new(),
                 },
             };
-            let outcome = flip.sentences.iter().try_for_each(|sentence| {
+            let outcome = flip.sentences.iter().try_for_each(|&sentence| {
                 let (sentence, edit) =
-                    speller.sentence(modules, family, atom, *sentence, flip.operator)?;
+                    speller.sentence(modules, family, atom, sentence, flip.operator)?;
                 flipped.sentences.push(sentence);
                 flipped.edits.push(edit);
-                Ok::<_, String>(())
+                Ok(())
             });
             flipped.status = match outcome {
                 Err(detail) => FlipStatus::Refused {
@@ -339,24 +465,8 @@ pub(crate) fn derive(
             };
             derived.flips.push(flipped);
         }
-        for not in &family.not_generated {
-            derived.not_generated.push(FlipNotGenerated {
-                reason: not.reason.as_str(),
-                id: None,
-                atom: not.atom.map(|atom| FlipAtom::of(&family.atoms[atom].kind)),
-                sentences: not
-                    .sentences
-                    .iter()
-                    .map(|sentence| labels[*sentence].clone())
-                    .collect(),
-                pair: not
-                    .pair
-                    .map(|[left, right]| [labels[left].clone(), labels[right].clone()]),
-                detail: not.detail.clone(),
-            });
-        }
+        derived
     }
-    derived
 }
 
 /// The entry of `flip`, a flip of `family`, under `not_generated` when every sentence it edits
@@ -368,17 +478,13 @@ fn claim_helper_flip(
     family: &GuardFamily,
     flip: &Flip,
     labels: &[String],
-    speller: &Speller<'_>,
+    rules: &[Option<&EmittedRule>],
     manifest: &FlowManifest,
 ) -> Option<FlipNotGenerated> {
     let edited = flip
         .sentences
         .iter()
-        .map(|sentence| {
-            speller
-                .emitted(&family.sentences[*sentence])
-                .map(|(_, rule)| (rule.module.as_str(), rule.label.as_str()))
-        })
+        .map(|sentence| rules[*sentence].map(|rule| (rule.module.as_str(), rule.label.as_str())))
         .collect::<Vec<_>>();
     if !only_claim_helpers(&edited, manifest) {
         return None;
@@ -446,24 +552,79 @@ fn judge(
     }
 }
 
+/// Map a family's semantic sentence to the emitted rule shared by planning and spelling.
+fn semantic_rule_keys<'a>(
+    baseline: &Baseline<'a>,
+) -> BTreeMap<&'a SourceMapKey, (&'a SourceMapKey, &'a EmittedRule)> {
+    let rules = emitted_rule_keys(baseline).collect::<BTreeMap<_, _>>();
+    let rendered = baseline
+        .emitted
+        .source_map
+        .entries()
+        .iter()
+        .filter_map(|entry| {
+            let generated = entry.generated()?;
+            (generated.artifact() == krs_compiler::DEFINITION_ARTIFACT).then_some(entry.key())
+        })
+        .collect::<BTreeSet<_>>();
+    let mut by_semantic = BTreeMap::new();
+    for (key, semantic) in baseline.lowered.semantic_keys() {
+        if let Some(rule) = rules.get(key)
+            && rendered.contains(key)
+        {
+            by_semantic.entry(semantic).or_insert((key, *rule));
+        }
+    }
+    by_semantic
+}
+
+/// Index parsed rule labels within their actual module. K may qualify the emitted label.
+fn rule_addresses(loaded: &LoadedSource) -> BTreeMap<(String, String), SentenceRef> {
+    use k_rust::definition::{AttributeKey, Sentence};
+
+    let mut at_by_label = BTreeMap::new();
+    for (at, sentence) in loaded.baseline.authored_sentences() {
+        if !matches!(sentence, Sentence::Rule { .. }) {
+            continue;
+        }
+        if let Some(label) = sentence.attributes().string(AttributeKey::Label) {
+            at_by_label.insert((at.module.clone(), label.to_owned()), at);
+        }
+    }
+    at_by_label
+}
+
+fn rule_address<'a>(
+    addresses: &'a BTreeMap<(String, String), SentenceRef>,
+    rule: &EmittedRule,
+) -> Option<&'a SentenceRef> {
+    addresses
+        .get(&(rule.module.clone(), rule.label.clone()))
+        .or_else(|| {
+            let qualified = format!("{}.{}", rule.module, rule.label);
+            addresses.get(&(rule.module.clone(), qualified))
+        })
+}
+
 /// What spelling a flip reads: the emitted sentences and nodes, and each Definition IR node of a
 /// semantic node.
-struct Speller<'a> {
-    checks: &'a KrsChecks<'a>,
+struct Speller<'a, 'checks> {
+    checks: &'checks KrsChecks<'a>,
     definition: &'a str,
     /// The Definition IR nodes of each semantic node.
     definition_keys: BTreeMap<&'a SourceMapKey, Vec<&'a SourceMapKey>>,
+    emitted_rules: BTreeMap<&'a SourceMapKey, (&'a SourceMapKey, &'a EmittedRule)>,
     /// The K text of each rule of the specification kink-flow loaded, by its stored label: the
     /// text in which an edit's `find` must occur once.
     texts: Vec<(String, String)>,
     /// The sentence of each rule of the specification kink-flow loaded, by its stored label.
-    sentences: Vec<(String, SentenceRef)>,
+    sentences: BTreeMap<(String, String), SentenceRef>,
 }
 
-impl<'a> Speller<'a> {
+impl<'a, 'checks> Speller<'a, 'checks> {
     fn new(
         baseline: &Baseline<'a>,
-        checks: &'a KrsChecks<'a>,
+        checks: &'checks KrsChecks<'a>,
         manifest: &FlowManifest,
         loaded: &LoadedSource,
     ) -> Self {
@@ -475,10 +636,7 @@ impl<'a> Speller<'a> {
                 .push(definition);
         }
         let rules = kink_flow::mutation::rule_texts(manifest, loaded);
-        let sentences = rules
-            .iter()
-            .filter_map(|rule| Some((rule.label.clone()?, rule.at.clone())))
-            .collect();
+        let sentences = rule_addresses(loaded);
         let texts = rules
             .into_iter()
             .filter_map(|rule| Some((rule.label?, rule.text?)))
@@ -487,6 +645,7 @@ impl<'a> Speller<'a> {
             checks,
             definition: &baseline.emitted.definition,
             definition_keys,
+            emitted_rules: semantic_rule_keys(baseline),
             texts,
             sentences,
         }
@@ -494,17 +653,8 @@ impl<'a> Speller<'a> {
 
     /// The emitted sentence of the family sentence `sentence`: its bytes and its rule.
     fn emitted(&self, sentence: &FamilySentence) -> Option<(Range<usize>, &'a EmittedRule)> {
-        self.definition_keys
-            .get(&sentence.key)?
-            .iter()
-            .find_map(|key| self.checks.sentence(key))
-    }
-
-    fn label(&self, sentence: &FamilySentence) -> String {
-        self.emitted(sentence).map_or_else(
-            || sentence.rule.item_name().to_owned(),
-            |(_, rule)| rule.label.clone(),
-        )
+        let (key, _) = self.emitted_rules.get(&sentence.key)?;
+        self.checks.sentence(key)
     }
 
     /// The flipped sentence `index` of `family` and its edit, or why the flip cannot be spelled.
@@ -592,14 +742,7 @@ impl<'a> Speller<'a> {
         occurrences.sort_by_key(|node| (node.start, node.end));
         occurrences.dedup();
         let edit = self.edit(&range, rule, &edits)?;
-        let at = self
-            .sentences
-            .iter()
-            .find(|(label, _)| {
-                kink_flow::label_match(label, &rule.module, &rule.label)
-                    == Some(kink_flow::mutation::LabelMatch::Exact)
-            })
-            .map(|(_, at)| at.clone());
+        let at = rule_address(&self.sentences, rule).cloned();
         Ok((
             FlipSentence {
                 label: rule.label.clone(),
@@ -807,13 +950,14 @@ fn toggled(term: &SemanticTerm, bit: u32) -> Option<(&SemanticTerm, i128)> {
 pub(crate) fn derived_list(
     derived: &DerivedFlips,
     names: &super::guards::GuardNames,
-) -> Result<kink_flow::flips::DerivedList, String> {
-    use kink_flow::flips::{DerivedEntry, DerivedList, Judged, Occurrence, Reach};
-    if derived.flips.is_empty() && derived.not_generated.is_empty() {
-        return Err(derived
-            .none_reason()
-            .unwrap_or_else(|| "the definition derives no flip".to_owned()));
-    }
+    obligations: &DerivedList<()>,
+) -> DerivedList {
+    use kink_flow::flips::{Occurrence, Reach};
+    let sentences = obligations
+        .entries
+        .iter()
+        .map(|entry| (entry.id.as_str(), &entry.sentences))
+        .collect::<BTreeMap<_, _>>();
     let mut entries = Vec::with_capacity(derived.flips.len());
     for flip in &derived.flips {
         let mut occurrences = Vec::new();
@@ -863,31 +1007,37 @@ pub(crate) fn derived_list(
             text,
             atom,
             occurrences,
-            judged: match &flip.status {
-                FlipStatus::Admitted { .. } => Judged::Admitted {
-                    edits: flip.edits.clone(),
-                },
-                FlipStatus::Refused {
-                    reason,
-                    next,
-                    detail,
-                } => Judged::Refused {
-                    reason: reason.clone(),
-                    next: next.clone(),
-                    detail: detail.clone(),
-                },
-            },
+            sentences: sentences[flip.id.as_str()].clone(),
+            judged: judgement(flip),
         });
     }
-    Ok(DerivedList {
+    DerivedList {
         entries,
         not_generated: derived
             .not_generated
             .iter()
             .map(FlipNotGenerated::value)
             .collect(),
-        none: derived.none_reason(),
-    })
+        none: obligations.none.clone(),
+    }
+}
+
+fn judgement(flip: &DerivedFlip) -> kink_flow::flips::Judged {
+    use kink_flow::flips::Judged;
+    match &flip.status {
+        FlipStatus::Admitted { .. } => Judged::Admitted {
+            edits: flip.edits.clone(),
+        },
+        FlipStatus::Refused {
+            reason,
+            next,
+            detail,
+        } => Judged::Refused {
+            reason: reason.clone(),
+            next: next.clone(),
+            detail: detail.clone(),
+        },
+    }
 }
 
 #[cfg(test)]

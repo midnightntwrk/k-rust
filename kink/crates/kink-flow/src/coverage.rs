@@ -174,9 +174,10 @@
 //!   The measure is reached / obligations over every length (`counts.by_length`), the paths and
 //!   the joint field values also apart (`counts.paths`, `counts.field_values`).
 //! - `flips` (tier 2, condition flips; [`crate::flips`]): each flip a front end derives from the
-//!   definition's source ([`crate::cli::FrontEnd::derived`]) that changes only sentences in the
-//!   scope is an obligation (one that changes a sentence outside it is listed under
-//!   `not_generated`, decided before any run), `distinguished`
+//!   definition's source ([`crate::cli::FrontEnd::derived`]) is an obligation if it changes a
+//!   sentence in scope. Flips whose edits are all outside the scope are listed under
+//!   `not_generated`. Tier 1 uses these obligations for its count and waiver checks.
+//!   Tier 2 reports each judged obligation as `distinguished`
 //!   where the kill search kills its mutant (with its `killer`), `undistinguished` where it runs
 //!   on every comparable program without a kill, `unreached` where no comparable program reached
 //!   an occurrence of the flipped atom (deduced from the guard rows and the front end's match,
@@ -661,7 +662,8 @@ pub fn coverage_front(
     };
     // Tier 2 is computed only where it runs: the front end derives the flips and tier 1 alone
     // was not asked for.
-    let tier_two = matches!(front.derived, Derived::Flips(_)) && options.tier == Tier::Two;
+    let tier_two = matches!(front.derived, Derived::Flips(_) | Derived::Planned { .. })
+        && options.tier == Tier::Two;
     // The depth every baseline run of the command collects at: the deepest family's.
     let depth = manifest.coverage.collection_depth(options.depth);
     let settings = settings(manifest, options.depth, tier_two);
@@ -683,12 +685,33 @@ pub fn coverage_front(
     // The one scope of every family; a front end's flip that changes a sentence outside it is
     // moved to the list's `not_generated` before anything reads the list.
     let scope = scope::Scope::of(&spec, manifest, front.invariants);
-    let scoped = match front.derived {
-        Derived::Flips(list) => Some(crate::flips::scoped(list, &spec, &scope)),
-        Derived::None(_) => None,
+    let scoped;
+    let unjudged;
+    let derived = match front.derived {
+        Derived::Flips(list) => {
+            scoped = crate::flips::scoped(list, &spec, &scope);
+            Derived::Flips(&scoped)
+        }
+        Derived::Unjudged(list)
+        | Derived::Planned {
+            obligations: list, ..
+        } => {
+            unjudged = crate::flips::scoped(list, &spec, &scope);
+            Derived::Unjudged(&unjudged)
+        }
+        none => none,
     };
-    let derived = scoped.as_ref().map_or(front.derived, Derived::Flips);
-    let flips = scoped.as_ref().filter(|_| tier_two);
+    let prepared = match (front.derived, derived) {
+        (Derived::Planned { prepare, .. }, Derived::Unjudged(obligations)) if tier_two => {
+            let mut list = prepare(manifest, obligations);
+            list.not_generated.clone_from(&obligations.not_generated);
+            for entry in &mut list.entries {
+                crate::flips::retain_in_scope(entry, &spec, &scope);
+            }
+            Some(list)
+        }
+        _ => None,
+    };
     // Above depth 1, each deep family's universe, from the definition alone and counted, never
     // enumerated, so no universe is too large to measure; its `max_obligations` bounds what the
     // family lists, not what it counts.
@@ -1076,8 +1099,8 @@ pub fn coverage_front(
             }
         }
     }
-    document["families"]["flips"] = match (flips, derived) {
-        (Some(list), _) => {
+    document["families"]["flips"] = match prepared.as_ref().map_or(derived, Derived::Flips) {
+        Derived::Flips(list) if tier_two => {
             let (family, searched) = run_flips(
                 &mut document,
                 list,
@@ -1101,8 +1124,12 @@ pub fn coverage_front(
             ok &= searched;
             family
         }
-        (None, Derived::Flips(list)) => flips_not_run(Some(list.entries.len()), FLIPS_TIER_ONE),
-        (None, Derived::None(reason)) => flips_not_run(None, reason),
+        Derived::None(reason) => flips_not_run(None, reason),
+        Derived::Unjudged(_) if options.tier == Tier::Two => flips_not_run(
+            Some(derived.ids().count()),
+            "the front end supplied flip obligations without mutation judgements",
+        ),
+        derived => flips_not_run(Some(derived.ids().count()), FLIPS_TIER_ONE),
     };
     (document, ok)
 }
@@ -1461,13 +1488,8 @@ fn stale_waivers(
             }
         }
     }
-    let no_flips = match derived {
-        Derived::Flips(list) => {
-            listed.extend(list.entries.iter().map(|entry| entry.id.clone()));
-            None
-        }
-        Derived::None(reason) => Some(reason),
-    };
+    listed.extend(derived.ids().map(str::to_owned));
+    let no_flips = derived.none_reason();
     let stale = argued
         .iter()
         .filter(|argued| !listed.contains(&argued.item))
@@ -1522,13 +1544,8 @@ fn citation_failures(probe: &Value, manifest: &FlowManifest, derived: Derived<'_
             }
         }
     }
-    let no_flips = match derived {
-        Derived::Flips(list) => {
-            obligations.extend(list.entries.iter().map(|entry| entry.id.clone()));
-            None
-        }
-        Derived::None(reason) => Some(reason),
-    };
+    obligations.extend(derived.ids().map(str::to_owned));
+    let no_flips = derived.none_reason();
     manifest
         .coverage
         .argued
@@ -6035,6 +6052,7 @@ mod tests {
                 text: "X".to_owned(),
                 atom: json!({}),
                 occurrences: Vec::new(),
+                sentences: None,
                 judged: Judged::Refused {
                     reason: "r".to_owned(),
                     next: None,

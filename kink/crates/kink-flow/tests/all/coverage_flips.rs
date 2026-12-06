@@ -122,6 +122,7 @@ fn flip(
                 },
             })
             .collect(),
+        sentences: None,
         judged: Judged::Admitted { edits },
     }
 }
@@ -409,6 +410,7 @@ mod kink_tier {
                     text: "matches!(x)".to_owned(),
                     atom: json!({"kind": "boolean", "head": "matches"}),
                     occurrences: Vec::new(),
+                    sentences: None,
                     judged: Judged::Refused {
                         reason: "not-judged".to_owned(),
                         next: Some("write the test as a guard".to_owned()),
@@ -636,6 +638,74 @@ mod kink_tier {
         )
     }
 
+    #[test]
+    #[ignore = "kink"]
+    fn intended_sentences_set_scope_before_mutant_preparation() {
+        let dir = guards("planned-scope");
+        let rules = baseline(&dir);
+        let obligation = |id: &str, labels: &[&str]| DerivedEntry {
+            id: id.to_owned(),
+            operator: "flip".into(),
+            text: "H".into(),
+            atom: json!({"kind": "boolean", "head": "H"}),
+            occurrences: Vec::new(),
+            sentences: Some(labels.iter().map(|label| sentence(&rules, label)).collect()),
+            judged: (),
+        };
+        let obligations = DerivedList {
+            entries: vec![
+                obligation("flip--excluded", &["dispatch"]),
+                obligation("flip--mixed", &["dispatch", "wake"]),
+            ],
+            ..DerivedList::default()
+        };
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        let prepare = |_: &FlowManifest, selected: &DerivedList<()>| {
+            calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            assert_eq!(selected.entries.len(), 1);
+            let entry = &selected.entries[0];
+            assert_eq!(entry.id, "flip--mixed");
+            DerivedList {
+                entries: vec![DerivedEntry {
+                    id: entry.id.clone(),
+                    operator: entry.operator.clone(),
+                    text: entry.text.clone(),
+                    atom: entry.atom.clone(),
+                    // Only the excluded sentence's edit could be spelled.
+                    occurrences: vec![Occurrence {
+                        sentence: sentence(&rules, "dispatch"),
+                        reach: Reach::Operand { path: "0.0".into() },
+                    }],
+                    sentences: entry.sentences.clone(),
+                    judged: Judged::Refused {
+                        reason: "not-judged".into(),
+                        next: None,
+                        detail: "could not spell the edit of wake".into(),
+                    },
+                }],
+                ..DerivedList::default()
+            }
+        };
+        let derived = Derived::Planned {
+            obligations: &obligations,
+            prepare: &prepare,
+        };
+        let (tier_one, status) = coverage_marked(&dir, &["--tier", "1"], derived, &["dispatch"]);
+        assert_eq!(status, EXIT_YES, "{tier_one:#}");
+        assert_eq!(tier_one["families"]["flips"]["obligations"], 1);
+        assert_eq!(calls.load(std::sync::atomic::Ordering::Relaxed), 0);
+        let (tier_two, status) = coverage_marked(&dir, &[], derived, &["dispatch"]);
+        assert_eq!(status, EXIT_YES, "{tier_two:#}");
+        assert_eq!(calls.load(std::sync::atomic::Ordering::Relaxed), 1);
+        let family = &tier_two["families"]["flips"];
+        assert_eq!(family["obligations"], 1, "{family:#}");
+        assert_eq!(family["items"][0]["status"], "refused", "{family:#}");
+        assert_eq!(
+            family["not_generated"][0]["id"], "flip--excluded",
+            "{family:#}"
+        );
+    }
+
     /// The id of [`d_flip`].
     const D: &str = "flip--dispatch+wake--H";
 
@@ -741,41 +811,63 @@ mod kink_tier {
             "[[template]]\nid = \"t\"\nprogram = \"irq\"\n",
         )
         .unwrap();
-        let command = FlowCommand::parse(
-            "fuzz",
-            CommandFiles {
-                templates: Some(dir.join("TEMPLATES.toml")),
-                ..CommandFiles::default()
-            },
-            &["--template", "t", "--kill", D]
+        let mut refused = list.clone();
+        let excluded = refused
+            .entries
+            .iter_mut()
+            .find(|entry| entry.id == D)
+            .unwrap();
+        excluded.sentences = Some(
+            excluded
+                .occurrences
                 .iter()
-                .map(|o| (*o).to_owned())
-                .collect::<Vec<_>>(),
-        )
-        .unwrap();
-        let manifest = FlowManifest::read(&dir.join("FLOW.toml"))
-            .unwrap()
-            .with_claim_helpers(
-                helpers
-                    .iter()
-                    .map(|label| ("GUARDS".to_owned(), (*label).to_owned())),
-            );
-        let front = FrontEnd {
-            derived: Derived::Flips(&list),
-            ..FrontEnd::default()
-        };
-        let (fuzzed, status) = dispatch(manifest, command, front).unwrap();
-        assert_eq!(status, EXIT_UNASKED, "{fuzzed:#}");
-        let refusal = &fuzzed["job"]["refusal"];
-        assert_eq!(refusal["reason"], "unknown-mutation", "{fuzzed:#}");
-        assert!(
-            refusal["detail"]
-                .as_str()
-                .unwrap()
-                .contains("it is not generated (claim-helper)"),
-            "{fuzzed:#}"
+                .map(|occurrence| occurrence.sentence.clone())
+                .collect(),
         );
-        assert!(fuzzed["template"].is_null(), "{fuzzed:#}");
+        excluded.occurrences.clear();
+        excluded.judged = Judged::Refused {
+            reason: "not-judged".into(),
+            next: None,
+            detail: "could not spell the first edit".into(),
+        };
+        for list in [&list, &refused] {
+            let command = FlowCommand::parse(
+                "fuzz",
+                CommandFiles {
+                    templates: Some(dir.join("TEMPLATES.toml")),
+                    ..CommandFiles::default()
+                },
+                &["--template", "t", "--kill", D]
+                    .iter()
+                    .map(|o| (*o).to_owned())
+                    .collect::<Vec<_>>(),
+            )
+            .unwrap();
+            let manifest = FlowManifest::read(&dir.join("FLOW.toml"))
+                .unwrap()
+                .with_claim_helpers(
+                    helpers
+                        .iter()
+                        .map(|label| ("GUARDS".to_owned(), (*label).to_owned())),
+                );
+            let front = FrontEnd {
+                derived: Derived::Flips(list),
+                ..FrontEnd::default()
+            };
+            let (fuzzed, status) = dispatch(manifest, command, front).unwrap();
+            assert_eq!(status, EXIT_UNASKED, "{fuzzed:#}");
+            let refusal = &fuzzed["job"]["refusal"];
+            assert_eq!(refusal["reason"], "unknown-mutation", "{fuzzed:#}");
+            assert!(
+                refusal["detail"]
+                    .as_str()
+                    .unwrap()
+                    .contains("it is not generated (claim-helper)"),
+                "{fuzzed:#}"
+            );
+            assert!(fuzzed["template"].is_null(), "{fuzzed:#}");
+            assert_eq!(fuzzed["job"]["flip"], false, "{fuzzed:#}");
+        }
     }
 
     /// The flips of `H` and `I`.
@@ -1233,6 +1325,7 @@ fn a_kill_job_of_a_refused_or_unknown_flip_is_refused() {
             text: "I".to_owned(),
             atom: json!({"kind": "boolean", "head": "I"}),
             occurrences: Vec::new(),
+            sentences: None,
             judged: Judged::Refused {
                 reason: "not-judged".to_owned(),
                 next: Some("report the flip".to_owned()),
@@ -1313,6 +1406,38 @@ fn a_kill_job_of_a_refused_or_unknown_flip_is_refused() {
     assert_eq!(
         document["job"]["refusal"]["detail"],
         format!("no flip has this id: {}", kink_flow::flips::DERIVES_NONE),
+        "{document:#}"
+    );
+
+    // A refused flip with no addresses needs no admission. A placeable flip needs the admitted
+    // specification for scope, so an admission failure must show up as a specification refusal.
+    fs::remove_file(dir.join("guards.k")).unwrap();
+    let (document, status) = fuzz("flip--wake--I", Derived::Flips(&list));
+    assert_eq!(status, EXIT_UNASKED, "{document:#}");
+    assert_eq!(
+        document["job"]["refusal"]["reason"], "not-judged",
+        "{document:#}"
+    );
+    assert!(document["spec"].is_null(), "{document:#}");
+    assert_eq!(
+        document["action"],
+        "no mutant stands for a refused flip: report the flip"
+    );
+
+    let mut list = list;
+    list.entries[0].sentences = Some(vec![SentenceRef {
+        module: "GUARDS".into(),
+        index: 0,
+    }]);
+    let (document, status) = fuzz("flip--wake--I", Derived::Flips(&list));
+    assert_eq!(status, EXIT_UNASKED, "{document:#}");
+    assert_eq!(document["spec"]["stage"], "spec", "{document:#}");
+    assert_eq!(document["job"]["refusal"], document["spec"], "{document:#}");
+    assert!(
+        document["action"]
+            .as_str()
+            .unwrap()
+            .starts_with("fix the specification"),
         "{document:#}"
     );
 }

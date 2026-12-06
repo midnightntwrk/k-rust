@@ -5,8 +5,9 @@
 //! A flip negates one condition atom (or toggles one bit of an encoding) in a closed set of
 //! sentences that the atom keeps apart, so the flipped definition is one the source language
 //! admits. Generating the flips needs the source language's guard families, and admitting each
-//! needs its judge: a front end supplies the list ([`DerivedList`], through
-//! [`crate::cli::FrontEnd::derived`]). kink-flow's own front end reads K alone, so it derives
+//! needs its judge. A front end may supply judged flips or a plan that coverage scopes before
+//! requesting their judgements ([`Derived`], through [`crate::cli::FrontEnd::derived`]).
+//! kink-flow's own front end reads K alone, so it derives
 //! none and says why ([`DERIVES_NONE`]).
 //!
 //! # Each obligation's status
@@ -111,12 +112,58 @@ pub const STATUSES: [&str; 6] = [
 ];
 
 /// What a front end derives for the flips family.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub enum Derived<'a> {
     /// No list, and why: the family has `run: false` and this reason.
     None(&'a str),
     /// The flips family's obligations.
     Flips(&'a DerivedList),
+    /// The obligations for baseline coverage, with no mutation judgements.
+    Unjudged(&'a DerivedList<()>),
+    /// Coverage scopes these obligations before asking the front end to prepare their mutations.
+    Planned {
+        /// The obligations discovered from the source definition.
+        obligations: &'a DerivedList<()>,
+        /// Prepare one judged entry per supplied obligation, in order.
+        prepare: &'a (dyn Fn(&crate::FlowManifest, &DerivedList<()>) -> DerivedList + Sync),
+    },
+}
+
+impl std::fmt::Debug for Derived<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::None(reason) => f.debug_tuple("None").field(reason).finish(),
+            Self::Flips(list) => f.debug_tuple("Flips").field(list).finish(),
+            Self::Unjudged(list) => f.debug_tuple("Unjudged").field(list).finish(),
+            Self::Planned { obligations, .. } => {
+                f.debug_tuple("Planned").field(obligations).finish()
+            }
+        }
+    }
+}
+
+impl<'a> Derived<'a> {
+    pub(crate) fn ids(&self) -> impl Iterator<Item = &str> {
+        let (judged, unjudged) = match self {
+            Self::Flips(list) => (list.entries.as_slice(), &[][..]),
+            Self::Unjudged(list)
+            | Self::Planned {
+                obligations: list, ..
+            } => (&[][..], list.entries.as_slice()),
+            Self::None(_) => (&[][..], &[][..]),
+        };
+        judged
+            .iter()
+            .map(|entry| entry.id.as_str())
+            .chain(unjudged.iter().map(|entry| entry.id.as_str()))
+    }
+
+    pub(crate) fn none_reason(self) -> Option<&'a str> {
+        match self {
+            Self::None(reason) => Some(reason),
+            _ => None,
+        }
+    }
 }
 
 impl Default for Derived<'_> {
@@ -135,10 +182,10 @@ impl Default for Derived<'_> {
 /// [`crate::coverage`], "Families") to
 /// `not_generated`, and keeps of every other entry its occurrences in the scope, so the scope
 /// holds for any front end's list.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct DerivedList {
+#[derive(Clone, Debug, PartialEq)]
+pub struct DerivedList<J = Judged> {
     /// Every obligation, in the front end's order, which must be a function of the definition.
-    pub entries: Vec<DerivedEntry>,
+    pub entries: Vec<DerivedEntry<J>>,
     /// The flips not generated, each the front end's value (`{reason, ...}`), shown apart and
     /// never counted; kink-flow adds the entries wholly outside the coverage scope ([`scoped`]).
     pub not_generated: Vec<Value>,
@@ -146,9 +193,19 @@ pub struct DerivedList {
     pub none: Option<String>,
 }
 
+impl<J> Default for DerivedList<J> {
+    fn default() -> Self {
+        Self {
+            entries: Vec::new(),
+            not_generated: Vec::new(),
+            none: None,
+        }
+    }
+}
+
 /// One flip obligation.
 #[derive(Clone, Debug, PartialEq)]
-pub struct DerivedEntry {
+pub struct DerivedEntry<J = Judged> {
     /// The flip's identity, unique in the list and stable while the definition's families are;
     /// the mutation id its run uses.
     pub id: String,
@@ -161,8 +218,11 @@ pub struct DerivedEntry {
     /// Every occurrence the flip changes; the unreached deduction reads those in the coverage
     /// scope ([`scoped`]).
     pub occurrences: Vec<Occurrence>,
+    /// Every intended edit's sentence, independent of patch spelling and reach. An empty list
+    /// means at least one sentence could not be placed. `None` uses the occurrence sentences.
+    pub sentences: Option<Vec<SentenceRef>>,
     /// The front end's judgement.
-    pub judged: Judged,
+    pub judged: J,
 }
 
 /// A front end's judgement of a flip.
@@ -205,6 +265,16 @@ pub enum Reach {
     Match,
 }
 
+impl<J> DerivedEntry<J> {
+    pub(crate) fn has_scope_sentences(&self) -> bool {
+        self.sentences
+            .as_ref()
+            .map_or(!self.occurrences.is_empty(), |sentences| {
+                !sentences.is_empty()
+            })
+    }
+}
+
 impl DerivedEntry {
     /// The flip as a list's mutation, with no misunderstanding: the generator's rule is its
     /// justification. `None` for a refused flip.
@@ -222,8 +292,8 @@ impl DerivedEntry {
     }
 }
 
-/// `list` scoped to the sentences every coverage family shares: an entry every occurrence of
-/// which names a sentence outside the scope is moved to `not_generated` ([`outside_scope`]),
+/// `list` scoped to the sentences every coverage family shares. An entry whose intended edits
+/// all change sentences outside the scope is moved to `not_generated` ([`outside_scope`]),
 /// after the front end's own, in the list's order, so it is never resolved, run or counted; an
 /// entry that changes some sentence in the scope keeps only its occurrences in the scope, which
 /// the unreached deduction reads, and all its edits, which its mutant runs.
@@ -234,11 +304,11 @@ impl DerivedEntry {
 /// claim helper's edit is reached only through an input that applies it, and a proof of its
 /// claims checks it), so a program that reaches only an occurrence outside the scope meets no
 /// obligation, and `unreached` means that no comparable program reached an occurrence in it.
-pub(crate) fn scoped(
-    list: &DerivedList,
+pub(crate) fn scoped<J: Clone>(
+    list: &DerivedList<J>,
     spec: &crate::admit::AdmittedSpec,
     scope: &crate::coverage::scope::Scope<'_>,
-) -> DerivedList {
+) -> DerivedList<J> {
     let mut scoped = DerivedList {
         entries: Vec::new(),
         not_generated: list.not_generated.clone(),
@@ -250,38 +320,47 @@ pub(crate) fn scoped(
             continue;
         }
         let mut entry = entry.clone();
-        entry
-            .occurrences
-            .retain(|occurrence| scope.excludes_at(spec, &occurrence.sentence).is_none());
+        retain_in_scope(&mut entry, spec, scope);
         scoped.entries.push(entry);
     }
     scoped
 }
 
-/// The `not_generated` value of `entry` where it names occurrences and every one names a
-/// sentence outside the coverage scope: `{reason, id, atom, sentences, pair, detail}`,
+pub(crate) fn retain_in_scope<J>(
+    entry: &mut DerivedEntry<J>,
+    spec: &crate::admit::AdmittedSpec,
+    scope: &crate::coverage::scope::Scope<'_>,
+) {
+    entry
+        .occurrences
+        .retain(|occurrence| scope.excludes_at(spec, &occurrence.sentence).is_none());
+}
+
+/// The `not_generated` value of `entry` where all of its intended edits change sentences
+/// outside the coverage scope: `{reason, id, atom, sentences, pair, detail}`,
 /// `sentences` the labels of the sentences it changes (a sentence with none named
 /// `<module>#<index>`), `reason` the exclusion's status (`claim-helper`, `invariant`,
-/// `out-of-scope`, `no-coverage-signal`) of its first occurrence in occurrence order, so that a flip whose
+/// `out-of-scope`, `no-coverage-signal`) of its first intended sentence, so that a flip whose
 /// sentences are excluded for different reasons has one reason, the same on every run, and
-/// `detail` each sentence's status and each status's reason. `None` where some occurrence is in
-/// scope, or none is named (a flip with no occurrence changes no sentence the scope could set
-/// aside).
-pub(crate) fn outside_scope(
-    entry: &DerivedEntry,
+/// `detail` each sentence's status and each status's reason. `None` if one sentence is in
+/// scope or the intended sentences could not all be placed.
+pub(crate) fn outside_scope<J>(
+    entry: &DerivedEntry<J>,
     spec: &crate::admit::AdmittedSpec,
     scope: &crate::coverage::scope::Scope<'_>,
 ) -> Option<Value> {
-    let excluded = entry
-        .occurrences
-        .iter()
-        .map(|occurrence| {
-            Some((
-                &occurrence.sentence,
-                scope.excludes_at(spec, &occurrence.sentence)?,
-            ))
-        })
-        .collect::<Option<Vec<_>>>()?;
+    let exclusions = |at| Some((at, scope.excludes_at(spec, at)?));
+    let excluded = match &entry.sentences {
+        Some(sentences) => sentences
+            .iter()
+            .map(exclusions)
+            .collect::<Option<Vec<_>>>()?,
+        None => entry
+            .occurrences
+            .iter()
+            .map(|occurrence| exclusions(&occurrence.sentence))
+            .collect::<Option<Vec<_>>>()?,
+    };
     let (_, first) = *excluded.first()?;
     let name = |sentence: &SentenceRef| -> String {
         let label = spec

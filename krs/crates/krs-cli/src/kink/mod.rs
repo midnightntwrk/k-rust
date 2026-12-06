@@ -155,11 +155,13 @@ mod syntax;
 mod traces;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use kink_flow::{
     CommandFiles, FlowCommand, FrontEnd, KrsSpec, ManifestError, ManifestFile, MutationList,
-    OutputFormat, SpecDecl, SpecSection, Verb, cli::FuzzJobRequest,
+    OutputFormat, SpecDecl, SpecSection, Verb,
+    cli::FuzzJobRequest,
+    flips::{Derived, DerivedList},
 };
 use krs_ir::measure::Measurement;
 use serde_json::{Value, json};
@@ -682,7 +684,7 @@ fn flow_command(
         };
         return finish(outcome, &document, status, output);
     }
-    let retain = judges_mutations(&command);
+    let retain = needs_lowering_for_mutations(&command);
     tell_progress(&command, "run: building the package and emitting its K");
     // Every verb that reaches here runs the definition, so it runs it with the package's hook
     // modules, built as `krs run` builds them.
@@ -816,10 +818,8 @@ fn corpus_lists(
     }
 }
 
-/// Whether `command` judges a mutation list or the definition's condition flips, so that the
-/// front end's checks need the lowering the K is emitted from: `check --mutations`, `run`, a
-/// `fuzz` kill job, `coverage`, `prune`.
-fn judges_mutations(command: &FlowCommand) -> bool {
+/// Whether the command needs the lowering to check a mutation list or discover condition flips.
+fn needs_lowering_for_mutations(command: &FlowCommand) -> bool {
     match command {
         FlowCommand::Check(options) => options.mutations.is_some(),
         command => checks::run_list(command).is_some() || derives_flips(command),
@@ -840,23 +840,25 @@ fn derives_flips(command: &FlowCommand) -> bool {
     }
 }
 
-/// The definition's condition flips as `command`'s front end hands them to kink-flow
-/// ([`flips::derived_list`]), each judged through the corpus's judge cache; `None` for a command
-/// that reads none ([`derives_flips`]), `Err` with why the definition derives none, or why they
-/// could not be derived.
-fn derived_flips(
+struct FlipSource {
+    loaded: kink_corpus::LoadedSource,
+    plan: flips::FlipPlan,
+}
+
+/// Discover the obligations before a command can ask KINK to scope or run them.
+fn flip_source(
     command: &FlowCommand,
     baseline: Option<&checks::Baseline<'_>>,
     manifest: &kink_flow::FlowManifest,
     measurement: &mut Measurement,
-) -> Option<Result<kink_flow::flips::DerivedList, String>> {
+) -> Option<Result<FlipSource, String>> {
     if !derives_flips(command) {
         return None;
     }
     let baseline = baseline?;
     tell_progress(
         command,
-        "run: deriving and judging the definition's condition flips",
+        "run: locating the definition's condition flip obligations",
     );
     let loaded =
         match kink_corpus::resolver::load_source(&kink_flow::admit::corpus_source(manifest)) {
@@ -867,15 +869,33 @@ fn derived_flips(
                 )));
             }
         };
-    let derived = measurement.timings.span("kink.flips", |_| {
-        kink_flow::on_stack(|| {
-            let checks = judged_checks(baseline, manifest, command_cache(command));
-            flips::derive(baseline, &checks, manifest, &loaded)
-        })
+    let plan = measurement.timings.span("kink.flips", |_| {
+        kink_flow::on_stack(|| flips::FlipPlan::new(baseline, manifest, &loaded))
     });
-    let Some(derived) = derived else {
-        return Some(Err("the flip thread panicked".to_owned()));
-    };
+    Some(
+        plan.map(|plan| FlipSource { loaded, plan })
+            .ok_or_else(|| "the flip thread panicked".to_owned()),
+    )
+}
+
+fn judge_flips(
+    baseline: &checks::Baseline<'_>,
+    manifest: &kink_flow::FlowManifest,
+    cache: Option<&Path>,
+    source: &FlipSource,
+    selected: &kink_flow::flips::DerivedList<()>,
+) -> kink_flow::flips::DerivedList {
+    if selected.entries.is_empty() {
+        return kink_flow::flips::DerivedList {
+            entries: Vec::new(),
+            not_generated: selected.not_generated.clone(),
+            none: selected.none.clone(),
+        };
+    }
+    let checks = judged_checks(baseline, manifest, cache);
+    let derived = source
+        .plan
+        .judge(baseline, &checks, manifest, &source.loaded, selected);
     let read = baseline.sources.clone();
     let names = guards::GuardNames::new(
         &baseline.emitted.definition,
@@ -883,19 +903,7 @@ fn derived_flips(
         &baseline.emitted.ir,
         move |file| read.source_text(file),
     );
-    Some(flips::derived_list(&derived, &names))
-}
-
-/// What the front end hands kink-flow of the flips [`derived_flips`] gave: the list, why there is
-/// none, or, for a command that reads none, kink-flow's own default.
-fn front_derived(
-    derived: Option<&Result<kink_flow::flips::DerivedList, String>>,
-) -> kink_flow::flips::Derived<'_> {
-    match derived {
-        Some(Ok(list)) => kink_flow::flips::Derived::Flips(list),
-        Some(Err(reason)) => kink_flow::flips::Derived::None(reason),
-        None => kink_flow::flips::Derived::default(),
-    }
+    flips::derived_list(&derived, &names, selected)
 }
 
 /// The mutation list `command` judges (`check --mutations`, `run`, a `fuzz` kill job, `prune`),
@@ -911,6 +919,128 @@ fn judged_list(command: &FlowCommand) -> Option<PathBuf> {
 struct KeptLowering {
     retained: krs_compiler::RetainedLowering,
     lowered: krs_compiler::LoweredDefinition,
+}
+
+impl KeptLowering {
+    fn baseline<'a>(
+        &'a self,
+        emitted: &'a EmittedDefinition,
+        sources: &'a DiagnosticSources,
+    ) -> checks::Baseline<'a> {
+        checks::Baseline {
+            emitted,
+            retained: &self.retained,
+            lowered: &self.lowered,
+            sources,
+        }
+    }
+}
+
+type PrepareFlips<'a> =
+    dyn Fn(&kink_flow::FlowManifest, &DerivedList<()>) -> DerivedList + Sync + 'a;
+
+enum FlowFlips<'a> {
+    Default,
+    None(String),
+    Judged(DerivedList),
+    Unjudged(DerivedList<()>),
+    Planned {
+        obligations: DerivedList<()>,
+        prepare: Box<PrepareFlips<'a>>,
+    },
+}
+
+impl<'a> FlowFlips<'a> {
+    fn new(
+        command: &FlowCommand,
+        manifest: &kink_flow::FlowManifest,
+        kept: Option<KeptLowering>,
+        emitted: &'a EmittedDefinition,
+        sources: &'a DiagnosticSources,
+        measurement: &mut Measurement,
+    ) -> Result<Self, &'static str> {
+        let Some(kept) = kept else {
+            return Ok(Self::Default);
+        };
+        let baseline = kept.baseline(emitted, sources);
+        let mut source = match flip_source(command, Some(&baseline), manifest, measurement) {
+            None => return Ok(Self::Default),
+            Some(Err(reason)) => return Ok(Self::None(reason)),
+            Some(Ok(source)) => source,
+        };
+        let obligations = std::mem::take(&mut source.plan.obligations);
+        if obligations.entries.is_empty() && obligations.not_generated.is_empty() {
+            return Ok(Self::None(
+                obligations
+                    .none
+                    .unwrap_or_else(|| "the definition derives no flip".to_owned()),
+            ));
+        }
+        if matches!(command, FlowCommand::Coverage { options, .. } if options.tier == kink_flow::coverage::Tier::One)
+        {
+            return Ok(Self::Unjudged(obligations));
+        }
+        let cache = command_cache(command);
+        if !obligations.entries.is_empty()
+            && matches!(
+                command,
+                FlowCommand::Coverage { .. } | FlowCommand::Prune { .. }
+            )
+        {
+            let cache = cache.map(Path::to_path_buf);
+            // Preparation consumes the source and lowering before baseline and mutant execution.
+            let state = Mutex::new(Some((source, kept)));
+            let prepare = Box::new(
+                move |manifest: &kink_flow::FlowManifest, selected: &DerivedList<()>| {
+                    let (source, kept) = state
+                        .lock()
+                        .expect("flip preparation lock")
+                        .take()
+                        .expect("coverage prepares flips once");
+                    judge_flips(
+                        &kept.baseline(emitted, sources),
+                        manifest,
+                        cache.as_deref(),
+                        &source,
+                        selected,
+                    )
+                },
+            );
+            return Ok(Self::Planned {
+                obligations,
+                prepare,
+            });
+        }
+        tell_progress(
+            command,
+            "run: spelling and judging the definition's condition flips",
+        );
+        measurement
+            .timings
+            .span("kink.flip-judgements", |_| {
+                kink_flow::on_stack(|| {
+                    judge_flips(&baseline, manifest, cache, &source, &obligations)
+                })
+            })
+            .map(Self::Judged)
+            .ok_or("the flip thread panicked")
+    }
+
+    fn derived(&self) -> Derived<'_> {
+        match self {
+            Self::Default => Derived::default(),
+            Self::None(reason) => Derived::None(reason),
+            Self::Judged(list) => Derived::Flips(list),
+            Self::Unjudged(list) => Derived::Unjudged(list),
+            Self::Planned {
+                obligations,
+                prepare,
+            } => Derived::Planned {
+                obligations,
+                prepare: &**prepare,
+            },
+        }
+    }
 }
 
 /// A command's emission and, when it judges mutations, the lowering kept with it, which
@@ -940,7 +1070,7 @@ fn run_flow(
     built: Built<'_>,
     spelling: &spelling::KrsSpelling,
     definition: Value,
-    mut outcome: KinkOutcome,
+    outcome: KinkOutcome,
     measurement: &mut Measurement,
 ) -> KinkOutcome {
     let Built {
@@ -984,12 +1114,7 @@ fn run_flow(
         &command,
         guard_names,
     );
-    let baseline = kept.as_ref().map(|kept| checks::Baseline {
-        emitted,
-        retained: &kept.retained,
-        lowered: &kept.lowered,
-        sources: &sources,
-    });
+    let baseline = kept.as_ref().map(|kept| kept.baseline(emitted, &sources));
     // `check --mutations`: kink-flow's check, with the front end's findings added to each row.
     if let Some(checked) = checked_mutations(
         &command,
@@ -1005,17 +1130,12 @@ fn run_flow(
     let Some(refused_mutations) =
         front_refusals(&command, baseline.as_ref(), &manifest, measurement)
     else {
-        outcome
-            .notes
-            .push("krs kink: the mutation check thread panicked".into());
-        outcome.status = EXIT_UNASKED;
-        return outcome;
+        return flow_refused(outcome, "the mutation check thread panicked");
     };
-    // `coverage` and a kill job of a flip: the condition flips, judged against the lowering.
-    let derived = derived_flips(&command, baseline.as_ref(), &manifest, measurement);
-    // Every check that reads the lowering is made: the dispatch, which can hold a kill search's
-    // mutants for minutes, runs without the retained theory and its second Definition IR.
-    drop(kept);
+    let flips = match FlowFlips::new(&command, &manifest, kept, emitted, &sources, measurement) {
+        Ok(flips) => flips,
+        Err(note) => return flow_refused(outcome, note),
+    };
     // The annotation also sets `definition`, so that a run stores its document with it and
     // `report` prints what the run printed; both parts are idempotent.
     let annotate = |document: &mut Value| {
@@ -1030,7 +1150,7 @@ fn run_flow(
         refused: refused_mutations,
         annotate: Some(&annotate as &(dyn Fn(&mut Value) + Sync)),
         progress: command.shows_progress().then_some(&print_progress),
-        derived: front_derived(derived.as_ref()),
+        derived: flips.derived(),
         layout_patterns: layout_patterns.as_deref(),
         ..resolvers.front_end()
     };
@@ -1043,13 +1163,15 @@ fn run_flow(
     }
     let (document, status_code) = match dispatched {
         Ok(result) => result,
-        Err(panicked) => {
-            outcome.notes.push(format!("krs kink: {panicked}"));
-            outcome.status = EXIT_UNASKED;
-            return outcome;
-        }
+        Err(panicked) => return flow_refused(outcome, &panicked),
     };
     finish(outcome, &document, status_code, output)
+}
+
+fn flow_refused(mut outcome: KinkOutcome, note: &str) -> KinkOutcome {
+    outcome.notes.push(format!("krs kink: {note}"));
+    outcome.status = EXIT_UNASKED;
+    outcome
 }
 
 /// The outcome of `check --mutations` (`checked_mutations`): its document, with `definition`, and

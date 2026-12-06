@@ -183,6 +183,7 @@ fn flips(document: &Value, h: bool) -> DerivedList {
         text: "I".to_owned(),
         atom: json!({"kind": "boolean", "head": "I"}),
         occurrences: vec![occurrence("wake", "0.1"), occurrence("halted", "0.1.0")],
+        sentences: None,
         judged: Judged::Admitted {
             edits: vec![
                 edit("wake", "H andThenBool I", "H andThenBool notBool I"),
@@ -204,6 +205,7 @@ fn flips(document: &Value, h: bool) -> DerivedList {
                     occurrence("wake", "0.0"),
                     occurrence("halted", "0.0"),
                 ],
+                sentences: None,
                 judged: Judged::Admitted {
                     edits: vec![
                         edit("dispatch", "notBool H andThenBool I", "H andThenBool I"),
@@ -2156,6 +2158,7 @@ mod kink_tier {
                     path: path.to_owned(),
                 },
             }],
+            sentences: None,
             judged: Judged::Admitted { edits },
         };
         let list = DerivedList {
