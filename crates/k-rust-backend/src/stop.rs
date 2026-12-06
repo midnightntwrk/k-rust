@@ -609,6 +609,12 @@ pub fn check() -> Result<(), Stop> {
     }
 }
 
+/// Whether this thread's request token has been cancelled, without spending execution polls.
+#[must_use]
+pub fn request_cancelled() -> bool {
+    REGISTRY.with(|registry| registry.borrow().request_cancelled())
+}
+
 /// Spend `work` polls of the enclosing [`with_poll_budget`] scope's budget at once, or all that
 /// remain if fewer do, without raising anything: the next [`check`] past the budget raises.
 /// With no budget in force it does nothing, so a computation outside such a scope is unchanged.

@@ -3453,6 +3453,7 @@ fn serialize_wire(value: &impl Serialize) -> Result<String, BackendError> {
 /// A persistent backend session over one compiled KORE definition.
 pub struct Backend {
     session: BackendSession,
+    value_cycles: crate::whole_text::ValueCycleCache,
     options: BackendOptions,
     /// The stack the simplifier's recursion may take beyond its thread's in each operation
     /// (`nesting::with_simplification_stack_budget`).
@@ -3617,6 +3618,7 @@ impl Backend {
     ) -> Result<Self, BackendError> {
         let mut backend = Self {
             session,
+            value_cycles: Default::default(),
             options,
             simplification_stack_budget: k_rust_backend::nesting::SIMPLIFICATION_STACK_BUDGET,
             #[cfg(feature = "z3-inference")]
@@ -3770,7 +3772,7 @@ impl Backend {
     ///
     /// # Errors
     ///
-    /// As [`Self::text_sentences`].
+    /// As [`Self::text_sentences`], including cancellation while preparing the text's watch.
     pub fn text_sentences_from(
         &self,
         module: Option<&str>,
@@ -3791,18 +3793,22 @@ impl Backend {
                      theory are not read"
                 ))
             })?;
-        Ok(crate::whole_text::read_sentences_from(
+        crate::whole_text::read_sentences_with_cycles(
             syntax,
             &name,
             &definition,
             start,
-        ))
+            Some(&self.value_cycles),
+        )
+        .map_err(BackendError::from)
     }
 
     /// What a run of an execute or search request of this facade from `start` (the state as
     /// received) is watched by ([`RunWatch`]): the caller's watch where one is set on this
     /// thread, the text of `module` read with the start in the request's mode `mode` under its
     /// named readings `named` where the session holds it, and nothing otherwise.
+    /// Keep the result pending until the operation boundary, so a cancelled watch cannot
+    /// mask errors in request association or stack allocation.
     ///
     /// # Errors
     ///
@@ -3968,7 +3974,9 @@ impl Backend {
         module: k_rust_kore::kore::ast::Module,
         name_as_id: bool,
     ) -> Result<String, SessionError> {
-        self.session.add_module(source, module, name_as_id)
+        let id = self.session.add_module(source, module, name_as_id)?;
+        self.value_cycles.clear();
+        Ok(id)
     }
 
     /// Execute without observation; every leaf's `branch` and `observations` are empty.
@@ -4200,7 +4208,7 @@ impl Backend {
             &request.state,
             request.reading_mode.into(),
             &k_rust_backend::open_point::NamedReadings::default(),
-        )?;
+        );
         let mut syntax = request.state;
         let module = request.module_name.as_deref();
         let mut match_request = request.match_states;
@@ -4228,6 +4236,7 @@ impl Backend {
         let mut patterns = vec![&syntax];
         patterns.extend(match_request.iter().flat_map(StateMatchRequest::patterns));
         self.with_solver_on(definition, &patterns, |definition, solver| {
+            let watch = watch?;
             definition
                 .validate_executable_pattern(&syntax)
                 .map_err(kinded(
@@ -4441,7 +4450,7 @@ impl Backend {
             &request.state,
             options.reading_mode,
             &options.named_readings,
-        )?;
+        );
         let mut syntax = request.state;
         options.request_names = RequestNames::of_received(&[&syntax]);
         let module = request.module_name.as_deref();
@@ -4449,6 +4458,7 @@ impl Backend {
         let definition = self.associate_request(module, [&mut syntax])?;
         named_readings_apply(&options.named_readings, definition.load_readings())?;
         self.with_solver_on(definition, &[&syntax], |definition, solver| {
+            let watch = watch?;
             definition
                 .validate_executable_pattern(&syntax)
                 .map_err(kinded(
@@ -4538,7 +4548,7 @@ impl Backend {
             &request.state,
             options.reading_mode,
             &options.named_readings,
-        )?;
+        );
         let mut syntax = request.state;
         options.request_names = RequestNames::of_received(&[&syntax]);
         let module = request.module_name.as_deref();
@@ -4546,6 +4556,7 @@ impl Backend {
         let definition = self.associate_request(module, [&mut syntax])?;
         named_readings_apply(&options.named_readings, definition.load_readings())?;
         self.with_solver_on(definition, &[&syntax], |definition, solver| {
+            let watch = watch?;
             definition
                 .validate_executable_pattern(&syntax)
                 .map_err(kinded(
@@ -4636,7 +4647,7 @@ impl Backend {
             &request.state,
             options.reading_mode,
             &options.named_readings,
-        )?;
+        );
         let mut initial_syntax = request.state;
         let mut target_syntax = request.pattern;
         // The target is internalized without the executable check, so it may apply aliases that
@@ -4650,6 +4661,7 @@ impl Backend {
         named_readings_apply(&options.named_readings, definition.load_readings())?;
         let patterns = [&initial_syntax, &target_syntax];
         self.with_solver_on(definition, &patterns, |definition, solver| {
+            let watch = watch?;
             definition
                 .validate_executable_pattern(&initial_syntax)
                 .map_err(kinded(
@@ -4744,7 +4756,7 @@ impl Backend {
             &request.state,
             options.reading_mode,
             &options.named_readings,
-        )?;
+        );
         let mut initial_syntax = request.state;
         let mut target_syntax = request.pattern;
         // The target is internalized without the executable check, so it may apply aliases that
@@ -4758,6 +4770,7 @@ impl Backend {
         named_readings_apply(&options.named_readings, definition.load_readings())?;
         let patterns = [&initial_syntax, &target_syntax];
         self.with_solver_on(definition, &patterns, |definition, solver| {
+            let watch = watch?;
             definition
                 .validate_executable_pattern(&initial_syntax)
                 .map_err(kinded(
@@ -9570,6 +9583,16 @@ endmodule
                 let deep = deserialize_request::<PatternRequest>(&format!(r#"{{"state":{deep}}}"#))
                     .unwrap()
                     .state;
+                let token = CancellationToken::new();
+                token.cancel();
+                let error = token
+                    .scope(|| backend.execute_kore(ExecuteRequest::new(deep.clone())))
+                    .expect_err("stack refusal precedes watch cancellation");
+                assert_eq!(
+                    error.kind(),
+                    Some(BackendErrorKind::InsufficientStack),
+                    "{error}"
+                );
                 for error in every_route(&mut backend, &deep) {
                     let error = error.expect_err("a request too deep is refused");
                     assert_eq!(

@@ -2585,6 +2585,32 @@ endmodule []
             other => panic!("{mode:?}: {other:?}"),
         }
     }
+    // Read a different start first and then revisit it after the start that demands h.
+    // The session's immutable analysis must leave the request's no-junk findings independent.
+    let (definition, _, module) = &undetermined;
+    let quiet = parse_pattern(r"Lblr{}(Lbla{}())").unwrap();
+    let demanding = parse_pattern(r"Lblr{}(Lblh{}())").unwrap();
+    let fresh = |start| {
+        k_rust::backend::Backend::new(definition, module, Default::default())
+            .unwrap()
+            .text_sentences_from(None, Some(start))
+            .unwrap()
+    };
+    let backend = k_rust::backend::Backend::new(definition, module, Default::default()).unwrap();
+    let quiet_result = fresh(&quiet);
+    let demanding_result = fresh(&demanding);
+    assert_ne!(quiet_result, demanding_result);
+    for (start, expected) in [
+        (&quiet, &quiet_result),
+        (&demanding, &demanding_result),
+        (&quiet, &quiet_result),
+    ] {
+        assert_eq!(
+            &backend.text_sentences_from(None, Some(start)).unwrap(),
+            expected
+        );
+    }
+
     let determined = inputs(
         r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lblh{}(), \and{SortD{}} (Lbla{}(), \top{SortD{}} ()))) []",
     );

@@ -247,6 +247,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::sync::{Arc, Mutex};
 
 use k_rust_backend::confluence::{CheckScope, UnjoinedPair, UnjoinedReason, ValueClaims};
 use k_rust_backend::definedness::{CeilEquationUnread, ValueNotShown, ceil_equation_unread};
@@ -2247,6 +2248,64 @@ pub fn read_sentences_from(
     loaded: &BackendDefinition,
     start: Option<&Pattern>,
 ) -> TextSentences {
+    read_sentences_with_cycles(definition, module, loaded, start, None)
+        .expect("reading without a request cache is not cancellable")
+}
+
+/// Completed definition-only cycle findings, keyed by selected module within one backend.
+/// The backend clears this cache after a successful change to its source text.
+#[derive(Default)]
+pub(crate) struct ValueCycleCache(Mutex<BTreeMap<String, Arc<[Found]>>>);
+
+impl ValueCycleCache {
+    pub(crate) fn clear(&mut self) {
+        *self = Self::default();
+    }
+
+    fn read(
+        &self,
+        module: &str,
+        compute: impl FnOnce() -> Result<Vec<Found>, k_rust_backend::stop::StopCause>,
+    ) -> Result<Arc<[Found]>, k_rust_backend::stop::StopCause> {
+        check_text_cancel()?;
+        let cached = self
+            .0
+            .lock()
+            .expect("value cycle cache")
+            .get(module)
+            .cloned();
+        if let Some(cached) = cached {
+            return Ok(cached);
+        }
+        let computed = Arc::from(compute()?);
+        check_text_cancel()?;
+        Ok(self
+            .0
+            .lock()
+            .expect("value cycle cache")
+            .entry(module.to_owned())
+            .or_insert(computed)
+            .clone())
+    }
+}
+
+fn check_text_cancel() -> Result<(), k_rust_backend::stop::StopCause> {
+    if k_rust_backend::stop::request_cancelled() {
+        Err(k_rust_backend::stop::StopCause::Cancelled)
+    } else {
+        Ok(())
+    }
+}
+
+pub(crate) fn read_sentences_with_cycles(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+    start: Option<&Pattern>,
+    cache: Option<&ValueCycleCache>,
+) -> Result<TextSentences, k_rust_backend::stop::StopCause> {
+    let checkpoint = || cache.map_or(Ok(()), |_| check_text_cancel());
+    checkpoint()?;
     let modules = closure(definition, module);
     let declarations = declarations(&modules);
     let laws = CollectionLaws::of(definition);
@@ -2271,6 +2330,19 @@ pub fn read_sentences_from(
         &modules,
         &declarations,
     ));
+    let build_cycles = || {
+        value_cycle_sentences(
+            definition,
+            &errata_declarations,
+            &modules,
+            &declarations,
+            checkpoint,
+        )
+    };
+    let cycles: Arc<[Found]> = match cache {
+        Some(cache) => cache.read(module, build_cycles)?,
+        None => Arc::from(build_cycles()?),
+    };
     for (found, verdict) in hook_sentences(loaded, &declarations)
         .into_iter()
         .chain(algebraic_sentences(
@@ -2320,12 +2392,7 @@ pub fn read_sentences_from(
             &modules,
             &declarations,
         ))
-        .chain(value_cycle_sentences(
-            definition,
-            &errata_declarations,
-            &modules,
-            &declarations,
-        ))
+        .chain(cycles.iter().cloned())
         .chain(unread_constructor_axioms(
             &errata_declarations,
             &modules,
@@ -2442,7 +2509,8 @@ pub fn read_sentences_from(
         .undecided
         .retain(|found| !decided.contains(&(found.form, found.sentence.as_str())));
     sort_found(&mut sentences.undecided);
-    sentences
+    checkpoint()?;
+    Ok(sentences)
 }
 
 fn sort_found(found: &mut Vec<UndecidedSentence>) {
@@ -12394,7 +12462,8 @@ fn value_cycle_sentences<'m>(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
     declarations: &BTreeMap<&'m str, Declared<'m>>,
-) -> Vec<Found> {
+    checkpoint: impl Fn() -> Result<(), k_rust_backend::stop::StopCause>,
+) -> Result<Vec<Found>, k_rust_backend::stop::StopCause> {
     let axioms = equation_axioms(errata_declarations, modules);
     let equations: Vec<(&str, &EquationAxiom<'m>)> = axioms
         .iter()
@@ -12414,16 +12483,14 @@ fn value_cycle_sentences<'m>(
         })
         .collect();
     if calls.iter().all(Vec::is_empty) {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let separators = Separators::of(definition, errata_declarations, modules, declarations);
-    let holds: Vec<bool> = equations
-        .iter()
-        .zip(&calls)
-        .map(|((_, equation), calls)| {
-            !calls.is_empty() && !premise_decided_false(&separators, equation.premise)
-        })
-        .collect();
+    let mut holds = Vec::with_capacity(equations.len());
+    for ((_, equation), calls) in equations.iter().zip(&calls) {
+        checkpoint()?;
+        holds.push(!calls.is_empty() && !premise_decided_false(&separators, equation.premise));
+    }
     let mut by_symbol: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     // The symbols whose equations call each symbol: a chain from `f` goes on only through a
     // callee from which `f` is reached again (a prune, nothing on a cycle is left out).
@@ -12466,14 +12533,18 @@ fn value_cycle_sentences<'m>(
     };
     // Whether the equation `next` may apply at the call `arguments` of the equation `caller`: it
     // has calls, its premise is not decided false, and it is not decided false there (measure 4).
-    let applying = |caller: usize, arguments: &[Pattern], next: usize| {
-        holds[next]
+    let applying = |caller: usize,
+                    arguments: &[Pattern],
+                    next: usize|
+     -> Result<bool, k_rust_backend::stop::StopCause> {
+        checkpoint()?;
+        Ok(holds[next]
             && !value_cycle_edge_closed(
                 &separators,
                 equations[caller].1,
                 arguments,
                 equations[next].1,
-            )
+            ))
     };
     // What an argument of a call in the equation `index` is of the start's arguments `T`, its
     // head's arguments being `bound` of them (`None` at the start, whose head's arguments are
@@ -12505,6 +12576,7 @@ fn value_cycle_sentences<'m>(
     };
     let mut found = Vec::new();
     for (symbol, starts) in &by_symbol {
+        checkpoint()?;
         let reach = reaching(symbol);
         let mut closings: Vec<ValueCycleClosing<'_>> = Vec::new();
         for &start in starts {
@@ -12523,6 +12595,7 @@ fn value_cycle_sentences<'m>(
             )];
             let mut visited = BTreeSet::new();
             while let Some((index, deep, value, path, bound)) = pending.pop() {
+                checkpoint()?;
                 for &(callee, step, arguments) in &calls[index] {
                     let deep = deep || step;
                     let tracked: Vec<ValueCycleTrack> = arguments
@@ -12530,7 +12603,14 @@ fn value_cycle_sentences<'m>(
                         .map(|argument| track(index, bound.as_deref(), argument))
                         .collect();
                     if callee == *symbol {
-                        if starts.iter().any(|&next| applying(index, arguments, next)) {
+                        let mut closes = false;
+                        for &next in starts {
+                            if applying(index, arguments, next)? {
+                                closes = true;
+                                break;
+                            }
+                        }
+                        if closes {
                             let mut chain = path.clone();
                             chain.push(callee);
                             if !closings.iter().any(|closing| {
@@ -12563,7 +12643,7 @@ fn value_cycle_sentences<'m>(
                         } else {
                             vec![Vec::new(); arity]
                         };
-                        if applying(index, arguments, next)
+                        if applying(index, arguments, next)?
                             && visited.insert((next, deep, value, tracked.clone()))
                         {
                             let mut path = path.clone();
@@ -12697,7 +12777,7 @@ fn value_cycle_sentences<'m>(
             ));
         }
     }
-    found
+    Ok(found)
 }
 
 /// A chain of [`value_cycle_sentences`] from an equation axiom of `f` back to an application of
@@ -13754,13 +13834,7 @@ impl<'m> Separators<'m> {
     /// Whether some written sort is below or equal to both `one` and `other` in the written
     /// subsort relation.
     fn common_lower_sort(&self, one: &str, other: &str) -> bool {
-        let at_or_below = |lower: &str, sort: &str| lower == sort || self.sorts.below(lower, sort);
-        self.sorts
-            .declared
-            .keys()
-            .copied()
-            .chain([one, other])
-            .any(|lower| at_or_below(lower, one) && at_or_below(lower, other))
+        self.sorts.common_lower(one, other)
     }
 }
 
@@ -15124,6 +15198,8 @@ fn one_value_fact(
 struct WrittenSorts<'a> {
     declared: BTreeMap<&'a str, Option<&'a str>>,
     pairs: BTreeSet<(&'a str, &'a str)>,
+    predecessors: BTreeMap<&'a str, Vec<&'a str>>,
+    common_lower: std::cell::RefCell<BTreeMap<String, BTreeMap<String, bool>>>,
 }
 
 impl<'a> WrittenSorts<'a> {
@@ -15131,6 +15207,8 @@ impl<'a> WrittenSorts<'a> {
         let mut sorts = WrittenSorts {
             declared: BTreeMap::new(),
             pairs: BTreeSet::new(),
+            predecessors: BTreeMap::new(),
+            common_lower: Default::default(),
         };
         for sentence in modules.iter().flat_map(|module| &module.sentences) {
             match sentence {
@@ -15160,7 +15238,55 @@ impl<'a> WrittenSorts<'a> {
                 _ => {}
             }
         }
+        for &(lesser, greater) in &sorts.pairs {
+            sorts.predecessors.entry(greater).or_default().push(lesser);
+        }
         sorts
+    }
+
+    /// A common lower sort is either endpoint or a declared nullary sort. The paths
+    /// to it may pass through undeclared intermediate sorts.
+    fn common_lower(&self, one: &str, other: &str) -> bool {
+        if one == other {
+            return true;
+        }
+        let (one, other) = if one < other {
+            (one, other)
+        } else {
+            (other, one)
+        };
+        if let Some(&found) = self
+            .common_lower
+            .borrow()
+            .get(one)
+            .and_then(|row| row.get(other))
+        {
+            return found;
+        }
+        let left = self.lower_sorts(one);
+        let right = self.lower_sorts(other);
+        let found = left.contains(other)
+            || right.contains(one)
+            || left
+                .intersection(&right)
+                .any(|sort| self.declared.contains_key(sort));
+        self.common_lower
+            .borrow_mut()
+            .entry(one.to_owned())
+            .or_default()
+            .insert(other.to_owned(), found);
+        found
+    }
+
+    fn lower_sorts(&self, greater: &str) -> BTreeSet<&'a str> {
+        let mut reached = BTreeSet::new();
+        let mut pending = self.predecessors.get(greater).cloned().unwrap_or_default();
+        while let Some(sort) = pending.pop() {
+            if reached.insert(sort) {
+                pending.extend(self.predecessors.get(sort).into_iter().flatten().copied());
+            }
+        }
+        reached
     }
 
     /// Whether `sort` is declared with no sort hook and lies in no written subsort pair.
@@ -15174,15 +15300,15 @@ impl<'a> WrittenSorts<'a> {
 
     /// Whether `lesser` is below `greater` by a chain of written subsort pairs.
     fn below(&self, lesser: &str, greater: &str) -> bool {
-        let mut reached = BTreeSet::from([lesser]);
-        let mut pending = vec![lesser];
+        let mut reached = BTreeSet::from([greater]);
+        let mut pending = vec![greater];
         while let Some(sort) = pending.pop() {
-            for (from, to) in &self.pairs {
-                if *from == sort && reached.insert(*to) {
-                    if *to == greater {
+            for &predecessor in self.predecessors.get(sort).into_iter().flatten() {
+                if reached.insert(predecessor) {
+                    if predecessor == lesser {
                         return true;
                     }
-                    pending.push(*to);
+                    pending.push(predecessor);
                 }
             }
         }
@@ -15300,6 +15426,95 @@ fn branch_outside_result<'s>(
 mod tests {
     use super::*;
     use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+
+    #[test]
+    fn cancelled_value_cycle_analysis_can_be_retried() {
+        use k_rust_backend::stop::{CancellationToken, StopCause};
+
+        let mut cache = ValueCycleCache::default();
+        let token = CancellationToken::new();
+        let cancelled = token.scope(|| {
+            cache.read("MAIN", || {
+                token.cancel();
+                Ok(Vec::new())
+            })
+        });
+        assert!(matches!(cancelled, Err(StopCause::Cancelled)));
+
+        let first = cache.read("MAIN", || Ok(Vec::new())).unwrap();
+        let reused = cache
+            .read("MAIN", || panic!("computed a cached module twice"))
+            .unwrap();
+        assert!(Arc::ptr_eq(&first, &reused));
+        cache.read("OTHER", || Ok(Vec::new())).unwrap();
+        cache.clear();
+        let fresh = cache.read("MAIN", || Ok(Vec::new())).unwrap();
+        assert!(!Arc::ptr_eq(&first, &fresh));
+    }
+
+    #[test]
+    fn indexed_common_lower_sorts_match_written_paths() {
+        let vertices = ["A", "B", "C"];
+        let endpoints = ["A", "B", "C", "undeclared"];
+        for edges in 0..(1 << 9) {
+            let pairs = vertices
+                .into_iter()
+                .flat_map(|from| vertices.into_iter().map(move |to| (from, to)))
+                .enumerate()
+                .filter_map(|(index, edge)| (edges & (1 << index) != 0).then_some(edge))
+                .collect::<BTreeSet<_>>();
+            for mask in 0..(1 << 3) {
+                let mut sorts = WrittenSorts {
+                    declared: vertices
+                        .into_iter()
+                        .enumerate()
+                        .filter_map(|(index, sort)| {
+                            (mask & (1 << index) != 0).then_some((sort, None))
+                        })
+                        .collect(),
+                    pairs: pairs.clone(),
+                    predecessors: BTreeMap::new(),
+                    common_lower: Default::default(),
+                };
+                for &(lesser, greater) in &sorts.pairs {
+                    sorts.predecessors.entry(greater).or_default().push(lesser);
+                }
+                for one in endpoints {
+                    for other in endpoints {
+                        let written_below = |lower, upper| {
+                            let mut reached = BTreeSet::from([lower]);
+                            let mut pending = vec![lower];
+                            while let Some(sort) = pending.pop() {
+                                for &(from, to) in &pairs {
+                                    if from == sort && reached.insert(to) {
+                                        if to == upper {
+                                            return true;
+                                        }
+                                        pending.push(to);
+                                    }
+                                }
+                            }
+                            false
+                        };
+                        assert_eq!(sorts.below(one, other), written_below(one, other));
+                        let at_or_below =
+                            |lower, upper| lower == upper || written_below(lower, upper);
+                        let reference = sorts
+                            .declared
+                            .keys()
+                            .copied()
+                            .chain([one, other])
+                            .any(|lower| at_or_below(lower, one) && at_or_below(lower, other));
+                        assert_eq!(
+                            sorts.common_lower(one, other),
+                            reference,
+                            "{pairs:?}, {mask}, {one}, {other}"
+                        );
+                    }
+                }
+            }
+        }
+    }
 
     /// The tied generators ([`tied_generators`]) and the tie class ([`tie_class`]) of the module
     /// `M` with the sort `S`, the symbol declarations `declarations`, the function
