@@ -42,14 +42,23 @@ use kink_corpus::LoadedSource;
 use kink_flow::flips::{DerivedEntry, DerivedList, SentenceRef};
 use kink_flow::{EditAction, EditSpec, FlowManifest, InvalidMutation, Mutation};
 use krs_compiler::{
-    AtomKind, FamilyKind, FamilySentence, Flip, FlipOperator, GuardAtom, GuardFamily,
-    guard_families,
+    AtomKind, FamilyKind, FamilySentence, Flip, FlipOperator, GuardAtom, GuardFamily, Rederived,
+    guard_families, negate_guard_occurrences,
 };
-use krs_ir::{ApplicationRef, BuiltinOperation, SourceMapKey};
-use krs_ir_levels::{SemanticModule, SemanticRule, SemanticTerm, SemanticTermKind};
+use krs_ir::{
+    ApplicationRef, BuiltinOperation, BuiltinSort, InsertedNode, SentenceKind, SourceMapKey,
+    StableItemId,
+};
+use krs_ir_levels::definedness::{self, Sorts};
+use krs_ir_levels::{
+    DefinitionTerm, IrCondition, IrTermKind, SemanticCondition, SemanticModule, SemanticRule,
+    SemanticRuleCondition, SemanticSortRef, SemanticTerm, SemanticTermKind,
+};
 use serde_json::{Value, json};
 
-use super::checks::{Baseline, KrsChecks, NEXT_NOT_JUDGED, NOT_JUDGED, emitted_rule_keys};
+use super::checks::{
+    Baseline, DefinednessJoin, KrsChecks, NEXT_NOT_JUDGED, NOT_JUDGED, emitted_rule_keys,
+};
 use crate::EmittedRule;
 
 /// The condition flips of a definition: every flip obligation of its guard families, each
@@ -145,11 +154,12 @@ pub enum FlipStatus {
 /// A flip, or a family's flips, the families do not generate.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FlipNotGenerated {
-    /// Why: the generator's reason ([`krs_compiler::NotGeneratedReason::as_str`]), or
-    /// [`kink_flow::coverage::CLAIM_HELPER`] for a flip that changes only claim helpers.
+    /// Why: the generator's reason ([`krs_compiler::NotGeneratedReason::as_str`]),
+    /// [`kink_flow::coverage::CLAIM_HELPER`] for a flip that changes only claim helpers, or
+    /// `open-function` for a single-equation flip of a function without a lower-rank fallback.
     pub reason: &'static str,
-    /// The flip's id, for a flip the generator generated and the front end does not (a
-    /// `claim-helper` one).
+    /// The flip's id, for a flip the generator generated and the front end moves out of scope
+    /// (`claim-helper` or `open-function`).
     pub id: Option<String>,
     /// The atom concerned, when there is one.
     pub atom: Option<FlipAtom>,
@@ -313,7 +323,9 @@ impl FlipPlan {
         manifest: &FlowManifest,
         loaded: &LoadedSource,
     ) -> Self {
-        let families = guard_families(baseline.retained.pre_derivation());
+        let pre_derivation = baseline.retained.pre_derivation();
+        let families = guard_families(pre_derivation);
+        let fallbacks = EquationFallbacks::of(pre_derivation);
         let emitted_rules = semantic_rule_keys(baseline);
         let addresses = rule_addresses(loaded);
 
@@ -349,6 +361,12 @@ impl FlipPlan {
                 .collect::<Vec<_>>();
             for (flip_index, flip) in family.obligations.iter().enumerate() {
                 if let Some(not) = claim_helper_flip(family, flip, &labels, &rules, manifest) {
+                    plan.not_generated.push(not);
+                    continue;
+                }
+                if let Some(not) =
+                    open_function_flip(pre_derivation, family, flip, &labels, &fallbacks)
+                {
                     plan.not_generated.push(not);
                     continue;
                 }
@@ -449,10 +467,10 @@ impl FlipPlan {
                 },
             };
             let outcome = flip.sentences.iter().try_for_each(|&sentence| {
-                let (sentence, edit) =
+                let (sentence, edits) =
                     speller.sentence(modules, family, atom, sentence, flip.operator)?;
                 flipped.sentences.push(sentence);
-                flipped.edits.push(edit);
+                flipped.edits.extend(edits);
                 Ok(())
             });
             flipped.status = match outcome {
@@ -467,6 +485,114 @@ impl FlipPlan {
         }
         derived
     }
+}
+
+/// Reason for a flip not generated because it flips a single equation of a function without a
+/// lower-priority / `owise` fallback equation.
+const OPEN_FUNCTION: &str = "open-function";
+
+/// Per-function equation instances and ranks declared across a definition's modules, used to
+/// decide whether a lower-rank fallback equation could apply when a single equation is flipped.
+struct EquationFallbacks<'m> {
+    equations: BTreeMap<&'m StableItemId, Vec<(&'m [SemanticSortRef], u32)>>,
+    has_raw_sentences: bool,
+}
+
+impl<'m> EquationFallbacks<'m> {
+    fn of(modules: &'m [SemanticModule]) -> Self {
+        let mut equations = BTreeMap::<&'m StableItemId, Vec<(&'m [SemanticSortRef], u32)>>::new();
+        let has_raw_sentences = modules
+            .iter()
+            .any(|module| !module.raw_sentences().is_empty());
+        for rule in modules.iter().flat_map(SemanticModule::rules) {
+            if rule.kind() != SentenceKind::Equation {
+                continue;
+            }
+            if let Some(body) = rule.body()
+                && let SemanticTermKind::Application {
+                    application: ApplicationRef::Declared(head),
+                    instance,
+                    ..
+                } = body.from().kind()
+            {
+                let rank = rule
+                    .priority()
+                    .map_or(50, krs_ir_levels::IrRulePriority::value);
+                equations
+                    .entry(head)
+                    .or_default()
+                    .push((instance.as_slice(), rank));
+            }
+        }
+        Self {
+            equations,
+            has_raw_sentences,
+        }
+    }
+
+    fn has_lower_rank_fallback(
+        &self,
+        function: &StableItemId,
+        instance: &[SemanticSortRef],
+        priority: u32,
+    ) -> bool {
+        if self.has_raw_sentences {
+            // Conservative: a `raw_k!` sentence could state an `owise` or lower-rank equation.
+            return true;
+        }
+        self.equations.get(function).is_some_and(|entries| {
+            entries
+                .iter()
+                .any(|(other_instance, rank)| *rank > priority && *other_instance == instance)
+        })
+    }
+}
+
+/// The entry of `flip` under `not_generated` when it edits a single equation of a function that
+/// has no lower-rank (higher priority number / `owise`) fallback equation: a shared model
+/// extending the function with the equation's right-hand side across both domains exists, and
+/// uncovered inputs on either side remain open function applications rather than concrete data,
+/// so no program can soundly kill the flip under kink's semantics.
+fn open_function_flip(
+    modules: &[SemanticModule],
+    family: &GuardFamily,
+    flip: &Flip,
+    labels: &[String],
+    fallbacks: &EquationFallbacks<'_>,
+) -> Option<FlipNotGenerated> {
+    let FamilyKind::Equations { function, priority } = &family.kind else {
+        return None;
+    };
+    if flip.sentences.len() != 1 {
+        return None;
+    }
+    let rule = semantic_rule(modules, &family.sentences[flip.sentences[0]])?;
+    let SemanticTermKind::Application { instance, .. } = rule.body()?.from().kind() else {
+        return None;
+    };
+    if fallbacks.has_lower_rank_fallback(function, instance, *priority) {
+        return None;
+    }
+    let sentences = flip
+        .sentences
+        .iter()
+        .map(|&sentence| labels[sentence].clone())
+        .collect::<Vec<_>>();
+    Some(FlipNotGenerated {
+        reason: OPEN_FUNCTION,
+        id: Some(flip.id.clone()),
+        atom: Some(FlipAtom::of(&family.atoms[flip.atom].kind)),
+        detail: format!(
+            "`{}` flips a single equation (`{}`) of `{}` with no lower-priority or `owise` \
+             fallback equation: inputs uncovered by the flip become open function applications \
+             rather than concrete values, so no program can soundly distinguish the mutant",
+            flip.id,
+            sentences[0],
+            function.item_name(),
+        ),
+        sentences,
+        pair: None,
+    })
 }
 
 /// The entry of `flip`, a flip of `family`, under `not_generated` when every sentence it edits
@@ -606,11 +732,15 @@ fn rule_address<'a>(
         })
 }
 
+/// One byte-range replacement in `definition.k`.
+type SpanEdit = (Range<usize>, String);
+
 /// What spelling a flip reads: the emitted sentences and nodes, and each Definition IR node of a
 /// semantic node.
 struct Speller<'a, 'checks> {
     checks: &'checks KrsChecks<'a>,
     definition: &'a str,
+    sorts: Sorts,
     /// The Definition IR nodes of each semantic node.
     definition_keys: BTreeMap<&'a SourceMapKey, Vec<&'a SourceMapKey>>,
     emitted_rules: BTreeMap<&'a SourceMapKey, (&'a SourceMapKey, &'a EmittedRule)>,
@@ -644,6 +774,7 @@ impl<'a, 'checks> Speller<'a, 'checks> {
         Self {
             checks,
             definition: &baseline.emitted.definition,
+            sorts: Sorts::of_modules(baseline.retained.theory().modules()),
             definition_keys,
             emitted_rules: semantic_rule_keys(baseline),
             texts,
@@ -651,13 +782,35 @@ impl<'a, 'checks> Speller<'a, 'checks> {
         }
     }
 
-    /// The emitted sentence of the family sentence `sentence`: its bytes and its rule.
-    fn emitted(&self, sentence: &FamilySentence) -> Option<(Range<usize>, &'a EmittedRule)> {
+    /// The emitted sentence of the family sentence `sentence`: its Definition IR key, its bytes,
+    /// and its rule.
+    fn emitted(
+        &self,
+        sentence: &FamilySentence,
+    ) -> Option<(&'a SourceMapKey, Range<usize>, &'a EmittedRule)> {
         let (key, _) = self.emitted_rules.get(&sentence.key)?;
-        self.checks.sentence(key)
+        let (range, rule) = self.checks.sentence(key)?;
+        Some((*key, range, rule))
     }
 
-    /// The flipped sentence `index` of `family` and its edit, or why the flip cannot be spelled.
+    /// The emitted ranges of the Definition IR nodes lowered from semantic key `key` inside
+    /// `sentence`.
+    fn rendered(&self, sentence: &Range<usize>, key: &SourceMapKey) -> Vec<Range<usize>> {
+        let mut ranges = self
+            .definition_keys
+            .get(key)
+            .into_iter()
+            .flatten()
+            .filter_map(|key| self.checks.node(key))
+            .map(|(node, _)| node)
+            .filter(|node| sentence.start <= node.start && node.end <= sentence.end)
+            .collect::<Vec<_>>();
+        ranges.sort_by_key(|node| (node.start, node.end));
+        ranges.dedup();
+        ranges
+    }
+
+    /// The flipped sentence `index` of `family` and its edits, or why the flip cannot be spelled.
     fn sentence(
         &self,
         modules: &[SemanticModule],
@@ -665,36 +818,24 @@ impl<'a, 'checks> Speller<'a, 'checks> {
         atom: &GuardAtom,
         index: usize,
         operator: FlipOperator,
-    ) -> Result<(FlipSentence, EditSpec), String> {
+    ) -> Result<(FlipSentence, Vec<EditSpec>), String> {
         let sentence = &family.sentences[index];
-        let (range, rule) = self.emitted(sentence).ok_or_else(|| {
+        let (def_key, range, rule) = self.emitted(sentence).ok_or_else(|| {
             format!(
                 "the sentence `{}` is not rendered in definition.k",
                 sentence.rule.item_name()
             )
         })?;
-        let rendered = |key: &SourceMapKey| -> Vec<Range<usize>> {
-            let mut ranges = self
-                .definition_keys
-                .get(key)
-                .into_iter()
-                .flatten()
-                .filter_map(|key| self.checks.node(key))
-                .map(|(node, _)| node)
-                .filter(|node| range.start <= node.start && node.end <= range.end)
-                .collect::<Vec<_>>();
-            ranges.sort_by_key(|node| (node.start, node.end));
-            ranges.dedup();
-            ranges
-        };
         let mut edits = Vec::new();
         let mut occurrences = Vec::new();
+        let mut occurrence_keys = BTreeSet::new();
         for occurrence in atom
             .occurrences
             .iter()
             .filter(|occurrence| occurrence.sentence == index)
         {
-            let nodes = rendered(&occurrence.key);
+            occurrence_keys.insert(&occurrence.key);
+            let nodes = self.rendered(&range, &occurrence.key);
             if nodes.is_empty() {
                 return Err(format!(
                     "an occurrence of the atom in `{}` is not rendered in definition.k",
@@ -721,7 +862,7 @@ impl<'a, 'checks> Speller<'a, 'checks> {
                             rule.label
                         )
                     })?;
-                    let token_nodes = rendered(token.origin().key());
+                    let token_nodes = self.rendered(&range, token.origin().key());
                     let [token_node] = token_nodes.as_slice() else {
                         return Err(format!(
                             "the constant `{}` in `{}` is not rendered once in definition.k",
@@ -741,7 +882,19 @@ impl<'a, 'checks> Speller<'a, 'checks> {
         edits.dedup();
         occurrences.sort_by_key(|node| (node.start, node.end));
         occurrences.dedup();
-        let edit = self.edit(&range, rule, &edits)?;
+        let specs = if operator == FlipOperator::Flip
+            && let Some(rederived) = self.rederive_definedness_edits(
+                def_key,
+                &range,
+                rule,
+                &occurrence_keys,
+                &edits,
+            )?
+        {
+            rederived
+        } else {
+            vec![self.edit(&range, rule, &edits)?]
+        };
         let at = rule_address(&self.sentences, rule).cloned();
         Ok((
             FlipSentence {
@@ -753,8 +906,369 @@ impl<'a, 'checks> Speller<'a, 'checks> {
                 line: rule.line,
                 occurrences,
             },
-            edit,
+            specs,
         ))
+    }
+
+    /// Re-derives KRS's definedness guards for a Boolean flip of `def_key` when flipping
+    /// `occurrence_keys` adds, removes, or changes any `InsertedNode::DefinednessTest` conjunct.
+    ///
+    /// Returns `Ok(None)` when the derived definedness guards are unchanged (so the minimal raw
+    /// flip edit stands as-is) or when the sentence is not eligible for re-derivation (left to
+    /// the judge).
+    fn rederive_definedness_edits(
+        &self,
+        def_key: &SourceMapKey,
+        sentence: &Range<usize>,
+        rule: &EmittedRule,
+        occurrence_keys: &BTreeSet<&SourceMapKey>,
+        raw_edits: &[(Range<usize>, String)],
+    ) -> Result<Option<Vec<EditSpec>>, String> {
+        let Some(rederivation) = self.checks.rederiver() else {
+            return Ok(None);
+        };
+        let Ok(site) = rederivation.site(def_key) else {
+            return Ok(None);
+        };
+        let Some(pre_requires) = site.pre_derivation.requires().and_then(IrCondition::as_bool)
+        else {
+            return Ok(None);
+        };
+        let baseline_joins = self.checks.definedness_joins(sentence);
+        if baseline_joins.is_empty()
+            && !definedness::condition_has_partial(pre_requires.term(), &self.sorts)
+        {
+            return Ok(None);
+        }
+        let flipped_term = negate_guard_occurrences(pre_requires.term(), occurrence_keys);
+        let Ok(flipped_pre) = site
+            .pre_derivation
+            .clone()
+            .with_requires(Some(SemanticCondition::Bool(SemanticRuleCondition::new(
+                pre_requires.origin().clone(),
+                flipped_term,
+            ))))
+        else {
+            return Ok(None);
+        };
+        let Ok(rederived) = rederivation.rederive(&site, flipped_pre) else {
+            return Ok(None);
+        };
+        let (Some(base_cond), Some(new_cond), Some(new_def_cond)) = (
+            site.derived.requires().and_then(IrCondition::as_bool),
+            rederived.derived.requires().and_then(IrCondition::as_bool),
+            rederived
+                .definition
+                .requires()
+                .and_then(IrCondition::as_bool),
+        ) else {
+            return Ok(None);
+        };
+        let mut diffs = Vec::new();
+        collect_definedness_diffs(
+            base_cond.term(),
+            new_cond.term(),
+            new_def_cond.term(),
+            &mut diffs,
+        );
+        if diffs.is_empty() {
+            return Ok(None);
+        }
+        // When the baseline sentence holds no inserted definedness joins and no `#let` (which the
+        // lift cannot re-read as a new `#let`), replacing the whole `requires` condition carries
+        // every newly derived test in one clean edit.
+        if baseline_joins.is_empty() && !contains_let(base_cond.term()) {
+            let Some(base_cond_range) = self.checks.rule_condition(sentence) else {
+                return Ok(None);
+            };
+            let Some(new_cond_text) = rederived_term_text(&rederived, new_def_cond.term()) else {
+                return Ok(None);
+            };
+            let spec = self.edit(sentence, rule, &[(base_cond_range, new_cond_text)])?;
+            return Ok(Some(vec![spec]));
+        }
+        // When the baseline sentence already holds inserted definedness joins, emit disjoint
+        // edits: prefix-delete dropped/replaced joins strictly before their guarded conjunct,
+        // wrap conjuncts that gain or reorder tests in exact re-derived order inside their core
+        // span, and keep each remaining raw flip edit separate so `edit_origin` and
+        // `lift::strip_tests` see every baseline join cleanly.
+        let Some(groups) = self.build_definedness_edit_groups(
+            sentence,
+            &baseline_joins,
+            &rederived,
+            &diffs,
+            raw_edits,
+        ) else {
+            return Ok(None);
+        };
+        self.edit_groups(sentence, rule, &groups)
+    }
+
+    /// Builds non-overlapping edit groups adjusting baseline `DefinednessJoin`s and adding or
+    /// reordering tests alongside `raw_edits`.
+    fn build_definedness_edit_groups(
+        &self,
+        sentence: &Range<usize>,
+        baseline_joins: &[DefinednessJoin],
+        rederived: &Rederived,
+        diffs: &[ConjunctDiff<'_>],
+        raw_edits: &[SpanEdit],
+    ) -> Option<Vec<Vec<SpanEdit>>> {
+        let mut groups: Vec<Vec<SpanEdit>> = Vec::new();
+        let mut consumed = vec![false; raw_edits.len()];
+        for diff in diffs {
+            if let Some(dropped) = dropped_only_joins(&diff.base_tests, &diff.new_tests) {
+                for join_sem_key in dropped {
+                    let join = self.matching_join(join_sem_key, baseline_joins)?;
+                    groups.push(vec![(join.whole.start..join.prefix_end, String::new())]);
+                }
+                continue;
+            }
+            // When tests are only prepended ahead of all existing baseline tests (or ahead of a
+            // `#let` with a Bool body), insert the new tests strictly outside the existing joins /
+            // `#let` span so kept baseline joins (including `_Krs_Defined` match tests) and inner
+            // `#let` bodies stay untouched for `lift::strip_tests` and inner diffs.
+            if let Some(prepended) = prepended_only_tests(&diff.base_tests, &diff.new_tests)
+                && let Some((prefix_at, suffix_at, already_parenthesized)) =
+                    self.outer_wrap_bounds(sentence, diff, baseline_joins)
+            {
+                let (prefix, suffix) =
+                    format_prepended_wrap(rederived, &prepended, already_parenthesized)?;
+                groups.push(vec![(prefix_at..prefix_at, prefix)]);
+                groups.push(vec![(suffix_at..suffix_at, suffix)]);
+                continue;
+            }
+            // General case (tests both dropped/reordered and added, or unparenthesized non-`#let`
+            // conjunct without baseline joins): prefix-delete all baseline joins on this conjunct
+            // and re-wrap `mutated_core` with all `new_tests` in exact `rederived` order.
+            let mut enclosing_join: Option<&DefinednessJoin> = None;
+            for (join_sem_key, _) in &diff.base_tests {
+                let join = self.matching_join(join_sem_key, baseline_joins)?;
+                groups.push(vec![(join.whole.start..join.prefix_end, String::new())]);
+                enclosing_join = Some(join);
+            }
+            let new_texts = diff
+                .new_tests
+                .iter()
+                .map(|(_, def_test)| rederived_term_text(rederived, def_test))
+                .collect::<Option<Vec<_>>>()?;
+            let core_range = self.resolve_core_range(
+                sentence,
+                diff.base_core.origin().key(),
+                enclosing_join,
+            )?;
+            // Fail closed if `core_range` still contains an unstripped inner baseline join.
+            if baseline_joins.iter().any(|join| {
+                core_range.start <= join.whole.start && join.whole.end <= core_range.end
+            }) {
+                return None;
+            }
+            let mut inner = Vec::new();
+            for (index, edit) in raw_edits.iter().enumerate() {
+                if core_range.start <= edit.0.start && edit.0.end <= core_range.end {
+                    consumed[index] = true;
+                    inner.push(edit.clone());
+                }
+            }
+            let mutated_core = apply_subedits(self.definition, &core_range, &inner);
+            let wrapped = new_texts.into_iter().rev().fold(mutated_core, |acc, test| {
+                format!("(({test}) andThenBool ({acc}))")
+            });
+            groups.push(vec![(core_range, wrapped)]);
+        }
+        for (index, edit) in raw_edits.iter().enumerate() {
+            if !consumed[index] {
+                groups.push(vec![edit.clone()]);
+            }
+        }
+        groups.sort_by_key(|group| {
+            let start = group
+                .iter()
+                .map(|(range, _)| range.start)
+                .min()
+                .unwrap_or(usize::MAX);
+            let end = group
+                .iter()
+                .map(|(range, _)| range.end)
+                .max()
+                .unwrap_or(usize::MAX);
+            (start, end)
+        });
+        // Reject any overlapping raw edit spans before resolving `find` windows.
+        let spans = groups
+            .iter()
+            .map(|group| {
+                let start = group.iter().map(|(r, _)| r.start).min()?;
+                let end = group.iter().map(|(r, _)| r.end).max()?;
+                Some(start..end)
+            })
+            .collect::<Option<Vec<_>>>()?;
+        if spans.windows(2).any(|pair| {
+            pair[0].end > pair[1].start
+                || (pair[0].is_empty() && pair[1].is_empty() && pair[0].start == pair[1].start)
+        }) {
+            return None;
+        }
+        Some(groups)
+    }
+
+    /// Returns `(prefix_at, suffix_at, already_parenthesized)` when `diff` should wrap its target
+    /// with two zero-length insertions outside existing baseline joins or a `#let` Bool body.
+    fn outer_wrap_bounds(
+        &self,
+        sentence: &Range<usize>,
+        diff: &ConjunctDiff<'_>,
+        baseline_joins: &[DefinednessJoin],
+    ) -> Option<(usize, usize, bool)> {
+        if let Some((outer_key, _)) = diff.base_tests.first() {
+            let outer = self.matching_join(outer_key, baseline_joins)?;
+            let before = outer.whole.start.checked_sub(1)?;
+            let bytes = self.definition.as_bytes();
+            if bytes.get(before) == Some(&b'(') && bytes.get(outer.whole.end) == Some(&b')') {
+                return Some((before, outer.whole.end + 1, true));
+            }
+            return None;
+        }
+        if let IrTermKind::Let { body, .. } = diff.base_core.kind()
+            && *body.sort() == SemanticSortRef::Builtin(BuiltinSort::Bool)
+        {
+            let core_range = self.resolve_core_range(sentence, diff.base_core.origin().key(), None)?;
+            return Some((core_range.start, core_range.end, false));
+        }
+        None
+    }
+
+    /// Resolves `base_core`'s emitted range inside `sentence`, using `enclosing_join` to
+    /// disambiguate if the same semantic key renders more than once.
+    fn resolve_core_range(
+        &self,
+        sentence: &Range<usize>,
+        key: &SourceMapKey,
+        enclosing_join: Option<&DefinednessJoin>,
+    ) -> Option<Range<usize>> {
+        let mut ranges = self.rendered(sentence, key);
+        if ranges.len() > 1
+            && let Some(join) = enclosing_join
+        {
+            ranges.retain(|range| join.prefix_end <= range.start && range.end <= join.whole.end);
+        }
+        match ranges.as_slice() {
+            [only] => Some(only.clone()),
+            _ => None,
+        }
+    }
+
+    /// Resolves non-overlapping `EditSpec`s for `groups` on `rule`, constraining each group's
+    /// `find` span so it cannot overlap any neighboring group.
+    fn edit_groups(
+        &self,
+        sentence: &Range<usize>,
+        rule: &EmittedRule,
+        groups: &[Vec<SpanEdit>],
+    ) -> Result<Option<Vec<EditSpec>>, String> {
+        if groups.len() == 1 {
+            return Ok(Some(vec![self.edit(sentence, rule, &groups[0])?]));
+        }
+        let text = self.rule_text(rule)?;
+        let trimmed = trimmed_range(self.definition, sentence);
+        let bounds = groups
+            .iter()
+            .map(|group| {
+                let start = group.iter().map(|(r, _)| r.start).min().unwrap_or(0);
+                let end = group.iter().map(|(r, _)| r.end).max().unwrap_or(0);
+                start..end
+            })
+            .collect::<Vec<_>>();
+        let unique = |range: &Range<usize>| {
+            kink_flow::mutation::occurrences(text, self.text(range)).len() == 1
+        };
+        let mut specs = Vec::with_capacity(groups.len());
+        let mut min_bound = trimmed.start;
+        for (index, group) in groups.iter().enumerate() {
+            let span = &bounds[index];
+            let max_bound = bounds
+                .get(index + 1)
+                .map_or(trimmed.end, |next| next.start);
+            let within = |range: &Range<usize>| min_bound <= range.start && range.end <= max_bound;
+            let find = if span.is_empty() {
+                self.expand_unique_within(span, min_bound..max_bound, &unique)
+            } else {
+                std::iter::once(span.clone())
+                    .chain(self.checks.enclosing(sentence, span))
+                    .filter(&within)
+                    .find(&unique)
+                    .or_else(|| {
+                        self.expand_unique_within(span, min_bound..max_bound, &unique)
+                    })
+            };
+            let Some(find) = find else {
+                return Ok(None);
+            };
+            min_bound = find.end;
+            let replace = apply_subedits(self.definition, &find, group);
+            specs.push(EditSpec {
+                file: None,
+                rule: Some(rule.label.clone()),
+                production: None,
+                line: None,
+                action: EditAction::Replace {
+                    find: self.text(&find).to_owned(),
+                    replace,
+                },
+            });
+        }
+        Ok(Some(specs))
+    }
+
+    /// Expands `span` within `window` (preferring rightward, then leftward char boundaries) to
+    /// find the shortest substring occurring once in the rule text without crossing neighboring
+    /// edits.
+    fn expand_unique_within(
+        &self,
+        span: &Range<usize>,
+        window: Range<usize>,
+        unique: &impl Fn(&Range<usize>) -> bool,
+    ) -> Option<Range<usize>> {
+        if let Some(after) = self.definition.get(span.end..window.end) {
+            for (offset, ch) in after.char_indices() {
+                let candidate = span.start..span.end + offset + ch.len_utf8();
+                if unique(&candidate) {
+                    return Some(candidate);
+                }
+            }
+        }
+        if let Some(before) = self.definition.get(window.start..span.start) {
+            for (offset, _) in before.char_indices().rev() {
+                let candidate = window.start + offset..span.end;
+                if unique(&candidate) {
+                    return Some(candidate);
+                }
+            }
+        }
+        (!window.is_empty() && unique(&window)).then_some(window)
+    }
+
+    fn rule_text(&self, rule: &EmittedRule) -> Result<&str, String> {
+        self.texts
+            .iter()
+            .find(|(label, _)| {
+                kink_flow::label_match(label, &rule.module, &rule.label)
+                    == Some(kink_flow::mutation::LabelMatch::Exact)
+            })
+            .map(|(_, text)| text.as_str())
+            .ok_or_else(|| format!("kink-flow reads no rule labelled `{}`", rule.label))
+    }
+
+    /// Finds the baseline `DefinednessJoin` corresponding to the semantic join key `join_sem_key`.
+    fn matching_join<'j>(
+        &self,
+        join_sem_key: &SourceMapKey,
+        joins: &'j [DefinednessJoin],
+    ) -> Option<&'j DefinednessJoin> {
+        let def_keys = self.definition_keys.get(join_sem_key)?;
+        joins
+            .iter()
+            .find(|join| def_keys.iter().any(|key| **key == join.key))
     }
 
     fn text(&self, range: &Range<usize>) -> &'a str {
@@ -788,7 +1302,8 @@ impl<'a, 'checks> Speller<'a, 'checks> {
     }
 
     /// The edit of the sentence `sentence` (`rule`) that makes `edits`: `find` the smallest
-    /// emitted node holding every edited range that occurs once in the sentence's text.
+    /// emitted node holding every edited range that occurs once in the sentence's text, then the
+    /// `requires` clause when it holds the edited ranges, and finally the trimmed sentence text.
     fn edit(
         &self,
         sentence: &Range<usize>,
@@ -804,15 +1319,7 @@ impl<'a, 'checks> Speller<'a, 'checks> {
         if edits.windows(2).any(|pair| pair[0].0.end > pair[1].0.start) {
             return Err(format!("two edited nodes of `{}` overlap", rule.label));
         }
-        let text = self
-            .texts
-            .iter()
-            .find(|(label, _)| {
-                kink_flow::label_match(label, &rule.module, &rule.label)
-                    == Some(kink_flow::mutation::LabelMatch::Exact)
-            })
-            .map(|(_, text)| text.as_str())
-            .ok_or_else(|| format!("kink-flow reads no rule labelled `{}`", rule.label))?;
+        let text = self.rule_text(rule)?;
         // Counted as kink-flow counts a `find` when it applies the patch, overlaps included.
         let unique = |range: &Range<usize>| {
             kink_flow::mutation::occurrences(text, self.text(range)).len() == 1
@@ -821,22 +1328,23 @@ impl<'a, 'checks> Speller<'a, 'checks> {
             .checks
             .enclosing(sentence, &(start..end))
             .into_iter()
-            .chain([sentence.clone()])
-            .find(unique)
+            .find(&unique)
+            .or_else(|| {
+                self.checks
+                    .requires_clause(sentence)
+                    .filter(|clause| clause.start <= start && end <= clause.end && unique(clause))
+            })
+            .or_else(|| {
+                let trimmed = trimmed_range(self.definition, sentence);
+                unique(&trimmed).then_some(trimmed)
+            })
             .ok_or_else(|| {
                 format!(
                     "no node of `{}` holding the edited occurrences occurs once in its text",
                     rule.label
                 )
             })?;
-        let mut replace = String::new();
-        let mut at = find.start;
-        for (range, replacement) in edits {
-            replace.push_str(self.text(&(at..range.start)));
-            replace.push_str(replacement);
-            at = range.end;
-        }
-        replace.push_str(self.text(&(at..find.end)));
+        let replace = apply_subedits(self.definition, &find, edits);
         Ok(EditSpec {
             file: None,
             rule: Some(rule.label.clone()),
@@ -848,6 +1356,230 @@ impl<'a, 'checks> Speller<'a, 'checks> {
             },
         })
     }
+}
+
+/// Applies non-overlapping `edits` inside `container` in `source` and returns the resulting text.
+fn apply_subedits(source: &str, container: &Range<usize>, edits: &[(Range<usize>, String)]) -> String {
+    let mut replace = String::new();
+    let mut at = container.start;
+    for (range, replacement) in edits {
+        replace.push_str(source.get(at..range.start).unwrap_or_default());
+        replace.push_str(replacement);
+        at = range.end;
+    }
+    replace.push_str(source.get(at..container.end).unwrap_or_default());
+    replace
+}
+
+/// `range` in `source` with leading and trailing whitespace trimmed (matching the sentence span
+/// K's parser and `kink_flow::mutation::rule_texts` read).
+fn trimmed_range(source: &str, range: &Range<usize>) -> Range<usize> {
+    let slice = source.get(range.clone()).unwrap_or_default();
+    let leading = slice.len() - slice.trim_start().len();
+    let end = range.start + slice.trim_end().len();
+    let start = (range.start + leading).min(end);
+    start..end
+}
+
+/// Difference in derived definedness tests at one top-level conjunct (or `#let` Bool body).
+struct ConjunctDiff<'a> {
+    base_tests: Vec<(&'a SourceMapKey, &'a SemanticTerm)>,
+    new_tests: Vec<(&'a SemanticTerm, &'a DefinitionTerm)>,
+    base_core: &'a SemanticTerm,
+}
+
+fn is_sem_definedness_join(term: &SemanticTerm) -> Option<(&SemanticTerm, &SemanticTerm)> {
+    if term.origin().origin().inserted().map(|(kind, _)| kind)
+        == Some(InsertedNode::DefinednessTest)
+        && let SemanticTermKind::Application {
+            application: ApplicationRef::Builtin(BuiltinOperation::BoolAndThen),
+            arguments,
+            ..
+        } = term.kind()
+        && let [test, guarded] = arguments.as_slice()
+        && test.origin().origin().inserted().map(|(kind, _)| kind)
+            == Some(InsertedNode::DefinednessTest)
+    {
+        return Some((test, guarded));
+    }
+    None
+}
+
+fn is_def_definedness_join(term: &DefinitionTerm) -> Option<(&DefinitionTerm, &DefinitionTerm)> {
+    if term.origin().origin().inserted().map(|(kind, _)| kind)
+        == Some(InsertedNode::DefinednessTest)
+        && let IrTermKind::Application { arguments, .. } = term.kind()
+        && let [test, guarded] = arguments.as_slice()
+        && test.origin().origin().inserted().map(|(kind, _)| kind)
+            == Some(InsertedNode::DefinednessTest)
+    {
+        return Some((test, guarded));
+    }
+    None
+}
+
+fn peel_sem_definedness(
+    mut term: &SemanticTerm,
+) -> (Vec<(&SourceMapKey, &SemanticTerm)>, &SemanticTerm) {
+    let mut tests = Vec::new();
+    while let Some((test, guarded)) = is_sem_definedness_join(term) {
+        tests.push((term.origin().key(), test));
+        term = guarded;
+    }
+    (tests, term)
+}
+
+fn peel_new_definedness<'a>(
+    mut sem: &'a SemanticTerm,
+    mut def: &'a DefinitionTerm,
+) -> (
+    Vec<(&'a SemanticTerm, &'a DefinitionTerm)>,
+    &'a SemanticTerm,
+    &'a DefinitionTerm,
+) {
+    let mut tests = Vec::new();
+    while let (Some((sem_test, sem_guarded)), Some((def_test, def_guarded))) =
+        (is_sem_definedness_join(sem), is_def_definedness_join(def))
+    {
+        tests.push((sem_test, def_test));
+        sem = sem_guarded;
+        def = def_guarded;
+    }
+    (tests, sem, def)
+}
+
+/// When `new_tests` is an ordered subsequence of `base_tests` (tests were only dropped, none
+/// added or reordered), returns the semantic join keys of the dropped baseline tests.
+fn dropped_only_joins<'a>(
+    base_tests: &[(&'a SourceMapKey, &'a SemanticTerm)],
+    new_tests: &[(&'a SemanticTerm, &'a DefinitionTerm)],
+) -> Option<Vec<&'a SourceMapKey>> {
+    let mut dropped = Vec::new();
+    let mut next = 0usize;
+    for &(join_key, base_test) in base_tests {
+        if next < new_tests.len() && definedness::same(base_test, new_tests[next].0) {
+            next += 1;
+        } else {
+            dropped.push(join_key);
+        }
+    }
+    (next == new_tests.len()).then_some(dropped)
+}
+
+/// Formats the `(prefix, suffix)` strings wrapping an expression with `prepended` tests.
+///
+/// Leading spaces prevent `lift::trim` from absorbing a neighbouring `(` or `)` into a common
+/// prefix/suffix and shifting the insertion point inside a kept baseline `DefinednessJoin`.
+fn format_prepended_wrap(
+    rederived: &Rederived,
+    prepended: &[&DefinitionTerm],
+    already_parenthesized: bool,
+) -> Option<(String, String)> {
+    use std::fmt::Write as _;
+
+    let mut prefix = String::from(" ");
+    for def_test in prepended {
+        let test = rederived_term_text(rederived, def_test)?;
+        if already_parenthesized {
+            _ = write!(prefix, "(({test}) andThenBool ");
+        } else {
+            _ = write!(prefix, "(({test}) andThenBool (");
+        }
+    }
+    let mut suffix = String::from(" ");
+    if already_parenthesized {
+        for _ in 0..prepended.len() {
+            suffix.push(')');
+        }
+    } else {
+        for _ in 0..prepended.len() {
+            suffix.push_str("))");
+        }
+    }
+    Some((prefix, suffix))
+}
+
+fn contains_let(term: &SemanticTerm) -> bool {
+    matches!(term.kind(), IrTermKind::Let { .. })
+        || term.children().into_iter().any(contains_let)
+}
+
+/// When `base_tests` is a suffix of `new_tests` (tests were only prepended ahead of all existing
+/// baseline tests, preserving their order), returns the prepended Definition IR tests.
+fn prepended_only_tests<'a>(
+    base_tests: &[(&'a SourceMapKey, &'a SemanticTerm)],
+    new_tests: &[(&'a SemanticTerm, &'a DefinitionTerm)],
+) -> Option<Vec<&'a DefinitionTerm>> {
+    let added = new_tests.len().checked_sub(base_tests.len())?;
+    if added == 0 {
+        return None;
+    }
+    let suffix_matches = base_tests
+        .iter()
+        .zip(&new_tests[added..])
+        .all(|((_, base), (new, _))| definedness::same(base, new));
+    suffix_matches.then(|| new_tests[..added].iter().map(|(_, def)| *def).collect())
+}
+
+fn collect_definedness_diffs<'a>(
+    base: &'a SemanticTerm,
+    new_sem: &'a SemanticTerm,
+    new_def: &'a DefinitionTerm,
+    diffs: &mut Vec<ConjunctDiff<'a>>,
+) {
+    if is_sem_definedness_join(base).is_none()
+        && is_sem_definedness_join(new_sem).is_none()
+        && let (Some((base_l, base_r, _)), Some((new_l, new_r, _))) = (
+            definedness::conjunction(base),
+            definedness::conjunction(new_sem),
+        )
+        && let IrTermKind::Application { arguments, .. } = new_def.kind()
+        && let [def_l, def_r] = arguments.as_slice()
+    {
+        collect_definedness_diffs(base_l, new_l, def_l, diffs);
+        collect_definedness_diffs(base_r, new_r, def_r, diffs);
+        return;
+    }
+    let (base_tests, base_core) = peel_sem_definedness(base);
+    let (new_tests, new_core, new_def_core) = peel_new_definedness(new_sem, new_def);
+    let same = base_tests.len() == new_tests.len()
+        && base_tests
+            .iter()
+            .zip(&new_tests)
+            .all(|((_, b), (n, _))| definedness::same(b, n));
+    let keeps_core = same
+        || dropped_only_joins(&base_tests, &new_tests).is_some()
+        || prepended_only_tests(&base_tests, &new_tests).is_some();
+    if !same {
+        diffs.push(ConjunctDiff {
+            base_tests,
+            new_tests,
+            base_core,
+        });
+    }
+    if keeps_core
+        && let (
+            IrTermKind::Let {
+                body: base_body, ..
+            },
+            IrTermKind::Let { body: new_body, .. },
+            IrTermKind::Let {
+                body: new_def_body, ..
+            },
+        ) = (base_core.kind(), new_core.kind(), new_def_core.kind())
+        && *base_body.sort() == SemanticSortRef::Builtin(BuiltinSort::Bool)
+    {
+        collect_definedness_diffs(base_body, new_body, new_def_body, diffs);
+    }
+}
+
+fn rederived_term_text(rederived: &Rederived, term: &DefinitionTerm) -> Option<String> {
+    let key = term.origin().key();
+    let (_, range) = rederived
+        .ranges
+        .iter()
+        .find(|(candidate, _)| candidate == key)?;
+    Some(rederived.text.get(range.clone())?.to_owned())
 }
 
 /// The pre-derivation rule of the family sentence `sentence`.

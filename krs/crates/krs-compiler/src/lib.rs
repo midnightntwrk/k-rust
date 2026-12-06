@@ -58,7 +58,7 @@ pub use ends::{DeclaredEnd, ENDS_SCHEMA, EndSymbol, declared_ends, ends_json};
 pub use error::{AnalysisError, AnalysisErrorKind};
 pub use guard_families::{
     AtomKind, AtomOccurrence, FamilyKind, FamilySentence, Flip, FlipOperator, GuardAtom,
-    GuardFamily, NotGenerated, NotGeneratedReason, guard_families,
+    GuardFamily, NotGenerated, NotGeneratedReason, guard_families, negate_guard_occurrences,
 };
 pub use lowering::{CollisionNamespace, LoweredDefinition, LoweringError, lower_semantic_theory};
 pub use mutant_theory::{

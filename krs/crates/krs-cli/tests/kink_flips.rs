@@ -597,3 +597,453 @@ fn the_story_has_no_flip_and_says_why() {
     );
     assert_eq!(flips.value()["none"], flips.none_reason().unwrap().as_str());
 }
+
+/// Self-contained fixture covering:
+/// 1. Derived definedness guard re-derivation (adding `b != 0` on `div_pos`, dropping `b != 0` on
+///    `div_neg`) and definedness contradictions (`div_nonzero`, `lookup_pos`).
+/// 2. Boolean parameter occurring in both the LHS argument list and a bare `requires flag` guard
+///    (`Choose`).
+/// 3. Single-equation partial function without fallback (`CheckByte`, reported `open-function`) vs
+///    a function with an `owise` fallback (`CheckByteFallback`, generated and killed).
+const FLIP_REGRESSIONS: &str = r#"
+use k::builtin::{map, Bool, Int, KSequence, Map};
+use k::{KItem, KResult, Term};
+
+k::sorts! {
+    Cmd: KItem;
+}
+
+#[k::constructors(sort = Cmd, result = KResult)]
+pub enum CmdSyntax {
+    #[k::syntax("divpos {a} {b}")]
+    DivPos { a: Int, b: Int },
+    #[k::syntax("divneg {a} {b}")]
+    DivNeg { a: Int, b: Int },
+    #[k::syntax("divnz {a} {b}")]
+    DivNz { a: Int, b: Int },
+    #[k::syntax("divord {a} {b} {c} {d}")]
+    DivOrd { a: Int, b: Int, c: Int, d: Int },
+    #[k::syntax("divnest {x}")]
+    DivNest { x: Int },
+    #[k::syntax("divinner {x}")]
+    DivInner { x: Int },
+    #[k::syntax("divlet {a} {b}")]
+    DivLet { a: Int, b: Int },
+    #[k::syntax("divletadd {a} {b} {c}")]
+    DivLetAdd { a: Int, b: Int, c: Int },
+    #[k::syntax("divletkept {a} {b} {d} {e}")]
+    DivLetKept { a: Int, b: Int, d: Int, e: Int },
+    #[k::syntax("divletbox {a} {b}")]
+    DivLetBox { a: Int, b: Int },
+    #[k::syntax("divmatch {a} {b}")]
+    DivMatch { a: Int, b: Int },
+    #[k::syntax("divbig {a} {b}")]
+    DivBig { a: Int, b: Int },
+    #[k::syntax("lookup {k}")]
+    Lookup { k: Int },
+    #[k::syntax("choose {flag} {x}")]
+    DoChoose { flag: Bool, x: Int },
+    #[k::syntax("byte {n}")]
+    DoByte { n: Int },
+    #[k::syntax("bytefb {n}")]
+    DoByteFb { n: Int },
+}
+
+#[k::configuration]
+pub struct Machine {
+    #[k::cell]
+    pub k: KSequence,
+    #[k::cell]
+    pub out: Int,
+    #[k::cell]
+    pub mem: Map,
+}
+
+impl Machine {
+    #[k::init]
+    pub fn init(pgm: Cmd) -> Self {
+        Self {
+            k: k::k![pgm],
+            out: 0,
+            mem: map![1 -> 5],
+        }
+    }
+}
+
+#[k::function(total, internal)]
+pub fn Choose(flag: Term<Bool>, x: Term<Int>) -> Term<Int>;
+
+k::equations! {
+    for Choose;
+    #[k::requires(flag)]
+    yes: (flag, x) => x + 1;
+    #[k::requires(!flag)]
+    no: (flag, _) => 0;
+}
+
+#[k::function(partial, internal)]
+pub fn CheckByte(n: Term<Int>) -> Term<Int>;
+
+k::equations! {
+    for CheckByte;
+    #[k::requires(n >= 0 && n <= 255)]
+    in_range: (n) => n;
+}
+
+#[k::function(total, internal)]
+pub fn CheckByteFallback(n: Term<Int>) -> Term<Int>;
+
+k::equations! {
+    for CheckByteFallback;
+    #[k::requires(n >= 0 && n <= 255)]
+    in_range_fb: (n) => n;
+    #[k::equation(owise)]
+    out_of_range_fb: (_) => -1;
+}
+
+k::sorts! {
+    Wrap: KItem;
+}
+
+#[k::constructors(sort = Wrap, result = KResult)]
+pub enum WrapSyntax {
+    #[k::syntax("boxed {v}")]
+    Boxed { v: Int },
+    #[k::syntax("empty")]
+    Empty(),
+}
+
+#[k::function(total, internal)]
+pub fn MakeBox(v: Term<Int>) -> Term<Wrap> {
+    WrapSyntax::Boxed(v)
+}
+
+k::rules! {
+    for Machine;
+    use CmdSyntax::*;
+
+    #[k::requires(b > 0 && a / b > 0)]
+    div_pos: { k: [DivPos(a, b), ..], out: _ } => { k: [..], out: 1 };
+
+    #[k::requires(!(b > 0) && a / b > 0)]
+    div_neg: { k: [DivNeg(a, b), ..], out: _ } => { k: [..], out: 2 };
+
+    #[k::requires(b != 0 && a / b > 0)]
+    div_nonzero: { k: [DivNz(a, b), ..], out: _ } => { k: [..], out: 3 };
+
+    #[k::requires(b > 0 && ((a / b > 0) || (c / d > 0)))]
+    div_before_kept: { k: [DivOrd(a, b, c, d), ..], out: _ } => { k: [..], out: 5 };
+
+    #[k::requires(!(x > 0) && (((10 / x) / (x + 1)) > 0))]
+    div_nested_drop: { k: [DivNest(x), ..], out: _ } => { k: [..], out: 6 };
+
+    #[k::requires(!(x > 0) && ((x > 0) || (10 / x > 0)))]
+    div_drop_with_inner_edit: { k: [DivInner(x), ..], out: _ } => { k: [..], out: 7 };
+
+    #[k::requires(b != 0 && { let x = b; a / x > 0 })]
+    div_let_contradiction: { k: [DivLet(a, b), ..], out: _ } => { k: [..], out: 8 };
+
+    #[k::requires(b > 0 && { let x = a / b; x + c / (b + 1) > 0 })]
+    div_let_inner_add: { k: [DivLetAdd(a, b, c), ..], out: _ } => { k: [..], out: 9 };
+
+    #[k::requires(b > 0 && { let x = a / b; x + d / e > 0 })]
+    div_let_inner_kept: { k: [DivLetKept(a, b, d, e), ..], out: _ } => { k: [..], out: 10 };
+
+    #[k::requires(b > 0 && { let WrapSyntax::Boxed { v: x } = crate::MakeBox(a / b); x > 0 })]
+    div_let_defined_binder: { k: [DivLetBox(a, b), ..], out: _ } => { k: [..], out: 11 };
+
+    #[k::requires(b > 0 && k::matches!(m[a / b], 1))]
+    div_matches_prepended: { k: [DivMatch(a, b), ..], mem: m, out: _ } => { k: [..], out: 13 };
+
+    #[k::requires(((b + 170141183460469231731687303715884105727) + 1) != 170141183460469231731687303715884105727 && a / b > 0)]
+    div_i128_overflow: { k: [DivBig(a, b), ..], out: _ } => { k: [..], out: 12 };
+
+    #[k::requires(m.contains_key(key) && m[key] > 0)]
+    lookup_pos: { k: [Lookup(key), ..], mem: m, out: _ } => { k: [..], out: 4 };
+
+    do_choose: { k: [DoChoose(flag, x), ..], out: _ } => { k: [..], out: crate::Choose(flag, x) };
+    do_byte: { k: [DoByte(n), ..], out: _ } => { k: [..], out: crate::CheckByte(n) };
+    do_byte_fb: { k: [DoByteFb(n), ..], out: _ } => { k: [..], out: crate::CheckByteFallback(n) };
+}
+"#;
+
+const FLIP_REGRESSIONS_FLOW: &str = "\
+[spec]
+krs = { definition = \"main\" }
+
+[[program]]
+id = \"div_pos_hit\"
+file = \"cases/div_pos_hit.cmd\"
+
+[[program]]
+id = \"div_neg_hit\"
+file = \"cases/div_neg_hit.cmd\"
+
+[[program]]
+id = \"choose_true\"
+file = \"cases/choose_true.cmd\"
+
+[[program]]
+id = \"byte_one\"
+file = \"cases/byte_one.cmd\"
+
+[[program]]
+id = \"byte_fb_one\"
+file = \"cases/byte_fb_one.cmd\"
+";
+
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "End-to-end verification of all three Tier-2 flip regressions on one fixture."
+)]
+fn definedness_rederivation_bool_param_guard_and_open_partial_function() {
+    let package = Package::new(
+        "krs-cli-kink-flip-regressions",
+        "FLIPREG",
+        FLIP_REGRESSIONS,
+        FLIP_REGRESSIONS_FLOW,
+    );
+    fs::create_dir_all(package.path().join("kink/cases")).unwrap();
+    for (id, body) in [
+        ("div_pos_hit", "divpos 6 2\n"),
+        ("div_neg_hit", "divneg -6 -2\n"),
+        ("choose_true", "choose true 5\n"),
+        ("byte_one", "byte 1\n"),
+        ("byte_fb_one", "bytefb 1\n"),
+    ] {
+        fs::write(package.path().join(format!("kink/cases/{id}.cmd")), body).unwrap();
+    }
+
+    let flips = package.flips();
+
+    // 1a. Re-derived definedness guards: flipping `b > 0` in `div_pos` attaches `B:Int =/=Int 0`,
+    //     and flipping `!(b > 0)` in `div_neg` drops the baseline's derived `B:Int =/=Int 0`.
+    //     Both are admitted by KRS's judge.
+    let div_pos_sign = flips
+        .flips
+        .iter()
+        .find(|candidate| {
+            candidate.id.starts_with("flip--div_pos--IntGreater")
+                && candidate
+                    .edits
+                    .iter()
+                    .any(|edit| matches!(&edit.action, kink_flow::EditAction::Replace { replace, .. } if replace.contains("=/=Int 0")))
+        })
+        .unwrap_or_else(|| panic!("no re-derived div_pos flip:\n{:#}", flips.value()));
+    assert!(admitted(div_pos_sign), "{:#}", flips.value());
+
+    let div_neg_sign = flips
+        .flips
+        .iter()
+        .find(|candidate| {
+            candidate.id.starts_with("flip--div_neg--IntGreater")
+                && candidate.edits.len() == 2
+        })
+        .unwrap_or_else(|| panic!("no re-derived div_neg flip:\n{:#}", flips.value()));
+    assert!(admitted(div_neg_sign), "{:#}", flips.value());
+
+    // 1a (tricky re-derivation edge cases):
+    // - added test `B =/=Int 0` preceding kept test `D =/=Int 0` (`div_before_kept`),
+    // - added test `B =/=Int 0` preceding kept `in_keys` join on unparenthesized `:=K` (`div_matches_prepended`),
+    // - two nested dropped tests (`div_nested_drop`),
+    // - dropped test alongside an authored edit inside the guarded core (`div_drop_with_inner_edit`),
+    // - `i128::MAX` boundary arithmetic not falsely flagged as `definedness-contradiction` (`div_i128_overflow`).
+    for prefix in [
+        "flip--div_before_kept--IntGreater",
+        "flip--div_matches_prepended--IntGreater",
+        "flip--div_nested_drop--IntGreater",
+        "flip--div_drop_with_inner_edit--IntGreater",
+        "flip--div_i128_overflow--IntNotEqual",
+    ] {
+        let matching = flips
+            .flips
+            .iter()
+            .filter(|candidate| candidate.id.starts_with(prefix))
+            .collect::<Vec<_>>();
+        assert!(!matching.is_empty(), "missing {prefix}:\n{:#}", flips.value());
+        for candidate in matching {
+            assert!(admitted(candidate), "{prefix}:\n{:#}", flips.value());
+        }
+    }
+    // Rules whose newly derived test wraps a `#let` receive the exact re-derived edits (not
+    // `derived-mismatch`); KRS's lift independently reports `not-judged` because it never lifts a
+    // shifted `#let`.
+    for (prefix, expected_test) in [
+        ("flip--div_let_inner_add--IntGreater", "(B:Int +Int 1) =/=Int 0"),
+        ("flip--div_let_inner_kept--IntGreater", "B:Int =/=Int 0"),
+        ("flip--div_let_defined_binder--IntGreater", "B:Int =/=Int 0"),
+    ] {
+        let candidate = flip(&flips, prefix);
+        assert!(
+            candidate.edits.iter().any(|edit| matches!(
+                &edit.action,
+                kink_flow::EditAction::Replace { replace, .. } if replace.contains(expected_test)
+            )),
+            "missing derived test {expected_test} in {prefix}:\n{:#}",
+            flips.value()
+        );
+        assert!(
+            matches!(
+                &candidate.status,
+                FlipStatus::Refused { reason, detail, .. }
+                    if reason == "not-judged" && detail.contains("a new `#let`")
+            ),
+            "{prefix}:\n{:#}",
+            flips.value()
+        );
+    }
+
+    // 1b. Genuinely unsatisfiable flips contradicting a required definedness guard are reported
+    //     under `not_generated` with `definedness-contradiction` (never refused as
+    //     `derived-mismatch`), including through a `let x = b;` name binding.
+    let contradicted = flips
+        .not_generated
+        .iter()
+        .filter(|entry| entry.reason == "definedness-contradiction")
+        .flat_map(|entry| entry.sentences.iter().cloned())
+        .collect::<Vec<_>>();
+    for expected in ["div-nonzero", "div-let-contradiction", "lookup-pos"] {
+        assert!(
+            contradicted.iter().any(|label| label == expected),
+            "expected {expected} in {contradicted:?}:\n{:#}",
+            flips.value()
+        );
+    }
+
+    // 2. Boolean parameter in both LHS and bare `requires flag` guard (`Choose`): admitted with a
+    //    `requires Flag:Bool` edit instead of `not-judged`.
+    let choose_flip = flip(&flips, "flip--no+yes--flag");
+    assert!(admitted(choose_flip), "{:#}", flips.value());
+    assert!(
+        edits(choose_flip)
+            .iter()
+            .any(|(rule, find, replace)| {
+                rule.ends_with("yes")
+                    && find == "requires Flag:Bool"
+                    && replace == "requires (notBool (Flag:Bool))"
+            }),
+        "{:#?}",
+        edits(choose_flip)
+    );
+
+    // 3a. Single-equation partial function without fallback (`CheckByte`): reported under
+    //     `not_generated` as `open-function`, while the sister function with `owise`
+    //     (`CheckByteFallback`) keeps both flips and is admitted.
+    let open_fn = flips
+        .not_generated
+        .iter()
+        .filter(|entry| entry.reason == "open-function")
+        .filter_map(|entry| entry.id.as_deref())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        open_fn,
+        [
+            "flip--in_range--IntGreaterEqual",
+            "flip--in_range--IntLessEqual",
+        ],
+        "{:#}",
+        flips.value()
+    );
+    assert!(
+        admitted(flip(&flips, "flip--in_range_fb--IntGreaterEqual")),
+        "{:#}",
+        flips.value()
+    );
+    assert!(
+        admitted(flip(&flips, "flip--in_range_fb--IntLessEqual")),
+        "{:#}",
+        flips.value()
+    );
+
+    // End-to-end `krs kink coverage`: all admitted flips above are distinguished, the only
+    // refused flips are the 3 `#let` rules that `lift` does not read, and zero `unknown`
+    // (open-application) noise.
+    let coverage = package.kink("coverage", &[]);
+    let family = &coverage["families"]["flips"];
+    assert_eq!(family["counts"]["refused"], 3, "{family:#}");
+    assert_eq!(family["counts"]["unknown"], 0, "{family:#}");
+    let flip_row = |id: &str| {
+        family["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == id)
+            .unwrap_or_else(|| panic!("no coverage flip {id}: {family:#}"))
+    };
+    assert_eq!(flip_row(&div_pos_sign.id)["status"], "distinguished");
+    assert_eq!(flip_row(&div_pos_sign.id)["killer"], "div_pos_hit");
+    assert_eq!(flip_row(&div_neg_sign.id)["status"], "distinguished");
+    assert_eq!(flip_row(&div_neg_sign.id)["killer"], "div_neg_hit");
+    assert_eq!(flip_row("flip--no+yes--flag")["status"], "distinguished");
+    assert_eq!(flip_row("flip--no+yes--flag")["killer"], "choose_true");
+    assert_eq!(
+        flip_row("flip--in_range_fb--IntGreaterEqual")["status"],
+        "distinguished"
+    );
+    assert_eq!(
+        flip_row("flip--in_range_fb--IntGreaterEqual")["killer"],
+        "byte_fb_one"
+    );
+
+    // 1c. Invalid hand-authored mutant (omitting the required `B:Int =/=Int 0` derived guard on
+    //     `div_pos`) is still refused as `derived-mismatch`.
+    // 3b. Hand-authored mutant narrowing partial `CheckByte` (`N:Int >=Int 0` -> `notBool`) still
+    //     soundly yields `unknown` with reason `open-application` (never a false kill).
+    fs::create_dir_all(package.path().join("kink/mutations")).unwrap();
+    fs::write(
+        package.path().join("kink/mutations/check.toml"),
+        "[[mutation]]\n\
+         id = \"missing-derived-guard\"\n\
+         misunderstanding = \"flip sign without re-deriving divisor guard\"\n\
+         [[mutation.edit]]\n\
+         rule = \"div-pos\"\n\
+         find = \"B:Int >Int 0\"\n\
+         replace = \"(notBool (B:Int >Int 0))\"\n",
+    )
+    .unwrap();
+    let checked = package.kink("check", &[]);
+    assert_eq!(
+        checked["mutations"][0]["refusals"][0]["reason"],
+        "derived-mismatch",
+        "{checked:#}"
+    );
+
+    fs::write(
+        package.path().join("kink/mutations/open.toml"),
+        "[[mutation]]\n\
+         id = \"partial-narrow\"\n\
+         misunderstanding = \"flip lower bound of single partial equation\"\n\
+         [[mutation.edit]]\n\
+         rule = \"in_range\"\n\
+         find = \"N:Int >=Int 0\"\n\
+         replace = \"(notBool (N:Int >=Int 0))\"\n",
+    )
+    .unwrap();
+    let mut process = krs_command!();
+    fixture_build_env(&mut process, package.target.path());
+    let output = process
+        .current_dir(package.path())
+        .args([
+            "kink",
+            "run",
+            "--mutations",
+            "kink/mutations/open.toml",
+            "--package",
+            package.name,
+            "--definition",
+            "main",
+        ])
+        .output()
+        .unwrap();
+    let ran: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
+        panic!(
+            "stdout is not JSON ({error}):\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        )
+    });
+    let open_row = &ran["mutations"][0];
+    assert_eq!(open_row["status"], "unknown", "{open_row:#}");
+    assert_eq!(open_row["reason"], "open-application", "{open_row:#}");
+}

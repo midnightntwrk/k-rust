@@ -79,9 +79,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use krs_ir::{
-    ApplicationRef, BuiltinOperation, BuiltinSort, GuardMeaning, PackageId, SemanticId,
+    ApplicationRef, BuiltinOperation, BuiltinSort, GuardMeaning, NodeOrigin, PackageId, SemanticId,
     SourceMapKey, SourceRange, StableItemId,
 };
+use krs_ir_levels::definedness::{self, Sorts};
 use krs_ir_levels::{
     IrCondition, SemanticModule, SemanticRule, SemanticRuleCondition, SemanticSortRef,
     SemanticTerm, SemanticTermKind,
@@ -260,6 +261,11 @@ pub enum NotGeneratedReason {
     /// `2^w` values exceed [`POINT_LIMIT`], or a condition cannot be decided
     /// at one of them.
     EvaluationBound,
+    /// Flipping the atom contradicts a required definedness guard of every
+    /// flipped sentence (e.g., negating `b != 0` ahead of `a / b`, or
+    /// `in_keys(k, m)` ahead of `m[k]`), making the re-derived guard
+    /// unsatisfiable.
+    DefinednessContradiction,
 }
 
 impl NotGeneratedReason {
@@ -274,6 +280,7 @@ impl NotGeneratedReason {
             Self::Unflippable => "unflippable",
             Self::BitDomain => "bit-domain",
             Self::EvaluationBound => "evaluation-bound",
+            Self::DefinednessContradiction => "definedness-contradiction",
         }
     }
 }
@@ -285,6 +292,7 @@ impl NotGeneratedReason {
 #[must_use]
 pub fn guard_families(modules: &[SemanticModule]) -> Vec<GuardFamily> {
     let siblings = Siblings::of(modules);
+    let sorts = Sorts::of_modules(modules);
     let spec = modules
         .iter()
         .filter(|module| module.is_spec())
@@ -334,11 +342,12 @@ pub fn guard_families(modules: &[SemanticModule]) -> Vec<GuardFamily> {
             pairs: &pairs,
             spec: &spec,
             conjuncts: &conjuncts,
+            sorts: &sorts,
         };
         families.extend(analyze(&siblings, &input, bits));
     }
     for family in equation_families(modules) {
-        families.extend(equation_family(&siblings, modules, &family, &spec));
+        families.extend(equation_family(&siblings, modules, &family, &spec, &sorts));
     }
     families.sort_by(|left, right| left.sentences[0].rule.cmp(&right.sentences[0].rule));
     assign_identities(&mut families);
@@ -351,6 +360,7 @@ fn equation_family<'m>(
     modules: &'m [SemanticModule],
     family: &crate::equation_domain::EquationFamily<'m>,
     spec: &BTreeSet<&'m StableItemId>,
+    sorts: &Sorts,
 ) -> Option<GuardFamily> {
     // A family without a guard has no atom and no template.
     if family.rules.iter().all(|rule| bool_guard(rule).is_none()) {
@@ -399,6 +409,7 @@ fn equation_family<'m>(
         pairs: &pairs,
         spec,
         conjuncts: &conjuncts,
+        sorts,
     };
     analyze(siblings, &input, bits)
 }
@@ -424,6 +435,8 @@ struct Input<'a, 'u, 'g, 'm> {
     spec: &'a BTreeSet<&'m StableItemId>,
     /// Each sentence's guard conjuncts ([`guard_conjuncts`]).
     conjuncts: &'a [Vec<&'m SemanticTerm>],
+    /// Declared sort facts used to check definedness requirements.
+    sorts: &'a Sorts,
 }
 
 fn conjuncts_of<'m>(members: &[Member<'m>]) -> Vec<Vec<&'m SemanticTerm>> {
@@ -1537,6 +1550,18 @@ fn candidates(
             });
             continue;
         }
+        if operator == FlipOperator::Flip
+            && let Some(detail) = definedness_contradiction(analysis, &family.atoms[atom], &component)
+        {
+            family.not_generated.push(NotGenerated {
+                reason: NotGeneratedReason::DefinednessContradiction,
+                atom: Some(atom),
+                sentences: component,
+                pair: None,
+                detail,
+            });
+            continue;
+        }
         family.obligations.push(Flip {
             id: String::new(),
             operator,
@@ -1545,6 +1570,87 @@ fn candidates(
             whole,
         });
     }
+}
+
+/// Negates every occurrence in `keys` inside the Boolean guard `term`: an occurrence directly
+/// below `notBool` becomes its operand, and any other becomes `notBool (term)` with a distinct
+/// derived source-map key.
+#[must_use]
+pub fn negate_guard_occurrences(
+    term: &SemanticTerm,
+    keys: &BTreeSet<&SourceMapKey>,
+) -> SemanticTerm {
+    if let SemanticTermKind::Application {
+        application: ApplicationRef::Builtin(BuiltinOperation::BoolNot),
+        arguments,
+        ..
+    } = term.kind()
+        && let [inner] = arguments.as_slice()
+        && keys.contains(inner.origin().key())
+    {
+        return inner.clone();
+    }
+    if keys.contains(term.origin().key()) {
+        let key = SourceMapKey::new(format!("{}~flip-not", term.origin().key()))
+            .unwrap_or_else(|_| term.origin().key().clone());
+        let origin = NodeOrigin::new(key, term.origin().origin().clone());
+        return SemanticTerm::application(
+            origin,
+            SemanticSortRef::Builtin(BuiltinSort::Bool),
+            ApplicationRef::Builtin(BuiltinOperation::BoolNot),
+            vec![term.clone()],
+        );
+    }
+    if let SemanticTermKind::Application {
+        application: ApplicationRef::Builtin(operation),
+        arguments,
+        instance,
+        head_instance_fixed,
+    } = term.kind()
+        && *term.sort() == SemanticSortRef::Builtin(BuiltinSort::Bool)
+    {
+        let mapped = arguments
+            .iter()
+            .map(|argument| negate_guard_occurrences(argument, keys))
+            .collect();
+        return term.with_kind(SemanticTermKind::Application {
+            application: ApplicationRef::Builtin(*operation),
+            arguments: mapped,
+            instance: instance.clone(),
+            head_instance_fixed: *head_instance_fixed,
+        });
+    }
+    term.clone()
+}
+
+/// Returns a detail when flipping `atom` in every sentence of `component` contradicts a required
+/// definedness guard of every flipped sentence, making the entire flip unsatisfiable.
+fn definedness_contradiction(
+    analysis: &Analysis<'_, '_, '_, '_>,
+    atom: &GuardAtom,
+    component: &[usize],
+) -> Option<String> {
+    if component.is_empty() {
+        return None;
+    }
+    let mut constructs = BTreeSet::new();
+    for &sentence in component {
+        let guard = analysis.input.members[sentence].guard?;
+        let keys = atom
+            .occurrences
+            .iter()
+            .filter(|occurrence| occurrence.sentence == sentence)
+            .map(|occurrence| &occurrence.key)
+            .collect::<BTreeSet<_>>();
+        let flipped = negate_guard_occurrences(guard, &keys);
+        let construct = definedness::contradicted_requirement(&flipped, analysis.input.sorts)?;
+        constructs.insert(construct);
+    }
+    let constructs = constructs.into_iter().collect::<Vec<_>>().join(", ");
+    Some(format!(
+        "negating the guard contradicts the required definedness test of {constructs}, making the \
+         re-derived condition unsatisfiable"
+    ))
 }
 
 /// The binder an equation's pattern puts at argument `column`: a variable,

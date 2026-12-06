@@ -1587,3 +1587,98 @@ fn a_matches_test_that_binds_a_local_is_reported() {
         [(NotGeneratedReason::Unflippable, vec![0, 1])]
     );
 }
+
+#[test]
+fn flipping_a_guard_that_contradicts_a_definedness_requirement_is_not_generated() {
+    // `b != 0 && a / b > 0`: flipping `b != 0` contradicts the division's required `b != 0`
+    // definedness test, so that flip is reported as `DefinednessContradiction`; flipping `a / b > 0`
+    // remains a valid obligation.
+    // `b > 0 && a / b > 0`: flipping `b > 0` to `!(b > 0)` is satisfiable for `b < 0` once KRS
+    // attaches `b != 0`, so both atoms remain obligations.
+    let terms = Terms::default();
+    let div_nonzero_guard = terms.builtin(
+        BuiltinOperation::BoolAndThen,
+        vec![
+            terms.builtin(IntNotEqual, vec![terms.var("B", INT), terms.int(0)]),
+            terms.builtin(
+                BuiltinOperation::IntGreater,
+                vec![
+                    terms.builtin(
+                        BuiltinOperation::IntTDiv,
+                        vec![terms.var("A", INT), terms.var("B", INT)],
+                    ),
+                    terms.int(0),
+                ],
+            ),
+        ],
+    );
+    let div_pos_guard = terms.builtin(
+        BuiltinOperation::BoolAndThen,
+        vec![
+            terms.builtin(
+                BuiltinOperation::IntGreater,
+                vec![terms.var("B", INT), terms.int(0)],
+            ),
+            terms.builtin(
+                BuiltinOperation::IntGreater,
+                vec![
+                    terms.builtin(
+                        BuiltinOperation::IntTDiv,
+                        vec![terms.var("A", INT), terms.var("B", INT)],
+                    ),
+                    terms.int(0),
+                ],
+            ),
+        ],
+    );
+
+    let modules = [module(
+        &terms,
+        &[],
+        vec![transition(
+            &terms,
+            "div_nonzero",
+            &["A", "B"],
+            Some(div_nonzero_guard),
+        )],
+    )];
+    let families = guard_families(&modules);
+    let family = only(&families);
+    assert_eq!(
+        obligations(family),
+        vec![flip("IntGreater", &["div_nonzero"])]
+    );
+    assert_eq!(
+        family
+            .not_generated
+            .iter()
+            .map(|refused| (refused.reason, refused.sentences.clone()))
+            .collect::<Vec<_>>(),
+        [(NotGeneratedReason::DefinednessContradiction, vec![0])]
+    );
+
+    let modules = [module(
+        &terms,
+        &[],
+        vec![transition(
+            &terms,
+            "div_pos",
+            &["A", "B"],
+            Some(div_pos_guard),
+        )],
+    )];
+    let families = guard_families(&modules);
+    let family = only(&families);
+    assert!(
+        family.not_generated.is_empty(),
+        "{:#?}",
+        family.not_generated
+    );
+    assert_eq!(
+        obligations(family),
+        vec![
+            flip("IntGreater", &["div_pos"]),
+            flip("IntGreater", &["div_pos"]),
+        ]
+    );
+}

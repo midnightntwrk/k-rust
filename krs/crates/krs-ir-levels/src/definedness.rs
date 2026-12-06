@@ -597,6 +597,26 @@ impl<'a> Requirement<'a> {
         Bounds::of(facts).decide(fact, construct) == Some(true)
     }
 
+    /// Whether `facts`, the conjuncts of a condition, refute this requirement: one of them
+    /// directly negates its test (or states a complementary Int comparison), or, for a domain
+    /// fact over Ints, their bounds decide it false (`B ==Int 0` refutes `B =/=Int 0`).
+    #[must_use]
+    pub fn refuted_by(&self, facts: &[&SemanticTerm], sorts: &Sorts) -> bool {
+        let test = self.test(
+            sorts,
+            &mut NodeOrigin::clone,
+            &mut NodeOrigin::clone,
+            &mut |_, typed| test_name(typed, 0),
+        );
+        if facts.iter().any(|fact| negates_term(fact, &test)) {
+            return true;
+        }
+        let Self::Domain { fact, construct } = *self else {
+            return false;
+        };
+        Bounds::of(facts).decide(fact, construct) == Some(false)
+    }
+
     /// Whether `facts`, the conjuncts that hold where a sentence's result is built, show this
     /// requirement of a construct of that result: one of them is its test, or, for a domain fact
     /// over Ints, the ranges of its operands decide it ([`Bounds::of_result`]).
@@ -1091,17 +1111,23 @@ fn offset(term: &SemanticTerm) -> (&SemanticTerm, i128) {
             BuiltinOperation::IntAdd => {
                 if let Some(constant) = int_literal(right) {
                     let (base, inner) = offset(left);
-                    return (base, inner.saturating_add(constant));
+                    if let Some(sum) = inner.checked_add(constant) {
+                        return (base, sum);
+                    }
                 }
                 if let Some(constant) = int_literal(left) {
                     let (base, inner) = offset(right);
-                    return (base, inner.saturating_add(constant));
+                    if let Some(sum) = inner.checked_add(constant) {
+                        return (base, sum);
+                    }
                 }
             }
             BuiltinOperation::IntSub => {
                 if let Some(constant) = int_literal(right) {
                     let (base, inner) = offset(left);
-                    return (base, inner.saturating_sub(constant));
+                    if let Some(diff) = inner.checked_sub(constant) {
+                        return (base, diff);
+                    }
                 }
             }
             _ => {}
@@ -1548,6 +1574,88 @@ pub fn rename(
     term.kind = kind;
 }
 
+/// Strips leading `notBool` applications, returning `(negated, inner)`.
+fn strip_not(mut term: &SemanticTerm) -> (bool, &SemanticTerm) {
+    let mut negated = false;
+    while let IrTermKind::Application {
+        application: ApplicationRef::Builtin(BuiltinOperation::BoolNot),
+        arguments,
+        ..
+    } = term.kind()
+        && let [operand] = arguments.as_slice()
+    {
+        negated = !negated;
+        term = operand;
+    }
+    (negated, term)
+}
+
+const fn complement_int_cmp(operation: BuiltinOperation) -> Option<BuiltinOperation> {
+    Some(match operation {
+        BuiltinOperation::IntEqual => BuiltinOperation::IntNotEqual,
+        BuiltinOperation::IntNotEqual => BuiltinOperation::IntEqual,
+        BuiltinOperation::IntLess => BuiltinOperation::IntGreaterEqual,
+        BuiltinOperation::IntLessEqual => BuiltinOperation::IntGreater,
+        BuiltinOperation::IntGreater => BuiltinOperation::IntLessEqual,
+        BuiltinOperation::IntGreaterEqual => BuiltinOperation::IntLess,
+        _ => return None,
+    })
+}
+
+const fn flip_int_cmp(operation: BuiltinOperation) -> BuiltinOperation {
+    match operation {
+        BuiltinOperation::IntLess => BuiltinOperation::IntGreater,
+        BuiltinOperation::IntLessEqual => BuiltinOperation::IntGreaterEqual,
+        BuiltinOperation::IntGreater => BuiltinOperation::IntLess,
+        BuiltinOperation::IntGreaterEqual => BuiltinOperation::IntLessEqual,
+        other => other,
+    }
+}
+
+/// An integer comparison `(left, op, right)` after absorbing any leading `notBool`.
+fn int_comparison(
+    term: &SemanticTerm,
+) -> Option<(&SemanticTerm, BuiltinOperation, &SemanticTerm)> {
+    let (negated, inner) = strip_not(term);
+    let IrTermKind::Application {
+        application: ApplicationRef::Builtin(operation),
+        arguments,
+        ..
+    } = inner.kind()
+    else {
+        return None;
+    };
+    let [left, right] = arguments.as_slice() else {
+        return None;
+    };
+    let operation = if negated {
+        complement_int_cmp(*operation)?
+    } else {
+        complement_int_cmp(*operation)?;
+        *operation
+    };
+    Some((left, operation, right))
+}
+
+/// Whether `left` and `right` are direct Boolean negations of each other, or complementary
+/// integer comparisons (accounting for operand order and leading `notBool`).
+fn negates_term(left: &SemanticTerm, right: &SemanticTerm) -> bool {
+    let (left_neg, left_inner) = strip_not(left);
+    let (right_neg, right_inner) = strip_not(right);
+    if left_neg != right_neg && same(left_inner, right_inner) {
+        return true;
+    }
+    if let (Some((l_a, l_op, l_b)), Some((r_a, r_op, r_b))) =
+        (int_comparison(left), int_comparison(right))
+        && let Some(r_comp) = complement_int_cmp(r_op)
+        && let Some(r_flipped_comp) = complement_int_cmp(flip_int_cmp(r_op))
+    {
+        return (same(l_a, r_a) && same(l_b, r_b) && l_op == r_comp)
+            || (same(l_a, r_b) && same(l_b, r_a) && l_op == r_flipped_comp);
+    }
+    false
+}
+
 /// Whether two terms are one term, up to origins and the names of wildcards.
 #[must_use]
 pub fn same(left: &SemanticTerm, right: &SemanticTerm) -> bool {
@@ -1780,6 +1888,140 @@ fn pattern_terms(rule: &SemanticRule) -> Vec<&SemanticTerm> {
 #[must_use]
 pub fn holds_partial(term: &SemanticTerm, projected: bool, sorts: &Sorts) -> bool {
     first_partial_in_pattern(term, projected, sorts).is_some()
+}
+
+/// If a partial construct evaluated by the Bool condition `condition` has a required definedness
+/// test that is refuted by the condition's top-level conjuncts, returns that construct's name
+/// ([`Requirement::construct_name`]).
+///
+/// Such a condition is unsatisfiable once KRS inserts its definedness guards: no valuation can
+/// simultaneously satisfy the authored conjuncts and the required definedness test.
+#[must_use]
+pub fn contradicted_requirement(condition: &SemanticTerm, sorts: &Sorts) -> Option<String> {
+    let mut facts = Vec::new();
+    collect_condition_conjuncts(condition, &mut facts);
+    contradicted_at_point(condition, &facts, &BTreeSet::new(), sorts)
+}
+
+fn collect_condition_conjuncts<'a>(term: &'a SemanticTerm, out: &mut Vec<&'a SemanticTerm>) {
+    if let Some((left, right, _)) = conjunction(term) {
+        collect_condition_conjuncts(left, out);
+        collect_condition_conjuncts(right, out);
+    } else {
+        out.push(term);
+    }
+}
+
+fn contradicted_in_term(
+    term: &SemanticTerm,
+    projected: bool,
+    facts: &[&SemanticTerm],
+    bound: &BTreeSet<SemanticId>,
+    sorts: &Sorts,
+) -> Option<String> {
+    if let Some((name, value, body)) = name_binding(term, sorts) {
+        if let Some(hit) = contradicted_in_term(value, true, facts, bound, sorts) {
+            return Some(hit);
+        }
+        let body = substituted(body, name, value);
+        return contradicted_in_term(&body, true, facts, bound, sorts);
+    }
+    match term.kind() {
+        IrTermKind::Let {
+            value, body, binds, ..
+        } => {
+            if let Some(hit) = contradicted_in_term(value, true, facts, bound, sorts) {
+                return Some(hit);
+            }
+            let mut inner = bound.clone();
+            inner.extend(binds.iter().cloned());
+            if let Some(hit) = contradicted_in_term(body, true, facts, &inner, sorts) {
+                return Some(hit);
+            }
+        }
+        IrTermKind::Matches { subject, .. } => {
+            if let Some(hit) = contradicted_in_term(subject, true, facts, bound, sorts) {
+                return Some(hit);
+            }
+        }
+        _ => {
+            let generated = is_generated(term);
+            for child in term.children() {
+                if let Some(hit) = contradicted_in_term(child, !generated, facts, bound, sorts) {
+                    return Some(hit);
+                }
+            }
+        }
+    }
+    for requirement in requirements(term, projected, sorts) {
+        if !reads_any(&requirement, bound) && requirement.refuted_by(facts, sorts) {
+            return Some(requirement.construct_name());
+        }
+    }
+    None
+}
+
+fn contradicted_at_point(
+    term: &SemanticTerm,
+    facts: &[&SemanticTerm],
+    bound: &BTreeSet<SemanticId>,
+    sorts: &Sorts,
+) -> Option<String> {
+    if let Some((left, right, _)) = conjunction(term) {
+        return contradicted_at_point(left, facts, bound, sorts)
+            .or_else(|| contradicted_at_point(right, facts, bound, sorts));
+    }
+    if let Some((name, value, body)) = name_binding(term, sorts)
+        && *body.sort() == SemanticSortRef::Builtin(BuiltinSort::Bool)
+    {
+        if let Some(hit) = contradicted_in_term(value, true, facts, bound, sorts) {
+            return Some(hit);
+        }
+        let body = substituted(body, name, value);
+        let mut inner_facts = facts.to_vec();
+        collect_condition_conjuncts(&body, &mut inner_facts);
+        return contradicted_at_point(&body, &inner_facts, bound, sorts);
+    }
+    if let IrTermKind::Let {
+        value, body, binds, ..
+    } = term.kind()
+        && *body.sort() == SemanticSortRef::Builtin(BuiltinSort::Bool)
+    {
+        if let Some(hit) = contradicted_in_term(value, true, facts, bound, sorts) {
+            return Some(hit);
+        }
+        for requirement in requirements(term, true, sorts) {
+            if !reads_any(&requirement, bound) && requirement.refuted_by(facts, sorts) {
+                return Some(requirement.construct_name());
+            }
+        }
+        let mut inner_bound = bound.clone();
+        inner_bound.extend(binds.iter().cloned());
+        let mut inner_facts = facts.to_vec();
+        collect_condition_conjuncts(body, &mut inner_facts);
+        return contradicted_at_point(body, &inner_facts, &inner_bound, sorts);
+    }
+    contradicted_in_term(term, true, facts, bound, sorts)
+}
+
+/// Whether a Bool condition evaluates any partial construct that KRS's definedness pass may guard
+/// (including `Set::Concat`, unlike [`holds_partial`] which reads patterns).
+#[must_use]
+pub fn condition_has_partial(term: &SemanticTerm, sorts: &Sorts) -> bool {
+    fn walk(term: &SemanticTerm, projected: bool, sorts: &Sorts) -> bool {
+        if !requirements(term, projected, sorts).is_empty() {
+            return true;
+        }
+        if let IrTermKind::Matches { subject, .. } = term.kind() {
+            walk(subject, true, sorts)
+        } else {
+            let generated = is_generated(term);
+            term.children()
+                .into_iter()
+                .any(|child| walk(child, !generated, sorts))
+        }
+    }
+    walk(term, true, sorts)
 }
 
 fn first_partial_in_pattern<'a>(

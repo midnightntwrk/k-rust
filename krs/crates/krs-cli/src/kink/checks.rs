@@ -471,8 +471,18 @@ struct Node {
     kind: SourceMapNodeKind,
     depth: u32,
     range: Range<usize>,
-    inserted: bool,
+    inserted: Option<InsertedNode>,
     authored: Option<SourceRange>,
+}
+
+/// An inserted definedness test join in an emitted rule sentence: `whole` (`test andThenBool
+/// guarded`), `prefix_end` (the first byte of `guarded` or its enclosing bracket after
+/// `andThenBool`), and the join's Definition IR key.
+#[derive(Clone, Debug)]
+pub(crate) struct DefinednessJoin {
+    pub(crate) key: SourceMapKey,
+    pub(crate) whole: Range<usize>,
+    pub(crate) prefix_end: usize,
 }
 
 /// One rule sentence of `definition.k`, with the table entry that names it.
@@ -894,9 +904,9 @@ impl<'a> KrsChecks<'a> {
                 continue;
             };
             let authored = entry.origin().exact_authored_range();
-            let inserted = entry.inserted().is_some();
+            let inserted = entry.inserted().map(|(kind, _)| kind);
             if let Some(range) = &authored
-                && !inserted
+                && inserted.is_none()
             {
                 by_authored
                     .entry((range.file.clone(), range.start_byte, range.end_byte))
@@ -945,6 +955,98 @@ impl<'a> KrsChecks<'a> {
                 .collect(),
             cache: None,
         }
+    }
+
+    /// The re-derivation baseline, when the checker loaded cleanly.
+    pub(crate) fn rederiver(&self) -> Option<&Rederivation<'a>> {
+        self.checker.as_ref().ok().map(MutantChecker::rederivation)
+    }
+
+    /// The emitted bytes of the `requires` condition inside `sentence`, when it has one.
+    pub(crate) fn rule_condition(&self, sentence: &Range<usize>) -> Option<Range<usize>> {
+        self.nodes
+            .values()
+            .filter(|node| {
+                node.kind == SourceMapNodeKind::RuleCondition
+                    && sentence.start <= node.range.start
+                    && node.range.end <= sentence.end
+            })
+            .min_by_key(|node| (node.depth, node.range.start))
+            .map(|node| node.range.clone())
+    }
+
+    /// The emitted bytes of `requires <condition>` inside `sentence`, starting at the `requires`
+    /// keyword directly before the condition.
+    pub(crate) fn requires_clause(&self, sentence: &Range<usize>) -> Option<Range<usize>> {
+        let condition = self.rule_condition(sentence)?;
+        let before = self.emitted.definition.get(sentence.start..condition.start)?;
+        let trimmed = before.trim_end();
+        let keyword = trimmed.strip_suffix("requires")?;
+        if keyword
+            .chars()
+            .next_back()
+            .is_some_and(|ch| ch.is_alphanumeric() || ch == '_')
+        {
+            return None;
+        }
+        let start = sentence.start + keyword.len();
+        Some(start..condition.end)
+    }
+
+    /// The inserted definedness test joins inside `sentence`, outermost first.
+    pub(crate) fn definedness_joins(&self, sentence: &Range<usize>) -> Vec<DefinednessJoin> {
+        let inside = self
+            .nodes
+            .iter()
+            .filter(|(_, node)| sentence.start <= node.range.start && node.range.end <= sentence.end)
+            .collect::<Vec<_>>();
+        let mut joins = Vec::new();
+        for (key, node) in &inside {
+            if node.inserted != Some(InsertedNode::DefinednessTest) {
+                continue;
+            }
+            let mut children = inside
+                .iter()
+                .filter(|(_, child)| {
+                    child.depth == node.depth + 1
+                        && node.range.start <= child.range.start
+                        && child.range.end <= node.range.end
+                })
+                .map(|(_, child)| *child)
+                .collect::<Vec<_>>();
+            children.sort_by_key(|child| child.range.start);
+            let [test, guarded] = children.as_slice() else {
+                continue;
+            };
+            if test.inserted != Some(InsertedNode::DefinednessTest) {
+                continue;
+            }
+            let Some(raw_between) = self
+                .emitted
+                .definition
+                .get(test.range.end..guarded.range.start)
+            else {
+                continue;
+            };
+            let trimmed_between =
+                raw_between.trim_matches(|ch: char| ch.is_whitespace() || ch == '(' || ch == ')');
+            if trimmed_between != "andThenBool" {
+                continue;
+            }
+            let Some(op_offset) = raw_between.find("andThenBool") else {
+                continue;
+            };
+            let after_op = &raw_between[op_offset + "andThenBool".len()..];
+            let ws = after_op.len() - after_op.trim_start().len();
+            let prefix_end = test.range.end + op_offset + "andThenBool".len() + ws;
+            joins.push(DefinednessJoin {
+                key: (*key).clone(),
+                whole: node.range.clone(),
+                prefix_end,
+            });
+        }
+        joins.sort_by_key(|join| (join.whole.start, std::cmp::Reverse(join.whole.end)));
+        joins
     }
 
     /// The emitted bytes and depth of the Definition IR node `key` in `definition.k`.
@@ -1106,7 +1208,7 @@ impl<'a> KrsChecks<'a> {
             .values()
             .filter(|below| {
                 below.depth > node.depth
-                    && !below.inserted
+                    && below.inserted.is_none()
                     && node.range.start <= below.range.start
                     && below.range.end <= node.range.end
             })
@@ -1293,7 +1395,7 @@ impl<'a> KrsChecks<'a> {
             .nodes
             .values()
             .filter(|node| {
-                node.inserted
+                node.inserted.is_some()
                     && node.kind == SourceMapNodeKind::ProductionAttribute
                     && definition.get(node.range.clone()).is_some_and(|text| {
                         text.starts_with("strict") || text.starts_with("seqstrict")
@@ -1747,7 +1849,7 @@ impl<'a> KrsChecks<'a> {
             let Some(rendering) = self.nodes.get(key) else {
                 continue;
             };
-            if rendering.inserted
+            if rendering.inserted.is_some()
                 || matches!(
                     rendering.kind,
                     SourceMapNodeKind::Rule | SourceMapNodeKind::Module
