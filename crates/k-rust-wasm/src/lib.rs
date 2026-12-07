@@ -12,23 +12,30 @@ use k_rust::{
         PatternRequest, ProveRequest, SearchPatternRequest, SearchRequest, deserialize_request,
     },
     builtin::embedded,
-    definition::checks::check_definition,
+    definition::{checks::check_definition, json as definition_json},
     diagnostic::{Diagnostic, DiagnosticPolicy, Severity},
-    inner::ProgramParser,
+    inner::{
+        BuiltinLayoutKind, LayoutObservation, ParseProvenance, ProductionMetadata, ProgramParser,
+    },
     k_rust_backend::definition::BackendDefinition,
     kast::{
-        json as kast_json,
+        Label, Sort, json as kast_json,
         parser::{parse_sort, parse_term},
         printer::Printer as KastPrinter,
     },
-    kompile::{CompilationBackend, CompileError, CompileOptions, compile_loaded_definition},
+    kompile::{
+        CompilationBackend, CompileError, CompileOptions, ConfigurationAssembler, ProgramGrammar,
+        compile_loaded_definition, retain_runtime_frontend_sentences,
+    },
     kore::{
         json as kore_json, parser::parse_definition, printer::Printer as KorePrinter,
         validity::pattern_from_text,
     },
+    names::BuiltinSort,
     outer::{
         LoadOptions, ResolvedSource, SourceResolver, load_with_options, normalize_virtual_path,
     },
+    provenance::SourceId,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, value::RawValue};
@@ -45,6 +52,82 @@ struct ParseProgramOptions {
     sources: Option<Vec<Source>>,
     markdown_selector: Option<String>,
     include_prelude: Option<bool>,
+    include_provenance: Option<bool>,
+    include_layout: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CompileFrontendOptions {
+    definition: String,
+    module_name: String,
+    syntax_module: Option<String>,
+    backend: Option<String>,
+    source_name: Option<String>,
+    sources: Option<Vec<Source>>,
+    markdown_selector: Option<String>,
+    include_prelude: Option<bool>,
+    kore_width: Option<u32>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CreateFrontendFromJsonOptions {
+    frontend_json: String,
+    main_module: String,
+    syntax_module: Option<String>,
+    configuration_variables: BTreeMap<String, String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct FrontendParseProgramOptions {
+    sort: String,
+    program: String,
+    module_name: Option<String>,
+    include_provenance: Option<bool>,
+    include_layout: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WasmConfigBinding {
+    text: Option<String>,
+    kast: Option<Box<RawValue>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AssembleConfigurationOptions {
+    program: Option<WasmConfigBinding>,
+    sort: Option<String>,
+    variables: Option<BTreeMap<String, WasmConfigBinding>>,
+    stdin: Option<String>,
+    io: Option<bool>,
+    kore_width: Option<u32>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct FrontendBackendOptions {
+    rewrite_order: Option<Vec<String>>,
+    smt_timeout_ms: Option<u32>,
+    smt_resource_limit: Option<u32>,
+    smt_retry_limit: Option<u32>,
+}
+
+impl FrontendBackendOptions {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the wasm binding's `smtTimeoutMs` asks for the clock (inert: no solver)"
+    )]
+    fn solver(&self) -> Result<BackendOptions, String> {
+        BackendOptions::requested(
+            self.smt_timeout_ms,
+            self.smt_resource_limit,
+            self.smt_retry_limit,
+        )
+    }
 }
 
 #[derive(Deserialize)]
@@ -113,13 +196,216 @@ struct SerializedKore {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+struct WasmKastSort {
+    node: &'static str,
+    name: String,
+    params: Vec<WasmKastSort>,
+}
+
+impl From<&Sort> for WasmKastSort {
+    fn from(sort: &Sort) -> Self {
+        Self {
+            node: "KSort",
+            name: sort.name.clone(),
+            params: sort.parameters.iter().map(Self::from).collect(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WasmKastLabel {
+    node: &'static str,
+    name: String,
+    params: Vec<WasmKastSort>,
+}
+
+impl From<&Label> for WasmKastLabel {
+    fn from(label: &Label) -> Self {
+        Self {
+            node: "KLabel",
+            name: label.name.clone(),
+            params: label.parameters.iter().map(WasmKastSort::from).collect(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WasmProductionField {
+    index: usize,
+    name: Option<String>,
+    sort: WasmKastSort,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WasmProductionMetadata {
+    id: String,
+    sort: WasmKastSort,
+    parameters: Vec<WasmKastSort>,
+    label: Option<WasmKastLabel>,
+    token: bool,
+    fields: Vec<WasmProductionField>,
+}
+
+impl From<&ProductionMetadata> for WasmProductionMetadata {
+    fn from(meta: &ProductionMetadata) -> Self {
+        Self {
+            id: meta.id.to_hex(),
+            sort: WasmKastSort::from(&meta.sort),
+            parameters: meta.parameters.iter().map(WasmKastSort::from).collect(),
+            label: meta.label.as_ref().map(WasmKastLabel::from),
+            token: meta.token,
+            fields: meta
+                .fields
+                .iter()
+                .map(|field| WasmProductionField {
+                    index: field.index,
+                    name: field.name.clone(),
+                    sort: WasmKastSort::from(&field.sort),
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WasmTermOccurrence {
+    index: usize,
+    parent: Option<usize>,
+    child_index: Option<usize>,
+    start: Option<usize>,
+    end: Option<usize>,
+    production: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WasmParseProvenance {
+    occurrences: Vec<WasmTermOccurrence>,
+    productions: BTreeMap<String, WasmProductionMetadata>,
+}
+
+impl From<ParseProvenance> for WasmParseProvenance {
+    fn from(provenance: ParseProvenance) -> Self {
+        let occurrences = provenance
+            .occurrences
+            .into_iter()
+            .map(|occ| WasmTermOccurrence {
+                index: occ.index,
+                parent: occ.parent,
+                child_index: occ.child_index,
+                start: occ.start,
+                end: occ.end,
+                production: occ.production.map(|id| id.to_hex()),
+            })
+            .collect();
+        let productions = provenance
+            .productions
+            .iter()
+            .map(|(id, meta)| (id.to_hex(), WasmProductionMetadata::from(meta)))
+            .collect();
+        Self {
+            occurrences,
+            productions,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WasmLayoutPatternInfo {
+    index: usize,
+    canonical: String,
+    source: String,
+    builtin_kind: Option<&'static str>,
+    production: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WasmLayoutSpan {
+    start: usize,
+    end: usize,
+    patterns: Vec<usize>,
+    tied: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WasmLayoutObservation {
+    patterns: Vec<WasmLayoutPatternInfo>,
+    spans: Vec<WasmLayoutSpan>,
+    observed_extent: usize,
+    input_length: usize,
+    complete: bool,
+}
+
+impl From<LayoutObservation> for WasmLayoutObservation {
+    fn from(obs: LayoutObservation) -> Self {
+        Self {
+            patterns: obs
+                .patterns
+                .into_iter()
+                .map(|pattern| WasmLayoutPatternInfo {
+                    index: pattern.index,
+                    canonical: pattern.canonical,
+                    source: pattern.source,
+                    builtin_kind: pattern.builtin_kind.map(|kind| match kind {
+                        BuiltinLayoutKind::BlockComment => "block-comment",
+                        BuiltinLayoutKind::LineComment => "line-comment",
+                        BuiltinLayoutKind::Whitespace => "whitespace",
+                    }),
+                    production: pattern.production.map(|id| id.to_hex()),
+                })
+                .collect(),
+            spans: obs
+                .spans
+                .into_iter()
+                .map(|span| WasmLayoutSpan {
+                    start: span.start,
+                    end: span.end,
+                    patterns: span.patterns,
+                    tied: span.tied,
+                })
+                .collect(),
+            observed_extent: obs.observed_extent,
+            input_length: obs.input_length,
+            complete: obs.complete,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WasmStartReading {
+    parameter: String,
+    reading: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AssembledConfiguration {
+    text: String,
+    kore: Box<RawValue>,
+    start_readings: Vec<WasmStartReading>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct ParsedProgram {
     text: String,
     kast: Box<RawValue>,
     diagnostics: Vec<WasmDiagnostic>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    provenance: Option<WasmParseProvenance>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    layout: Option<WasmLayoutObservation>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct CompiledDefinition {
     definition_kore: String,
@@ -128,7 +414,7 @@ struct CompiledDefinition {
     diagnostics: Vec<WasmDiagnostic>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct WasmInputAddress {
     input: String,
@@ -136,7 +422,7 @@ struct WasmInputAddress {
     index: u32,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct WasmDiagnostic {
     severity: String,
@@ -507,14 +793,427 @@ fn parse_program(options: &str) -> Result<String, String> {
     let sort = parse_sort(&options.sort).map_err(display_error)?;
     let parser = ProgramParser::from_resolved(loaded.resolved(), &options.module_name)
         .map_err(display_error)?;
-    let program = parser
-        .parse_for_presentation(&sort, &options.program)
-        .map_err(display_error)?;
+    parse_with_parser(
+        &parser,
+        &sort,
+        &options.program,
+        diagnostics.into_iter().map(Into::into).collect(),
+        options.include_provenance.unwrap_or(false),
+        options.include_layout.unwrap_or(false),
+    )
+}
+
+fn parse_with_parser(
+    parser: &ProgramParser,
+    sort: &Sort,
+    source: &str,
+    diagnostics: Vec<WasmDiagnostic>,
+    include_provenance: bool,
+    include_layout: bool,
+) -> Result<String, String> {
+    let (program, provenance) = if include_provenance {
+        let parsed = parser
+            .parse_with_provenance(sort, source, SourceId(0))
+            .map_err(display_error)?;
+        let presented = parser.present(parsed);
+        let provenance = WasmParseProvenance::from(parser.extract_provenance(presented.term()));
+        (presented, Some(provenance))
+    } else {
+        let presented = parser
+            .parse_for_presentation(sort, source)
+            .map_err(display_error)?;
+        (presented, None)
+    };
+    let layout = include_layout.then(|| WasmLayoutObservation::from(parser.observe_layout(source)));
     serialize(&ParsedProgram {
         text: program.to_kast_text(),
         kast: raw_json(program.to_kast_json().map_err(display_error)?)?,
-        diagnostics: diagnostics.into_iter().map(Into::into).collect(),
+        diagnostics,
+        provenance,
+        layout,
     })
+}
+
+/// Persistent portable frontend holding a compiled/loaded [`ProgramGrammar`], cached program
+/// parsers, and configuration variable metadata for repeated parsing and configuration assembly
+/// (including typed KAST term bindings matching [`ConfigurationAssembler::program_term`] and
+/// [`ConfigurationAssembler::bind_term`]).
+#[wasm_bindgen]
+pub struct WasmFrontend {
+    grammar: ProgramGrammar,
+    main_module: String,
+    syntax_module: String,
+    configuration_variables: BTreeMap<String, Sort>,
+    compiled: Option<CompiledDefinition>,
+    parsers: BTreeMap<String, ProgramParser>,
+}
+
+/// Compile an in-memory K definition once and return a reusable [`WasmFrontend`] handle.
+#[wasm_bindgen(js_name = compileFrontendWasm)]
+pub fn compile_frontend_wasm(options: &str) -> Result<WasmFrontend, JsError> {
+    compile_frontend(options).map_err(js_error)
+}
+
+/// Construct a [`WasmFrontend`] handle from precompiled frontend JSON (`KRUST-PROVENANCE` or
+/// `Definition` JSON) and declared configuration variable sorts, without recompiling K source.
+#[wasm_bindgen(js_name = createFrontendFromJsonWasm)]
+pub fn create_frontend_from_json_wasm(options: &str) -> Result<WasmFrontend, JsError> {
+    create_frontend_from_json(options).map_err(js_error)
+}
+
+fn compile_frontend(options: &str) -> Result<WasmFrontend, String> {
+    let options: CompileFrontendOptions = serde_json::from_str(options).map_err(display_error)?;
+    let backend = options
+        .backend
+        .as_deref()
+        .unwrap_or("rust")
+        .parse::<CompilationBackend>()?;
+    let source_name = options
+        .source_name
+        .unwrap_or_else(|| "definition.k".to_owned());
+    let mut resolver =
+        VirtualResolver::new(options.sources.unwrap_or_default(), options.include_prelude);
+    let loaded = load_with_options(
+        ResolvedSource::new(source_name, options.definition),
+        &options.module_name,
+        &mut resolver,
+        &LoadOptions {
+            markdown_selector: options.markdown_selector.unwrap_or_else(|| "k".to_owned()),
+            implicit_sources: implicit_sources(options.include_prelude)?,
+            excluded_module_attributes: vec![backend.excluded_module_attribute().to_owned()],
+            configuration_module: None,
+            project_root: None,
+            diagnostics: Default::default(),
+        },
+    )
+    .map_err(display_error)?;
+    let artifacts = compile_loaded_definition(
+        &loaded,
+        CompileOptions {
+            backend,
+            kore_width: options.kore_width.unwrap_or(100) as usize,
+            ..CompileOptions::default()
+        },
+    )
+    .map_err(format_compile_error)?;
+    let mut frontend = loaded.into_definition();
+    retain_runtime_frontend_sentences(&mut frontend);
+    let grammar = ProgramGrammar::new(&frontend).map_err(display_error)?;
+    let syntax_module = options
+        .syntax_module
+        .unwrap_or_else(|| options.module_name.clone());
+    if grammar.resolved().module_id(&syntax_module).is_none() {
+        return Err(format!(
+            "syntax module {syntax_module:?} was not found in the loaded definition"
+        ));
+    }
+    let compiled = CompiledDefinition {
+        definition_kore: artifacts.definition_kore,
+        syntax_definition_kore: artifacts.syntax_definition_kore,
+        macros_kore: artifacts.macros_kore,
+        diagnostics: artifacts.diagnostics.into_iter().map(Into::into).collect(),
+    };
+    Ok(WasmFrontend {
+        grammar,
+        main_module: options.module_name,
+        syntax_module,
+        configuration_variables: artifacts.configuration_variables,
+        compiled: Some(compiled),
+        parsers: BTreeMap::new(),
+    })
+}
+
+fn create_frontend_from_json(options: &str) -> Result<WasmFrontend, String> {
+    let options: CreateFrontendFromJsonOptions =
+        serde_json::from_str(options).map_err(display_error)?;
+    let mut definition = match definition_json::from_provenance_str(&options.frontend_json) {
+        Ok(provenance) => provenance.definition,
+        Err(prov_error) => definition_json::from_str(&options.frontend_json).map_err(|def_error| {
+            format!("could not decode frontend JSON as provenance ({prov_error}) or definition ({def_error})")
+        })?,
+    };
+    retain_runtime_frontend_sentences(&mut definition);
+    let grammar = ProgramGrammar::new(&definition).map_err(display_error)?;
+    if grammar.resolved().module_id(&options.main_module).is_none() {
+        return Err(format!(
+            "main module {:?} was not found in the frontend definition",
+            options.main_module
+        ));
+    }
+    let syntax_module = options
+        .syntax_module
+        .unwrap_or_else(|| options.main_module.clone());
+    if grammar.resolved().module_id(&syntax_module).is_none() {
+        return Err(format!(
+            "syntax module {syntax_module:?} was not found in the frontend definition"
+        ));
+    }
+    let mut configuration_variables = BTreeMap::new();
+    for (raw_name, sort_text) in options.configuration_variables {
+        let name = raw_name.strip_prefix('$').unwrap_or(&raw_name).to_owned();
+        if name.is_empty() {
+            return Err(format!(
+                "configuration variable name {raw_name:?} must not be empty"
+            ));
+        }
+        let sort = parse_sort(&sort_text).map_err(display_error)?;
+        if configuration_variables.insert(name.clone(), sort).is_some() {
+            return Err(format!(
+                "configuration variable ${name} was declared more than once"
+            ));
+        }
+    }
+    Ok(WasmFrontend {
+        grammar,
+        main_module: options.main_module,
+        syntax_module,
+        configuration_variables,
+        compiled: None,
+        parsers: BTreeMap::new(),
+    })
+}
+
+enum DecodedBinding {
+    Text(String),
+    Term(k_rust::kast::Term),
+}
+
+fn decode_binding(binding: WasmConfigBinding) -> Result<DecodedBinding, String> {
+    match (binding.text, binding.kast) {
+        (Some(text), None) => Ok(DecodedBinding::Text(text)),
+        (None, Some(raw)) => {
+            let term = kast_json::from_str(raw.get()).map_err(display_error)?;
+            k_rust::kompile::validate_concrete_kast_input(&term)?;
+            Ok(DecodedBinding::Term(term))
+        }
+        _ => Err("each configuration binding must set exactly one of 'text' or 'kast'".to_owned()),
+    }
+}
+
+fn default_program_start_sort(variables: &BTreeMap<String, Sort>) -> Sort {
+    match variables.get("PGM") {
+        Some(sort) if sort.is_builtin(BuiltinSort::K) => Sort::builtin(BuiltinSort::KItem),
+        Some(sort) => sort.clone(),
+        None => Sort::builtin(BuiltinSort::KItem),
+    }
+}
+
+#[wasm_bindgen]
+impl WasmFrontend {
+    #[wasm_bindgen(getter, js_name = mainModule)]
+    pub fn main_module(&self) -> String {
+        self.main_module.clone()
+    }
+
+    #[wasm_bindgen(getter, js_name = syntaxModule)]
+    pub fn syntax_module(&self) -> String {
+        self.syntax_module.clone()
+    }
+
+    #[wasm_bindgen(getter, js_name = configurationVariables)]
+    pub fn configuration_variables(&self) -> Result<String, JsError> {
+        let map: BTreeMap<&str, String> = self
+            .configuration_variables
+            .iter()
+            .map(|(name, sort)| (name.as_str(), sort.to_string()))
+            .collect();
+        serialize(&map).map_err(js_error)
+    }
+
+    /// Return the compiled KORE artifacts if this frontend was created from K source, else `null`.
+    #[wasm_bindgen(js_name = compiledDefinition)]
+    pub fn compiled_definition(&self) -> Result<String, JsError> {
+        serialize(&self.compiled).map_err(js_error)
+    }
+
+    /// Create a [`WasmBackend`] from the definition already compiled by this frontend without
+    /// compiling the K source a second time.
+    #[wasm_bindgen(js_name = createBackend)]
+    pub fn create_backend(&self, options: Option<String>) -> Result<WasmBackend, JsError> {
+        let compiled = self.compiled.as_ref().ok_or_else(|| {
+            JsError::new(
+                "createBackend requires a frontend created with compileFrontendWasm (no compiled KORE is attached)",
+            )
+        })?;
+        let options = match options {
+            Some(text) => serde_json::from_str::<FrontendBackendOptions>(&text).map_err(js_error)?,
+            None => FrontendBackendOptions::default(),
+        };
+        let solver = options.solver().map_err(js_error)?;
+        let inner = backend(
+            &compiled.definition_kore,
+            &self.main_module,
+            options.rewrite_order.as_deref(),
+            solver,
+        )
+        .map_err(|error| JsError::new(&error))?;
+        Ok(WasmBackend { inner })
+    }
+
+    /// Parse one concrete program using a cached [`ProgramParser`], optionally returning
+    /// per-occurrence provenance (`includeProvenance`) and scanner layout observations
+    /// (`includeLayout`).
+    #[wasm_bindgen(js_name = parseProgram)]
+    pub fn parse_program(&mut self, options: &str) -> Result<String, JsError> {
+        self.parse_program_inner(options).map_err(js_error)
+    }
+
+    /// Assemble `initGeneratedTopCell` from text or typed KAST JSON v4 configuration variable
+    /// bindings (matching [`ConfigurationAssembler::program_term`] and
+    /// [`ConfigurationAssembler::bind_term`]).
+    #[wasm_bindgen(js_name = assembleConfiguration)]
+    pub fn assemble_configuration(&self, options: &str) -> Result<String, JsError> {
+        self.assemble_configuration_inner(options).map_err(js_error)
+    }
+}
+
+impl WasmFrontend {
+    fn parse_program_inner(&mut self, options: &str) -> Result<String, String> {
+        let options: FrontendParseProgramOptions =
+            serde_json::from_str(options).map_err(display_error)?;
+        let module_name = options
+            .module_name
+            .unwrap_or_else(|| self.syntax_module.clone());
+        let sort = parse_sort(&options.sort).map_err(display_error)?;
+        if !self.parsers.contains_key(&module_name) {
+            let parser = ProgramParser::from_resolved(self.grammar.resolved(), &module_name)
+                .map_err(display_error)?;
+            self.parsers.insert(module_name.clone(), parser);
+        }
+        let parser = &self.parsers[&module_name];
+        parse_with_parser(
+            parser,
+            &sort,
+            &options.program,
+            Vec::new(),
+            options.include_provenance.unwrap_or(false),
+            options.include_layout.unwrap_or(false),
+        )
+    }
+
+    fn assemble_configuration_inner(&self, options: &str) -> Result<String, String> {
+        let options: AssembleConfigurationOptions =
+            serde_json::from_str(options).map_err(display_error)?;
+        let mut assembler = ConfigurationAssembler::new(
+            &self.grammar,
+            self.main_module.clone(),
+            self.syntax_module.clone(),
+            &self.configuration_variables,
+        );
+        let mut program = options.program.map(decode_binding).transpose()?;
+        let program_from_field = program.is_some();
+        let mut has_kast_binding = matches!(program, Some(DecodedBinding::Term(_)));
+        let mut variables = BTreeMap::new();
+        for (raw_name, binding) in options.variables.unwrap_or_default() {
+            let name = raw_name.strip_prefix('$').unwrap_or(&raw_name).to_owned();
+            if name.is_empty() {
+                return Err(format!(
+                    "configuration variable name {raw_name:?} must not be empty"
+                ));
+            }
+            let decoded = decode_binding(binding)?;
+            if matches!(decoded, DecodedBinding::Term(_)) {
+                has_kast_binding = true;
+            }
+            if name == "PGM" {
+                if program.is_some() {
+                    return Err(if program_from_field {
+                        "configuration variable $PGM was supplied in both 'program' and 'variables'"
+                            .to_owned()
+                    } else {
+                        "configuration variable $PGM was supplied more than once".to_owned()
+                    });
+                }
+                program = Some(decoded);
+            } else if variables.insert(name.clone(), decoded).is_some() {
+                return Err(format!(
+                    "configuration variable ${name} was supplied more than once"
+                ));
+            }
+        }
+        match program {
+            Some(DecodedBinding::Text(source)) => {
+                let start_sort = match options.sort.as_deref() {
+                    Some(sort_text) => parse_sort(sort_text).map_err(display_error)?,
+                    None => default_program_start_sort(&self.configuration_variables),
+                };
+                assembler
+                    .program(&start_sort, &source)
+                    .map_err(display_error)?;
+            }
+            Some(DecodedBinding::Term(term)) => {
+                if options.sort.is_some() {
+                    return Err(
+                        "'sort' applies only when 'program' is supplied as surface 'text'"
+                            .to_owned(),
+                    );
+                }
+                assembler.program_term(term).map_err(display_error)?;
+            }
+            None => {
+                if options.sort.is_some() {
+                    return Err(
+                        "'sort' applies only when 'program' is supplied as surface 'text'"
+                            .to_owned(),
+                    );
+                }
+            }
+        }
+        let io_enabled = options.io.unwrap_or(false);
+        if options.io.is_some() && variables.contains_key("IO") {
+            return Err(
+                "configuration variable $IO was supplied in both 'io' and 'variables'".to_owned(),
+            );
+        }
+        if options.stdin.is_some() && io_enabled {
+            return Err("'stdin' cannot be combined with 'io: true'".to_owned());
+        }
+        if options.stdin.is_some() && variables.contains_key("STDIN") {
+            return Err(
+                "configuration variable $STDIN was supplied in both 'stdin' and 'variables'"
+                    .to_owned(),
+            );
+        }
+        for (name, binding) in variables {
+            match binding {
+                DecodedBinding::Text(source) => {
+                    assembler.bind(&name, &source).map_err(display_error)?;
+                }
+                DecodedBinding::Term(term) => {
+                    assembler.bind_term(&name, term).map_err(display_error)?;
+                }
+            }
+        }
+        let stdin_empty = options.stdin.is_none();
+        let stdin_bytes = options.stdin.map(String::into_bytes).unwrap_or_default();
+        assembler
+            .bind_stream_defaults(io_enabled, stdin_empty, || {
+                Ok::<_, k_rust::kompile::ConfigurationError>(stdin_bytes)
+            })
+            .map_err(display_error)?;
+        let start = assembler.finish().map_err(display_error)?;
+        if has_kast_binding {
+            k_rust::kompile::validate_concrete_kore_pattern(&start.pattern)?;
+        }
+        let mut start_readings: Vec<WasmStartReading> = Vec::new();
+        for reading in &start.content_readings {
+            let entry = WasmStartReading {
+                parameter: reading.parameter.to_owned(),
+                reading: reading.reading.to_owned(),
+            };
+            if !start_readings
+                .iter()
+                .any(|existing| existing.parameter == entry.parameter && existing.reading == entry.reading)
+            {
+                start_readings.push(entry);
+            }
+        }
+        serialize(&AssembledConfiguration {
+            text: kore_printer(options.kore_width).print_pattern(&start.pattern),
+            kore: raw_json(kore_json::to_string(&start.pattern).map_err(display_error)?)?,
+            start_readings,
+        })
+    }
 }
 
 /// Convert textual KAST into canonical text and KAST JSON v4.
@@ -1218,5 +1917,476 @@ endmodule"#,
         .unwrap();
         assert!(result.contains("definitionKore"));
         assert!(result.contains("module MAIN"));
+    }
+
+    #[test]
+    fn wasm_parse_provenance_and_layout_are_purely_observational_and_exact() {
+        let definition = r#"
+module BLOCKS
+  syntax Id ::= r"[a-z]+" [token]
+  syntax Stmt ::= Id
+                | "{" body:Stmts "}" [symbol(block)]
+  syntax Stmts ::= NeList{Stmt, ""} [symbol(stmts)]
+endmodule
+"#;
+        let run = |program: &str, include_provenance: bool, include_layout: bool| -> Value {
+            let req = serde_json::json!({
+                "definition": definition,
+                "moduleName": "BLOCKS",
+                "sort": "Stmt",
+                "program": program,
+                "includePrelude": false,
+                "includeProvenance": include_provenance,
+                "includeLayout": include_layout,
+            });
+            let raw = parse_program(&req.to_string()).unwrap();
+            serde_json::from_str(&raw).unwrap()
+        };
+
+        let source = "{ { x } }";
+        let base = run(source, false, false);
+        let prov_only = run(source, true, false);
+        let prov_and_layout = run(source, true, true);
+        let layout_only = run(source, false, true);
+
+        // Pure observational invariance: text, kast, diagnostics never move.
+        for variant in [&prov_only, &prov_and_layout, &layout_only] {
+            assert_eq!(base["text"], variant["text"]);
+            assert_eq!(base["kast"], variant["kast"]);
+            assert_eq!(base["diagnostics"], variant["diagnostics"]);
+        }
+        assert!(base.get("provenance").is_none());
+        assert!(base.get("layout").is_none());
+        assert!(layout_only.get("provenance").is_none());
+        assert!(prov_only.get("layout").is_none());
+        // Existing occurrence & production data is byte-for-byte identical whether includeLayout is on or off.
+        assert_eq!(
+            serde_json::to_string(&prov_only["provenance"]).unwrap(),
+            serde_json::to_string(&prov_and_layout["provenance"]).unwrap()
+        );
+
+        // Exact byte spans on nested closing braces + named field metadata.
+        let occurrences = prov_only["provenance"]["occurrences"].as_array().unwrap();
+        assert_eq!((&occurrences[0]["start"], &occurrences[0]["end"]), (&serde_json::json!(0), &serde_json::json!(9)));
+        let outer_prod_id = occurrences[0]["production"].as_str().unwrap();
+        let outer_prod = &prov_only["provenance"]["productions"][outer_prod_id];
+        assert_eq!(outer_prod["label"]["name"], "block");
+        assert_eq!(outer_prod["fields"][0]["name"], "body");
+        assert!(occurrences.iter().any(|o| o["start"] == 2 && o["end"] == 7));
+        assert!(occurrences.iter().any(|o| o["start"] == 4 && o["end"] == 5));
+
+        // Equal-width whitespace vs block comment vs line comment layout observations.
+        let pair_def = r#"
+module PAIR
+  syntax Id ::= r"[a-z]+" [token]
+  syntax Pair ::= Id Id [symbol(pair)]
+endmodule
+"#;
+        let pair_layout = |program: &str| -> Value {
+            let req = serde_json::json!({
+                "definition": pair_def,
+                "moduleName": "PAIR",
+                "sort": "Pair",
+                "program": program,
+                "includePrelude": false,
+                "includeLayout": true,
+            });
+            let v: Value = serde_json::from_str(&parse_program(&req.to_string()).unwrap()).unwrap();
+            v["layout"].clone()
+        };
+        let ws = pair_layout("a    b");
+        let block = pair_layout("a/**/b");
+        let line = pair_layout("a//x\nb");
+        assert_eq!(ws["complete"], true);
+        assert_eq!(ws["observedExtent"], 6);
+        assert_eq!(block["complete"], true);
+        assert_eq!(block["observedExtent"], 6);
+        assert_eq!(line["complete"], true);
+        assert_eq!(line["observedExtent"], 6);
+        assert_ne!(ws["spans"], block["spans"]);
+        assert_ne!(ws["spans"], line["spans"]);
+        assert_ne!(block["spans"], line["spans"]);
+        assert_eq!(block["spans"][0]["start"], 1);
+        assert_eq!(block["spans"][0]["end"], 5);
+        let block_pat = block["spans"][0]["patterns"][0].as_u64().unwrap() as usize;
+        assert_eq!(block["patterns"][block_pat]["builtinKind"], "block-comment");
+    }
+
+    #[test]
+    fn wasm_frontend_round_trips_decorated_typed_kast_into_execution() {
+        let definition = r#"
+requires "domains.md"
+
+module ORIG-SYNTAX
+  imports INT-SYNTAX
+  syntax Exp ::= Int
+               | "{" Exp "}" [symbol(brace)]
+endmodule
+
+module ORIG
+  imports ORIG-SYNTAX
+  imports INT
+  syntax LocatedExp ::= Exp
+                      | origin(Int, Int, Exp) [symbol(origin)]
+  configuration <k> $PGM:LocatedExp </k> <extra> $EXTRA:Int </extra> <out> 0 </out>
+  rule <k> origin(S, E, brace(N:Int)) => .K </k>
+       <extra> X:Int </extra>
+       <out> _ => (S *Int 1000) +Int (E *Int 10) +Int N +Int X </out>
+endmodule
+"#;
+        let mut frontend = compile_frontend(
+            &serde_json::json!({
+                "definition": definition,
+                "moduleName": "ORIG",
+                "syntaxModule": "ORIG-SYNTAX",
+                "includePrelude": true,
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        let parsed: Value = serde_json::from_str(
+            &frontend
+                .parse_program_inner(
+                    &serde_json::json!({
+                        "sort": "Exp",
+                        "program": "  { 7 } ",
+                        "includeProvenance": true,
+                        "includeLayout": true,
+                    })
+                    .to_string(),
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        let root_occ = &parsed["provenance"]["occurrences"][0];
+        let start = root_occ["start"].as_u64().unwrap();
+        let end = root_occ["end"].as_u64().unwrap();
+        assert_eq!((start, end), (2, 7));
+
+        // Decorate the parsed KAST term with the semantics-only `origin(start, end, ast)` constructor.
+        let decorated = serde_json::json!({
+            "format": "KAST",
+            "version": 4,
+            "term": {
+                "node": "KApply",
+                "label": { "node": "KLabel", "name": "origin", "params": [] },
+                "arity": 3,
+                "args": [
+                    { "node": "KToken", "sort": { "node": "KSort", "name": "Int", "params": [] }, "token": start.to_string() },
+                    { "node": "KToken", "sort": { "node": "KSort", "name": "Int", "params": [] }, "token": end.to_string() },
+                    parsed["kast"]["term"].clone(),
+                ]
+            }
+        });
+        let extra_kast = serde_json::json!({
+            "format": "KAST",
+            "version": 4,
+            "term": { "node": "KToken", "sort": { "node": "KSort", "name": "Int", "params": [] }, "token": "100" }
+        });
+
+        let assembled: Value = serde_json::from_str(
+            &frontend
+                .assemble_configuration_inner(
+                    &serde_json::json!({
+                        "program": { "kast": decorated },
+                        "variables": { "EXTRA": { "kast": extra_kast } },
+                    })
+                    .to_string(),
+                )
+                .unwrap(),
+        )
+        .unwrap();
+
+        // Execute the assembled KORE state in the backend created from the same frontend.
+        let compiled_kore = frontend.compiled.as_ref().unwrap().definition_kore.clone();
+        let mut backend = backend(&compiled_kore, "ORIG", None, BackendOptions::default()).unwrap();
+        let exec_req: ExecuteRequest = deserialize_backend_request(
+            &serde_json::json!({
+                "state": assembled["kore"],
+                "startReadings": assembled["startReadings"],
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let result: Value =
+            serde_json::from_str(&backend.execute_json(exec_req).unwrap()).unwrap();
+        // (2 * 1000) + (7 * 10) + 7 + 100 = 2177.
+        let result_text = kore_json::from_str(&result["leaves"][0]["state"].to_string())
+            .map(|p| KorePrinter::pretty(100).print_pattern(&p))
+            .unwrap();
+        assert!(
+            result_text.contains(r#"\dv{SortInt{}}("2177")"#),
+            "expected out=2177 in final state:\n{result_text}"
+        );
+
+        // Also verify `create_frontend_from_json` works identically on precompiled frontend JSON
+        // (both `Definition` JSON and `KRUST-PROVENANCE` JSON).
+        let frontend_json = definition_json::to_string(frontend.grammar.definition()).unwrap();
+        let from_json = create_frontend_from_json(
+            &serde_json::json!({
+                "frontendJson": frontend_json,
+                "mainModule": "ORIG",
+                "syntaxModule": "ORIG-SYNTAX",
+                "configurationVariables": { "PGM": "LocatedExp", "EXTRA": "Int" },
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let reassembled: Value = serde_json::from_str(
+            &from_json
+                .assemble_configuration_inner(
+                    &serde_json::json!({
+                        "program": { "kast": decorated },
+                        "variables": { "EXTRA": { "kast": extra_kast } },
+                    })
+                    .to_string(),
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(assembled["text"], reassembled["text"]);
+
+        let loaded = load_with_options(
+            ResolvedSource::new("orig.k", definition),
+            "ORIG",
+            &mut VirtualResolver::new(Vec::new(), Some(true)),
+            &LoadOptions {
+                implicit_sources: implicit_sources(Some(true)).unwrap(),
+                ..LoadOptions::default()
+            },
+        )
+        .unwrap();
+        let provenance_json =
+            definition_json::to_provenance_string(loaded.definition(), loaded.source_table())
+                .unwrap();
+        let from_prov_json = create_frontend_from_json(
+            &serde_json::json!({
+                "frontendJson": provenance_json,
+                "mainModule": "ORIG",
+                "syntaxModule": "ORIG-SYNTAX",
+                "configurationVariables": { "PGM": "LocatedExp", "EXTRA": "Int" },
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let reassembled_prov: Value = serde_json::from_str(
+            &from_prov_json
+                .assemble_configuration_inner(
+                    &serde_json::json!({
+                        "program": { "kast": decorated },
+                        "variables": { "EXTRA": { "kast": extra_kast } },
+                    })
+                    .to_string(),
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(assembled["text"], reassembled_prov["text"]);
+
+        // Error paths: non-ground / matching-logic / internal-label KAST terms, sort with kast,
+        // io: true with stdin, duplicate $X/X, empty variable name, unknown option field.
+        for bad_term in [
+            serde_json::json!({ "node": "KVariable", "name": "X", "sort": { "node": "KSort", "name": "LocatedExp", "params": [] } }),
+            serde_json::json!({ "node": "KVariable", "name": "X" }),
+            serde_json::json!({ "node": "KRewrite", "lhs": { "node": "KToken", "sort": { "node": "KSort", "name": "Int", "params": [] }, "token": "1" }, "rhs": { "node": "KToken", "sort": { "node": "KSort", "name": "Int", "params": [] }, "token": "2" } }),
+            serde_json::json!({ "node": "KAs", "pattern": { "node": "KToken", "sort": { "node": "KSort", "name": "Int", "params": [] }, "token": "1" }, "alias": { "node": "KToken", "sort": { "node": "KSort", "name": "Int", "params": [] }, "token": "2" } }),
+            serde_json::json!({ "node": "InjectedKLabel", "label": { "node": "KLabel", "name": "origin", "params": [] } }),
+            serde_json::json!({ "node": "KApply", "label": { "node": "KLabel", "name": "#Bottom", "params": [{ "node": "KSort", "name": "LocatedExp", "params": [] }] }, "arity": 0, "args": [] }),
+            serde_json::json!({ "node": "KApply", "label": { "node": "KLabel", "name": "#Top", "params": [{ "node": "KSort", "name": "LocatedExp", "params": [] }] }, "arity": 0, "args": [] }),
+            serde_json::json!({ "node": "KApply", "label": { "node": "KLabel", "name": "#Or", "params": [{ "node": "KSort", "name": "Int", "params": [] }] }, "arity": 2, "args": [
+                { "node": "KToken", "sort": { "node": "KSort", "name": "Int", "params": [] }, "token": "1" },
+                { "node": "KToken", "sort": { "node": "KSort", "name": "Int", "params": [] }, "token": "2" }
+            ] }),
+            serde_json::json!({ "node": "KApply", "label": { "node": "KLabel", "name": "#Equals", "params": [{ "node": "KSort", "name": "Int", "params": [] }, { "node": "KSort", "name": "LocatedExp", "params": [] }] }, "arity": 2, "args": [
+                { "node": "KToken", "sort": { "node": "KSort", "name": "Int", "params": [] }, "token": "1" },
+                { "node": "KToken", "sort": { "node": "KSort", "name": "Int", "params": [] }, "token": "1" }
+            ] }),
+            serde_json::json!({ "node": "KApply", "label": { "node": "KLabel", "name": "#SemanticCastToLocatedExp", "params": [] }, "arity": 1, "args": [
+                { "node": "KToken", "sort": { "node": "KSort", "name": "Int", "params": [] }, "token": "1" }
+            ] }),
+            serde_json::json!({ "node": "KApply", "label": { "node": "KLabel", "name": "#EmptyK", "params": [] }, "arity": 0, "args": [] }),
+            serde_json::json!({ "node": "KApply", "label": { "node": "KLabel", "name": "#KSequence", "params": [] }, "arity": 2, "args": [
+                { "node": "KToken", "sort": { "node": "KSort", "name": "Int", "params": [] }, "token": "1" },
+                { "node": "KSequence", "arity": 0, "items": [] }
+            ] }),
+        ] {
+            let err = frontend
+                .assemble_configuration_inner(
+                    &serde_json::json!({
+                        "program": { "kast": { "format": "KAST", "version": 4, "term": bad_term } },
+                        "variables": { "EXTRA": { "kast": extra_kast } },
+                    })
+                    .to_string(),
+                )
+                .unwrap_err();
+            assert!(
+                err.contains("must be ground")
+                    || err.contains("must be a concrete term")
+                    || err.contains("does not support injected label"),
+                "{err}"
+            );
+        }
+        let dup_pgm_vars = frontend
+            .assemble_configuration_inner(
+                &serde_json::json!({
+                    "variables": {
+                        "PGM": { "kast": decorated },
+                        "$PGM": { "kast": decorated },
+                        "EXTRA": { "kast": extra_kast },
+                    },
+                })
+                .to_string(),
+            )
+            .unwrap_err();
+        assert!(dup_pgm_vars.contains("supplied more than once"), "{dup_pgm_vars}");
+
+        let empty_assemble_var = frontend
+            .assemble_configuration_inner(
+                &serde_json::json!({
+                    "program": { "kast": decorated },
+                    "variables": { "$": { "kast": extra_kast } },
+                })
+                .to_string(),
+            )
+            .unwrap_err();
+        assert!(
+            empty_assemble_var.contains("must not be empty"),
+            "{empty_assemble_var}"
+        );
+
+        let io_conflict = frontend
+            .assemble_configuration_inner(
+                &serde_json::json!({
+                    "program": { "kast": decorated },
+                    "variables": {
+                        "EXTRA": { "kast": extra_kast },
+                        "IO": { "text": "\"off\"" },
+                    },
+                    "io": true,
+                })
+                .to_string(),
+            )
+            .unwrap_err();
+        assert!(io_conflict.contains("both 'io' and 'variables'"), "{io_conflict}");
+        let sort_with_kast = frontend
+            .assemble_configuration_inner(
+                &serde_json::json!({
+                    "program": { "kast": decorated },
+                    "sort": "LocatedExp",
+                    "variables": { "EXTRA": { "kast": extra_kast } },
+                })
+                .to_string(),
+            )
+            .unwrap_err();
+        assert!(sort_with_kast.contains("surface 'text'"), "{sort_with_kast}");
+
+        let io_with_stdin = frontend
+            .assemble_configuration_inner(
+                &serde_json::json!({
+                    "program": { "kast": decorated },
+                    "variables": { "EXTRA": { "kast": extra_kast } },
+                    "io": true,
+                    "stdin": "hello",
+                })
+                .to_string(),
+            )
+            .unwrap_err();
+        assert!(io_with_stdin.contains("io: true"), "{io_with_stdin}");
+
+        let unknown_field = frontend
+            .assemble_configuration_inner(
+                &serde_json::json!({
+                    "program": { "kast": decorated },
+                    "startSort": "LocatedExp",
+                })
+                .to_string(),
+            )
+            .unwrap_err();
+        assert!(unknown_field.contains("unknown field"), "{unknown_field}");
+
+        let dup_var = create_frontend_from_json(
+            &serde_json::json!({
+                "frontendJson": frontend_json,
+                "mainModule": "ORIG",
+                "configurationVariables": { "PGM": "LocatedExp", "$PGM": "LocatedExp" },
+            })
+            .to_string(),
+        )
+        .err()
+        .expect("duplicate variable should fail");
+        assert!(dup_var.contains("more than once"), "{dup_var}");
+
+        let empty_var = create_frontend_from_json(
+            &serde_json::json!({
+                "frontendJson": frontend_json,
+                "mainModule": "ORIG",
+                "configurationVariables": { "$": "LocatedExp" },
+            })
+            .to_string(),
+        )
+        .err()
+        .expect("empty variable name should fail");
+        assert!(empty_var.contains("must not be empty"), "{empty_var}");
+
+        // Post-macro-expansion symbolic terms (e.g., a `[macro]` expanding a concrete KAST
+        // constructor into `#Or`) are rejected after macro expansion too.
+        let macro_def = r#"
+requires "domains.md"
+module MACRO-ML
+  imports INT
+  syntax Exp ::= Int | "badMacro()" [macro, symbol(badMacro)]
+  configuration <k> $PGM:Exp </k>
+  rule badMacro() => 1 #Or 2
+endmodule
+"#;
+        let macro_frontend = compile_frontend(
+            &serde_json::json!({
+                "definition": macro_def,
+                "moduleName": "MACRO-ML",
+                "includePrelude": true,
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let macro_err = macro_frontend
+            .assemble_configuration_inner(
+                &serde_json::json!({
+                    "program": {
+                        "kast": {
+                            "format": "KAST",
+                            "version": 4,
+                            "term": {
+                                "node": "KApply",
+                                "label": { "node": "KLabel", "name": "badMacro", "params": [] },
+                                "arity": 0,
+                                "args": []
+                            }
+                        }
+                    }
+                })
+                .to_string(),
+            )
+            .unwrap_err();
+        assert!(
+            macro_err.contains("matching-logic connective"),
+            "expected post-macro ML rejection, got: {macro_err}"
+        );
+
+        // Standalone KORE validator rejects sort variables, modalities, and compiler-internal symbols.
+        for bad_kore in [
+            r#"Lbl'Hash'SemanticCastToInt{}(\dv{SortInt{}}("1"))"#,
+            r#"Lbl'Hash'EmptyK{}()"#,
+            r#"Lbl'Hash'KSequence{}(\dv{SortInt{}}("1"), dotk{}())"#,
+            r#"allPathGlobally{SortInt{}}(\dv{SortInt{}}("1"))"#,
+            r#"\dv{S}("1")"#,
+            r#"f{S}()"#,
+        ] {
+            let pattern = pattern_from_text(bad_kore).unwrap();
+            assert!(
+                k_rust::kompile::validate_concrete_kore_pattern(&pattern).is_err(),
+                "expected validate_concrete_kore_pattern to reject {bad_kore}"
+            );
+        }
     }
 }

@@ -222,13 +222,13 @@ impl Grammar {
             | Sentence::Configuration { .. }
             | Sentence::Bubble { .. } => false,
         });
-        let layout_sources = sentences
+        let layout_sentences = sentences
             .iter()
             .filter_map(|sentence| match sentence {
                 Sentence::Production { sort, items, .. }
                     if sort.is_frontend(FrontendSort::Layout) =>
                 {
-                    Some(items)
+                    Some((*sentence, items))
                 }
                 Sentence::SyntaxSort { .. }
                 | Sentence::SortSynonym { .. }
@@ -243,8 +243,8 @@ impl Grammar {
                 | Sentence::Configuration { .. }
                 | Sentence::Bubble { .. } => None,
             })
-            .map(|items| match items.as_slice() {
-                [ProductionItem::RegexTerminal { regex }] => Ok(regex.clone()),
+            .map(|(sentence, items)| match items.as_slice() {
+                [ProductionItem::RegexTerminal { regex }] => Ok((sentence, regex.clone())),
                 _ => Err(ParseError::InvalidLayoutProduction),
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -295,14 +295,18 @@ impl Grammar {
                 path: cycle.path.into_iter().map(|id| id.to_string()).collect(),
             })?
         };
+        let layout_sources = layout_sentences
+            .into_iter()
+            .map(|(sentence, regex)| (regex, source_links.resolve(sentence)))
+            .collect::<Vec<_>>();
         let mut grammar = Self {
             sort_denotations,
             scanner: Scanner::default(),
             source_production_texts,
             layout: if include_default_layout {
-                Layout::compile_with_default(&layout_sources, &lexical)?
+                Layout::compile_with_default(layout_sources, &lexical)?
             } else if layout_declared {
-                Layout::compile(&layout_sources, &lexical)?
+                Layout::compile(layout_sources, &lexical)?
             } else {
                 Layout::default()
             },

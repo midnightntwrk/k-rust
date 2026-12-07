@@ -1,7 +1,9 @@
 import initBindings, {
   compileBackendWasm,
   compileDefinitionWasm,
+  compileFrontendWasm,
   createBackendWasm,
+  createFrontendFromJsonWasm,
   formatKoreDefinitionWasm,
   initSync as initBindingsSync,
   parseKastWasm,
@@ -11,6 +13,7 @@ import initBindings, {
   printKoreWasm,
   runFuzzCampaignWasm,
   WasmBackend as WasmBackendBinding,
+  WasmFrontend as WasmFrontendBinding,
 } from '../generated/bindings.js'
 
 export interface KastSort {
@@ -99,6 +102,17 @@ export interface ParseProgramOptions {
    * builtin files also resolve for `requires`. Defaults to false.
    */
   includePrelude?: boolean
+  /**
+   * Return per-occurrence byte ranges and referenced typed production/field metadata alongside
+   * the KAST term (`ParsedProgram.provenance`). Purely observational. Defaults to false.
+   */
+  includeProvenance?: boolean
+  /**
+   * Return the scanner's winning `#Layout` observations (whitespace/comment spans, extent,
+   * completeness, and tied pattern identities) as `ParsedProgram.layout`. Purely observational.
+   * Defaults to false.
+   */
+  includeLayout?: boolean
 }
 
 export type CompilationBackend = 'rust' | 'llvm'
@@ -138,10 +152,117 @@ export interface InputAddress {
   index: number
 }
 
+export interface ProductionField {
+  index: number
+  name: string | null
+  sort: KastSort
+}
+
+export interface ProductionMetadata {
+  id: string
+  sort: KastSort
+  parameters: KastSort[]
+  label: KastLabel | null
+  token: boolean
+  fields: ProductionField[]
+}
+
+export interface TermOccurrence {
+  index: number
+  parent: number | null
+  childIndex: number | null
+  start: number | null
+  end: number | null
+  production: string | null
+}
+
+export interface ParseProvenance {
+  occurrences: TermOccurrence[]
+  productions: Record<string, ProductionMetadata>
+}
+
+export type BuiltinLayoutKind = 'block-comment' | 'line-comment' | 'whitespace'
+
+export interface LayoutPatternInfo {
+  index: number
+  canonical: string
+  source: string
+  builtinKind: BuiltinLayoutKind | null
+  production: string | null
+}
+
+export interface LayoutSpan {
+  start: number
+  end: number
+  patterns: number[]
+  tied: boolean
+}
+
+export interface LayoutObservation {
+  patterns: LayoutPatternInfo[]
+  spans: LayoutSpan[]
+  observedExtent: number
+  inputLength: number
+  complete: boolean
+}
+
 export interface ParsedProgram {
   text: string
   kast: Kast
   diagnostics: Diagnostic[]
+  provenance?: ParseProvenance
+  layout?: LayoutObservation
+}
+
+export interface CompileFrontendOptions extends CompileDefinitionOptions {
+  /** Module used for parsing programs (defaults to `moduleName`). */
+  syntaxModule?: string
+}
+
+export interface CreateFrontendFromJsonOptions {
+  /** Precompiled frontend JSON (`KRUST-PROVENANCE` or `Definition` JSON). */
+  frontendJson: string
+  mainModule: string
+  syntaxModule?: string
+  /** Declared configuration variable sorts keyed by variable name (with or without `$`). */
+  configurationVariables: Readonly<Record<string, string>>
+}
+
+export interface FrontendParseProgramOptions {
+  sort: string
+  program: string
+  moduleName?: string
+  includeProvenance?: boolean
+  includeLayout?: boolean
+}
+
+export type ConfigBinding = { text: string; kast?: never } | { kast: Kast; text?: never }
+
+export interface AssembleConfigurationOptions {
+  /** Binding for `$PGM` (concrete surface text or typed KAST JSON v4). */
+  program?: ConfigBinding
+  /** Optional start sort override when binding `$PGM` as surface text. */
+  sort?: string
+  /** Bindings for configuration variables (names with or without `$`). */
+  variables?: Readonly<Record<string, ConfigBinding>>
+  /** Optional `$STDIN` UTF-8 text. */
+  stdin?: string
+  /** Enable stream I/O defaults (defaults to false). */
+  io?: boolean
+  koreWidth?: number
+}
+
+export interface AssembledConfiguration {
+  text: string
+  kore: Kore
+  startReadings: ParameterReading[]
+}
+
+export interface FrontendBackendOptions {
+  rewriteOrder?: readonly string[]
+  smtTimeoutMs?: number
+  smtResourceLimit?: number
+  smtRetryLimit?: number
 }
 
 export interface CompiledDefinition {
@@ -2858,6 +2979,55 @@ export class Backend {
   }
 }
 
+/**
+ * A persistent portable frontend holding a compiled/loaded `ProgramGrammar`, cached program
+ * parsers, and configuration variable metadata for repeated parsing and configuration assembly
+ * (including typed KAST term inputs matching `ConfigurationAssembler::program_term` / `bind_term`).
+ */
+export class Frontend {
+  readonly #wasm: WasmFrontendBinding
+
+  constructor(wasm: WasmFrontendBinding) {
+    this.#wasm = wasm
+  }
+
+  get mainModule(): string {
+    return this.#wasm.mainModule
+  }
+
+  get syntaxModule(): string {
+    return this.#wasm.syntaxModule
+  }
+
+  get configurationVariables(): Record<string, string> {
+    return JSON.parse(this.#wasm.configurationVariables) as Record<string, string>
+  }
+
+  compiledDefinition(): CompiledDefinition | null {
+    return JSON.parse(this.#wasm.compiledDefinition()) as CompiledDefinition | null
+  }
+
+  createBackend(options?: FrontendBackendOptions): Backend {
+    return new Backend(
+      this.#wasm.createBackend(options === undefined ? undefined : JSON.stringify(options)),
+    )
+  }
+
+  parseProgram(options: FrontendParseProgramOptions): ParsedProgram {
+    return JSON.parse(this.#wasm.parseProgram(JSON.stringify(options))) as ParsedProgram
+  }
+
+  assembleConfiguration(options: AssembleConfigurationOptions): AssembledConfiguration {
+    return JSON.parse(
+      this.#wasm.assembleConfiguration(JSON.stringify(options)),
+    ) as AssembledConfiguration
+  }
+
+  free(): void {
+    this.#wasm.free()
+  }
+}
+
 export type WasmInitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module
 
 let initialized = false
@@ -2897,6 +3067,25 @@ export function compileBackend(options: CompileDefinitionOptions): Backend {
       }),
     ),
   )
+}
+
+/** Compile an in-memory K definition once and return a persistent frontend handle. */
+export function compileFrontend(options: CompileFrontendOptions): Frontend {
+  assertInitialized()
+  return new Frontend(
+    compileFrontendWasm(
+      JSON.stringify({
+        ...options,
+        sources: normalizeSources(options.sources),
+      }),
+    ),
+  )
+}
+
+/** Construct a persistent frontend handle from precompiled frontend JSON without recompiling. */
+export function createFrontendFromJson(options: CreateFrontendFromJsonOptions): Frontend {
+  assertInitialized()
+  return new Frontend(createFrontendFromJsonWasm(JSON.stringify(options)))
 }
 
 /** Parse a concrete K program with an in-memory definition and virtual source graph. */

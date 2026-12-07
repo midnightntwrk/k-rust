@@ -569,6 +569,9 @@ pub enum ConfigValue {
     /// A value, typed at the variable's declared sort without a parse
     /// ([`ValueIndex::ctor`], [`Value::map`], ...).
     Value(Value),
+    /// A typed KAST term, macro-expanded, sort-injected, and checked against the variable's
+    /// declared sort (`ConfigurationAssembler::program_term` / `bind_term`).
+    Term(k_rust::kast::Term),
 }
 
 impl From<String> for ConfigValue {
@@ -586,6 +589,12 @@ impl From<&str> for ConfigValue {
 impl From<Value> for ConfigValue {
     fn from(value: Value) -> Self {
         Self::Value(value)
+    }
+}
+
+impl From<k_rust::kast::Term> for ConfigValue {
+    fn from(term: k_rust::kast::Term) -> Self {
+        Self::Term(term)
     }
 }
 
@@ -2108,8 +2117,8 @@ impl Semantics {
 
     /// The value `document` writes for the input `parameter` (its Rust or K name), decoded at
     /// the parameter's declared type in the typed encoding ([`inputs`]): [`ConfigValue::Text`]
-    /// or [`ConfigValue::TextFile`] for `$text` or `$text-file`, which [`Self::configure`]
-    /// parses at the parameter's sort, and [`ConfigValue::Value`] otherwise. `files` reads the
+    /// or [`ConfigValue::TextFile`] for `$text` or `$text-file`, [`ConfigValue::Term`] for
+    /// `$kast` or `$kast-file`, and [`ConfigValue::Value`] otherwise. `files` reads the
     /// files the document names.
     ///
     /// # Errors
@@ -2170,6 +2179,33 @@ impl Semantics {
                 error,
             })?;
         Ok((parameter.variable.clone(), term))
+    }
+
+    /// Validate a caller-supplied KAST term for `parameter` (its Rust or K name) against the
+    /// exact same soundness boundary as [`Self::configure`]: ground concrete term, macro-expanded
+    /// and sort-checked at the parameter's declared sort, free of instance functions, and meeting
+    /// declared collection element types. Returns `(variable, term)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ExecError::UnknownVariable`], [`ExecError::StreamInput`], [`ExecError::Value`],
+    /// [`ExecError::InstanceFunction`], or [`ExecError::CollectionElementSort`].
+    pub fn validate_input_term(
+        &mut self,
+        parameter: &str,
+        term: &k_rust::kast::Term,
+    ) -> Result<(String, k_rust::kast::Term), ExecError> {
+        let variable = self.parameter(parameter)?.variable.clone();
+        let (kore, _) = self
+            .configuration
+            .typed_ground_kore_for_variable(&variable, term)
+            .map_err(|error| ExecError::Value {
+                variable: variable.clone(),
+                error: values::ValueError::Malformed(error.to_string()),
+            })?;
+        self.check_value_instance_function(&variable, &kore)?;
+        self.check_value_cell_types(&variable, &kore)?;
+        Ok((variable, term.clone()))
     }
 
     /// The inputs of `case`, each decoded at its parameter's declared type
@@ -2561,6 +2597,7 @@ impl Semantics {
     pub fn configure(&mut self, inputs: &ConfigInputs) -> Result<State, ExecError> {
         let mut program: Option<configuration::Binding> = None;
         let mut bound = BTreeMap::new();
+        let mut kast_variables = BTreeSet::new();
         // Where each bound variable's text came from, for a parse error's message.
         let mut sources = BTreeMap::new();
         if let Some(file) = &inputs.program {
@@ -2593,6 +2630,19 @@ impl Semantics {
                     })?),
                     Source::option(written),
                 ),
+                ConfigValue::Term(term) => {
+                    configuration::validate_ground_kast_term(term).map_err(|error| {
+                        ExecError::Value {
+                            variable: variable.name.clone(),
+                            error: values::ValueError::Malformed(error),
+                        }
+                    })?;
+                    kast_variables.insert(variable.name.clone());
+                    (
+                        configuration::Binding::Term(term.clone()),
+                        Source::option(written),
+                    )
+                }
             };
             let twice = if variable.name == "PGM" {
                 program.replace(binding).is_some()
@@ -2642,6 +2692,7 @@ impl Semantics {
                     return Err(self.assembly_error(error, program.as_ref(), &bound, &sources));
                 }
             };
+        self.check_concrete_kast_bindings(&pattern, &kast_variables)?;
         self.check_instance_functions(&pattern)?;
         self.check_cell_types(&pattern)?;
         Ok(State::resting_on(pattern, start_readings))
@@ -2682,8 +2733,9 @@ impl Semantics {
             .map_err(|error| ExecError::Backend(error.to_string()))?;
         let values = self.values.clone();
         let from = case.file.as_deref();
+        let mut start_readings = state.start_readings;
         let stated = inputs::read_instances(values.cells(), document, &mut |node, document, _| {
-            self.stated_leaf(&definition, files, from, node, document)
+            self.stated_leaf(&definition, files, from, node, document, &mut start_readings)
         })
         .map_err(|error| ExecError::Case(format!("`{}`: {}", error.position, error.message)))?;
         let pattern = configuration::InstanceTerms::new(&definition, &state.pattern)
@@ -2693,9 +2745,9 @@ impl Semantics {
                     "the initial configuration cannot state the case's instances: {error}"
                 ))
             })?;
-        // The configuration the instances are stated in rests on its readings as `state` does:
-        // they name no position, so no stated cell is known to be the one that rested on them.
-        Ok(State::resting_on(pattern, state.start_readings))
+        // The configuration the instances are stated in rests on its readings as `state` does,
+        // joined with any macro-expansion readings from stated `$kast` cells.
+        Ok(State::resting_on(pattern, start_readings))
     }
 
     /// The content `document` states of the leaf cell `node` in a case's `instances` table
@@ -2709,6 +2761,7 @@ impl Semantics {
         from: Option<&str>,
         node: &values::CellNode,
         document: &serde_json::Value,
+        start_readings: &mut Vec<k_rust::backend::StartReadingArg>,
     ) -> Result<inputs::StatedLeaf, String> {
         let ty = node
             .content
@@ -2756,6 +2809,18 @@ impl Semantics {
                 self.configuration
                     .typed_kore_at(&term, &sort)
                     .map_err(|error| error.to_string())?
+            }
+            inputs::Decoded::Term(term) => {
+                let (pattern, readings) = self
+                    .configuration
+                    .typed_ground_kore_at(&term, &sort)
+                    .map_err(|error| error.to_string())?;
+                for reading in readings {
+                    if !start_readings.contains(&reading) {
+                        start_readings.push(reading);
+                    }
+                }
+                pattern
             }
             inputs::Decoded::Text(text) => self.stated_text(node, &sort, &text)?,
             inputs::Decoded::TextFile(file) => self.stated_text(node, &sort, &file.text)?,
@@ -2848,6 +2913,83 @@ impl Semantics {
         }
     }
 
+    /// Reject non-concrete KORE patterns (variables, sort variables, matching-logic connectives,
+    /// modality or compiler-internal symbols) in any variable bound via [`ConfigValue::Term`],
+    /// including terms introduced by macro expansion.
+    fn check_concrete_kast_bindings(
+        &self,
+        pattern: &Pattern,
+        kast_variables: &BTreeSet<String>,
+    ) -> Result<(), ExecError> {
+        if kast_variables.is_empty() {
+            return Ok(());
+        }
+        for (variable, value) in configuration_bindings(&self.values, pattern) {
+            if kast_variables.contains(&variable) {
+                k_rust::kompile::validate_concrete_kore_pattern(value).map_err(|error| {
+                    ExecError::Value {
+                        variable,
+                        error: values::ValueError::Malformed(error),
+                    }
+                })?;
+            }
+        }
+        Ok(())
+    }
+
+    fn check_value_instance_function(
+        &self,
+        variable: &str,
+        value: &Pattern,
+    ) -> Result<(), ExecError> {
+        if let Some(decl) = self.values.instance_application(value) {
+            let reason = self
+                .values
+                .instance_function(&decl, "an input")
+                .expect("an instance application applies an instance function");
+            return Err(ExecError::InstanceFunction {
+                variable: variable.to_owned(),
+                reason,
+            });
+        }
+        Ok(())
+    }
+
+    fn check_value_cell_types(&self, variable: &str, value: &Pattern) -> Result<(), ExecError> {
+        if let Some(mismatch) = self.cell_types.check(&self.values, variable, value) {
+            let warnings = std::cell::RefCell::new(Vec::<String>::new());
+            let print = |pattern: &Pattern| {
+                let printed = self.unparser.print_kore(
+                    pattern,
+                    &krs_unparse::Options::new(krs_unparse::Mode::Pretty),
+                );
+                let mut warnings = warnings.borrow_mut();
+                for warning in printed.warnings {
+                    let warning = warning.to_string();
+                    if !warnings.contains(&warning) {
+                        warnings.push(warning);
+                    }
+                }
+                printed.text
+            };
+            let position = cell_types::describe(&mismatch.path, print);
+            let element = print(mismatch.element);
+            return Err(ExecError::CollectionElementSort(Box::new(
+                ElementSortMismatch {
+                    variable: variable.to_owned(),
+                    parameter: mismatch.parameter,
+                    declared: mismatch.declared,
+                    position,
+                    element,
+                    sort: mismatch.sort,
+                    expected: mismatch.expected,
+                    warnings: warnings.take(),
+                },
+            )));
+        }
+        Ok(())
+    }
+
     /// Refuse a configuration variable's value in `pattern`, an assembled `initGeneratedTopCell`,
     /// that applies a function evaluated in one instance of a Map collection
     /// ([`ValueIndex::instance_function`]). A typed value is refused as it is decoded; text is
@@ -2856,13 +2998,7 @@ impl Semantics {
     /// refused here, before the run, with the reason a typed value gets.
     fn check_instance_functions(&self, pattern: &Pattern) -> Result<(), ExecError> {
         for (variable, value) in configuration_bindings(&self.values, pattern) {
-            if let Some(decl) = self.values.instance_application(value) {
-                let reason = self
-                    .values
-                    .instance_function(&decl, "an input")
-                    .expect("an instance application applies an instance function");
-                return Err(ExecError::InstanceFunction { variable, reason });
-            }
+            self.check_value_instance_function(&variable, value)?;
         }
         Ok(())
     }
@@ -2870,40 +3006,8 @@ impl Semantics {
     /// Check every configuration variable's value in `pattern`, an assembled
     /// `initGeneratedTopCell`, against the type the variable is declared with ([`cell_types`]).
     fn check_cell_types(&self, pattern: &Pattern) -> Result<(), ExecError> {
-        let bindings = configuration_bindings(&self.values, pattern);
-        // The prints' warnings are the mismatch's: what a printed part says it is not.
-        let warnings = std::cell::RefCell::new(Vec::<String>::new());
-        let print = |pattern: &Pattern| {
-            let printed = self.unparser.print_kore(
-                pattern,
-                &krs_unparse::Options::new(krs_unparse::Mode::Pretty),
-            );
-            let mut warnings = warnings.borrow_mut();
-            for warning in printed.warnings {
-                let warning = warning.to_string();
-                if !warnings.contains(&warning) {
-                    warnings.push(warning);
-                }
-            }
-            printed.text
-        };
-        for (variable, value) in bindings {
-            if let Some(mismatch) = self.cell_types.check(&self.values, &variable, value) {
-                let position = cell_types::describe(&mismatch.path, print);
-                let element = print(mismatch.element);
-                return Err(ExecError::CollectionElementSort(Box::new(
-                    ElementSortMismatch {
-                        variable,
-                        parameter: mismatch.parameter,
-                        declared: mismatch.declared,
-                        position,
-                        element,
-                        sort: mismatch.sort,
-                        expected: mismatch.expected,
-                        warnings: warnings.take(),
-                    },
-                )));
-            }
+        for (variable, value) in configuration_bindings(&self.values, pattern) {
+            self.check_value_cell_types(&variable, value)?;
         }
         Ok(())
     }

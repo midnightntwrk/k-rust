@@ -54,7 +54,8 @@ use crate::provenance::SourceId;
 
 use super::location::{TextPositions, locate_ambiguity_places_in_text};
 use super::parser::{
-    DiagnosticWork, Grammar, LexingView, ParseError, named_projection_productions,
+    DiagnosticWork, Grammar, LayoutObservation, LexingView, ParseError,
+    named_projection_productions,
 };
 use k_rust_backend::open_point::ParameterReading;
 
@@ -217,6 +218,61 @@ impl ParsedProgram {
     }
 }
 
+/// One nonterminal argument position of a K production.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProductionField {
+    /// Zero-based argument index matching `KApply.args[index]`.
+    pub index: usize,
+    /// Declared nonterminal field name (`name: Sort`), when written.
+    pub name: Option<String>,
+    /// Declared nonterminal sort.
+    pub sort: Sort,
+}
+
+/// Typed metadata for one production referenced by parsed term occurrences.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProductionMetadata {
+    /// 128-bit content-addressed production identity (`ProductionIdentity::to_hex()`).
+    pub id: ProductionIdentity,
+    /// Result sort of the production.
+    pub sort: Sort,
+    /// Declared sort parameters of the production.
+    pub parameters: Vec<Sort>,
+    /// KLabel of the production, if any (token or subsort productions may have `None`).
+    pub label: Option<Label>,
+    /// Whether the production carries the `[token]` attribute.
+    pub token: bool,
+    /// Nonterminal argument positions in declaration order.
+    pub fields: Vec<ProductionField>,
+}
+
+/// One AST node occurrence in iterative preorder matching `kast.term`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TermOccurrence {
+    /// Zero-based preorder index of this node in the presented KAST tree.
+    pub index: usize,
+    /// Preorder index of the parent node (`None` for the root).
+    pub parent: Option<usize>,
+    /// Child slot index within the parent (`args[i]` for `Apply`, `items[i]` for `Sequence`,
+    /// `0`/`1` for `Rewrite` (`lhs`/`rhs`) and `As` (`pattern`/`alias`); `None` for the root).
+    pub child_index: Option<usize>,
+    /// Half-open UTF-8 byte start offset in the parsed program text, if known.
+    pub start: Option<usize>,
+    /// Half-open UTF-8 byte end offset in the parsed program text, if known.
+    pub end: Option<usize>,
+    /// Declaring production identity, if known (key into [`ParseProvenance::productions`]).
+    pub production: Option<ProductionIdentity>,
+}
+
+/// Preorder provenance side-table for a parsed or presented KAST term.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ParseProvenance {
+    /// One entry per node of the term in iterative preorder (matching `KRUST-PROVENANCE`).
+    pub occurrences: Vec<TermOccurrence>,
+    /// Typed metadata for every production referenced by [`Self::occurrences`].
+    pub productions: BTreeMap<ProductionIdentity, ProductionMetadata>,
+}
+
 /// A program as user-facing KAST shows it: the parsed term with every inferred production sort
 /// argument removed from its labels, and macro applications as parsed.
 ///
@@ -308,6 +364,8 @@ pub struct ProgramParser {
     /// The labels of the grammar's productions: the symbols program text written for them builds
     /// ([`Self::has_label`]).
     labels: BTreeSet<String>,
+    /// Typed production metadata indexed by content-addressed identity, for provenance extraction.
+    productions: BTreeMap<ProductionIdentity, ProductionMetadata>,
     /// What locating a parse needs; `None` when no sort of the grammar declares `[locations]`.
     locations: Option<Locations>,
 }
@@ -505,12 +563,53 @@ impl ProgramParser {
                 _ => None,
             })
             .collect();
+        let productions = source_catalog
+            .productions()
+            .filter_map(|(id, sentence)| {
+                let Sentence::Production {
+                    label,
+                    parameters,
+                    sort,
+                    items,
+                    attributes,
+                } = sentence
+                else {
+                    return None;
+                };
+                let identity = source_catalog.identity(id);
+                let fields = items
+                    .iter()
+                    .filter_map(|item| match item {
+                        ProductionItem::NonTerminal { sort, name } => Some((sort, name)),
+                        ProductionItem::Terminal(_) | ProductionItem::RegexTerminal { .. } => None,
+                    })
+                    .enumerate()
+                    .map(|(index, (sort, name))| ProductionField {
+                        index,
+                        name: name.clone(),
+                        sort: sort.clone(),
+                    })
+                    .collect();
+                Some((
+                    identity,
+                    ProductionMetadata {
+                        id: identity,
+                        sort: sort.clone(),
+                        parameters: parameters.clone(),
+                        label: label.clone(),
+                        token: attributes.has(AttributeKey::Token),
+                        fields,
+                    },
+                ))
+            })
+            .collect();
         let locations = Locations::of(&sentences, &source_catalog);
         Ok(Self {
             module: module.to_owned(),
             grammar,
             parametric_productions,
             labels,
+            productions,
             locations,
         })
     }
@@ -762,6 +861,86 @@ impl ProgramParser {
     ) -> Result<PresentedProgram, ProgramParseError> {
         self.parse(start_sort, source)
             .map(|program| self.present(program))
+    }
+
+    /// Purely observational left-to-right scanner walk recording every winning `#Layout` match
+    /// (and any tied layout patterns at equal longest match) for `source`.
+    ///
+    /// Does not mutate parser state or affect parsing.
+    #[must_use]
+    pub fn observe_layout(&self, source: &str) -> LayoutObservation {
+        self.grammar.observe_layout(source)
+    }
+
+    /// Extract iterative preorder occurrence spans and referenced typed production metadata from
+    /// an annotated `term` (such as `self.present(self.parse_with_provenance(...)?) .term()`).
+    ///
+    /// [`ParseProvenance::productions`] contains metadata for every referenced production identity
+    /// declared in this parser's grammar catalog.
+    #[must_use]
+    pub fn extract_provenance(&self, term: &Term) -> ParseProvenance {
+        let mut occurrences = Vec::new();
+        let mut productions = BTreeMap::new();
+        let mut stack: Vec<(&Term, Option<usize>, Option<usize>)> = vec![(term, None, None)];
+        while let Some((mut node, parent, child_index)) = stack.pop() {
+            let mut span = None;
+            let mut production = None;
+            while let Term::Annotated {
+                term: inner,
+                metadata,
+            } = node
+            {
+                if span.is_none() {
+                    span = metadata.span;
+                }
+                if production.is_none() {
+                    production = metadata.production;
+                }
+                node = inner;
+            }
+            let index = occurrences.len();
+            if let Some(identity) = production
+                && let Some(meta) = self.productions.get(&identity)
+            {
+                productions.entry(identity).or_insert_with(|| meta.clone());
+            }
+            occurrences.push(TermOccurrence {
+                index,
+                parent,
+                child_index,
+                start: span.map(|s| s.start),
+                end: span.map(|s| s.end),
+                production,
+            });
+            match node {
+                Term::Apply { arguments, .. } => {
+                    for (slot, argument) in arguments.iter().enumerate().rev() {
+                        stack.push((argument, Some(index), Some(slot)));
+                    }
+                }
+                Term::Sequence(items) => {
+                    for (slot, item) in items.iter().enumerate().rev() {
+                        stack.push((item, Some(index), Some(slot)));
+                    }
+                }
+                Term::Rewrite { left, right } => {
+                    stack.push((right, Some(index), Some(1)));
+                    stack.push((left, Some(index), Some(0)));
+                }
+                Term::As { pattern, alias } => {
+                    stack.push((alias, Some(index), Some(1)));
+                    stack.push((pattern, Some(index), Some(0)));
+                }
+                Term::Token { .. }
+                | Term::Variable { .. }
+                | Term::InjectedLabel(_)
+                | Term::Annotated { .. } => {}
+            }
+        }
+        ParseProvenance {
+            occurrences,
+            productions,
+        }
     }
 }
 
@@ -1869,5 +2048,220 @@ endmodule
         assert!(!contains_blocked(&prepared_bison_program_sentences(
             &resolved, module
         )));
+    }
+
+    #[test]
+    fn provenance_and_layout_cover_nested_delimiters_nelist_whitespace_comments_and_ties() {
+        let parse_def = |src: &str, module: &str| {
+            let parsed = crate::outer::parse("test.k", src).unwrap();
+            let definition = crate::outer::lower(&parsed, module).unwrap();
+            let resolved = ResolvedDefinition::resolve(&definition).unwrap();
+            ProgramParser::from_resolved(&resolved, module).unwrap()
+        };
+
+        // 1. Nested closing braces + named fields + empty-separator NeList singleton spans.
+        let parser = parse_def(
+            r#"
+module BLOCKS
+  syntax Id ::= r"[a-z]+" [token]
+  syntax Stmt ::= Id
+                | "{" body:Stmts "}" [symbol(block)]
+  syntax Stmts ::= NeList{Stmt, ""} [symbol(stmts)]
+endmodule
+"#,
+            "BLOCKS",
+        );
+        let source = "{ { x } }";
+        let plain = parser
+            .parse_for_presentation(&Sort::new("Stmt"), source)
+            .unwrap();
+        let with_prov = parser.present(
+            parser
+                .parse_with_provenance(&Sort::new("Stmt"), source, SourceId(0))
+                .unwrap(),
+        );
+        assert_eq!(plain.to_kast_text(), with_prov.to_kast_text());
+        assert_eq!(
+            plain.to_kast_json().unwrap(),
+            with_prov.to_kast_json().unwrap()
+        );
+        let prov = parser.extract_provenance(with_prov.term());
+        // Outer `{ { x } }` is [0, 9), inner `{ x }` is [2, 7), `x` is [4, 5).
+        assert_eq!((prov.occurrences[0].start, prov.occurrences[0].end), (Some(0), Some(9)));
+        let outer_prod = prov
+            .productions
+            .get(&prov.occurrences[0].production.unwrap())
+            .unwrap();
+        assert_eq!(outer_prod.label.as_ref().unwrap().name, "block");
+        assert_eq!(outer_prod.fields.len(), 1);
+        assert_eq!(outer_prod.fields[0].name.as_deref(), Some("body"));
+        assert_eq!(outer_prod.fields[0].sort, Sort::new("Stmts"));
+        // Every node in `{ { x } }`, including the NeList singleton cons + terminator, has a span.
+        assert!(
+            prov.occurrences
+                .iter()
+                .all(|occ| occ.start.is_some() && occ.end.is_some()),
+            "every node should carry a span: {:#?}",
+            prov.occurrences
+        );
+        assert!(
+            prov.occurrences
+                .iter()
+                .any(|occ| occ.start == Some(2) && occ.end == Some(7)),
+            "inner block span [2, 7) missing: {:#?}",
+            prov.occurrences
+        );
+        assert!(
+            prov.occurrences
+                .iter()
+                .any(|occ| occ.start == Some(4) && occ.end == Some(5)),
+            "token `x` span [4, 5) missing: {:#?}",
+            prov.occurrences
+        );
+
+        // 2. Equal-width whitespace vs block comment vs line comment layout observations.
+        let pair_parser = parse_def(
+            r#"
+module PAIR
+  syntax Id ::= r"[a-z]+" [token]
+  syntax Pair ::= Id Id [symbol(pair)]
+endmodule
+"#,
+            "PAIR",
+        );
+        let ws = pair_parser.observe_layout("a    b");
+        let block = pair_parser.observe_layout("a/**/b");
+        let line = pair_parser.observe_layout("a//x\nb");
+        assert!(ws.complete && ws.observed_extent == 6 && ws.input_length == 6);
+        assert!(block.complete && block.observed_extent == 6 && block.input_length == 6);
+        assert!(line.complete && line.observed_extent == 6 && line.input_length == 6);
+        assert_ne!(ws.spans, block.spans);
+        assert_ne!(ws.spans, line.spans);
+        assert_ne!(block.spans, line.spans);
+        // Built-in kinds distinguish whitespace, block comments, and line comments without heuristics.
+        use crate::inner::BuiltinLayoutKind;
+        assert_eq!(
+            ws.spans
+                .iter()
+                .map(|s| (s.start, s.end, ws.patterns[s.patterns[0]].builtin_kind))
+                .collect::<Vec<_>>(),
+            vec![
+                (1, 2, Some(BuiltinLayoutKind::Whitespace)),
+                (2, 3, Some(BuiltinLayoutKind::Whitespace)),
+                (3, 4, Some(BuiltinLayoutKind::Whitespace)),
+                (4, 5, Some(BuiltinLayoutKind::Whitespace)),
+            ]
+        );
+        assert_eq!(
+            block
+                .spans
+                .iter()
+                .map(|s| (s.start, s.end, block.patterns[s.patterns[0]].builtin_kind))
+                .collect::<Vec<_>>(),
+            vec![(1, 5, Some(BuiltinLayoutKind::BlockComment))]
+        );
+        assert_eq!(
+            line.spans
+                .iter()
+                .map(|s| (s.start, s.end, line.patterns[s.patterns[0]].builtin_kind))
+                .collect::<Vec<_>>(),
+            vec![
+                (1, 4, Some(BuiltinLayoutKind::LineComment)),
+                (4, 5, Some(BuiltinLayoutKind::Whitespace)),
+            ]
+        );
+
+        // 3. Tied custom `#Layout` identities.
+        let tied_parser = parse_def(
+            r#"
+module TIED-LAYOUT
+  syntax #Layout ::= r"[ ]+"
+                   | r"[ \t]+"
+  syntax Id ::= r"[a-z]+" [token]
+  syntax Pair ::= Id Id [symbol(pair)]
+endmodule
+"#,
+            "TIED-LAYOUT",
+        );
+        let tied = tied_parser.observe_layout("a   b");
+        assert!(tied.complete);
+        assert_eq!(tied.patterns.len(), 2);
+        assert!(tied.patterns.iter().all(|p| p.builtin_kind.is_none() && p.production.is_some()));
+        assert_eq!(tied.spans.len(), 1);
+        assert_eq!((tied.spans[0].start, tied.spans[0].end), (1, 4));
+        assert!(tied.spans[0].tied);
+        assert_eq!(tied.spans[0].patterns, vec![0, 1]);
+
+        // 4. Layout edge cases: empty input, multi-byte UTF-8, disabled `#Layout`, and incomplete scan.
+        let empty = pair_parser.observe_layout("");
+        assert!(empty.complete && empty.observed_extent == 0 && empty.input_length == 0);
+        assert!(empty.spans.is_empty());
+
+        // Multi-byte UTF-8 inside a comment (`é` = 2 bytes, `变` = 3 bytes -> `/*é变*/` = 9 bytes).
+        let utf8 = pair_parser.observe_layout("a/*é变*/b");
+        assert!(utf8.complete && utf8.observed_extent == "a/*é变*/b".len());
+        assert_eq!(utf8.spans.len(), 1);
+        assert_eq!((utf8.spans[0].start, utf8.spans[0].end), (1, 10));
+
+        // Unrecognized byte stops the scan honestly with complete = false and exact observed_extent.
+        let incomplete = pair_parser.observe_layout("a ! b");
+        assert!(!incomplete.complete);
+        assert_eq!(incomplete.observed_extent, 2);
+        assert_eq!(incomplete.input_length, 5);
+        assert_eq!(incomplete.spans.len(), 1);
+        assert_eq!((incomplete.spans[0].start, incomplete.spans[0].end), (1, 2));
+
+        // Disabled `#Layout` (`syntax #Layout` with no productions).
+        let no_layout_parser = parse_def(
+            r#"
+module NO-LAYOUT
+  syntax #Layout
+  syntax Id ::= r"[a-z]+" [token]
+endmodule
+"#,
+            "NO-LAYOUT",
+        );
+        let disabled = no_layout_parser.observe_layout("abc");
+        assert!(disabled.complete && disabled.patterns.is_empty() && disabled.spans.is_empty());
+        let disabled_fail = no_layout_parser.observe_layout("a b");
+        assert!(!disabled_fail.complete && disabled_fail.observed_extent == 1);
+
+        // 5. `[locations]` sorts preserve text/KAST invariance between parse and parse_with_provenance.
+        let loc_parser = parse_def(
+            r#"
+module LOC-TEST
+  syntax Id ::= r"[a-z]+" [token]
+  syntax Stmt [locations]
+  syntax Stmt ::= Id
+                | "{" Stmt "}" [symbol(wrap)]
+endmodule
+"#,
+            "LOC-TEST",
+        );
+        let loc_src = " { x } ";
+        let loc_plain = loc_parser
+            .parse_for_presentation(&Sort::new("Stmt"), loc_src)
+            .unwrap();
+        let loc_prov = loc_parser.present(
+            loc_parser
+                .parse_with_provenance(&Sort::new("Stmt"), loc_src, SourceId(0))
+                .unwrap(),
+        );
+        assert_eq!(loc_plain.to_kast_text(), loc_prov.to_kast_text());
+        assert_eq!(
+            loc_plain.to_kast_json().unwrap(),
+            loc_prov.to_kast_json().unwrap()
+        );
+        let extracted = loc_parser.extract_provenance(loc_prov.term());
+        // Synthetic `#location` wrapper has `span: None`, while the wrapped `wrap` node carries `[1, 6)`.
+        assert_eq!(extracted.occurrences[0].start, None);
+        assert!(
+            extracted
+                .occurrences
+                .iter()
+                .any(|occ| occ.start == Some(1) && occ.end == Some(6)),
+            "{:#?}",
+            extracted.occurrences
+        );
     }
 }

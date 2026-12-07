@@ -456,6 +456,13 @@ impl Vocabulary for KrsImplementations {
                         ConfigValue::Value(value) => semantics
                             .encode(&value, &parameter.ty)
                             .map_err(|error| format!("`{name}`: {error}"))?,
+                        ConfigValue::Term(term) => {
+                            let kast = k_rust::kast::json::to_string(&term)
+                                .map_err(|error| format!("`{name}`: {error}"))?;
+                            let kast: serde_json::Value = serde_json::from_str(&kast)
+                                .map_err(|error| format!("`{name}`: {error}"))?;
+                            json!({ "$kast": kast })
+                        }
                         ConfigValue::Text(text) => json!({ "$text": text }),
                         ConfigValue::TextFile(file) => json!({ "$text": file.text }),
                     };

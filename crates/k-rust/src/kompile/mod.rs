@@ -41,7 +41,7 @@ pub use fresh_names::GeneratedVariableIdentity;
 pub use initial_configuration::{
     AdmittedStart, ConfigurationAssembler, ConfigurationError, ContentReading, KompiledStart,
     ProgramGrammar, StartRefusal, UnlocatableTerm, ValueSortMismatch, program_start_position,
-    variable_reading_modules,
+    validate_concrete_kast_input, validate_concrete_kore_pattern, variable_reading_modules,
 };
 #[cfg(any(debug_assertions, feature = "kompile-invariant-checks"))]
 pub use invariants::assert_frontend_pattern;

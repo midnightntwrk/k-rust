@@ -23,7 +23,7 @@ use crate::{
         definition::BackendDefinition,
         open_point::{ParameterReading, ReadingMode},
     },
-    kast::{Sort as KastSort, Term, WellKnownModule},
+    kast::{GeneratedLabel, InternalLabel, Sort as KastSort, Term, WellKnownModule},
     kompile::{
         ExpandedProgram, MacroExpansionDefinition, ProgramExpansion, SortInjectionError,
         SortInjector, TermConversionError, term_to_kore_from_resolved_with_token_module,
@@ -730,6 +730,109 @@ impl<'g> ConfigurationAssembler<'g> {
             value,
         });
         Ok(())
+    }
+
+    /// Lower a caller-supplied KAST term for configuration variable `name` (with or without its
+    /// `$`, including `$PGM`) to KORE at its declared sort, using the exact same macro-expansion
+    /// position, token-hook module, ground typing (`inject_ground`), and placement as
+    /// [`Self::program_term`] and [`Self::bind_term`]. Nothing is bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ConfigurationError::EmptyName`], [`ConfigurationError::UnknownVariable`],
+    /// [`ConfigurationError::ParserModuleNotFound`], [`ConfigurationError::ValueSort`], or any
+    /// macro-expansion, typing, or conversion error.
+    pub fn term_kore_for_variable(
+        &mut self,
+        name: &str,
+        term: Term,
+    ) -> Result<(Pattern, Vec<ParameterReading>), ConfigurationError> {
+        let name = name.strip_prefix('$').unwrap_or(name);
+        if name.is_empty() {
+            return Err(ConfigurationError::EmptyName);
+        }
+        let Some(declared) = self.variables.get(name).cloned() else {
+            return Err(ConfigurationError::UnknownVariable {
+                name: name.into(),
+                available: self
+                    .variables
+                    .keys()
+                    .map(|candidate| format!("${candidate}"))
+                    .collect(),
+            });
+        };
+        let token_module = if name == "PGM" {
+            self.syntax_module.clone()
+        } else {
+            self.parser_module(name, &declared)?
+        };
+        let expanded = self.expand(
+            ParsedProgram::from_term(term),
+            &configuration_position(&declared),
+        )?;
+        let resolved = self.grammar.resolved();
+        let injector = if name == "PGM" {
+            self.ensure_program_injector()?;
+            self.reset_program_injector()
+        } else {
+            if self.injector.is_none() {
+                self.injector = Some(SortInjector::new(resolved, &self.main_module)?);
+            }
+            let injector = self
+                .injector
+                .as_ref()
+                .expect("the injector was created above");
+            injector.reset_sort_parameters();
+            injector
+        };
+        let variable = format!("${name}");
+        let pattern = ConfigurationValue::kore_at(
+            injector,
+            resolved,
+            &self.main_module,
+            &token_module,
+            &expanded,
+            &variable,
+            &declared,
+        )?;
+        Ok((pattern, expanded.readings().to_vec()))
+    }
+
+    /// Lower a caller-supplied KAST term to KORE at `sort` (such as a stated leaf cell's content
+    /// sort), using `main_module` for token hooks, [`configuration_position`] for macro
+    /// expansion, and ground typing (`inject_ground` + placement without top-level collection
+    /// auto-wrapping). Nothing is bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ConfigurationError::ValueSort`] or any macro-expansion, typing, or conversion
+    /// error.
+    pub fn term_kore_at(
+        &mut self,
+        sort: &KastSort,
+        term: Term,
+    ) -> Result<(Pattern, Vec<ParameterReading>), ConfigurationError> {
+        let expanded = self.expand(ParsedProgram::from_term(term), &configuration_position(sort))?;
+        let resolved = self.grammar.resolved();
+        if self.injector.is_none() {
+            self.injector = Some(SortInjector::new(resolved, &self.main_module)?);
+        }
+        let injector = self
+            .injector
+            .as_ref()
+            .expect("the injector was created above");
+        injector.reset_sort_parameters();
+        let variable = sort.to_string();
+        let pattern = ConfigurationValue::kore_at(
+            injector,
+            resolved,
+            &self.main_module,
+            &self.main_module,
+            &expanded,
+            &variable,
+            sort,
+        )?;
+        Ok((pattern, expanded.readings().to_vec()))
     }
 
     /// Bind the configuration variable `name` (with or without its `$`) to `pattern`, a KORE
@@ -2183,6 +2286,185 @@ mod value {
             )
         }
     }
+}
+
+/// Reject symbolic, matching-logic, semantic-cast, or rule-level KAST constructs (`KVariable`,
+/// `KRewrite`, `KAs`, `InjectedKLabel`, `#SemanticCastTo<Sort>`, and all [`InternalLabel`]
+/// `KApply` labels including `#Bottom`, `#Top`, `#Or`, `#And`, `#Equals`, `#AG`, `#EmptyK`,
+/// `#KSequence`, `#fun2`, `#let`, etc.) in a caller-supplied concrete configuration input term.
+/// Checked iteratively for Wasm stack safety.
+pub fn validate_concrete_kast_input(term: &Term) -> Result<(), String> {
+    let mut stack = vec![term];
+    while let Some(node) = stack.pop() {
+        match node.unannotated() {
+            Term::Variable { name, .. } => {
+                return Err(format!(
+                    "configuration KAST input must be ground (found variable `{name}`)"
+                ));
+            }
+            Term::Rewrite { .. } => {
+                return Err(
+                    "configuration KAST input must be a concrete term (found rewrite `KRewrite`)"
+                        .to_owned(),
+                );
+            }
+            Term::As { .. } => {
+                return Err(
+                    "configuration KAST input must be a concrete term (found alias pattern `KAs`)"
+                        .to_owned(),
+                );
+            }
+            Term::InjectedLabel(label) => {
+                return Err(format!(
+                    "configuration KAST input does not support injected label `{}`",
+                    label.name
+                ));
+            }
+            Term::Apply { label, arguments } => {
+                if let Some(internal) = InternalLabel::of(&label.name) {
+                    if matches!(internal, InternalLabel::KSequence | InternalLabel::EmptyK) {
+                        return Err(format!(
+                            "configuration KAST input must be a concrete term (use `KSequence` nodes rather than internal label `{}`)",
+                            internal.as_str()
+                        ));
+                    }
+                    return Err(format!(
+                        "configuration KAST input must be a concrete term (found internal or matching-logic label `{}`)",
+                        internal.as_str()
+                    ));
+                }
+                if matches!(label.generated(), Some(GeneratedLabel::SemanticCast { .. })) {
+                    return Err(format!(
+                        "configuration KAST input must be a concrete term (found semantic cast label `{}`)",
+                        label.name
+                    ));
+                }
+                stack.extend(arguments.iter().rev());
+            }
+            Term::Sequence(items) => stack.extend(items.iter().rev()),
+            Term::Token { .. } | Term::Annotated { .. } => {}
+        }
+    }
+    Ok(())
+}
+
+/// Reject sort variables in a concrete KORE sort, checked iteratively for Wasm stack safety.
+fn validate_concrete_kore_sort(sort: &Sort) -> Result<(), String> {
+    let mut stack = vec![sort];
+    while let Some(node) = stack.pop() {
+        match node {
+            Sort::Variable(name) => {
+                return Err(format!(
+                    "configuration input lowered to non-concrete sort variable `{name}`"
+                ));
+            }
+            Sort::Application { arguments, .. } => stack.extend(arguments.iter().rev()),
+        }
+    }
+    Ok(())
+}
+
+/// Reject variables, sort variables, matching-logic connectives, reachability-modality symbols
+/// (`allPathGlobally`, `weakExistsFinally`, `weakAlwaysFinally`), and undeclared compiler-internal
+/// symbols (`Lbl'Hash'SemanticCastTo*`, `Lbl'Hash'EmptyK`, `Lbl'Hash'KSequence`) in a lowered
+/// concrete KORE configuration pattern, including after macro expansion. Checked iteratively for
+/// Wasm stack safety.
+pub fn validate_concrete_kore_pattern(pattern: &Pattern) -> Result<(), String> {
+    let mut stack = vec![pattern];
+    while let Some(node) = stack.pop() {
+        match node {
+            Pattern::String(_) => {}
+            Pattern::DomainValue { sort, .. } => {
+                validate_concrete_kore_sort(sort)?;
+            }
+            Pattern::Application { symbol, arguments }
+            | Pattern::AssociativeApplication {
+                symbol, arguments, ..
+            } => {
+                if matches!(
+                    symbol.name.as_str(),
+                    "allPathGlobally" | "weakExistsFinally" | "weakAlwaysFinally"
+                ) {
+                    return Err(format!(
+                        "configuration input lowered to non-concrete modality symbol `{}`",
+                        symbol.name
+                    ));
+                }
+                if matches!(
+                    symbol.name.as_str(),
+                    "Lbl'Hash'EmptyK" | "Lbl'Hash'KSequence"
+                ) || symbol.name.starts_with("Lbl'Hash'SemanticCastTo")
+                {
+                    return Err(format!(
+                        "configuration input lowered to compiler-internal symbol `{}`",
+                        symbol.name
+                    ));
+                }
+                for param in &symbol.sort_parameters {
+                    validate_concrete_kore_sort(param)?;
+                }
+                stack.extend(arguments.iter().rev());
+            }
+            Pattern::Variable(variable) => {
+                return Err(format!(
+                    "configuration input lowered to non-ground pattern (found variable `{}`)",
+                    variable.name
+                ));
+            }
+            Pattern::Top { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\top`".to_owned());
+            }
+            Pattern::Bottom { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\bottom`".to_owned());
+            }
+            Pattern::And { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\and`".to_owned());
+            }
+            Pattern::Or { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\or`".to_owned());
+            }
+            Pattern::Not { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\not`".to_owned());
+            }
+            Pattern::Next { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\next`".to_owned());
+            }
+            Pattern::Implies { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\implies`".to_owned());
+            }
+            Pattern::Iff { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\iff`".to_owned());
+            }
+            Pattern::Rewrites { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\rewrites`".to_owned());
+            }
+            Pattern::Exists { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\exists`".to_owned());
+            }
+            Pattern::Forall { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\forall`".to_owned());
+            }
+            Pattern::Mu { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\mu`".to_owned());
+            }
+            Pattern::Nu { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\nu`".to_owned());
+            }
+            Pattern::Ceil { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\ceil`".to_owned());
+            }
+            Pattern::Floor { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\floor`".to_owned());
+            }
+            Pattern::Equals { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\equals`".to_owned());
+            }
+            Pattern::In { .. } => {
+                return Err("configuration input lowered to matching-logic connective `\\in`".to_owned());
+            }
+        }
+    }
+    Ok(())
 }
 
 /// A program read at a K-declared position prefers one item, using the same

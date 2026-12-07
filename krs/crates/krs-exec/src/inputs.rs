@@ -50,6 +50,8 @@
 //! |---|---|---|
 //! | `{"$text": "K text"}` | the text, parsed at the parameter's sort as `-c` parses it, or at a stated cell's sort | a whole input, and a whole cell a case's `instances` states |
 //! | `{"$text-file": "path"}` | the file's UTF-8 text, as `$text`; parse locations carry the file's name | as `$text` |
+//! | `{"$kast": {"format": "KAST", "version": 4, "term": ...}}` | a typed KAST JSON v4 term, macro-expanded, sort-injected, and checked against the parameter's or cell's sort (`ConfigurationAssembler::program_term` / `bind_term`) | a whole input, and a whole cell a case's `instances` states |
+//! | `{"$kast-file": "path"}` | the file's UTF-8 KAST JSON v4 document, as `$kast` | as `$kast` |
 //! | `{"$file": "path"}` | a `Bytes` of the file's bytes, unchanged | anywhere `Bytes` fits |
 //! | `{"$hex": "00ff1a"}` | a `Bytes` of the bytes the hex digits spell (an even count, either case, no separators) | anywhere `Bytes` fits |
 //! | `{"$data-file": "path"}` | the document the file holds (`.json` or `.toml`, by extension), decoded at this position | anywhere |
@@ -68,7 +70,7 @@
 //! where no K text of the definition spells it (`"top"` at a sort whose tokens match
 //! `@[a-z]+`), while `$text` of the same text fails to parse.
 //!
-//! A path in `$file`, `$text-file` or `$data-file` is relative to the document that holds it
+//! A path in `$file`, `$text-file`, `$kast-file` or `$data-file` is relative to the document that holds it
 //! (the case file, or the data file that includes it), and the decoder reads no file itself: the
 //! caller's [`InputFiles`] resolves and reads it. A `$data-file` that includes itself, directly
 //! or through others, is refused naming the cycle.
@@ -141,7 +143,7 @@
 //! declared element types. The decoder's own checks make the refusal earlier and name the
 //! position inside the document.
 //!
-//! Not in the encoding: `$text` inside a value (below a whole input or a whole stated cell), sort-parametric productions (refused as
+//! Not in the encoding: `$text` or `$kast` inside a value (below a whole input or a whole stated cell), sort-parametric productions (refused as
 //! [`ValueIndex::ctor`] refuses them), and console input.
 //!
 //! ## The canonical document of a value
@@ -2577,12 +2579,14 @@ pub(crate) struct Refusal {
     pub(crate) message: String,
 }
 
-/// What a whole input's document gives: K text to parse, or a value.
+/// What a whole input's document gives: K text to parse, a typed KAST term, or a value.
 pub(crate) enum Decoded {
     /// `$text`.
     Text(String),
     /// `$text-file`, with the file's resolved name.
     TextFile(ProgramInput),
+    /// `$kast` or `$kast-file`.
+    Term(k_rust::kast::Term),
     /// Any other document.
     Value(Value),
 }
@@ -2592,6 +2596,7 @@ impl From<Decoded> for ConfigValue {
         match decoded {
             Decoded::Text(text) => Self::Text(text),
             Decoded::TextFile(file) => Self::TextFile(file),
+            Decoded::Term(term) => Self::Term(term),
             Decoded::Value(value) => Self::Value(value),
         }
     }
@@ -2620,6 +2625,33 @@ pub(crate) fn decode(
             let text = String::from_utf8(bytes)
                 .map_err(|_| decoder.refuse(&format!("`$text-file` `{name}` is no UTF-8 text")))?;
             Ok(Decoded::TextFile(ProgramInput { name, text }))
+        }
+        Ok(Some(("$kast", body))) => {
+            if !body.is_object() {
+                return Err(decoder.refuse("`$kast` takes a KAST JSON v4 object"));
+            }
+            let json = serde_json::to_string(body).map_err(|error| {
+                decoder.refuse(&format!("`$kast` cannot be serialized as JSON: {error}"))
+            })?;
+            let term = k_rust::kast::json::from_str(&json).map_err(|error| {
+                decoder.refuse(&format!("`$kast` is not a valid KAST JSON v4 document: {error}"))
+            })?;
+            crate::configuration::validate_ground_kast_term(&term)
+                .map_err(|message| decoder.refuse(&format!("`$kast`: {message}")))?;
+            Ok(Decoded::Term(term))
+        }
+        Ok(Some(("$kast-file", body))) => {
+            let (name, bytes) = decoder.read_file("$kast-file", body)?;
+            let text = String::from_utf8(bytes)
+                .map_err(|_| decoder.refuse(&format!("`$kast-file` `{name}` is no UTF-8 text")))?;
+            let term = k_rust::kast::json::from_str(&text).map_err(|error| {
+                decoder.refuse(&format!(
+                    "`$kast-file` `{name}` is not a valid KAST JSON v4 document: {error}"
+                ))
+            })?;
+            crate::configuration::validate_ground_kast_term(&term)
+                .map_err(|message| decoder.refuse(&format!("`$kast-file` `{name}`: {message}")))?;
+            Ok(Decoded::Term(term))
         }
         Ok(_) => decoder.decode(document, ty).map(Decoded::Value),
         Err(message) => Err(decoder.refuse(&format!("{message}{}", decoder.dollar_key_hint(ty)))),
@@ -3639,6 +3671,9 @@ impl<'a> Decoder<'a> {
             "$text" | "$text-file" => Err(self.refuse(&format!(
                 "`{tag}` stands for a whole input, which is parsed at the input's sort; inside a value write the value's own form"
             ))),
+            "$kast" | "$kast-file" => Err(self.refuse(&format!(
+                "`{tag}` stands for a whole input or stated cell; inside a value write the value's own form"
+            ))),
             "$file" => {
                 let (_, bytes) = self.read_file(tag, body)?;
                 Ok(Value::Bytes(bytes))
@@ -3766,7 +3801,7 @@ impl<'a> Decoder<'a> {
                 self.construct(&decl, name, arguments, false)
             }
             other => Err(self.refuse(&format!(
-                "unknown tag `{other}`; the tags are $text, $text-file, $file, $hex, $data-file, $string, $int, $float, $token, $list, $set, $seq, $map, $ctor and $call{}",
+                "unknown tag `{other}`; the tags are $text, $text-file, $kast, $kast-file, $file, $hex, $data-file, $string, $int, $float, $token, $list, $set, $seq, $map, $ctor and $call{}",
                 self.dollar_key_hint(ty)
             ))),
         }

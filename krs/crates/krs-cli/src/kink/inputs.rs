@@ -150,20 +150,23 @@ impl InputDecoder for KrsInputs {
         files: &mut dyn kink_flow::admit::InputFiles,
     ) -> Result<(String, Term), String> {
         let document = krs_exec::toml_document(document).map_err(|error| error.to_string())?;
-        self.with_semantics("reading a typed input", |semantics| {
+        self.with_semantics_mut("reading a typed input", |semantics| {
             let value = semantics
                 .decode_input(name, &document, &mut ManifestFiles(files))
                 .map_err(|error| error.to_string())?;
-            let ConfigValue::Value(value) = value else {
-                return Err(
+            match value {
+                ConfigValue::Value(value) => semantics
+                    .input_term(name, &value)
+                    .map_err(|error| error.to_string()),
+                ConfigValue::Term(term) => semantics
+                    .validate_input_term(name, &term)
+                    .map_err(|error| error.to_string()),
+                ConfigValue::Text(_) | ConfigValue::TextFile(_) => Err(
                     "`$text` and `$text-file` are K text, which a case binds under `variables` \
                      (kink reads it by the rule krs-exec does); a typed input is data"
                         .to_owned(),
-                );
-            };
-            semantics
-                .input_term(name, &value)
-                .map_err(|error| error.to_string())
+                ),
+            }
         })
     }
 

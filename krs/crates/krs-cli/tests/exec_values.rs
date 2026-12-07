@@ -750,7 +750,7 @@ fn typed_shorthands_need_their_type() {
         // A key that starts with `$` makes the object a tagged form; the map is written in pairs.
         assert_eq!(
             refused("regs", json!({"$x": 1})),
-            "input `regs` (Map<Reg, Int>): unknown tag `$x`; the tags are $text, $text-file, $file, $hex, $data-file, $string, $int, $float, $token, $list, $set, $seq, $map, $ctor and $call; a map with a key that starts with `$` is written as an array of [key, value] pairs"
+            "input `regs` (Map<Reg, Int>): unknown tag `$x`; the tags are $text, $text-file, $kast, $kast-file, $file, $hex, $data-file, $string, $int, $float, $token, $list, $set, $seq, $map, $ctor and $call; a map with a key that starts with `$` is written as an array of [key, value] pairs"
         );
         assert_eq!(
             refused("regs", json!({"$x": 1, "A": 2})),
@@ -1729,4 +1729,244 @@ proptest! {
             assert_eq!(cells, expected);
         });
     }
+}
+
+#[test]
+fn typed_kast_inputs_round_trip_parametric_wrappers_and_refuse_invalid_terms() {
+    with_semantics(|semantics| {
+        let index = semantics.values().clone();
+        let v7 = index.ctor("ValSyntax::V", [("n", 7.into())]).unwrap();
+        let (_, v7_term) = semantics.input_term("val", &v7).unwrap();
+        let wrapped_term = k_rust::kast::Term::Apply {
+            label: k_rust::kast::Label::new("wrap"),
+            arguments: vec![v7_term],
+        };
+        let kast_json = k_rust::kast::json::to_string(&wrapped_term).unwrap();
+        let kast_doc: serde_json::Value = serde_json::from_str(&kast_json).unwrap();
+
+        // 1. Inline `{"$kast": ...}` decodes to `ConfigValue::Term`.
+        let inline = semantics
+            .decode_input("val", &json!({ "$kast": kast_doc }), &mut NoFiles)
+            .unwrap();
+        assert_eq!(inline, ConfigValue::Term(wrapped_term.clone()));
+
+        // 2. File-backed `{"$kast-file": ...}` decodes to the exact same `ConfigValue::Term`.
+        let mut files = Files::default();
+        files
+            .files
+            .insert("wrapped.kast.json".to_owned(), kast_json.into_bytes());
+        let from_file = semantics
+            .decode_input("val", &json!({ "$kast-file": "wrapped.kast.json" }), &mut files)
+            .unwrap();
+        assert_eq!(from_file, ConfigValue::Term(wrapped_term));
+
+        // 3. Round-trip into configuration matches parsing `"wrap(v(7))"` directly, even though
+        //    `Wrap` is a parametric constructor refused by `$ctor`/`encode`.
+        let default_values = values(semantics);
+        let base_vars = |val_binding: ConfigValue| {
+            let mut vars = default_values
+                .iter()
+                .map(|(name, value)| (*name, ConfigValue::from(value.clone())))
+                .collect::<Vec<_>>();
+            let last = vars.len() - 1;
+            vars[last].1 = val_binding;
+            vars
+        };
+        let expected_cells = initial_cells(semantics, base_vars("wrap(v(7))".into()));
+        let inline_cells = initial_cells(semantics, base_vars(inline));
+        let file_cells = initial_cells(semantics, base_vars(from_file));
+        assert_eq!(inline_cells, expected_cells);
+        assert_eq!(file_cells, expected_cells);
+
+        // 4. Nested `$kast` / `$kast-file` inside another value is refused cleanly.
+        let nested_err = semantics
+            .decode_input("bus", &json!([{ "$kast": kast_doc }]), &mut NoFiles)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            nested_err.contains("`$kast` stands for a whole input or stated cell"),
+            "{nested_err}"
+        );
+
+        // 5. Wrong sort (`Int` at `Bool`-sorted `EI`) is refused at configuration time.
+        let wrong_sort = k_rust::kast::Term::Token {
+            token: "1".to_owned(),
+            sort: k_rust::kast::Sort::new("Int"),
+        };
+        let mut wrong_sort_vars = base_vars(ConfigValue::from(v7));
+        wrong_sort_vars[1].1 = ConfigValue::Term(wrong_sort);
+        assert!(configure(semantics, wrong_sort_vars).is_err());
+
+        // 6. Symbolic, matching-logic, and rule-level KAST terms (`KVariable`, `KRewrite`,
+        //    `KAs`, `InjectedKLabel`, `#Bottom`, `#Top`, `#Or`, `#Equals`) are refused at decode,
+        //    configure, and validate_input_term.
+        let tok_val = k_rust::kast::Term::Token {
+            token: "1".to_owned(),
+            sort: k_rust::kast::Sort::new("Int"),
+        };
+        for bad in [
+            k_rust::kast::Term::Variable {
+                name: "X".to_owned(),
+                sort: Some(k_rust::kast::Sort::new("Val")),
+            },
+            k_rust::kast::Term::Variable {
+                name: "X".to_owned(),
+                sort: None,
+            },
+            k_rust::kast::Term::Rewrite {
+                left: Box::new(tok_val.clone()),
+                right: Box::new(tok_val.clone()),
+            },
+            k_rust::kast::Term::As {
+                pattern: Box::new(tok_val.clone()),
+                alias: Box::new(tok_val.clone()),
+            },
+            k_rust::kast::Term::InjectedLabel(k_rust::kast::Label::new("wrap")),
+            k_rust::kast::Term::Apply {
+                label: k_rust::kast::Label::with_parameters(
+                    "#Bottom",
+                    vec![k_rust::kast::Sort::new("Val")],
+                ),
+                arguments: Vec::new(),
+            },
+            k_rust::kast::Term::Apply {
+                label: k_rust::kast::Label::with_parameters(
+                    "#Top",
+                    vec![k_rust::kast::Sort::new("Val")],
+                ),
+                arguments: Vec::new(),
+            },
+            k_rust::kast::Term::Apply {
+                label: k_rust::kast::Label::with_parameters(
+                    "#Or",
+                    vec![k_rust::kast::Sort::new("Int")],
+                ),
+                arguments: vec![tok_val.clone(), tok_val.clone()],
+            },
+            k_rust::kast::Term::Apply {
+                label: k_rust::kast::Label::with_parameters(
+                    "#Equals",
+                    vec![k_rust::kast::Sort::new("Int"), k_rust::kast::Sort::new("Val")],
+                ),
+                arguments: vec![tok_val.clone(), tok_val.clone()],
+            },
+            k_rust::kast::Term::Apply {
+                label: k_rust::kast::Label::new("#SemanticCastToVal"),
+                arguments: vec![tok_val.clone()],
+            },
+            k_rust::kast::Term::Apply {
+                label: k_rust::kast::Label::new("#EmptyK"),
+                arguments: Vec::new(),
+            },
+            k_rust::kast::Term::Apply {
+                label: k_rust::kast::Label::new("#KSequence"),
+                arguments: vec![tok_val, k_rust::kast::Term::Sequence(Vec::new())],
+            },
+        ] {
+            let bad_json: serde_json::Value =
+                serde_json::from_str(&k_rust::kast::json::to_string(&bad).unwrap()).unwrap();
+            let decode_err = semantics
+                .decode_input("val", &json!({ "$kast": bad_json }), &mut NoFiles)
+                .unwrap_err()
+                .to_string();
+            assert!(
+                decode_err.contains("must be ground")
+                    || decode_err.contains("must be a concrete term")
+                    || decode_err.contains("does not support injected label"),
+                "{decode_err}"
+            );
+            assert!(configure(semantics, base_vars(ConfigValue::Term(bad.clone()))).is_err());
+            assert!(semantics.validate_input_term("val", &bad).is_err());
+        }
+
+        // 7. `validate_input_term` accepts valid parametric wrapper KAST and refuses collection
+        //    element sort mismatches (e.g., `Bool` key in `regs: Map<Reg, Int>`).
+        let ConfigValue::Term(valid_term) = semantics
+            .decode_input("val", &json!({ "$kast": kast_doc }), &mut NoFiles)
+            .unwrap()
+        else {
+            unreachable!();
+        };
+        let (var_name, validated) = semantics.validate_input_term("val", &valid_term).unwrap();
+        assert_eq!(var_name, "VAL");
+        assert_eq!(validated, valid_term);
+
+        let bad_map_term = k_rust::kast::Term::Apply {
+            label: k_rust::kast::Label::new("_|->_"),
+            arguments: vec![
+                k_rust::kast::Term::Token {
+                    token: "true".to_owned(),
+                    sort: k_rust::kast::Sort::new("Bool"),
+                },
+                k_rust::kast::Term::Token {
+                    token: "1".to_owned(),
+                    sort: k_rust::kast::Sort::new("Int"),
+                },
+            ],
+        };
+        let map_err = semantics.validate_input_term("regs", &bad_map_term).unwrap_err();
+        assert!(
+            matches!(map_err, krs_exec::ExecError::CollectionElementSort(_)),
+            "expected CollectionElementSort, got: {map_err}"
+        );
+
+        // 8. Stated cells (`instances`) accept `$kast` and `$kast-file` and refuse non-ground KAST.
+        let int_kast = k_rust::kast::json::to_string(&k_rust::kast::Term::Token {
+            token: "42".to_owned(),
+            sort: k_rust::kast::Sort::new("Int"),
+        })
+        .unwrap();
+        let int_kast_doc: serde_json::Value = serde_json::from_str(&int_kast).unwrap();
+        let mut cell_files = Files::default();
+        cell_files
+            .files
+            .insert("id.kast.json".to_owned(), int_kast.into_bytes());
+        let base_state = configure(semantics, base_vars("wrap(v(7))".into())).unwrap();
+        for inst_doc in [
+            json!({ "threads": { "thread": [{ "id": { "$kast": int_kast_doc } }] } }),
+            json!({ "threads": { "thread": [{ "id": { "$kast-file": "id.kast.json" } }] } }),
+        ] {
+            let case = krs_exec::Case {
+                instances: Some(inst_doc),
+                ..krs_exec::Case::default()
+            };
+            let stated = semantics
+                .state_instances(base_state.clone(), &case, &mut cell_files)
+                .unwrap();
+            let report = semantics
+                .run(
+                    &stated,
+                    RunOptions {
+                        depth: Some(0),
+                        ..RunOptions::default()
+                    },
+                )
+                .unwrap();
+            let View::State(view) = semantics.view(&report.state).unwrap() else {
+                panic!("expected state view");
+            };
+            assert_eq!(view.instances("threads.thread").unwrap()[0].value("id").unwrap(), 42.into());
+        }
+        let bad_cell_case = krs_exec::Case {
+            instances: Some(json!({
+                "threads": {
+                    "thread": [{
+                        "id": {
+                            "$kast": {
+                                "format": "KAST",
+                                "version": 4,
+                                "term": { "node": "KVariable", "name": "N", "sort": { "node": "KSort", "name": "Int", "params": [] } }
+                            }
+                        }
+                    }]
+                }
+            })),
+            ..krs_exec::Case::default()
+        };
+        assert!(
+            semantics
+                .state_instances(base_state, &bad_cell_case, &mut NoFiles)
+                .is_err()
+        );
+    });
 }

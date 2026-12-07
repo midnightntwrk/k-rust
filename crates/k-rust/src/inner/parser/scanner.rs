@@ -50,15 +50,88 @@ pub(crate) const DEFAULT_LAYOUT: [&str; 3] = [
     "([\\ \\t\\n-\\r\u{85}\u{2028}\u{2029}])",
 ];
 
+/// Built-in layout pattern kind for K's `DEFAULT-LAYOUT` rules; custom `#Layout` productions
+/// carry `None`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+pub enum BuiltinLayoutKind {
+    BlockComment,
+    LineComment,
+    Whitespace,
+}
+
+/// One compiled `#Layout` pattern in the scanner's layout table.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LayoutPatternInfo {
+    /// Zero-based index in [`LayoutObservation::patterns`].
+    pub index: usize,
+    /// Canonicalized K regular expression for this layout rule.
+    pub canonical: String,
+    /// Original regex source text from `#Layout` (or `DEFAULT-LAYOUT`).
+    pub source: String,
+    /// Built-in kind when from `DEFAULT-LAYOUT`; `None` for custom `#Layout` productions.
+    pub builtin_kind: Option<BuiltinLayoutKind>,
+    /// Content-addressed identity of the declaring `#Layout` production, if custom.
+    pub production: Option<crate::kast::ProductionIdentity>,
+}
+
+/// One winning layout match observed by the scanner during a deterministic left-to-right scan.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LayoutSpan {
+    /// Half-open UTF-8 byte start offset in the scanned input.
+    pub start: usize,
+    /// Half-open UTF-8 byte end offset in the scanned input.
+    pub end: usize,
+    /// Indices into [`LayoutObservation::patterns`] of every `#Layout` pattern matching
+    /// `[start, end)`, in ascending pattern-index order (non-empty).
+    pub patterns: Vec<usize>,
+    /// Whether more than one `#Layout` pattern tied at the winning longest match `end`.
+    pub tied: bool,
+}
+
+/// Purely observational scanner layout record for an input string.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LayoutObservation {
+    /// The grammar's compiled `#Layout` patterns, in grammar order.
+    pub patterns: Vec<LayoutPatternInfo>,
+    /// Every winning layout span observed before the scan stopped, in ascending byte order.
+    pub spans: Vec<LayoutSpan>,
+    /// Byte offset up to which the scanner advanced (`input_length` when complete).
+    pub observed_extent: usize,
+    /// Total UTF-8 byte length of the input.
+    pub input_length: usize,
+    /// Whether the linear scanner walk reached `input_length` without stopping on an unmatched
+    /// byte or zero-width token winner.
+    pub complete: bool,
+}
+
+const DEFAULT_LAYOUT_RULES: [(&str, BuiltinLayoutKind); 3] = [
+    (DEFAULT_LAYOUT[0], BuiltinLayoutKind::BlockComment),
+    (DEFAULT_LAYOUT[1], BuiltinLayoutKind::LineComment),
+    (DEFAULT_LAYOUT[2], BuiltinLayoutKind::Whitespace),
+];
+
+#[derive(Clone, Debug)]
+struct LayoutRule {
+    regex: CompiledKRegex,
+    source: String,
+    builtin_kind: Option<BuiltinLayoutKind>,
+    production: Option<crate::kast::ProductionIdentity>,
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Layout {
-    patterns: Vec<CompiledKRegex>,
+    patterns: Vec<LayoutRule>,
 }
 
 impl Default for Layout {
     fn default() -> Self {
-        Self::compile(DEFAULT_LAYOUT, &BTreeMap::new())
-            .expect("the built-in DEFAULT-LAYOUT regular expressions must be valid")
+        Self::compile_rules(
+            DEFAULT_LAYOUT_RULES.into_iter().map(|(source, kind)| {
+                (source.to_owned(), Some(kind), None)
+            }),
+            &BTreeMap::new(),
+        )
+        .expect("the built-in DEFAULT-LAYOUT regular expressions must be valid")
     }
 }
 
@@ -70,49 +143,114 @@ impl Layout {
     }
 
     pub(super) fn compile(
-        sources: impl IntoIterator<Item = impl AsRef<str>>,
+        sources: impl IntoIterator<Item = (String, Option<crate::kast::ProductionIdentity>)>,
         lexical: &BTreeMap<String, KRegex>,
     ) -> Result<Self, ParseError> {
-        let patterns = sources
+        Self::compile_rules(
+            sources
+                .into_iter()
+                .map(|(source, production)| (source, None, production)),
+            lexical,
+        )
+    }
+
+    pub(super) fn compile_with_default(
+        sources: impl IntoIterator<Item = (String, Option<crate::kast::ProductionIdentity>)>,
+        lexical: &BTreeMap<String, KRegex>,
+    ) -> Result<Self, ParseError> {
+        Self::compile_rules(
+            DEFAULT_LAYOUT_RULES
+                .into_iter()
+                .map(|(source, kind)| (source.to_owned(), Some(kind), None))
+                .chain(
+                    sources
+                        .into_iter()
+                        .map(|(source, production)| (source, None, production)),
+                ),
+            lexical,
+        )
+    }
+
+    fn compile_rules(
+        rules: impl IntoIterator<
+            Item = (
+                String,
+                Option<BuiltinLayoutKind>,
+                Option<crate::kast::ProductionIdentity>,
+            ),
+        >,
+        lexical: &BTreeMap<String, KRegex>,
+    ) -> Result<Self, ParseError> {
+        let patterns = rules
             .into_iter()
-            .map(|source| compile_k_regex(source.as_ref(), lexical))
-            .collect::<Result<Vec<_>, _>>()?;
+            .map(|(source, builtin_kind, production)| {
+                let regex = compile_k_regex(&source, lexical)?;
+                Ok(LayoutRule {
+                    regex,
+                    source,
+                    builtin_kind,
+                    production,
+                })
+            })
+            .collect::<Result<Vec<_>, ParseError>>()?;
         if patterns.is_empty() {
             return Ok(Self::disabled());
         }
         // A layout that may be empty somewhere would let the scanner stop without consuming
         // input, so its body may not match the empty string, whatever its anchors.
-        if patterns.iter().any(CompiledKRegex::may_match_empty) {
+        if patterns
+            .iter()
+            .any(|rule| rule.regex.may_match_empty())
+        {
             return Err(ParseError::EmptyLayout);
         }
         Ok(Self { patterns })
     }
 
-    pub(super) fn compile_with_default(
-        sources: impl IntoIterator<Item = impl AsRef<str>>,
-        lexical: &BTreeMap<String, KRegex>,
-    ) -> Result<Self, ParseError> {
-        Self::compile(
-            DEFAULT_LAYOUT
-                .into_iter()
-                .map(str::to_owned)
-                .chain(sources.into_iter().map(|source| source.as_ref().to_owned())),
-            lexical,
-        )
-    }
-
     fn longest_match(&self, input: &str, position: usize) -> Option<usize> {
         self.patterns
             .iter()
-            .filter_map(|regex| match_k_regex(regex, input, position))
+            .filter_map(|rule| match_k_regex(&rule.regex, input, position))
             .max()
+    }
+
+    /// Indices of every `#Layout` pattern matching `input[position..end]` at its whole length,
+    /// in ascending pattern-index order.
+    pub(super) fn matching_patterns(
+        &self,
+        input: &str,
+        position: usize,
+        end: usize,
+    ) -> Vec<usize> {
+        self.patterns
+            .iter()
+            .enumerate()
+            .filter_map(|(index, rule)| {
+                (match_k_regex(&rule.regex, input, position) == Some(end)).then_some(index)
+            })
+            .collect()
+    }
+
+    /// Metadata for every compiled `#Layout` pattern in grammar order.
+    pub(super) fn pattern_infos(&self) -> Vec<LayoutPatternInfo> {
+        self.patterns
+            .iter()
+            .enumerate()
+            .map(|(index, rule)| LayoutPatternInfo {
+                index,
+                canonical: rule.regex.canonical.clone(),
+                source: rule.source.clone(),
+                builtin_kind: rule.builtin_kind,
+                production: rule.production,
+            })
+            .collect()
     }
 
     /// Whether a layout regex matches `input[position..end]` at its whole length.
     fn matches_whole(&self, input: &str, position: usize, end: usize) -> bool {
         self.patterns
             .iter()
-            .any(|regex| match_k_regex(regex, input, position) == Some(end))
+            .any(|rule| match_k_regex(&rule.regex, input, position) == Some(end))
     }
 }
 
@@ -850,9 +988,9 @@ impl Scanner {
         let regex = layout
             .patterns
             .iter()
-            .filter(|regex| match_k_regex(regex, input, position) == Some(end))
-            .min_by(|left, right| left.canonical.cmp(&right.canonical))?;
-        let description = format!("r{:?}", regex.canonical);
+            .filter(|rule| match_k_regex(&rule.regex, input, position) == Some(end))
+            .min_by(|left, right| left.regex.canonical.cmp(&right.regex.canonical))?;
+        let description = format!("r{:?}", regex.regex.canonical);
         Some(HaltReason::BesideRegex {
             view,
             literal_declaration: literal_site.declaration(Some(literal.precedence)),

@@ -15,6 +15,7 @@ use k_rust::{
         ConfigurationAssembler, ConfigurationError, MacroExpansionDefinition, ProgramGrammar,
         SortInjector, encode_kore_sort, initial_configuration::parser_modules,
         program_start_position, term_to_kore_from_resolved_with_token_module,
+        validate_concrete_kast_input, validate_concrete_kore_pattern,
     },
     kore::ast::{Pattern, Sort, Symbol},
     names::BuiltinSort,
@@ -73,6 +74,12 @@ fn start_readings(start: &k_rust::kompile::KompiledStart) -> Vec<StartReadingArg
         }
     }
     readings
+}
+
+/// Reject symbolic, matching-logic, or rule-level KAST constructs in a caller-supplied concrete
+/// configuration input term.
+pub(crate) fn validate_ground_kast_term(term: &k_rust::kast::Term) -> Result<(), String> {
+    validate_concrete_kast_input(term)
 }
 
 /// `frontend` with the sort predicates `isS` and projections `project:S` the compiled definition
@@ -697,6 +704,57 @@ impl Configuration {
             &self.main_module,
             &term,
         )?)
+    }
+
+    /// The KORE and macro content readings of a caller-supplied KAST term for configuration
+    /// variable `variable` (without `$`): checked concrete before and after macro expansion,
+    /// typed and placed through [`ConfigurationAssembler::term_kore_for_variable`] (matching
+    /// `program_term` / `bind_term` identically).
+    pub(crate) fn typed_ground_kore_for_variable(
+        &mut self,
+        variable: &str,
+        term: &k_rust::kast::Term,
+    ) -> Result<(Pattern, Vec<StartReadingArg>), Box<dyn Error>> {
+        validate_concrete_kast_input(term)?;
+        let (pattern, content_readings) = self
+            .assembler
+            .term_kore_for_variable(variable, term.clone())?;
+        validate_concrete_kore_pattern(&pattern)?;
+        let mut readings = Vec::new();
+        for reading in content_readings {
+            let arg = StartReadingArg {
+                parameter: reading.parameter.to_owned(),
+                reading: reading.reading.to_owned(),
+            };
+            if !readings.contains(&arg) {
+                readings.push(arg);
+            }
+        }
+        Ok((pattern, readings))
+    }
+
+    /// The KORE and macro content readings of a caller-supplied KAST term placed at `sort` (for
+    /// stated leaf cells given via `$kast`/`$kast-file`): checked concrete before and after macro
+    /// expansion, typed and placed through [`ConfigurationAssembler::term_kore_at`].
+    pub(crate) fn typed_ground_kore_at(
+        &mut self,
+        term: &k_rust::kast::Term,
+        sort: &KastSort,
+    ) -> Result<(Pattern, Vec<StartReadingArg>), Box<dyn Error>> {
+        validate_concrete_kast_input(term)?;
+        let (pattern, content_readings) = self.assembler.term_kore_at(sort, term.clone())?;
+        validate_concrete_kore_pattern(&pattern)?;
+        let mut readings = Vec::new();
+        for reading in content_readings {
+            let arg = StartReadingArg {
+                parameter: reading.parameter.to_owned(),
+                reading: reading.reading.to_owned(),
+            };
+            if !readings.contains(&arg) {
+                readings.push(arg);
+            }
+        }
+        Ok((pattern, readings))
     }
 
     /// K text parsed as a cell's content is ([`Self::parse_cell`]), typed at the position of

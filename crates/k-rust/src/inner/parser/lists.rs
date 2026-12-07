@@ -46,7 +46,7 @@ use std::rc::Rc;
 use k_rust_kore::measure::{self, Algorithm};
 
 use crate::definition::{PartialOrder, ProductionItem};
-use crate::kast::{FrontendSort, GeneratedLabel, InternalLabel, Sort, Term};
+use crate::kast::{FrontendSort, GeneratedLabel, InternalLabel, Sort, Term, TermSpan};
 use crate::names::BuiltinSort;
 
 use super::disambiguation::collect_in_structural_order;
@@ -677,10 +677,12 @@ impl Grammar {
         else {
             return Ok(Rc::clone(child));
         };
+        let (terminator_metadata, list_metadata) =
+            singleton_list_metadata(child.span(), list.left_associative);
         let terminator = session.intern(PackedTerm::production(
             terminator,
             Vec::new(),
-            TermMetadata::default(),
+            terminator_metadata,
         ));
         let children = if list.left_associative {
             vec![terminator, Rc::clone(child)]
@@ -690,7 +692,7 @@ impl Grammar {
         Ok(session.intern(PackedTerm::production(
             list.list_production,
             children,
-            TermMetadata::default(),
+            list_metadata,
         )))
     }
 
@@ -988,10 +990,12 @@ impl Grammar {
                 let wrapped = match self.singleton_list(bracket, child_sort, expected, subsorts)? {
                     None => trees,
                     Some((list, terminator)) => {
+                        let (terminator_metadata, list_metadata) =
+                            singleton_list_metadata(trees.span(), list.left_associative);
                         let terminator = session.intern(PackedTerm::production(
                             terminator,
                             Vec::new(),
-                            TermMetadata::default(),
+                            terminator_metadata,
                         ));
                         let children = if list.left_associative {
                             vec![terminator, trees]
@@ -1001,7 +1005,7 @@ impl Grammar {
                         session.intern(PackedTerm::production(
                             list.list_production,
                             children,
-                            TermMetadata::default(),
+                            list_metadata,
                         ))
                     }
                 };
@@ -1429,10 +1433,12 @@ impl Grammar {
         else {
             return Ok((child, sorts));
         };
+        let (terminator_metadata, list_metadata) =
+            singleton_list_metadata(parsed_term_span(&child), list.left_associative);
         let terminator = ParsedTerm::Production {
             production: terminator_production,
             children: Vec::new(),
-            metadata: super::TermMetadata::default(),
+            metadata: terminator_metadata,
         };
         let (children, children_sorts) = if list.left_associative {
             (vec![terminator, child], vec![ListSorts::default(), sorts])
@@ -1443,13 +1449,63 @@ impl Grammar {
             ParsedTerm::Production {
                 production: list.list_production,
                 children,
-                metadata: super::TermMetadata::default(),
+                metadata: list_metadata,
             },
             ListSorts {
                 by_expected: Vec::new(),
                 children: children_sorts,
             },
         ))
+    }
+}
+
+/// Derive `(terminator_metadata, list_metadata)` for a synthesized singleton list wrapping a
+/// child with span `span`: the list node inherits `span`, and its empty terminator gets a
+/// zero-width span at the edge adjacent to the child.
+fn singleton_list_metadata(
+    span: Option<TermSpan>,
+    left_associative: bool,
+) -> (TermMetadata, TermMetadata) {
+    match span {
+        Some(span) => {
+            let edge = if left_associative {
+                span.start
+            } else {
+                span.end
+            };
+            (
+                TermMetadata {
+                    span: Some(TermSpan {
+                        source: span.source,
+                        start: edge,
+                        end: edge,
+                    }),
+                    ..TermMetadata::default()
+                },
+                TermMetadata {
+                    span: Some(span),
+                    ..TermMetadata::default()
+                },
+            )
+        }
+        None => (TermMetadata::default(), TermMetadata::default()),
+    }
+}
+
+/// Span of a `ParsedTerm`, returning `Some(span)` for an `Ambiguity` only when every alternative
+/// carries that same span (matching [`PackedTerm::span`]).
+#[cfg(test)]
+fn parsed_term_span(term: &ParsedTerm) -> Option<TermSpan> {
+    match term {
+        ParsedTerm::Production { metadata, .. }
+        | ParsedTerm::InstantiatedProduction { metadata, .. } => metadata.span,
+        ParsedTerm::Term(term) => term.metadata().and_then(|metadata| metadata.span),
+        ParsedTerm::Ambiguity(alternatives) => {
+            let mut iter = alternatives.iter();
+            let first = parsed_term_span(iter.next()?)?;
+            iter.all(|alt| parsed_term_span(alt) == Some(first))
+                .then_some(first)
+        }
     }
 }
 

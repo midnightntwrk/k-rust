@@ -17,10 +17,10 @@ pub(crate) use parser::TokenRegex;
 #[cfg(feature = "cli")]
 pub(crate) use parser::exclusion::{Exclusions, NodeShape};
 pub use parser::{
-    AmbiguityPlace, AmbiguousParse, CyclicDerivation, DiagnosticWork, Grammar, HaltReason,
-    LISTED_READINGS, LITERAL_FIRST, LexingHalt, LexingView, NoParseInput, NoParseNotes,
-    PER_PRODUCTION, PER_PRODUCTION_TOKEN, ParseError, ProgramTextConstruct, ProgramTextPhrase,
-    ShadowedToken, TokenPrecedenceDeclaration,
+    AmbiguityPlace, AmbiguousParse, BuiltinLayoutKind, CyclicDerivation, DiagnosticWork, Grammar,
+    HaltReason, LISTED_READINGS, LITERAL_FIRST, LayoutObservation, LayoutPatternInfo, LayoutSpan,
+    LexingHalt, LexingView, NoParseInput, NoParseNotes, PER_PRODUCTION, PER_PRODUCTION_TOKEN,
+    ParseError, ProgramTextConstruct, ProgramTextPhrase, ShadowedToken, TokenPrecedenceDeclaration,
 };
 #[cfg(feature = "cli")]
 pub(crate) use parser::{
@@ -29,8 +29,9 @@ pub(crate) use parser::{
 };
 pub(crate) use programs::LOCATION_LABEL;
 pub use programs::{
-    ParsedProgram, PresentedProgram, ProgramError, ProgramParseError, ProgramParser,
-    UNNAMED_PROGRAM, definition_with_named_projections, parse_program, program_file_name,
+    ParseProvenance, ParsedProgram, PresentedProgram, ProductionField, ProductionMetadata,
+    ProgramError, ProgramParseError, ProgramParser, TermOccurrence, UNNAMED_PROGRAM,
+    definition_with_named_projections, parse_program, program_file_name,
 };
 #[cfg(feature = "cli")]
 pub(crate) use programs::{

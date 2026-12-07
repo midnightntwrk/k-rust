@@ -161,7 +161,10 @@ pub(crate) use self::scanner::DEFAULT_LAYOUT;
 pub(super) use self::scanner::Scanner;
 pub(crate) use self::scanner::TokenRegex;
 use self::scanner::{Item, Layout, ScanCacheEntry, ScanWinner, TokenLexing};
-pub use self::scanner::{LITERAL_FIRST, PER_PRODUCTION, PER_PRODUCTION_TOKEN};
+pub use self::scanner::{
+    BuiltinLayoutKind, LITERAL_FIRST, LayoutObservation, LayoutPatternInfo, LayoutSpan,
+    PER_PRODUCTION, PER_PRODUCTION_TOKEN,
+};
 use k_rust_backend::open_point::ParameterReading;
 
 /// Whether `KRUST_TYPE_INFERENCE_MODE=checked` asks every parse to compare the portable and
@@ -2467,6 +2470,47 @@ impl Grammar {
             false,
             true,
         )
+    }
+
+    /// Purely observational left-to-right scanner walk recording every winning `#Layout` match
+    /// (and all tied layout patterns at equal longest match).
+    ///
+    /// Does not mutate parser state or influence recognition; because [`Scanner::winner`] is
+    /// deterministic and independent of Earley state, the layout spans observed here agree with
+    /// every layout span skipped during parsing of the same input.
+    #[must_use]
+    pub fn observe_layout(&self, input: &str) -> LayoutObservation {
+        let mut position = 0;
+        let mut spans = Vec::new();
+        while position < input.len() {
+            let mut cached = None;
+            match self
+                .scanner
+                .winner(&self.layout, input, position, &mut cached)
+            {
+                Some(ScanWinner::Layout { end }) if end > position => {
+                    let patterns = self.layout.matching_patterns(input, position, end);
+                    spans.push(LayoutSpan {
+                        start: position,
+                        end,
+                        tied: patterns.len() > 1,
+                        patterns,
+                    });
+                    position = end;
+                }
+                Some(ScanWinner::Token { end, .. }) if end > position => {
+                    position = end;
+                }
+                _ => break,
+            }
+        }
+        LayoutObservation {
+            patterns: self.layout.pattern_infos(),
+            spans,
+            observed_extent: position,
+            input_length: input.len(),
+            complete: position == input.len(),
+        }
     }
 
     /// Parse semantic text whose byte zero begins at `base_offset` in `source`.

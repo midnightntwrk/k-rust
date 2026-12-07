@@ -6,6 +6,7 @@ import test from 'node:test'
 import {
   compileBackend,
   compileDefinition,
+  compileFrontend,
   createBackend,
   default as init,
   formatKoreDefinition,
@@ -658,4 +659,259 @@ test('names this build when the campaign gives no identity', () => {
   const { report } = runFuzzCampaign(options)
   assert.match(report.identity['k-rust-revision'], BUILD_IDENTITY)
   assert.equal(report.identity['thread-stack-size'], STACK_SIZE)
+})
+
+test('exposes purely observational provenance, nested closing-brace spans, and opt-in scanner layout', () => {
+  const definition = `
+    module BLOCKS
+      syntax Id ::= r"[a-z]+" [token]
+      syntax Stmt ::= Id
+                    | "{" body:Stmts "}" [symbol(block)]
+      syntax Stmts ::= NeList{Stmt, ""} [symbol(stmts)]
+    endmodule
+  `
+  const source = '{ { x } }'
+  const plain = parseProgram({ definition, moduleName: 'BLOCKS', sort: 'Stmt', program: source })
+  const withProv = parseProgram({
+    definition,
+    moduleName: 'BLOCKS',
+    sort: 'Stmt',
+    program: source,
+    includeProvenance: true,
+  })
+  const withBoth = parseProgram({
+    definition,
+    moduleName: 'BLOCKS',
+    sort: 'Stmt',
+    program: source,
+    includeProvenance: true,
+    includeLayout: true,
+  })
+
+  // Byte-for-byte invariance of KAST, diagnostics, and occurrences whether includeLayout is on or off.
+  assert.equal(withProv.text, plain.text)
+  assert.equal(JSON.stringify(withProv.kast), JSON.stringify(plain.kast))
+  assert.equal(JSON.stringify(withProv.diagnostics), JSON.stringify(plain.diagnostics))
+  assert.equal(withBoth.text, withProv.text)
+  assert.equal(JSON.stringify(withBoth.kast), JSON.stringify(withProv.kast))
+  assert.equal(JSON.stringify(withBoth.diagnostics), JSON.stringify(withProv.diagnostics))
+  assert.equal(JSON.stringify(withBoth.provenance), JSON.stringify(withProv.provenance))
+  assert.equal(plain.provenance, undefined)
+  assert.equal(plain.layout, undefined)
+  assert.equal(withProv.layout, undefined)
+
+  // Exact byte spans on nested delimiters/closing braces + typed production/field identities.
+  const { occurrences, productions } = withProv.provenance
+  assert.deepEqual([occurrences[0].start, occurrences[0].end], [0, 9])
+  const outerProd = productions[occurrences[0].production]
+  assert.equal(outerProd.label.name, 'block')
+  assert.equal(outerProd.fields[0].name, 'body')
+  assert.equal(outerProd.fields[0].sort.name, 'Stmts')
+  assert.ok(occurrences.some((occ) => occ.start === 2 && occ.end === 7))
+  assert.ok(occurrences.some((occ) => occ.start === 4 && occ.end === 5))
+
+  // Distinct layout observations for equal-width whitespace vs block comments vs line comments.
+  const pairDef = `
+    module PAIR
+      syntax Id ::= r"[a-z]+" [token]
+      syntax Pair ::= Id Id [symbol(pair)]
+    endmodule
+  `
+  const ws = parseProgram({
+    definition: pairDef,
+    moduleName: 'PAIR',
+    sort: 'Pair',
+    program: 'a    b',
+    includeLayout: true,
+  }).layout
+  const block = parseProgram({
+    definition: pairDef,
+    moduleName: 'PAIR',
+    sort: 'Pair',
+    program: 'a/**/b',
+    includeLayout: true,
+  }).layout
+  const line = parseProgram({
+    definition: pairDef,
+    moduleName: 'PAIR',
+    sort: 'Pair',
+    program: 'a//x\nb',
+    includeLayout: true,
+  }).layout
+
+  assert.equal(ws.complete, true)
+  assert.equal(ws.observedExtent, 6)
+  assert.equal(block.complete, true)
+  assert.equal(block.observedExtent, 6)
+  assert.equal(line.complete, true)
+  assert.equal(line.observedExtent, 6)
+  assert.notDeepEqual(ws.spans, block.spans)
+  assert.notDeepEqual(ws.spans, line.spans)
+  assert.notDeepEqual(block.spans, line.spans)
+  assert.equal(block.patterns[block.spans[0].patterns[0]].builtinKind, 'block-comment')
+  assert.equal(line.patterns[line.spans[0].patterns[0]].builtinKind, 'line-comment')
+  assert.equal(ws.patterns[ws.spans[0].patterns[0]].builtinKind, 'whitespace')
+
+  // Tied custom #Layout identities.
+  const tiedDef = `
+    module TIED
+      syntax #Layout ::= r"[ ]+" | r"[ \\t]+"
+      syntax Id ::= r"[a-z]+" [token]
+      syntax Pair ::= Id Id [symbol(pair)]
+    endmodule
+  `
+  const tied = parseProgram({
+    definition: tiedDef,
+    moduleName: 'TIED',
+    sort: 'Pair',
+    program: 'a   b',
+    includeLayout: true,
+  }).layout
+  assert.equal(tied.complete, true)
+  assert.equal(tied.spans.length, 1)
+  assert.equal(tied.spans[0].tied, true)
+  assert.deepEqual(tied.spans[0].patterns, [0, 1])
+})
+
+test('Frontend round-trips provenance-decorated typed KAST into backend execution', () => {
+  const definition = `
+    requires "domains.md"
+
+    module ORIG-SYNTAX
+      imports INT-SYNTAX
+      syntax Exp ::= Int
+                   | "{" Exp "}" [symbol(brace)]
+    endmodule
+
+    module ORIG
+      imports ORIG-SYNTAX
+      imports INT
+      syntax LocatedExp ::= Exp
+                          | origin(Int, Int, Exp) [symbol(origin)]
+      configuration <k> $PGM:LocatedExp </k> <extra> $EXTRA:Int </extra> <out> 0 </out>
+      rule <k> origin(S, E, brace(N:Int)) => .K </k>
+           <extra> X:Int </extra>
+           <out> _ => (S *Int 1000) +Int (E *Int 10) +Int N +Int X </out>
+    endmodule
+  `
+  const frontend = compileFrontend({
+    definition,
+    moduleName: 'ORIG',
+    syntaxModule: 'ORIG-SYNTAX',
+    includePrelude: true,
+  })
+  try {
+    assert.equal(frontend.mainModule, 'ORIG')
+    assert.equal(frontend.syntaxModule, 'ORIG-SYNTAX')
+    assert.equal(frontend.configurationVariables.PGM, 'LocatedExp')
+    assert.equal(frontend.configurationVariables.EXTRA, 'Int')
+    assert.ok(frontend.compiledDefinition()?.definitionKore.includes('module ORIG'))
+
+    const parsed = frontend.parseProgram({
+      sort: 'Exp',
+      program: '  { 7 } ',
+      includeProvenance: true,
+      includeLayout: true,
+    })
+    const { start, end } = parsed.provenance.occurrences[0]
+    assert.deepEqual([start, end], [2, 7])
+    const decorated = {
+      format: 'KAST',
+      version: 4,
+      term: {
+        node: 'KApply',
+        label: { node: 'KLabel', name: 'origin', params: [] },
+        arity: 3,
+        args: [
+          { node: 'KToken', sort: { node: 'KSort', name: 'Int', params: [] }, token: String(start) },
+          { node: 'KToken', sort: { node: 'KSort', name: 'Int', params: [] }, token: String(end) },
+          parsed.kast.term,
+        ],
+      },
+    }
+    const extraKast = {
+      format: 'KAST',
+      version: 4,
+      term: { node: 'KToken', sort: { node: 'KSort', name: 'Int', params: [] }, token: '100' },
+    }
+    const assembled = frontend.assembleConfiguration({
+      program: { kast: decorated },
+      variables: { EXTRA: { kast: extraKast } },
+    })
+    const backend = frontend.createBackend()
+    try {
+      const result = backend.execute({
+        state: assembled.kore,
+        startReadings: assembled.startReadings,
+      })
+      const printed = printKore(result.leaves[0].state)
+      assert.match(printed, /\\dv\{SortInt\{\}\}\("2177"\)/)
+    } finally {
+      backend.free()
+    }
+
+    // Error paths: non-ground / matching-logic KAST, invalid bindings, sort with kast, io+stdin conflict.
+    assert.throws(
+      () =>
+        frontend.assembleConfiguration({
+          program: {
+            kast: {
+              format: 'KAST',
+              version: 4,
+              term: { node: 'KVariable', name: 'X', sort: { node: 'KSort', name: 'LocatedExp', params: [] } },
+            },
+          },
+          variables: { EXTRA: { kast: extraKast } },
+        }),
+      /must be ground/,
+    )
+    assert.throws(
+      () =>
+        frontend.assembleConfiguration({
+          program: {
+            kast: {
+              format: 'KAST',
+              version: 4,
+              term: {
+                node: 'KApply',
+                label: { node: 'KLabel', name: '#Bottom', params: [{ node: 'KSort', name: 'LocatedExp', params: [] }] },
+                arity: 0,
+                args: [],
+              },
+            },
+          },
+          variables: { EXTRA: { kast: extraKast } },
+        }),
+      /must be a concrete term/,
+    )
+    assert.throws(
+      () =>
+        frontend.assembleConfiguration({
+          program: { kast: decorated },
+          sort: 'LocatedExp',
+          variables: { EXTRA: { kast: extraKast } },
+        }),
+      /surface 'text'/,
+    )
+    assert.throws(
+      () =>
+        frontend.assembleConfiguration({
+          program: { kast: decorated },
+          variables: { EXTRA: { kast: extraKast } },
+          io: true,
+          stdin: 'abc',
+        }),
+      /io: true/,
+    )
+    assert.throws(
+      () =>
+        frontend.assembleConfiguration({
+          program: { text: '{ 7 }', kast: decorated },
+          variables: { EXTRA: { kast: extraKast } },
+        }),
+      /exactly one of 'text' or 'kast'/,
+    )
+  } finally {
+    frontend.free()
+  }
 })
