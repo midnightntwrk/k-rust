@@ -14,7 +14,9 @@ use std::{
 };
 
 use crate::{
-    definition::{AttributeKey, Definition, ResolveError, ResolvedDefinition, Sentence},
+    definition::{
+        AttributeKey, Definition, DefinitionViews, ResolveError, ResolvedDefinition, Sentence,
+    },
     inner::{
         LOCATION_LABEL, ParseError, ParsedProgram, ProgramError, ProgramParseError, ProgramParser,
         UNNAMED_PROGRAM, definition_with_named_projections,
@@ -28,7 +30,7 @@ use crate::{
     },
     kompile::{
         ExpandedProgram, MacroExpansionDefinition, ProgramExpansion, SortInjectionError,
-        SortInjector, TermConversionError, term_to_kore_from_resolved_with_token_module,
+        SortInjector, TermConversionError, TermConverter,
     },
     kore::ast::{KoreString, Pattern, Sort, Symbol},
     names::BuiltinSort,
@@ -371,9 +373,11 @@ impl From<TermConversionError> for ConfigurationError {
 /// returns the pattern and leaves the assembler empty for the next configuration.
 pub struct ConfigurationAssembler<'g> {
     grammar: &'g ProgramGrammar,
+    views: DefinitionViews<'g>,
     main_module: String,
     syntax_module: String,
     variables: &'g BTreeMap<String, KastSort>,
+    takes_map: Option<bool>,
     parser_modules: Option<BTreeMap<String, String>>,
     /// The module reading first each variable that [`variable_reading_modules`] selects, computed
     /// on first use.
@@ -401,10 +405,12 @@ impl<'g> ConfigurationAssembler<'g> {
         variables: &'g BTreeMap<String, KastSort>,
     ) -> Self {
         Self {
+            views: grammar.resolved().views(),
             grammar,
             main_module: main_module.into(),
             syntax_module: syntax_module.into(),
             variables,
+            takes_map: None,
             parser_modules: None,
             variable_modules: None,
             expansion: None,
@@ -503,7 +509,7 @@ impl<'g> ConfigurationAssembler<'g> {
         let injector = self.reset_program_injector();
         let pattern = ConfigurationValue::kore_at(
             injector,
-            self.grammar.resolved(),
+            &self.views,
             &self.main_module,
             &self.syntax_module,
             &program,
@@ -611,7 +617,7 @@ impl<'g> ConfigurationAssembler<'g> {
         injector.reset_sort_parameters();
         let value = ConfigurationValue::from_expanded_at(
             injector,
-            resolved,
+            &self.views,
             &self.main_module,
             &self.syntax_module,
             &expanded,
@@ -729,7 +735,7 @@ impl<'g> ConfigurationAssembler<'g> {
         let variable = format!("${name}");
         let value = ConfigurationValue::from_expanded_at(
             injector,
-            resolved,
+            &self.views,
             &self.main_module,
             &token_module,
             &expanded,
@@ -800,7 +806,7 @@ impl<'g> ConfigurationAssembler<'g> {
         let variable = format!("${name}");
         let pattern = ConfigurationValue::kore_at(
             injector,
-            resolved,
+            &self.views,
             &self.main_module,
             &token_module,
             &expanded,
@@ -837,7 +843,7 @@ impl<'g> ConfigurationAssembler<'g> {
         let variable = sort.to_string();
         let pattern = ConfigurationValue::kore_at(
             injector,
-            resolved,
+            &self.views,
             &self.main_module,
             &self.main_module,
             &expanded,
@@ -1095,36 +1101,42 @@ impl<'g> ConfigurationAssembler<'g> {
             return Err(ConfigurationError::Missing { names: missing });
         }
         let resolved = self.grammar.resolved();
-        let module = resolved.module_id(&self.main_module).ok_or_else(|| {
-            ConfigurationError::ParserModuleNotFound {
-                variable: "configuration initializer".into(),
-                module: self.main_module.clone(),
-            }
-        })?;
-        let sentences = resolved.sentences(module);
-        let initializer_takes_map = |sentence: &Sentence| {
-            matches!(sentence, Sentence::Production { items, .. }
-                if items.iter().any(|item| matches!(item,
-                    crate::definition::ProductionItem::NonTerminal { sort, .. }
-                        if sort.is_builtin(BuiltinSort::Map))))
+        let takes_map = if let Some(takes_map) = self.takes_map {
+            takes_map
+        } else {
+            let module = resolved.module_id(&self.main_module).ok_or_else(|| {
+                ConfigurationError::ParserModuleNotFound {
+                    variable: "configuration initializer".into(),
+                    module: self.main_module.clone(),
+                }
+            })?;
+            let sentences = resolved.sentences(module);
+            let initializer_takes_map = |sentence: &Sentence| {
+                matches!(sentence, Sentence::Production { items, .. }
+                    if items.iter().any(|item| matches!(item,
+                        crate::definition::ProductionItem::NonTerminal { sort, .. }
+                            if sort.is_builtin(BuiltinSort::Map))))
+            };
+            let top = sentences.iter().find(|sentence| {
+                matches!(sentence, Sentence::Production { label: Some(label), .. }
+                    if label.name == crate::kast::GeneratedCell::Top.initializer())
+            });
+            // The compiled top initializer is synthesized after the frontend grammar is saved.
+            // In that grammar, it takes the map exactly when a visible cell initializer does.
+            // Use the generated arity rather than a decoder search: regular variables and streams
+            // also require Init, including before stream expansion inserts the decoder read.
+            let takes_map = top.map_or_else(
+                || {
+                    sentences.iter().any(|sentence| {
+                        sentence.attributes().has(AttributeKey::Initializer)
+                            && initializer_takes_map(sentence)
+                    })
+                },
+                |sentence| initializer_takes_map(sentence),
+            );
+            self.takes_map = Some(takes_map);
+            takes_map
         };
-        let top = sentences.iter().find(|sentence| {
-            matches!(sentence, Sentence::Production { label: Some(label), .. }
-                if label.name == crate::kast::GeneratedCell::Top.initializer())
-        });
-        // The compiled top initializer is synthesized after the frontend grammar is saved.
-        // In that grammar, it takes the map exactly when a visible cell initializer does.
-        // Use the generated arity rather than a decoder search: regular variables and streams
-        // also require Init, including before stream expansion inserts the decoder read.
-        let takes_map = top.map_or_else(
-            || {
-                sentences.iter().any(|sentence| {
-                    sentence.attributes().has(AttributeKey::Initializer)
-                        && initializer_takes_map(sentence)
-                })
-            },
-            |sentence| initializer_takes_map(sentence),
-        );
         // A nullary initializer has no map argument; supplied values have already been checked.
         if !takes_map {
             let initial = kore_application("LblinitGeneratedTopCell", Vec::new(), Vec::new());
@@ -1232,7 +1244,7 @@ impl<'g> ConfigurationAssembler<'g> {
     ) -> Result<ConfigurationValue, ConfigurationError> {
         ConfigurationValue::from_expanded(
             injector,
-            self.grammar.resolved(),
+            &self.views,
             &self.main_module,
             token_module,
             program,
@@ -2075,7 +2087,7 @@ mod value {
     impl ConfigurationValue {
         pub(super) fn from_expanded(
             injector: &SortInjector<'_, '_>,
-            resolved: &ResolvedDefinition,
+            views: &DefinitionViews<'_>,
             main_module: &str,
             token_module: &str,
             program: &ExpandedProgram,
@@ -2084,7 +2096,7 @@ mod value {
             let (term, sort) = Self::typed(injector, main_module, program, variable)?;
             Self::placed(
                 injector,
-                resolved,
+                views,
                 main_module,
                 token_module,
                 term,
@@ -2109,7 +2121,7 @@ mod value {
         /// value's sort must be at most `declared`.
         pub(super) fn from_expanded_at(
             injector: &SortInjector<'_, '_>,
-            resolved: &ResolvedDefinition,
+            views: &DefinitionViews<'_>,
             main_module: &str,
             token_module: &str,
             program: &ExpandedProgram,
@@ -2126,7 +2138,7 @@ mod value {
             }
             Self::placed(
                 injector,
-                resolved,
+                views,
                 main_module,
                 token_module,
                 term,
@@ -2141,7 +2153,7 @@ mod value {
         /// it, in place of `K`. It is no transport payload: nothing is bound by it.
         pub(super) fn kore_at(
             injector: &SortInjector<'_, '_>,
-            resolved: &ResolvedDefinition,
+            views: &DefinitionViews<'_>,
             main_module: &str,
             token_module: &str,
             program: &ExpandedProgram,
@@ -2156,12 +2168,10 @@ mod value {
                     actual: sort,
                 }))
             })?;
-            Ok(term_to_kore_from_resolved_with_token_module(
-                resolved,
-                main_module,
-                token_module,
-                &placement.apply(term),
-            )?)
+            Ok(
+                TermConverter::with_views_and_token_module(views, main_module, token_module)?
+                    .convert(&placement.apply(term))?,
+            )
         }
 
         fn typed(
@@ -2194,7 +2204,7 @@ mod value {
 
         fn placed(
             injector: &SortInjector<'_, '_>,
-            resolved: &ResolvedDefinition,
+            views: &DefinitionViews<'_>,
             main_module: &str,
             token_module: &str,
             term: Term,
@@ -2208,12 +2218,9 @@ mod value {
                     sort,
                 })?;
             let term = placement.apply(term);
-            let pattern = term_to_kore_from_resolved_with_token_module(
-                resolved,
-                main_module,
-                token_module,
-                &term,
-            )?;
+            let pattern =
+                TermConverter::with_views_and_token_module(views, main_module, token_module)?
+                    .convert(&term)?;
             Ok(Self {
                 pattern,
                 readings: Vec::new(),
@@ -2839,5 +2846,62 @@ endmodule
             Printer::compact().print_pattern(&initial),
             "LblinitGeneratedTopCell{}()"
         );
+    }
+
+    /// Reusing one [`ConfigurationAssembler`] (sharing cached [`DefinitionViews`],
+    /// [`ProgramExpansion`] macro tables, and `takes_map`) across several programs produces the
+    /// exact same KORE patterns and readings as building a fresh assembler per program.
+    #[test]
+    fn reused_assembler_with_macros_matches_fresh_assembler() {
+        let frontend = crate::outer::lower(
+            &crate::outer::parse(
+                "test.k",
+                r#"
+module TEST-SYNTAX
+  syntax Exp ::= "a" | "b" | "wrap" "(" Exp ")" | "pair" "(" Exp "," Exp ")" [macro]
+endmodule
+
+module TEST
+  imports TEST-SYNTAX
+  syntax KItem ::= Exp
+  syntax KConfigVar [hook(KVAR.KVar)]
+  syntax KItem ::= KConfigVar
+  syntax Map [hook(MAP.Map)]
+  syntax Exp ::= pair(Exp, Exp) [macro]
+  rule pair(X:Exp, Y:Exp) => wrap(X) [macro]
+  syntax GeneratedTopCell ::= initGeneratedTopCell(Map) [initializer, function]
+endmodule
+"#,
+            )
+            .unwrap(),
+            "TEST",
+        )
+        .unwrap();
+        let grammar = ProgramGrammar::new(&frontend).unwrap();
+        let variables = BTreeMap::from([("PGM".to_owned(), KastSort::new("Exp"))]);
+        let mut reused = ConfigurationAssembler::new(&grammar, "TEST", "TEST-SYNTAX", &variables);
+
+        let programs = ["a", "b", "pair(a, b)", "pair(wrap(b), a)", "wrap(pair(a, a))"];
+        for text in programs {
+            reused.program(&KastSort::new("Exp"), text).unwrap();
+            let (reused_start, reused_prods) = reused.finish_with_parsed_productions().unwrap();
+
+            let mut fresh =
+                ConfigurationAssembler::new(&grammar, "TEST", "TEST-SYNTAX", &variables);
+            fresh.program(&KastSort::new("Exp"), text).unwrap();
+            let (fresh_start, fresh_prods) = fresh.finish_with_parsed_productions().unwrap();
+
+            assert_eq!(reused_start.pattern, fresh_start.pattern, "program `{text}`");
+            assert_eq!(
+                reused_start.content_readings, fresh_start.content_readings,
+                "program `{text}`"
+            );
+            assert_eq!(reused_prods, fresh_prods, "program `{text}`");
+        }
+
+        // Preserve `Send` on `ProgramExpansion` and `ConfigurationAssembler`.
+        fn assert_send<T: Send>() {}
+        assert_send::<ProgramExpansion<'_>>();
+        assert_send::<ConfigurationAssembler<'_>>();
     }
 }

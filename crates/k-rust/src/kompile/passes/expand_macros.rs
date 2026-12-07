@@ -46,7 +46,9 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fmt,
     hash::{Hash, Hasher},
+    ops::Deref,
     rc::Rc,
+    sync::Arc,
 };
 
 use k_rust_backend::open_point::ParameterReading;
@@ -97,7 +99,7 @@ impl std::error::Error for ExpandMacrosError {}
 struct MacroRule {
     id: usize,
     /// What the rule is as a sentence, shared by every module that sees the sentence.
-    sides: Rc<MacroSides>,
+    sides: Arc<MacroSides>,
     recursive: bool,
     /// The instance of a parametric head, typed only when a subject with that head is tried;
     /// `None` for a head whose production has no sort parameter.
@@ -140,7 +142,7 @@ struct MacroSides {
 /// and projecting the rule again.
 #[derive(Default)]
 struct MacroRuleMemo<'definition> {
-    sides: FxHashMap<*const Sentence, Rc<MacroSides>>,
+    sides: FxHashMap<*const Sentence, Arc<MacroSides>>,
     sentences: std::marker::PhantomData<&'definition Sentence>,
 }
 
@@ -800,45 +802,142 @@ impl MacroExpansionDefinition {
             .expand_program(macro_module, program, position)
     }
 
-    /// A memo of this definition's derived views (catalogs, subsorts, overloads) that serves
-    /// several expansions, so values expanded with it share those views instead of computing
-    /// them once per value.
+    /// A memo of this definition's derived views (catalogs, subsorts, overloads) and per-module
+    /// macro-rule preparations that serves several expansions, so values expanded with it share
+    /// those views and prepared macro tables instead of rebuilding them once per value.
     pub fn expansion(&self) -> ProgramExpansion<'_> {
         ProgramExpansion {
             views: self.resolved.views(),
+            prepared: RefCell::default(),
         }
     }
 }
 
-/// Expansions of standalone terms against one [`MacroExpansionDefinition`] that share its
-/// derived views.
-///
-/// The views are a memo of functions of the definition's immutable resolution alone, so a memo
-/// shared by several expansions returns what a fresh one returns; the expander is still built
-/// per value.
-pub struct ProgramExpansion<'m> {
-    views: DefinitionViews<'m>,
+type MacroRuleMap = BTreeMap<LabelHead, Box<[MacroRule]>>;
+type TokenMacroMap = BTreeMap<Sort, Box<[MacroRule]>>;
+
+/// A slice of macro rules borrowed from a [`PreparedModuleExpansion`] or shared via `Rc` inside a
+/// standalone [`Expander`].
+enum RuleSlice<'prep> {
+    Borrowed(&'prep [MacroRule]),
+    Shared(Rc<[MacroRule]>),
 }
 
-impl ProgramExpansion<'_> {
+impl Deref for RuleSlice<'_> {
+    type Target = [MacroRule];
+
+    fn deref(&self) -> &[MacroRule] {
+        match self {
+            Self::Borrowed(slice) => slice,
+            Self::Shared(rules) => rules,
+        }
+    }
+}
+
+/// Macro-rule lookup table inside [`Expander`], either owned (with `Rc` buckets for
+/// [`Expander::new`] / [`Expander::with_memo`]) or borrowed from a cached
+/// [`PreparedModuleExpansion`] with zero refcount traffic and preserving `Send` on
+/// [`ProgramExpansion`].
+enum MacroTable<'prep, K: Ord> {
+    Owned(BTreeMap<K, Rc<[MacroRule]>>),
+    Borrowed(&'prep BTreeMap<K, Box<[MacroRule]>>),
+}
+
+impl<'prep, K: Ord> MacroTable<'prep, K> {
+    fn get(&self, key: &K) -> Option<RuleSlice<'prep>> {
+        match self {
+            Self::Owned(map) => map.get(key).map(|rules| RuleSlice::Shared(Rc::clone(rules))),
+            Self::Borrowed(map) => map.get(key).map(|rules| RuleSlice::Borrowed(rules)),
+        }
+    }
+
+    fn contains_key(&self, key: &K) -> bool {
+        match self {
+            Self::Owned(map) => map.contains_key(key),
+            Self::Borrowed(map) => map.contains_key(key),
+        }
+    }
+}
+
+enum TyperRef<'prep, 'definition> {
+    Owned(Box<SentenceTyper<'definition>>),
+    Borrowed(&'prep SentenceTyper<'definition>),
+}
+
+impl<'definition> Deref for TyperRef<'_, 'definition> {
+    type Target = SentenceTyper<'definition>;
+
+    fn deref(&self) -> &SentenceTyper<'definition> {
+        match self {
+            Self::Owned(typer) => typer,
+            Self::Borrowed(typer) => typer,
+        }
+    }
+}
+
+/// Module-level macro-expansion tables and typing views that depend only on the immutable
+/// [`ResolvedDefinition`] and module id, cached across standalone [`ProgramExpansion::expand_program`]
+/// calls while keeping [`ProgramExpansion`] `Send`.
+struct PreparedModuleExpansion<'definition> {
+    macros: MacroRuleMap,
+    token_macros: TokenMacroMap,
+    records_shapes: bool,
+    typer: Option<SentenceTyper<'definition>>,
+    macro_typer: Option<SentenceTyper<'definition>>,
+}
+
+/// Expansions of standalone terms against one [`MacroExpansionDefinition`] that share its
+/// derived views and prepared per-module macro tables.
+///
+/// The views and prepared macro tables are functions of the definition's immutable resolution
+/// alone, while each expansion gets its own fresh-name allocator and per-term scratch state, so
+/// sharing a `ProgramExpansion` returns what a fresh one returns. Like
+/// [`crate::kompile::initial_configuration::ConfigurationAssembler`], a `ProgramExpansion` is
+/// `Send` but not `Sync` (for single-threaded reuse per worker).
+pub struct ProgramExpansion<'m> {
+    views: DefinitionViews<'m>,
+    prepared: RefCell<BTreeMap<ModuleId, PreparedModuleExpansion<'m>>>,
+}
+
+impl<'m> ProgramExpansion<'m> {
     /// Expand the macros of `macro_module` in one parsed program or configuration value.
     ///
-    /// Each call builds its own expander and fresh-name allocator, so the result of one call
-    /// does not depend on the programs expanded by earlier calls.
+    /// Each call uses a fresh expander scratch state and fresh-name allocator while reusing the
+    /// module's prepared macro tables and typing views, so the result of one call does not depend
+    /// on the programs expanded by earlier calls.
     pub fn expand_program(
         &self,
         macro_module: &str,
         program: ParsedProgram,
         position: &Sort,
     ) -> Result<ExpandedProgram, String> {
+        let definition = self.views.definition();
+        let module_id = definition
+            .module_id(macro_module)
+            .ok_or_else(|| format!("unknown module {macro_module}"))?;
+        {
+            let mut cache = self.prepared.borrow_mut();
+            if let std::collections::btree_map::Entry::Vacant(entry) = cache.entry(module_id) {
+                let prepared = PreparedModuleExpansion::new(&self.views, module_id, module_id)
+                    .map_err(|diagnostic| diagnostic.message)?;
+                entry.insert(prepared);
+            }
+        }
+        let cache = self.prepared.borrow();
+        let prepared = &cache[&module_id];
+        if let Some(typer) = &prepared.typer {
+            typer.reset_sort_parameters();
+        }
+        if let Some(typer) = &prepared.macro_typer {
+            typer.reset_sort_parameters();
+        }
         let (term, mut readings) = program.into_parts();
-        let mut expanded = expand_macros_in_terms_from_views_with_scope(
-            &self.views,
-            macro_module,
-            macro_module,
-            vec![(term, position.clone())],
-        )
-        .map_err(|diagnostic| diagnostic.message)?;
+        let mut expanded =
+            expand_macros_in_terms_with_prepared(&self.views, module_id, prepared, vec![(
+                term,
+                position.clone(),
+            )])
+            .map_err(|diagnostic| diagnostic.message)?;
         for reading in expanded.readings {
             if !readings.contains(&reading) {
                 readings.push(reading);
@@ -853,6 +952,86 @@ impl ProgramExpansion<'_> {
             readings,
         })
     }
+}
+
+impl<'definition> PreparedModuleExpansion<'definition> {
+    fn new(
+        views: &DefinitionViews<'definition>,
+        term_module: ModuleId,
+        macro_module: ModuleId,
+    ) -> Result<Self, Diagnostic> {
+        let mut memo = MacroRuleMemo::default();
+        let Preparation {
+            rules: mut all,
+            parametric,
+            macro_typer,
+            ..
+        } = Preparation::new(views, term_module, macro_module, &mut memo)?;
+        let definition = views.definition();
+        let typer = if parametric {
+            SentenceTyper::for_macro_expansion(definition, &definition.module(term_module).name)
+                .ok()
+        } else {
+            None
+        };
+        let (macros, token_macros, records_shapes) = index_macro_rules(&mut all);
+        Ok(Self {
+            macros: macros
+                .into_iter()
+                .map(|(head, rules)| (head, rules.into_boxed_slice()))
+                .collect(),
+            token_macros: token_macros
+                .into_iter()
+                .map(|(sort, rules)| (sort, rules.into_boxed_slice()))
+                .collect(),
+            records_shapes,
+            typer,
+            macro_typer,
+        })
+    }
+}
+
+type IndexedMacroRules = (
+    BTreeMap<LabelHead, Vec<MacroRule>>,
+    BTreeMap<Sort, Vec<MacroRule>>,
+    bool,
+);
+
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "Term is syntax; only the listed variants are special here"
+)]
+fn index_macro_rules(all: &mut Vec<(MacroRule, MacroRank)>) -> IndexedMacroRules {
+    all.sort_by_key(|(_, priority)| *priority);
+    let mut macros = BTreeMap::<LabelHead, Vec<MacroRule>>::new();
+    let mut token_macros = BTreeMap::<Sort, Vec<MacroRule>>::new();
+    // Invariant: `macros` and `token_macros` hold, in ascending priority order, every rule of `all` before `rule` whose left side is an application, a token, or a sorted variable; each iteration consumes one entry of `all`.
+    for (rule, _) in all.drain(..) {
+        // A root alias names the subject and constrains nothing: the rule is keyed by the
+        // pattern it aliases.
+        let root = peel_aliases(&rule.sides.left);
+        match root.unannotated() {
+            Term::Apply { label, .. } => {
+                macros.entry(LabelHead::from(label)).or_default().push(rule)
+            }
+            Term::Token { sort, .. } => token_macros.entry(sort.clone()).or_default().push(rule),
+            Term::Variable { sort, .. } => {
+                let sort = sort
+                    .clone()
+                    .or_else(|| root.metadata().and_then(|metadata| metadata.sort.clone()));
+                if let Some(sort) = sort {
+                    token_macros.entry(sort).or_default().push(rule);
+                }
+            }
+            _ => {}
+        }
+    }
+    let records_shapes = macros
+        .values()
+        .chain(token_macros.values())
+        .flatten()
+        .any(|rule| rule.recursive);
+    (macros, token_macros, records_shapes)
 }
 
 /// The label names of every production with a macro kind, in any module of `definition`.
@@ -940,7 +1119,24 @@ fn expand_macros_in_terms_from_views_with_scope(
     let macro_module = definition
         .module_id(macro_module)
         .ok_or_else(|| plain_error(format!("unknown module {macro_module}")))?;
-    let mut expander = Expander::new(views, term_module, macro_module)?;
+    let expander = Expander::new(views, term_module, macro_module)?;
+    expand_macros_with_expander(expander, terms)
+}
+
+fn expand_macros_in_terms_with_prepared<'definition>(
+    views: &DefinitionViews<'definition>,
+    term_module: ModuleId,
+    prepared: &PreparedModuleExpansion<'definition>,
+    terms: Vec<(Term, Sort)>,
+) -> Result<ExpandedMacroTerms, Diagnostic> {
+    let expander = Expander::from_prepared(views, term_module, prepared)?;
+    expand_macros_with_expander(expander, terms)
+}
+
+fn expand_macros_with_expander(
+    mut expander: Expander<'_, '_, '_>,
+    terms: Vec<(Term, Sort)>,
+) -> Result<ExpandedMacroTerms, Diagnostic> {
     // Every term is walked recursively before and during its expansion, so the work runs with
     // stack in proportion to the deepest term the expansion may hold.
     let zone = stack_zone(
@@ -977,7 +1173,7 @@ fn expand_macros_in_terms_from_views_with_scope(
     })
 }
 
-struct Expander<'view, 'definition> {
+struct Expander<'prep, 'view, 'definition> {
     productions: &'view ProductionCatalog<'definition>,
     sorts: &'view SortCatalog<'definition>,
     injector: SortInjector<'view, 'definition>,
@@ -991,8 +1187,8 @@ struct Expander<'view, 'definition> {
     /// Macro rules by the head of their left side. A loaded rule's head carries no sort
     /// parameter, so it stands for every instance of its production; the variable sorts of its
     /// arguments decide whether it applies to a given subject.
-    macros: BTreeMap<LabelHead, Rc<[MacroRule]>>,
-    token_macros: BTreeMap<Sort, Rc<[MacroRule]>>,
+    macros: MacroTable<'prep, LabelHead>,
+    token_macros: MacroTable<'prep, Sort>,
     /// Whether some macro rule is `macro-rec` or `alias-rec`: only then does a rewrite read the
     /// depths and identities of terms, and only then are they recorded in their [`Shape`]s.
     records_shapes: bool,
@@ -1000,10 +1196,10 @@ struct Expander<'view, 'definition> {
     identities: Identities,
     /// The typing view of the term module, present when some macro rule has a parametric head:
     /// then an application's instance is read from the typing of the sentence it stands in.
-    typer: Option<SentenceTyper<'definition>>,
+    typer: Option<TyperRef<'prep, 'definition>>,
     /// The typing view of the macro module, which types the macro rules of a parametric head
     /// ([`Self::type_heads`]); present when some macro rule has a parametric head.
-    macro_typer: Option<SentenceTyper<'definition>>,
+    macro_typer: Option<TyperRef<'prep, 'definition>>,
     fresh: FreshNames,
     generated: BTreeSet<GeneratedVariableIdentity>,
     /// The `?` variables minted in the current sentence for a macro's `?` variable, each with the
@@ -1137,14 +1333,14 @@ impl<'view, 'definition> Preparation<'view, 'definition> {
             for (sentence, depth) in missing {
                 memo.sides
                     .entry(std::ptr::from_ref(sentence))
-                    .or_insert_with(|| Rc::new(macro_sides(sentence, depth)));
+                    .or_insert_with(|| Arc::new(macro_sides(sentence, depth)));
             }
         });
         let mut rules = selected
             .into_iter()
             .map(|(id, sentence, recursive)| MacroRule {
                 id,
-                sides: Rc::clone(&memo.sides[&std::ptr::from_ref(sentence)]),
+                sides: Arc::clone(&memo.sides[&std::ptr::from_ref(sentence)]),
                 recursive,
                 head_instance: None,
                 inner_instances: None,
@@ -1196,7 +1392,7 @@ impl<'view, 'definition> Preparation<'view, 'definition> {
     }
 }
 
-impl<'view, 'definition> Expander<'view, 'definition> {
+impl<'prep, 'view, 'definition> Expander<'prep, 'view, 'definition> {
     fn new(
         views: &'view DefinitionViews<'definition>,
         term_module: ModuleId,
@@ -1210,12 +1406,53 @@ impl<'view, 'definition> Expander<'view, 'definition> {
         )
     }
 
+    /// [`Self::new`], reusing a cached [`PreparedModuleExpansion`] for `term_module`.
+    fn from_prepared(
+        views: &'view DefinitionViews<'definition>,
+        term_module: ModuleId,
+        prepared: &'prep PreparedModuleExpansion<'definition>,
+    ) -> Result<Self, Diagnostic> {
+        let productions = views.production_catalog(term_module);
+        let sorts = views.sort_catalog(term_module);
+        let subsorts = views.subsorts(term_module).map_err(|cycle| {
+            plain_error(
+                crate::kompile::SortInjectionError::CircularSubsort(cycle.path.clone()).to_string(),
+            )
+        })?;
+        let overloads = views
+            .overloads(term_module)
+            .map_err(|error| plain_error(error.to_string()))?;
+        let injector = SortInjector::with_views(views, term_module)
+            .map_err(|error| plain_error(error.to_string()))?;
+        Ok(Self {
+            productions,
+            sorts,
+            injector,
+            subsorts,
+            overloads,
+            facts: EmittedDeclarations::new(sorts, productions),
+            token_values: RefCell::default(),
+            macros: MacroTable::Borrowed(&prepared.macros),
+            token_macros: MacroTable::Borrowed(&prepared.token_macros),
+            records_shapes: prepared.records_shapes,
+            identities: Identities::default(),
+            typer: prepared.typer.as_ref().map(TyperRef::Borrowed),
+            macro_typer: prepared.macro_typer.as_ref().map(TyperRef::Borrowed),
+            fresh: FreshNames::default(),
+            generated: BTreeSet::new(),
+            existentials: BTreeMap::new(),
+            macro_label: String::new(),
+            binder_sorts: BTreeMap::new(),
+            placed_bindings: false,
+            recursive_rewrites: 0,
+            readings: Vec::new(),
+            growth_allowance: MIN_RECURSIVE_GROWTH,
+            red_zone: stack_zone(0),
+        })
+    }
+
     /// [`Self::new`], with the sides of the macro rules `memo` holds reused and those of the
     /// others added to it.
-    #[expect(
-        clippy::wildcard_enum_match_arm,
-        reason = "Term is syntax; only the listed variants are special here"
-    )]
     fn with_memo(
         views: &'view DefinitionViews<'definition>,
         term_module: ModuleId,
@@ -1242,40 +1479,11 @@ impl<'view, 'definition> Expander<'view, 'definition> {
         let typer = if parametric {
             SentenceTyper::for_macro_expansion(definition, &definition.module(term_module).name)
                 .ok()
+                .map(|typer| TyperRef::Owned(Box::new(typer)))
         } else {
             None
         };
-        all.sort_by_key(|(_, priority)| *priority);
-        let mut macros = BTreeMap::<LabelHead, Vec<MacroRule>>::new();
-        let mut token_macros = BTreeMap::<Sort, Vec<MacroRule>>::new();
-        // Invariant: `macros` and `token_macros` hold, in ascending priority order, every rule of `all` before `rule` whose left side is an application, a token, or a sorted variable; each iteration consumes one entry of `all`.
-        for (rule, _) in all {
-            // A root alias names the subject and constrains nothing: the rule is keyed by the
-            // pattern it aliases.
-            let root = peel_aliases(&rule.sides.left);
-            match root.unannotated() {
-                Term::Apply { label, .. } => {
-                    macros.entry(LabelHead::from(label)).or_default().push(rule)
-                }
-                Term::Token { sort, .. } => {
-                    token_macros.entry(sort.clone()).or_default().push(rule)
-                }
-                Term::Variable { sort, .. } => {
-                    let sort = sort
-                        .clone()
-                        .or_else(|| root.metadata().and_then(|metadata| metadata.sort.clone()));
-                    if let Some(sort) = sort {
-                        token_macros.entry(sort).or_default().push(rule);
-                    }
-                }
-                _ => {}
-            }
-        }
-        let records_shapes = macros
-            .values()
-            .chain(token_macros.values())
-            .flatten()
-            .any(|rule| rule.recursive);
+        let (macros, token_macros, records_shapes) = index_macro_rules(&mut all);
         Ok(Self {
             productions,
             sorts,
@@ -1284,18 +1492,22 @@ impl<'view, 'definition> Expander<'view, 'definition> {
             overloads,
             facts: EmittedDeclarations::new(sorts, productions),
             token_values: RefCell::default(),
-            macros: macros
-                .into_iter()
-                .map(|(head, rules)| (head, Rc::from(rules)))
-                .collect(),
-            token_macros: token_macros
-                .into_iter()
-                .map(|(sort, rules)| (sort, Rc::from(rules)))
-                .collect(),
+            macros: MacroTable::Owned(
+                macros
+                    .into_iter()
+                    .map(|(head, rules)| (head, Rc::from(rules)))
+                    .collect(),
+            ),
+            token_macros: MacroTable::Owned(
+                token_macros
+                    .into_iter()
+                    .map(|(sort, rules)| (sort, Rc::from(rules)))
+                    .collect(),
+            ),
             records_shapes,
             identities: Identities::default(),
             typer,
-            macro_typer,
+            macro_typer: macro_typer.map(|typer| TyperRef::Owned(Box::new(typer))),
             fresh: FreshNames::default(),
             generated: BTreeSet::new(),
             existentials: BTreeMap::new(),
@@ -1547,7 +1759,7 @@ impl<'view, 'definition> Expander<'view, 'definition> {
         known: Known,
         applied: &BTreeSet<usize>,
         grown: usize,
-    ) -> Result<Expanded, Diagnostic> {
+    ) -> Result<Expanded<'prep>, Diagnostic> {
         measure::bump(Counter::KompileMacroExpansionVisits);
         let below = grown;
         let metadata = term.metadata().cloned();
@@ -1568,11 +1780,11 @@ impl<'view, 'definition> Expander<'view, 'definition> {
                     .into_iter()
                     .map(|argument| expand(self, argument))
                     .collect::<Result<Vec<_>, _>>()?;
-                let rules = self.macros.get(&LabelHead::from(&label)).cloned();
+                let rules = self.macros.get(&LabelHead::from(&label));
                 (Term::Apply { label, arguments }, rules)
             }
             TermParts::Token { token, sort } => {
-                let rules = self.token_macros.get(&sort).cloned();
+                let rules = self.token_macros.get(&sort);
                 (Term::Token { token, sort }, rules)
             }
             TermParts::Rewrite { left, right } => (
@@ -2031,8 +2243,8 @@ impl<'view, 'definition> Expander<'view, 'definition> {
             reason = "Term is syntax; only the listed variants are special here"
         )]
         let (rules, application) = match site.term(path).unannotated() {
-            Term::Apply { label, .. } => (self.macros.get(&LabelHead::from(label)).cloned(), true),
-            Term::Token { sort, .. } => (self.token_macros.get(sort).cloned(), false),
+            Term::Apply { label, .. } => (self.macros.get(&LabelHead::from(label)), true),
+            Term::Token { sort, .. } => (self.token_macros.get(sort), false),
             _ => (None, false),
         };
         let Some(rules) = rules else {
@@ -3067,9 +3279,9 @@ struct Shape {
 
 /// A term whose children have been expanded: the macro rules of its head when it has some,
 /// and the [`Shape`] of each child, in the order expansion visits them.
-struct Expanded {
+struct Expanded<'prep> {
     term: Term,
-    rules: Option<Rc<[MacroRule]>>,
+    rules: Option<RuleSlice<'prep>>,
     children: Vec<Shape>,
 }
 
@@ -4765,7 +4977,7 @@ endmodule
 
         // Both heads typed: each instance selects its own rule.
         let expander = Expander::new(&views, module, module).expect("an expander");
-        let rules = expander.macros.get(&head).cloned().expect("rules of m");
+        let rules = expander.macros.get(&head).expect("rules of m");
         assert_eq!(rules.len(), 2);
         expander.type_heads(&rules);
         assert_eq!(
@@ -4795,7 +5007,7 @@ endmodule
 
         // The first rule's head instance not known.
         let expander = Expander::new(&views, module, module).expect("an expander");
-        let rules = expander.macros.get(&head).cloned().expect("rules of m");
+        let rules = expander.macros.get(&head).expect("rules of m");
         rules[0]
             .head_instance
             .as_ref()

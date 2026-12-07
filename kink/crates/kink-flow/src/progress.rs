@@ -78,6 +78,20 @@ pub enum Line<'a> {
         /// And after.
         after: BubbleParseCacheStats,
     },
+    /// `run --jobs`: parallel input reading and cache-key lookup starts.
+    PreparingInputs {
+        /// Number of non-rejected programs being prepared.
+        count: usize,
+        /// The jobs' ceiling.
+        ceiling: usize,
+    },
+    /// `run --jobs`: periodic progress while preparing program inputs.
+    InputsPrepared {
+        /// Prepared so far.
+        done: usize,
+        /// Total to prepare.
+        total: usize,
+    },
     /// `run`: the baselines to run live.
     BaselinesQueued {
         /// How many.
@@ -245,6 +259,7 @@ pub fn say(sink: Sink<'_>, line: Line<'_>) {
         Line::SettledFromMemo { from_memo: 0, .. }
         | Line::ResolvingAgain { again: 0 }
         | Line::BubbleParses { live: 0, .. }
+        | Line::PreparingInputs { count: 0, .. }
         | Line::CoveragePreparingFlips { obligations: 0 }
         | Line::CoverageFlipsResolving { count: 0 } => return,
         Line::SettledFromMemo {
@@ -270,6 +285,13 @@ pub fn say(sink: Sink<'_>, line: Line<'_>) {
             after.bypassed - before.bypassed,
             after.entries,
         ),
+        Line::PreparingInputs { count, ceiling } => format!(
+            "run: preparing inputs for {} (up to {ceiling} at once)",
+            plural(count, "program"),
+        ),
+        Line::InputsPrepared { done, total } => {
+            format!("run: prepared inputs for {done} of {total}")
+        }
         Line::BaselinesQueued { queued, ceiling } => format!(
             "run: {} to run live, up to {ceiling} at once",
             plural(queued, "baseline"),

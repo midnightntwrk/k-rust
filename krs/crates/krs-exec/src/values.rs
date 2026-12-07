@@ -824,6 +824,11 @@ pub struct ValueIndex {
     ctors_by_symbol: HashMap<String, Arc<CtorInfo>>,
     /// Every production a KRS declaration names, constructors and functions alike.
     ctors_by_decl: HashMap<Decl, Arc<CtorInfo>>,
+    /// Constructor productions indexed by the last `::`-separated segment of their declaration path
+    /// so name lookup touches only productions that can match `Decl::is_named` or its suggestions.
+    ctors_by_last_segment: HashMap<String, Vec<Arc<CtorInfo>>>,
+    /// Function productions indexed by the last `::`-separated segment of their declaration path.
+    functions_by_last_segment: HashMap<String, Vec<Arc<CtorInfo>>>,
     /// The crate name of the root package, whose declarations a document names `crate::` and
     /// their path ([`Decl::is_named`]): the one a stop reads `crate::` by
     /// ([`crate::rules::Rules::root_crate`]); `None` where the definition records none.
@@ -935,6 +940,35 @@ impl crate::valueless::Heads for ValueIndex {
     }
 }
 
+type LastSegmentIndex = HashMap<String, Vec<Arc<CtorInfo>>>;
+
+fn build_last_segment_indexes(
+    ctors_by_decl: &HashMap<Decl, Arc<CtorInfo>>,
+) -> (LastSegmentIndex, LastSegmentIndex) {
+    let mut ctors: LastSegmentIndex = HashMap::new();
+    let mut functions: LastSegmentIndex = HashMap::new();
+    for (decl, info) in ctors_by_decl {
+        let last_segment = decl
+            .path()
+            .rsplit("::")
+            .next()
+            .unwrap_or(decl.path())
+            .to_owned();
+        if info.function {
+            functions
+                .entry(last_segment)
+                .or_default()
+                .push(Arc::clone(info));
+        } else {
+            ctors
+                .entry(last_segment)
+                .or_default()
+                .push(Arc::clone(info));
+        }
+    }
+    (ctors, functions)
+}
+
 impl ValueIndex {
     /// Index the KRS declarations of `definition` against the backend's view of its compiled KORE,
     /// in a definition whose root package's crate name is `root_crate`.
@@ -1042,6 +1076,8 @@ impl ValueIndex {
                 }
             }
         }
+        let (ctors_by_last_segment, functions_by_last_segment) =
+            build_last_segment_indexes(&ctors_by_decl);
         let kore_by_sort = sorts_by_kore
             .iter()
             .map(|(kore, sort)| (sort.clone(), kore.clone()))
@@ -1056,6 +1092,8 @@ impl ValueIndex {
             overloads: crate::overloads::Overloads::new(backend.axioms()),
             ctors_by_symbol,
             ctors_by_decl,
+            ctors_by_last_segment,
+            functions_by_last_segment,
             root_crate,
             sorts_by_kore,
             kore_by_sort,
@@ -1115,10 +1153,9 @@ impl ValueIndex {
     /// The production named by `name` among the functions (`function`) or the constructors.
     fn production(&self, name: &str, function: bool) -> Result<Decl, ValueError> {
         let of_kind = |wanted: bool| {
-            self.ctors_by_decl
+            self.productions_with_last_segment(name, wanted)
                 .iter()
-                .filter(move |(_, info)| info.function == wanted)
-                .map(|(decl, _)| decl)
+                .map(|info| &info.decl)
         };
         let kind = if function { "function" } else { "constructor" };
         self.resolve(kind, name, of_kind(function))
@@ -1134,6 +1171,23 @@ impl ValueIndex {
                     error
                 }
             })
+    }
+
+    /// Productions of the requested kind (`function`) whose declaration path ends with the same
+    /// `::`-separated segment as `name`. Every declaration matching [`Decl::is_named`] or its
+    /// `UnknownName` suggestion scan belongs to this bucket.
+    pub(crate) fn productions_with_last_segment(
+        &self,
+        name: &str,
+        function: bool,
+    ) -> &[Arc<CtorInfo>] {
+        let last = name.rsplit("::").next().unwrap_or(name);
+        let table = if function {
+            &self.functions_by_last_segment
+        } else {
+            &self.ctors_by_last_segment
+        };
+        table.get(last).map_or(&[], Vec::as_slice)
     }
 
     /// The one declaration of `decls` that `name` names ([`Self::decl`]), a `kind` (`function`,
@@ -2177,6 +2231,10 @@ pub(crate) fn function_index(
         .ctors_by_symbol
         .insert(info.symbol.clone(), info.clone());
     index.ctors_by_decl.insert(decl, info);
+    (
+        index.ctors_by_last_segment,
+        index.functions_by_last_segment,
+    ) = build_last_segment_indexes(&index.ctors_by_decl);
     (index, sort)
 }
 
@@ -2205,9 +2263,13 @@ fn index_at(text: &str, ctors: &[(&str, &str, &[&str])], result: Option<&SortRef
         ctors_by_symbol.insert((*symbol).to_owned(), info.clone());
         ctors_by_decl.insert(info.decl.clone(), info);
     }
+    let (ctors_by_last_segment, functions_by_last_segment) =
+        build_last_segment_indexes(&ctors_by_decl);
     ValueIndex {
         ctors_by_symbol,
         ctors_by_decl,
+        ctors_by_last_segment,
+        functions_by_last_segment,
         root_crate: Some("t".to_owned()),
         sorts_by_kore: HashMap::new(),
         kore_by_sort: HashMap::new(),
@@ -2297,6 +2359,10 @@ mod tests {
                 .insert(symbol.to_owned(), function.clone());
             index.ctors_by_decl.insert(decl.clone(), function);
         }
+        (
+            index.ctors_by_last_segment,
+            index.functions_by_last_segment,
+        ) = super::build_last_segment_indexes(&index.ctors_by_decl);
         assert_eq!(
             index.instance_function(&c, "a view").as_deref(),
             Some(
@@ -2492,6 +2558,10 @@ mod tests {
                 format!("Sort{index_of_sort}"),
             );
         }
+        (
+            index.ctors_by_last_segment,
+            index.functions_by_last_segment,
+        ) = super::build_last_segment_indexes(&index.ctors_by_decl);
         index
     }
 
@@ -2608,6 +2678,51 @@ mod tests {
         assert_eq!(
             index.function_decl("crate::machine::MemoryOutsideRom"),
             Ok(Decl(ROOT_INVARIANT.into()))
+        );
+    }
+
+    /// Last-segment indexing resolves constructors, functions, `WrongKind`, `AmbiguousName`, and
+    /// misses identically on a 2,000-production definition and handles 10,000 non-matching
+    /// lookups in milliseconds.
+    #[test]
+    fn last_segment_index_scales_on_many_productions() {
+        let mut functions = Vec::with_capacity(1_000);
+        let mut constructors = Vec::with_capacity(1_000);
+        for i in 0..1_000 {
+            functions.push(format!("sm83::ops::fn_{i}"));
+            constructors.push(format!("sm83::ast::Ctor_{i}"));
+        }
+        functions.push("dep::ops::fn_0".to_owned());
+        let fn_refs: Vec<&str> = functions.iter().map(String::as_str).collect();
+        let ctor_refs: Vec<&str> = constructors.iter().map(String::as_str).collect();
+        let index = named_index(&fn_refs, &ctor_refs, &[]);
+
+        assert_eq!(
+            index.decl("Ctor_512"),
+            Ok(Decl("sm83::ast::Ctor_512".into()))
+        );
+        assert_eq!(
+            index.function_decl("crate::ops::fn_0"),
+            Ok(Decl("sm83::ops::fn_0".into()))
+        );
+        assert!(matches!(
+            index.function_decl("fn_0"),
+            Err(ValueError::AmbiguousName { .. })
+        ));
+        assert!(matches!(
+            index.decl("fn_42"),
+            Err(ValueError::WrongKind { function: true, .. })
+        ));
+
+        let started = std::time::Instant::now();
+        for i in 0..10_000 {
+            let key = format!("nonexistent_key_{i}");
+            assert!(index.productions_with_last_segment(&key, false).is_empty());
+        }
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(2),
+            "10k last-segment misses took {:?}",
+            started.elapsed()
         );
     }
 }

@@ -93,6 +93,18 @@ impl Jobs {
             ..self
         }
     }
+
+    /// These jobs for lightweight input preparation (reading files, decoding typed inputs,
+    /// computing digests, and checking stored result records): admitted on the ceiling and
+    /// reserve alone without per-execution `[budget] memory_mb` or measured memory charges.
+    #[must_use]
+    pub const fn for_preparation(self) -> Self {
+        Self {
+            memory_mb: None,
+            measured: false,
+            ..self
+        }
+    }
 }
 
 /// How many jobs of a pool end before a job is charged what the pool measured ([`Measured`]):
@@ -745,7 +757,9 @@ pub fn run_admitted<T: Send, R: Send>(
         }
     });
     // Jobs no worker took (none could be started) are made here, one after another.
-    slot();
+    if waits() {
+        slot();
+    }
     answers
         .into_inner()
         .unwrap_or_else(PoisonError::into_inner)
@@ -808,6 +822,14 @@ mod tests {
             }
         );
         assert_eq!(undeclared.for_resolutions(Some(512)).memory_mb, Some(512));
+        assert_eq!(
+            jobs.for_preparation(),
+            Jobs {
+                memory_mb: None,
+                measured: false,
+                ..jobs
+            }
+        );
     }
 
     /// KPERF-1: a job is charged its declared peak until `MEASURED_AFTER` jobs ended, then one

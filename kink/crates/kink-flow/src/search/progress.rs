@@ -285,6 +285,27 @@ pub(crate) fn baseline_done(
     ));
 }
 
+/// `work`, the parallel input-preparation pool, with its heartbeat printed to `line` every
+/// [`HEARTBEAT`] while it runs: of its `count` programs, how many are prepared and how many are
+/// in flight, read from `counts` (begun, ended) at each beat, and how long since `started`.
+pub(crate) fn with_preparing_heartbeat<R>(
+    line: Option<Line<'_>>,
+    count: usize,
+    started: Instant,
+    counts: &(dyn Fn() -> (usize, usize) + Sync),
+    work: impl FnOnce() -> R,
+) -> R {
+    let text = || {
+        let (begun, done) = counts();
+        format!(
+            "run: {done} of {count} inputs prepared, {} running, {} elapsed",
+            begun.saturating_sub(done),
+            span(started.elapsed().as_secs()),
+        )
+    };
+    with_heartbeat_of(line, &text, work)
+}
+
 /// `work`, the baseline pool's jobs, with its heartbeat printed to `line` every [`HEARTBEAT`]
 /// while it runs: of its `count` jobs, how many ended and were stored and how many run, read
 /// from `counts` (begun, ended, stored) at each beat, and how long since `started`. Without a

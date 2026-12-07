@@ -3184,7 +3184,21 @@ impl<'a> Decoder<'a> {
 
     /// The constructor `name` names at `ty`, if it names one; an ambiguous name is refused.
     fn constructor_reading(&self, name: &str, ty: &InputType) -> Result<Option<Decl>, Refusal> {
-        match self.resolve(name, ty, false) {
+        let bucket = self.values.productions_with_last_segment(name, false);
+        if bucket.is_empty() {
+            return Ok(None);
+        }
+        let matching = bucket
+            .iter()
+            .filter(|info| {
+                ty.is_untyped()
+                    || info
+                        .result
+                        .as_ref()
+                        .is_some_and(|result| self.sort_le(&result.sort, &ty.sort))
+            })
+            .map(|info| &info.decl);
+        match self.values.resolve("constructor", name, matching) {
             Ok(decl) => Ok(Some(decl)),
             Err(ValueError::AmbiguousName { name, candidates }) => Err(self.refuse(&format!(
                 "`{name}` names several constructors of {}: {}; write one by a longer path",
@@ -3517,7 +3531,7 @@ impl<'a> Decoder<'a> {
     /// The production `name` names at `ty`: among the functions (`function`) or the
     /// constructors whose result sort is at most `ty`'s sort, among all at an untyped position.
     fn resolve(&self, name: &str, ty: &InputType, function: bool) -> Result<Decl, ValueError> {
-        let fits = |info: &&crate::values::CtorInfo| {
+        let fits = |info: &&Arc<crate::values::CtorInfo>| {
             ty.is_untyped()
                 || info
                     .result
@@ -3526,22 +3540,18 @@ impl<'a> Decoder<'a> {
         };
         let of_kind = |wanted: bool| {
             self.values
-                .productions()
-                .filter(move |info| info.function == wanted)
+                .productions_with_last_segment(name, wanted)
+                .iter()
                 .filter(fits)
                 .map(|info| &info.decl)
         };
         let kind = if function { "function" } else { "constructor" };
         match self.values.resolve(kind, name, of_kind(function)) {
             Err(ValueError::UnknownName { .. })
-                if self.values.resolve(kind, name, of_kind(!function)).is_ok() =>
+                if let Ok(other) = self.values.resolve(kind, name, of_kind(!function)) =>
             {
                 Err(ValueError::WrongKind {
-                    decl: self
-                        .values
-                        .resolve(kind, name, of_kind(!function))
-                        .map(|decl| decl.to_string())
-                        .unwrap_or_default(),
+                    decl: other.to_string(),
                     function: !function,
                 })
             }

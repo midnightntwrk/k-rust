@@ -5,9 +5,11 @@
 //! KAST term krs-exec's own configuration would bind ([`krs_exec::Semantics::input_term`]); kink
 //! types the term in `definition.k`'s grammar and refuses it if a name does not resolve there,
 //! so a disagreement between the two routes fails closed. The decoder needs the native compile
-//! of the Definition IR, which is made on first use, only where a typed input or a program needs
-//! it, once per thread that decodes (krs-exec's compiled definition is not shared across
-//! threads).
+//! of the Definition IR, which is made on first use only where a typed input or a program needs
+//! it. The compiled stage and its read-only [`InputCodec`] are shared across threads via
+//! `OnceLock`, while per-thread mutable [`Semantics`] instances are only materialized when an
+//! operation needs mutable backend evaluation (such as `$kast` term validation or end view
+//! evaluation).
 //!
 //! A program file binds the main parameter of the `#[k::init]`, whatever its K name, as `krs run
 //! FILE` binds it ([`krs_exec::Semantics::program_file`]): the file's bytes where its type is
@@ -29,14 +31,15 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use k_rust::kast::Term;
 use k_rust::kore::ast::Pattern;
 use kink_flow::{InputDecoder, ProgramBinding};
 use krs_exec::{
-    CompiledStage, ConfigValue, ExecError, HookModule, MainVariable, ProgramFile, Semantics,
+    CompiledStage, ConfigValue, ExecError, HookModule, InputCodec, MainVariable, ProgramFile,
+    Semantics,
 };
 use krs_ir::measure::Timings;
 use krs_ir_levels::DefinitionIr;
@@ -54,6 +57,12 @@ pub(crate) struct KrsInputs {
     defaulted: Vec<String>,
     /// The modules that compute the definition's project hooks, which its compile carries.
     hook_modules: Vec<HookModule>,
+    /// Compiled stage shared across all threads so `CompiledStage::compile_with_hook_modules`
+    /// runs at most once per emission even when `--jobs > 1`.
+    stage: OnceLock<Result<Arc<CompiledStage>, String>>,
+    /// Read-only, `Send + Sync` input codec shared across all threads for typed input decoding,
+    /// program binding, and default lookup without building a per-thread [`Semantics`].
+    codec: OnceLock<Result<Arc<InputCodec>, String>>,
 }
 
 impl KrsInputs {
@@ -68,7 +77,73 @@ impl KrsInputs {
             defaulted: krs_exec::defaulted_variables(&definition),
             definition: Arc::new(definition),
             hook_modules,
+            stage: OnceLock::new(),
+            codec: OnceLock::new(),
         }
+    }
+
+    fn compiled_stage(&self) -> Result<&Arc<CompiledStage>, String> {
+        self.stage
+            .get_or_init(|| {
+                let mut timings = Timings::disabled();
+                CompiledStage::compile_with_hook_modules(
+                    &self.definition,
+                    self.hook_modules.clone(),
+                    &mut timings,
+                )
+                .map(Arc::new)
+                .map_err(|error| error.to_string())
+            })
+            .as_ref()
+            .map_err(Clone::clone)
+    }
+
+    fn with_semantics_inner<T>(
+        &self,
+        body: impl FnOnce(&mut Semantics) -> Result<T, String>,
+    ) -> Result<Result<T, String>, String> {
+        COMPILED.with(|compiled| {
+            let mut compiled = compiled.borrow_mut();
+            let position =
+                if let Some(position) = compiled.iter().position(|(id, _)| *id == self.id) {
+                    position
+                } else {
+                    let semantics = self.compiled_stage().and_then(|stage| {
+                        let mut timings = Timings::disabled();
+                        Semantics::from_stage(
+                            &self.definition,
+                            stage.as_ref().clone(),
+                            None,
+                            &mut timings,
+                        )
+                        .map_err(|error| error.to_string())
+                    });
+                    compiled.push((self.id, semantics));
+                    compiled.len() - 1
+                };
+            match &mut compiled[position].1 {
+                Ok(semantics) => Ok(body(semantics)),
+                Err(error) => Err(error.clone()),
+            }
+        })
+    }
+
+    fn with_codec<T>(
+        &self,
+        need: &str,
+        body: impl FnOnce(&InputCodec) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let codec = self
+            .codec
+            .get_or_init(|| {
+                self.with_semantics_inner(|semantics| Ok(Arc::new(semantics.input_codec())))
+                    .and_then(|inner| inner)
+            })
+            .as_ref()
+            .map_err(|error| {
+                format!("krs cannot compile the definition natively, which {need} needs: {error}")
+            })?;
+        body(codec)
     }
 
     /// The Definition IR the decoder reads.
@@ -99,32 +174,10 @@ impl KrsInputs {
         need: &str,
         body: impl FnOnce(&mut Semantics) -> Result<T, String>,
     ) -> Result<T, String> {
-        COMPILED.with(|compiled| {
-            let mut compiled = compiled.borrow_mut();
-            let position =
-                if let Some(position) = compiled.iter().position(|(id, _)| *id == self.id) {
-                    position
-                } else {
-                    let semantics = compile(&self.definition, &self.hook_modules)
-                        .map_err(|error| error.to_string());
-                    compiled.push((self.id, semantics));
-                    compiled.len() - 1
-                };
-            let semantics = compiled[position].1.as_mut().map_err(|error| {
-                format!("krs cannot compile the definition natively, which {need} needs: {error}")
-            })?;
-            body(semantics)
-        })
+        self.with_semantics_inner(body).map_err(|error| {
+            format!("krs cannot compile the definition natively, which {need} needs: {error}")
+        })?
     }
-}
-
-/// The semantics of `definition` whose project hooks `hook_modules` compute: its native compile
-/// in the symbolic dialect, carrying the modules, loaded as `krs run` loads it.
-fn compile(definition: &DefinitionIr, hook_modules: &[HookModule]) -> Result<Semantics, ExecError> {
-    let mut timings = Timings::disabled();
-    let stage =
-        CompiledStage::compile_with_hook_modules(definition, hook_modules.to_vec(), &mut timings)?;
-    Semantics::from_stage(definition, stage, None, &mut timings)
 }
 
 thread_local! {
@@ -150,24 +203,31 @@ impl InputDecoder for KrsInputs {
         files: &mut dyn kink_flow::admit::InputFiles,
     ) -> Result<(String, Term), String> {
         let document = krs_exec::toml_document(document).map_err(|error| error.to_string())?;
-        self.with_semantics_mut("reading a typed input", |semantics| {
-            let value = semantics
+        let decoded = self.with_codec("reading a typed input", |codec| {
+            let value = codec
                 .decode_input(name, &document, &mut ManifestFiles(files))
                 .map_err(|error| error.to_string())?;
             match value {
-                ConfigValue::Value(value) => semantics
+                ConfigValue::Value(value) => codec
                     .input_term(name, &value)
+                    .map(Ok)
                     .map_err(|error| error.to_string()),
-                ConfigValue::Term(term) => semantics
-                    .validate_input_term(name, &term)
-                    .map_err(|error| error.to_string()),
+                ConfigValue::Term(term) => Ok(Err(term)),
                 ConfigValue::Text(_) | ConfigValue::TextFile(_) => Err(
                     "`$text` and `$text-file` are K text, which a case binds under `variables` \
                      (kink reads it by the rule krs-exec does); a typed input is data"
                         .to_owned(),
                 ),
             }
-        })
+        })?;
+        match decoded {
+            Ok(bound) => Ok(bound),
+            Err(term) => self.with_semantics_mut("reading a typed input", |semantics| {
+                semantics
+                    .validate_input_term(name, &term)
+                    .map_err(|error| error.to_string())
+            }),
+        }
     }
 
     /// The default of each input with one that `bound` does not name: the KORE value
@@ -182,11 +242,11 @@ impl InputDecoder for KrsInputs {
         if taken.is_empty() {
             return Ok(Vec::new());
         }
-        self.with_semantics("binding an input's default", |semantics| {
+        self.with_codec("binding an input's default", |codec| {
             taken
                 .into_iter()
                 .map(|variable| {
-                    semantics
+                    codec
                         .input_defaults()
                         .get(variable)
                         .map(|pattern| (variable.clone(), pattern.clone()))
@@ -213,11 +273,11 @@ impl InputDecoder for KrsInputs {
         const NEED: &str = "binding a program to the main parameter";
         let Some(main) = &self.main else {
             return self.declares_pgm.then(|| {
-                self.with_semantics(NEED, |semantics| {
+                self.with_codec(NEED, |codec| {
                     // The compiled definition's parameters are the IR's, main included, so the
                     // main parameter is missing there too: krs-exec's message lists every
                     // parameter, typed, to bind by name instead.
-                    Err(semantics.program_parameter().map_or_else(
+                    Err(codec.program_parameter().map_or_else(
                         |error| error.to_string(),
                         |parameter| format!("the main parameter is `{}`", parameter.name),
                     ))
@@ -234,8 +294,8 @@ impl InputDecoder for KrsInputs {
             (Some(true), _) if name.is_none() => {
                 Some(Err(inline_bytes_refusal(&main.name, &main.variable)))
             }
-            _ => Some(self.with_semantics(NEED, |semantics| {
-                let file = match semantics
+            _ => Some(self.with_codec(NEED, |codec| {
+                let file = match codec
                     .program_file(name.unwrap_or("the program text"), bytes.to_vec())
                 {
                     Ok(file) => file,
@@ -250,18 +310,18 @@ impl InputDecoder for KrsInputs {
                 };
                 match file {
                     ProgramFile::Bytes { parameter, .. } if name.is_none() => {
-                        let variable = &semantics
+                        let variable = &codec
                             .program_parameter()
                             .map_err(|error| error.to_string())?
                             .variable;
                         Err(inline_bytes_refusal(&parameter, variable))
                     }
-                    ProgramFile::Bytes { parameter, value } => semantics
+                    ProgramFile::Bytes { parameter, value } => codec
                         .input_term(&parameter, &value)
                         .map(|(variable, term)| ProgramBinding::Term { variable, term })
                         .map_err(|error| error.to_string()),
                     ProgramFile::Text(program) => Ok(ProgramBinding::Text {
-                        variable: semantics
+                        variable: codec
                             .program_parameter()
                             .map_err(|error| error.to_string())?
                             .variable

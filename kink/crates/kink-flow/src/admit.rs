@@ -127,12 +127,11 @@ use kink_native::{
 use kink_patch::SemanticInput;
 use std::{
     borrow::Cow,
-    cell::OnceCell,
     collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
     sync::{
-        Arc,
+        Arc, OnceLock,
         atomic::{AtomicU64, Ordering},
     },
     time::Duration,
@@ -593,7 +592,7 @@ pub fn admit_spec_with(
                 admission: spec.admission,
                 root: case_root(manifest),
                 backend,
-                grammar: OnceCell::new(),
+                grammar: OnceLock::new(),
                 decoder: manifest.input_decoder.clone(),
                 renderer: manifest.end_renderer.clone(),
                 case_texts: manifest.definition.is_none(),
@@ -625,8 +624,9 @@ pub struct ProgramInputs {
     root: Result<CaseRoot, AdmissionRefusal>,
     backend: Backend,
     /// The input grammar of the specification of `admission`, the only one sessions accept,
-    /// so it outlives every session.
-    grammar: OnceCell<Result<InputGrammar, InputError>>,
+    /// so it outlives every session. Stored in `OnceLock` so parallel baseline workers share it
+    /// read-only without rebuilding it per thread.
+    grammar: OnceLock<Result<InputGrammar, InputError>>,
     /// The manifest's front-end decoder of typed inputs.
     decoder: Decoder,
     /// The manifest's front-end renderer of ends, which reads expectations.
@@ -1103,7 +1103,7 @@ pub struct InputSession<'a> {
     spec: &'a AdmittedSpec,
     root: &'a Result<CaseRoot, AdmissionRefusal>,
     backend: &'a mut Backend,
-    grammar: &'a OnceCell<Result<InputGrammar, InputError>>,
+    grammar: &'a OnceLock<Result<InputGrammar, InputError>>,
     decoder: &'a Decoder,
     renderer: &'a Renderer,
     /// [`ProgramInputs::case_texts`].
@@ -1212,20 +1212,42 @@ impl<'a> InputSession<'a> {
     /// analysis flags a rule has no exclusion for it either, since the runner judges each of its
     /// runs by that run's list.
     pub fn exclusion(&mut self, initial: &k_rust::kore::ast::Pattern) -> Option<ProgramExclusion> {
-        let exclusions = &self.spec.exclusions;
-        if let Some(exclusion) = exclusions.definition_exclusion() {
-            return Some(ProgramExclusion {
-                exclusion,
-                scope: ExclusionScope::Definition,
-            });
+        exclusion_of(self.backend, self.spec, initial)
+    }
+
+    /// A `Send + Sync` reader of program files and typed inputs (everything in [`Self::read`]
+    /// except expectation admission, which stays on the calling thread).
+    pub(crate) fn parallel_reader(&self) -> ParallelInputReader<'_> {
+        ParallelInputReader {
+            root: self.root,
+            decoder: self.decoder,
+            case_texts: self.case_texts,
         }
-        // Admission selected this definition (`baseline_data`), so the selection is the one
-        // the exclusions were read from.
-        let definition = self.backend.select_definition(None).ok()?;
-        state_references_implementation_chosen(&definition, initial).then_some(ProgramExclusion {
-            exclusion: Exclusion::ImplementationChosenHook,
-            scope: ExclusionScope::InitialState,
-        })
+    }
+
+    /// Admit `program`'s expectations on the calling thread (the second half of [`Self::read`]).
+    pub(crate) fn admit_expectation(&self, program: &Program) -> Result<(), AdmissionRefusal> {
+        if !crate::expect::expectations(program).is_empty() {
+            let root = self.root.clone()?;
+            crate::expect::admit_expectation(self.renderer, self.level(), &root, program)?;
+        }
+        Ok(())
+    }
+
+    /// The specification's shared input grammar, built once and safe to share across worker
+    /// threads.
+    pub(crate) fn shared_grammar(&self) -> Result<&'a InputGrammar, AdmissionRefusal> {
+        self.grammar()
+    }
+
+    /// The read-only configuration needed by a parallel worker ([`WorkerPrep`]) to assemble and
+    /// run depth-0 initial-value admission for a cache-missed program.
+    pub(crate) fn worker_config(&self) -> WorkerPrepConfig<'a> {
+        WorkerPrepConfig {
+            spec: self.spec,
+            time: self.time,
+            reading_mode: self.reading_mode,
+        }
     }
 
     /// How this session reads a K flow's expectations: as K patterns lowered and matched on its
@@ -1728,17 +1750,210 @@ impl InputSession<'_> {
         {
             return Ok(None);
         }
-        Err(AdmissionRefusal {
-            stage: "inputs".into(),
-            reason: "initial-undefined".into(),
-            detail: format!(
-                "the initial configuration has no value on the baseline: some input's value is \
-                 undefined (it applies an operator or a function outside its domain), so the \
-                 specification computes no start from this case and the case has no expected \
-                 result; its inputs: {}",
-                named_inputs(program, inputs)
-            ),
+        Err(initial_undefined_refusal(program, inputs))
+    }
+}
+
+fn exclusion_of(
+    backend: &mut Backend,
+    spec: &AdmittedSpec,
+    initial: &k_rust::kore::ast::Pattern,
+) -> Option<ProgramExclusion> {
+    let exclusions = &spec.exclusions;
+    if let Some(exclusion) = exclusions.definition_exclusion() {
+        return Some(ProgramExclusion {
+            exclusion,
+            scope: ExclusionScope::Definition,
+        });
+    }
+    // Admission selected this definition (`baseline_data`), so the selection is the one
+    // the exclusions were read from.
+    let definition = backend.select_definition(None).ok()?;
+    state_references_implementation_chosen(&definition, initial).then_some(ProgramExclusion {
+        exclusion: Exclusion::ImplementationChosenHook,
+        scope: ExclusionScope::InitialState,
+    })
+}
+
+fn initial_undefined_refusal(program: &Program, inputs: &CaseInputs) -> AdmissionRefusal {
+    AdmissionRefusal {
+        stage: "inputs".into(),
+        reason: "initial-undefined".into(),
+        detail: format!(
+            "the initial configuration has no value on the baseline: some input's value is \
+             undefined (it applies an operator or a function outside its domain), so the \
+             specification computes no start from this case and the case has no expected \
+             result; its inputs: {}",
+            named_inputs(program, inputs)
+        ),
+    }
+}
+
+/// `Send + Sync` input reader for parallel Phase-A preparation in [`crate::results`].
+#[derive(Clone, Copy)]
+pub(crate) struct ParallelInputReader<'a> {
+    root: &'a Result<CaseRoot, AdmissionRefusal>,
+    decoder: &'a Decoder,
+    case_texts: bool,
+}
+
+impl ParallelInputReader<'_> {
+    /// Read `program`'s file and typed inputs without expectation admission.
+    pub(crate) fn read_typed(&self, program: &Program) -> Result<CaseInputs, AdmissionRefusal> {
+        read_typed_inputs(self.root, (self.decoder, self.case_texts), program)
+            .map_err(|refused| refused.refusal)
+    }
+}
+
+/// Read-only configuration for [`WorkerPrep`] instances in parallel baseline workers.
+#[derive(Clone, Copy)]
+pub(crate) struct WorkerPrepConfig<'a> {
+    spec: &'a AdmittedSpec,
+    time: Duration,
+    reading_mode: ReadingModeArg,
+}
+
+/// Outcome of assembling and checking a cache-missed program's initial state on a worker thread.
+pub(crate) enum WorkerTestPrep {
+    /// Initial configuration assembled and admitted identically to serial [`InputSession::case`].
+    Ready(TestCase, Vec<String>),
+    /// Deterministic parse, initial-state, or `initial-undefined` refusal.
+    Refused(AdmissionRefusal),
+    /// The worker's depth-0 check encountered a failure, timeout, or host-dependent stop
+    /// (`StackStop` / `LoadStackStop` / `AllowanceRefusal`): retry alone on the calling thread.
+    RetryOnMain,
+}
+
+/// Per-worker reusable assembler and depth-0 backend for parallel baseline preparation.
+pub(crate) struct WorkerPrep<'g, 'a> {
+    assembler: InputAssembler<'g>,
+    backend: Backend,
+    ceil_memo: CeilMemo,
+    config: WorkerPrepConfig<'a>,
+}
+
+impl<'g, 'a> WorkerPrep<'g, 'a> {
+    /// Construct one worker's reusable assembler and depth-0 backend from the shared grammar and
+    /// parsed KORE definition.
+    pub(crate) fn new(
+        grammar: &'g InputGrammar,
+        kore: &k_rust::kore::ast::Definition,
+        manifest: &FlowManifest,
+        config: WorkerPrepConfig<'a>,
+    ) -> Result<Self, String> {
+        let mut backend = config
+            .spec
+            .compiled
+            .backend(
+                kore.clone(),
+                k_rust::kast::identifier::encode(&manifest.spec.main_module),
+                manifest.budget.backend_options(),
+            )
+            .map_err(|error| error.to_string())?;
+        let definition = backend
+            .select_definition(None)
+            .map_err(|error| error.to_string())?;
+        if definition.discharge_counts().stack_stops
+            + definition.value_claims().counts().condition_stack_stops
+            > 0
+        {
+            return Err(
+                "worker input backend stopped for lack of native stack while loading".into(),
+            );
+        }
+        Ok(Self {
+            assembler: InputAssembler::new(grammar),
+            backend,
+            ceil_memo: CeilMemo::default(),
+            config,
         })
+    }
+
+    /// Assemble and run the initial-state and depth-0 initial-value checks for `program`, matching
+    /// [`InputSession::test_case_with_parsed_productions`] while deferring host-dependent stops to
+    /// the calling thread ([`WorkerTestPrep::RetryOnMain`]).
+    pub(crate) fn prepare_test(&mut self, program: &Program, inputs: &CaseInputs) -> WorkerTestPrep {
+        let (start, parsed_productions) = match self
+            .assembler
+            .assemble_start_with_parsed_productions(
+                inputs
+                    .text
+                    .as_deref()
+                    .map(|text| (text, program.start_sort.as_deref())),
+                &bindings(program, inputs),
+            ) {
+            Ok(assembled) => assembled,
+            Err(error) => return WorkerTestPrep::Refused(input_refusal(error)),
+        };
+        let parsed_productions = parsed_productions
+            .into_iter()
+            .map(k_rust::kast::ProductionIdentity::to_hex)
+            .collect::<Vec<_>>();
+        let test = TestCase {
+            id: program.id.clone(),
+            initial_state: start.pattern,
+            start_readings: start.content_readings,
+            oracles: Vec::new(),
+        };
+        if !test.initial_state.free_variables().is_empty() {
+            if let Err(refusal) = check_initial_state(&mut self.backend, &test.initial_state) {
+                return WorkerTestPrep::Refused(refusal);
+            }
+        } else if let Err(error) =
+            kink_native::bridge::validate_test_initial_state(&mut self.backend, &test.initial_state)
+        {
+            return match error {
+                kink_native::execution::ExecutionAdapterFailure::InvalidState(_) => {
+                    WorkerTestPrep::Refused(AdmissionRefusal {
+                        stage: "inputs".into(),
+                        reason: "input-refused".into(),
+                        detail: format!("{error:?}"),
+                    })
+                }
+                _ => WorkerTestPrep::RetryOnMain,
+            };
+        }
+        if exclusion_of(&mut self.backend, self.config.spec, &test.initial_state).is_some() {
+            return WorkerTestPrep::Ready(test, parsed_productions);
+        }
+        let budget = ExecutionBudget {
+            time: self.config.time,
+            max_simplification_iterations: crate::results::SIMPLIFICATION_ITERATIONS,
+            max_depth: Some(0),
+            max_breadth: None,
+        };
+        let Ok(run) = ExecutionAdapter::new(SolverProfile::of(&self.backend))
+            .with_reading_mode(self.config.reading_mode)
+            .execute(&mut self.backend, test.start(), budget)
+        else {
+            return WorkerTestPrep::RetryOnMain;
+        };
+        if run.timed_out()
+            || crate::results::diagnostic_host_exclusion(&mut self.backend, &run).is_some()
+        {
+            return WorkerTestPrep::RetryOnMain;
+        }
+        let exclusions = &self.config.spec.exclusions;
+        let state = self
+            .backend
+            .select_definition(None)
+            .ok()
+            .and_then(|definition| {
+                exclusions.state_exclusion_memoized(
+                    &definition,
+                    &test.initial_state,
+                    run.facts(),
+                    &mut self.ceil_memo,
+                )
+            });
+        if state.is_some() || exclusions.run_exclusion(&run).is_some() {
+            return WorkerTestPrep::Ready(test, parsed_productions);
+        }
+        let leaves = run.leaves();
+        if leaves.is_empty() || leaves.iter().any(|leaf| leaf.halt != HaltClass::Vacuous) {
+            return WorkerTestPrep::Ready(test, parsed_productions);
+        }
+        WorkerTestPrep::Refused(initial_undefined_refusal(program, inputs))
     }
 }
 

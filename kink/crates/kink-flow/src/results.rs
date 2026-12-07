@@ -82,7 +82,7 @@
 
 use crate::progress::{Line, say};
 use crate::{
-    admit::{AdmittedSpec, CaseInputs, InputSession},
+    admit::{AdmittedSpec, CaseInputs, InputSession, WorkerPrep, WorkerPrepConfig, WorkerTestPrep},
     digest::{ExecutionDigest, execution_digest, program_digest, spec_digest},
     evidence::EndReader,
     expect::Baseline,
@@ -127,7 +127,10 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::{
+        Mutex, PoisonError,
+        atomic::{AtomicUsize, Ordering},
+    },
     time::Duration,
 };
 
@@ -3012,29 +3015,31 @@ pub fn update_results(
 /// live baseline runs made on worker threads before any row is judged; `None` is
 /// [`update_results`] exactly.
 ///
-/// Two passes, as `compare --jobs` makes them. The first, on the calling thread in corpus
-/// order, reads each program's inputs and its stored record and builds the test of each program
-/// whose baseline runs live ([`queued_test`]), and the pool runs each such test on a worker
-/// thread with a runner of its own ([`BaselineRunner::parts`]); every job ends before the second
-/// pass begins. The second pass is the serial one: each row is judged in corpus order on the
-/// calling thread, and where its program's live run is due it takes the worker's answer when
-/// that answer is of the very test the row builds and inside k-rust's promise
+/// Two passes, as `compare --jobs` makes them. The first pass splits into two parallel phases:
+/// Phase A reads each non-rejected program's files and typed inputs, computes its digest, and
+/// checks its stored record under [`crate::jobs::Jobs::for_preparation`]; the calling thread then
+/// runs expectation admission and claims record paths in corpus order so only cache misses (and
+/// `--verify` entries) enter Phase B. Phase B parses, assembles, runs the depth-0 initial-value
+/// check (reusing a bounded pool of [`WorkerPrep`] instances checked out only for assembly and
+/// depth-0 checking), and executes each queued baseline on a worker thread with a runner of its
+/// own ([`BaselineRunner::parts`]); every job ends before the second pass begins. The second pass
+/// is the serial one: each row is judged in corpus order on the calling thread, reusing the
+/// Phase-A inputs and taking the Phase-B worker's answer when it is inside k-rust's promise
 /// ([`BaselineAnswer::inside_promise`]), adopting the worker's live run into the command's runner
-/// in that order ([`BaselineRunner::adopt`]), and otherwise runs the program there, alone, as the
-/// serial run does. So every row, record and count is the serial run's wherever that is a
-/// function of its inputs, and every input read and progress line of a row is made on the
-/// calling thread in corpus order, as with one job.
+/// in that order ([`BaselineRunner::adopt`]), and otherwise running the program there, alone, as
+/// the serial run does. So every row, record and count is the serial run's wherever that is a
+/// function of its inputs, and every progress line of a row is made on the calling thread in
+/// corpus order, as with one job.
 ///
 /// The record of a live run is written by its job as the job ends ([`Queued::record`]), so a
 /// run stopped before its rows are judged keeps every baseline that ended, and the next run
-/// reads them as stored. A job writes only the record its row would write: the first pass read
-/// no stored record for it, the store is on, its result is a function of its key and no
-/// judgement of it was left unjudged ([`ProgramContext::keeps`]), and no program before it in
-/// corpus order has the same record path ([`queued_test`]), so two jobs never write one record
-/// and no job writes a record an earlier row reads. Its row then reads no
-/// stored record, as the serial run read none before it ran, and writes nothing again where it
-/// takes that job's answer; where it does not, it runs the program and writes its record as the
-/// serial run does, over the job's.
+/// reads them as stored. A job writes only the record its row would write: Phase A read no stored
+/// record for it, the store is on, its result is a function of its key and no judgement of it was
+/// left unjudged ([`ProgramContext::keeps`]), and no program before it in corpus order has the
+/// same record path, so two jobs never write one record and no job writes a record an earlier row
+/// reads. Its row then reads no stored record, as the serial run read none before it ran, and
+/// writes nothing again where it takes that job's answer; where it does not, it runs the program
+/// and writes its record as the serial run does, over the job's.
 ///
 /// `stored_runs` says whether the command's runner keeps the live runs past their rows
 /// ([`StoredRuns`]). Under [`StoredRuns::Dropped`] a job keeps of its runner only its counts
@@ -3045,10 +3050,10 @@ pub fn update_results(
 /// a program past its job is the job's answer (its test and result, without coverage) until its
 /// row, then its row's `row`.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn update_results_with<'r>(
+pub(crate) fn update_results_with<'r, 's>(
     spec: &AdmittedSpec,
     manifest: &FlowManifest,
-    inputs: &mut InputSession<'_>,
+    inputs: &mut InputSession<'s>,
     runner: &BaselineRunner<'r>,
     cache: &Path,
     verify: bool,
@@ -3072,22 +3077,132 @@ pub(crate) fn update_results_with<'r>(
         writer: &store,
         verify,
     };
-    let mut answers = manifest
+    let mut prepared = manifest
         .programs
         .iter()
         .map(|_| None)
-        .collect::<Vec<Option<BaselineAnswer<'r>>>>();
+        .collect::<Vec<Option<PreparedProgram<'r>>>>();
     if let Some(jobs) = jobs {
-        let mut claimed = BTreeSet::new();
-        let queued = manifest
+        let (spec_of, manifest_of, depth) = runner.parts();
+        let record_depth = runner.depth();
+        let reader = inputs.parallel_reader();
+        let prep_indices = manifest
             .programs
             .iter()
             .enumerate()
-            .filter_map(|(index, program)| {
-                queued_test(manifest, inputs, runner, &context, program, &mut claimed)
-                    .map(|queued| (index, queued))
-            })
+            .filter_map(|(index, program)| program.rejected.is_none().then_some(index))
             .collect::<Vec<_>>();
+        let prep_total = prep_indices.len();
+        let phase_a = if prep_indices.is_empty() {
+            Vec::new()
+        } else {
+            say(
+                progress,
+                Line::PreparingInputs {
+                    count: prep_total,
+                    ceiling: jobs.ceiling.get(),
+                },
+            );
+            let prep_started = std::time::Instant::now();
+            let prep_begun = AtomicUsize::new(0);
+            let prep_ended = AtomicUsize::new(0);
+            let prep_step = (prep_total / 10).clamp(1, 100);
+            let prep_counts = || {
+                (
+                    prep_begun.load(Ordering::Relaxed),
+                    prep_ended.load(Ordering::Relaxed),
+                )
+            };
+            let prep_jobs = jobs.for_preparation();
+            crate::search::progress::with_preparing_heartbeat(
+                progress,
+                prep_total,
+                prep_started,
+                &prep_counts,
+                || {
+                    crate::jobs::run_all(&prep_jobs, prep_indices, &|index| {
+                        prep_begun.fetch_add(1, Ordering::Relaxed);
+                        let program = &manifest.programs[index];
+                        let item = match reader.read_typed(program) {
+                            Ok(case) => {
+                                let digest = program_digest(program, &case);
+                                let (key, path, stored) =
+                                    stored_record(manifest, record_depth, &context, program, digest);
+                                PhaseA::Ready(Box::new(PhaseAReady {
+                                    case,
+                                    digest,
+                                    key,
+                                    path,
+                                    stored,
+                                }))
+                            }
+                            Err(refusal) => PhaseA::Refused(refusal),
+                        };
+                        let done = prep_ended.fetch_add(1, Ordering::Relaxed) + 1;
+                        if done == prep_total || done.is_multiple_of(prep_step) {
+                            say(
+                                progress,
+                                Line::InputsPrepared {
+                                    done,
+                                    total: prep_total,
+                                },
+                            );
+                        }
+                        (index, item)
+                    })
+                },
+            )
+        };
+        let mut claimed = BTreeSet::new();
+        let mut queued = Vec::new();
+        for (index, item) in phase_a {
+            match item {
+                PhaseA::Refused(refusal) => {
+                    prepared[index] = Some(PreparedProgram::Refused(None, refusal));
+                }
+                PhaseA::Ready(ready) => {
+                    let PhaseAReady {
+                        case,
+                        digest,
+                        key,
+                        path,
+                        stored,
+                    } = *ready;
+                    if let Err(refusal) = inputs.admit_expectation(&manifest.programs[index]) {
+                        prepared[index] = Some(PreparedProgram::Refused(None, refusal));
+                        continue;
+                    }
+                    let first = claimed.insert(path.clone());
+                    if stored.is_some() && !context.verify {
+                        prepared[index] = Some(PreparedProgram::Ready(Box::new(PreparedReady {
+                            case: Some(case),
+                            digest,
+                            key,
+                            path,
+                            stored,
+                            first,
+                            outcome: None,
+                        })));
+                    } else {
+                        let record = (first
+                            && stored.is_none()
+                            && context.build.is_some()
+                            && context.store.is_ok())
+                        .then_some((key.clone(), path.clone()));
+                        prepared[index] = Some(PreparedProgram::Ready(Box::new(PreparedReady {
+                            case: None,
+                            digest,
+                            key,
+                            path,
+                            stored,
+                            first,
+                            outcome: None,
+                        })));
+                        queued.push((index, Queued { case, record }));
+                    }
+                }
+            }
+        }
         let count = queued.len();
         say(
             progress,
@@ -3096,67 +3211,99 @@ pub(crate) fn update_results_with<'r>(
                 ceiling: jobs.ceiling.get(),
             },
         );
-        let (spec_of, manifest_of, depth) = runner.parts();
+        let shared_grammar = (!queued.is_empty()).then(|| inputs.shared_grammar());
+        let phase_b_kore = (!queued.is_empty())
+            .then(|| parse_definition(&spec.compiled.artifacts().definition_kore));
+        let worker_config = inputs.worker_config();
         let started = std::time::Instant::now();
         let begun = AtomicUsize::new(0);
         let ended = AtomicUsize::new(0);
         let stored = AtomicUsize::new(0);
+        let prep_pool: Mutex<Vec<WorkerPrep<'s, 's>>> = Mutex::new(Vec::new());
         let work = |(index, queued): (usize, Queued)| {
-            let Queued {
-                test,
-                parsed_productions,
-                record,
-            } = queued;
+            let Queued { case, record } = queued;
             let program = &manifest.programs[index];
             begun.fetch_add(1, Ordering::Relaxed);
             let job_started = std::time::Instant::now();
-            let answer = BaselineRunner::with_depth(spec_of, manifest_of, depth)
-                .ok()
-                .map(|worker| {
-                    let (mut result, unjudged) = worker.run_noted(test.clone());
-                    result.parsed_productions = parsed_productions;
-                    // The record, written now, is the one this program's row would write: of
-                    // its key, the result of its own test, read where the row reads it.
-                    let written = record
-                        .filter(|_| !unjudged && context.keeps(&result))
-                        .and_then(|(key, path)| {
-                            let facts =
-                                record_value(spec, &key, context.spec_digest, &program.id, &result);
-                            // A write that fails is left to the row, which writes again and
-                            // says why it could not.
-                            write_record(context.writer, &path, &facts, &result)
-                                .ok()
-                                .map(|()| path)
-                        });
-                    // A record's coverage is read only to write the record: once the job wrote it,
-                    // no row reads the coverage again where nothing after the rows reads a row's
-                    // record (`StoredRuns::Dropped`), so it goes now, as the job ends. A row that
-                    // would write this record itself does not take such an answer
-                    // ([`BaselineAnswer::without_coverage`]).
-                    let without_coverage = stored_runs == StoredRuns::Dropped && written.is_some();
-                    let mut result = result;
-                    if without_coverage {
-                        result.coverage = None;
-                    }
-                    // The worker's runner, its live run with it, is dropped here, as the job ends,
-                    // where no later call reads that run: its counts alone are kept.
-                    let runner = match stored_runs {
-                        StoredRuns::Kept => WorkerRuns::Runner(Box::new(worker)),
-                        StoredRuns::Dropped => WorkerRuns::Counts(worker.counts()),
+            let outcome = match (&shared_grammar, &phase_b_kore) {
+                (Some(Err(refusal)), _) => WorkerOutcome::Refused(refusal.clone()),
+                (Some(Ok(grammar)), Some(Ok(kore))) => {
+                    let prep_outcome = match PooledPrep::checkout(
+                        &prep_pool,
+                        grammar,
+                        kore,
+                        manifest,
+                        worker_config,
+                    ) {
+                        Ok(mut prep) => prep.prepare_test(program, &case),
+                        Err(_) => WorkerTestPrep::RetryOnMain,
                     };
-                    BaselineAnswer {
-                        test,
-                        result,
-                        unjudged,
-                        runner,
-                        written,
-                        without_coverage,
+                    match prep_outcome {
+                        WorkerTestPrep::Refused(refusal) => WorkerOutcome::Refused(refusal),
+                        WorkerTestPrep::RetryOnMain => WorkerOutcome::RetryOnMain,
+                        WorkerTestPrep::Ready(test, parsed_productions) => {
+                            match BaselineRunner::with_depth(spec_of, manifest_of, depth) {
+                                Ok(worker) => {
+                                    let (mut result, unjudged) = worker.run_noted(test.clone());
+                                    result.parsed_productions = parsed_productions.clone();
+                                    // The record, written now, is the one this program's row would
+                                    // write: of its key, the result of its own test, read where
+                                    // the row reads it.
+                                    let written = record
+                                        .filter(|_| !unjudged && context.keeps(&result))
+                                        .and_then(|(key, path)| {
+                                            let facts = record_value(
+                                                spec,
+                                                &key,
+                                                context.spec_digest,
+                                                &program.id,
+                                                &result,
+                                            );
+                                            // A write that fails is left to the row, which writes
+                                            // again and says why it could not.
+                                            write_record(context.writer, &path, &facts, &result)
+                                                .ok()
+                                                .map(|()| path)
+                                        });
+                                    // A record's coverage is read only to write the record: once
+                                    // the job wrote it, no row reads the coverage again where
+                                    // nothing after the rows reads a row's record
+                                    // (`StoredRuns::Dropped`), so it goes now, as the job ends.
+                                    let without_coverage =
+                                        stored_runs == StoredRuns::Dropped && written.is_some();
+                                    if without_coverage {
+                                        result.coverage = None;
+                                    }
+                                    // The worker's runner, its live run with it, is dropped here,
+                                    // as the job ends, where no later call reads that run: its
+                                    // counts alone are kept.
+                                    let runner = match stored_runs {
+                                        StoredRuns::Kept => WorkerRuns::Runner(Box::new(worker)),
+                                        StoredRuns::Dropped => WorkerRuns::Counts(worker.counts()),
+                                    };
+                                    WorkerOutcome::Ran {
+                                        parsed_productions,
+                                        answer: Box::new(BaselineAnswer {
+                                            test,
+                                            result,
+                                            unjudged,
+                                            runner,
+                                            written,
+                                            without_coverage,
+                                        }),
+                                    }
+                                }
+                                Err(_) => WorkerOutcome::RetryOnMain,
+                            }
+                        }
                     }
-                });
-            if answer
-                .as_ref()
-                .is_some_and(|answer| answer.written.is_some())
-            {
+                }
+                _ => WorkerOutcome::RetryOnMain,
+            };
+            if matches!(
+                &outcome,
+                WorkerOutcome::Ran { answer, .. } if answer.written.is_some()
+            ) {
                 stored.fetch_add(1, Ordering::Relaxed);
             }
             let done = ended.fetch_add(1, Ordering::Relaxed) + 1;
@@ -3170,7 +3317,7 @@ pub(crate) fn update_results_with<'r>(
                 job_started.elapsed(),
                 started.elapsed(),
             );
-            (index, answer)
+            (index, case, outcome)
         };
         let counts = || {
             (
@@ -3186,8 +3333,13 @@ pub(crate) fn update_results_with<'r>(
             &counts,
             || crate::jobs::run_all(jobs, queued, &work),
         );
-        for (index, answer) in ran {
-            answers[index] = answer;
+        drop(prep_pool);
+        drop(phase_b_kore);
+        for (index, case, outcome) in ran {
+            if let Some(PreparedProgram::Ready(ready)) = prepared[index].as_mut() {
+                ready.case = Some(case);
+                ready.outcome = Some(outcome);
+            }
         }
     }
     let rows = manifest
@@ -3203,7 +3355,7 @@ pub(crate) fn update_results_with<'r>(
                 &context,
                 program,
                 &mut mismatches,
-                answers[position].take(),
+                prepared[position].take(),
             );
             // No later call reads the live runs this row's run stored or adopted: they go now, so
             // the command holds no program's run past its row.
@@ -3360,13 +3512,116 @@ pub(crate) struct BaselineAnswer<'r> {
     without_coverage: bool,
 }
 
-/// A program's test queued to run on a job thread ([`queued_test`]), and its record's key and
-/// path where its job writes that record as it ends: where the first pass read no stored
-/// record for it and the store is on; `None` otherwise, and its row alone writes its record.
+/// Prepared inputs and cache lookup of one non-rejected program in Phase A.
+struct PhaseAReady {
+    case: CaseInputs,
+    digest: Sha256Digest,
+    key: Value,
+    path: PathBuf,
+    stored: Option<Value>,
+}
+
+/// Result of parallel Phase-A input reading and cache-key lookup for one non-rejected program.
+enum PhaseA {
+    Ready(Box<PhaseAReady>),
+    Refused(kink_corpus::admission::AdmissionRefusal),
+}
+
+/// A program's inputs queued for miss-only assembly, depth-0 checking, and baseline execution on
+/// a job thread, plus its record's key and path where the job writes the record as it ends (when
+/// it is the first program claiming `path`, no stored record answered, and the store is on).
 struct Queued {
-    test: TestCase,
-    parsed_productions: Vec<String>,
+    case: CaseInputs,
     record: Option<(Value, PathBuf)>,
+}
+
+/// Outcome of a Phase-B worker job for a cache-missed program.
+enum WorkerOutcome<'r> {
+    Refused(kink_corpus::admission::AdmissionRefusal),
+    RetryOnMain,
+    Ran {
+        parsed_productions: Vec<String>,
+        answer: Box<BaselineAnswer<'r>>,
+    },
+}
+
+/// Ready payload of [`PreparedProgram`].
+struct PreparedReady<'r> {
+    case: Option<CaseInputs>,
+    digest: Sha256Digest,
+    key: Value,
+    path: PathBuf,
+    stored: Option<Value>,
+    /// Whether this program was the first in corpus order claiming `path`; when `false`, Pass 2
+    /// re-reads `stored_record` to observe any record an earlier program wrote ahead.
+    first: bool,
+    outcome: Option<WorkerOutcome<'r>>,
+}
+
+/// Precomputed Phase-A / Phase-B state passed into [`program_row`] under `--jobs` so Pass 2 never
+/// repeats input reading, decoding, digesting, cache lookup, or initial-state assembly.
+enum PreparedProgram<'r> {
+    Refused(Option<Sha256Digest>, kink_corpus::admission::AdmissionRefusal),
+    Ready(Box<PreparedReady<'r>>),
+}
+
+/// RAII checkout guard for a reusable [`WorkerPrep`] instance in Phase B.
+///
+/// Checked out only for `prepare_test` inside an admitted job slot and returned before baseline
+/// execution begins, keeping live prep backends strictly bounded by concurrent preparation work.
+struct PooledPrep<'p, 'g, 'a> {
+    pool: &'p Mutex<Vec<WorkerPrep<'g, 'a>>>,
+    prep: Option<WorkerPrep<'g, 'a>>,
+}
+
+impl<'p, 'g, 'a> PooledPrep<'p, 'g, 'a> {
+    fn checkout(
+        pool: &'p Mutex<Vec<WorkerPrep<'g, 'a>>>,
+        grammar: &'g kink_corpus::InputGrammar,
+        kore: &KoreDefinition,
+        manifest: &FlowManifest,
+        config: WorkerPrepConfig<'a>,
+    ) -> Result<Self, String> {
+        let existing = pool
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .pop();
+        let prep = match existing {
+            Some(prep) => prep,
+            None => WorkerPrep::new(grammar, kore, manifest, config)?,
+        };
+        Ok(Self {
+            pool,
+            prep: Some(prep),
+        })
+    }
+
+    fn prepare_test(&mut self, program: &Program, inputs: &CaseInputs) -> WorkerTestPrep {
+        let outcome = self
+            .prep
+            .as_mut()
+            .expect("pooled worker prep is present while checked out")
+            .prepare_test(program, inputs);
+        if matches!(outcome, WorkerTestPrep::RetryOnMain) {
+            // Drop this backend rather than returning it to the pool: a `Backend` that met a
+            // host error (such as a failed solver prelude) caches that failure across requests.
+            self.prep = None;
+        }
+        outcome
+    }
+}
+
+impl Drop for PooledPrep<'_, '_, '_> {
+    fn drop(&mut self) {
+        if !std::thread::panicking()
+            && let Some(prep) = self.prep.take()
+        {
+            self.pool
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(prep);
+        }
+    }
 }
 
 /// The panic message of a test's stop of the command ([`STOP_AFTER_SLICES`]).
@@ -3538,17 +3793,14 @@ impl<'r> BaselineAnswer<'r> {
         !self.unjudged && matches!(self.result.host, None | Some(HostDependence::Time))
     }
 
-    /// The result of `test` this answer gives where it is of `test` and inside the promise,
-    /// with its live run (or, where the job kept none, its counts) adopted into `runner`; `None`
-    /// otherwise, and the caller runs `test`.
-    fn take(self, test: &TestCase, runner: &BaselineRunner<'r>) -> Option<ProgramResult> {
-        if self.test != *test {
-            return None;
-        }
+    /// Adopt this worker answer into `runner` where it is inside k-rust's promise, returning its
+    /// [`TestCase`] and the adopted [`ProgramResult`] (or `None` when the calling thread must run
+    /// the test itself).
+    fn take_owned(self, runner: &BaselineRunner<'r>) -> (TestCase, Option<ProgramResult>) {
         if !self.inside_promise() {
             #[cfg(test)]
-            RUN_AGAIN.with(|ids| ids.borrow_mut().push(test.id.clone()));
-            return None;
+            RUN_AGAIN.with(|ids| ids.borrow_mut().push(self.test.id.clone()));
+            return (self.test, None);
         }
         match self.runner {
             WorkerRuns::Runner(worker) => runner.adopt(*worker),
@@ -3562,7 +3814,7 @@ impl<'r> BaselineAnswer<'r> {
                 with_coverage + usize::from(self.result.coverage.is_some()),
             ));
         });
-        Some(self.result)
+        (self.test, Some(self.result))
     }
 }
 
@@ -3570,7 +3822,7 @@ impl<'r> BaselineAnswer<'r> {
 /// and the stored record that answers this command, if one does.
 fn stored_record(
     manifest: &FlowManifest,
-    runner: &BaselineRunner<'_>,
+    depth: std::num::NonZeroUsize,
     context: &ProgramContext<'_>,
     program: &Program,
     digest: Sha256Digest,
@@ -3597,49 +3849,8 @@ fn stored_record(
         .ok()
         .and_then(|_| read_record(&path, &key))
         .flatten()
-        .filter(|record| record_answers(record, runner.depth()));
+        .filter(|record| record_answers(record, depth));
     (key, path, stored)
-}
-
-/// The test [`program_row`] runs live for `program`, read as it reads it: none for a program
-/// that states a rejection, whose inputs are refused, or whose stored record answers outside
-/// `--verify`. The judging pass takes a worker's answer only for the test it builds itself, so
-/// this decides what runs ahead, never what a row is. With it, the key and path its row writes
-/// the record at where no stored record answers and the store is on ([`Queued`]).
-///
-/// `claimed` holds the record path of every program before it in corpus order whose row reads
-/// one, queued or not. Programs whose inputs have one digest share a path, under keys that may
-/// differ (a program's stop is in its key): a row reads that file and may write it, so only the
-/// first program of a path may write it as its job ends, and the rows after it read and write it
-/// as the serial run's do. A later job writing first would change what an earlier row reads.
-fn queued_test(
-    manifest: &FlowManifest,
-    inputs: &mut InputSession<'_>,
-    runner: &BaselineRunner<'_>,
-    context: &ProgramContext<'_>,
-    program: &Program,
-    claimed: &mut BTreeSet<PathBuf>,
-) -> Option<Queued> {
-    if program.rejected.is_some() {
-        return None;
-    }
-    let case = inputs.read(program).ok()?;
-    let digest = program_digest(program, &case);
-    let (key, path, stored) = stored_record(manifest, runner, context, program, digest);
-    let first = claimed.insert(path.clone());
-    if stored.is_some() && !context.verify {
-        return None;
-    }
-    let (test, parsed_productions) = inputs
-        .test_case_with_parsed_productions(program, &case)
-        .ok()?;
-    let record = (first && stored.is_none() && context.build.is_some() && context.store.is_ok())
-        .then_some((key, path));
-    Some(Queued {
-        test,
-        parsed_productions,
-        record,
-    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3651,7 +3862,7 @@ fn program_row<'r>(
     context: &ProgramContext<'_>,
     program: &Program,
     mismatches: &mut Vec<Value>,
-    answer: Option<BaselineAnswer<'r>>,
+    prepared: Option<PreparedProgram<'r>>,
 ) -> ProgramRow {
     // `wall_ms`: the wall time of the program's live baseline run, from the record (outside
     // the key and the run digest; flow F-13).
@@ -3797,17 +4008,51 @@ fn program_row<'r>(
             clock_stopped: false,
         };
     }
-    let case = match inputs.read(program) {
-        Ok(case) => case,
-        Err(refusal) => return refused(None, refusal),
+    let (case, digest, key, path, stored, outcome) = match prepared {
+        Some(PreparedProgram::Refused(digest, refusal)) => return refused(digest, refusal),
+        Some(PreparedProgram::Ready(ready)) => {
+            let PreparedReady {
+                case,
+                digest,
+                key,
+                path,
+                stored,
+                first,
+                outcome,
+            } = *ready;
+            // Re-read the store only for a non-first program sharing `path` with an earlier
+            // program in corpus order, so it observes any record the earlier program wrote ahead.
+            let (key, path, stored) = if first {
+                (key, path, stored)
+            } else {
+                stored_record(manifest, runner.depth(), context, program, digest)
+            };
+            let case = match case {
+                Some(case) => case,
+                None => match inputs.read(program) {
+                    Ok(case) => case,
+                    Err(refusal) => return refused(None, refusal),
+                },
+            };
+            (case, digest, key, path, stored, outcome)
+        }
+        None => {
+            let case = match inputs.read(program) {
+                Ok(case) => case,
+                Err(refusal) => return refused(None, refusal),
+            };
+            let digest = program_digest(program, &case);
+            let (key, path, stored) =
+                stored_record(manifest, runner.depth(), context, program, digest);
+            (case, digest, key, path, stored, None)
+        }
     };
-    let digest = program_digest(program, &case);
-    let (key, path, stored) = stored_record(manifest, runner, context, program, digest);
     // A record this program's job wrote as it ended (`run --jobs`, [`Queued::record`]) is not
     // read as stored: none was when the job was queued, as none was before the serial run ran.
-    let written_ahead = answer
-        .as_ref()
-        .is_some_and(|answer| answer.written.as_deref() == Some(path.as_path()));
+    let written_ahead = matches!(
+        &outcome,
+        Some(WorkerOutcome::Ran { answer, .. }) if answer.written.as_deref() == Some(path.as_path())
+    );
     let stored = stored.filter(|_| !written_ahead);
     let stop = manifest.stop.as_ref();
     if let (Some(record), false) = (&stored, context.verify) {
@@ -3839,21 +4084,36 @@ fn program_row<'r>(
             clock_stopped: false,
         };
     }
-    let (test, parsed_productions) = match inputs.test_case_with_parsed_productions(program, &case)
-    {
-        Ok(test) => test,
-        Err(refusal) => return refused(Some(digest), refusal),
+    let (test, result, written_ahead) = match outcome {
+        Some(WorkerOutcome::Refused(refusal)) => return refused(Some(digest), refusal),
+        Some(WorkerOutcome::Ran {
+            parsed_productions,
+            answer,
+        }) => {
+            // An answer whose job dropped its coverage cannot give the record, so a row that would
+            // write its record from it runs its program instead (`without_coverage`).
+            let (test, taken) = if written_ahead || !answer.without_coverage {
+                answer.take_owned(runner)
+            } else {
+                (answer.test, None)
+            };
+            // Its record is already written where its job wrote it and the row takes its answer.
+            let written_ahead = written_ahead && taken.is_some();
+            let mut result = taken.unwrap_or_else(|| runner.run(test.clone()));
+            result.parsed_productions = parsed_productions;
+            (test, result, written_ahead)
+        }
+        Some(WorkerOutcome::RetryOnMain) | None => {
+            let (test, parsed_productions) =
+                match inputs.test_case_with_parsed_productions(program, &case) {
+                    Ok(test) => test,
+                    Err(refusal) => return refused(Some(digest), refusal),
+                };
+            let mut result = runner.run(test.clone());
+            result.parsed_productions = parsed_productions;
+            (test, result, false)
+        }
     };
-    // A worker's answer of this very test, inside the promise (`run --jobs`), else the run here.
-    // An answer whose job dropped its coverage cannot give the record, so a row that would write
-    // its record from it runs its program instead ([`BaselineAnswer::without_coverage`]).
-    let taken = answer
-        .filter(|answer| written_ahead || !answer.without_coverage)
-        .and_then(|answer| answer.take(&test, runner));
-    // Its record is already written where its job wrote it and the row takes its answer.
-    let written_ahead = written_ahead && taken.is_some();
-    let mut result = taken.unwrap_or_else(|| runner.run(test.clone()));
-    result.parsed_productions = parsed_productions;
     if let Some(record) = stored {
         let differences = verify_record(&record, &result);
         let relative = path

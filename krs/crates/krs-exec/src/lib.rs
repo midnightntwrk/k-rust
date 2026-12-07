@@ -1423,6 +1423,135 @@ const PROGRAM_PRINTS: [(bool, ListSpelling); 3] = [
     (false, ListSpelling::K),
 ];
 
+/// Read-only, `Send + Sync` input decoder and default table extracted from a compiled
+/// [`Semantics`] ([`Semantics::input_codec`]).
+#[derive(Clone, Debug)]
+pub struct InputCodec {
+    values: Arc<ValueIndex>,
+    variables: Vec<ConfigVariable>,
+    parameters: Vec<Parameter>,
+    input_defaults: BTreeMap<String, Pattern>,
+}
+
+impl InputCodec {
+    /// Each defaulted input's default, by its configuration variable's K name without `$`
+    /// ([`Semantics::input_defaults`]).
+    #[must_use]
+    pub const fn input_defaults(&self) -> &BTreeMap<String, Pattern> {
+        &self.input_defaults
+    }
+
+    /// The main parameter, which a program file binds ([`Semantics::program_parameter`]).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ExecError::StrayProgram`] when there is none.
+    pub fn program_parameter(&self) -> Result<&Parameter, ExecError> {
+        self.parameters
+            .iter()
+            .find(|parameter| parameter.main)
+            .ok_or_else(|| ExecError::StrayProgram {
+                parameters: self.parameters.clone(),
+            })
+    }
+
+    /// What the program file `name`, whose bytes are `bytes`, binds to the main parameter
+    /// ([`Semantics::program_file`]).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ExecError::StrayProgram`] or [`ExecError::ProgramNotText`].
+    pub fn program_file(&self, name: &str, bytes: Vec<u8>) -> Result<ProgramFile, ExecError> {
+        let main = self.program_parameter()?;
+        if main.reads_file_bytes() {
+            return Ok(ProgramFile::Bytes {
+                parameter: main.name.clone(),
+                value: Value::Bytes(bytes),
+            });
+        }
+        let text = String::from_utf8(bytes).map_err(|_| ExecError::ProgramNotText {
+            file: name.to_owned(),
+            parameter: Box::new(main.clone()),
+        })?;
+        Ok(ProgramFile::Text(ProgramInput {
+            name: name.to_owned(),
+            text,
+        }))
+    }
+
+    fn resolve_variable(&self, written: &str) -> Result<&ConfigVariable, ExecError> {
+        let name = written.strip_prefix('$').unwrap_or(written);
+        self.variables
+            .iter()
+            .find(|variable| variable.name == name)
+            .or_else(|| {
+                self.variables
+                    .iter()
+                    .find(|variable| !written.starts_with('$') && variable.parameter == name)
+            })
+            .ok_or_else(|| ExecError::UnknownVariable {
+                name: written.to_owned(),
+                variables: self.variables.clone(),
+            })
+    }
+
+    fn parameter(&self, written: &str) -> Result<&Parameter, ExecError> {
+        let variable = self.resolve_variable(written)?;
+        self.parameters
+            .iter()
+            .find(|parameter| parameter.variable == variable.name)
+            .ok_or_else(|| ExecError::StreamInput {
+                variable: variable.name.clone(),
+            })
+    }
+
+    /// Decode `document` for `parameter` ([`Semantics::decode_input`]).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ExecError::UnknownVariable`], [`ExecError::StreamInput`], or [`ExecError::Input`].
+    pub fn decode_input(
+        &self,
+        parameter: &str,
+        document: &serde_json::Value,
+        files: &mut dyn InputFiles,
+    ) -> Result<ConfigValue, ExecError> {
+        let parameter = self.parameter(parameter)?;
+        inputs::decode(&self.values, files, None, document, &parameter.ty)
+            .map(ConfigValue::from)
+            .map_err(|refusal| {
+                ExecError::Input(InputError {
+                    parameter: Some(parameter.name.clone()),
+                    declared: Some(parameter.ty.to_string()),
+                    position: refusal.position,
+                    message: refusal.message,
+                })
+            })
+    }
+
+    /// The configuration variable and KAST term that `value` binds for `parameter`
+    /// ([`Semantics::input_term`]).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ExecError::UnknownVariable`], [`ExecError::StreamInput`], or [`ExecError::Value`].
+    pub fn input_term(
+        &self,
+        parameter: &str,
+        value: &Value,
+    ) -> Result<(String, k_rust::kast::Term), ExecError> {
+        let parameter = self.parameter(parameter)?;
+        let term = self
+            .values
+            .to_kast(value)
+            .map_err(|error| ExecError::Value {
+                variable: parameter.variable.clone(),
+                error,
+            })?;
+        Ok((parameter.variable.clone(), term))
+    }
+}
+
 /// One compiled definition, ready to parse, configure, run, search, and prove.
 pub struct Semantics {
     backend: Backend,
@@ -2049,6 +2178,19 @@ impl Semantics {
     #[must_use]
     pub fn input_defaults(&self) -> &BTreeMap<String, Pattern> {
         self.configuration.input_defaults()
+    }
+
+    /// A read-only, thread-safe view of this definition's input decoder, program-file binding
+    /// table, and lowered input defaults, shareable across worker threads without compiling a
+    /// separate [`Semantics`] per thread.
+    #[must_use]
+    pub fn input_codec(&self) -> InputCodec {
+        InputCodec {
+            values: Arc::clone(&self.values),
+            variables: self.variables.clone(),
+            parameters: self.parameters.clone(),
+            input_defaults: self.configuration.input_defaults().clone(),
+        }
     }
 
     /// The main parameter, which a program file binds; `None` when the `#[k::init]` marks none

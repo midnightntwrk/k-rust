@@ -199,6 +199,26 @@ impl<'view, 'definition> TermConverter<'view, 'definition> {
             sort_variables: SentenceSortVariables::default(),
         })
     }
+
+    /// [`Self::with_views`], reading lexical token hooks from `token_module` before falling back
+    /// to `module` (as [`Self::new_with_token_module`] does, reusing the definition's memoized
+    /// views instead of recomputing sort catalogs and subsort orders on every call).
+    pub(crate) fn with_views_and_token_module(
+        views: &'view DefinitionViews<'definition>,
+        module: &str,
+        token_module: &str,
+    ) -> Result<Self, TermConversionError> {
+        let definition = views.definition();
+        let token_id = definition
+            .module_id(token_module)
+            .ok_or_else(|| TermConversionError::MissingModule(token_module.to_owned()))?;
+        let module_id = definition
+            .module_id(module)
+            .ok_or_else(|| TermConversionError::MissingModule(module.to_owned()))?;
+        let mut converter = Self::with_views(views, module_id)?;
+        converter.token_sorts = Some(View::Borrowed(views.sort_catalog(token_id)));
+        Ok(converter)
+    }
 }
 
 impl<'definition> TermConverter<'definition, 'definition> {

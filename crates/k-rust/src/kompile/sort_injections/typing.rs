@@ -580,6 +580,15 @@ impl<'a> SentenceTyper<'a> {
         })
     }
 
+    /// Reset temporary inference sort-parameter counters on this typer's injectors between
+    /// independent standalone expansions so each program starts with identical fresh numbering.
+    pub(crate) fn reset_sort_parameters(&self) {
+        self.injector.reset_sort_parameters();
+        for injector in self.lambda_injectors.borrow().values() {
+            injector.reset_sort_parameters();
+        }
+    }
+
     /// The typer of the definition's main module: compilation's typing of every rule and claim
     /// of the main module's import closure.
     pub fn for_compilation(
@@ -646,7 +655,9 @@ impl<'a> SentenceTyper<'a> {
             self.lambda_injectors.borrow_mut().insert(module, injector);
         }
         let injectors = self.lambda_injectors.borrow();
-        Ok(work(&injectors[&module]))
+        let injector = &injectors[&module];
+        injector.reset_sort_parameters();
+        Ok(work(injector))
     }
 
     /// Type a ground value at the position from which its emitted instance is inferred.

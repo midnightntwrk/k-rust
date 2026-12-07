@@ -708,6 +708,157 @@ mod jobs {
         let _ = fs::remove_dir_all(manifest.parent().unwrap());
     }
 
+    /// Parallel input preparation (`--jobs 4`) over a corpus containing normal programs, a
+    /// duplicate-digest program sharing inputs with an earlier program, and a parse-refused
+    /// program produces byte-identical documents, cache records, and lock files compared to
+    /// `--jobs 1` (both cold and warm) and emits preparation progress updates before
+    /// `BaselinesQueued`.
+    #[test]
+    fn parallel_preparation_matches_serial_results_records_locks_and_emits_progress() {
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("parallel-prep");
+        let directory = manifest.parent().unwrap();
+        let mut flow_text = fs::read_to_string(&manifest).unwrap();
+        // Append a duplicate-digest program (identical text to `inline`) and a parse-refused program.
+        flow_text.push_str(
+            "\n[[program]]\nid = \"inline-dup\"\ntext = \"2 * 3 + 1\"\n\n\
+             [[program]]\nid = \"bad-parse\"\ntext = \"??? not valid ???\"\n",
+        );
+        fs::write(&manifest, flow_text).unwrap();
+        let flow = FlowManifest::read(&manifest).unwrap();
+        let list = MutationList::read(&directory.join("MUTATIONS.toml")).unwrap();
+        let cache = directory.join(crate::results::CACHE_DIRECTORY);
+        let lock = directory.join("kink.lock");
+
+        let execute = |flow: &FlowManifest,
+                       list: &MutationList,
+                       cache: &std::path::Path,
+                       lock: &std::path::Path,
+                       mode: RunMode,
+                       jobs: usize,
+                       clear_cache: bool| {
+            if clear_cache {
+                let _ = fs::remove_dir_all(cache);
+                let _ = fs::remove_file(lock);
+            }
+            let lines = std::sync::Mutex::new(Vec::<String>::new());
+            let record_line = |line: &str| {
+                lines.lock().unwrap().push(line.to_owned());
+            };
+            let front = crate::cli::FrontEnd {
+                progress: Some(&record_line),
+                ..crate::cli::FrontEnd::default()
+            };
+            let options = RunOptions {
+                jobs: std::num::NonZeroUsize::new(jobs),
+                lock: Some(lock.to_path_buf()),
+                ..RunOptions::default()
+            };
+            let (mut document, _ok) = session::run_front(flow, list, &options, mode, &front);
+            document
+                .as_object_mut()
+                .unwrap()
+                .remove(crate::compare::ADMITTED_ON_RESERVE);
+            untimed(&mut document);
+            let lines = lines.into_inner().unwrap();
+            (
+                document,
+                cache_files(cache),
+                fs::read_to_string(lock).unwrap_or_default(),
+                lines,
+            )
+        };
+
+        let (serial_doc, serial_files, _, serial_lines) =
+            execute(&flow, &list, &cache, &lock, RunMode::BaselinesOnly, 1, true);
+        let (par_doc, par_files, _, par_lines) =
+            execute(&flow, &list, &cache, &lock, RunMode::BaselinesOnly, 4, true);
+
+        assert_eq!(par_doc, serial_doc);
+        assert_eq!(par_files, serial_files);
+        // `--jobs 1` takes the serial path and must not emit parallel preparation progress lines.
+        assert!(
+            !serial_lines.iter().any(|line| {
+                line.starts_with("run: preparing inputs for ")
+                    || line.starts_with("run: prepared inputs for ")
+            }),
+            "serial run unexpectedly emitted parallel preparation lines: {serial_lines:#?}"
+        );
+        // Verify the duplicate program was served from the cache written ahead by the first copy
+        // (matching serial), and the parse-refused program was refused cleanly.
+        let programs = par_doc["programs"].as_array().unwrap();
+        let dup_row = programs.iter().find(|p| p["id"] == "inline-dup").unwrap();
+        assert_eq!(dup_row["cached"], true, "{dup_row:#}");
+        let bad_row = programs.iter().find(|p| p["id"] == "bad-parse").unwrap();
+        assert_eq!(bad_row["class"], "refused", "{bad_row:#}");
+
+        // Verify `--jobs 4 --progress` emitted preparation progress BEFORE `BaselinesQueued`.
+        let prep_start = par_lines
+            .iter()
+            .position(|line| line.starts_with("run: preparing inputs for "))
+            .unwrap_or_else(|| panic!("expected preparing inputs line: {par_lines:#?}"));
+        let prep_done = par_lines
+            .iter()
+            .position(|line| line.starts_with("run: prepared inputs for "))
+            .unwrap_or_else(|| panic!("expected prepared inputs line: {par_lines:#?}"));
+        let queued_pos = par_lines
+            .iter()
+            .position(|line| line.contains("to run live, up to 4 at once"))
+            .unwrap_or_else(|| panic!("expected BaselinesQueued line: {par_lines:#?}"));
+        assert!(prep_start < prep_done && prep_done < queued_pos, "{par_lines:#?}");
+
+        // Warm `--jobs 4` run: all valid programs hit cache (only the refused program misses),
+        // preparation progress is emitted, and output stays identical to warm `--jobs 1`.
+        let (warm_par_doc, _, _, warm_lines) =
+            execute(&flow, &list, &cache, &lock, RunMode::BaselinesOnly, 4, false);
+        let (warm_ser_doc, _, _, _) =
+            execute(&flow, &list, &cache, &lock, RunMode::BaselinesOnly, 1, false);
+        assert_eq!(warm_par_doc, warm_ser_doc);
+        assert!(
+            warm_lines
+                .iter()
+                .any(|line| line.starts_with("run: prepared inputs for ")),
+            "{warm_lines:#?}"
+        );
+
+        // Full `RunMode::Search` on an all-valid corpus (with duplicate-digest program) writes a
+        // non-empty lock file that must be byte-identical between `--jobs 1` and `--jobs 4`.
+        let lock_manifest = calc("parallel-prep-lock");
+        let lock_dir = lock_manifest.parent().unwrap();
+        let mut lock_flow_text = fs::read_to_string(&lock_manifest).unwrap();
+        lock_flow_text.push_str("\n[[program]]\nid = \"inline-dup\"\ntext = \"2 * 3 + 1\"\n");
+        fs::write(&lock_manifest, lock_flow_text).unwrap();
+        let lock_flow = FlowManifest::read(&lock_manifest).unwrap();
+        let lock_list = MutationList::read(&lock_dir.join("MUTATIONS.toml")).unwrap();
+        let lock_cache = lock_dir.join(crate::results::CACHE_DIRECTORY);
+        let lock_file = lock_dir.join("kink.lock");
+        let (search_ser_doc, search_ser_files, search_ser_lock, _) = execute(
+            &lock_flow,
+            &lock_list,
+            &lock_cache,
+            &lock_file,
+            RunMode::Search,
+            1,
+            true,
+        );
+        let (search_par_doc, search_par_files, search_par_lock, _) = execute(
+            &lock_flow,
+            &lock_list,
+            &lock_cache,
+            &lock_file,
+            RunMode::Search,
+            4,
+            true,
+        );
+        assert!(!search_ser_lock.is_empty(), "expected non-empty lock file");
+        assert_eq!(search_par_doc, search_ser_doc);
+        assert_eq!(search_par_files, search_ser_files);
+        assert_eq!(search_par_lock, search_ser_lock);
+
+        let _ = fs::remove_dir_all(directory);
+        let _ = fs::remove_dir_all(lock_dir);
+    }
+
     /// `run --baselines-only` keeps no live baseline run past its row (`results::StoredRuns`):
     /// serial and with `--jobs 4`, the command's runner stores none once the last row is judged,
     /// no row holds a record, inputs or a test then, and no worker answer a row takes holds its
