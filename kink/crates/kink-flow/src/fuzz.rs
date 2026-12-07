@@ -60,9 +60,9 @@
 //! **Witness filter** (fz26 FZ-COMPARABLE-B). Unless `--no-filter` is given
 //! ([`FuzzOptions::filter`]), the campaign runs with kink's own rules as a k-rust-fuzz witness
 //! filter ([`crate::fuzz_filter`]), built from the loads the definition exclusions were read
-//! from: a candidate kink would refuse for a reason that depends on the input (a non-ASCII String
-//! end) is refused inside the search, repaired when its String holes can be, and the search goes
-//! on. A campaign whose every hit was refused stops `client-refused`, never `budget`. A template
+//! from: a candidate kink would refuse for a reason that depends on the input (a non-ASCII
+//! unhooked token end) is refused inside the search, repaired when its String holes can be, and
+//! the search goes on. A campaign whose every hit was refused stops `client-refused`, never `budget`. A template
 //! whose own input the filter excludes, reading it as a route without a run's lists does, is
 //! refused before any case (`initial-state-excluded`), since the filter would refuse every
 //! candidate that keeps the template's text outside its holes. The

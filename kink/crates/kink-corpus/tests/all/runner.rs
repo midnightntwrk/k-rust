@@ -66,7 +66,7 @@ fn mini() -> Value {
         ("token-float", "token-float.k", "T12TOKEN"),
         ("flagged", "t13owk.k", "T13OWK"),
         ("map", "map.k", "CS12-MAP"),
-        ("map-string", "map-string.k", "CS12-MAP-STRING"),
+        ("map-float", "map-float.k", "CS12-MAP-FLOAT"),
     ] {
         let mut d = base.clone();
         d["id"] = json!(id);

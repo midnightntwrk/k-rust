@@ -411,3 +411,160 @@ fn documents_give_their_exit_statuses() {
         );
     }
 }
+
+/// `run --baselines-only` (`scope: "baselines-only"`) asserts each program's baseline class,
+/// stated expectation (including lapsed waivers and rejection statements), and declared-end
+/// finding, joined with lock status; normal `run` and `query` keep `declared-end` measured while
+/// still exiting 2 on `not_run` errors (`end-classes-overlap`, `unticketed-end`).
+#[test]
+fn baselines_only_and_declared_end_exit_statuses_follow_checks_table() {
+    let admitted = json!({"outcome": "admitted"});
+    let baselines_only = |programs: serde_json::Value, lock: serde_json::Value| {
+        json!({
+            "scope": "baselines-only",
+            "spec": admitted,
+            "programs": programs,
+            "mutations": null,
+            "mismatches": [],
+            "lock": lock,
+        })
+    };
+    let not_written = json!({"status": "not-written", "reason": "baselines-only"});
+
+    // Holding / waived / rejection-statement holding baselines exit 0.
+    assert_eq!(
+        run_status(&baselines_only(
+            json!([
+                {"class": "comparable", "expectation": {"verdict": "holds"}},
+                {"class": "comparable-prefix", "expectation": {"verdict": "waived", "waiver": {"outcome": "waived"}}},
+                {"class": "rejected", "expectation": {"verdict": "holds"}},
+                {"class": "accepted", "expectation": {"verdict": "holds"}},
+            ]),
+            not_written.clone(),
+        )),
+        EXIT_YES
+    );
+    // Expectation findings and lapsed waivers exit 1.
+    for row in [
+        json!({"class": "comparable", "expectation": {"verdict": "does-not-hold"}}),
+        json!({"class": "comparable", "expectation": {"verdict": "holds", "waiver": {"outcome": "lapsed"}}}),
+        json!({"class": "accepted", "expectation": {"verdict": "does-not-hold"}}),
+        json!({"class": "comparable", "declared_end": {"finding": "undeclared-end"}}),
+    ] {
+        assert_eq!(
+            run_status(&baselines_only(json!([row]), not_written.clone())),
+            EXIT_NO,
+            "{row:#}"
+        );
+    }
+    // Inconclusive expectations, undecided declared ends, timeouts, and unknowns exit 3.
+    for row in [
+        json!({"class": "comparable", "expectation": {"verdict": "inconclusive"}}),
+        json!({"class": "rejected", "expectation": {"verdict": "inconclusive"}}),
+        json!({"class": "comparable", "declared_end": {"finding": "end-undecided"}}),
+        json!({"class": "timeout"}),
+        json!({"class": "unknown"}),
+    ] {
+        assert_eq!(
+            run_status(&baselines_only(json!([row]), not_written.clone())),
+            EXIT_UNANSWERED,
+            "{row:#}"
+        );
+    }
+    // Refused/error baselines and `not_run` declared-end author errors exit 2.
+    for row in [
+        json!({"class": "refused"}),
+        json!({"class": "error"}),
+        json!({"class": "comparable", "declared_end": {"finding": "end-classes-overlap"}}),
+        json!({"class": "comparable", "declared_end": {"finding": "unticketed-end"}}),
+        json!({"class": "comparable", "cache_error": "cannot write the result record: x"}),
+    ] {
+        assert_eq!(
+            run_status(&baselines_only(json!([row]), not_written.clone())),
+            EXIT_UNASKED,
+            "{row:#}"
+        );
+    }
+    // Lock status joins cleanly with baselines-only rows (2 > 1 > 3 > 0).
+    assert_eq!(
+        run_status(&baselines_only(
+            json!([{"class": "comparable", "expectation": {"verdict": "inconclusive"}}]),
+            json!({"status": "unchanged", "reason": "baselines-only"}),
+        )),
+        EXIT_UNANSWERED
+    );
+    assert_eq!(
+        run_status(&baselines_only(
+            json!([{"class": "comparable", "expectation": {"verdict": "inconclusive"}}]),
+            json!({"status": "stale", "reason": "baselines-only"}),
+        )),
+        EXIT_NO
+    );
+    assert_eq!(
+        run_status(&baselines_only(
+            json!([{"class": "comparable", "expectation": {"verdict": "holds"}}]),
+            json!({"status": "undecided", "reason": "baselines-only"}),
+        )),
+        EXIT_UNANSWERED
+    );
+    assert_eq!(
+        run_status(&baselines_only(
+            json!([{"class": "comparable", "expectation": {"verdict": "does-not-hold"}}]),
+            json!({"status": "not-written", "reason": "write-failed"}),
+        )),
+        EXIT_UNASKED
+    );
+    // Precedence across rows: finding (1) beats inconclusive (3), error (2) beats finding (1).
+    assert_eq!(
+        run_status(&baselines_only(
+            json!([
+                {"class": "comparable", "expectation": {"verdict": "inconclusive"}},
+                {"class": "comparable", "expectation": {"verdict": "does-not-hold"}},
+            ]),
+            not_written.clone(),
+        )),
+        EXIT_NO
+    );
+    assert_eq!(
+        run_status(&baselines_only(
+            json!([
+                {"class": "comparable", "expectation": {"verdict": "does-not-hold"}},
+                {"class": "comparable", "declared_end": {"finding": "unticketed-end"}},
+            ]),
+            not_written,
+        )),
+        EXIT_UNASKED
+    );
+
+    // Normal `run` and `query` keep `declared-end` measured (0 on undeclared-end/end-undecided)
+    // while still failing (2) on `not_run` errors (`end-classes-overlap`, `unticketed-end`).
+    let normal_run = |finding: &str| {
+        json!({
+            "spec": admitted,
+            "programs": [{"class": "comparable", "declared_end": {"finding": finding}}],
+            "mutations": [{"status": "killed"}],
+            "mismatches": [],
+        })
+    };
+    let normal_query = |finding: &str| {
+        json!({
+            "spec": admitted,
+            "programs": [{"class": "comparable", "declared_end": {"finding": finding}}],
+            "rows": [{"answer": "hit"}],
+            "mismatches": [],
+        })
+    };
+    for (finding, expected) in [
+        ("undeclared-end", EXIT_YES),
+        ("end-undecided", EXIT_YES),
+        ("end-classes-overlap", EXIT_UNASKED),
+        ("unticketed-end", EXIT_UNASKED),
+    ] {
+        assert_eq!(run_status(&normal_run(finding)), expected, "run {finding}");
+        assert_eq!(
+            query_status(&normal_query(finding)),
+            expected,
+            "query {finding}"
+        );
+    }
+}

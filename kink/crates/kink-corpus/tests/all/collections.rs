@@ -110,18 +110,31 @@ fn a1_a4_local_admission_rows() {
             ),
             2,
         );
-        // A non-ASCII String key has none, so the baseline's whole-term oracle is unknown on
-        // every end and admission refuses the definition at its baseline.
-        let string = admission(
+        // A valid UTF-8 String key has a trusted injective codec (`TERMINAL_VALUE_VERSION` v5), so
+        // the end holding `"é" |-> 1` is compared and both tests are admitted.
+        admitted(
+            admission(
+                "testdata/corpus/admission-v1",
+                "map-string.k",
+                "CS12-MAP-STRING",
+                None,
+                &["true", "false"],
+                20,
+            ),
+            2,
+        );
+        // A Float key has no trusted injective codec in TV-01, so the baseline's whole-term oracle
+        // is unknown on every end and admission refuses the definition at its baseline.
+        let float_map = admission(
             "testdata/corpus/admission-v1",
-            "map-string.k",
-            "CS12-MAP-STRING",
+            "map-float.k",
+            "CS12-MAP-FLOAT",
             None,
             &["true", "false"],
             20,
         );
-        assert!(string.admitted.is_none());
-        let refusal = string.record.refusal.unwrap();
+        assert!(float_map.admitted.is_none());
+        let refusal = float_map.record.refusal.unwrap();
         assert_eq!(
             (&*refusal.stage, &*refusal.reason),
             ("baseline", "baseline-oracle-failed")

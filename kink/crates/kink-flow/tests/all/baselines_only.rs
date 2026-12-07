@@ -184,7 +184,7 @@ fn write_manifest(manifest: &Path, bad_file: &str, extra: &str) {
 mod kink_tier {
     use super::*;
     use kink_flow::{
-        cli::{EXIT_NO, EXIT_YES, run_mode},
+        cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_YES, run_mode},
         lock::Lock,
         results::CACHE_DIRECTORY,
         search::{BASELINES_ONLY, REPORT_FILE, baselines_only_lines},
@@ -234,7 +234,9 @@ mod kink_tier {
         let manifest = calc("verdicts", "bad", "");
         let lock = manifest.with_file_name("kink.lock");
         let (only, status) = baselines(&manifest, &lock, false);
-        assert_eq!(status, EXIT_YES, "{only:#}");
+        // `said-bad` has an unwaived `does-not-hold` expectation, which `run --baselines-only`
+        // asserts (exit 1).
+        assert_eq!(status, EXIT_NO, "{only:#}");
         assert_eq!(only["scope"], BASELINES_ONLY, "{only:#}");
         for member in [
             "mutations",
@@ -295,10 +297,11 @@ mod kink_tier {
         }
         assert!(comparable >= 2, "{only:#}");
 
-        // `--locked` on the lock that run wrote: unchanged.
+        // `--locked` on the lock that run wrote: the lock itself is unchanged, while `said-bad`'s
+        // unwaived `does-not-hold` expectation still exits 1 under `baselines-only`.
         let recorded = fs::read_to_string(&lock).unwrap();
         let (locked, status) = baselines(&manifest, &lock, true);
-        assert_eq!(status, EXIT_YES, "{locked:#}");
+        assert_eq!(status, EXIT_NO, "{locked:#}");
         assert_eq!(locked["lock"]["status"], "unchanged", "{locked:#}");
         assert_eq!(locked["lock"]["reason"], BASELINES_ONLY, "{locked:#}");
 
@@ -318,7 +321,7 @@ mod kink_tier {
         assert_eq!(stale["lock"]["status"], "stale", "{stale:#}");
         assert_eq!(status, EXIT_NO, "{stale:#}");
         let (locked, status) = baselines(&manifest, &lock, true);
-        assert_eq!(status, EXIT_YES, "{locked:#}");
+        assert_eq!(status, EXIT_NO, "{locked:#}");
         assert_eq!(locked["lock"]["status"], "unchanged", "{locked:#}");
         assert_eq!(fs::read_to_string(&lock).unwrap(), moved);
 
@@ -373,7 +376,7 @@ mod kink_tier {
         );
 
         let (only, status) = baselines(&manifest, &lock, false);
-        assert_eq!(status, EXIT_YES, "{only:#}");
+        assert_eq!(status, EXIT_NO, "{only:#}");
         assert_eq!(only["spec"]["outcome"], "admitted", "{only:#}");
         assert_eq!(
             only["not_checked"]["mutation_waivers"]["waivers"],
@@ -409,12 +412,24 @@ mod kink_tier {
             },
             RunMode::BaselinesOnly,
         );
-        assert_eq!(status, EXIT_YES, "{selected:#}");
+        assert_eq!(status, EXIT_NO, "{selected:#}");
         // said-bad's expectation does not hold, as in the whole corpus's run.
         assert_eq!(
             program(&selected, "said-bad")["expectation"]["verdict"],
             "does-not-hold"
         );
+        // Selecting only programs whose expectations hold exits 0.
+        let (passing, status) = run_mode(
+            &manifest,
+            &manifest.with_file_name("no-such-MUTATIONS.toml"),
+            &RunOptions {
+                compile_workers: Some(1),
+                programs: vec!["add".to_owned(), "bad".to_owned()],
+                ..RunOptions::default()
+            },
+            RunMode::BaselinesOnly,
+        );
+        assert_eq!(status, EXIT_YES, "{passing:#}");
         assert_eq!(selected["scope"], BASELINES_ONLY, "{selected:#}");
         assert_eq!(
             selected[kink_flow::search::PROGRAMS_SELECTED],
@@ -444,5 +459,196 @@ mod kink_tier {
             }
         }
         assert_eq!(program(&whole, "nested")["cached"], false, "{whole:#}");
+    }
+
+    /// Under the `baselines-only` stake (`reference/checks.toml`), when a flow declares two end
+    /// classes (`finished` reading `<out>` and `refused` reading `<out>` and `<reason>`) and the
+    /// projection omits `<reason>`, KINK cannot rule out `refused` and marks
+    /// `expectation.verdict = "inconclusive"` and `declared_end.finding = "end-undecided"`.
+    /// `run --baselines-only` MUST exit 3 (`EXIT_UNANSWERED`), both unlocked and under `--locked`
+    /// even when `kink.lock` recorded `expectation = "inconclusive"`.
+    #[test]
+    #[ignore = "kink"]
+    fn baselines_only_exits_three_on_inconclusive_expectations_and_locked_inconclusive() {
+        let dir = scratch("inconclusive-end");
+        fs::write(
+            dir.join("endcheck.k"),
+            r#"module ENDCHECK-SYNTAX
+  imports INT-SYNTAX
+  syntax Prog ::= "ok" [symbol(ok)]
+endmodule
+
+module ENDCHECK
+  imports ENDCHECK-SYNTAX
+  imports INT
+  imports BOOL
+  configuration <T> <k> $PGM:Prog </k> <out> 0 </out> <reason> 0 </reason> </T>
+
+  rule [done]: <k> ok => .K </k> <out> _ => 1 </out>
+
+  syntax Bool ::= isFinished(TCell) [function, total, symbol(isFinished)]
+  rule isFinished(<T> <k> .K </k> <out> 1 </out> _:ReasonCell </T>) => true
+  rule isFinished(_) => false [owise]
+
+  syntax Bool ::= isRefused(TCell) [function, total, symbol(isRefused)]
+  rule isRefused(<T> <k> .K </k> <out> _ </out> <reason> R </reason> </T>) => R >Int 0
+  rule isRefused(_) => false [owise]
+endmodule
+"#,
+        )
+        .unwrap();
+        let manifest = dir.join("FLOW.toml");
+        fs::write(
+            &manifest,
+            r#"[spec]
+entry = "endcheck.k"
+main_module = "ENDCHECK"
+syntax_module = "ENDCHECK-SYNTAX"
+
+[[projection]]
+name = "out-only"
+compare = ["out"]
+
+[[end]]
+class = "finished"
+function = "isFinished"
+
+[[end]]
+class = "refused"
+function = "isRefused"
+
+[[program]]
+cases = "cases/*.toml"
+"#,
+        )
+        .unwrap();
+        fs::create_dir_all(dir.join("cases")).unwrap();
+        fs::write(
+            dir.join("cases/ok.toml"),
+            "[inputs]\nPGM = \"ok\"\n\n[expect]\nends = [{ cells = { out = \"1\", reason = \"0\" } }]\n",
+        )
+        .unwrap();
+        let mutations = dir.join("MUTATIONS.toml");
+        fs::write(
+            &mutations,
+            r#"[[mutation]]
+id = "wrong-out"
+note = "writes 2 instead of 1"
+
+  [[mutation.edit]]
+  rule = "done"
+  find = "_ => 1"
+  replace = "_ => 2"
+"#,
+        )
+        .unwrap();
+        let lock = dir.join("kink.lock");
+
+        // Unlocked `run --baselines-only`: inconclusive expectation + end-undecided -> exit 3.
+        let (only, status) = baselines(&manifest, &lock, false);
+        assert_eq!(status, EXIT_UNANSWERED, "{only:#}");
+        assert_eq!(
+            program(&only, "cases/ok.toml")["expectation"]["verdict"],
+            "inconclusive"
+        );
+        assert_eq!(
+            program(&only, "cases/ok.toml")["declared_end"]["finding"],
+            "end-undecided"
+        );
+
+        // Write `kink.lock` with a normal `run` (recording `expectation = "inconclusive"`).
+        let (full, _) = run_mode(&manifest, &mutations, &options(&lock, false), RunMode::Search);
+        assert_eq!(full["lock"]["status"], "created", "{full:#}");
+        assert!(
+            fs::read_to_string(&lock)
+                .unwrap()
+                .contains("expectation = \"inconclusive\"")
+        );
+
+        // Locked `run --baselines-only --locked`: lock is unchanged, yet exit is STILL 3!
+        let (locked, status) = baselines(&manifest, &lock, true);
+        assert_eq!(locked["lock"]["status"], "unchanged", "{locked:#}");
+        assert_eq!(status, EXIT_UNANSWERED, "{locked:#}");
+    }
+
+    /// `end-classes-overlap` is a `not_run` author error (exit 2) under every stake: both
+    /// `run --baselines-only` and normal `run` exit 2 on overlapping `[[end]]` declarations.
+    #[test]
+    #[ignore = "kink"]
+    fn run_and_baselines_only_exit_two_on_end_classes_overlap() {
+        let dir = scratch("overlap-ends");
+        fs::write(
+            dir.join("overlap_ends.k"),
+            r#"module OVERLAP-ENDS-SYNTAX
+  syntax Prog ::= "ok" [symbol(ok)]
+endmodule
+
+module OVERLAP-ENDS
+  imports OVERLAP-ENDS-SYNTAX
+  imports BOOL
+  configuration <T> <k> $PGM:Prog </k> </T>
+
+  rule [done]: <k> ok => .K </k>
+
+  syntax Bool ::= isFin(TCell) [function, total, symbol(isFin)]
+  rule isFin(_) => true
+
+  syntax Bool ::= isRef(TCell) [function, total, symbol(isRef)]
+  rule isRef(_) => true
+endmodule
+"#,
+        )
+        .unwrap();
+        let manifest = dir.join("FLOW.toml");
+        fs::write(
+            &manifest,
+            r#"[spec]
+entry = "overlap_ends.k"
+main_module = "OVERLAP-ENDS"
+syntax_module = "OVERLAP-ENDS-SYNTAX"
+
+[[end]]
+class = "finished"
+function = "isFin"
+
+[[end]]
+class = "refused"
+function = "isRef"
+
+[[program]]
+id = "ok"
+text = "ok"
+"#,
+        )
+        .unwrap();
+        let mutations = dir.join("MUTATIONS.toml");
+        fs::write(
+            &mutations,
+            r#"[[mutation]]
+id = "noop"
+note = "changes done"
+
+  [[mutation.edit]]
+  rule = "done"
+  find = "ok => .K"
+  replace = "ok => ok"
+"#,
+        )
+        .unwrap();
+        let lock = dir.join("kink.lock");
+
+        let (only, status) = baselines(&manifest, &lock, false);
+        assert_eq!(status, EXIT_UNASKED, "{only:#}");
+        assert_eq!(
+            program(&only, "ok")["declared_end"]["finding"],
+            "end-classes-overlap"
+        );
+
+        let (full, status) = run_mode(&manifest, &mutations, &options(&lock, false), RunMode::Search);
+        assert_eq!(status, EXIT_UNASKED, "{full:#}");
+        assert_eq!(
+            program(&full, "ok")["declared_end"]["finding"],
+            "end-classes-overlap"
+        );
     }
 }

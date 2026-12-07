@@ -627,7 +627,7 @@ pub(crate) fn symbolic(rule: &RewriteRule) -> bool {
 /// The version of what kink admits as a compared end (TV-01), [`data_ends`] and the terminal-value
 /// walk it parameterizes (`step_events::ObservationDecider::terminal_value`). Bump it when what it
 /// names changes. Its history is in git.
-pub const TERMINAL_VALUE_VERSION: &str = "kink-native/terminal-value/v4";
+pub const TERMINAL_VALUE_VERSION: &str = "kink-native/terminal-value/v5";
 
 /// The context freezers of one compiled definition: the `KItem` productions k-rust's
 /// `resolve_contexts` pass generates, one per evaluation context (from a `context` sentence or a

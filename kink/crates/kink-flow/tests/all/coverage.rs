@@ -3635,3 +3635,53 @@ fn a_program_rejected_before_it_runs_covers_nothing_and_is_no_failure() {
         expect(&[("add", "comparable", true), ("bad", "rejected", false)])
     );
 }
+
+/// Regression test for UTF-8 `STRING.String` values in baseline coverage (`TERMINAL_VALUE_VERSION`
+/// v5): a configuration ending with non-ASCII UTF-8 K `String` values (`"é"` and `"变量"`) is
+/// classified `comparable` under `coverage --tier 1` (exit 0) rather than `unknown`
+/// (`BaselineOracleFailed`).
+#[test]
+fn non_ascii_utf8_string_ends_are_comparable_in_baseline_coverage() {
+    let dir = scratch("utf8-strings");
+    write(
+        &dir.join("utf8.k"),
+        r#"module UTF8-SYNTAX
+  syntax Prog ::= "accent" [symbol(accent)]
+                | "cjk" [symbol(cjk)]
+endmodule
+
+module UTF8
+  imports UTF8-SYNTAX
+  imports STRING
+  configuration <T> <k> $PGM:Prog </k> <out> "" </out> <label> "" </label> </T>
+
+  rule [accent]: <k> accent => .K </k> <out> _ => "ok" </out> <label> _ => "é" </label>
+  rule [cjk]:    <k> cjk    => .K </k> <out> _ => "ok" </out> <label> _ => "变量" </label>
+endmodule
+"#,
+    );
+    let manifest = dir.join("FLOW.toml");
+    write(
+        &manifest,
+        r#"[spec]
+entry = "utf8.k"
+main_module = "UTF8"
+syntax_module = "UTF8-SYNTAX"
+
+[[program]]
+id = "accent"
+text = "accent"
+
+[[program]]
+id = "cjk"
+text = "cjk"
+"#,
+    );
+    let (document, status) = run(&manifest, false);
+    assert_eq!(status, EXIT_YES, "{document:#}");
+    assert_eq!(
+        rows(&document),
+        expect(&[("accent", "comparable", false), ("cjk", "comparable", false)])
+    );
+    assert_eq!(document["summary"]["comparable"], 2);
+}

@@ -556,21 +556,25 @@ pub(crate) fn contains_non_strict_injection(
 }
 
 /// Only these decoded domain values have a proven injective codec at the current k-rust pin:
-/// canonical Int and Bool texts, ASCII String and unhooked texts, and every `Bytes` value in its
-/// sort's stored form (one byte per code point at `SortBytes`, the UTF-8 of code points
-/// ≤ U+00FF elsewhere; `docs/compatibility.md` "Strings and their literals").
+/// canonical Int and Bool texts, valid UTF-8 String values (`STRING.String`, never wide), ASCII
+/// unhooked texts, and every `Bytes` value in its sort's stored form (one byte per code point at
+/// `SortBytes`, the UTF-8 of code points ≤ U+00FF elsewhere; `docs/compatibility.md` "Strings and
+/// their literals").
 pub(crate) fn domain_value_identity_safe(
     definition: &BackendDefinition,
     sort: &KoreSort,
-    bytes: &[u8],
+    value: &k_rust::kore::ast::KoreString,
 ) -> bool {
+    if value.is_wide() {
+        return false;
+    }
     let KoreSort::Application { name, arguments } = sort else {
         return false;
     };
     if !arguments.is_empty() {
         return false;
     }
-    domain_bytes_identity_safe(definition, name, bytes)
+    domain_bytes_identity_safe(definition, name, value.as_bytes())
 }
 
 fn domain_bytes_identity_safe(definition: &BackendDefinition, name: &str, bytes: &[u8]) -> bool {
@@ -589,7 +593,16 @@ fn domain_bytes_identity_safe(definition: &BackendDefinition, name: &str, bytes:
                 && bytes != b"-0"
         }
         Some("BOOL.Bool") => bytes == b"true" || bytes == b"false",
-        Some("STRING.String") | None => bytes.is_ascii(),
+        // A String value is a finite sequence of Unicode scalar values (`domains.md`; surrogates
+        // are never built, `builtin/string.rs` `chr`), stored as UTF-8 on every k-rust route for
+        // every sort hooked `STRING.String` (`docs/compatibility.md` "Strings and their literals",
+        // with `BuiltinNameWithOtherHook` preventing `SortBytes` from taking this hook).
+        Some("STRING.String") => {
+            name != BuiltinSort::Bytes.kore_name() && std::str::from_utf8(bytes).is_ok()
+        }
+        // Unhooked token sorts keep ASCII only: an unhooked `SortBytes` uses `LiteralEncoding::Bytes`
+        // / `KoreString::wide`, and hookless tokens have no `STRING.String` code-point contract.
+        None => bytes.is_ascii(),
         // A Bytes value is a byte sequence (`domains.md`, `BYTES-SYNTAX`). At `SortBytes` the
         // payload is that sequence itself; at a renamed sort it is the UTF-8 of one code point
         // (≤ U+00FF) per byte, which every k-rust route stores. Either form has one payload per
@@ -605,11 +618,14 @@ fn domain_bytes_identity_safe(definition: &BackendDefinition, name: &str, bytes:
 fn internal_domain_value_identity_safe(
     definition: &BackendDefinition,
     sort: &Sort,
-    bytes: &[u8],
+    value: &k_rust::kore::ast::KoreString,
 ) -> bool {
+    if value.is_wide() {
+        return false;
+    }
     match sort.node() {
         k_rust_backend::term::SortNode::Application { name, arguments } if arguments.is_empty() => {
-            domain_bytes_identity_safe(definition, name, bytes)
+            domain_bytes_identity_safe(definition, name, value.as_bytes())
         }
         _ => false,
     }
@@ -623,7 +639,7 @@ pub(crate) fn contains_untrusted_domain_value(
     let mut found = false;
     k_rust::kore::walk::for_each_post_order(pattern, |node| {
         if let Pattern::DomainValue { sort, value } = node {
-            found |= !domain_value_identity_safe(definition, sort, value.as_bytes());
+            found |= !domain_value_identity_safe(definition, sort, value);
         }
     });
     found
@@ -636,7 +652,13 @@ pub(crate) fn interpreted_predicate(predicate: &Predicate) -> bool {
         match term.kind() {
             TermKind::Variable(_) => true,
             TermKind::DomainValue { sort, value } => {
-                !sort.is_builtin(BuiltinSort::String) || value.as_bytes().is_ascii()
+                !sort.is_builtin(BuiltinSort::String)
+                    || (!value.is_wide()
+                        && if term.holds_hookless_literal() {
+                            value.as_bytes().is_ascii()
+                        } else {
+                            value.as_utf8().is_ok()
+                        })
             }
             TermKind::Injection { term, .. } => interpreted(term),
             TermKind::Application {
@@ -658,17 +680,17 @@ pub(crate) fn interpreted_predicate(predicate: &Predicate) -> bool {
 
 /// Whether a leaf's path predicate may go to k-rust's solver: its shape is interpreted and each
 /// domain value in it has a trusted injective codec. A codec-trusted value of a sort without an
-/// SMT theory (a `Bytes` value since kink27 R5-BYTES-ENDS) is translated by k-rust as an
-/// uninterpreted constant, one per term (`Exactness::Approximate`, no distinctness axiom). The
-/// codec gives each value one payload, so that constant is a function of the value, every model of
-/// the predicate's values is a model of the translation, and `Unsat` holds of the values; two
-/// distinct values may be equal constants, so `Sat` stays untrusted unless the translation is
-/// exact.
+/// SMT theory (a `Bytes` value since kink27 R5-BYTES-ENDS, or a `String` value) is translated by
+/// k-rust as an uninterpreted constant, one per term (`Exactness::Approximate`, no distinctness
+/// axiom). The codec gives each value one payload, so that constant is a function of the value,
+/// every model of the predicate's values is a model of the translation, and `Unsat` holds of the
+/// values; two distinct values may be equal constants, so `Sat` stays untrusted unless the
+/// translation is exact.
 fn shared_predicate_interpreted(definition: &BackendDefinition, predicate: &Predicate) -> bool {
     let mut safe = interpreted_predicate(predicate);
     predicate.visit_terms(&mut |term| {
         if let TermKind::DomainValue { sort, value } = term.kind() {
-            safe &= internal_domain_value_identity_safe(definition, sort, value.as_bytes());
+            safe &= internal_domain_value_identity_safe(definition, sort, value);
         }
     });
     safe
@@ -714,9 +736,12 @@ pub(crate) fn proves_clash(failure: &UnificationFailure) -> bool {
         UnificationFailure::DifferentValues(left, right) => {
             let canonical = |term: &Term| {
                 matches!(term.kind(), TermKind::DomainValue { sort, value }
-                    if sort.is_builtin(BuiltinSort::Int)
-                        || sort.is_builtin(BuiltinSort::Bool)
-                        || (sort.is_builtin(BuiltinSort::String) && value.as_bytes().is_ascii()))
+                    if !term.holds_hookless_literal()
+                        && (sort.is_builtin(BuiltinSort::Int)
+                            || sort.is_builtin(BuiltinSort::Bool)
+                            || (sort.is_builtin(BuiltinSort::String)
+                                && !value.is_wide()
+                                && value.as_utf8().is_ok())))
             };
             canonical(left) && canonical(right)
         }
@@ -735,7 +760,7 @@ fn proves_shared_clash(definition: &BackendDefinition, failure: &UnificationFail
         UnificationFailure::DifferentValues(left, right) => {
             let safe = |term: &Term| {
                 matches!(term.kind(), TermKind::DomainValue { sort, value }
-                    if internal_domain_value_identity_safe(definition, sort, value.as_bytes()))
+                    if internal_domain_value_identity_safe(definition, sort, value))
             };
             safe(left) && safe(right)
         }
@@ -1298,23 +1323,148 @@ mod tests {
     }
 
     #[test]
-    fn non_ascii_strings_are_not_clashes_or_interpreted_predicates() {
-        let value =
-            |bytes: &[u8]| Term::string(std::str::from_utf8(bytes).expect("UTF-8 test text"));
-        let non_ascii = value("é".as_bytes());
-        let other = value("Ã©".as_bytes());
-        assert!(!proves_clash(&UnificationFailure::DifferentValues(
-            non_ascii.clone(),
-            other.clone()
-        )));
-        assert!(!interpreted_predicate(&Predicate::Equals(non_ascii, other)));
+    fn valid_utf8_strings_are_clashes_and_interpreted_predicates_while_invalid_utf8_is_not() {
+        let value = |text: &str| Term::string(text);
+        let accented = value("é");
+        let mojibake = value("Ã©");
+        let cjk = value("变量");
         assert!(proves_clash(&UnificationFailure::DifferentValues(
-            value(b"a"),
-            value(b"b")
+            accented.clone(),
+            mojibake.clone()
+        )));
+        assert!(proves_clash(&UnificationFailure::DifferentValues(
+            accented.clone(),
+            cjk.clone()
         )));
         assert!(interpreted_predicate(&Predicate::Equals(
-            value(b"a"),
-            value(b"b")
+            accented.clone(),
+            mojibake.clone()
+        )));
+        assert!(interpreted_predicate(&Predicate::Equals(
+            value("a"),
+            cjk.clone()
+        )));
+        // Invalid UTF-8 bytes, wide `KoreString` payloads, unhooked non-ASCII tokens, wide
+        // `SortBytes`, and unhooked `SortString` stay refused.
+        let definition = BackendDefinition::internalize(
+            &k_rust::kore::parser::parse_definition(
+                r#"[]
+                module MAIN
+                    hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+                    hooked-sort SortMyStr{} [hook{}("STRING.String"), hasDomainValues{}()]
+                    hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+                    sort SortTok{} [hasDomainValues{}()]
+                endmodule []"#,
+            )
+            .expect("KORE"),
+            "MAIN",
+        )
+        .expect("definition");
+        let string_sort = Sort::builtin(BuiltinSort::String);
+        let invalid = definition
+            .domain_value(string_sort, k_rust::kore::ast::KoreString::from(vec![0xff]))
+            .expect("raw String domain value");
+        let wide = definition
+            .domain_value(string_sort, k_rust::kore::ast::KoreString::wide("Ā"))
+            .expect("wide String domain value");
+        for bad in [&invalid, &wide] {
+            assert!(!proves_clash(&UnificationFailure::DifferentValues(
+                bad.clone(),
+                accented.clone()
+            )));
+            assert!(!interpreted_predicate(&Predicate::Equals(
+                bad.clone(),
+                accented.clone()
+            )));
+        }
+
+        let kore_sort = |name: &str| KoreSort::Application {
+            name: name.into(),
+            arguments: vec![],
+        };
+        let utf8 = k_rust::kore::ast::KoreString::from("变量");
+        let ascii = k_rust::kore::ast::KoreString::from("abc");
+        let raw_bad = k_rust::kore::ast::KoreString::from(vec![0xff]);
+        let wide_val = k_rust::kore::ast::KoreString::wide("Ā");
+        // Renamed `STRING.String` sort: valid UTF-8 accepted; invalid UTF-8 and wide refused.
+        assert!(domain_value_identity_safe(
+            &definition,
+            &kore_sort("SortMyStr"),
+            &utf8
+        ));
+        assert!(!domain_value_identity_safe(
+            &definition,
+            &kore_sort("SortMyStr"),
+            &raw_bad
+        ));
+        assert!(!domain_value_identity_safe(
+            &definition,
+            &kore_sort("SortMyStr"),
+            &wide_val
+        ));
+        // Unhooked token sort: ASCII accepted; non-ASCII UTF-8 and wide refused.
+        assert!(domain_value_identity_safe(
+            &definition,
+            &kore_sort("SortTok"),
+            &ascii
+        ));
+        assert!(!domain_value_identity_safe(
+            &definition,
+            &kore_sort("SortTok"),
+            &utf8
+        ));
+        assert!(!domain_value_identity_safe(
+            &definition,
+            &kore_sort("SortTok"),
+            &wide_val
+        ));
+        // Wide `SortBytes` is refused, while raw single-byte payloads are accepted.
+        assert!(domain_value_identity_safe(
+            &definition,
+            &kore_sort("SortBytes"),
+            &raw_bad
+        ));
+        assert!(!domain_value_identity_safe(
+            &definition,
+            &kore_sort("SortBytes"),
+            &wide_val
+        ));
+
+        // Unhooked `SortString` (`holds_hookless_literal() == true`): non-ASCII is refused by
+        // both `proves_clash` and `interpreted_predicate`; ASCII is not a builtin clash.
+        let unhooked = BackendDefinition::internalize(
+            &k_rust::kore::parser::parse_definition(
+                r#"[]
+                module MAIN
+                    sort SortString{} [hasDomainValues{}()]
+                endmodule []"#,
+            )
+            .expect("KORE"),
+            "MAIN",
+        )
+        .expect("unhooked definition");
+        let hookless_non_ascii = unhooked
+            .domain_value(string_sort, k_rust::kore::ast::KoreString::from("é"))
+            .expect("hookless non-ASCII SortString");
+        let hookless_ascii = unhooked
+            .domain_value(string_sort, k_rust::kore::ast::KoreString::from("a"))
+            .expect("hookless ASCII SortString");
+        assert!(hookless_non_ascii.holds_hookless_literal());
+        assert!(!proves_clash(&UnificationFailure::DifferentValues(
+            hookless_non_ascii.clone(),
+            hookless_ascii.clone()
+        )));
+        assert!(!interpreted_predicate(&Predicate::Equals(
+            hookless_non_ascii,
+            hookless_ascii.clone()
+        )));
+        assert!(!proves_clash(&UnificationFailure::DifferentValues(
+            hookless_ascii.clone(),
+            value("b")
+        )));
+        assert!(interpreted_predicate(&Predicate::Equals(
+            hookless_ascii,
+            value("b")
         )));
     }
 

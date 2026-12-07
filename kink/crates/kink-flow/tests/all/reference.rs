@@ -301,8 +301,16 @@ fn every_word_a_status_reads_is_in_the_checks_table() {
         assert!(!row.words.is_empty(), "check {name} has no words");
         for command in row.stakes.keys() {
             assert!(
-                ["coverage", "run", "query", "check", "compare", "admit"]
-                    .contains(&command.as_str()),
+                [
+                    "coverage",
+                    "run",
+                    "baselines-only",
+                    "query",
+                    "check",
+                    "compare",
+                    "admit"
+                ]
+                .contains(&command.as_str()),
                 "check {name}: {command} is no command"
             );
         }

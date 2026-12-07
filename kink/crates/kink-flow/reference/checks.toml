@@ -33,7 +33,7 @@ name = "expectation"
 proposition = "every end of the case's baseline run matches the ruling's expected ends"
 oracle = "the ruling (the case document's [expect], or [expect_for.<definition>])"
 member = "programs[].expectation.verdict"
-stake = { coverage = "asserted", run = "measured", query = "measured", check = "measured" }
+stake = { coverage = "asserted", run = "measured", baselines-only = "asserted", query = "measured", check = "measured" }
 rename = true
 words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive", waived = "waived" }
 note = "A waiver whose check holds has lapsed: `expectation.waiver.outcome` `lapsed` exits 1."
@@ -43,7 +43,7 @@ name = "rejection-statement"
 proposition = "the program is rejected before it runs, at the stated stage"
 oracle = "the case's `expect = { rejected = STAGE }`"
 member = "programs[].expectation.verdict (with programs[].class)"
-stake = { coverage = "asserted" }
+stake = { coverage = "asserted", baselines-only = "asserted" }
 rename = true
 words = { holds = "holds", does-not-hold = "does-not-hold", inconclusive = "inconclusive" }
 note = "The class says what admission did (`rejected`, `accepted`); the expectation's verdict decides the check."
@@ -53,7 +53,7 @@ name = "baseline"
 proposition = "the case's baseline run gives a result kink compares"
 oracle = "none: comparability is the precondition of every other check on the case"
 member = "programs[].class"
-stake = { coverage = "asserted", run = "measured", query = "measured" }
+stake = { coverage = "asserted", run = "measured", baselines-only = "asserted", query = "measured" }
 rename = false
 words = { comparable = "holds", comparable-prefix = "holds", timeout = "inconclusive", unknown = "inconclusive" }
 not_run = { rejected = 0, accepted = 0, refused = 2, error = 2 }
@@ -64,7 +64,7 @@ name = "declared-end"
 proposition = "every end of the baseline is of exactly one declared class, or the case expects it; an end the flow declares incomplete names its ticket"
 oracle = "the flow's [[end]] declarations"
 member = "programs[].declared_end.finding"
-stake = { coverage = "asserted" }
+stake = { coverage = "asserted", run = "measured", baselines-only = "asserted", query = "measured" }
 rename = false
 words = { undeclared-end = "does-not-hold", end-undecided = "inconclusive" }
 not_run = { end-classes-overlap = 2, unticketed-end = 2 }
@@ -181,7 +181,7 @@ name = "lock"
 proposition = "the recorded verdicts are the ones this run decides"
 oracle = "the lock's section"
 member = "lock.status"
-stake = { run = "asserted", coverage = "asserted", query = "asserted", compare = "asserted" }
+stake = { run = "asserted", baselines-only = "asserted", coverage = "asserted", query = "asserted", compare = "asserted" }
 rename = false
 words = { unchanged = "holds", written = "holds", stale = "does-not-hold", undecided = "inconclusive" }
 not_run = { not-written = 0 }

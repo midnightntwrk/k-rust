@@ -202,7 +202,7 @@ fn validate_node(
             }
         }
         Pattern::DomainValue { sort, value } => {
-            if !domain_value_identity_safe(definition, sort, value.as_bytes()) {
+            if !domain_value_identity_safe(definition, sort, value) {
                 return Err(StepObservationError::NonCanonicalValue(format!(
                     "{value:?}"
                 )));
@@ -379,8 +379,8 @@ impl LocalTest {
             Self::TermKind => "it is not a variable, a domain value or an application",
             Self::IdentitySafeDomainValue => {
                 "it is a domain value without a trusted injective codec (only canonical Int and \
-                 Bool values, ASCII values of String and of sorts without a hook, and Bytes \
-                 values have one)"
+                 Bool values, valid UTF-8 String values, ASCII values of sorts without a hook, \
+                 and Bytes values have one)"
             }
             Self::CanonicalInjection => "it is a sort injection not in k-rust's normal form",
             Self::DeclaredSymbol => "its symbol is not declared by the definition",
@@ -944,7 +944,7 @@ impl<'a> ObservationDecider<'a> {
         match term {
             Pattern::Variable(_) => Ok(judged),
             Pattern::DomainValue { sort, value } => {
-                if domain_value_identity_safe(self.definition, sort, value.as_bytes()) {
+                if domain_value_identity_safe(self.definition, sort, value) {
                     Ok(judged)
                 } else {
                     fails(LocalTest::IdentitySafeDomainValue)
@@ -1655,8 +1655,8 @@ impl Walk {
                 },
             ) => {
                 if ps != ss
-                    || !domain_value_identity_safe(definition, ps, pv.as_bytes())
-                    || !domain_value_identity_safe(definition, ss, sv.as_bytes())
+                    || !domain_value_identity_safe(definition, ps, pv)
+                    || !domain_value_identity_safe(definition, ss, sv)
                 {
                     self.undecided = true;
                 } else if pv != sv {
@@ -1900,8 +1900,8 @@ mod tests {
     /// `g(a)` exists where `g` is total, so the answer follows the leaf definition's declaration
     /// whichever way the shared one declares `g`. Each read-back guard is load-bearing: k-rust's
     /// own `ground_defined` holds of the refused terms, and kink refuses them because the
-    /// read-back term may not be the term k-rust built (a non-ASCII String domain value has no
-    /// injective codec; an identity injection is not strict).
+    /// read-back term may not be the term k-rust built (invalid UTF-8 `String` bytes or a
+    /// non-ASCII unhooked token lack an injective codec; an identity injection is not strict).
     #[test]
     fn configuration_exists_reads_the_leaf_definition_behind_the_read_back_guards() {
         let declarations = |g: &str| {
@@ -1910,9 +1910,11 @@ mod tests {
                 module MAIN
                     sort SortS{{}} []
                     hooked-sort SortString{{}} [hook{{}}("STRING.String"), hasDomainValues{{}}()]
+                    sort SortTok{{}} [hasDomainValues{{}}()]
                     symbol Lbla{{}}() : SortS{{}} [constructor{{}}()]
                     symbol Lblg{{}}(SortS{{}}) : SortS{{}} [function{{}}(){g}]
                     symbol Lbls{{}}(SortString{{}}) : SortS{{}} [function{{}}(), total{{}}()]
+                    symbol Lblt{{}}(SortTok{{}}) : SortS{{}} [function{{}}(), total{{}}()]
                     symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
                 endmodule []"#
             )
@@ -1952,7 +1954,28 @@ mod tests {
         assert!(decider.configuration_exists(&ascii));
         let accented = pattern(r#"Lbls{}(\dv{SortString{}}("\u00e9"))"#);
         assert!(k_rust_defined(&accented));
-        assert!(!decider.configuration_exists(&accented));
+        assert!(decider.configuration_exists(&accented));
+        // Invalid UTF-8 bytes in `SortString` still lack a trusted codec and stay refused.
+        let invalid_utf8 = Pattern::Application {
+            symbol: k_rust::kore::ast::Symbol {
+                name: "Lbls".into(),
+                sort_parameters: vec![],
+            },
+            arguments: vec![Pattern::DomainValue {
+                sort: k_rust::kore::ast::Sort::Application {
+                    name: "SortString".into(),
+                    arguments: vec![],
+                },
+                value: k_rust::kore::ast::KoreString::from(vec![0xff]),
+            }],
+        };
+        assert!(!decider.configuration_exists(&invalid_utf8));
+        // Non-ASCII unhooked token values still lack a trusted codec while k-rust marks them defined.
+        let non_ascii_tok = pattern(r#"Lblt{}(\dv{SortTok{}}("\u00e9"))"#);
+        assert!(k_rust_defined(&non_ascii_tok));
+        assert!(!decider.configuration_exists(&non_ascii_tok));
+        let ascii_tok = pattern(r#"Lblt{}(\dv{SortTok{}}("ok"))"#);
+        assert!(decider.configuration_exists(&ascii_tok));
         let identity = pattern(r"Lblg{}(inj{SortS{}, SortS{}}(Lbla{}()))");
         assert!(k_rust_defined(&identity));
         assert!(!decider.configuration_exists(&identity));

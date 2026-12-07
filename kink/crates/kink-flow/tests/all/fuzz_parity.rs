@@ -26,8 +26,9 @@
 //! Known divergences, pinned for the final first-principles review, not desired behaviour:
 //! - cond(0): the fuzz holds no end of a definition with an unnamed critical-pair finding to be
 //!   data, while kink's `results` classifies the run by its own end check and lists its coverage;
-//! - a non-ASCII String end: k-rust's data judgement accepts it and kink's end check does not; the
-//!   witness filter closes the gap inside a kink-flow campaign, the library judgement keeps it.
+//! - a non-ASCII unhooked token end: k-rust's data judgement accepts it and kink's end check does
+//!   not (while `STRING.String` accepts valid UTF-8 since `TERMINAL_VALUE_VERSION` v5); the witness
+//!   filter closes the gap inside a kink-flow campaign, the library judgement keeps it.
 //!
 //! The kill job's agreement of the filter and kink's confirmation on a non-ASCII end is pinned in
 //! `tests/all/fuzz.rs` (`a_witness_kink_refuses_is_unconfirmed_with_kinks_cause`, and `comparable_b`
@@ -877,9 +878,14 @@ endmodule
         assert_eq!(findings[0]["verdict"], "decided");
     }
 
-    /// R2-REFRESH's probe M2: every end holds a non-ASCII string.
+    /// Non-ASCII unhooked token probe: every end holds a non-ASCII value of an unhooked token sort
+    /// `Tok` (which still has no trusted UTF-8 codec in kink, unlike `STRING.String` since
+    /// `TERMINAL_VALUE_VERSION` v5).
     const NON_ASCII_K: &str = "module NA-SYNTAX
   imports INT-SYNTAX
+  imports STRING-SYNTAX
+  syntax Tok ::= r\"[a-z]+\" [token]
+  syntax Tok ::= mkTok(String) [function, total, hook(STRING.string2token), symbol(mkTok)]
   syntax Pgm ::= go(Int) [symbol(go)]
 endmodule
 
@@ -887,24 +893,25 @@ module NA
   imports NA-SYNTAX
   imports INT
   imports STRING
-  configuration <k> $PGM:Pgm </k> <out> \"\" </out>
-  rule [go]: <k> go(I) => .K </k> <out> _ => \"\u{e9}\" +String Int2String(I) </out>
+  configuration <k> $PGM:Pgm </k> <out> mkTok(\"a\") </out>
+  rule [go]: <k> go(I) => .K </k> <out> _ => mkTok(\"\u{e9}\" +String Int2String(I)) </out>
 endmodule
 ";
 
     /// Known divergence, closed inside a kink-flow campaign since FZ-COMPARABLE-B: k-rust's data
-    /// judgement accepts every String domain value, so the library judges the run comparable;
-    /// kink's end check gives a String a value only when it is ASCII, so the class is `unknown`
-    /// for the domain value. kink-flow's witness filter applies kink's end check to every
+    /// judgement accepts every token domain value, so the library judges the run comparable;
+    /// kink's end check gives an unhooked token sort a value only when its bytes are ASCII (while
+    /// `STRING.String` accepts any valid UTF-8 since `TERMINAL_VALUE_VERSION` v5), so the class is
+    /// `unknown` for the domain value. kink-flow's witness filter applies kink's end check to every
     /// candidate, so the rule job refuses each case inside the campaign
     /// (`domain-value-not-ascii`; the hole is an integer, so no repair applies) and stops
     /// `client-refused`; without the filter the candidate reaches kink's confirmation, which
     /// refuses it for the same domain value. The kill job's agreement is pinned in `tests/all/fuzz.rs`
     /// (`a_witness_kink_refuses_is_unconfirmed_with_kinks_cause`).
     ///
-    /// Fails if the library's data judgement starts refusing non-ASCII strings (the fuzz column),
-    /// if kink's end check accepts them (the class), or if the filter and kink's confirmation stop
-    /// agreeing on the case.
+    /// Fails if the library's data judgement starts refusing non-ASCII unhooked tokens (the fuzz
+    /// column), if kink's end check accepts them (the class), or if the filter and kink's
+    /// confirmation stop agreeing on the case.
     #[test]
     #[ignore = "kink"]
     fn known_divergence_a_non_ascii_end_is_data_for_the_fuzz_and_no_value_for_kink() {

@@ -1332,12 +1332,12 @@ mod kink_tier {
         ));
     }
 
-    /// A user sort hooked `STRING.String` holds strings: k-rust evaluates the STRING hooks at it
-    /// and keeps two different strings apart (E-13), while kink's own relation and step
-    /// classification at the sort's values stay undecided, never deciding the two equal.
+    /// A user sort hooked `STRING.String` holds UTF-8 strings: k-rust evaluates the STRING hooks
+    /// at it and keeps two different strings apart (E-13), kink decides identity and clashes on
+    /// valid UTF-8 values (`TERMINAL_VALUE_VERSION` v5), and invalid UTF-8 stays undecided.
     #[test]
     #[ignore = "kink"]
-    fn hooked_string_sort_values_are_strings_and_identity_is_undecided() {
+    fn hooked_string_sort_valid_utf8_is_decided_and_invalid_utf8_is_undecided() {
         let directory = std::env::temp_dir().join(format!(
             "so03-mystr-{}-{}",
             std::process::id(),
@@ -1396,10 +1396,10 @@ mod kink_tier {
                 "{name} is left unevaluated"
             );
         }
-        // kink's side is unchanged by the evaluation: the `done(X, X)` probe against
-        // `done("Ω", "Î©")`, and the relations between the two payloads' storages, stay undecided,
-        // as before the evaluation. Undecided is sound (not decided absent); a decided equality of
-        // the two would be E-13 again, on kink's side.
+        // Valid UTF-8 values of a `STRING.String`-hooked sort have a trusted injective codec
+        // (`TERMINAL_VALUE_VERSION` v5): `done("Ω", "Î©")` is provably distinct from `done(X, X)`
+        // (`Absent`), equal UTF-8 values relate `Equal`, distinct UTF-8 values relate `Unequal`
+        // (infeasible), and invalid UTF-8 bytes (`&[0xff]`) stay undecided / indeterminate.
         let path = paths_for(&side, &side, "MYSTR", &state, vec![]).remove(0);
         let spec = StepEventSpec {
             constructor: "probe".into(),
@@ -1441,33 +1441,23 @@ mod kink_tier {
                         Some(&steps.states[0][1]),
                         &path
                     ),
-                    StepPresence::Undecided
+                    StepPresence::Absent
                 ));
                 let relations =
                     BackendRelations::shared(definition, solver, TestInitialState::of_test(&state));
                 let value = custom_value("SortMyStr", &[206, 169]);
                 assert_eq!(
                     relations.relate(&path, &[], &value, &value),
-                    RelationDecision::Indeterminate
+                    RelationDecision::Equal
                 );
                 assert!(matches!(
                     decider.classify_step(&bare_spec(value.clone(), &[]), &value, None, &path),
-                    StepPresence::Undecided
+                    StepPresence::Certain(_)
                 ));
-                assert_eq!(
-                    relations.feasible(
-                        &path,
-                        &[TermRelation {
-                            left: value.clone(),
-                            right: value.clone()
-                        }]
-                    ),
-                    Feasibility::Unknown
-                );
                 let other = custom_value("SortMyStr", &[195, 142, 194, 169]);
                 assert_eq!(
                     relations.relate(&path, &[], &value, &other),
-                    RelationDecision::Indeterminate
+                    RelationDecision::Unequal
                 );
                 assert_eq!(
                     relations.feasible(
@@ -1477,9 +1467,34 @@ mod kink_tier {
                             right: other,
                         }]
                     ),
+                    Feasibility::Unsat
+                );
+                // Invalid UTF-8 bytes at `SortMyStr` still have no trusted codec.
+                let invalid = custom_value("SortMyStr", &[0xff]);
+                assert_eq!(
+                    relations.relate(&path, &[], &invalid, &invalid),
+                    RelationDecision::Indeterminate
+                );
+                assert_eq!(
+                    relations.relate(&path, &[], &value, &invalid),
+                    RelationDecision::Indeterminate
+                );
+                assert!(matches!(
+                    decider.classify_step(&bare_spec(invalid.clone(), &[]), &invalid, None, &path),
+                    StepPresence::Undecided
+                ));
+                assert_eq!(
+                    relations.feasible(
+                        &path,
+                        &[TermRelation {
+                            left: value.clone(),
+                            right: invalid.clone(),
+                        }]
+                    ),
                     Feasibility::Unknown
                 );
-                assert!(!decider.definition_independent(&value));
+                assert!(decider.definition_independent(&value));
+                assert!(!decider.definition_independent(&invalid));
                 Ok::<_, k_rust::backend::BackendError>(())
             })
             .expect("decider");
@@ -1778,8 +1793,18 @@ mod kink_tier {
             BackendOptions::default(),
         )
         .expect("backend");
+        assert!(StepObservation::new(&mut backend, vec![spec.clone()]).is_ok());
+        let invalid_spec = StepEventSpec {
+            post: Some(support::k_config(
+                app("Lbldone", vec![string_value(&[0xff])]),
+                "SortProg",
+                "R2",
+                "C2",
+            )),
+            ..spec.clone()
+        };
         assert!(matches!(
-            StepObservation::new(&mut backend, vec![spec.clone()]),
+            StepObservation::new(&mut backend, vec![invalid_spec]),
             Err(StepObservationError::NonCanonicalValue(_))
         ));
         let baseline_steps = run_steps(&baseline, "STRINGS", &state);
@@ -1789,9 +1814,13 @@ mod kink_tier {
             .with_solver(None, |definition, solver| {
                 let decider =
                     ObservationDecider::new(definition, solver, TestInitialState::of_test(&state));
-                assert!(!decider.definition_independent(&string_value(&[195, 169])));
-                assert!(!decider.definition_independent(&string_value("é".as_bytes())));
+                assert!(decider.definition_independent(&string_value("é".as_bytes())));
+                assert!(decider.definition_independent(&string_value("Ã©".as_bytes())));
+                assert!(decider.definition_independent(&string_value("变量".as_bytes())));
                 assert!(decider.definition_independent(&string_value(b"abc")));
+                assert!(!decider.definition_independent(&string_value(&[0xff])));
+                // Both `chrChar(195) +String chrChar(169)` and `"Ã©"` produce the same valid UTF-8
+                // string `"Ã©"`, so both match `spec` cleanly.
                 assert!(matches!(
                     decider.classify_step(
                         &spec,
@@ -1799,16 +1828,7 @@ mod kink_tier {
                         Some(&baseline_steps.states[0][1]),
                         &path,
                     ),
-                    StepPresence::Undecided
-                ));
-                assert!(matches!(
-                    decider.classify_step(
-                        &bare_spec(string_value(&[195, 169]), &[]),
-                        &string_value(&[195, 169]),
-                        None,
-                        &path,
-                    ),
-                    StepPresence::Undecided
+                    StepPresence::Certain(_)
                 ));
                 assert!(matches!(
                     decider.classify_step(
@@ -1817,7 +1837,26 @@ mod kink_tier {
                         Some(&mutant_steps.states[0][1]),
                         &path,
                     ),
+                    StepPresence::Certain(_)
+                ));
+                // Invalid UTF-8 bytes stay undecided.
+                assert!(matches!(
+                    decider.classify_step(
+                        &bare_spec(string_value(&[0xff]), &[]),
+                        &string_value(&[0xff]),
+                        None,
+                        &path,
+                    ),
                     StepPresence::Undecided
+                ));
+                assert!(matches!(
+                    decider.classify_step(
+                        &bare_spec(string_value("é".as_bytes()), &[]),
+                        &string_value("Ã©".as_bytes()),
+                        None,
+                        &path,
+                    ),
+                    StepPresence::Absent
                 ));
                 assert!(matches!(
                     decider.classify_step(
@@ -1965,7 +2004,7 @@ mod kink_tier {
 
     #[test]
     #[ignore = "kink"]
-    fn shared_string_relations_refuse_non_ascii_clashes() {
+    fn shared_string_relations_decide_utf8_clashes_and_refuse_invalid_utf8() {
         let (side, directory) = string_definition("\"a\"");
         let mut backend = Backend::new(
             &side.artifacts().definition_kore,
@@ -1979,11 +2018,35 @@ mod kink_tier {
             .with_solver(None, |definition, solver| {
                 let relations =
                     BackendRelations::shared(definition, solver, TestInitialState::of_test(&state));
+                // Distinct valid UTF-8 `SortString` values are provably unequal (`Unsat`).
                 for (left, right) in [
-                    (string_value(&[195, 169]), string_value("Ã©".as_bytes())),
                     (string_value("é".as_bytes()), string_value("Ã©".as_bytes())),
-                    (string_value(&[195, 169]), string_value(&[195, 169])),
                     (string_value(b"a"), string_value("é".as_bytes())),
+                    (string_value("é".as_bytes()), string_value("变量".as_bytes())),
+                ] {
+                    assert_eq!(
+                        relations.relate(&path, &[], &left, &right),
+                        RelationDecision::Unequal
+                    );
+                    assert_eq!(
+                        relations.feasible(&path, &[TermRelation { left, right }]),
+                        Feasibility::Unsat
+                    );
+                }
+                assert_eq!(
+                    relations.relate(
+                        &path,
+                        &[],
+                        &string_value("é".as_bytes()),
+                        &string_value(&[195, 169]),
+                    ),
+                    RelationDecision::Equal
+                );
+                // Invalid UTF-8 bytes stay indeterminate.
+                for (left, right) in [
+                    (string_value(&[0xff]), string_value("é".as_bytes())),
+                    (string_value(&[0xff]), string_value(&[0xff])),
+                    (string_value(b"a"), string_value(&[0xff])),
                 ] {
                     assert_eq!(
                         relations.relate(&path, &[], &left, &right),

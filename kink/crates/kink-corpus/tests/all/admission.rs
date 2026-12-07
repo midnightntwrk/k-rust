@@ -174,11 +174,10 @@ fn every_refusal_stage_and_first_failure() {
     v = clean();
     v["definitions"][0]["tests"][0]["input"]["program"]["text"] = json!("???");
     refused(&v, "inputs", "parse");
-    // The end's store key `"é"` is a String domain value outside ASCII, which has no
-    // trusted injective codec, so the baseline's whole-term oracle is unknown (the same store
-    // with the ASCII key `"e"` is admitted).
+    // The end's store key `1.5` is a Float domain value, which has no trusted injective codec in
+    // TV-01, so the baseline's whole-term oracle is unknown.
     let r = refused(
-        &named("map-string.k", "CS12-MAP-STRING"),
+        &named("map-float.k", "CS12-MAP-FLOAT"),
         "baseline",
         "baseline-oracle-failed",
     );

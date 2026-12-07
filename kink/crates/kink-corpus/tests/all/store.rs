@@ -293,7 +293,7 @@ mod kink_tier {
                 ("token-float", "token-float.k", "T12TOKEN"),
                 ("flagged", "t13owk.k", "T13OWK"),
                 ("map", "map.k", "CS12-MAP"),
-                ("map-string", "map-string.k", "CS12-MAP-STRING"),
+                ("map-float", "map-float.k", "CS12-MAP-FLOAT"),
             ] {
                 let mut d = base.clone();
                 d["id"] = json!(id);
@@ -320,11 +320,11 @@ mod kink_tier {
             // injective codec (kink27 R5-BYTES-ENDS): it is admitted and campaigned.
             let map = run_definition(&workspace(), &manifest, "map", &store).unwrap();
             assert!(map.campaign.is_some(), "{}", map.admission);
-            // CS12-MAP-STRING's end holds the non-ASCII String key `"é"`, which has none.
+            // CS12-MAP-FLOAT's end holds the Float key `1.5`, which has no trusted codec in TV-01.
             for (id, stage, reason) in [
                 ("token-float", "representation", "G-T"),
                 ("flagged", "declaration-census", "vi-t13"),
-                ("map-string", "baseline", "baseline-oracle-failed"),
+                ("map-float", "baseline", "baseline-oracle-failed"),
                 ("let-test", "refused-case", "below-floor"),
                 ("renamed", "refused-case", "below-floor"),
             ] {

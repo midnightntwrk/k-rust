@@ -2290,16 +2290,17 @@ fn expectation_status(check: &str, command: &str, row: &Value) -> u8 {
 }
 
 /// The status of a program row's finding about its ends' declared classes (`declared_end`,
-/// `crate::expect::with_declared`): [`EXIT_NO`] for an end in no declared class the case does not
-/// expect (`undeclared-end`: the definition does not account for the end), [`EXIT_UNASKED`] for
-/// ends of both classes at one state (`end-classes-overlap`: the definition contradicts itself,
-/// which its author must fix), [`EXIT_UNANSWERED`] for a class not decided (`end-undecided`);
-/// [`EXIT_YES`] for a row without one. Only `coverage`, which asks whether each baseline can
-/// count, exits by it, as by an expectation.
-fn declared_status(row: &Value) -> u8 {
+/// `crate::expect::with_declared`) under `command`: [`EXIT_NO`] for an end in no declared class
+/// the case does not expect (`undeclared-end`: the definition does not account for the end) and
+/// [`EXIT_UNANSWERED`] for a class not decided (`end-undecided`) when `command` asserts the check
+/// (`coverage` and `run --baselines-only`); [`EXIT_UNASKED`] for ends of both classes at one state
+/// (`end-classes-overlap`: the definition contradicts itself, which its author must fix) or an
+/// incomplete end with no ticket (`unticketed-end`) under every stake (`not_run`); [`EXIT_YES`]
+/// for a row without one.
+fn declared_status(command: &str, row: &Value) -> u8 {
     row["declared_end"]["finding"]
         .as_str()
-        .and_then(|word| crate::determination::status("declared-end", "coverage", word))
+        .and_then(|word| crate::determination::status("declared-end", command, word))
         .unwrap_or(EXIT_YES)
 }
 
@@ -2323,20 +2324,20 @@ fn record_status(row: &Value) -> u8 {
     }
 }
 
-/// The status of a program's baseline row of a `coverage` document by its class
-/// ([`crate::results::ResultClass`]): `comparable` and `comparable-prefix` [`EXIT_YES`] (a
-/// prefix program answers what the baseline computes for the declared observation, up to its
+/// The status of a program's baseline row of a `coverage` or `run --baselines-only` document by
+/// its class ([`crate::results::ResultClass`]): `comparable` and `comparable-prefix` [`EXIT_YES`]
+/// (a prefix program answers what the baseline computes for the declared observation, up to its
 /// horizons, and some channel of it kept an element within its budget: one that kept none is
-/// `unknown`, since it observed nothing); `timeout` and `unknown`
-/// [`EXIT_UNANSWERED`], since the run has no end kink compares; `rejected` and `accepted`
-/// [`EXIT_YES`], since a program whose entry states that it must be rejected before it runs is
-/// asked nothing of its baseline (whether admission meets the statement is its expectation,
-/// which [`coverage_status`] joins apart); `refused` and `error` [`EXIT_UNASKED`]; joined with
-/// [`EXIT_UNASKED`] for a result record it could not write.
-fn program_status(row: &Value) -> u8 {
+/// `unknown`, since it observed nothing); `timeout` and `unknown` [`EXIT_UNANSWERED`], since the
+/// run has no end kink compares; `rejected` and `accepted` [`EXIT_YES`], since a program whose
+/// entry states that it must be rejected before it runs is asked nothing of its baseline (whether
+/// admission meets the statement is its expectation, which [`coverage_status`] and [`run_status`]
+/// join apart); `refused` and `error` [`EXIT_UNASKED`]; joined with [`EXIT_UNASKED`] for a result
+/// record it could not write.
+fn program_status(command: &str, row: &Value) -> u8 {
     let class = row["class"]
         .as_str()
-        .and_then(|word| crate::determination::status("baseline", "coverage", word))
+        .and_then(|word| crate::determination::status("baseline", command, word))
         .unwrap_or(EXIT_UNASKED);
     exit_join(class, record_status(row))
 }
@@ -2387,10 +2388,10 @@ pub fn coverage_status(document: &Value) -> u8 {
         .map(|row| {
             [
                 expectation_status("expectation", "coverage", row),
-                declared_status(row),
+                declared_status("coverage", row),
             ]
             .into_iter()
-            .fold(program_status(row), exit_join)
+            .fold(program_status("coverage", row), exit_join)
         })
         .fold(EXIT_YES, exit_join);
     let flips = document["families"]["flips"]["items"]
@@ -2540,27 +2541,49 @@ fn pending_accounted(row: &Value) -> bool {
         && crate::report::pending_holds(&row["expectation"])
 }
 
-/// The exit status of a run document, which `run` prints and `report` prints again: the join of
-/// every mutation's ([`mutation_exit_status`]) and its expectation's ([`expectation_status`]: an
-/// unmet one [`EXIT_NO`], an inconclusive one [`EXIT_UNANSWERED`], checked from the row on every
-/// run, with or without `--locked`; [`EXIT_UNASKED`] for a waiver of a `not-admitted` row,
-/// [`waived_without_verdict`]; [`EXIT_YES`] in place of the row's own [`EXIT_UNANSWERED`] for a
-/// consistency-open row whose `pending` marker holds, [`pending_accounted`], and [`EXIT_NO`] for
-/// a marker that has lapsed) and each program's baseline row's ([`baseline_status`]),
-/// [`EXIT_NO`] for a `--verify` mismatch and for a lock `--locked` found the run would change
-/// (`lock.status` `stale`: a stored record that differs from the live value, as `--verify`
-/// reports one), and [`EXIT_UNASKED`] for a refused specification or lock, or a record, report or
-/// lock the run could not write.
+/// The exit status of a run document, which `run` prints and `report` prints again:
+/// - For a run of a mutation list: the join of every mutation's ([`mutation_exit_status`]) and its
+///   expectation's ([`expectation_status`]: an unmet one [`EXIT_NO`], an inconclusive one
+///   [`EXIT_UNANSWERED`], checked from the row on every run, with or without `--locked`;
+///   [`EXIT_UNASKED`] for a waiver of a `not-admitted` row, [`waived_without_verdict`];
+///   [`EXIT_YES`] in place of the row's own [`EXIT_UNANSWERED`] for a consistency-open row whose
+///   `pending` marker holds, [`pending_accounted`], and [`EXIT_NO`] for a marker that has lapsed),
+///   each program's baseline row ([`baseline_status`] and `declared-end` `not_run` errors),
+///   `--verify` mismatches, and the lock's status.
+/// - For a baselines-only run (`scope == "baselines-only"`): there are no mutations, so each
+///   program's baseline class, stated expectation (including lapsed expectation waivers) and
+///   declared-end finding are asserted (`reference/checks.toml`, stake `baselines-only`:
+///   `does-not-hold` / `undeclared-end` / lapsed waiver [`EXIT_NO`], `inconclusive` /
+///   `end-undecided` / `timeout` / `unknown` [`EXIT_UNANSWERED`], `refused` / `error` /
+///   `end-classes-overlap` / `unticketed-end` [`EXIT_UNASKED`]), joined with the lock's status
+///   and `--verify` mismatches.
+/// - [`EXIT_UNASKED`] for a refused specification or lock, or a record, report or lock the run
+///   could not write.
 #[must_use]
 pub fn run_status(document: &Value) -> u8 {
     if spec_refused(document) || document["lock"]["outcome"] == "refused" {
         return EXIT_UNASKED;
     }
+    let baselines_only = document["scope"] == crate::search::BASELINES_ONLY;
     let programs = document["programs"]
         .as_array()
         .into_iter()
         .flatten()
-        .map(|row| baseline_status("run", row))
+        .map(|row| {
+            if baselines_only {
+                [
+                    expectation_status("expectation", crate::search::BASELINES_ONLY, row),
+                    declared_status(crate::search::BASELINES_ONLY, row),
+                ]
+                .into_iter()
+                .fold(
+                    program_status(crate::search::BASELINES_ONLY, row),
+                    exit_join,
+                )
+            } else {
+                exit_join(baseline_status("run", row), declared_status("run", row))
+            }
+        })
         .fold(EXIT_YES, exit_join);
     let mutations = document["mutations"]
         .as_array()
@@ -2616,12 +2639,12 @@ fn answer_status(row: &Value) -> u8 {
 }
 
 /// The exit status of a query document: the join of every row's ([`answer_status`]), each
-/// program's baseline row's ([`baseline_status`]) and each obligation's expectation's
-/// ([`expectation_status`]: a pattern's `expect = "no"` unmet on a hit [`EXIT_NO`], inconclusive
-/// [`EXIT_UNANSWERED`]), [`EXIT_NO`] for a `--verify` mismatch, the lock's ([`lock_status`]:
-/// `stale` [`EXIT_NO`], `undecided` [`EXIT_UNANSWERED`]), and [`EXIT_UNASKED`] for a refused
-/// specification or lock. An obligation that is open or undecided is no finding in itself: the
-/// query states it, and the corpus's author decides what to write.
+/// program's baseline row's ([`baseline_status`] and `declared-end` `not_run` errors) and each
+/// obligation's expectation's ([`expectation_status`]: a pattern's `expect = "no"` unmet on a hit
+/// [`EXIT_NO`], inconclusive [`EXIT_UNANSWERED`]), [`EXIT_NO`] for a `--verify` mismatch, the
+/// lock's ([`lock_status`]: `stale` [`EXIT_NO`], `undecided` [`EXIT_UNANSWERED`]), and
+/// [`EXIT_UNASKED`] for a refused specification or lock. An obligation that is open or undecided
+/// is no finding in itself: the query states it, and the corpus's author decides what to write.
 #[must_use]
 pub fn query_status(document: &Value) -> u8 {
     if spec_refused(document) || document["lock"]["outcome"] == "refused" {
@@ -2631,7 +2654,7 @@ pub fn query_status(document: &Value) -> u8 {
         .as_array()
         .into_iter()
         .flatten()
-        .map(|row| baseline_status("query", row))
+        .map(|row| exit_join(baseline_status("query", row), declared_status("query", row)))
         .fold(EXIT_YES, exit_join);
     let rows = document["rows"]
         .as_array()
