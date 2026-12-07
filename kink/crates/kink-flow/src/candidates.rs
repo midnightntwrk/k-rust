@@ -138,10 +138,11 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is
 /// not among them).
-const TIER_ONE: [&str; 6] = [
+const TIER_ONE: [&str; 7] = [
     "rules",
     "requirements",
     "syntax",
+    "parser_productions",
     "rule_windows",
     "syntax_paths",
     "equation_windows",
@@ -906,12 +907,15 @@ fn coverage_families(coverage: &Value) -> serde_json::Map<String, Value> {
         families.insert(
             family.into(),
             if value.is_null() || !value["items"].is_array() {
+                let default_reason = if family == "parser_productions" {
+                    "coverage does not enable [coverage] parser_productions"
+                } else {
+                    "coverage derives no item of the family under the flow's settings \
+                     (rule windows and syntax paths need [coverage] depth above 1)"
+                };
                 json!({
                     "computed": false,
-                    "reason": value["reason"].as_str().unwrap_or(
-                        "coverage derives no item of the family under the flow's settings \
-                         (rule windows and syntax paths need [coverage] depth above 1)"
-                    ),
+                    "reason": value["reason"].as_str().unwrap_or(default_reason),
                 })
             } else {
                 json!({"computed": true, "reason": null})

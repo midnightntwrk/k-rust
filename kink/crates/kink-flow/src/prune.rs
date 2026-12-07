@@ -359,12 +359,13 @@ pub const LAZY: &str = "lazy";
 pub const FULL: &str = "full";
 
 /// The obligation families, in the order the document lists them.
-pub const PRUNE_FAMILIES: [&str; 10] = [
+pub const PRUNE_FAMILIES: [&str; 11] = [
     "mutations",
     "patterns",
     "rules",
     "requirements",
     "syntax",
+    "parser_productions",
     "rule_windows",
     "syntax_paths",
     "equation_windows",
@@ -3062,7 +3063,11 @@ fn coverage_skipped(coverage: &Value, name: &str) -> Option<(&'static str, Strin
     if family.is_null() {
         Some((
             "not-computed",
-            "the coverage document computes no such family at its depth".to_owned(),
+            if name == "parser_productions" {
+                "the coverage document does not enable [coverage] parser_productions".to_owned()
+            } else {
+                "the coverage document computes no such family at its depth".to_owned()
+            },
         ))
     } else if family["run"] == false || !family["items"].is_array() {
         Some((
@@ -3092,7 +3097,13 @@ fn lock_rows(locks: &[Lock], case: &str) -> Value {
                         .flatten()
                         .any(|entry| entry.killer.as_deref() == Some(case)))
                 .then(|| json!(row.id)),
-                LockKind::Query => (row.witness.as_deref() == Some(case)).then(|| json!(row.id)),
+                LockKind::Query => (row.witness.as_deref() == Some(case)
+                    || row
+                        .claims
+                        .iter()
+                        .flatten()
+                        .any(|claim| claim.program == case))
+                .then(|| json!(row.id)),
                 LockKind::Compare => {
                     let parts: Vec<String> = serde_json::from_str(&row.id).ok()?;
                     (parts.get(1).map(String::as_str) == Some(case))

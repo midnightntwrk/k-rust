@@ -1870,6 +1870,7 @@ fn flow_arguments(
     }
     let manifest_settings = verb != Verb::Coverage
         || (!named("--depth")
+            && !named("--parser-productions")
             && !options
                 .windows(2)
                 .any(|pair| pair[0] == "--tier" && pair[1] == "1"));

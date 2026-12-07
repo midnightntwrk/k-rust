@@ -346,7 +346,13 @@ impl LockKind {
                 }
                 now
             }
-            Self::Query => json!({"status": row["status"], "witness": row["witness"]}),
+            Self::Query => {
+                let mut now = json!({"status": row["status"], "witness": row["witness"]});
+                if let Some(claims) = row["claims"].as_array().filter(|claims| !claims.is_empty()) {
+                    now["claims"] = Value::Array(claims.clone());
+                }
+                now
+            }
         }
     }
 
@@ -530,6 +536,25 @@ pub struct LockRow {
     /// projection, and every other section). Each entry's killer is a fact a run reads
     /// ([`Lock::projection_killers`]); its status is read only to report what changed.
     pub projections: Option<Vec<LockedProjection>>,
+    /// A query row's per-program claim verdicts (`claims`), sorted by program id; `None` where
+    /// the pattern declares no explicit `programs` (or in a lock written before claims were
+    /// recorded), and in every other section.
+    pub claims: Option<Vec<LockedClaim>>,
+}
+
+/// One entry of a query row's `claims`: one explicitly claimed program and its verdict (`holds`,
+/// `does-not-hold`, or `inconclusive`).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct LockedClaim {
+    pub program: String,
+    pub verdict: String,
+}
+
+impl LockedClaim {
+    /// The entry as a lock compares it, `{program, verdict}`.
+    pub(crate) fn value(&self) -> Value {
+        json!({"program": self.program, "verdict": self.verdict})
+    }
 }
 
 /// One entry of a run row's `projections`: the mutation's status and, where it is killed, its
@@ -565,7 +590,13 @@ impl LockRow {
                 }
                 recorded
             }
-            LockKind::Query => json!({"status": self.status, "witness": self.witness}),
+            LockKind::Query => {
+                let mut recorded = json!({"status": self.status, "witness": self.witness});
+                if let Some(claims) = &self.claims {
+                    recorded["claims"] = claims.iter().map(LockedClaim::value).collect();
+                }
+                recorded
+            }
             LockKind::Compare => {
                 let mut recorded = json!({"verdict": self.status, "reason": self.reason,
                        "difference": self.difference});
@@ -831,6 +862,13 @@ impl Lock {
                 ),
                 _ => None,
             };
+            let claims = match row.get("claims") {
+                Some(entries) if kind == LockKind::Query => Some(
+                    locked_claims(entries)
+                        .map_err(|what| refused(format!("the claims of {id:?} {what}")))?,
+                ),
+                _ => None,
+            };
             let string = |key: &str| {
                 row.get(key)
                     .and_then(toml::Value::as_str)
@@ -859,6 +897,7 @@ impl Lock {
                     .unwrap_or_default(),
                 class: string("class").filter(|_| kind == LockKind::Compare),
                 projections,
+                claims,
             });
         }
         // A run section's expectation verdicts: each `[[run.program]]` a string `id`, no id twice,
@@ -1799,6 +1838,46 @@ fn locked_projections(entries: &toml::Value) -> Result<Vec<LockedProjection>, St
     Ok(locked)
 }
 
+/// A query row's `claims` as TOML (an array of tables, each with a nonempty string `program`, no
+/// program twice, and a `verdict` in `holds | does-not-hold | inconclusive`), or what is wrong
+/// with it.
+fn locked_claims(entries: &toml::Value) -> Result<Vec<LockedClaim>, String> {
+    let Some(entries) = entries.as_array() else {
+        return Err("is not an array of tables".to_owned());
+    };
+    if entries.is_empty() {
+        return Err("must not be empty".to_owned());
+    }
+    let mut locked = Vec::<LockedClaim>::with_capacity(entries.len());
+    for (index, entry) in entries.iter().enumerate() {
+        let at = index + 1;
+        let Some(entry) = entry.as_table() else {
+            return Err(format!("entry {at} is not a table"));
+        };
+        let text = |key: &str| match entry.get(key) {
+            None => Ok(None),
+            Some(toml::Value::String(value)) => Ok(Some(value.clone())),
+            Some(_) => Err(format!("entry {at} has a {key} that is not a string")),
+        };
+        let Some(program) = text("program")?.filter(|program| !program.is_empty()) else {
+            return Err(format!("entry {at} has no nonempty string program"));
+        };
+        if locked.iter().any(|seen| seen.program == program) {
+            return Err(format!("program {program:?} twice"));
+        }
+        let Some(verdict) = text("verdict")? else {
+            return Err(format!("entry {at} has no string verdict"));
+        };
+        if !matches!(verdict.as_str(), "holds" | "does-not-hold" | "inconclusive") {
+            return Err(format!(
+                "entry {at} has unknown verdict {verdict:?} (expected holds, does-not-hold or inconclusive)"
+            ));
+        }
+        locked.push(LockedClaim { program, verdict });
+    }
+    Ok(locked)
+}
+
 /// A run section's `program` rows as TOML (an array of tables, each with a string `id`, no id
 /// twice, a string `expectation` and a `waiver` that is a string where present), or what is
 /// wrong with them.
@@ -2267,8 +2346,12 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
                 };
                 format!("{} -> {}", with(recorded), with(now))
             }
-            // Only a run row's entries under its projections moved: each says how, below.
-            _ if kind == LockKind::Run && recorded["killer"] == now["killer"] => String::new(),
+            // Only a run row's projections or a query row's claims moved: each says how, below.
+            _ if (kind == LockKind::Run && recorded["killer"] == now["killer"])
+                || (kind == LockKind::Query && recorded["witness"] == now["witness"]) =>
+            {
+                String::new()
+            }
             _ => {
                 // A query row's fact is its witness, which moves for its `witness_change`.
                 let (fact, change) = if kind == LockKind::Query {
@@ -2304,6 +2387,15 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
                 "{path}: {id}: {}",
                 killed_by_change(&recorded["killed_by"], &now["killed_by"], &now["killer"])
             ));
+        }
+        if kind == LockKind::Query && !recorded.is_null() && !now.is_null() {
+            let moved = claim_changes(&recorded["claims"], &now["claims"]);
+            if moved.is_empty() && recorded["claims"] != now["claims"] {
+                lines.push(format!("{path}: {id}: claims reordered"));
+            }
+            for claim_line in moved {
+                lines.push(format!("{path}: {id}: {claim_line}"));
+            }
         }
         if kind == LockKind::Run && !recorded.is_null() && !now.is_null() {
             let moved = projection_changes(&recorded["projections"], &now["projections"]);
@@ -2439,6 +2531,39 @@ pub(crate) fn projection_changes(recorded: &Value, now: &Value) -> Vec<(String, 
         if find(&now, &entry["name"]).is_none() {
             let name = entry["name"].as_str().unwrap_or("?").to_owned();
             changes.push((name, format!("removed, was {}", verdict(entry))));
+        }
+    }
+    changes
+}
+
+/// One change line per explicit `programs` claim of a query row that moved between `recorded` and
+/// `now`, in `now`'s sorted program order then removed claims in `recorded`'s order.
+fn claim_changes(recorded: &Value, now: &Value) -> Vec<String> {
+    let entries = |side: &Value| side.as_array().cloned().unwrap_or_default();
+    let (recorded, now) = (entries(recorded), entries(now));
+    let find = |entries: &[Value], program: &Value| {
+        entries
+            .iter()
+            .find(|entry| entry["program"] == *program)
+            .cloned()
+    };
+    let verdict = |side: &Value| side["verdict"].as_str().unwrap_or("none").to_owned();
+    let mut changes = Vec::new();
+    for entry in &now {
+        let program = entry["program"].as_str().unwrap_or("?");
+        let line = match find(&recorded, &entry["program"]) {
+            None => format!("claim {program}: added, {}", verdict(entry)),
+            Some(before) if before["verdict"] != entry["verdict"] => {
+                format!("claim {program}: {} -> {}", verdict(&before), verdict(entry))
+            }
+            Some(_) => continue,
+        };
+        changes.push(line);
+    }
+    for entry in &recorded {
+        if find(&now, &entry["program"]).is_none() {
+            let program = entry["program"].as_str().unwrap_or("?");
+            changes.push(format!("claim {program}: removed, was {}", verdict(entry)));
         }
     }
     changes

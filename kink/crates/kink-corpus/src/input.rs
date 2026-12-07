@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, fmt};
 use k_rust::{
     definition::{AttributeKey, Definition, Sentence},
     inner::{ParseError, ProgramParseError},
-    kast::{Sort, Term},
+    kast::{ProductionIdentity, Sort, Term},
     kompile::{
         CompileOptions, KompiledStart,
         initial_configuration::{
@@ -388,6 +388,21 @@ impl<'g> InputAssembler<'g> {
         program: Option<(&str, Option<&str>)>,
         variables: &[(String, VariableInput)],
     ) -> Result<KompiledStart, InputError> {
+        self.assemble_start_with_parsed_productions(program, variables)
+            .map(|(start, _)| start)
+    }
+
+    /// [`Self::assemble_start`], together with the pre-expansion [`ProductionIdentity`]s observed
+    /// while parsing the program and text-bound configuration variables via `ProgramParser`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::assemble_start`].
+    pub fn assemble_start_with_parsed_productions(
+        &mut self,
+        program: Option<(&str, Option<&str>)>,
+        variables: &[(String, VariableInput)],
+    ) -> Result<(KompiledStart, Vec<ProductionIdentity>), InputError> {
         let assembler = &mut self.assembler;
         assembler.clear();
         if let Some((text, start_sort)) = program {
@@ -427,7 +442,9 @@ impl<'g> InputAssembler<'g> {
         assembler
             .bind_stream_defaults::<ConfigurationError>(false, false, || Ok(Vec::new()))
             .map_err(input_error)?;
-        assembler.finish().map_err(input_error)
+        assembler
+            .finish_with_parsed_productions()
+            .map_err(input_error)
     }
 }
 

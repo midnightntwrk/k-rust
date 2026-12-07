@@ -476,11 +476,15 @@ pub const NEEDLESS_COVERED: &str = "covered";
 /// Why a waiver of an obligation has lapsed: the item is listed but is no obligation.
 pub const NEEDLESS_NOT_OBLIGATION: &str = "not-an-obligation";
 
+/// The `kind` of a `[token]` production item in `families.parser_productions`.
+pub const TOKEN: &str = "token";
+
 /// The families of the document, in target order.
-pub const FAMILIES: [&str; 7] = [
+pub const FAMILIES: [&str; 8] = [
     "rules",
     "requirements",
     "syntax",
+    "parser_productions",
     "rule_windows",
     "syntax_paths",
     "equation_windows",
@@ -510,6 +514,9 @@ pub struct CoverageOptions {
     pub tier: Tier,
     /// `--depth N`: the depth asked for instead of `[coverage] depth`, for exploration.
     pub depth: Option<NonZeroU64>,
+    /// `--parser-productions`: compute the Tier-1 `parser_productions` family even when
+    /// `[coverage] parser_productions` is false (the lock is left unwritten).
+    pub parser_productions: bool,
     /// `--lock FILE`: the coverage lock ([`crate::lock`], [`LockKind::Coverage`]), read for each
     /// flip's recorded killer and rewritten after a run with the manifest's own settings
     /// ([`command`]).
@@ -536,6 +543,13 @@ impl CoverageOptions {
     #[must_use]
     pub fn depth(&self, manifest: &FlowManifest) -> NonZeroU64 {
         self.depth.unwrap_or(manifest.coverage.depth)
+    }
+
+    /// Whether the command computes `families.parser_productions`: `--parser-productions` or
+    /// `[coverage] parser_productions = true`.
+    #[must_use]
+    pub fn parser_productions(&self, manifest: &FlowManifest) -> bool {
+        self.parser_productions || manifest.coverage.parser_productions
     }
 }
 
@@ -614,6 +628,8 @@ pub fn settle_lock(
             .any(|kind| section.depth_of(kind, None) != asked)
     }) {
         Some("depth")
+    } else if options.parser_productions {
+        Some("parser-productions")
     } else {
         None
     };
@@ -698,7 +714,8 @@ pub fn coverage_front(
     );
     // The depth every baseline run of the command collects at: the deepest family's.
     let depth = manifest.coverage.collection_depth(options.depth);
-    let settings = settings(manifest, options.depth, tier_two);
+    let parser_productions_on = options.parser_productions(manifest);
+    let settings = settings(manifest, options.depth, parser_productions_on, tier_two);
     let refused = |record: &AdmissionRecord| {
         stopped(document(
             record,
@@ -861,6 +878,8 @@ pub fn coverage_front(
     let mut ok = update.ok();
     let items = rule_items(&spec, manifest, &scope, &update.rows);
     let syntax = syntax_family(&spec, manifest, &update.rows, &items);
+    let parser_productions =
+        parser_productions_on.then(|| parser_productions_family(&spec, manifest, &update.rows));
     let execution: ExecutionDigest = update.execution;
     let programs = data_marked(
         update.rows.iter().map(|row| row.row.clone()).collect(),
@@ -871,7 +890,7 @@ pub fn coverage_front(
         Some(update.spec_digest),
         settings.clone(),
         programs,
-        Some((items, syntax)),
+        Some((items, syntax, parser_productions)),
         update.mismatches.clone(),
         runner.baseline_runs(),
     ));
@@ -1211,9 +1230,9 @@ pub(crate) fn universe(
     let mut document = document(
         record,
         None,
-        settings(&empty, None, false),
+        settings(&empty, None, false, false),
         Vec::new(),
-        Some((items, syntax)),
+        Some((items, syntax, None)),
         Vec::new(),
         Value::Null,
     );
@@ -1490,7 +1509,12 @@ fn deep_names(document: &Value) -> (BTreeMap<SentenceRef, String>, BTreeMap<Stri
 /// manifest declared them (`source`). An invariant's `identity`, what its checks are about once
 /// resolved (the definition, the symbol and the cell paths), is null here: [`coverage_front`]
 /// sets it once the front end resolved the invariant.
-fn settings(manifest: &FlowManifest, asked: Option<NonZeroU64>, flips: bool) -> Value {
+fn settings(
+    manifest: &FlowManifest,
+    asked: Option<NonZeroU64>,
+    parser_productions: bool,
+    flips: bool,
+) -> Value {
     let section = &manifest.coverage;
     let depth = asked.unwrap_or(section.depth);
     let mut settings = json!({
@@ -1528,6 +1552,9 @@ fn settings(manifest: &FlowManifest, asked: Option<NonZeroU64>, flips: bool) -> 
             .collect::<Vec<_>>(),
         "source": if section.declared { "manifest" } else { "default" },
     });
+    if parser_productions {
+        settings["parser_productions"] = json!(true);
+    }
     if !section.pending.is_empty() {
         settings["pending"] = json!(
             section
@@ -1594,6 +1621,7 @@ fn stale_waivers(
         "rules",
         "requirements",
         "syntax",
+        "parser_productions",
         "rule_windows",
         "syntax_paths",
         "equation_windows",
@@ -1687,6 +1715,7 @@ fn citation_failures(probe: &Value, manifest: &FlowManifest, derived: Derived<'_
         "rules",
         "requirements",
         "syntax",
+        "parser_productions",
         "rule_windows",
         "syntax_paths",
         "equation_windows",
@@ -1862,6 +1891,7 @@ fn unsupported_kind(probe: &Value, id: &str) -> Option<&'static str> {
     }
     for family in [
         "syntax",
+        "parser_productions",
         "rule_windows",
         "syntax_paths",
         "equation_windows",
@@ -2897,6 +2927,350 @@ fn syntax_family(
     json!({"tier": 1, "items": items, "binders": binders})
 }
 
+/// One authored grammar production in the `parser_productions` family's universe.
+struct ParserUniverseProduction {
+    at: SentenceRef,
+    sort: String,
+    label: Option<String>,
+    identity: String,
+    kind: &'static str,
+    text: String,
+}
+
+/// Whether an imported module exports `sentence` (matching `k-rust` `resolve.rs::exported`):
+/// in a `[private]` module only `[public]` sentences are exported; otherwise every sentence
+/// without `[private]`.
+fn sentence_exported(module_is_private: bool, sentence: &Sentence) -> bool {
+    if module_is_private {
+        sentence.attributes().has(AttributeKey::Public)
+    } else {
+        !sentence.attributes().has(AttributeKey::Private)
+    }
+}
+
+/// Modules visible from any root parser module in `roots`, following `k-rust`
+/// `ResolvedDefinition::sentences` visibility rules: each root's own local sentences are visible
+/// in full (`true`), direct imports of a root (public or private) and transitive `public` imports
+/// are visible through exported sentences only (`false` unless also a root).
+fn visible_parser_modules(
+    definition: &k_rust::definition::Definition,
+    roots: &BTreeSet<String>,
+) -> BTreeMap<String, bool> {
+    let by_name = definition
+        .modules
+        .iter()
+        .map(|module| (module.name.as_str(), module))
+        .collect::<BTreeMap<_, _>>();
+    let mut visible = BTreeMap::<String, bool>::new();
+    let mut pending = std::collections::VecDeque::new();
+    for root in roots {
+        visible.insert(root.clone(), true);
+        if let Some(module) = by_name.get(root.as_str()) {
+            for import in &module.imports {
+                pending.push_back(import.name.clone());
+            }
+        }
+    }
+    let mut expanded = BTreeSet::new();
+    while let Some(name) = pending.pop_front() {
+        visible.entry(name.clone()).or_insert(false);
+        if !expanded.insert(name.clone()) {
+            continue;
+        }
+        if let Some(module) = by_name.get(name.as_str()) {
+            for import in &module.imports {
+                if import.public && !expanded.contains(&import.name) {
+                    pending.push_back(import.name.clone());
+                }
+            }
+        }
+    }
+    visible
+}
+
+/// Authored grammar productions visible in the parser modules (`syntax_module` and any cell
+/// `[parser(...)]` modules) reachable from the definition's text-parsed start sorts (and any
+/// non-rejected per-program `start_sort` overrides in `manifest`), in module and sentence order.
+///
+/// Includes labeled non-bracket non-cell productions (constructors, user-list cons and
+/// terminators, macros/aliases, syntax functions) and authored `[token]` productions; respects
+/// K module/sentence visibility (`import.public`, `[private]`/`[public]`); excludes erased
+/// `[bracket]` productions and unlabeled subsorts (which leave no `TermMetadata.production` in
+/// `ParsedProgram`), deduplicated by content-addressed `ProductionIdentity`.
+fn parser_production_universe(
+    spec: &crate::admit::AdmittedSpec,
+    manifest: &FlowManifest,
+) -> Vec<ParserUniverseProduction> {
+    use k_rust::definition::{ProductionItem, ResolvedDefinition};
+    use k_rust::kast::Sort as KastSort;
+    use k_rust::names::BuiltinSort;
+
+    let definition = spec.loaded.baseline.definition();
+    let syntax_module = spec.loaded.syntax_module();
+    let cell_parsers = ResolvedDefinition::resolve(definition)
+        .ok()
+        .and_then(|resolved| {
+            k_rust::kompile::initial_configuration::parser_modules(
+                &resolved,
+                &definition.main_module,
+            )
+            .ok()
+        })
+        .unwrap_or_default();
+    let mut parser_roots = BTreeSet::from([syntax_module.to_owned()]);
+    for module in cell_parsers.values() {
+        parser_roots.insert(module.clone());
+    }
+    let visible = visible_parser_modules(definition, &parser_roots);
+    let prefixes = &spec.compiled.compile_options().builtin_source_prefixes;
+    let authored_sorts = manifest
+        .syntax
+        .as_ref()
+        .map_or_else(|| own_sorts(spec), |selection| selection.sorts.clone());
+
+    let mut syntax_sorts = BTreeSet::new();
+    let mut user_list_sorts = BTreeSet::new();
+    let mut edges = BTreeMap::<String, BTreeSet<String>>::new();
+    for module in &definition.modules {
+        let Some(&include_private) = visible.get(&module.name) else {
+            continue;
+        };
+        let module_is_private = module.attributes.has(AttributeKey::Private);
+        for sentence in &module.local_sentences {
+            if !include_private && !sentence_exported(module_is_private, sentence) {
+                continue;
+            }
+            match &**sentence {
+                Sentence::SyntaxSort { sort, .. } => {
+                    syntax_sorts.insert(sort.name.clone());
+                }
+                Sentence::SortSynonym {
+                    new_sort, old_sort, ..
+                } => {
+                    syntax_sorts.insert(new_sort.name.clone());
+                    syntax_sorts.insert(old_sort.name.clone());
+                    edges
+                        .entry(new_sort.name.clone())
+                        .or_default()
+                        .insert(old_sort.name.clone());
+                }
+                Sentence::Production {
+                    sort,
+                    items,
+                    attributes,
+                    ..
+                } => {
+                    if attributes.has(AttributeKey::Cell)
+                        || attributes.has(AttributeKey::GeneratedRuleSyntax)
+                    {
+                        continue;
+                    }
+                    syntax_sorts.insert(sort.name.clone());
+                    if attributes.has(AttributeKey::UserList) {
+                        user_list_sorts.insert(sort.name.clone());
+                    }
+                    if sort.name.starts_with('#') {
+                        continue;
+                    }
+                    let entry = edges.entry(sort.name.clone()).or_default();
+                    for item in items {
+                        if let ProductionItem::NonTerminal { sort: child, .. } = item {
+                            entry.insert(child.name.clone());
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let mut reachable = BTreeSet::new();
+    let config_vars = &spec.compiled.artifacts().configuration_variables;
+    if let Some(pgm_sort) = config_vars.get("PGM") {
+        reachable.insert(k_rust::kompile::program_start_position(pgm_sort).name.clone());
+    }
+    for (name, sort) in config_vars {
+        if name == "PGM" {
+            continue;
+        }
+        if cell_parsers.contains_key(name) {
+            reachable.insert(k_rust::kompile::program_start_position(sort).name.clone());
+            continue;
+        }
+        if matches!(name.as_str(), "IO" | "STDIN") && sort.is_builtin(BuiltinSort::String) {
+            continue;
+        }
+        if sort.is_builtin(BuiltinSort::K)
+            || sort.is_builtin(BuiltinSort::KItem)
+            || syntax_sorts.contains(&sort.name)
+        {
+            reachable.insert(k_rust::kompile::program_start_position(sort).name.clone());
+        }
+    }
+    for program in manifest
+        .programs
+        .iter()
+        .filter(|program| program.rejected.is_none())
+    {
+        if let Some(start) = &program.start_sort {
+            reachable.insert(
+                k_rust::kompile::program_start_position(&KastSort::new(start))
+                    .name
+                    .clone(),
+            );
+        }
+    }
+    let mut kitem_expanded = false;
+    let mut queue = reachable.iter().cloned().collect::<std::collections::VecDeque<_>>();
+    while let Some(sort) = queue.pop_front() {
+        if sort == "K" && reachable.insert("KItem".to_owned()) {
+            queue.push_back("KItem".to_owned());
+        }
+        if sort == "KItem" && !kitem_expanded {
+            kitem_expanded = true;
+            for candidate in &syntax_sorts {
+                if !candidate.starts_with('#')
+                    && !user_list_sorts.contains(candidate)
+                    && reachable.insert(candidate.clone())
+                {
+                    queue.push_back(candidate.clone());
+                }
+            }
+        }
+        if let Some(children) = edges.get(&sort) {
+            for child in children {
+                if reachable.insert(child.clone()) {
+                    queue.push_back(child.clone());
+                }
+            }
+        }
+    }
+
+    let mut seen = BTreeSet::new();
+    let mut universe = Vec::new();
+    for module in &definition.modules {
+        let Some(&include_private) = visible.get(&module.name) else {
+            continue;
+        };
+        let module_is_private = module.attributes.has(AttributeKey::Private);
+        for (index, sentence) in module.local_sentences.iter().enumerate() {
+            if !include_private && !sentence_exported(module_is_private, sentence) {
+                continue;
+            }
+            let Sentence::Production {
+                label,
+                sort,
+                items,
+                attributes,
+                ..
+            } = &**sentence
+            else {
+                continue;
+            };
+            if !reachable.contains(&sort.name)
+                || !authored_sorts.contains(&sort.name)
+                || sort.name.starts_with('#')
+                || attributes.has(AttributeKey::Cell)
+                || attributes.has(AttributeKey::Bracket)
+                || attributes.has(AttributeKey::GeneratedRuleSyntax)
+                || attributes.location().is_none()
+                || attributes
+                    .source()
+                    .is_some_and(|source| prefixes.iter().any(|prefix| source.starts_with(prefix)))
+            {
+                continue;
+            }
+            let is_token = attributes.has(AttributeKey::Token);
+            if label.is_none() && !is_token {
+                continue;
+            }
+            let Some(identity) = k_rust::definition::production_identity(sentence) else {
+                continue;
+            };
+            let identity = identity.to_hex();
+            if !seen.insert(identity.clone()) {
+                continue;
+            }
+            let Ok(index) = u32::try_from(index) else {
+                continue;
+            };
+            let written = items
+                .iter()
+                .map(|item| match item {
+                    ProductionItem::Terminal(token) => format!("{token:?}"),
+                    ProductionItem::NonTerminal { sort, .. } => sort.to_string(),
+                    ProductionItem::RegexTerminal { regex } => format!("r{regex:?}"),
+                })
+                .collect::<Vec<_>>();
+            universe.push(ParserUniverseProduction {
+                at: SentenceRef::new(module.name.clone(), index),
+                sort: sort.name.clone(),
+                label: label.as_ref().map(|label| label.name.clone()),
+                identity,
+                kind: if is_token { TOKEN } else { PRODUCTION },
+                text: format!("{sort} ::= {}", written.join(" ")),
+            });
+        }
+    }
+    universe
+}
+
+/// The tier-1 `parser_productions` family: every authored grammar production in the syntax
+/// module's import closure reachable from text-parsed start sorts, with the comparable programs
+/// whose accepted parse used it (`reached_by`) and non-comparable accepted parses (`uncounted`).
+fn parser_productions_family(
+    spec: &crate::admit::AdmittedSpec,
+    manifest: &FlowManifest,
+    rows: &[ProgramRow],
+) -> Value {
+    let universe = parser_production_universe(spec, manifest);
+    let mut reached: [BTreeMap<&str, Vec<&str>>; 2] = [BTreeMap::new(), BTreeMap::new()];
+    for (program, row) in manifest.programs.iter().zip(rows) {
+        let Some(parsed) = row
+            .record
+            .as_ref()
+            .and_then(|record| record["parsed_productions"].as_array())
+        else {
+            continue;
+        };
+        let slot = usize::from(!row.covers());
+        for identity in parsed.iter().filter_map(Value::as_str) {
+            let list = reached[slot].entry(identity).or_default();
+            if !list.contains(&program.id.as_str()) {
+                list.push(program.id.as_str());
+            }
+        }
+    }
+    let items = universe
+        .into_iter()
+        .map(|production| {
+            let reached_by = reached[0]
+                .get(production.identity.as_str())
+                .cloned()
+                .unwrap_or_default();
+            let uncounted = reached[1]
+                .get(production.identity.as_str())
+                .cloned()
+                .unwrap_or_default();
+            let mut value = sentence_value(spec, &production.at);
+            value["kind"] = json!(production.kind);
+            value["sort"] = json!(production.sort);
+            value["production"] = json!(production.label);
+            value["identity"] = json!(production.identity);
+            value["text"] = json!(production.text);
+            value["status"] = json!(if reached_by.is_empty() {
+                UNREACHED
+            } else {
+                REACHED
+            });
+            value["reached_by"] = json!(reached_by);
+            value["uncounted"] = json!(uncounted);
+            value
+        })
+        .collect::<Vec<_>>();
+    json!({"tier": 1, "items": items})
+}
+
 /// What the coverage document's `item` of the family `family` states of each program, as an
 /// obligation of the corpus ([`crate::prune`]), `binders` being the syntax family's binders (the
 /// values every comparable record kept of each template binder) and `rules` the rules family's
@@ -3057,15 +3431,18 @@ fn document(
     digest: Option<Sha256Digest>,
     settings: Value,
     programs: Vec<Value>,
-    families: Option<(Vec<Value>, Value)>,
+    families: Option<(Vec<Value>, Value, Option<Value>)>,
     mismatches: Vec<Value>,
     baseline_runs: Value,
 ) -> Value {
     let refusal = record.refusal.as_ref();
-    let families = families.map_or(
-        Value::Null,
-        |(rules, syntax)| json!({"rules": {"tier": 1, "items": rules}, "syntax": syntax}),
-    );
+    let families = families.map_or(Value::Null, |(rules, syntax, parser_productions)| {
+        json!({
+            "rules": {"tier": 1, "items": rules},
+            "syntax": syntax,
+            "parser_productions": parser_productions,
+        })
+    });
     // Under the Z3 profile `z3`, the Z3 build the classes were decided on
     // (`crate::with_z3_build`), which the verdicts rendering names.
     crate::with_z3_build(json!({
@@ -4610,6 +4987,15 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
     }
     let (syntax_counts, syntax_targets) =
         derive_syntax(&mut families["syntax"], &rule_ids, &fuzz, &open);
+    let parser_derived = if families["parser_productions"].is_object() {
+        Some(derive_parser_productions(
+            &mut families["parser_productions"],
+            &open,
+        ))
+    } else {
+        families["parser_productions"] = Value::Null;
+        None
+    };
     // The rule windows family, where the document built it (depth above 1); `null` otherwise.
     let rule_items_now = families["rules"]["items"]
         .as_array()
@@ -4659,6 +5045,9 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
     };
     targets.extend(requirement_targets);
     targets.extend(syntax_targets);
+    if let Some((_, parser_targets)) = &parser_derived {
+        targets.extend(parser_targets.iter().cloned());
+    }
     if let Some(derived) = &window_derived {
         targets.extend(derived.targets.iter().cloned());
     }
@@ -4777,6 +5166,15 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
             |(covered, obligations)| per_family("syntax", covered, obligations),
         ),
     );
+    if let Some((counts, _)) = &parser_derived {
+        per.insert(
+            "parser_productions".into(),
+            counts.map_or_else(
+                || json!({"obligations": null, "covered": null, "waived": 0, "open": null}),
+                |(covered, obligations)| per_family("parser_productions", covered, obligations),
+            ),
+        );
+    }
     if let Some(derived) = &path_derived {
         per.insert(
             "syntax_paths".into(),
@@ -4836,10 +5234,11 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
 }
 
 /// The families whose items an obligation waiver can name, in target order.
-pub(crate) const WAIVABLE: [&str; 7] = [
+pub(crate) const WAIVABLE: [&str; 8] = [
     "rules",
     "requirements",
     "syntax",
+    "parser_productions",
     "rule_windows",
     "syntax_paths",
     "equation_windows",
@@ -5188,11 +5587,16 @@ fn waive(document: &mut Value, failed: &BTreeMap<String, (&'static str, String)>
                     .push(json!({"family": family, "item": id, "reason": reason}));
             }
         }
-        // The kind of each waived syntax item, for the counts by kind.
+        // The kind of each waived syntax / parser_productions item, for the counts by kind.
         let kinds = items
             .iter()
             .filter(|item| item["status"] == WAIVED)
             .map(|item| item["kind"].as_str() == Some(FIELD_VALUE))
+            .collect::<Vec<_>>();
+        let waived_tokens = items
+            .iter()
+            .filter(|item| item["status"] == WAIVED)
+            .map(|item| item["kind"].as_str() == Some(TOKEN))
             .collect::<Vec<_>>();
         // A window waived by a part it contains (`waived_by`, `windows::derive`) is waived with
         // no waiver of its own.
@@ -5243,6 +5647,15 @@ fn waive(document: &mut Value, failed: &BTreeMap<String, (&'static str, String)>
                 } else {
                     "productions"
                 };
+                let n = counts[key]["waived"].as_u64().unwrap_or(0);
+                counts[key]["waived"] = json!(n + 1);
+            }
+        } else if family == "parser_productions" {
+            for kind_key in ["productions", "tokens"] {
+                counts[kind_key]["waived"] = json!(0);
+            }
+            for is_token in waived_tokens {
+                let key = if is_token { "tokens" } else { "productions" };
                 let n = counts[key]["waived"].as_u64().unwrap_or(0);
                 counts[key]["waived"] = json!(n + 1);
             }
@@ -5572,6 +5985,146 @@ fn derive_syntax(
         "unreached": obligations - covered,
         "productions": tally(PRODUCTION),
         "field_values": tally(FIELD_VALUE),
+    });
+    (Some((covered, obligations)), targets)
+}
+
+/// Fill the derived part of `families.parser_productions`: stable `parser:<name>` ids (using
+/// KRS item name, K label, or `<sort>:token`, disambiguated by `@<sort>` and content-addressed
+/// `@<identity[..8]>`), `obligation`, `covered`, `touched_only_by`, counts, measure, and one
+/// target per unreached grammar production.
+fn derive_parser_productions(
+    family: &mut Value,
+    open: &BTreeSet<String>,
+) -> (Option<(usize, usize)>, Vec<Value>) {
+    let mut targets = Vec::new();
+    let Some(items) = family.get_mut("items").and_then(Value::as_array_mut) else {
+        return (Some((0, 0)), targets);
+    };
+    let mut unlabeled_tokens_by_sort = BTreeMap::<String, usize>::new();
+    for item in items.iter() {
+        if item["krs"]["item"].is_null() && item["production"].is_null() {
+            let sort = item["sort"].as_str().unwrap_or_default().to_owned();
+            *unlabeled_tokens_by_sort.entry(sort).or_default() += 1;
+        }
+    }
+    let name_of = |item: &Value| {
+        if let Some(name) = item["krs"]["item"]
+            .as_str()
+            .or_else(|| item["production"].as_str())
+        {
+            return name.to_owned();
+        }
+        let sort = item["sort"].as_str().unwrap_or_default();
+        if unlabeled_tokens_by_sort.get(sort).copied().unwrap_or(0) > 1 {
+            let ident = item["identity"].as_str().unwrap_or_default();
+            let short = &ident[..ident.len().min(8)];
+            format!("{sort}:token:{short}")
+        } else {
+            format!("{sort}:token")
+        }
+    };
+    let names = items.iter().map(name_of).collect::<Vec<_>>();
+    let mut counts = BTreeMap::<&str, usize>::new();
+    for name in &names {
+        *counts.entry(name.as_str()).or_default() += 1;
+    }
+    let qualified = items
+        .iter()
+        .zip(&names)
+        .map(|(item, name)| {
+            if counts[name.as_str()] > 1 {
+                format!("{name}@{}", item["sort"].as_str().unwrap_or_default())
+            } else {
+                name.clone()
+            }
+        })
+        .collect::<Vec<_>>();
+    let mut qualified_counts = BTreeMap::<&str, usize>::new();
+    for name in &qualified {
+        *qualified_counts.entry(name.as_str()).or_default() += 1;
+    }
+    let short_names = items
+        .iter()
+        .zip(&qualified)
+        .map(|(item, qualified)| {
+            if qualified_counts[qualified.as_str()] > 1 {
+                let ident = item["identity"].as_str().unwrap_or_default();
+                let short = &ident[..ident.len().min(8)];
+                format!("{qualified}@{short}")
+            } else {
+                qualified.clone()
+            }
+        })
+        .collect::<Vec<_>>();
+    let mut short_counts = BTreeMap::<&str, usize>::new();
+    for name in &short_names {
+        *short_counts.entry(name.as_str()).or_default() += 1;
+    }
+    let mut by_kind = BTreeMap::<String, (usize, usize)>::new();
+    for (item, (qualified, short_name)) in items
+        .iter_mut()
+        .zip(qualified.iter().zip(&short_names))
+    {
+        let name = if short_counts[short_name.as_str()] > 1 {
+            let ident = item["identity"].as_str().unwrap_or_default();
+            format!("{qualified}@{ident}")
+        } else {
+            short_name.clone()
+        };
+        let id = format!("parser:{name}");
+        let covered = item["status"] == REACHED;
+        let kind = item["kind"].as_str().unwrap_or(PRODUCTION).to_owned();
+        let tally = by_kind.entry(kind).or_default();
+        tally.1 += 1;
+        if covered {
+            tally.0 += 1;
+        }
+        let touched = if covered {
+            Vec::new()
+        } else {
+            without(ids(&item["uncounted"]), &[])
+        };
+        item["id"] = json!(id);
+        item["obligation"] = json!(true);
+        item["covered"] = json!(covered);
+        item["touched_only_by"] = json!(touched);
+        if covered {
+            continue;
+        }
+        let prod_text = item["text"].as_str().unwrap_or_default();
+        let text = format!(
+            "a comparable case whose accepted parse uses {name} ({prod_text}){}",
+            touched_note(&touched, open)
+        );
+        let (file, line) = position(item);
+        targets.push(json!({
+            "family": "parser_productions",
+            "item": id,
+            "text": text,
+            "file": file,
+            "line": line,
+            "programs": [],
+            "rules": [],
+            "pattern": null,
+            "fuzz": null,
+        }));
+    }
+    let (covered, obligations) = by_kind
+        .values()
+        .fold((0, 0), |(c, o), (kc, ko)| (c + kc, o + ko));
+    let tally = |kind: &str| {
+        let (covered, obligations) = by_kind.get(kind).copied().unwrap_or_default();
+        json!({"obligations": obligations, "covered": covered})
+    };
+    family["obligations"] = json!(obligations);
+    family["covered"] = json!(covered);
+    family["measure"] = measure(covered, obligations);
+    family["counts"] = json!({
+        "reached": covered,
+        "unreached": obligations - covered,
+        "productions": tally(PRODUCTION),
+        "tokens": tally(TOKEN),
     });
     (Some((covered, obligations)), targets)
 }
@@ -5958,6 +6511,21 @@ pub fn text(document: &Value) -> Result<String, String> {
             counts["field_values"]["obligations"],
         ));
         out.push('\n');
+    }
+    let parser_productions = &families["parser_productions"];
+    if parser_productions.is_object() {
+        let counts = &parser_productions["counts"];
+        out.push_str(&format!(
+            "parser_productions: {} of {} reached ({}){}; productions {} of {}, tokens {} of {}\n",
+            parser_productions["covered"],
+            parser_productions["obligations"],
+            percent(&parser_productions["measure"]),
+            waived_note(parser_productions),
+            counts["productions"]["covered"],
+            counts["productions"]["obligations"],
+            counts["tokens"]["covered"],
+            counts["tokens"]["obligations"],
+        ));
     }
     let windows = &families["rule_windows"];
     if let Some(reason) = windows["reason"].as_str() {
@@ -6353,17 +6921,18 @@ fn tier_one_ids(
         "rules",
         "requirements",
         "syntax",
+        "parser_productions",
         "rule_windows",
         "syntax_paths",
         "equation_windows",
     ]
     .into_iter()
-    // The deep families only where the document built them (depth above 1), so that a
-    // rendering of depth 1 is what it was.
+    // The deep and opt-in families only where the document built them, so that a rendering of
+    // depth 1 without parser_productions is what it was.
     .filter(|family| {
         !matches!(
             *family,
-            "rule_windows" | "syntax_paths" | "equation_windows"
+            "parser_productions" | "rule_windows" | "syntax_paths" | "equation_windows"
         ) || document["families"][family].is_object()
     })
     .map(|family| {
@@ -7227,9 +7796,9 @@ mod tests {
                 .get(),
             2
         );
-        assert!(settings(&two, None, false)["families"].is_null());
+        assert!(settings(&two, None, false, false)["families"].is_null());
         let three = manifest("[coverage]\ndepth = 3\n");
-        let families = &settings(&three, None, false)["families"];
+        let families = &settings(&three, None, false, false)["families"];
         assert_eq!(families["equation_windows"]["depth"], 2);
         assert_eq!(families["rule_windows"]["depth"], 3);
     }

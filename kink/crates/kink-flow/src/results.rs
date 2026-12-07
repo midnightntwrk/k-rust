@@ -597,6 +597,10 @@ pub struct ProgramResult {
     pub ends: Option<Value>,
     /// The run's rule coverage; `None` when no run produced any.
     pub coverage: Option<TestCoverage>,
+    /// Pre-expansion [`k_rust::kast::ProductionIdentity`] hex digests observed while parsing
+    /// `$PGM` and text-bound configuration variables for this program (result schema v31), sorted
+    /// and deduplicated; empty when no text was parsed via `ProgramParser`.
+    pub parsed_productions: Vec<String>,
     /// The wall time of the program's live baseline run in milliseconds (the campaign's run,
     /// recorded by the command's baseline session); outside the key and the run digest.
     pub wall_ms: Option<u64>,
@@ -659,6 +663,7 @@ impl ProgramResult {
             final_configuration: None,
             ends: None,
             coverage: None,
+            parsed_productions: Vec::new(),
             wall_ms: None,
             specification_diagnostics: json!([]),
             smt_unknowns: 0,
@@ -1462,6 +1467,7 @@ impl<'a> BaselineRunner<'a> {
                         final_configuration: None,
                         ends: None,
                         coverage: run.baseline_coverage.first().cloned(),
+                        parsed_productions: Vec::new(),
                         wall_ms,
                         specification_diagnostics: json!([]),
                         smt_unknowns: evidence.notes.smt_unknowns,
@@ -1494,6 +1500,7 @@ impl<'a> BaselineRunner<'a> {
                             .with_readings(summaries, ends, &evidence.end_readings)
                     }),
                     coverage: run.baseline_coverage.first().cloned(),
+                    parsed_productions: Vec::new(),
                     wall_ms: None,
                     specification_diagnostics: crate::report::specification_diagnostics_value(
                         &evidence.notes.contradicted_claims,
@@ -1524,6 +1531,7 @@ impl<'a> BaselineRunner<'a> {
                     final_configuration: None,
                     ends: None,
                     coverage: live.coverage.clone(),
+                    parsed_productions: Vec::new(),
                     wall_ms: None,
                     specification_diagnostics: json!([]),
                     smt_unknowns: 0,
@@ -1551,6 +1559,7 @@ impl<'a> BaselineRunner<'a> {
                     final_configuration: None,
                     ends: None,
                     coverage: live.coverage.clone(),
+                    parsed_productions: Vec::new(),
                     wall_ms: None,
                     specification_diagnostics: json!([]),
                     smt_unknowns: 0,
@@ -1577,6 +1586,7 @@ impl<'a> BaselineRunner<'a> {
                 final_configuration: None,
                 ends: None,
                 coverage: live.and_then(|live| live.coverage.clone()),
+                parsed_productions: Vec::new(),
                 wall_ms: None,
                 specification_diagnostics: json!([]),
                 smt_unknowns: 0,
@@ -1606,6 +1616,7 @@ impl<'a> BaselineRunner<'a> {
             final_configuration: None,
             ends: None,
             coverage: None,
+            parsed_productions: Vec::new(),
             wall_ms: None,
             specification_diagnostics: json!([]),
             smt_unknowns: 0,
@@ -1718,6 +1729,7 @@ impl<'a> BaselineRunner<'a> {
                 final_configuration: None,
                 ends: None,
                 coverage,
+                parsed_productions: Vec::new(),
                 wall_ms: None,
                 specification_diagnostics: json!([]),
                 smt_unknowns: 0,
@@ -1885,6 +1897,7 @@ impl<'a> BaselineRunner<'a> {
             final_configuration,
             ends: None,
             coverage,
+            parsed_productions: Vec::new(),
             wall_ms: None,
             specification_diagnostics: crate::report::specification_diagnostics_value(
                 &execution.facts().contradicted_claims,
@@ -2614,6 +2627,7 @@ fn record_facts(
         "run_sha256": result.run_sha256().map(|d| d.to_string()),
         "ends": result.ends,
         "coverage": coverage,
+        "parsed_productions": result.parsed_productions,
         "wall_ms": result.wall_ms,
         "specification_diagnostics": result.specification_diagnostics,
         "smt_unknowns": result.smt_unknowns,
@@ -2787,6 +2801,13 @@ fn verify_record(record: &Value, result: &ProgramResult) -> Vec<String> {
             "polls: cached {}, now {}",
             record["polls"],
             json!(result.polls)
+        ));
+    }
+    if record["parsed_productions"] != json!(result.parsed_productions) {
+        differences.push(format!(
+            "parsed_productions: cached {}, now {}",
+            record["parsed_productions"],
+            json!(result.parsed_productions)
         ));
     }
     // Whether a path takes an undefined step, which the definition's acceptance rests on.
@@ -3081,14 +3102,19 @@ pub(crate) fn update_results_with<'r>(
         let ended = AtomicUsize::new(0);
         let stored = AtomicUsize::new(0);
         let work = |(index, queued): (usize, Queued)| {
-            let Queued { test, record } = queued;
+            let Queued {
+                test,
+                parsed_productions,
+                record,
+            } = queued;
             let program = &manifest.programs[index];
             begun.fetch_add(1, Ordering::Relaxed);
             let job_started = std::time::Instant::now();
             let answer = BaselineRunner::with_depth(spec_of, manifest_of, depth)
                 .ok()
                 .map(|worker| {
-                    let (result, unjudged) = worker.run_noted(test.clone());
+                    let (mut result, unjudged) = worker.run_noted(test.clone());
+                    result.parsed_productions = parsed_productions;
                     // The record, written now, is the one this program's row would write: of
                     // its key, the result of its own test, read where the row reads it.
                     let written = record
@@ -3339,6 +3365,7 @@ pub(crate) struct BaselineAnswer<'r> {
 /// record for it and the store is on; `None` otherwise, and its row alone writes its record.
 struct Queued {
     test: TestCase,
+    parsed_productions: Vec<String>,
     record: Option<(Value, PathBuf)>,
 }
 
@@ -3603,10 +3630,16 @@ fn queued_test(
     if stored.is_some() && !context.verify {
         return None;
     }
-    let test = inputs.test_case(program, &case).ok()?;
+    let (test, parsed_productions) = inputs
+        .test_case_with_parsed_productions(program, &case)
+        .ok()?;
     let record = (first && stored.is_none() && context.build.is_some() && context.store.is_ok())
         .then_some((key, path));
-    Some(Queued { test, record })
+    Some(Queued {
+        test,
+        parsed_productions,
+        record,
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3806,7 +3839,8 @@ fn program_row<'r>(
             clock_stopped: false,
         };
     }
-    let test = match inputs.test_case(program, &case) {
+    let (test, parsed_productions) = match inputs.test_case_with_parsed_productions(program, &case)
+    {
         Ok(test) => test,
         Err(refusal) => return refused(Some(digest), refusal),
     };
@@ -3818,7 +3852,8 @@ fn program_row<'r>(
         .and_then(|answer| answer.take(&test, runner));
     // Its record is already written where its job wrote it and the row takes its answer.
     let written_ahead = written_ahead && taken.is_some();
-    let result = taken.unwrap_or_else(|| runner.run(test.clone()));
+    let mut result = taken.unwrap_or_else(|| runner.run(test.clone()));
+    result.parsed_productions = parsed_productions;
     if let Some(record) = stored {
         let differences = verify_record(&record, &result);
         let relative = path
@@ -4266,6 +4301,7 @@ mod tests {
             final_configuration: None,
             ends: Some(json!([])),
             coverage: None,
+            parsed_productions: Vec::new(),
             wall_ms: Some(1),
             specification_diagnostics: json!([]),
             smt_unknowns: 0,

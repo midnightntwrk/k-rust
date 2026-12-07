@@ -336,3 +336,264 @@ mod kink_tier {
         assert_eq!(document["programs"], json!([]));
     }
 }
+
+/// Tier-1 `parser_productions` tracks authored grammar productions (constructors, nested user-list
+/// cons and empty terminators such as `A<B<>>`, `[token]` productions, and pre-expansion `[macro]`
+/// productions) used in each accepted parse with `reached_by` program ids, while keeping rule-level
+/// `families.syntax` reachability intact, excluding sorts unreachable from text start sorts,
+/// persisting through the baseline result cache, supporting waivers and `kink.lock`, and leaving
+/// `parser_productions` null unless enabled via `[coverage] parser_productions = true` or
+/// `--parser-productions`.
+#[test]
+fn parser_productions_tracks_nested_ast_tokens_macros_and_lock_separately_from_rule_syntax() {
+    use kink_flow::cli::{EXIT_YES, FrontEnd};
+    use kink_flow::coverage::{CoverageOptions, Tier, command};
+    use kink_flow::manifest::FlowManifest;
+
+    let parser_k = r#"module PARSE-HELPER
+  syntax Type ::= "secret" [private, symbol(secret)]
+endmodule
+
+module PARSE-SYNTAX
+  imports PARSE-HELPER
+  syntax TypeName ::= r"[A-Z][a-zA-Z0-9]*" [token]
+  syntax Type ::= TypeName
+                | TypeName "<" TypeArgs ">" [symbol(generic)]
+                | "alias0" [macro, symbol(alias0)]
+                | "unused()" [symbol(unused)]
+  syntax TypeArgs ::= List{Type, ","} [symbol(typeArgsCons), terminator-symbol(typeArgsNil)]
+  syntax UnusedSort ::= "dead" [symbol(dead)]
+endmodule
+
+module PARSE
+  imports PARSE-SYNTAX
+  configuration <k> $PGM:Type </k> <out> .K </out>
+  rule alias0 => #token("A", "TypeName")<.TypeArgs>
+  rule [preserve]: <k> T:Type => .K </k> <out> _ => T </out>
+endmodule
+"#;
+    let dir = scratch("parser-productions");
+    fs::write(dir.join("parse.k"), parser_k).unwrap();
+
+    // 1. Default manifest (parser_productions omitted): families.parser_productions is null;
+    //    `--parser-productions` CLI override computes it and leaves the lock unwritten.
+    let base_flow = "\
+[spec]
+entry = \"parse.k\"
+main_module = \"PARSE\"
+syntax_module = \"PARSE-SYNTAX\"
+
+[budget]
+time_ms = 600000
+
+[[program]]
+id = \"nested-empty\"
+text = \"A<B<>>\"
+
+[[program]]
+id = \"macro-sugar\"
+text = \"alias0\"
+
+[[program]]
+id = \"rejected-unused-sort\"
+text = \"not_dead\"
+start_sort = \"UnusedSort\"
+expect = { rejected = \"parse\" }
+";
+    let flow_path = dir.join("FLOW.toml");
+    let lock_path = dir.join("kink.lock");
+    fs::write(&flow_path, base_flow).unwrap();
+
+    let manifest = FlowManifest::read(&flow_path).unwrap();
+    let (off_doc, ok) = command(
+        &manifest,
+        &CoverageOptions {
+            tier: Tier::One,
+            ..CoverageOptions::default()
+        },
+        &FrontEnd::default(),
+    );
+    assert!(ok, "{off_doc:#}");
+    assert!(off_doc["families"]["parser_productions"].is_null());
+    assert!(
+        off_doc["summary"]["per_family"]
+            .get("parser_productions")
+            .is_none()
+    );
+
+    // `--parser-productions` computes the family on demand without writing the lock.
+    let (cli_on, ok) = command(
+        &manifest,
+        &CoverageOptions {
+            tier: Tier::Two,
+            parser_productions: true,
+            lock: Some(lock_path.clone()),
+            ..CoverageOptions::default()
+        },
+        &FrontEnd::default(),
+    );
+    assert!(ok, "{cli_on:#}");
+    assert!(cli_on["families"]["parser_productions"].is_object());
+    assert_eq!(cli_on["lock"]["status"], "not-written");
+    assert_eq!(cli_on["lock"]["reason"], "parser-productions");
+    assert!(!lock_path.exists());
+
+    // `--parser-productions --locked` is refused by the CLI parser.
+    let parse_err = kink_flow::cli::FlowCommand::parse(
+        "coverage",
+        kink_flow::cli::CommandFiles::default(),
+        &[
+            "--parser-productions".to_owned(),
+            "--lock".to_owned(),
+            lock_path.display().to_string(),
+            "--locked".to_owned(),
+        ],
+    )
+    .expect_err("--parser-productions --locked should be refused");
+    assert!(parse_err.contains("--parser-productions"), "{parse_err}");
+
+    // 2. Manifest opt-in (`[coverage] parser_productions = true`): full Tier-1 family, lockable,
+    //    waivable, and verified on both cold and cached baseline runs.
+    let enabled_flow = format!("[coverage]\nparser_productions = true\n\n{base_flow}");
+    fs::write(&flow_path, &enabled_flow).unwrap();
+    let manifest = FlowManifest::read(&flow_path).unwrap();
+    let (doc, ok) = command(
+        &manifest,
+        &CoverageOptions {
+            tier: Tier::One,
+            ..CoverageOptions::default()
+        },
+        &FrontEnd::default(),
+    );
+    assert!(ok, "{doc:#}");
+
+    // Rule-level `families.syntax` stays intact: `preserve` only sees outer head `generic` as an
+    // operand; nested `typeArgsNil` (from `A<B<>>`) and `typeArgsCons` stay `unreached` in
+    // `families.syntax`!
+    let syntax_nil = doc["families"]["syntax"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["production"] == "typeArgsNil")
+        .unwrap_or_else(|| panic!("missing typeArgsNil in syntax: {doc:#}"));
+    assert_eq!(syntax_nil["status"], "unreached", "{syntax_nil:#}");
+    assert_eq!(syntax_nil["reached_by"], json!([]));
+
+    // Meanwhile, `families.parser_productions` sees `generic`, `typeArgsCons`, `typeArgsNil`,
+    // authored `[token]` (`TypeName:token`), and pre-expansion `[macro]` (`alias0`), while
+    // `unused` is unreached and unreachable `UnusedSort::dead` is excluded from the universe!
+    let pp_items = doc["families"]["parser_productions"]["items"]
+        .as_array()
+        .unwrap();
+    let find_pp = |id: &str| {
+        pp_items
+            .iter()
+            .find(|item| item["id"] == id)
+            .unwrap_or_else(|| panic!("missing {id} in parser_productions: {pp_items:#?}"))
+    };
+    assert!(
+        pp_items.iter().all(|item| item["production"] != "dead"),
+        "unreachable UnusedSort::dead (only named by rejected program) should not enter parser_productions: {pp_items:#?}"
+    );
+    assert!(
+        pp_items.iter().all(|item| item["production"] != "secret"),
+        "private imported production secret should not enter parser_productions: {pp_items:#?}"
+    );
+    assert_eq!(find_pp("parser:generic")["status"], "reached");
+    assert_eq!(
+        find_pp("parser:generic")["reached_by"],
+        json!(["nested-empty"])
+    );
+    assert_eq!(find_pp("parser:typeArgsCons")["status"], "reached");
+    assert_eq!(
+        find_pp("parser:typeArgsCons")["reached_by"],
+        json!(["nested-empty"])
+    );
+    assert_eq!(find_pp("parser:typeArgsNil")["status"], "reached");
+    assert_eq!(
+        find_pp("parser:typeArgsNil")["reached_by"],
+        json!(["nested-empty"])
+    );
+    assert_eq!(find_pp("parser:TypeName:token")["status"], "reached");
+    assert_eq!(find_pp("parser:TypeName:token")["kind"], "token");
+    assert_eq!(
+        find_pp("parser:TypeName:token")["reached_by"],
+        json!(["nested-empty"])
+    );
+    assert_eq!(find_pp("parser:alias0")["status"], "reached");
+    assert_eq!(
+        find_pp("parser:alias0")["reached_by"],
+        json!(["macro-sugar"])
+    );
+    assert_eq!(find_pp("parser:unused")["status"], "unreached");
+    assert_eq!(find_pp("parser:unused")["reached_by"], json!([]));
+
+    let pp_targets = doc["targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|target| target["family"] == "parser_productions")
+        .collect::<Vec<_>>();
+    assert_eq!(pp_targets.len(), 1, "{pp_targets:#?}");
+    assert_eq!(pp_targets[0]["item"], "parser:unused");
+    assert!(pp_targets[0]["fuzz"].is_null());
+
+    // Cached second run produces identical `parser_productions` (persisted in result schema v31).
+    let (cached_doc, ok) = command(
+        &manifest,
+        &CoverageOptions {
+            tier: Tier::Two,
+            lock: Some(lock_path.clone()),
+            ..CoverageOptions::default()
+        },
+        &FrontEnd::default(),
+    );
+    assert!(ok, "{cached_doc:#}");
+    assert_eq!(
+        cached_doc["families"]["parser_productions"],
+        doc["families"]["parser_productions"]
+    );
+    assert_eq!(cached_doc["lock"]["status"], "created");
+    let lock_text = fs::read_to_string(&lock_path).unwrap();
+    assert!(
+        lock_text.contains("parser_productions = true\n"),
+        "{lock_text}"
+    );
+    assert!(
+        lock_text.contains("[coverage.parser_productions]\nopen = [\n  \"parser:unused\",\n]\n"),
+        "{lock_text}"
+    );
+
+    // `--locked` confirms the lock is current; waiving `parser:unused` updates open/waived cleanly.
+    let (locked_doc, status) = kink_flow::cli::coverage(
+        &flow_path,
+        &CoverageOptions {
+            tier: Tier::Two,
+            lock: Some(lock_path.clone()),
+            locked: true,
+            ..CoverageOptions::default()
+        },
+    );
+    assert_eq!(status, EXIT_YES, "{locked_doc:#}");
+    assert_eq!(locked_doc["lock"]["status"], "unchanged");
+
+    let waived_flow = format!(
+        "{enabled_flow}\n[[waiver]]\ncheck = \"obligation\"\nitem = \"parser:unused\"\n\
+         cites = [\"parser:generic\"]\nreason = \"reserved syntax\"\n"
+    );
+    fs::write(&flow_path, &waived_flow).unwrap();
+    let waived_manifest = FlowManifest::read(&flow_path).unwrap();
+    let (waived_doc, ok) = command(
+        &waived_manifest,
+        &CoverageOptions {
+            tier: Tier::One,
+            ..CoverageOptions::default()
+        },
+        &FrontEnd::default(),
+    );
+    assert!(ok, "{waived_doc:#}");
+    assert_eq!(
+        waived_doc["summary"]["per_family"]["parser_productions"],
+        json!({"obligations": 6, "covered": 5, "waived": 1, "open": 0})
+    );
+}

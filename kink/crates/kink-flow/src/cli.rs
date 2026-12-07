@@ -68,7 +68,7 @@ macro_rules! usage_line {
     () => {
         "usage: kink-flow --version | kink-flow check FLOW.toml [FLOW.toml]... [--mutations \
          MUTATIONS] [--cache DIR] | kink-flow \
-         coverage FLOW.toml [--tier 1|2] [--depth N] [--verify] [--lock FILE [--locked]] \
+         coverage FLOW.toml [--tier 1|2] [--depth N] [--parser-productions] [--verify] [--lock FILE [--locked]] \
          [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR] \
          [--output json|text|verdicts] | kink-flow run \
          FLOW.toml MUTATIONS [--only ID]... [--verify] \
@@ -691,6 +691,11 @@ const COVERAGE_OPTIONS: &[VerbOption] = &[
         "--depth N",
         "count sequences of length N instead of [coverage] depth (the lock is left unwritten)",
     ),
+    option(
+        "--parser-productions",
+        "also compute the tier-1 parser_productions coverage family (overrides [coverage] \
+         parser_productions; the lock is left unwritten)",
+    ),
     VERIFY,
     option(
         "--lock FILE",
@@ -1185,8 +1190,8 @@ impl Verb {
         match self {
             Self::Check => "check FLOW.toml [FLOW.toml]... [--mutations MUTATIONS] [--cache DIR]",
             Self::Coverage => {
-                "coverage FLOW.toml [--tier 1|2] [--depth N] [--verify] [--lock FILE \
-                 [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
+                "coverage FLOW.toml [--tier 1|2] [--depth N] [--parser-productions] [--verify] \
+                 [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
                  [--progress] [--cache DIR] [--output json|text|verdicts]"
             }
             Self::Run => {
@@ -2922,6 +2927,9 @@ fn coverage_options(args: &[String]) -> Result<(CoverageOptions, OutputFormat, b
                         .map_err(|_| format!("--depth {value:?}: expected a positive integer"))?,
                 );
             }
+            "--parser-productions" if !options.parser_productions => {
+                options.parser_productions = true;
+            }
             "--verify" if !options.verify => options.verify = true,
             "--compile-workers" if options.compile_workers.is_none() => {
                 let value = args.next().ok_or("--compile-workers needs a number")?;
@@ -2975,6 +2983,14 @@ fn coverage_options(args: &[String]) -> Result<(CoverageOptions, OutputFormat, b
             return Err(
                 "--locked compares a run of the manifest's own settings with its lock, \
                         and --depth replaces [coverage] depth: drop one of them"
+                    .to_owned(),
+            );
+        }
+        if options.parser_productions {
+            return Err(
+                "--locked compares a run of the manifest's own settings with its lock, \
+                 and --parser-productions overrides [coverage] parser_productions: set \
+                 parser_productions = true in FLOW.toml or drop --parser-productions"
                     .to_owned(),
             );
         }

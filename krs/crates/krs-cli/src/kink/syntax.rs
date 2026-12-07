@@ -375,6 +375,21 @@ impl KrsSyntax {
     /// production item gains its Rust name, and each enumerated template of a counted sentence
     /// gives its field-value items. Applying it twice gives what applying it once does.
     pub(crate) fn annotate(&self, document: &mut Value) {
+        if let Some(items) = document
+            .get_mut("families")
+            .and_then(|families| families.get_mut("parser_productions"))
+            .and_then(|family| family.get_mut("items"))
+            .and_then(Value::as_array_mut)
+        {
+            for item in items.iter_mut() {
+                if let Some(name) = item["production"]
+                    .as_str()
+                    .and_then(|label| self.productions.get(label))
+                {
+                    item["krs"] = name.clone();
+                }
+            }
+        }
         if !document["families"]["syntax"]["items"].is_array() {
             return;
         }

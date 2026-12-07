@@ -246,7 +246,9 @@ pub const QUERY_LEGEND: &[&str] = &[
     "Each [[query.pattern]] is a pattern of the list, by its id, and its obligation, that some",
     "program's run reaches a state that matches it: hit (`witness` names one such program, kept",
     "while it still hits), open (every program's run reaches none: each answered a final no) or",
-    "undecided (no program hits, and some program's answer is not a final no).",
+    "undecided (no program hits, and some program's answer is not a final no). Where a pattern",
+    "names explicit `programs`, `claims` records each claimed program's verdict (holds,",
+    "does-not-hold or inconclusive), sorted by program id.",
 ];
 
 /// The comment before a compare section's first `[[compare.verdict]]`: what a row is, what each
@@ -698,6 +700,9 @@ fn coverage(text: &mut String, document: &Value) {
         // FB45-KINK: the work budget a flip's verdict was decided under.
         if let Some(factor) = settings["work_factor"].as_u64() {
             line(text, "work_factor", &factor.to_string());
+        }
+        if settings["parser_productions"] == true {
+            line(text, "parser_productions", "true");
         }
         // Each deep family the document computed: its depth and scope decide its universe, and
         // its bound which open items its `open` lists, so a lock names all three.
@@ -1392,6 +1397,19 @@ fn obligations(text: &mut String, document: &Value) {
             if let Some(value) = row[key].as_str() {
                 line(text, key, &string(value));
             }
+        }
+        if let Some(claims) = row["claims"].as_array().filter(|claims| !claims.is_empty()) {
+            let entries = claims
+                .iter()
+                .map(|entry| {
+                    format!(
+                        "{{ program = {}, verdict = {} }}",
+                        string(entry["program"].as_str().unwrap_or_default()),
+                        string(entry["verdict"].as_str().unwrap_or_default()),
+                    )
+                })
+                .collect::<Vec<_>>();
+            line(text, "claims", &list(&entries));
         }
     }
 }

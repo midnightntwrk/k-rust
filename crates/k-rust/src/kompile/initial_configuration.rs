@@ -23,7 +23,9 @@ use crate::{
         definition::BackendDefinition,
         open_point::{ParameterReading, ReadingMode},
     },
-    kast::{GeneratedLabel, InternalLabel, Sort as KastSort, Term, WellKnownModule},
+    kast::{
+        GeneratedLabel, InternalLabel, ProductionIdentity, Sort as KastSort, Term, WellKnownModule,
+    },
     kompile::{
         ExpandedProgram, MacroExpansionDefinition, ProgramExpansion, SortInjectionError,
         SortInjector, TermConversionError, term_to_kore_from_resolved_with_token_module,
@@ -385,6 +387,9 @@ pub struct ConfigurationAssembler<'g> {
     program: Option<ConfigurationBinding>,
     bound: BTreeSet<String>,
     bindings: Vec<ConfigurationBinding>,
+    /// Pre-expansion [`ProductionIdentity`]s observed while parsing `$PGM` or text-bound
+    /// configuration variables via [`ProgramParser`]. Cleared with the configuration in [`Self::clear`].
+    parsed_productions: BTreeSet<ProductionIdentity>,
 }
 
 impl<'g> ConfigurationAssembler<'g> {
@@ -409,6 +414,7 @@ impl<'g> ConfigurationAssembler<'g> {
             program: None,
             bound: BTreeSet::new(),
             bindings: Vec::new(),
+            parsed_productions: BTreeSet::new(),
         }
     }
 
@@ -433,10 +439,11 @@ impl<'g> ConfigurationAssembler<'g> {
         if self.program.is_some() {
             return Err(ConfigurationError::Duplicate { name: "PGM".into() });
         }
-        let (program, _) = self.expanded_program(start_sort, text, file)?;
+        let (program, _, parsed_productions) = self.expanded_program(start_sort, text, file)?;
         self.ensure_program_injector()?;
         let injector = self.reset_program_injector();
         let value = self.to_kore(injector, &self.syntax_module, &program, "$PGM")?;
+        self.parsed_productions.extend(parsed_productions);
         self.program = Some(ConfigurationBinding {
             name: "$PGM".to_owned(),
             value,
@@ -491,7 +498,7 @@ impl<'g> ConfigurationAssembler<'g> {
         text: &str,
         file: &str,
     ) -> Result<(Pattern, Vec<ParameterReading>), ConfigurationError> {
-        let (program, denoted) = self.expanded_program(start_sort, text, file)?;
+        let (program, denoted, _) = self.expanded_program(start_sort, text, file)?;
         self.ensure_program_injector()?;
         let injector = self.reset_program_injector();
         let pattern = ConfigurationValue::kore_at(
@@ -514,7 +521,7 @@ impl<'g> ConfigurationAssembler<'g> {
         start_sort: &KastSort,
         text: &str,
         file: &str,
-    ) -> Result<(ExpandedProgram, KastSort), ConfigurationError> {
+    ) -> Result<(ExpandedProgram, KastSort, BTreeSet<ProductionIdentity>), ConfigurationError> {
         // The syntax module's parser is kept with the configuration values' parsers, so a
         // variable parsed with the same module shares it.
         if !self.parsers.contains_key(&self.syntax_module) {
@@ -528,8 +535,10 @@ impl<'g> ConfigurationAssembler<'g> {
         let program = parser
             .parse_file(start_sort, text, file)
             .map_err(ConfigurationError::Program)?;
+        let mut parsed_productions = BTreeSet::new();
+        collect_parsed_productions(program.typed_term(), &mut parsed_productions);
         let position = configuration_position(&denoted);
-        Ok((self.expand(program, &position)?, denoted))
+        Ok((self.expand(program, &position)?, denoted, parsed_productions))
     }
 
     /// Create the program's injector unless it exists.
@@ -675,6 +684,8 @@ impl<'g> ConfigurationAssembler<'g> {
             error: Box::new(error),
             syntax_attempt,
         })?;
+        let mut parsed_productions = BTreeSet::new();
+        collect_parsed_productions(parsed.typed_term(), &mut parsed_productions);
         let expanded = self.expand(parsed, &parse_sort)?;
         if self.injector.is_none() {
             self.injector = Some(SortInjector::new(resolved, &self.main_module)?);
@@ -684,6 +695,7 @@ impl<'g> ConfigurationAssembler<'g> {
             .as_ref()
             .expect("the injector was created above");
         let value = self.to_kore(injector, &parser_module, &expanded, &format!("${name}"))?;
+        self.parsed_productions.extend(parsed_productions);
         self.bound.insert(name.to_owned());
         self.bindings.push(ConfigurationBinding {
             name: format!("${name}"),
@@ -1029,19 +1041,33 @@ impl<'g> ConfigurationAssembler<'g> {
     /// [`Self::bind`] or [`Self::bind_stream_defaults`]; otherwise nothing changes and the
     /// error names the unbound ones. On success the assembler is empty again.
     pub fn finish(&mut self) -> Result<KompiledStart, ConfigurationError> {
+        self.finish_with_parsed_productions()
+            .map(|(start, _)| start)
+    }
+
+    /// [`Self::finish`], together with every pre-expansion [`ProductionIdentity`] observed while
+    /// parsing `$PGM` and text-bound configuration variables for this configuration (sorted and
+    /// deduplicated). On error, nothing changes; on success, the assembler is empty again.
+    pub fn finish_with_parsed_productions(
+        &mut self,
+    ) -> Result<(KompiledStart, Vec<ProductionIdentity>), ConfigurationError> {
+        let parsed = self.parsed_productions.iter().copied().collect::<Vec<_>>();
         let (pattern, readings) = self.finish_application()?;
-        Ok(KompiledStart {
-            pattern,
-            content_readings: readings
-                .into_iter()
-                .map(|reading| ContentReading {
-                    path: Vec::new(),
-                    symbols: Vec::new(),
-                    parameter: reading.parameter,
-                    reading: reading.reading,
-                })
-                .collect(),
-        })
+        Ok((
+            KompiledStart {
+                pattern,
+                content_readings: readings
+                    .into_iter()
+                    .map(|reading| ContentReading {
+                        path: Vec::new(),
+                        symbols: Vec::new(),
+                        parameter: reading.parameter,
+                        reading: reading.reading,
+                    })
+                    .collect(),
+            },
+            parsed,
+        ))
     }
 
     /// The readings the values held by the start being assembled rest on, each once.
@@ -1131,6 +1157,7 @@ impl<'g> ConfigurationAssembler<'g> {
         self.program = None;
         self.bound.clear();
         self.bindings.clear();
+        self.parsed_productions.clear();
         // Reset temporary inference variables between configurations, including after a failed
         // binding. Successful ground values contain none of these variables.
         if let Some(injector) = &self.injector {
@@ -2465,6 +2492,33 @@ pub fn validate_concrete_kore_pattern(pattern: &Pattern) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Collect every [`ProductionIdentity`] recorded on [`Term::Annotated`] nodes of `term`
+/// iteratively (Wasm stack-safe).
+fn collect_parsed_productions(term: &Term, out: &mut BTreeSet<ProductionIdentity>) {
+    let mut stack = vec![term];
+    while let Some(node) = stack.pop() {
+        match node {
+            Term::Annotated { term, metadata } => {
+                if let Some(identity) = metadata.production {
+                    out.insert(identity);
+                }
+                stack.push(term);
+            }
+            Term::Apply { arguments, .. } => stack.extend(arguments.iter().rev()),
+            Term::Sequence(items) => stack.extend(items.iter().rev()),
+            Term::Rewrite { left, right } => {
+                stack.push(right);
+                stack.push(left);
+            }
+            Term::As { pattern, alias } => {
+                stack.push(alias);
+                stack.push(pattern);
+            }
+            Term::Token { .. } | Term::Variable { .. } | Term::InjectedLabel(_) => {}
+        }
+    }
 }
 
 /// A program read at a K-declared position prefers one item, using the same

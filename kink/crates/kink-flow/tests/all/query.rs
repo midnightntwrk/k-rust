@@ -2575,6 +2575,371 @@ fn claimed_hitting_program_discharges_obligation_without_scanning_earlier_progra
     );
 }
 
+/// Per-program claim verdicts in `kink.lock`:
+/// 1. When multiple claimed programs hit the same terminal state (e.g., 4 distinct inputs all
+///    producing `InvalidInput`), `kink.lock` records a deterministic `claims` list sorted by
+///    program id alongside the single existential `witness`, while pure-existential patterns omit
+///    `claims`.
+/// 2. When a non-witness claimed program stops hitting, `--locked` reports `stale` with a
+///    per-claim diff line (not `witness X -> X`), even though the existential witness still hits.
+/// 3. Older locks without `claims` decode cleanly and report `stale` under `--locked`.
+/// 4. A claimed program whose baseline refutes its own expectation still appears in `claims`.
+/// 5. A clock-stopped claimed program behind a hitting witness keeps its recorded claim verdict
+///    under `query::keep` rather than falsely failing `stale`.
+#[test]
+fn query_lock_records_deterministic_per_program_claims_detects_drift_and_keeps_clock_stopped_claims()
+{
+    let dir = scratch("query-lock-claims");
+    write(
+        &dir.join("guard.k"),
+        r#"module GUARD-SYNTAX
+  imports INT-SYNTAX
+  syntax Input ::= check(Int) [symbol(check)] | "InvalidInput" [symbol(invalid)] | "Valid" [symbol(valid)]
+endmodule
+
+module GUARD
+  imports GUARD-SYNTAX
+  imports INT
+  configuration <k> $PGM:Input </k>
+  rule <k> check(N) => InvalidInput </k> requires N <Int 0
+  rule <k> check(N) => Valid </k> requires N >=Int 0
+endmodule
+"#,
+    );
+    let flow = |guard_c: &str, expect_refuted: bool| {
+        let guard_d = if expect_refuted {
+            write(
+                &dir.join("guard-d.toml"),
+                "[inputs]\nPGM = \"check(-4)\"\n\n[expect]\nends = [\"<k> Valid </k>\"]\n",
+            );
+            "[[program]]\ncases = \"guard-d.toml\"\n"
+        } else {
+            "[[program]]\nid = \"guard-d\"\ntext = \"check(-4)\"\n"
+        };
+        format!(
+            "[spec]\nentry = \"guard.k\"\nmain_module = \"GUARD\"\nsyntax_module = \"GUARD-SYNTAX\"\n\n\
+             [budget]\ntime_ms = 600000\n\n\
+             [[program]]\nid = \"guard-a\"\ntext = \"check(-1)\"\n\n\
+             [[program]]\nid = \"guard-b\"\ntext = \"check(-2)\"\n\n\
+             [[program]]\nid = \"guard-c\"\ntext = \"{guard_c}\"\n\n\
+             {guard_d}"
+        )
+    };
+    write(&dir.join("FLOW.toml"), &flow("check(-3)", false));
+    // Intentionally write `programs` out of alphabetical order to verify deterministic sorting.
+    write(
+        &dir.join("PATTERNS.toml"),
+        "[[pattern]]\nid = \"invalid-input\"\npattern = \"<k> InvalidInput </k>\"\n\
+         programs = [\"guard-d\", \"guard-b\", \"guard-a\", \"guard-c\"]\n\n\
+         [[pattern]]\nid = \"any-invalid\"\npattern = \"<k> InvalidInput </k>\"\n",
+    );
+
+    // 1. Initial query writes `kink.lock` with both existential witness and sorted `claims`.
+    let (doc, status) = locked_query(&dir, false, false);
+    assert_eq!(status, EXIT_YES, "{doc:#}");
+    assert_eq!(doc["lock"]["status"], "created");
+    assert_eq!(
+        obligation(&doc, "invalid-input")["claims"],
+        json!([
+            {"program": "guard-a", "verdict": "holds"},
+            {"program": "guard-b", "verdict": "holds"},
+            {"program": "guard-c", "verdict": "holds"},
+            {"program": "guard-d", "verdict": "holds"},
+        ])
+    );
+    assert!(obligation(&doc, "any-invalid").get("claims").is_none());
+
+    let lock_text = fs::read_to_string(dir.join("kink.lock")).unwrap();
+    assert!(
+        lock_text.contains(
+            "[[query.pattern]]\nid = \"invalid-input\"\nstatus = \"hit\"\nwitness = \"guard-a\"\n\
+             claims = [\n  { program = \"guard-a\", verdict = \"holds\" },\n  \
+             { program = \"guard-b\", verdict = \"holds\" },\n  \
+             { program = \"guard-c\", verdict = \"holds\" },\n  \
+             { program = \"guard-d\", verdict = \"holds\" },\n]\n"
+        ),
+        "{lock_text}"
+    );
+    assert!(
+        lock_text.contains(
+            "[[query.pattern]]\nid = \"any-invalid\"\nstatus = \"hit\"\nwitness = \"guard-a\"\n"
+        ),
+        "{lock_text}"
+    );
+    assert!(!lock_text.contains("expect"), "{lock_text}");
+
+    // `--locked` passes unchanged.
+    let (checked, status) = locked_query(&dir, true, false);
+    assert_eq!(status, EXIT_YES, "{checked:#}");
+    assert_eq!(checked["lock"]["status"], "unchanged");
+
+    // 2. Non-witness claimed program `guard-c` regresses to `Valid` while `guard-a` still hits:
+    //    `--locked` detects `stale` with a clean per-claim diff line (never `witness guard-a -> guard-a`).
+    write(&dir.join("FLOW.toml"), &flow("check(3)", false));
+    let (drifted, status) = locked_query(&dir, true, false);
+    assert_eq!(status, EXIT_NO, "{drifted:#}");
+    assert_eq!(drifted["lock"]["status"], "stale", "{drifted:#}");
+    assert_eq!(obligation(&drifted, "invalid-input")["witness"], "guard-a");
+    let stale = kink_flow::lock::stale_lines(&drifted);
+    assert!(
+        stale
+            .iter()
+            .any(|line| line.contains("invalid-input: claim guard-c: holds -> does-not-hold")),
+        "{stale:?}"
+    );
+    assert!(
+        stale
+            .iter()
+            .all(|line| !line.contains("witness guard-a -> guard-a")),
+        "{stale:?}"
+    );
+
+    // 3. Backward-compatible decode of an old lock lacking `claims`: decodes cleanly and flags
+    //    `stale` under `--locked` with `claim guard-a: added, holds`.
+    write(&dir.join("FLOW.toml"), &flow("check(-3)", false));
+    let old_lock = lock_text
+        .split("claims = [")
+        .next()
+        .unwrap()
+        .to_owned()
+        + "\n[[query.pattern]]\nid = \"any-invalid\"\nstatus = \"hit\"\nwitness = \"guard-a\"\n";
+    write(&dir.join("kink.lock"), &old_lock);
+    let (upgraded, status) = locked_query(&dir, true, false);
+    assert_eq!(status, EXIT_NO, "{upgraded:#}");
+    assert_eq!(upgraded["lock"]["status"], "stale", "{upgraded:#}");
+    let upgrade_stale = kink_flow::lock::stale_lines(&upgraded);
+    assert!(
+        upgrade_stale
+            .iter()
+            .any(|line| line.contains("invalid-input: claim guard-a: added, holds")),
+        "{upgrade_stale:?}"
+    );
+    // Rewriting without `--locked` restores the full lock.
+    let (rewritten, status) = locked_query(&dir, false, false);
+    assert_eq!(status, EXIT_YES, "{rewritten:#}");
+    assert_eq!(rewritten["lock"]["status"], "written");
+
+    // 4. Claimed program whose baseline refutes its own expectation (`!asked.contains`) still
+    //    appears in `obligations[].claims` and `kink.lock` (even though it cannot witness).
+    write(&dir.join("FLOW.toml"), &flow("check(-3)", true));
+    write(
+        &dir.join("PATTERNS.toml"),
+        "[[pattern]]\nid = \"invalid-input\"\npattern = \"<k> InvalidInput </k>\"\n\
+         programs = [\"guard-d.toml\", \"guard-b\", \"guard-a\", \"guard-c\"]\n\n\
+         [[pattern]]\nid = \"any-invalid\"\npattern = \"<k> InvalidInput </k>\"\n",
+    );
+    let (refuted_doc, status) = locked_query(&dir, false, false);
+    assert_eq!(status, EXIT_YES, "{refuted_doc:#}");
+    assert_eq!(
+        obligation(&refuted_doc, "invalid-input")["claims"],
+        json!([
+            {"program": "guard-a", "verdict": "holds"},
+            {"program": "guard-b", "verdict": "holds"},
+            {"program": "guard-c", "verdict": "holds"},
+            {"program": "guard-d.toml", "verdict": "holds"},
+        ])
+    );
+    // Restore original manifest/patterns & lock before testing `query::keep`.
+    write(&dir.join("FLOW.toml"), &flow("check(-3)", false));
+    write(
+        &dir.join("PATTERNS.toml"),
+        "[[pattern]]\nid = \"invalid-input\"\npattern = \"<k> InvalidInput </k>\"\n\
+         programs = [\"guard-d\", \"guard-b\", \"guard-a\", \"guard-c\"]\n\n\
+         [[pattern]]\nid = \"any-invalid\"\npattern = \"<k> InvalidInput </k>\"\n",
+    );
+    let (_, status) = locked_query(&dir, false, false);
+    assert_eq!(status, EXIT_YES);
+
+    // 5. Clock-stopped claimed program behind a hitting witness keeps its recorded claim verdict
+    //    via `query::keep` rather than falsely failing `stale`.
+    let lock = kink_flow::lock::Lock::read_for(&dir.join("kink.lock"), kink_flow::lock::LockKind::Query, None).unwrap();
+    let synthetic = json!({
+        "programs": [
+            {"id": "guard-a"},
+            {"id": "guard-b"},
+            {"id": "guard-c"},
+            {"id": "guard-d"},
+        ],
+        "rows": [
+            {"pattern": "invalid-input", "program": "guard-a", "claimed": true, "answer": "hit", "claim": "holds", "clock_stopped": null},
+            {"pattern": "invalid-input", "program": "guard-b", "claimed": true, "answer": "hit", "claim": "holds", "clock_stopped": null},
+            {"pattern": "invalid-input", "program": "guard-c", "claimed": true, "answer": "unknown", "claim": "inconclusive", "clock_stopped": "search"},
+            {"pattern": "invalid-input", "program": "guard-d", "claimed": true, "answer": "hit", "claim": "holds", "clock_stopped": null},
+        ],
+        "obligations": [{
+            "id": "invalid-input",
+            "status": "hit",
+            "witness": "guard-a",
+            "clock_stopped": [],
+            "claims": [
+                {"program": "guard-a", "verdict": "holds"},
+                {"program": "guard-b", "verdict": "holds"},
+                {"program": "guard-c", "verdict": "inconclusive"},
+                {"program": "guard-d", "verdict": "holds"},
+            ],
+        }],
+    });
+    let kept = kink_flow::query::keep(&lock, &synthetic);
+    assert_eq!(
+        kept.stopped,
+        vec![json!({"pattern": "invalid-input", "program": "guard-c", "run": "search"})]
+    );
+    assert_eq!(
+        kept.kept,
+        vec![json!({
+            "pattern": "invalid-input",
+            "program": "guard-c",
+            "recorded": "holds",
+            "now": "inconclusive",
+        })]
+    );
+    assert_eq!(
+        kept.document["obligations"][0]["claims"][2],
+        json!({"program": "guard-c", "verdict": "holds"})
+    );
+    let clock_doc = json!({
+        "lock": {
+            "path": "kink.lock",
+            "clock_stopped": kept.stopped,
+            "kept": kept.kept,
+        }
+    });
+    let lines = kink_flow::query::clock_lines(&clock_doc);
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("claim guard-c: kept holds unverified: this host gives inconclusive")),
+        "{lines:?}"
+    );
+
+    // 6. `query::keep` must NOT restore a recorded witness that definitively stopped hitting
+    //    (`witness_change == "no-longer-hits"`) or was disqualified (`"not-run"`), even when
+    //    `obligation["clock_stopped"]` is non-empty; and on a non-chain pattern (`route == "search"`),
+    //    `clock_stopped == "baseline"` must NOT restore a recorded `"holds"` claim (whereas on
+    //    `route == "chain-run"` it may).
+    for (witness_change, guard_a_answer, guard_a_claim) in [
+        ("no-longer-hits", "no", "does-not-hold"),
+        ("not-run", "no", "does-not-hold"),
+    ] {
+        let disproved_witness = json!({
+            "programs": [
+                {"id": "guard-a"},
+                {"id": "guard-b"},
+                {"id": "guard-c"},
+                {"id": "guard-d"},
+            ],
+            "rows": [
+                {"pattern": "invalid-input", "program": "guard-a", "route": "search", "claimed": true, "answer": guard_a_answer, "claim": guard_a_claim, "clock_stopped": null},
+                {"pattern": "invalid-input", "program": "guard-b", "route": "search", "claimed": true, "answer": "unknown", "claim": "inconclusive", "clock_stopped": "search"},
+                {"pattern": "invalid-input", "program": "guard-c", "route": "search", "claimed": true, "answer": "hit", "claim": "holds", "clock_stopped": null},
+                {"pattern": "invalid-input", "program": "guard-d", "route": "search", "claimed": true, "answer": "unknown", "claim": "inconclusive", "clock_stopped": "baseline"},
+            ],
+            "obligations": [{
+                "id": "invalid-input",
+                "status": "hit",
+                "witness": "guard-c",
+                "recorded_witness": "guard-a",
+                "witness_change": witness_change,
+                "clock_stopped": [{"program": "guard-b", "run": "search"}],
+                "claims": [
+                    {"program": "guard-a", "verdict": guard_a_claim},
+                    {"program": "guard-b", "verdict": "inconclusive"},
+                    {"program": "guard-c", "verdict": "holds"},
+                    {"program": "guard-d", "verdict": "inconclusive"},
+                ],
+            }],
+        });
+        let kept_disproved = kink_flow::query::keep(&lock, &disproved_witness);
+        assert_eq!(
+            kept_disproved.document["obligations"][0]["witness"], "guard-c",
+            "witness_change={witness_change} must not restore guard-a: {:#}",
+            kept_disproved.document
+        );
+        assert_eq!(
+            kept_disproved.document["obligations"][0]["claims"][0],
+            json!({"program": "guard-a", "verdict": guard_a_claim})
+        );
+        assert_eq!(
+            kept_disproved.document["obligations"][0]["claims"][1],
+            json!({"program": "guard-b", "verdict": "holds"})
+        );
+        assert_eq!(
+            kept_disproved.document["obligations"][0]["claims"][3],
+            json!({"program": "guard-d", "verdict": "inconclusive"}),
+            "baseline timeout on non-chain search must not restore recorded holds: {:#}",
+            kept_disproved.document
+        );
+    }
+    let chain_baseline_stop = json!({
+        "programs": [
+            {"id": "guard-a"},
+            {"id": "guard-b"},
+            {"id": "guard-c"},
+            {"id": "guard-d"},
+        ],
+        "rows": [
+            {"pattern": "invalid-input", "program": "guard-a", "route": "chain-run", "claimed": true, "answer": "hit", "claim": "holds", "clock_stopped": null},
+            {"pattern": "invalid-input", "program": "guard-b", "route": "chain-run", "claimed": true, "answer": "hit", "claim": "holds", "clock_stopped": null},
+            {"pattern": "invalid-input", "program": "guard-c", "route": "chain-run", "claimed": true, "answer": "hit", "claim": "holds", "clock_stopped": null},
+            {"pattern": "invalid-input", "program": "guard-d", "route": "chain-run", "claimed": true, "answer": "unknown", "claim": "inconclusive", "clock_stopped": "baseline"},
+        ],
+        "obligations": [{
+            "id": "invalid-input",
+            "status": "hit",
+            "witness": "guard-a",
+            "clock_stopped": [],
+            "claims": [
+                {"program": "guard-a", "verdict": "holds"},
+                {"program": "guard-b", "verdict": "holds"},
+                {"program": "guard-c", "verdict": "holds"},
+                {"program": "guard-d", "verdict": "inconclusive"},
+            ],
+        }],
+    });
+    let kept_chain = kink_flow::query::keep(&lock, &chain_baseline_stop);
+    assert_eq!(
+        kept_chain.document["obligations"][0]["claims"][3],
+        json!({"program": "guard-d", "verdict": "holds"}),
+        "baseline timeout on chain-run may keep recorded holds: {:#}",
+        kept_chain.document
+    );
+
+    // 7. Lock decode refuses empty `claims = []`, and reordered `claims` reports `claims reordered`.
+    let empty_claims_lock = lock_text.replace(
+        "claims = [\n  { program = \"guard-a\", verdict = \"holds\" },\n  \
+         { program = \"guard-b\", verdict = \"holds\" },\n  \
+         { program = \"guard-c\", verdict = \"holds\" },\n  \
+         { program = \"guard-d\", verdict = \"holds\" },\n]",
+        "claims = []",
+    );
+    write(&dir.join("kink.lock"), &empty_claims_lock);
+    let empty_err = kink_flow::lock::Lock::read_for(
+        &dir.join("kink.lock"),
+        kink_flow::lock::LockKind::Query,
+        None,
+    )
+    .expect_err("empty claims = [] must be rejected");
+    assert!(empty_err.to_string().contains("must not be empty"), "{empty_err}");
+
+    let reordered_lock = lock_text.replace(
+        "  { program = \"guard-a\", verdict = \"holds\" },\n  \
+         { program = \"guard-b\", verdict = \"holds\" },",
+        "  { program = \"guard-b\", verdict = \"holds\" },\n  \
+         { program = \"guard-a\", verdict = \"holds\" },",
+    );
+    write(&dir.join("kink.lock"), &reordered_lock);
+    let (reordered_doc, status) = locked_query(&dir, true, false);
+    assert_eq!(status, EXIT_NO, "{reordered_doc:#}");
+    assert_eq!(reordered_doc["lock"]["status"], "stale", "{reordered_doc:#}");
+    let reordered_stale = kink_flow::lock::stale_lines(&reordered_doc);
+    assert!(
+        reordered_stale
+            .iter()
+            .any(|line| line.contains("invalid-input: claims reordered")),
+        "{reordered_stale:?}"
+    );
+}
+
 /// FB54-WITNESS: `expect = "no"` is a claim about the corpus, checked as a mutation's `expect`
 /// is: unmet on a hit (exit 1), whatever the lock says; and it may not stand beside `programs`.
 /// `--only` and `--verify` leave the lock unwritten.

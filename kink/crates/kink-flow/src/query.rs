@@ -1112,6 +1112,16 @@ fn asked_programs(manifest: &FlowManifest, rows: &[ProgramRow]) -> Vec<usize> {
         .collect()
 }
 
+/// Whether a clock-stopped row could have hit on a faster host: either its search itself was
+/// stopped by the clock, or it is a chain run whose baseline-derived work bound was cut by a
+/// baseline timeout. On a non-chain pattern (`search` / `stopped-run`), `clock_stopped ==
+/// "baseline"` only arises after exploration already completed with no match, so a faster host can
+/// license `no` / `does-not-hold` but never `hit` / `holds`.
+fn clock_can_hit(row: &Value) -> bool {
+    matches!(row["clock_stopped"].as_str(), Some("search"))
+        || (row["clock_stopped"] == "baseline" && row["route"] == "chain-run")
+}
+
 /// The obligation of the pattern `entry` (module docs, "The obligation"), from the rows of its
 /// programs it asked (`answered`, by corpus index) and its recorded witness `recorded`:
 /// `{id, status, witness, recorded_witness, witness_change, hitters, unanswered, expect,
@@ -1143,6 +1153,28 @@ fn obligation(
     full: bool,
     asked: &[usize],
 ) -> Value {
+    let id_of = |index: usize| manifest.programs[index].id.clone();
+    let claims = claimed_indices(manifest, entry);
+    // Record per-program verdicts for every explicitly claimed program from the unfiltered
+    // answers (before `asked.contains(index)` filtering), sorted deterministically by program id.
+    let claim_verdicts = entry.programs.as_ref().map(|_| {
+        let mut entries = claims
+            .iter()
+            .map(|index| {
+                let verdict = answered
+                    .iter()
+                    .find(|(at, _)| at == index)
+                    .and_then(|(_, row)| row["claim"].as_str())
+                    .unwrap_or("inconclusive");
+                (id_of(*index), verdict.to_owned())
+            })
+            .collect::<Vec<_>>();
+        entries.sort_by(|left, right| left.0.cmp(&right.0));
+        entries
+            .into_iter()
+            .map(|(program, verdict)| json!({"program": program, "verdict": verdict}))
+            .collect::<Vec<_>>()
+    });
     // A claimed program is answered whether or not it counts; only one that counts witnesses.
     let answered = answered
         .iter()
@@ -1152,9 +1184,7 @@ fn obligation(
     let answered = answered.as_slice();
     let mut by_index = answered.iter().collect::<Vec<_>>();
     by_index.sort_by_key(|(index, _)| *index);
-    let id_of = |index: usize| manifest.programs[index].id.clone();
     let hit = |row: &Value| row["answer"] == "hit";
-    let claims = claimed_indices(manifest, entry);
     let priority = preference_order(manifest, asked, &claims, recorded);
     let recorded_index = recorded.and_then(|id| manifest.programs.iter().position(|p| p.id == id));
     let recorded_row = recorded_index.and_then(|at| {
@@ -1185,7 +1215,7 @@ fn obligation(
         Some(_) => Some(match recorded_row {
             None if recorded_index.is_none() => "not-in-corpus",
             None => "not-run",
-            Some(row) if row["clock_stopped"] == "search" => "clock-stopped",
+            Some(row) if clock_can_hit(row) => "clock-stopped",
             Some(row) if row["answer"] == INVALID_PATTERN => "not-run",
             Some(_) => "no-longer-hits",
         }),
@@ -1205,7 +1235,7 @@ fn obligation(
                 .collect::<Vec<_>>();
             by_index
                 .iter()
-                .filter(|(index, row)| row["clock_stopped"] == "search" && ahead.contains(index))
+                .filter(|(index, row)| clock_can_hit(row) && ahead.contains(index))
                 .filter_map(stop)
                 .collect()
         }
@@ -1236,6 +1266,9 @@ fn obligation(
         "expectation": null,
         "clock_stopped": clock_stopped,
     });
+    if let Some(claims) = claim_verdicts {
+        obligation["claims"] = Value::Array(claims);
+    }
     obligation["expectation"] = pattern_expectation(&obligation);
     obligation
 }
@@ -1344,6 +1377,22 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
         .flatten()
         .filter_map(|row| row["id"].as_str())
         .collect::<Vec<_>>();
+    let mut claim_stops = std::collections::BTreeMap::<(String, String), (String, bool)>::new();
+    for row in document["rows"].as_array().into_iter().flatten() {
+        if row["claimed"] == true
+            && let (Some(pattern), Some(program), Some(run)) = (
+                row["pattern"].as_str(),
+                row["program"].as_str(),
+                row["clock_stopped"].as_str(),
+            )
+        {
+            let can_hit = clock_can_hit(row);
+            claim_stops.insert(
+                (pattern.to_owned(), program.to_owned()),
+                (run.to_owned(), can_hit),
+            );
+        }
+    }
     let Some(obligations) = kept
         .document
         .pointer_mut("/obligations")
@@ -1357,34 +1406,79 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
             .as_array()
             .cloned()
             .unwrap_or_default();
-        if stops.is_empty() {
-            continue;
-        }
         for stop in &stops {
             kept.stopped
                 .push(json!({"pattern": id, "program": stop["program"], "run": stop["run"]}));
         }
-        let Some(record) = lock.rows.iter().find(|row| row.id == id) else {
-            continue;
-        };
-        let status = record.status.as_deref().unwrap_or_default();
-        let keepable = matches!(status, "hit" | "open" | "undecided")
-            && (status == "hit")
-                == record
-                    .witness
-                    .as_deref()
-                    .is_some_and(|witness| programs.contains(&witness));
-        if !keepable || (obligation["status"] == "hit" && status != "hit") {
-            continue;
+        let record = lock.rows.iter().find(|row| row.id == id);
+        if !stops.is_empty()
+            && let Some(record) = record
+        {
+            let status = record.status.as_deref().unwrap_or_default();
+            let keepable = matches!(status, "hit" | "open" | "undecided")
+                && (status == "hit")
+                    == record
+                        .witness
+                        .as_deref()
+                        .is_some_and(|witness| programs.contains(&witness));
+            if keepable
+                && !(obligation["status"] == "hit" && status != "hit")
+                && !(status == "hit"
+                    && matches!(
+                        obligation["witness_change"].as_str(),
+                        Some("no-longer-hits" | "not-run" | "not-in-corpus")
+                    ))
+            {
+                let before = json!({"status": record.status, "witness": record.witness});
+                let now = json!({"status": obligation["status"], "witness": obligation["witness"]});
+                if now != before {
+                    kept.kept
+                        .push(json!({"pattern": id, "recorded": before, "now": now}));
+                }
+                obligation["status"] = json!(record.status);
+                obligation["witness"] = json!(record.witness);
+            }
         }
-        let before = json!({"status": record.status, "witness": record.witness});
-        let now = json!({"status": obligation["status"], "witness": obligation["witness"]});
-        if now != before {
-            kept.kept
-                .push(json!({"pattern": id, "recorded": before, "now": now}));
+        // Keep recorded per-program claim verdicts individually when the clock stopped a claimed
+        // program's search or baseline, even if an earlier program already witnessed the pattern.
+        if let Some(claims) = obligation
+            .get_mut("claims")
+            .and_then(Value::as_array_mut)
+        {
+            for claim in claims {
+                let Some(program) = claim["program"].as_str().map(str::to_owned) else {
+                    continue;
+                };
+                let Some((run, can_hit)) = claim_stops.get(&(id.clone(), program.clone())) else {
+                    continue;
+                };
+                let stop = json!({"pattern": id, "program": program, "run": run});
+                if !kept.stopped.contains(&stop) {
+                    kept.stopped.push(stop);
+                }
+                let Some(recorded) = record
+                    .and_then(|row| row.claims.as_deref())
+                    .and_then(|claims| claims.iter().find(|entry| entry.program == program))
+                    .map(|entry| entry.verdict.as_str())
+                else {
+                    continue;
+                };
+                if claim["verdict"] == "inconclusive"
+                    && matches!(recorded, "holds" | "does-not-hold" | "inconclusive")
+                    && (*can_hit || recorded != "holds")
+                {
+                    if recorded != "inconclusive" {
+                        kept.kept.push(json!({
+                            "pattern": id,
+                            "program": program,
+                            "recorded": recorded,
+                            "now": "inconclusive",
+                        }));
+                    }
+                    claim["verdict"] = json!(recorded);
+                }
+            }
         }
-        obligation["status"] = json!(record.status);
-        obligation["witness"] = json!(record.witness);
     }
     kept
 }
@@ -1415,12 +1509,21 @@ pub fn clock_lines(document: &Value) -> Vec<String> {
         None => text(&value["status"]),
     };
     for entry in lock["kept"].as_array().into_iter().flatten() {
-        lines.push(format!(
-            "{path}: {}: kept {} unverified: this host gives {}",
-            text(&entry["pattern"]),
-            side(&entry["recorded"]),
-            side(&entry["now"])
-        ));
+        if let Some(program) = entry["program"].as_str() {
+            lines.push(format!(
+                "{path}: {}: claim {program}: kept {} unverified: this host gives {}",
+                text(&entry["pattern"]),
+                text(&entry["recorded"]),
+                text(&entry["now"])
+            ));
+        } else {
+            lines.push(format!(
+                "{path}: {}: kept {} unverified: this host gives {}",
+                text(&entry["pattern"]),
+                side(&entry["recorded"]),
+                side(&entry["now"])
+            ));
+        }
     }
     lines
 }
@@ -2172,6 +2275,65 @@ mod tests {
                     path.display()
                 ),
             ]
+        );
+
+        // Chain pattern whose recorded witness gets `clock_stopped == "baseline"` (baseline polls
+        // set the chain's work bound): `obligation()` classifies it as `clock-stopped` (not
+        // `no-longer-hits`) and `keep()` restores both `{status: "hit", witness: "B"}` and the
+        // claimed verdict `holds` consistently.
+        let mut chain_entry = entry(None);
+        chain_entry.programs = Some(vec!["B".into()]);
+        let chain_rows = [
+            (
+                1,
+                json!({
+                    "pattern": "p",
+                    "program": "B",
+                    "route": "chain-run",
+                    "claimed": true,
+                    "answer": "unknown",
+                    "claim": "inconclusive",
+                    "clock_stopped": "baseline",
+                }),
+            ),
+            (
+                0,
+                json!({
+                    "pattern": "p",
+                    "program": "A",
+                    "route": "chain-run",
+                    "claimed": false,
+                    "answer": "no",
+                    "clock_stopped": null,
+                }),
+            ),
+        ];
+        let chain_ob = obligation(&manifest, &chain_entry, Some("B"), &chain_rows, false, &[0, 1]);
+        assert_eq!(chain_ob["status"], "undecided");
+        assert_eq!(chain_ob["witness_change"], "clock-stopped");
+        assert_eq!(
+            chain_ob["clock_stopped"],
+            json!([{"program": "B", "run": "baseline"}])
+        );
+        let chain_doc = json!({
+            "spec": {"outcome": "admitted"},
+            "profile": "no-z3",
+            "programs": [{"id": "A"}, {"id": "B"}, {"id": "C"}],
+            "rows": [chain_rows[0].1.clone(), chain_rows[1].1.clone()],
+            "obligations": [chain_ob],
+        });
+        let chain_lock_text = "schema = \"kink-flow-verdicts\"\n\n[query]\nprofile = \"no-z3\"\n\n\
+                               [[query.pattern]]\nid = \"p\"\nstatus = \"hit\"\nwitness = \"B\"\n\
+                               claims = [\n  { program = \"B\", verdict = \"holds\" },\n]\n";
+        let chain_lock_path = dir.join("chain.lock");
+        fs::write(&chain_lock_path, chain_lock_text).unwrap();
+        let chain_lock = Lock::read_kind(&chain_lock_path, LockKind::Query).unwrap();
+        let chain_kept = keep(&chain_lock, &chain_doc);
+        assert_eq!(chain_kept.document["obligations"][0]["status"], "hit");
+        assert_eq!(chain_kept.document["obligations"][0]["witness"], "B");
+        assert_eq!(
+            chain_kept.document["obligations"][0]["claims"],
+            json!([{"program": "B", "verdict": "holds"}])
         );
         // A recorded witness gone from the corpus is not kept, whatever the clock stopped.
         let mut gone = document.clone();

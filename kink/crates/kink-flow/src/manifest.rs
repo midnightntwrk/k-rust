@@ -379,6 +379,9 @@ pub struct CoverageSection {
     /// `mcdc`: the guarded rules whose requirements gain unique-cause obligations
     /// ([`Mcdc`]); none by default.
     pub mcdc: Mcdc,
+    /// `parser_productions`: whether to compute the Tier-1 `parser_productions` coverage family
+    /// (grammar productions used in each accepted parse); `false` by default.
+    pub parser_productions: bool,
     /// `max_obligations`: the most items a family of depth above 1 lists (its covered items,
     /// those a waiver names, then its frontier up to the bound); 100 000 by default. It bounds
     /// the listing, never the universe, which is counted whatever its size: past it, the frontier
@@ -714,6 +717,7 @@ impl Default for CoverageSection {
         Self {
             depth: NonZeroU64::MIN,
             mcdc: Mcdc::default(),
+            parser_productions: false,
             max_obligations: NonZeroU64::new(DEFAULT_MAX_OBLIGATIONS)
                 .expect("the default is positive"),
             rule_windows: DeepFamily::default(),
@@ -2715,6 +2719,7 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
         &[
             "depth",
             "mcdc",
+            "parser_productions",
             "max_obligations",
             "invariant",
             "pending",
@@ -2736,6 +2741,16 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
     let defaults = CoverageSection::default();
     let depth = positive("depth", defaults.depth)?;
     let max_obligations = positive("max_obligations", defaults.max_obligations)?;
+    let parser_productions = match section.get("parser_productions") {
+        None => defaults.parser_productions,
+        Some(Value::Boolean(value)) => *value,
+        Some(_) => {
+            return Err(ManifestError::new(
+                "coverage.parser_productions",
+                "expected a boolean",
+            ));
+        }
+    };
     let key = "coverage.mcdc";
     let mut mcdc = Vec::new();
     let mut all = false;
@@ -2832,6 +2847,7 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
     Ok(CoverageSection {
         depth,
         mcdc,
+        parser_productions,
         max_obligations,
         rule_windows,
         syntax_paths,

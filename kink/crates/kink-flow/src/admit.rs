@@ -1172,8 +1172,8 @@ impl<'a> InputSession<'a> {
             Err(refused) => Err(refused),
         };
         let (outcome, exclusion, rejected) = match (program.rejected, admitted) {
-            (stated, Ok((test, _))) if stated.is_some() => (Ok(test), None, stated),
-            (_, Ok((test, exclusion))) => (Ok(test), exclusion, None),
+            (stated, Ok((test, _, _))) if stated.is_some() => (Ok(test), None, stated),
+            (_, Ok((test, exclusion, _))) => (Ok(test), exclusion, None),
             (Some(stated), Err(refused)) if refused.stage == Some(stated) => {
                 (Err(refused.refusal), None, Some(stated))
             }
@@ -1349,7 +1349,19 @@ impl<'a> InputSession<'a> {
         inputs: &CaseInputs,
     ) -> Result<TestCase, AdmissionRefusal> {
         self.case(program, inputs)
-            .map(|(test, _)| test)
+            .map(|(test, _, _)| test)
+            .map_err(|refused| refused.refusal)
+    }
+
+    /// [`Self::test_case`], together with the pre-expansion [`k_rust::kast::ProductionIdentity`]
+    /// hex digests observed while parsing the program and text-bound configuration variables.
+    pub fn test_case_with_parsed_productions(
+        &mut self,
+        program: &Program,
+        inputs: &CaseInputs,
+    ) -> Result<(TestCase, Vec<String>), AdmissionRefusal> {
+        self.case(program, inputs)
+            .map(|(test, _, parsed)| (test, parsed))
             .map_err(|refused| refused.refusal)
     }
 
@@ -1362,7 +1374,7 @@ impl<'a> InputSession<'a> {
         &mut self,
         program: &Program,
         inputs: &CaseInputs,
-    ) -> Result<(TestCase, Option<ProgramExclusion>), Refused> {
+    ) -> Result<(TestCase, Option<ProgramExclusion>, Vec<String>), Refused> {
         let grammar = self.grammar()?;
         // A program text read at a start sort no module declares fails to parse whatever the
         // text, so its failure says nothing of the text and rejects nothing at `parse`.
@@ -1373,8 +1385,8 @@ impl<'a> InputSession<'a> {
         let assembler = self
             .assembler
             .get_or_insert_with(|| InputAssembler::new(grammar));
-        let start = assembler
-            .assemble_start(
+        let (start, parsed_productions) = assembler
+            .assemble_start_with_parsed_productions(
                 inputs
                     .text
                     .as_deref()
@@ -1386,6 +1398,10 @@ impl<'a> InputSession<'a> {
                     .then_some(RejectedStage::Parse),
                 refusal: input_refusal(error),
             })?;
+        let parsed_productions = parsed_productions
+            .into_iter()
+            .map(k_rust::kast::ProductionIdentity::to_hex)
+            .collect::<Vec<_>>();
         let test = TestCase {
             id: program.id.clone(),
             initial_state: start.pattern,
@@ -1397,7 +1413,7 @@ impl<'a> InputSession<'a> {
             Some(exclusion) => Some(exclusion),
             None => self.check_initial_value(program, inputs, test.start())?,
         };
-        Ok((test, exclusion))
+        Ok((test, exclusion, parsed_productions))
     }
 
     /// The definition's start for an admitted program (`compare`'s `given = "start"`): the one
