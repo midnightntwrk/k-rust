@@ -1441,3 +1441,297 @@ fn a_kill_job_of_a_refused_or_unknown_flip_is_refused() {
         "{document:#}"
     );
 }
+
+/// End-to-end `[[coverage.pending]]` on the real `overlap` fixture (whose widened `pos` equation
+/// produces a real k-rust `consistency-open` refusal):
+/// - Valid `[[coverage.pending]]` on the `consistency-open` flip exits 0 under `coverage`,
+///   `coverage --lock`, `coverage --lock --locked`, and `coverage --tier 1`, leaves the flip
+///   `refused` / `consistency-open` outside `counted`, and writes the exact same `kink.lock` bytes
+///   as without `[[coverage.pending]]`.
+/// - A stale flip id is refused (`pending-stale`, exit 2) under both tier 1 and tier 2 / `--locked`.
+/// - A `[[coverage.pending]]` on a flip that gets a verdict (`distinguished`) lapses (exit 1)
+///   under both plain `coverage` and `coverage --locked`.
+/// - A `[[coverage.pending]]` on a flip whose refusal reason is not `consistency-open`
+///   (`not-judged` or `inconsistent-mutant`) fails (`not-pending`, exit 1) under both plain
+///   `coverage` and `coverage --locked`.
+#[test]
+fn coverage_pending_tracks_consistency_open_flips_and_fails_on_stale_lapse_or_reason_change() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("kink-flow-coverage-pending-{}", std::process::id()))
+        .join("overlap");
+    let _ = fs::remove_dir_all(&dir);
+    copy_dir(&flow("overlap"), &dir);
+
+    let flow_path = dir.join("FLOW.toml");
+    let base_flow = fs::read_to_string(&flow_path).unwrap();
+    let write_flow = |extra: &str| {
+        fs::write(&flow_path, format!("{base_flow}\n{extra}")).unwrap();
+    };
+
+    // Baseline tier-1 run to get exact SentenceRefs for `pos` and `neg`.
+    let (base_doc, base_status) = coverage(&dir, &["--tier", "1"], Derived::default());
+    assert_eq!(base_status, EXIT_YES, "{base_doc:#}");
+
+    let open_flip = flip(
+        &base_doc,
+        "flip--pos--widened",
+        "I >=Int 0",
+        vec![edit("pos", "I >=Int 0", "I >=Int -5")],
+        &[("pos", "0")],
+    );
+    let killed_flip = flip(
+        &base_doc,
+        "flip--pos+neg--IntLess",
+        "I <Int 0",
+        vec![
+            edit("pos", "I >=Int 0", "I <Int 0"),
+            edit("neg", "I <Int 0", "I >=Int 0"),
+        ],
+        &[("pos", "0"), ("neg", "0")],
+    );
+    let not_judged_flip = DerivedEntry {
+        id: "flip--pos--not-judged".into(),
+        operator: "flip".into(),
+        text: "I >=Int 0".into(),
+        atom: json!({"kind": "boolean", "head": "I >=Int 0"}),
+        occurrences: vec![Occurrence {
+            sentence: sentence(&base_doc, "pos"),
+            reach: Reach::Operand { path: "0".into() },
+        }],
+        sentences: None,
+        judged: Judged::Refused {
+            reason: "not-judged".into(),
+            next: Some("report the flip".into()),
+            detail: "synthetic front-end refusal".into(),
+        },
+    };
+    let inconsistent_flip = flip(
+        &base_doc,
+        "flip--pos--inconsistent",
+        "I >=Int 0",
+        vec![
+            edit("pos", "requires I >=Int 0", ""),
+            edit("neg", "requires I <Int 0", ""),
+        ],
+        &[("pos", "0")],
+    );
+    let list = DerivedList {
+        entries: vec![open_flip, killed_flip, not_judged_flip, inconsistent_flip],
+        not_generated: Vec::new(),
+        none: None,
+    };
+
+    // 1. Without `[[coverage.pending]]`: write `kink.lock` to capture baseline lock bytes.
+    let lock_path = dir.join("kink.lock");
+    let lock_str = lock_path.to_str().unwrap();
+    let (plain, status) = coverage(&dir, &["--lock", lock_str], Derived::Flips(&list));
+    assert_eq!(status, EXIT_YES, "{plain:#}");
+    assert!(plain["families"]["flips"].get("pending").is_none());
+    let plain_lock = fs::read_to_string(&lock_path).unwrap();
+
+    // 2. With valid `[[coverage.pending]]` on the `consistency-open` flip:
+    //    exits 0 under `--lock`, `--lock --locked`, `--tier 1`, `Derived::Planned`,
+    //    `Derived::Unjudged` under `--tier 2`, and `admit`, and lock bytes are identical!
+    write_flow(
+        "[[coverage.pending]]\n\
+         flip = \"flip--pos--widened\"\n\
+         ticket = \"KR-OPEN-1\"\n\
+         reason = \"pos/neg overlap is left ConditionOpen by the solver-free checker\"\n",
+    );
+    let (doc, status) = coverage(&dir, &["--lock", lock_str], Derived::Flips(&list));
+    assert_eq!(status, EXIT_YES, "{doc:#}");
+    assert_eq!(fs::read_to_string(&lock_path).unwrap(), plain_lock);
+    let flips = &doc["families"]["flips"];
+    assert_eq!(flips["counted"], 1, "{flips:#}");
+    assert_eq!(flips["counts"]["refused"], 3, "{flips:#}");
+    assert_eq!(flips["counts"]["distinguished"], 1, "{flips:#}");
+    assert_eq!(
+        flips["pending"],
+        json!({
+            "count": 1,
+            "rows": [{"id": "flip--pos--widened", "ticket": "KR-OPEN-1"}],
+            "lapsed": [],
+            "not_pending": [],
+        })
+    );
+    let open_item = &flips["items"][0];
+    assert_eq!(open_item["status"], "refused");
+    assert_eq!(open_item["kink_status"], "not-admitted");
+    assert_eq!(open_item["reason"], "consistency-open");
+    assert_eq!(open_item["pending"]["outcome"], "pending");
+
+    let (locked, status) = coverage(
+        &dir,
+        &["--lock", lock_str, "--locked"],
+        Derived::Flips(&list),
+    );
+    assert_eq!(status, EXIT_YES, "{locked:#}");
+    assert_eq!(locked["lock"]["status"], "unchanged");
+
+    let unjudged = DerivedList {
+        entries: list
+            .entries
+            .iter()
+            .map(|entry| DerivedEntry {
+                id: entry.id.clone(),
+                operator: entry.operator.clone(),
+                text: entry.text.clone(),
+                atom: entry.atom.clone(),
+                occurrences: entry.occurrences.clone(),
+                sentences: entry.sentences.clone(),
+                judged: (),
+            })
+            .collect(),
+        not_generated: Vec::new(),
+        none: None,
+    };
+
+    // Valid under `--tier 1`, under `Derived::Unjudged` with `--tier 2`, and under
+    // `Derived::Planned`.
+    let (tier1, status) = coverage(&dir, &["--tier", "1"], Derived::Unjudged(&unjudged));
+    assert_eq!(status, EXIT_YES, "{tier1:#}");
+    assert!(tier1["families"]["flips"].get("pending").is_none());
+
+    let (unjudged_t2, status) = coverage(&dir, &[], Derived::Unjudged(&unjudged));
+    assert_eq!(status, EXIT_YES, "{unjudged_t2:#}");
+    assert_eq!(unjudged_t2["families"]["flips"]["run"], false);
+    assert!(unjudged_t2["families"]["flips"].get("pending").is_none());
+
+    let planned_list = list.clone();
+    let prepare = |_: &FlowManifest, _: &DerivedList<()>| planned_list.clone();
+    let (planned_ok, status) = coverage(
+        &dir,
+        &[],
+        Derived::Planned {
+            obligations: &unjudged,
+            prepare: &prepare,
+        },
+    );
+    assert_eq!(status, EXIT_YES, "{planned_ok:#}");
+    assert_eq!(planned_ok["families"]["flips"]["pending"]["count"], 1);
+
+    // `Derived::None` refuses `[[coverage.pending]]` with `pending-stale` and includes the
+    // front end's reason.
+    let (none_refused, status) = coverage(&dir, &[], Derived::default());
+    assert_eq!(status, EXIT_UNASKED, "{none_refused:#}");
+    assert_eq!(none_refused["spec"]["reason"], "pending-stale");
+    assert!(
+        none_refused["spec"]["detail"]
+            .as_str()
+            .unwrap()
+            .contains(kink_flow::flips::DERIVES_NONE),
+        "{none_refused:#}"
+    );
+
+    // `admit` runs tier-1 coverage without deriving flips and must NOT be broken by
+    // `[[coverage.pending]]` in `FLOW.toml`.
+    let candidate = dir.join("candidate.toml");
+    fs::write(&candidate, "[inputs]\nPGM = \"sgn(2)\"\n").unwrap();
+    let admit_cmd = FlowCommand::parse(
+        "admit",
+        CommandFiles::default(),
+        &[candidate.to_str().unwrap().to_owned()],
+    )
+    .unwrap();
+    let admit_manifest = FlowManifest::read(&flow_path).unwrap();
+    let (admit_doc, admit_status) =
+        dispatch(admit_manifest, admit_cmd, FrontEnd::default()).unwrap();
+    assert_ne!(admit_status, EXIT_UNASKED, "{admit_doc:#}");
+    assert_eq!(admit_doc["spec"]["outcome"], "admitted", "{admit_doc:#}");
+    assert!(
+        admit_doc["candidates"][0]["newly_discharged"]
+            .as_array()
+            .is_some_and(|items| items.iter().any(|item| item["item"] == "rule:OVERLAP.pos")),
+        "{admit_doc:#}"
+    );
+
+    // 3. Stale flip id: refused (`pending-stale`, exit 2) under `--locked`, `--tier 1`, and
+    //    `Derived::Planned` (failing fast before `prepare` is invoked).
+    write_flow(
+        "[[coverage.pending]]\n\
+         flip = \"flip--does-not-exist\"\n\
+         ticket = \"KR-STALE\"\n\
+         reason = \"renamed rule\"\n",
+    );
+    let (stale, status) = coverage(
+        &dir,
+        &["--lock", lock_str, "--locked"],
+        Derived::Flips(&list),
+    );
+    assert_eq!(status, EXIT_UNASKED, "{stale:#}");
+    assert_eq!(stale["spec"]["stage"], "coverage");
+    assert_eq!(stale["spec"]["reason"], "pending-stale");
+    assert_eq!(fs::read_to_string(&lock_path).unwrap(), plain_lock);
+
+    let (stale_t1, status) = coverage(&dir, &["--tier", "1"], Derived::Unjudged(&unjudged));
+    assert_eq!(status, EXIT_UNASKED, "{stale_t1:#}");
+    assert_eq!(stale_t1["spec"]["reason"], "pending-stale");
+
+    let prepare_panics = |_: &FlowManifest, _: &DerivedList<()>| -> DerivedList {
+        panic!("stale_pending must fail fast before prepare runs");
+    };
+    let (stale_planned, status) = coverage(
+        &dir,
+        &[],
+        Derived::Planned {
+            obligations: &unjudged,
+            prepare: &prepare_panics,
+        },
+    );
+    assert_eq!(status, EXIT_UNASKED, "{stale_planned:#}");
+    assert_eq!(stale_planned["spec"]["reason"], "pending-stale");
+
+    // 4. Lapsed: `[[coverage.pending]]` naming the distinguished flip exits 1 under both plain
+    //    `coverage` and `coverage --locked` (even though the lock itself is unchanged).
+    write_flow(
+        "[[coverage.pending]]\n\
+         flip = \"flip--pos+neg--IntLess\"\n\
+         ticket = \"KR-LANDED\"\n\
+         reason = \"used to be consistency-open\"\n",
+    );
+    for args in [&[][..], &["--lock", lock_str, "--locked"][..]] {
+        let (lapsed, status) = coverage(&dir, args, Derived::Flips(&list));
+        assert_eq!(status, EXIT_NO, "{args:?}: {lapsed:#}");
+        assert_eq!(
+            lapsed["families"]["flips"]["pending"]["lapsed"],
+            json!([{"id": "flip--pos+neg--IntLess", "ticket": "KR-LANDED", "status": "distinguished"}])
+        );
+        let lines = kink_flow::report::expectation_lines(&lapsed);
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(lines[0].contains("KR-LANDED"), "{lines:?}");
+    }
+
+    // 5. Changed refusal reason: `[[coverage.pending]]` naming either a `not-judged` front-end
+    //    refusal or a real `inconsistent-mutant` refusal fails (`not-pending`, exit 1) under both
+    //    plain `coverage` and `coverage --locked`.
+    for (flip_id, expected_reason) in [
+        ("flip--pos--not-judged", "not-judged"),
+        ("flip--pos--inconsistent", "inconsistent-mutant"),
+    ] {
+        write_flow(&format!(
+            "[[coverage.pending]]\n\
+             flip = \"{flip_id}\"\n\
+             ticket = \"KR-DRIFT\"\n\
+             reason = \"thought it was consistency-open\"\n"
+        ));
+        for args in [&[][..], &["--lock", lock_str, "--locked"][..]] {
+            let (drift, status) = coverage(&dir, args, Derived::Flips(&list));
+            assert_eq!(status, EXIT_NO, "{flip_id} {args:?}: {drift:#}");
+            assert_eq!(
+                drift["families"]["flips"]["pending"]["not_pending"],
+                json!([{
+                    "id": flip_id,
+                    "ticket": "KR-DRIFT",
+                    "status": "refused",
+                    "reason": expected_reason,
+                }])
+            );
+            let lines = kink_flow::report::expectation_lines(&drift);
+            assert_eq!(lines.len(), 1, "{lines:?}");
+            assert!(
+                lines[0].contains(&format!("refused ({expected_reason})")),
+                "{lines:?}"
+            );
+        }
+    }
+}

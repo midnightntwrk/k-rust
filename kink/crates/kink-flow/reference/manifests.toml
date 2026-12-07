@@ -128,8 +128,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "coverage"
-meaning = "What coverage reads: the depth of its deep families (the shorthand for each), MC/DC guards, the bound of a deep family's listing, invariants, and each deep family's own settings."
-keys = ["depth", "mcdc", "max_obligations", "invariant", "rule_windows", "syntax_paths", "equation_windows"]
+meaning = "What coverage reads: the depth of its deep families (the shorthand for each), MC/DC guards, the bound of a deep family's listing, invariants, pending condition flips, and each deep family's own settings."
+keys = ["depth", "mcdc", "max_obligations", "invariant", "pending", "rule_windows", "syntax_paths", "equation_windows"]
 refused_at = "coverage.zz_unknown"
 probe = '''
 [spec]
@@ -192,6 +192,20 @@ probe = '''
 entry = "calc.k"
 main_module = "CALC"
 [[coverage.invariant]]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "coverage.pending[]"
+meaning = "A derived condition flip accounted for as pending on a ticket while k-rust's consistency check leaves it consistency-open."
+keys = ["flip", "ticket", "reason"]
+refused_at = "coverage.pending[0].zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[coverage.pending]]
 zz_unknown = 1
 '''
 

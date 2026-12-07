@@ -401,6 +401,11 @@ pub struct CoverageSection {
     /// each name at most once; empty by default. Whether a waiver uses each, and whether the front end
     /// resolves its function and cells, is the `coverage` command's to say.
     pub invariants: Vec<Invariant>,
+    /// `[[coverage.pending]]`: the derived condition flips accounted for as pending on a ticket
+    /// while k-rust's consistency check leaves them `consistency-open`, in the order written, each
+    /// flip at most once; empty by default. Whether each names a derived flip is the `coverage`
+    /// command's to say, since the flip ids are the front end's.
+    pub pending: Vec<PendingFlip>,
     /// Whether the manifest has a `[coverage]` section (the document's `settings.source`).
     pub declared: bool,
     /// `[citations] form`: under `kk`, `coverage` checks that each coverage id an obligation
@@ -683,6 +688,24 @@ pub struct Invariant {
     pub cells: Vec<String>,
 }
 
+/// One `[[coverage.pending]]` table: the author's statement that k-rust's consistency check cannot
+/// decide a derived condition flip yet (`status = "refused"`, `kink_status = "not-admitted"`,
+/// `reason = "consistency-open"`), and the named work (`ticket`) that would let it decide.
+/// Analogous to `pending = { ticket, reason }` on an authored mutation (`crate::PendingMarker`),
+/// it changes no verdict, digest, cache key or lock row; it stays visible in the coverage
+/// document, lapses (exit 1) when the check starts deciding the flip, and fails (exit 1) when the
+/// flip is not `consistency-open`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PendingFlip {
+    /// `flip`: the derived flip's stable id (`flip--...`), nonblank, unique among the tables.
+    pub flip: String,
+    /// `ticket`: the whole name of the work that would let the check decide the flip (a tracker's
+    /// ticket), nonblank; kink never parses it.
+    pub ticket: String,
+    /// `reason`: why the check cannot decide the flip yet, nonblank prose.
+    pub reason: String,
+}
+
 /// The default of `[coverage] max_obligations`.
 pub const DEFAULT_MAX_OBLIGATIONS: u64 = 100_000;
 
@@ -698,6 +721,7 @@ impl Default for CoverageSection {
             equation_windows: DeepFamily::default(),
             argued: Vec::new(),
             invariants: Vec::new(),
+            pending: Vec::new(),
             declared: false,
             citations: CitationForm::Free,
         }
@@ -2671,8 +2695,9 @@ fn budget(value: &Value) -> Result<Budget, ManifestError> {
 }
 
 /// `[coverage]`: `depth` and `max_obligations` positive integers, `mcdc` a Boolean or an array
-/// of nonempty names without repeats, `invariant` an array of tables ([`invariants`]). Its
-/// obligation waivers are the top-level `[[waiver]]`s' (`waiver::distribute`).
+/// of nonempty names without repeats, `invariant` an array of tables ([`invariants`]), `pending`
+/// an array of tables ([`pending_flips`]). Its obligation waivers are the top-level `[[waiver]]`s'
+/// (`waiver::distribute`).
 fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
     let section = table(value, "coverage")?;
     // The requirements deepen through `mcdc` alone: a table of their own would be a second
@@ -2692,6 +2717,7 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
             "mcdc",
             "max_obligations",
             "invariant",
+            "pending",
             "rule_windows",
             "syntax_paths",
             "equation_windows",
@@ -2744,6 +2770,11 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
     let invariants = section
         .get("invariant")
         .map(invariants)
+        .transpose()?
+        .unwrap_or_default();
+    let pending = section
+        .get("pending")
+        .map(pending_flips)
         .transpose()?
         .unwrap_or_default();
     // Each family's keys are listed where its section is read, one list per table
@@ -2807,6 +2838,7 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
         equation_windows,
         argued: Vec::new(),
         invariants,
+        pending,
         declared: true,
         citations: CitationForm::Free,
     })
@@ -2979,6 +3011,47 @@ fn invariants(value: &Value) -> Result<Vec<Invariant>, ManifestError> {
         });
     }
     Ok(invariants)
+}
+
+/// `[[coverage.pending]]`: tables of exactly `flip`, `ticket` and `reason`, each a nonblank
+/// string, with each `flip` named at most once.
+fn pending_flips(value: &Value) -> Result<Vec<PendingFlip>, ManifestError> {
+    let Value::Array(entries) = value else {
+        return Err(ManifestError::new(
+            "coverage.pending",
+            "expected [[coverage.pending]] tables",
+        ));
+    };
+    let mut pending = Vec::<PendingFlip>::new();
+    for (index, entry) in entries.iter().enumerate() {
+        let prefix = format!("coverage.pending[{index}]");
+        let entry = table(entry, &prefix)?;
+        known_keys(entry, &prefix, &["flip", "ticket", "reason"])?;
+        let nonblank = |key: &str| {
+            let value = required_string(entry, &prefix, key)?;
+            if value.trim().is_empty() {
+                return Err(ManifestError::new(join(&prefix, key), "is blank"));
+            }
+            Ok(value)
+        };
+        let flip = nonblank("flip")?;
+        if let Some(first) = pending.iter().position(|p| p.flip == flip) {
+            return Err(ManifestError::new(
+                join(&prefix, "flip"),
+                format!(
+                    "`{flip}` is declared twice (coverage.pending[{first}] declares it first)"
+                ),
+            ));
+        }
+        let ticket = nonblank("ticket")?;
+        let reason = nonblank("reason")?;
+        pending.push(PendingFlip {
+            flip,
+            ticket,
+            reason,
+        });
+    }
+    Ok(pending)
 }
 
 /// `[stop]`: `before` and `after`, each an array of nonempty rule names without repeats, sorted,

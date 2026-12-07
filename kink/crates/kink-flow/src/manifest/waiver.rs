@@ -529,6 +529,16 @@ fn obligation(
     if coverage.argued.iter().any(|argued| argued.item == item) {
         return Err(ManifestError::new(key, format!("`{item}` is waived twice")));
     }
+    if coverage.pending.iter().any(|pending| pending.flip == item) {
+        return Err(ManifestError::new(
+            key,
+            format!(
+                "`{item}` is both waived and [[coverage.pending]]: a waiver accepts an open \
+                 obligation, and `pending` accounts for a flip the consistency check could not \
+                 decide (consistency-open), which has no verdict to waive"
+            ),
+        ));
+    }
     let invariant = match entry.get("invariant") {
         None => None,
         Some(Value::String(name)) => Some(name.clone()),

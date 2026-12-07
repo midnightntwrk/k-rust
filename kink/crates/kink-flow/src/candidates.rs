@@ -453,6 +453,9 @@ pub fn command(
         },
     );
     let mut overlay = manifest.clone();
+    // `admit` runs tier-1 coverage alone and never derives condition flips, so `[[coverage.pending]]`
+    // entries (which name derived flip ids) are not checked here.
+    overlay.coverage.pending.clear();
     overlay.programs = corpus.clone();
     overlay
         .programs

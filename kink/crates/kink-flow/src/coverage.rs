@@ -734,6 +734,10 @@ pub fn coverage_front(
         }
         none => none,
     };
+    if let Some(refusal) = stale_pending(manifest, derived) {
+        record.refusal = Some(refusal);
+        return (refused(&record), false);
+    }
     let prepared = match (front.derived, derived) {
         (Derived::Planned { prepare, .. }, Derived::Unjudged(obligations)) if tier_two => {
             say(
@@ -1524,6 +1528,21 @@ fn settings(manifest: &FlowManifest, asked: Option<NonZeroU64>, flips: bool) -> 
             .collect::<Vec<_>>(),
         "source": if section.declared { "manifest" } else { "default" },
     });
+    if !section.pending.is_empty() {
+        settings["pending"] = json!(
+            section
+                .pending
+                .iter()
+                .map(|pending| {
+                    json!({
+                        "flip": pending.flip,
+                        "ticket": pending.ticket,
+                        "reason": pending.reason,
+                    })
+                })
+                .collect::<Vec<_>>()
+        );
+    }
     // Each deep family's own depth, bound and scope, where the manifest sets one apart: without
     // a `[coverage.<family>]` section every deep family is computed at `depth` under
     // `max_obligations`, which say it already.
@@ -1613,6 +1632,44 @@ fn stale_waivers(
              is named by its `id` in the coverage document, so correct the id or remove the \
              waiver",
             if stale.len() == 1 { "an item" } else { "items" },
+            stale.join("; ")
+        ),
+    })
+}
+
+/// The refusal of `[[coverage.pending]]` entries that name no derived flip, or `None`. Checked
+/// against the front end's derived flip ids (`derived`), whatever the tier, so that a manifest
+/// valid under tier 2 is valid under tier 1 and a stale or misspelt flip id is refused before any
+/// mutant runs (stage `coverage`, reason `pending-stale`).
+fn stale_pending(manifest: &FlowManifest, derived: Derived<'_>) -> Option<AdmissionRefusal> {
+    let pending = &manifest.coverage.pending;
+    if pending.is_empty() {
+        return None;
+    }
+    let listed: BTreeSet<&str> = derived.ids().collect();
+    let no_flips = derived.none_reason();
+    let stale = pending
+        .iter()
+        .filter(|entry| !listed.contains(entry.flip.as_str()))
+        .map(|entry| {
+            let mut detail = format!("`{}`: no derived flip has this id", entry.flip);
+            if let Some(reason) = no_flips {
+                detail.push_str(&format!(" ({reason})"));
+            }
+            detail
+        })
+        .collect::<Vec<_>>();
+    if stale.is_empty() {
+        return None;
+    }
+    Some(AdmissionRefusal {
+        stage: "coverage".into(),
+        reason: "pending-stale".into(),
+        detail: format!(
+            "[[coverage.pending]] names {} that the definition does not derive: {}; a pending \
+             flip is named by its `id` in the coverage document, so correct the id or remove \
+             the [[coverage.pending]] entry",
+            if stale.len() == 1 { "a flip" } else { "flips" },
             stale.join("; ")
         ),
     })
@@ -4652,6 +4709,7 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
     );
     targets.extend(flips.iter().map(|(_, target)| target.clone()));
     let applied = waive(document, &failed);
+    apply_pending(document);
     targets.retain(|target| {
         target["item"]
             .as_str()
@@ -5020,7 +5078,15 @@ fn unwaive(document: &mut Value) {
             item.remove("waiver_lapsed");
             item.remove("waiver_check");
             item.remove("waiver_failed");
+            item.remove("pending");
         }
+    }
+    if let Some(flips) = document
+        .get_mut("families")
+        .and_then(|families| families.get_mut("flips"))
+        .and_then(Value::as_object_mut)
+    {
+        flips.remove("pending");
     }
 }
 
@@ -5183,6 +5249,150 @@ fn waive(document: &mut Value, failed: &BTreeMap<String, (&'static str, String)>
         }
     }
     applied
+}
+
+/// Apply `[[coverage.pending]]` entries from `settings.pending` to `families.flips.items[]` when
+/// the flips family ran (`run == true`), mirroring `crate::report::pending_expectation` for
+/// authored mutations:
+///
+/// - `status == "refused"`, `kink_status == "not-admitted"`, `reason == "consistency-open"`:
+///   outcome `pending` (status 0). The flip keeps its `refused` status and `consistency-open`
+///   reason (no fake verdict, still excluded from `counted`), carries `pending`, and is listed in
+///   `families.flips.pending.rows`.
+/// - A verdict (`distinguished`, `undistinguished`, `equivalent`): outcome `lapsed` (status 1).
+///   The consistency check decided the flip, so the ticket appears to have landed and the entry
+///   should be dropped (`families.flips.pending.lapsed`).
+/// - Any other status or refusal reason (`inconsistent-mutant`, `not-judged`, `invalid-mutation`,
+///   `unreached`, `unknown`, ...): outcome `not-pending` (status 1, or 2 where `kink_status` is
+///   `error`), listed in `families.flips.pending.not_pending`.
+///
+/// Absent where `settings.pending` is empty or the flips family did not run, so documents without
+/// `[[coverage.pending]]` are unchanged byte for byte.
+fn apply_pending(document: &mut Value) {
+    use crate::flips::{DISTINGUISHED, EQUIVALENT, REFUSED, UNDISTINGUISHED};
+    use crate::report::PendingOutcome;
+
+    let markers: Vec<(String, String, String)> = document["settings"]["pending"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            Some((
+                entry["flip"].as_str()?.to_owned(),
+                entry["ticket"].as_str()?.to_owned(),
+                entry["reason"].as_str()?.to_owned(),
+            ))
+        })
+        .collect();
+    if markers.is_empty() {
+        return;
+    }
+    let Some(flips) = document
+        .get_mut("families")
+        .and_then(|families| families.get_mut("flips"))
+        .and_then(Value::as_object_mut)
+    else {
+        return;
+    };
+    if flips.get("run").and_then(Value::as_bool) != Some(true) {
+        return;
+    }
+    let mut rows = Vec::new();
+    let mut lapsed = Vec::new();
+    let mut not_pending = Vec::new();
+    let mut matched = BTreeSet::new();
+    if let Some(items) = flips.get_mut("items").and_then(Value::as_array_mut) {
+        for item in items.iter_mut() {
+            let Some(id) = item["id"].as_str().map(str::to_owned) else {
+                continue;
+            };
+            let Some((_, ticket, reason)) = markers.iter().find(|(flip, _, _)| flip == &id) else {
+                continue;
+            };
+            matched.insert(id.clone());
+            let status = item["status"].as_str().unwrap_or("no status").to_owned();
+            let item_reason = item["reason"].as_str().map(str::to_owned);
+            let open = status == REFUSED
+                && item["kink_status"] == "not-admitted"
+                && item_reason.as_deref() == Some(crate::cli::CONSISTENCY_OPEN);
+            let (outcome, detail) = if open {
+                (
+                    PendingOutcome::Pending,
+                    format!(
+                        "pending on `{ticket}`: {reason}; k-rust's consistency check could not \
+                         decide the flipped definition (consistency-open), and the ticket names \
+                         the work that would let it decide"
+                    ),
+                )
+            } else if matches!(status.as_str(), DISTINGUISHED | UNDISTINGUISHED | EQUIVALENT) {
+                (
+                    PendingOutcome::Lapsed,
+                    format!(
+                        "it is pending on `{ticket}`, but the flip now has a verdict ({status}): \
+                         the ticket appears to have landed, so drop [[coverage.pending]]"
+                    ),
+                )
+            } else {
+                let actual = match item_reason.as_deref() {
+                    Some(why) if !why.is_empty() => format!("{status} ({why})"),
+                    _ => status.clone(),
+                };
+                (
+                    PendingOutcome::NotPending,
+                    format!(
+                        "it is pending on `{ticket}`, which accounts only for a flip the \
+                         consistency check could not decide (refused, consistency-open); this \
+                         flip is {actual}"
+                    ),
+                )
+            };
+            item["pending"] = json!({
+                "ticket": ticket,
+                "reason": reason,
+                "outcome": outcome.as_str(),
+                "detail": detail,
+            });
+            match outcome {
+                PendingOutcome::Pending => rows.push(json!({"id": id, "ticket": ticket})),
+                PendingOutcome::Lapsed => {
+                    lapsed.push(json!({"id": id, "ticket": ticket, "status": status}));
+                }
+                PendingOutcome::NotPending => {
+                    not_pending.push(json!({
+                        "id": id,
+                        "ticket": ticket,
+                        "status": status,
+                        "reason": item_reason,
+                    }));
+                }
+            }
+        }
+    }
+    // Fail closed if a synthetic document passed directly to `derive` names a flip absent from
+    // `items` (in live runs `stale_pending` refuses this before mutants run).
+    for (flip, ticket, _) in &markers {
+        if !matched.contains(flip) {
+            not_pending.push(json!({
+                "id": flip,
+                "ticket": ticket,
+                "status": null,
+                "reason": "missing",
+                "detail": format!(
+                    "it is pending on `{ticket}`, but no flip with id `{flip}` is listed in this \
+                     coverage document"
+                ),
+            }));
+        }
+    }
+    flips.insert(
+        "pending".into(),
+        json!({
+            "count": rows.len(),
+            "rows": rows,
+            "lapsed": lapsed,
+            "not_pending": not_pending,
+        }),
+    );
 }
 
 /// Fill the derived part of the syntax family `family` ([`syntax_family`]), `rule_ids` naming
@@ -5867,9 +6077,13 @@ pub fn text(document: &Value) -> Result<String, String> {
         ));
     } else if flips["run"] == true {
         let counts = &flips["counts"];
+        let pending_note = match flips["pending"]["count"].as_u64() {
+            Some(n) if n > 0 => format!(" ({n} pending)"),
+            _ => String::new(),
+        };
         out.push_str(&format!(
             "flips: {} of {} distinguished ({}){}; {} undistinguished, {} unreached, {} unknown; \
-             not counted: {} refused, {} equivalent; {} not generated\n",
+             not counted: {} refused{pending_note}, {} equivalent; {} not generated\n",
             flips["covered"],
             flips["counted"],
             percent(&flips["measure"]),
@@ -5964,6 +6178,71 @@ pub fn text(document: &Value) -> Result<String, String> {
     if !failed.is_empty() {
         out.push_str("failed waivers:\n");
         out.push_str(&failed.concat());
+    }
+    let mut pending_held = Vec::new();
+    let mut pending_lapsed = Vec::new();
+    let mut pending_invalid = Vec::new();
+    for item in families["flips"]["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        let Some(pending) = item["pending"].as_object() else {
+            continue;
+        };
+        let id = item["id"].as_str().unwrap_or("?");
+        match pending.get("outcome").and_then(Value::as_str) {
+            Some("pending") => pending_held.push(format!(
+                "  {id} [ticket {}]: {}\n",
+                pending
+                    .get("ticket")
+                    .and_then(Value::as_str)
+                    .unwrap_or("?"),
+                pending
+                    .get("reason")
+                    .and_then(Value::as_str)
+                    .unwrap_or("no reason"),
+            )),
+            Some("lapsed") => pending_lapsed.push(format!(
+                "  {id}: {}\n",
+                pending
+                    .get("detail")
+                    .and_then(Value::as_str)
+                    .unwrap_or("no detail"),
+            )),
+            Some(_) => pending_invalid.push(format!(
+                "  {id}: {}\n",
+                pending
+                    .get("detail")
+                    .and_then(Value::as_str)
+                    .unwrap_or("no detail"),
+            )),
+            None => {}
+        }
+    }
+    for entry in families["flips"]["pending"]["not_pending"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|entry| entry["status"].is_null())
+    {
+        let id = entry["id"].as_str().unwrap_or("?");
+        let detail = entry["detail"]
+            .as_str()
+            .unwrap_or("the pending flip is absent from this coverage document");
+        pending_invalid.push(format!("  {id}: {detail}\n"));
+    }
+    if !pending_held.is_empty() {
+        out.push_str("pending flips:\n");
+        out.push_str(&pending_held.concat());
+    }
+    if !pending_lapsed.is_empty() {
+        out.push_str("lapsed pending flips:\n");
+        out.push_str(&pending_lapsed.concat());
+    }
+    if !pending_invalid.is_empty() {
+        out.push_str("invalid pending flips:\n");
+        out.push_str(&pending_invalid.concat());
     }
     let targets = document["targets"]
         .as_array()
@@ -6953,5 +7232,209 @@ mod tests {
         let families = &settings(&three, None, false)["families"];
         assert_eq!(families["equation_windows"]["depth"], 2);
         assert_eq!(families["rule_windows"]["depth"], 3);
+    }
+
+    /// `[[coverage.pending]]` accounts for `refused` (`not-admitted`, `consistency-open`) flips
+    /// without fabricating a verdict, lapses (exit 1) when a flip gains a verdict, fails (exit 1)
+    /// when a flip's refusal reason changes or its status is not `consistency-open`, preserves
+    /// exit 2 on `kink_status = "error"`, stays idempotent across repeated `derive()` calls, and
+    /// leaves documents without `[[coverage.pending]]` unchanged.
+    #[test]
+    fn pending_flips_account_for_consistency_open_and_fail_on_lapse_or_drift() {
+        use crate::cli::{EXIT_NO, EXIT_UNASKED, EXIT_YES, coverage_status};
+        use crate::report::expectation_lines;
+
+        let flip_item = |id: &str, status: &str, kink_status: Value, reason: Value| {
+            json!({
+                "id": id,
+                "operator": "flip",
+                "text": "x == 0",
+                "occurrences": [],
+                "sentences": [],
+                "status": status,
+                "kink_status": kink_status,
+                "judge": if status == "refused" { json!("kink-flow") } else { Value::Null },
+                "reason": reason,
+                "detail": "detail",
+                "causes": [],
+            })
+        };
+        let make_doc = |items: Vec<Value>, pending: Option<Value>| {
+            let mut settings = json!({
+                "depth": 1,
+                "mcdc": [],
+                "waivers": [],
+            });
+            if let Some(pending) = pending {
+                settings["pending"] = pending;
+            }
+            let mut doc = json!({
+                "schema": COVERAGE_SCHEMA,
+                "settings": settings,
+                "programs": [{"id": "p", "class": "comparable"}],
+                "mismatches": [],
+                "families": {
+                    "rules": {"items": []},
+                    "syntax": {"reason": "no syntax"},
+                    "flips": {
+                        "tier": 2,
+                        "run": true,
+                        "obligations": items.len(),
+                        "items": items,
+                        "not_generated": [],
+                    },
+                },
+            });
+            derive(&mut doc, &crate::KinkFlowSpelling);
+            doc
+        };
+
+        // Without `[[coverage.pending]]`: no `pending` members, exit 0.
+        let plain = make_doc(
+            vec![flip_item(
+                "flip--open",
+                "refused",
+                json!("not-admitted"),
+                json!("consistency-open"),
+            )],
+            None,
+        );
+        assert!(plain["families"]["flips"].get("pending").is_none());
+        assert!(plain["families"]["flips"]["items"][0].get("pending").is_none());
+        assert_eq!(plain["families"]["flips"]["counted"], 0);
+        assert_eq!(coverage_status(&plain), EXIT_YES);
+        let plain_text = text(&plain).unwrap();
+        assert!(plain_text.contains("not counted: 1 refused, 0 equivalent"), "{plain_text}");
+        assert!(!plain_text.contains("pending flips:"), "{plain_text}");
+
+        // Valid `[[coverage.pending]]` on `consistency-open`: exit 0, still `refused` and outside
+        // `counted`, idempotent across a second `derive()`.
+        let mut held = make_doc(
+            vec![flip_item(
+                "flip--open",
+                "refused",
+                json!("not-admitted"),
+                json!("consistency-open"),
+            )],
+            Some(json!([{
+                "flip": "flip--open",
+                "ticket": "KR-1",
+                "reason": "pair stays open"
+            }])),
+        );
+        let first = held.clone();
+        derive(&mut held, &crate::KinkFlowSpelling);
+        assert_eq!(held, first, "derive must be idempotent with pending flips");
+        assert_eq!(coverage_status(&held), EXIT_YES);
+        assert_eq!(held["families"]["flips"]["counted"], 0);
+        assert_eq!(held["families"]["flips"]["counts"]["refused"], 1);
+        assert_eq!(held["families"]["flips"]["items"][0]["status"], "refused");
+        assert_eq!(
+            held["families"]["flips"]["items"][0]["pending"]["outcome"],
+            "pending"
+        );
+        assert_eq!(
+            held["families"]["flips"]["pending"],
+            json!({
+                "count": 1,
+                "rows": [{"id": "flip--open", "ticket": "KR-1"}],
+                "lapsed": [],
+                "not_pending": [],
+            })
+        );
+        assert!(expectation_lines(&held).is_empty());
+        let held_text = text(&held).unwrap();
+        assert!(
+            held_text.contains("not counted: 1 refused (1 pending), 0 equivalent"),
+            "{held_text}"
+        );
+        assert!(
+            held_text.contains("pending flips:\n  flip--open [ticket KR-1]: pair stays open\n"),
+            "{held_text}"
+        );
+
+        // Verdict on a pending flip -> `lapsed`, exit 1, stderr line.
+        for status in ["distinguished", "undistinguished", "equivalent"] {
+            let doc = make_doc(
+                vec![flip_item("flip--open", status, json!("killed"), Value::Null)],
+                Some(json!([{"flip": "flip--open", "ticket": "KR-1", "reason": "r"}])),
+            );
+            assert_eq!(coverage_status(&doc), EXIT_NO, "{status}: {doc:#}");
+            assert_eq!(
+                doc["families"]["flips"]["items"][0]["pending"]["outcome"],
+                "lapsed"
+            );
+            assert_eq!(
+                doc["families"]["flips"]["pending"]["lapsed"],
+                json!([{"id": "flip--open", "ticket": "KR-1", "status": status}])
+            );
+            let lines = expectation_lines(&doc);
+            assert_eq!(lines.len(), 1, "{lines:?}");
+            assert!(lines[0].contains("drop [[coverage.pending]]"), "{lines:?}");
+            assert!(text(&doc).unwrap().contains("lapsed pending flips:"));
+        }
+
+        // Changed refusal reason / front-end refusal / unreached / unknown -> `not-pending`, exit 1.
+        for (status, kink_status, reason) in [
+            ("refused", json!("not-admitted"), json!("inconsistent-mutant")),
+            ("refused", Value::Null, json!("not-judged")),
+            ("refused", json!("invalid-mutation"), json!("no-change")),
+            ("unreached", Value::Null, Value::Null),
+            ("unknown", json!("timeout"), Value::Null),
+        ] {
+            let doc = make_doc(
+                vec![flip_item("flip--open", status, kink_status, reason)],
+                Some(json!([{"flip": "flip--open", "ticket": "KR-1", "reason": "r"}])),
+            );
+            assert_eq!(coverage_status(&doc), EXIT_NO, "{status}: {doc:#}");
+            assert_eq!(
+                doc["families"]["flips"]["items"][0]["pending"]["outcome"],
+                "not-pending"
+            );
+            assert_eq!(
+                doc["families"]["flips"]["pending"]["not_pending"].as_array().unwrap().len(),
+                1
+            );
+            let lines = expectation_lines(&doc);
+            assert_eq!(lines.len(), 1, "{lines:?}");
+            assert!(lines[0].contains("flip flip--open:"), "{lines:?}");
+            assert!(text(&doc).unwrap().contains("invalid pending flips:"));
+        }
+
+        // `kink_status = "error"` keeps exit 2 even when marked pending.
+        let errored = make_doc(
+            vec![flip_item("flip--open", "unknown", json!("error"), json!("boom"))],
+            Some(json!([{"flip": "flip--open", "ticket": "KR-1", "reason": "r"}])),
+        );
+        assert_eq!(coverage_status(&errored), EXIT_UNASKED, "{errored:#}");
+
+        // Synthetic document naming a flip absent from `items` fails closed (`not_pending`, exit 1)
+        // and reports the missing entry in both `--output text` and stderr `expectation_lines`.
+        let missing = make_doc(
+            vec![],
+            Some(json!([{"flip": "flip--gone", "ticket": "KR-1", "reason": "r"}])),
+        );
+        assert_eq!(coverage_status(&missing), EXIT_NO, "{missing:#}");
+        assert_eq!(
+            missing["families"]["flips"]["pending"]["not_pending"][0]["id"],
+            "flip--gone"
+        );
+        assert_eq!(
+            missing["families"]["flips"]["pending"]["not_pending"][0]["reason"],
+            "missing"
+        );
+        assert!(
+            text(&missing)
+                .unwrap()
+                .contains("invalid pending flips:\n  flip--gone:"),
+            "{}",
+            text(&missing).unwrap()
+        );
+        let missing_lines = expectation_lines(&missing);
+        assert_eq!(missing_lines.len(), 1, "{missing_lines:?}");
+        assert!(
+            missing_lines[0].contains("flip flip--gone:") && missing_lines[0].contains("KR-1"),
+            "{missing_lines:?}"
+        );
     }
 }

@@ -2368,9 +2368,10 @@ fn baseline_status(command: &str, row: &Value) -> u8 {
 /// that is no obligation under `[citations] form = "kk"`; the item is open again),
 /// [`EXIT_UNANSWERED`] for a waived item whose reason rests on an invariant no check decided (`summary.waived_by_standing.unchecked`: the
 /// corpus is done only by a claim nothing confirmed, so the answer is inconclusive, as an
-/// `unknown` program's is), and [`EXIT_UNASKED`] for a refused
-/// specification. An open obligation is no finding: coverage states the gap, and the corpus's
-/// author decides what to write. A flip is measured as every obligation is
+/// `unknown` program's is), [`EXIT_NO`] for a `[[coverage.pending]]` flip that has lapsed or is
+/// not `consistency-open` (`families.flips.pending.lapsed` or `not_pending`), and [`EXIT_UNASKED`]
+/// for a refused specification. An open obligation is no finding: coverage states the gap, and the
+/// corpus's author decides what to write. A flip is measured as every obligation is
 /// ([`crate::determination`]), so an `unknown` flip, like an `undecided` obligation, moves
 /// nothing; nor is a refused flip, which is a disagreement between the
 /// flips' generator and an admission, not a fault of the corpus.
@@ -2432,12 +2433,29 @@ pub fn coverage_status(document: &Value) -> u8 {
     } else {
         EXIT_YES
     };
+    let pending_finding = if document["families"]["flips"]["pending"]
+        .as_object()
+        .is_some_and(|pending| {
+            pending
+                .get("lapsed")
+                .and_then(Value::as_array)
+                .is_some_and(|lapsed| !lapsed.is_empty())
+                || pending
+                    .get("not_pending")
+                    .and_then(Value::as_array)
+                    .is_some_and(|not_pending| !not_pending.is_empty())
+        }) {
+        EXIT_NO
+    } else {
+        EXIT_YES
+    };
     [
         mismatch_status(document),
         lock_status(document),
         lapsed,
         failed,
         unchecked,
+        pending_finding,
     ]
     .into_iter()
     .fold(exit_join(programs, flips), exit_join)

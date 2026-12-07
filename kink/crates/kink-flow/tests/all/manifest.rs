@@ -2054,6 +2054,104 @@ fn a_pending_marker_names_a_ticket_and_a_reason_and_nothing_else() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// `[[coverage.pending]]`: tables of `flip`, `ticket` and `reason`, each nonblank, each flip
+/// named at most once, and refusing any flip also waived by `[[waiver]] check = "obligation"`.
+#[test]
+fn coverage_pending_names_a_flip_ticket_and_reason_and_cannot_overlap_a_waiver() {
+    let manifest = decode(&format!(
+        "{SPEC}\n\
+         [[coverage.pending]]\n\
+         flip = \"flip--a+b--IntEqual\"\n\
+         ticket = \"KR-101\"\n\
+         reason = \"the consistency check leaves the flipped pair open\"\n\
+         [[coverage.pending]]\n\
+         flip = \"flip--c--flag\"\n\
+         ticket = \"KR-102\"\n\
+         reason = \"second open pair\"\n"
+    ))
+    .unwrap();
+    assert_eq!(
+        manifest.coverage.pending,
+        vec![
+            kink_flow::manifest::PendingFlip {
+                flip: "flip--a+b--IntEqual".into(),
+                ticket: "KR-101".into(),
+                reason: "the consistency check leaves the flipped pair open".into(),
+            },
+            kink_flow::manifest::PendingFlip {
+                flip: "flip--c--flag".into(),
+                ticket: "KR-102".into(),
+                reason: "second open pair".into(),
+            },
+        ]
+    );
+
+    for (snippet, key, message) in [
+        (
+            "[coverage]\npending = { flip = \"f\", ticket = \"T\", reason = \"r\" }\n",
+            "coverage.pending",
+            "expected [[coverage.pending]] tables",
+        ),
+        (
+            "[[coverage.pending]]\nflip = \"f\"\nticket = \"T\"\nreason = \"r\"\nextra = 1\n",
+            "coverage.pending[0].extra",
+            "unknown key",
+        ),
+        (
+            "[[coverage.pending]]\nticket = \"T\"\nreason = \"r\"\n",
+            "coverage.pending[0].flip",
+            "missing",
+        ),
+        (
+            "[[coverage.pending]]\nflip = \" \"\nticket = \"T\"\nreason = \"r\"\n",
+            "coverage.pending[0].flip",
+            "is blank",
+        ),
+        (
+            "[[coverage.pending]]\nflip = \"f\"\nreason = \"r\"\n",
+            "coverage.pending[0].ticket",
+            "missing",
+        ),
+        (
+            "[[coverage.pending]]\nflip = \"f\"\nticket = \"\\t\"\nreason = \"r\"\n",
+            "coverage.pending[0].ticket",
+            "is blank",
+        ),
+        (
+            "[[coverage.pending]]\nflip = \"f\"\nticket = \"T\"\n",
+            "coverage.pending[0].reason",
+            "missing",
+        ),
+        (
+            "[[coverage.pending]]\nflip = \"f\"\nticket = \"T\"\nreason = \"\"\n",
+            "coverage.pending[0].reason",
+            "must not be empty",
+        ),
+        (
+            "[[coverage.pending]]\nflip = \"f\"\nticket = \"T1\"\nreason = \"r1\"\n\
+             [[coverage.pending]]\nflip = \"f\"\nticket = \"T2\"\nreason = \"r2\"\n",
+            "coverage.pending[1].flip",
+            "declared twice",
+        ),
+        (
+            "[[coverage.pending]]\nflip = \"f\"\nticket = \"T\"\nreason = \"r\"\n\
+             [[waiver]]\ncheck = \"obligation\"\nitem = \"f\"\ncites = \"c\"\nreason = \"w\"\n",
+            "waiver[0].item",
+            "both waived and [[coverage.pending]]",
+        ),
+        (
+            "[[waiver]]\ncheck = \"obligation\"\nitem = \"f\"\ncites = \"c\"\nreason = \"w\"\n\
+             [[coverage.pending]]\nflip = \"f\"\nticket = \"T\"\nreason = \"r\"\n",
+            "waiver[0].item",
+            "both waived and [[coverage.pending]]",
+        ),
+    ] {
+        let error = decode(&format!("{SPEC}\n{snippet}")).unwrap_err();
+        assert_eq!(error.key, key, "{snippet}: {error:?}");
+        assert!(error.message.contains(message), "{snippet}: {error:?}");
+    }
+}
+
 /// `[[waiver]] check = "mutation"`: decoded with its `mutation`, `cites`, `reason` and `ticket`,
 /// once per mutation, its cite a catalogue id under `[citations] form = "kk"`; `run` checks it
 /// against its list (`MutationList::check_waivers`): a mutation the list does not name, a

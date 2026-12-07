@@ -112,7 +112,7 @@ stake = { coverage = "measured" }
 rename = false
 words = { distinguished = "does-not-hold", undistinguished = "holds", equivalent = "holds", unreached = "holds", unknown = "inconclusive", waived = "waived" }
 not_run = { refused = 0 }
-note = "A flip whose search ended in an error (`kink_status` `error`: a corpus error, a failed run, an unwritten record) exits 2. A refused flip is a disagreement between the flips' generator and an admission, not a fault of the corpus."
+note = "A flip whose search ended in an error (`kink_status` `error`: a corpus error, a failed run, an unwritten record) exits 2. A refused flip is a disagreement between the flips' generator and an admission, not a fault of the corpus. A `[[coverage.pending]]` entry accounts for a `refused` flip whose `kink_status` is `not-admitted` and `reason` is `consistency-open` (outcome `pending`, status 0): it lapses (exit 1) when the flip gains a verdict, fails (exit 1) on any other status or refusal reason (`not-pending`), and is refused before running mutants (`pending-stale`, exit 2) when it names no derived flip."
 
 [[check]]
 name = "waiver-argument"

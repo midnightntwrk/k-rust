@@ -2164,7 +2164,8 @@ pub enum PendingOutcome {
 }
 
 impl PendingOutcome {
-    /// The outcome's name in documents (`expectation.pending.outcome`).
+    /// The outcome's name in documents (`expectation.pending.outcome` on run rows;
+    /// `families.flips.items[].pending.outcome` on coverage flips).
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -2313,10 +2314,11 @@ pub fn check_pending(mutations: &mut [Value], markers: &[crate::PendingMarker]) 
 /// One line per mutation row of a run document whose expectation does not hold, is inconclusive
 /// or has a lapsed waiver (`mutation ID: DETAIL`), in row order, then one per row whose `pending`
 /// marker has lapsed ([`pending_lapsed`]), in row order, then one per candidate fix of the
-/// document's `waiver_fixes` ([`waiver_fixes`]), and one per obligation of a
-/// query document whose pattern's expectation is (`pattern ID: DETAIL`), which both front ends
-/// print on stderr whatever the output format: a command that fails on an expectation says
-/// which.
+/// document's `waiver_fixes` ([`waiver_fixes`]), one per obligation of a query document whose
+/// pattern's expectation fails (`pattern ID: DETAIL`), and one per `[[coverage.pending]]` flip
+/// whose outcome is `lapsed` or `not-pending` (`flip ID: DETAIL`), which both front ends print on
+/// stderr whatever the output format: a command that fails on an expectation or pending marker
+/// says which.
 #[must_use]
 pub fn expectation_lines(document: &Value) -> Vec<String> {
     let lines = |key: &str, noun: &str| {
@@ -2372,6 +2374,41 @@ pub fn expectation_lines(document: &Value) -> Vec<String> {
             }),
     );
     all.extend(lines("obligations", "pattern"));
+    all.extend(
+        document["families"]["flips"]["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|item| {
+                matches!(
+                    item["pending"]["outcome"].as_str(),
+                    Some("lapsed" | "not-pending")
+                )
+            })
+            .map(|item| {
+                format!(
+                    "flip {}: {}",
+                    item["id"].as_str().unwrap_or("?"),
+                    item["pending"]["detail"].as_str().unwrap_or("no detail")
+                )
+            }),
+    );
+    all.extend(
+        document["families"]["flips"]["pending"]["not_pending"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|entry| entry["status"].is_null())
+            .map(|entry| {
+                format!(
+                    "flip {}: {}",
+                    entry["id"].as_str().unwrap_or("?"),
+                    entry["detail"]
+                        .as_str()
+                        .unwrap_or("the pending flip is absent from this coverage document")
+                )
+            }),
+    );
     all
 }
 
