@@ -318,8 +318,26 @@ struct ClassElement {
 /// decision rests on, `None` where it rests on none.
 type ClassVerdict = (FalseSentence, Option<ParameterReading>);
 
+/// The classes' verdicts and unruled merged-literal findings, computed once so
+/// `read_sentences_with_cancel` does not run [`class_verdicts`] twice.
+pub(super) fn read_classes(
+    errata_declarations: &errata::Declarations<'_>,
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+) -> (Vec<Found>, Vec<FalseSentence>) {
+    let ClassReading { verdicts, unruled } = class_verdicts(errata_declarations, loaded, modules);
+    let merged_literals = unruled.into_iter().map(|sentence| (sentence, None)).collect();
+    let written_apart = verdicts
+        .into_iter()
+        .filter_map(|(sentence, resting)| resting.is_none().then_some(sentence))
+        .collect();
+    (merged_literals, written_apart)
+}
+
 /// The no models of [`class_verdicts`] that rest on no reading: each holds under every reading,
 /// so the text has none ([`super::read_sentences`]).
+#[cfg(test)]
+#[allow(dead_code)]
 pub(super) fn written_class_apart_sentences(
     errata_declarations: &errata::Declarations<'_>,
     loaded: &BackendDefinition,
@@ -435,6 +453,12 @@ fn class_verdicts(
         })
         .collect();
     let axioms = theory(errata_declarations, modules);
+    let existence_heads: BTreeSet<&str> = axioms
+        .iter()
+        .filter_map(|(axiom, _, _)| super::existence_head(axiom))
+        .filter(|head| head.sort_parameters.is_empty())
+        .map(|head| head.name.as_str())
+        .collect();
     let element_sorts = sorts_hooked(modules, &ELEMENT_DOMAINS);
     let vertices = Vertices {
         sorts: bool_sorts(modules),
@@ -466,11 +490,11 @@ fn class_verdicts(
                 .get(name)
                 .is_some_and(|attributes| has_attribute(attributes, key))
         };
-        if let Some(name) = members.iter().filter_map(constant).find(|name| {
-            axioms
-                .iter()
-                .any(|(axiom, _, _)| written_existence(axiom, name))
-        }) {
+        if let Some(name) = members
+            .iter()
+            .filter_map(constant)
+            .find(|name| existence_heads.contains(*name))
+        {
             return Some(settled(
                 name.to_owned(),
                 None,
@@ -529,20 +553,35 @@ fn class_verdicts(
     let mut unruled = Vec::new();
     for (sort, graph) in read_graphs(&vertices, &axioms) {
         let (parent, nodes) = merged(&graph);
-        let classes: BTreeSet<Node<'_>> = nodes.iter().map(|node| find(&parent, *node)).collect();
+        let mut members_by_class: BTreeMap<Node<'_>, Vec<Node<'_>>> = BTreeMap::new();
+        for &node in &nodes {
+            members_by_class
+                .entry(find(&parent, node))
+                .or_default()
+                .push(node);
+        }
+        let mut merges_by_class: BTreeMap<Node<'_>, BTreeSet<usize>> = BTreeMap::new();
+        for &(one, _, printed) in &graph.equal {
+            merges_by_class
+                .entry(find(&parent, one))
+                .or_default()
+                .insert(printed);
+        }
+        let mut aparts_by_class: BTreeMap<Node<'_>, Vec<(Node<'_>, Node<'_>, usize)>> =
+            BTreeMap::new();
+        for &(one, other, printed) in &graph.apart {
+            let r1 = find(&parent, one);
+            if r1 == find(&parent, other) {
+                aparts_by_class
+                    .entry(r1)
+                    .or_default()
+                    .push((one, other, printed));
+            }
+        }
         let sort_name = sort_text(sort);
-        for class in classes {
-            let members: Vec<Node<'_>> = nodes
-                .iter()
-                .copied()
-                .filter(|node| find(&parent, *node) == class)
-                .collect();
-            let merges: BTreeSet<usize> = graph
-                .equal
-                .iter()
-                .filter(|(one, _, _)| find(&parent, *one) == class)
-                .map(|(_, _, printed)| *printed)
-                .collect();
+        for (class, members) in members_by_class {
+            let empty_merges = BTreeSet::new();
+            let merges = merges_by_class.get(&class).unwrap_or(&empty_merges);
             let names: Vec<String> = members.iter().map(|node| node.name(sort)).collect();
             let sentence = |written: &BTreeSet<usize>| {
                 format!(
@@ -585,7 +624,7 @@ fn class_verdicts(
                          state in every reading whether they are one element or two (a NaN, an \
                          above-range Float, a NaN of another format, or a literal of a sort whose \
                          hook states no literal's element here)",
-                        sentence(&merges),
+                        sentence(merges),
                         one.name(sort),
                         other.name(sort)
                     ),
@@ -608,7 +647,7 @@ fn class_verdicts(
                         entry: WRITTEN_FACTS_ENTRY,
                         ingredient: Some(BOOL_CARRIER_ENTRY),
                         apartness: &[],
-                        sentence: sentence(&merges),
+                        sentence: sentence(merges),
                         witness: format!(
                             "at every valuation: {} and {} are two different elements, each its \
                              literal's one value (kk:t405-hook-attribute D{under}), while the \
@@ -625,14 +664,9 @@ fn class_verdicts(
                 continue;
             }
             // The written apartnesses inside the class.
-            let aparts: Vec<(Node<'_>, Node<'_>, usize)> = graph
-                .apart
-                .iter()
-                .copied()
-                .filter(|(one, other, _)| {
-                    find(&parent, *one) == class && find(&parent, *other) == class
-                })
-                .collect();
+            let Some(aparts) = aparts_by_class.get(&class) else {
+                continue;
+            };
             let Some(&(one, other, _)) = aparts.first() else {
                 continue;
             };
@@ -690,6 +724,8 @@ struct ClassReading {
 /// `KK-KRUST-L3-FINITE-APART`; KCore, 2026-12-04, lane FINCARRIER-4): a run would treat the two
 /// as one element or as two, and either may be false ([`class_verdicts`]). A no model the text
 /// has under every reading outranks them ([`super::read_sentences`]).
+#[cfg(test)]
+#[allow(dead_code)]
 pub(super) fn merged_literal_sentences(
     errata_declarations: &errata::Declarations<'_>,
     loaded: &BackendDefinition,
@@ -742,12 +778,29 @@ fn merged<'a>(graph: &SortGraph<'a>) -> (BTreeMap<Node<'a>, Node<'a>>, BTreeSet<
     let mut parent: BTreeMap<Node<'a>, Node<'a>> =
         nodes.iter().map(|node| (*node, *node)).collect();
     for (one, other, _) in &graph.equal {
-        let (one, other) = (find(&parent, *one), find(&parent, *other));
+        let (one, other) = (find_compress(&mut parent, *one), find_compress(&mut parent, *other));
         if one != other {
             parent.insert(one.max(other), one.min(other));
         }
     }
+    // Flatten every node directly to its root so subsequent `find` calls are O(1) hops.
+    for &node in &nodes {
+        let _ = find_compress(&mut parent, node);
+    }
     (parent, nodes)
+}
+
+fn find_compress<'a>(parent: &mut BTreeMap<Node<'a>, Node<'a>>, node: Node<'a>) -> Node<'a> {
+    let root = find(parent, node);
+    let mut cur = node;
+    while let Some(&next) = parent.get(&cur) {
+        if next == root {
+            break;
+        }
+        parent.insert(cur, root);
+        cur = next;
+    }
+    root
 }
 
 /// The written sentences of the read shapes at each sort, by sort.

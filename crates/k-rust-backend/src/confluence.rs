@@ -2604,7 +2604,9 @@ impl Context<'_> {
             join::Mode::Open,
             pair,
         );
+        let stack_stops = self.counts.condition_stack_stops;
         self.counts = counts;
+        self.counts.condition_stack_stops = stack_stops;
         let join::Outcome::NotJoined {
             reached,
             open_atoms,
@@ -2788,6 +2790,26 @@ fn flatten(predicate: Predicate, into: &mut BTreeSet<Predicate>) {
     }
 }
 
+/// Whether a thread-local test hook (choice sampling seed, overlap recording, non-default
+/// mutation switches, or `without_replace_lemma`) requires running the critical-pair check live
+/// instead of reusing or populating a cached [`ValueClaims`] verdict.
+#[inline]
+pub(crate) fn is_cache_bypassed() -> bool {
+    if crate::choice_sampling::seed().is_some() {
+        return true;
+    }
+    #[cfg(test)]
+    {
+        RECORDED.with(|recorded| recorded.borrow().is_some())
+            || switches::active() != switches::Switches::default()
+            || hooks::is_without_replace_lemma()
+    }
+    #[cfg(not(test))]
+    {
+        false
+    }
+}
+
 /// Run the check on `definition`, which must hold [`ValueClaims::withheld`], classifying the
 /// stage-2 pairs `scope` names.
 pub(crate) fn check(
@@ -2799,6 +2821,250 @@ pub(crate) fn check(
     // it: the check reads no request cancellation and no outer step deadline, only the budget of
     // polls it installs for each condition, whose stops depend on the definition alone.
     crate::stop::detached(|| check_detached(definition, scope, memo))
+}
+
+/// Fast pass-1 check classifying only hook pairs (and reporting `UnmodelledHook` equations) on
+/// `definition`, which must hold [`ValueClaims::withheld`].
+///
+/// Soundness of the fast path: if every hook pair joins or is refuted in pass 1 (no pair with
+/// `pair.hook.is_some()` in `unjoined`) and `condition_stack_stops == 0`, then pass 2 of
+/// [`CheckScope::All`] cannot turn any joined or refuted hook pair into an unjoined pair because
+/// witness adoption (`witness::adopted`) requires that nothing pass 1 joined or refuted is lost.
+/// If any hook pair stays unjoined or a stack stop occurs, callers fall back to `CheckScope::All`.
+pub(crate) fn check_hooks_only(
+    definition: &BackendDefinition,
+    memo: ConditionMemo,
+) -> ValueClaims {
+    crate::stop::detached(|| check_hooks_detached(definition, memo))
+}
+
+fn check_hooks_detached(definition: &BackendDefinition, memo: ConditionMemo) -> ValueClaims {
+    let _span = measure::algorithm_span(measure::Algorithm::BackendConfluenceCheck);
+    let _apart = ApartScope::enter();
+    let _domain = crate::term::domain::DomainScope::enter(definition);
+    crate::rule::with_apart_names_restored(|| {
+        let (groups, equations, group_counts) = executable_equations(definition, &[]);
+        let mut checked = Checked::default();
+        checked.counts.equations = equations.len();
+        checked.group_counts = group_counts.clone();
+        let hook_symbols = hooks::HookSymbols::of(definition);
+        let mut hook_census = HookCounts::default();
+        let mut meanings = Vec::<(usize, Name, Vec<Arc<RewriteRule>>)>::new();
+        let mut unjoined = Vec::<UnjoinedPair>::new();
+        for (position, equation) in equations.iter().enumerate() {
+            let Some(hook) = hooks::root_hook(&equation.rule.lhs) else {
+                continue;
+            };
+            if !matches!(equation.group.index, TermIndex::Symbol(_)) {
+                continue;
+            }
+            hook_census.equations += 1;
+            if !definition.evaluates_hook(&hook) {
+                hook_census.unevaluated += 1;
+                continue;
+            }
+            let rhs = match &equation.rule.rhs {
+                RuleRhs::Term(term) => Some(term),
+                _ => None,
+            };
+            match hooks::meaning(
+                &hook_symbols,
+                &hook,
+                &equation.rule.lhs,
+                rhs,
+                equation.rule.requires.iter(),
+            ) {
+                hooks::Meaning::Built(rules) => meanings.push((position, hook, rules)),
+                hooks::Meaning::Unwritten | hooks::Meaning::Unbuildable => {
+                    hook_census.unmodelled += 1;
+                    unjoined.push(UnjoinedPair {
+                        first: Arc::clone(&equation.rule),
+                        second: Arc::clone(&equation.rule),
+                        position: Vec::new(),
+                        overlap: None,
+                        sides: None,
+                        reached: None,
+                        refused: None,
+                        conditions: None,
+                        reason: UnjoinedReason::UnmodelledHook(hook),
+                        withdrawn: Vec::new(),
+                        rewrites_argument: false,
+                        hook: None,
+                    });
+                }
+            }
+        }
+        checked.counts.hook = hook_census;
+        if meanings.is_empty() || switches::active().skip_hook_pairs {
+            for pair in &mut unjoined {
+                pair.spell_canonically();
+            }
+            checked.counts.unjoined = unjoined.len();
+            checked.unjoined = unjoined;
+            return ValueClaims(Arc::new(Verdict::Checked(Box::new(checked))));
+        }
+        let families = Families::of(definition);
+        let mut family_violations = vec![false; families.len()];
+        if families.len() > 0 {
+            for equation in &equations {
+                let TermIndex::Symbol(name) = &equation.group.index else {
+                    continue;
+                };
+                let Some(family) = families.family(name) else {
+                    continue;
+                };
+                if definition.overloads().overloaded_by(name).is_empty() {
+                    continue;
+                }
+                if overload_equation(definition, &equation.rule).is_none()
+                    && is_overload_like(definition, &equation.rule)
+                {
+                    family_violations[family] = true;
+                }
+            }
+            for (family, violated) in family_violations.iter_mut().enumerate() {
+                let members = families.members(family).to_vec();
+                for (index, left) in members.iter().enumerate() {
+                    for right in &members[index + 1..] {
+                        let common = definition.overloads().common_overloads(left, right);
+                        if common.is_empty()
+                            || definition.overloads().is_overloading(left, right)
+                            || definition.overloads().is_overloading(right, left)
+                        {
+                            continue;
+                        }
+                        let minimal = common
+                            .iter()
+                            .filter(|candidate| {
+                                !common.iter().any(|other| {
+                                    other != *candidate
+                                        && definition.overloads().is_overloading(candidate, other)
+                                })
+                            })
+                            .count();
+                        if minimal != 1 {
+                            *violated = true;
+                        }
+                    }
+                }
+            }
+        }
+        let mut context = Context {
+            definition,
+            families,
+            sorts: symbols::Sorts::of(definition),
+            groups,
+            renamed: FxHashMap::default(),
+            memo: (memo == ConditionMemo::On && !switches::active().no_condition_memo)
+                .then(memo::Memo::default),
+            memberships: Arc::new(conditions::memberships(definition)),
+            fresh: 0,
+            counts: CheckCounts::default(),
+            group_counts,
+            proposals: None,
+        };
+        context.counts.equations = checked.counts.equations;
+        context.counts.hook = hook_census;
+        context.counts.families = context.families.len();
+        // Stage 1: mark confluent overload families identically to `check_pass` so `may_lift`
+        // during hook-pair unification and joining agrees with `CheckScope::All`.
+        if context.families.len() > 0 {
+            let mut stage_one = vec![true; context.families.len()];
+            let family_groups: Vec<(usize, GroupKey, Vec<Arc<RewriteRule>>)> = context
+                .groups
+                .iter()
+                .filter_map(|(index, priorities)| {
+                    let TermIndex::Symbol(name) = index else {
+                        return None;
+                    };
+                    let family = context.families.family(name)?;
+                    Some(priorities.iter().map(move |(priority, rules)| {
+                        (
+                            family,
+                            GroupKey {
+                                index: index.clone(),
+                                priority: *priority,
+                            },
+                            rules.clone(),
+                        )
+                    }))
+                })
+                .flatten()
+                .collect();
+            for (family, group, rules) in &family_groups {
+                for (position, first) in rules.iter().enumerate() {
+                    for second in &rules[position + 1..] {
+                        let candidate = Candidate {
+                            first,
+                            second,
+                            position: Vec::new(),
+                            lifting: false,
+                            group,
+                            counted: Counted::Group,
+                            gate_classified: true,
+                            restricted_by: &[],
+                        };
+                        if let Classified::NotJoined(_) = context.classify_in_group(&candidate) {
+                            stage_one[*family] = false;
+                        }
+                    }
+                }
+            }
+            for (family, (joined, violated)) in
+                stage_one.iter().zip(&family_violations).enumerate()
+            {
+                if *joined && !violated {
+                    context.families.set_confluent(family);
+                    context.counts.confluent_families += 1;
+                }
+            }
+        }
+        for (position, hook, rules) in &meanings {
+            let equation = &equations[*position];
+            // Match `check_pass`'s exact priority-number restriction (`attributes.priority`, NOT
+            // `group.priority` / `rank()`, since `AFTER_SIBLINGS_RANK` sits above peer `owise`
+            // and higher-priority siblings).
+            let restricted_by: Vec<Arc<RewriteRule>> = context
+                .groups
+                .get(&equation.group.index)
+                .map(|priorities| {
+                    priorities
+                        .values()
+                        .flatten()
+                        .filter(|sibling| {
+                            sibling.attributes.priority < equation.rule.attributes.priority
+                        })
+                        .cloned()
+                        .collect()
+                })
+                .unwrap_or_default();
+            for meaning in rules {
+                let candidate = Candidate {
+                    first: &equation.rule,
+                    second: meaning,
+                    position: Vec::new(),
+                    lifting: true,
+                    group: &equation.group,
+                    counted: Counted::Hook,
+                    gate_classified: false,
+                    restricted_by: &restricted_by,
+                };
+                if let Classified::NotJoined(mut pair) = context.classify(&candidate) {
+                    context.counts.hook.not_joined += 1;
+                    pair.hook = Some(hook.clone());
+                    unjoined.push(*pair);
+                }
+            }
+        }
+        for pair in &mut unjoined {
+            pair.spell_canonically();
+        }
+        checked.counts = context.counts;
+        checked.counts.unjoined = unjoined.len();
+        checked.group_counts = std::mem::take(&mut context.group_counts);
+        checked.unjoined = unjoined;
+        ValueClaims(Arc::new(Verdict::Checked(Box::new(checked))))
+    })
 }
 
 /// The executable equations the check reads (every equation of the function theory but the
@@ -2878,10 +3144,15 @@ fn check_detached(
             check_pass(definition, scope, memo, witnesses, propose)
         })
     };
-    let verdict = |checked: Checked| ValueClaims(Arc::new(Verdict::Checked(Box::new(checked))));
+    let verdict = |mut checked: Checked, stack_stops: usize| {
+        checked.counts.condition_stack_stops =
+            checked.counts.condition_stack_stops.max(stack_stops);
+        ValueClaims(Arc::new(Verdict::Checked(Box::new(checked))))
+    };
     let (first, proposed) = pass(scope, &[], true);
+    let mut total_stack_stops = first.counts.condition_stack_stops;
     if proposed.proposed == 0 {
-        return verdict(first);
+        return verdict(first, total_stack_stops);
     }
     // Witnesses were proposed (`witness.rs`). `W`, the adoption and condition 4 are decided once,
     // by the full check (design B2): the load's scope does not classify every pair, so its own
@@ -2894,6 +3165,9 @@ fn check_detached(
     // proposal, no pass 2) and `witnesses_only_at_their_pair` (`witness::only_at_their_pairs`).
     if switches::active().adopt_unvalidated_witnesses && !switches::active().adopt_pass_1 {
         let full_first = (scope == CheckScope::Gate).then(|| pass(CheckScope::All, &[], true));
+        if let Some((checked, _)) = &full_first {
+            total_stack_stops = total_stack_stops.saturating_add(checked.counts.condition_stack_stops);
+        }
         let witnesses = full_first
             .as_ref()
             .map_or(&proposed, |(_, witnesses)| witnesses);
@@ -2903,11 +3177,15 @@ fn check_detached(
         } else {
             WitnessPass::Adopted
         };
-        return verdict(chosen);
+        return verdict(chosen, total_stack_stops);
     }
     let adopted = (!switches::active().adopt_pass_1)
         .then(|| {
             let full_first = (scope == CheckScope::Gate).then(|| pass(CheckScope::All, &[], true));
+            if let Some((checked, _)) = &full_first {
+                total_stack_stops =
+                    total_stack_stops.saturating_add(checked.counts.condition_stack_stops);
+            }
             let (decision, witnesses) = full_first
                 .as_ref()
                 .map_or((&first, &proposed), |(checked, witnesses)| {
@@ -2917,6 +3195,8 @@ fn check_detached(
                 return None;
             }
             let (mut full_second, _) = pass(CheckScope::All, &witnesses.rules, false);
+            total_stack_stops =
+                total_stack_stops.saturating_add(full_second.counts.condition_stack_stops);
             witness::only_at_their_pairs(&mut full_second, decision, &witnesses.proposing);
             witness::adopted(decision, &full_second, witnesses).then(|| {
                 (
@@ -2930,23 +3210,24 @@ fn check_detached(
     let Some((witnesses, proposing, full_second)) = adopted else {
         let mut kept = first;
         kept.counts.witness_pass = WitnessPass::Kept;
-        return verdict(kept);
+        return verdict(kept, total_stack_stops);
     };
     let mut second = if scope == CheckScope::All {
         full_second
     } else {
         let mut second = pass(scope, &witnesses, false).0;
+        total_stack_stops = total_stack_stops.saturating_add(second.counts.condition_stack_stops);
         if !witness::heads_untainted(&second, &witnesses) {
             let mut kept = first;
             kept.counts.witness_pass = WitnessPass::Kept;
-            return verdict(kept);
+            return verdict(kept, total_stack_stops);
         }
         witness::only_at_their_pairs(&mut second, &first, &proposing);
         second
     };
     second.counts.witness_pass = WitnessPass::Adopted;
     second.witnesses = witnesses;
-    verdict(second)
+    verdict(second, total_stack_stops)
 }
 
 /// One pass of the check in `scope`, on the definition's executable equations and `witnesses`
@@ -3513,7 +3794,9 @@ fn check_pass(
     let proposals = context.proposals.take().unwrap_or_default();
     let counts = context.counts;
     let settled = witness::settle(&mut context, proposals);
+    let stack_stops = context.counts.condition_stack_stops;
     context.counts = counts;
+    context.counts.condition_stack_stops = stack_stops;
     checked.counts = context.counts;
     checked.counts.unjoined = unjoined.len();
     checked.group_counts = std::mem::take(&mut context.group_counts);

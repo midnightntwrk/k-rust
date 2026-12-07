@@ -340,6 +340,11 @@ fn compare(name: &str, list: &str, rounds: &[&str]) {
             .filter(|path| path.starts_with("memo/census"))
             .count();
         assert_eq!(census, 1, "{name} {list} {round}: {:?}", memos.keys());
+        let whole_text = memos
+            .keys()
+            .filter(|path| path.starts_with("memo/whole_text"))
+            .count();
+        assert_eq!(whole_text, 1, "{name} {list} {round}: {:?}", memos.keys());
         // One record per mutation that resolves (an `invalid-mutation` has none).
         let resolving = on["mutations"]
             .as_array()
@@ -347,7 +352,11 @@ fn compare(name: &str, list: &str, rounds: &[&str]) {
             .iter()
             .filter(|row| row["status"] != "invalid-mutation")
             .count();
-        assert_eq!(memos.len() - census, resolving, "{name} {list} {round}");
+        assert_eq!(
+            memos.len() - census - whole_text,
+            resolving,
+            "{name} {list} {round}"
+        );
         eprintln!(
             "L14_MEMO {name} {list} {round} statuses={:?} from_cache={}",
             on["mutations"]

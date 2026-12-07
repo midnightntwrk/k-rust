@@ -438,3 +438,173 @@ fn every_written_meaning_names_only_evaluated_builtins() {
         }
     }
 }
+
+/// `BackendDefinition::hook_value_claims()` agrees with `value_claims_in_scope(CheckScope::All)`
+/// on every hook pair and `UnmodelledHook` report, both on the hook-only fast path and after
+/// `CheckScope::All` has populated the shared `OnceLock`.
+#[test]
+fn hook_value_claims_matches_all_and_reuses_cached_all() {
+    let hook_findings = |claims: &ValueClaims| -> Vec<(String, Option<String>, String)> {
+        claims
+            .unjoined()
+            .iter()
+            .filter(|pair| {
+                pair.hook.is_some() || matches!(pair.reason, UnjoinedReason::UnmodelledHook(_))
+            })
+            .map(|pair| {
+                (
+                    pair.first.attributes.unique_id.clone(),
+                    pair.hook.as_ref().map(ToString::to_string),
+                    pair.reason.to_string(),
+                )
+            })
+            .collect()
+    };
+
+    // 1. All hooked equations join (prelude): fast path matches CheckScope::All, and calling
+    //    CheckScope::All afterwards populates the shared cache for subsequent hook_value_claims.
+    let joined_def = prelude_with("");
+    let fast = joined_def.hook_value_claims();
+    let full = joined_def.value_claims_in_scope(CheckScope::All);
+    assert_eq!(hook_findings(&fast), hook_findings(&full));
+    assert!(hook_findings(&fast).is_empty());
+    let cached = joined_def.hook_value_claims();
+    assert_eq!(hook_findings(&cached), hook_findings(&full));
+
+    // 2. A disagreeing hooked equation: fast path sees an unjoined hook pair and falls back to
+    //    CheckScope::All, matching it exactly.
+    let bad_def = definition(&equation(
+        "sel",
+        &["B:SortBool{}", "X:SortAB{}", "Y:SortAB{}"],
+        "Y:SortAB{}",
+        "bad-sel",
+    ));
+    let fast_bad = bad_def.hook_value_claims();
+    let full_bad = bad_def.value_claims_in_scope(CheckScope::All);
+    assert_eq!(hook_findings(&fast_bad), hook_findings(&full_bad));
+    assert!(!hook_findings(&fast_bad).is_empty());
+
+    // 3. An unmodelled evaluated hook (`addAB` hooked to INT.add on SortAB): fast path reports
+    //    UnmodelledHook identically.
+    let unmodelled_def = definition(&equation(
+        "addAB",
+        &["X:SortAB{}", "Y:SortAB{}"],
+        "X:SortAB{}",
+        "unmodelled-add",
+    ));
+    let fast_unmod = unmodelled_def.hook_value_claims();
+    let full_unmod = unmodelled_def.value_claims_in_scope(CheckScope::All);
+    assert_eq!(hook_findings(&fast_unmod), hook_findings(&full_unmod));
+    assert!(!hook_findings(&fast_unmod).is_empty());
+}
+
+/// `hook_value_claims()` applies `restricted_by` using sibling `attributes.priority` (matching
+/// `CheckScope::All` on `owise` equations at a hooked symbol) and `is_cache_bypassed()` keeps
+/// test hooks (`without_replace_lemma`, `recording_overlaps`, `switches::with`) from reading or
+/// poisoning the shared `all_value_claims` cache.
+#[test]
+fn hook_value_claims_respects_owise_priority_and_bypass_hooks() {
+    let owise_def = definition(
+        r#"
+        axiom{R} \implies{R}(
+            \and{R}(\top{R}(), \and{R}(
+                \in{SortBool{}, R}(X0:SortBool{}, \dv{SortBool{}}("true")),
+                \and{R}(
+                    \in{SortAB{}, R}(X1:SortAB{}, X:SortAB{}),
+                    \and{R}(\in{SortAB{}, R}(X2:SortAB{}, Y:SortAB{}), \top{R}())
+                )
+            )),
+            \equals{SortAB{}, R}(sel{}(X0:SortBool{}, X1:SortAB{}, X2:SortAB{}), \and{SortAB{}}(X:SortAB{}, \top{SortAB{}}()))
+        ) [label{}("sel-true"), priority{}("50")]
+        axiom{R} \implies{R}(
+            \and{R}(\top{R}(), \and{R}(
+                \in{SortBool{}, R}(X0:SortBool{}, B:SortBool{}),
+                \and{R}(
+                    \in{SortAB{}, R}(X1:SortAB{}, X:SortAB{}),
+                    \and{R}(\in{SortAB{}, R}(X2:SortAB{}, Y:SortAB{}), \top{R}())
+                )
+            )),
+            \equals{SortAB{}, R}(sel{}(X0:SortBool{}, X1:SortAB{}, X2:SortAB{}), \and{SortAB{}}(Y:SortAB{}, \top{SortAB{}}()))
+        ) [label{}("sel-owise"), owise{}(), priority{}("200")]
+        "#,
+    );
+    let fast = owise_def.hook_value_claims();
+    let full = owise_def.value_claims_in_scope(CheckScope::All);
+    assert!(
+        fast.unjoined()
+            .iter()
+            .all(|pair| pair.hook.is_none() && !matches!(pair.reason, UnjoinedReason::UnmodelledHook(_))),
+        "owise fallback restricted by priority 50 sibling should join its hook meaning: {:#?}",
+        fast.unjoined()
+    );
+    assert!(
+        full.unjoined()
+            .iter()
+            .all(|pair| pair.hook.is_none() && !matches!(pair.reason, UnjoinedReason::UnmodelledHook(_))),
+        "{:#?}",
+        full.unjoined()
+    );
+
+    // `without_replace_lemma`, `recording_overlaps`, and `switches::with` bypass the cache:
+    // running inside them must neither poison `all_value_claims` nor read a cached verdict.
+    let prelude_def = prelude_with("");
+    let without_lemma_claims = crate::confluence::hooks::without_replace_lemma(|| {
+        prelude_def.value_claims_in_scope(CheckScope::All)
+    });
+    assert!(
+        without_lemma_claims
+            .unjoined()
+            .iter()
+            .any(|pair| pair.hook.is_some()),
+        "without_replace_lemma should leave replaceAll unjoined"
+    );
+    // Subsequent normal call must see all prelude hook equations joined (cache not poisoned).
+    let clean_claims = prelude_def.value_claims_in_scope(CheckScope::All);
+    assert!(
+        clean_claims
+            .unjoined()
+            .iter()
+            .all(|pair| pair.hook.is_none()),
+        "normal CheckScope::All must not inherit poisoned without_replace_lemma result"
+    );
+    // Now that `all_value_claims` IS populated, calling inside `without_replace_lemma`,
+    // `recording_overlaps`, or `switches::with` must bypass the cached clean verdict.
+    let bypassed_lemma = crate::confluence::hooks::without_replace_lemma(|| {
+        prelude_def.hook_value_claims()
+    });
+    assert!(
+        bypassed_lemma
+            .unjoined()
+            .iter()
+            .any(|pair| pair.hook.is_some()),
+        "hook_value_claims under without_replace_lemma must bypass cached clean verdict"
+    );
+    let (_, recorded) = crate::confluence::recording_overlaps(|| {
+        owise_def.value_claims_in_scope(CheckScope::All)
+    });
+    assert!(
+        !recorded.is_empty(),
+        "recording_overlaps must run live instead of returning cached all_value_claims"
+    );
+    let switches = crate::confluence::switches::Switches {
+        refute_every_condition: true,
+        ..Default::default()
+    };
+    let switched = crate::confluence::switches::with(switches, || {
+        let bad = definition(&equation(
+            "sel",
+            &["B:SortBool{}", "X:SortAB{}", "Y:SortAB{}"],
+            "Y:SortAB{}",
+            "bad-sel",
+        ));
+        let _ = bad.value_claims_in_scope(CheckScope::All);
+        bad
+    });
+    // Because `switches` was non-default, `bad`'s cache was not populated by the switched run;
+    // a clean run afterwards must still report the unjoined hook pair.
+    let normal_bad = switched.value_claims_in_scope(CheckScope::All);
+    assert!(
+        normal_bad.unjoined().iter().any(|pair| pair.hook.is_some()),
+        "switched run must not poison all_value_claims"
+    );
+}

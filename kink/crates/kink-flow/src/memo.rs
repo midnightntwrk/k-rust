@@ -127,6 +127,9 @@ pub const RESOLUTION_MEMO_VERSION: &str = "kink-flow/resolution-memo/v6";
 /// v2 since the memo is read and written under the Z3 profile too, its key naming the solver
 /// (`smt`).
 pub const CENSUS_MEMO_VERSION: &str = "kink-flow/census-memo/v3";
+/// The format and meaning of a whole-text memo record (its key's `version` and its digest's
+/// domain): k-rust's whole-text report about one admitted specification (`crate::whole_text`).
+pub const WHOLE_TEXT_MEMO_VERSION: &str = "kink-flow/whole-text-memo/v1";
 /// The format and meaning of a connection memo record (its key's `version` and its digest's
 /// domain): the answer of one connection question of a waived item's invariant
 /// ([`connection_key`]).
@@ -137,8 +140,8 @@ pub const CONNECTION_MEMO_VERSION: &str = "kink-flow/connection-memo/v2";
 /// R1-UNDEF-REVERT), where a v1 record left such a run undecided.
 pub const EVIDENCE_MEMO_VERSION: &str = "kink-flow/evidence-memo/v3";
 /// The memos' directory in the cache directory: `memo/resolutions/<spec digest>/<entry
-/// digest>.json`, `memo/census/<spec digest>.json`, `memo/connections/<key digest>.json` and
-/// `memo/evidence/<key digest>.json`.
+/// digest>.json`, `memo/census/<spec digest>.json`, `memo/whole_text/<spec digest>.json`,
+/// `memo/connections/<key digest>.json` and `memo/evidence/<key digest>.json`.
 pub const MEMO_DIRECTORY: &str = "memo";
 
 /// The record schema of both memos.
@@ -364,6 +367,20 @@ pub fn census_key(spec: Sha256Digest, build: Sha256Digest, budget: Budget) -> Va
     )
 }
 
+/// The whole-text memo key of the specification digest `spec` under kink's build `build` and the
+/// solver of `budget`.
+pub fn whole_text_key(spec: Sha256Digest, build: Sha256Digest, budget: Budget) -> Value {
+    with_solver(
+        json!({
+            "version": WHOLE_TEXT_MEMO_VERSION,
+            "evaluation": build.to_string(),
+            "kink": kink_campaign::kink_identity(),
+            "spec": spec.to_string(),
+        }),
+        budget,
+    )
+}
+
 /// `key` with `smt`, the solver of `budget` (kink-native `solver_value`, the result key's member),
 /// under the Z3 profile; unchanged under the no-Z3 profile, where no load asks a solver.
 fn with_solver(mut key: Value, budget: Budget) -> Value {
@@ -484,6 +501,14 @@ pub fn census_path(cache: &Path, spec: Sha256Digest) -> std::path::PathBuf {
         .join(format!("{spec}.json"))
 }
 
+/// Where the whole-text memo keeps k-rust's whole-text report of the specification digest `spec`.
+pub fn whole_text_path(cache: &Path, spec: Sha256Digest) -> std::path::PathBuf {
+    cache
+        .join(MEMO_DIRECTORY)
+        .join("whole_text")
+        .join(format!("{spec}.json"))
+}
+
 fn record_sha256(domain: &str, key: &Value, value: &Value) -> Sha256Digest {
     payload_digest(
         domain,
@@ -537,6 +562,23 @@ pub fn read_census(path: &Path, key: &Value) -> Option<DeclarationCensus> {
 /// Store `census` under `key` at `path`.
 pub fn write_census(store: &Store, path: &Path, key: &Value, census: &DeclarationCensus) {
     write(store, path, CENSUS_MEMO_VERSION, key, &census.value());
+}
+
+/// The whole-text report stored under exactly `key` at `path`.
+pub fn read_whole_text(path: &Path, key: &Value) -> Option<crate::whole_text::WholeText> {
+    crate::whole_text::WholeText::from_memo_value(&read(path, WHOLE_TEXT_MEMO_VERSION, key)?)
+}
+
+/// Store `whole_text` under `key` at `path`, when it is [`crate::whole_text::WholeText::memoisable`].
+pub fn write_whole_text(
+    store: &Store,
+    path: &Path,
+    key: &Value,
+    whole_text: &crate::whole_text::WholeText,
+) {
+    if let Some(value) = whole_text.to_memo_value() {
+        write(store, path, WHOLE_TEXT_MEMO_VERSION, key, &value);
+    }
 }
 
 /// Whether every source file of the admitted load still has, in the manifest's directory

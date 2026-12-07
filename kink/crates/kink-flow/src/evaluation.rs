@@ -496,6 +496,10 @@ mod tests {
             ),
             ("census", crate::memo::census_key(spec, identity, budget)),
             (
+                "whole_text",
+                crate::memo::whole_text_key(spec, identity, budget),
+            ),
+            (
                 "connection",
                 crate::memo::connection_key(
                     &execution.value(),

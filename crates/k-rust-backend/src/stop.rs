@@ -328,6 +328,7 @@ impl Stop {
     #[cfg_attr(debug_assertions, track_caller)]
     pub(crate) fn hook_exhausted(provider: &str, resource: Exhausted) -> Self {
         if is_host_dependent(resource) {
+            record_host_stop();
             REGISTRY.with(|registry| registry.borrow().record_stack_stop());
         }
         Self::mint(StopCause::HookExhausted {
@@ -341,6 +342,7 @@ impl Stop {
     #[cfg(not(target_family = "wasm"))]
     #[cfg_attr(debug_assertions, track_caller)]
     fn out_of_stack(limit: StackLimit) -> Self {
+        record_host_stop();
         REGISTRY.with(|registry| registry.borrow().record_stack_stop());
         Self::mint(StopCause::StackExhausted(limit))
     }
@@ -971,6 +973,26 @@ impl CancellationToken {
 }
 
 struct RequestGuard(Option<CancellationToken>);
+
+thread_local! {
+    /// Monotonic counter of host-dependent stack/hook stops minted on this thread, unaffected by
+    /// [`detached`] (which replaces `REGISTRY` with `Registry::EMPTY` to isolate request-scoped
+    /// stops). Read via [`observing_host_stops`].
+    static HOST_STACK_STOPS: Cell<u64> = const { Cell::new(0) };
+}
+
+fn record_host_stop() {
+    HOST_STACK_STOPS.with(|count| count.set(count.get().wrapping_add(1)));
+}
+
+/// Runs `action` and returns whether any host-dependent stack or hook stop
+/// ([`StopCause::StackExhausted`] or host-dependent [`StopCause::HookExhausted`]) was minted on
+/// this thread during `action`, including inside nested [`detached`] scopes.
+pub fn observing_host_stops<T>(action: impl FnOnce() -> T) -> (T, bool) {
+    let before = HOST_STACK_STOPS.get();
+    let value = action();
+    (value, HOST_STACK_STOPS.get() != before)
+}
 
 /// Runs `action` with no request cancellation, no solver prelude signal, no step deadline and no
 /// poll budget in force on this thread, and restores them afterwards: a computation whose result

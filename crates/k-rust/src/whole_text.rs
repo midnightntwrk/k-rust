@@ -249,7 +249,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
-use k_rust_backend::confluence::{CheckScope, UnjoinedPair, UnjoinedReason, ValueClaims};
+use k_rust_backend::confluence::{UnjoinedPair, UnjoinedReason, ValueClaims};
 use k_rust_backend::definedness::{CeilEquationUnread, ValueNotShown, ceil_equation_unread};
 use k_rust_backend::definition::{AttributeApartness, BackendDefinition};
 use k_rust_backend::open_point::{
@@ -1546,6 +1546,11 @@ pub struct TextSentences {
     /// an application of it it left unevaluated at a covered position ([`CoverageWatch`]): found
     /// by [`Self::coverage_met_in`] once the run is done, never before.
     pub coverage_met: Vec<CoverageWatch>,
+    /// Whether any check read while computing this report stopped due to a host-dependent stack or
+    /// hook stop (load discharge stack stops, critical-pair condition stack stops, or any host
+    /// stack/hook stop observed during `read_sentences_with_cancel`): such a report may depend on
+    /// the host's stack budget or hook runtime limits and must not be persisted to a disk memo.
+    pub had_stack_stop: bool,
 }
 
 /// A no-junk coverage ([`UndecidedForm::NoJunkCoverage`],
@@ -2248,41 +2253,127 @@ pub fn read_sentences_from(
     loaded: &BackendDefinition,
     start: Option<&Pattern>,
 ) -> TextSentences {
-    read_sentences_with_cycles(definition, module, loaded, start, None)
-        .expect("reading without a request cache is not cancellable")
+    read_sentences_with_cancel(definition, module, loaded, start, false)
+        .expect("reading without cancellation is not cancellable")
 }
 
-/// Completed definition-only cycle findings, keyed by selected module within one backend.
+/// The watch data a backend's execute/search requests need for one module: the static coverage
+/// and overload watches, the static run-met bounds (before removing symbols applied by a
+/// request's start), and the unfree-generator open-point status (`UndecidedForm::NoJunkUnfree`),
+/// built from only the three watch-producing passes (`no_junk_coverage_sentences`,
+/// `overload_meet_watch`, `no_junk_bound_sentences`).
+pub(crate) struct CompiledRunWatch {
+    coverage_met: Vec<CoverageWatch>,
+    static_run_met: Vec<RunMet>,
+    static_unfree: Option<UndecidedSentence>,
+    start_unfree: Vec<(String, UndecidedSentence)>,
+}
+
+impl CompiledRunWatch {
+    pub(crate) fn build(
+        definition: &Definition,
+        module: &str,
+        loaded: &BackendDefinition,
+    ) -> Result<Self, k_rust_backend::stop::StopCause> {
+        check_text_cancel()?;
+        let modules = closure(definition, module);
+        let declarations = declarations(&modules);
+        let errata_declarations = errata::Declarations::indexed(definition);
+        let shared = SharedText::build(definition, &errata_declarations, &modules, &declarations);
+        check_text_cancel()?;
+        let (_, mut coverage_met) =
+            no_junk_coverage_sentences(&errata_declarations, &modules, &declarations, &shared);
+        coverage_met.extend(overload_meet_watch(
+            &errata_declarations,
+            &modules,
+            &declarations,
+        ));
+        check_text_cancel()?;
+        let mut start_unfree = Vec::new();
+        let (bounds, static_run_met) = no_junk_bound_sentences_inner(
+            &errata_declarations,
+            loaded,
+            &modules,
+            &declarations,
+            &shared,
+            None,
+            Some(&mut start_unfree),
+        );
+        let static_unfree = bounds
+            .into_iter()
+            .find(|sentence| sentence.form == UndecidedForm::NoJunkUnfree);
+        if static_unfree.is_some() {
+            start_unfree.clear();
+        }
+        check_text_cancel()?;
+        Ok(Self {
+            coverage_met,
+            static_run_met,
+            static_unfree,
+            start_unfree,
+        })
+    }
+
+    /// Specialize this module's static run watch to a request starting from `start` in
+    /// O(|start| + |static_run_met|).
+    pub(crate) fn for_start(&self, start: &Pattern) -> TextSentences {
+        let started = applied_symbols(start);
+        let mut undecided = Vec::new();
+        if let Some(unfree) = &self.static_unfree {
+            undecided.push(unfree.clone());
+        } else if let Some((_, unfree)) = self
+            .start_unfree
+            .iter()
+            .find(|(symbol, _)| started.contains(symbol.as_str()))
+        {
+            undecided.push(unfree.clone());
+        }
+        let run_met = self
+            .static_run_met
+            .iter()
+            .filter(|entry| !started.contains(entry.symbol.as_str()))
+            .cloned()
+            .collect();
+        TextSentences {
+            coverage_met: self.coverage_met.clone(),
+            run_met,
+            undecided,
+            ..TextSentences::default()
+        }
+    }
+}
+
+/// Completed per-module compiled run watches within one backend.
 /// The backend clears this cache after a successful change to its source text.
 #[derive(Default)]
-pub(crate) struct ValueCycleCache(Mutex<BTreeMap<String, Arc<[Found]>>>);
+pub(crate) struct RunWatchCache(Mutex<BTreeMap<String, Arc<CompiledRunWatch>>>);
 
-impl ValueCycleCache {
+impl RunWatchCache {
     pub(crate) fn clear(&mut self) {
         *self = Self::default();
     }
 
-    fn read(
+    pub(crate) fn read(
         &self,
         module: &str,
-        compute: impl FnOnce() -> Result<Vec<Found>, k_rust_backend::stop::StopCause>,
-    ) -> Result<Arc<[Found]>, k_rust_backend::stop::StopCause> {
+        compute: impl FnOnce() -> Result<CompiledRunWatch, k_rust_backend::stop::StopCause>,
+    ) -> Result<Arc<CompiledRunWatch>, k_rust_backend::stop::StopCause> {
         check_text_cancel()?;
         let cached = self
             .0
             .lock()
-            .expect("value cycle cache")
+            .expect("run watch cache")
             .get(module)
             .cloned();
         if let Some(cached) = cached {
             return Ok(cached);
         }
-        let computed = Arc::from(compute()?);
+        let computed = Arc::new(compute()?);
         check_text_cancel()?;
         Ok(self
             .0
             .lock()
-            .expect("value cycle cache")
+            .expect("run watch cache")
             .entry(module.to_owned())
             .or_insert(computed)
             .clone())
@@ -2297,19 +2388,298 @@ fn check_text_cancel() -> Result<(), k_rust_backend::stop::StopCause> {
     }
 }
 
-pub(crate) fn read_sentences_with_cycles(
+/// Shared per-module indices built once and reused across the whole-text passes so the module
+/// closure is scanned once per structure rather than rebuilt in each pass.
+struct SharedText<'m> {
+    theory: Vec<&'m Pattern>,
+    existence_heads_monomorphic: BTreeSet<&'m str>,
+    existence_heads_any: BTreeSet<&'m str>,
+    apart_everywhere_pairs: BTreeSet<(&'m str, &'m str)>,
+    apart_loosely_pairs: BTreeSet<(&'m str, &'m str)>,
+    written_meets_pairs: BTreeSet<(&'m str, &'m str)>,
+    equations: BTreeMap<&'m str, Vec<EquationAxiom<'m>>>,
+    generators: BTreeSet<&'m str>,
+    separators: Separators<'m>,
+    tied_generators: Ties<'m>,
+    defaults: Vec<DefaultNoJunk<'m>>,
+    bearing_defaults: Vec<DefaultNoJunk<'m>>,
+    declarations_by_result_sort: BTreeMap<&'m Sort, Vec<&'m str>>,
+    variable_result_constructors: Vec<&'m str>,
+}
+
+fn canonical_pair<'a>(one: &'a str, other: &'a str) -> (&'a str, &'a str) {
+    if one <= other {
+        (one, other)
+    } else {
+        (other, one)
+    }
+}
+
+fn apart_everywhere_pair(axiom: &Pattern) -> Option<(&str, &str)> {
+    let Pattern::Not { argument, .. } = axiom else {
+        return None;
+    };
+    let Pattern::And { arguments, .. } = argument.as_ref() else {
+        return None;
+    };
+    let [first, second] = arguments.as_slice() else {
+        return None;
+    };
+    let (
+        Pattern::Application {
+            symbol: first,
+            arguments: first_arguments,
+        },
+        Pattern::Application {
+            symbol: second,
+            arguments: second_arguments,
+        },
+    ) = (first, second)
+    else {
+        return None;
+    };
+    let mut seen = BTreeSet::new();
+    (first.sort_parameters.is_empty()
+        && second.sort_parameters.is_empty()
+        && distinct_variables(first_arguments, &mut seen)
+        && distinct_variables(second_arguments, &mut seen))
+    .then(|| canonical_pair(first.name.as_str(), second.name.as_str()))
+}
+
+fn apart_loosely_pair(axiom: &Pattern) -> Option<(&str, &str)> {
+    let Pattern::Not { argument, .. } = axiom else {
+        return None;
+    };
+    let Pattern::And { arguments, .. } = argument.as_ref() else {
+        return None;
+    };
+    let [
+        Pattern::Application { symbol: first, .. },
+        Pattern::Application { symbol: second, .. },
+    ] = arguments.as_slice()
+    else {
+        return None;
+    };
+    Some(canonical_pair(first.name.as_str(), second.name.as_str()))
+}
+
+fn written_meets_pair(axiom: &Pattern) -> Option<(&str, &str)> {
+    let Pattern::Not { argument, .. } = axiom else {
+        return None;
+    };
+    let Pattern::And { arguments, .. } = argument.as_ref() else {
+        return None;
+    };
+    let mut first = None;
+    let mut second = None;
+    for argument in arguments {
+        if let Pattern::Application { symbol, .. } = argument {
+            if first.is_none() {
+                first = Some(symbol.name.as_str());
+            } else if second.is_none() {
+                second = Some(symbol.name.as_str());
+            } else {
+                return None;
+            }
+        }
+    }
+    Some(canonical_pair(first?, second?))
+}
+
+impl<'m> SharedText<'m> {
+    fn build(
+        definition: &Definition,
+        errata_declarations: &errata::Declarations<'_>,
+        modules: &[&'m Module],
+        declarations: &BTreeMap<&'m str, Declared<'m>>,
+    ) -> Self {
+        let mut theory = Vec::new();
+        let mut existence_heads_monomorphic = BTreeSet::new();
+        let mut existence_heads_any = BTreeSet::new();
+        let mut apart_everywhere_pairs = BTreeSet::new();
+        let mut apart_loosely_pairs = BTreeSet::new();
+        let mut written_meets_pairs = BTreeSet::new();
+        let mut written_no_junk_sorts: BTreeSet<&'m Sort> = BTreeSet::new();
+        for module in modules {
+            for sentence in &module.sentences {
+                let Sentence::Axiom {
+                    pattern,
+                    attributes,
+                    ..
+                } = sentence
+                else {
+                    continue;
+                };
+                if let Some(pair) = written_meets_pair(pattern) {
+                    written_meets_pairs.insert(pair);
+                }
+                if errata::matching_in(errata_declarations, sentence).is_some() {
+                    continue;
+                }
+                theory.push(pattern.as_ref());
+                if let Some(head) = existence_head(pattern) {
+                    existence_heads_any.insert(head.name.as_str());
+                    if head.sort_parameters.is_empty() {
+                        existence_heads_monomorphic.insert(head.name.as_str());
+                    }
+                }
+                if let Some(pair) = apart_everywhere_pair(pattern) {
+                    apart_everywhere_pairs.insert(pair);
+                }
+                if let Some(pair) = apart_loosely_pair(pattern) {
+                    apart_loosely_pairs.insert(pair);
+                }
+                if let Some((sort, _)) = no_junk_heads(pattern, attributes) {
+                    written_no_junk_sorts.insert(sort);
+                }
+            }
+        }
+        let equations = equation_axioms(errata_declarations, modules);
+        let generators = generators(errata_declarations, modules);
+        let separators = Separators::of(definition, errata_declarations, modules, declarations);
+        let tied_generators = tied_generators_with(
+            errata_declarations,
+            modules,
+            declarations,
+            &generators,
+            &equations,
+            &separators,
+        );
+        let defaults = default_no_junks(errata_declarations, modules);
+        let bearing_defaults = defaults
+            .iter()
+            .filter(|default| !written_no_junk_sorts.contains(&default.sort))
+            .cloned()
+            .collect();
+        let mut declarations_by_result_sort: BTreeMap<&'m Sort, Vec<&'m str>> = BTreeMap::new();
+        let mut variable_result_constructors = Vec::new();
+        for (&name, declared) in declarations {
+            declarations_by_result_sort
+                .entry(declared.result_sort)
+                .or_default()
+                .push(name);
+            if matches!(declared.result_sort, Sort::Variable(_))
+                && has_attribute(declared.attributes, "constructor")
+            {
+                variable_result_constructors.push(name);
+            }
+        }
+        Self {
+            theory,
+            existence_heads_monomorphic,
+            existence_heads_any,
+            apart_everywhere_pairs,
+            apart_loosely_pairs,
+            written_meets_pairs,
+            equations,
+            generators,
+            separators,
+            tied_generators,
+            defaults,
+            bearing_defaults,
+            declarations_by_result_sort,
+            variable_result_constructors,
+        }
+    }
+
+    fn apart(&self) -> &Apart<'m> {
+        &self.separators.apart
+    }
+
+    fn has_written_existence(&self, symbol: &str) -> bool {
+        self.existence_heads_monomorphic.contains(symbol)
+    }
+
+    fn apart_everywhere(&self, one: &str, other: &str) -> bool {
+        self.apart_everywhere_pairs
+            .contains(&canonical_pair(one, other))
+    }
+
+    fn apart_loosely(&self, one: &str, other: &str) -> bool {
+        self.apart_loosely_pairs
+            .contains(&canonical_pair(one, other))
+    }
+
+    fn written_meets(&self, one: &str, other: &str) -> bool {
+        self.written_meets_pairs
+            .contains(&canonical_pair(one, other))
+    }
+
+    fn element_by(&self, name: &str, parametric: bool, selected: bool) -> Option<Option<&'static str>> {
+        if self.has_written_existence(name) {
+            Some(None)
+        } else if selected && !parametric {
+            Some(Some(VALUE_COUNT_ENTRY))
+        } else {
+            None
+        }
+    }
+
+    fn written_one_element(&self, pattern: &Pattern) -> bool {
+        match pattern {
+            Pattern::Variable(variable) => variable.kind == VariableKind::Element,
+            Pattern::Application { symbol, arguments } => {
+                symbol.sort_parameters.is_empty()
+                    && self.has_written_existence(&symbol.name)
+                    && arguments
+                        .iter()
+                        .all(|argument| self.written_one_element(argument))
+            }
+            _ => false,
+        }
+    }
+
+    fn declarations_at_sort(&self, sort: &Sort) -> &[&'m str] {
+        self.declarations_by_result_sort
+            .get(sort)
+            .map_or(&[], Vec::as_slice)
+    }
+}
+
+pub(crate) fn read_sentences_with_cancel(
     definition: &Definition,
     module: &str,
     loaded: &BackendDefinition,
     start: Option<&Pattern>,
-    cache: Option<&ValueCycleCache>,
+    cancellable: bool,
 ) -> Result<TextSentences, k_rust_backend::stop::StopCause> {
-    let checkpoint = || cache.map_or(Ok(()), |_| check_text_cancel());
+    let (result, observed_host_stop) = k_rust_backend::stop::observing_host_stops(|| {
+        read_sentences_inner(definition, module, loaded, start, cancellable)
+    });
+    let mut sentences = result?;
+    sentences.had_stack_stop |= observed_host_stop;
+    Ok(sentences)
+}
+
+fn read_sentences_inner(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+    start: Option<&Pattern>,
+    cancellable: bool,
+) -> Result<TextSentences, k_rust_backend::stop::StopCause> {
+    let checkpoint = || {
+        if cancellable {
+            check_text_cancel()
+        } else {
+            Ok(())
+        }
+    };
     checkpoint()?;
     let modules = closure(definition, module);
     let declarations = declarations(&modules);
     let laws = CollectionLaws::of(definition);
     let errata_declarations = errata::Declarations::indexed(definition);
+    let shared = SharedText::build(definition, &errata_declarations, &modules, &declarations);
+    checkpoint()?;
+    let claims = claim_ids(loaded);
+    let apart_every = apart_every_reading(loaded);
+    let unread_unit = unit_law::unread_unit_laws(definition, module, &apart_every);
+    let hooked_unread_unit = unit_law::hooked_unit_laws_unread(definition, module);
+    checkpoint()?;
+    let (merged_literals, written_class_apart) =
+        finite_carrier::read_classes(&errata_declarations, loaded, &modules);
+    checkpoint()?;
     let mut sentences = TextSentences {
         unit_key_absent: loaded
             .collection_sorts_without_a_unit()
@@ -2323,84 +2693,77 @@ pub(crate) fn read_sentences_with_cycles(
         ..TextSentences::default()
     };
     let (coverage, coverage_met) =
-        no_junk_coverage_sentences(&errata_declarations, &modules, &declarations);
+        no_junk_coverage_sentences(&errata_declarations, &modules, &declarations, &shared);
     sentences.coverage_met = coverage_met;
     sentences.coverage_met.extend(overload_meet_watch(
         &errata_declarations,
         &modules,
         &declarations,
     ));
-    let build_cycles = || {
-        value_cycle_sentences(
-            definition,
-            &errata_declarations,
-            &modules,
-            &declarations,
-            checkpoint,
-        )
-    };
-    let cycles: Arc<[Found]> = match cache {
-        Some(cache) => cache.read(module, build_cycles)?,
-        None => Arc::from(build_cycles()?),
-    };
-    for (found, verdict) in hook_sentences(loaded, &declarations)
-        .into_iter()
-        .chain(algebraic_sentences(
-            definition,
-            &laws,
-            &errata_declarations,
-            loaded,
-            &modules,
-            &declarations,
-        ))
-        .chain(existence_sentences(loaded, &errata_declarations, &modules))
-        .chain(hooked_existence_sentences(
-            loaded,
-            &errata_declarations,
-            &modules,
-        ))
-        .chain(written_equality_sentences(&errata_declarations, &modules))
-        .chain(equation_tie_sentences(&errata_declarations, &modules))
-        .chain(unread_ceil_axioms(loaded))
-        .chain(proper_domains_at_one_value_heads(loaded))
-        .chain(convention_laws(
-            loaded,
-            &errata_declarations,
-            &modules,
-            &declarations,
-        ))
-        .chain(finite_carrier::finite_carrier_sentences(
-            &errata_declarations,
-            &modules,
-        ))
-        .chain(finite_carrier::merged_literal_sentences(
-            &errata_declarations,
-            loaded,
-            &modules,
-        ))
-        .chain(unit_law_unread(definition, module, loaded))
-        .chain(hooked_unit_law_unread(definition, module))
-        .chain(equated_argument_sentences(
-            definition,
-            &errata_declarations,
-            &modules,
-        ))
-        .chain(coverage)
-        .chain(non_left_linear_sentences(
-            definition,
-            &errata_declarations,
-            &modules,
-            &declarations,
-        ))
-        .chain(cycles.iter().cloned())
-        .chain(unread_constructor_axioms(
-            &errata_declarations,
-            &modules,
-            &declarations,
-            true,
-        ))
-        .chain(ensures_at_one_value_heads(loaded))
-    {
+    checkpoint()?;
+    let cycles = value_cycle_sentences(&declarations, &shared, checkpoint)?;
+    checkpoint()?;
+    let mut batch: Vec<Found> = Vec::new();
+    let (hook_found, hook_stack_stop) = hook_sentences(loaded, &declarations, &claims);
+    sentences.had_stack_stop = hook_stack_stop
+        || loaded.discharge_counts().stack_stops > 0
+        || loaded.value_claims().counts().condition_stack_stops > 0;
+    batch.extend(hook_found);
+    checkpoint()?;
+    batch.extend(algebraic_sentences(
+        definition,
+        &laws,
+        &errata_declarations,
+        loaded,
+        &modules,
+        &declarations,
+        &claims,
+    ));
+    checkpoint()?;
+    batch.extend(existence_sentences(loaded, &shared));
+    checkpoint()?;
+    batch.extend(hooked_existence_sentences(loaded, &shared));
+    checkpoint()?;
+    batch.extend(written_equality_sentences(
+        &errata_declarations,
+        &modules,
+        &shared,
+    ));
+    batch.extend(equation_tie_sentences(&shared));
+    batch.extend(unread_ceil_axioms(loaded));
+    batch.extend(proper_domains_at_one_value_heads(loaded));
+    batch.extend(convention_laws(
+        loaded,
+        &errata_declarations,
+        &modules,
+        &declarations,
+    ));
+    batch.extend(finite_carrier::finite_carrier_sentences(
+        &errata_declarations,
+        &modules,
+    ));
+    batch.extend(merged_literals);
+    batch.extend(unit_law_unread(definition, module, unread_unit.as_ref()));
+    batch.extend(hooked_unit_law_unread(&hooked_unread_unit));
+    checkpoint()?;
+    batch.extend(equated_argument_sentences(
+        &errata_declarations,
+        &modules,
+        &declarations,
+        &shared,
+    ));
+    batch.extend(coverage);
+    batch.extend(non_left_linear_sentences(&shared));
+    batch.extend(cycles);
+    batch.extend(unread_constructor_axioms(
+        &errata_declarations,
+        &modules,
+        &declarations,
+        true,
+    ));
+    batch.extend(ensures_at_one_value_heads(loaded));
+    checkpoint()?;
+    for (found, verdict) in batch {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
                 form: found.form,
@@ -2414,8 +2777,13 @@ pub(crate) fn read_sentences_with_cycles(
         }
     }
     // The no-junk form, whose verdict may name an ingredient's entry.
-    for (found, verdict) in no_junk_sentences(loaded, &errata_declarations, &modules, &declarations)
-    {
+    for (found, verdict) in no_junk_sentences(
+        loaded,
+        &errata_declarations,
+        &modules,
+        &declarations,
+        &shared,
+    ) {
         match verdict {
             Some((witness, ingredient)) => sentences.decided_false.push(FalseSentence {
                 form: found.form,
@@ -2430,9 +2798,9 @@ pub(crate) fn read_sentences_with_cycles(
     }
     sentences.undecided.extend(default_no_junk_apart_sentences(
         loaded,
-        &errata_declarations,
         &modules,
         &declarations,
+        &shared,
     ));
     sentences
         .undecided
@@ -2441,12 +2809,13 @@ pub(crate) fn read_sentences_with_cycles(
             &modules,
             &declarations,
         ));
+    checkpoint()?;
     let (bounds, run_met) = no_junk_bound_sentences(
-        definition,
         &errata_declarations,
         loaded,
         &modules,
         &declarations,
+        &shared,
         start,
     );
     sentences.undecided.extend(bounds);
@@ -2457,27 +2826,34 @@ pub(crate) fn read_sentences_with_cycles(
         &errata_declarations,
         &modules,
     ));
+    checkpoint()?;
     // The forms found only where decided false, some naming an ingredient's entry.
-    sentences
-        .decided_false
-        .extend(unit_law_sentences(definition, module, loaded));
-    sentences
-        .decided_false
-        .extend(unit_law_variant_sentences(definition, module, loaded));
+    sentences.decided_false.extend(unit_law_sentences(
+        definition,
+        module,
+        unread_unit.is_some(),
+        !hooked_unread_unit.is_empty(),
+    ));
+    sentences.decided_false.extend(unit_law_variant_sentences(
+        definition,
+        module,
+        loaded,
+        !hooked_unread_unit.is_empty(),
+    ));
     sentences.decided_false.extend(no_junk_injection_sentences(
         &errata_declarations,
         loaded,
         &modules,
         &declarations,
+        &shared,
     ));
     sentences.decided_false.extend(equated_injection_sentences(
-        &errata_declarations,
         loaded,
-        &modules,
         &declarations,
+        &shared,
     ));
     let (no_value, no_value_residue) =
-        no_value_sentences(&errata_declarations, loaded, &modules, &declarations);
+        no_value_sentences(&errata_declarations, loaded, &modules, &declarations, &shared);
     sentences.decided_false.extend(no_value);
     sentences.undecided.extend(no_value_residue);
     sentences
@@ -2486,14 +2862,10 @@ pub(crate) fn read_sentences_with_cycles(
             &errata_declarations,
             loaded,
             &modules,
+            &shared,
+            &claims,
         ));
-    sentences
-        .decided_false
-        .extend(finite_carrier::written_class_apart_sentences(
-            &errata_declarations,
-            loaded,
-            &modules,
-        ));
+    sentences.decided_false.extend(written_class_apart);
     sentences
         .decided_false
         .sort_by(|left, right| (left.form, &left.sentence).cmp(&(right.form, &right.sentence)));
@@ -2638,7 +3010,8 @@ pub fn unjoined_hook_form(
 fn hook_sentences(
     loaded: &BackendDefinition,
     declarations: &BTreeMap<&str, Declared<'_>>,
-) -> Vec<Found> {
+    claims: &BTreeSet<&str>,
+) -> (Vec<Found>, bool) {
     let mut found = Vec::new();
     // The least priority number among the function equations of each symbol.
     let mut least_number = BTreeMap::<&str, u64>::new();
@@ -2652,8 +3025,9 @@ fn hook_sentences(
             *least = (*least).min(attributes.priority);
         }
     }
-    let claims: ValueClaims = loaded.value_claims_in_scope(CheckScope::All);
-    for pair in claims.unjoined() {
+    let value_claims: ValueClaims = loaded.hook_value_claims();
+    let had_stack_stop = value_claims.counts().condition_stack_stops > 0;
+    for pair in value_claims.unjoined() {
         let symbol = match pair.first.lhs.kind() {
             TermKind::Application { symbol, .. } => symbol.name.to_string(),
             _ => "?".to_owned(),
@@ -2688,7 +3062,6 @@ fn hook_sentences(
             verdict,
         ));
     }
-    let claims = claim_ids(loaded);
     for axiom in loaded.classified_axioms() {
         let (lhs, attributes, kind) = match axiom {
             ClassifiedAxiom::Simplification {
@@ -2714,7 +3087,7 @@ fn hook_sentences(
                 } => {
                     match never_paired::decide(
                         loaded,
-                        &claims,
+                        claims,
                         sort_parameters,
                         requires,
                         lhs,
@@ -2746,7 +3119,7 @@ fn hook_sentences(
             ));
         }
     }
-    found
+    (found, had_stack_stop)
 }
 
 /// The ceil axioms no check reads ([`UndecidedForm::CeilAxiomUnread`]): the ceil equations of the
@@ -3411,11 +3784,10 @@ const HOOK_VARIABLES: usize = 6;
 fn unit_law_sentences(
     definition: &Definition,
     module: &str,
-    loaded: &BackendDefinition,
+    has_unread_unit: bool,
+    has_hooked_unread_unit: bool,
 ) -> Vec<FalseSentence> {
-    if unit_law::unread_unit_laws(definition, module, &apart_every_reading(loaded)).is_some()
-        || !unit_law::hooked_unit_laws_unread(definition, module).is_empty()
-    {
+    if has_unread_unit || has_hooked_unread_unit {
         return Vec::new();
     }
     // The same-rank union (KCore R3): the meetings resting on no reading, one id set with the
@@ -3476,8 +3848,9 @@ fn unit_law_variant_sentences(
     definition: &Definition,
     module: &str,
     loaded: &BackendDefinition,
+    has_hooked_unread_unit: bool,
 ) -> Option<FalseSentence> {
-    if !unit_law::hooked_unit_laws_unread(definition, module).is_empty() {
+    if has_hooked_unread_unit {
         return None;
     }
     let found =
@@ -3545,13 +3918,13 @@ pub(crate) fn apart_every_reading(loaded: &BackendDefinition) -> impl Fn(&str, &
 fn unit_law_unread(
     definition: &Definition,
     module: &str,
-    loaded: &BackendDefinition,
+    unread: Option<&unit_law::UnreadUnitLaws>,
 ) -> Option<Found> {
     let unit_law::UnreadUnitLaws {
         outside,
         unmet,
         shapeless,
-    } = unit_law::unread_unit_laws(definition, module, &apart_every_reading(loaded))?;
+    } = unread?;
     let laws = unmet
         .iter()
         .map(|law| format!("{} with {}", law.symbol, law.unit))
@@ -3611,12 +3984,12 @@ fn unit_law_unread(
 /// model ((4), its last point), and no check meets the two. A run's finals would be an answer
 /// about the theory without the law, so the text is refused. Deciding the meeting
 /// (kk:t405-hook-attribute (D) for the hook's values) is precision not taken here.
-fn hooked_unit_law_unread(definition: &Definition, module: &str) -> Vec<Found> {
-    unit_law::hooked_unit_laws_unread(definition, module)
-        .into_iter()
+fn hooked_unit_law_unread(unread: &[unit_law::HookedUnitUnread<'_>]) -> Vec<Found> {
+    unread
+        .iter()
         .map(|found| {
-            let unit_law::UnitLaw { symbol, unit, .. } = found.law;
-            let beside = match found.silence {
+            let unit_law::UnitLaw { symbol, unit, .. } = &found.law;
+            let beside = match &found.silence {
                 Some(silence) => format!(
                     "a sentence at the silence {silence} (the catalogue's KK-ERRATUM-PARAMETRIC)"
                 ),
@@ -3664,12 +4037,8 @@ fn hooked_unit_law_unread(definition: &Definition, module: &str) -> Vec<Found> {
 /// refute nothing, is not decided here. Only equations whose right side holds a partial symbol,
 /// or which carry an `ensures` or a right side that is no term, are evaluated: an equation whose
 /// right side is a term of total symbols with no `ensures` gives every instance a value.
-fn existence_sentences(
-    loaded: &BackendDefinition,
-    errata_declarations: &errata::Declarations<'_>,
-    modules: &[&Module],
-) -> Vec<Found> {
-    existence_sentences_with_causes(loaded, errata_declarations, modules, false)
+fn existence_sentences(loaded: &BackendDefinition, shared: &SharedText<'_>) -> Vec<Found> {
+    existence_sentences_with_causes(loaded, &shared.existence_heads_monomorphic, false)
         .into_iter()
         .map(|(found, _)| found)
         .collect()
@@ -3687,7 +4056,13 @@ pub fn undecided_existence_causes(
 ) -> Vec<(UndecidedSentence, ValueNotShown)> {
     let modules = closure(definition, module);
     let errata_declarations = errata::Declarations::indexed(definition);
-    existence_sentences_with_causes(loaded, &errata_declarations, &modules, true)
+    let existence_heads: BTreeSet<&str> = theory_axioms(&errata_declarations, &modules)
+        .into_iter()
+        .filter_map(existence_head)
+        .filter(|head| head.sort_parameters.is_empty())
+        .map(|head| head.name.as_str())
+        .collect();
+    existence_sentences_with_causes(loaded, &existence_heads, true)
         .into_iter()
         .filter_map(|((sentence, verdict), cause)| match (verdict, cause) {
             (None, Some(cause)) => Some((sentence, cause)),
@@ -3889,12 +4264,10 @@ pub fn reading_id(reading: &ParameterReading) -> String {
 /// ([`BackendDefinition::equation_gives_a_value`]) and no cause.
 fn existence_sentences_with_causes(
     loaded: &BackendDefinition,
-    errata_declarations: &errata::Declarations<'_>,
-    modules: &[&Module],
+    existence_heads: &BTreeSet<&str>,
     causes: bool,
 ) -> Vec<(Found, Option<ValueNotShown>)> {
-    let theory = theory_axioms(errata_declarations, modules);
-    let exists = |symbol: &str| theory.iter().any(|axiom| written_existence(axiom, symbol));
+    let exists = |symbol: &str| existence_heads.contains(symbol);
     let mut evaluated = BTreeSet::<Term>::new();
     let mut found = Vec::new();
     for (rule, symbol) in existence_equations(loaded, &exists) {
@@ -3995,20 +4368,13 @@ fn existence_sentences_with_causes(
 /// arguments, at most [`HOOKED_EXISTENCE_TUPLES`] tuples, and a no value it finds by a reading-free
 /// evaluation is a decision. A hook the registry does not rule, its settled no value outside the
 /// tuples, is not found: the registry's gap, which the rows close hook by hook.
-fn hooked_existence_sentences(
-    loaded: &BackendDefinition,
-    errata_declarations: &errata::Declarations<'_>,
-    modules: &[&Module],
-) -> Vec<Found> {
-    let theory = theory_axioms(errata_declarations, modules);
+fn hooked_existence_sentences(loaded: &BackendDefinition, shared: &SharedText<'_>) -> Vec<Found> {
     loaded
         .symbols()
         .values()
         .filter(|symbol| symbol.attributes.hook.is_some() && symbol.sort_variables.is_empty())
         .flat_map(|symbol| {
-            let written = theory
-                .iter()
-                .any(|axiom| written_existence(axiom, symbol.name.as_ref()));
+            let written = shared.has_written_existence(symbol.name.as_ref());
             let total = symbol.attributes.total_declared_with_function();
             if !written && !total {
                 return Vec::new();
@@ -4551,9 +4917,9 @@ fn algebraic_sentences(
     loaded: &BackendDefinition,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
+    claims: &BTreeSet<&str>,
 ) -> Vec<Found> {
     let mut found = Vec::new();
-    let claims = claim_ids(loaded);
     for module in modules {
         for sentence in &module.sentences {
             let Sentence::Axiom {
@@ -4617,7 +4983,7 @@ fn algebraic_sentences(
                     // A sentence of the theory like any other, whatever its attribute is read to
                     // say (kk:t398-hooked-algebraic-attribute (1)): true of the hook's values at
                     // every argument, it adds nothing (its (2)).
-                    if hooked_law_holds(loaded, &claims, root, left, right) {
+                    if hooked_law_holds(loaded, claims, root, left, right) {
                         continue;
                     }
                     UndecidedForm::HookAlgebraic
@@ -4629,7 +4995,7 @@ fn algebraic_sentences(
                 {
                     list_sentence_false(laws, loaded, modules, root, left, right)
                 }
-                UndecidedForm::HookAlgebraic => hooked_sentence_false(loaded, &claims, left, right),
+                UndecidedForm::HookAlgebraic => hooked_sentence_false(loaded, claims, left, right),
                 UndecidedForm::CollectionIdempotence => {
                     map_idempotence_false(definition, laws, declarations, root)
                 }
@@ -5751,28 +6117,8 @@ fn no_junk_sentences(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
+    shared: &SharedText<'_>,
 ) -> Vec<(UndecidedSentence, Option<NoJunkVerdict>)> {
-    let axioms: Vec<&Pattern> = modules
-        .iter()
-        .flat_map(|module| &module.sentences)
-        .filter_map(|sentence| match sentence {
-            Sentence::Axiom { pattern, .. } => Some(pattern.as_ref()),
-            _ => None,
-        })
-        .collect();
-    // The axioms of the theory: those no erratum's ruling leaves out of it.
-    let theory: Vec<&Pattern> = modules
-        .iter()
-        .flat_map(|module| &module.sentences)
-        .filter_map(|sentence| match sentence {
-            Sentence::Axiom { pattern, .. }
-                if errata::matching_in(errata_declarations, sentence).is_none() =>
-            {
-                Some(pattern.as_ref())
-            }
-            _ => None,
-        })
-        .collect();
     // The text's sorts, over which a sort-parametric symbol's instances range; `None` where a sort
     // is declared with sort parameters, whose instances are unbounded.
     let sorts: Option<Vec<Sort>> = modules
@@ -5810,7 +6156,19 @@ fn no_junk_sentences(
                 continue;
             };
             let generators: BTreeSet<&str> = heads.iter().map(|head| head.name.as_str()).collect();
-            for (&name, declared) in declarations {
+            let candidates = shared
+                .declarations_at_sort(sort)
+                .iter()
+                .copied()
+                .chain(
+                    shared
+                        .variable_result_constructors
+                        .iter()
+                        .copied()
+                        .filter(|&name| declarations[name].result_sort != sort),
+                );
+            for name in candidates {
+                let declared = &declarations[name];
                 // A constructor whose result sort is a sort variable has an instance at `sort`, a
                 // constructor of `sort` as one declared there is (VARCTOR; t396 (14), per
                 // instance): beside the sentence where no head names it, and else read as any
@@ -5819,9 +6177,7 @@ fn no_junk_sentences(
                 // sort-parametric symbol.
                 let variable_result = matches!(declared.result_sort, Sort::Variable(_))
                     && has_attribute(declared.attributes, "constructor");
-                if (declared.result_sort != sort && !variable_result)
-                    || has_attribute(declared.attributes, "sortInjection")
-                {
+                if has_attribute(declared.attributes, "sortInjection") {
                     continue;
                 }
                 // A sort-parametric symbol is listed at the instances the sentence names, each
@@ -5855,16 +6211,12 @@ fn no_junk_sentences(
                 // Apart only at the linear shape, the whole axiom (WAPART, a8 2026-12-05): a
                 // ground argument or a shared variable parts the two at some arguments only, and
                 // reading it as heads apart could answer no model of a text with models.
-                let apart = generators.iter().all(|generator| {
-                    theory
-                        .iter()
-                        .any(|axiom| apart_everywhere(axiom, name, generator))
-                });
-                let met = generators.iter().all(|generator| {
-                    axioms
-                        .iter()
-                        .any(|axiom| written_meets(axiom, name, generator))
-                });
+                let apart = generators
+                    .iter()
+                    .all(|generator| shared.apart_everywhere(name, generator));
+                let met = generators
+                    .iter()
+                    .all(|generator| shared.written_meets(name, generator));
                 let selected = loaded
                     .symbols()
                     .get(name)
@@ -5872,7 +6224,7 @@ fn no_junk_sentences(
                 // Never decided false at a sort-parametric symbol: the apart sentences are read by
                 // symbol, not by instance, so they do not show which instance they part.
                 let verdict = (apart && unlisted.is_none() && in_theory)
-                    .then(|| no_junk_false(&theory, declarations, &generators, name, selected))
+                    .then(|| no_junk_false(shared, declarations, &generators, name, selected))
                     .flatten();
                 // An unlisted constructor beside a no-junk sentence of the theory, whatever its
                 // generators carry: kk:t396-ctor-attribute-alone gives it an element and may part
@@ -5890,7 +6242,7 @@ fn no_junk_sentences(
                 // parameters is here only beside the `\bottom` form, [`no_junk_heads`]'s.
                 let decided_by_injection = || match injections.as_slice() {
                     [injection] if unlisted.is_none() => {
-                        injection_apart(&theory, loaded, injection, sort, &heads, name, declared)
+                        injection_apart(shared, loaded, injection, sort, &heads, name, declared)
                             .is_some()
                     }
                     _ => false,
@@ -6002,7 +6354,7 @@ fn no_junk_sentences(
 /// KCore's rulings of 2026-12-04). No convention takes part: the no-junk and apart sentences are
 /// written.
 fn no_junk_false(
-    theory: &[&Pattern],
+    shared: &SharedText<'_>,
     declarations: &BTreeMap<&str, Declared<'_>>,
     generators: &BTreeSet<&str>,
     symbol: &str,
@@ -6017,18 +6369,14 @@ fn no_junk_false(
     }
     let declared = declarations.get(symbol);
     let parametric = declared.is_none_or(|declared| declared.parametric);
-    let ingredient = element_by(theory, symbol, parametric, selected).or_else(|| {
+    let ingredient = shared.element_by(symbol, parametric, selected).or_else(|| {
         declared
             .is_some_and(|declared| total_function(declared))
             .then_some(Some(TOTAL_FUNCTION_ENTRY))
     })?;
     generators
         .iter()
-        .all(|generator| {
-            theory
-                .iter()
-                .any(|axiom| apart_everywhere(axiom, symbol, generator))
-        })
+        .all(|generator| shared.apart_everywhere(symbol, generator))
         .then(|| {
             (
                 format!(
@@ -6079,9 +6427,9 @@ fn no_junk_false(
 /// - a sentence carries `overload{}(..)` or `symbol-overload{}(..)`: its members are generators.
 fn default_no_junk_apart_sentences(
     loaded: &BackendDefinition,
-    errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
+    shared: &SharedText<'_>,
 ) -> Vec<UndecidedSentence> {
     let sentences = || modules.iter().flat_map(|module| &module.sentences);
     if sentences().any(|sentence| {
@@ -6090,19 +6438,8 @@ fn default_no_junk_apart_sentences(
     }) {
         return Vec::new();
     }
-    // The axioms of the theory: those no erratum's ruling leaves out of it.
-    let theory: Vec<&Pattern> = sentences()
-        .filter_map(|sentence| match sentence {
-            Sentence::Axiom { pattern, .. }
-                if errata::matching_in(errata_declarations, sentence).is_none() =>
-            {
-                Some(pattern.as_ref())
-            }
-            _ => None,
-        })
-        .collect();
     let mut found = Vec::new();
-    for default in bearing_default_no_junks(errata_declarations, modules) {
+    for default in &shared.bearing_defaults {
         let (sort, generators) = (&default.sort, &default.constructors);
         if !default.sources.is_empty()
             || generators
@@ -6111,9 +6448,9 @@ fn default_no_junk_apart_sentences(
         {
             continue;
         }
-        for (&symbol, declared) in declarations {
-            if declared.result_sort != sort
-                || declared.parametric
+        for &symbol in shared.declarations_at_sort(sort) {
+            let declared = &declarations[symbol];
+            if declared.parametric
                 || declared.hooked
                 || has_attribute(declared.attributes, "constructor")
                 || has_attribute(declared.attributes, "anywhere")
@@ -6124,16 +6461,16 @@ fn default_no_junk_apart_sentences(
                 .symbols()
                 .get(symbol)
                 .is_some_and(|loaded| loaded.attributes.value_count_reader_selects());
-            let Some(ingredient) = element_by(&theory, symbol, false, selected)
+            let Some(ingredient) = shared
+                .element_by(symbol, false, selected)
                 .or_else(|| total_function(declared).then_some(Some(TOTAL_FUNCTION_ENTRY)))
             else {
                 continue;
             };
-            if !generators.iter().all(|generator| {
-                theory
-                    .iter()
-                    .any(|axiom| apart_everywhere(axiom, symbol, &generator.name))
-            }) {
+            if !generators
+                .iter()
+                .all(|generator| shared.apart_everywhere(symbol, &generator.name))
+            {
                 continue;
             }
             // A constructor of variable result sort is a generator at `sort` too, at its instance
@@ -6142,11 +6479,11 @@ fn default_no_junk_apart_sentences(
             // read loosely ([`apart_loosely`]), the no model may stand, and the default is refused
             // as the counted case is; where none does, the instance may be the element, and
             // nothing is found.
-            if !default.uncounted.iter().all(|constructor| {
-                theory
-                    .iter()
-                    .any(|axiom| apart_loosely(axiom, symbol, &constructor.name))
-            }) {
+            if !default
+                .uncounted
+                .iter()
+                .all(|constructor| shared.apart_loosely(symbol, &constructor.name))
+            {
                 continue;
             }
             found.push(UndecidedSentence {
@@ -6172,54 +6509,6 @@ fn default_no_junk_apart_sentences(
         }
     }
     found
-}
-
-/// Whether `axiom` is `\not(\and(a, b))` with `a` and `b` applications of `one` and `other`, in
-/// either order, whatever their sort parameters and arguments: a written apartness of the two in
-/// some form. Looser than [`apart_everywhere`], which reads one at every argument and only where
-/// neither has sort parameters: read where a refusal rests on it, it refuses where the strict
-/// test's apartness holds and more (VARCTOR's instance of a constructor of variable result sort).
-fn apart_loosely(axiom: &Pattern, one: &str, other: &str) -> bool {
-    let Pattern::Not { argument, .. } = axiom else {
-        return false;
-    };
-    let Pattern::And { arguments, .. } = argument.as_ref() else {
-        return false;
-    };
-    let [
-        Pattern::Application { symbol: first, .. },
-        Pattern::Application { symbol: second, .. },
-    ] = arguments.as_slice()
-    else {
-        return false;
-    };
-    (first.name == one && second.name == other) || (first.name == other && second.name == one)
-}
-
-/// What gives a symbol `name` of no sort parameters an element at every argument, for the forms
-/// that hold it apart from an injection by kk:t401-inj-ctor-distinct's convention: its one-value
-/// sentence, written in `theory` ([`written_existence`]), with no further entry named (`Some(None)`);
-/// else, where kk:t400-ctor-functional's reader's test selects it (`selected`), that entry's
-/// readings, each of which states it ([ruling.kore] (4): `one-value`'s one-value sentence,
-/// `at-least-one`'s `\ceil`), so the element rests on no reading, and the entry is named as the
-/// ingredient t401's clauses do not admit (`Some(Some(VALUE_COUNT_ENTRY))`); else nothing states
-/// one (`None`). Where the sentence is written it states the element whatever t400 reads, so the
-/// entry is not named. A symbol written `functional{}()` with no one-value sentence is selected
-/// all the same, and its element is t400's: t400's readings give it whichever
-/// kk:t397-functional-attribute-alone reads, so t397 is not asked.
-fn element_by(
-    theory: &[&Pattern],
-    name: &str,
-    parametric: bool,
-    selected: bool,
-) -> Option<Option<&'static str>> {
-    if theory.iter().any(|axiom| written_existence(axiom, name)) {
-        Some(None)
-    } else if selected && !parametric {
-        Some(Some(VALUE_COUNT_ENTRY))
-    } else {
-        None
-    }
 }
 
 /// Whether `declared` carries `function{}()` and `total{}()`, each written with no argument, at
@@ -6298,6 +6587,7 @@ fn no_junk_injection_sentences(
     loaded: &BackendDefinition,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
+    shared: &SharedText<'_>,
 ) -> Vec<FalseSentence> {
     let injections: Vec<&str> = declarations
         .iter()
@@ -6307,7 +6597,6 @@ fn no_junk_injection_sentences(
     let [injection] = injections.as_slice() else {
         return Vec::new();
     };
-    let theory = theory_axioms(errata_declarations, modules);
     let mut found = Vec::new();
     for module in modules {
         for sentence in &module.sentences {
@@ -6325,12 +6614,13 @@ fn no_junk_injection_sentences(
             let Some((sort, heads)) = no_junk_heads(pattern, attributes) else {
                 continue;
             };
-            for (&name, declared) in declarations {
+            for &name in shared.declarations_at_sort(sort) {
+                let declared = &declarations[name];
                 let Some(InjectionApart {
                     ingredient,
                     by_convention,
                     written,
-                }) = injection_apart(&theory, loaded, injection, sort, &heads, name, declared)
+                }) = injection_apart(shared, loaded, injection, sort, &heads, name, declared)
                 else {
                     continue;
                 };
@@ -6383,7 +6673,7 @@ struct InjectionApart<'a> {
 /// ([`apart_everywhere`]), and at least one head is of the first kind. Read by
 /// [`no_junk_sentences`] too, which leaves such a pair to this decided form (NJMIXED).
 fn injection_apart<'a>(
-    theory: &[&Pattern],
+    shared: &SharedText<'_>,
     loaded: &BackendDefinition,
     injection: &str,
     sort: &Sort,
@@ -6395,8 +6685,7 @@ fn injection_apart<'a>(
         return None;
     }
     let symbol = loaded.symbols().get(name)?;
-    let ingredient = element_by(
-        theory,
+    let ingredient = shared.element_by(
         name,
         declared.parametric,
         symbol.attributes.value_count_reader_selects(),
@@ -6419,10 +6708,8 @@ fn injection_apart<'a>(
                 _ => false,
             }
         } else {
-            let apart = head.sort_parameters.is_empty()
-                && theory
-                    .iter()
-                    .any(|axiom| apart_everywhere(axiom, name, &head.name));
+            let apart =
+                head.sort_parameters.is_empty() && shared.apart_everywhere(name, &head.name);
             written.insert(head.name.as_str());
             apart
         }
@@ -6664,12 +6951,32 @@ fn no_junk_domain_value_sentences(
 /// ([`UndecidedForm::NoJunkDefaultBound`]). Its t396 bullet is not read: that point is the written
 /// sentences'.
 fn no_junk_bound_sentences(
-    definition: &Definition,
     errata_declarations: &errata::Declarations<'_>,
     loaded: &BackendDefinition,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
+    shared: &SharedText<'_>,
     start: Option<&Pattern>,
+) -> (Vec<UndecidedSentence>, Vec<RunMet>) {
+    no_junk_bound_sentences_inner(
+        errata_declarations,
+        loaded,
+        modules,
+        declarations,
+        shared,
+        start,
+        None,
+    )
+}
+
+fn no_junk_bound_sentences_inner(
+    errata_declarations: &errata::Declarations<'_>,
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+    shared: &SharedText<'_>,
+    start: Option<&Pattern>,
+    mut start_unfree: Option<&mut Vec<(String, UndecidedSentence)>>,
 ) -> (Vec<UndecidedSentence>, Vec<RunMet>) {
     // The written no-junk sentences of the theory: the axiom, its sort, its generators' heads and
     // its module's name.
@@ -6695,7 +7002,7 @@ fn no_junk_bound_sentences(
     // kk:t396-ctor-attribute-alone's default no junk at the sorts with constructors and no written
     // no-junk sentence (AUDIT396-2 G1, AUDIT396-4, a8's ruling (B)), read after the written
     // sentences alone ([`default_no_junks`]).
-    let defaults = bearing_default_no_junks(errata_declarations, modules);
+    let defaults = &shared.bearing_defaults;
     // A sort-parametric generator member is a generator at each instance (t396 (14): the sort
     // variable names the member at every instance), which [`default_no_junks`] does not count:
     // reading the theory without those instances would weaken it (a no model read as a value).
@@ -6856,8 +7163,14 @@ fn no_junk_bound_sentences(
     // whose confinements rest on t396's default somewhere, over those and the defaults too, so
     // that a symbol whose equations cover a default's generators is determined there as under a
     // written no junk (AUDIT396-3, a8's ruling G1).
-    let determined =
-        determined_symbols(definition, errata_declarations, modules, declarations, &[]);
+    let determined = determined_symbols_with(
+        errata_declarations,
+        modules,
+        declarations,
+        &shared.generators,
+        &shared.separators,
+        &[],
+    );
     let started: BTreeSet<&str> = start.map(applied_symbols).unwrap_or_default();
     let applied: BTreeSet<&str> = modules
         .iter()
@@ -6896,8 +7209,13 @@ fn no_junk_bound_sentences(
     // The symbols a sentence of the theory demands a value of (KCore's demand route, NJONE-9
     // (1)), none determined: toward a finite bound only these, and those the start applies, count
     // before the run; the others count where the run meets them ((2), [`RunMet`]).
-    let demanded: BTreeSet<&str> =
-        demanded_symbols(definition, errata_declarations, modules, declarations);
+    let demanded: BTreeSet<&str> = demanded_symbols_with(
+        errata_declarations,
+        modules,
+        declarations,
+        &shared.generators,
+        &shared.separators,
+    );
     // What demands a value of the symbol `name`, not in `determined`, toward a finite bound
     // before the run: a sentence first, else the start.
     let demander = |name: &str, determined: &BTreeSet<&str>| {
@@ -6912,12 +7230,29 @@ fn no_junk_bound_sentences(
         }
     };
     let mut run_met: Vec<RunMet> = Vec::new();
-    let at = |sort: &Sort, name: &str| matches!(sort, Sort::Application { name: own, arguments } if own == name && arguments.is_empty());
+    let collection_sorts: Vec<(Sort, &str, &str, &str, &[Sort])> = collections
+        .iter()
+        .map(|&(collection, hook, domain, element_sorts)| {
+            (
+                Sort::Application {
+                    name: collection.to_owned(),
+                    arguments: Vec::new(),
+                },
+                collection,
+                hook,
+                domain,
+                element_sorts,
+            )
+        })
+        .collect();
     // The generators no sentence may make one element with another term (the t396 bullet).
-    let free = free_generators(definition, errata_declarations, modules, declarations);
+    let free = Free {
+        candidates: free_candidates(&shared.generators, declarations),
+        ties: shared.tied_generators.clone(),
+    };
     // Infinitely many terms are infinitely many elements in every model only where the
     // constructors are apart and injective there: Layer 1 ([`Apart`]), beside the free set.
-    let apart = Apart::of(errata_declarations, modules, declarations);
+    let apart = shared.apart();
     let unfree = |head: &Symbol| {
         !free.contains(head)
             || (declarations
@@ -6956,8 +7291,9 @@ fn no_junk_bound_sentences(
                 lead: &dyn Fn() -> String,
                 found: &mut Vec<UndecidedSentence>,
                 run_met: &mut Vec<RunMet>| {
-        for (&name, declared) in declarations {
-            if declared.result_sort != sort || declared.parametric || generator(name) {
+        for &name in shared.declarations_at_sort(sort) {
+            let declared = &declarations[name];
+            if declared.parametric || generator(name) {
                 continue;
             }
             if determined.contains(name) {
@@ -6978,13 +7314,13 @@ fn no_junk_bound_sentences(
                 }),
             }
         }
-        for (collection, hook, domain, element_sorts) in &collections {
+        for (collection_sort, collection, hook, domain, element_sorts) in &collection_sorts {
             if !element_sorts.contains(sort) {
                 continue;
             }
-            for (&name, declared) in declarations {
-                if !at(declared.result_sort, collection)
-                    || declared.parametric
+            for &name in shared.declarations_at_sort(collection_sort) {
+                let declared = &declarations[name];
+                if declared.parametric
                     || attribute_string(declared.attributes, "hook")
                         .is_some_and(|own| own.starts_with(domain))
                 {
@@ -7038,32 +7374,57 @@ fn no_junk_bound_sentences(
             if !infinite(heads) || !heads.iter().any(|head| unfree(head) && constructor(head)) {
                 continue;
             }
-            for (&name, declared) in declarations {
-                if declared.result_sort != *sort
-                    || declared.parametric
-                    || heads.iter().any(|head| head.name == name)
-                {
+            let mut tied_cache: Option<String> = None;
+            for &name in shared.declarations_at_sort(sort) {
+                let declared = &declarations[name];
+                if declared.parametric || heads.iter().any(|head| head.name == name) {
                     continue;
                 }
-                let Some(by) = applier(name) else {
-                    continue;
-                };
-                let tied = heads
-                    .iter()
-                    .filter(|head| unfree(head))
-                    .map(|head| instance_name(head))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                found.push(UndecidedSentence {
-                    form: UndecidedForm::NoJunkUnfree,
-                    sentence: format!(
-                        "the no-junk axiom {} of the module {module}, whose generators build \
-                         infinitely many terms of its sort {sort}, {tied} not free, beside \
-                         {name} at {sort}, no generator and not determined, which {by} applies",
-                        axiom()
-                    ),
-                });
-                break;
+                if let Some(by) = applier(name) {
+                    let tied = tied_cache.get_or_insert_with(|| {
+                        heads
+                            .iter()
+                            .filter(|head| unfree(head))
+                            .map(|head| instance_name(head))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    });
+                    found.push(UndecidedSentence {
+                        form: UndecidedForm::NoJunkUnfree,
+                        sentence: format!(
+                            "the no-junk axiom {} of the module {module}, whose generators build \
+                             infinitely many terms of its sort {sort}, {tied} not free, beside \
+                             {name} at {sort}, no generator and not determined, which {by} applies",
+                            axiom()
+                        ),
+                    });
+                    break;
+                }
+                if let Some(out) = start_unfree.as_deref_mut()
+                    && !determined.contains(name)
+                {
+                    let tied = tied_cache.get_or_insert_with(|| {
+                        heads
+                            .iter()
+                            .filter(|head| unfree(head))
+                            .map(|head| instance_name(head))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    });
+                    out.push((
+                        name.to_owned(),
+                        UndecidedSentence {
+                            form: UndecidedForm::NoJunkUnfree,
+                            sentence: format!(
+                                "the no-junk axiom {} of the module {module}, whose generators \
+                                 build infinitely many terms of its sort {sort}, {tied} not free, \
+                                 beside {name} at {sort}, no generator and not determined, which \
+                                 the start applies",
+                                axiom()
+                            ),
+                        },
+                    ));
+                }
             }
             continue;
         };
@@ -7114,7 +7475,7 @@ fn no_junk_bound_sentences(
                 grown = true;
             }
         }
-        for default in &defaults {
+        for default in defaults {
             if !confined.contains_key(&default.sort)
                 && let Some(readings) = default_bound(default, &confined)
             {
@@ -7125,6 +7486,9 @@ fn no_junk_bound_sentences(
         if !grown {
             break;
         }
+    }
+    if confined.len() == firm.len() {
+        return (found, run_met);
     }
     let seeded = |sort: &Sort| {
         confined.contains_key(sort) && !firm.contains(sort) && !decided.contains(sort)
@@ -7154,12 +7518,13 @@ fn no_junk_bound_sentences(
     // generators: left sides covering the fewer would determine a symbol the full set leaves
     // undetermined, and keep a firing back; there the written sentences' alone are read.
     let determined = if uncounted.is_empty() {
-        determined_symbols(
-            definition,
+        determined_symbols_with(
             errata_declarations,
             modules,
             declarations,
-            &defaults,
+            &shared.generators,
+            &shared.separators,
+            defaults,
         )
     } else {
         determined.clone()
@@ -7186,7 +7551,7 @@ fn no_junk_bound_sentences(
             &mut run_met,
         );
     }
-    for default in &defaults {
+    for default in defaults {
         if !seeded(&default.sort) {
             continue;
         }
@@ -7224,6 +7589,7 @@ fn no_junk_bound_sentences(
 
 /// kk:t396-ctor-attribute-alone's default no junk at a sort with constructors
 /// ([`default_no_junks`]): the sort and its generators.
+#[derive(Clone)]
 struct DefaultNoJunk<'m> {
     sort: Sort,
     /// The symbols of result sort `sort` that carry `constructor{}()`, those heading an equation
@@ -7241,34 +7607,6 @@ struct DefaultNoJunk<'m> {
     /// The sorts below `sort` along the written subsort relation, closed under transitivity: each
     /// injection `inj{S', sort}` from one is a generator.
     sources: Vec<Sort>,
-}
-
-/// The default no junks of the theory of `modules` that bear ([`default_no_junks`]): those at
-/// sorts with no written no-junk sentence, one carrying `constructor{}()` that no erratum's ruling
-/// leaves out ([`no_junk_heads`]; AUDIT396-4, a8's ruling (B): t396 bears only where no written
-/// sentence decides the fact, t816 (3)). Read by [`no_junk_bound_sentences`] and
-/// [`default_no_junk_apart_sentences`] alike.
-fn bearing_default_no_junks<'m>(
-    errata_declarations: &errata::Declarations<'_>,
-    modules: &[&'m Module],
-) -> Vec<DefaultNoJunk<'m>> {
-    let written: BTreeSet<&Sort> = modules
-        .iter()
-        .flat_map(|module| &module.sentences)
-        .filter_map(|sentence| match sentence {
-            Sentence::Axiom {
-                pattern,
-                attributes,
-                ..
-            } if errata::matching_in(errata_declarations, sentence).is_none() => {
-                no_junk_heads(pattern, attributes).map(|(sort, _)| sort)
-            }
-            _ => None,
-        })
-        .collect();
-    let mut defaults = default_no_junks(errata_declarations, modules);
-    defaults.retain(|default| !written.contains(&default.sort));
-    defaults
 }
 
 /// The default no junks of the theory of `modules` (AUDIT396-2, a8's ruling G1): at each sort
@@ -7394,26 +7732,25 @@ fn default_no_junks<'m>(
             found.extend(members);
         }
     }
-    // The written subsort pairs, lesser to greater.
-    let pairs: BTreeSet<(&Sort, &Sort)> = sentences()
-        .filter(|sentence| errata::matching_in(errata_declarations, sentence).is_none())
-        .filter_map(|sentence| match sentence {
-            Sentence::Axiom { attributes, .. } => Some(attributes),
-            _ => None,
-        })
-        .flat_map(|attributes| &attributes.0)
-        .filter_map(|attribute| match attribute {
-            Pattern::Application { symbol, arguments }
-                if symbol.name == KoreAttribute::Subsort.as_str() && arguments.is_empty() =>
+    // The written subsort pairs, indexed by greater sort for O(reachable) reverse traversal.
+    let mut lesser_of: BTreeMap<&Sort, Vec<&Sort>> = BTreeMap::new();
+    for sentence in sentences() {
+        if errata::matching_in(errata_declarations, sentence).is_some() {
+            continue;
+        }
+        let Sentence::Axiom { attributes, .. } = sentence else {
+            continue;
+        };
+        for attribute in &attributes.0 {
+            if let Pattern::Application { symbol, arguments } = attribute
+                && symbol.name == KoreAttribute::Subsort.as_str()
+                && arguments.is_empty()
+                && let [lesser, greater] = symbol.sort_parameters.as_slice()
             {
-                match symbol.sort_parameters.as_slice() {
-                    [lesser, greater] => Some((lesser, greater)),
-                    _ => None,
-                }
+                lesser_of.entry(greater).or_default().push(lesser);
             }
-            _ => None,
-        })
-        .collect();
+        }
+    }
     constructors
         .into_iter()
         .filter_map(|(sort, constructors)| {
@@ -7426,9 +7763,9 @@ fn default_no_junks<'m>(
             let mut sources: BTreeSet<&Sort> = BTreeSet::new();
             let mut frontier = vec![&sort];
             while let Some(greater) = frontier.pop() {
-                for (lesser, target) in &pairs {
-                    if *target == greater && **lesser != sort && sources.insert(*lesser) {
-                        frontier.push(*lesser);
+                for &lesser in lesser_of.get(greater).into_iter().flatten() {
+                    if *lesser != sort && sources.insert(lesser) {
+                        frontier.push(lesser);
                     }
                 }
             }
@@ -7505,14 +7842,13 @@ fn parametric_member<'m>(modules: &[&'m Module]) -> Option<&'m str> {
 ///   another argument, or a sibling of one number) it demands;
 /// - every other sentence (a written apartness or meet, a no-junk sentence, a claim, ...)
 ///   demands at every application it holds.
-fn demanded_symbols<'m>(
-    definition: &Definition,
+fn demanded_symbols_with<'m>(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
     declarations: &BTreeMap<&'m str, Declared<'m>>,
+    generators: &BTreeSet<&'m str>,
+    separators: &Separators<'m>,
 ) -> BTreeSet<&'m str> {
-    let generators = generators(errata_declarations, modules);
-    let separators = Separators::of(definition, errata_declarations, modules, declarations);
     let read: Vec<(&'m Pattern, &'m Attributes, bool)> = modules
         .iter()
         .flat_map(|module| &module.sentences)
@@ -7569,7 +7905,7 @@ fn demanded_symbols<'m>(
     }
     let conflicted: BTreeSet<&str> = equations
         .iter()
-        .filter(|(_, defined)| conflicting(defined, &separators))
+        .filter(|(_, defined)| conflicting(defined, separators))
         .map(|(&name, _)| name)
         .collect();
     let mut demanded: BTreeSet<&'m str> = BTreeSet::new();
@@ -7599,7 +7935,7 @@ fn demanded_symbols<'m>(
                     .iter()
                     .all(|argument| separators.apart_built(argument))
         });
-        equation_demands(pattern, &generators, &one_value, gives_value, &mut demanded);
+        equation_demands(pattern, generators, &one_value, gives_value, &mut demanded);
     }
     demanded
 }
@@ -7692,6 +8028,7 @@ impl Free<'_> {
 /// ([`generators`]) that are not `function{}()` and not tied ([`tied_generators`]). A function
 /// generator, `function{}()` listed in a no-junk sentence, is never free: its terms are values of
 /// its equations, not elements it builds.
+#[cfg(test)]
 fn free_generators<'m>(
     definition: &Definition,
     errata_declarations: &errata::Declarations<'_>,
@@ -7761,6 +8098,7 @@ const LAWS: [&str; 6] = [
 /// apartness ([`Apart`], k-rust-a8's ruling (d) of 2026-12-05: t396 (4)'s clash gated by its own
 /// syntactic precondition) and never the free set: one pass, no fixed point, and no generator
 /// free on its own account.
+#[cfg(test)]
 pub(crate) fn tied_generators<'m>(
     definition: &Definition,
     errata_declarations: &errata::Declarations<'_>,
@@ -7768,6 +8106,28 @@ pub(crate) fn tied_generators<'m>(
     declarations: &BTreeMap<&'m str, Declared<'m>>,
 ) -> Ties<'m> {
     let generators = generators(errata_declarations, modules);
+    let axioms = equation_axioms(errata_declarations, modules);
+    // (d)'s separation reads Layer 1's apartness only ([`Apart`]), never the free set it
+    // decides: one pass, no fixed point.
+    let separators = Separators::of(definition, errata_declarations, modules, declarations);
+    tied_generators_with(
+        errata_declarations,
+        modules,
+        declarations,
+        &generators,
+        &axioms,
+        &separators,
+    )
+}
+
+fn tied_generators_with<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+    declarations: &BTreeMap<&'m str, Declared<'m>>,
+    generators: &BTreeSet<&'m str>,
+    axioms: &BTreeMap<&'m str, Vec<EquationAxiom<'m>>>,
+    separators: &Separators<'m>,
+) -> Ties<'m> {
     let functions: BTreeSet<&'m str> = declarations
         .iter()
         .filter(|(name, declared)| {
@@ -7775,20 +8135,16 @@ pub(crate) fn tied_generators<'m>(
         })
         .map(|(name, _)| *name)
         .collect();
-    let axioms = equation_axioms(errata_declarations, modules);
     let namings = Namings::of(errata_declarations, modules, declarations, &functions);
-    let exempt = namings.exempt(&functions, &axioms);
-    // (d)'s separation reads Layer 1's apartness only ([`Apart`]), never the free set it
-    // decides: one pass, no fixed point.
-    let separators = Separators::of(definition, errata_declarations, modules, declarations);
+    let exempt = namings.exempt(&functions, axioms);
     let decided = Decided {
-        met: namings.met(&separators, &functions, &axioms),
+        met: namings.met(separators, &functions, axioms),
         exempt,
     };
     unlisted_ties(
         errata_declarations,
         modules,
-        &generators,
+        generators,
         &functions,
         &decided,
     )
@@ -8450,9 +8806,9 @@ impl<'m> Ties<'m> {
 
     /// The names of the generators tied at some instance: the overload lanes' tie class
     /// ([`tie_class`]) reads ties by name, so one tied instance puts the name in it.
-    pub(crate) fn names(self) -> BTreeSet<&'m str> {
-        let mut names = self.every;
-        names.extend(self.instances.into_iter().map(|(name, _)| name));
+    pub(crate) fn names(&self) -> BTreeSet<&'m str> {
+        let mut names = self.every.clone();
+        names.extend(self.instances.iter().map(|&(name, _)| name));
         names
     }
 
@@ -8550,8 +8906,9 @@ pub(crate) struct Apart<'m> {
     /// sentence the scan cannot read.
     every: Ties<'m>,
     /// The written instance pairs a sentence equates, each side headed by a constructor in
-    /// scope (assoc and comm give `(s, s)`).
-    pairs: Vec<(&'m Symbol, &'m Symbol)>,
+    /// scope (assoc and comm give `(s, s)`), indexed by each participant's symbol name for
+    /// O(deg(symbol)) lookups instead of scanning every pair.
+    pairs_by_name: BTreeMap<&'m str, Vec<(&'m Symbol, &'m Symbol)>>,
 }
 
 impl<'m> Apart<'m> {
@@ -8714,10 +9071,23 @@ impl<'m> Apart<'m> {
             }
         }
         let Scan { every, pairs, .. } = scan;
+        let mut pairs_by_name: BTreeMap<&'m str, Vec<(&'m Symbol, &'m Symbol)>> = BTreeMap::new();
+        for &(p, q) in &pairs {
+            pairs_by_name
+                .entry(p.name.as_str())
+                .or_default()
+                .push((p, q));
+            if q.name != p.name {
+                pairs_by_name
+                    .entry(q.name.as_str())
+                    .or_default()
+                    .push((p, q));
+            }
+        }
         Apart {
             scope,
             every,
-            pairs,
+            pairs_by_name,
         }
     }
 
@@ -8732,10 +9102,15 @@ impl<'m> Apart<'m> {
     pub(crate) fn apart(&self, one: &Symbol, other: &Symbol) -> bool {
         self.constructor(one)
             && self.constructor(other)
-            && !self.pairs.iter().any(|(p, q)| {
-                (instance_meets(p, one) && instance_meets(q, other))
-                    || (instance_meets(p, other) && instance_meets(q, one))
-            })
+            && !self
+                .pairs_by_name
+                .get(one.name.as_str())
+                .into_iter()
+                .flatten()
+                .any(|(p, q)| {
+                    (instance_meets(p, one) && instance_meets(q, other))
+                        || (instance_meets(p, other) && instance_meets(q, one))
+                })
     }
 
     /// Whether the instance `symbol` passes the scan against every constructor, itself
@@ -8743,8 +9118,10 @@ impl<'m> Apart<'m> {
     pub(crate) fn unequated(&self, symbol: &Symbol) -> bool {
         self.constructor(symbol)
             && !self
-                .pairs
-                .iter()
+                .pairs_by_name
+                .get(symbol.name.as_str())
+                .into_iter()
+                .flatten()
                 .any(|(p, q)| instance_meets(p, symbol) || instance_meets(q, symbol))
     }
 
@@ -8754,10 +9131,7 @@ impl<'m> Apart<'m> {
         self.scope.contains_key(name)
             && !self.every.every.contains(name)
             && !self.every.instances.iter().any(|(tied, _)| *tied == name)
-            && !self
-                .pairs
-                .iter()
-                .any(|(one, other)| one.name == name || other.name == name)
+            && !self.pairs_by_name.contains_key(name)
     }
 }
 
@@ -9364,15 +9738,14 @@ fn projection_domain(axiom: &Pattern) -> Option<(&Symbol, &Variable, &Pattern)> 
 /// where the text declares one `sortInjection{}()` symbol; with several, which one the generator
 /// is stays unsaid, and a default with injections is not read (fewer no junks, fewer symbols
 /// determined).
-fn determined_symbols<'m>(
-    definition: &Definition,
+fn determined_symbols_with<'m>(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
     declarations: &BTreeMap<&'m str, Declared<'m>>,
+    generators: &BTreeSet<&'m str>,
+    separators: &Separators<'m>,
     defaults: &[DefaultNoJunk<'m>],
 ) -> BTreeSet<&'m str> {
-    let generators = generators(errata_declarations, modules);
-    let separators = Separators::of(definition, errata_declarations, modules, declarations);
     // The defaults' injections, one instance `inj{S', S}` per source.
     let injection: Option<&str> = {
         let mut injections = declarations
@@ -9514,43 +9887,156 @@ fn determined_symbols<'m>(
         })
         .map(|(&name, _)| name)
         .collect();
-    // To the least fixed point: a right side may apply a symbol already determined, whose value
-    // at every argument is then the one the sentences give (KCore, NJONE-8: initEnvCell).
-    loop {
-        let values: BTreeSet<&str> = builders.union(&determined).copied().collect();
-        let grown: Vec<&'m str> = candidates
-            .iter()
-            .filter(|(name, _)| !determined.contains(name))
-            .filter(|(name, defined)| {
-                let domain = domains.get(name).map_or(&[][..], Vec::as_slice);
-                if domain.is_empty() {
-                    return covered_equations(defined, &separators, &values, &signatures, &arity);
-                }
-                let ([equation], [(bound, shape)]) = (defined.as_slice(), domain) else {
-                    return false;
-                };
-                let ([argument], Pattern::Variable(value)) =
-                    (equation.arguments.as_slice(), equation.right)
-                else {
-                    return false;
-                };
-                equation.unconditional
-                    && !equation.owise
-                    && !equation.prioritized
-                    && value == *bound
-                    && *argument == *shape
-                    && separators.apart_built(argument)
-                    && declarations
-                        .get(name)
-                        .is_some_and(|declared| value.sort == *declared.result_sort)
-                    && argument.free_variables() == BTreeSet::from([value.clone()])
-            })
-            .map(|(name, _)| *name)
-            .collect();
-        if grown.is_empty() {
-            return determined;
+    // Domain-shaped candidates do not depend on `determined`, so decide them once up front.
+    let mut regular: BTreeMap<&'m str, Vec<DefiningEquation<'m>>> = BTreeMap::new();
+    for (name, defined) in candidates {
+        let domain = domains.get(name).map_or(&[][..], Vec::as_slice);
+        if domain.is_empty() {
+            regular.insert(name, defined);
+            continue;
         }
-        determined.extend(grown);
+        let ([equation], [(bound, shape)]) = (defined.as_slice(), domain) else {
+            continue;
+        };
+        let ([argument], Pattern::Variable(value)) = (equation.arguments.as_slice(), equation.right)
+        else {
+            continue;
+        };
+        if equation.unconditional
+            && !equation.owise
+            && !equation.prioritized
+            && value == *bound
+            && *argument == *shape
+            && separators.apart_built(argument)
+            && declarations
+                .get(name)
+                .is_some_and(|declared| value.sort == *declared.result_sort)
+            && argument.free_variables() == BTreeSet::from([value.clone()])
+        {
+            determined.insert(name);
+        }
+    }
+    // Kahn's reverse-topological propagation for the least fixed point: because `built_of`
+    // requires every non-builder RHS callee to already be in `determined`, no symbol in a
+    // non-trivial RHS call-graph SCC can ever enter `determined`, and each reachable acyclic
+    // candidate needs `conflicting` + `covered` checked at most once (only when all its RHS
+    // dependencies are satisfied).
+    let mut rhs_deps: BTreeMap<&'m str, BTreeSet<&'m str>> = BTreeMap::new();
+    for (&name, defined) in &regular {
+        let mut syms: BTreeSet<&'m str> = BTreeSet::new();
+        let static_ok = defined.iter().all(|equation| {
+            if !equation.unconditional {
+                return false;
+            }
+            let mut bound: BTreeSet<Variable> = BTreeSet::new();
+            let mut linear = true;
+            for argument in &equation.arguments {
+                for variable in element_variables(argument) {
+                    linear &= bound.insert(variable.clone());
+                }
+            }
+            if !linear
+                || !equation
+                    .arguments
+                    .iter()
+                    .all(|argument| separators.apart_built(argument))
+            {
+                return false;
+            }
+            bound.extend(
+                equation
+                    .argument_variables
+                    .iter()
+                    .map(|variable| (*variable).clone()),
+            );
+            collect_built_of_symbols(equation.right, &bound, &mut syms)
+        });
+        if static_ok {
+            rhs_deps.insert(name, syms);
+        }
+    }
+    let mut in_degree: BTreeMap<&'m str, usize> = BTreeMap::new();
+    let mut dependents: BTreeMap<&'m str, Vec<&'m str>> = BTreeMap::new();
+    let mut ready: Vec<&'m str> = Vec::new();
+    for (&name, syms) in &rhs_deps {
+        if determined.contains(name) {
+            continue;
+        }
+        let mut needed = Vec::new();
+        let mut satisfiable = true;
+        for &sym in syms {
+            if builders.contains(sym) || determined.contains(sym) {
+                continue;
+            }
+            if !rhs_deps.contains_key(sym) {
+                satisfiable = false;
+                break;
+            }
+            needed.push(sym);
+        }
+        if !satisfiable {
+            continue;
+        }
+        let deg = needed.len();
+        in_degree.insert(name, deg);
+        if deg == 0 {
+            ready.push(name);
+        } else {
+            for dep in needed {
+                dependents.entry(dep).or_default().push(name);
+            }
+        }
+    }
+    while let Some(name) = ready.pop() {
+        let defined = &regular[name];
+        if conflicting(defined, separators) {
+            continue;
+        }
+        let rows: Vec<Vec<Cell<'_>>> = defined
+            .iter()
+            .map(|equation| {
+                equation
+                    .arguments
+                    .iter()
+                    .map(|pattern| Cell::of(pattern))
+                    .collect()
+            })
+            .collect();
+        if !covered(rows, &signatures, &arity) {
+            continue;
+        }
+        if determined.insert(name) {
+            for &caller in dependents.get(name).into_iter().flatten() {
+                if let Some(deg) = in_degree.get_mut(caller) {
+                    *deg -= 1;
+                    if *deg == 0 {
+                        ready.push(caller);
+                    }
+                }
+            }
+        }
+    }
+    determined
+}
+
+/// Checks the structural validity of `built_of(pattern, _, bound)` and collects every applied
+/// symbol name into `symbols`. Returns `false` if `pattern` has an unbound variable or a
+/// construct `built_of` rejects.
+fn collect_built_of_symbols<'m>(
+    pattern: &'m Pattern,
+    bound: &BTreeSet<Variable>,
+    symbols: &mut BTreeSet<&'m str>,
+) -> bool {
+    match pattern {
+        Pattern::Variable(variable) => bound.contains(variable),
+        Pattern::DomainValue { .. } => true,
+        Pattern::Application { symbol, arguments } => {
+            symbols.insert(symbol.name.as_str());
+            arguments
+                .iter()
+                .all(|argument| collect_built_of_symbols(argument, bound, symbols))
+        }
+        _ => false,
     }
 }
 
@@ -9593,57 +10079,6 @@ fn decided_hook(declared: &Declared<'_>, modules: &[&Module]) -> bool {
     }
 }
 
-/// Whether the defining equations `defined` of one symbol are covered exempt equations
-/// ([`determined_symbols`] (b)).
-fn covered_equations(
-    defined: &[DefiningEquation<'_>],
-    separators: &Separators<'_>,
-    values: &BTreeSet<&str>,
-    signatures: &[Vec<&Symbol>],
-    arity: &dyn Fn(&Symbol) -> Option<usize>,
-) -> bool {
-    let exempt = defined.iter().all(|equation| {
-        // Linear: no variable stands twice among the arguments as read.
-        let mut bound: BTreeSet<Variable> = BTreeSet::new();
-        let mut linear = true;
-        for argument in &equation.arguments {
-            for variable in element_variables(argument) {
-                linear &= bound.insert(variable.clone());
-            }
-        }
-        bound.extend(
-            equation
-                .argument_variables
-                .iter()
-                .map(|variable| (*variable).clone()),
-        );
-        equation.unconditional
-            && linear
-            && equation
-                .arguments
-                .iter()
-                .all(|argument| separators.apart_built(argument))
-            && built_of(equation.right, values, &bound)
-    });
-    // No two equations of one number whose left sides share an instance give different right
-    // sides: that would equate two generator terms through the symbol. Siblings of different
-    // numbers are separated (kk:t12-eq-priority-owise, NJONE-9 (2)): `priority{}(..)` is read.
-    if !exempt || conflicting(defined, separators) {
-        return false;
-    }
-    let rows: Vec<Vec<Cell<'_>>> = defined
-        .iter()
-        .map(|equation| {
-            equation
-                .arguments
-                .iter()
-                .map(|pattern| Cell::of(pattern))
-                .collect()
-        })
-        .collect();
-    covered(rows, signatures, arity)
-}
-
 /// The element variables of `pattern`, each occurrence.
 fn element_variables(pattern: &Pattern) -> Vec<&Variable> {
     match pattern {
@@ -9657,20 +10092,6 @@ fn element_variables(pattern: &Pattern) -> Vec<&Variable> {
 
 /// Whether `pattern` is built from the generators `builders`, domain values and the variables
 /// `bound`.
-fn built_of(pattern: &Pattern, builders: &BTreeSet<&str>, bound: &BTreeSet<Variable>) -> bool {
-    match pattern {
-        Pattern::Variable(variable) => bound.contains(variable),
-        Pattern::DomainValue { .. } => true,
-        Pattern::Application { symbol, arguments } => {
-            builders.contains(symbol.name.as_str())
-                && arguments
-                    .iter()
-                    .all(|argument| built_of(argument, builders, bound))
-        }
-        _ => false,
-    }
-}
-
 /// A cell of a row of left sides ([`covered`]): any term, or a generator's application.
 #[derive(Clone, Copy)]
 enum Cell<'p> {
@@ -9926,8 +10347,8 @@ fn no_junk_unlisted_injection_sentences(
 fn written_equality_sentences(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
+    shared: &SharedText<'_>,
 ) -> Vec<Found> {
-    let theory = theory_axioms(errata_declarations, modules);
     let mut found = Vec::new();
     for module in modules {
         for sentence in &module.sentences {
@@ -9976,14 +10397,10 @@ fn written_equality_sentences(
                     return None;
                 }
                 let (general, valued) = (general.name.as_str(), valued.name.as_str());
-                if theory.iter().any(|axiom| written_existence(axiom, valued))
-                    && theory
-                        .iter()
-                        .any(|axiom| apart_everywhere(axiom, general, valued))
-                {
+                if shared.has_written_existence(valued) && shared.apart_everywhere(general, valued) {
                     return Some((general, valued, None));
                 }
-                equation_value_apart(errata_declarations, modules, &theory, valued, general)
+                equation_value_apart(errata_declarations, modules, shared, valued, general)
                     .map(|through| (general, valued, Some(through)))
             }) else {
                 continue;
@@ -10062,10 +10479,9 @@ fn written_equality_sentences(
 /// an equation whose left side is the injection's, is a sentence the load refuses before the
 /// whole text is read.
 fn equated_injection_sentences(
-    errata_declarations: &errata::Declarations<'_>,
     loaded: &BackendDefinition,
-    modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
+    shared: &SharedText<'_>,
 ) -> Vec<FalseSentence> {
     /// Whether `premise` is `\top` or a conjunction (`\and`, nested) of `\top`s.
     fn always(premise: &Pattern) -> bool {
@@ -10083,9 +10499,8 @@ fn equated_injection_sentences(
     let [injection] = injections.as_slice() else {
         return Vec::new();
     };
-    let theory = theory_axioms(errata_declarations, modules);
     let mut found = Vec::new();
-    for (name, equations) in equation_axioms(errata_declarations, modules) {
+    for (&name, equations) in &shared.equations {
         let (Some(declared), Some(symbol)) = (declarations.get(name), loaded.symbols().get(name))
         else {
             continue;
@@ -10099,8 +10514,7 @@ fn equated_injection_sentences(
         if declared.parametric || apart_sources.is_empty() {
             continue;
         }
-        let Some(ingredient) = element_by(
-            &theory,
+        let Some(ingredient) = shared.element_by(
             name,
             declared.parametric,
             symbol.attributes.value_count_reader_selects(),
@@ -10149,7 +10563,7 @@ fn equated_injection_sentences(
             if head.name != *injection
                 || target != declared.result_sort
                 || !apart_sources.contains(source)
-                || !written_one_element(&theory, argument)
+                || !shared.written_one_element(argument)
             {
                 continue;
             }
@@ -10244,8 +10658,8 @@ fn no_value_sentences(
     loaded: &BackendDefinition,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
+    shared: &SharedText<'_>,
 ) -> (Vec<FalseSentence>, Vec<UndecidedSentence>) {
-    let theory = theory_axioms(errata_declarations, modules);
     // Each sentence stating an application empty at every valuation: the axiom, its module and
     // the application.
     let mut empty: Vec<(&Pattern, &str, &Pattern, bool)> = Vec::new();
@@ -10278,7 +10692,7 @@ fn no_value_sentences(
             "the axiom {} of the module {module}",
             Printer::compact().print_pattern(pattern)
         );
-        let element = element_of(&theory, loaded, declarations, application);
+        let element = element_of(shared, loaded, declarations, application);
         if !read {
             // A function's term may be empty (kk:t128-eq-rhs-bottom's matter): not refused.
             let function_head = matches!(application, Pattern::Application { symbol, .. }
@@ -10398,7 +10812,7 @@ fn empty_by_form(pattern: &Pattern) -> bool {
 /// readings give some symbol of it its element; [`TermElement::Residue`] where each symbol has
 /// an element so or is a residue symbol, and some is one; `None` where some symbol is neither.
 fn element_of(
-    theory: &[&Pattern],
+    shared: &SharedText<'_>,
     loaded: &BackendDefinition,
     declarations: &BTreeMap<&str, Declared<'_>>,
     pattern: &Pattern,
@@ -10416,22 +10830,20 @@ fn element_of(
                 .is_some_and(|symbol| symbol.attributes.value_count_reader_selects());
             let mut found = if symbol.sort_parameters.is_empty()
                 && let Some(ingredient) =
-                    element_by(theory, &symbol.name, declared.parametric, selected)
+                    shared.element_by(&symbol.name, declared.parametric, selected)
             {
                 TermElement::Stated(ingredient)
             } else if has_attribute(declared.attributes, "constructor")
                 || has_attribute(declared.attributes, "sortInjection")
                 || (!symbol.sort_parameters.is_empty()
-                    && theory
-                        .iter()
-                        .any(|axiom| written_existence(axiom, &symbol.name)))
+                    && shared.has_written_existence(&symbol.name))
             {
                 TermElement::Residue
             } else {
                 return None;
             };
             for argument in arguments {
-                found = match (found, element_of(theory, loaded, declarations, argument)?) {
+                found = match (found, element_of(shared, loaded, declarations, argument)?) {
                     (TermElement::Residue, _) | (_, TermElement::Residue) => TermElement::Residue,
                     (TermElement::Stated(one), TermElement::Stated(other)) => {
                         TermElement::Stated(one.or(other))
@@ -10494,7 +10906,7 @@ impl EquationAxiom<'_> {
     /// memberships `\in(Ti, Pi)`, one at most for each `Ti`, each `Pi` variable-free and one
     /// element by written one-value sentences ([`written_one_element`]); `Q` alone or as
     /// `\and(Q, \top)`, an application one element at every valuation, or `\bottom`.
-    fn point(&self, theory: &[&Pattern]) -> Option<(Vec<Option<&Pattern>>, TieValue<'_>)> {
+    fn point(&self, shared: &SharedText<'_>) -> Option<(Vec<Option<&Pattern>>, TieValue<'_>)> {
         if has_attribute(self.attributes, "concrete")
             || has_attribute(self.attributes, "symbolic")
             || !self.head.sort_parameters.is_empty()
@@ -10519,7 +10931,7 @@ impl EquationAxiom<'_> {
                     )?;
                     if at[position].is_some()
                         || !ground(right)
-                        || !written_one_element(theory, right)
+                        || !shared.written_one_element(right)
                     {
                         return None;
                     }
@@ -10539,7 +10951,7 @@ impl EquationAxiom<'_> {
         };
         match value {
             Pattern::Bottom { .. } => Some((at, TieValue::Empty)),
-            Pattern::Application { .. } if written_one_element(theory, value) => {
+            Pattern::Application { .. } if shared.written_one_element(value) => {
                 Some((at, TieValue::Element(value)))
             }
             _ => None,
@@ -10671,13 +11083,9 @@ fn equation_axioms<'m>(
 /// Narrowed to what is written: a premise with a `requires`, a membership in a pattern with
 /// variables, two different patterns at one position, and an apartness that rests on a
 /// convention or a reading rather than a written sentence are not read here.
-fn equation_tie_sentences(
-    errata_declarations: &errata::Declarations<'_>,
-    modules: &[&Module],
-) -> Vec<Found> {
-    let theory = theory_axioms(errata_declarations, modules);
+fn equation_tie_sentences(shared: &SharedText<'_>) -> Vec<Found> {
     let mut found = Vec::new();
-    for (symbol, equations) in equation_axioms(errata_declarations, modules) {
+    for (&symbol, equations) in &shared.equations {
         let Some(numbers) = equations
             .iter()
             .map(EquationAxiom::number)
@@ -10694,7 +11102,7 @@ fn equation_tie_sentences(
             .filter(|(_, number)| **number == least)
             .filter_map(|(equation, _)| {
                 equation
-                    .point(&theory)
+                    .point(shared)
                     .map(|(at, value)| (equation, at, value))
             })
             .collect();
@@ -10712,9 +11120,7 @@ fn equation_tie_sentences(
                         TieValue::Element(Pattern::Application { symbol: one, .. }),
                         TieValue::Element(Pattern::Application { symbol: other, .. }),
                     ) if one.name != other.name
-                        && theory
-                            .iter()
-                            .any(|axiom| apart_everywhere(axiom, &one.name, &other.name)) =>
+                        && shared.apart_everywhere(&one.name, &other.name) =>
                     {
                         format!(
                             "at an argument where both premises hold, where they make {symbol}'s \
@@ -10794,13 +11200,13 @@ fn equation_tie_sentences(
 /// [ruling.kore]), and the run tries the smaller first and never passes an undecided one, so no
 /// overlap of the two gives a value.
 fn equated_argument_sentences(
-    definition: &Definition,
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
+    declared: &BTreeMap<&str, Declared<'_>>,
+    shared: &SharedText<'_>,
 ) -> Vec<Found> {
-    let axioms = equation_axioms(errata_declarations, modules);
-    let tied = tie_class(definition, errata_declarations, modules);
-    let declared = declarations(modules);
+    let axioms = &shared.equations;
+    let tied = tie_class_with(errata_declarations, modules, declared, shared);
     let functions: BTreeSet<&str> = declared
         .iter()
         .filter(|(_, declared)| has_attribute(declared.attributes, "function"))
@@ -10813,7 +11219,7 @@ fn equated_argument_sentences(
         .collect();
     // An injection's spelling decides its pattern only where Layer 1 keeps the instance
     // ([`Separators::injection_kept`]).
-    let separators = Separators::of(definition, errata_declarations, modules, &declared);
+    let separators = &shared.separators;
     let applies_equated = |pattern: &Pattern| {
         let mut equated = None;
         k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
@@ -10831,7 +11237,7 @@ fn equated_argument_sentences(
         equated
     };
     let mut found = Vec::new();
-    for (symbol, equations) in &axioms {
+    for (symbol, equations) in axioms {
         for (index, equation) in equations.iter().enumerate() {
             let mut patterns: Vec<&Pattern> = equation.arguments.iter().collect();
             let mut conjuncts = vec![equation.premise];
@@ -10976,24 +11382,39 @@ fn covered_forms<'m>(
     }
 }
 
+/// Direct child `(symbol, position)` steps from each `(cover, prefix)` in `covers`, built once
+/// so `written_at` and `CoverageSorts::of_generator` run in O(deg) instead of scanning all keys.
+fn cover_children<'m>(
+    covers: &BTreeMap<(Cover, CoverPath<'m>), BTreeSet<&'m Symbol>>,
+) -> BTreeMap<(Cover, CoverPath<'m>), BTreeSet<(&'m Symbol, usize)>> {
+    let mut children: BTreeMap<(Cover, CoverPath<'m>), BTreeSet<(&'m Symbol, usize)>> =
+        BTreeMap::new();
+    for (cover, longer) in covers.keys() {
+        for len in 0..longer.len() {
+            children
+                .entry((*cover, longer[..len].to_vec()))
+                .or_default()
+                .insert(longer[len]);
+        }
+    }
+    children
+}
+
 /// The symbols the covering patterns of `cover` write at `path` ([`covered_forms`]): a generator
 /// applied to variables there, or one a longer path passes through.
 fn written_at<'h, 'm>(
     covers: &'h BTreeMap<(Cover, CoverPath<'m>), BTreeSet<&'m Symbol>>,
+    children: &'h BTreeMap<(Cover, CoverPath<'m>), BTreeSet<(&'m Symbol, usize)>>,
     cover: Cover,
     path: &'h [(&'m Symbol, usize)],
 ) -> impl Iterator<Item = &'m Symbol> + 'h {
-    let ended = covers
-        .get(&(cover, path.to_vec()))
+    let key = (cover, path.to_vec());
+    let ended = covers.get(&key).into_iter().flatten().copied();
+    let passed = children
+        .get(&key)
         .into_iter()
         .flatten()
-        .copied();
-    let passed = covers
-        .keys()
-        .filter(move |(kind, longer)| {
-            *kind == cover && longer.len() > path.len() && longer.starts_with(path)
-        })
-        .map(move |(_, longer)| longer[path.len()].0);
+        .map(|(symbol, _)| *symbol);
     ended.chain(passed)
 }
 
@@ -11184,8 +11605,12 @@ fn generator_instances<'m>(
 struct CoverageSorts<'c, 'm> {
     /// The covering patterns' positions and the symbols written there ([`covered_forms`]).
     heads: &'c BTreeMap<(Cover, CoverPath<'m>), BTreeSet<&'m Symbol>>,
+    /// Direct child `(symbol, position)` steps from each `(cover, prefix)` of `heads`.
+    children: &'c BTreeMap<(Cover, CoverPath<'m>), BTreeSet<(&'m Symbol, usize)>>,
     /// The confinements, their generators read per instance.
     confinements: &'c [Confinement<'m>],
+    /// The confinements indexed by sort for O(1) lookup in `of_sort`.
+    confinements_by_sort: &'c BTreeMap<&'c Sort, Vec<usize>>,
     /// The symbols declared `sortInjection{}()`.
     injections: &'c [&'m str],
     /// The declarations, and each symbol's declared sort parameters.
@@ -11204,12 +11629,7 @@ impl<'m> CoverageSorts<'_, 'm> {
     /// confines may have elements no pattern matches, except where `sort` is one whose generators
     /// krust does not count ([`Self::uncounted`]): there it is not decided.
     fn of_sort(&self, cover: Cover, path: &[(&'m Symbol, usize)], sort: &Sort) -> Coverage {
-        let confined: Vec<&Confinement<'_>> = self
-            .confinements
-            .iter()
-            .filter(|(_, confined, _, _)| *confined == sort)
-            .collect();
-        if confined.is_empty() {
+        let Some(indices) = self.confinements_by_sort.get(sort) else {
             return if self.every_uncounted
                 || self
                     .uncounted
@@ -11226,11 +11646,12 @@ impl<'m> CoverageSorts<'_, 'm> {
             } else {
                 Coverage::Uncovered
             };
-        }
+        };
         // An argument's carrier confined by t396's default no junk: the cover, or the question
         // left open there, rests on that reading (k-rust-a8's ruling 4 of 2026-12-05; lane
         // STRICTREST).
-        Coverage::any(confined.into_iter().map(|confinement| {
+        Coverage::any(indices.iter().map(|&idx| {
+            let confinement = &self.confinements[idx];
             let by_default = confinement.3 == UndecidedForm::NoJunkCoverageByConstructors;
             match self.of_generators(cover, path, confinement) {
                 Coverage::Covered { .. } if by_default => Coverage::Covered { by_default: true },
@@ -11290,23 +11711,22 @@ impl<'m> CoverageSorts<'_, 'm> {
                     .zip(parameters)
                     .all(|(written, sort)| sort_instance_of(written, sort))
         };
+        let key = (cover, path.to_vec());
         if self
             .heads
-            .get(&(cover, path.to_vec()))
+            .get(&key)
             .is_some_and(|ended| ended.iter().any(|symbol| is(symbol)))
         {
             return Coverage::Covered { by_default: false };
         }
-        let mut passed: BTreeSet<(&Symbol, usize)> = BTreeSet::new();
-        for (kind, longer) in self.heads.keys() {
-            if *kind == cover
-                && longer.len() > path.len()
-                && longer.starts_with(path)
-                && is(longer[path.len()].0)
-            {
-                passed.insert(longer[path.len()]);
-            }
-        }
+        let passed: Vec<(&Symbol, usize)> = self
+            .children
+            .get(&key)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|(symbol, _)| is(symbol))
+            .collect();
         Coverage::any(passed.into_iter().map(|(symbol, position)| {
             let mut below = path.to_vec();
             below.push((symbol, position));
@@ -11402,8 +11822,9 @@ fn no_junk_coverage_sentences(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
+    shared: &SharedText<'_>,
 ) -> (Vec<Found>, Vec<CoverageWatch>) {
-    let equations = equation_axioms(errata_declarations, modules);
+    let equations = &shared.equations;
     let mut heads: BTreeMap<(Cover, CoverPath<'_>), BTreeSet<&Symbol>> = BTreeMap::new();
     for equation in equations.values().flatten() {
         let mut conjuncts = vec![equation.premise];
@@ -11523,7 +11944,7 @@ fn no_junk_coverage_sentences(
         .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
         .map(|(&name, _)| name)
         .collect();
-    for default in default_no_junks(errata_declarations, modules) {
+    for default in &shared.defaults {
         if written.contains(&default.sort) {
             continue;
         }
@@ -11677,13 +12098,22 @@ fn no_junk_coverage_sentences(
         }
     }
     // Every position a covering pattern passes through or ends at.
-    let paths: BTreeSet<(Cover, &[(&Symbol, usize)])> = heads
+    let children = cover_children(&heads);
+    let paths: Vec<(Cover, &[(&Symbol, usize)])> = heads
         .keys()
         .flat_map(|(cover, path)| (1..=path.len()).map(move |end| (*cover, &path[..end])))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
         .collect();
+    let mut confinements_by_sort: BTreeMap<&Sort, Vec<usize>> = BTreeMap::new();
+    for (idx, (_, sort, _, _)) in confinements.iter().enumerate() {
+        confinements_by_sort.entry(*sort).or_default().push(idx);
+    }
     let coverage = CoverageSorts {
         heads: &heads,
+        children: &children,
         confinements: &confinements,
+        confinements_by_sort: &confinements_by_sort,
         injections: &injections,
         declarations,
         parameters: &parameters,
@@ -11693,23 +12123,40 @@ fn no_junk_coverage_sentences(
     let mut found = Vec::new();
     let mut watches = Vec::new();
     let mut terms = CoverageTerms::default();
-    for (cover, path) in &paths {
-        let key = owned_cover_path(*cover, path);
+    let mut owned_paths: Vec<TermPosition> = Vec::with_capacity(paths.len());
+    let mut paths_by_written_name: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    let mut paths_by_sort: BTreeMap<Sort, Vec<usize>> = BTreeMap::new();
+    for (idx, &(cover, path)) in paths.iter().enumerate() {
+        let key = owned_cover_path(cover, path);
         if let Some(sort) = path.last().and_then(|(context, position)| {
             coverage.argument_sort(
                 &(context.name.as_str(), context.sort_parameters.clone()),
                 *position,
             )
         }) {
+            paths_by_sort.entry(sort.clone()).or_default().push(idx);
             terms.sorts.insert(key.clone(), sort);
         }
-        let written: BTreeSet<Symbol> = written_at(&heads, *cover, path).cloned().collect();
-        terms.written.insert(key.clone(), written);
-        if let Some(ended) = heads.get(&(*cover, path.to_vec())) {
-            terms
-                .ended
-                .insert(key, ended.iter().map(|symbol| (*symbol).clone()).collect());
+        let written: BTreeSet<Symbol> = written_at(&heads, &children, cover, path)
+            .cloned()
+            .collect();
+        let mut seen_names: BTreeSet<&str> = BTreeSet::new();
+        for sym in &written {
+            if seen_names.insert(sym.name.as_str()) {
+                paths_by_written_name
+                    .entry(sym.name.clone())
+                    .or_default()
+                    .push(idx);
+            }
         }
+        terms.written.insert(key.clone(), written);
+        if let Some(ended) = heads.get(&(cover, path.to_vec())) {
+            terms.ended.insert(
+                key.clone(),
+                ended.iter().map(|symbol| (*symbol).clone()).collect(),
+            );
+        }
+        owned_paths.push(key);
     }
     for ((cover, path), ended) in &heads {
         if path.is_empty() {
@@ -11733,35 +12180,47 @@ fn no_junk_coverage_sentences(
         } else {
             confinement.3
         };
-        for (cover, path) in &paths {
-            let at = owned_cover_path(*cover, path);
-            let term_form = match coverage.of_generators(*cover, path, confinement) {
-                Coverage::Covered { by_default: false } => {
-                    covered.push((*cover, *path));
-                    (confinement.3, true)
+        // Pre-populate all paths of `confinement.1`'s sort with the default `Uncovered` form,
+        // then only evaluate `of_generators` at paths that write the first generator's name
+        // (any path lacking `confinement.2[0].0` is guaranteed `Coverage::Uncovered`).
+        if let Some(sort_indices) = paths_by_sort.get(confinement.1) {
+            for &idx in sort_indices {
+                term_forms.insert(owned_paths[idx].clone(), (undecided_form, false));
+            }
+        }
+        if let Some((first_gen, _)) = confinement.2.first()
+            && let Some(candidate_indices) = paths_by_written_name.get(*first_gen)
+        {
+            for &idx in candidate_indices {
+                let (cover, path) = paths[idx];
+                let term_form = match coverage.of_generators(cover, path, confinement) {
+                    Coverage::Covered { by_default: false } => {
+                        covered.push((cover, path));
+                        (confinement.3, true)
+                    }
+                    Coverage::Covered { by_default: true } => {
+                        by_default.push((cover, path));
+                        (UndecidedForm::NoJunkCoverageByConstructors, true)
+                    }
+                    Coverage::Undecided {
+                        open,
+                        by_default: false,
+                    } => {
+                        undecided.push(((cover, path), open));
+                        (undecided_form, false)
+                    }
+                    Coverage::Undecided {
+                        open,
+                        by_default: true,
+                    } => {
+                        undecided_by_default.push(((cover, path), open));
+                        (UndecidedForm::NoJunkCoverageByConstructors, false)
+                    }
+                    Coverage::Uncovered => (undecided_form, false),
+                };
+                if terms.sorts.get(&owned_paths[idx]) == Some(confinement.1) {
+                    term_forms.insert(owned_paths[idx].clone(), term_form);
                 }
-                Coverage::Covered { by_default: true } => {
-                    by_default.push((*cover, *path));
-                    (UndecidedForm::NoJunkCoverageByConstructors, true)
-                }
-                Coverage::Undecided {
-                    open,
-                    by_default: false,
-                } => {
-                    undecided.push(((*cover, *path), open));
-                    (undecided_form, false)
-                }
-                Coverage::Undecided {
-                    open,
-                    by_default: true,
-                } => {
-                    undecided_by_default.push(((*cover, *path), open));
-                    (UndecidedForm::NoJunkCoverageByConstructors, false)
-                }
-                Coverage::Uncovered => (undecided_form, false),
-            };
-            if terms.sorts.get(&at) == Some(confinement.1) {
-                term_forms.insert(at, term_form);
             }
         }
         terms.confinements.push(TermConfinement {
@@ -11818,6 +12277,7 @@ fn no_junk_coverage_sentences(
             covered_symbols(
                 &CoveredGroup {
                     heads: &heads,
+                    children: &children,
                     covers,
                     form: *form,
                     confinement,
@@ -11826,7 +12286,7 @@ fn no_junk_coverage_sentences(
                     generators,
                 },
                 declarations,
-                &equations,
+                equations,
                 &mut met,
                 &mut found,
                 &mut watches,
@@ -11835,6 +12295,7 @@ fn no_junk_coverage_sentences(
     }
     if !terms.confinements.is_empty() && !terms.written.is_empty() {
         terms.injections = injections.iter().map(|name| (*name).to_owned()).collect();
+        terms.build_index();
         watches.push(CoverageWatch {
             form: UndecidedForm::NoJunkCoverage,
             confinement: String::new(),
@@ -11916,14 +12377,18 @@ impl TermConfinement {
 pub struct CoverageTerms {
     /// At each position, its sort, the symbols the patterns write there (ended or passed
     /// through), and those written applied to variables there.
-    pub sorts: BTreeMap<TermPosition, Sort>,
-    pub written: BTreeMap<TermPosition, BTreeSet<Symbol>>,
-    pub ended: BTreeMap<TermPosition, BTreeSet<Symbol>>,
+    sorts: BTreeMap<TermPosition, Sort>,
+    written: BTreeMap<TermPosition, BTreeSet<Symbol>>,
+    ended: BTreeMap<TermPosition, BTreeSet<Symbol>>,
     /// The heads of patterns that write every argument as a variable: their applications match.
-    pub whole: BTreeSet<(&'static str, Symbol)>,
-    pub confinements: Vec<TermConfinement>,
+    whole: BTreeSet<(&'static str, Symbol)>,
+    confinements: Vec<TermConfinement>,
     /// The symbols declared `sortInjection{}()`.
-    pub injections: BTreeSet<String>,
+    injections: BTreeSet<String>,
+    /// Precomputed runtime indexes for O(1) per-node lookup in `met_in` / `at`.
+    root_entries: BTreeMap<String, BTreeMap<&'static str, BTreeMap<usize, BTreeSet<Symbol>>>>,
+    whole_by_key: BTreeMap<(&'static str, String), Vec<Symbol>>,
+    children_of: BTreeMap<TermPosition, Vec<(Symbol, usize)>>,
 }
 
 /// How a term at a position stands against the covering patterns ([`CoverageTerms::at`]).
@@ -11945,6 +12410,35 @@ fn symbol_instance(written: &Symbol, met: &Symbol) -> bool {
 }
 
 impl CoverageTerms {
+    fn build_index(&mut self) {
+        self.root_entries.clear();
+        self.whole_by_key.clear();
+        self.children_of.clear();
+        for (kind, path) in self.written.keys() {
+            if let Some((head, pos)) = path.first() {
+                self.root_entries
+                    .entry(head.name.clone())
+                    .or_default()
+                    .entry(*kind)
+                    .or_default()
+                    .entry(*pos)
+                    .or_default()
+                    .insert(head.clone());
+            }
+            if path.len() >= 2 {
+                let parent = (*kind, path[..path.len() - 1].to_vec());
+                let step = path[path.len() - 1].clone();
+                self.children_of.entry(parent).or_default().push(step);
+            }
+        }
+        for (kind, head) in &self.whole {
+            self.whole_by_key
+                .entry((*kind, head.name.clone()))
+                .or_default()
+                .push(head.clone());
+        }
+    }
+
     /// The sentence found where one of `states` holds, at a position some covering pattern
     /// writes from a head the state applies, a term no pattern there is decided to match or not
     /// ([`Self`]); `None` elsewhere. The connectives of a state are passed through.
@@ -11958,38 +12452,27 @@ impl CoverageTerms {
             let Pattern::Application { symbol, arguments } = node else {
                 continue;
             };
-            let kinds: BTreeSet<&'static str> = self
-                .written
-                .keys()
-                .filter(|(_, path)| {
-                    path.first()
-                        .is_some_and(|(head, _)| symbol_instance(head, symbol))
-                })
-                .map(|(kind, _)| *kind)
-                .collect();
-            for kind in kinds {
+            let Some(by_kind) = self.root_entries.get(symbol.name.as_str()) else {
+                continue;
+            };
+            for (&kind, by_pos) in by_kind {
                 if self
-                    .whole
-                    .iter()
-                    .any(|(whole, head)| *whole == kind && symbol_instance(head, symbol))
+                    .whole_by_key
+                    .get(&(kind, symbol.name.clone()))
+                    .is_some_and(|heads| heads.iter().any(|head| symbol_instance(head, symbol)))
                 {
                     continue;
                 }
                 let mut undecided = None;
                 let mut matched = false;
-                for (position, argument) in arguments.iter().enumerate() {
-                    let heads: BTreeSet<&Symbol> = self
-                        .written
-                        .keys()
-                        .filter(|(at, path)| {
-                            *at == kind
-                                && path.first().is_some_and(|(head, written)| {
-                                    *written == position && symbol_instance(head, symbol)
-                                })
-                        })
-                        .map(|(_, path)| &path[0].0)
-                        .collect();
+                for (&position, heads) in by_pos {
+                    let Some(argument) = arguments.get(position) else {
+                        continue;
+                    };
                     for head in heads {
+                        if !symbol_instance(head, symbol) {
+                            continue;
+                        }
                         match self.at(argument, kind, &[(head.clone(), position)]) {
                             TermMatch::Matched => matched = true,
                             TermMatch::Undecided(found) => {
@@ -12035,25 +12518,25 @@ impl CoverageTerms {
         }
         // Through a pattern passing through the head at an argument (ruling 3).
         let mut passed = TermMatch::Unmatched;
-        for (at, longer) in self.written.keys() {
-            if *at != kind
-                || longer.len() != path.len() + 1
-                || !longer.starts_with(path)
-                || !symbol_instance(&longer[path.len()].0, symbol)
-            {
-                continue;
-            }
-            let Some(argument) = arguments.get(longer[path.len()].1) else {
-                continue;
-            };
-            match self.at(argument, kind, longer) {
-                TermMatch::Matched => return TermMatch::Matched,
-                found @ TermMatch::Undecided(_) => {
-                    if matches!(passed, TermMatch::Unmatched) {
-                        passed = found;
-                    }
+        if let Some(children) = self.children_of.get(&key) {
+            for (head, position) in children {
+                if !symbol_instance(head, symbol) {
+                    continue;
                 }
-                TermMatch::Unmatched => {}
+                let Some(argument) = arguments.get(*position) else {
+                    continue;
+                };
+                let mut longer = path.to_vec();
+                longer.push((head.clone(), *position));
+                match self.at(argument, kind, &longer) {
+                    TermMatch::Matched => return TermMatch::Matched,
+                    found @ TermMatch::Undecided(_) => {
+                        if matches!(passed, TermMatch::Unmatched) {
+                            passed = found;
+                        }
+                    }
+                    TermMatch::Unmatched => {}
+                }
             }
         }
         let written = self.written.get(&key);
@@ -12143,6 +12626,7 @@ impl CoverageTerms {
 /// the patterns cover.
 struct CoveredGroup<'c, 'm> {
     heads: &'c BTreeMap<(Cover, CoverPath<'m>), BTreeSet<&'m Symbol>>,
+    children: &'c BTreeMap<(Cover, CoverPath<'m>), BTreeSet<(&'m Symbol, usize)>>,
     covers: &'c [(Cover, &'c [(&'m Symbol, usize)])],
     form: UndecidedForm,
     confinement: &'c str,
@@ -12164,6 +12648,7 @@ fn covered_symbols(
 ) {
     let CoveredGroup {
         heads,
+        children,
         covers,
         form,
         confinement,
@@ -12199,7 +12684,7 @@ fn covered_symbols(
             // another applies too is an overlap ([`UndecidedForm::EquationArgumentEquated`]'s
             // question), not a value the run leaves open.
             let Some((cover, path)) = covers.iter().find(|(cover, path)| {
-                !written_at(heads, *cover, path).any(|head| head.name == name)
+                !written_at(heads, children, *cover, path).any(|head| head.name == name)
             }) else {
                 continue;
             };
@@ -12234,7 +12719,7 @@ fn covered_symbols(
                             path.iter()
                                 .map(|(context, position)| ((*context).clone(), *position))
                                 .collect(),
-                            written_at(heads, *cover, path)
+                            written_at(heads, children, *cover, path)
                                 .map(|head| head.name.clone())
                                 .collect(),
                         )
@@ -12270,14 +12755,9 @@ fn covered_symbols(
 /// A unification that fails by the occurs check alone (Klop's `X = g(X)`) is undecided: a text
 /// may give such an element (`k() = g(k())`), so it refuses until a check decides that unifier
 /// unsolvable in every model.
-fn non_left_linear_sentences<'m>(
-    definition: &Definition,
-    errata_declarations: &errata::Declarations<'_>,
-    modules: &[&'m Module],
-    declarations: &BTreeMap<&'m str, Declared<'m>>,
-) -> Vec<Found> {
-    let axioms = equation_axioms(errata_declarations, modules);
-    let separators = Separators::of(definition, errata_declarations, modules, declarations);
+fn non_left_linear_sentences<'m>(shared: &SharedText<'m>) -> Vec<Found> {
+    let axioms = &shared.equations;
+    let separators = &shared.separators;
     // The patterns at each argument position.
     let positions = |equation: &EquationAxiom<'m>| -> Vec<Vec<&'m Pattern>> {
         let mut memberships: Vec<(&Pattern, &Pattern)> = Vec::new();
@@ -12314,7 +12794,7 @@ fn non_left_linear_sentences<'m>(
             .collect()
     };
     let mut found = Vec::new();
-    for (symbol, equations) in &axioms {
+    for (symbol, equations) in axioms {
         let patterns: Vec<Vec<Vec<&Pattern>>> = equations.iter().map(positions).collect();
         for (index, equation) in equations.iter().enumerate() {
             let mut occurrences: BTreeMap<String, usize> = BTreeMap::new();
@@ -12458,13 +12938,11 @@ fn non_left_linear_sentences<'m>(
 /// ([`HOOKED_CYCLE_RULINGS`], read by the equation's shape), the hook and the row decide it and
 /// nothing is found; otherwise it is found naming the hook, an unruled hooked-equation cycle.
 fn value_cycle_sentences<'m>(
-    definition: &Definition,
-    errata_declarations: &errata::Declarations<'_>,
-    modules: &[&'m Module],
     declarations: &BTreeMap<&'m str, Declared<'m>>,
+    shared: &SharedText<'m>,
     checkpoint: impl Fn() -> Result<(), k_rust_backend::stop::StopCause>,
 ) -> Result<Vec<Found>, k_rust_backend::stop::StopCause> {
-    let axioms = equation_axioms(errata_declarations, modules);
+    let axioms = &shared.equations;
     let equations: Vec<(&str, &EquationAxiom<'m>)> = axioms
         .iter()
         .flat_map(|(symbol, equations)| equations.iter().map(move |equation| (*symbol, equation)))
@@ -12485,41 +12963,29 @@ fn value_cycle_sentences<'m>(
     if calls.iter().all(Vec::is_empty) {
         return Ok(Vec::new());
     }
-    let separators = Separators::of(definition, errata_declarations, modules, declarations);
+    let separators = &shared.separators;
     let mut holds = Vec::with_capacity(equations.len());
     for ((_, equation), calls) in equations.iter().zip(&calls) {
         checkpoint()?;
-        holds.push(!calls.is_empty() && !premise_decided_false(&separators, equation.premise));
+        holds.push(!calls.is_empty() && !premise_decided_false(separators, equation.premise));
     }
     let mut by_symbol: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-    // The symbols whose equations call each symbol: a chain from `f` goes on only through a
-    // callee from which `f` is reached again (a prune, nothing on a cycle is left out).
-    let mut callers: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    let mut call_edges: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for (index, (symbol, _)) in equations.iter().enumerate() {
         by_symbol.entry(*symbol).or_default().push(index);
         if holds[index] {
             for &(callee, _, _) in &calls[index] {
-                callers.entry(callee).or_default().insert(*symbol);
+                call_edges.entry(*symbol).or_default().insert(callee);
             }
         }
     }
-    let reaching = |target: &str| -> BTreeSet<&str> {
-        let mut reached = BTreeSet::new();
-        let mut pending = vec![target];
-        while let Some(symbol) = pending.pop() {
-            for &caller in callers.get(symbol).into_iter().flatten() {
-                if reached.insert(caller) {
-                    pending.push(caller);
-                }
-            }
-        }
-        reached
-    };
-    let existence_heads: BTreeSet<&str> = theory_axioms(errata_declarations, modules)
-        .into_iter()
-        .filter_map(existence_head)
-        .map(|head| head.name.as_str())
-        .collect();
+    let nodes: BTreeSet<&str> = by_symbol.keys().copied().collect();
+    let scc_of = components(&nodes, &call_edges);
+    let mut scc_members: BTreeMap<usize, BTreeSet<&str>> = BTreeMap::new();
+    for (&sym, &comp) in &scc_of {
+        scc_members.entry(comp).or_default().insert(sym);
+    }
+    let existence_heads = &shared.existence_heads_any;
     let valued = |symbol: &str| -> Option<&'static str> {
         let attributes = declarations.get(symbol).map(|declared| declared.attributes);
         if attributes.is_some_and(|attributes| has_attribute(attributes, "functional")) {
@@ -12532,82 +12998,133 @@ fn value_cycle_sentences<'m>(
             None
         }
     };
+    // Keep only non-trivial SCCs that have both at least one valued symbol and at least one deep
+    // intra-SCC call: no cycle outside such an SCC can ever satisfy both `deep` and `value`.
+    let active_sccs: BTreeSet<usize> = scc_members
+        .iter()
+        .filter(|(_, members)| {
+            let nontrivial = members.len() >= 2
+                || members
+                    .iter()
+                    .next()
+                    .is_some_and(|&only| call_edges.get(only).is_some_and(|t| t.contains(only)));
+            if !nontrivial || !members.iter().any(|&sym| valued(sym).is_some()) {
+                return false;
+            }
+            members.iter().any(|&sym| {
+                by_symbol.get(sym).into_iter().flatten().any(|&eq_idx| {
+                    holds[eq_idx]
+                        && calls[eq_idx]
+                            .iter()
+                            .any(|&(callee, step, _)| step && members.contains(callee))
+                })
+            })
+        })
+        .map(|(&comp, _)| comp)
+        .collect();
+    if active_sccs.is_empty() {
+        return Ok(Vec::new());
+    }
+    // Precompute static `(src_head_pos, dst_arg_pos, is_dec)` transfer tuples once per intra-SCC
+    // call site in active SCCs, avoiding repeated AST equality / `constructor_subterm` walks.
+    let mut edge_transfers: Vec<Vec<Vec<(usize, usize, bool)>>> = vec![Vec::new(); equations.len()];
+    for &comp in &active_sccs {
+        let members = &scc_members[&comp];
+        for &sym in members {
+            for &eq_idx in by_symbol.get(sym).into_iter().flatten() {
+                if !holds[eq_idx] {
+                    continue;
+                }
+                let head = equations[eq_idx].1;
+                let mut per_call = Vec::with_capacity(calls[eq_idx].len());
+                for &(callee, _, arguments) in &calls[eq_idx] {
+                    let mut transfers = Vec::new();
+                    if members.contains(callee) {
+                        for (dst, argument) in arguments.iter().enumerate() {
+                            for src in 0..head.arguments.len() {
+                                let written = tuples[eq_idx]
+                                    .as_ref()
+                                    .map_or(&head.arguments[src], |tuple| tuple[src]);
+                                if argument == written || argument == &head.arguments[src] {
+                                    transfers.push((src, dst, false));
+                                } else if constructor_subterm(written, argument, separators, false)
+                                {
+                                    transfers.push((src, dst, true));
+                                }
+                            }
+                        }
+                    }
+                    per_call.push(transfers);
+                }
+                edge_transfers[eq_idx] = per_call;
+            }
+        }
+    }
     // The written caller, call occurrence and callee determine whether an edge may apply.
     // Different starting equations and tracked arguments can revisit the same edge.
-    let mut applicability = BTreeMap::new();
+    let mut applicability: std::collections::HashMap<(usize, usize, usize), bool> =
+        std::collections::HashMap::new();
     let mut applying = |caller: usize,
                         call: usize,
                         next: usize|
      -> Result<bool, k_rust_backend::stop::StopCause> {
         checkpoint()?;
-        Ok(holds[next]
-            && *applicability
-                .entry((caller, call, next))
-                .or_insert_with(|| {
-                    !value_cycle_edge_closed(
-                        &separators,
-                        equations[caller].1,
-                        calls[caller][call].2,
-                        equations[next].1,
-                    )
-                }))
-    };
-    // What an argument of a call in the equation `index` is of the start's arguments `T`, its
-    // head's arguments being `bound` of them (`None` at the start, whose head's arguments are
-    // `T`): at each head position, where the argument is the head's argument (or the pattern its
-    // membership binds) it is what that is; where it is a proper subterm of that pattern through
-    // symbols Layer 1 keeps apart and injective, it is a proper subterm of what that is (the
-    // equation applies only where the call's argument is an instance of the pattern); otherwise
-    // nothing of it is known there.
-    let track = |index: usize, bound: Option<&[ValueCycleTrack]>, argument: &Pattern| {
-        let head = equations[index].1;
-        let mut track: ValueCycleTrack = Vec::new();
-        for position in 0..head.arguments.len() {
-            let written = tuples[index]
-                .as_ref()
-                .map_or(&head.arguments[position], |tuple| tuple[position]);
-            let of_head: ValueCycleTrack = match bound {
-                None => vec![(position, false)],
-                Some(bound) => bound.get(position).cloned().unwrap_or_default(),
-            };
-            if argument == written || argument == &head.arguments[position] {
-                track.extend(of_head);
-            } else if constructor_subterm(written, argument, &separators, false) {
-                track.extend(of_head.into_iter().map(|(origin, _)| (origin, true)));
-            }
+        if !holds[next] {
+            return Ok(false);
         }
-        track.sort_unstable();
-        track.dedup();
-        track
+        if let Some(&cached) = applicability.get(&(caller, call, next)) {
+            return Ok(cached);
+        }
+        let open = !value_cycle_edge_closed(
+            separators,
+            equations[caller].1,
+            calls[caller][call].2,
+            equations[next].1,
+        );
+        applicability.insert((caller, call, next), open);
+        Ok(open)
     };
     let mut found = Vec::new();
     for (symbol, starts) in &by_symbol {
         checkpoint()?;
-        let reach = reaching(symbol);
-        let mut closings: Vec<ValueCycleClosing<'_>> = Vec::new();
+        let comp = scc_of[symbol];
+        if !active_sccs.contains(&comp) {
+            continue;
+        }
+        let members = &scc_members[&comp];
+        let arity = starts
+            .first()
+            .map_or(0, |&start| equations[start].1.arguments.len());
+        // Step A: 8-state `(eq, deep, value, non_self)` reachability within the SCC.
+        // Decides `any_deep`, `any_value`, `all_self_only`, `any_closing_starts`, witness chains,
+        // and the first valued `(owner, fact)` in O(|V_scc| + |E_scc|).
+        let mut any_deep = false;
+        let mut any_value = false;
+        let mut all_self_only = true;
+        let mut first_valued_owner: Option<(&str, &'static str)> = None;
+        let mut closing_starts: Vec<usize> = Vec::new();
+        let mut deep_witness: BTreeMap<usize, Vec<&str>> = BTreeMap::new();
         for &start in starts {
             if !holds[start] {
                 continue;
             }
-            // Each state: an equation reached, whether a deep step was taken, whether a function
-            // on the way has a value, the symbols passed, and what its head's arguments are of
-            // `T` (`None` at the start, whose head's arguments are `T`).
+            let mut start_closed = false;
             let mut pending = vec![(
                 start,
                 false,
                 valued(symbol).is_some(),
+                false,
                 vec![*symbol],
-                None::<Vec<ValueCycleTrack>>,
             )];
-            let mut visited = BTreeSet::new();
-            while let Some((index, deep, value, path, bound)) = pending.pop() {
+            let mut visited: std::collections::HashSet<(usize, bool, bool, bool)> =
+                std::collections::HashSet::new();
+            while let Some((index, deep, value, non_self, path)) = pending.pop() {
                 checkpoint()?;
-                for (call, &(callee, step, arguments)) in calls[index].iter().enumerate() {
+                for (call, &(callee, step, _)) in calls[index].iter().enumerate() {
+                    if !members.contains(callee) {
+                        continue;
+                    }
                     let deep = deep || step;
-                    let tracked: Vec<ValueCycleTrack> = arguments
-                        .iter()
-                        .map(|argument| track(index, bound.as_deref(), argument))
-                        .collect();
                     if callee == *symbol {
                         let mut closes = false;
                         for &next in starts {
@@ -12617,66 +13134,247 @@ fn value_cycle_sentences<'m>(
                             }
                         }
                         if closes {
-                            let mut chain = path.clone();
-                            chain.push(callee);
-                            if !closings.iter().any(|closing| {
-                                closing.start == start
-                                    && closing.deep == deep
-                                    && closing.value == value
-                                    && closing.tracked == tracked
-                            }) {
-                                closings.push(ValueCycleClosing {
-                                    start,
-                                    deep,
-                                    value,
-                                    tracked,
-                                    chain,
-                                });
+                            start_closed = true;
+                            any_deep |= deep;
+                            any_value |= value;
+                            if non_self {
+                                all_self_only = false;
+                            }
+                            if deep && !deep_witness.contains_key(&start) {
+                                let mut chain = path.clone();
+                                chain.push(callee);
+                                deep_witness.insert(start, chain);
+                            }
+                            if value && first_valued_owner.is_none() {
+                                first_valued_owner = path
+                                    .iter()
+                                    .copied()
+                                    .chain(std::iter::once(callee))
+                                    .find_map(|link| valued(link).map(|fact| (link, fact)));
                             }
                         }
                         continue;
                     }
-                    if !reach.contains(callee) {
-                        continue;
-                    }
                     let value = value || valued(callee).is_some();
+                    let non_self = true;
                     for &next in by_symbol.get(callee).into_iter().flatten() {
-                        // A call whose arguments are not the callee's tuple (an associative
-                        // application) is followed untracked, never dropped.
-                        let arity = equations[next].1.arguments.len();
-                        let tracked = if tracked.len() == arity {
-                            tracked.clone()
-                        } else {
-                            vec![Vec::new(); arity]
-                        };
                         if applying(index, call, next)?
-                            && visited.insert((next, deep, value, tracked.clone()))
+                            && visited.insert((next, deep, value, non_self))
                         {
                             let mut path = path.clone();
                             path.push(callee);
-                            pending.push((next, deep, value, path, Some(tracked)));
+                            pending.push((next, deep, value, non_self, path));
                         }
                     }
                 }
             }
+            if start_closed {
+                closing_starts.push(start);
+            }
         }
-        let arity = starts
-            .first()
-            .map_or(0, |&start| equations[start].1.arguments.len());
-        if !closings.iter().any(|closing| closing.deep)
-            || !closings.iter().any(|closing| closing.value)
-            || value_cycle_measure(&closings, arity)
-        {
-            continue;
-        }
-        let Some((owner, fact)) = closings
-            .iter()
-            .filter(|closing| closing.value)
-            .flat_map(|closing| &closing.chain)
-            .find_map(|link| valued(link).map(|fact| (*link, fact)))
-        else {
+        let Some((owner, fact)) = first_valued_owner else {
             continue;
         };
+        if !any_deep || !any_value {
+            continue;
+        }
+        // Step B: Exact iterative single-origin lexicographic verification (`value_cycle_measure`
+        // semantics, without joint exponential state tracking over unrelated parameters).
+        //
+        // In round r with settled coordinates `used_order`, a closing path is still remaining iff
+        // `outcome(u) != Some(true)` for every `u` in `used_order`.
+        //   1. Check whether any remaining closing has `deep == true` (tracking ONLY `used_order`).
+        //   2. Pick the first unused `p in 0..arity` where every remaining closing has
+        //      `outcome(p).is_some()` (short-circuiting on the first `None`!) and at least one
+        //      remaining closing has `outcome(p) == Some(true)` (tracking ONLY `used_order + [p]`).
+        let mut used_order: Vec<usize> = Vec::new();
+        // Defense-in-depth cap on per-start state exploration in Step B for adversarial
+        // permuting lexicographic SCCs; hitting the cap conservatively withholds the measure
+        // (emitting `EquationValueCycle`) rather than risking exponential runtime.
+        const STEP_B_STATE_LIMIT: usize = 65_536;
+        let mut used_flag = vec![false; arity];
+        let mut measure_ok = false;
+        loop {
+            // (1) Does any remaining closing have `deep == true`?
+            let has_remaining_deep = if used_order.is_empty() {
+                true
+            } else {
+                let mut found_deep = false;
+                'deep_check: for &start in &closing_starts {
+                    let init_masks: Vec<OriginMask> = used_order
+                        .iter()
+                        .map(|&u| OriginMask::single(arity, u))
+                        .collect();
+                    let mut pending = vec![(start, false, init_masks)];
+                    let mut visited: std::collections::HashSet<(usize, bool, Vec<OriginMask>)> =
+                        std::collections::HashSet::new();
+                    while let Some((index, deep, masks)) = pending.pop() {
+                        checkpoint()?;
+                        for (call, &(callee, step, arguments)) in calls[index].iter().enumerate() {
+                            if !members.contains(callee) {
+                                continue;
+                            }
+                            let deep = deep || step;
+                            let transfers = &edge_transfers[index][call];
+                            if callee == *symbol {
+                                if !deep {
+                                    continue;
+                                }
+                                let mut closes = false;
+                                for &next in starts {
+                                    if applying(index, call, next)? {
+                                        closes = true;
+                                        break;
+                                    }
+                                }
+                                if closes {
+                                    let settled = used_order.iter().enumerate().any(|(i, &u)| {
+                                        let next_m = if arguments.len() == arity {
+                                            masks[i].step(arity, transfers)
+                                        } else {
+                                            OriginMask::empty(arity)
+                                        };
+                                        next_m.outcome(u) == Some(true)
+                                    });
+                                    if !settled {
+                                        found_deep = true;
+                                        break 'deep_check;
+                                    }
+                                }
+                                continue;
+                            }
+                            for &next in by_symbol.get(callee).into_iter().flatten() {
+                                if !applying(index, call, next)? {
+                                    continue;
+                                }
+                                let next_arity = equations[next].1.arguments.len();
+                                let next_masks: Vec<OriginMask> = masks
+                                    .iter()
+                                    .map(|m| {
+                                        if arguments.len() == next_arity {
+                                            m.step(next_arity, transfers)
+                                        } else {
+                                            OriginMask::empty(next_arity)
+                                        }
+                                    })
+                                    .collect();
+                                if visited.insert((next, deep, next_masks.clone())) {
+                                    if visited.len() > STEP_B_STATE_LIMIT {
+                                        found_deep = true;
+                                        break 'deep_check;
+                                    }
+                                    pending.push((next, deep, next_masks));
+                                }
+                            }
+                        }
+                    }
+                }
+                found_deep
+            };
+            if !has_remaining_deep {
+                measure_ok = true;
+                break;
+            }
+            // (2) Find the first unused coordinate `p` that tracks all remaining closings and
+            // strictly decreases on at least one remaining closing.
+            let mut chosen = None;
+            for (p, &already_used) in used_flag.iter().enumerate() {
+                if already_used {
+                    continue;
+                }
+                let mut all_tracked = true;
+                let mut any_dec = false;
+                'cand_check: for &start in &closing_starts {
+                    let mut init_masks: Vec<OriginMask> = Vec::with_capacity(used_order.len() + 1);
+                    for &u in &used_order {
+                        init_masks.push(OriginMask::single(arity, u));
+                    }
+                    init_masks.push(OriginMask::single(arity, p));
+                    let mut pending = vec![(start, init_masks)];
+                    let mut visited: std::collections::HashSet<(usize, Vec<OriginMask>)> =
+                        std::collections::HashSet::new();
+                    while let Some((index, masks)) = pending.pop() {
+                        checkpoint()?;
+                        for (call, &(callee, _, arguments)) in calls[index].iter().enumerate() {
+                            if !members.contains(callee) {
+                                continue;
+                            }
+                            let transfers = &edge_transfers[index][call];
+                            if callee == *symbol {
+                                let mut closes = false;
+                                for &next in starts {
+                                    if applying(index, call, next)? {
+                                        closes = true;
+                                        break;
+                                    }
+                                }
+                                if closes {
+                                    let settled = used_order.iter().enumerate().any(|(i, &u)| {
+                                        let next_m = if arguments.len() == arity {
+                                            masks[i].step(arity, transfers)
+                                        } else {
+                                            OriginMask::empty(arity)
+                                        };
+                                        next_m.outcome(u) == Some(true)
+                                    });
+                                    if !settled {
+                                        let p_mask = if arguments.len() == arity {
+                                            masks[used_order.len()].step(arity, transfers)
+                                        } else {
+                                            OriginMask::empty(arity)
+                                        };
+                                        match p_mask.outcome(p) {
+                                            None => {
+                                                all_tracked = false;
+                                                break 'cand_check;
+                                            }
+                                            Some(true) => any_dec = true,
+                                            Some(false) => {}
+                                        }
+                                    }
+                                }
+                                continue;
+                            }
+                            for &next in by_symbol.get(callee).into_iter().flatten() {
+                                if !applying(index, call, next)? {
+                                    continue;
+                                }
+                                let next_arity = equations[next].1.arguments.len();
+                                let next_masks: Vec<OriginMask> = masks
+                                    .iter()
+                                    .map(|m| {
+                                        if arguments.len() == next_arity {
+                                            m.step(next_arity, transfers)
+                                        } else {
+                                            OriginMask::empty(next_arity)
+                                        }
+                                    })
+                                    .collect();
+                                if visited.insert((next, next_masks.clone())) {
+                                    if visited.len() > STEP_B_STATE_LIMIT {
+                                        all_tracked = false;
+                                        break 'cand_check;
+                                    }
+                                    pending.push((next, next_masks));
+                                }
+                            }
+                        }
+                    }
+                }
+                if all_tracked && any_dec {
+                    chosen = Some(p);
+                    break;
+                }
+            }
+            let Some(p) = chosen else {
+                break;
+            };
+            used_flag[p] = true;
+            used_order.push(p);
+        }
+        if measure_ok {
+            continue;
+        }
         // A cycle at a hooked symbol is read through the hook's registry rows, never exempted
         // wholesale (k-rust-a8's ruling (2) of 2026-12-05, lane TARGETCYC-4d): where a row rules
         // every point at which it may fail to descend, the hook and that row decide it; where
@@ -12691,27 +13389,24 @@ fn value_cycle_sentences<'m>(
             // Each closing's chain passes `symbol` alone and starts at an equation the ruling
             // reads by its shape.
             if let Some(ruling) = ruling
-                && closings.iter().all(|closing| {
-                    closing.chain.iter().all(|link| link == symbol)
-                        && tuples[closing.start].as_ref().is_some_and(|arguments| {
-                            hooked_cycle_ruled(
-                                ruling,
-                                symbol,
-                                equations[closing.start].1,
-                                arguments,
-                                declarations,
-                            )
-                        })
+                && all_self_only
+                && closing_starts.iter().all(|&start| {
+                    tuples[start].as_ref().is_some_and(|arguments| {
+                        hooked_cycle_ruled(
+                            ruling,
+                            symbol,
+                            equations[start].1,
+                            arguments,
+                            declarations,
+                        )
+                    })
                 })
             {
                 continue;
             }
             for &start in starts {
                 let equation = equations[start].1;
-                let Some(closing) = closings
-                    .iter()
-                    .find(|closing| closing.start == start && closing.deep)
-                else {
+                let Some(chain) = deep_witness.get(&start) else {
                     continue;
                 };
                 found.push((
@@ -12726,7 +13421,7 @@ fn value_cycle_sentences<'m>(
                              descend: an unruled hooked-equation cycle, a ticket for KCore",
                             Printer::compact().print_pattern(equation.pattern),
                             equation.module,
-                            closing.chain.join(" -> ")
+                            chain.join(" -> ")
                         ),
                     },
                     None,
@@ -12734,22 +13429,115 @@ fn value_cycle_sentences<'m>(
             }
             continue;
         }
+        // Quick pre-check: a `same_arguments` deep closing requires at least one deep intra-SCC
+        // call that preserves at least one head position via `Eq` (even with fan-in/fan-out across
+        // non-left-linear patterns, every deep step on an `Eq`-preserving cycle must preserve at
+        // least one position with `!is_dec`).
+        let scc_has_deep_eq_preserving = arity == 0
+            || members.iter().any(|&sym| {
+                by_symbol.get(sym).into_iter().flatten().any(|&eq_idx| {
+                    holds[eq_idx]
+                        && calls[eq_idx]
+                            .iter()
+                            .enumerate()
+                            .any(|(call_idx, &(callee, step, _))| {
+                                step && members.contains(callee)
+                                    && edge_transfers[eq_idx][call_idx]
+                                        .iter()
+                                        .any(|&(_, _, is_dec)| !is_dec)
+                            })
+                })
+            });
+        const LITERAL_CHAIN_STATE_LIMIT: usize = 65_536;
         for &start in starts {
             let equation = equations[start].1;
-            let from_start = || closings.iter().filter(|closing| closing.start == start);
-            let literal = from_start().find(|closing| {
-                closing.deep && same_arguments(&closing.tracked, equation.arguments.len())
-            });
-            let Some(closing) = literal.or_else(|| from_start().find(|closing| closing.deep))
-            else {
+            let start_arity = equation.arguments.len();
+            let Some(fallback_chain) = deep_witness.get(&start) else {
                 continue;
             };
-            let (owner, fact) = closing
-                .chain
+            // Check whether `start` has a deep closing at the exact same arguments (`Eq` on every
+            // origin 0..start_arity). Prune any transition where any origin loses all `Eq`
+            // positions, and cap states so pathological failing permutation groups stay bounded
+            // while still emitting `EquationValueCycle`.
+            let literal_chain = if start_arity == 0 || scc_has_deep_eq_preserving {
+                let mut found_literal: Option<Vec<&str>> = None;
+                let init_eq: Vec<EqOnlyMask> = (0..start_arity)
+                    .map(|pos| EqOnlyMask::single(start_arity, pos))
+                    .collect();
+                let mut pending = vec![(start, false, vec![*symbol], init_eq)];
+                let mut visited: std::collections::HashSet<(usize, bool, Vec<EqOnlyMask>)> =
+                    std::collections::HashSet::new();
+                'lit: while let Some((index, deep, path, eq_masks)) = pending.pop() {
+                    checkpoint()?;
+                    for (call, &(callee, step, arguments)) in calls[index].iter().enumerate() {
+                        if !members.contains(callee) {
+                            continue;
+                        }
+                        let deep = deep || step;
+                        let transfers = &edge_transfers[index][call];
+                        if callee == *symbol {
+                            if !deep || (start_arity > 0 && arguments.len() != start_arity) {
+                                continue;
+                            }
+                            let all_same = eq_masks
+                                .iter()
+                                .enumerate()
+                                .all(|(pos, m)| m.step_eq(start_arity, transfers).contains(pos));
+                            if all_same {
+                                let mut closes = false;
+                                for &next in starts {
+                                    if applying(index, call, next)? {
+                                        closes = true;
+                                        break;
+                                    }
+                                }
+                                if closes {
+                                    let mut chain = path.clone();
+                                    chain.push(callee);
+                                    found_literal = Some(chain);
+                                    break 'lit;
+                                }
+                            }
+                            continue;
+                        }
+                        for &next in by_symbol.get(callee).into_iter().flatten() {
+                            let next_arity = equations[next].1.arguments.len();
+                            if start_arity > 0 && arguments.len() != next_arity {
+                                continue;
+                            }
+                            let mut next_masks = Vec::with_capacity(start_arity);
+                            let mut alive = true;
+                            for m in &eq_masks {
+                                let stepped = m.step_eq(next_arity, transfers);
+                                if stepped.is_empty() {
+                                    alive = false;
+                                    break;
+                                }
+                                next_masks.push(stepped);
+                            }
+                            if alive
+                                && visited.len() < LITERAL_CHAIN_STATE_LIMIT
+                                && applying(index, call, next)?
+                                && visited.insert((next, deep, next_masks.clone()))
+                            {
+                                let mut path = path.clone();
+                                path.push(callee);
+                                pending.push((next, deep, path, next_masks));
+                            }
+                        }
+                    }
+                }
+                found_literal
+            } else {
+                None
+            };
+            let is_literal = literal_chain.is_some();
+            let chain = literal_chain.as_deref().unwrap_or(fallback_chain.as_slice());
+            let (owner, fact) = chain
                 .iter()
                 .find_map(|link| valued(link).map(|fact| (*link, fact)))
                 .unwrap_or((owner, fact));
-            let sentence = if literal.is_some() {
+            let sentence = if is_literal {
                 format!(
                     "the equation axiom {} of the module {} of {symbol}, which with the equation \
                      axioms it reaches ({}) states {symbol}'s application a non-empty context \
@@ -12759,7 +13547,7 @@ fn value_cycle_sentences<'m>(
                      context is decided",
                     Printer::compact().print_pattern(equation.pattern),
                     equation.module,
-                    closing.chain.join(" -> ")
+                    chain.join(" -> ")
                 )
             } else {
                 format!(
@@ -12771,7 +13559,7 @@ fn value_cycle_sentences<'m>(
                      every cycle: the chains are not decided to end",
                     Printer::compact().print_pattern(equation.pattern),
                     equation.module,
-                    closing.chain.join(" -> ")
+                    chain.join(" -> ")
                 )
             };
             found.push((
@@ -12786,16 +13574,152 @@ fn value_cycle_sentences<'m>(
     Ok(found)
 }
 
-/// A chain of [`value_cycle_sentences`] from an equation axiom of `f` back to an application of
-/// `f`: the starting equation, whether a step on it is deep, whether a function on it has a
-/// value at every argument, what the arguments of `f`'s application are of the start's own
-/// arguments `T`, and the symbols passed.
-struct ValueCycleClosing<'m> {
-    start: usize,
-    deep: bool,
-    value: bool,
-    tracked: Vec<ValueCycleTrack>,
-    chain: Vec<&'m str>,
+/// Compact tracking state of a single starting argument origin across a callee's argument slots:
+/// `0 = absent`, `1 = equal`, `2 = proper subterm` (dominance: `2` strictly dominates `1`).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum OriginMask {
+    Small(u64, u64),
+    Large(Vec<u8>),
+}
+
+impl OriginMask {
+    fn empty(arity: usize) -> Self {
+        if arity <= 64 {
+            Self::Small(0, 0)
+        } else {
+            Self::Large(vec![0; arity])
+        }
+    }
+
+    fn single(arity: usize, pos: usize) -> Self {
+        if arity <= 64 {
+            Self::Small(if pos < 64 { 1u64 << pos } else { 0 }, 0)
+        } else {
+            let mut v = vec![0; arity];
+            if pos < v.len() {
+                v[pos] = 1;
+            }
+            Self::Large(v)
+        }
+    }
+
+    fn get(&self, pos: usize) -> u8 {
+        match self {
+            Self::Small(eq, dec) => {
+                if pos >= 64 {
+                    0
+                } else if (dec >> pos) & 1 != 0 {
+                    2
+                } else if (eq >> pos) & 1 != 0 {
+                    1
+                } else {
+                    0
+                }
+            }
+            Self::Large(v) => v.get(pos).copied().unwrap_or(0),
+        }
+    }
+
+    fn outcome(&self, pos: usize) -> Option<bool> {
+        match self.get(pos) {
+            2 => Some(true),
+            1 => Some(false),
+            _ => None,
+        }
+    }
+
+    fn step(&self, dst_arity: usize, transfers: &[(usize, usize, bool)]) -> Self {
+        if dst_arity <= 64 {
+            let mut eq = 0u64;
+            let mut dec = 0u64;
+            for &(src, dst, is_dec) in transfers {
+                if dst >= 64 {
+                    continue;
+                }
+                match self.get(src) {
+                    2 => dec |= 1u64 << dst,
+                    1 if is_dec => dec |= 1u64 << dst,
+                    1 => eq |= 1u64 << dst,
+                    _ => {}
+                }
+            }
+            eq &= !dec;
+            Self::Small(eq, dec)
+        } else {
+            let mut out = vec![0u8; dst_arity];
+            for &(src, dst, is_dec) in transfers {
+                if dst >= out.len() {
+                    continue;
+                }
+                let next = match self.get(src) {
+                    2 => 2,
+                    1 if is_dec => 2,
+                    1 => 1,
+                    _ => 0,
+                };
+                if next > out[dst] {
+                    out[dst] = next;
+                }
+            }
+            Self::Large(out)
+        }
+    }
+}
+
+/// Pure-`Eq` position set for a single starting argument origin, used only to detect exact
+/// `same_arguments` deep cycles when reporting a failing `EquationValueCycle`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum EqOnlyMask {
+    Small(u64),
+    Large(Vec<bool>),
+}
+
+impl EqOnlyMask {
+    fn single(arity: usize, pos: usize) -> Self {
+        if arity <= 64 {
+            Self::Small(if pos < 64 { 1u64 << pos } else { 0 })
+        } else {
+            let mut v = vec![false; arity];
+            if pos < v.len() {
+                v[pos] = true;
+            }
+            Self::Large(v)
+        }
+    }
+
+    fn contains(&self, pos: usize) -> bool {
+        match self {
+            Self::Small(bits) => pos < 64 && (bits >> pos) & 1 != 0,
+            Self::Large(v) => v.get(pos).copied().unwrap_or(false),
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        match self {
+            Self::Small(bits) => *bits == 0,
+            Self::Large(v) => v.iter().all(|&b| !b),
+        }
+    }
+
+    fn step_eq(&self, dst_arity: usize, transfers: &[(usize, usize, bool)]) -> Self {
+        if dst_arity <= 64 {
+            let mut bits = 0u64;
+            for &(src, dst, is_dec) in transfers {
+                if !is_dec && dst < 64 && self.contains(src) {
+                    bits |= 1u64 << dst;
+                }
+            }
+            Self::Small(bits)
+        } else {
+            let mut out = vec![false; dst_arity];
+            for &(src, dst, is_dec) in transfers {
+                if !is_dec && dst < out.len() && self.contains(src) {
+                    out[dst] = true;
+                }
+            }
+            Self::Large(out)
+        }
+    }
 }
 
 /// Whether `pattern`, past `\and` operands that are `\top`, has `shape` in the equation of
@@ -12883,59 +13807,6 @@ fn hooked_cycle_ruled(
         }
     }
     !ruling.rows.is_empty() && premise && matches(&ruling.value, equation.value)
-}
-
-/// Whether a lexicographic tuple of fixed argument positions of `f` decreases on every deep
-/// closing of `f`'s and stays on every other one (measure 1 of k-rust-a8's ruling of
-/// 2026-12-05): at the tuple's first position where a closing's argument is not tracked as the
-/// start's own, it is tracked as a proper subterm of it, and every closing's arguments are so
-/// tracked at the tuple's positions up to there, or as the start's own at all of them (only a
-/// shallow one).
-///
-/// A proper subterm through symbols Layer 1 keeps apart and injective ([`constructor_subterm`])
-/// is a value of smaller least term size in every model under kk:t710-ctor-terms-finite's
-/// default `generated`: a value of `c(.., a, ..)` is a `c`-term only (apart), its argument there
-/// `a`'s value only (injective). The lexicographic order over a fixed tuple of such sizes is
-/// well-founded, so along an infinite sequence of closings it decreases infinitely often only
-/// if infinitely many of them are not deep. Different positions decreasing on different closings
-/// (alternation) give no tuple: none stays on all of them.
-///
-/// The tuple is built greedily: a position no remaining closing leaves untracked and some
-/// remaining closing decreases at; the closings decreasing there are settled. Settling more
-/// never blocks a later choice, so the greedy choice finds a tuple where one exists.
-fn value_cycle_measure(closings: &[ValueCycleClosing<'_>], arity: usize) -> bool {
-    // `Some(true)`: a proper subterm of the start's argument there; `Some(false)`: that
-    // argument; `None`: untracked.
-    let at = |closing: &ValueCycleClosing<'_>, position: usize| -> Option<bool> {
-        let track = closing.tracked.get(position)?;
-        if track.contains(&(position, true)) {
-            Some(true)
-        } else if track.contains(&(position, false)) {
-            Some(false)
-        } else {
-            None
-        }
-    };
-    let mut remaining: Vec<&ValueCycleClosing<'_>> = closings.iter().collect();
-    let mut used = vec![false; arity];
-    loop {
-        if !remaining.iter().any(|closing| closing.deep) {
-            return true;
-        }
-        let Some(position) = (0..arity).find(|&position| {
-            !used[position]
-                && remaining
-                    .iter()
-                    .all(|closing| at(closing, position).is_some())
-                && remaining
-                    .iter()
-                    .any(|closing| at(closing, position) == Some(true))
-        }) else {
-            return false;
-        };
-        used[position] = true;
-        remaining.retain(|closing| at(closing, position) != Some(true));
-    }
 }
 
 /// Whether the equation axiom `callee` is decided not to apply at the call `arguments` written
@@ -13056,12 +13927,6 @@ fn value_cycle_arguments<'m>(equation: &EquationAxiom<'m>) -> Option<Vec<&'m Pat
         .collect()
 }
 
-/// What an argument of a call on a chain is of the starting equation's arguments `T`
-/// ([`value_cycle_sentences`]): `(i, false)` where it is `Ti`, `(i, true)` where it is a proper
-/// subterm of `Ti` through applications of apart, injective symbols ([`constructor_subterm`]);
-/// empty where it is untracked.
-type ValueCycleTrack = Vec<(usize, bool)>;
-
 /// Every application `value` holds, each with whether it stands in a context (`deep` for the
 /// context so far) and its arguments, into `calls` ([`value_cycle_sentences`], lane TARGETCYC-4c,
 /// k-rust-a8's rulings (a) and (c) of 2026-12-05).
@@ -13150,14 +14015,6 @@ fn constructor_subterm(
 /// Whether a call's tracked arguments are the starting equation's `arity` arguments `T`
 /// themselves ([`value_cycle_sentences`]): at every position `i` the argument is tracked as
 /// `Ti`, the literal shape `f(T) = C[f(T)]`, named apart from a closing at other arguments.
-fn same_arguments(tracked: &[ValueCycleTrack], arity: usize) -> bool {
-    tracked.len() == arity
-        && tracked
-            .iter()
-            .enumerate()
-            .all(|(position, track)| track.contains(&(position, false)))
-}
-
 /// Whether an equation axiom's premise holds at no valuation in any model, by a conjunct
 /// (`\and`, nested) of it alone: `\bottom`, a membership in a pattern empty by its form
 /// ([`empty_by_form`]), or an equality of two domain values that are two values by their
@@ -13941,12 +14798,23 @@ impl<'p> Unifier<'p> {
 /// domain value (`c() = d()` ties `d`; `K = c(K, e())` ties `c`). A function-headed other side
 /// leaves the generator free, so the prelude's `append(kseq(K, KS), T) = kseq(K, append(KS, T))`
 /// does not tie `kseq`.
+#[cfg(test)]
 fn tie_class<'m>(
     definition: &Definition,
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
 ) -> BTreeSet<&'m str> {
     let declared = declarations(modules);
+    let shared = SharedText::build(definition, errata_declarations, modules, &declared);
+    tie_class_with(errata_declarations, modules, &declared, &shared)
+}
+
+fn tie_class_with<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+    declared: &BTreeMap<&'m str, Declared<'m>>,
+    shared: &SharedText<'m>,
+) -> BTreeSet<&'m str> {
     // A pattern decided by its spelling is decided apart from the other spellings, an
     // apartness claim: for a constructor or an injection the class reads Layer 1 only
     // ([`Apart`]; k-rust-a8's audit, FREEGEN-3b A), never the free set, which is existence
@@ -13954,18 +14822,18 @@ fn tie_class<'m>(
     // injection is read per instance where the class is consulted
     // ([`equated_argument_sentences`], [`Separators::injection_kept`]). The whitelist's ties
     // are kept for the other generators, which only adds.
-    let mut tied: BTreeSet<&'m str> =
-        tied_generators(definition, errata_declarations, modules, &declared)
-            .names()
-            .into_iter()
-            .filter(|name| {
-                declared.get(name).is_none_or(|declared| {
-                    !has_attribute(declared.attributes, "constructor")
-                        && !has_attribute(declared.attributes, "sortInjection")
-                })
+    let mut tied: BTreeSet<&'m str> = shared
+        .tied_generators
+        .names()
+        .into_iter()
+        .filter(|name| {
+            declared.get(name).is_none_or(|declared| {
+                !has_attribute(declared.attributes, "constructor")
+                    && !has_attribute(declared.attributes, "sortInjection")
             })
-            .collect();
-    let apart = Apart::of(errata_declarations, modules, &declared);
+        })
+        .collect();
+    let apart = shared.apart();
     tied.extend(declared.iter().filter_map(|(name, declared)| {
         (has_attribute(declared.attributes, "constructor") && !apart.unequated_name(name))
             .then_some(*name)
@@ -14035,7 +14903,7 @@ fn tie_class<'m>(
 fn equation_value_apart<'m>(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
-    theory: &[&Pattern],
+    shared: &SharedText<'_>,
     symbol: &str,
     general: &str,
 ) -> Option<&'m str> {
@@ -14112,7 +14980,7 @@ fn equation_value_apart<'m>(
                 if !bound.contains(member)
                     || !members.insert(member)
                     || mentions(right, &bound)
-                    || !written_one_element(theory, right)
+                    || !shared.written_one_element(right)
                 {
                     return None;
                 }
@@ -14135,11 +15003,8 @@ fn equation_value_apart<'m>(
     else {
         return None;
     };
-    (written_one_element(theory, value)
-        && theory
-            .iter()
-            .any(|axiom| apart_everywhere(axiom, general, &through.name)))
-    .then_some(through.name.as_str())
+    (shared.written_one_element(value) && shared.apart_everywhere(general, &through.name))
+        .then_some(through.name.as_str())
 }
 
 /// The literals [`written_injectivity_sentences`] values a variable of a hooked sort at, by the
@@ -14209,9 +15074,10 @@ fn written_injectivity_sentences(
     errata_declarations: &errata::Declarations<'_>,
     loaded: &BackendDefinition,
     modules: &[&Module],
+    shared: &SharedText<'_>,
+    claims: &BTreeSet<&str>,
 ) -> Vec<FalseSentence> {
-    let theory = theory_axioms(errata_declarations, modules);
-    let claims = claim_ids(loaded);
+    let theory = &shared.theory;
     let mut found = Vec::new();
     for module in modules {
         for sentence in &module.sentences {
@@ -14237,8 +15103,8 @@ fn written_injectivity_sentences(
             };
             let probe = Probe {
                 loaded,
-                claims: &claims,
-                theory: &theory,
+                claims,
+                theory,
                 modules,
             };
             let witness = [
@@ -14588,26 +15454,6 @@ fn claim_ids(loaded: &BackendDefinition) -> BTreeSet<&str> {
         .collect()
 }
 
-/// Whether `pattern` is one element at every valuation by written sentences alone: an element
-/// variable, or an application of a symbol without sort parameters whose one-value sentence is
-/// written ([`written_existence`]) to such patterns. A symbol's interpretation is extended to sets
-/// pointwise, so at one-element arguments its one-value sentence leaves it one element.
-fn written_one_element(theory: &[&Pattern], pattern: &Pattern) -> bool {
-    match pattern {
-        Pattern::Variable(variable) => variable.kind == VariableKind::Element,
-        Pattern::Application { symbol, arguments } => {
-            symbol.sort_parameters.is_empty()
-                && theory
-                    .iter()
-                    .any(|axiom| written_existence(axiom, &symbol.name))
-                && arguments
-                    .iter()
-                    .all(|argument| written_one_element(theory, argument))
-        }
-        _ => false,
-    }
-}
-
 /// Whether `pattern` holds an occurrence of one of `variables`, at any depth.
 fn mentions(pattern: &Pattern, variables: &BTreeSet<&Variable>) -> bool {
     match pattern {
@@ -14935,29 +15781,6 @@ fn apart_at_distinct_variables(arguments: &[Pattern]) -> bool {
         matches!(application, Pattern::Application { arguments, .. }
             if distinct_variables(arguments, &mut seen))
     })
-}
-
-/// Whether `axiom` is `\not(\and(x, y))` with `x` and `y` applications of `one` and `other`, in
-/// either order, whatever their arguments: the two meet in a written sentence. Not apartness:
-/// with a ground argument or a variable shared across the two sides the sentence parts them at
-/// some arguments only (WAPART, a8 2026-12-05); [`apart_everywhere`] reads the shape that parts
-/// them at every argument.
-fn written_meets(axiom: &Pattern, one: &str, other: &str) -> bool {
-    let Pattern::Not { argument, .. } = axiom else {
-        return false;
-    };
-    let Pattern::And { arguments, .. } = argument.as_ref() else {
-        return false;
-    };
-    let heads: Vec<&str> = arguments
-        .iter()
-        .filter_map(|argument| match argument {
-            Pattern::Application { symbol, .. } => Some(symbol.name.as_str()),
-            _ => None,
-        })
-        .collect();
-    heads.len() == 2
-        && ((heads[0] == one && heads[1] == other) || (heads[0] == other && heads[1] == one))
 }
 
 /// The sentence of the theory of `module` in `definition` that the class form
@@ -15434,27 +16257,33 @@ mod tests {
     use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
     #[test]
-    fn cancelled_value_cycle_analysis_can_be_retried() {
+    fn cancelled_run_watch_compilation_can_be_retried() {
         use k_rust_backend::stop::{CancellationToken, StopCause};
 
-        let mut cache = ValueCycleCache::default();
+        let empty_watch = || CompiledRunWatch {
+            coverage_met: Vec::new(),
+            static_run_met: Vec::new(),
+            static_unfree: None,
+            start_unfree: Vec::new(),
+        };
+        let mut cache = RunWatchCache::default();
         let token = CancellationToken::new();
         let cancelled = token.scope(|| {
             cache.read("MAIN", || {
                 token.cancel();
-                Ok(Vec::new())
+                Ok(empty_watch())
             })
         });
         assert!(matches!(cancelled, Err(StopCause::Cancelled)));
 
-        let first = cache.read("MAIN", || Ok(Vec::new())).unwrap();
+        let first = cache.read("MAIN", || Ok(empty_watch())).unwrap();
         let reused = cache
-            .read("MAIN", || panic!("computed a cached module twice"))
+            .read("MAIN", || panic!("compiled a cached module twice"))
             .unwrap();
         assert!(Arc::ptr_eq(&first, &reused));
-        cache.read("OTHER", || Ok(Vec::new())).unwrap();
+        cache.read("OTHER", || Ok(empty_watch())).unwrap();
         cache.clear();
-        let fresh = cache.read("MAIN", || Ok(Vec::new())).unwrap();
+        let fresh = cache.read("MAIN", || Ok(empty_watch())).unwrap();
         assert!(!Arc::ptr_eq(&first, &fresh));
     }
 
@@ -15681,10 +16510,7 @@ endmodule []
                 assert!(
                     apart.scope.contains_key(name)
                         && !apart.every.every.contains(name)
-                        && !apart
-                            .pairs
-                            .iter()
-                            .any(|(one, other)| one.name == name || other.name == name),
+                        && !apart.pairs_by_name.contains_key(name),
                     "{path}: {name} not apart"
                 );
             }
@@ -16053,5 +16879,367 @@ endmodule []
         assert!(!steps("inj{SortB{}, SortS{}} (Lblv{}(X:SortS{}))"));
         assert!(!steps("inj{SortC{}, SortS{}} (Lblu{}(X:SortS{}))"));
         assert!(!steps("Lblh{}(X:SortS{})"));
+    }
+
+    /// Scaling and timing regression test: a realistic multi-hundred-function synthetic K
+    /// definition combining a 12-function 6-argument permuting SCC with a 40-layer 20-variant ADT
+    /// chain (~1,000+ equations) must finish whole-text analysis and `CompiledRunWatch` promptly
+    /// without superlinear blowup.
+    #[test]
+    fn large_synthetic_definition_scales_promptly() {
+        use std::fmt::Write as _;
+        use std::time::{Duration, Instant};
+
+        let mut k_src = String::new();
+        writeln!(k_src, "module LARGE\n  imports DOMAINS").unwrap();
+        writeln!(k_src, "  configuration <k> $PGM:KItem </k>").unwrap();
+        write!(k_src, "  syntax Tag ::= \"t0\"").unwrap();
+        for i in 1..20 {
+            write!(k_src, " | \"t{i}\"").unwrap();
+        }
+        writeln!(k_src).unwrap();
+        writeln!(
+            k_src,
+            "  syntax Ast ::= aLeaf(Tag) | aPair(Ast, Ast) | aWrap(Tag, Ast)"
+        )
+        .unwrap();
+        writeln!(k_src, "  syntax Node ::= \"nil\" | cons(Node, Node)").unwrap();
+
+        // 40-layer 20-variant ADT chain (~880 equations)
+        for f in 0..40 {
+            writeln!(k_src, "  syntax Ast ::= step{f}(Ast, Tag) [function, total]").unwrap();
+            for t in 0..20 {
+                if f == 0 {
+                    writeln!(k_src, "  rule step0(aLeaf(t{t}), T) => aLeaf(T)").unwrap();
+                } else {
+                    let prev = f - 1;
+                    writeln!(
+                        k_src,
+                        "  rule step{f}(aLeaf(t{t}), T) => step{prev}(aLeaf(T), t{t})"
+                    )
+                    .unwrap();
+                }
+            }
+            if f == 0 {
+                writeln!(k_src, "  rule step0(aPair(A, B), T) => aPair(A, B)").unwrap();
+                writeln!(k_src, "  rule step0(aWrap(K, A), T) => aWrap(T, A)").unwrap();
+            } else {
+                let prev = f - 1;
+                writeln!(
+                    k_src,
+                    "  rule step{f}(aPair(A, B), T) => aPair(step{prev}(A, T), step{prev}(B, T))"
+                )
+                .unwrap();
+                writeln!(k_src, "  rule step{f}(aWrap(K, A), T) => step{prev}(A, K)").unwrap();
+            }
+        }
+
+        // 12-function 6-argument permuting SCC (previously triggered exponential DFS blowup)
+        let scc = 12;
+        for m in 0..scc {
+            let n1 = (m + 1) % scc;
+            let n2 = (m + 2) % scc;
+            writeln!(
+                k_src,
+                "  syntax Node ::= p{m}(Node, Node, Node, Node, Node, Node) [function, total]"
+            )
+            .unwrap();
+            writeln!(k_src, "  rule p{m}(nil, _, _, _, _, _) => nil").unwrap();
+            writeln!(
+                k_src,
+                "  rule p{m}(cons(A, B), C, D, E, F, G) => cons(p{n1}(C, D, E, F, G, A), p{n2}(B, C, B, E, F, G))"
+            )
+            .unwrap();
+            writeln!(
+                k_src,
+                "  rule p{m}(A, B, C, D, E, F) => p{n1}(B, A, D, C, F, E) [owise]"
+            )
+            .unwrap();
+        }
+
+        // 250 additional standalone leaf functions to reach ~300+ functions / >1,200 equations
+        for g in 0..250 {
+            writeln!(k_src, "  syntax Tag ::= helper{g}(Tag) [function, total]").unwrap();
+            writeln!(k_src, "  rule helper{g}(t0) => t1").unwrap();
+            writeln!(k_src, "  rule helper{g}(T) => T [owise]").unwrap();
+        }
+        writeln!(
+            k_src,
+            "  rule <k> A:Ast => step39(A, helper0(t0)) </k>\nendmodule"
+        )
+        .unwrap();
+
+        let prelude = crate::builtin::embedded("prelude.md").expect("embedded prelude");
+        let mut resolver = |_: &str, required: &str| {
+            crate::builtin::embedded(required)
+                .ok_or_else(|| format!("unexpected require {required}"))
+        };
+        let loaded_src = crate::outer::load_with_options(
+            crate::outer::ResolvedSource::new("large.k", k_src),
+            "LARGE",
+            &mut resolver,
+            &crate::outer::LoadOptions {
+                implicit_sources: vec![prelude],
+                ..crate::outer::LoadOptions::default()
+            },
+        )
+        .unwrap();
+        let compiled = crate::kompile::compile_loaded_definition(
+            &loaded_src,
+            crate::kompile::CompileOptions::default(),
+        )
+        .unwrap();
+        let definition = parse_definition(&compiled.definition_kore).unwrap();
+        let loaded = BackendDefinition::internalize(&definition, "LARGE").unwrap();
+
+        let t_whole = Instant::now();
+        let sentences = read_sentences(&definition, "LARGE", &loaded);
+        let whole_elapsed = t_whole.elapsed();
+        assert!(
+            whole_elapsed < Duration::from_secs(10),
+            "whole_text took too long on synthetic large definition: {whole_elapsed:?}"
+        );
+        // The permuting 6-arg SCC has a genuine deep value cycle and must still be caught.
+        assert!(
+            sentences
+                .undecided
+                .iter()
+                .any(|s| s.form == UndecidedForm::EquationValueCycle && s.sentence.contains("p0")),
+            "expected permuting SCC cycle to be detected"
+        );
+
+        // CompiledRunWatch builds fast and specializes to many starts in sub-millisecond time.
+        let t_watch = Instant::now();
+        let watch = CompiledRunWatch::build(&definition, "LARGE", &loaded).unwrap();
+        let watch_elapsed = t_watch.elapsed();
+        assert!(
+            watch_elapsed < Duration::from_secs(5),
+            "CompiledRunWatch::build took too long: {watch_elapsed:?}"
+        );
+        let start = parse_pattern("Lblnil{}()").unwrap();
+        let t_spec = Instant::now();
+        for _ in 0..50 {
+            let specialized = watch.for_start(&start);
+            assert_eq!(specialized.coverage_met.len(), sentences.coverage_met.len());
+            assert_eq!(specialized.run_met.len(), sentences.run_met.len());
+        }
+        assert!(
+            t_spec.elapsed() < Duration::from_secs(1),
+            "50 CompiledRunWatch::for_start calls took {:?}",
+            t_spec.elapsed()
+        );
+    }
+
+    /// Exact-equivalence regression test for the SCC + iterative lexicographic `value_cycle_sentences`:
+    /// verifies lexicographic 2-coord descent is NOT refused, permuting non-decreasing cycles ARE
+    /// refused, and eq-preserving deep cycles keep the `same_arguments` diagnostic wording.
+    #[test]
+    fn value_cycle_scc_and_lexicographic_exact_equivalence() {
+        let base = r#"[]
+module M
+  sort SortN{} []
+  symbol Lblz{}() : SortN{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbls{}(SortN{}) : SortN{} [constructor{}(), functional{}(), injective{}()]
+"#;
+        // 1. Lexicographic 2-coordinate descent: (s(X), Y) -> (X, s(Y)) and (X, s(Y)) -> (X, Y)
+        // decreases lexicographically on (coord 0, coord 1) -> must NOT fire EquationValueCycle.
+        let lex_ok = format!(
+            r#"{base}
+  symbol Lblack{{}}(SortN{{}}, SortN{{}}) : SortN{{}} [function{{}}(), total{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortN{{}}, R}} (X0:SortN{{}}, Lbls{{}}(X:SortN{{}})), \in{{SortN{{}}, R}} (Y0:SortN{{}}, Y:SortN{{}}))), \equals{{SortN{{}}, R}} (Lblack{{}}(X0:SortN{{}}, Y0:SortN{{}}), \and{{SortN{{}}}} (Lbls{{}}(Lblack{{}}(X:SortN{{}}, Lbls{{}}(Y:SortN{{}}))), \top{{SortN{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortN{{}}, R}} (X0:SortN{{}}, X:SortN{{}}), \in{{SortN{{}}, R}} (Y0:SortN{{}}, Lbls{{}}(Y:SortN{{}})))), \equals{{SortN{{}}, R}} (Lblack{{}}(X0:SortN{{}}, Y0:SortN{{}}), \and{{SortN{{}}}} (Lbls{{}}(Lblack{{}}(X:SortN{{}}, Y:SortN{{}})), \top{{SortN{{}}}} ()))) []
+endmodule []
+"#
+        );
+        let def = parse_definition(&lex_ok).unwrap();
+        let loaded = BackendDefinition::internalize(&def, "M").unwrap();
+        let sentences = read_sentences(&def, "M", &loaded);
+        assert!(
+            !sentences
+                .undecided
+                .iter()
+                .any(|s| s.form == UndecidedForm::EquationValueCycle),
+            "lexicographic descent must not fire EquationValueCycle: {:?}",
+            sentences.undecided
+        );
+
+        // 2. Permuting 2-arg self-cycle with no decreasing coordinate: f(X, Y) = s(f(Y, X)) ->
+        // MUST fire at "other arguments" (first return to f swaps X and Y).
+        let perm_bad = format!(
+            r#"{base}
+  symbol Lblf{{}}(SortN{{}}, SortN{{}}) : SortN{{}} [function{{}}(), total{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortN{{}}, R}} (X0:SortN{{}}, X:SortN{{}}), \in{{SortN{{}}, R}} (Y0:SortN{{}}, Y:SortN{{}}))), \equals{{SortN{{}}, R}} (Lblf{{}}(X0:SortN{{}}, Y0:SortN{{}}), \and{{SortN{{}}}} (Lbls{{}}(Lblf{{}}(Y:SortN{{}}, X:SortN{{}})), \top{{SortN{{}}}} ()))) []
+endmodule []
+"#
+        );
+        let def = parse_definition(&perm_bad).unwrap();
+        let loaded = BackendDefinition::internalize(&def, "M").unwrap();
+        let sentences = read_sentences(&def, "M", &loaded);
+        let cyc: Vec<_> = sentences
+            .undecided
+            .iter()
+            .filter(|s| s.form == UndecidedForm::EquationValueCycle)
+            .collect();
+        assert_eq!(cyc.len(), 1, "{cyc:?}");
+        assert!(
+            cyc[0].sentence.contains("other arguments"),
+            "single-step swap closes at other arguments: {}",
+            cyc[0].sentence
+        );
+
+        // 3. Mutual 2-function swap closing at the exact same arguments:
+        // f(X, Y) = s(h(Y, X)) and h(A, B) = f(B, A) -> closes f -> h -> f at (X, Y) ("same arguments").
+        let mutual_same = format!(
+            r#"{base}
+  symbol Lblf{{}}(SortN{{}}, SortN{{}}) : SortN{{}} [function{{}}(), total{{}}()]
+  symbol Lblh{{}}(SortN{{}}, SortN{{}}) : SortN{{}} [function{{}}(), total{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortN{{}}, R}} (X0:SortN{{}}, X:SortN{{}}), \in{{SortN{{}}, R}} (Y0:SortN{{}}, Y:SortN{{}}))), \equals{{SortN{{}}, R}} (Lblf{{}}(X0:SortN{{}}, Y0:SortN{{}}), \and{{SortN{{}}}} (Lbls{{}}(Lblh{{}}(Y:SortN{{}}, X:SortN{{}})), \top{{SortN{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortN{{}}, R}} (A0:SortN{{}}, A:SortN{{}}), \in{{SortN{{}}, R}} (B0:SortN{{}}, B:SortN{{}}))), \equals{{SortN{{}}, R}} (Lblh{{}}(A0:SortN{{}}, B0:SortN{{}}), \and{{SortN{{}}}} (Lblf{{}}(B:SortN{{}}, A:SortN{{}}), \top{{SortN{{}}}} ()))) []
+endmodule []
+"#
+        );
+        let def = parse_definition(&mutual_same).unwrap();
+        let loaded = BackendDefinition::internalize(&def, "M").unwrap();
+        let sentences = read_sentences(&def, "M", &loaded);
+        let cyc: Vec<_> = sentences
+            .undecided
+            .iter()
+            .filter(|s| s.form == UndecidedForm::EquationValueCycle)
+            .collect();
+        assert!(
+            cyc.iter().any(|s| s.sentence.contains("same arguments")),
+            "mutual swap closing at identical arguments should mention same arguments: {cyc:?}"
+        );
+
+        // 4. Non-left-linear fan-in / fan-out across lower-arity intermediate:
+        // f(X, X) = k(X), k(Z) = s(f(Z, Z)) -> closes f -> k -> f at same arguments.
+        let fan_same = format!(
+            r#"{base}
+  symbol Lblf{{}}(SortN{{}}, SortN{{}}) : SortN{{}} [function{{}}(), total{{}}()]
+  symbol Lblk{{}}(SortN{{}}) : SortN{{}} [function{{}}(), total{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortN{{}}, R}} (X0:SortN{{}}, X:SortN{{}}), \in{{SortN{{}}, R}} (Y0:SortN{{}}, X:SortN{{}}))), \equals{{SortN{{}}, R}} (Lblf{{}}(X0:SortN{{}}, Y0:SortN{{}}), \and{{SortN{{}}}} (Lblk{{}}(X:SortN{{}}), \top{{SortN{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortN{{}}, R}} (Z0:SortN{{}}, Z:SortN{{}}), \top{{R}} ())), \equals{{SortN{{}}, R}} (Lblk{{}}(Z0:SortN{{}}), \and{{SortN{{}}}} (Lbls{{}}(Lblf{{}}(Z:SortN{{}}, Z:SortN{{}})), \top{{SortN{{}}}} ()))) []
+endmodule []
+"#
+        );
+        let def = parse_definition(&fan_same).unwrap();
+        let loaded = BackendDefinition::internalize(&def, "M").unwrap();
+        let sentences = read_sentences(&def, "M", &loaded);
+        let cyc: Vec<_> = sentences
+            .undecided
+            .iter()
+            .filter(|s| s.form == UndecidedForm::EquationValueCycle)
+            .collect();
+        assert!(
+            cyc.iter()
+                .any(|s| s.sentence.contains("Lblf -> Lblk -> Lblf")
+                    && s.sentence.contains("same arguments")),
+            "fan-in/fan-out cycle should preserve same_arguments through lower-arity node: {cyc:?}"
+        );
+
+        // 5. Same-origin non-decreasing deep cycle where arg grows: g(X) = s(g(s(X))) -> fires
+        // WITHOUT "same arguments".
+        let grow_bad = format!(
+            r#"{base}
+  symbol Lblg{{}}(SortN{{}}) : SortN{{}} [function{{}}(), total{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortN{{}}, R}} (X0:SortN{{}}, X:SortN{{}}), \top{{R}} ())), \equals{{SortN{{}}, R}} (Lblg{{}}(X0:SortN{{}}), \and{{SortN{{}}}} (Lbls{{}}(Lblg{{}}(Lbls{{}}(X:SortN{{}}))), \top{{SortN{{}}}} ()))) []
+endmodule []
+"#
+        );
+        let def = parse_definition(&grow_bad).unwrap();
+        let loaded = BackendDefinition::internalize(&def, "M").unwrap();
+        let sentences = read_sentences(&def, "M", &loaded);
+        let cyc: Vec<_> = sentences
+            .undecided
+            .iter()
+            .filter(|s| s.form == UndecidedForm::EquationValueCycle)
+            .collect();
+        assert_eq!(cyc.len(), 1, "{cyc:?}");
+        assert!(
+            !cyc[0].sentence.contains("same arguments"),
+            "growing cycle should not claim same arguments: {}",
+            cyc[0].sentence
+        );
+    }
+
+    /// Exact-equivalence regression test for `CompiledRunWatch`: verifies `for_start(start)`
+    /// produces the exact same `coverage_met`, `run_met`, and `NoJunkUnfree` presence as full
+    /// `read_sentences_from(..., Some(start))`, including when `start` mentions a run-met symbol
+    /// or triggers `NoJunkUnfree` only via `start`.
+    #[test]
+    fn compiled_run_watch_matches_full_read_sentences_for_start() {
+        // SortFin is confined finitely by {a, b} with an undetermined non-demanded symbol u.
+        // SortInf is an infinite sort with a tied constructor c (`comm{}()` ties it) and an
+        // undetermined non-demanded symbol v that is NOT applied in any axiom (so NoJunkUnfree
+        // triggers iff `start` applies `v`).
+        let text = r#"[]
+module W
+  sort SortFin{} []
+  sort SortInf{} []
+  symbol Lbla{}() : SortFin{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortFin{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblu{}() : SortFin{} [function{}()]
+  axiom{} \or{SortFin{}} (Lbla{}(), Lblb{}(), \bottom{SortFin{}}()) [constructor{}()]
+
+  symbol Lblz{}() : SortInf{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortInf{}, SortInf{}) : SortInf{} [constructor{}(), functional{}(), comm{}()]
+  symbol Lblv{}() : SortInf{} [function{}()]
+  axiom{} \or{SortInf{}} (Lblz{}(), \exists{SortInf{}} (X:SortInf{}, \exists{SortInf{}} (Y:SortInf{}, Lblc{}(X:SortInf{}, Y:SortInf{}))), \bottom{SortInf{}}()) [constructor{}()]
+endmodule []
+"#;
+        let def = parse_definition(text).unwrap();
+        let loaded = BackendDefinition::internalize(&def, "W").unwrap();
+        let watch = CompiledRunWatch::build(&def, "W", &loaded).unwrap();
+
+        for start_str in ["Lbla{}()", "Lblu{}()", "Lblv{}()", "Lblc{}(Lblz{}(), Lblv{}())"] {
+            let start = parse_pattern(start_str).unwrap();
+            let full = read_sentences_from(&def, "W", &loaded, Some(&start));
+            let fast = watch.for_start(&start);
+            assert_eq!(
+                fast.coverage_met.len(),
+                full.coverage_met.len(),
+                "start={start_str}: coverage_met mismatch"
+            );
+            assert_eq!(
+                fast.run_met
+                    .iter()
+                    .map(|r| (&r.symbol, &r.found))
+                    .collect::<Vec<_>>(),
+                full.run_met
+                    .iter()
+                    .map(|r| (&r.symbol, &r.found))
+                    .collect::<Vec<_>>(),
+                "start={start_str}: run_met mismatch"
+            );
+            let full_unfree = full
+                .undecided
+                .iter()
+                .any(|s| s.form == UndecidedForm::NoJunkUnfree);
+            let fast_unfree = fast
+                .undecided
+                .iter()
+                .any(|s| s.form == UndecidedForm::NoJunkUnfree);
+            assert_eq!(
+                fast_unfree, full_unfree,
+                "start={start_str}: NoJunkUnfree mismatch (fast={fast_unfree}, full={full_unfree})"
+            );
+        }
+        // Verify start-sensitivity itself actually exercised both branches!
+        let at_a = watch.for_start(&parse_pattern("Lbla{}()").unwrap());
+        let at_u = watch.for_start(&parse_pattern("Lblu{}()").unwrap());
+        let at_v = watch.for_start(&parse_pattern("Lblv{}()").unwrap());
+        assert!(at_a.run_met.iter().any(|r| r.symbol == "Lblu"));
+        assert!(!at_u.run_met.iter().any(|r| r.symbol == "Lblu"));
+        assert!(
+            !at_a
+                .undecided
+                .iter()
+                .any(|s| s.form == UndecidedForm::NoJunkUnfree)
+        );
+        assert!(
+            at_v.undecided
+                .iter()
+                .any(|s| s.form == UndecidedForm::NoJunkUnfree)
+        );
     }
 }

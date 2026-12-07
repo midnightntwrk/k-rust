@@ -349,28 +349,82 @@ pub(crate) fn run_session(
         }
         live
     });
-    let census_mismatch = census_mismatch.into_iter().collect::<Vec<_>>();
+    let mut startup_mismatches = census_mismatch.into_iter().collect::<Vec<_>>();
     let Some((spec, mut inputs)) = admitted else {
-        return refused(&record, &census_mismatch);
+        return refused(&record, &startup_mismatches);
     };
     say(front.progress, Line::PreparingBaselineRunner);
     let runner = match BaselineRunner::new(&spec, manifest) {
         Ok(runner) => runner,
         Err(e) => {
             record.refusal = Some(runner_refusal(e));
-            return refused(&record, &census_mismatch);
+            return refused(&record, &startup_mismatches);
         }
     };
     // k-rust's whole-text answer about the definition the input backend loaded: asked once,
     // before any program runs, so outside every run's clock and poll budget. A report only
-    // ([`crate::whole_text`]): it decides no row, verdict, record or key. A run on a selection
-    // (`--only`, `--program`, `--programs-from`), such as a confirm of one mutant on its expected
-    // killer, asks for no report of the definition, which costs minutes on a large text and is
-    // the corpus run's: such a document has no `definition_whole_text`.
-    let whole_text = (selection.is_none() && options.only.is_empty()).then(|| {
-        say(front.progress, Line::ReadingWholeText);
-        inputs.whole_text()
-    });
+    // ([`crate::whole_text`]): it decides no row, verdict, record or key. Persisted under
+    // `memo/whole_text/<spec>.json` with the same key and verification contract as `memo/census/`.
+    // A run on a selection (`--only`, `--program`, `--programs-from`), such as a confirm of one
+    // mutant on its expected killer, asks for no report of the definition: such a document has no
+    // `definition_whole_text`. Under `--verify`, any stored `memo/whole_text/<spec>.json` on disk
+    // is still verified against a live read so a tampered record cannot go undetected.
+    let want_whole_text = selection.is_none() && options.only.is_empty();
+    let whole_text = if want_whole_text {
+        Some(if let Some(build) = memo_build {
+            let spec_key = spec_digest(manifest, &spec.loaded.files);
+            let (key, path) = (
+                memo::whole_text_key(spec_key, build, manifest.budget),
+                memo::whole_text_path(&cache, spec_key),
+            );
+            let stored = memo::read_whole_text(&path, &key);
+            if !verify && let Some(cached) = stored {
+                cached
+            } else {
+                say(front.progress, Line::ReadingWholeText);
+                let live = inputs.whole_text();
+                match (&live, stored) {
+                    (live, None) if !verify && live.memoisable() => {
+                        memo::write_whole_text(&store, &path, &key, live);
+                    }
+                    (live, Some(stored)) if *live != stored => {
+                        startup_mismatches.push(json!({
+                            "mutation": null,
+                            "program": null,
+                            "cached": {"whole_text": stored.value()},
+                            "live": {"whole_text": live.value()},
+                        }));
+                    }
+                    _ => {}
+                }
+                live
+            }
+        } else {
+            say(front.progress, Line::ReadingWholeText);
+            inputs.whole_text()
+        })
+    } else {
+        if verify && let Some(build) = memo_build {
+            let spec_key = spec_digest(manifest, &spec.loaded.files);
+            let (key, path) = (
+                memo::whole_text_key(spec_key, build, manifest.budget),
+                memo::whole_text_path(&cache, spec_key),
+            );
+            if let Some(stored) = memo::read_whole_text(&path, &key) {
+                say(front.progress, Line::ReadingWholeText);
+                let live = inputs.whole_text();
+                if live != stored {
+                    startup_mismatches.push(json!({
+                        "mutation": null,
+                        "program": null,
+                        "cached": {"whole_text": stored.value()},
+                        "live": {"whole_text": live.value()},
+                    }));
+                }
+            }
+        }
+        None
+    };
     let mut inputs = inputs.session(&spec);
     // A stored result is never a timeout, so no cached row needs a re-run here: a
     // program whose baseline timed out was run live by this command's results update.
@@ -423,7 +477,7 @@ pub(crate) fn run_session(
             Vec::new(),
             None,
             Accounting {
-                mismatches: &census_mismatch,
+                mismatches: &startup_mismatches,
                 baseline_runs: runner.baseline_runs(),
                 data: spec.data.value(),
                 exclusion,
@@ -448,7 +502,7 @@ pub(crate) fn run_session(
             Some(lock) if options.locked => lock.check_expectations(&document),
             Some(lock) => lock.not_written(BASELINES_ONLY),
         };
-        let ok = ok && census_mismatch.is_empty();
+        let ok = ok && startup_mismatches.is_empty();
         return (annotated(document), ok);
     }
     let candidates = candidates(manifest, &update.rows);
@@ -542,7 +596,7 @@ pub(crate) fn run_session(
             .flatten(),
     };
     let outcome_cache = |search: &Search<'_, '_>| search.outcome_cache(tier1_reason.as_deref());
-    search.mismatches.extend(census_mismatch);
+    search.mismatches.extend(startup_mismatches);
     // Every mutation of the list is resolved first (resolution only loads), so that the report
     // lists, from its first write on, the rules no resolving mutation of the list targets
     // (flow F-13, informational only). What a mutation targets is kink-flow's resolution alone: a

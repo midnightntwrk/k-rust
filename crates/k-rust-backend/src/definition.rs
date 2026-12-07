@@ -4744,6 +4744,10 @@ pub struct BackendDefinition {
     /// carry value claims. [`crate::confluence::ValueClaims::withheld`] until `internalize`
     /// computes it, so that the check itself runs with every claim withheld.
     value_claims: crate::confluence::ValueClaims,
+    /// Cached [`crate::confluence::CheckScope::All`] verdict computed lazily on first demand
+    /// (`value_claims_in_scope(CheckScope::All)` / `hook_value_claims`), stored only when
+    /// `condition_stack_stops == 0` and no test-only switch or overlap recorder is active.
+    all_value_claims: OnceLock<crate::confluence::ValueClaims>,
     /// The stops the load's discharge of rewrite-rule definedness met
     /// (`discharge_rewrite_definedness`).
     discharge_counts: DischargeCounts,
@@ -5661,6 +5665,7 @@ impl Drop for BackendDefinition {
             std::mem::take(&mut self.map_observations),
             std::mem::take(&mut self.list_observations),
             std::mem::take(&mut self.product_observations),
+            std::mem::take(&mut self.all_value_claims),
         );
         // A refusal drops the parts here, on the current stack. Only a definition deeper than
         // any segment holds is refused, and only a thread with more stack than that loads one.
@@ -8052,6 +8057,7 @@ impl BackendDefinition {
             kvar_sorts: OnceLock::new(),
             inhabited_sorts: OnceLock::new(),
             value_claims: crate::confluence::ValueClaims::withheld(),
+            all_value_claims: OnceLock::new(),
             load_record: Vec::new(),
             load_provided_hooks: crate::provided_hooks::ProvidedHooks::new(),
             discharge_counts: DischargeCounts::default(),
@@ -8507,12 +8513,60 @@ impl BackendDefinition {
         scope: crate::confluence::CheckScope,
         memo: crate::confluence::ConditionMemo,
     ) -> crate::confluence::ValueClaims {
+        let cacheable = scope == crate::confluence::CheckScope::All
+            && memo == crate::confluence::ConditionMemo::On
+            && !crate::confluence::is_cache_bypassed();
+        if cacheable && let Some(cached) = self.all_value_claims.get() {
+            return cached.clone();
+        }
         let _proof =
             crate::evaluation::EvaluationScope::enter(crate::evaluation::EvaluationMode::Proof);
         let _withholding = crate::open_point::ReadingScope::withholding_outside_runs();
         let mut copy = self.clone();
         copy.value_claims = crate::confluence::ValueClaims::withheld();
-        crate::confluence::check(&copy, scope, memo)
+        copy.all_value_claims = OnceLock::new();
+        let (claims, host_stop) =
+            crate::stop::observing_host_stops(|| crate::confluence::check(&copy, scope, memo));
+        if cacheable && !host_stop && claims.counts().condition_stack_stops == 0 {
+            let _ = self.all_value_claims.set(claims.clone());
+        }
+        claims
+    }
+
+    /// The critical-pair verdict needed to decide hook sentences (every unjoined hook pair and
+    /// every `UnmodelledHook` equation, matching [`Self::value_claims_in_scope`] at
+    /// [`crate::confluence::CheckScope::All`]).
+    ///
+    /// Reuses a cached [`crate::confluence::CheckScope::All`] verdict if already computed;
+    /// otherwise runs the hook-only fast path first and falls back to `CheckScope::All` only when
+    /// a hook pair stays unjoined in pass 1 (so witness equations from pass 2 could join it) or a
+    /// host-dependent stack/hook stop occurs.
+    ///
+    /// On the fast path, non-hook fields of the returned [`crate::confluence::ValueClaims`]
+    /// (non-hook `unjoined` pairs, `violations`, and non-hook `counts`) are partial; callers must
+    /// inspect only hook pairs (`pair.hook.is_some()`) and `UnmodelledHook` reports.
+    #[must_use]
+    pub fn hook_value_claims(&self) -> crate::confluence::ValueClaims {
+        if crate::confluence::is_cache_bypassed() {
+            return self.value_claims_in_scope(crate::confluence::CheckScope::All);
+        }
+        if let Some(cached) = self.all_value_claims.get() {
+            return cached.clone();
+        }
+        let _proof =
+            crate::evaluation::EvaluationScope::enter(crate::evaluation::EvaluationMode::Proof);
+        let _withholding = crate::open_point::ReadingScope::withholding_outside_runs();
+        let mut copy = self.clone();
+        copy.value_claims = crate::confluence::ValueClaims::withheld();
+        copy.all_value_claims = OnceLock::new();
+        let (hooks, host_stop) = crate::stop::observing_host_stops(|| {
+            crate::confluence::check_hooks_only(&copy, crate::confluence::ConditionMemo::On)
+        });
+        let any_unjoined_hook_pair = hooks.unjoined().iter().any(|pair| pair.hook.is_some());
+        if !any_unjoined_hook_pair && !host_stop && hooks.counts().condition_stack_stops == 0 {
+            return hooks;
+        }
+        self.value_claims_in_scope(crate::confluence::CheckScope::All)
     }
 
     /// Test builds: this definition with every value claim withheld, as while its check runs, so
@@ -8522,6 +8576,7 @@ impl BackendDefinition {
     pub(crate) fn with_claims_withheld(&self) -> Self {
         let mut copy = self.clone();
         copy.value_claims = crate::confluence::ValueClaims::withheld();
+        copy.all_value_claims = OnceLock::new();
         copy
     }
 
@@ -8537,6 +8592,7 @@ impl BackendDefinition {
     #[cfg(test)]
     pub(crate) fn with_constructors_equated_with_variable(&self, names: &[&str]) -> Self {
         let mut copy = self.clone();
+        copy.all_value_claims = OnceLock::new();
         for name in names {
             let symbol = copy
                 .symbols
@@ -8557,6 +8613,7 @@ impl BackendDefinition {
     #[cfg(test)]
     pub(crate) fn with_constructors_equated(&self, names: &[&str]) -> Self {
         let mut copy = self.clone();
+        copy.all_value_claims = OnceLock::new();
         for name in names {
             let symbol = copy
                 .symbols

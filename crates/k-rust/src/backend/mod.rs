@@ -3453,7 +3453,7 @@ fn serialize_wire(value: &impl Serialize) -> Result<String, BackendError> {
 /// A persistent backend session over one compiled KORE definition.
 pub struct Backend {
     session: BackendSession,
-    value_cycles: crate::whole_text::ValueCycleCache,
+    run_watches: crate::whole_text::RunWatchCache,
     options: BackendOptions,
     /// The stack the simplifier's recursion may take beyond its thread's in each operation
     /// (`nesting::with_simplification_stack_budget`).
@@ -3618,7 +3618,7 @@ impl Backend {
     ) -> Result<Self, BackendError> {
         let mut backend = Self {
             session,
-            value_cycles: Default::default(),
+            run_watches: Default::default(),
             options,
             simplification_stack_budget: k_rust_backend::nesting::SIMPLIFICATION_STACK_BUDGET,
             #[cfg(feature = "z3-inference")]
@@ -3793,14 +3793,8 @@ impl Backend {
                      theory are not read"
                 ))
             })?;
-        crate::whole_text::read_sentences_with_cycles(
-            syntax,
-            &name,
-            &definition,
-            start,
-            Some(&self.value_cycles),
-        )
-        .map_err(BackendError::from)
+        crate::whole_text::read_sentences_with_cancel(syntax, &name, &definition, start, true)
+            .map_err(BackendError::from)
     }
 
     /// What a run of an execute or search request of this facade from `start` (the state as
@@ -3823,14 +3817,27 @@ impl Backend {
         if k_rust_backend::rewrite::state_watch::is_set() {
             return Ok(RunWatch::Caller);
         }
-        if !self.holds_text_of(module)? {
+        let definition = self
+            .session
+            .definition(module)
+            .map_err(error("could not select backend module"))?;
+        let name = definition.main_module().to_string();
+        let Some(syntax) = self
+            .session
+            .syntax()
+            .filter(|syntax| syntax.modules.iter().any(|module| module.name == name))
+        else {
             return Ok(RunWatch::Unchecked);
-        }
-        let mut text = execution::TextAnswer::of(self.text_sentences_from(module, Some(start))?)
-            .in_mode(mode, named);
+        };
+        let compiled = self
+            .run_watches
+            .read(&name, || {
+                crate::whole_text::CompiledRunWatch::build(syntax, &name, &definition)
+            })
+            .map_err(BackendError::from)?;
         // The text's own refusal, read before any run, stays the host's
         // ([`Self::text_sentences`]); what the run meets is this request's.
-        text.undecided = None;
+        let text = execution::TextAnswer::for_run_watch(compiled.for_start(start), mode, named);
         Ok(RunWatch::Text(Box::new(text)))
     }
 
@@ -3975,7 +3982,7 @@ impl Backend {
         name_as_id: bool,
     ) -> Result<String, SessionError> {
         let id = self.session.add_module(source, module, name_as_id)?;
-        self.value_cycles.clear();
+        self.run_watches.clear();
         Ok(id)
     }
 

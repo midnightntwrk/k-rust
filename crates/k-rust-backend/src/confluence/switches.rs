@@ -5,7 +5,7 @@
 //! compile away.
 
 /// The switches; all off by default.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 #[allow(
     clippy::struct_excessive_bools,
     reason = "independent test-only mutation flags"

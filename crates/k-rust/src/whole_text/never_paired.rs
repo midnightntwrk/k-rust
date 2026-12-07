@@ -51,7 +51,7 @@
 //! `\top` and that carries no `concrete` or `symbolic` mark is read so: its sentence holds at
 //! every valuation, the witness's included.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::rule::{Concreteness, RuleAttributes};
@@ -395,7 +395,7 @@ fn k_equality_of_wrapped_values(
 #[derive(Debug, Default, Eq, PartialEq)]
 struct LinearForm {
     constant: BigInt,
-    coefficients: HashMap<Variable, BigInt>,
+    coefficients: BTreeMap<Variable, BigInt>,
 }
 
 impl LinearForm {
@@ -407,7 +407,7 @@ impl LinearForm {
             TermKind::DomainValue { sort, value } if sort_hook(loaded, sort) == Some("INT.Int") => {
                 Some(Self {
                     constant: integer(value.as_utf8().ok()?)?,
-                    coefficients: HashMap::new(),
+                    coefficients: BTreeMap::new(),
                 })
             }
             TermKind::Variable(variable)
@@ -415,7 +415,7 @@ impl LinearForm {
             {
                 Some(Self {
                     constant: BigInt::default(),
-                    coefficients: HashMap::from([(variable.clone(), BigInt::from(1))]),
+                    coefficients: BTreeMap::from([(variable.clone(), BigInt::from(1))]),
                 })
             }
             TermKind::Application {

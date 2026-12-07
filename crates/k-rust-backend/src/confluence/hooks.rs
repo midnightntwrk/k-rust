@@ -664,6 +664,11 @@ thread_local! {
     static WITHOUT_LEMMA: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+#[cfg(test)]
+pub(super) fn is_without_replace_lemma() -> bool {
+    WITHOUT_LEMMA.get()
+}
+
 /// Test builds: runs `run` with no `replace` symbol qualifying for `replaceAll`'s lemma, so that
 /// the meaning written by evaluated builtins is built wherever the lemma would be.
 #[cfg(test)]

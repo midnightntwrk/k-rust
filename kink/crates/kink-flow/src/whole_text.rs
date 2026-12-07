@@ -4,11 +4,14 @@
 //!
 //! A theory with no model has no final configuration in any model, so where a sentence of the
 //! definition is decided false every answer about its runs is vacuous. k-rust's library
-//! execute, which every kink run uses, does not apply that answer; krust's command line and RPC
-//! do (`backend::execution::TextAnswer`). This module reports it and nothing else: it refuses
-//! nothing and changes no row's class, no verdict, no record and no cache key. The report is
-//! asked once per loaded definition, after admission and before any program runs, so it is
-//! outside every run's clock and poll budget, and it is never cached.
+//! execute, which every kink run uses, does not apply that answer (it only watches visited states
+//! for coverage/overload/run-met hazards via `CompiledRunWatch`, FACADEWATCH); krust's command
+//! line and RPC do (`backend::execution::TextAnswer`). This module reports it and nothing else:
+//! it refuses nothing and changes no row's class, no verdict, no record and no cache key. The
+//! report is asked once per loaded definition, after admission and before any program runs, so it
+//! is outside every run's clock and poll budget, and is persisted in the cache's
+//! `memo/whole_text/<spec>.json` under the same contract as `memo/census/<spec>.json` when no
+//! stack stop occurred.
 //!
 //! - The run document's top-level [`MEMBER`] is `"none"` where no sentence is decided false or
 //!   undecided, `{decided_false: [id, ..], undecided: [{id, form}, ..]}` otherwise (each `id` the
@@ -19,9 +22,6 @@
 //! - Each program row carries [`ROW_MEMBER`]` = true` where a sentence is decided false, and
 //!   nothing otherwise ([`WholeText::mark_rows`]).
 //! - [`lines`]: one stderr line where a sentence is decided false or the text was not read.
-//!
-//! The `undecided` list is not yet the same on every run of k-rust on one text (k-rust lane
-//! NMWHOLE-3), so a reader compares `decided_false` alone.
 
 use k_rust::backend::Backend;
 use k_rust::whole_text::TextSentences;
@@ -36,16 +36,39 @@ pub const COUNTS_MEMBER: &str = "definition_whole_text_counts";
 /// The program row's member that says a sentence of the definition is decided false.
 pub const ROW_MEMBER: &str = "definition_nomodel";
 
-/// k-rust's whole-text answer about one loaded definition, or why it was not read.
+/// One undecided sentence entry in a whole-text report.
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct UndecidedEntry {
+    id: String,
+    form: String,
+}
+
+/// The read whole-text report summary, independent of runtime watch state.
 #[derive(Clone, Debug)]
-pub struct WholeText(Result<TextSentences, String>);
+struct WholeTextSummary {
+    decided_false: Vec<String>,
+    undecided: Vec<UndecidedEntry>,
+    had_stack_stop: bool,
+}
+
+impl PartialEq for WholeTextSummary {
+    fn eq(&self, other: &Self) -> bool {
+        self.decided_false == other.decided_false && self.undecided == other.undecided
+    }
+}
+
+impl Eq for WholeTextSummary {}
+
+/// k-rust's whole-text answer about one loaded definition, or why it was not read.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WholeText(Result<WholeTextSummary, String>);
 
 impl WholeText {
     /// The answer for the definition `backend` loaded, for its main module. A backend that holds
     /// no text of the module answers "not read" with k-rust's reason.
     #[must_use]
     pub fn of(backend: &Backend) -> Self {
-        Self(
+        Self::new(
             backend
                 .text_sentences(None)
                 .map_err(|error| error.to_string()),
@@ -54,8 +77,85 @@ impl WholeText {
 
     /// The answer `sentences`, or `Err` with why the text was not read.
     #[must_use]
-    pub const fn new(sentences: Result<TextSentences, String>) -> Self {
-        Self(sentences)
+    pub fn new(sentences: Result<TextSentences, String>) -> Self {
+        Self(sentences.map(|sentences| WholeTextSummary {
+            decided_false: sentences
+                .decided_false
+                .into_iter()
+                .map(|found| found.sentence)
+                .collect(),
+            undecided: sentences
+                .undecided
+                .into_iter()
+                .map(|found| UndecidedEntry {
+                    id: found.sentence,
+                    form: found.form.name().to_owned(),
+                })
+                .collect(),
+            had_stack_stop: sentences.had_stack_stop,
+        }))
+    }
+
+    /// Whether this answer may be persisted in the disk memo: only a read text whose checks hit
+    /// no host stack stop.
+    #[must_use]
+    pub fn memoisable(&self) -> bool {
+        self.0
+            .as_ref()
+            .is_ok_and(|summary| !summary.had_stack_stop)
+    }
+
+    /// The memo payload value, or `None` where this answer is not [`Self::memoisable`].
+    #[must_use]
+    pub fn to_memo_value(&self) -> Option<Value> {
+        let summary = self.0.as_ref().ok()?;
+        if summary.had_stack_stop {
+            return None;
+        }
+        Some(json!({
+            "decided_false": summary.decided_false,
+            "undecided": summary
+                .undecided
+                .iter()
+                .map(|entry| json!({"id": entry.id, "form": entry.form}))
+                .collect::<Vec<_>>(),
+        }))
+    }
+
+    /// Reconstruct a cached answer from its memo payload (`Self::to_memo_value`), or `None` on
+    /// any malformed payload.
+    #[must_use]
+    pub fn from_memo_value(value: &Value) -> Option<Self> {
+        let obj = value.as_object()?;
+        if obj.len() != 2 {
+            return None;
+        }
+        let decided_false = obj
+            .get("decided_false")?
+            .as_array()?
+            .iter()
+            .map(|item| item.as_str().map(str::to_owned))
+            .collect::<Option<Vec<_>>>()?;
+        let undecided = obj
+            .get("undecided")?
+            .as_array()?
+            .iter()
+            .map(|item| {
+                let entry = item.as_object()?;
+                if entry.len() != 2 {
+                    return None;
+                }
+                Some(UndecidedEntry {
+                    id: entry.get("id")?.as_str()?.to_owned(),
+                    form: entry.get("form")?.as_str()?.to_owned(),
+                })
+            })
+            .collect::<Option<Vec<_>>>()?;
+        Some(Self(Ok(WholeTextSummary {
+            decided_false,
+            undecided,
+            had_stack_stop: false,
+        })))
     }
 
     /// Whether a sentence of the definition is decided false of every model.
@@ -63,7 +163,7 @@ impl WholeText {
     pub fn no_model(&self) -> bool {
         self.0
             .as_ref()
-            .is_ok_and(|sentences| !sentences.decided_false.is_empty())
+            .is_ok_and(|summary| !summary.decided_false.is_empty())
     }
 
     /// The document's [`MEMBER`] (module documentation).
@@ -71,21 +171,15 @@ impl WholeText {
     pub fn value(&self) -> Value {
         match &self.0 {
             Err(error) => json!({"not_read": error}),
-            Ok(sentences)
-                if sentences.decided_false.is_empty() && sentences.undecided.is_empty() =>
-            {
+            Ok(summary) if summary.decided_false.is_empty() && summary.undecided.is_empty() => {
                 json!("none")
             }
-            Ok(sentences) => json!({
-                "decided_false": sentences
-                    .decided_false
-                    .iter()
-                    .map(|found| found.sentence.as_str())
-                    .collect::<Vec<_>>(),
-                "undecided": sentences
+            Ok(summary) => json!({
+                "decided_false": summary.decided_false,
+                "undecided": summary
                     .undecided
                     .iter()
-                    .map(|found| json!({"id": found.sentence, "form": found.form.name()}))
+                    .map(|entry| json!({"id": entry.id, "form": entry.form}))
                     .collect::<Vec<_>>(),
             }),
         }
@@ -95,10 +189,10 @@ impl WholeText {
     /// `None` where the text was not read, so that no count reads as zero.
     #[must_use]
     pub fn counts(&self) -> Option<Value> {
-        self.0.as_ref().ok().map(|sentences| {
+        self.0.as_ref().ok().map(|summary| {
             json!({
-                "decided_false": sentences.decided_false.len(),
-                "undecided": sentences.undecided.len(),
+                "decided_false": summary.decided_false.len(),
+                "undecided": summary.undecided.len(),
             })
         })
     }
@@ -133,8 +227,8 @@ pub fn lines(document: &Value) -> Vec<String> {
             "the definition's whole text was not read (no report of its sentences): {error}"
         )];
     }
-    // Undecided sentences alone print nothing: every K flow has some (the prelude's), and their
-    // count is not yet stable across runs (NMWHOLE-3); the document lists them.
+    // Undecided sentences alone print nothing: every K flow has some (the prelude's), and the
+    // document lists them.
     let count = |list: &str| answer[list].as_array().map(Vec::len);
     match (count("decided_false"), count("undecided")) {
         (Some(decided_false), Some(undecided)) if decided_false > 0 => vec![format!(
@@ -186,5 +280,62 @@ mod tests {
         let lines = lines(&document);
         assert_eq!(lines.len(), 1, "{lines:?}");
         assert!(lines[0].contains("not read"), "{lines:?}");
+        assert!(!answer.memoisable());
+        assert!(answer.to_memo_value().is_none());
+    }
+
+    /// Memo serialization round-trips cleanly and refuses to persist reports that hit a host stack
+    /// stop.
+    #[test]
+    fn memo_round_trip_and_stack_stop_guard() {
+        let mut clean = TextSentences::default();
+        clean.undecided.push(k_rust::whole_text::UndecidedSentence {
+            form: k_rust::whole_text::UndecidedForm::HookNeverPaired,
+            sentence: "example".to_owned(),
+        });
+        let report = WholeText::new(Ok(clean));
+        assert!(report.memoisable());
+        let payload = report.to_memo_value().expect("clean report is memoisable");
+        let restored = WholeText::from_memo_value(&payload).expect("valid payload parses");
+        assert_eq!(restored, report);
+        assert_eq!(restored.value(), report.value());
+        assert_eq!(restored.counts(), report.counts());
+
+        let stopped = TextSentences {
+            had_stack_stop: true,
+            ..TextSentences::default()
+        };
+        let stopped_report = WholeText::new(Ok(stopped));
+        assert!(!stopped_report.memoisable());
+        assert!(stopped_report.to_memo_value().is_none());
+    }
+
+    /// `memo::whole_text_key` changes whenever the specification digest, evaluation build
+    /// identity, or (under the Z3 profile) solver budget changes, and is distinct from
+    /// `memo::census_key`.
+    #[test]
+    fn whole_text_key_varies_by_spec_build_and_budget() {
+        let spec_a = kink_patch::sha256(b"spec-a");
+        let spec_b = kink_patch::sha256(b"spec-b");
+        let build_a = kink_patch::sha256(b"build-a");
+        let build_b = kink_patch::sha256(b"build-b");
+        let budget_a = crate::manifest::Budget::default();
+        let budget_b = crate::manifest::Budget {
+            smt_resource_limit: std::num::NonZeroU32::new(
+                budget_a.smt_resource_limit.get().saturating_add(1),
+            )
+            .unwrap(),
+            ..budget_a
+        };
+
+        let base = crate::memo::whole_text_key(spec_a, build_a, budget_a);
+        assert_ne!(base, crate::memo::whole_text_key(spec_b, build_a, budget_a));
+        assert_ne!(base, crate::memo::whole_text_key(spec_a, build_b, budget_a));
+        assert_ne!(base, crate::memo::census_key(spec_a, build_a, budget_a));
+        if kink_native::solver_value(budget_a.backend_options()).is_some() {
+            assert_ne!(base, crate::memo::whole_text_key(spec_a, build_a, budget_b));
+        } else {
+            assert!(base.get("smt").is_none());
+        }
     }
 }

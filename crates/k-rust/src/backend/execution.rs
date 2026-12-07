@@ -1146,6 +1146,47 @@ impl TextAnswer {
         self
     }
 
+    /// Configure ONLY the run-time watches (`run_met` and `coverage_met`) for `Backend::run_watch`
+    /// in `mode` under `named`, without mutating thread-local reading state (`super::readings::take`)
+    /// for pre-run text refusals (`undecided`, `constructor_found`, `hookless_open`), which belong
+    /// to the host's pre-run `text_sentences` check rather than the per-request watch.
+    #[must_use]
+    pub fn for_run_watch(
+        sentences: crate::whole_text::TextSentences,
+        mode: k_rust_backend::open_point::ReadingMode,
+        named: &k_rust_backend::open_point::NamedReadings,
+    ) -> Self {
+        let mut answer = Self::of(sentences);
+        answer.undecided = None;
+        let constructor_point = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED.parameter;
+        let constructor_opened = answer.constructor_open.take().is_some()
+            && mode == k_rust_backend::open_point::ReadingMode::Strict
+            && named.reading_of(constructor_point).is_none();
+        let unique_asked = named.reading_of(STRICT_ONLY_READING.0);
+        for (_, met, refuses) in &mut answer.run_met {
+            if let crate::whole_text::UndecidedForm::NoJunkBound(readings) = met.sentence.form
+                && readings.unique_output_only
+            {
+                *refuses = unique_asked == Some(STRICT_ONLY_READING.1)
+                    || (unique_asked.is_none()
+                        && mode == k_rust_backend::open_point::ReadingMode::Strict);
+            }
+            value_count_stop(met, mode, named, constructor_opened);
+        }
+        let by_constructors = named.reading_of(constructor_point).is_none();
+        for (watch, stop, records) in &mut answer.coverage_met {
+            if watch.overload.is_some() || !by_constructors {
+                continue;
+            }
+            if mode == k_rust_backend::open_point::ReadingMode::Strict {
+                *stop = Some(vec![constructor_point]);
+            } else {
+                *records = true;
+            }
+        }
+        answer
+    }
+
     /// This answer once the run is done, where the states it reached apply the symbols `met`
     /// holds of: where nothing refuses yet, the first bound that bears on such a symbol only
     /// where the run meets it ([`Self::run_met`]) refuses, as one found before the run would.
