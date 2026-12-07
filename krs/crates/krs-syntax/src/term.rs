@@ -2678,6 +2678,12 @@ pub(crate) fn read_pattern(
                 }
                 Ok(None) | Err(_) => {}
             }
+            if let Some(parts) = crate::collection_literal::set_pattern_parts(&value.mac)? {
+                return read_set_pattern(value, &parts, symbols, nodes);
+            }
+            if let Some(element) = crate::collection_literal::set_singleton_pattern(&value.mac) {
+                return read_set_singleton_pattern(value, element, symbols, nodes);
+            }
             validate_expression(
                 &Expr::Macro(value.clone()),
                 TermExpressionContext::Pattern,
@@ -2771,6 +2777,133 @@ fn read_map_pattern(
         entries,
         rest,
     })
+}
+
+/// Reads a set pattern `set![x, rest @ ..]` / `set![x, ..]` as nested
+/// `set::concat(set::item(x), rest)` notation applications (`notation: true`) in exact preorder
+/// (`concat` head -> `item` head -> element -> remaining elements -> rest) so provenance keys
+/// match `krs-expand`'s preorder walk. Each generated head uses a distinct single-token start span
+/// (macro path first token for the outer `concat`, preceding `,` for inner `concat`, element first
+/// token for `item`) paired with the delimiter close span, matching
+/// `collection_literal::literal_level` so qualified `k::set![..]` never triggers `StaleAnchor` and
+/// no two nodes share a start token.
+fn read_set_pattern(
+    literal: &syn::PatMacro,
+    parts: &crate::collection_literal::SetPatternParts,
+    symbols: &mut Vec<TermSymbol>,
+    nodes: &mut Vec<TermNode>,
+) -> Result<TermTree, SyntaxError> {
+    fn build(
+        whole_first: proc_macro2::Span,
+        close: proc_macro2::Span,
+        elements: &[(TokenStream, Option<proc_macro2::Span>)],
+        rest: &crate::collection_literal::PatternRest,
+        symbols: &mut Vec<TermSymbol>,
+        nodes: &mut Vec<TermNode>,
+    ) -> Result<TermTree, SyntaxError> {
+        let Some(((first, prev_comma), tail)) = elements.split_first() else {
+            return Ok(match rest {
+                crate::collection_literal::PatternRest::Anonymous(dots) => {
+                    TermTree::Wildcard(TokenRange::for_tokens(dots)?)
+                }
+                crate::collection_literal::PatternRest::Named { binding, .. } => {
+                    crate::parse::validate_authored_binder(&binding.to_string(), binding.span())?;
+                    let path = Path::from(binding.clone());
+                    symbols.push(TermSymbol {
+                        path: path.clone(),
+                        kind: TermSymbolKind::Reference,
+                    });
+                    nodes.push(TermNode::Reference(path.clone()));
+                    TermTree::Reference(path)
+                }
+            });
+        };
+        let concat_first = prev_comma.unwrap_or(whole_first);
+        let concat_head =
+            crate::collection_literal::notation_head("set", "concat", concat_first, close);
+        symbols.push(TermSymbol {
+            path: concat_head.clone(),
+            kind: TermSymbolKind::ApplicationHead,
+        });
+        nodes.push(TermNode::ApplicationHead(concat_head.clone()));
+
+        let item_first = crate::collection_literal::tokens_first_span(first);
+        let item_head = crate::collection_literal::notation_head("set", "item", item_first, close);
+        symbols.push(TermSymbol {
+            path: item_head.clone(),
+            kind: TermSymbolKind::ApplicationHead,
+        });
+        nodes.push(TermNode::ApplicationHead(item_head.clone()));
+
+        let elem = TermExpression::parse_key_pattern_tokens(first.clone())?;
+        symbols.extend(elem.symbols);
+        nodes.extend(elem.nodes);
+
+        let item_tree = TermTree::Application(TermApplication {
+            head: item_head,
+            arguments: TermArguments::Positional(vec![elem.tree]),
+            instance: Vec::new(),
+            notation: true,
+            update: None,
+            open: false,
+        });
+        let right = build(whole_first, close, tail, rest, symbols, nodes)?;
+        Ok(TermTree::Application(TermApplication {
+            head: concat_head,
+            arguments: TermArguments::Positional(vec![item_tree, right]),
+            instance: Vec::new(),
+            notation: true,
+            update: None,
+            open: false,
+        }))
+    }
+    build(
+        crate::collection_literal::macro_first_span(literal),
+        crate::collection_literal::macro_close_span(literal),
+        &parts.elements,
+        &parts.rest,
+        symbols,
+        nodes,
+    )
+}
+
+/// Reads a singleton set pattern `set![x]` (no rest) as `set::item(x)` (`notation: true`) with
+/// the element parsed as a key/element pattern (`TermExpression::parse_key_pattern_tokens`), so
+/// pattern constructs like `set![1 | 2]`, `set![Tag { name: "a", .. }]`, and `set![[x, ..]]`
+/// parse as patterns rather than expressions, while computed singleton elements like
+/// `set![key + 1]` in `k::equations!` continue to work. Uses the macro path's first token and
+/// delimiter close span to match `collection_literal::literal_level` with zero `StaleAnchor`
+/// drift.
+fn read_set_singleton_pattern(
+    literal: &syn::PatMacro,
+    element: TokenStream,
+    symbols: &mut Vec<TermSymbol>,
+    nodes: &mut Vec<TermNode>,
+) -> Result<TermTree, SyntaxError> {
+    let item_head = crate::collection_literal::notation_head(
+        "set",
+        "item",
+        crate::collection_literal::macro_first_span(literal),
+        crate::collection_literal::macro_close_span(literal),
+    );
+    symbols.push(TermSymbol {
+        path: item_head.clone(),
+        kind: TermSymbolKind::ApplicationHead,
+    });
+    nodes.push(TermNode::ApplicationHead(item_head.clone()));
+
+    let elem = TermExpression::parse_key_pattern_tokens(element)?;
+    symbols.extend(elem.symbols);
+    nodes.extend(elem.nodes);
+
+    Ok(TermTree::Application(TermApplication {
+        head: item_head,
+        arguments: TermArguments::Positional(vec![elem.tree]),
+        instance: Vec::new(),
+        notation: true,
+        update: None,
+        open: false,
+    }))
 }
 
 /// The error for a macro at the root of a rule's subject. A compiler-owned

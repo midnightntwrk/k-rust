@@ -750,11 +750,6 @@ doc = "`_` in a result, a condition or an initializer"
 examples = ["readable ; result ; - ; leaf Int ; _ ; old", "readable ; result ; - ; ? leaf Int ; Some(_) ; Some(old)", "init ; init ; - ; leaf Int ; _ ; -"]
 advice = "none"
 
-[class.anonymous-rest-in-set-literal]
-code = "krs::syntax::invalid-expression-notation"
-doc = "an anonymous `..` in a `set![..]`, which is a literal wherever it stands, a `cells!` leaf's `Cell(..)` content included: its rest is the set its elements join, and `..` names none (no content-root reading reads a set's elements, as `Cell(map![k -> v, ..])` reads a map's entries)"
-advice = "none"
-
 [class.optional-group-computation-child]
 code = "krs::analysis::collection-entry"
 doc = "a present `?` group's computation child written in its record, in a rule: the group is written whole, as one term naming every child, and a record whose child's entry is a computation's items is lowered as its children's own cells, so it is not supported yet where the group must be one term (`krs::analysis::collection-entry`); a mistake the sentence makes around it (a rest on one side, an unbound name, a result's anonymous `..`) is told first"
@@ -7607,11 +7602,6 @@ class = "unbound-name"
 at = "spelling"
 
 [[refuse]]
-match = 'child-twins/{cells,cells-claim}/subject/top/set/k::configuration::Cell(k::set![y\, ..])'
-class = "anonymous-rest-in-set-literal"
-at = "spelling"
-
-[[refuse]]
 match = 'child-twins/{cells,cells-claim}/both/top/{k/k::configuration::KCell(Cmd::Go()\, ..) => k::configuration::KCell(),list/k::configuration::Cell([y\, ..]) => k::configuration::Cell([])}'
 class = "rest-mismatch"
 at = "spelling"
@@ -8498,6 +8488,15 @@ claim [case-TAG]:
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
 
+[accept."child-twins/cells-claim/subject/top/set/k::configuration::Cell(k::set![y, ..])"]
+k = """
+claim [case-TAG]:
+<k> cTAG => .K ... </k>
+<te> SetItem(V0:KItem) ... </te>
+
+syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
+"""
+
 [accept."child-twins/cells/both/top/k/k::configuration::KCell(..) => k::configuration::KCell(Cmd::Hold(), ..)"]
 k = """
 rule [case-TAG]:
@@ -8816,6 +8815,15 @@ k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
 <te> ... </te>
+
+syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
+"""
+
+[accept."child-twins/cells/subject/top/set/k::configuration::Cell(k::set![y, ..])"]
+k = """
+rule [case-TAG]:
+<k> cTAG => .K ... </k>
+<te> SetItem(V0:KItem) ... </te>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """

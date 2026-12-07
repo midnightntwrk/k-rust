@@ -419,17 +419,17 @@ pub struct ComputedRuleAttributes {
     /// spelling (`equation_unbound_result_variables`); empty for a rewrite rule. An instance
     /// of such an equation is not used (`ConditionIndeterminacy::UnboundResultVariables`).
     pub unbound_result_variables: Vec<String>,
-    /// The rests of the left-hand side's map patterns that no part of the rule reads: each
+    /// The rests of the left-hand side's map or set patterns that no part of the rule reads: each
     /// occurs once in the left-hand side and nowhere else in the rule, and no concreteness
     /// attribute constrains it (`unread_map_frames`). An equation's match leaves them unbound
-    /// when the subject map is `ceil_free` (`matching::match_equation_in_definition`).
+    /// when the subject collection is `ceil_free` (`matching::match_equation_in_definition`).
     pub unread_map_frames: BTreeSet<Variable>,
     /// The variables of the left-hand side whose binding no part of the rule reads
     /// (`unread_variables`): each occurs once in the left-hand side and nowhere else in the rule,
     /// and no concreteness attribute constrains it. An instance binds such a variable only to
     /// carry its value past or drop it, so it is no operand of the instance's step
-    /// (`crate::coverage::bindings`). `unread_map_frames` is the part of it that rests a map
-    /// pattern.
+    /// (`crate::coverage::bindings`). `unread_map_frames` is the part of it that rests a map or
+    /// set pattern.
     pub unread_variables: BTreeSet<Variable>,
     /// For a rewrite rule whose definedness the definition's load discharged
     /// (`BackendDefinition::discharge_rewrite_definedness`), the coverage of that discharge: in
@@ -529,6 +529,11 @@ pub struct ComputedRuleAttributes {
     /// For an `owise` function equation, the non-executable equations of its function that its
     /// premise does not exclude ([`NonexecutableSiblings`]); `None` for any other rule.
     pub nonexecutable_siblings: Option<Arc<NonexecutableSiblings>>,
+    /// For an unconditional single-entry AC commutative function equation in its symbol's
+    /// minimum-rank priority group (`confluence::ac_self_pairs::is_unconditional_commutative_ac_rule`),
+    /// concrete matching on a rest-free `Map` or `Set` may stop at the first matching entry in
+    /// `O(log n)` rather than enumerating and sorting all `m` matchings.
+    pub commutative_ac_fast_path: bool,
 }
 
 /// The non-executable equations of a function beside one of its `owise` equations that the
@@ -6149,6 +6154,7 @@ where
             ranked_after_siblings: computed.ranked_after_siblings,
             owise_premise: computed.owise_premise,
             nonexecutable_siblings: computed.nonexecutable_siblings.clone(),
+            commutative_ac_fast_path: computed.commutative_ac_fast_path,
         },
         existentials: rename_set(&rule.existentials),
     };
@@ -6424,19 +6430,24 @@ pub(crate) fn variables_once_and_unread(
         .collect()
 }
 
-/// The variables of `lhs` that are the rest of one of its map patterns and whose binding no
-/// part of the rule reads: each has the sort of the map it is the rest of and is one of
+/// The variables of `lhs` that are the rest of one of its map or set patterns and whose binding
+/// no part of the rule reads: each has the sort of the collection it is the rest of and is one of
 /// `unread`, the rule's [`unread_variables`].
 ///
-/// Such a variable `M` in `(K1 |-> V1) ... (Kn |-> Vn) M` stands for "the rest of the map",
-/// which exists, of the map's sort, for every map that binds the keys the pattern names; the
-/// instance the rule takes at a match is the same whatever `M` is bound to. A match that has
-/// found those keys therefore need not build the rest to bind it.
+/// Such a variable `M` in `(K1 |-> V1) ... (Kn |-> Vn) M` or `SetItem(X1) ... SetItem(Xn) S`
+/// stands for "the rest of the collection", which exists, of the collection's sort, for every
+/// collection that holds the items the pattern names; the instance the rule takes at a match is
+/// the same whatever `M` / `S` is bound to. A match that has found those items therefore need not
+/// build the rest to bind it.
 fn unread_map_frames(lhs: &Term, unread: &BTreeSet<Variable>) -> BTreeSet<Variable> {
     fn visit(term: &Term, unread: &BTreeSet<Variable>, frames: &mut BTreeSet<Variable>) {
-        if let TermKind::Map {
-            rest: Some(rest), ..
-        } = term.kind()
+        let rest = match term.kind() {
+            TermKind::Map { rest: Some(rest), .. } | TermKind::Set { rest: Some(rest), .. } => {
+                Some(rest)
+            }
+            _ => None,
+        };
+        if let Some(rest) = rest
             && let TermKind::Variable(variable) = rest.kind()
             && variable.sort == term.sort()
             && unread.contains(variable)

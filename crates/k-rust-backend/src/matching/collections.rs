@@ -274,12 +274,25 @@ pub(crate) fn solve_collection_pairs_in_definition(
         narrowing,
         DecidedSolutions::Discard,
         ListPlacements::Framed,
+        CollectionMatchHint::default(),
     )
     .into_complete()
 }
 
+/// Optional caller hints for concrete equation matching over deferred AC collections.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct CollectionMatchHint<'a> {
+    /// Stop after the first decided matching entry on a rest-free concrete single-entry `Map`/`Set`
+    /// (sound only for unconditional self-confluent AC equations).
+    pub(crate) first_only: bool,
+    /// Unread rest variables that need not be materialized or bound on `ceil_free` rest-free
+    /// concrete subjects.
+    pub(crate) unread_frames: Option<&'a BTreeSet<Variable>>,
+}
+
 /// Solve deferred collection pairs as [`solve_collection_pairs_in_definition`] does, keeping the
 /// solutions the solver decides where it cannot decide them all ([`Solved`]).
+#[allow(clippy::too_many_arguments)]
 fn solve_collection_pairs(
     mode: MatchMode,
     definition: &BackendDefinition,
@@ -288,6 +301,7 @@ fn solve_collection_pairs(
     mut narrowing: Option<&mut Narrowing<'_>>,
     decided: DecidedSolutions,
     lists: ListPlacements,
+    hint: CollectionMatchHint<'_>,
 ) -> Solved {
     let _span = measure::algorithm_span(Algorithm::BackendMatchingCollections);
     let initial = CollectionSolution {
@@ -305,6 +319,7 @@ fn solve_collection_pairs(
         &mut narrowing,
         decided,
         lists,
+        hint,
         0,
     );
     let solutions = &mut solved.found;
@@ -345,6 +360,7 @@ fn solve_collection_pairs_from_solution(
     narrowing: &mut Option<&mut Narrowing<'_>>,
     decided: DecidedSolutions,
     lists: ListPlacements,
+    hint: CollectionMatchHint<'_>,
     depth: usize,
 ) -> Solved {
     if depth > MAX_NESTED_COLLECTION_DEPTH {
@@ -354,6 +370,10 @@ fn solve_collection_pairs_from_solution(
         return Solved::complete(vec![solution]);
     }
 
+    let pair_hint = CollectionMatchHint {
+        first_only: hint.first_only && depth == 0 && pairs.len() == 1,
+        unread_frames: (depth == 0).then_some(hint.unread_frames).flatten(),
+    };
     let mut deferred = Vec::new();
     // The first pair decided only for some alternatives: its place in `deferred` and the
     // solutions decided for it.
@@ -370,6 +390,7 @@ fn solve_collection_pairs_from_solution(
             narrowing,
             decided,
             lists,
+            pair_hint,
             depth,
         );
         if !found.complete {
@@ -393,6 +414,10 @@ fn solve_collection_pairs_from_solution(
             narrowing,
             decided,
             lists,
+            CollectionMatchHint {
+                first_only: false,
+                unread_frames: pair_hint.unread_frames,
+            },
             depth,
         );
     }
@@ -404,7 +429,18 @@ fn solve_collection_pairs_from_solution(
     };
     deferred.remove(position);
     let mut solved = continue_solutions(
-        mode, definition, found, &deferred, narrowing, decided, lists, depth,
+        mode,
+        definition,
+        found,
+        &deferred,
+        narrowing,
+        decided,
+        lists,
+        CollectionMatchHint {
+            first_only: false,
+            unread_frames: pair_hint.unread_frames,
+        },
+        depth,
     );
     solved.complete = false;
     solved.bounded |= bounded;
@@ -421,12 +457,13 @@ fn continue_solutions(
     narrowing: &mut Option<&mut Narrowing<'_>>,
     decided: DecidedSolutions,
     lists: ListPlacements,
+    hint: CollectionMatchHint<'_>,
     depth: usize,
 ) -> Solved {
     let mut solved = Solved::complete(Vec::new());
     for found in found {
         solved.extend(solve_collection_pairs_from_solution(
-            mode, definition, found, pairs, narrowing, decided, lists, depth,
+            mode, definition, found, pairs, narrowing, decided, lists, hint, depth,
         ));
         if !solved.complete && decided == DecidedSolutions::Discard {
             break;
@@ -448,11 +485,12 @@ fn solve_collection_pair(
     narrowing: &mut Option<&mut Narrowing<'_>>,
     decided: DecidedSolutions,
     lists: ListPlacements,
+    hint: CollectionMatchHint<'_>,
     depth: usize,
 ) -> Solved {
     let sufficient = solution.bindings == Bindings::Sufficient;
     let solved = solve_collection_pair_as_bound(
-        mode, definition, pattern, subject, solution, narrowing, decided, lists, depth,
+        mode, definition, pattern, subject, solution, narrowing, decided, lists, hint, depth,
     );
     if sufficient && solved.complete && solved.found.is_empty() {
         Solved::undecided()
@@ -472,6 +510,7 @@ fn solve_collection_pair_as_bound(
     narrowing: &mut Option<&mut Narrowing<'_>>,
     decided: DecidedSolutions,
     lists: ListPlacements,
+    hint: CollectionMatchHint<'_>,
     depth: usize,
 ) -> Solved {
     let pattern = substitute(pattern, solution.matched.substitution());
@@ -497,14 +536,14 @@ fn solve_collection_pair_as_bound(
     }
     match (pattern.kind(), subject.kind()) {
         (TermKind::Map { .. }, TermKind::Map { .. }) => solve_map_pair(
-            mode, definition, &pattern, &subject, solution, narrowing, decided, depth,
+            mode, definition, &pattern, &subject, solution, narrowing, decided, hint, depth,
         ),
         (TermKind::Set { .. }, TermKind::Set { .. }) => solve_set_pair(
-            mode, definition, &pattern, &subject, solution, narrowing, depth,
+            mode, definition, &pattern, &subject, solution, narrowing, hint, depth,
         ),
         (TermKind::Application { .. }, TermKind::Set { .. }) if set_parts(&pattern).is_some() => {
             solve_set_pair(
-                mode, definition, &pattern, &subject, solution, narrowing, depth,
+                mode, definition, &pattern, &subject, solution, narrowing, hint, depth,
             )
         }
         (TermKind::List { .. }, TermKind::List { .. }) => Solved::from_complete(solve_list_pair(
@@ -678,6 +717,7 @@ fn narrow_term_pair(
             narrowing,
             DecidedSolutions::Discard,
             ListPlacements::Framed,
+            CollectionMatchHint::default(),
             depth + 1,
         )
         .into_complete() else {
@@ -1183,6 +1223,7 @@ fn solve_map_pair(
     solution: CollectionSolution,
     narrowing: &mut Option<&mut Narrowing<'_>>,
     decided: DecidedSolutions,
+    hint: CollectionMatchHint<'_>,
     depth: usize,
 ) -> Solved {
     let (
@@ -1246,6 +1287,21 @@ fn solve_map_pair(
         solutions = next;
     }
 
+    let first_only = hint.first_only
+        && narrowing.is_none()
+        && subject_rest.is_none()
+        && subject.attributes().variables.is_empty()
+        && subject.attributes().ceil_free()
+        && pattern_only.len() == 1
+        && pattern_rest.is_some();
+    let unread_rest = narrowing.is_none()
+        && subject_rest.is_none()
+        && subject.attributes().ceil_free()
+        && pattern_rest.as_ref().is_some_and(|rest| {
+            matches!(rest.kind(), TermKind::Variable(v)
+                if v.sort == pattern.sort()
+                    && hint.unread_frames.is_some_and(|frames| frames.contains(v)))
+        });
     measure::bump(Counter::MatchingCollectionProblems);
     let problem = MapCollectionProblem {
         mode,
@@ -1254,6 +1310,8 @@ fn solve_map_pair(
         entries: pattern_only,
         rest: pattern_rest,
         subject_rest,
+        first_only,
+        unread_rest,
         depth,
     };
     let remaining = subject_only;
@@ -1283,6 +1341,8 @@ struct MapCollectionProblem<'a> {
     entries: Vec<(Term, Term)>,
     rest: Option<Term>,
     subject_rest: Option<Term>,
+    first_only: bool,
+    unread_rest: bool,
     depth: usize,
 }
 
@@ -1350,15 +1410,28 @@ impl MapCollectionProblem<'_> {
                     }
                 };
                 for solution in value_solutions {
+                    let next_remaining = if self.unread_rest && index + 1 == self.entries.len() {
+                        Items::new()
+                    } else {
+                        remaining.remove_at(subject_index).0
+                    };
                     self.search(
                         index + 1,
-                        remaining.remove_at(subject_index).0,
+                        next_remaining,
                         frame_entries.clone(),
                         solution,
                         narrowing,
                         solutions,
                         indeterminate,
                     );
+                    if self.first_only
+                        && !*indeterminate
+                        && solutions.last().is_some_and(|s| {
+                            s.bindings == Bindings::Forced && s.matched.conditions().is_empty()
+                        })
+                    {
+                        return;
+                    }
                 }
             }
         }
@@ -1396,6 +1469,10 @@ impl MapCollectionProblem<'_> {
         indeterminate: &mut bool,
     ) {
         if frame_entries.is_empty() {
+            if self.unread_rest {
+                solutions.push(solution);
+                return;
+            }
             if let Some(rest) = &self.rest {
                 let subject = Term::map_of_items(
                     self.definition.clone(),
@@ -1597,6 +1674,7 @@ fn set_parts(term: &Term) -> Option<(Arc<crate::term::SetDefinition>, Items<Term
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn solve_set_pair(
     mode: MatchMode,
     definition: &BackendDefinition,
@@ -1604,6 +1682,7 @@ fn solve_set_pair(
     subject: &Term,
     solution: CollectionSolution,
     narrowing: &mut Option<&mut Narrowing<'_>>,
+    hint: CollectionMatchHint<'_>,
     depth: usize,
 ) -> Solved {
     let (
@@ -1691,6 +1770,21 @@ fn solve_set_pair(
     // removed, `O(k log n)` nodes built for `k` pattern elements.
     let found = find_common_elements(&pattern_elements, &subject_elements);
     let subject_elements = found.subject_only(&subject_elements);
+    let first_only = hint.first_only
+        && narrowing.is_none()
+        && subject_rest.is_none()
+        && subject.attributes().variables.is_empty()
+        && subject.attributes().ceil_free()
+        && found.pattern_only.len() == 1
+        && pattern_rest.is_some();
+    let unread_rest = narrowing.is_none()
+        && subject_rest.is_none()
+        && subject.attributes().ceil_free()
+        && pattern_rest.as_ref().is_some_and(|rest| {
+            matches!(rest.kind(), TermKind::Variable(v)
+                if v.sort == pattern.sort()
+                    && hint.unread_frames.is_some_and(|frames| frames.contains(v)))
+        });
     measure::bump(Counter::MatchingCollectionProblems);
     let problem = SetCollectionProblem {
         mode,
@@ -1699,6 +1793,8 @@ fn solve_set_pair(
         elements: found.pattern_only,
         rest: pattern_rest,
         subject_rest,
+        first_only,
+        unread_rest,
         depth,
     };
     let mut found = Vec::new();
@@ -1726,6 +1822,8 @@ struct SetCollectionProblem<'a> {
     elements: Vec<Term>,
     rest: Option<Term>,
     subject_rest: Option<Term>,
+    first_only: bool,
+    unread_rest: bool,
     depth: usize,
 }
 
@@ -1770,15 +1868,30 @@ impl SetCollectionProblem<'_> {
             ) {
                 PairSolution::Solved(found) => {
                     for solution in found {
+                        let next_remaining = if self.unread_rest && index + 1 == self.elements.len()
+                        {
+                            Items::new()
+                        } else {
+                            remaining.remove_at(subject_index).0
+                        };
                         self.search(
                             index + 1,
-                            remaining.remove_at(subject_index).0,
+                            next_remaining,
                             frame_elements.clone(),
                             solution,
                             narrowing,
                             solutions,
                             indeterminate,
                         );
+                        if self.first_only
+                            && !*indeterminate
+                            && solutions.last().is_some_and(|s| {
+                                s.bindings == Bindings::Forced
+                                    && s.matched.conditions().is_empty()
+                            })
+                        {
+                            return;
+                        }
                     }
                 }
                 PairSolution::NoSolution => {}
@@ -1819,6 +1932,10 @@ impl SetCollectionProblem<'_> {
         indeterminate: &mut bool,
     ) {
         if frame_elements.is_empty() {
+            if self.unread_rest {
+                solutions.push(solution);
+                return;
+            }
             if let Some(rest) = &self.rest {
                 let subject = Term::set_of_items(
                     self.definition.clone(),
@@ -1980,12 +2097,33 @@ pub(crate) enum CollectionMatches {
 /// token instead of an empty list. Where the solver cannot decide every solution, the ones it
 /// decided are kept ([`CollectionMatches::Undecided`]) when the consumer asks for them
 /// ([`DecidedSolutions::Keep`]), for a consumer that may use one solution by itself.
+#[cfg(test)]
 pub(crate) fn match_collection_remainders_all_in_definition(
     mode: MatchMode,
     definition: &BackendDefinition,
     initial: Substitution,
     remainder: &[(Term, Term)],
     decided: DecidedSolutions,
+) -> CollectionMatches {
+    match_collection_remainders_with_hint(
+        mode,
+        definition,
+        initial,
+        remainder,
+        decided,
+        CollectionMatchHint::default(),
+    )
+}
+
+/// [`match_collection_remainders_all_in_definition`] with concrete-matching hints
+/// ([`CollectionMatchHint`]).
+pub(crate) fn match_collection_remainders_with_hint(
+    mode: MatchMode,
+    definition: &BackendDefinition,
+    initial: Substitution,
+    remainder: &[(Term, Term)],
+    decided: DecidedSolutions,
+    hint: CollectionMatchHint<'_>,
 ) -> CollectionMatches {
     let solved = solve_collection_pairs(
         mode,
@@ -1995,6 +2133,7 @@ pub(crate) fn match_collection_remainders_all_in_definition(
         None,
         decided,
         ListPlacements::Framed,
+        hint,
     );
     let solutions = solved
         .found
@@ -3173,6 +3312,7 @@ fn match_ways(
                 &mut None,
                 DecidedSolutions::Keep,
                 ListPlacements::Scanned,
+                CollectionMatchHint::default(),
                 depth + 1,
             );
             let mut complete = solved.complete;
@@ -3598,6 +3738,7 @@ pub(crate) fn match_collection_ways_in_definition(
         None,
         DecidedSolutions::Keep,
         ListPlacements::Scanned,
+        CollectionMatchHint::default(),
     );
     CollectionWays {
         solutions: solved

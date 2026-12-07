@@ -603,24 +603,17 @@ fn walk_match(
         for ((component, kind), expression) in
             arm.components.iter().zip(&kinds).zip(&body.scrutinee)
         {
+            validate_arm_collection_patterns(&component.pattern)?;
             match kind {
                 Scrutinee::Parameter(parameter) => {
-                    arm_path
-                        .shadowed
-                        .extend(binders(&component.pattern).into_iter().cloned());
+                    arm_path.shadowed.extend(binders(&component.pattern));
                     if !matches!(component.pattern, Pat::Wild(_)) {
                         arm_path.patterns[*parameter] = Some(component.clone());
                     }
                 }
                 Scrutinee::Term => {
-                    if let Some(binder) = binders(&component.pattern).first() {
-                        return Err(shorthand_error(
-                            &format!(
-                                "`{}` binds a name, but this component of the scrutinee is not a parameter, so the arm only tests it (K's `:=K`), and a test's binders are local to it; match on a parameter to bind its parts, or move the computation into a helper function",
-                                binder.unraw()
-                            ),
-                            binder.span(),
-                        ));
+                    if let Some(binder) = all_binders(&component.pattern).first() {
+                        return Err(scrutinee_term_binder_error(binder));
                     }
                     if let Some(test) = component_test(expression, component)? {
                         arm_path.conjuncts.push((first_span_of(expression)?, test));
@@ -638,9 +631,7 @@ fn walk_match(
             } else {
                 for earlier in &body.arms[..index] {
                     let test = arm_test(earlier, &kinds, &body.scrutinee)?;
-                    arm_path
-                        .conjuncts
-                        .push((arm.span, negation_of_tokens(&test, arm.span)?));
+                    arm_path.conjuncts.push((arm.span, negation_of_tokens(&test, arm.span)?));
                 }
             }
         }
@@ -717,7 +708,7 @@ fn arm_test(
     let mut tests = Vec::new();
     for ((component, kind), expression) in arm.components.iter().zip(kinds).zip(scrutinee) {
         if matches!(kind, Scrutinee::Parameter(_)) {
-            bound.extend(binders(&component.pattern).into_iter().cloned());
+            bound.extend(all_binders(&component.pattern));
         }
         let mut tested = component.clone();
         WildBinders.visit_pat_mut(&mut tested.pattern);
@@ -933,28 +924,250 @@ fn join_conjuncts(conjuncts: Vec<(Span, TokenStream)>) -> TokenStream {
     tokens
 }
 
-/// The names a pattern binds: in a KRS pattern every bare name is a binder,
-/// and every alternative of `A | B` binds the same names.
-fn binders(pattern: &Pat) -> Vec<&Ident> {
-    struct Binders<'a>(Vec<&'a Ident>);
-    impl<'a> Visit<'a> for Binders<'a> {
-        fn visit_pat_ident(&mut self, binder: &'a syn::PatIdent) {
-            if !is_constant(binder) {
-                self.0.push(&binder.ident);
-            }
-            syn::visit::visit_pat_ident(self, binder);
+fn scrutinee_term_binder_error(binder: &Ident) -> SyntaxError {
+    shorthand_error(
+        &format!(
+            "`{}` binds a name, but this component of the scrutinee is not a parameter, so the arm only tests it (K's `:=K`), and a test's binders are local to it; match on a parameter to bind its parts, or move the computation into a helper function",
+            binder.unraw()
+        ),
+        binder.span(),
+    )
+}
+
+fn collection_pattern_expr_error(span: Span) -> SyntaxError {
+    shorthand_error(
+        "a `map!` or `set!` pattern in a `match` arm takes a pattern (not a computed expression or collection literal over a base); bind the entry with an `if` guard, use `.get(..)` / `.contains_key(..)`, or write the lookup equation in `k::equations!` / `#[k::equation]`",
+        span,
+    )
+}
+
+fn duplicate_binder_error(name: &Ident) -> SyntaxError {
+    shorthand_error(
+        &format!(
+            "`{}` is bound twice in this branch's head: in Rust the later binding would shadow the earlier, but an equation's head has one variable per name, so both values would have to be equal; rename it",
+            name.unraw()
+        ),
+        name.span(),
+    )
+}
+
+fn inconsistent_or_binder_error(name: &Ident) -> SyntaxError {
+    shorthand_error(
+        &format!(
+            "`{}` is not bound in every alternative of this `|` pattern; every alternative of an or-pattern in a `match` arm must bind the same names",
+            name.unraw()
+        ),
+        name.span(),
+    )
+}
+
+fn check_unique_binders(names: &[Ident]) -> Result<(), SyntaxError> {
+    for (index, name) in names.iter().enumerate() {
+        if names[..index]
+            .iter()
+            .any(|earlier| earlier.unraw() == name.unraw())
+        {
+            return Err(duplicate_binder_error(name));
         }
-        fn visit_pat_or(&mut self, alternatives: &'a syn::PatOr) {
-            if let Some(first) = alternatives.cases.first() {
-                self.visit_pat(first);
-            }
-        }
-        fn visit_expr(&mut self, _: &'a Expr) {}
-        fn visit_macro(&mut self, _: &'a syn::Macro) {}
     }
-    let mut binders = Binders(Vec::new());
-    binders.visit_pat(pattern);
-    binders.0
+    Ok(())
+}
+
+/// Validates that every `map![..]` and `set![..]` inside a `match` arm contains pure Rust
+/// patterns (no computed key expressions or `..base` literals) and that every `Pat::Or`
+/// alternative binds the exact same set of unique names.
+fn validate_arm_collection_patterns(pattern: &Pat) -> Result<(), SyntaxError> {
+    let mut check = ArmPatternCheck(None);
+    check.visit_pat(pattern);
+    check.0.map_or(Ok(()), Err)
+}
+
+struct ArmPatternCheck(Option<SyntaxError>);
+
+impl ArmPatternCheck {
+    fn check_tokens(&mut self, tokens: &TokenStream) {
+        use syn::parse::Parser;
+        if self.0.is_some() {
+            return;
+        }
+        match Pat::parse_multi.parse2(tokens.clone()) {
+            Ok(pat) => self.visit_pat(&pat),
+            Err(_) => {
+                self.0 = Some(collection_pattern_expr_error(
+                    crate::collection_literal::tokens_first_span(tokens),
+                ));
+            }
+        }
+    }
+}
+
+impl<'a> Visit<'a> for ArmPatternCheck {
+    fn visit_pat_or(&mut self, alternatives: &'a syn::PatOr) {
+        let mut expected: Option<Vec<Ident>> = None;
+        for case in &alternatives.cases {
+            if self.0.is_some() {
+                return;
+            }
+            self.visit_pat(case);
+            if self.0.is_some() {
+                return;
+            }
+            let case_names = binders(case);
+            if let Err(err) = check_unique_binders(&case_names) {
+                self.0 = Some(err);
+                return;
+            }
+            if let Some(first_names) = &expected {
+                if let Some(extra) = case_names
+                    .iter()
+                    .find(|name| !first_names.iter().any(|f| f.unraw() == name.unraw()))
+                {
+                    self.0 = Some(inconsistent_or_binder_error(extra));
+                    return;
+                }
+                if let Some(missing) = first_names
+                    .iter()
+                    .find(|name| !case_names.iter().any(|c| c.unraw() == name.unraw()))
+                {
+                    self.0 = Some(inconsistent_or_binder_error(missing));
+                    return;
+                }
+            } else {
+                expected = Some(case_names);
+            }
+        }
+    }
+    fn visit_expr(&mut self, _: &'a Expr) {}
+    fn visit_macro(&mut self, mac: &'a syn::Macro) {
+        if self.0.is_some() {
+            return;
+        }
+        let Some(collection) = crate::collection_literal::literal_collection(&mac.path) else {
+            return;
+        };
+        if mac.tokens.is_empty() {
+            return;
+        }
+        match collection {
+            crate::collection_literal::Collection::Map => {
+                match crate::collection_literal::pattern_parts(mac) {
+                    Ok(Some(parts)) => {
+                        for (key, value) in &parts.entries {
+                            self.check_tokens(key);
+                            self.check_tokens(value);
+                        }
+                    }
+                    Ok(None) => {
+                        self.0 = Some(collection_pattern_expr_error(
+                            crate::collection_literal::tokens_first_span(
+                                &mac.path.to_token_stream(),
+                            ),
+                        ));
+                    }
+                    Err(err) => self.0 = Some(err),
+                }
+            }
+            crate::collection_literal::Collection::Set => {
+                match crate::collection_literal::set_pattern_parts(mac) {
+                    Ok(Some(parts)) => {
+                        for (element, _) in &parts.elements {
+                            self.check_tokens(element);
+                        }
+                    }
+                    Ok(None) => {
+                        if let Some(element) = crate::collection_literal::set_singleton_pattern(mac)
+                        {
+                            self.check_tokens(&element);
+                        } else {
+                            self.0 = Some(collection_pattern_expr_error(
+                                crate::collection_literal::tokens_first_span(
+                                    &mac.path.to_token_stream(),
+                                ),
+                            ));
+                        }
+                    }
+                    Err(err) => self.0 = Some(err),
+                }
+            }
+        }
+    }
+}
+
+struct Binders {
+    names: Vec<Ident>,
+    all_or_cases: bool,
+}
+
+impl Binders {
+    fn visit_tokens(&mut self, tokens: TokenStream) {
+        use syn::parse::Parser;
+        if let Ok(pat) = Pat::parse_multi.parse2(tokens) {
+            self.visit_pat(&pat);
+        }
+    }
+}
+
+impl<'a> Visit<'a> for Binders {
+    fn visit_pat_ident(&mut self, binder: &'a syn::PatIdent) {
+        if !is_constant(binder) {
+            self.names.push(binder.ident.clone());
+        }
+        syn::visit::visit_pat_ident(self, binder);
+    }
+    fn visit_pat_or(&mut self, alternatives: &'a syn::PatOr) {
+        if self.all_or_cases {
+            syn::visit::visit_pat_or(self, alternatives);
+        } else if let Some(first) = alternatives.cases.first() {
+            self.visit_pat(first);
+        }
+    }
+    fn visit_expr(&mut self, _: &'a Expr) {}
+    fn visit_macro(&mut self, mac: &'a syn::Macro) {
+        if let Ok(Some(parts)) = crate::collection_literal::pattern_parts(mac) {
+            for (key, value) in parts.entries {
+                self.visit_tokens(key);
+                self.visit_tokens(value);
+            }
+            if let Some(crate::collection_literal::PatternRest::Named { binding, .. }) = parts.rest
+                && !crate::path::is_constant_name(&binding)
+            {
+                self.names.push(binding);
+            }
+        } else if let Ok(Some(parts)) = crate::collection_literal::set_pattern_parts(mac) {
+            for (element, _) in parts.elements {
+                self.visit_tokens(element);
+            }
+            if let crate::collection_literal::PatternRest::Named { binding, .. } = parts.rest
+                && !crate::path::is_constant_name(&binding)
+            {
+                self.names.push(binding);
+            }
+        } else if let Some(element) = crate::collection_literal::set_singleton_pattern(mac) {
+            self.visit_tokens(element);
+        }
+    }
+}
+
+/// The names a pattern binds: in a KRS `match` arm every bare non-constant name is a binder,
+/// and every alternative of `A | B` binds the same names.
+fn binders(pattern: &Pat) -> Vec<Ident> {
+    let mut visitor = Binders {
+        names: Vec::new(),
+        all_or_cases: false,
+    };
+    visitor.visit_pat(pattern);
+    visitor.names
+}
+
+/// Every name bound in any alternative of `pattern` (including later branches of `A | B`), used
+/// where a binder in any alternative is disallowed (`Scrutinee::Term` and nested catch-all guards).
+fn all_binders(pattern: &Pat) -> Vec<Ident> {
+    let mut visitor = Binders {
+        names: Vec::new(),
+        all_or_cases: true,
+    };
+    visitor.visit_pat(pattern);
+    visitor.names
 }
 
 /// Replaces every binder with `_`, for a test whose binders nothing reads.
@@ -969,7 +1182,7 @@ impl VisitMut for WildBinders {
     }
 
     fn visit_pat_mut(&mut self, pattern: &mut Pat) {
-        if let Pat::Ident(binder) = pattern
+        while let Pat::Ident(binder) = pattern
             && !is_constant(binder)
         {
             *pattern = match binder.subpat.take() {
@@ -984,7 +1197,58 @@ impl VisitMut for WildBinders {
     }
 
     fn visit_expr_mut(&mut self, _: &mut Expr) {}
-    fn visit_macro_mut(&mut self, _: &mut syn::Macro) {}
+
+    fn visit_macro_mut(&mut self, mac: &mut syn::Macro) {
+        use syn::parse::Parser;
+        let wild_tokens = |this: &mut Self, tokens: TokenStream| -> TokenStream {
+            if let Ok(mut pat) = Pat::parse_multi.parse2(tokens.clone()) {
+                this.visit_pat_mut(&mut pat);
+                pat.to_token_stream()
+            } else {
+                tokens
+            }
+        };
+        if let Ok(Some(parts)) = crate::collection_literal::pattern_parts(mac) {
+            let mut out = TokenStream::new();
+            for (idx, (key, value)) in parts.entries.into_iter().enumerate() {
+                let key_span = crate::collection_literal::tokens_first_span(&key);
+                let value_span = crate::collection_literal::tokens_first_span(&value);
+                if idx > 0 {
+                    out.extend(quote_spanned!(key_span=> ,));
+                }
+                let k = wild_tokens(self, key);
+                let v = wild_tokens(self, value);
+                out.extend(quote_spanned!(value_span=> #k -> #v));
+            }
+            if let Some(rest) = parts.rest {
+                let dots = match rest {
+                    crate::collection_literal::PatternRest::Anonymous(dots)
+                    | crate::collection_literal::PatternRest::Named { dots, .. } => dots,
+                };
+                let span = dots.spans[0];
+                out.extend(quote_spanned!(span=> , #dots));
+            }
+            mac.tokens = out;
+        } else if let Ok(Some(parts)) = crate::collection_literal::set_pattern_parts(mac) {
+            let mut out = TokenStream::new();
+            for (element, prev_comma) in parts.elements {
+                if let Some(comma) = prev_comma {
+                    out.extend(quote_spanned!(comma=> ,));
+                }
+                let e = wild_tokens(self, element);
+                out.extend(e);
+            }
+            let dots = match parts.rest {
+                crate::collection_literal::PatternRest::Anonymous(dots)
+                | crate::collection_literal::PatternRest::Named { dots, .. } => dots,
+            };
+            let span = dots.spans[0];
+            out.extend(quote_spanned!(span=> , #dots));
+            mac.tokens = out;
+        } else if let Some(element) = crate::collection_literal::set_singleton_pattern(mac) {
+            mac.tokens = wild_tokens(self, element);
+        }
+    }
 }
 
 /// Whether `tokens` read `name` anywhere, macro arguments included.
@@ -1159,7 +1423,7 @@ fn head(
             Some(component) => {
                 let mut signs = component.signs.clone();
                 let names = binders(&component.pattern);
-                bound.extend(names.iter().map(|name| (*name).clone()));
+                bound.extend(names.iter().cloned());
                 let tokens =
                     split_negative_literals(component.pattern.to_token_stream(), &mut signs);
                 if used && !names.iter().any(|name| name.unraw() == parameter.unraw()) {
@@ -1180,20 +1444,7 @@ fn head(
         };
         components.push(component);
     }
-    for (index, name) in bound.iter().enumerate() {
-        if bound[..index]
-            .iter()
-            .any(|earlier| earlier.unraw() == name.unraw())
-        {
-            return Err(shorthand_error(
-                &format!(
-                    "`{}` is bound twice in this branch's head: in Rust the later binding would shadow the earlier, but an equation's head has one variable per name, so both values would have to be equal; rename it",
-                    name.unraw()
-                ),
-                name.span(),
-            ));
-        }
-    }
+    check_unique_binders(&bound)?;
     Ok(components)
 }
 

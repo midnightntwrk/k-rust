@@ -989,6 +989,7 @@ read: {{ k: [Visit(n), ..], {cells} }} => {{ k: [..] }}; }}"
         "map![a => 1]",
         "map![a, 1]",
         "map![.Map]",
+        "set![a, ..]",
     ]
     .map(function)
     .into_iter()
@@ -999,7 +1000,6 @@ read: {{ k: [Visit(n), ..], {cells} }} => {{ k: [..] }}; }}"
             // At the cell's content `env: map![n -> v, ..]` is the cell's map read; as a list's
             // element its `..` keeps no cell's map.
             "stack: [map![n -> v, ..], ..]",
-            "seen: set![n, ..]",
         ]
         .map(rule),
     )
@@ -1038,20 +1038,20 @@ read: {{ k: [Visit(n), ..], {cells} }} => {{ k: [..] }}; }}"
                 "column 85, width 1",
             ),
             (
+                "error[krs::syntax::invalid-expression-notation]: in a term, `set![..]` is a literal, and its rest is the set its elements join, `set![x, ..s]`; an anonymous `..` names no set. A pattern matches a set's elements with `set![x, ..]` or `set::concat(set::item(x), rest)`",
+                "column 88, width 1",
+            ),
+            (
                 "error[krs::analysis::function-in-pattern]: the builtin function `k::builtin::map::update` stands where the pattern matches a term; a function application denotes the value evaluation produces, and every term a rule, an equation or a context is applied to has its functions evaluated, so this pattern describes a term that never occurs and the sentence never applies: a pattern reads a map's entries with `map![k -> v, ..]` (`{ k -> v, .. }` in a readable record), the map holding an entry at `k` and others, or match a variable here and relate it to the map in a guard (`requires`)",
                 "column 33, width 20",
             ),
             (
-                "error[krs::analysis::function-in-pattern]: the builtin function `k::builtin::set::union` stands where the pattern matches a term; a function application denotes the value evaluation produces, and every term a rule, an equation or a context is applied to has its functions evaluated, so this pattern describes a term that never occurs and the sentence never applies: match the elements with `set::concat(set::item(x), rest)`, whose operands are disjoint, or match a variable here and relate it to the set in a guard (`requires`)",
+                "error[krs::analysis::function-in-pattern]: the builtin function `k::builtin::set::union` stands where the pattern matches a term; a function application denotes the value evaluation produces, and every term a rule, an equation or a context is applied to has its functions evaluated, so this pattern describes a term that never occurs and the sentence never applies: match the elements with `set![x, ..]` or `set::concat(set::item(x), rest)`, whose operands are disjoint, or match a variable here and relate it to the set in a guard (`requires`)",
                 "column 34, width 10",
             ),
             (
                 "error[krs::syntax::invalid-expression-notation]: the entry of the cell `stack` holds a map with an anonymous `..` (`map![k -> v, ..]` or `{ k -> v, .. }`) below the cell's content root, in a list's element, a record written as a term (a constructor's, or a group's at a leaf) or a term a result builds, where it keeps no cell's map: a cell's map is read at its content (the cell's entry, a record's child, `Some(..)`'s content) with `map![k -> v, ..]` or `{ k -> v, .. }`, and a result builds a map as the literal over a map `m` its subject binds (`map![k -> v, ..m]`)",
                 "column 49, width 1",
-            ),
-            (
-                "error[krs::syntax::invalid-expression-notation]: in a term, `set![..]` is a literal, and its rest is the set its elements join, `set![x, ..s]`; an anonymous `..` names no set. A pattern matches a set's elements with `set::concat(set::item(x), rest)`",
-                "column 42, width 1",
             ),
             (
                 "error[krs::analysis::invalid-constant]: the value of constant `ONE` applies the map update `k::builtin::map::update(..)`, which a map literal with entries (`map![k -> v]`) denotes; a constant names a ground constructor term, which every use can match, and a function application is evaluated, not matched",
@@ -1165,4 +1165,511 @@ fn a_literal_needs_no_import_and_a_cells_own_map_credits_its_import() {
         "#[deny(unused_imports)]\nuse k::map;",
         "k::configuration::Cell::new(map![1 -> 2])",
     );
+}
+
+/// `set![..]` and `map![..]` patterns inside a branching function body bind their pattern
+/// variables (shadowing outer parameters rather than treating them as parameter reads) and fresh
+/// wildcards (`_`) cleanly.
+#[test]
+fn set_and_map_patterns_in_branching_bodies_bind_and_shadow_parameters() {
+    let target = shared_fixture_target();
+    let temporary = temp_dir();
+    let source = r"
+use k::Term;
+use k::builtin::{Bool, Int, KSequence, Map, Set};
+
+#[k::configuration]
+pub struct Machine {
+    #[k::cell]
+    pub k: KSequence,
+}
+
+impl Machine {
+    #[k::init]
+    pub fn init() -> Self {
+        Self { k: k::k![] }
+    }
+}
+
+#[k::function(total, internal)]
+pub fn ShadowSet(s: Term<Set<Int>>, x: Term<Int>) -> Term<Bool> {
+    match s {
+        set![x, ..] if x == 0 => true,
+        _ => x == 1,
+    }
+}
+
+#[k::function(total, internal)]
+pub fn ShadowMap(m: Term<Map<Int, Int>>, k: Term<Int>) -> Term<Bool> {
+    match m {
+        map![k -> _, ..] if k == 0 => true,
+        _ => k == 1,
+    }
+}
+";
+    let k = emitted_k(target.path(), temporary.path(), source);
+    let rules = k
+        .iter()
+        .flat_map(|(_, text)| text.lines())
+        .filter(|line| line.trim_start().starts_with("rule "))
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        rules.contains("shadowSet ( SetItem(") && rules.contains("shadowMap ( "),
+        "expected emitted ShadowSet and ShadowMap rules:\n{rules}"
+    );
+    // In the shadowed arm, the second parameter must be a fresh wildcard (`_:Int`), NOT the
+    // element/key variable bound by `set![x, ..]` / `map![k -> _, ..]`.
+    for fn_name in ["shadowSet", "shadowMap"] {
+        let guarded = rules
+            .lines()
+            .find(|l| l.contains(fn_name) && !l.contains("[owise"))
+            .unwrap_or_else(|| panic!("missing guarded rule for {fn_name}:\n{rules}"));
+        assert!(
+            guarded.contains(", _:Int )"),
+            "shadowed outer parameter must lower to wildcard `_:Int`, got:\n{guarded}"
+        );
+    }
+}
+
+/// Regression tests for `set![..]` and `map![..]` patterns across qualified `k::set![..]`,
+/// multi-element sets, singleton `set![x]`, constructor key shadowing, nested `match` catch-all
+/// guards (`WildBinders::visit_macro_mut` + non-determinate duplicate patterns), `k::equations!`
+/// computed keys, malformed/computed-key refusals in `match` shorthand, and `krs expand`
+/// round-trip.
+#[test]
+#[expect(clippy::too_many_lines)]
+fn set_and_map_pattern_edge_cases_and_expand_round_trip() {
+    let target = shared_fixture_target();
+    let temporary = temp_dir();
+    let source = r#"
+use k::Term;
+use k::builtin::{
+    Bool, Bytes, Endianness, Int, KSequence, List, Map, Set, String as KString, bytes, int, list,
+    set,
+};
+
+k::sorts! {
+    SymKey: k::KResult;
+    MapBox: k::KResult;
+}
+
+#[k::constructors(sort = MapBox, result = k::KResult)]
+pub enum MapBoxSyntax {
+    #[k::syntax("left({entries})")]
+    Left { entries: Map<SymKey, Int> },
+    #[k::syntax("right({entries})")]
+    Right { entries: Map<SymKey, Int> },
+}
+
+#[k::constructors(sort = SymKey, result = k::KResult)]
+pub enum SymKeySyntax {
+    #[k::syntax("tag({name})")]
+    Tag { name: KString },
+    #[k::syntax("wrap({value})")]
+    Wrap { value: Int },
+    #[k::syntax("alt({value})")]
+    Alt { value: Int },
+    #[k::syntax("bpair({raw}, {value})")]
+    BPair { raw: Bytes, value: Int },
+    #[k::syntax("epair({order}, {value})")]
+    EPair { order: Endianness, value: Int },
+    #[k::syntax("swrap({items})")]
+    SWrap { items: Set<Int> },
+    #[k::syntax("kwrap({inner})")]
+    KWrap { inner: SymKey },
+}
+
+#[k::configuration]
+pub struct Machine {
+    #[k::cell]
+    pub k: KSequence,
+}
+
+impl Machine {
+    #[k::init]
+    pub fn init() -> Self {
+        Self { k: k::k![] }
+    }
+}
+
+/// Qualified `k::set![..]` with multiple elements and named rest (tests distinct single-token
+/// spans and zero `StaleAnchor` across proc-macro host vs reparse).
+#[k::function(total, internal)]
+pub fn HasTwo(s: Term<Set<Int>>) -> Term<Bool> {
+    match s {
+        k::set![_, _, ..] => true,
+        _ => false,
+    }
+}
+
+/// Computed keys over `map![..]` and `set![..]` work cleanly in `k::equations!`.
+#[k::function(total, internal)]
+pub fn AddAtNext(m: Term<Map<Int, Int>>, key: Term<Int>) -> Term<Int>;
+k::equations! {
+    for AddAtNext;
+    add_hit: (map![int::add(key, 1) -> v, ..], key) => v;
+    #[k::equation(owise)]
+    add_miss: (_, _) => 0;
+}
+
+#[k::function(total, internal)]
+pub fn HasPlusOne(s: Term<Set<Int>>, key: Term<Int>) -> Term<Bool>;
+k::equations! {
+    for HasPlusOne;
+    has_hit: (set![key + 1, ..], key) => true;
+    #[k::equation(owise)]
+    has_miss: (_, _) => false;
+}
+
+/// Catch-all arm's own named binder `k` in a nested `match`.
+#[k::function(partial, internal)]
+pub fn NestedNamedCatchAll(flag: Term<Bool>, m: Term<Map<SymKey, Int>>) -> Term<Int> {
+    match flag {
+        true => match m {
+            map![SymKeySyntax::Wrap(k) -> v, ..] => v,
+            k => k.len(),
+        },
+        false => 0,
+    }
+}
+
+/// Nested `match` catch-all over multi-element constructor map/set patterns (`WildBinders`
+/// rewrites both entries to `Tag { name: _ }`, which must pass duplicate checking cleanly).
+#[k::function(partial, internal)]
+pub fn NestedMapWild(flag: Term<Bool>, m: Term<Map<SymKey, Int>>) -> Term<Int> {
+    match flag {
+        true => match m {
+            map![SymKeySyntax::Tag { name: _a } -> _v1, SymKeySyntax::Tag { name: _b } -> _v2, ..] => 1,
+            _ => 0,
+        },
+        false => 0,
+    }
+}
+
+#[k::function(total, internal)]
+pub fn TwoTags(flag: Term<Bool>, s: Term<Set<SymKey>>) -> Term<Int> {
+    match flag {
+        true => match s {
+            set![SymKeySyntax::Tag { name: _a }, SymKeySyntax::Tag { name: _b }, ..] => 1,
+            _ => 0,
+        },
+        false => 0,
+    }
+}
+
+/// Singleton `set![x]`, constructor key `Wrap(x)`, and nested `SWrap(set![x, ..])` all shadow
+/// outer parameter `x` cleanly in Rust `match` semantics.
+#[k::function(total, internal)]
+pub fn ShadowSingle(s: Term<Set<Int>>, x: Term<Int>) -> Term<Bool> {
+    match s {
+        set![x] if x == 0 => true,
+        _ => x == 1,
+    }
+}
+
+#[k::function(total, internal)]
+pub fn ShadowWrap(m: Term<Map<SymKey, Int>>, x: Term<Int>) -> Term<Int> {
+    match m {
+        map![SymKeySyntax::Wrap(x) -> v, ..] if x == 0 => v,
+        _ => x,
+    }
+}
+
+#[k::function(total, internal)]
+pub fn ShadowNestedSetInWrap(m: Term<Map<SymKey, Int>>, x: Term<Int>) -> Term<Int> {
+    match m {
+        map![SymKeySyntax::SWrap(set![x, ..]) -> v, ..] if x == 0 => v,
+        _ => x,
+    }
+}
+
+/// Pattern-only `@`-alias inside a constructor key in a nested `match` catch-all.
+#[k::function(partial, internal)]
+pub fn NestedAliasInWrap(flag: Term<Bool>, m: Term<Map<SymKey, Int>>) -> Term<Int> {
+    match flag {
+        true => match m {
+            map![SymKeySyntax::KWrap(a @ SymKeySyntax::Alt(_)) -> v, ..] => v,
+            _ => 0,
+        },
+        false => 0,
+    }
+}
+
+/// Builtin collection constructors (`list::concat`, `set::concat`), literal macros (`k::bytes!`),
+/// and non-functional `bytes::little_endian()` constructors inside keys/elements.
+#[k::function(partial, internal)]
+pub fn NestedListCtorInSet(flag: Term<Bool>, s: Term<Set<List<Int>>>) -> Term<Int> {
+    match flag {
+        true => match s {
+            set![list::concat(list::item(x), rest), ..] => x + rest.len(),
+            _ => 0,
+        },
+        false => 0,
+    }
+}
+
+#[k::function(total, internal)]
+pub fn ShadowSetKey(m: Term<Map<Set<Int>, Int>>, x: Term<Int>) -> Term<Int> {
+    match m {
+        map![set::concat(set::item(x), rest) -> v, ..] if x == 0 => v + rest.len(),
+        _ => x,
+    }
+}
+
+#[k::function(partial, internal)]
+pub fn NestedBytesKey(flag: Term<Bool>, m: Term<Map<SymKey, Int>>, x: Term<Int>) -> Term<Int> {
+    match flag {
+        true => match m {
+            map![SymKeySyntax::BPair { raw: k::bytes!(b"a"), value: x } -> v, ..] => v + x,
+            _ => x,
+        },
+        false => x,
+    }
+}
+
+#[k::function(partial, internal)]
+pub fn NestedEndianKey(flag: Term<Bool>, m: Term<Map<SymKey, Int>>, x: Term<Int>) -> Term<Int> {
+    match flag {
+        true => match m {
+            map![SymKeySyntax::EPair { order: bytes::little_endian(), value: x } -> v, ..] => {
+                v + x
+            }
+            _ => x,
+        },
+        false => x,
+    }
+}
+
+/// `Pat::Or` alternatives over key constructors and mixed key/value bindings in nested catch-alls.
+#[k::function(partial, internal)]
+pub fn NestedOrKey(flag: Term<Bool>, m: Term<Map<SymKey, Int>>) -> Term<Int> {
+    match flag {
+        true => match m {
+            map![SymKeySyntax::Wrap(k) | SymKeySyntax::Alt(k) -> v, ..] => v + k,
+            _ => 0,
+        },
+        false => 0,
+    }
+}
+
+#[k::function(partial, internal)]
+pub fn NestedOrMixedKeyVal(flag: Term<Bool>, b: Term<MapBox>) -> Term<Int> {
+    match flag {
+        true => match b {
+            MapBoxSyntax::Left(map![SymKeySyntax::Alt(0) -> k, ..])
+            | MapBoxSyntax::Right(map![SymKeySyntax::Wrap(k) -> 0, ..]) => k,
+            _ => 0,
+        },
+        false => 0,
+    }
+}
+
+/// Nested list pattern with named rest inside a `set![..]` pattern.
+#[k::function(total, internal)]
+pub fn HasNonEmptyList(s: Term<Set<List<Int>>>) -> Term<Bool> {
+    match s {
+        set![[x, rest @ ..], ..] if x == 0 && rest.len() == 0 => true,
+        _ => false,
+    }
+}
+
+/// Singleton `set![1 | 2]` must parse as a pattern OR (`#Or`), never bitwise OR (`|Int`), and
+/// singleton `set![..]` accepts pattern constructs like open structs and slice rests.
+#[k::function(total, internal)]
+pub fn IsOneOrTwo(s: Term<Set<Int>>) -> Term<Bool> {
+    match s {
+        set![1 | 2] => true,
+        _ => false,
+    }
+}
+
+#[k::function(total, internal)]
+pub fn SingletonOpenTag(s: Term<Set<SymKey>>) -> Term<Bool> {
+    match s {
+        set![SymKeySyntax::Tag { name: "a", .. }] => true,
+        _ => false,
+    }
+}
+
+#[k::function(total, internal)]
+pub fn SingletonListRest(s: Term<Set<List<Int>>>) -> Term<Bool> {
+    match s {
+        set![[x, ..]] if x == 0 => true,
+        _ => false,
+    }
+}
+"#;
+    let manifest = package(temporary.path(), "set_edges", source);
+    let (success, _, stderr) = krs(target.path(), &manifest, "check", &[]);
+    assert!(success, "set_edges check failed:\n{stderr}");
+
+    // Verify shadowing functions lower their shadowed outer parameter `x` to `_:Int`, and
+    // `k::equations!` computed lookups keep `Key:Int`.
+    let k = emitted_k(target.path(), temporary.path(), source);
+    let rules = k
+        .iter()
+        .flat_map(|(_, text)| text.lines())
+        .filter(|line| line.trim_start().starts_with("rule "))
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join("\n");
+    for fn_name in [
+        "shadowSingle",
+        "shadowWrap",
+        "shadowNestedSetInWrap",
+        "shadowSetKey",
+    ] {
+        let rule = rules
+            .lines()
+            .find(|l| l.contains(fn_name) && !l.contains("[owise"))
+            .unwrap_or_else(|| panic!("missing {fn_name} rule:\n{rules}"));
+        assert!(
+            rule.contains(", _:Int )"),
+            "{fn_name} must shadow outer x to `_:Int`: {rule}"
+        );
+    }
+    for fn_name in ["addAtNext", "hasPlusOne"] {
+        let rule = rules
+            .lines()
+            .find(|l| l.contains(fn_name) && !l.contains("[owise"))
+            .unwrap_or_else(|| panic!("missing {fn_name} rule:\n{rules}"));
+        assert!(
+            rule.contains(", Key:Int )"),
+            "computed lookup in k::equations! {fn_name} must keep Key:Int: {rule}"
+        );
+    }
+    let is_one_or_two = rules
+        .lines()
+        .find(|l| l.contains("isOneOrTwo") && !l.contains("[owise"))
+        .unwrap_or_else(|| panic!("missing isOneOrTwo rule:\n{rules}"));
+    assert!(
+        is_one_or_two.contains("#Or") && !is_one_or_two.contains("|Int"),
+        "singleton set![1 | 2] must emit #Or, not bitwise |Int: {is_one_or_two}"
+    );
+
+    // Malformed `set![..]` patterns and non-pattern computed/base-rest collection literals in
+    // `match` shorthand produce clean structured errors.
+    for (pat, expected) in [
+        ("set![..]", "names no element"),
+        ("set![rest @ ..]", "names no element"),
+        ("set![.., x]", "comes last"),
+        ("set![x, _ @ ..]", "not `_ @ ..`"),
+        ("set![x, REST @ ..]", "uppercase constant name"),
+        ("set![x, x, ..]", "names one element twice"),
+        ("set![.Set, ..]", "`.Set` is K's empty set"),
+        ("set![x + 1, ..]", "takes a pattern"),
+        ("set![x, y]", "takes a pattern"),
+        ("set![x, ..s]", "takes a pattern"),
+    ] {
+        let item = format!(
+            "#[k::function(total, internal)] pub fn Bad(s: Term<Set<Int>>, x: Term<Int>) -> Term<Bool> {{ match s {{ {pat} => true, _ => false }} }}"
+        );
+        let err = check_error(target.path(), &item);
+        assert!(
+            err.contains(expected),
+            "expected {expected:?} for `{pat}`, got: {err}"
+        );
+    }
+
+    // Computed map key expression in `match` shorthand is rejected with guidance toward guards
+    // or `k::equations!`.
+    let computed_map_key = r"
+#[k::function(total, internal)]
+pub fn BadMapExpr(m: Term<Map<Int, Int>>, key: Term<Int>) -> Term<Int> {
+    match m {
+        map![key + 1 -> v, ..] => v,
+        _ => 0,
+    }
+}
+";
+    let err = check_error(target.path(), computed_map_key);
+    assert!(
+        err.contains("takes a pattern"),
+        "expected shorthand refusal for computed map key expression, got: {err}"
+    );
+
+    // Function calls in `match` shorthand keys (`Next(key)`, `int::add(key, 1)`) are rejected at
+    // compile time by `krs-compiler` (`key_names.rs`) rather than silently miscompiled.
+    let computed_fn_key = r"
+#[k::function(total, internal)]
+pub fn Next(x: Term<Int>) -> Term<Int> { x + 1 }
+#[k::function(total, internal)]
+pub fn BadMapCall(m: Term<Map<Int, Int>>, key: Term<Int>) -> Term<Int> {
+    match m {
+        map![Next(key) -> v, ..] => v,
+        _ => 0,
+    }
+}
+";
+    let err = check_error(target.path(), computed_fn_key);
+    assert!(
+        err.contains("error["),
+        "expected compile-time error for function call in match shorthand map key, got: {err}"
+    );
+
+    // Nonlinear binding hiding in alternative 2 of a `Pat::Or` is refused cleanly.
+    let nested_or_alt2 = r"
+#[k::function(partial, internal)]
+pub fn NestedOrAlt2Nonlinear(flag: Term<Bool>, m: Term<Map<Exp, Int>>) -> Term<Int> {
+    match flag {
+        true => match m {
+            map![ExpSyntax::Visit(k) -> v, ..]
+            | map![ExpSyntax::Visit(0) -> k, ExpSyntax::Visit(k) -> v, ..] => v,
+            _ => 0,
+        },
+        false => 0,
+    }
+}
+";
+    let err = check_error(target.path(), nested_or_alt2);
+    assert!(
+        err.contains("bound twice"),
+        "expected duplicate-binder error for alt-2 nonlinear key in Pat::Or, got: {err}"
+    );
+
+    // Unequal binders across `Pat::Or` alternatives (`map![k -> (0 | k), ..]`) are refused cleanly
+    // so outer-bound names cannot sneak into alt 2 as nonlinear bindings.
+    let nested_sibling_or = r"
+#[k::function(total, internal)]
+pub fn NestedSiblingOr(flag: Term<Bool>, m: Term<Map<Int, Int>>) -> Term<Int> {
+    match flag {
+        true => match m {
+            map![k -> (0 | k), ..] => k,
+            _ => 0,
+        },
+        false => 0,
+    }
+}
+";
+    let err = check_error(target.path(), nested_sibling_or);
+    assert!(
+        err.contains("not bound in every alternative"),
+        "expected inconsistent-or-binder error for `0 | k`, got: {err}"
+    );
+
+    // Uppercase constant rest `EMPTY @ ..` in `map![..]` is rejected cleanly (matching `set![..]`).
+    let uppercase_map_rest = r"
+#[k::function(total, internal)]
+pub fn BadMapConstRest(m: Term<Map<Int, Int>>) -> Term<Int> {
+    match m {
+        map![_k -> v, EMPTY @ ..] => v,
+        _ => 0,
+    }
+}
+";
+    let err = check_error(target.path(), uppercase_map_rest);
+    assert!(
+        err.contains("uppercase constant name"),
+        "expected uppercase-constant-name error for `map![_k -> v, EMPTY @ ..]`, got: {err}"
+    );
+
+    // `krs expand` round-trip must produce valid KRS that re-checks cleanly.
+    let (success, stdout, stderr) = krs(target.path(), &manifest, "expand", &[]);
+    assert!(success, "krs expand failed:\n{stderr}");
+    let expanded = package(temporary.path(), "set_edges_expanded", "");
+    fs::write(expanded.with_file_name("src").join("lib.rs"), &stdout).unwrap();
+    let (success, _, stderr) = krs(target.path(), &expanded, "check", &[]);
+    assert!(success, "expanded crate failed check:\n{stderr}");
 }

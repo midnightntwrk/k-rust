@@ -2338,6 +2338,7 @@ fn group_counts_name_the_refuted_pair() {
     assert_eq!((load.equations, load.root_pairs), (2, 0), "{load:?}");
 }
 
+mod ac_self_pairs;
 mod complements;
 mod hooks;
 mod ranks;

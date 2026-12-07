@@ -376,7 +376,7 @@ fn refusal(descriptor: &Descriptor, found: &Found<'_>) -> DescriptorLoweringErro
                         Some(DescriptorApplicationRef::Set(SetOperation::Union))
                     ) =>
                 {
-                    "match the elements with `set::concat(set::item(x), rest)`, whose operands are disjoint, or match a variable here and relate it to the set in a guard (`requires`)"
+                    "match the elements with `set![x, ..]` or `set::concat(set::item(x), rest)`, whose operands are disjoint, or match a variable here and relate it to the set in a guard (`requires`)"
                 }
                 // A pattern reads an entry with braces, and a list's first
                 // elements with brackets.

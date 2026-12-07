@@ -349,3 +349,64 @@ fn a_class_literal_put_inside_another_member_refutes() {
     ];
     assert_eq!(refuted(&definition, &conjuncts), (true, true));
 }
+
+#[test]
+fn string_strict_order_asymmetry_and_irreflexivity_refute() {
+    let definition = prelude();
+    let lt = hooked(&definition, "STRING.lt", 2);
+    let le = hooked(&definition, "STRING.le", 2);
+    let not = hooked(&definition, "BOOL.not", 1);
+    let truth = term(&definition, r#"\dv{SortBool{}}("true")"#);
+
+    // `S <String T` beside `T <String S` is refuted.
+    let asym = vec![
+        Predicate::Equals(
+            term(&definition, &format!("{lt}{{}}(S:SortString{{}}, T:SortString{{}})")),
+            truth.clone(),
+        ),
+        Predicate::Equals(
+            term(&definition, &format!("{lt}{{}}(T:SortString{{}}, S:SortString{{}})")),
+            truth.clone(),
+        ),
+    ];
+    assert!(contradictory(&definition, &asym));
+
+    // `notBool (T <=String S)` beside `notBool (S <=String T)` is refuted.
+    let neg_le = vec![
+        Predicate::Equals(
+            term(
+                &definition,
+                &format!("{not}{{}}({le}{{}}(T:SortString{{}}, S:SortString{{}}))"),
+            ),
+            truth.clone(),
+        ),
+        Predicate::Equals(
+            term(
+                &definition,
+                &format!("{not}{{}}({le}{{}}(S:SortString{{}}, T:SortString{{}}))"),
+            ),
+            truth.clone(),
+        ),
+    ];
+    assert!(contradictory(&definition, &neg_le));
+
+    // `S <String S` is irreflexive and refuted.
+    let irrefl = vec![Predicate::Equals(
+        term(&definition, &format!("{lt}{{}}(S:SortString{{}}, S:SortString{{}})")),
+        truth.clone(),
+    )];
+    assert!(contradictory(&definition, &irrefl));
+
+    // Non-strict `S <=String T` beside `T <=String S` is satisfiable (`S == T`) and NOT refuted!
+    let non_strict = vec![
+        Predicate::Equals(
+            term(&definition, &format!("{le}{{}}(S:SortString{{}}, T:SortString{{}})")),
+            truth.clone(),
+        ),
+        Predicate::Equals(
+            term(&definition, &format!("{le}{{}}(T:SortString{{}}, S:SortString{{}})")),
+            truth,
+        ),
+    ];
+    assert!(!contradictory(&definition, &non_strict));
+}

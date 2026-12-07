@@ -157,9 +157,10 @@ use crate::{
     diagnostic::{self, BackendDiagnostic, Occurrences, Subject},
     evaluation::EvaluationMode,
     matching::{
-        Bindings, CollectionMatches, DecidedSolutions, InjectionEquality, MatchFailed, MatchMode,
-        MatchResult, SortGraph, UndecidedReason, match_collection_remainders_all_in_definition,
-        match_equation_in_definition, match_injection_equality, match_term_pairs_in_definition,
+        Bindings, CollectionMatchHint, CollectionMatches, DecidedSolutions, InjectionEquality,
+        MatchFailed, MatchMode, MatchResult, SortGraph, UndecidedReason,
+        match_collection_remainders_with_hint, match_equation_in_definition,
+        match_injection_equality, match_term_pairs_in_definition,
     },
     path_facts::{FactSet, ReadingOutcome},
     rewrite::{
@@ -13559,13 +13560,20 @@ pub(crate) fn equation_instances_counting<'r>(
             remainder,
         } => {
             let literal = literal_candidate(&rule, bindings, &substitution, &remainder);
-            match match_collection_remainders_all_in_definition(
+            let hint = CollectionMatchHint {
+                first_only: rule.computed_attributes.commutative_ac_fast_path
+                    && remainder.len() == 1,
+                unread_frames: (!rule.computed_attributes.unread_map_frames.is_empty())
+                    .then_some(&rule.computed_attributes.unread_map_frames),
+            };
+            match match_collection_remainders_with_hint(
                 MatchMode::Evaluate,
                 definition,
                 substitution,
                 &remainder,
                 // Each decided matching is an instance of the equation by itself.
                 DecidedSolutions::Keep,
+                hint,
             ) {
                 CollectionMatches::Solutions(solutions) => solutions,
                 CollectionMatches::NoSolution(failed) => {

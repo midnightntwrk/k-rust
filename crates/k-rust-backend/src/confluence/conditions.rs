@@ -286,11 +286,18 @@ use crate::{
     term::{DomainKind, Name, Sort, Term, TermKind},
 };
 
-/// A Boolean atom up to the arithmetic identities above.
+/// The ordered domain of a strict-order atom (`<Int` or `<String`).
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+enum OrderDomain {
+    Int,
+    String,
+}
+
+/// A Boolean atom up to the arithmetic and string-order identities above.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 enum Atom {
-    /// `left <Int right`.
-    Less(Term, Term),
+    /// `left <Int right` or `left <String right`.
+    Less(OrderDomain, Term, Term),
     /// `left == right` (`INT.eq`, `KEQUAL.eq`, `BOOL.eq`, `STRING.eq`), arguments in term order.
     Equal(Term, Term),
     Other(Term),
@@ -1013,8 +1020,8 @@ pub(crate) fn literal_value_of(
 /// comparison of a term with itself false ([`holds_where_defined`], [`fails_where_defined`]); an
 /// equality of two domain values of one sort whose domain kind is the integers, the strings or
 /// the Booleans is true exactly when they are one value (each hook is equality on its domain,
-/// and the canonical text of each value is one: `DomainKind`), and `<Int` of two integer literals
-/// is their order. `None` for any other atom.
+/// and the canonical text of each value is one: `DomainKind`), and `<Int` / `<String` of two
+/// literals of that domain is their order. `None` for any other atom.
 pub(crate) fn ground_value_of(definition: &BackendDefinition, leaf: &Term) -> Option<bool> {
     if !one_element_asking_nothing(leaf) {
         return None;
@@ -1026,7 +1033,12 @@ pub(crate) fn ground_value_of(definition: &BackendDefinition, leaf: &Term) -> Op
         false
     } else {
         match &atom {
-            Atom::Less(left, right) => integer(definition, left)? < integer(definition, right)?,
+            Atom::Less(OrderDomain::Int, left, right) => {
+                integer(definition, left)? < integer(definition, right)?
+            }
+            Atom::Less(OrderDomain::String, left, right) => {
+                string_value(definition, left)? < string_value(definition, right)?
+            }
             Atom::Equal(left, right) => match (left.kind(), right.kind()) {
                 (
                     TermKind::DomainValue {
@@ -1396,7 +1408,7 @@ fn literals_contradictory(
         if !polarity && holds_where_defined(&atom) && (!negated || identity_read(&atom, admit)) {
             return true;
         }
-        if polarity && fails_where_defined(&atom) {
+        if polarity && fails_where_defined(&atom) && (!negated || admit(&term)) {
             return true;
         }
         // A literal not under `\not` states its term exactly `true` or exactly `false`, so with
@@ -1407,6 +1419,14 @@ fn literals_contradictory(
         // last as above. The two terms differ at most in a negation or the comparison identities
         // ([`atom`]), so they hold the same operands and one is asked for both.
         if let Some(plain) = seen.get(&(atom.clone(), !polarity))
+            && (*plain || !negated || admit(&term))
+        {
+            return true;
+        }
+        // Strict orders (`<Int`, `<String`) are asymmetric: `a < b` and `b < a` cannot both hold.
+        if polarity
+            && let Atom::Less(domain, left, right) = &atom
+            && let Some(plain) = seen.get(&(Atom::Less(*domain, right.clone(), left.clone()), true))
             && (*plain || !negated || admit(&term))
         {
             return true;
@@ -3233,6 +3253,19 @@ fn boolean(definition: &BackendDefinition, term: &Term) -> Option<bool> {
     }
 }
 
+/// The UTF-8 text of a `String` domain value in `definition`, or `None` for any other term or
+/// non-UTF-8 payload.
+fn string_value<'a>(definition: &BackendDefinition, term: &'a Term) -> Option<&'a str> {
+    match term.kind() {
+        TermKind::DomainValue { sort, value }
+            if definition.domain_kind(sort) == Some(DomainKind::String) =>
+        {
+            value.as_utf8().ok()
+        }
+        _ => None,
+    }
+}
+
 /// The hook of an application's symbol, and its arguments.
 fn hooked(term: &Term) -> Option<(&str, &[Term])> {
     match term.kind() {
@@ -3258,13 +3291,33 @@ fn atom(term: &Term, polarity: bool) -> (Atom, bool) {
     };
     match hooked(term) {
         Some(("BOOL.not", [inner])) => atom(inner, !polarity),
-        Some(("INT.lt", [left, right])) => (Atom::Less(left.clone(), right.clone()), polarity),
-        Some(("INT.gt", [left, right])) => (Atom::Less(right.clone(), left.clone()), polarity),
-        Some(("INT.le", [left, right])) if super::switches::active().misread_int_le => {
-            (Atom::Less(left.clone(), right.clone()), !polarity)
+        Some(("INT.lt", [left, right])) => {
+            (Atom::Less(OrderDomain::Int, left.clone(), right.clone()), polarity)
         }
-        Some(("INT.le", [left, right])) => (Atom::Less(right.clone(), left.clone()), !polarity),
-        Some(("INT.ge", [left, right])) => (Atom::Less(left.clone(), right.clone()), !polarity),
+        Some(("INT.gt", [left, right])) => {
+            (Atom::Less(OrderDomain::Int, right.clone(), left.clone()), polarity)
+        }
+        Some(("INT.le", [left, right])) if super::switches::active().misread_int_le => {
+            (Atom::Less(OrderDomain::Int, left.clone(), right.clone()), !polarity)
+        }
+        Some(("INT.le", [left, right])) => {
+            (Atom::Less(OrderDomain::Int, right.clone(), left.clone()), !polarity)
+        }
+        Some(("INT.ge", [left, right])) => {
+            (Atom::Less(OrderDomain::Int, left.clone(), right.clone()), !polarity)
+        }
+        Some(("STRING.lt", [left, right])) => {
+            (Atom::Less(OrderDomain::String, left.clone(), right.clone()), polarity)
+        }
+        Some(("STRING.gt", [left, right])) => {
+            (Atom::Less(OrderDomain::String, right.clone(), left.clone()), polarity)
+        }
+        Some(("STRING.le", [left, right])) => {
+            (Atom::Less(OrderDomain::String, right.clone(), left.clone()), !polarity)
+        }
+        Some(("STRING.ge", [left, right])) => {
+            (Atom::Less(OrderDomain::String, left.clone(), right.clone()), !polarity)
+        }
         Some(("INT.eq" | "KEQUAL.eq" | "BOOL.eq" | "STRING.eq", [left, right])) => {
             let (left, right) = ordered(left, right);
             (Atom::Equal(left, right), polarity)
@@ -3318,11 +3371,12 @@ fn identity_read(atom: &Atom, admit: Admit<'_>) -> bool {
     }
 }
 
-/// Whether the atom is false on every instance where it is defined. `A <Int A` is: whatever
-/// elements `A` denotes, the pair of one element with itself is `false`, so `true` alone is never
-/// its value, and no reading is asked.
+/// Whether the atom is false on every instance where it is defined. `A <Int A` and `A <String A`
+/// are: whatever elements `A` denotes, the pair of one element with itself is `false`, so `true`
+/// alone is never its value (and a negated literal additionally asks `admit(&term)` so
+/// multi-valued operands are not refuted unsoundly).
 fn fails_where_defined(atom: &Atom) -> bool {
-    matches!(atom, Atom::Less(left, right) if left == right)
+    matches!(atom, Atom::Less(_, left, right) if left == right)
 }
 
 /// Whether the map term `map` has an entry with the key `key`.

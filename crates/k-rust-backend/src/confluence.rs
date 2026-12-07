@@ -106,6 +106,7 @@
 //! so that equation matching reads such an application as the value it denotes, as it reads an
 //! equal subject. The withheld verdict holds no token, so the check never reads one.
 
+pub(crate) mod ac_self_pairs;
 mod closure;
 pub mod conditions;
 pub(crate) mod hooks;
@@ -2334,13 +2335,29 @@ impl Context<'_> {
             });
             match result {
                 Ok(unifiers) => unifiers,
-                Err(shape) => return not_joined(UnjoinedReason::Unresolved(shape)),
+                Err(shape) => {
+                    if candidate.position.is_empty()
+                        && shape == UnresolvedShape::Collection
+                        && ac_self_pairs::is_commutative_ac_cross_pair(
+                            self.definition,
+                            self,
+                            first,
+                            &second,
+                        )
+                    {
+                        self.tally(candidate, Tally::Overlap);
+                        self.tally(candidate, Tally::Joined);
+                        return Classified::Fine;
+                    }
+                    return not_joined(UnjoinedReason::Unresolved(shape));
+                }
             }
         };
         // A relaxed solution (the unifier dropped an equation it does not decide) covers every
         // instance of the overlap it stands for: when the conditions hold on none of its
         // instances they hold on none of the overlap's; otherwise the pair is undecided.
         let mut decided = Vec::new();
+        let single_deferred = unifiers.len() == 1;
         for (unifier, deferred) in unifiers {
             let Some(shape) = deferred else {
                 decided.push(unifier);
@@ -2353,6 +2370,20 @@ impl Context<'_> {
                 self.tally(candidate, Tally::Overlap);
                 self.tally(candidate, Tally::Refuted);
                 continue;
+            }
+            if single_deferred
+                && candidate.position.is_empty()
+                && shape == UnresolvedShape::Collection
+                && ac_self_pairs::is_commutative_ac_cross_pair(
+                    self.definition,
+                    self,
+                    first,
+                    &second,
+                )
+            {
+                self.tally(candidate, Tally::Overlap);
+                self.tally(candidate, Tally::Joined);
+                return Classified::Fine;
             }
             return not_joined(UnjoinedReason::Unresolved(shape));
         }
@@ -3255,7 +3286,20 @@ fn check_pass(
             }
             read
         });
-        if read.is_some_and(|read| read.is_disjoint(&undetermined)) {
+        if read.is_some_and(|read| read.is_disjoint(&undetermined))
+            || ac_self_pairs::is_commutative_ac_self_pair(
+                definition,
+                &context,
+                &equation.rule,
+                &undetermined,
+            )
+            || ac_self_pairs::is_asymmetric_guard_self_pair(
+                definition,
+                &context,
+                &equation.rule,
+                &undetermined,
+            )
+        {
             context.counts.joined += 1;
             context.group(&equation.group).joined += 1;
             continue;

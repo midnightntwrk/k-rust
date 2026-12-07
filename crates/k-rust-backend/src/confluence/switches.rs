@@ -196,6 +196,19 @@ pub(crate) struct Switches {
     /// Ground instances (`data_term/instance.rs`): read a stuck application of a declared partial
     /// function as a defined value, as a stuck total one is, instead of as `\bottom`.
     pub(crate) stuck_partial_is_value: bool,
+    /// AC self pairs (`ac_self_pairs.rs`): allow non-key-preserving `MAP.update` in commutative
+    /// homomorphisms (unsound on colliding keys).
+    pub(crate) ac_self_pair_ignores_key_preservation: bool,
+    /// AC self pairs (`ac_self_pairs.rs`): skip checking that a commutative homomorphism sits in
+    /// its symbol's minimum-rank (highest-priority) group (unsound when a higher-priority equation
+    /// such as a singleton pattern intercepts `f(R)`).
+    pub(crate) ac_self_pair_ignores_priority_rank: bool,
+    /// AC self pairs (`ac_self_pairs.rs`): allow `rest_var` / `acc_var` to leak into conditions or
+    /// action payloads (unsound order dependence).
+    pub(crate) ac_self_pair_ignores_rest_leak: bool,
+    /// AC self pairs (`ac_self_pairs.rs`): skip checking that the universal guard helper `P` has
+    /// no extra overlapping equations.
+    pub(crate) ac_guard_ignores_helper_uniqueness: bool,
 }
 
 #[cfg(test)]
@@ -269,6 +282,10 @@ thread_local! {
             loose_membership_recognition: false,
             collection_membership_reads_open: false,
             stuck_partial_is_value: false,
+            ac_self_pair_ignores_key_preservation: false,
+            ac_self_pair_ignores_priority_rank: false,
+            ac_self_pair_ignores_rest_leak: false,
+            ac_guard_ignores_helper_uniqueness: false,
         })
     };
 }

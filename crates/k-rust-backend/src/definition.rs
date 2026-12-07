@@ -8193,6 +8193,71 @@ impl BackendDefinition {
                 }
             }
         }
+        // Mark a sole unconditional, linear-LHS single-entry AC commutative equation in its
+        // unoverloaded symbol's minimum-rank priority group (when no catch-all equation exists and
+        // every other rule in that minimum-rank group is an empty-collection base case at the same
+        // collection argument) so concrete ground evaluation can take the `O(log n)`
+        // first-matching-entry fast path.
+        let offered_everywhere = [TermIndex::Variable, TermIndex::And]
+            .iter()
+            .any(|index| result.function_theory.contains_key(index));
+        if !offered_everywhere {
+            let mut fast_targets: Vec<(Name, usize)> = Vec::new();
+            for (index, groups) in &result.function_theory {
+                let TermIndex::Symbol(sym_name) = index else {
+                    continue;
+                };
+                if result.overloads.is_overloaded(sym_name) {
+                    continue;
+                }
+                let Some(min_rules) = groups.values().next() else {
+                    continue;
+                };
+                let mut sole_ac: Option<(usize, usize, bool)> = None;
+                let mut multiple_ac = false;
+                for (idx, rule) in min_rules.iter().enumerate() {
+                    if let Some((col_idx, is_map)) =
+                        crate::confluence::ac_self_pairs::is_unconditional_commutative_ac_rule(
+                            &result, rule,
+                        )
+                    {
+                        if sole_ac.is_some() {
+                            multiple_ac = true;
+                            break;
+                        }
+                        sole_ac = Some((idx, col_idx, is_map));
+                    }
+                }
+                let Some((ac_idx, col_idx, is_map)) = sole_ac else {
+                    continue;
+                };
+                if multiple_ac {
+                    continue;
+                }
+                // Every sibling rule at the same minimum rank must be an empty-collection base
+                // case at `(col_idx, is_map)` so no overlapping non-commutative rule can conflict.
+                let siblings_ok = min_rules.iter().enumerate().all(|(idx, rule)| {
+                    idx == ac_idx
+                        || crate::confluence::ac_self_pairs::is_empty_collection_rule_at(
+                            rule, col_idx, is_map,
+                        )
+                });
+                if siblings_ok {
+                    fast_targets.push((sym_name.clone(), ac_idx));
+                }
+            }
+            for (sym_name, ac_idx) in fast_targets {
+                if let Some(groups) = result
+                    .function_theory
+                    .get_mut(&TermIndex::Symbol(sym_name))
+                    && let Some(min_rules) = groups.values_mut().next()
+                {
+                    Arc::make_mut(&mut min_rules[ac_idx])
+                        .computed_attributes
+                        .commutative_ac_fast_path = true;
+                }
+            }
+        }
         result.ceil_claim_heads = result
             .ceil_theory
             .iter()

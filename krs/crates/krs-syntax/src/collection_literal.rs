@@ -92,7 +92,7 @@ pub fn is_collection_literal(expression: &Expr) -> bool {
 pub(crate) fn is_value_head(head: &Path) -> bool {
     matches!(
         crate::path::path_text(head).as_str(),
-        "map::empty" | "set::empty" | "set::item"
+        "map::empty" | "set::empty" | "set::item" | "set::concat"
     )
 }
 
@@ -112,7 +112,7 @@ pub(crate) fn entry_head_collection(head: &Path) -> Option<&'static str> {
 const ANONYMOUS_MAP_REST: &str = "in a term, `map![..]` is a literal, and its rest is the map its entries are written over, `map![k -> v, ..m]`; an anonymous `..` names no map. A pattern reads a map's entries with `map![k -> v, ..]`, and a readable record with `{ k -> v, .. }`";
 
 /// Why a built set's rest is no anonymous `..`.
-const ANONYMOUS_SET_REST: &str = "in a term, `set![..]` is a literal, and its rest is the set its elements join, `set![x, ..s]`; an anonymous `..` names no set. A pattern matches a set's elements with `set::concat(set::item(x), rest)`";
+const ANONYMOUS_SET_REST: &str = "in a term, `set![..]` is a literal, and its rest is the set its elements join, `set![x, ..s]`; an anonymous `..` names no set. A pattern matches a set's elements with `set![x, ..]` or `set::concat(set::item(x), rest)`";
 
 /// The refusal of an anonymous `..` that ends a map built in a term, wherever the map is
 /// written (a `map![..]` term, a `cells!` result's `k::map![..]`): the rest is the map the
@@ -151,6 +151,130 @@ pub(crate) struct PatternParts {
     pub(crate) entries: Vec<(TokenStream, TokenStream)>,
     /// The rest, last; `None` when the entries are the whole map.
     pub(crate) rest: Option<PatternRest>,
+}
+
+/// A set literal in a pattern with a rest (`set![x, ..]` or `set![x, rest @ ..]`) read as the
+/// disjoint elements it matches and its rest.
+pub(crate) struct SetPatternParts {
+    /// Each element's tokens, as authored, paired with the span of the comma preceding it (`None`
+    /// for the first element) so nested `set::concat` heads receive distinct single-token spans.
+    pub(crate) elements: Vec<(TokenStream, Option<Span>)>,
+    /// The rest (`..` or `rest @ ..`), last.
+    pub(crate) rest: PatternRest,
+}
+
+/// The single element of a singleton set pattern `set![x]` (no rest, one element), or `None` for
+/// non-`set!`, empty `set![]`, multi-element `set![a, b]`, or patterns with a rest.
+pub(crate) fn set_singleton_pattern(literal: &Macro) -> Option<TokenStream> {
+    if literal_collection(&literal.path) != Some(Collection::Set) || writes_rest(literal) {
+        return None;
+    }
+    let parser = |input: ParseStream<'_>| -> syn::Result<Option<TokenStream>> {
+        if input.is_empty() || input.peek(Token![..]) {
+            input.parse::<TokenStream>()?;
+            return Ok(None);
+        }
+        let start = input.cursor();
+        if input.call(crate::term::parse_term_pattern).is_err() {
+            input.parse::<TokenStream>()?;
+            return Ok(None);
+        }
+        let tokens = crate::term::tokens_between(start, input.cursor());
+        if input.peek(Token![,]) {
+            let _ = input.parse::<Token![,]>();
+        }
+        if !input.is_empty() {
+            input.parse::<TokenStream>()?;
+            return Ok(None);
+        }
+        Ok(Some(tokens))
+    };
+    parser.parse2(literal.tokens.clone()).ok().flatten()
+}
+
+/// Single-token start span of a collection literal macro's path (safe across proc-macro host and
+/// `krs-collector` reparse, unlike `Path::span()`).
+pub(crate) fn macro_first_span(literal: &syn::PatMacro) -> Span {
+    first_span(&literal.mac.path.to_token_stream())
+}
+
+/// Delimiter span of a collection literal macro's brackets/braces/parens.
+pub(crate) fn macro_close_span(literal: &syn::PatMacro) -> Span {
+    delimiter_span(&literal.mac.delimiter)
+}
+
+/// Single-token start span of an authored token stream.
+pub(crate) fn tokens_first_span(tokens: &TokenStream) -> Span {
+    first_span(tokens)
+}
+
+/// Whether `pattern` denotes a single determinate shape (no `_`, `..`, `|`, or macro pattern with
+/// wildcards/rest), so two syntactically identical occurrences cannot match distinct entries.
+fn pattern_is_determinate(pattern: &syn::Pat) -> bool {
+    struct Check(bool);
+    impl<'a> syn::visit::Visit<'a> for Check {
+        fn visit_pat(&mut self, pat: &'a syn::Pat) {
+            if !self.0 {
+                return;
+            }
+            match pat {
+                syn::Pat::Wild(_) | syn::Pat::Rest(_) | syn::Pat::Or(_) => {
+                    self.0 = false;
+                }
+                syn::Pat::Struct(s) if s.rest.is_some() => {
+                    self.0 = false;
+                }
+                syn::Pat::Macro(m) => {
+                    if let Ok(Some(parts)) = pattern_parts(&m.mac) {
+                        if parts.rest.is_some() {
+                            self.0 = false;
+                            return;
+                        }
+                        for (k, v) in parts.entries {
+                            if !tokens_are_determinate(&k) || !tokens_are_determinate(&v) {
+                                self.0 = false;
+                                return;
+                            }
+                        }
+                    } else if set_pattern_parts(&m.mac).ok().flatten().is_some() {
+                        self.0 = false;
+                    } else if let Some(elem) = set_singleton_pattern(&m.mac)
+                        && !tokens_are_determinate(&elem)
+                    {
+                        self.0 = false;
+                    }
+                }
+                _ => syn::visit::visit_pat(self, pat),
+            }
+        }
+    }
+    let mut check = Check(true);
+    syn::visit::Visit::visit_pat(&mut check, pattern);
+    check.0
+}
+
+fn tokens_are_determinate(tokens: &TokenStream) -> bool {
+    crate::term::parse_term_pattern
+        .parse2(tokens.clone())
+        .map_or(true, |pat| pattern_is_determinate(&pat))
+}
+
+/// The elements and rest of `literal`, a `set![..]` in a pattern when it carries a pattern rest
+/// (`..` or `rest @ ..`). Returns `Ok(None)` for non-`set!` macros or `set![]` / `set![x]` /
+/// `set![x, ..s]` without a pattern rest (which fall through to expression validation).
+pub(crate) fn set_pattern_parts(literal: &Macro) -> Result<Option<SetPatternParts>, SyntaxError> {
+    if literal_collection(&literal.path) != Some(Collection::Set) || !writes_rest(literal) {
+        return Ok(None);
+    }
+    let parser =
+        |input: ParseStream<'_>| -> syn::Result<Result<Option<SetPatternParts>, SyntaxError>> {
+            let parts = read_set_pattern_parts(input);
+            if !matches!(parts, Ok(Some(_))) {
+                input.parse::<TokenStream>()?;
+            }
+            Ok(parts)
+        };
+    parser.parse2(literal.tokens.clone())?
 }
 
 /// The entries and rest of `literal`, a `map![..]` in a pattern, when it is a map pattern
@@ -224,6 +348,14 @@ fn read_pattern_parts(input: ParseStream<'_>) -> Result<Option<PatternParts>, Sy
             ));
         } else if input.peek(Ident) && input.peek2(Token![@]) && input.peek3(Token![..]) {
             let binding = input.parse::<Ident>().map_err(SyntaxError::from)?;
+            if crate::path::is_constant_name(&binding) {
+                return Err(literal_error(
+                    format!(
+                        "`{binding} @ ..`: a map rest binder is a variable, not an uppercase constant name"
+                    ),
+                    binding.span(),
+                ));
+            }
             input.parse::<Token![@]>().map_err(SyntaxError::from)?;
             let dots = input.parse::<Token![..]>().map_err(SyntaxError::from)?;
             rest = Some(PatternRest::Named { binding, dots });
@@ -252,16 +384,18 @@ fn read_pattern_parts(input: ParseStream<'_>) -> Result<Option<PatternParts>, Sy
             .call(crate::term::parse_term_pattern)
             .map_err(SyntaxError::from)?;
         let value_tokens = crate::term::tokens_between(value_start, input.cursor());
-        // The entries are distinct entries of the map, so two keys that are the same term can
-        // never both match; two `_` keys match two distinct entries.
+        // The entries are distinct entries of the map, so two identical determinate keys can
+        // never both match; patterns containing `_`, `..`, or `|` may match distinct entries.
         let text = key.to_token_stream().to_string();
-        if text != "_" && keys.contains(&text) {
-            return Err(literal_error(
-                "a map pattern names one key twice; its entries are distinct entries of the map, so no map matches it",
-                key.span(),
-            ));
+        if tokens_are_determinate(&key_tokens) {
+            if keys.contains(&text) {
+                return Err(literal_error(
+                    "a map pattern names one key twice; its entries are distinct entries of the map, so no map matches it",
+                    key.span(),
+                ));
+            }
+            keys.push(text);
         }
-        keys.push(text);
         entries.push((key_tokens, value_tokens));
         if !input.is_empty() {
             input.parse::<Token![,]>().map_err(|_| {
@@ -288,6 +422,123 @@ fn read_pattern_parts(input: ParseStream<'_>) -> Result<Option<PatternParts>, Sy
         };
     }
     Ok(Some(PatternParts { entries, rest }))
+}
+
+fn parse_set_pattern_rest(input: ParseStream<'_>) -> Result<Option<PatternRest>, SyntaxError> {
+    if input.peek(Token![..]) {
+        return Ok(Some(PatternRest::Anonymous(
+            input.parse::<Token![..]>().map_err(SyntaxError::from)?,
+        )));
+    }
+    if input.peek(Token![_]) && input.peek2(Token![@]) && input.peek3(Token![..]) {
+        let under = input.parse::<Token![_]>().map_err(SyntaxError::from)?;
+        return Err(literal_error(
+            "write `..` for an anonymous set rest, not `_ @ ..`",
+            under.span,
+        ));
+    }
+    if input.peek(Ident) && input.peek2(Token![@]) && input.peek3(Token![..]) {
+        let binding = input.parse::<Ident>().map_err(SyntaxError::from)?;
+        if crate::path::is_constant_name(&binding) {
+            return Err(literal_error(
+                format!(
+                    "`{binding} @ ..`: a set rest binder is a variable, not an uppercase constant name"
+                ),
+                binding.span(),
+            ));
+        }
+        input.parse::<Token![@]>().map_err(SyntaxError::from)?;
+        let dots = input.parse::<Token![..]>().map_err(SyntaxError::from)?;
+        return Ok(Some(PatternRest::Named { binding, dots }));
+    }
+    Ok(None)
+}
+
+fn read_set_pattern_parts(input: ParseStream<'_>) -> Result<Option<SetPatternParts>, SyntaxError> {
+    let mut elements = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    let mut rest = None;
+    let mut prev_comma: Option<Span> = None;
+    while !input.is_empty() {
+        // A base `..s` makes the literal a union term, not a pattern rest.
+        if input.peek(Token![..]) && !is_anonymous_rest(input) {
+            return Ok(None);
+        }
+        if input.peek(Token![.]) && input.peek2(Ident) {
+            let dot = input.parse::<Token![.]>().map_err(SyntaxError::from)?;
+            let name = input.parse::<Ident>().map_err(SyntaxError::from)?;
+            let message = if name == "Set" {
+                "`.Set` is K's empty set; a term writes the empty set `set![]`".to_owned()
+            } else {
+                format!("`.{name}` is not a set element pattern")
+            };
+            return Err(literal_error(message, dot.span));
+        }
+        if let Some(found) = parse_set_pattern_rest(input)? {
+            if input.peek(Token![,]) {
+                input.parse::<Token![,]>().map_err(SyntaxError::from)?;
+            }
+            if !input.is_empty() {
+                let dots = match &found {
+                    PatternRest::Anonymous(dots) | PatternRest::Named { dots, .. } => dots,
+                };
+                return Err(literal_error(
+                    "the rest `rest @ ..` of a set pattern comes last: it is the set without the elements written before it",
+                    dots.spans[0],
+                ));
+            }
+            rest = Some(found);
+            break;
+        }
+        let elem_start = input.cursor();
+        let elem = input
+            .call(crate::term::parse_term_pattern)
+            .map_err(SyntaxError::from)?;
+        let elem_tokens = crate::term::tokens_between(elem_start, input.cursor());
+        if pattern_is_determinate(&elem) {
+            let text = elem.to_token_stream().to_string();
+            if seen.contains(&text) {
+                return Err(literal_error(
+                    "a set pattern names one element twice; its elements are distinct elements of the set, so no set matches it",
+                    elem.span(),
+                ));
+            }
+            seen.push(text);
+        }
+        elements.push((elem_tokens, prev_comma));
+        if !input.is_empty() {
+            let comma = input.parse::<Token![,]>().map_err(|_| {
+                literal_error(
+                    "expected `,` between the elements of a `set![..]`",
+                    input.span(),
+                )
+            })?;
+            prev_comma = Some(comma.span);
+        }
+    }
+    let Some(rest) = rest else {
+        return Ok(None);
+    };
+    if elements.is_empty() {
+        return match rest {
+            PatternRest::Anonymous(dots) => Err(literal_error(
+                "`set![..]` names no element: it matches every set, which `_` says",
+                dots.spans[0],
+            )),
+            PatternRest::Named { binding, .. } => Err(literal_error(
+                format!(
+                    "`set![{binding} @ ..]` names no element: it is the whole set `{binding}`, so write `{binding}`"
+                ),
+                binding.span(),
+            )),
+        };
+    }
+    Ok(Some(SetPatternParts { elements, rest }))
+}
+
+/// Build the notation path `module::operation` at `(first, last)`.
+pub(crate) fn notation_head(module: &str, operation: &str, first: Span, last: Span) -> Path {
+    head(module, operation, first, last)
 }
 
 /// Whether the next tokens are an anonymous rest `..`, which ends the literal or a comma
