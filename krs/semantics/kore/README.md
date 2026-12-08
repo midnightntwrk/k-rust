@@ -1,7 +1,5 @@
 # KORE in K
 
-> **For agents (2026-12-09).** Read the current card and the decision record before working here: `/home/sebastiengllmt/git/workspaces/starstream-fv/inspirations/midnightntwrk/k-rust/draft-personal/k-semantics-core-2026-11/ACTIVE-CARD.md` and `/home/sebastiengllmt/git/workspaces/starstream-fv/inspirations/midnightntwrk/k-rust/draft-personal/k-semantics-core-2026-11/DECISIONS.md`. They are in the main checkout's untracked `draft-personal/`, which a worktree does not have, so use these absolute paths.
-
 `kore.k` is a K definition whose configuration holds an encoded KORE object definition and an encoded initial term, and whose rules compute every configuration reachable from that term to which no rule of the object definition applies: the final configurations that `krun --search` returns.
 Its job is to be mutated.
 Each mutant of `kore.k` is a wrong reading of KORE, and a set of cases that kills the mutants is a set of small object definitions that tell those readings apart.
