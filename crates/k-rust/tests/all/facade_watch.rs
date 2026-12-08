@@ -320,3 +320,87 @@ endmodule []",
         );
     }
 }
+
+/// A run stopped by its poll bound while it normalizes a successor: f's one equation covers D's
+/// one generator d at f's argument, and the step go() => g(f(loop(s(..s(z())..)))) builds a
+/// successor whose evaluation counts loop down through the s's to loop(z()) = d(). The
+/// `poll-bound` leaf keeps that successor as it stood when the bound stopped it, so loop's
+/// application stands at f's covered argument unevaluated only because the evaluation had not
+/// reached it. A leaf whose halt fails the run is no end the run met: the request answers the
+/// leaf and its halt, not the coverage, which would have masked it (as it masked a poll-bound leaf
+/// in every legacy case of the native kore.k). Every bound up to past the successor's
+/// normalization is asked; some stop with loop's application in the leaf.
+#[test]
+fn a_session_holding_the_text_answers_a_poll_bound_leaf_not_a_coverage_it_holds() {
+    fn applies(pattern: &k_rust::kore::ast::Pattern, name: &str) -> bool {
+        matches!(pattern, k_rust::kore::ast::Pattern::Application { symbol, .. } if &*symbol.name == name)
+            || k_rust::kore::walk::children(pattern)
+                .into_iter()
+                .any(|child| applies(child, name))
+    }
+    let mut start = "Lblz{}()".to_owned();
+    for _ in 0..200 {
+        start = format!("Lbls{{}}({start})");
+    }
+    let text = format!(
+        r"[]
+module LEAF-HALT-COVERAGE
+  sort SortD{{}} []
+  sort SortE{{}} []
+  sort SortP{{}} []
+  symbol Lbld{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{}} \or{{SortD{{}}}} (Lbld{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  symbol Lblz{{}}() : SortE{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbls{{}}(SortE{{}}) : SortE{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblloop{{}}(SortE{{}}) : SortD{{}} [function{{}}(), total{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblloop{{}}(K0:SortE{{}}))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortE{{}}, R}} (X0:SortE{{}}, Lbls{{}}(X:SortE{{}})), \top{{R}} ())), \equals{{SortD{{}}, R}} (Lblloop{{}}(X0:SortE{{}}), \and{{SortD{{}}}} (Lblloop{{}}(X:SortE{{}}), \top{{SortD{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortE{{}}, R}} (X0:SortE{{}}, Lblz{{}}()), \top{{R}} ())), \equals{{SortD{{}}, R}} (Lblloop{{}}(X0:SortE{{}}), \and{{SortD{{}}}} (Lbld{{}}(), \top{{SortD{{}}}} ()))) []
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lbla{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblg{{}}(SortP{{}}) : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblf{{}}(SortD{{}}) : SortP{{}} [function{{}}(), total{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblf{{}}(K0:SortD{{}}))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lbld{{}}()), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (Lbla{{}}(), \top{{SortP{{}}}} ()))) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblg{{}}(Lblf{{}}(Lblloop{{}}({start})))) []
+endmodule []
+"
+    );
+    let backend = || {
+        Backend::new(
+            &text,
+            "LEAF-HALT-COVERAGE".to_owned(),
+            BackendOptions::DEFAULT,
+        )
+        .unwrap()
+    };
+    // Unbounded, the run ends at g(a()).
+    let full = backend().execute_kore(ExecuteRequest::new(go())).unwrap();
+    assert_eq!(full.leaves.len(), 1, "{:?}", full.leaves);
+    assert!(
+        !applies(&full.leaves[0].state, "Lblloop"),
+        "{:?}",
+        full.leaves[0].state
+    );
+    let mut stopped_at_loop = 0;
+    for polls in 1..=full.polls {
+        let request = ExecuteRequest {
+            max_polls: Some(polls),
+            ..ExecuteRequest::new(go())
+        };
+        let result = backend()
+            .execute_kore(request)
+            .unwrap_or_else(|refusal| panic!("max_polls {polls}: {refusal}"));
+        let last = result.leaves.last().unwrap();
+        if matches!(last.reason, k_rust::backend::HaltReasonOutput::PollBound)
+            && applies(&last.state, "Lblloop")
+        {
+            stopped_at_loop += 1;
+        }
+    }
+    assert!(
+        stopped_at_loop > 0,
+        "no bound stopped the run at loop's application"
+    );
+}

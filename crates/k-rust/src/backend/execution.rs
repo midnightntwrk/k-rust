@@ -3395,8 +3395,16 @@ fn run_backend_in_execution(
             )
         }
     });
-    // Every leaf the run reached is a state it met (NJONE-9 (2)).
-    let text = met_in(&text, execution.leaves.iter().map(|leaf| &leaf.pattern));
+    // Every leaf the run reached is a state it met (NJONE-9 (2)), but one whose halt stopped its
+    // normalization and leaves the run no answer there (`met_at_halt`).
+    let text = met_in(
+        &text,
+        execution
+            .leaves
+            .iter()
+            .filter(|leaf| met_at_halt(&leaf.halt_reason))
+            .map(|leaf| &leaf.pattern),
+    );
     if let Some(leaf) = execution
         .leaves
         .iter()
@@ -3738,6 +3746,41 @@ fn stop_fails_the_run(cause: &StopCause) -> bool {
         | StopCause::HookExhausted { .. }
         | StopCause::SolverPrelude(_) => true,
         StopCause::Deadline(_) => false,
+    }
+}
+
+/// Whether a leaf halted for `reason` is a state the run met at an end, where the coverage and
+/// the no-junk bound a run meets are read ([`met_in`]).
+///
+/// Not a leaf whose halt stopped its state before or within its normalization and leaves the run
+/// no answer there: a stop that fails the run ([`stop_fails_the_run`]) holds the state as it stood
+/// when the stop was observed, a failed simplification the successor as its step built it (or, at
+/// an open point, as far as it went), and the work bound the state as taken from the worklist,
+/// not normalized. An application there stands unevaluated only because the evaluation had not
+/// reached it: the run matched no pattern against it as written, and the halt is what the run
+/// answers there. Read as a coverage met, it would mask that halt: every legacy case of the native
+/// kore.k, stopped by its poll bound while normalizing a successor whose `convCtx` application was
+/// not yet evaluated, refused at that coverage instead of naming the bound. A passed step
+/// deadline's leaf is printed like the others and its state may be settled, so it is read as
+/// before: a refusal there is sound.
+#[deny(clippy::wildcard_enum_match_arm)]
+pub fn met_at_halt(reason: &HaltReason) -> bool {
+    match reason {
+        HaltReason::Stopped(cause) => !stop_fails_the_run(cause),
+        HaltReason::Simplification(_) | HaltReason::WorkBound => false,
+        HaltReason::Stuck
+        | HaltReason::Indeterminate(_)
+        | HaltReason::Trivial { .. }
+        | HaltReason::Vacuous { .. }
+        | HaltReason::StopUndecided { .. }
+        | HaltReason::ProbeDifference { .. }
+        | HaltReason::ProbeDone { .. }
+        | HaltReason::ProbeMark { .. }
+        | HaltReason::Branch { .. }
+        | HaltReason::CutPointRule { .. }
+        | HaltReason::TerminalRule { .. }
+        | HaltReason::DepthBound { .. }
+        | HaltReason::BreadthBound => true,
     }
 }
 
