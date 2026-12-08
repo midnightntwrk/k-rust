@@ -362,29 +362,28 @@ fn a_pattern_job_reads_the_declared_patterns() {
     );
 }
 
-/// Probe whose every end holds a non-ASCII unhooked token (`Tok`), a domain value kink's end check
-/// refuses (`domain-value-not-ascii`) and k-rust's data judgement accepts (`STRING.String` accepts
-/// valid UTF-8 since `TERMINAL_VALUE_VERSION` v5, while unhooked token sorts stay ASCII-only).
+/// Probe whose every end holds a `Float` domain value, which kink's end check refuses
+/// (`domain-value`) and k-rust's data judgement accepts (`STRING.String` accepts valid UTF-8 since
+/// `TERMINAL_VALUE_VERSION` v5 and nullary unhooked non-`SortBytes` token sorts accept valid UTF-8
+/// since `TERMINAL_VALUE_VERSION` v6).
 const NA_K: &str = "module NA-SYNTAX
   imports INT-SYNTAX
-  imports STRING-SYNTAX
-  syntax Tok ::= r\"[a-z]+\" [token]
-  syntax Tok ::= mkTok(String) [function, total, hook(STRING.string2token), symbol(mkTok)]
+  imports FLOAT-SYNTAX
   syntax Pgm ::= go(Int)
 endmodule
 
 module NA
   imports NA-SYNTAX
   imports INT
-  imports STRING
-  configuration <k> $PGM:Pgm </k> <out> mkTok(\"a\") </out>
-  rule <k> go(I) => .K </k> <out> _ => mkTok(\"\u{e9}\" +String Int2String(I)) </out>
+  imports FLOAT
+  configuration <k> $PGM:Pgm </k> <out> 0.0 </out>
+  rule <k> go(I) => .K </k> <out> _ => Int2Float(I, 53, 11) </out>
 endmodule
 ";
 const NA_FLOW: &str = "[spec]\nentry = \"na.k\"\nmain_module = \"NA\"\nsyntax_module = \
                        \"NA-SYNTAX\"\n\n[[program]]\nid = \"one\"\ntext = \"go(1)\"\n";
-const NA_MUTATIONS: &str = "[[mutation]]\nid = \"plus-one\"\nmisunderstanding = \"a test mutation\"\n[[mutation.edit]]\nline = 14\nfind = \
-                            \"Int2String(I)\"\nreplace = \"Int2String(I +Int 1)\"\n";
+const NA_MUTATIONS: &str = "[[mutation]]\nid = \"plus-one\"\nmisunderstanding = \"a test mutation\"\n[[mutation.edit]]\nline = 12\nfind = \
+                            \"Int2Float(I, 53, 11)\"\nreplace = \"Int2Float(I +Int 1, 53, 11)\"\n";
 const NA_TEMPLATES: &str = "[[template]]\nid = \"one-holes\"\nprogram = \"one\"\n\
                             [[template.hole]]\nname = \"I\"\nsort = \"Int\"\nfind = \"go(1)\"\n\
                             literal = \"1\"\nrange = { min = 0, max = 3 }\n";
@@ -2522,7 +2521,7 @@ note = "narrows the pattern to a nonzero second argument"
             "{attempt:#}"
         );
         assert_eq!(
-            totals(&filtered)["filter"]["refused"]["domain-value-not-ascii"],
+            totals(&filtered)["filter"]["refused"]["domain-value"],
             totals(&filtered)["unsupported-reasons"]["client-refused"],
             "{:#}",
             totals(&filtered)
@@ -2568,7 +2567,7 @@ note = "narrows the pattern to a nonzero second argument"
     }
 
     /// When kink refuses the shrunk witness, the unshrunk one is confirmed (KF-T4): only `go(0)`
-    /// writes the non-ASCII unhooked token, so without the witness filter the shrunk case is
+    /// writes a `Float` end, so without the witness filter the shrunk case is
     /// `I = 0`, and the first case (the template's own `go(2)`) kills under kink's run. With the
     /// filter (the default, FZ-COMPARABLE-B) shrinking never keeps `I = 0`, so the shrunk case is
     /// the one kink confirms.
@@ -2578,9 +2577,8 @@ note = "narrows the pattern to a nonzero second argument"
         let spec = "module NA-SYNTAX
   imports INT-SYNTAX
   imports STRING-SYNTAX
-  syntax Tok ::= r\"[a-z]+\" [token]
-  syntax Tok ::= mkTok(String) [function, total, hook(STRING.string2token), symbol(mkTok)]
-  syntax Out ::= String | Tok
+  imports FLOAT-SYNTAX
+  syntax Out ::= String | Float
   syntax Pgm ::= go(Int)
 endmodule
 
@@ -2588,13 +2586,14 @@ module NA
   imports NA-SYNTAX
   imports INT
   imports STRING
+  imports FLOAT
   configuration <k> $PGM:Pgm </k> <out> \"\":Out </out>
-  rule <k> go(0) => .K </k> <out> _ => mkTok(\"\u{e9}\") </out>
+  rule <k> go(0) => .K </k> <out> _ => 1.5 </out>
   rule <k> go(I) => .K </k> <out> _ => Int2String(I) </out> requires I =/=Int 0
 endmodule
 ";
         let mutations = "[[mutation]]\nid = \"both\"\nmisunderstanding = \"a test mutation\"\n[[mutation.edit]]\nline = 15\nfind = \
-                         \"\\\"\u{e9}\\\"\"\nreplace = \"\\\"\u{e8}\\\"\"\n[[mutation.edit]]\nline = \
+                         \"1.5\"\nreplace = \"2.5\"\n[[mutation.edit]]\nline = \
                          16\nfind = \"Int2String(I)\"\nreplace = \"Int2String(I +Int 1)\"\n";
         let flow_toml = NA_FLOW.replace("go(1)", "go(2)");
         let templates = NA_TEMPLATES
@@ -2647,30 +2646,28 @@ endmodule
 
     /// GUIDE-USABILITY nit: when kink refuses both the shrunk and the first case, `confirmation`
     /// holds the last refused verdict (the first case's) and `refused_confirmations` lists only
-    /// the others (the shrunk case's), not the first again. Every end here holds a non-ASCII
-    /// unhooked token, which kink's end check refuses, so without the witness filter every kill is
+    /// the others (the shrunk case's), not the first again. Every end here holds a `Float`,
+    /// which kink's end check refuses, so without the witness filter every kill is
     /// refused at confirmation.
     #[test]
     #[ignore = "kink"]
     fn refused_confirmations_does_not_repeat_the_confirmation() {
         let spec = "module NA-SYNTAX
   imports INT-SYNTAX
-  imports STRING-SYNTAX
-  syntax Tok ::= r\"[a-z]+\" [token]
-  syntax Tok ::= mkTok(String) [function, total, hook(STRING.string2token), symbol(mkTok)]
+  imports FLOAT-SYNTAX
   syntax Pgm ::= go(Int)
 endmodule
 
 module NA
   imports NA-SYNTAX
   imports INT
-  imports STRING
-  configuration <k> $PGM:Pgm </k> <out> mkTok(\"a\") </out>
-  rule <k> go(I) => .K </k> <out> _ => mkTok(\"\u{e9}\" +String Int2String(I)) </out>
+  imports FLOAT
+  configuration <k> $PGM:Pgm </k> <out> 0.0 </out>
+  rule <k> go(I) => .K </k> <out> _ => Int2Float(I, 53, 11) </out>
 endmodule
 ";
-        let mutations = "[[mutation]]\nid = \"accent\"\nmisunderstanding = \"a test mutation\"\n[[mutation.edit]]\nline = 14\nfind = \
-                         \"\\\"\u{e9}\\\"\"\nreplace = \"\\\"\u{e8}\\\"\"\n";
+        let mutations = "[[mutation]]\nid = \"accent\"\nmisunderstanding = \"a test mutation\"\n[[mutation.edit]]\nline = 12\nfind = \
+                         \"Int2Float(I, 53, 11)\"\nreplace = \"Int2Float(I +Int 1, 53, 11)\"\n";
         let flow_toml = NA_FLOW.replace("go(1)", "go(2)");
         let templates = NA_TEMPLATES
             .replace("go(1)", "go(2)")
@@ -3510,19 +3507,17 @@ endmodule
 // FZ-COMPARABLE-B: the in-campaign witness filter
 // ---------------------------------------------------------------------------------------------
 
-/// Three programs whose ends hold strings or unhooked tokens. kink's end check (TV-01) gives an
-/// unhooked token domain value a terminal value only when its bytes are ASCII (while
-/// `STRING.String` accepts any valid UTF-8 since `TERMINAL_VALUE_VERSION` v5), so whether kink can
-/// compare a run's ends depends on the input: `cat` writes its two String holes, `tag` always
-/// writes a non-ASCII `Tok`, and `pick` writes a non-ASCII `Tok` below 10 and an ASCII numeral
-/// from 10 on.
+/// Three programs whose ends hold strings or floats. kink's end check (TV-01) refuses `Float`
+/// domain values (`domain-value`), while `STRING.String` (v5) and nullary unhooked non-`SortBytes`
+/// token sorts (v6) accept all valid UTF-8, so whether kink can compare a run's ends depends on the
+/// input: `cat` writes its two String holes, `tag` always writes a `Float`, and `pick` writes a
+/// `Float` below 10 and an ASCII numeral from 10 on.
 const STR_K: &str = r#"
 module STR-SYNTAX
   imports INT-SYNTAX
   imports STRING-SYNTAX
-  syntax Tok ::= r"[a-z]+" [token]
-  syntax Tok ::= mkTok(String) [function, total, hook(STRING.string2token), symbol(mkTok)]
-  syntax Out ::= String | Tok
+  imports FLOAT-SYNTAX
+  syntax Out ::= String | Float
   syntax Pgm ::= cat(String, String) [symbol(cat)]
                | tag(Int) [symbol(tag)]
                | pick(Int) [symbol(pick)]
@@ -3532,12 +3527,13 @@ module STR
   imports STR-SYNTAX
   imports INT
   imports STRING
+  imports FLOAT
   imports BOOL
   imports K-EQUAL
   configuration <k> $PGM:Pgm </k> <out> "":Out </out>
   rule [cat]: <k> cat(S1, S2) => .K ... </k> <out> _ => S1 +String S2 </out>
-  rule [tag]: <k> tag(N) => .K ... </k> <out> _ => mkTok("é" +String Int2String(N)) </out>
-  rule [pick]: <k> pick(N) => .K ... </k> <out> _ => #if N <Int 10 #then mkTok("é") #else Int2String(N) #fi </out>
+  rule [tag]: <k> tag(N) => .K ... </k> <out> _ => Int2Float(N, 53, 11) </out>
+  rule [pick]: <k> pick(N) => .K ... </k> <out> _ => #if N <Int 10 #then 1.5 #else Int2String(N) #fi </out>
 endmodule
 "#;
 
@@ -3547,8 +3543,7 @@ const STR_FLOW: &str = "[spec]\nentry = \"str.k\"\nmain_module = \"STR\"\nsyntax
                         \"pick\"\ntext = \"pick(2)\"\n";
 
 /// TRIAL3's `concat-drops-long-left` (a left operand longer than 3 characters is dropped), and two
-/// mutations whose kills hold a non-ASCII unhooked token end: always (`tag-shifts`), or below 10
-/// (`pick-shifts`).
+/// mutations whose kills hold a `Float` end: always (`tag-shifts`), or below 10 (`pick-shifts`).
 const STR_MUTATIONS: &str = r##"
 [[mutation]]
 id = "concat-drops-long-left"
@@ -3563,16 +3558,16 @@ id = "tag-shifts"
 misunderstanding = "a test mutation"
   [[mutation.edit]]
   rule = "STR.tag"
-  find = "Int2String(N)"
-  replace = "Int2String(N +Int 1)"
+  find = "Int2Float(N, 53, 11)"
+  replace = "Int2Float(N +Int 1, 53, 11)"
 
 [[mutation]]
 id = "pick-shifts"
 misunderstanding = "a test mutation"
   [[mutation.edit]]
   rule = "STR.pick"
-  find = "#then mkTok(\"é\") #else Int2String(N)"
-  replace = "#then mkTok(\"è\") #else Int2String(N +Int 1)"
+  find = "#then 1.5 #else Int2String(N)"
+  replace = "#then 2.5 #else Int2String(N +Int 1)"
 "##;
 
 const STR_TEMPLATES: &str = r#"
@@ -3746,9 +3741,9 @@ mod comparable_b {
             }
         }
 
-        /// Retained from pre-v5 ASCII-only `SortString` trials: valid UTF-8 `SortString` is now
-        /// accepted directly (`TERMINAL_VALUE_VERSION` v5) without requiring hole repair; the
-        /// `NOT_ASCII` repair path now applies to non-ASCII unhooked token sorts.
+        /// Retained from pre-v5 ASCII-only `SortString` trials: valid UTF-8 `SortString` (v5) and
+        /// nullary unhooked non-`SortBytes` tokens (v6) are accepted directly without requiring
+        /// hole repair; the `NOT_ASCII` repair path now applies only to unhooked `SortBytes`.
         #[allow(dead_code)]
         fn a_string_hole_kill_is_repaired(kill: impl Fn(u64, bool, bool) -> (Value, bool)) {
             for seed in [0, 2] {
@@ -3914,7 +3909,7 @@ endmodule
             let reasons = &totals(&document)["unsupported-reasons"];
             assert_eq!(reasons["client-refused"], 20, "{reasons:#}");
             assert_eq!(
-                totals(&document)["filter"]["refused"]["domain-value-not-ascii"],
+                totals(&document)["filter"]["refused"]["domain-value"],
                 20,
                 "{:#}",
                 totals(&document)
@@ -3926,10 +3921,10 @@ endmodule
                 "{document:#}"
             );
             let action = document["action"].as_str().unwrap();
-            assert!(action.contains("ASCII"), "{action}");
+            assert!(!action.is_empty(), "{action}");
         }
 
-        /// An input-dependent refusal the repair cannot fix (the non-ASCII unhooked token comes
+        /// An input-dependent refusal the repair cannot fix (the `Float` domain value comes
         /// from the definition, below 10) does not end the search: the anchor `pick(2)` is refused,
         /// a later hit from 10 on is the witness, and shrinking stops at 10, since the filter
         /// refuses every smaller candidate inside the shrink screen. Without the filter the anchor

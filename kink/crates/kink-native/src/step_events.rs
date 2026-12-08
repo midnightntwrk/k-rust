@@ -379,8 +379,8 @@ impl LocalTest {
             Self::TermKind => "it is not a variable, a domain value or an application",
             Self::IdentitySafeDomainValue => {
                 "it is a domain value without a trusted injective codec (only canonical Int and \
-                 Bool values, valid UTF-8 String values, ASCII values of sorts without a hook, \
-                 and Bytes values have one)"
+                 Bool values, valid UTF-8 String values and unhooked non-Bytes token values, \
+                 ASCII unhooked Bytes values, and hooked Bytes values have one)"
             }
             Self::CanonicalInjection => "it is a sort injection not in k-rust's normal form",
             Self::DeclaredSymbol => "its symbol is not declared by the definition",
@@ -1970,10 +1970,29 @@ mod tests {
             }],
         };
         assert!(!decider.configuration_exists(&invalid_utf8));
-        // Non-ASCII unhooked token values still lack a trusted codec while k-rust marks them defined.
-        let non_ascii_tok = pattern(r#"Lblt{}(\dv{SortTok{}}("\u00e9"))"#);
-        assert!(k_rust_defined(&non_ascii_tok));
-        assert!(!decider.configuration_exists(&non_ascii_tok));
+        // Valid UTF-8 unhooked token values (e.g. `SortTok` / `SortId` with `"Élan"`) have a
+        // trusted injective codec (`TERMINAL_VALUE_VERSION` v6), while invalid UTF-8 bytes stay
+        // refused even when k-rust marks them defined.
+        let utf8_tok = pattern(r#"Lblt{}(\dv{SortTok{}}("\u00e9"))"#);
+        assert!(k_rust_defined(&utf8_tok));
+        assert!(decider.configuration_exists(&utf8_tok));
+        let elan_tok = pattern(r#"Lblt{}(\dv{SortTok{}}("\u00c9lan"))"#);
+        assert!(k_rust_defined(&elan_tok));
+        assert!(decider.configuration_exists(&elan_tok));
+        let invalid_utf8_tok = Pattern::Application {
+            symbol: k_rust::kore::ast::Symbol {
+                name: "Lblt".into(),
+                sort_parameters: vec![],
+            },
+            arguments: vec![Pattern::DomainValue {
+                sort: k_rust::kore::ast::Sort::Application {
+                    name: "SortTok".into(),
+                    arguments: vec![],
+                },
+                value: k_rust::kore::ast::KoreString::from(vec![0xff]),
+            }],
+        };
+        assert!(!decider.configuration_exists(&invalid_utf8_tok));
         let ascii_tok = pattern(r#"Lblt{}(\dv{SortTok{}}("ok"))"#);
         assert!(decider.configuration_exists(&ascii_tok));
         let identity = pattern(r"Lblg{}(inj{SortS{}, SortS{}}(Lbla{}()))");
@@ -2058,5 +2077,78 @@ mod tests {
         }
 
         assert!(decider.configuration_exists(&pattern(r#"Lblb{}(\dv{SortBytes{}}("\xff"))"#)));
+    }
+
+    /// `TERMINAL_VALUE_VERSION` v6: nullary unhooked non-`SortBytes` token sorts (such as `SortId`)
+    /// have a trusted injective UTF-8 codec, while invalid UTF-8 bytes, wide payloads, and non-ASCII
+    /// unhooked `SortBytes` values stay refused.
+    #[test]
+    fn unhooked_utf8_token_domain_values_have_a_trusted_injective_codec() {
+        let definition = BackendDefinition::internalize(
+            &k_rust::kore::parser::parse_definition(
+                r#"[]
+                module MAIN
+                    sort SortS{} []
+                    sort SortId{} [hasDomainValues{}()]
+                    sort SortBytes{} [hasDomainValues{}()]
+                    symbol Lblid{}(SortId{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+                    symbol Lblub{}(SortBytes{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+                endmodule []"#,
+            )
+            .expect("KORE"),
+            "MAIN",
+        )
+        .expect("definition");
+        let pattern = |text: &str| k_rust::kore::parser::parse_pattern(text).expect("pattern");
+        let elan = pattern(r#"Lblid{}(\dv{SortId{}}("\u00c9lan"))"#);
+        let pi = pattern(r#"Lblid{}(\dv{SortId{}}("\u03c0"))"#);
+        let kanji = pattern(r#"Lblid{}(\dv{SortId{}}("\u5909\u6570_1"))"#);
+        let ascii = pattern(r#"Lblid{}(\dv{SortId{}}("elan"))"#);
+        let decider = ObservationDecider::new(
+            &definition,
+            &k_rust_backend::smt::NoSolver,
+            TestInitialState::of_test(&elan),
+        );
+        for term in [&elan, &pi, &kanji, &ascii] {
+            assert_eq!(decider.terminal_value(term), Some(term.clone()));
+            assert!(decider.configuration_exists(term));
+        }
+        assert_ne!(decider.terminal_value(&elan), decider.terminal_value(&ascii));
+
+        // Invalid UTF-8 and wide payloads on `SortId` stay refused.
+        let bad_utf8 = Pattern::Application {
+            symbol: k_rust::kore::ast::Symbol {
+                name: "Lblid".into(),
+                sort_parameters: vec![],
+            },
+            arguments: vec![Pattern::DomainValue {
+                sort: k_rust::kore::ast::Sort::Application {
+                    name: "SortId".into(),
+                    arguments: vec![],
+                },
+                value: k_rust::kore::ast::KoreString::from_bytes(vec![0xff]),
+            }],
+        };
+        let wide = Pattern::Application {
+            symbol: k_rust::kore::ast::Symbol {
+                name: "Lblid".into(),
+                sort_parameters: vec![],
+            },
+            arguments: vec![Pattern::DomainValue {
+                sort: k_rust::kore::ast::Sort::Application {
+                    name: "SortId".into(),
+                    arguments: vec![],
+                },
+                value: k_rust::kore::ast::KoreString::wide("Élan"),
+            }],
+        };
+        assert_eq!(decider.terminal_value(&bad_utf8), None);
+        assert_eq!(decider.terminal_value(&wide), None);
+
+        // Unhooked `SortBytes` stays ASCII-only.
+        let ub_ascii = pattern(r#"Lblub{}(\dv{SortBytes{}}("ok"))"#);
+        let ub_non_ascii = pattern(r#"Lblub{}(\dv{SortBytes{}}("\u00e9"))"#);
+        assert_eq!(decider.terminal_value(&ub_ascii), Some(ub_ascii));
+        assert_eq!(decider.terminal_value(&ub_non_ascii), None);
     }
 }

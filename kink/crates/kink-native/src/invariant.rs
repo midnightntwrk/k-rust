@@ -951,7 +951,7 @@ fn decide_on_the_proof_route(
             Connection::Undecided(Undecided::Stopped)
         }
         Ok(Ok(Satisfiability::Unsat)) => Connection::Connected,
-        Ok(Ok(Satisfiability::Sat)) if translates_exactly(&query) => {
+        Ok(Ok(Satisfiability::Sat)) if translates_exactly(definition, &query) => {
             shown(Connection::NotConnected)
         }
         Ok(Ok(Satisfiability::Sat)) => Connection::Undecided(Undecided::Inexact),

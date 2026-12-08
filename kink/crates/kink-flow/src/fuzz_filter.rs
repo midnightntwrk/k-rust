@@ -2,9 +2,10 @@
 //! FZ-COMPARABLE-B).
 //!
 //! kink refuses some fuzz witnesses for reasons that depend on the input: its end check (TV-01)
-//! gives an unhooked token domain value a terminal value only when its bytes are ASCII (while
-//! `STRING.String` accepts any valid UTF-8 since `TERMINAL_VALUE_VERSION` v5), so a kill whose end
-//! carries a non-ASCII unhooked token is no kill for kink. Refusing
+//! accepts valid non-wide UTF-8 for `STRING.String` (since `TERMINAL_VALUE_VERSION` v5) and for
+//! nullary unhooked non-`SortBytes` token sorts (since `TERMINAL_VALUE_VERSION` v6), while keeping
+//! unhooked `SortBytes` ASCII-only and refusing unsupported domain sorts such as `Float`/`MInt`,
+//! invalid UTF-8 bytes, and wide payloads. Refusing
 //! such a witness only after the campaign ends loses the search, so `kink-flow fuzz` runs its
 //! campaign with [`KinkJudgement`] ([`k_rust_fuzz::WitnessFilter`]): each candidate hit and shrink
 //! candidate is judged by the rules kink's runner judges a run by, on the same sides, and a
@@ -27,7 +28,7 @@
 //!    is no evidence (`short-circuit-step`);
 //! 3. TV-01 on every end's term under its own side's definition, with that side's collection
 //!    trust and data facts (`ObservationDecider::terminal_value`; the cause is the first failing
-//!    node's test, [`cause_of`], and an unhooked token domain value that is not ASCII is
+//!    node's test, [`cause_of`], and an unhooked `SortBytes` domain value that is not ASCII is
 //!    `domain-value-not-ascii`, the one refusal a repair of the holes can avoid). An end is a
 //!    `stuck` leaf's term or a `trivial` leaf's: an undefined step's pre-step configuration exists
 //!    and has no successor, so it is final and an end as a stuck one is (t02 [ruling.kore] (3);
@@ -128,7 +129,7 @@ use crate::results::non_value_text;
 
 /// The version of the filter's composition: which deciders it applies to which leaves, in which
 /// order, its cause tokens and its repair. Bumped when any of them changes. Its history is in git.
-pub const FILTER_VERSION: &str = "kink-flow/witness-filter/v6";
+pub const FILTER_VERSION: &str = "kink-flow/witness-filter/v7";
 
 /// The repair candidates a refused hit gets at most ([`repair_candidates`]).
 const REPAIR_CANDIDATES: usize = 2;
@@ -326,13 +327,13 @@ enum Judged {
     Changed,
 }
 
-/// Whether `failure` is a domain value that fails only because its bytes are not ASCII: of a
-/// sort with no hook (`hook`, which reads the definition's sort table), whose ASCII values have a
-/// trusted injective codec (kink-native's TV-01; `STRING.String` accepts all valid UTF-8).
-/// Generated unhooked token hole values can reach ends this way, and replacing their non-ASCII
-/// characters can give a value; a `Float` or `MInt` domain value is refused for every value (a
-/// `Bytes` value has a codec; only a payload outside its sort's form, which k-rust never stores,
-/// is refused), and no repair helps.
+/// Whether `failure` is a domain value that fails only because its bytes are not ASCII: an
+/// unhooked `SortBytes` domain value (`hook`, which reads the definition's sort table), whose
+/// ASCII values have a trusted injective codec (kink-native's TV-01; `STRING.String` and nullary
+/// unhooked non-`SortBytes` token sorts accept all valid UTF-8 since `TERMINAL_VALUE_VERSION` v6).
+/// A `Float` or `MInt` domain value, or an invalid UTF-8 payload, is refused for every value (a
+/// hooked `Bytes` value has a codec; only a payload outside its sort's form, which k-rust never
+/// stores, is refused), and no repair helps.
 fn repairable(failure: &NonValue, hook: &dyn Fn(&str) -> Option<Option<String>>) -> bool {
     let Pattern::DomainValue {
         sort: KoreSort::Application { name, arguments },
@@ -342,6 +343,7 @@ fn repairable(failure: &NonValue, hook: &dyn Fn(&str) -> Option<Option<String>>)
         return false;
     };
     arguments.is_empty()
+        && name == "SortBytes"
         && !value.as_bytes().is_ascii()
         && hook(name).is_some_and(|hook| hook.is_none())
 }
@@ -401,10 +403,11 @@ impl Refused {
 /// The remedy of a refusal by kink's end check.
 const VALUE_REMEDY: &str = "kink compares only ends whose every node has a definition-independent \
                             value (TV-01): constructors, normal-form injections, canonical Int and \
-                            Bool values, valid UTF-8 strings, ASCII hookless tokens, Bytes values \
-                            and trusted collections; choose a template or hole range whose runs \
-                            end on such values (an ASCII token hole needs `choices`, or the \
-                            repair the filter tries)";
+                            Bool values, valid UTF-8 strings and non-Bytes hookless tokens, \
+                            hooked Bytes values (or ASCII unhooked Bytes), and trusted \
+                            collections; choose a template or hole range whose runs end on such \
+                            values (an ASCII token hole needs `choices`, or the repair the filter \
+                            tries)";
 
 /// The remedy of a refusal by an exclusion, naming the run command as `spelling` spells it.
 fn exclusion_remedy(spelling: &dyn CommandSpelling) -> String {
@@ -742,7 +745,7 @@ impl WitnessFilter for KinkJudgement {
     }
 
     /// Candidates only when every refusal of the case is one a repair of the holes can avoid (an
-    /// unhooked token domain value that is not ASCII, [`NOT_ASCII`]): none when any refusal holds
+    /// unhooked `SortBytes` domain value that is not ASCII, [`NOT_ASCII`]): none when any refusal holds
     /// whatever the holes' strings are, such as a `Float` or `MInt` end, an invalid UTF-8 `String`,
     /// or an exclusion, so that no candidate runs in vain.
     fn repair(
@@ -924,12 +927,14 @@ mod tests {
         report::{DefinitionRole, KillKind, Reaching},
     };
 
-    /// Two constructors of one sort, `a` and `b`, a hooked String sort, and an unhooked token sort.
+    /// Two constructors of one sort, `a` and `b`, a hooked String sort, an unhooked token sort,
+    /// and an unhooked `SortBytes` sort.
     const DEFINITION: &str = r#"[]
         module MAIN
             sort SortS{} []
             hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
             sort SortTok{} [hasDomainValues{}()]
+            sort SortBytes{} [hasDomainValues{}()]
             symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
             symbol Lblb{}() : SortS{} [constructor{}(), functional{}()]
         endmodule []"#;
@@ -940,6 +945,7 @@ mod tests {
             sort SortS{} []
             hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
             sort SortTok{} [hasDomainValues{}()]
+            sort SortBytes{} [hasDomainValues{}()]
             symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
             symbol Lblc{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
         endmodule []"#;
@@ -950,6 +956,7 @@ mod tests {
             sort SortS{} []
             hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
             sort SortTok{} [hasDomainValues{}()]
+            sort SortBytes{} [hasDomainValues{}()]
             symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
         endmodule []"#;
 
@@ -1121,9 +1128,10 @@ mod tests {
         }
     }
 
-    /// TV-01 runs on each side's ends under its own definition (valid UTF-8 `SortString` ends
-    /// pass, while a non-ASCII unhooked token end is refused, repairably), and each kill end's
-    /// value under the other side's too (`b` is no symbol of the mutant).
+    /// TV-01 runs on each side's ends under its own definition (valid UTF-8 `SortString` and
+    /// unhooked `SortTok` ends pass, while a non-ASCII unhooked `SortBytes` end is refused
+    /// repairably), and each kill end's value under the other side's too (`b` is no symbol of the
+    /// mutant).
     #[test]
     fn ends_are_judged_under_their_own_and_the_other_sides_definition() {
         let mut judgement =
@@ -1137,13 +1145,15 @@ mod tests {
         };
         let ascii = r#"\dv{SortString{}}("x")"#;
         let utf8_string = r#"\dv{SortString{}}("\u00e9")"#;
-        let non_ascii_tok = r#"\dv{SortTok{}}("\u00e9")"#;
+        let utf8_tok = r#"\dv{SortTok{}}("\u00c9lan")"#;
+        let non_ascii_unhooked_bytes = r#"\dv{SortBytes{}}("\u00e9")"#;
         assert_eq!(judgement.judge(&case(ascii, "Lbla{}()")), Ok(()));
         assert_eq!(judgement.judge(&case(utf8_string, "Lbla{}()")), Ok(()));
-        let tok_case = case(non_ascii_tok, "Lbla{}()");
+        assert_eq!(judgement.judge(&case(utf8_tok, "Lbla{}()")), Ok(()));
+        let bytes_case = case(non_ascii_unhooked_bytes, "Lbla{}()");
         let refused = judgement
-            .judge(&tok_case)
-            .expect_err("a non-ASCII unhooked token end");
+            .judge(&bytes_case)
+            .expect_err("a non-ASCII unhooked SortBytes end");
         assert_eq!(refused.cause, NOT_ASCII);
         assert!(
             refused.detail.contains("baseline's leaf 0"),
@@ -1152,7 +1162,7 @@ mod tests {
         );
         assert!(
             judgement
-                .refusals(&tok_case)
+                .refusals(&bytes_case)
                 .iter()
                 .all(|refused| refused.repairable)
         );
@@ -1174,7 +1184,11 @@ mod tests {
         assert_eq!(refused.cause, "cross-undeclared-symbol");
         // ...and needs a terminal value under its own (TV-01), as a stuck end does.
         let undefined = kill(
-            witness_side(DefinitionRole::Baseline, &[(non_ascii_tok, TRIVIAL, None)], 1),
+            witness_side(
+                DefinitionRole::Baseline,
+                &[(non_ascii_unhooked_bytes, TRIVIAL, None)],
+                1,
+            ),
             witness_side(DefinitionRole::Mutant, &[("Lbla{}()", STUCK, None)], 1),
             KillKind::AddedEnd,
         );
@@ -1246,19 +1260,19 @@ mod tests {
         assert_eq!(causes, ["preserves-definedness", "short-circuit-step"]);
     }
 
-    /// A case refused for a non-ASCII unhooked token end is repaired only when nothing else
+    /// A case refused for a non-ASCII unhooked `SortBytes` end is repaired only when nothing else
     /// refuses it (review M6): beside a refusal no repair avoids (`b` is no symbol of the mutant),
     /// the repair proposes nothing.
     #[test]
     fn a_repair_is_proposed_only_when_every_refusal_is_repairable() {
         let mut judgement =
             KinkJudgement::new(FilterJob::Kill, side(&[]), Some(side_of(WITHOUT_B, &[])));
-        let non_ascii_tok = r#"\dv{SortTok{}}("é")"#;
+        let non_ascii_unhooked_bytes = r#"\dv{SortBytes{}}("\u00e9")"#;
         let case = |baseline: &str| {
             kill(
                 witness_side(
                     DefinitionRole::Baseline,
-                    &[(non_ascii_tok, STUCK, None), (baseline, STUCK, None)],
+                    &[(non_ascii_unhooked_bytes, STUCK, None), (baseline, STUCK, None)],
                     1,
                 ),
                 witness_side(DefinitionRole::Mutant, &[("Lbla{}()", STUCK, None)], 1),
@@ -1290,13 +1304,16 @@ mod tests {
         let mut case = kill(
             witness_side(
                 DefinitionRole::Baseline,
-                &[(r#"\dv{SortTok{}}("é")"#, STUCK, None)],
+                &[(r#"\dv{SortBytes{}}("\u00e9")"#, STUCK, None)],
                 1,
             ),
             witness_side(DefinitionRole::Mutant, &[], 1),
             KillKind::AddedEnd,
         );
         case.sides.truncate(1);
+        // Confirm a reached side actually refuses this case, while the unreached side accepts it.
+        let mut reached = KinkJudgement::new(FilterJob::Reach, side(&[]), None);
+        assert!(reached.judge(&case).is_err());
         assert_eq!(judgement.judge(&case), Ok(()));
         assert!(side(&[]).reachable());
     }
