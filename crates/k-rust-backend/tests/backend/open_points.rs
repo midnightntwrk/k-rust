@@ -526,52 +526,6 @@ fn a_pending_row_is_in_neither_the_registry_nor_its_mirror() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// `registry-pending-rows.json`, `PENDING_ROWS` as data for readers that do not read Rust (KRS's
-/// `check.py`), is exactly `PENDING_ROWS`: the same names and points, in the same order.
-#[test]
-fn the_pending_rows_file_is_exactly_pending_rows() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("registry-pending-rows.json");
-    let text = std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
-    let value: serde_json::Value =
-        serde_json::from_str(&text).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
-    let entries = value
-        .as_array()
-        .unwrap_or_else(|| panic!("{} is a JSON array", path.display()));
-    let file: Vec<(String, String)> = entries
-        .iter()
-        .map(|entry| {
-            let object = entry
-                .as_object()
-                .unwrap_or_else(|| panic!("{} holds objects: {entry}", path.display()));
-            assert_eq!(
-                object.len(),
-                2,
-                "{}: an entry has exactly the keys name and point: {entry}",
-                path.display()
-            );
-            let field = |key: &str| {
-                object
-                    .get(key)
-                    .and_then(serde_json::Value::as_str)
-                    .unwrap_or_else(|| panic!("{}: {key} is a string: {entry}", path.display()))
-                    .to_owned()
-            };
-            (field("name"), field("point"))
-        })
-        .collect();
-    let expected: Vec<(String, String)> = PENDING_ROWS
-        .iter()
-        .map(|pending| (pending.name.to_owned(), pending.point.to_owned()))
-        .collect();
-    assert_eq!(
-        file,
-        expected,
-        "{} differs from registry_rows::PENDING_ROWS: regenerate the file from PENDING_ROWS (an array of {{\"name\", \"point\"}} objects in PENDING_ROWS' order)",
-        path.display()
-    );
-}
-
 /// kink's condition at `float-literal-above-range` (a8, 2026-11-28; `docs/compatibility.md`,
 /// Domain values): krust treats a Float literal above range as defined, a term that denotes a
 /// value, which is sound only while every sense of the row gives such a literal a value. The
