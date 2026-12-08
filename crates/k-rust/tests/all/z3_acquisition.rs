@@ -109,6 +109,135 @@ fn recorded_archive_identity_is_the_archives() {
     assert_eq!(recorded, (digest.as_str(), release.as_str()));
 }
 
+/// Published Z3 5.3.3 release digests exist for macOS (`aarch64`, `x86_64`) and Linux (`x86_64`,
+/// `aarch64`), each a distinct 64-character lowercase SHA-256 hex digest.
+#[test]
+fn published_archives_cover_macos_and_linux_targets() {
+    let mut digests = std::collections::BTreeSet::new();
+    for (arch, os) in [
+        ("x86_64", "linux"),
+        ("aarch64", "linux"),
+        ("aarch64", "macos"),
+        ("x86_64", "macos"),
+    ] {
+        let (digest, release) = z3_archive::published_archive("5.3.3", arch, os)
+            .unwrap_or_else(|| panic!("expected published 5.3.3 archive for {arch}-{os}"));
+        assert_eq!(release, "5.3.3");
+        assert_eq!(digest.len(), 64, "{arch}-{os}: {digest}");
+        assert!(
+            digest
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
+            "{arch}-{os}: {digest}"
+        );
+        assert!(
+            digests.insert(digest),
+            "duplicate published digest for {arch}-{os}"
+        );
+    }
+    assert_eq!(
+        z3_archive::published_archive("9.9.9", "aarch64", "macos"),
+        None
+    );
+    assert_eq!(z3_archive::shared_library_name("macos"), "libz3.dylib");
+    assert_eq!(z3_archive::shared_library_name("ios"), "libz3.dylib");
+    assert_eq!(z3_archive::shared_library_name("linux"), "libz3.so");
+}
+
+/// On the environment route, macOS checks `libz3.dylib` (not `libz3.so`) beside `libz3.a`: a
+/// directory holding both `libz3.dylib` and `libz3.a` resolves dynamically unless static linking
+/// is requested, and a directory holding `libz3.dylib` alone stops the search before later
+/// directories.
+#[test]
+fn environment_route_checks_platform_shared_library_extension() {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("z3-env-shared-ext");
+    let _ = fs::remove_dir_all(&root);
+    let mixed = root.join("mixed");
+    let dylib_only = root.join("dylib-only");
+    let archive_only = root.join("archive-only");
+    for dir in [&mixed, &dylib_only, &archive_only] {
+        fs::create_dir_all(dir).unwrap();
+    }
+    let archive_bytes = b"!<arch>\n\x005.3.3.0 430d19e697e2ec9bad79ff210d41b4a7a5fcfa3e 430d19e\0";
+    fs::write(mixed.join("libz3.a"), archive_bytes).unwrap();
+    fs::write(mixed.join("libz3.dylib"), b"fake dylib").unwrap();
+    fs::write(dylib_only.join("libz3.dylib"), b"fake dylib").unwrap();
+    fs::write(archive_only.join("libz3.a"), archive_bytes).unwrap();
+
+    let expected_identity = z3_archive::archive_identity(&archive_only.join("libz3.a")).unwrap();
+
+    // macOS dynamic default: `libz3.dylib` beside `libz3.a` selects dynamic linking -> None.
+    assert_eq!(
+        z3_archive::find_environment_archive(
+            std::slice::from_ref(&mixed),
+            false,
+            "macos",
+            None,
+            false
+        ),
+        None
+    );
+    // macOS static link requested: hashes `libz3.a` even with `libz3.dylib` present.
+    assert_eq!(
+        z3_archive::find_environment_archive(
+            std::slice::from_ref(&mixed),
+            true,
+            "macos",
+            None,
+            false
+        ),
+        Some((mixed.join("libz3.a"), Some(expected_identity.clone())))
+    );
+    // macOS `libz3.dylib` alone in first directory stops the search before `archive_only`.
+    assert_eq!(
+        z3_archive::find_environment_archive(
+            &[dylib_only.clone(), archive_only.clone()],
+            false,
+            "macos",
+            None,
+            false,
+        ),
+        None
+    );
+    // macOS `libz3.a` alone hashes the archive.
+    assert_eq!(
+        z3_archive::find_environment_archive(
+            std::slice::from_ref(&archive_only),
+            false,
+            "macos",
+            None,
+            false
+        ),
+        Some((
+            archive_only.join("libz3.a"),
+            Some(expected_identity.clone())
+        ))
+    );
+    // Linux ignores `libz3.dylib` and looks for `libz3.so`.
+    assert_eq!(
+        z3_archive::find_environment_archive(
+            std::slice::from_ref(&mixed),
+            false,
+            "linux",
+            None,
+            false
+        ),
+        Some((mixed.join("libz3.a"), Some(expected_identity)))
+    );
+    fs::write(mixed.join("libz3.so"), b"fake so").unwrap();
+    assert_eq!(
+        z3_archive::find_environment_archive(
+            std::slice::from_ref(&mixed),
+            false,
+            "linux",
+            None,
+            false
+        ),
+        None
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
 #[test]
 fn z3_acquisition_is_feature_selectable() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

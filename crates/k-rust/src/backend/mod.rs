@@ -433,8 +433,8 @@ pub struct Z3Build {
     /// the linker's search path. `None` when it cannot be named: a shared library replaced since
     /// it was mapped, a static link whose archive the build could not name (or whose recorded
     /// archive holds another release than the linked Z3 reports), or a platform without
-    /// `/proc/self/maps` and no recorded archive; this process then cannot say which build
-    /// answers.
+    /// `/proc/self/maps` or `dladdr` and no recorded archive; this process then cannot say which
+    /// build answers.
     pub library_sha256: Option<String>,
 }
 
@@ -452,27 +452,20 @@ pub fn z3_build() -> Option<&'static Z3Build> {
     BUILD
         .get_or_init(|| {
             let version = z3_version()?;
-            // Z3's version string is a constant of Z3's own image and this function is code of
-            // k-rust's, so the two lie in mappings of one file exactly when Z3 is linked into the
-            // same image as k-rust, statically.
-            let z3_image = mapped_file(version.as_ptr() as usize);
-            let own_image = mapped_file(z3_build as fn() -> Option<&'static Z3Build> as usize);
             // The recorded archive names this build only if it holds the release Z3 reports.
             let archive = (!Z3_ARCHIVE_SHA256.is_empty()
                 && names_release(version, Z3_ARCHIVE_RELEASE))
             .then(|| Z3_ARCHIVE_SHA256.to_owned());
-            let library_sha256 = match (z3_image, own_image) {
-                (Some(z3_image), Some(own_image)) if z3_image != own_image => {
-                    // Dynamic: the shared library, unless it was replaced since it was mapped.
-                    z3_image
-                        .strip_suffix(" (deleted)")
-                        .is_none()
-                        .then(|| file_sha256(std::path::Path::new(&z3_image)))
-                        .flatten()
-                }
-                // Static, or no `/proc` to tell: the archive the build recorded for its static
-                // link, if any.
-                _ => archive,
+            // Z3's version string is a constant of Z3's own image and this function is code of
+            // k-rust's, so the two lie in mappings of one image exactly when Z3 is linked into the
+            // same image as k-rust, statically.
+            let library_sha256 = match linked_image(
+                version.as_ptr() as usize,
+                z3_build as fn() -> Option<&'static Z3Build> as usize,
+            ) {
+                LinkedImage::DifferentImage(Some(path)) => file_sha256(&path),
+                LinkedImage::DifferentImage(None) => None,
+                LinkedImage::SameImage | LinkedImage::Unknown => archive,
             };
             Some(Z3Build {
                 version,
@@ -567,9 +560,88 @@ fn names_release(version: &str, release: &str) -> bool {
             .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
 }
 
+/// Whether Z3's address and k-rust's address lie in the same loaded binary image (static link)
+/// or in different images (dynamic link, with the shared library's absolute path when safely
+/// known).
+enum LinkedImage {
+    SameImage,
+    DifferentImage(Option<std::path::PathBuf>),
+    Unknown,
+}
+
+#[cfg(not(target_os = "macos"))]
+fn linked_image(z3_address: usize, own_address: usize) -> LinkedImage {
+    match (mapped_file(z3_address), mapped_file(own_address)) {
+        (Some(z3_image), Some(own_image)) if z3_image == own_image => LinkedImage::SameImage,
+        (Some(z3_image), Some(_)) => {
+            // Dynamic: the shared library, unless it was replaced since it was mapped.
+            let path = z3_image
+                .strip_suffix(" (deleted)")
+                .is_none()
+                .then(|| std::path::PathBuf::from(z3_image));
+            LinkedImage::DifferentImage(path)
+        }
+        _ => LinkedImage::Unknown,
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[expect(
+    unsafe_code,
+    reason = "macOS has no /proc/self/maps; dladdr from libSystem identifies the Mach-O image mapped at an address"
+)]
+fn linked_image(z3_address: usize, own_address: usize) -> LinkedImage {
+    use std::ffi::{CStr, OsStr, c_char, c_int, c_void};
+    use std::os::unix::ffi::OsStrExt;
+    use std::path::PathBuf;
+
+    #[repr(C)]
+    struct DlInfo {
+        dli_fname: *const c_char,
+        dli_fbase: *mut c_void,
+        dli_sname: *const c_char,
+        dli_saddr: *mut c_void,
+    }
+
+    unsafe extern "C" {
+        fn dladdr(addr: *const c_void, info: *mut DlInfo) -> c_int;
+    }
+
+    let query = |address: usize| -> Option<(*mut c_void, Option<PathBuf>)> {
+        let mut info = DlInfo {
+            dli_fname: std::ptr::null(),
+            dli_fbase: std::ptr::null_mut(),
+            dli_sname: std::ptr::null(),
+            dli_saddr: std::ptr::null_mut(),
+        };
+        // SAFETY: `dladdr` accepts any pointer address (returning 0 when unmapped) and writes
+        // only into `info`, borrowing process-lifetime image paths from dyld.
+        let ok = unsafe { dladdr(address as *const c_void, &raw mut info) };
+        if ok == 0 || info.dli_fbase.is_null() {
+            return None;
+        }
+        let path = (!info.dli_fname.is_null())
+            .then(|| {
+                // SAFETY: `dli_fname` is a non-null NUL-terminated C string owned by dyld.
+                unsafe { CStr::from_ptr(info.dli_fname) }
+            })
+            .map(CStr::to_bytes)
+            .filter(|bytes| bytes.starts_with(b"/"))
+            .map(|bytes| PathBuf::from(OsStr::from_bytes(bytes)));
+        Some((info.dli_fbase, path))
+    };
+
+    match (query(z3_address), query(own_address)) {
+        (Some((z3_base, _)), Some((own_base, _))) if z3_base == own_base => LinkedImage::SameImage,
+        (Some((_, z3_path)), Some(_)) => LinkedImage::DifferentImage(z3_path),
+        _ => LinkedImage::Unknown,
+    }
+}
+
 /// The pathname of the file mapped at `address` in this process, from `/proc/self/maps`, with
 /// the ` (deleted)` the kernel appends to a file deleted or replaced since it was mapped; `None`
 /// on a platform without it and for an anonymous mapping.
+#[cfg(not(target_os = "macos"))]
 fn mapped_file(address: usize) -> Option<String> {
     let maps = std::fs::read_to_string("/proc/self/maps").ok()?;
     maps.lines().find_map(|line| {
@@ -6053,9 +6125,9 @@ mod tests {
         );
     }
 
-    /// A Z3 build names its version and the digest of its library file: on Linux whenever Z3 is
-    /// linked dynamically or the build named its static archive, which it does for the published
-    /// x86-64 Linux asset; a build without Z3 has none.
+    /// A Z3 build names its version and the digest of its library file: on Linux and macOS
+    /// whenever Z3 is linked dynamically or the build named its static archive, which it does for
+    /// the published x86-64 and ARM64 Linux and macOS assets; a build without Z3 has none.
     #[test]
     fn the_z3_build_names_its_library() {
         let Some(build) = z3_build() else {
@@ -6064,7 +6136,9 @@ mod tests {
         };
         assert_eq!(Some(build.version), z3_version());
         let named_statically = !Z3_ARCHIVE_SHA256.is_empty();
-        if cfg!(target_os = "linux") && (named_statically || cfg!(target_arch = "x86_64")) {
+        if cfg!(any(target_os = "linux", target_os = "macos"))
+            && (named_statically || cfg!(any(target_arch = "x86_64", target_arch = "aarch64")))
+        {
             let digest = build.library_sha256.as_deref().expect("a named Z3 library");
             assert_eq!(digest.len(), 64);
             assert!(
@@ -6080,6 +6154,14 @@ mod tests {
             "5.3.3.0 430d19e697e2ec9bad79ff210d41b4a7a5fcfa3e 430d19e",
             "5.3.3"
         ));
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn linked_image_identifies_same_image_and_unmapped_address() {
+        let own = z3_build as fn() -> Option<&'static Z3Build> as usize;
+        assert!(matches!(linked_image(own, own), LinkedImage::SameImage));
+        assert!(matches!(linked_image(0, own), LinkedImage::Unknown));
     }
 
     /// The wire spellings of `all`, each read back as its value, as a set of distinct names.

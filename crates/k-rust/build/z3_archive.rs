@@ -61,12 +61,87 @@ const PUBLISHED: &[(&str, &str, &str, &str, &str)] = &[
         "z3-5.3.3-x64-glibc-2.39",
         "7ca2ea1f27e40c86269d6ff7f0e82293708253cb05dbec094c90b08c4ec04d31",
     ),
+    (
+        "5.3.3",
+        "aarch64",
+        "linux",
+        "z3-5.3.3-arm64-glibc-2.38",
+        "025df337f30f9b37a39fd00c50a7fe0830ddca8e8ce598b408d89c33e4b71f83",
+    ),
+    (
+        "5.3.3",
+        "aarch64",
+        "macos",
+        "z3-5.3.3-arm64-osx-13.3",
+        "38f23226e82d0d71fa7782c3a49447554e843bc3e30d494cb7aa1a3c90255466",
+    ),
+    (
+        "5.3.3",
+        "x86_64",
+        "macos",
+        "z3-5.3.3-x64-osx-13.3",
+        "4dc6e055cb118cf5da12ca37a09d37809f00314bd6fd92d23aa79cad51a96095",
+    ),
 ];
 
 /// The release `z3-sys`'s `gh-release` downloads when `Z3_SYS_Z3_VERSION` is unset. The
 /// repository's `.cargo/config.toml` sets it to the release krs links (`Krs.lock` `[solver]
 /// linked`), which this `z3-sys` does not download by default.
 const GH_RELEASE_DEFAULT: &str = "5.3.2";
+
+/// The published `libz3.a` identity `(sha256, release)` for `(release, target_arch, target_os)`,
+/// or `None` when [`PUBLISHED`] does not list that release and target.
+pub fn published_archive(release: &str, arch: &str, os: &str) -> Option<(String, String)> {
+    PUBLISHED
+        .iter()
+        .find(|(r, a, o, _, _)| *r == release && *a == arch && *o == os)
+        .map(|(release, _, _, _, digest)| ((*digest).to_owned(), (*release).to_owned()))
+}
+
+/// The shared-library filename the target linker looks for beside `libz3.a` when resolving `-lz3`.
+pub fn shared_library_name(target_os: &str) -> &'static str {
+    match target_os {
+        "macos" | "ios" => "libz3.dylib",
+        _ => "libz3.so",
+    }
+}
+
+/// Search `directories` in linker order for `libz3`: returns `(archive_path, identity)` when the
+/// first directory holding a `libz3` resolves to the static archive `libz3.a` (because
+/// `static_link` is set or no target shared library sits beside it); returns `None` when a shared
+/// library is selected or no directory holds `libz3`.
+pub fn find_environment_archive(
+    directories: &[PathBuf],
+    static_link: bool,
+    target_os: &str,
+    memo: Option<&Path>,
+    emit_triggers: bool,
+) -> Option<(PathBuf, Option<(String, String)>)> {
+    let shared_name = shared_library_name(target_os);
+    for directory in directories {
+        let archive = directory.join("libz3.a");
+        let shared = directory.join(shared_name);
+        let (has_archive, has_shared) = (archive.is_file(), shared.exists());
+        if emit_triggers {
+            // A missing trigger would rerun this script on every build, so only files that exist.
+            for file in [(has_archive, &archive), (has_shared, &shared)]
+                .into_iter()
+                .filter_map(|(exists, file)| exists.then_some(file))
+            {
+                println!("cargo::rerun-if-changed={}", file.display());
+            }
+        }
+        if !has_archive && !has_shared {
+            continue;
+        }
+        if has_archive && (static_link || !has_shared) {
+            let identity = remembered_identity(&archive, memo);
+            return Some((archive, identity));
+        }
+        return None;
+    }
+    None
+}
 
 /// The archive this build links Z3 from: its SHA-256, as lowercase hexadecimal, and the Z3
 /// release it holds (`5.3.3`); `None` when the build links no Z3, links it dynamically, or takes
@@ -82,15 +157,12 @@ pub fn z3_archive() -> Option<(String, String)> {
         println!("cargo::rerun-if-env-changed={variable}");
     }
     std::env::var_os("CARGO_FEATURE_Z3_INFERENCE")?;
+    let os = std::env::var("CARGO_CFG_TARGET_OS").ok()?;
     if std::env::var_os("CARGO_FEATURE_Z3_INFERENCE_GH_RELEASE").is_some() {
         let release =
             std::env::var("Z3_SYS_Z3_VERSION").unwrap_or_else(|_| GH_RELEASE_DEFAULT.to_owned());
         let arch = std::env::var("CARGO_CFG_TARGET_ARCH").ok()?;
-        let os = std::env::var("CARGO_CFG_TARGET_OS").ok()?;
-        return PUBLISHED
-            .iter()
-            .find(|(r, a, o, _, _)| *r == release && *a == arch && *o == os)
-            .map(|(release, _, _, _, digest)| ((*digest).to_owned(), (*release).to_owned()));
+        return published_archive(&release, &arch, &os);
     }
     let static_link = ["Z3_STATIC", "PKG_CONFIG_ALL_STATIC"]
         .iter()
@@ -103,41 +175,21 @@ pub fn z3_archive() -> Option<(String, String)> {
         directories
             .extend(std::env::split_paths(&paths).filter(|path| !path.as_os_str().is_empty()));
     }
-    for directory in directories {
-        let archive = directory.join("libz3.a");
-        let shared = directory.join("libz3.so");
-        let (has_archive, has_shared) = (archive.is_file(), shared.exists());
-        // A missing trigger would rerun this script on every build, so only files that exist.
-        for file in [(has_archive, &archive), (has_shared, &shared)]
-            .into_iter()
-            .filter_map(|(exists, file)| exists.then_some(file))
-        {
-            println!("cargo::rerun-if-changed={}", file.display());
-        }
-        if !has_archive && !has_shared {
-            continue;
-        }
-        if has_archive && (static_link || !has_shared) {
-            let memo = std::env::var_os("OUT_DIR").map(|out| PathBuf::from(out).join(MEMO));
-            let identity = remembered_identity(&archive, memo.as_deref());
-            if let (Some((_, release)), Ok(declared)) =
-                (&identity, std::env::var("Z3_SYS_Z3_VERSION"))
-            {
-                assert!(
-                    declared.is_empty() || declared == *release,
-                    "Z3_SYS_Z3_VERSION is {declared}, but {} holds Z3 {release}: z3-sys would \
-                     describe the library it links as Z3 {declared}. Link Z3 {declared}, or set \
-                     Z3_SYS_Z3_VERSION={release} in the environment (the repository's \
-                     .cargo/config.toml sets it to the release krs links, Krs.lock [solver] \
-                     linked, and a value in the environment takes precedence).",
-                    archive.display()
-                );
-            }
-            return identity;
-        }
-        return None;
+    let memo = std::env::var_os("OUT_DIR").map(|out| PathBuf::from(out).join(MEMO));
+    let (archive, identity) =
+        find_environment_archive(&directories, static_link, &os, memo.as_deref(), true)?;
+    if let (Some((_, release)), Ok(declared)) = (&identity, std::env::var("Z3_SYS_Z3_VERSION")) {
+        assert!(
+            declared.is_empty() || declared == *release,
+            "Z3_SYS_Z3_VERSION is {declared}, but {} holds Z3 {release}: z3-sys would \
+             describe the library it links as Z3 {declared}. Link Z3 {declared}, or set \
+             Z3_SYS_Z3_VERSION={release} in the environment (the repository's \
+             .cargo/config.toml sets it to the release krs links, Krs.lock [solver] \
+             linked, and a value in the environment takes precedence).",
+            archive.display()
+        );
     }
-    None
+    identity
 }
 
 /// The file in the build script's `OUT_DIR` that remembers the identity of the archive it last read.
