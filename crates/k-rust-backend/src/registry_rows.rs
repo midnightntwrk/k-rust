@@ -76,10 +76,9 @@ pub const FLOAT_ROUNDING: &str = "float-rounding";
 /// back: a test fails while a name is both pending and in the registry, so the list only shrinks
 /// as KCore's batch lands.
 ///
-/// `crates/k-rust-backend/registry-pending-rows.json` is this list as data, an array of
-/// `{"name", "point"}` objects in this order, for readers that do not read Rust (KRS's
-/// `check.py`). It is kept in sync by hand when the list changes; a test
-/// (`tests/backend/open_points.rs`) fails while the two differ in any name, point or position.
+/// (2026-12-09: the JSON copy of this list, `registry-pending-rows.json`, and the test that held
+/// it equal to this list are removed. Its only reader was KRS's catalogue checker, a Python tool
+/// deleted the same day.)
 pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: INT_TO_BYTES_NEGATIVE_LENGTH,

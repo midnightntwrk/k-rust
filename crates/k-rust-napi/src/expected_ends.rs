@@ -370,8 +370,9 @@ pub fn control_ends(control: &str, text: &str) -> Result<ControlEnds, String> {
             .transpose()?;
         // Annotations on the end, which do not change what it is: `defaults`, the decided
         // registry rows the end rests on (a table of parameter to reading), and `spurious`, the
-        // mutants it kills only spuriously (an array of tables). KRS's `check.py` checks them
-        // against the registry and `kink.lock`; here only their shape is read.
+        // mutants it kills only spuriously (an array of tables). Here only their shape is read;
+        // nothing checks them against the registry and `kink.lock` since KRS's Python catalogue
+        // checker, which did, was deleted (2026-12-09).
         if let Some(value) = block.remove("defaults") {
             read_defaults(control, &name, &value)?;
             strict_defaults |= hypotheses.as_deref().unwrap_or_default().is_empty();
