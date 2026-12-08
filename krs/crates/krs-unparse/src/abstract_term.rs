@@ -30,10 +30,14 @@ pub(crate) fn unflatten_and_or(node: &Node) -> Node {
 }
 
 /// `kllvm::flatten`: the arguments of nested applications of `name`, left to right.
+/// Uses an explicit heap work stack so flattening never recurses on the call stack.
 fn flatten(app: &App, name: &str, items: &mut Vec<Node>) {
-    for argument in &app.args {
+    let mut work: Vec<&Node> = app.args.iter().rev().collect();
+    while let Some(argument) = work.pop() {
         match argument {
-            Node::App(child) if child.sym.name == name => guarded(|| flatten(child, name, items)),
+            Node::App(child) if child.sym.name == name => {
+                work.extend(child.args.iter().rev());
+            }
             _ => items.push(argument.clone()),
         }
     }
@@ -49,37 +53,63 @@ fn nest(sym: &Sym, items: Vec<Node>) -> Node {
 
 /// `kore_composite_pattern::sort_collections`: every associative-commutative application is
 /// flattened and its items are ordered by their printed text (alphanumerically, so `x2` sorts before `x10`).
-pub(crate) fn sort_collections(data: &PrintData, node: &Node, problems: &mut Problems) -> Node {
+///
+/// When `max_depth` is `Some(limit)`, returns `Err(depth)` before building any linear spine or
+/// descending past `limit`.
+pub(crate) fn sort_collections(
+    data: &PrintData,
+    node: &Node,
+    problems: &mut Problems,
+    max_depth: Option<usize>,
+) -> Result<Node, usize> {
+    sort_collections_at(data, node, problems, 1, max_depth)
+}
+
+fn sort_collections_at(
+    data: &PrintData,
+    node: &Node,
+    problems: &mut Problems,
+    depth: usize,
+    max_depth: Option<usize>,
+) -> Result<Node, usize> {
+    if max_depth.is_some_and(|limit| depth > limit) {
+        return Err(depth);
+    }
     let Node::App(app) = node else {
-        return node.clone();
+        return Ok(node.clone());
     };
     if app.args.is_empty() {
-        return node.clone();
+        return Ok(node.clone());
     }
     let name = app.sym.name.as_str();
     if data.comm.contains(name) && data.assoc.contains(name) {
         let mut items = Vec::new();
         flatten(app, name, &mut items);
-        let mut printed = items
-            .iter()
-            .map(|item| {
-                let item = guarded(|| sort_collections(data, item, problems));
-                (key_text(data, &item, problems), item)
-            })
-            .collect::<Vec<_>>();
+        if items.is_empty() {
+            return Ok(node.clone());
+        }
+        let spine_depth = depth.saturating_add(items.len().saturating_sub(1));
+        if max_depth.is_some_and(|limit| spine_depth > limit) {
+            return Err(spine_depth);
+        }
+        let mut printed = Vec::with_capacity(items.len());
+        for item in &items {
+            let item = guarded(|| sort_collections_at(data, item, problems, spine_depth, max_depth))?;
+            printed.push((key_text(data, &item, problems), item));
+        }
         printed.sort_by(|left, right| alphanumeric(&left.0, &right.0));
-        return nest(
+        return Ok(nest(
             &app.sym,
             printed.into_iter().map(|(_, item)| item).collect(),
-        );
+        ));
     }
-    Node::app(
-        app.sym.clone(),
-        app.args
-            .iter()
-            .map(|argument| guarded(|| sort_collections(data, argument, problems)))
-            .collect(),
-    )
+    let mut args = Vec::with_capacity(app.args.len());
+    for argument in &app.args {
+        args.push(guarded(|| {
+            sort_collections_at(data, argument, problems, depth + 1, max_depth)
+        })?);
+    }
+    Ok(Node::app(app.sym.clone(), args))
 }
 
 /// `compare_first`: the alphanumeric order of `kprint`, which compares runs of digits by length, then digit by digit.
@@ -199,12 +229,15 @@ pub(crate) fn filter_substitution(
 }
 
 /// `dedupe_disjuncts`: identical disjuncts of a top-level `\or` are printed once.
-pub(crate) fn dedupe_disjuncts(node: &Node) -> Node {
+///
+/// When `max_depth` is `Some(limit)`, returns `Err(depth)` before building a left-nested `\or`
+/// spine deeper than `limit`.
+pub(crate) fn dedupe_disjuncts(node: &Node, max_depth: Option<usize>) -> Result<Node, usize> {
     let Node::App(app) = node else {
-        return node.clone();
+        return Ok(node.clone());
     };
     if app.sym.name != "\\or" {
-        return node.clone();
+        return Ok(node.clone());
     }
     let mut items = Vec::new();
     flatten(app, "\\or", &mut items);
@@ -213,5 +246,19 @@ pub(crate) fn dedupe_disjuncts(node: &Node) -> Node {
         .into_iter()
         .filter(|item| seen.insert(item.key()))
         .collect::<Vec<_>>();
-    nest(&app.sym, items)
+    if items.is_empty() {
+        return Ok(node.clone());
+    }
+    if let Some(limit) = max_depth {
+        let max_item_depth = items
+            .iter()
+            .map(crate::stack::node_depth)
+            .max()
+            .unwrap_or(0);
+        let nested_depth = items.len().saturating_sub(1).saturating_add(max_item_depth);
+        if nested_depth > limit {
+            return Err(nested_depth);
+        }
+    }
+    Ok(nest(&app.sym, items))
 }

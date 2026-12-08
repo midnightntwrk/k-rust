@@ -15,7 +15,8 @@ use k_rust::{
     definition::{checks::check_definition, json as definition_json},
     diagnostic::{Diagnostic, DiagnosticPolicy, Severity},
     inner::{
-        BuiltinLayoutKind, LayoutObservation, ParseProvenance, ProductionMetadata, ProgramParser,
+        BuiltinLayoutKind, LayoutObservation, ParseProvenance, ParsedProgram as InnerParsedProgram,
+        ProductionMetadata, ProgramParser,
     },
     k_rust_backend::definition::BackendDefinition,
     kast::{
@@ -25,9 +26,11 @@ use k_rust::{
     },
     kompile::{
         CompilationBackend, CompileError, CompileOptions, ConfigurationAssembler, ProgramGrammar,
-        compile_loaded_definition, retain_runtime_frontend_sentences,
+        SortInjector, compile_loaded_definition, retain_runtime_frontend_sentences,
+        term_to_kore_from_resolved_with_token_module,
     },
     kore::{
+        ast::{Pattern as KorePattern, Sort as KoreSort},
         json as kore_json, parser::parse_definition, printer::Printer as KorePrinter,
         validity::pattern_from_text,
     },
@@ -77,6 +80,120 @@ struct CreateFrontendFromJsonOptions {
     main_module: String,
     syntax_module: Option<String>,
     configuration_variables: BTreeMap<String, String>,
+    syntax_definition_kore: Option<String>,
+    macros_kore: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct FrontendUnparseOptions {
+    kore: Option<Box<RawValue>>,
+    kore_text: Option<String>,
+    kast: Option<Box<RawValue>>,
+    mode: Option<String>,
+    sort: Option<String>,
+    module_name: Option<String>,
+    color: Option<bool>,
+    reverse_aliases: Option<bool>,
+    sort_collections: Option<bool>,
+    list_spelling: Option<String>,
+    strict: Option<bool>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WasmUnparseWarning {
+    kind: &'static str,
+    message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    symbols: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sorts: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    symbol: Option<String>,
+}
+
+impl From<&krs_unparse::Warning> for WasmUnparseWarning {
+    fn from(warning: &krs_unparse::Warning) -> Self {
+        let message = warning.to_string();
+        match warning {
+            krs_unparse::Warning::Unprintable(symbols) => Self {
+                kind: "unprintable",
+                message,
+                symbols: Some(symbols.clone()),
+                sorts: None,
+                symbol: None,
+            },
+            krs_unparse::Warning::ShortColors(symbols) => Self {
+                kind: "short-colors",
+                message,
+                symbols: Some(symbols.clone()),
+                sorts: None,
+                symbol: None,
+            },
+            krs_unparse::Warning::InvalidFormat(symbols) => Self {
+                kind: "invalid-format",
+                message,
+                symbols: Some(symbols.clone()),
+                sorts: None,
+                symbol: None,
+            },
+            krs_unparse::Warning::ReversalBound(symbol) => Self {
+                kind: "reversal-bound",
+                message,
+                symbols: None,
+                sorts: None,
+                symbol: Some(symbol.clone()),
+            },
+            krs_unparse::Warning::RegexTerminal(symbols) => Self {
+                kind: "regex-terminal",
+                message,
+                symbols: Some(symbols.clone()),
+                sorts: None,
+                symbol: None,
+            },
+            krs_unparse::Warning::Instance(symbols) => Self {
+                kind: "instance",
+                message,
+                symbols: Some(symbols.clone()),
+                sorts: None,
+                symbol: None,
+            },
+            krs_unparse::Warning::Ungrouped(sorts) => Self {
+                kind: "ungrouped",
+                message,
+                symbols: None,
+                sorts: Some(sorts.clone()),
+                symbol: None,
+            },
+            krs_unparse::Warning::Grouped(sorts) => Self {
+                kind: "grouped",
+                message,
+                symbols: None,
+                sorts: Some(sorts.clone()),
+                symbol: None,
+            },
+            krs_unparse::Warning::EmptyList(sorts) => Self {
+                kind: "empty-list",
+                message,
+                symbols: None,
+                sorts: Some(sorts.clone()),
+                symbol: None,
+            },
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WasmUnparsedTerm {
+    text: String,
+    warnings: Vec<WasmUnparseWarning>,
+    grouped: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    verified: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    read_back_error: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -845,6 +962,8 @@ pub struct WasmFrontend {
     syntax_module: String,
     configuration_variables: BTreeMap<String, Sort>,
     compiled: Option<CompiledDefinition>,
+    unparser_kore: Option<(String, String)>,
+    unparser: Option<krs_unparse::Unparser>,
     parsers: BTreeMap<String, ProgramParser>,
 }
 
@@ -907,6 +1026,10 @@ fn compile_frontend(options: &str) -> Result<WasmFrontend, String> {
             "syntax module {syntax_module:?} was not found in the loaded definition"
         ));
     }
+    let unparser_kore = Some((
+        artifacts.syntax_definition_kore.clone(),
+        artifacts.macros_kore.clone(),
+    ));
     let compiled = CompiledDefinition {
         definition_kore: artifacts.definition_kore,
         syntax_definition_kore: artifacts.syntax_definition_kore,
@@ -919,6 +1042,8 @@ fn compile_frontend(options: &str) -> Result<WasmFrontend, String> {
         syntax_module,
         configuration_variables: artifacts.configuration_variables,
         compiled: Some(compiled),
+        unparser_kore,
+        unparser: None,
         parsers: BTreeMap::new(),
     })
 }
@@ -926,6 +1051,15 @@ fn compile_frontend(options: &str) -> Result<WasmFrontend, String> {
 fn create_frontend_from_json(options: &str) -> Result<WasmFrontend, String> {
     let options: CreateFrontendFromJsonOptions =
         serde_json::from_str(options).map_err(display_error)?;
+    let unparser_kore_input = match (options.syntax_definition_kore, options.macros_kore) {
+        (Some(syntax_definition_kore), macros_kore) => {
+            Some((syntax_definition_kore, macros_kore.unwrap_or_default()))
+        }
+        (None, Some(_)) => {
+            return Err("'macrosKore' requires 'syntaxDefinitionKore'".to_owned());
+        }
+        (None, None) => None,
+    };
     let mut definition = match definition_json::from_provenance_str(&options.frontend_json) {
         Ok(provenance) => provenance.definition,
         Err(prov_error) => definition_json::from_str(&options.frontend_json).map_err(|def_error| {
@@ -963,12 +1097,23 @@ fn create_frontend_from_json(options: &str) -> Result<WasmFrontend, String> {
             ));
         }
     }
+    let unparser = match unparser_kore_input {
+        Some((syntax_definition_kore, macros_kore)) => {
+            let unparser = krs_unparse::Unparser::from_kore(&syntax_definition_kore, &macros_kore)
+                .map_err(display_error)?
+                .with_program_grammar(grammar.definition());
+            Some(unparser)
+        }
+        None => None,
+    };
     Ok(WasmFrontend {
         grammar,
         main_module: options.main_module,
         syntax_module,
         configuration_variables,
         compiled: None,
+        unparser_kore: None,
+        unparser,
         parsers: BTreeMap::new(),
     })
 }
@@ -1064,6 +1209,17 @@ impl WasmFrontend {
     #[wasm_bindgen(js_name = assembleConfiguration)]
     pub fn assemble_configuration(&self, options: &str) -> Result<String, JsError> {
         self.assemble_configuration_inner(options).map_err(js_error)
+    }
+
+    /// Unparse a KORE term (KORE JSON v1 or textual KORE) or a KAST AST (KAST JSON v4) back to
+    /// surface syntax using `krs-unparse`.
+    ///
+    /// Supports `"pretty"` mode (`Mode::Pretty`, like `krun --output pretty`) and `"program"` mode
+    /// (`Mode::Program`, mirroring `krs-exec::Semantics::unparse_program` with strict brackets,
+    /// alias/list disambiguation, and `parseProgram` read-back verification).
+    #[wasm_bindgen(js_name = unparse)]
+    pub fn unparse(&mut self, options: &str) -> Result<String, JsError> {
+        self.unparse_inner(options).map_err(js_error)
     }
 }
 
@@ -1214,6 +1370,608 @@ impl WasmFrontend {
             start_readings,
         })
     }
+
+    fn ensure_unparser(&mut self) -> Result<(), String> {
+        if self.unparser.is_some() {
+            return Ok(());
+        }
+        let Some((syntax_definition_kore, macros_kore)) = self.unparser_kore.as_ref() else {
+            return Err(
+                "unparse requires syntaxDefinitionKore (create the frontend with compileFrontendWasm or pass syntaxDefinitionKore to createFrontendFromJsonWasm)"
+                    .to_owned(),
+            );
+        };
+        let unparser = krs_unparse::Unparser::from_kore(syntax_definition_kore, macros_kore)
+            .map_err(display_error)?
+            .with_program_grammar(self.grammar.definition());
+        self.unparser = Some(unparser);
+        self.unparser_kore = None;
+        Ok(())
+    }
+
+    fn ensure_parser(&mut self, module_name: &str) -> Result<(), String> {
+        if !self.parsers.contains_key(module_name) {
+            let parser = ProgramParser::from_resolved(self.grammar.resolved(), module_name)
+                .map_err(display_error)?;
+            self.parsers.insert(module_name.to_owned(), parser);
+        }
+        Ok(())
+    }
+
+    fn unparse_inner(&mut self, options: &str) -> Result<String, String> {
+        let options: FrontendUnparseOptions =
+            serde_json::from_str(options).map_err(display_error)?;
+
+        let input_count = usize::from(options.kore.is_some())
+            + usize::from(options.kore_text.is_some())
+            + usize::from(options.kast.is_some());
+        if input_count != 1 {
+            return Err(
+                "unparse requires exactly one of 'kore', 'koreText', or 'kast'".to_owned(),
+            );
+        }
+
+        let mode = match options.mode.as_deref().unwrap_or("pretty") {
+            "pretty" => krs_unparse::Mode::Pretty,
+            "program" => krs_unparse::Mode::Program,
+            other => {
+                return Err(format!(
+                    "unparse 'mode' must be 'program' or 'pretty', got {other:?}"
+                ));
+            }
+        };
+
+        let explicit_list_spelling = match options.list_spelling.as_deref() {
+            None => None,
+            Some("program") => Some(krs_unparse::ListSpelling::Program),
+            Some("k") => Some(krs_unparse::ListSpelling::K),
+            Some(other) => {
+                return Err(format!(
+                    "unparse 'listSpelling' must be 'program' or 'k', got {other:?}"
+                ));
+            }
+        };
+
+        let module_name = options
+            .module_name
+            .unwrap_or_else(|| self.syntax_module.clone());
+        if self.grammar.resolved().module_id(&module_name).is_none() {
+            return Err(format!(
+                "syntax module {module_name:?} was not found in the frontend definition"
+            ));
+        }
+
+        self.ensure_unparser()?;
+
+        let (pattern, input_kast) = if let Some(raw) = options.kore {
+            let pattern = kore_json::from_str(raw.get()).map_err(display_error)?;
+            (pattern, None)
+        } else if let Some(text) = options.kore_text {
+            let pattern = pattern_from_text(&text).map_err(display_error)?;
+            (pattern, None)
+        } else {
+            let raw = options.kast.expect("checked input_count == 1");
+            let term = kast_json::from_str(raw.get()).map_err(display_error)?;
+            let hint_sort = options
+                .sort
+                .as_deref()
+                .map(parse_unparse_sort)
+                .transpose()?;
+            #[cfg(target_family = "wasm")]
+            {
+                check_kast_term_depth(&term, krs_unparse::DEFAULT_WASM_MAX_DEPTH)?;
+                if let Some(sort) = hint_sort.as_ref() {
+                    check_kast_sort_depth(sort, krs_unparse::DEFAULT_WASM_MAX_DEPTH)?;
+                }
+            }
+            let pattern = self.kast_to_injected_kore(&term, hint_sort.as_ref(), &module_name)?;
+            (pattern, Some(term))
+        };
+
+        self.unparser
+            .as_ref()
+            .expect("initialized")
+            .check_depth(&pattern)
+            .map_err(display_error)?;
+
+        let color = options.color.unwrap_or(false);
+        let sort_collections = options
+            .sort_collections
+            .unwrap_or(mode == krs_unparse::Mode::Pretty);
+        let strict = options.strict.unwrap_or(false);
+
+        if mode == krs_unparse::Mode::Pretty {
+            let unparser = self.unparser.as_ref().expect("initialized");
+            let printed = unparser
+                .try_print_kore(
+                    &pattern,
+                    &krs_unparse::Options {
+                        mode: krs_unparse::Mode::Pretty,
+                        color,
+                        reverse_aliases: options.reverse_aliases.unwrap_or(true),
+                        sort_collections,
+                        list_spelling: explicit_list_spelling
+                            .unwrap_or(krs_unparse::ListSpelling::Program),
+                    },
+                )
+                .map_err(display_error)?;
+            let warnings: Vec<WasmUnparseWarning> =
+                printed.warnings.iter().map(Into::into).collect();
+            if strict && !warnings.is_empty() {
+                let messages = warnings
+                    .iter()
+                    .map(|warning| warning.message.as_str())
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                return Err(format!("strict unparse failed with warnings: {messages}"));
+            }
+            return serialize(&WasmUnparsedTerm {
+                text: printed.text,
+                warnings,
+                grouped: printed.grouped,
+                verified: None,
+                read_back_error: None,
+            });
+        }
+
+        // Program mode: resolve target sort, mirror `krs-exec::Semantics::unparse_program`'s
+        // candidate schedule (`reversed`, `unreversed`, `stated`), and verify read-back via
+        // `ProgramParser` so `parseProgram(unparse(term)) == term` is checked explicitly.
+        let target_sort = self.resolve_program_unparse_sort(
+            options.sort.as_deref(),
+            &module_name,
+            &pattern,
+        )?;
+        self.ensure_parser(&module_name)?;
+
+        let expected_expanded = input_kast.as_ref().and_then(|term| {
+            let expander = self.grammar.macro_definition().ok()?;
+            let expanded = expander
+                .expand_program(
+                    &self.main_module,
+                    InnerParsedProgram::from_term(term.clone()),
+                    &target_sort,
+                )
+                .ok()?;
+            self.kast_to_injected_kore(expanded.term(), Some(&target_sort), &module_name)
+                .ok()
+        });
+
+        let candidates: Vec<(bool, krs_unparse::ListSpelling)> =
+            match (options.reverse_aliases, explicit_list_spelling) {
+                (None, None) => vec![
+                    (true, krs_unparse::ListSpelling::Program),
+                    (false, krs_unparse::ListSpelling::Program),
+                    (false, krs_unparse::ListSpelling::K),
+                ],
+                (Some(rev), None) => {
+                    let mut list = vec![(rev, krs_unparse::ListSpelling::Program)];
+                    list.push((rev, krs_unparse::ListSpelling::K));
+                    list
+                }
+                (None, Some(spelling)) => vec![(true, spelling), (false, spelling)],
+                (Some(rev), Some(spelling)) => vec![(rev, spelling)],
+            };
+
+        let unparser = self.unparser.as_ref().expect("initialized");
+        let mut printed_candidates = Vec::with_capacity(candidates.len());
+        let mut first_print_error: Option<String> = None;
+        for &(reverse_aliases, list_spelling) in &candidates {
+            match unparser.try_print_kore(
+                &pattern,
+                &krs_unparse::Options {
+                    mode: krs_unparse::Mode::Program,
+                    color: false,
+                    reverse_aliases,
+                    sort_collections,
+                    list_spelling,
+                },
+            ) {
+                Ok(printed) => printed_candidates.push((reverse_aliases, list_spelling, printed)),
+                Err(error) => {
+                    if options.reverse_aliases.is_some() {
+                        return Err(display_error(error));
+                    }
+                    if first_print_error.is_none() {
+                        first_print_error = Some(display_error(error));
+                    }
+                }
+            }
+        }
+        if printed_candidates.is_empty() {
+            return Err(first_print_error.expect("nonempty candidates"));
+        }
+
+        let mut verified_choice: Option<(bool, krs_unparse::ListSpelling, krs_unparse::Printed)> =
+            None;
+        let mut first_read_back_error: Option<String> = None;
+
+        for (index, (reverse_aliases, list_spelling, printed)) in
+            printed_candidates.iter().enumerate()
+        {
+            // Skip duplicate candidate text (e.g. when no alias reversed).
+            if index > 0 && printed_candidates[..index].iter().any(|(_, _, prev)| prev.text == printed.text) {
+                continue;
+            }
+            match self.verify_program_read_back(
+                &module_name,
+                &target_sort,
+                &printed.text,
+                &pattern,
+                input_kast.as_ref(),
+                expected_expanded.as_ref(),
+            ) {
+                Ok(()) => {
+                    let mut clean = printed.clone();
+                    clean
+                        .warnings
+                        .retain(|warning| !matches!(warning, krs_unparse::Warning::Ungrouped(_)));
+                    verified_choice = Some((*reverse_aliases, *list_spelling, clean));
+                    break;
+                }
+                Err(error) => {
+                    if first_read_back_error.is_none() {
+                        first_read_back_error = Some(error);
+                    }
+                }
+            }
+        }
+
+        let (chosen_rev, chosen_list, chosen_printed, verified, read_back_error) =
+            if let Some((rev, list, printed)) = verified_choice {
+                (rev, list, printed, true, None)
+            } else {
+                // Mirror `krs-exec::Semantics::program_print` fallback selection: prefer unreversed
+                // (or K list spelling if unreversed had no EmptyList warning and differs).
+                let unreversed = printed_candidates
+                    .iter()
+                    .find(|(rev, list, _)| !*rev && *list == krs_unparse::ListSpelling::Program)
+                    .or_else(|| printed_candidates.first())
+                    .expect("nonempty candidates");
+                let stated = printed_candidates.iter().find(|(rev, list, _)| {
+                    *rev == unreversed.0 && *list == krs_unparse::ListSpelling::K
+                });
+                let states_lists = unreversed.2.warnings.iter().any(|warning| {
+                    matches!(warning, krs_unparse::Warning::EmptyList(_))
+                });
+                let picked = match stated {
+                    Some(stated) if !states_lists && stated.2.text != unreversed.2.text => stated,
+                    _ => unreversed,
+                };
+                (
+                    picked.0,
+                    picked.1,
+                    picked.2.clone(),
+                    false,
+                    first_read_back_error,
+                )
+            };
+
+        let final_text = if color {
+            let unparser = self.unparser.as_ref().expect("initialized");
+            unparser
+                .try_print_kore(
+                    &pattern,
+                    &krs_unparse::Options {
+                        mode: krs_unparse::Mode::Program,
+                        color: true,
+                        reverse_aliases: chosen_rev,
+                        sort_collections,
+                        list_spelling: chosen_list,
+                    },
+                )
+                .map_err(display_error)?
+                .text
+        } else {
+            chosen_printed.text
+        };
+
+        let warnings: Vec<WasmUnparseWarning> =
+            chosen_printed.warnings.iter().map(Into::into).collect();
+        if strict && (!verified || !warnings.is_empty()) {
+            let mut reasons = Vec::new();
+            if let Some(error) = &read_back_error {
+                reasons.push(error.clone());
+            }
+            for warning in &warnings {
+                reasons.push(warning.message.clone());
+            }
+            return Err(format!(
+                "strict program unparse failed: {}",
+                reasons.join("; ")
+            ));
+        }
+
+        serialize(&WasmUnparsedTerm {
+            text: final_text,
+            warnings,
+            grouped: chosen_printed.grouped,
+            verified: Some(verified),
+            read_back_error,
+        })
+    }
+
+    fn resolve_program_unparse_sort(
+        &self,
+        explicit: Option<&str>,
+        module_name: &str,
+        pattern: &KorePattern,
+    ) -> Result<Sort, String> {
+        let resolved = self.grammar.resolved();
+        let module_id = resolved.module_id(module_name).ok_or_else(|| {
+            format!("syntax module {module_name:?} was not found in the frontend definition")
+        })?;
+        let views = resolved.views();
+        let module_sorts = views.sort_catalog(module_id).all_sorts();
+
+        if let Some(sort_text) = explicit {
+            let sort = parse_unparse_sort(sort_text)?;
+            if !module_sorts.contains(&sort) && !sort.is_builtin(BuiltinSort::KItem) {
+                return Err(format!(
+                    "sort {sort} is not declared in syntax module {module_name:?}"
+                ));
+            }
+            return Ok(sort);
+        }
+
+        let unparser = self.unparser.as_ref().expect("initialized");
+        // If `pattern` is wrapped in a cell/computation injection to KItem/K, inspect the inner
+        // injected term's sort first so extracted execution cells unparse at their AST sort.
+        if let Some(inferred) = infer_program_sort_from_pattern(pattern, unparser, module_sorts) {
+            return Ok(inferred);
+        }
+
+        let default = default_program_start_sort(&self.configuration_variables);
+        if module_sorts.contains(&default) || default.is_builtin(BuiltinSort::KItem) {
+            return Ok(default);
+        }
+        Err(format!(
+            "could not infer a target program sort in syntax module {module_name:?}; pass 'sort' explicitly"
+        ))
+    }
+
+    fn kast_to_injected_kore(
+        &self,
+        term: &k_rust::kast::Term,
+        expected_sort: Option<&Sort>,
+        token_module: &str,
+    ) -> Result<KorePattern, String> {
+        let injector =
+            SortInjector::new(self.grammar.resolved(), &self.main_module).map_err(display_error)?;
+        let injected = match expected_sort {
+            Some(sort) => injector.inject(term, sort).map_err(display_error)?,
+            None => injector.inject_at_top(term).map_err(display_error)?,
+        };
+        term_to_kore_from_resolved_with_token_module(
+            self.grammar.resolved(),
+            &self.main_module,
+            token_module,
+            &injected,
+        )
+        .map_err(display_error)
+    }
+
+    fn verify_program_read_back(
+        &self,
+        module_name: &str,
+        target_sort: &Sort,
+        printed_text: &str,
+        input_kore: &KorePattern,
+        input_kast: Option<&k_rust::kast::Term>,
+        expected_expanded: Option<&KorePattern>,
+    ) -> Result<(), String> {
+        let parser = &self.parsers[module_name];
+        let parsed_back = parser.parse(target_sort, printed_text).map_err(|error| {
+            format!(
+                "printed text {printed_text:?} did not parse at sort {target_sort}: {error}"
+            )
+        })?;
+        if let Some(expected_kast) = input_kast
+            && parsed_back.typed_term() == expected_kast
+        {
+            return Ok(());
+        }
+        let read_kore = self
+            .kast_to_injected_kore(parsed_back.typed_term(), Some(target_sort), module_name)
+            .map_err(|error| {
+                format!("read-back term for {printed_text:?} failed KORE lowering: {error}")
+            })?;
+        if strip_outer_injs(&read_kore) == strip_outer_injs(input_kore) {
+            return Ok(());
+        }
+        if let Ok(expander) = self.grammar.macro_definition()
+            && let Ok(expanded) = expander.expand_program(&self.main_module, parsed_back, target_sort)
+            && let Ok(expanded_kore) =
+                self.kast_to_injected_kore(expanded.term(), Some(target_sort), module_name)
+        {
+            let target = expected_expanded.unwrap_or(input_kore);
+            if strip_outer_injs(&expanded_kore) == strip_outer_injs(target) {
+                return Ok(());
+            }
+        }
+        Err(format!(
+            "printed text {printed_text:?} parsed back to a different term at sort {target_sort}"
+        ))
+    }
+}
+
+fn strip_outer_injs(mut pattern: &KorePattern) -> &KorePattern {
+    while let KorePattern::Application { symbol, arguments } = pattern {
+        if symbol.name == "inj" && arguments.len() == 1 {
+            pattern = &arguments[0];
+        } else {
+            break;
+        }
+    }
+    pattern
+}
+
+fn kore_sort_to_k_sort(sort: &KoreSort) -> Option<Sort> {
+    kore_sort_to_k_sort_at(sort, 1, krs_unparse::DEFAULT_WASM_MAX_DEPTH)
+}
+
+/// Iteratively checks that raw KAST sort syntax (`Name{Param{...}}`) does not exceed `max_depth`
+/// levels of `{...}` nesting before recursive `parse_sort` runs on `wasm32`.
+#[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
+fn check_kast_sort_text_depth(sort_text: &str, max_depth: usize) -> Result<(), String> {
+    let mut depth = 1usize;
+    if depth > max_depth {
+        return Err(format!(
+            "KAST sort nesting depth ({depth}) exceeds maximum unparse depth ({max_depth})"
+        ));
+    }
+    for byte in sort_text.bytes() {
+        match byte {
+            b'{' => {
+                depth = depth.saturating_add(1);
+                if depth > max_depth {
+                    return Err(format!(
+                        "KAST sort nesting depth ({depth}) exceeds maximum unparse depth ({max_depth})"
+                    ));
+                }
+            }
+            b'}' => {
+                depth = depth.saturating_sub(1).max(1);
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Parses a KAST sort string for `unparse`, checking `{...}` nesting depth first on `wasm32`.
+fn parse_unparse_sort(sort_text: &str) -> Result<Sort, String> {
+    #[cfg(target_family = "wasm")]
+    check_kast_sort_text_depth(sort_text, krs_unparse::DEFAULT_WASM_MAX_DEPTH)?;
+    parse_sort(sort_text).map_err(display_error)
+}
+
+/// Iteratively checks that a KAST `Sort`'s nesting depth does not exceed `max_depth`.
+#[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
+fn check_kast_sort_depth(sort: &Sort, max_depth: usize) -> Result<(), String> {
+    let mut stack = vec![(sort, 1usize)];
+    while let Some((current, depth)) = stack.pop() {
+        if depth > max_depth {
+            return Err(format!(
+                "KAST sort nesting depth ({depth}) exceeds maximum unparse depth ({max_depth})"
+            ));
+        }
+        for param in &current.parameters {
+            stack.push((param, depth + 1));
+        }
+    }
+    Ok(())
+}
+
+/// Iteratively checks that a KAST `Term` (including right-nested `KSequence` spines and embedded
+/// `Sort`s) fits within `max_depth` before `SortInjector` / `term_to_kore` recurse on `wasm32`.
+#[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
+fn check_kast_term_depth(term: &k_rust::kast::Term, max_depth: usize) -> Result<(), String> {
+    use k_rust::kast::Term;
+    let mut stack = vec![(term, 1usize)];
+    while let Some((current, depth)) = stack.pop() {
+        if depth > max_depth {
+            return Err(format!(
+                "KAST term nesting depth ({depth}) exceeds maximum unparse depth ({max_depth})"
+            ));
+        }
+        match current {
+            Term::InjectedLabel(label) => {
+                for param in &label.parameters {
+                    check_kast_sort_depth(param, max_depth)?;
+                }
+            }
+            Term::Token { sort, .. } => {
+                check_kast_sort_depth(sort, max_depth)?;
+            }
+            Term::Variable { sort, .. } => {
+                if let Some(sort) = sort {
+                    check_kast_sort_depth(sort, max_depth)?;
+                }
+            }
+            Term::Rewrite { left, right } => {
+                stack.push((left, depth + 1));
+                stack.push((right, depth + 1));
+            }
+            Term::As { pattern, alias } => {
+                stack.push((pattern, depth + 1));
+                stack.push((alias, depth + 1));
+            }
+            Term::Annotated { term, metadata } => {
+                if let Some(sort) = &metadata.sort {
+                    check_kast_sort_depth(sort, max_depth)?;
+                }
+                stack.push((term, depth + 1));
+            }
+            Term::Apply { label, arguments } => {
+                for param in &label.parameters {
+                    check_kast_sort_depth(param, max_depth)?;
+                }
+                for argument in arguments {
+                    stack.push((argument, depth + 1));
+                }
+            }
+            Term::Sequence(items) => {
+                // `term_to_kore` lowers `Sequence` to a right-nested `kseq` spine of depth
+                // `items.len()`, with item `i` nested at `depth + 1 + i`.
+                let spine_depth = depth.saturating_add(items.len());
+                if spine_depth > max_depth {
+                    return Err(format!(
+                        "KAST term nesting depth ({spine_depth}) exceeds maximum unparse depth ({max_depth})"
+                    ));
+                }
+                for (index, item) in items.iter().enumerate() {
+                    stack.push((item, depth.saturating_add(index + 1)));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn kore_sort_to_k_sort_at(sort: &KoreSort, depth: usize, max_depth: usize) -> Option<Sort> {
+    if depth > max_depth {
+        return None;
+    }
+    let KoreSort::Application { name, arguments } = sort else {
+        return None;
+    };
+    let k_name = krs_unparse::decode_kore(name.strip_prefix("Sort")?);
+    let mut params = Vec::with_capacity(arguments.len());
+    for arg in arguments {
+        params.push(kore_sort_to_k_sort_at(arg, depth + 1, max_depth)?);
+    }
+    Some(Sort {
+        name: k_name,
+        parameters: params,
+    })
+}
+
+fn infer_program_sort_from_pattern(
+    pattern: &KorePattern,
+    unparser: &krs_unparse::Unparser,
+    module_sorts: &std::collections::BTreeSet<Sort>,
+) -> Option<Sort> {
+    let candidate = |pat: &KorePattern| {
+        let kore_sort = unparser.result_sort_of_pattern(pat)?;
+        let k_sort = kore_sort_to_k_sort(&kore_sort)?;
+        module_sorts.contains(&k_sort).then_some(k_sort)
+    };
+    if let Some(sort) = candidate(pattern)
+        && !sort.is_builtin(BuiltinSort::K)
+        && !sort.is_builtin(BuiltinSort::KItem)
+    {
+        return Some(sort);
+    }
+    let stripped = strip_outer_injs(pattern);
+    if !std::ptr::eq(stripped, pattern)
+        && let Some(sort) = candidate(stripped)
+        && !sort.is_builtin(BuiltinSort::K)
+        && !sort.is_builtin(BuiltinSort::KItem)
+    {
+        return Some(sort);
+    }
+    candidate(pattern)
 }
 
 /// Convert textual KAST into canonical text and KAST JSON v4.
@@ -2388,5 +3146,569 @@ endmodule
                 "expected validate_concrete_kore_pattern to reject {bad_kore}"
             );
         }
+    }
+
+    #[test]
+    fn wasm_frontend_unparse_program_pretty_round_trip_and_unicode_properties() {
+        let definition = r#"
+requires "domains.md"
+module UNPARSE-SYNTAX
+  imports INT-SYNTAX
+  syntax Ident ::= r"[\\p{XID_Start}_]\\p{XID_Continue}*" [token]
+  syntax Expr ::= Int
+                | Ident
+                | "(" Expr ")" [bracket]
+                | "eval" "(" Expr ")" [symbol(evalWrap)]
+                | "let" Ident "=" Expr "in" Expr [symbol(letIn)]
+                > left: Expr "*" Expr [left, symbol(mul)]
+                > left: Expr "+" Expr [left, symbol(add)]
+endmodule
+
+module UNPARSE
+  imports UNPARSE-SYNTAX
+  imports INT
+  syntax InternalOnly ::= "secret" "(" Int ")" [symbol(secretNode)]
+  configuration <k> $PGM:Expr </k> <out> 0:Expr </out>
+  rule <k> eval(E:Expr) => .K </k> <out> _ => E </out>
+endmodule
+"#;
+        let mut frontend = compile_frontend(
+            &serde_json::json!({
+                "definition": definition,
+                "moduleName": "UNPARSE",
+                "syntaxModule": "UNPARSE-SYNTAX",
+                "includePrelude": true,
+            })
+            .to_string(),
+        )
+        .expect("frontend compiles");
+
+        // 1. Unicode `\p{XID_Start}` / `\p{XID_Continue}` in Wasm scanner + keyword disambiguation
+        //    (`letπ` is one Ident token; `let` is the keyword) + exact UTF-8 round-trip in program mode.
+        for source in [
+            "(1 + 2) * 3",
+            "1 + 2 * 3",
+            "let π = 42 in π + Élan",
+            "letπ + 変数_1",
+            "-7",
+            "0",
+        ] {
+            let parsed_json = frontend
+                .parse_program_inner(
+                    &serde_json::json!({
+                        "sort": "Expr",
+                        "program": source,
+                    })
+                    .to_string(),
+                )
+                .unwrap_or_else(|err| panic!("parseProgram({source:?}): {err}"));
+            let parsed: Value = serde_json::from_str(&parsed_json).unwrap();
+            let unparsed_json = frontend
+                .unparse_inner(
+                    &serde_json::json!({
+                        "kast": parsed["kast"],
+                        "mode": "program",
+                        "sort": "Expr",
+                        "strict": true,
+                    })
+                    .to_string(),
+                )
+                .unwrap_or_else(|err| panic!("unparse({source:?}): {err}"));
+            let unparsed: Value = serde_json::from_str(&unparsed_json).unwrap();
+            assert_eq!(unparsed["verified"], true, "{source}: {unparsed}");
+            assert_eq!(unparsed["warnings"], serde_json::json!([]), "{source}");
+            let reparsed_json = frontend
+                .parse_program_inner(
+                    &serde_json::json!({
+                        "sort": "Expr",
+                        "program": unparsed["text"].as_str().unwrap(),
+                    })
+                    .to_string(),
+                )
+                .unwrap_or_else(|err| panic!("reparse({source:?}): {err}"));
+            let reparsed: Value = serde_json::from_str(&reparsed_json).unwrap();
+            assert_eq!(
+                reparsed["kast"], parsed["kast"],
+                "round-trip KAST mismatch for {source:?} -> {:?}",
+                unparsed["text"]
+            );
+        }
+
+        // Verify `letπ` scanned as a single Ident token (not keyword `let` + `π`).
+        let let_pi: Value = serde_json::from_str(
+            &frontend
+                .parse_program_inner(
+                    &serde_json::json!({ "sort": "Expr", "program": "letπ" }).to_string(),
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(let_pi["kast"]["term"]["node"], "KToken");
+        assert_eq!(let_pi["kast"]["term"]["token"], "letπ");
+        assert!(
+            frontend
+                .parse_program_inner(
+                    &serde_json::json!({ "sort": "Expr", "program": "let" }).to_string(),
+                )
+                .is_err(),
+            "bare keyword `let` must not scan as an Ident"
+        );
+
+        // 2. KORE execution output: execute `eval((1 + 2) * 3)` through `WasmBackend`, pretty-print
+        //    the whole execution state in `pretty` mode, and extract the emitted AST term from
+        //    `<out>` to unparse in `program` mode (both with explicit `sort` and inferred `sort`).
+        let assembled_json = frontend
+            .assemble_configuration_inner(
+                &serde_json::json!({
+                    "program": { "text": "eval((1 + 2) * 3)" },
+                    "sort": "Expr",
+                })
+                .to_string(),
+            )
+            .expect("assemble configuration");
+        let assembled: Value = serde_json::from_str(&assembled_json).unwrap();
+        let compiled = frontend.compiled.as_ref().expect("compiled artifacts");
+        let mut backend_inst =
+            backend(&compiled.definition_kore, "UNPARSE", None, BackendOptions::default()).unwrap();
+        let exec_req: ExecuteRequest = deserialize_backend_request(
+            &serde_json::json!({ "state": assembled["kore"] }).to_string(),
+        )
+        .unwrap();
+        let exec_json = backend_inst.execute_json(exec_req).unwrap();
+        let exec: Value = serde_json::from_str(&exec_json).unwrap();
+        let final_state = &exec["leaves"][0]["state"];
+
+        // Pretty mode on the full configuration state.
+        let pretty_json = frontend
+            .unparse_inner(
+                &serde_json::json!({
+                    "kore": final_state,
+                    "mode": "pretty",
+                })
+                .to_string(),
+            )
+            .expect("pretty unparse of full state");
+        let pretty: Value = serde_json::from_str(&pretty_json).unwrap();
+        let pretty_text = pretty["text"].as_str().unwrap();
+        assert!(
+            pretty_text.contains("<out>") && pretty_text.contains("( 1 + 2 ) * 3"),
+            "unexpected pretty configuration:\n{pretty_text}"
+        );
+        assert_eq!(pretty["warnings"], serde_json::json!([]));
+
+        // Extract the `<out>` cell's Expr child directly from the KORE execution output.
+        let out_cell_arg = &final_state["term"]["args"][1]["args"][0];
+        let out_kore = serde_json::json!({
+            "format": "KORE",
+            "version": 1,
+            "term": out_cell_arg,
+        });
+        let emitted_program_json = frontend
+            .unparse_inner(
+                &serde_json::json!({
+                    "kore": out_kore,
+                    "mode": "program",
+                    "strict": true,
+                })
+                .to_string(),
+            )
+            .expect("program unparse of extracted KORE term with inferred sort");
+        let emitted_program: Value = serde_json::from_str(&emitted_program_json).unwrap();
+        assert_eq!(emitted_program["verified"], true);
+        assert_eq!(emitted_program["warnings"], serde_json::json!([]));
+        let reparsed_out: Value = serde_json::from_str(
+            &frontend
+                .parse_program_inner(
+                    &serde_json::json!({
+                        "sort": "Expr",
+                        "program": emitted_program["text"].as_str().unwrap(),
+                    })
+                    .to_string(),
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        let expected_out: Value = serde_json::from_str(
+            &frontend
+                .parse_program_inner(
+                    &serde_json::json!({
+                        "sort": "Expr",
+                        "program": "(1 + 2) * 3",
+                    })
+                    .to_string(),
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(reparsed_out["kast"], expected_out["kast"]);
+
+        // 3. `createFrontendFromJson` with and without `syntaxDefinitionKore`.
+        let frontend_json = definition_json::to_string(frontend.grammar.definition()).unwrap();
+        let syntax_def_kore = frontend
+            .compiled
+            .as_ref()
+            .unwrap()
+            .syntax_definition_kore
+            .clone();
+        let macros_kore = frontend.compiled.as_ref().unwrap().macros_kore.clone();
+
+        let mut from_json_no_unparse = create_frontend_from_json(
+            &serde_json::json!({
+                "frontendJson": frontend_json,
+                "mainModule": "UNPARSE",
+                "syntaxModule": "UNPARSE-SYNTAX",
+                "configurationVariables": { "PGM": "Expr" },
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let missing_err = from_json_no_unparse
+            .unparse_inner(&serde_json::json!({ "kore": out_kore }).to_string())
+            .unwrap_err();
+        assert!(missing_err.contains("syntaxDefinitionKore"), "{missing_err}");
+
+        let macros_only_err = create_frontend_from_json(
+            &serde_json::json!({
+                "frontendJson": frontend_json,
+                "mainModule": "UNPARSE",
+                "syntaxModule": "UNPARSE-SYNTAX",
+                "configurationVariables": { "PGM": "Expr" },
+                "macrosKore": macros_kore,
+            })
+            .to_string(),
+        )
+        .err()
+        .expect("macrosKore without syntaxDefinitionKore must fail");
+        assert!(macros_only_err.contains("syntaxDefinitionKore"), "{macros_only_err}");
+
+        let mut from_json_with_unparse = create_frontend_from_json(
+            &serde_json::json!({
+                "frontendJson": frontend_json,
+                "mainModule": "UNPARSE",
+                "syntaxModule": "UNPARSE-SYNTAX",
+                "configurationVariables": { "PGM": "Expr" },
+                "syntaxDefinitionKore": syntax_def_kore,
+                "macrosKore": macros_kore,
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let json_unparsed: Value = serde_json::from_str(
+            &from_json_with_unparse
+                .unparse_inner(
+                    &serde_json::json!({
+                        "kore": out_kore,
+                        "mode": "program",
+                        "sort": "Expr",
+                        "strict": true,
+                    })
+                    .to_string(),
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(json_unparsed["text"], emitted_program["text"]);
+        assert_eq!(json_unparsed["verified"], true);
+
+        // 4. Structured warnings and errors on unprintable symbols & invalid inputs.
+        let unprintable_kore = serde_json::json!({
+            "format": "KORE",
+            "version": 1,
+            "term": {
+                "tag": "App",
+                "name": "LblnoSuchSymbol",
+                "sorts": [],
+                "args": []
+            }
+        });
+        let non_strict_unprintable: Value = serde_json::from_str(
+            &frontend
+                .unparse_inner(
+                    &serde_json::json!({
+                        "kore": unprintable_kore,
+                        "mode": "program",
+                        "sort": "Expr",
+                    })
+                    .to_string(),
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(non_strict_unprintable["verified"], false);
+        assert_eq!(non_strict_unprintable["warnings"][0]["kind"], "unprintable");
+        assert!(
+            non_strict_unprintable["readBackError"]
+                .as_str()
+                .is_some_and(|msg| msg.contains("did not parse")),
+            "{non_strict_unprintable}"
+        );
+        let strict_err = frontend
+            .unparse_inner(
+                &serde_json::json!({
+                    "kore": unprintable_kore,
+                    "mode": "program",
+                    "sort": "Expr",
+                    "strict": true,
+                })
+                .to_string(),
+            )
+            .unwrap_err();
+        assert!(strict_err.contains("strict program unparse failed"), "{strict_err}");
+
+        // Invalid input combinations and unknown sorts produce clear errors.
+        assert!(
+            frontend
+                .unparse_inner(&serde_json::json!({ "mode": "pretty" }).to_string())
+                .unwrap_err()
+                .contains("exactly one of")
+        );
+        assert!(
+            frontend
+                .unparse_inner(
+                    &serde_json::json!({
+                        "kore": out_kore,
+                        "koreText": r#"\dv{SortInt{}}("1")"#,
+                    })
+                    .to_string(),
+                )
+                .unwrap_err()
+                .contains("exactly one of")
+        );
+        assert!(
+            frontend
+                .unparse_inner(
+                    &serde_json::json!({
+                        "kore": out_kore,
+                        "mode": "program",
+                        "sort": "NoSuchSort",
+                    })
+                    .to_string(),
+                )
+                .unwrap_err()
+                .contains("is not declared")
+        );
+        assert!(
+            frontend
+                .unparse_inner(
+                    &serde_json::json!({
+                        "koreText": "not valid kore {{{",
+                    })
+                    .to_string(),
+                )
+                .is_err()
+        );
+
+        // `create_frontend_from_json` eagerly validates malformed `syntaxDefinitionKore`.
+        let frontend_json = definition_json::to_string(frontend.grammar.definition()).unwrap();
+        let bad_syntax_err = create_frontend_from_json(
+            &serde_json::json!({
+                "frontendJson": frontend_json,
+                "mainModule": "UNPARSE",
+                "syntaxModule": "UNPARSE-SYNTAX",
+                "configurationVariables": { "PGM": "Expr" },
+                "syntaxDefinitionKore": "not valid kore {{{",
+            })
+            .to_string(),
+        )
+        .err()
+        .expect("malformed syntaxDefinitionKore must fail eagerly");
+        assert!(
+            bad_syntax_err.contains("syntaxDefinition.kore"),
+            "expected syntaxDefinition.kore parse error, got: {bad_syntax_err}"
+        );
+    }
+
+    #[test]
+    fn create_frontend_from_json_attaches_program_grammar_for_user_lists() {
+        let definition = r#"
+            module LISTS-SYNTAX
+              imports INT-SYNTAX
+              syntax Ints ::= List{Int, ","}
+              syntax Prog ::= "items(" Ints ")" [symbol(items)]
+            endmodule
+
+            module LISTS
+              imports LISTS-SYNTAX
+              imports INT
+              configuration <k> $PGM:Prog </k>
+            endmodule
+        "#;
+        let compiled = compile_frontend(
+            &serde_json::json!({
+                "definition": definition,
+                "moduleName": "LISTS",
+                "syntaxModule": "LISTS-SYNTAX",
+                "includePrelude": true,
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let compiled_artifacts = compiled.compiled.as_ref().unwrap();
+        let frontend_json = definition_json::to_string(compiled.grammar.definition()).unwrap();
+        let mut from_json = create_frontend_from_json(
+            &serde_json::json!({
+                "frontendJson": frontend_json,
+                "mainModule": "LISTS",
+                "syntaxModule": "LISTS-SYNTAX",
+                "configurationVariables": { "PGM": "Prog" },
+                "syntaxDefinitionKore": compiled_artifacts.syntax_definition_kore,
+                "macrosKore": compiled_artifacts.macros_kore,
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        let parsed: Value = serde_json::from_str(
+            &from_json
+                .parse_program_inner(
+                    &serde_json::json!({
+                        "program": "items(1, 2, 3)",
+                        "sort": "Prog",
+                    })
+                    .to_string(),
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        let unparsed: Value = serde_json::from_str(
+            &from_json
+                .unparse_inner(
+                    &serde_json::json!({
+                        "kast": parsed["kast"],
+                        "mode": "program",
+                        "sort": "Prog",
+                        "strict": true,
+                    })
+                    .to_string(),
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(unparsed["verified"], true, "{unparsed}");
+        assert_eq!(unparsed["text"], "items( 1 , 2 , 3 )");
+        assert!(
+            !unparsed["text"].as_str().unwrap().contains(".Ints"),
+            "expected program list spelling without .Ints terminator: {unparsed}"
+        );
+    }
+
+    #[test]
+    fn wasm_frontend_unparse_program_preserves_unsorted_ac_collection_order_by_default() {
+        let definition = r#"
+            module AC-SYNTAX
+              imports INT-SYNTAX
+              syntax BagItem ::= "item(" Int ")" [symbol(item)]
+              syntax MyBag ::= BagItem
+                             | MyBag "," MyBag [assoc, comm, left, symbol(joinBag)]
+            endmodule
+
+            module AC
+              imports AC-SYNTAX
+              imports INT
+              configuration <k> $PGM:MyBag </k>
+            endmodule
+        "#;
+        let mut frontend = compile_frontend(
+            &serde_json::json!({
+                "definition": definition,
+                "moduleName": "AC",
+                "syntaxModule": "AC-SYNTAX",
+                "includePrelude": true,
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let parsed: Value = serde_json::from_str(
+            &frontend
+                .parse_program_inner(
+                    &serde_json::json!({
+                        "program": "item(20) , item(3)",
+                        "sort": "MyBag",
+                    })
+                    .to_string(),
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        // Program mode defaults `sortCollections: false` so unsorted AC collections round-trip verbatim.
+        let unparsed: Value = serde_json::from_str(
+            &frontend
+                .unparse_inner(
+                    &serde_json::json!({
+                        "kast": parsed["kast"],
+                        "mode": "program",
+                        "sort": "MyBag",
+                    })
+                    .to_string(),
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(unparsed["verified"], true, "{unparsed}");
+        assert_eq!(unparsed["text"], "item( 20 ) , item( 3 )");
+
+        // Pretty mode still defaults `sortCollections: true` (alphanumeric sort: 3 before 20).
+        let pretty: Value = serde_json::from_str(
+            &frontend
+                .unparse_inner(
+                    &serde_json::json!({
+                        "kast": parsed["kast"],
+                        "mode": "pretty",
+                        "sort": "MyBag",
+                    })
+                    .to_string(),
+                )
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(pretty["text"], "item( 3 ) , item( 20 )");
+    }
+
+    #[test]
+    fn check_kast_term_depth_rejects_deep_terms_wide_sequences_and_deep_sorts() {
+        use k_rust::kast::{Label, Term};
+
+        let one = Term::Token {
+            token: "1".to_owned(),
+            sort: Sort::new("Int"),
+        };
+        assert!(check_kast_term_depth(&one, 8).is_ok());
+
+        // Deep KApply chain.
+        let mut deep = one.clone();
+        for _ in 0..20 {
+            deep = Term::Apply {
+                label: Label::new("wrap"),
+                arguments: vec![deep],
+            };
+        }
+        let err = check_kast_term_depth(&deep, 16).unwrap_err();
+        assert!(err.contains("exceeds maximum unparse depth"), "{err}");
+
+        // Wide KSequence spine.
+        let wide_seq = Term::Sequence(vec![one.clone(); 20]);
+        let err = check_kast_term_depth(&wide_seq, 16).unwrap_err();
+        assert!(err.contains("exceeds maximum unparse depth"), "{err}");
+
+        // Deeply nested KSort inside KToken.
+        let mut deep_sort = Sort::new("Int");
+        for _ in 0..20 {
+            deep_sort = Sort {
+                name: "Wrap".to_owned(),
+                parameters: vec![deep_sort],
+            };
+        }
+        let deep_sort_tok = Term::Token {
+            token: "1".to_owned(),
+            sort: deep_sort,
+        };
+        let err = check_kast_term_depth(&deep_sort_tok, 16).unwrap_err();
+        assert!(err.contains("exceeds maximum unparse depth"), "{err}");
+
+        // Deeply nested raw KAST sort string rejected before `parse_sort`.
+        let deep_sort_text = format!("{}Int{}", "Wrap{".repeat(32), "}".repeat(32));
+        let err = check_kast_sort_text_depth(&deep_sort_text, 16).unwrap_err();
+        assert!(err.contains("exceeds maximum unparse depth"), "{err}");
+        assert!(check_kast_sort_text_depth("Wrap{Wrap{Int}}", 16).is_ok());
     }
 }

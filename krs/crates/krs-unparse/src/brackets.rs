@@ -245,73 +245,96 @@ impl<'a> Brackets<'a> {
     ///
     /// `node` is read where it stands and each of its nodes is written to the result once, so
     /// the pass takes time and memory linear in the size of `node`.
-    pub fn add(
+    /// `node` with every bracket needed in context `(left_capture, right_capture)`, returning
+    /// `Err(depth)` if `max_depth` is `Some(limit)` and recursion/output depth would exceed `limit`.
+    pub fn try_add(
         &self,
         node: &Node,
         left_capture: Option<Applied<'_>>,
         right_capture: Option<Applied<'_>>,
-    ) -> Node {
+        max_depth: Option<usize>,
+    ) -> Result<Node, usize> {
+        self.add_at(node, left_capture, right_capture, 1, max_depth)
+    }
+
+    fn add_at(
+        &self,
+        node: &Node,
+        left_capture: Option<Applied<'_>>,
+        right_capture: Option<Applied<'_>>,
+        depth: usize,
+        max_depth: Option<usize>,
+    ) -> Result<Node, usize> {
+        if max_depth.is_some_and(|limit| depth > limit) {
+            return Err(depth);
+        }
         match node {
-            Node::App(app) => self.add_applied(Applied::of(app), left_capture, right_capture),
-            leaf => leaf.clone(),
+            Node::App(app) => {
+                self.add_applied_at(Applied::of(app), left_capture, right_capture, depth, max_depth)
+            }
+            leaf => Ok(leaf.clone()),
         }
     }
 
-    /// [`Self::add`] of the application `outer`.
-    fn add_applied(
+    /// [`Self::try_add`] of the application `outer`.
+    fn add_applied_at(
         &self,
         outer: Applied<'_>,
         left_capture: Option<Applied<'_>>,
         right_capture: Option<Applied<'_>>,
-    ) -> Node {
+        depth: usize,
+        max_depth: Option<usize>,
+    ) -> Result<Node, usize> {
+        if max_depth.is_some_and(|limit| depth > limit) {
+            return Err(depth);
+        }
         if outer.sym.name == "\\dv" || outer.sym.name == crate::instance::KORE_TEXT {
-            return Node::app(outer.sym.clone(), outer.args.to_vec());
+            return Ok(Node::app(outer.sym.clone(), outer.args.to_vec()));
         }
         let outer_fixity = self.fixity(outer.sym);
         let last = outer.args.len().saturating_sub(1);
-        let args = outer
-            .args
-            .iter()
-            .enumerate()
-            .map(|(position, inner)| {
-                let left = if position == 0 && outer_fixity & BARE_LEFT != 0 {
-                    left_capture
-                } else {
-                    Some(outer)
-                };
-                let right = if position == last && outer_fixity & BARE_RIGHT != 0 {
-                    right_capture
-                } else {
-                    Some(outer)
-                };
-                // An injection prints as its argument.
-                let mut inner = inner;
-                while let Node::App(app) = inner
-                    && app.sym.name == "inj"
-                    && let Some(child) = app.args.first()
-                {
-                    inner = child;
-                }
-                let bracket = if self.requires_bracket(outer, left, right, inner, position) {
-                    self.bracket(inner, outer, position)
-                } else {
-                    None
-                };
-                guarded(|| match &bracket {
-                    // The bracket's application of the child, which it borrows.
-                    Some(sym) => self.add_applied(
-                        Applied {
-                            sym,
-                            args: std::slice::from_ref(inner),
-                        },
-                        left,
-                        right,
-                    ),
-                    None => self.add(inner, left, right),
-                })
-            })
-            .collect();
-        Node::app(outer.sym.clone(), args)
+        let mut args = Vec::with_capacity(outer.args.len());
+        for (position, inner) in outer.args.iter().enumerate() {
+            let left = if position == 0 && outer_fixity & BARE_LEFT != 0 {
+                left_capture
+            } else {
+                Some(outer)
+            };
+            let right = if position == last && outer_fixity & BARE_RIGHT != 0 {
+                right_capture
+            } else {
+                Some(outer)
+            };
+            // An injection prints as its argument.
+            let mut inner = inner;
+            while let Node::App(app) = inner
+                && app.sym.name == "inj"
+                && let Some(child) = app.args.first()
+            {
+                inner = child;
+            }
+            let bracket = if self.requires_bracket(outer, left, right, inner, position) {
+                self.bracket(inner, outer, position)
+            } else {
+                None
+            };
+            let child = guarded(|| match &bracket {
+                // The bracket's application of the child, which it borrows.
+                Some(sym) => self.add_applied_at(
+                    Applied {
+                        sym,
+                        args: std::slice::from_ref(inner),
+                    },
+                    left,
+                    right,
+                    depth + 1,
+                    max_depth,
+                ),
+                None => self.add_at(inner, left, right, depth + 1, max_depth),
+            })?;
+            args.push(child);
+        }
+        Ok(Node::app(outer.sym.clone(), args))
     }
 }
 

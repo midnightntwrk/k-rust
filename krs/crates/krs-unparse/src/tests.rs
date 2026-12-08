@@ -1215,3 +1215,242 @@ fn a_list_twice_as_long_prints_with_twice_the_copies() {
     eprintln!("copies: {short} at 200 events, {long} at 400");
     assert!(long <= 2 * short, "{short} copies at 200, {long} at 400");
 }
+
+#[test]
+fn try_print_kore_with_max_depth_rejects_deep_terms_and_nary_connectives() {
+    let unparser = Unparser::from_kore(LONG_LIST, "").expect("KORE");
+    let (shallow, expected) = long_list(8);
+    let printed = unparser
+        .try_print_kore_with_max_depth(&shallow, &Options::default(), 64)
+        .expect("shallow term within depth bound");
+    assert_eq!(printed.text, expected);
+
+    let (deep, _) = long_list(300);
+    let error = unparser
+        .try_print_kore_with_max_depth(&deep, &Options::default(), 64)
+        .expect_err("deep term must be rejected before recursion");
+    assert!(
+        error.to_string().contains("exceeds maximum unparse depth"),
+        "{error}"
+    );
+
+    // An n-ary `\and` of 100 shallow leaves expands into a 100-deep binary tree under
+    // `unflatten_and_or`, so it must also be caught by the pre-flight depth check.
+    let sort_int = k_rust::kore::ast::Sort::Application {
+        name: "SortInt".to_owned(),
+        arguments: Vec::new(),
+    };
+    let leaf = Pattern::DomainValue {
+        sort: sort_int.clone(),
+        value: "1".into(),
+    };
+    let wide_and = Pattern::And {
+        sort: sort_int,
+        arguments: vec![leaf; 100],
+    };
+    let error = unparser
+        .try_print_kore_with_max_depth(&wide_and, &Options::default(), 64)
+        .expect_err("wide n-ary \\and must be rejected before unflatten_and_or");
+    assert!(
+        error.to_string().contains("exceeds maximum unparse depth"),
+        "{error}"
+    );
+}
+
+#[test]
+fn try_print_kore_with_max_depth_rejects_balanced_ac_or_cyclic_alias_deep_sort_and_brackets() {
+    // 1. Shallow balanced AC collection tree (depth 8, 128 leaves) flattens into a 128-deep spine
+    //    under `sort_collections` and must be rejected when `max_depth` is 64.
+    const AC_SYNTAX: &str = r#"[]
+module AC
+  sort SortBag{} []
+  sort SortItem{} []
+  symbol Lblbag{}(SortBag{}, SortBag{}) : SortBag{}
+    [assoc{}(), comm{}(), format{}("%1 %2"), unit{}("Lblunit")]
+  symbol Lblunit{}() : SortBag{} [format{}(".Bag")]
+  symbol Lblitem{}(SortInt{}) : SortBag{} [format{}("i(%1)")]
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+endmodule []"#;
+    let ac = Unparser::from_kore(AC_SYNTAX, "").expect("AC syntax");
+    let int_sort = k_rust::kore::ast::Sort::Application {
+        name: "SortInt".to_owned(),
+        arguments: Vec::new(),
+    };
+    let sym = |name: &str| k_rust::kore::ast::Symbol {
+        name: name.to_owned(),
+        sort_parameters: Vec::new(),
+    };
+    let mut leaves: Vec<Pattern> = (0..128)
+        .map(|i| Pattern::Application {
+            symbol: sym("Lblitem"),
+            arguments: vec![Pattern::DomainValue {
+                sort: int_sort.clone(),
+                value: i.to_string().into(),
+            }],
+        })
+        .collect();
+    while leaves.len() > 1 {
+        let mut next = Vec::with_capacity(leaves.len() / 2);
+        let mut iter = leaves.into_iter();
+        while let (Some(l), Some(r)) = (iter.next(), iter.next()) {
+            next.push(Pattern::Application {
+                symbol: sym("Lblbag"),
+                arguments: vec![l, r],
+            });
+        }
+        leaves = next;
+    }
+    let balanced_bag = leaves.pop().unwrap();
+    let error = ac
+        .try_print_kore_with_max_depth(&balanced_bag, &Options::default(), 64)
+        .expect_err("balanced AC collection exceeding max_depth on flatten must be rejected");
+    assert!(
+        error.to_string().contains("exceeds maximum unparse depth"),
+        "{error}"
+    );
+
+    // 2. Shallow balanced `\or` tree with 128 distinct disjuncts must be rejected by `dedupe_disjuncts`.
+    let mut disjuncts: Vec<Pattern> = (0..128)
+        .map(|i| Pattern::DomainValue {
+            sort: int_sort.clone(),
+            value: i.to_string().into(),
+        })
+        .collect();
+    while disjuncts.len() > 1 {
+        let mut next = Vec::with_capacity(disjuncts.len() / 2);
+        let mut iter = disjuncts.into_iter();
+        while let (Some(l), Some(r)) = (iter.next(), iter.next()) {
+            next.push(Pattern::Or {
+                sort: int_sort.clone(),
+                arguments: vec![l, r],
+            });
+        }
+        disjuncts = next;
+    }
+    let balanced_or = disjuncts.pop().unwrap();
+    let error = ac
+        .try_print_kore_with_max_depth(&balanced_or, &Options::default(), 64)
+        .expect_err("balanced \\or exceeding max_depth on dedupe_disjuncts must be rejected");
+    assert!(
+        error.to_string().contains("exceeds maximum unparse depth"),
+        "{error}"
+    );
+
+    // 3. Cyclic `alias-rec` reversal must trip `max_depth` instead of recursing to `REVERSAL_BOUND`.
+    let cyc = synthetic(&format!("{F_OF_X}, {F_OF_X}"), "alias-rec{}()");
+    let shallow_f = pattern("Lblf{}(Lbla{}())");
+    let error = cyc
+        .try_print_kore_with_max_depth(&shallow_f, &Options::default(), 32)
+        .expect_err("cyclic alias-rec reversal must be bounded by max_depth");
+    assert!(
+        error.to_string().contains("exceeds maximum unparse depth"),
+        "{error}"
+    );
+
+    // 4. Deep `Sort` nesting must be rejected by `check_pattern_depth`.
+    let mut deep_sort = int_sort.clone();
+    for _ in 0..80 {
+        deep_sort = k_rust::kore::ast::Sort::Application {
+            name: "SortWrap".to_owned(),
+            arguments: vec![deep_sort],
+        };
+    }
+    let deep_sort_pat = Pattern::Top { sort: deep_sort };
+    let error = ac
+        .try_print_kore_with_max_depth(&deep_sort_pat, &Options::default(), 64)
+        .expect_err("deep Sort nesting must be rejected before printing");
+    assert!(
+        error.to_string().contains("exceeds maximum unparse depth"),
+        "{error}"
+    );
+
+    // 5. Bracket insertion doubling tree depth past `max_depth` must be rejected before printing.
+    const BRACKET_SYNTAX: &str = r#"[]
+module BRK
+  sort SortE{} []
+  symbol Lblmul{}(SortE{}, SortE{}) : SortE{} [format{}("%1 * %2"), left{}(Lblmul{}()), priorities{}(Lbladd{}())]
+  symbol Lbladd{}(SortE{}, SortE{}) : SortE{} [format{}("%1 + %2"), left{}(Lbladd{}())]
+  symbol Lblbrk{}(SortE{}) : SortE{} [bracket{}(), format{}("( %1 )")]
+  symbol Lbla{}() : SortE{} [format{}("a")]
+endmodule []"#;
+    let brk = Unparser::from_kore(BRACKET_SYNTAX, "").expect("bracket syntax");
+    let a = Pattern::Application {
+        symbol: sym("Lbla"),
+        arguments: Vec::new(),
+    };
+    // Depth 12 alternating `mul(add(..., a), a)`: each `add` inside `mul` inserts a bracket,
+    // growing output depth past 16 while input depth is only 12.
+    let mut expr = a.clone();
+    for _ in 0..5 {
+        let added = Pattern::Application {
+            symbol: sym("Lbladd"),
+            arguments: vec![expr, a.clone()],
+        };
+        expr = Pattern::Application {
+            symbol: sym("Lblmul"),
+            arguments: vec![added, a.clone()],
+        };
+    }
+    let error = brk
+        .try_print_kore_with_max_depth(&expr, &Options::default(), 14)
+        .expect_err("bracket expansion exceeding max_depth must be rejected before printing");
+    assert!(
+        error.to_string().contains("exceeds maximum unparse depth"),
+        "{error}"
+    );
+
+    // 6. Non-recursive depth-amplifying alias `h(w(w(w(X)))) => g(X)` applied bottom-up to
+    //    `g^20(a)` (input depth 22) grows output height to 81 > max_depth(40) and must be rejected
+    //    inside `Reverser::try_expand` before any deep clone/comparison runs.
+    const AMP_SYNTAX: &str = r#"[]
+module AMP
+  sort SortS{} []
+  symbol Lblh{}(SortS{}) : SortS{} [format{}("h(%1)")]
+  symbol Lblw{}(SortS{}) : SortS{} [format{}("w(%1)")]
+  symbol Lblg{}(SortS{}) : SortS{} [format{}("g(%1)")]
+  symbol Lbla{}() : SortS{} [format{}("a")]
+endmodule []"#;
+    const AMP_MACROS: &str = r#"
+axiom{R} \equals{SortS{}, R}(
+  Lblh{}(Lblw{}(Lblw{}(Lblw{}(X:SortS{})))),
+  Lblg{}(X:SortS{})
+) [alias'Kywd'{}()]
+"#;
+    let amp = Unparser::from_kore(AMP_SYNTAX, AMP_MACROS).expect("amplifying unparser");
+    let mut g_chain = Pattern::Application {
+        symbol: sym("Lbla"),
+        arguments: Vec::new(),
+    };
+    for _ in 0..20 {
+        g_chain = Pattern::Application {
+            symbol: sym("Lblg"),
+            arguments: vec![g_chain],
+        };
+    }
+    let error = amp
+        .try_print_kore_with_max_depth(&g_chain, &Options::default(), 40)
+        .expect_err("multiplicative alias height amplification must be rejected");
+    assert!(
+        error.to_string().contains("exceeds maximum unparse depth"),
+        "{error}"
+    );
+
+    // 7. Malformed arity-0 AC or `\or` KORE patterns must not panic in `nest`.
+    let empty_or = Pattern::Or {
+        sort: int_sort.clone(),
+        arguments: Vec::new(),
+    };
+    let _ = ac
+        .try_print_kore_with_max_depth(&empty_or, &Options::default(), 64)
+        .expect("empty \\or must not panic");
+    let nested_empty_bag = Pattern::Application {
+        symbol: sym("Lblbag"),
+        arguments: vec![Pattern::Application {
+            symbol: sym("Lblbag"),
+            arguments: Vec::new(),
+        }],
+    };
+    let _ = ac
+        .try_print_kore_with_max_depth(&nested_empty_bag, &Options::default(), 64)
+        .expect("arity-0 AC child must not panic");
+}

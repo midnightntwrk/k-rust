@@ -1629,6 +1629,7 @@ dependencies = [
  "k-rust-hook-validate",
  "k-rust-hooks",
  "k-rust-hooks-abi",
+ "krs-unparse",
  "serde",
  "serde_json",
  "sha2 0.11.0",
@@ -1819,6 +1820,7 @@ version = "0.1.0"
 dependencies = [
  "expect-test",
  "k-rust-domain",
+ "k-rust-regex",
  "krs-compiler",
  "krs-diagnostic",
  "krs-ir",
@@ -2023,6 +2025,7 @@ name = "krs-syntax"
 version = "0.1.0"
 dependencies = [
  "expect-test",
+ "k-rust-regex",
  "krs-diagnostic",
  "krs-ir",
  "krs-test-support",

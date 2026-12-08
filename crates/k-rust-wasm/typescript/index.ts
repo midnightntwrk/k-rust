@@ -226,6 +226,66 @@ export interface CreateFrontendFromJsonOptions {
   syntaxModule?: string
   /** Declared configuration variable sorts keyed by variable name (with or without `$`). */
   configurationVariables: Readonly<Record<string, string>>
+  /** Optional `syntaxDefinition.kore` text enabling `Frontend.unparse()`. */
+  syntaxDefinitionKore?: string
+  /** Optional `macros.kore` text used with `syntaxDefinitionKore` for alias reversal in `Frontend.unparse()`. */
+  macrosKore?: string
+}
+
+export type UnparseMode = 'program' | 'pretty'
+export type UnparseListSpelling = 'program' | 'k'
+
+export type UnparseWarningKind =
+  | 'unprintable'
+  | 'short-colors'
+  | 'invalid-format'
+  | 'reversal-bound'
+  | 'regex-terminal'
+  | 'instance'
+  | 'ungrouped'
+  | 'grouped'
+  | 'empty-list'
+
+export interface UnparseWarning {
+  kind: UnparseWarningKind
+  message: string
+  symbols?: string[]
+  sorts?: string[]
+  symbol?: string
+}
+
+export type FrontendUnparseInput =
+  | { kore: Kore; koreText?: never; kast?: never }
+  | { koreText: string; kore?: never; kast?: never }
+  | { kast: Kast; kore?: never; koreText?: never }
+
+export type FrontendUnparseOptions = FrontendUnparseInput & {
+  /** Printing mode: `'program'` (strict surface syntax with read-back verification) or `'pretty'` (default, `krun --output pretty`). */
+  mode?: UnparseMode
+  /** Target K sort for `'program'` mode read-back verification (inferred from KORE or `$PGM` when omitted). */
+  sort?: string
+  /** Syntax module for `'program'` mode read-back and KAST token hooks (defaults to `syntaxModule`). */
+  moduleName?: string
+  /** Emit 256-color ANSI escape codes (defaults to false). */
+  color?: boolean
+  /** Reverse `alias` / `alias-rec` rules (defaults to true in `'pretty'` mode; `'program'` mode tries reversed then unreversed when omitted). */
+  reverseAliases?: boolean
+  /** Sort associative-commutative collection items by their printed text (defaults to true in `'pretty'` mode and false in `'program'` mode so unsorted AST collections round-trip verbatim). */
+  sortCollections?: boolean
+  /** How user lists are written (`'program'` or `'k'`). */
+  listSpelling?: UnparseListSpelling
+  /** Throw if any warning occurred or (in `'program'` mode) read-back verification failed (defaults to false). */
+  strict?: boolean
+}
+
+export interface UnparsedTerm {
+  text: string
+  warnings: UnparseWarning[]
+  grouped: string[]
+  /** Present in `'program'` mode: whether `parseProgram(text)` reproduced the input term. */
+  verified?: boolean
+  /** Present in `'program'` mode when `verified === false`: why read-back failed. */
+  readBackError?: string
 }
 
 export interface FrontendParseProgramOptions {
@@ -3021,6 +3081,10 @@ export class Frontend {
     return JSON.parse(
       this.#wasm.assembleConfiguration(JSON.stringify(options)),
     ) as AssembledConfiguration
+  }
+
+  unparse(options: FrontendUnparseOptions): UnparsedTerm {
+    return JSON.parse(this.#wasm.unparse(JSON.stringify(options))) as UnparsedTerm
   }
 
   free(): void {

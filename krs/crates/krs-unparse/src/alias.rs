@@ -46,11 +46,12 @@ pub(crate) struct Reverser<'a> {
     data: &'a PrintData,
     macros: &'a [Macro],
     symbols: BTreeSet<&'a str>,
+    max_depth: Option<usize>,
     /// Set when a chain of reversals reached [`REVERSAL_BOUND`]: the symbol whose reversal was cut off.
     pub exceeded: Option<String>,
 }
 
-type Substitution = BTreeMap<String, Node>;
+type Substitution = BTreeMap<String, (Node, usize)>;
 
 impl<'a> Reverser<'a> {
     pub fn new(data: &'a PrintData, macros: &'a [Macro]) -> Self {
@@ -62,35 +63,69 @@ impl<'a> Reverser<'a> {
             data,
             macros,
             symbols,
+            max_depth: None,
             exceeded: None,
         }
     }
 
-    pub fn expand(&mut self, node: &Node) -> Node {
-        self.expand_with(node)
+    pub const fn with_max_depth(mut self, max_depth: Option<usize>) -> Self {
+        self.max_depth = max_depth;
+        self
     }
 
-    /// `node` with its arguments reversed, each on a chain of its own, and then itself.
-    fn expand_with(&mut self, node: &Node) -> Node {
+    pub fn try_expand(&mut self, node: &Node) -> Result<Node, usize> {
+        let (expanded, _) = self.expand_with(node, 1)?;
+        Ok(expanded)
+    }
+
+    fn check_depth(&self, depth: usize) -> Result<(), usize> {
+        if self.max_depth.is_some_and(|limit| depth > limit) {
+            Err(depth)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// `node` with its arguments reversed, each on a chain of its own, and then itself,
+    /// returning `(expanded_node, subtree_height)`.
+    fn expand_with(&mut self, node: &Node, call_depth: usize) -> Result<(Node, usize), usize> {
+        self.check_depth(call_depth)?;
         let Node::App(app) = node else {
-            return node.clone();
+            return Ok((node.clone(), 1));
         };
+        let mut args = Vec::with_capacity(app.args.len());
+        let mut max_child_height = 0usize;
+        for argument in &app.args {
+            let (expanded_arg, child_height) =
+                guarded(|| self.expand_with(argument, call_depth + 1))?;
+            max_child_height = max_child_height.max(child_height);
+            args.push(expanded_arg);
+        }
+        let height = 1 + max_child_height;
+        self.check_depth(height)?;
+        self.check_depth(call_depth.saturating_sub(1).saturating_add(height))?;
         let applied = App {
             sym: app.sym.clone(),
-            args: app
-                .args
-                .iter()
-                .map(|argument| guarded(|| self.expand_with(argument)))
-                .collect(),
+            args,
         };
-        self.reverse(applied, &BTreeSet::new(), 0)
+        self.reverse(applied, height, &BTreeSet::new(), 0, call_depth)
     }
 
-    /// `applied`, whose arguments are reversed, replaced by the first reversal on the chain that
-    /// applied `applied_rules` after `depth` reversals.
-    fn reverse(&mut self, applied: App, applied_rules: &BTreeSet<usize>, depth: usize) -> Node {
+    /// `applied`, whose arguments are reversed (and whose subtree height is `height`), replaced by
+    /// the first reversal on the chain that applied `applied_rules` after `depth` reversals.
+    fn reverse(
+        &mut self,
+        applied: App,
+        height: usize,
+        applied_rules: &BTreeSet<usize>,
+        depth: usize,
+        call_depth: usize,
+    ) -> Result<(Node, usize), usize> {
+        self.check_depth(call_depth)?;
+        self.check_depth(height)?;
+        self.check_depth(call_depth.saturating_sub(1).saturating_add(height))?;
         if !self.symbols.contains(applied.sym.name.as_str()) {
-            return Node::App(applied);
+            return Ok((Node::App(applied), height));
         }
         let term = Node::App(applied);
         for (index, rule) in self.macros.iter().enumerate() {
@@ -100,20 +135,24 @@ impl<'a> Reverser<'a> {
             if !rule.recursive && applied_rules.contains(&index) {
                 continue;
             }
-            let Some(substitution) = reversal(self.data, rule, &term) else {
+            if let Some(limit) = self.max_depth {
+                crate::stack::check_node_depth(&rule.right, limit)?;
+                crate::stack::check_node_depth(&rule.left, limit)?;
+            }
+            let Some(substitution) = reversal(self.data, rule, &term, self.max_depth)? else {
                 continue;
             };
             if depth >= REVERSAL_BOUND {
                 if let Node::App(app) = &term {
                     self.exceeded.get_or_insert_with(|| app.sym.name.clone());
                 }
-                return term;
+                return Ok((term, height));
             }
             let mut chain = applied_rules.clone();
             chain.insert(index);
-            return self.written(&rule.left, &substitution, &chain, depth + 1);
+            return self.written(&rule.left, &substitution, &chain, depth + 1, call_depth + 1);
         }
-        term
+        Ok((term, height))
     }
 
     /// The left-hand side `node` of a reversal under `substitution`, which [`reversal`] resolved:
@@ -126,34 +165,51 @@ impl<'a> Reverser<'a> {
         substitution: &Substitution,
         chain: &BTreeSet<usize>,
         depth: usize,
-    ) -> Node {
+        call_depth: usize,
+    ) -> Result<(Node, usize), usize> {
+        self.check_depth(call_depth)?;
         match node {
-            Node::Var { name, .. } => substitution
-                .get(name)
-                .cloned()
-                .unwrap_or_else(|| node.clone()),
-            Node::Str(_) => node.clone(),
+            Node::Var { name, .. } => {
+                let (value, height) = substitution
+                    .get(name)
+                    .cloned()
+                    .unwrap_or_else(|| (node.clone(), 1));
+                self.check_depth(height)?;
+                self.check_depth(call_depth.saturating_sub(1).saturating_add(height))?;
+                Ok((value, height))
+            }
+            Node::Str(_) => Ok((node.clone(), 1)),
             Node::App(app) if is_conjunction(app) => {
                 let conjunct = app
                     .args
                     .iter()
                     .find(|conjunct| matches!(conjunct, Node::Var { .. }))
                     .unwrap_or(&app.args[0]);
-                self.written(conjunct, substitution, chain, depth)
+                self.written(conjunct, substitution, chain, depth, call_depth + 1)
             }
-            Node::App(app) if app.sym.name == "\\dv" => node.clone(),
+            Node::App(app) if app.sym.name == "\\dv" => {
+                let height = crate::stack::node_depth(node);
+                self.check_depth(height)?;
+                Ok((node.clone(), height))
+            }
             Node::App(app) => {
+                let mut args = Vec::with_capacity(app.args.len());
+                let mut max_child_height = 0usize;
+                for argument in &app.args {
+                    let (written_arg, child_height) = guarded(|| {
+                        self.written(argument, substitution, chain, depth, call_depth + 1)
+                    })?;
+                    max_child_height = max_child_height.max(child_height);
+                    args.push(written_arg);
+                }
+                let height = 1 + max_child_height;
+                self.check_depth(height)?;
+                self.check_depth(call_depth.saturating_sub(1).saturating_add(height))?;
                 let rebuilt = App {
                     sym: app.sym.clone(),
-                    args: app
-                        .args
-                        .iter()
-                        .map(|argument| {
-                            guarded(|| self.written(argument, substitution, chain, depth))
-                        })
-                        .collect(),
+                    args,
                 };
-                self.reverse(rebuilt, chain, depth)
+                self.reverse(rebuilt, height, chain, depth, call_depth + 1)
             }
         }
     }
@@ -171,45 +227,62 @@ impl<'a> Reverser<'a> {
 ///    symbols, conjunctions and domain values (no other connective has one term to print).
 /// 4. Verification by construction: that term, matched against the left-hand side, must give
 ///    back `term` through the right-hand side.
-fn reversal(data: &PrintData, rule: &Macro, term: &Node) -> Option<Substitution> {
+fn reversal(
+    data: &PrintData,
+    rule: &Macro,
+    term: &Node,
+    max_depth: Option<usize>,
+) -> Result<Option<Substitution>, usize> {
     let mut substitution = Substitution::new();
-    if !matches(data, &rule.right, term, &mut substitution) || !writable(&rule.left) {
-        return None;
+    if !matches(data, &rule.right, term, &mut substitution, 1, max_depth)?
+        || !writable(&rule.left, 1, max_depth)?
+    {
+        return Ok(None);
     }
     let mut pending = Vec::new();
-    conjunctions(&rule.left, &mut pending);
+    conjunctions(&rule.left, &mut pending, 1, max_depth)?;
     while !pending.is_empty() {
         let before = pending.len();
         let mut unresolved = Vec::new();
         for conjunction in pending {
-            let Some(value) = conjunction
-                .args
-                .iter()
-                .find_map(|conjunct| instantiate(conjunct, &substitution))
-            else {
+            let mut resolved_value = None;
+            for conjunct in &conjunction.args {
+                if let Some((value, _)) = instantiate(conjunct, &substitution, 1, max_depth)? {
+                    resolved_value = Some(value);
+                    break;
+                }
+            }
+            let Some(value) = resolved_value else {
                 unresolved.push(conjunction);
                 continue;
             };
-            if !conjunction
-                .args
-                .iter()
-                .all(|conjunct| matches(data, conjunct, &value, &mut substitution))
-            {
-                return None;
+            let mut all_match = true;
+            for conjunct in &conjunction.args {
+                if !matches(data, conjunct, &value, &mut substitution, 1, max_depth)? {
+                    all_match = false;
+                    break;
+                }
+            }
+            if !all_match {
+                return Ok(None);
             }
         }
         if unresolved.len() == before {
-            return None;
+            return Ok(None);
         }
         pending = unresolved;
     }
-    let reversed = instantiate(&rule.left, &substitution)?;
+    let Some((reversed, _)) = instantiate(&rule.left, &substitution, 1, max_depth)? else {
+        return Ok(None);
+    };
     let mut expansion = Substitution::new();
-    if !matches(data, &rule.left, &reversed, &mut expansion) {
-        return None;
+    if !matches(data, &rule.left, &reversed, &mut expansion, 1, max_depth)? {
+        return Ok(None);
     }
-    let expanded = instantiate(&rule.right, &expansion)?;
-    same_value(data, &expanded, term).then_some(substitution)
+    let Some((expanded, _)) = instantiate(&rule.right, &expansion, 1, max_depth)? else {
+        return Ok(None);
+    };
+    Ok(same_value(data, &expanded, term, 1, max_depth)?.then_some(substitution))
 }
 
 /// Whether `expanded` is `term`, compared by key, but for the sort an injection at the root
@@ -217,7 +290,16 @@ fn reversal(data: &PrintData, rule: &Macro, term: &Node) -> Option<Substitution>
 /// into the position's sort, so `zeroAlias = inj{Int, Exp}(0)` prints `inj{Int, KItem}(0)`, the
 /// alias's sort `Exp` being one the position (`KItem`) admits. An alias of a sort the position
 /// does not admit (`Stmt` where a `Value` stands) is no term there.
-fn same_value(data: &PrintData, expanded: &Node, term: &Node) -> bool {
+fn same_value(
+    data: &PrintData,
+    expanded: &Node,
+    term: &Node,
+    depth: usize,
+    max_depth: Option<usize>,
+) -> Result<bool, usize> {
+    if max_depth.is_some_and(|limit| depth > limit) {
+        return Err(depth);
+    }
     if let (Node::App(left), Node::App(right)) = (expanded, term)
         && left.sym.name == "inj"
         && right.sym.name == "inj"
@@ -226,39 +308,69 @@ fn same_value(data: &PrintData, expanded: &Node, term: &Node) -> bool {
             (Some(alias), Some(position)) => data.less_than_eq(alias, position),
             _ => false,
         };
-        return admitted
-            && left.sym.formals.first() == right.sym.formals.first()
-            && left.args.len() == right.args.len()
-            && left
-                .args
-                .iter()
-                .zip(&right.args)
-                .all(|(left, right)| same_term(data, left, right));
+        if !admitted
+            || left.sym.formals.first() != right.sym.formals.first()
+            || left.args.len() != right.args.len()
+        {
+            return Ok(false);
+        }
+        for (left, right) in left.args.iter().zip(&right.args) {
+            if !same_term(data, left, right, depth + 1, max_depth)? {
+                return Ok(false);
+            }
+        }
+        return Ok(true);
     }
-    same_term(data, expanded, term)
+    same_term(data, expanded, term, depth, max_depth)
 }
 
 /// Whether `left` and `right` are one term: equal keys, but for domain values, which are equal
 /// when they are one value of their sort ([`PrintData::same_domain_value`]): an axiom's `1.5` is
 /// the state's `0.15000000000000000e1`.
-fn same_term(data: &PrintData, left: &Node, right: &Node) -> bool {
+fn same_term(
+    data: &PrintData,
+    left: &Node,
+    right: &Node,
+    depth: usize,
+    max_depth: Option<usize>,
+) -> Result<bool, usize> {
+    if max_depth.is_some_and(|limit| depth > limit) {
+        return Err(depth);
+    }
     match (left, right) {
         (Node::App(left), Node::App(right))
             if left.sym.name == "\\dv" && right.sym.name == "\\dv" =>
         {
-            same_domain_value(data, left, right)
+            Ok(same_domain_value(data, left, right))
         }
         (Node::App(left), Node::App(right)) => {
-            left.sym == right.sym
-                && left.sym.formals == right.sym.formals
-                && left.args.len() == right.args.len()
-                && left
-                    .args
-                    .iter()
-                    .zip(&right.args)
-                    .all(|(left, right)| guarded(|| same_term(data, left, right)))
+            if left.sym != right.sym
+                || left.sym.formals != right.sym.formals
+                || left.args.len() != right.args.len()
+            {
+                return Ok(false);
+            }
+            for (left, right) in left.args.iter().zip(&right.args) {
+                if !guarded(|| same_term(data, left, right, depth + 1, max_depth))? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
         }
-        _ => left.key() == right.key(),
+        (
+            Node::Var {
+                name: left_name,
+                set: left_set,
+                sort: left_sort,
+            },
+            Node::Var {
+                name: right_name,
+                set: right_set,
+                sort: right_sort,
+            },
+        ) => Ok(left_name == right_name && left_set == right_set && left_sort == right_sort),
+        (Node::Str(left), Node::Str(right)) => Ok(left == right),
+        _ => Ok(false),
     }
 }
 
@@ -278,48 +390,105 @@ fn same_domain_value(data: &PrintData, left: &App, right: &App) -> bool {
 }
 
 /// Whether `node` writes only variables, domain values, conjunctions and symbols' applications.
-fn writable(node: &Node) -> bool {
+fn writable(node: &Node, depth: usize, max_depth: Option<usize>) -> Result<bool, usize> {
+    if max_depth.is_some_and(|limit| depth > limit) {
+        return Err(depth);
+    }
     match node {
-        Node::Var { .. } | Node::Str(_) => true,
+        Node::Var { .. } | Node::Str(_) => Ok(true),
         Node::App(app) => {
-            (app.sym.name == "\\and"
+            if !(app.sym.name == "\\and"
                 || app.sym.name == "\\dv"
                 || !BUILTINS.contains(&app.sym.name.as_str()))
-                && app.args.iter().all(writable)
+            {
+                return Ok(false);
+            }
+            for argument in &app.args {
+                if !writable(argument, depth + 1, max_depth)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
         }
     }
 }
 
 /// The conjunctions of `node`, outermost first.
-fn conjunctions<'n>(node: &'n Node, found: &mut Vec<&'n App>) {
+fn conjunctions<'n>(
+    node: &'n Node,
+    found: &mut Vec<&'n App>,
+    depth: usize,
+    max_depth: Option<usize>,
+) -> Result<(), usize> {
+    if max_depth.is_some_and(|limit| depth > limit) {
+        return Err(depth);
+    }
     if let Node::App(app) = node {
         if is_conjunction(app) {
             found.push(app);
         }
         for argument in &app.args {
-            conjunctions(argument, found);
+            conjunctions(argument, found, depth + 1, max_depth)?;
         }
     }
+    Ok(())
 }
 
 /// `node` under `substitution`, `None` while a variable of it is unbound; a conjunction is the
 /// value of its first conjunct that has one ([`reversal`] checks that the others agree).
-fn instantiate(node: &Node, substitution: &Substitution) -> Option<Node> {
+fn instantiate(
+    node: &Node,
+    substitution: &Substitution,
+    depth: usize,
+    max_depth: Option<usize>,
+) -> Result<Option<(Node, usize)>, usize> {
+    if max_depth.is_some_and(|limit| depth > limit) {
+        return Err(depth);
+    }
     match node {
-        Node::Var { name, .. } => substitution.get(name).cloned(),
-        Node::Str(_) => Some(node.clone()),
-        Node::App(app) if is_conjunction(app) => app
-            .args
-            .iter()
-            .find_map(|conjunct| instantiate(conjunct, substitution)),
-        Node::App(app) => Some(Node::App(App {
-            sym: app.sym.clone(),
-            args: app
-                .args
-                .iter()
-                .map(|argument| guarded(|| instantiate(argument, substitution)))
-                .collect::<Option<_>>()?,
-        })),
+        Node::Var { name, .. } => match substitution.get(name) {
+            Some((value, height)) => {
+                let total = depth.saturating_sub(1).saturating_add(*height);
+                if max_depth.is_some_and(|limit| total > limit) {
+                    return Err(total);
+                }
+                Ok(Some((value.clone(), *height)))
+            }
+            None => Ok(None),
+        },
+        Node::Str(_) => Ok(Some((node.clone(), 1))),
+        Node::App(app) if is_conjunction(app) => {
+            for conjunct in &app.args {
+                if let Some(result) = instantiate(conjunct, substitution, depth + 1, max_depth)? {
+                    return Ok(Some(result));
+                }
+            }
+            Ok(None)
+        }
+        Node::App(app) => {
+            let mut args = Vec::with_capacity(app.args.len());
+            let mut max_child_height = 0usize;
+            for argument in &app.args {
+                let Some((arg, child_height)) =
+                    guarded(|| instantiate(argument, substitution, depth + 1, max_depth))?
+                else {
+                    return Ok(None);
+                };
+                max_child_height = max_child_height.max(child_height);
+                args.push(arg);
+            }
+            let height = 1 + max_child_height;
+            if max_depth.is_some_and(|limit| height > limit) {
+                return Err(height);
+            }
+            Ok(Some((
+                Node::App(App {
+                    sym: app.sym.clone(),
+                    args,
+                }),
+                height,
+            )))
+        }
     }
 }
 
@@ -344,46 +513,68 @@ fn matches(
     pattern: &Node,
     subject: &Node,
     substitution: &mut Substitution,
-) -> bool {
+    depth: usize,
+    max_depth: Option<usize>,
+) -> Result<bool, usize> {
+    if max_depth.is_some_and(|limit| depth > limit) {
+        return Err(depth);
+    }
     match pattern {
         Node::Var { name, sort, .. } => {
-            if let Some(bound) = substitution.get(name) {
-                return same_term(data, bound, subject);
+            if let Some((bound, _)) = substitution.get(name) {
+                return same_term(data, bound, subject, depth, max_depth);
             }
             // A variable binds a term of its sort or a subsort, as expansion binds it.
             if matches!(sort, Sort::Application { .. })
                 && sort_of(subject)
                     .is_some_and(|subject_sort| !data.less_than_eq(subject_sort, sort))
             {
-                return false;
+                return Ok(false);
             }
-            substitution.insert(name.clone(), subject.clone());
-            true
+            let subject_height = crate::stack::node_depth(subject);
+            if max_depth.is_some_and(|limit| subject_height > limit) {
+                return Err(subject_height);
+            }
+            substitution.insert(name.clone(), (subject.clone(), subject_height));
+            Ok(true)
         }
-        Node::Str(text) => matches!(subject, Node::Str(other) if other == text),
-        Node::App(pattern_app) if is_conjunction(pattern_app) => pattern_app
-            .args
-            .iter()
-            .all(|conjunct| matches(data, conjunct, subject, substitution)),
+        Node::Str(text) => Ok(matches!(subject, Node::Str(other) if other == text)),
+        Node::App(pattern_app) if is_conjunction(pattern_app) => {
+            for conjunct in &pattern_app.args {
+                if !matches(data, conjunct, subject, substitution, depth + 1, max_depth)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
         Node::App(pattern_app) => {
             let Node::App(subject_app) = subject else {
-                return false;
+                return Ok(false);
             };
             // A domain value matches the same value, however the subject spells it.
             if pattern_app.sym.name == "\\dv" && subject_app.sym.name == "\\dv" {
-                return same_domain_value(data, pattern_app, subject_app);
+                return Ok(same_domain_value(data, pattern_app, subject_app));
             }
             if subject_app.sym != pattern_app.sym {
-                return mismatched_symbols(data, pattern_app, subject_app, substitution);
+                return mismatched_symbols(
+                    data,
+                    pattern_app,
+                    subject_app,
+                    substitution,
+                    depth,
+                    max_depth,
+                );
             }
-            subject_app.args.len() == pattern_app.args.len()
-                && pattern_app
-                    .args
-                    .iter()
-                    .zip(&subject_app.args)
-                    .all(|(pattern, subject)| {
-                        guarded(|| matches(data, pattern, subject, substitution))
-                    })
+            if subject_app.args.len() != pattern_app.args.len() {
+                return Ok(false);
+            }
+            for (pattern, subject) in pattern_app.args.iter().zip(&subject_app.args) {
+                if !guarded(|| matches(data, pattern, subject, substitution, depth + 1, max_depth))?
+                {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
         }
     }
 }
@@ -399,23 +590,28 @@ fn mismatched_symbols(
     pattern: &App,
     subject: &App,
     substitution: &mut Substitution,
-) -> bool {
+    depth: usize,
+    max_depth: Option<usize>,
+) -> Result<bool, usize> {
+    if max_depth.is_some_and(|limit| depth > limit) {
+        return Err(depth);
+    }
     if subject.sym.name == "inj" && pattern.sym.name == "inj" {
         let (Some(subject_to), Some(pattern_to)) =
             (subject.sym.formals.get(1), pattern.sym.formals.get(1))
         else {
-            return false;
+            return Ok(false);
         };
         if subject_to != pattern_to {
-            return false;
+            return Ok(false);
         }
         let (Some(a), Some(b)) = (subject.sym.formals.first(), pattern.sym.formals.first()) else {
-            return false;
+            return Ok(false);
         };
         let (Some(pattern_child), Some(subject_child)) =
             (pattern.args.first(), subject.args.first())
         else {
-            return false;
+            return Ok(false);
         };
         if data
             .subsorts
@@ -423,7 +619,14 @@ fn mismatched_symbols(
             .is_some_and(|supersorts| supersorts.contains(a))
         {
             let narrowed = injection(b, a, pattern_child.clone());
-            return matches(data, &narrowed, subject_child, substitution);
+            return matches(
+                data,
+                &narrowed,
+                subject_child,
+                substitution,
+                depth + 1,
+                max_depth,
+            );
         }
         if data
             .subsorts
@@ -431,22 +634,29 @@ fn mismatched_symbols(
             .is_some_and(|supersorts| supersorts.contains(b))
         {
             let widened = injection(a, b, subject_child.clone());
-            return matches(data, pattern_child, &widened, substitution);
+            return matches(
+                data,
+                pattern_child,
+                &widened,
+                substitution,
+                depth + 1,
+                max_depth,
+            );
         }
-        return false;
+        return Ok(false);
     }
     if subject.sym.name != "inj" {
-        return false;
+        return Ok(false);
     }
     let Some(Node::App(child)) = subject.args.first() else {
-        return false;
+        return Ok(false);
     };
     if !data
         .overloads
         .get(&child.sym.name)
         .is_some_and(|overloads| overloads.contains(&pattern.sym.name))
     {
-        return false;
+        return Ok(false);
     }
     let mut greater = App {
         sym: pattern.sym.clone(),
@@ -458,7 +668,7 @@ fn mismatched_symbols(
             child.sym.arguments.get(index),
             child.args.get(index),
         ) else {
-            return false;
+            return Ok(false);
         };
         if wide == narrow {
             greater.args.push(argument.clone());
@@ -471,6 +681,8 @@ fn mismatched_symbols(
         &Node::App(pattern.clone()),
         &Node::App(greater),
         substitution,
+        depth + 1,
+        max_depth,
     )
 }
 

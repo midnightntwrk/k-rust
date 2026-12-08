@@ -95,6 +95,7 @@ use crate::node::{Node, from_pattern, instantiate, to_pattern};
 
 pub use crate::float::llvm_float_text;
 pub use crate::format::{decode_kore, enquote, enquote_string};
+pub use crate::stack::DEFAULT_WASM_MAX_DEPTH;
 
 /// Which K printer to reproduce.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -504,6 +505,48 @@ impl Unparser {
             .map(|declaration| declaration.arguments.as_slice())
     }
 
+    /// Infer the instantiated KORE result sort of `pattern` from its outermost node and
+    /// `syntaxDefinition.kore`'s symbol declarations; `None` when the sort is not known.
+    #[must_use]
+    pub fn result_sort_of_pattern(&self, pattern: &Pattern) -> Option<k_rust::kore::ast::Sort> {
+        match pattern {
+            Pattern::DomainValue { sort, .. }
+            | Pattern::Top { sort }
+            | Pattern::Bottom { sort }
+            | Pattern::And { sort, .. }
+            | Pattern::Or { sort, .. }
+            | Pattern::Not { sort, .. }
+            | Pattern::Next { sort, .. }
+            | Pattern::Implies { sort, .. }
+            | Pattern::Iff { sort, .. }
+            | Pattern::Rewrites { sort, .. }
+            | Pattern::Exists { sort, .. }
+            | Pattern::Forall { sort, .. } => Some(sort.clone()),
+            Pattern::Ceil { result_sort, .. }
+            | Pattern::Floor { result_sort, .. }
+            | Pattern::Equals { result_sort, .. }
+            | Pattern::In { result_sort, .. } => Some(result_sort.clone()),
+            Pattern::Variable(variable) => Some(variable.sort.clone()),
+            Pattern::Mu { variable, .. } | Pattern::Nu { variable, .. } => {
+                Some(variable.sort.clone())
+            }
+            Pattern::Application { symbol, .. }
+            | Pattern::AssociativeApplication { symbol, .. } => {
+                if symbol.name == "inj" {
+                    return symbol.sort_parameters.get(1).cloned();
+                }
+                let sym = node::Sym::new(symbol.name.clone(), symbol.sort_parameters.clone());
+                let mut stub = Node::app(sym, Vec::new());
+                instantiate(&mut stub, &self.data.declarations);
+                match &stub {
+                    Node::App(app) => app.sym.sort.clone(),
+                    _ => None,
+                }
+            }
+            Pattern::String(_) => None,
+        }
+    }
+
     /// Build the printer from the text of `syntaxDefinition.kore` and `macros.kore`.
     ///
     /// # Errors
@@ -565,8 +608,116 @@ impl Unparser {
         printed
     }
 
+    /// Pre-flight nesting-depth check matching [`Self::try_print_kore`]: on `wasm32` targets,
+    /// enforces [`DEFAULT_WASM_MAX_DEPTH`] iteratively before any recursive pass or sort walk
+    /// runs; on native targets, this is a no-op.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UnparseError`] on `wasm32` if `pattern` (or any embedded `Sort`) exceeds
+    /// [`DEFAULT_WASM_MAX_DEPTH`].
+    pub fn check_depth(&self, pattern: &Pattern) -> Result<(), UnparseError> {
+        #[cfg(target_family = "wasm")]
+        {
+            Self::check_depth_with_max_depth(pattern, DEFAULT_WASM_MAX_DEPTH)
+        }
+        #[cfg(not(target_family = "wasm"))]
+        {
+            let _ = pattern;
+            Ok(())
+        }
+    }
+
+    /// Iteratively checks that `pattern` (and its embedded sorts) fits within `max_depth`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UnparseError`] if `pattern` exceeds `max_depth`.
+    pub fn check_depth_with_max_depth(
+        pattern: &Pattern,
+        max_depth: usize,
+    ) -> Result<(), UnparseError> {
+        stack::check_pattern_depth(pattern, max_depth).map_err(|depth| {
+            UnparseError(format!(
+                "term nesting depth ({depth}) exceeds maximum unparse depth ({max_depth})"
+            ))
+        })
+    }
+
+    /// Print a KORE pattern, enforcing [`DEFAULT_WASM_MAX_DEPTH`] on `wasm32` targets where
+    /// native stack growth is unavailable, and delegating directly to [`Self::print_kore`] on
+    /// native targets.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UnparseError`] on `wasm32` if the pattern's nesting depth exceeds
+    /// [`DEFAULT_WASM_MAX_DEPTH`].
+    pub fn try_print_kore(&self, pattern: &Pattern, options: &Options) -> Result<Printed, UnparseError> {
+        #[cfg(target_family = "wasm")]
+        {
+            self.try_print_kore_with_max_depth(pattern, options, DEFAULT_WASM_MAX_DEPTH)
+        }
+        #[cfg(not(target_family = "wasm"))]
+        {
+            Ok(self.print_kore(pattern, options))
+        }
+    }
+
+    /// Print a KORE pattern with an explicit recursion depth bound `max_depth`.
+    ///
+    /// Checks the effective nesting depth of `pattern` iteratively before any recursive pass runs,
+    /// and re-checks after alias reversal before formatting, returning [`UnparseError`] instead of
+    /// overflowing a fixed call stack.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UnparseError`] if the pattern (or its alias-reversed tree) exceeds `max_depth`.
+    pub fn try_print_kore_with_max_depth(
+        &self,
+        pattern: &Pattern,
+        options: &Options,
+        max_depth: usize,
+    ) -> Result<Printed, UnparseError> {
+        stack::check_pattern_depth(pattern, max_depth).map_err(|depth| {
+            UnparseError(format!(
+                "term nesting depth ({depth}) exceeds maximum unparse depth ({max_depth})"
+            ))
+        })?;
+        let unread = |printed: &Printed| {
+            printed
+                .warnings
+                .iter()
+                .any(|warning| matches!(warning, Warning::Grouped(_) | Warning::EmptyList(_)))
+        };
+        let printed = self.print_once_bounded(pattern, *options, Some(max_depth))?;
+        if options.mode == Mode::Pretty && options.reverse_aliases && unread(&printed) {
+            let unreversed = self.print_once_bounded(
+                pattern,
+                Options {
+                    reverse_aliases: false,
+                    ..*options
+                },
+                Some(max_depth),
+            )?;
+            if !unread(&unreversed) {
+                return Ok(unreversed);
+            }
+        }
+        Ok(printed)
+    }
+
     /// [`Self::print_kore`], reversing aliases as `options` says, whatever the print groups.
     fn print_once(&self, pattern: &Pattern, options: Options) -> Printed {
+        self.print_once_bounded(pattern, options, None)
+            .expect("unbounded print cannot hit a depth error")
+    }
+
+    fn print_once_bounded(
+        &self,
+        pattern: &Pattern,
+        options: Options,
+        max_depth: Option<usize>,
+    ) -> Result<Printed, UnparseError> {
         let mut problems = Problems::default();
         // The LLVM runtime prints every Float it returns in MPFR's form, before kprint reverses
         // aliases.
@@ -576,26 +727,44 @@ impl Unparser {
         let pattern = floats.as_ref().unwrap_or(pattern);
         let mut node = unflatten_and_or(&from_pattern(pattern));
         instantiate(&mut node, &self.data.declarations);
-        let mut exceeded = None;
-        if options.reverse_aliases {
-            let mut reverser = Reverser::new(&self.data, &self.macros);
-            node = reverser.expand(&node);
-            exceeded = reverser.exceeded;
-        }
-        let sort = |node: &Node, problems: &mut Problems| {
-            if options.sort_collections {
-                sort_collections(&self.data, node, problems)
-            } else {
-                node.clone()
+        let depth_error = |limit: usize| {
+            move |depth: usize| {
+                UnparseError(format!(
+                    "unparsed term nesting depth ({depth}) exceeds maximum unparse depth ({limit})"
+                ))
             }
         };
-        node = sort(&node, &mut problems);
+        let mut exceeded = None;
+        if options.reverse_aliases {
+            let mut reverser = Reverser::new(&self.data, &self.macros).with_max_depth(max_depth);
+            node = reverser
+                .try_expand(&node)
+                .map_err(depth_error(max_depth.unwrap_or(0)))?;
+            exceeded = reverser.exceeded;
+        }
+        if let Some(limit) = max_depth {
+            stack::check_node_depth(&node, limit).map_err(depth_error(limit))?;
+        }
+        if options.sort_collections {
+            node = sort_collections(&self.data, &node, &mut problems, max_depth)
+                .map_err(depth_error(max_depth.unwrap_or(0)))?;
+            if let Some(limit) = max_depth {
+                stack::check_node_depth(&node, limit).map_err(depth_error(limit))?;
+            }
+        }
         let fallback = match options.mode {
             Mode::Pretty => {
                 let vars = singleton_vars(&node);
                 node = filter_substitution(&self.data, &node, &vars, &mut problems);
-                node = dedupe_disjuncts(&node);
-                node = sort(&node, &mut problems);
+                node = dedupe_disjuncts(&node, max_depth)
+                    .map_err(depth_error(max_depth.unwrap_or(0)))?;
+                if options.sort_collections {
+                    node = sort_collections(&self.data, &node, &mut problems, max_depth)
+                        .map_err(depth_error(max_depth.unwrap_or(0)))?;
+                }
+                if let Some(limit) = max_depth {
+                    stack::check_node_depth(&node, limit).map_err(depth_error(limit))?;
+                }
                 Fallback::Parentheses
             }
             Mode::Program => Fallback::Nothing,
@@ -615,8 +784,16 @@ impl Unparser {
             &mut empty_lists,
             options.list_spelling == ListSpelling::Program,
         );
+        if let Some(limit) = max_depth {
+            stack::check_node_depth(&node, limit).map_err(depth_error(limit))?;
+        }
         let brackets = Brackets::new(&self.data, fallback);
-        node = brackets.add(&node, None, None);
+        node = brackets
+            .try_add(&node, None, None, max_depth)
+            .map_err(depth_error(max_depth.unwrap_or(0)))?;
+        if let Some(limit) = max_depth {
+            stack::check_node_depth(&node, limit).map_err(depth_error(limit))?;
+        }
         let unbracketed = brackets.unbracketed();
         // Keys printed while sorting are not output: only the final pass reports.
         let mut problems = Problems::default();
@@ -670,11 +847,11 @@ impl Unparser {
                 list(&unbracketed)
             }
         };
-        Printed {
+        Ok(Printed {
             text,
             warnings,
             grouped,
-        }
+        })
     }
 }
 

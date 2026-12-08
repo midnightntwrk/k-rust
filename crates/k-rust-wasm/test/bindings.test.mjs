@@ -8,6 +8,7 @@ import {
   compileDefinition,
   compileFrontend,
   createBackend,
+  createFrontendFromJson,
   default as init,
   formatKoreDefinition,
   parseKast,
@@ -912,6 +913,226 @@ test('Frontend round-trips provenance-decorated typed KAST into backend executio
       /exactly one of 'text' or 'kast'/,
     )
   } finally {
+    frontend.free()
+  }
+})
+
+test('Frontend.unparse renders program and pretty modes in WebAssembly and supports Unicode regex properties', () => {
+  const definition = String.raw`
+    module LANG-SYNTAX
+      imports INT-SYNTAX
+      syntax Id ::= r"[\\p{XID_Start}_]\\p{XID_Continue}*" [token]
+      syntax Exp ::= Id
+                   | Int
+                   | "(" Exp ")" [bracket]
+                   > left:
+                     Exp "*" Exp [left, symbol(mul)]
+                   > left:
+                     Exp "+" Exp [left, symbol(add)]
+                   > "let" Id "=" Exp [symbol(letBind)]
+    endmodule
+
+    module LANG
+      imports LANG-SYNTAX
+      imports INT
+      configuration <k> $PGM:Exp </k> <out> 0:Int </out>
+      rule <k> let _X:Id = E:Exp => E </k>
+    endmodule
+  `
+  const compiled = compileDefinition({
+    definition,
+    moduleName: 'LANG',
+    syntaxModule: 'LANG-SYNTAX',
+    includePrelude: true,
+  })
+  assert.deepEqual(compiled.diagnostics, [])
+
+  const frontend = compileFrontend({
+    definition,
+    moduleName: 'LANG',
+    syntaxModule: 'LANG-SYNTAX',
+    includePrelude: true,
+  })
+  const backend = createBackend({
+    definitionKore: compiled.definitionKore,
+    moduleName: 'LANG',
+  })
+  try {
+    // 1. Unicode identifiers + keyword longest-match (`letπ` is an Id, `let π = ...` is letBind).
+    const parsedIdent = frontend.parseProgram({ program: 'letπ', sort: 'Exp' })
+    const unparsedIdent = frontend.unparse({ kast: parsedIdent.kast, mode: 'program', sort: 'Exp' })
+    assert.equal(unparsedIdent.text, 'letπ')
+    assert.equal(unparsedIdent.verified, true)
+    assert.deepEqual(unparsedIdent.warnings, [])
+
+    // 2. Bracket insertion for precedence (`(1 + 2) * 3` vs `1 + 2 * 3`), plus exact negative Int.
+    const parsedLet = frontend.parseProgram({
+      program: 'let Élan = (1 + -2) * 3',
+      sort: 'Exp',
+    })
+    const unparsedLet = frontend.unparse({ kast: parsedLet.kast, mode: 'program', sort: 'Exp' })
+    assert.equal(unparsedLet.verified, true)
+    assert.deepEqual(
+      frontend.parseProgram({ program: unparsedLet.text, sort: 'Exp' }).kast,
+      parsedLet.kast,
+    )
+
+    // 3. Execute in WasmBackend, pretty-print full state, and extract cell term for program-mode unparse.
+    const initial = frontend.assembleConfiguration({ program: { kast: parsedLet.kast } })
+    const exec = backend.execute({ state: initial.kore })
+    const finalState = exec.leaves[0].state
+
+    const pretty = frontend.unparse({ kore: finalState, mode: 'pretty' })
+    assert.ok(pretty.text.includes('<k>'), `expected <k> cell in pretty output, got: ${pretty.text}`)
+    assert.ok(pretty.text.includes('<out>'), `expected <out> cell in pretty output, got: ${pretty.text}`)
+    assert.equal(pretty.verified, undefined)
+
+    // Extract the KSequence's first KItem inner Exp from <k> ... </k>.
+    const findApp = (node, name) => {
+      if (!node || typeof node !== 'object') return undefined
+      if (node.tag === 'App' && node.name === name) return node
+      if (Array.isArray(node.args)) {
+        for (const arg of node.args) {
+          const hit = findApp(arg, name)
+          if (hit) return hit
+        }
+      }
+      if (Array.isArray(node.patterns)) {
+        for (const p of node.patterns) {
+          const hit = findApp(p, name)
+          if (hit) return hit
+        }
+      }
+      return undefined
+    }
+    const kCell = findApp(finalState.term, "Lbl'-LT-'k'-GT-'")
+    assert.ok(kCell, `expected <k> cell in final state: ${printKore(finalState)}`)
+    const kseq = kCell.args[0]
+    assert.equal(kseq.name, 'kseq')
+    const expInj = kseq.args[0]
+    const expKore = {
+      format: 'KORE',
+      version: 1,
+      term: expInj.name === 'inj' ? expInj.args[0] : expInj,
+    }
+
+    const unparsedKore = frontend.unparse({ kore: expKore, mode: 'program' })
+    assert.equal(unparsedKore.verified, true)
+    assert.deepEqual(unparsedKore.warnings, [])
+    assert.equal(unparsedKore.text, '( 1 + -2 ) * 3')
+
+    // 4. `koreText` input works identically.
+    const unparsedText = frontend.unparse({
+      koreText: printKore(expKore),
+      mode: 'program',
+      sort: 'Exp',
+    })
+    assert.equal(unparsedText.text, unparsedKore.text)
+    assert.equal(unparsedText.verified, true)
+
+    // 5. Unknown/unprintable symbols surface structured warnings in non-strict mode and throw when strict: true.
+    const unknownKore = parseKore('LblunknownSym{}()').kore
+    const warnResult = frontend.unparse({ kore: unknownKore, mode: 'pretty' })
+    assert.ok(warnResult.warnings.length > 0, 'expected structured warning for unknown symbol')
+    assert.throws(
+      () => frontend.unparse({ kore: unknownKore, mode: 'pretty', strict: true }),
+      /unknownSym|unparse/,
+    )
+    assert.throws(
+      () => frontend.unparse({ kore: expKore, koreText: printKore(expKore), mode: 'program' }),
+      /exactly one of/,
+    )
+
+    // 6. Deep KORE term is cleanly rejected by the wasm32 recursion-depth guard instead of trapping.
+    const oneInt = parseKore('\\dv{SortInt{}}("1")').kore.term
+    const oneExp = {
+      tag: 'App',
+      name: 'inj',
+      sorts: [{ tag: 'SortApp', name: 'SortInt', args: [] }, { tag: 'SortApp', name: 'SortExp', args: [] }],
+      args: [oneInt],
+    }
+    let deep = oneExp
+    for (let i = 0; i < 300; i += 1) {
+      deep = {
+        tag: 'App',
+        name: 'Lbladd',
+        sorts: [],
+        args: [oneExp, deep],
+      }
+    }
+    assert.throws(
+      () => frontend.unparse({ kore: { format: 'KORE', version: 1, term: deep }, mode: 'pretty' }),
+      /exceeds maximum unparse depth/,
+    )
+    // Deep `SortApp` nesting without explicit `sort` must also be rejected before sort inference.
+    let deepSort = { tag: 'SortApp', name: 'SortInt', args: [] }
+    for (let i = 0; i < 300; i += 1) {
+      deepSort = { tag: 'SortApp', name: 'SortWrap', args: [deepSort] }
+    }
+    assert.throws(
+      () =>
+        frontend.unparse({
+          kore: { format: 'KORE', version: 1, term: { tag: 'Top', sort: deepSort } },
+          mode: 'program',
+        }),
+      /exceeds maximum unparse depth/,
+    )
+    // Deep `{ kast }` terms and sorts must also be rejected before `SortInjector` / `term_to_kore`.
+    let deepKast = { node: 'KToken', sort: { node: 'KSort', name: 'Int', params: [] }, token: '1' }
+    for (let i = 0; i < 300; i += 1) {
+      deepKast = {
+        node: 'KApply',
+        label: { node: 'KLabel', name: 'add', params: [] },
+        arity: 2,
+        args: [{ node: 'KToken', sort: { node: 'KSort', name: 'Int', params: [] }, token: '1' }, deepKast],
+      }
+    }
+    assert.throws(
+      () =>
+        frontend.unparse({
+          kast: { format: 'KAST', version: 4, term: deepKast },
+          mode: 'pretty',
+        }),
+      /exceeds maximum unparse depth/,
+    )
+    let deepKastSort = { node: 'KSort', name: 'Int', params: [] }
+    for (let i = 0; i < 300; i += 1) {
+      deepKastSort = { node: 'KSort', name: 'Wrap', params: [deepKastSort] }
+    }
+    assert.throws(
+      () =>
+        frontend.unparse({
+          kast: {
+            format: 'KAST',
+            version: 4,
+            term: { node: 'KToken', sort: deepKastSort, token: '1' },
+          },
+          mode: 'pretty',
+        }),
+      /exceeds maximum unparse depth/,
+    )
+    // Deep `options.sort` strings must be rejected before recursive `parse_sort` on both paths.
+    const deepSortString = `${'Wrap{'.repeat(5000)}Int${'}'.repeat(5000)}`
+    assert.throws(
+      () =>
+        frontend.unparse({
+          kast: parsedIdent.kast,
+          mode: 'program',
+          sort: deepSortString,
+        }),
+      /exceeds maximum unparse depth/,
+    )
+    assert.throws(
+      () =>
+        frontend.unparse({
+          kore: expKore,
+          mode: 'program',
+          sort: deepSortString,
+        }),
+      /exceeds maximum unparse depth/,
+    )
+  } finally {
+    backend.free()
     frontend.free()
   }
 })
