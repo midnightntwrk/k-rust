@@ -1,5 +1,7 @@
 # KORE in K
 
+> **For agents (2026-12-09).** Read the current card and the decision record before working here: `/home/sebastiengllmt/git/workspaces/starstream-fv/inspirations/midnightntwrk/k-rust/draft-personal/k-semantics-core-2026-11/ACTIVE-CARD.md` and `/home/sebastiengllmt/git/workspaces/starstream-fv/inspirations/midnightntwrk/k-rust/draft-personal/k-semantics-core-2026-11/DECISIONS.md`. They are in the main checkout's untracked `draft-personal/`, which a worktree does not have, so use these absolute paths.
+
 `kore.k` is a K definition whose configuration holds an encoded KORE object definition and an encoded initial term, and whose rules compute every configuration reachable from that term to which no rule of the object definition applies: the final configurations that `krun --search` returns.
 Its job is to be mutated.
 Each mutant of `kore.k` is a wrong reading of KORE, and a set of cases that kills the mutants is a set of small object definitions that tell those readings apart.
@@ -249,6 +251,8 @@ A mutation without `expect` is held to be killed: kink-flow's `run` exits 1, wit
 A survivor is accounted for by a control, `expect = "survive"` with its argument in the `misunderstanding` (`fn-last-of-priority`), or by a `[[waiver]] check = "mutation"` in `FLOW.toml`, for a survivor the corpus should kill and does not.
 `FLOW.toml` waives one: `owise-beside-above-200-read`, which c60 alone killed until c60's expectation stopped holding (f96ea29d24; a program whose expectation does not hold kills nothing), and which has no killer in the retired flow since c60's refusal is final there (a8's ruling, 2026-11-27); it cites `kk:t211-eq-owise-prio250`.
 A waiver enters no lock, so adding it moved no line of `kink.lock`; a kill would make it lapse, and `run` then exits 1 until it is dropped.
+
+> **2026-12-09.** The portable (no-Z3) build below cannot run the native `kore.k` at main `4750b54a45`: loading it fails with "requires native Z3 sort inference" (measured on the legacy cases, `native/LEGACY-FLOW.toml`). For `native/FLOW.toml` and `native/LEGACY-FLOW.toml`, build kink-flow with Z3 instead: `with-z3-static-5.3.3 cargo build --release -p kink-flow --locked` ("Building" in `native/README.md`'s kink flow section). Whether this retired encoded flow still loads without Z3 was not measured.
 
 Build kink-flow in a target directory of its own (the portable profile, no Z3), from a k-rust with kink's landing 7a or later: `FLOW.toml` states its waivers as `[[waiver]]` tables and its implementation names no protocol, and `kink.lock` names no `version`, which a kink-flow from before landing 6 refuses; one waiver is a mutation waiver (`check = "mutation"`), which a kink-flow from before landing 7a refuses. Then run from this directory:
 
