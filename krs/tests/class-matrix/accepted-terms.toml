@@ -15846,14 +15846,14 @@ syntax Stmt ::= "cTAG" "(" KItem "," KItem ")" [symbol(cmdCTAG), format(%1%2%3%4
 
 [accept."terms/rule/subject/as-body/k::map![x -> 1]"]
 k = """
-rule cTAG ( V0:KItem , ( V0:KItem |-> 1 #as V1:Map ) ) => hold ( V0:KItem ) [label(case-TAG)]
+rule cTAG ( V0:KItem , ( ( V0:KItem |-> 1 ) #as V1:Map ) ) => hold ( V0:KItem ) [label(case-TAG)]
 
 syntax Stmt ::= "cTAG" "(" KItem "," KItem ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
 
 [accept."terms/rule/subject/as-body/map![x -> 1]"]
 k = """
-rule cTAG ( V0:KItem , ( V0:KItem |-> 1 #as V1:Map ) ) => hold ( V0:KItem ) [label(case-TAG)]
+rule cTAG ( V0:KItem , ( ( V0:KItem |-> 1 ) #as V1:Map ) ) => hold ( V0:KItem ) [label(case-TAG)]
 
 syntax Stmt ::= "cTAG" "(" KItem "," KItem ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -16042,14 +16042,14 @@ syntax Stmt ::= "cTAG" "(" KItem "," KItem ")" [symbol(cmdCTAG), format(%1%2%3%4
 
 [accept."terms/rule/subject/or-branch/k::map![x -> 1]"]
 k = """
-rule cTAG ( V0:KItem , ( V0:KItem |-> 1 #Or go ) ) => hold ( V0:KItem ) [label(case-TAG)]
+rule cTAG ( V0:KItem , ( ( V0:KItem |-> 1 ) #Or go ) ) => hold ( V0:KItem ) [label(case-TAG)]
 
 syntax Stmt ::= "cTAG" "(" KItem "," KItem ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
 
 [accept."terms/rule/subject/or-branch/map![x -> 1]"]
 k = """
-rule cTAG ( V0:KItem , ( V0:KItem |-> 1 #Or go ) ) => hold ( V0:KItem ) [label(case-TAG)]
+rule cTAG ( V0:KItem , ( ( V0:KItem |-> 1 ) #Or go ) ) => hold ( V0:KItem ) [label(case-TAG)]
 
 syntax Stmt ::= "cTAG" "(" KItem "," KItem ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -32603,7 +32603,7 @@ syntax Stmt ::= "cTAG" "(" KItem "," KItem ")" [symbol(cmdCTAG), format(%1%2%3%4
 
 [accept."notation/rule/subject/as-body/map![x -> 1, 2 -> 3]"]
 k = """
-rule cTAG ( V0:KItem , ( V0:KItem |-> 1 2 |-> 3 #as V1:Map ) ) => hold ( V0:KItem ) [label(case-TAG)]
+rule cTAG ( V0:KItem , ( ( V0:KItem |-> 1 2 |-> 3 ) #as V1:Map ) ) => hold ( V0:KItem ) [label(case-TAG)]
 
 syntax Stmt ::= "cTAG" "(" KItem "," KItem ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -32668,7 +32668,7 @@ syntax Stmt ::= "cTAG" "(" KItem "," KItem ")" [symbol(cmdCTAG), format(%1%2%3%4
 
 [accept."notation/rule/subject/or-branch/map![0 -> 1]"]
 k = """
-rule cTAG ( V0:KItem , ( 0 |-> 1 #Or go ) ) => hold ( V0:KItem ) [label(case-TAG)]
+rule cTAG ( V0:KItem , ( ( 0 |-> 1 ) #Or go ) ) => hold ( V0:KItem ) [label(case-TAG)]
 
 syntax Stmt ::= "cTAG" "(" KItem "," KItem ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -32683,7 +32683,7 @@ syntax Stmt ::= "cTAG" "(" KItem "," KItem ")" [symbol(cmdCTAG), format(%1%2%3%4
 
 [accept."notation/rule/subject/or-branch/map![x -> 1, 2 -> 3]"]
 k = """
-rule cTAG ( V0:KItem , ( V0:KItem |-> 1 2 |-> 3 #Or go ) ) => hold ( V0:KItem ) [label(case-TAG)]
+rule cTAG ( V0:KItem , ( ( V0:KItem |-> 1 2 |-> 3 ) #Or go ) ) => hold ( V0:KItem ) [label(case-TAG)]
 
 syntax Stmt ::= "cTAG" "(" KItem "," KItem ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """
@@ -36965,7 +36965,7 @@ syntax Stmt ::= "cTAG" "(" KItem "," KItem ")" [symbol(cmdCTAG), format(%1%2%3%4
 
 [accept."notation/rule/subject/as-body/map![0 -> 1]"]
 k = """
-rule cTAG ( V0:KItem , ( 0 |-> 1 #as V1:Map ) ) => hold ( V0:KItem ) [label(case-TAG)]
+rule cTAG ( V0:KItem , ( ( 0 |-> 1 ) #as V1:Map ) ) => hold ( V0:KItem ) [label(case-TAG)]
 
 syntax Stmt ::= "cTAG" "(" KItem "," KItem ")" [symbol(cmdCTAG), format(%1%2%3%4 %5%6)]
 """

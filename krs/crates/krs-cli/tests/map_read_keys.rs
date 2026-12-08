@@ -337,7 +337,7 @@ pub fn cells_constant_key(
             ),
             (
                 "aliased-key",
-                "<k> pick => S:Stmt ... </k> <raw> ( seq _:Stmt #as S:Stmt ) |-> Rv:Value ... </raw>",
+                "<k> pick => S:Stmt ... </k> <raw> ( ( seq _:Stmt ) #as S:Stmt ) |-> Rv:Value ... </raw>",
             ),
             (
                 "either-key",

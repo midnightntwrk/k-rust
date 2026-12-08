@@ -8399,7 +8399,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<tl> ( ListItem(V0:KItem) _:List #as V1:List ) </tl>
+<tl> ( ( ListItem(V0:KItem) _:List ) #as V1:List ) </tl>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8427,7 +8427,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
-<tm> ( 0 |-> V0:KItem _:Map #as V1:Map ) </tm>
+<tm> ( ( 0 |-> V0:KItem _:Map ) #as V1:Map ) </tm>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8730,7 +8730,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tl> ( ListItem(V0:KItem) _:List #as V1:List ) </tl>
+<tl> ( ( ListItem(V0:KItem) _:List ) #as V1:List ) </tl>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -8758,7 +8758,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tm> ( 0 |-> V0:KItem _:Map #as V1:Map ) </tm>
+<tm> ( ( 0 |-> V0:KItem _:Map ) #as V1:Map ) </tm>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9322,7 +9322,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tl> ( ListItem(V0:KItem) _:List #as V1:List ) </tl>
+<tl> ( ( ListItem(V0:KItem) _:List ) #as V1:List ) </tl>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -9343,7 +9343,7 @@ syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
-<tm> ( 0 |-> V0:KItem _:Map #as V1:Map ) </tm>
+<tm> ( ( 0 |-> V0:KItem _:Map ) #as V1:Map ) </tm>
 
 syntax Stmt ::= "cTAG" [symbol(cmdCTAG), format(%1)]
 """
@@ -15326,7 +15326,7 @@ k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
 (<acc>
-<al> ( ListItem(V0:KItem) _:List #as V1:List ) </al>
+<al> ( ( ListItem(V0:KItem) _:List ) #as V1:List ) </al>
 ...
 </acc> => .Bag)
 (.Bag => <acc>
@@ -16255,7 +16255,7 @@ k = """
 claim [case-TAG]:
 <k> cTAG => .K ... </k>
 (<acc>
-<al> ( ListItem(V0:KItem) V1:List #as V2:List ) </al>
+<al> ( ( ListItem(V0:KItem) V1:List ) #as V2:List ) </al>
 ...
 </acc> => .Bag)
 (.Bag => <acc>
@@ -18357,7 +18357,7 @@ k = """
 rule [case-TAG]:
 <k> cTAG => .K ... </k>
 (<acc>
-<al> ( ListItem(V0:KItem) V1:List #as V2:List ) </al>
+<al> ( ( ListItem(V0:KItem) V1:List ) #as V2:List ) </al>
 ...
 </acc> => .Bag)
 (.Bag => <acc>

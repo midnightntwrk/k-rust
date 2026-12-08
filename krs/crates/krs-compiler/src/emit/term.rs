@@ -355,21 +355,22 @@ fn render_term_with_binders<'t>(
         }
         // `name @ pattern` is K's `( PATTERN #as Name:Sort )`, always
         // parenthesised (X13).
-        // A computation of several items is parenthesised inside it: K's `#as` binds tighter than
-        // `~>`, so `( a ~> b #as X:K )` would alias `b` alone.
+        // Any pattern open on the right (e.g. `~>`, `_List_`, `_Map_`, `_|->_`,
+        // `_Set_`, or an infix/prefix/mixfix production ending in a
+        // nonterminal) is parenthesised inside it: K's `#as` has no priority
+        // below those operators (and binds tighter than `~>`), so without
+        // parentheses `#as` is ambiguous with — or attaches to — the trailing
+        // operand alone.
         DefinitionTermKind::As { alias, pattern } => {
-            let sequence = matches!(
-                pattern.kind(),
-                DefinitionTermKind::KSequence { items, .. } if items.len() > 1
-            );
+            let (_, open_right) = term_open_ends(pattern, context)?;
             output.push("( ");
-            if sequence {
+            if open_right {
                 output.push("( ");
             }
             output.append(render_term_with_binders(
                 pattern, context, false, names, within,
             )?);
-            if sequence {
+            if open_right {
                 output.push(" )");
             }
             output.push(" #as ");
@@ -384,12 +385,20 @@ fn render_term_with_binders<'t>(
             output.push(" )");
         }
         // `A | B | C` is K's `( A #Or B #Or C )`, always parenthesised and
-        // left to right (X13).
+        // left to right (X13). Any alternative open on a side facing `#Or` is
+        // parenthesised: `#Or` has no priority below collection or user
+        // operators, so an unparenthesised open operand is ambiguous.
         DefinitionTermKind::Or { alternatives } => {
             output.push("( ");
+            let last = alternatives.len().saturating_sub(1);
             for (index, alternative) in alternatives.iter().enumerate() {
                 if index > 0 {
                     output.push(" #Or ");
+                }
+                let (open_left, open_right) = term_open_ends(alternative, context)?;
+                let parenthesize = (index > 0 && open_left) || (index < last && open_right);
+                if parenthesize {
+                    output.push("( ");
                 }
                 output.append(render_term_with_binders(
                     alternative,
@@ -398,6 +407,9 @@ fn render_term_with_binders<'t>(
                     names,
                     within,
                 )?);
+                if parenthesize {
+                    output.push(" )");
+                }
             }
             output.push(" )");
         }
@@ -808,6 +820,63 @@ fn render_builtin_argument<'t>(
         output.push(")");
     }
     Ok(output)
+}
+
+/// The open ends of any rendered term: whether its K spelling begins (`.0`) or
+/// ends (`.1`) with an unenclosed operand, so placing it next to an unprioritized
+/// or tighter connective (`#as`, `#Or`) would be ambiguous or mis-bind.
+fn term_open_ends(
+    term: &DefinitionTerm,
+    context: &EmitContext<'_>,
+) -> Result<(bool, bool), EmitError> {
+    match term.kind() {
+        DefinitionTermKind::KSequence { items, .. } => match items.as_slice() {
+            [] => Ok((false, false)),
+            [item] => term_open_ends(item, context),
+            _ => Ok((true, true)),
+        },
+        DefinitionTermKind::Map(_) | DefinitionTermKind::List(_) | DefinitionTermKind::Set(_) => {
+            Ok(collection_open_ends(term).unwrap_or((false, false)))
+        }
+        DefinitionTermKind::Application { application, .. } => match application {
+            ApplicationRef::Declared(symbol) => {
+                let production = context.production(symbol)?;
+                let open_left = matches!(
+                    production
+                        .items()
+                        .first()
+                        .map(krs_ir::GrammarProductionItem::kind),
+                    Some(GrammarProductionItemKind::NonTerminal { .. })
+                );
+                let open_right = matches!(
+                    production
+                        .items()
+                        .last()
+                        .map(krs_ir::GrammarProductionItem::kind),
+                    Some(GrammarProductionItemKind::NonTerminal { .. })
+                );
+                Ok((open_left, open_right))
+            }
+            ApplicationRef::Builtin(operation) => match operation.spec().k_notation {
+                BuiltinOperationNotation::Mixfix { pieces } if pieces.len() > 1 => Ok((
+                    pieces.first().is_some_and(|piece| piece.is_empty()),
+                    pieces.last().is_some_and(|piece| piece.is_empty()),
+                )),
+                BuiltinOperationNotation::Mixfix { .. } | BuiltinOperationNotation::Call { .. } => {
+                    Ok((false, false))
+                }
+            },
+            ApplicationRef::Generated(_) => Ok((false, false)),
+        },
+        DefinitionTermKind::Variable { .. }
+        | DefinitionTermKind::Token { .. }
+        | DefinitionTermKind::Cell { .. }
+        | DefinitionTermKind::Rewrite { .. }
+        | DefinitionTermKind::As { .. }
+        | DefinitionTermKind::Or { .. }
+        | DefinitionTermKind::Matches { .. }
+        | DefinitionTermKind::Let { .. } => Ok((false, false)),
+    }
 }
 
 /// The open ends of an operator-shaped collection term: whether its K spelling

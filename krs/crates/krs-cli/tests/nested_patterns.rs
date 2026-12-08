@@ -3849,7 +3849,7 @@ fn a1(
             "(<og> <om> 0 |-> V:Int R:Map </om> <ov> OgOv:Int </ov> </og> => <og> <om> R:Map [ 0 <- X:Int ] </om> <ov> OgOv:Int </ov> </og>)",
             "(<og> <om> 1 |-> V:Int R:Map </om> <ov> OgOv:Int </ov> </og> => <og> <om> R:Map [ 1 <- V:Int ] [ 0 <- X:Int ] </om> <ov> OgOv:Int </ov> </og>)",
             "(<o2g> <ma> 0 |-> V:Int </ma> <mb> 1 |-> W:Int R:Map </mb> <mc> C:Int </mc> </o2g> => <o2g> <ma> .Map [ 0 <- X:Int ] </ma> <mb> R:Map [ 1 <- X:Int ] </mb> <mc> C:Int </mc> </o2g>)",
-            "<acct> (<aframe> <am> ( 0 |-> V:Int _:Map #as MeAframeAm:Map ) </am> <aa> _:Int </aa> </aframe> => <aframe> <am> MeAframeAm:Map </am> <aa> X:Int </aa> </aframe>) ... </acct>",
+            "<acct> (<aframe> <am> ( ( 0 |-> V:Int _:Map ) #as MeAframeAm:Map ) </am> <aa> _:Int </aa> </aframe> => <aframe> <am> MeAframeAm:Map </am> <aa> X:Int </aa> </aframe>) ... </acct>",
         ]
     "#]]
     .assert_debug_eq(&emitted);

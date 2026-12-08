@@ -739,10 +739,10 @@ fn a_map_read_in_an_instance_or_present_group_record_is_its_twin_s() {
         read-og-twin: rule [go]: <k> go => .K ... </k> <og> <om> 0 |-> V:Int _:Map </om> <ov> _:Int </ov> </og> <out> _:List => ListItem(V:Int) </out>
         read-inst: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> 0 |-> V:KItem _:Map </gm> <ga> _:Int </ga> </tg> ... </th> <out> _:List => ListItem(V:KItem) </out>
         read-inst-twin: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> 0 |-> V:Int _:Map </gm> <ga> _:Int </ga> </tg> ... </th> <out> _:List => ListItem(V:Int) </out>
-        kept-og: rule [go]: <k> go => .K ... </k> (<og> <om> ( 0 |-> V:Int _:Map #as OgOm:Map ) </om> <ov> _:Int </ov> </og> => <og> <om> OgOm:Map </om> <ov> V:Int </ov> </og>)
-        kept-og-twin: rule [go]: <k> go => .K ... </k> (<og> <om> ( 0 |-> V:Int _:Map #as OgOm:Map ) </om> <ov> _:Int </ov> </og> => <og> <om> OgOm:Map </om> <ov> V:Int </ov> </og>)
-        kept-inst: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> ( 0 |-> V:Int _:Map #as MeTgGm:Map ) </gm> <ga> _:Int </ga> </tg> => <tg> <gm> MeTgGm:Map </gm> <ga> V:Int </ga> </tg>) ... </th>
-        kept-inst-twin: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> ( 0 |-> V:Int _:Map #as MeTgGm:Map ) </gm> <ga> _:Int </ga> </tg> => <tg> <gm> MeTgGm:Map </gm> <ga> V:Int </ga> </tg>) ... </th>
+        kept-og: rule [go]: <k> go => .K ... </k> (<og> <om> ( ( 0 |-> V:Int _:Map ) #as OgOm:Map ) </om> <ov> _:Int </ov> </og> => <og> <om> OgOm:Map </om> <ov> V:Int </ov> </og>)
+        kept-og-twin: rule [go]: <k> go => .K ... </k> (<og> <om> ( ( 0 |-> V:Int _:Map ) #as OgOm:Map ) </om> <ov> _:Int </ov> </og> => <og> <om> OgOm:Map </om> <ov> V:Int </ov> </og>)
+        kept-inst: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> ( ( 0 |-> V:Int _:Map ) #as MeTgGm:Map ) </gm> <ga> _:Int </ga> </tg> => <tg> <gm> MeTgGm:Map </gm> <ga> V:Int </ga> </tg>) ... </th>
+        kept-inst-twin: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> ( ( 0 |-> V:Int _:Map ) #as MeTgGm:Map ) </gm> <ga> _:Int </ga> </tg> => <tg> <gm> MeTgGm:Map </gm> <ga> V:Int </ga> </tg>) ... </th>
         write-og: rule [go]: <k> go => .K ... </k> (<og> <om> _:Map </om> <ov> OgOv:Int </ov> </og> => <og> <om> .Map [ 0 <- 1 ] </om> <ov> OgOv:Int </ov> </og>)
         write-og-twin: rule [go]: <k> go => .K ... </k> (<og> <om> _:Map </om> <ov> OgOv:Int </ov> </og> => <og> <om> .Map [ 0 <- 1 ] </om> <ov> OgOv:Int </ov> </og>)
         write-inst: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> _:Map </gm> <ga> MeTgGa:Int </ga> </tg> => <tg> <gm> .Map [ 0 <- 1 ] </gm> <ga> MeTgGa:Int </ga> </tg>) ... </th>
@@ -1744,16 +1744,16 @@ fn the_map_braces_mean_what_the_literal_means() {
         .collect::<Vec<_>>()
         .join("\n");
     expect_test::expect![[r"
-        alias-top: rule [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem _:Map #as M:Map ) </env> <out> _:List => ListItem(V:KItem) </out>
-        alias-top-literal: rule [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem _:Map #as M:Map ) </env> <out> _:List => ListItem(V:KItem) </out>
-        alias-top-claim: claim [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem _:Map #as M:Map ) </env> <out> _:List => ListItem(V:KItem) </out>
-        alias-named: rule [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem R:Map #as M:Map ) </env> <out> _:List => ListItem(V:KItem) </out>
-        alias-exact: rule [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem #as M:Map ) </env> <out> _:List => ListItem(V:KItem) </out>
-        alias-read: rule [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem _:Map #as M:Map ) </env> <out> _:List => ListItem(size(M:Map)) </out>
-        alias-opt: rule [go]: <k> go => .K ... </k> <omap> ( 0 |-> V:KItem _:Map #as M:Map ) </omap> <out> _:List => ListItem(V:KItem) </out>
-        alias-instance: rule [go]: <k> go => .K ... </k> <th> <tm> ( 0 |-> V:KItem _:Map #as M:Map ) </tm> ... </th> <out> _:List => ListItem(V:KItem) </out>
-        alias-fixed: rule [go]: <k> go => .K ... </k> <gg> <hm> ( 0 |-> V:KItem _:Map #as M:Map ) </hm> <ha> _:Int </ha> <hk> _:K </hk> </gg> <out> _:List => ListItem(V:KItem) </out>
-        alias-present: rule [go]: <k> go => .K ... </k> <og> <om> ( 0 |-> V:KItem _:Map #as M:Map ) </om> <ov> _:Int </ov> </og> <out> _:List => ListItem(V:KItem) </out>
+        alias-top: rule [go]: <k> go => .K ... </k> <env> ( ( 0 |-> V:KItem _:Map ) #as M:Map ) </env> <out> _:List => ListItem(V:KItem) </out>
+        alias-top-literal: rule [go]: <k> go => .K ... </k> <env> ( ( 0 |-> V:KItem _:Map ) #as M:Map ) </env> <out> _:List => ListItem(V:KItem) </out>
+        alias-top-claim: claim [go]: <k> go => .K ... </k> <env> ( ( 0 |-> V:KItem _:Map ) #as M:Map ) </env> <out> _:List => ListItem(V:KItem) </out>
+        alias-named: rule [go]: <k> go => .K ... </k> <env> ( ( 0 |-> V:KItem R:Map ) #as M:Map ) </env> <out> _:List => ListItem(V:KItem) </out>
+        alias-exact: rule [go]: <k> go => .K ... </k> <env> ( ( 0 |-> V:KItem ) #as M:Map ) </env> <out> _:List => ListItem(V:KItem) </out>
+        alias-read: rule [go]: <k> go => .K ... </k> <env> ( ( 0 |-> V:KItem _:Map ) #as M:Map ) </env> <out> _:List => ListItem(size(M:Map)) </out>
+        alias-opt: rule [go]: <k> go => .K ... </k> <omap> ( ( 0 |-> V:KItem _:Map ) #as M:Map ) </omap> <out> _:List => ListItem(V:KItem) </out>
+        alias-instance: rule [go]: <k> go => .K ... </k> <th> <tm> ( ( 0 |-> V:KItem _:Map ) #as M:Map ) </tm> ... </th> <out> _:List => ListItem(V:KItem) </out>
+        alias-fixed: rule [go]: <k> go => .K ... </k> <gg> <hm> ( ( 0 |-> V:KItem _:Map ) #as M:Map ) </hm> <ha> _:Int </ha> <hk> _:K </hk> </gg> <out> _:List => ListItem(V:KItem) </out>
+        alias-present: rule [go]: <k> go => .K ... </k> <og> <om> ( ( 0 |-> V:KItem _:Map ) #as M:Map ) </om> <ov> _:Int </ov> </og> <out> _:List => ListItem(V:KItem) </out>
         alias-non-map: error[krs::analysis::invalid-term]: the cell `ll` holds a `List` leaf, not a map: map notation (`{ k -> v, .. }`, `map![..]`) denotes the entries of a cell whose sort is the builtin `Map`
         opt-named: rule [go]: <k> go => .K ... </k> <omap> 0 |-> V:KItem R:Map </omap> <out> _:List => ListItem(V:KItem) </out>
         opt-named-literal: rule [go]: <k> go => .K ... </k> <omap> 0 |-> V:KItem R:Map </omap> <out> _:List => ListItem(V:KItem) </out>
