@@ -320,6 +320,50 @@ pub fn end_functions(definition: &DefinitionIr) -> Vec<String> {
         .collect()
 }
 
+/// The KORE symbols of every declared production applied in `definition`'s `#[k::config_var]`
+/// default expressions (`FixedConfigurationVariable::default`).
+///
+/// Configuration defaults are bound at input-assembly time rather than emitted into K's
+/// `configuration` sentence, so reachability analyses seed `R` with these symbols alongside the
+/// configuration initializer.
+#[must_use]
+pub fn config_default_functions(definition: &DefinitionIr) -> Vec<String> {
+    let mut emitted_names = std::collections::BTreeMap::new();
+    for module in definition.modules() {
+        for sentence in module.sentences() {
+            if let DefinitionSentence::Production(production) = sentence {
+                emitted_names.insert(production.symbol().id(), production.symbol().emitted_name());
+            }
+        }
+    }
+    let mut symbols = std::collections::BTreeSet::new();
+    for module in definition.modules() {
+        for sentence in module.sentences() {
+            let DefinitionSentence::Configuration(configuration) = sentence else {
+                continue;
+            };
+            for variable in configuration.variables() {
+                let Some(default) = variable.default() else {
+                    continue;
+                };
+                let mut pending = vec![default];
+                while let Some(term) = pending.pop() {
+                    if let krs_ir_levels::DefinitionTermKind::Application {
+                        application: krs_ir::ApplicationRef::Declared(symbol),
+                        ..
+                    } = term.kind()
+                        && let Some(emitted) = emitted_names.get(symbol)
+                    {
+                        symbols.insert(kore_symbol_name(emitted));
+                    }
+                    pending.extend(term.children());
+                }
+            }
+        }
+    }
+    symbols.into_iter().collect()
+}
+
 /// The KORE symbols of the generated top cell and of the counter cell compilation adds in it.
 const GENERATED_TOP: &str = "Lbl'-LT-'generatedTop'-GT-'";
 const GENERATED_COUNTER: &str = "Lbl'-LT-'generatedCounter'-GT-'";

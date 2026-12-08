@@ -8,8 +8,7 @@ use krs_compiler::{
     DEFINITION_ARTIFACT, DEFINITION_IR_ARTIFACT, DESCRIPTOR_ARTIFACT, DescriptorLoweringError,
     EmitError, EmittedK, LoweringError, ReferenceExpansionError, SEMANTIC_ARTIFACT,
     SOURCES_ARTIFACT, SPEC_ARTIFACT, SYMBOLS_ARTIFACT, declared_cell_types, emit_k,
-    expand_package_reference_source, lower_composed_bundle, lower_descriptor_bundle,
-    lower_semantic_theory,
+    expand_package_reference_source, lower_descriptor_bundle, lower_semantic_theory,
 };
 use krs_diagnostic::{Diagnostic, ToDiagnostic};
 use krs_ir::measure::Timings;
@@ -1936,10 +1935,12 @@ fn prepare(
             count_bundle(&mut measurement.counters, &bundle, bytes);
             bundle
         })?;
+    let policy = plan.pruning_policy();
     prepare_bundle(
         bundle,
         collection_warnings,
         plan.root_package().as_ref(),
+        &policy,
         profile,
         retain,
         measurement,
@@ -1954,6 +1955,7 @@ fn prepare_bundle(
     bundle: DescriptorBundle,
     collection_warnings: Vec<crate::DiagnosticEnvelope>,
     root: Option<&PackageId>,
+    policy: &krs_compiler::PruningPolicy,
     profile: Option<krs_ir::RawKProfile>,
     retain: bool,
     measurement: &mut Measurement,
@@ -1965,7 +1967,7 @@ fn prepare_bundle(
             profile,
             measurement,
             |bundle| {
-                krs_compiler::lower_descriptor_bundle_retained(bundle, root)
+                krs_compiler::lower_descriptor_bundle_retained_with_pruning(bundle, root, policy)
                     .map(|retained| (retained.theory().clone(), retained))
                     .map_err(CommandError::DescriptorLowering)
             },
@@ -1980,7 +1982,7 @@ fn prepare_bundle(
         collection_warnings,
         profile,
         measurement,
-        |bundle| lower_semantic(bundle, root).map(|semantic| (semantic, ())),
+        |bundle| lower_semantic(bundle, root, policy).map(|semantic| (semantic, ())),
     )
     .map(|(prepared, ())| prepared)
 }
@@ -2054,13 +2056,14 @@ fn prepare_bundle_with<Kept>(
 }
 
 /// The semantic theory of `bundle`, composed with the root package `root` when it is known
-/// ([`krs_compiler::lower_composed_bundle`]).
+/// ([`krs_compiler::lower_composed_bundle_with_pruning`]).
 fn lower_semantic(
     bundle: &DescriptorBundle,
     root: Option<&PackageId>,
+    policy: &krs_compiler::PruningPolicy,
 ) -> Result<krs_ir_levels::SemanticTheory, CommandError> {
     match root {
-        Some(root) => lower_composed_bundle(bundle, root),
+        Some(root) => krs_compiler::lower_composed_bundle_with_pruning(bundle, root, policy),
         None => lower_descriptor_bundle(bundle),
     }
     .map_err(CommandError::DescriptorLowering)
@@ -2557,14 +2560,26 @@ fn expansion(
         crates.insert(id, name.clone());
     }
     let facade = FacadeAliases::from_manifest(&root.manifest_path).map_err(CommandError::Facade)?;
-    // A lowering not kept when the definition was prepared is computed again.
+    // A lowering not kept when the definition was prepared—or one whose `helper-modules` pruned
+    // root-package functions—is lowered with `helper_modules` cleared so every root-package
+    // source file expands cleanly.
+    let policy = plan.pruning_policy();
     let lowered;
-    let lowering = if let Some(retained) = &prepared.retained {
+    let lowering = if let Some(retained) = prepared
+        .retained
+        .as_ref()
+        .filter(|_| policy.helper_modules.is_empty())
+    {
         retained
     } else {
-        lowered = krs_compiler::lower_descriptor_bundle_retained(
+        let expand_policy = krs_compiler::PruningPolicy {
+            helper_modules: std::collections::BTreeSet::new(),
+            keep: policy.keep,
+        };
+        lowered = krs_compiler::lower_descriptor_bundle_retained_with_pruning(
             &prepared.bundle,
             plan.root_package().as_ref(),
+            &expand_policy,
         )
         .map_err(CommandError::DescriptorLowering)?;
         &lowered

@@ -37,6 +37,7 @@ mod origin;
 mod overload;
 mod package;
 mod patterns;
+mod prune;
 mod raw_k;
 mod record_updates;
 pub(crate) use cell_states::variable_occurrences;
@@ -66,6 +67,7 @@ pub use error::{
 use crate::overlap::OverlapViolation;
 pub use definedness::guard_warnings;
 pub use open_sorts::{OpenSortAnalysis, analyze_open_sorts};
+pub use prune::PruningPolicy;
 pub use raw_k::{RawKPolicy, raw_k_policy};
 pub use total_values::assumed_warnings;
 
@@ -180,13 +182,14 @@ pub(crate) fn catalog_subsort_judge(
 pub fn lower_descriptor_bundle(
     bundle: &DescriptorBundle,
 ) -> Result<SemanticTheory, DescriptorLoweringError> {
-    lower_bundle(bundle, false, None).map(|retained| retained.theory)
+    lower_bundle(bundle, false, None, &PruningPolicy::default()).map(|retained| retained.theory)
 }
 
 /// [`lower_descriptor_bundle`] for a composed definition whose root package is `root`: the
 /// bundle's packages are `root` and the selected packages of its dependency closure, so the
 /// definition holds every one of them, `root`'s module importing each that the packages' own
-/// references do not reach ([`composition`]).
+/// references do not reach ([`composition`]). Unreachable non-syntax functions from non-root
+/// dependency packages are pruned.
 ///
 /// # Errors
 ///
@@ -195,7 +198,22 @@ pub fn lower_composed_bundle(
     bundle: &DescriptorBundle,
     root: &PackageId,
 ) -> Result<SemanticTheory, DescriptorLoweringError> {
-    lower_bundle(bundle, false, Some(root)).map(|retained| retained.theory)
+    lower_composed_bundle_with_pruning(bundle, root, &PruningPolicy::default())
+}
+
+/// [`lower_composed_bundle`] with an explicit [`PruningPolicy`] naming shared helper modules in
+/// `root` and any extra functions explicitly kept in the reachability root set.
+///
+/// # Errors
+///
+/// As [`lower_composed_bundle`], or when a `policy.keep` entry matches no function or is
+/// ambiguous.
+pub fn lower_composed_bundle_with_pruning(
+    bundle: &DescriptorBundle,
+    root: &PackageId,
+    policy: &PruningPolicy,
+) -> Result<SemanticTheory, DescriptorLoweringError> {
+    lower_bundle(bundle, false, Some(root), policy).map(|retained| retained.theory)
 }
 
 /// What lowering a descriptor bundle computes on the way to its semantic theory and keeps in
@@ -286,7 +304,21 @@ pub fn lower_descriptor_bundle_retained(
     bundle: &DescriptorBundle,
     root: Option<&PackageId>,
 ) -> Result<RetainedLowering, DescriptorLoweringError> {
-    lower_bundle(bundle, true, root)
+    lower_descriptor_bundle_retained_with_pruning(bundle, root, &PruningPolicy::default())
+}
+
+/// [`lower_descriptor_bundle_retained`] with an explicit [`PruningPolicy`].
+///
+/// # Errors
+///
+/// As [`lower_descriptor_bundle_retained`], or when a `policy.keep` entry matches no function or
+/// is ambiguous.
+pub fn lower_descriptor_bundle_retained_with_pruning(
+    bundle: &DescriptorBundle,
+    root: Option<&PackageId>,
+    policy: &PruningPolicy,
+) -> Result<RetainedLowering, DescriptorLoweringError> {
+    lower_bundle(bundle, true, root, policy)
 }
 
 /// Lowers `bundle`, composed with the root package `root` when it is given; with `retain`, keeps
@@ -299,6 +331,7 @@ fn lower_bundle(
     bundle: &DescriptorBundle,
     retain: bool,
     root: Option<&PackageId>,
+    policy: &PruningPolicy,
 ) -> Result<RetainedLowering, DescriptorLoweringError> {
     let inlined = ordered_descriptors(bundle)?;
     let descriptors = inlined
@@ -522,6 +555,11 @@ fn lower_bundle(
             )
         })
     })?;
+    let modules = if let Some(root) = root {
+        prune::prune_unreachable_library_functions(modules, root, policy, bundle)?
+    } else {
+        modules
+    };
     let admitted = if retain { modules.clone() } else { Vec::new() };
     // A binder's name is judged against what the author declared and how the author wrote the
     // sentence: the bundle's own descriptors, before constants are inlined and readable rules

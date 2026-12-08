@@ -201,8 +201,30 @@ fn keys(prepared: &PreparedDefinition) -> Vec<Key> {
         }
     }
     // A rule's or an equation's key is read from its descriptor: lowering keeps no Semantic IR
-    // trace of it, since it states nothing about the sentence's meaning.
+    // trace of it, since it states nothing about the sentence's meaning. Skip descriptors whose
+    // sentences were pruned as unreachable library/helper functions so they do not trigger false
+    // stale-key warnings.
+    let mut surviving_items = std::collections::BTreeSet::new();
+    for sentence in definition
+        .modules()
+        .iter()
+        .flat_map(krs_ir_levels::DefinitionModule::sentences)
+    {
+        if let DefinitionSentence::Rule(rule) = sentence {
+            for frame in rule.origin().origin().frames() {
+                if let krs_ir::OriginFrame::Transformation {
+                    item: Some(named), ..
+                } = frame
+                {
+                    surviving_items.insert(named.clone());
+                }
+            }
+        }
+    }
     for descriptor in prepared.bundle.descriptors() {
+        if !surviving_items.contains(descriptor.id()) {
+            continue;
+        }
         let skipped = match descriptor.payload() {
             krs_ir::DescriptorPayload::StructuredRule(rule) => rule.skipped_operand.as_ref(),
             krs_ir::DescriptorPayload::HeadRule(rule) => rule.skipped_operand.as_ref(),

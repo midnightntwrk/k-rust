@@ -469,6 +469,10 @@ pub struct ResolvedFacet {
     /// The package's hooks crate (`package.metadata.krs.hooks`), whose `#[k::hook_fn]`
     /// functions its productions name by path; `None` for a package without one.
     pub hooks: Option<ResolvedHooks>,
+    /// Shared helper module paths declared on this facet (`helper-modules = [...]`).
+    pub helper_modules: BTreeSet<Vec<String>>,
+    /// Function paths explicitly kept in the reachability root set (`keep = [...]`).
+    pub keep: BTreeSet<String>,
     pub(crate) cargo_package_id: String,
     pub(crate) manifest_path: PathBuf,
     /// The selected library target's root source file (`src_path`).
@@ -743,6 +747,8 @@ impl CollectorPlan {
                     .find(|dependency| dependency.pkg == facet.package.id && dependency.is_normal())
                     .map(|dependency| dependency.name.clone()),
                 hooks,
+                helper_modules: facet.helper_modules.clone(),
+                keep: facet.keep.clone(),
                 cargo_package_id: facet.package.id.clone(),
                 manifest_path: PathBuf::from(&facet.package.manifest_path),
                 crate_root_path: library_target.src_path.as_ref().map_or_else(
@@ -934,6 +940,20 @@ impl CollectorPlan {
         .ok()
     }
 
+    /// The reachability-pruning policy declared by this plan's root facet (`helper-modules` and
+    /// `keep`).
+    #[must_use]
+    pub fn pruning_policy(&self) -> krs_compiler::PruningPolicy {
+        self.facets
+            .iter()
+            .find(|facet| facet.is_root)
+            .map(|root| krs_compiler::PruningPolicy {
+                helper_modules: root.helper_modules.clone(),
+                keep: root.keep.clone(),
+            })
+            .unwrap_or_default()
+    }
+
     /// Selected definition facets in canonical order.
     #[must_use]
     pub fn facets(&self) -> &[ResolvedFacet] {
@@ -1006,6 +1026,12 @@ impl CollectorPlan {
                         package: &hooks.package_name,
                         version: &hooks.package_version,
                     }),
+                    helper_modules: facet
+                        .helper_modules
+                        .iter()
+                        .map(|path| path.join("::"))
+                        .collect(),
+                    keep: &facet.keep,
                     features: self.features_for(&facet.cargo_package_id),
                 })
                 .collect(),
@@ -1101,6 +1127,10 @@ struct CanonicalFacet<'a> {
     profile: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     hooks: Option<CanonicalHooks<'a>>,
+    #[serde(rename = "helper-modules", skip_serializing_if = "BTreeSet::is_empty")]
+    helper_modules: BTreeSet<String>,
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    keep: &'a BTreeSet<String>,
     features: BTreeSet<&'a String>,
 }
 
@@ -1122,6 +1152,8 @@ struct FacetRecord<'a> {
     profile: RawKProfile,
     /// The package's `hooks` settings, before the crate name is resolved to a package.
     hooks: Option<HooksSettings>,
+    helper_modules: BTreeSet<Vec<String>>,
+    keep: BTreeSet<String>,
     is_root: bool,
 }
 
@@ -1318,6 +1350,7 @@ fn resolve_facet<'a>(
 
     let (allow_raw_k, profile) = raw_k_metadata(krs, package)?;
     let hooks = hooks_metadata(krs, package)?;
+    let (helper_modules, keep) = pruning_metadata(facet, definition, package)?;
 
     Ok(FacetRecord {
         package,
@@ -1327,8 +1360,81 @@ fn resolve_facet<'a>(
         allow_raw_k,
         profile,
         hooks,
+        helper_modules,
+        keep,
         is_root,
     })
+}
+
+fn pruning_metadata(
+    facet: &serde_json::Map<String, Value>,
+    definition: &str,
+    package: &MetadataPackage,
+) -> Result<(BTreeSet<Vec<String>>, BTreeSet<String>), PlanningError> {
+    let string_list = |name: &str, form: &str| -> Result<Vec<&str>, PlanningError> {
+        let Some(value) = facet.get(name) else {
+            return Ok(Vec::new());
+        };
+        value
+            .as_array()
+            .and_then(|entries| {
+                entries
+                    .iter()
+                    .map(Value::as_str)
+                    .collect::<Option<Vec<_>>>()
+            })
+            .ok_or_else(|| {
+                PlanningError::new(
+                    PlanningErrorKind::InvalidDefinition,
+                    format!(
+                        "{} is `{value}`; expected a list of {form} strings",
+                        declaration_key(definition, package, name)
+                    ),
+                )
+            })
+    };
+
+    let mut helper_modules = BTreeSet::new();
+    for entry in string_list("helper-modules", "Rust module path")? {
+        let segments = entry.split("::").collect::<Vec<_>>();
+        if segments.is_empty()
+            || segments.first() == Some(&"crate")
+            || !segments
+                .iter()
+                .all(|segment| valid_identifier_segment(segment))
+        {
+            return Err(PlanningError::new(
+                PlanningErrorKind::InvalidDefinition,
+                format!(
+                    "{} lists `{entry}`, which is not a crate-relative Rust module path (write e.g. `reference` or `helpers::util` without `crate::`)",
+                    declaration_key(definition, package, "helper-modules")
+                ),
+            ));
+        }
+        helper_modules.insert(segments.into_iter().map(str::to_owned).collect());
+    }
+
+    let mut keep = BTreeSet::new();
+    for entry in string_list("keep", "Rust function path")? {
+        let tail = entry.strip_prefix("crate::").unwrap_or(entry);
+        let segments = tail.split("::").collect::<Vec<_>>();
+        if segments.is_empty()
+            || !segments
+                .iter()
+                .all(|segment| valid_identifier_segment(segment))
+        {
+            return Err(PlanningError::new(
+                PlanningErrorKind::InvalidDefinition,
+                format!(
+                    "{} lists `{entry}`, which is not a valid Rust path",
+                    declaration_key(definition, package, "keep")
+                ),
+            ));
+        }
+        keep.insert(entry.to_owned());
+    }
+
+    Ok((helper_modules, keep))
 }
 
 /// Hook namespaces a package's hooks crate may not take, sorted.

@@ -1603,6 +1603,7 @@ fn with_front_end_facts(
 ) -> kink_flow::FlowManifest {
     let definition = decoder.definition();
     let ends = krs_exec::end_functions(definition);
+    let config_defaults = krs_exec::config_default_functions(definition);
     let assumed = assumed_totals(definition);
     manifest
         .with_end_renderer(Arc::new(render::KrsEnds::new(decoder.clone(), observers)))
@@ -1610,6 +1611,7 @@ fn with_front_end_facts(
         .with_claim_helpers(claim_helpers(emitted))
         .with_sentence_names(sentence_names(emitted))
         .with_end_functions(ends)
+        .with_config_default_functions(config_defaults)
         .with_assumed_totals(assumed)
 }
 

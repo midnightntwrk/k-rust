@@ -340,6 +340,7 @@ fn run_seeds(spec: &AdmittedSpec, manifest: &FlowManifest) -> Option<BTreeSet<St
         }
     }
     seeds.extend(expansions(source, written));
+    seeds.extend(manifest.config_default_functions.iter().cloned());
     if let Some(stop) = &manifest.stop_when.0 {
         seeds.extend(stop.functions()?);
     }

@@ -292,10 +292,12 @@ impl CollectedDefinition {
     ) -> Result<super::PreparedDefinition, CommandError> {
         let warnings = self.warnings_of(&bundle);
         let root = self.plan.root_package();
+        let policy = self.plan.pruning_policy();
         prepare_bundle(
             bundle,
             warnings,
             root.as_ref(),
+            &policy,
             self.profile,
             false,
             measurement,
@@ -353,11 +355,16 @@ impl CollectedDefinition {
     ) -> Result<RetainedEmission, CommandError> {
         let warnings = self.warnings_of(&bundle);
         let root = self.plan.root_package();
+        let policy = self.plan.pruning_policy();
         let (prepared, retained) =
             prepare_bundle_with(bundle, warnings, self.profile, measurement, |bundle| {
-                krs_compiler::lower_descriptor_bundle_retained(bundle, root.as_ref())
-                    .map(|retained| (retained.theory().clone(), retained))
-                    .map_err(CommandError::DescriptorLowering)
+                krs_compiler::lower_descriptor_bundle_retained_with_pruning(
+                    bundle,
+                    root.as_ref(),
+                    &policy,
+                )
+                .map(|retained| (retained.theory().clone(), retained))
+                .map_err(CommandError::DescriptorLowering)
             })?;
         let emitted = self.emitted(&prepared, measurement)?;
         Ok(RetainedEmission {
@@ -458,10 +465,12 @@ impl CollectedDefinition {
         let mut measurement = Measurement::disabled();
         let warnings = self.warnings_of(&bundle);
         let root = self.plan.root_package();
+        let policy = self.plan.pruning_policy();
         let prepared = prepare_bundle(
             bundle,
             warnings,
             root.as_ref(),
+            &policy,
             self.profile,
             true,
             &mut measurement,

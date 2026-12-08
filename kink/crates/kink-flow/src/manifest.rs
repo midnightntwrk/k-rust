@@ -251,6 +251,10 @@ pub struct FlowManifest {
     /// ([`Self::with_end_functions`]); `coverage` gives an equation only they reach the status
     /// `declared-end` (`crate::coverage`). Empty for a decoded `FLOW.toml`.
     pub end_functions: BTreeSet<String>,
+    /// KORE symbols applied in configuration-variable default expressions
+    /// (`#[k::config_var(default = ...)]`), seeded into `coverage`'s execution reach `R`
+    /// ([`Self::with_config_default_functions`]). Empty for a decoded `FLOW.toml`.
+    pub config_default_functions: BTreeSet<String>,
     /// The definition's functions whose totality its author states without a check, each its
     /// symbol and the reason as written, which a front end sets ([`Self::with_assumed_totals`]).
     /// The record (`--lock`) states them in each section it writes, so that a change of the
@@ -1789,6 +1793,7 @@ impl ManifestFile {
             end_renderer: Renderer::default(),
             claim_helpers: BTreeSet::new(),
             end_functions,
+            config_default_functions: BTreeSet::new(),
             ends: self.ends,
             assumed_totals: Vec::new(),
             sentence_names: kink_native::data::SentenceNames::default(),
@@ -2227,6 +2232,17 @@ impl FlowManifest {
     #[must_use]
     pub fn with_end_functions(mut self, functions: impl IntoIterator<Item = String>) -> Self {
         self.end_functions = functions.into_iter().collect();
+        self
+    }
+
+    /// This manifest with `functions` (KORE symbols) applied in its definition's
+    /// configuration-variable defaults ([`Self::config_default_functions`]).
+    #[must_use]
+    pub fn with_config_default_functions(
+        mut self,
+        functions: impl IntoIterator<Item = String>,
+    ) -> Self {
+        self.config_default_functions = functions.into_iter().collect();
         self
     }
 

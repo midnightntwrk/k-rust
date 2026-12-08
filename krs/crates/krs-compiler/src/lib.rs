@@ -76,9 +76,10 @@ pub use reference::{
 };
 pub use semantic::{
     DescriptorLoweringError, FreshProblem, ImplicitPresentCell, LexicalProblem, NondetGroupProblem,
-    OpenSortAnalysis, OperatorProblem, RawKPolicy, RetainedLowering, analyze_open_sorts,
-    assumed_warnings, guard_warnings, lower_composed_bundle, lower_descriptor_bundle,
-    lower_descriptor_bundle_retained, raw_k_policy,
+    OpenSortAnalysis, OperatorProblem, PruningPolicy, RawKPolicy, RetainedLowering,
+    analyze_open_sorts, assumed_warnings, guard_warnings, lower_composed_bundle,
+    lower_composed_bundle_with_pruning, lower_descriptor_bundle, lower_descriptor_bundle_retained,
+    lower_descriptor_bundle_retained_with_pruning, raw_k_policy,
 };
 pub use sidecar::{
     GeneratedRange, MappedIdentity, SourceMap, SourceMapEntry, SourceMapNodeKind, SymbolMap,

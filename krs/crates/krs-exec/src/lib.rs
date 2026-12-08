@@ -103,7 +103,8 @@ pub use condition::{
 };
 pub use configuration::Configuration;
 pub use declared_ends::{
-    DeclaredClass, EndReason, EndUndecided, RunEnd, declares_ends, end_functions,
+    DeclaredClass, EndReason, EndUndecided, RunEnd, config_default_functions, declares_ends,
+    end_functions,
 };
 pub use encode::{EncodeError, EncodeErrorKind, canonical_text, decode, encode};
 pub use ends::{

@@ -406,6 +406,11 @@ pub(crate) fn claim_helpers(definition: &DefinitionIr) -> BTreeSet<SymbolId> {
                             }
                         }
                     }
+                    for variable in configuration.variables() {
+                        if let Some(default) = variable.default() {
+                            applied(default, &mut reachable);
+                        }
+                    }
                 }
                 DefinitionSentence::ContextAlias(alias) => {
                     for cell in alias.body().cells() {
