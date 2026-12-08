@@ -38,6 +38,9 @@ ALLOWED = {
     (".gitignore", "/draft/"): IGNORE_RULE,
     (".gitignore", "/draft-personal/"): IGNORE_RULE,
     (".gitignore", "/krs/draft/"): IGNORE_RULE,
+    ("krs/semantics/kore/README.md", "> **For agents (2026-12-09).** Read the current card and the decision record before working here: `/home/sebastiengllmt/git/workspaces/starstream-fv/inspirations/midnightntwrk/k-rust/draft-personal/k-semantics-core-2026-11/ACTIVE-CARD.md` and `/home/sebastiengllmt/git/workspaces/starstream-fv/inspirations/midnightntwrk/k-rust/draft-personal/k-semantics-core-2026-11/DECISIONS.md`. They are in the main checkout's untracked `draft-personal/`, which a worktree does not have, so use these absolute paths."):
+        "the owner asked for a pointer, readable from a worktree, to the untracked card and "
+        "decision record of the KORE-in-K work (2026-12-09)",
 }
 # Files exempt from the reference rule as a whole: the check and its tests spell the names and
 # the ignore rules they look for. A tracked path in a scratchpad directory is refused even here.
