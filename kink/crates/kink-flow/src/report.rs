@@ -1921,7 +1921,7 @@ fn projection_expectations(row: &Value, named: &serde_json::Map<String, Value>) 
                         "expected to be killed"
                     };
                     let why = if listed.is_some() {
-                        "[run] projections does not list it"
+                        "[run] projections does not list it (or it has `run = false`)"
                     } else {
                         "the run judged no projection"
                     };

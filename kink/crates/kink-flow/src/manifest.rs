@@ -1884,6 +1884,19 @@ fn run_section(
                 ),
             ));
         }
+        if projections
+            .iter()
+            .any(|projection| &projection.name == name && !projection.run)
+        {
+            return Err(ManifestError::new(
+                format!("run.projections[{index}]"),
+                format!(
+                    "`{name}` has `run = false`, so `run` does not judge mutants under it: \
+                     remove `run = false` from `[[projection]]` or drop `{name}` from `[run] \
+                     projections`"
+                ),
+            ));
+        }
         if !projections
             .iter()
             .any(|projection| &projection.name == name)
@@ -1998,10 +2011,11 @@ impl FlowManifest {
             None => all
                 .into_iter()
                 .filter(|projection| {
-                    projection.is_definition_metric()
-                        || (!projection.is_snapshot()
-                            && !projection.is_peers()
-                            && projection.kind != ProjectionKind::Metric)
+                    projection.run
+                        && (projection.is_definition_metric()
+                            || (!projection.is_snapshot()
+                                && !projection.is_peers()
+                                && projection.kind != ProjectionKind::Metric))
                 })
                 .collect(),
             Some(names) => names

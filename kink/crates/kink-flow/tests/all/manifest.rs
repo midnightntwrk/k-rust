@@ -589,6 +589,7 @@ fn a_flow_without_projections_has_the_default_one() {
         domain: None,
         relation: Relation::Definition,
         metric: None,
+        run: true,
     };
     assert_eq!(manifest.projections(), vec![default.clone()]);
     assert_eq!(manifest.projection("default"), Some(default.clone()));
@@ -824,6 +825,78 @@ fn run_lists_the_projections_it_judges_under() {
     ))
     .unwrap();
     assert_eq!(names(&only), Vec::<String>::new());
+}
+
+#[test]
+fn projection_run_false_excludes_from_run_while_keeping_record_cells_and_compare() {
+    let text = format!(
+        "{SPEC}[[projection]]\nname = \"primary\"\ncompare = [\"k\"]\n\n\
+         [[projection]]\nname = \"compare_only\"\ncompare = [\"out\"]\nrun = false\n\n"
+    );
+    let manifest = decode(&text).unwrap();
+    assert_eq!(
+        manifest
+            .projections()
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect::<Vec<_>>(),
+        ["primary", "compare_only"]
+    );
+    assert_eq!(
+        manifest
+            .run_projections()
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect::<Vec<_>>(),
+        ["primary"]
+    );
+    // Baseline record cells still keep `out` so `compare` works without cache invalidation.
+    assert_eq!(
+        manifest.record_cell_names().as_deref(),
+        Some(&["k".to_owned(), "out".to_owned()][..])
+    );
+    // Default `run = true` omits `"run"` in JSON; `run = false` emits `"run": false`.
+    assert!(manifest.projections[0].value().get("run").is_none());
+    assert_eq!(
+        manifest.projections[1].value().get("run"),
+        Some(&serde_json::json!(false))
+    );
+    // Explicit `[run] projections` naming a `run = false` projection is refused.
+    assert_error(
+        &format!("{text}[run]\nprojections = [\"primary\", \"compare_only\"]\n"),
+        "run.projections[1]",
+        "`compare_only` has `run = false`",
+    );
+    // Non-boolean `run` and `run` on compare-only kinds are refused.
+    assert_error(
+        &format!("{SPEC}[[projection]]\nname = \"p\"\nrun = \"no\"\n"),
+        "projection[0].run",
+        "expected a boolean",
+    );
+    assert_error(
+        &format!(
+            "{SPEC}[[projection]]\nname = \"snap\"\nkind = \"accepts\"\n\
+             relation = \"snapshot\"\nrun = false\n"
+        ),
+        "projection[0].run",
+        "judged by `compare` only",
+    );
+    assert_error(
+        &format!(
+            "{SPEC}[[projection]]\nname = \"peer\"\nkind = \"accepts\"\n\
+             relation = \"peers\"\nrun = true\n"
+        ),
+        "projection[0].run",
+        "judged by `compare` only",
+    );
+    assert_error(
+        &format!(
+            "{SPEC}[[projection]]\nname = \"m\"\nkind = \"metric\"\n\
+             metric = \"bytes\"\ndirection = \"lower\"\nrun = false\n"
+        ),
+        "projection[0].run",
+        "judged by `compare` only",
+    );
 }
 
 /// `[run] determinacy` gives every pair a determinacy slot (README "Determinacy kills"): `false`

@@ -1896,6 +1896,65 @@ pub(crate) fn run<T>(action: impl FnOnce() -> T) -> (T, Vec<PathFact>) {
     (result, facts)
 }
 
+/// Runs `action` with the enclosing run-level record and collection sinks temporarily detached so
+/// facts noted inside `action` do not enter the outer [`run`] record or outer [`collect`] sinks
+/// (used when `CheckScope::All` classifies non-gate pairs during definition load so `load_record`
+/// stays identical to `CheckScope::Gate`).
+pub(crate) fn without_run_record<T>(action: impl FnOnce() -> T) -> T {
+    struct Restore {
+        run: Option<Vec<PathFact>>,
+        sinks: Vec<Sink>,
+    }
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let outer_run = self.run.take();
+            let outer_sinks = std::mem::take(&mut self.sinks);
+            with_state(|state| {
+                state.run = outer_run;
+                state.sinks = outer_sinks;
+            });
+        }
+    }
+    let _restore = with_state(|state| Restore {
+        run: state.run.take(),
+        sinks: std::mem::take(&mut state.sinks),
+    });
+    action()
+}
+
+/// Runs `action` with a fresh run-record buffer and isolated collection sink detached from any
+/// outer [`run`] and outer [`collect`] sinks, returning its result and any facts recorded into the
+/// buffer without merging them into the outer record or sinks unless the caller passes them to
+/// [`merge_run_record`].
+pub(crate) fn capture_run_record<T>(action: impl FnOnce() -> T) -> (T, Vec<PathFact>) {
+    without_run_record(|| {
+        let ((result, _facts), run_facts) = run(|| collect(action));
+        (result, run_facts)
+    })
+}
+
+/// Appends `facts` into the active [`run`] record (and active collection sink for `on_paths()`
+/// facts), if a run record is open.
+pub(crate) fn merge_run_record(facts: Vec<PathFact>) {
+    if facts.is_empty() {
+        return;
+    }
+    with_state(|state| {
+        if let Some(run) = &mut state.run {
+            for fact in facts {
+                if !run.contains(&fact) {
+                    run.push(fact.clone());
+                }
+                if fact.on_paths()
+                    && let Some(sink) = state.sinks.last_mut()
+                {
+                    sink.facts.shared.insert(fact);
+                }
+            }
+        }
+    });
+}
+
 thread_local! {
     /// How many times a run record opened or closed on this thread ([`run_segment`]).
     static RUN_SEGMENT: Cell<u64> = const { Cell::new(0) };
@@ -2233,5 +2292,34 @@ mod tests {
         });
         assert_eq!(outer, [fact("A")]);
         assert!(!OPEN.get());
+    }
+
+    #[test]
+    fn capture_run_record_isolates_sinks_and_avoids_stray_panic() {
+        // Outside any outer `run` or `collect`: `capture_run_record` installs its own sink so
+        // `on_paths()` facts never panic in `report_stray`.
+        let ((), standalone) = capture_run_record(|| {
+            note(fact("STANDALONE"));
+        });
+        assert_eq!(standalone, [fact("STANDALONE")]);
+        assert!(!OPEN.get());
+
+        // Inside an outer `run` + `collect`: captured facts stay isolated from both outer `run`
+        // and outer `collect` until explicitly merged via `merge_run_record`.
+        let (((), outer_sink), outer_run) = run(|| {
+            collect(|| {
+                let ((), discarded) = capture_run_record(|| {
+                    note(fact("DISCARDED"));
+                });
+                assert_eq!(discarded, [fact("DISCARDED")]);
+                let ((), kept) = capture_run_record(|| {
+                    note(fact("KEPT"));
+                });
+                merge_run_record(kept);
+            })
+        });
+        assert_eq!(outer_run, [fact("KEPT")]);
+        assert!(outer_sink.shared.contains(&fact("KEPT")));
+        assert!(!outer_sink.shared.contains(&fact("DISCARDED")));
     }
 }

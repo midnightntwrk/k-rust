@@ -34,6 +34,7 @@ use std::collections::BTreeMap;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::{
+    path_facts::PathFact,
     rule::{Predicate, rename_predicates},
     stop::PollBudgetRecord,
     term::{
@@ -50,8 +51,9 @@ pub(super) struct Memo {
 
 /// What the memo holds for a key.
 enum Stored {
-    /// The key's answer, `None` for "decides nothing", and the stops its simplification met.
-    Answer(Option<Predicate>, PollBudgetRecord),
+    /// The key's answer, `None` for "decides nothing", the stops its simplification met, and the
+    /// path facts its simplification recorded so hits replay them into the active run record.
+    Answer(Option<Predicate>, PollBudgetRecord, Vec<PathFact>),
     /// The key's answer could not be renamed back.
     Refused,
 }
@@ -66,9 +68,9 @@ pub(super) struct Canonical {
 
 /// What the memo says about a predicate.
 pub(super) enum Lookup {
-    /// The stored answer, renamed back to the predicate's names, and the stops its
-    /// simplification met.
-    Hit(Option<Predicate>, PollBudgetRecord),
+    /// The stored answer, renamed back to the predicate's names, the stops its simplification
+    /// met, and the path facts its simplification recorded.
+    Hit(Option<Predicate>, PollBudgetRecord, Vec<PathFact>),
     /// The key's answer was refused earlier in the check: simplify the predicate as written,
     /// and store nothing.
     AsWritten,
@@ -86,22 +88,25 @@ impl Memo {
     pub(super) fn lookup(&self, predicate: &Predicate) -> Lookup {
         let canonical = Canonical::of(predicate);
         match self.answers.get(&canonical.key) {
-            Some(Stored::Answer(answer, stops)) => {
-                Lookup::Hit(answer.as_ref().map(|answer| canonical.back(answer)), *stops)
-            }
+            Some(Stored::Answer(answer, stops, facts)) => Lookup::Hit(
+                answer.as_ref().map(|answer| canonical.back(answer)),
+                *stops,
+                facts.clone(),
+            ),
             Some(Stored::Refused) => Lookup::AsWritten,
             None => Lookup::Miss(canonical),
         }
     }
 
-    /// Store `answer`, the simplification of `canonical.key`, with the stops it met, when it may
-    /// be renamed back, and return it renamed back; when it may not be, mark the key refused and
-    /// return `Err(())`: the caller must simplify the predicate as written.
+    /// Store `answer`, the simplification of `canonical.key`, with the stops and path facts it
+    /// met, when it may be renamed back, and return it renamed back; when it may not be, mark the
+    /// key refused and return `Err(())`: the caller must simplify the predicate as written.
     pub(super) fn store(
         &mut self,
         canonical: Canonical,
         answer: Option<Predicate>,
         stops: PollBudgetRecord,
+        facts: Vec<PathFact>,
     ) -> Result<Option<Predicate>, ()> {
         if let Some(answer) = &answer {
             let key_variables = canonical.key.free_variables();
@@ -114,7 +119,7 @@ impl Memo {
         }
         let renamed = answer.as_ref().map(|answer| canonical.back(answer));
         self.answers
-            .insert(canonical.key, Stored::Answer(answer, stops));
+            .insert(canonical.key, Stored::Answer(answer, stops, facts));
         Ok(renamed)
     }
 }

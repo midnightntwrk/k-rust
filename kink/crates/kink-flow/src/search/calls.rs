@@ -200,9 +200,10 @@ impl Search<'_, '_> {
         &mut self,
         generation: &CandidateGeneration<'_>,
         order: &[usize],
+        target: &EditTarget,
     ) -> (u64, Result<LiveCall, CorpusError>) {
         let started = Instant::now();
-        let result = self.call_untimed(generation, order);
+        let result = self.call_untimed(generation, order, target);
         (millis(started.elapsed()), result)
     }
 
@@ -241,6 +242,7 @@ impl Search<'_, '_> {
         &mut self,
         generation: &CandidateGeneration<'_>,
         order: &[usize],
+        target: &EditTarget,
     ) -> Result<LiveCall, CorpusError> {
         let mut tests = Vec::with_capacity(order.len());
         for &candidate in order {
@@ -309,6 +311,7 @@ impl Search<'_, '_> {
                 order,
                 &tests,
                 &stops,
+                target,
                 led.clone().flatten(),
                 &ahead.0,
                 &ahead.1,
@@ -328,20 +331,27 @@ impl Search<'_, '_> {
         // The witness order (README 5.6 step 2): once the mutant's claim-free side compiles, the
         // runner asks which programs come first, from that side's compiled edit. The full
         // schedule keeps corpus order and only records the edit, for the row's `witnesses`.
+        let full_order = self.program_order();
         let candidates = &self.candidates;
         let authors = self.runner.authors();
         let schedule = self.schedule;
+        let starts_map = &self.starts;
         let mut witness = None;
         let mut first = |compiled: &CompiledEdit| {
             let read = EditWitness::of(compiled, authors);
             let first = match schedule {
-                ScheduleMode::FirstKill => order
-                    .iter()
-                    .map(|&c| &candidates[c])
-                    .filter(|candidate| witnesses(candidate, &read))
-                    .map(|candidate| candidate.id.to_owned())
-                    .collect(),
-                ScheduleMode::Full => BTreeSet::new(),
+                ScheduleMode::FirstKill => rank_candidates_in_context(
+                    order,
+                    &full_order,
+                    candidates,
+                    &read,
+                    target,
+                    starts_map,
+                )
+                .into_iter()
+                .map(|c| candidates[c].id.to_owned())
+                .collect(),
+                ScheduleMode::Full => Vec::new(),
             };
             witness = Some(read);
             first
@@ -834,20 +844,31 @@ impl Search<'_, '_> {
         }
     }
 
-    /// The search order C of `order` for a compiled edit: the programs whose coverage witnesses
-    /// it ([`witnesses`]) first, then the rest, each group in `order`'s order, which is the order
-    /// a first-kill call runs them in ([`Search::call_untimed`]).
-    pub(super) fn search_order(&self, order: &[usize], witness: &EditWitness) -> Vec<usize> {
-        let mut search = order.to_vec();
-        search.sort_by_key(|&c| !witnesses(&self.candidates[c], witness));
-        search
+    /// The search order C of `order` for a compiled edit and resolved edit targets: ranked
+    /// universally by [`candidate_rank`], which is the exact order a first-kill call runs them in
+    /// ([`Search::call_untimed`]).
+    pub(super) fn search_order(
+        &self,
+        order: &[usize],
+        witness: &EditWitness,
+        target: &EditTarget,
+    ) -> Vec<usize> {
+        rank_candidates(order, &self.candidates, witness, target, &self.starts)
     }
 
-    /// The lock's killer of the mutation `id` as a candidate, when it names a comparable program.
-    pub(super) fn recorded_candidate(&self, id: &str) -> Option<usize> {
-        self.recorded
-            .get(id)
-            .and_then(|program| self.position(program))
+    /// Whether this search judges any per-program secondary projection after the primary search.
+    pub(super) fn has_secondary_projections(&self) -> bool {
+        self.projected.as_ref().is_some_and(|projected| {
+            projected
+                .listed
+                .iter()
+                .any(|(projection, judge)| per_program(projection, judge))
+        })
+    }
+
+    /// Resolve a program id to a counting candidate in O.
+    fn candidate_in_order(&self, program: &str) -> Option<usize> {
+        self.position(program)
             // A waived program is run only by the waived phase ([`Search::waived_kill`]).
             .filter(|c| *c < self.waived_from)
             .filter(|c| !self.excluded.contains(c))
@@ -856,6 +877,37 @@ impl Search<'_, '_> {
                     .as_ref()
                     .is_none_or(|selection| selection.candidates.contains(c))
             })
+    }
+
+    /// The `--try` killer hint of mutation `id` as a candidate, when it names a comparable
+    /// program in O.
+    pub(super) fn try_candidate(&self, id: &str) -> Option<usize> {
+        self.try_killers
+            .get(id)
+            .and_then(|program| self.candidate_in_order(program))
+    }
+
+    /// The lock's killer of the mutation `id` as a candidate, when it names a comparable program.
+    pub(super) fn recorded_candidate(&self, id: &str) -> Option<usize> {
+        self.recorded
+            .get(id)
+            .and_then(|program| self.candidate_in_order(program))
+    }
+
+    /// Ordered preferred killers of mutation `id`: `--try` hint first ([`SOURCE_TRY`]), followed
+    /// by the lock's recorded killer ([`SOURCE_RECORD`]) if distinct. Ensures a non-killing
+    /// `--try` hint falls back to the lock's recorded killer before scanning the corpus.
+    pub(super) fn preferred_candidates(&self, id: &str) -> Vec<(usize, &'static str)> {
+        let mut out = Vec::with_capacity(2);
+        if let Some(c) = self.try_candidate(id) {
+            out.push((c, SOURCE_TRY));
+        }
+        if let Some(c) = self.recorded_candidate(id)
+            && !out.iter().any(|(prev, _)| *prev == c)
+        {
+            out.push((c, SOURCE_RECORD));
+        }
+        out
     }
 
     /// Whether the program `id` may be judged: every program, or under a selection of programs
@@ -874,15 +926,15 @@ impl Search<'_, '_> {
         order: &[usize],
         records: &[(usize, OutcomeRecord)],
         stored: Option<&EditWitness>,
+        target: &EditTarget,
     ) -> Tier1 {
-        let search = stored.map(|witness| self.search_order(order, witness));
-        tier1_decision(
-            order,
-            records,
-            search.as_deref(),
-            self.recorded_candidate(id),
-            self.schedule,
-        )
+        let search = stored.map(|witness| self.search_order(order, witness, target));
+        let preferred: Vec<usize> = self
+            .preferred_candidates(id)
+            .into_iter()
+            .map(|(c, _)| c)
+            .collect();
+        tier1_decision(order, records, search.as_deref(), &preferred, self.schedule)
     }
 
     /// The first of `programs` in the search order `search` (in `order` when C is unknown, which
@@ -915,8 +967,10 @@ impl Search<'_, '_> {
             .iter()
             .filter_map(|program| self.position(program))
             .collect::<Vec<_>>();
-        if let Some(recorded) = self.recorded_candidate(id).filter(|k| killers.contains(k)) {
-            return Some(recorded);
+        for (preferred, _) in self.preferred_candidates(id) {
+            if killers.contains(&preferred) {
+                return Some(preferred);
+            }
         }
         self.first_in(search, order, killers)
     }
@@ -926,9 +980,10 @@ impl Search<'_, '_> {
     /// record"): null when they are equal, else `no-record`, `not-in-corpus`, `not-comparable`
     /// (with the row's `unusable_killer`, `source: "record"`, unless it reports a cached kill's),
     /// `clock-stopped` (the recorded killer's run was stopped by the clock, so whether it still
-    /// kills is not decided on this host; the lock keeps it, `crate::clock`), `no-longer-kills`
-    /// (the recorded killer ran, live or cached, and did not distinguish) or `not-run` (no program
-    /// ran it: the status was decided before any run).
+    /// kills is not decided on this host; the lock keeps it, `crate::clock`), `try` (a `--try`
+    /// hint won while the recorded killer also distinguished), `no-longer-kills` (the recorded
+    /// killer ran, live or cached, and did not distinguish) or `not-run` (no program ran it: the
+    /// status was decided before any run).
     pub(super) fn record_fields(&self, row: &mut Value, mutation: &Mutation) {
         let recorded = self.recorded.get(&mutation.id).cloned();
         let killer = row["killer"].as_str().map(str::to_owned);
@@ -970,6 +1025,22 @@ impl Search<'_, '_> {
                         "clock-stopped"
                     }
                     Some(_)
+                        if self
+                            .try_killers
+                            .get(&mutation.id)
+                            .is_some_and(|hint| killer.as_deref() == Some(hint.as_str()))
+                            && row["executed"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .any(|entry| {
+                                    entry["program"] == id.as_str()
+                                        && entry["outcome"] == "distinguish"
+                                }) =>
+                    {
+                        SOURCE_TRY
+                    }
+                    Some(_)
                         if row["executed"]
                             .as_array()
                             .into_iter()
@@ -1001,7 +1072,7 @@ impl Search<'_, '_> {
     }
 
     /// The row's `witnesses`: the programs of `order` (O) whose coverage witnesses the compiled
-    /// edit ([`witnesses`]), in O's order, which is the order a live call tries them in.
+    /// edit ([`witnesses`]), in O's order.
     fn witness_programs(&self, order: &[usize], witness: &EditWitness) -> Value {
         json!(
             order
@@ -1257,8 +1328,9 @@ impl Search<'_, '_> {
         if self.mode == RunMode::Search {
             let identity = crate::digest::resolved_identity(&self.spec.loaded.baseline, resolved);
             let (records, stored) = self.valid_records(identity, &order, &mut Map::new());
+            let target = EditTarget::of(&self.targets, &resolved.rules);
             if self
-                .tier1(&mutation.id, &order, &records, stored.as_ref())
+                .tier1(&mutation.id, &order, &records, stored.as_ref(), &target)
                 .decides()
             {
                 return Vec::new();
@@ -1415,6 +1487,7 @@ impl<'a> Search<'a, '_> {
         order: &[usize],
         tests: &[TestCase],
         stops: &BTreeMap<String, BTreeSet<String>>,
+        target: &EditTarget,
         led: Option<CallRead>,
         ahead: &Made,
         late: &[Late<'_>],
@@ -1439,6 +1512,7 @@ impl<'a> Search<'a, '_> {
                 &job_candidates,
                 job_tests,
                 stops,
+                target,
                 session,
                 limit,
                 cancel,
@@ -1498,11 +1572,15 @@ impl<'a> Search<'a, '_> {
             .collect::<Vec<_>>();
         // The earliest place a job killed at (first-kill only), from a kill made ahead on.
         let earliest = std::sync::atomic::AtomicUsize::new(ahead.kill.unwrap_or(usize::MAX));
+        let shared_loads = self.runner.shared_mutant_loads();
         let queued = rest
             .iter()
             .filter(|&&(place, _)| ahead.kill.is_none_or(|kill| place <= kill))
             .map(|&(place, p)| {
-                let session = self.runner.fork_session(&[ids[p]]);
+                let session = self
+                    .runner
+                    .fork_session(&[ids[p]])
+                    .with_shared_mutant_loads(shared_loads.clone());
                 (place, p, CancelHandle::new(), session)
             })
             .collect::<Vec<_>>();

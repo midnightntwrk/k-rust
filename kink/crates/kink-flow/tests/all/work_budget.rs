@@ -90,6 +90,7 @@ fn search_with(manifest: &Path, schedule: kink_campaign::ScheduleMode) -> Value 
         &RunOptions {
             programs: Vec::new(),
             programs_from: None,
+            try_killers: Vec::new(),
             jobs: None,
             memory_reserve_kib: None,
             only: Vec::new(),

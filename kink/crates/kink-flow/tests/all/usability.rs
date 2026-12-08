@@ -76,6 +76,7 @@ fn search(manifest: &Path, mutations: &Path) -> Value {
         &RunOptions {
             programs: Vec::new(),
             programs_from: None,
+            try_killers: Vec::new(),
             jobs: None,
             memory_reserve_kib: None,
             only: Vec::new(),
@@ -452,16 +453,15 @@ mod kink_tier {
         let ([by_corpus, reversed, _], shared) =
             statuses_do_not_depend_on_the_order("calc", "FLOW.toml", "MUTATIONS.toml");
         assert!(shared > 0, "the byte-equality check compared records");
-        // The reversed manifest did reorder the search: inside each tier the survivor ran its
-        // programs in reverse corpus order (corpus order: add, nested, sub, inline; add, nested
-        // and inline reach the add rule).
+        // The reversed manifest reorders programs that tie on tier and baseline polls: `add`
+        // has the fewest polls so it stays first, while `nested` and `inline` tie and flip order.
         assert_eq!(
             mutation(&by_corpus, "add-swaps-operands")["calls"],
             json!([{"programs": ["add", "nested", "inline", "sub"], "status": "survived"}])
         );
         assert_eq!(
             mutation(&reversed, "add-swaps-operands")["calls"],
-            json!([{"programs": ["inline", "nested", "add", "sub"], "status": "survived"}])
+            json!([{"programs": ["add", "inline", "nested", "sub"], "status": "survived"}])
         );
     }
 
@@ -912,6 +912,7 @@ text = 'h(opaque(1), 2)'
             &RunOptions {
                 programs: Vec::new(),
                 programs_from: None,
+                try_killers: Vec::new(),
                 jobs: None,
                 memory_reserve_kib: None,
                 only: vec!["countdown-escapes".into()],
@@ -934,6 +935,7 @@ text = 'h(opaque(1), 2)'
             &RunOptions {
                 programs: Vec::new(),
                 programs_from: None,
+                try_killers: Vec::new(),
                 jobs: None,
                 memory_reserve_kib: None,
                 only: Vec::new(),
@@ -961,6 +963,7 @@ text = 'h(opaque(1), 2)'
             &RunOptions {
                 programs: Vec::new(),
                 programs_from: None,
+                try_killers: Vec::new(),
                 jobs: None,
                 memory_reserve_kib: None,
                 only: Vec::new(),

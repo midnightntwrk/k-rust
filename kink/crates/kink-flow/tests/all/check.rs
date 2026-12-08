@@ -1120,6 +1120,7 @@ fn run_parses_each_case_again_under_a_grammar_mutant() {
         &kink_flow::search::RunOptions {
             programs: Vec::new(),
             programs_from: None,
+            try_killers: Vec::new(),
             jobs: None,
             memory_reserve_kib: None,
             only: Vec::new(),
@@ -1377,6 +1378,7 @@ fn a_rule_mutation_of_a_macro_rule_is_judged_on_its_own_expansion() {
         &kink_flow::search::RunOptions {
             programs: Vec::new(),
             programs_from: None,
+            try_killers: Vec::new(),
             jobs: None,
             memory_reserve_kib: None,
             only: Vec::new(),
@@ -1709,6 +1711,7 @@ fn locked_run(manifest: &Path, mutations: &Path, lock: &Path, locked: bool) -> (
         &kink_flow::search::RunOptions {
             programs: Vec::new(),
             programs_from: None,
+            try_killers: Vec::new(),
             jobs: None,
             memory_reserve_kib: None,
             only: Vec::new(),
@@ -1732,6 +1735,7 @@ fn full_run(manifest: &Path, mutations: &Path, lock: Option<&Path>, locked: bool
         &kink_flow::search::RunOptions {
             programs: Vec::new(),
             programs_from: None,
+            try_killers: Vec::new(),
             jobs: None,
             memory_reserve_kib: None,
             only: Vec::new(),
@@ -2073,6 +2077,7 @@ fn a_projection_that_leaves_out_the_cell_a_parse_change_affects_lets_the_mutant_
         &kink_flow::search::RunOptions {
             programs: Vec::new(),
             programs_from: None,
+            try_killers: Vec::new(),
             jobs: None,
             memory_reserve_kib: None,
             only: Vec::new(),
@@ -2363,6 +2368,7 @@ fn a_generated_token_narrowing_is_killed_by_the_case_it_no_longer_parses() {
         &kink_flow::search::RunOptions {
             programs: Vec::new(),
             programs_from: None,
+            try_killers: Vec::new(),
             jobs: None,
             memory_reserve_kib: None,
             only: vec![narrow.to_owned(), inserted.to_owned()],
@@ -2403,6 +2409,7 @@ fn run_only(manifest: &Path, mutations: &Path, only: &[&str]) -> Value {
         &kink_flow::search::RunOptions {
             programs: Vec::new(),
             programs_from: None,
+            try_killers: Vec::new(),
             jobs: None,
             memory_reserve_kib: None,
             only: only.iter().map(|id| (*id).to_owned()).collect(),
@@ -3964,6 +3971,7 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
                 &kink_flow::search::RunOptions {
                     programs: Vec::new(),
                     programs_from: None,
+                    try_killers: Vec::new(),
                     jobs: None,
                     memory_reserve_kib: None,
                     only: Vec::new(),
@@ -5163,6 +5171,7 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
             &kink_flow::search::RunOptions {
                 programs: Vec::new(),
                 programs_from: None,
+                try_killers: Vec::new(),
                 jobs: None,
                 memory_reserve_kib: None,
                 only: Vec::new(),
@@ -5251,6 +5260,7 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
                 &kink_flow::search::RunOptions {
                     programs: Vec::new(),
                     programs_from: None,
+                    try_killers: Vec::new(),
                     jobs: None,
                     memory_reserve_kib: None,
                     only: ids.iter().map(|id| (*id).to_owned()).collect(),

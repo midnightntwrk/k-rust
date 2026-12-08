@@ -90,7 +90,6 @@ use k_rust::{
     definition::AttributeKey,
     kore::{
         ast::{Attributes, Definition, Pattern, Sentence, Sort, Variable, VariableKind},
-        parser::parse_definition,
         walk,
     },
     names::KoreAttribute,
@@ -153,6 +152,12 @@ pub struct CompiledEdit {
     /// `ensures` (module doc). A run witnesses every other removed id by `applied`
     /// ([`TestCoverage::applied_ids`]). Empty when `global`.
     pub matched_ids: BTreeSet<String>,
+    /// Removed compiled ids whose paired edited axiom changed its `requires` condition
+    /// (`Change::Condition` or `Change::Both`), populated even when [`Self::global`] is true
+    /// (for example `owise`-touching or `concrete`/`symbolic` `requires` edits, or condition edits
+    /// alongside claim withdrawal). Used by search-order prioritization to interleave `applied`
+    /// and `refuted` candidates on guard edits without ever skipping a test.
+    pub condition_changed_ids: BTreeSet<String>,
 }
 
 impl CompiledEdit {
@@ -164,6 +169,16 @@ impl CompiledEdit {
     /// additions without any removed identity select every test.
     #[must_use]
     pub fn between(baseline: &ValidatedDefinition, side: &ValidatedDefinition) -> Self {
+        Self::between_with_authors(baseline, side, None)
+    }
+
+    /// [`Self::between`], reusing `baseline_authors` when already computed for `baseline`.
+    #[must_use]
+    pub fn between_with_authors(
+        baseline: &ValidatedDefinition,
+        side: &ValidatedDefinition,
+        baseline_authors: Option<&RuleAuthors>,
+    ) -> Self {
         let left = baseline.artifacts();
         let right = side.artifacts();
         let baseline_ids = left
@@ -192,27 +207,63 @@ impl CompiledEdit {
                 .execution_rewrite_order
                 .iter()
                 .filter(|id| !added.contains(*id)));
-        let local = (baseline.compile_options() == side.compile_options()
+        let preconditions = baseline.compile_options() == side.compile_options()
             && left.configuration_variables == right.configuration_variables
             && left.syntax_definition_kore == right.syntax_definition_kore
             && left.macros_kore == right.macros_kore
             && unchanged_order
-            && !(removed_rule_ids.is_empty() && !added.is_empty()))
-        .then(|| {
-            site_local(
-                &left.definition_kore,
-                &right.definition_kore,
-                &removed_rule_ids,
-                &added,
-                &sentences_of(&RuleAuthors::of(baseline)),
-                &sentences_of(&RuleAuthors::of(side)),
-            )
-        })
-        .flatten();
+            && !(removed_rule_ids.is_empty() && !added.is_empty());
+        let mut condition_changed_ids = BTreeSet::new();
+        let need_parsed = preconditions || (!removed_rule_ids.is_empty() && !added.is_empty());
+        let local = if need_parsed
+            && let (Ok(left_parsed), Ok(right_parsed)) =
+                (baseline.parsed_definition(), side.parsed_definition())
+        {
+            let owned_baseline_authors;
+            let baseline_authors = match baseline_authors {
+                Some(authors) => authors,
+                None => {
+                    owned_baseline_authors = RuleAuthors::of(baseline);
+                    &owned_baseline_authors
+                }
+            };
+            let side_authors = RuleAuthors::of(side);
+            let baseline_of = sentences_of(baseline_authors);
+            let side_of = sentences_of(&side_authors);
+            let (removed_axioms, added_axioms, other_identical) =
+                collect_changed_axioms(&left_parsed, &right_parsed, &removed_rule_ids, &added);
+            if !removed_axioms.is_empty() && !added_axioms.is_empty() {
+                condition_changed_ids = condition_changed_from_axioms(
+                    &removed_axioms,
+                    &added_axioms,
+                    &baseline_of,
+                    &side_of,
+                );
+            }
+            if preconditions
+                && other_identical
+                && removed_axioms.len() == removed_rule_ids.len()
+                && added_axioms.len() == added.len()
+            {
+                site_local_from_axioms(
+                    &removed_axioms,
+                    &added_axioms,
+                    &removed_rule_ids,
+                    &added,
+                    &baseline_of,
+                    &side_of,
+                )
+            } else {
+                None
+            }
+        } else {
+            None
+        };
         Self {
             removed_rule_ids,
             global: local.is_none(),
             matched_ids: local.unwrap_or_default(),
+            condition_changed_ids,
         }
     }
 
@@ -306,8 +357,20 @@ impl CompiledEdit {
         as_written: &ValidatedDefinition,
         claims: &Withdrawal,
     ) -> Option<Self> {
+        Self::for_ground_tests_with_authors(baseline, as_written, claims, None)
+    }
+
+    /// [`Self::for_ground_tests`], reusing `baseline_authors` when already computed for
+    /// `baseline`.
+    #[must_use]
+    pub fn for_ground_tests_with_authors(
+        baseline: &ValidatedDefinition,
+        as_written: &ValidatedDefinition,
+        claims: &Withdrawal,
+        baseline_authors: Option<&RuleAuthors>,
+    ) -> Option<Self> {
         ground_reading_is_as_written(claims.withdrawn.iter().map(|claim| claim.key.as_str()))
-            .then(|| Self::between(baseline, as_written))
+            .then(|| Self::between_with_authors(baseline, as_written, baseline_authors))
     }
 }
 
@@ -412,6 +475,7 @@ fn sentences_of(authors: &RuleAuthors) -> impl Fn(&str) -> Option<BTreeSet<Sente
 /// select every test.
 /// `baseline_author` and `side_author` give the baseline sentences behind a removed and an added
 /// id, which pair each changed equation with its edited form.
+#[cfg(test)]
 fn site_local(
     left: &str,
     right: &str,
@@ -420,14 +484,193 @@ fn site_local(
     baseline_author: &dyn Fn(&str) -> Option<BTreeSet<SentenceRef>>,
     side_author: &dyn Fn(&str) -> Option<BTreeSet<SentenceRef>>,
 ) -> Option<BTreeSet<String>> {
-    let (Ok(mut left), Ok(mut right)) = (parse_definition(left), parse_definition(right)) else {
+    let (Ok(left), Ok(right)) = (
+        k_rust::kore::parser::parse_definition(left),
+        k_rust::kore::parser::parse_definition(right),
+    ) else {
         return None;
     };
-    let removed_axioms = take_changed(&mut left, removed)?;
-    let added_axioms = take_changed(&mut right, added)?;
-    if left != right {
+    site_local_parsed(&left, &right, removed, added, baseline_author, side_author)
+}
+
+/// Non-cloning [`site_local`] over pre-parsed KORE definitions.
+#[cfg(test)]
+fn site_local_parsed(
+    left: &Definition,
+    right: &Definition,
+    removed: &BTreeSet<String>,
+    added: &BTreeSet<String>,
+    baseline_author: &dyn Fn(&str) -> Option<BTreeSet<SentenceRef>>,
+    side_author: &dyn Fn(&str) -> Option<BTreeSet<SentenceRef>>,
+) -> Option<BTreeSet<String>> {
+    let (removed_axioms, added_axioms, other_identical) =
+        collect_changed_axioms(left, right, removed, added);
+    if !other_identical
+        || removed_axioms.len() != removed.len()
+        || added_axioms.len() != added.len()
+    {
         return None;
     }
+    site_local_from_axioms(
+        &removed_axioms,
+        &added_axioms,
+        removed,
+        added,
+        baseline_author,
+        side_author,
+    )
+}
+
+/// Normalized view of a changed axiom for `condition_changed_from_axioms` only (leaving
+/// `site_local_from_axioms` untouched): unwraps `emit_owise_equation`'s synthesized
+/// `\and(\not(competitors), \and(requires, own_matches))` wrapper and ignores claim attributes
+/// (`preserves-definedness`, `smt-lemma`) that `ClaimSupport::withdraw` strips on the claim-free
+/// side.
+#[derive(Eq, PartialEq)]
+struct ConditionView {
+    rewrite: bool,
+    parameters: Vec<String>,
+    attributes: Vec<Pattern>,
+    rest: Pattern,
+    condition: Pattern,
+}
+
+impl ConditionView {
+    fn of(axiom: &Changed) -> Option<Self> {
+        let attributes: Vec<Pattern> = axiom
+            .attributes
+            .iter()
+            .filter(|attribute| {
+                !named(attribute, KoreAttribute::PreservesDefinedness)
+                    && !named(attribute, KoreAttribute::SmtLemma)
+            })
+            .cloned()
+            .collect();
+        let is_owise = !axiom.rewrite
+            && axiom
+                .attributes
+                .iter()
+                .any(|attribute| named(attribute, KoreAttribute::Owise));
+        let pattern = if is_owise
+            && let Pattern::Implies { sort, left, right } = &axiom.pattern
+            && let Pattern::And { arguments, .. } = left.as_ref()
+            && let [Pattern::Not { .. }, inner] = arguments.as_slice()
+        {
+            Pattern::Implies {
+                sort: sort.clone(),
+                left: Box::new(inner.clone()),
+                right: right.clone(),
+            }
+        } else {
+            axiom.pattern.clone()
+        };
+        let normalized = Changed {
+            parameters: axiom.parameters.clone(),
+            pattern,
+            attributes: attributes.clone(),
+            rewrite: axiom.rewrite,
+        };
+        let unaliased = unaliased(&normalized)?;
+        let (condition, _result, rest) = parts(&unaliased)?;
+        Some(Self {
+            rewrite: normalized.rewrite,
+            parameters: normalized.parameters,
+            attributes,
+            rest,
+            condition: condition.clone(),
+        })
+    }
+
+    fn same_skeleton(&self, other: &Self) -> bool {
+        self.rewrite == other.rewrite
+            && self.parameters == other.parameters
+            && self.attributes == other.attributes
+            && self.rest == other.rest
+    }
+}
+
+/// Removed compiled ids whose paired edited axiom changed its `requires` condition
+/// (`Change::Condition` or `Change::Both`), regardless of whether other parts of the definition
+/// changed or whether the axiom carries `owise` / `concrete` / `symbolic` / withdrawn claim
+/// attributes.
+fn condition_changed_from_axioms(
+    removed_axioms: &BTreeMap<String, Changed>,
+    added_axioms: &BTreeMap<String, Changed>,
+    baseline_author: &dyn Fn(&str) -> Option<BTreeSet<SentenceRef>>,
+    side_author: &dyn Fn(&str) -> Option<BTreeSet<SentenceRef>>,
+) -> BTreeSet<String> {
+    let mut groups = BTreeMap::<BTreeSet<SentenceRef>, (Vec<&str>, Vec<&str>)>::new();
+    for id in removed_axioms.keys() {
+        if let Some(sentences) = baseline_author(id) {
+            groups.entry(sentences).or_default().0.push(id.as_str());
+        }
+    }
+    for id in added_axioms.keys() {
+        if let Some(sentences) = side_author(id) {
+            groups.entry(sentences).or_default().1.push(id.as_str());
+        }
+    }
+    let mut out = BTreeSet::new();
+    for (old, new) in groups.values() {
+        if old.is_empty() || new.is_empty() {
+            continue;
+        }
+        if let ([old_id], [new_id]) = (old.as_slice(), new.as_slice()) {
+            if let (Some(old_v), Some(new_v)) = (
+                ConditionView::of(&removed_axioms[*old_id]),
+                ConditionView::of(&added_axioms[*new_id]),
+            ) && old_v.same_skeleton(&new_v)
+                && old_v.condition != new_v.condition
+            {
+                out.insert((*old_id).to_owned());
+            }
+        } else {
+            // Cancel out 1-to-1 same-condition matches first so a pure RHS edit on a multi-axiom
+            // rule (or a rule whose `requires`/RHS adds or removes lifted `:=K`/`#let`/`#fun`
+            // lambda axioms sharing its `SentenceRef`) never cross-pairs branches.
+            let old_views: Vec<(&str, Option<ConditionView>)> = old
+                .iter()
+                .map(|&id| (id, ConditionView::of(&removed_axioms[id])))
+                .collect();
+            let mut new_views: Vec<Option<ConditionView>> = new
+                .iter()
+                .map(|&id| ConditionView::of(&added_axioms[id]))
+                .collect();
+            let mut unmatched_old = Vec::new();
+            for (old_id, old_v) in old_views {
+                let Some(old_v) = old_v else {
+                    continue;
+                };
+                if let Some(pos) = new_views.iter().position(|new_v| {
+                    new_v
+                        .as_ref()
+                        .is_some_and(|nv| old_v.same_skeleton(nv) && old_v.condition == nv.condition)
+                }) {
+                    new_views[pos] = None;
+                } else {
+                    unmatched_old.push((old_id, old_v));
+                }
+            }
+            for (old_id, old_v) in unmatched_old {
+                if new_views.iter().flatten().any(|new_v| {
+                    old_v.same_skeleton(new_v) && old_v.condition != new_v.condition
+                }) {
+                    out.insert(old_id.to_owned());
+                }
+            }
+        }
+    }
+    out
+}
+
+fn site_local_from_axioms(
+    removed_axioms: &BTreeMap<String, Changed>,
+    added_axioms: &BTreeMap<String, Changed>,
+    removed: &BTreeSet<String>,
+    added: &BTreeSet<String>,
+    baseline_author: &dyn Fn(&str) -> Option<BTreeSet<SentenceRef>>,
+    side_author: &dyn Fn(&str) -> Option<BTreeSet<SentenceRef>>,
+) -> Option<BTreeSet<String>> {
     let mut matched = BTreeSet::new();
     // The changed axioms of each baseline sentence set: (removed, added).
     let mut groups = BTreeMap::<BTreeSet<SentenceRef>, (Vec<&str>, Vec<&str>)>::new();
@@ -773,56 +1016,101 @@ fn rule_identity(attributes: &Attributes) -> Option<&str> {
     })
 }
 
-/// Removes every axiom whose id is in `changed` from `definition` and returns them by id; `None`
-/// when a changed id names a claim or no axiom of `definition_kore` (a macro, alias or claim
-/// id), or two axioms.
-fn take_changed(
-    definition: &mut Definition,
-    changed: &BTreeSet<String>,
-) -> Option<BTreeMap<String, Changed>> {
-    let mut taken = BTreeMap::new();
-    let mut claims = false;
-    let mut twice = false;
-    for module in &mut definition.modules {
-        module.sentences.retain(|sentence| {
-            let (attributes, axiom) = match sentence {
-                Sentence::Axiom {
-                    parameters,
-                    pattern,
-                    attributes,
-                } => (attributes, Some((parameters, pattern))),
-                Sentence::Claim { attributes, .. } => (attributes, None),
-                _ => return true,
-            };
-            let Some(id) = rule_identity(attributes).filter(|id| changed.contains(*id)) else {
-                return true;
-            };
-            let Some((parameters, pattern)) = axiom else {
-                claims = true;
-                return true;
-            };
-            let entry = Changed {
-                parameters: parameters.clone(),
-                pattern: pattern.as_ref().clone(),
-                attributes: attributes
-                    .0
-                    .iter()
-                    .filter(|attribute| {
-                        !named(attribute, KoreAttribute::UniqueId)
-                            && !KoreAttribute::ALL.iter().any(|origin| {
-                                execution_role(*origin) == ExecutionRole::Origin
-                                    && named(attribute, *origin)
-                            })
-                    })
-                    .cloned()
-                    .collect(),
-                rewrite: matches!(pattern.as_ref(), Pattern::Rewrites { .. }),
-            };
-            twice |= taken.insert(id.to_owned(), entry).is_some();
-            false
-        });
+/// Collects axioms whose ids are in `removed` / `added` without cloning the full ASTs, and
+/// reports whether `left` and `right` are identical outside those axioms (and every changed id
+/// named a unique axiom, never a claim or duplicate).
+fn collect_changed_axioms(
+    left: &Definition,
+    right: &Definition,
+    removed: &BTreeSet<String>,
+    added: &BTreeSet<String>,
+) -> (BTreeMap<String, Changed>, BTreeMap<String, Changed>, bool) {
+    let mut other_identical =
+        left.attributes == right.attributes && left.modules.len() == right.modules.len();
+    let mut removed_axioms = BTreeMap::new();
+    let mut added_axioms = BTreeMap::new();
+    if other_identical {
+        for (left_module, right_module) in left.modules.iter().zip(&right.modules) {
+            if left_module.name != right_module.name
+                || left_module.attributes != right_module.attributes
+            {
+                other_identical = false;
+            }
+            let (left_kept, left_clean) =
+                collect_module_changed(&left_module.sentences, removed, &mut removed_axioms);
+            let (right_kept, right_clean) =
+                collect_module_changed(&right_module.sentences, added, &mut added_axioms);
+            if !left_clean
+                || !right_clean
+                || left_kept.len() != right_kept.len()
+                || !left_kept.into_iter().zip(right_kept).all(|(l, r)| l == r)
+            {
+                other_identical = false;
+            }
+        }
+    } else {
+        for module in &left.modules {
+            let _ = collect_module_changed(&module.sentences, removed, &mut removed_axioms);
+        }
+        for module in &right.modules {
+            let _ = collect_module_changed(&module.sentences, added, &mut added_axioms);
+        }
     }
-    (!claims && !twice && taken.len() == changed.len()).then_some(taken)
+    (removed_axioms, added_axioms, other_identical)
+}
+
+/// Filters `sentences` into those not in `changed`, inserting matching axioms into `taken`;
+/// returns `(kept, clean)` where `clean` is false if any changed id names a claim or appears twice.
+fn collect_module_changed<'s>(
+    sentences: &'s [Sentence],
+    changed: &BTreeSet<String>,
+    taken: &mut BTreeMap<String, Changed>,
+) -> (Vec<&'s Sentence>, bool) {
+    let mut kept = Vec::with_capacity(sentences.len());
+    let mut clean = true;
+    for sentence in sentences {
+        let (attributes, axiom) = match sentence {
+            Sentence::Axiom {
+                parameters,
+                pattern,
+                attributes,
+            } => (attributes, Some((parameters, pattern))),
+            Sentence::Claim { attributes, .. } => (attributes, None),
+            _ => {
+                kept.push(sentence);
+                continue;
+            }
+        };
+        let Some(id) = rule_identity(attributes).filter(|id| changed.contains(*id)) else {
+            kept.push(sentence);
+            continue;
+        };
+        let Some((parameters, pattern)) = axiom else {
+            clean = false;
+            continue;
+        };
+        let entry = Changed {
+            parameters: parameters.clone(),
+            pattern: pattern.as_ref().clone(),
+            attributes: attributes
+                .0
+                .iter()
+                .filter(|attribute| {
+                    !named(attribute, KoreAttribute::UniqueId)
+                        && !KoreAttribute::ALL.iter().any(|origin| {
+                            execution_role(*origin) == ExecutionRole::Origin
+                                && named(attribute, *origin)
+                        })
+                })
+                .cloned()
+                .collect(),
+            rewrite: matches!(pattern.as_ref(), Pattern::Rewrites { .. }),
+        };
+        if taken.insert(id.to_owned(), entry).is_some() {
+            clean = false;
+        }
+    }
+    (kept, clean)
 }
 
 #[cfg(test)]
@@ -1161,5 +1449,166 @@ mod tests {
                 "{attribute}"
             );
         }
+    }
+
+    #[test]
+    fn condition_changed_detects_requires_edits_even_when_global() {
+        let top = r"\top{R}()";
+        let cond2 = r"\equals{SortS{}, R}(a{}(), c{}())";
+        let one = |_: &str| Some(BTreeSet::from([SentenceRef::new("M", 0)]));
+        let check = |left_ax: &str, right_ax: &str, rem: &[&str], add: &[&str]| {
+            let left = k_rust::kore::parser::parse_definition(&kore(left_ax)).unwrap();
+            let right = k_rust::kore::parser::parse_definition(&kore(right_ax)).unwrap();
+            let rem_set = ids(rem);
+            let add_set = ids(add);
+            let (removed, added, _) = collect_changed_axioms(&left, &right, &rem_set, &add_set);
+            condition_changed_from_axioms(&removed, &added, &one, &one)
+        };
+        let owise_equation = |id: &str, competitors: &str, rhs: &str, req: &str| {
+            format!(
+                r#"axiom {{R}} \implies{{R}}(\and{{R}}(\not{{R}}({competitors}), \and{{R}}({req}, \in{{SortS{{}}, R}}(X:SortS{{}}, a{{}}()))), \equals{{SortS{{}}, R}}(f{{}}(X:SortS{{}}), \and{{SortS{{}}}}({rhs}, \top{{SortS{{}}}}()))) [UNIQUE'Unds'ID{{}}("{id}"), owise{{}}()]"#
+            )
+        };
+        // Real `emit_owise_equation` KORE shape: editing `requires` IS detected.
+        assert_eq!(
+            check(
+                &owise_equation("old", r"\bottom{R}()", "b{}()", top),
+                &owise_equation("new", r"\bottom{R}()", "b{}()", ECOND),
+                &["old"],
+                &["new"],
+            ),
+            ids(&["old"]),
+            "owise requires edit"
+        );
+        // Real `emit_owise_equation` KORE shape: competitor change + RHS edit with unchanged
+        // `requires` is NOT falsely flagged as a condition edit.
+        assert_eq!(
+            check(
+                &owise_equation("old", r"\bottom{R}()", "b{}()", top),
+                &owise_equation("new", ECOND, "c{}()", top),
+                &["old"],
+                &["new"],
+            ),
+            BTreeSet::new(),
+            "owise competitor + RHS edit without requires edit"
+        );
+        // `owise` rewrite rule (`\rewrites(\and(lhs, requires), rhs) [owise{}()]`): no `\not`
+        // wrapper, editing `requires` IS detected and pure RHS is NOT.
+        let owise_rewrite = |id: &str, rhs: &str, req: &str| {
+            rewrite(id, rhs, req).replacen(']', ", owise{}()]", 1)
+        };
+        assert_eq!(
+            check(
+                &owise_rewrite("old", "b{}()", r"\top{SortS{}}()"),
+                &owise_rewrite("new", "b{}()", COND),
+                &["old"],
+                &["new"],
+            ),
+            ids(&["old"]),
+            "owise rewrite requires edit"
+        );
+        assert_eq!(
+            check(
+                &owise_rewrite("old", "b{}()", r"\top{SortS{}}()"),
+                &owise_rewrite("new", "c{}()", r"\top{SortS{}}()"),
+                &["old"],
+                &["new"],
+            ),
+            BTreeSet::new(),
+            "owise rewrite pure RHS edit"
+        );
+        // `concrete` `requires` edit is global for `site_local`, yet detected as a condition edit.
+        assert_eq!(
+            check(
+                &equation("old", "b{}()", top, r#", concrete{}()"#),
+                &equation("new", "b{}()", ECOND, r#", concrete{}()"#),
+                &["old"],
+                &["new"],
+            ),
+            ids(&["old"]),
+            "concrete requires edit"
+        );
+        // Claim withdrawal stripping `preserves-definedness` / `smt-lemma` alongside a `requires`
+        // edit still detects the condition edit.
+        for stripped in [r#", preserves-definedness{}()"#, r#", smt-lemma{}()"#] {
+            assert_eq!(
+                check(
+                    &equation("old", "b{}()", top, stripped),
+                    &equation("new", "b{}()", ECOND, ""),
+                    &["old"],
+                    &["new"],
+                ),
+                ids(&["old"]),
+                "requires edit with stripped {stripped}"
+            );
+        }
+        // Multi-axiom rule expansion: pure RHS edit across branches with distinct conditions does
+        // NOT cross-pair, whereas editing one branch's condition detects only that branch.
+        let multi_old = format!(
+            "{}\n{}",
+            equation("old1", "b{}()", ECOND, ""),
+            equation("old2", "b{}()", cond2, "")
+        );
+        let multi_rhs = format!(
+            "{}\n{}",
+            equation("new1", "c{}()", ECOND, ""),
+            equation("new2", "c{}()", cond2, "")
+        );
+        assert_eq!(
+            check(&multi_old, &multi_rhs, &["old1", "old2"], &["new1", "new2"]),
+            BTreeSet::new(),
+            "multi-axiom pure RHS edit"
+        );
+        let multi_cond = format!(
+            "{}\n{}",
+            equation("new1", "b{}()", top, ""),
+            equation("new2", "b{}()", cond2, "")
+        );
+        assert_eq!(
+            check(&multi_old, &multi_cond, &["old1", "old2"], &["new1", "new2"]),
+            ids(&["old1"]),
+            "multi-axiom single-branch requires edit"
+        );
+        // Unequal axiom counts (`old.len() != new.len()`, e.g. `:=K`/`#let`/`#fun` lifted lambda
+        // axioms sharing the rule's `SentenceRef`): removing a lifted lambda via a `requires` edit
+        // detects the main rule, whereas removing a lifted lambda via a pure RHS edit does NOT.
+        let lifted = equation("lambda", "b{}()", top, "").replace("f{}(", "g{}( ");
+        let with_lifted_old = format!("{}\n{}", equation("old", "b{}()", ECOND, ""), lifted);
+        assert_eq!(
+            check(
+                &with_lifted_old,
+                &equation("new", "b{}()", top, ""),
+                &["old", "lambda"],
+                &["new"],
+            ),
+            ids(&["old"]),
+            "requires edit removing lifted lambda (old.len() != new.len())"
+        );
+        assert_eq!(
+            check(
+                &with_lifted_old,
+                &equation("new", "c{}()", ECOND, ""),
+                &["old", "lambda"],
+                &["new"],
+            ),
+            BTreeSet::new(),
+            "pure RHS edit removing lifted lambda (old.len() != new.len())"
+        );
+        // Pure RHS edit and pure deletion are NOT condition changes.
+        assert_eq!(
+            check(
+                &equation("old", "b{}()", top, ""),
+                &equation("new", "c{}()", top, ""),
+                &["old"],
+                &["new"],
+            ),
+            BTreeSet::new(),
+            "pure RHS"
+        );
+        assert_eq!(
+            check(&equation("old", "b{}()", top, ""), "", &["old"], &[]),
+            BTreeSet::new(),
+            "pure deletion"
+        );
     }
 }

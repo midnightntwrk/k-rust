@@ -199,6 +199,171 @@ fn binary(manifest: &Path, args: &[&str]) -> std::process::Output {
         .unwrap()
 }
 
+#[test]
+fn try_killer_runs_hinted_program_first_without_mutating_lock_and_falls_back_on_non_killer() {
+    let manifest = calc("try-killer", &CALC);
+    let lock = lock_of(&manifest);
+    let original_lock = lock_with(&[("add-becomes-sub", "add")]);
+    fs::write(&lock, &original_lock).unwrap();
+
+    // 1. Bare `--try PROG` with single `--only` tries `inline` alone, kills with `killer_source`
+    // `"try"`, keeps `recorded_killer` faithful to `kink.lock`, and leaves `kink.lock` untouched.
+    let (doc, ok) = run_as(
+        &manifest,
+        "MUTATIONS.toml",
+        &RunOptions {
+            only: vec!["add-becomes-sub".to_owned()],
+            try_killers: vec![kink_flow::search::TryKiller {
+                mutation: None,
+                program: "inline".to_owned(),
+            }],
+            ..options(Some(&lock))
+        },
+        RunMode::Search,
+    );
+    assert!(ok, "{doc:#}");
+    let killed = row(&doc, "add-becomes-sub");
+    assert_eq!(killed["status"], "killed", "{killed:#}");
+    assert_eq!(killed["killer"], "inline", "{killed:#}");
+    assert_eq!(
+        killed["killer_source"],
+        kink_flow::search::SOURCE_TRY,
+        "{killed:#}"
+    );
+    assert_eq!(killed["recorded_killer"], "add", "{killed:#}");
+    assert_eq!(calls(&doc, "add-becomes-sub"), [vec!["inline"]]);
+    assert_eq!(fs::read_to_string(&lock).unwrap(), original_lock);
+
+    // 2. `--try MUT=PROG` where `PROG` (`sub`) agrees falls back to the lock's recorded killer
+    // first (`nested`) before scanning the corpus.
+    let manifest2 = calc("try-fallback", &CALC);
+    let lock2 = lock_of(&manifest2);
+    fs::write(&lock2, lock_with(&[("add-becomes-sub", "nested")])).unwrap();
+    let (doc2, ok2) = run_as(
+        &manifest2,
+        "MUTATIONS.toml",
+        &RunOptions {
+            only: vec!["add-becomes-sub".to_owned()],
+            try_killers: vec![kink_flow::search::TryKiller {
+                mutation: Some("add-becomes-sub".to_owned()),
+                program: "sub".to_owned(),
+            }],
+            ..options(Some(&lock2))
+        },
+        RunMode::Search,
+    );
+    assert!(ok2, "{doc2:#}");
+    let fell_back = row(&doc2, "add-becomes-sub");
+    assert_eq!(fell_back["status"], "killed", "{fell_back:#}");
+    assert_eq!(fell_back["killer"], "nested", "{fell_back:#}");
+    assert_eq!(fell_back["killer_source"], "record", "{fell_back:#}");
+    assert_eq!(
+        calls(&doc2, "add-becomes-sub"),
+        [vec!["sub"], vec!["nested"]],
+        "{fell_back:#}"
+    );
+
+    // 2b. Under `--full` with `--try` overriding a still-killing lock killer, `killer_change` is
+    // `"try"`, never `"no-longer-kills"`.
+    let (doc_full, ok_full) = run_as(
+        &manifest2,
+        "MUTATIONS.toml",
+        &RunOptions {
+            only: vec!["add-becomes-sub".to_owned()],
+            schedule: ScheduleMode::Full,
+            try_killers: vec![kink_flow::search::TryKiller {
+                mutation: Some("add-becomes-sub".to_owned()),
+                program: "inline".to_owned(),
+            }],
+            ..options(Some(&lock2))
+        },
+        RunMode::Search,
+    );
+    assert!(ok_full, "{doc_full:#}");
+    let full_row = row(&doc_full, "add-becomes-sub");
+    assert_eq!(full_row["killer"], "inline", "{full_row:#}");
+    assert_eq!(full_row["recorded_killer"], "nested", "{full_row:#}");
+    assert_eq!(
+        full_row["killer_change"],
+        kink_flow::search::SOURCE_TRY,
+        "{full_row:#}"
+    );
+
+    // 2c. When `--try` names an uncached non-killer (`sub`) and the lock's recorded killer
+    // (`nested`) is already cached `Killed`, Tier 2 tries `sub` alone, then takes the cached
+    // `nested` kill (`outcome-cache`) without issuing a canonical corpus call.
+    let manifest2c = calc("try-fallback-cached-lock", &CALC);
+    let lock2c = lock_of(&manifest2c);
+    fs::write(&lock2c, lock_with(&[("add-becomes-sub", "nested")])).unwrap();
+    let (warm, ok_warm) = run_as(
+        &manifest2c,
+        "MUTATIONS.toml",
+        &RunOptions {
+            only: vec!["add-becomes-sub".to_owned()],
+            ..options(Some(&lock2c))
+        },
+        RunMode::Search,
+    );
+    assert!(ok_warm, "{warm:#}");
+    assert_eq!(row(&warm, "add-becomes-sub")["killer"], "nested");
+    let (doc2c, ok2c) = run_as(
+        &manifest2c,
+        "MUTATIONS.toml",
+        &RunOptions {
+            only: vec!["add-becomes-sub".to_owned()],
+            try_killers: vec![kink_flow::search::TryKiller {
+                mutation: Some("add-becomes-sub".to_owned()),
+                program: "sub".to_owned(),
+            }],
+            ..options(Some(&lock2c))
+        },
+        RunMode::Search,
+    );
+    assert!(ok2c, "{doc2c:#}");
+    let cached_fallback = row(&doc2c, "add-becomes-sub");
+    assert_eq!(cached_fallback["status"], "killed", "{cached_fallback:#}");
+    assert_eq!(cached_fallback["killer"], "nested", "{cached_fallback:#}");
+    assert_eq!(
+        cached_fallback["killer_source"], "outcome-cache",
+        "{cached_fallback:#}"
+    );
+    assert_eq!(
+        calls(&doc2c, "add-becomes-sub"),
+        [vec!["sub"]],
+        "{cached_fallback:#}"
+    );
+
+    // 3. Unknown mutation or unknown program refuses before admission.
+    let (bad_mut, ok_mut) = run_as(
+        &manifest2,
+        "MUTATIONS.toml",
+        &RunOptions {
+            try_killers: vec![kink_flow::search::TryKiller {
+                mutation: Some("no-such-mutation".to_owned()),
+                program: "add".to_owned(),
+            }],
+            ..options(None)
+        },
+        RunMode::Search,
+    );
+    assert!(!ok_mut, "{bad_mut:#}");
+    assert_eq!(bad_mut["options"]["outcome"], "refused", "{bad_mut:#}");
+    let (bad_prog, ok_prog) = run_as(
+        &manifest2,
+        "MUTATIONS.toml",
+        &RunOptions {
+            try_killers: vec![kink_flow::search::TryKiller {
+                mutation: Some("add-becomes-sub".to_owned()),
+                program: "no-such-program".to_owned(),
+            }],
+            ..options(None)
+        },
+        RunMode::Search,
+    );
+    assert!(!ok_prog, "{bad_prog:#}");
+    assert_eq!(bad_prog["options"]["outcome"], "refused", "{bad_prog:#}");
+}
+
 /// The parser: `--lock FILE` once, `--locked` once and only with `--lock`.
 #[test]
 fn the_lock_options_parse() {

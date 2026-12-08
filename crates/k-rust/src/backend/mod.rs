@@ -3525,7 +3525,7 @@ fn serialize_wire(value: &impl Serialize) -> Result<String, BackendError> {
 /// A persistent backend session over one compiled KORE definition.
 pub struct Backend {
     session: BackendSession,
-    run_watches: crate::whole_text::RunWatchCache,
+    run_watches: std::sync::Arc<crate::whole_text::RunWatchCache>,
     options: BackendOptions,
     /// The stack the simplifier's recursion may take beyond its thread's in each operation
     /// (`nesting::with_simplification_stack_budget`).
@@ -3683,14 +3683,89 @@ impl Backend {
         )
     }
 
+    /// [`Self::from_definition_with_hook_table`], sharing an already-parsed [`Arc`] KORE
+    /// definition and running the load's critical-pair check in `check_scope`.
+    pub fn from_shared_definition_with_scope(
+        syntax: std::sync::Arc<k_rust_kore::kore::ast::Definition>,
+        module_name: impl Into<String>,
+        hooks: k_rust_hooks::HookTable,
+        check_scope: k_rust_backend::confluence::CheckScope,
+        options: BackendOptions,
+    ) -> Result<Self, BackendError> {
+        Self::from_session(
+            BackendSession::from_shared_syntax(syntax, module_name, hooks, check_scope),
+            options,
+            None,
+        )
+    }
+
+    /// [`Self::from_shared_definition_with_scope`] in `CheckScope::All`, accelerating the load's
+    /// critical-pair check incrementally against `baseline_cache` when provided.
+    pub fn from_shared_definition_with_baseline(
+        syntax: std::sync::Arc<k_rust_kore::kore::ast::Definition>,
+        module_name: impl Into<String>,
+        hooks: k_rust_hooks::HookTable,
+        baseline_cache: Option<std::sync::Arc<k_rust_backend::confluence::BaselineConfluenceCache>>,
+        options: BackendOptions,
+    ) -> Result<Self, BackendError> {
+        Self::from_session(
+            BackendSession::from_shared_syntax_with_baseline(
+                syntax,
+                module_name,
+                hooks,
+                baseline_cache,
+            ),
+            options,
+            None,
+        )
+    }
+
+    /// A backend seeded with an already-parsed shared KORE text `syntax`, an already-internalized
+    /// `definition`, and a shared `run_watches` cache (retaining `checks_runs() == true` and
+    /// reusing compiled run watches across worker threads without re-internalizing).
+    pub fn from_prepared_shared(
+        syntax: std::sync::Arc<k_rust_kore::kore::ast::Definition>,
+        definition: std::sync::Arc<BackendDefinition>,
+        run_watches: std::sync::Arc<crate::whole_text::RunWatchCache>,
+        options: BackendOptions,
+    ) -> Result<Self, BackendError> {
+        Self::from_session_with_watches(
+            BackendSession::with_syntax_and_definition(syntax, definition),
+            run_watches,
+            options,
+            None,
+        )
+    }
+
+    /// The shared run-watch cache held by this backend, so sibling workers over the same
+    /// immutable definition can reuse its [`crate::whole_text::CompiledRunWatch`].
+    #[must_use]
+    pub fn shared_run_watches(&self) -> std::sync::Arc<crate::whole_text::RunWatchCache> {
+        std::sync::Arc::clone(&self.run_watches)
+    }
+
     pub fn from_session(
         session: BackendSession,
+        options: BackendOptions,
+        smt_prelude: Option<String>,
+    ) -> Result<Self, BackendError> {
+        Self::from_session_with_watches(
+            session,
+            std::sync::Arc::new(crate::whole_text::RunWatchCache::new()),
+            options,
+            smt_prelude,
+        )
+    }
+
+    fn from_session_with_watches(
+        session: BackendSession,
+        run_watches: std::sync::Arc<crate::whole_text::RunWatchCache>,
         options: BackendOptions,
         _smt_prelude: Option<String>,
     ) -> Result<Self, BackendError> {
         let mut backend = Self {
             session,
-            run_watches: Default::default(),
+            run_watches,
             options,
             simplification_stack_budget: k_rust_backend::nesting::SIMPLIFICATION_STACK_BUDGET,
             #[cfg(feature = "z3-inference")]
@@ -4054,7 +4129,7 @@ impl Backend {
         name_as_id: bool,
     ) -> Result<String, SessionError> {
         let id = self.session.add_module(source, module, name_as_id)?;
-        self.run_watches.clear();
+        self.run_watches = std::sync::Arc::new(crate::whole_text::RunWatchCache::new());
         Ok(id)
     }
 

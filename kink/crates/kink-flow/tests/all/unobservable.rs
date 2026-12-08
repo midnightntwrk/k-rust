@@ -1388,6 +1388,70 @@ fn kills_are_judged_under_each_listed_projection() {
     assert_eq!(projection_statuses(&again), expected, "{again:#}");
 }
 
+#[test]
+fn projection_run_false_is_skipped_by_run_and_try_smart_seeds_secondary_projections() {
+    // `run = false` on `scratch` skips judging `scratch` during `run` (no `projection_search`
+    // scan) while `out` is still judged.
+    let text = format!(
+        "{}\n[[program]]\nid = \"n2\"\ntext = \"note(5)\"\n\n[[program]]\nid = \"e3\"\ntext = \"emit(3)\"\n",
+        plain_projected(
+            "[[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n\
+             [[projection]]\nname = \"scratch\"\ncompare = [\"scratch\"]\nrun = false\n\n",
+        )
+    );
+    let dir = fixture("run-false", &[("run-false", &text)]);
+    let manifest = dir.join("FLOW-run-false.toml");
+    let document = search(&manifest);
+    let emit = document["mutations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "emit-offset")
+        .unwrap();
+    // Only `out` appears in `projections`; `scratch` (`run = false`) is skipped and caused no
+    // secondary projection search.
+    assert_eq!(
+        emit["projections"],
+        json!([{"name": "out", "status": "killed", "killer": "e3", "reason": null}]),
+        "{emit:#}"
+    );
+    assert!(emit.get("projection_search").is_none(), "{emit:#}");
+
+    // `--try` smart-seeds secondary projections whose domain holds the hinted program:
+    // hinting `both` (not the canonical fastest killer `e3`) for `emit-offset` kills BOTH primary
+    // and `out` in a single call.
+    let loaded = FlowManifest::read(&manifest).unwrap();
+    let list = MutationList::read(&dir.join("MUTATIONS.toml")).unwrap();
+    let (tried, ok) = run(
+        &loaded,
+        &list,
+        &RunOptions {
+            cache: Some(dir.join("cache-try")),
+            only: vec!["emit-offset".to_owned()],
+            try_killers: vec![kink_flow::search::TryKiller {
+                mutation: None,
+                program: "both".to_owned(),
+            }],
+            ..RunOptions::default()
+        },
+    );
+    assert!(ok, "{tried:#}");
+    let row = &tried["mutations"][0];
+    assert_eq!(row["killer"], "both", "{row:#}");
+    assert_eq!(row["killer_source"], kink_flow::search::SOURCE_TRY, "{row:#}");
+    assert_eq!(
+        row["calls"],
+        json!([{"programs": ["both"], "status": "killed"}]),
+        "{row:#}"
+    );
+    assert_eq!(
+        row["projections"],
+        json!([{"name": "out", "status": "killed", "killer": "both", "reason": null}]),
+        "{row:#}"
+    );
+    assert!(row.get("projection_search").is_none(), "{row:#}");
+}
+
 /// A projection whose observation is the run's own takes the row's verdict; one judged
 /// flow-side over the same cells (`cells3` compares every cell of `plain.k` while `whole`, with
 /// no `compare`, keeps the record unnarrowed) gives the runner's verdict on every program: the
@@ -1486,23 +1550,25 @@ fn run_judges_the_listed_projections_within_their_domain() {
     );
     let emit = &rows[1];
     assert_eq!(emit["id"], "emit-offset");
+    // `other` (`emit(3)`) has fewer baseline polls than `both`, so it runs first and kills the
+    // row, `out`, and `whole`; `mine` (domain `["both"]`) runs `both` in `projection_search`.
     assert_eq!(
         emit["projections"],
         json!([
             {"name": "mine", "status": "killed", "killer": "both", "reason": null},
             {"name": "acc", "status": "unknown", "killer": null, "reason": "no-finished-end"},
-            {"name": "out", "status": "killed", "killer": "both", "reason": null},
+            {"name": "out", "status": "killed", "killer": "other", "reason": null},
             {"name": "whole", "status": "killed", "killer": "other", "reason": null},
         ]),
         "{emit:#}"
     );
     assert_eq!(
         emit["executed"][0]["projections"],
-        json!({"mine": "killed", "acc": "unknown", "out": "killed", "whole": "outside-domain"})
+        json!({"mine": "outside-domain", "acc": "unknown", "out": "killed", "whole": "killed"})
     );
     assert_eq!(
         emit["projection_search"]["calls"],
-        json!([{"programs": ["other"], "status": "killed"}]),
+        json!([{"programs": ["both"], "status": "killed"}]),
         "{emit:#}"
     );
     // A second run: tier 1 decides each row from `both`'s record, and the projections read
@@ -1550,10 +1616,9 @@ fn run_judges_the_listed_projections_within_their_domain() {
     assert_eq!(note["projections"][0]["status"], "survived", "{note:#}");
     assert_eq!(note["projections"][2]["status"], "survived", "{note:#}");
     assert_eq!(note["projections"][3]["status"], "survived", "{note:#}");
-    // `whole` observes what the search does, over its domain only: `both`, the row's killer, is
-    // outside it, and `other` kills.
+    // `whole` observes what the search does, over its domain only (`other`).
     let emit = &full["mutations"][1];
-    assert_eq!(emit["killer"], "both", "{emit:#}");
+    assert_eq!(emit["killer"], "other", "{emit:#}");
     assert_eq!(
         emit["projections"][3],
         json!({"name": "whole", "status": "killed", "killer": "other", "reason": null}),
@@ -1612,39 +1677,49 @@ fn the_search_under_the_projections_runs_round_by_round() {
     let document = search(&manifest);
     let rows = document["mutations"].as_array().unwrap();
     let calls = |row: &Value| row["projection_search"]["calls"].clone();
-    assert_eq!(rows[0]["killer"], "both", "{document:#}");
+    // Shortest baseline polls picks `n2` for `note-offset` and `e3` for `emit-offset`; then
+    // `projection_search` runs progressive slices (1, then 2) over the remaining two programs.
+    assert_eq!(rows[0]["killer"], "n2", "{document:#}");
     assert_eq!(
         calls(&rows[0]),
         json!([
-            {"programs": ["n2", "e3"], "status": "killed"},
+            {"programs": ["both"], "status": "killed"},
             {"programs": ["e3"], "status": "survived"},
         ]),
         "{document:#}"
     );
+    assert_eq!(rows[1]["killer"], "e3", "{document:#}");
     assert_eq!(
         calls(&rows[1]),
         json!([
-            {"programs": ["e3", "n2"], "status": "killed"},
+            {"programs": ["both"], "status": "killed"},
             {"programs": ["n2"], "status": "survived"},
         ]),
         "{document:#}"
     );
-    // Each program the projections ran is listed once, with its verdicts; a test a call
-    // skipped after its kill is not listed.
-    for row in rows {
-        let programs = row["projection_search"]["executed"]
+    // Each program the projections ran is listed once, with its verdicts.
+    assert_eq!(
+        rows[0]["projection_search"]["executed"]
             .as_array()
             .unwrap()
             .iter()
-            .map(|entry| entry["program"].as_str().unwrap().to_owned())
-            .collect::<Vec<_>>();
-        assert_eq!(programs.len(), 2, "{row:#}");
-        assert!(programs.contains(&"n2".to_owned()) && programs.contains(&"e3".to_owned()));
-    }
+            .map(|entry| entry["program"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        vec!["both", "e3"]
+    );
+    assert_eq!(
+        rows[1]["projection_search"]["executed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["program"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        vec!["both", "n2"]
+    );
     let expected = vec![
         quad("note-offset", "out", "survived", None),
-        quad("note-offset", "scratch", "killed", Some("both")),
-        quad("emit-offset", "out", "killed", Some("both")),
+        quad("note-offset", "scratch", "killed", Some("n2")),
+        quad("emit-offset", "out", "killed", Some("e3")),
         quad("emit-offset", "scratch", "survived", None),
     ];
     assert_eq!(projection_statuses(&document), expected, "{document:#}");
@@ -1905,9 +1980,9 @@ fn the_lock_records_a_killer_per_projection_and_counts_the_survivors() {
     let text = fs::read_to_string(&lock).unwrap();
     assert!(
         text.contains(
-            "id = \"note-offset\"\nstatus = \"killed\"\nkiller = \"both\"\nprojections = [\n  \
+            "id = \"note-offset\"\nstatus = \"killed\"\nkiller = \"n2\"\nprojections = [\n  \
              { name = \"out\", status = \"survived\" },\n  \
-             { name = \"scratch\", status = \"killed\", killer = \"both\" },\n]\n"
+             { name = \"scratch\", status = \"killed\", killer = \"n2\" },\n]\n"
         ),
         "{text}"
     );
@@ -1935,27 +2010,27 @@ fn the_lock_records_a_killer_per_projection_and_counts_the_survivors() {
     };
     let named = |killer: &str| {
         text.replace(
-            "{ name = \"scratch\", status = \"killed\", killer = \"both\" }",
+            "{ name = \"scratch\", status = \"killed\", killer = \"n2\" }",
             &format!("{{ name = \"scratch\", status = \"killed\", killer = \"{killer}\" }}"),
         )
     };
     // A recorded killer that still kills under its projection is kept.
-    fs::write(&lock, named("n2")).unwrap();
+    fs::write(&lock, named("both")).unwrap();
     let kept = locked_search(&manifest, &list, true);
-    assert_eq!(scratch_killer(&kept), "n2", "{kept:#}");
-    assert_eq!(kept["mutations"][0]["killer"], "both", "{kept:#}");
+    assert_eq!(scratch_killer(&kept), "both", "{kept:#}");
+    assert_eq!(kept["mutations"][0]["killer"], "n2", "{kept:#}");
     assert_eq!(kept["lock"]["status"], "unchanged", "{:#}", kept["lock"]);
     // One that no longer does gives the first killing program in C back, a lock change.
     fs::write(&lock, named("e3")).unwrap();
     let moved = locked_search(&manifest, &list, true);
-    assert_eq!(scratch_killer(&moved), "both", "{moved:#}");
+    assert_eq!(scratch_killer(&moved), "n2", "{moved:#}");
     assert_eq!(moved["lock"]["status"], "stale", "{:#}", moved["lock"]);
     assert_eq!(
         kink_flow::lock::stale_lines(&moved)
             .iter()
             .map(|line| line.rsplit(": ").take(2).collect::<Vec<_>>())
             .collect::<Vec<_>>(),
-        vec![vec!["killer e3 -> both", "under scratch"]],
+        vec![vec!["killer e3 -> n2", "under scratch"]],
         "{:#}",
         moved["lock"]
     );
@@ -4095,6 +4170,12 @@ fn a_behavioral_domain_holds_the_cases_whose_baseline_hits_its_patterns() {
         .as_array()
         .unwrap()
         .iter()
+        .chain(
+            emit["projection_search"]["executed"]
+                .as_array()
+                .into_iter()
+                .flatten(),
+        )
         .find(|entry| entry["program"] == "both")
         .unwrap();
     assert_eq!(

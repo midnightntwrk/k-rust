@@ -15,7 +15,7 @@ use crate::support;
 
 use crate::step_support;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use k_rust::definition::AttributeKey;
@@ -889,7 +889,7 @@ mod kink_tier {
             std::slice::from_ref(&generation),
             options,
             &mut session,
-            &mut |_| BTreeSet::new(),
+            &mut |_| Vec::new(),
             starts,
         );
         (run, counts(&session))
@@ -916,7 +916,7 @@ mod kink_tier {
                     std::slice::from_ref(&generation),
                     &options,
                     &mut session,
-                    &mut |_| BTreeSet::new(),
+                    &mut |_| Vec::new(),
                 )
                 .expect("ordered call");
                 let ordered_counts = counts(&session);
@@ -962,7 +962,7 @@ mod kink_tier {
                 std::slice::from_ref(&generation),
                 &options,
                 &mut session,
-                &mut |_| BTreeSet::new(),
+                &mut |_| Vec::new(),
                 &starts,
             )
             .expect("started call");

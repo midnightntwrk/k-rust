@@ -43,6 +43,21 @@ impl HookTable {
         }
     }
 
+    /// Whether `self` and `other` hold the exact same registered provider instances, entries,
+    /// namespaces, and reserved namespaces.
+    #[must_use]
+    pub fn same_providers(&self, other: &Self) -> bool {
+        self.providers.len() == other.providers.len()
+            && self
+                .providers
+                .iter()
+                .zip(&other.providers)
+                .all(|(a, b)| Arc::ptr_eq(a, b))
+            && self.names == other.names
+            && self.namespaces == other.namespaces
+            && self.reserved == other.reserved
+    }
+
     /// Adds `provider`.
     ///
     /// # Errors

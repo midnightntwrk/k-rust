@@ -2343,14 +2343,22 @@ impl CompiledRunWatch {
     }
 }
 
-/// Completed per-module compiled run watches within one backend.
-/// The backend clears this cache after a successful change to its source text.
+/// Completed per-module compiled run watches within one backend (or shared across worker
+/// backends loaded from the same immutable KORE definition).
+/// The backend replaces this cache after a successful change to its source text.
 #[derive(Default)]
-pub(crate) struct RunWatchCache(Mutex<BTreeMap<String, Arc<CompiledRunWatch>>>);
+pub struct RunWatchCache(Mutex<BTreeMap<String, Arc<CompiledRunWatch>>>);
+
+impl std::fmt::Debug for RunWatchCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RunWatchCache").finish_non_exhaustive()
+    }
+}
 
 impl RunWatchCache {
-    pub(crate) fn clear(&mut self) {
-        *self = Self::default();
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
     }
 
     pub(crate) fn read(

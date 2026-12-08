@@ -270,7 +270,7 @@ Usage:
                    [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR]
                    [--output json|text|verdicts] [--locked]
   krs kink run     --package P --definition D [--corpus DIR] [--mutations PATH] [--baselines-only]
-                   [--only ID]... [--verify] [--full [--program ID]... [--programs-from SUMMARY]]
+                   [--only ID]... [--try SPEC]... [--verify] [--full [--program ID]... [--programs-from SUMMARY]]
                    [--from DOCUMENT]... [--lock FILE] [--compile-workers N]
                    [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR]
                    [--output json|verdicts] [--locked]
@@ -487,10 +487,10 @@ const KINK_VERB_USAGE: [(&str, &str); 11] = [
     (
         "run",
         "krs kink run --package P --definition D [--corpus DIR] [--mutations PATH] \
-         [--baselines-only] [--only ID]... [--verify] [--full [--program ID]... [--programs-from \
-         SUMMARY]] [--from DOCUMENT]... [--lock FILE] [--compile-workers N] [--jobs N|auto \
-         [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] \
-         [--locked]",
+         [--baselines-only] [--only ID]... [--try SPEC]... [--verify] [--full [--program ID]... \
+         [--programs-from SUMMARY]] [--from DOCUMENT]... [--lock FILE] [--compile-workers N] \
+         [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output \
+         json|verdicts] [--locked]",
     ),
     (
         "report",

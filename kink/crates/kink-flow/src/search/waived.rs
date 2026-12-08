@@ -307,7 +307,7 @@ impl Search<'_, '_> {
                 .expect("a row whose waived programs need a run resolves live (`needs_waived`)");
             let schedule = std::mem::replace(&mut self.schedule, ScheduleMode::Full);
             let ran = std::mem::replace(&mut self.mutant_ran, false);
-            let (wall_ms, result) = self.call(generation, &order);
+            let (wall_ms, result) = self.call(generation, &order, &EditTarget::default());
             self.schedule = schedule;
             self.mutant_ran = ran;
             let live = result?;

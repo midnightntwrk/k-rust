@@ -102,11 +102,17 @@ impl Search<'_, '_> {
         // changes; kink-campaign `WorkBudget::alone_limit`). A cell names no recorded killer:
         // its one case is the only one it judges.
         let open = (order.is_empty() && self.within_case.is_none()) || self.gated();
-        let recorded = if self.within_case.is_some() {
-            None
-        } else {
-            self.recorded.get(&mutation.id).cloned()
-        };
+        let mut preferred = Vec::with_capacity(2);
+        if self.within_case.is_none() {
+            if let Some(id) = self.try_killers.get(&mutation.id) {
+                preferred.push(id.clone());
+            }
+            if let Some(id) = self.recorded.get(&mutation.id)
+                && !preferred.contains(id)
+            {
+                preferred.push(id.clone());
+            }
+        }
         // The stated cases' runs alone: made once per mutation, read after O is decided.
         let mut alone = Alone {
             cases: cases.clone(),
@@ -130,52 +136,91 @@ impl Search<'_, '_> {
             self.set_mutation_level();
             return self.with_alone(value, &generation, &mut alone, open);
         }
-        // A recorded killer that is a stated case the mutant parses is the killer while it
-        // kills, whatever O gives: it runs first.
-        if !open
-            && cases
-                .iter()
-                .any(|case| reparse::pending(case) && Some(&case.program) == recorded.as_ref())
-        {
-            if let Err(error) = self.run_alone(&generation, &mut alone) {
-                return self.corpus_error(row, error, &Calls::default(), Vec::new());
-            }
-            alone.for_row = true;
-            if let Some(killer) = alone.cases.iter().find(|case| {
-                Some(&case.program) == recorded.as_ref()
-                    && matches!(case.verdict, reparse::Verdict::Killed(_))
-            }) {
-                let decision = reparse::Decision::Killed(killer);
-                // Under `Full`, every program of O both grammars parse is a cell, run though the
-                // recorded stated killer decides the status.
-                if self.schedule == ScheduleMode::Full
-                    && cases
-                        .iter()
-                        .any(|case| !case.stated && case.verdict == reparse::Verdict::Run)
+        // A preferred killer (`--try` hint, then lock's recorded killer) that is a stated case
+        // the mutant parses is the killer while it kills, whatever O gives: it runs first.
+        // Stop before a lower-priority stated case if an earlier preferred candidate already
+        // killed at reparse or will run first in O (`Decision::Call`).
+        if !open {
+            let o_decides_at_reparse = cases.iter().any(|c| {
+                matches!(
+                    c.verdict,
+                    reparse::Verdict::Killed(_) | reparse::Verdict::Unknown(_)
+                )
+            });
+            for preferred_id in &preferred {
+                if !cases
+                    .iter()
+                    .any(|case| reparse::pending(case) && case.program == *preferred_id)
                 {
-                    let mut stated = alone.clone();
-                    return self.full_decided_grammar_row(
+                    if cases.iter().any(|c| {
+                        c.program == *preferred_id
+                            && (matches!(c.verdict, reparse::Verdict::Killed(_))
+                                || (!c.stated
+                                    && c.verdict == reparse::Verdict::Run
+                                    && !o_decides_at_reparse))
+                    }) {
+                        break;
+                    }
+                    continue;
+                }
+                if !alone.ran
+                    && let Err(error) = self.run_alone(&generation, &mut alone)
+                {
+                    return self.corpus_error(row, error, &Calls::default(), Vec::new());
+                }
+                alone.for_row = true;
+                if let Some(killer) = alone.cases.iter().find(|case| {
+                    case.program == *preferred_id
+                        && matches!(case.verdict, reparse::Verdict::Killed(_))
+                }) {
+                    let decision = reparse::Decision::Killed(killer);
+                    // Under `Full`, every program of O both grammars parse is a cell, run though
+                    // the preferred stated killer decides the status.
+                    if self.schedule == ScheduleMode::Full
+                        && cases
+                            .iter()
+                            .any(|case| !case.stated && case.verdict == reparse::Verdict::Run)
+                    {
+                        let mut stated = alone.clone();
+                        return self.full_decided_grammar_row(
+                            mutation,
+                            row,
+                            &decision,
+                            facts,
+                            resolved,
+                            (&generation, &cases, &order),
+                            &mut stated,
+                        );
+                    }
+                    let mut value =
+                        self.decided_grammar_row(row, &decision, facts, resolved, &order);
+                    if self.project_decided(
+                        &mut value,
                         mutation,
-                        row,
-                        &decision,
-                        facts,
-                        resolved,
-                        (&generation, &cases, &order),
-                        &mut stated,
-                    );
+                        &generation,
+                        &cases,
+                        &order,
+                        identity,
+                        &resolved.rules,
+                    ) {
+                        return (value, true);
+                    }
+                    return self.with_alone(value, &generation, &mut alone, false);
                 }
-                let mut value = self.decided_grammar_row(row, &decision, facts, resolved, &order);
-                if self.project_decided(&mut value, mutation, &generation, &cases, &order, identity)
-                {
-                    return (value, true);
-                }
-                return self.with_alone(value, &generation, &mut alone, false);
             }
         }
         let decision = if open {
             reparse::Decision::Call
         } else {
-            reparse::decide(&cases, recorded.as_deref())
+            let preferred_kill = preferred
+                .iter()
+                .find(|id| {
+                    cases
+                        .iter()
+                        .any(|c| c.program == **id && matches!(c.verdict, reparse::Verdict::Killed(_)))
+                })
+                .map(String::as_str);
+            reparse::decide(&cases, preferred_kill)
         };
         if decision == reparse::Decision::Call {
             let rules = row["rules"].clone();
@@ -215,7 +260,15 @@ impl Search<'_, '_> {
             );
         }
         let mut value = self.decided_grammar_row(row, &decision, facts, resolved, &order);
-        if self.project_decided(&mut value, mutation, &generation, &cases, &order, identity) {
+        if self.project_decided(
+            &mut value,
+            mutation,
+            &generation,
+            &cases,
+            &order,
+            identity,
+            &resolved.rules,
+        ) {
             return (value, true);
         }
         self.with_alone(value, &generation, &mut alone, open)
@@ -358,12 +411,16 @@ impl Search<'_, '_> {
                         None,
                     ));
                 }
-                let recorded = projected
-                    .recorded
-                    .get(id)
-                    .and_then(|killers| killers.get(&projection.name))
+                let preferred = self.projection_preferred_ids(projected, id, projection);
+                let preferred_kill = preferred
+                    .iter()
+                    .find(|prog| {
+                        held.iter().any(|c| {
+                            c.program == **prog && matches!(c.verdict, reparse::Verdict::Killed(_))
+                        })
+                    })
                     .map(String::as_str);
-                match reparse::decide(&held, recorded) {
+                match reparse::decide(&held, preferred_kill) {
                     reparse::Decision::Killed(case) => match case.verdict {
                         reparse::Verdict::Killed(direction) => {
                             Some((status("killed", Some(&case.program), None), Some(direction)))
@@ -391,6 +448,7 @@ impl Search<'_, '_> {
     /// `generation` (each program parsed apart run from the mutant's configuration). A row whose
     /// status no program decides (`not-admitted`) has it under every projection. Returns whether a
     /// call of the projections' search met a corpus error, as [`Search::project_row`] does.
+    #[allow(clippy::too_many_arguments)]
     fn project_decided(
         &mut self,
         value: &mut Value,
@@ -399,6 +457,7 @@ impl Search<'_, '_> {
         cases: &[reparse::Case],
         order: &[usize],
         identity: Option<Sha256Digest>,
+        rules: &[EditedRule],
     ) -> bool {
         if self.projected.is_none() {
             return false;
@@ -416,7 +475,8 @@ impl Search<'_, '_> {
         self.set_grammar_inputs(cases, order);
         let runs = self.program_order();
         let (records, stored) = self.valid_records(identity, &runs, &mut Map::new());
-        let search = stored.map(|witness| self.search_order(&runs, &witness));
+        let target = EditTarget::of(&self.targets, rules);
+        let search = stored.map(|witness| self.search_order(&runs, &witness, &target));
         let error = self.project_row(
             value,
             mutation,
@@ -424,6 +484,7 @@ impl Search<'_, '_> {
             &ProjectionInput {
                 order: &runs,
                 search,
+                target: &target,
                 identity,
                 records: &records,
                 executed: &[],
@@ -510,12 +571,45 @@ impl Search<'_, '_> {
         open: bool,
     ) -> (Value, bool) {
         self.grammar_failures(&mut value, &alone.cases);
+        let id = value["id"].as_str().unwrap_or_default().to_owned();
+        let mut preferred = Vec::with_capacity(2);
+        if self.within_case.is_none() {
+            if let Some(p) = self.try_killers.get(&id) {
+                preferred.push(p.clone());
+            }
+            if let Some(p) = self.recorded.get(&id)
+                && !preferred.contains(p)
+            {
+                preferred.push(p.clone());
+            }
+        }
         let undecided = matches!(
             value["status"].as_str(),
             Some("survived" | "unknown" | "timeout")
         );
+        // If an earlier preferred O-program (e.g. `--try`) did not kill and a non-preferred O
+        // program won instead, a later preferred pending stated case (e.g. `kink.lock`'s killer)
+        // still takes precedence over that non-preferred O kill.
+        let preferred_stated_ahead = value["status"].as_str() == Some("killed") && {
+            let current_killer = value["killer"].as_str();
+            let mut ahead = false;
+            for preferred_id in &preferred {
+                if current_killer == Some(preferred_id.as_str()) {
+                    break;
+                }
+                if alone
+                    .cases
+                    .iter()
+                    .any(|case| reparse::pending(case) && case.program == *preferred_id)
+                {
+                    ahead = true;
+                    break;
+                }
+            }
+            ahead
+        };
         let full = self.schedule == ScheduleMode::Full;
-        let for_row = undecided || full;
+        let for_row = undecided || full || preferred_stated_ahead;
         if !open
             && !alone.ran
             && (for_row || self.projections_need_alone(&value, &alone.cases))
@@ -550,7 +644,14 @@ impl Search<'_, '_> {
             (Vec::new(), Vec::new())
         };
         if let Some(row) = value.as_object_mut() {
-            reparse::fold_alone(row, &alone.cases, &executed, &calls);
+            let preferred_refs: Vec<&str> = preferred.iter().map(String::as_str).collect();
+            reparse::fold_alone_with_preferred(
+                row,
+                &alone.cases,
+                &executed,
+                &calls,
+                &preferred_refs,
+            );
         }
         if !alone.for_row && !alone.executed.is_empty() {
             let search = value
@@ -581,10 +682,42 @@ impl Search<'_, '_> {
         (value, false)
     }
 
+    /// Ordered preferred killers for one listed projection of grammar mutation `mutation_id`:
+    /// smart-seeded `--try` hint (when in this projection's domain and the projection has no
+    /// distinct projection-specific lock killer), followed by the projection's lock killer.
+    fn projection_preferred_ids(
+        &self,
+        projected: &Projected<'_>,
+        mutation_id: &str,
+        projection: &ProjectionSection,
+    ) -> Vec<String> {
+        let proj_lock = projected
+            .recorded
+            .get(mutation_id)
+            .and_then(|killers| killers.get(&projection.name))
+            .map(String::as_str);
+        let row_lock = self.recorded.get(mutation_id).map(String::as_str);
+        let mut preferred = Vec::with_capacity(2);
+        if self.within_case.is_none()
+            && let Some(t) = self.try_killers.get(mutation_id)
+            && self.holds(projection, t)
+            && (proj_lock.is_none() || proj_lock == row_lock)
+        {
+            preferred.push(t.clone());
+        }
+        if let Some(k) = proj_lock
+            && !preferred.iter().any(|p| p == k)
+        {
+            preferred.push(k.to_owned());
+        }
+        preferred
+    }
+
     /// Whether some listed projection of the grammar row `value` needs the runs alone of its
     /// stated cases (R3): a projection judged per program whose O part kills nothing (`survived`,
     /// `unknown` or `timeout`) and whose domain holds a stated case left to its run alone, or whose
-    /// recorded killer is such a case. A row whose status no program decides needs none.
+    /// preferred killer is such a case ahead of any O killer. A row whose status no program
+    /// decides needs none.
     fn projections_need_alone(&self, value: &Value, cases: &[reparse::Case]) -> bool {
         let (Some(projected), Some(grammar)) = (&self.projected, &self.grammar) else {
             return false;
@@ -592,9 +725,7 @@ impl Search<'_, '_> {
         if grammar.mutation_level {
             return false;
         }
-        let recorded = projected
-            .recorded
-            .get(value["id"].as_str().unwrap_or_default());
+        let mutation_id = value["id"].as_str().unwrap_or_default();
         projected
             .listed
             .iter()
@@ -603,15 +734,33 @@ impl Search<'_, '_> {
                 if !per_program(projection, judge) {
                     return false;
                 }
-                let killer = recorded.and_then(|killers| killers.get(&projection.name));
                 let open = matches!(
                     value["projections"][index]["status"].as_str(),
                     Some("survived" | "unknown" | "timeout")
                 );
-                cases
-                    .iter()
-                    .filter(|case| reparse::pending(case) && self.holds(projection, &case.program))
-                    .any(|case| open || Some(&case.program) == killer)
+                if open {
+                    return cases
+                        .iter()
+                        .any(|case| reparse::pending(case) && self.holds(projection, &case.program));
+                }
+                if value["projections"][index]["status"].as_str() != Some("killed") {
+                    return false;
+                }
+                let entry_killer = value["projections"][index]["killer"].as_str();
+                let preferred = self.projection_preferred_ids(projected, mutation_id, projection);
+                for preferred_id in &preferred {
+                    if entry_killer == Some(preferred_id.as_str()) {
+                        break;
+                    }
+                    if cases.iter().any(|case| {
+                        reparse::pending(case)
+                            && self.holds(projection, &case.program)
+                            && case.program == *preferred_id
+                    }) {
+                        return true;
+                    }
+                }
+                false
             })
     }
 
@@ -709,9 +858,7 @@ impl Search<'_, '_> {
                 value["status"].as_str(),
                 Some("killed" | "survived" | "unknown" | "timeout")
             );
-        let recorded = projected
-            .recorded
-            .get(value["id"].as_str().unwrap_or_default());
+        let mutation_id = value["id"].as_str().unwrap_or_default();
         let own = |name: &str| {
             let mut entry = ProjectionStatus::of_row(name, value).value();
             entry["direction"] = value["direction"].clone();
@@ -746,15 +893,29 @@ impl Search<'_, '_> {
                     .collect::<Vec<_>>();
                 let kills =
                     |case: &&&reparse::Case| matches!(case.verdict, reparse::Verdict::Killed(_));
-                let killer = recorded.and_then(|killers| killers.get(&projection.name));
+                let preferred = self.projection_preferred_ids(projected, mutation_id, projection);
                 let open = matches!(
                     entry["status"].as_str(),
                     Some("survived" | "unknown" | "timeout")
                 );
-                let first = stated
-                    .iter()
-                    .find(|case| Some(&case.program) == killer && kills(case))
-                    .or_else(|| stated.iter().find(kills).filter(|_| open));
+                let mut first = None;
+                for preferred_id in &preferred {
+                    if entry["status"] == "killed"
+                        && entry["killer"].as_str() == Some(preferred_id.as_str())
+                    {
+                        break;
+                    }
+                    if let Some(case) = stated
+                        .iter()
+                        .find(|case| case.program == *preferred_id && kills(case))
+                    {
+                        first = Some(case);
+                        break;
+                    }
+                }
+                if first.is_none() && open {
+                    first = stated.iter().find(kills);
+                }
                 if let Some(case) = first {
                     entry["status"] = json!("killed");
                     entry["killer"] = json!(case.program);

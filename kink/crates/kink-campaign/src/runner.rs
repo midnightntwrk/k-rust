@@ -197,7 +197,6 @@ use k_rust::backend::{Backend, BackendOptions, counter_erased};
 use k_rust::k_rust_backend::nesting::SegmentRefused;
 use k_rust::kore::{
     ast::{Pattern, Sort},
-    parser::parse_definition,
     walk,
 };
 use kink_native::bridge::{
@@ -1819,6 +1818,9 @@ struct MutantRuns {
     keep_load: bool,
     /// The kept or given loads ([`StoredLoad`]).
     loads: Vec<StoredLoad>,
+    /// Shareable immutable mutant preparations ([`PreparedMutant`]) that worker threads can reuse
+    /// without re-compiling, re-internalizing, or re-running `DataFacts`/consistency.
+    shared_loads: Vec<Arc<PreparedMutant>>,
     /// How many given loads the session's calls took in place of loading.
     loads_taken: usize,
     /// The outside stop of the session's mutant runs ([`BaselineSession::with_cancel`]).
@@ -1855,6 +1857,26 @@ impl MutantRuns {
 struct StoredLoad {
     key: MutantLoadKey,
     sides: MutantSides,
+    claims: Withdrawal,
+}
+
+/// The shareable, immutable result of preparing a claim-free mutant ([`prepare_mutant`]): safe to
+/// share across worker threads (`Send + Sync`) so `--jobs` rest workers rebuild a fresh `Backend`
+/// in microseconds without re-compiling, re-internalizing, or re-running `DataFacts`/consistency.
+#[derive(Clone)]
+pub struct PreparedMutant {
+    key: MutantLoadKey,
+    side: ValidatedDefinition,
+    kore: Arc<KoreReads>,
+    selected: Arc<BackendDefinition>,
+    run_watches: Arc<k_rust::whole_text::RunWatchCache>,
+    digest: Sha256Digest,
+    exclusions: DefinitionExclusions,
+    freezers: Freezers,
+    signature: Option<Arc<KoreSignature>>,
+    data: DataFacts,
+    edit: CompiledEdit,
+    ground_witness: CompiledEdit,
     claims: Withdrawal,
 }
 
@@ -2048,12 +2070,28 @@ impl<'v> BaselineSession<'v> {
     /// Whether the session holds a mutant's load ([`Self::with_mutant_load_kept`]).
     #[must_use]
     pub fn holds_mutant_load(&self) -> bool {
-        !self.mutants.loads.is_empty()
+        !self.mutants.loads.is_empty() || !self.mutants.shared_loads.is_empty()
     }
 
     /// Drops every mutant load the session holds, its runs kept.
     pub fn drop_mutant_loads(&mut self) {
         self.mutants.loads.clear();
+        self.mutants.shared_loads.clear();
+    }
+
+    /// The shareable immutable mutant preparations this session holds ([`PreparedMutant`]), for
+    /// forwarding to `--jobs` rest workers ([`Self::with_shared_mutant_loads`]).
+    #[must_use]
+    pub fn shared_mutant_loads(&self) -> Vec<Arc<PreparedMutant>> {
+        self.mutants.shared_loads.clone()
+    }
+
+    /// The session with `loads` available to rebuild matching claim-free mutants without
+    /// re-internalizing or re-checking them (kink-flow `run --jobs` rest workers).
+    #[must_use]
+    pub fn with_shared_mutant_loads(mut self, loads: Vec<Arc<PreparedMutant>>) -> Self {
+        self.mutants.shared_loads = loads;
+        self
     }
 
     /// How many given mutant loads this session's calls took in place of loading, since the
@@ -2098,6 +2136,15 @@ impl<'v> BaselineSession<'v> {
                 .all(|stored| inside(&stored.evidence))
                 && !self.mutants.loads.iter().any(|held| held.key == load.key)
             {
+                if let Some(prepared) = load.sides.prepared.clone()
+                    && !self
+                        .mutants
+                        .shared_loads
+                        .iter()
+                        .any(|held| held.key == prepared.key)
+                {
+                    self.mutants.shared_loads.push(prepared);
+                }
                 self.mutants.loads.push(load);
             }
         }
@@ -2116,6 +2163,7 @@ impl<'v> BaselineSession<'v> {
     pub fn clear_mutant_runs(&mut self) {
         self.mutants.runs.clear();
         self.mutants.loads.clear();
+        self.mutants.shared_loads.clear();
         self.mutants.loads_taken = 0;
     }
 
@@ -2469,14 +2517,15 @@ pub fn run_campaign_multi_with(
 /// every test of the mutant runs on, has compiled ([`run_campaign_multi_ordered`]): given the
 /// mutant's [`CompiledEdit`] as a ground test witnesses it ([`CompiledEdit::for_ground_tests`]:
 /// the claim-free side's against the compiled baseline, or the mutant as written's when only
-/// definedness claims were withdrawn), the ids of the tests that run first. A caller whose tests
-/// are not ground reads the edit as a ground test would, which changes only the order.
-pub type FirstTests<'f> = dyn FnMut(&CompiledEdit) -> BTreeSet<String> + 'f;
+/// definedness claims were withdrawn), the ids of the tests in preferred run order (unknown and
+/// duplicate ids are ignored; any remaining campaign tests follow in campaign order). A caller
+/// whose tests are not ground reads the edit as a ground test would, which changes only the order.
+pub type FirstTests<'f> = dyn FnMut(&CompiledEdit) -> Vec<String> + 'f;
 
 /// [`run_campaign_multi_with`] with each mutant's tests ordered by the caller once the mutant
-/// compiles: the tests `first` names run first, then the rest, each group in the campaign's test
-/// order (kink-flow's kill search, which keeps its programs' coverage by baseline sentence and
-/// reads the edit through [`CompiledEdit::witness`]). A mutant refused before its claim-free side
+/// compiles: the tests `first` names run first in the caller's given order, then any remaining
+/// tests in the campaign's test order (kink-flow's kill search, which keeps its programs' coverage
+/// by baseline sentence and reads the edit through [`CompiledEdit::witness`]). A mutant refused before its claim-free side
 /// compiles runs no test and is never given to `first`. Each mutant's plan lists its tests in the
 /// order they ran, and its report is derived against the manifest in that order; the plan records
 /// no [`MutantSelection`], since no policy chose the order. The order changes no status in the
@@ -4179,7 +4228,25 @@ fn run_mutant(
         .loads
         .iter()
         .position(|load| load.key == load_key)
-        .map(|at| mutants.loads.remove(at));
+        .map(|at| {
+            let load = mutants.loads.remove(at);
+            (load.sides, load.claims)
+        })
+        .or_else(|| {
+            let prepared = mutants
+                .shared_loads
+                .iter()
+                .find(|load| load.key == load_key)
+                .cloned()?;
+            let sides = MutantSides::from_prepared(campaign, prepared, admission.solver).ok()?;
+            let claims = sides
+                .prepared
+                .as_ref()
+                .expect("from_prepared keeps its prepared payload")
+                .claims
+                .clone();
+            Some((sides, claims))
+        });
     if given.is_some() {
         mutants.loads_taken += 1;
     }
@@ -4190,7 +4257,7 @@ fn run_mutant(
         options,
         admission,
         observations.runtime.observe.clone(),
-        given.map(|load| (load.sides, load.claims)),
+        given,
     ) {
         Err(refusal) => {
             let MutantRefusal {
@@ -4219,16 +4286,20 @@ fn run_mutant(
                 observations,
             );
             let caller_order = first.map(|first| {
-                let first = first(&sides.ground_witness);
+                let preferred = first(&sides.ground_witness);
+                let known: BTreeSet<&str> =
+                    campaign.tests.iter().map(|test| test.id.as_str()).collect();
+                let mut seen = BTreeSet::new();
                 let mut order = Vec::with_capacity(campaign.tests.len());
-                for runs_first in [true, false] {
-                    order.extend(
-                        campaign
-                            .tests
-                            .iter()
-                            .filter(|test| first.contains(&test.id) == runs_first)
-                            .map(|test| test.id.clone()),
-                    );
+                for id in preferred {
+                    if known.contains(id.as_str()) && seen.insert(id.clone()) {
+                        order.push(id);
+                    }
+                }
+                for test in campaign.tests {
+                    if !seen.contains(&test.id) {
+                        order.push(test.id.clone());
+                    }
                 }
                 order
             });
@@ -4247,6 +4318,11 @@ fn run_mutant(
                 mutants,
             );
             if mutants.keep && mutants.keep_load && MutantRuns::shareable(&sides.runtime) {
+                if let Some(prepared) = sides.prepared.clone()
+                    && !mutants.shared_loads.iter().any(|held| held.key == load_key)
+                {
+                    mutants.shared_loads.push(prepared);
+                }
                 mutants.loads.push(StoredLoad {
                     key: load_key,
                     sides,
@@ -4460,6 +4536,13 @@ fn prepare_mutant(
     admission: &MutantAdmission,
     declarations: bool,
 ) -> Result<(MutantSides, Withdrawal), Box<MutantRefusal>> {
+    let load_key = MutantLoadKey {
+        patch: patch.clone(),
+        module: campaign.module.to_owned(),
+        budget: campaign.budget,
+        solver: admission.solver,
+        declarations,
+    };
     let ClaimFreeMutant {
         side,
         claims,
@@ -4477,24 +4560,51 @@ fn prepare_mutant(
         },
     )?;
     let fail = |failure| MutantRefusal::new(failure, claims.clone());
-    let edit = CompiledEdit::between(compiled_baseline, &side);
+    let baseline_authors = campaign.validator.baseline_rule_authors().ok();
+    let edit =
+        CompiledEdit::between_with_authors(compiled_baseline, &side, baseline_authors.as_deref());
     let ground_witness = ground_witness.unwrap_or_else(|| edit.clone());
     // The claim-free mutant's backend was loaded once, for its facts, and runs its tests; its
     // facts judge its ends and, in each pair, the baseline's (KINK-OVERLOAD-VALUE).
-    let mut runtime = Runtime::from_loaded(campaign, &side, loaded, declarations)
+    let kore = Arc::clone(&loaded.kore);
+    let selected = Arc::clone(&loaded.selected);
+    let run_watches = Arc::clone(&loaded.run_watches);
+    let digest = side.kore_sha256();
+    let reads = LoadReads::of(&side, &loaded.kore.parsed, &loaded.selected);
+    let exclusions = reads.exclusions.clone();
+    let freezers = reads.freezers.clone();
+    let mut runtime = Runtime::with_reads(campaign, digest, loaded, declarations, reads)
         .map_err(|_| fail(MutantScopeFailure::Infrastructure))?;
-    runtime.data = Some(data);
+    runtime.data = Some(data.clone());
     // A unit test can make the load read as one that met a stack stop
     // (`tests::STACK_STOPPED_MUTANT_LOADS`).
     #[cfg(test)]
     if tests::STACK_STOPPED_MUTANT_LOADS.with(std::cell::Cell::get) {
         runtime.exclusions.load_stack_stops += 1;
     }
+    let prepared = MutantRuns::shareable(&runtime).then(|| {
+        Arc::new(PreparedMutant {
+            key: load_key,
+            side,
+            kore,
+            selected,
+            run_watches,
+            digest,
+            exclusions,
+            freezers,
+            signature: runtime.signature.clone(),
+            data,
+            edit: edit.clone(),
+            ground_witness: ground_witness.clone(),
+            claims: claims.clone(),
+        })
+    });
     Ok((
         MutantSides {
             runtime,
             edit,
             ground_witness,
+            prepared,
         },
         claims,
     ))
@@ -4619,7 +4729,16 @@ pub fn claim_free_mutant(
         None => (side, None),
         Some(withdrawing) => match validator.validate(withdrawing) {
             Ok(withdrawn) => {
-                let witness = CompiledEdit::for_ground_tests(compiled_baseline, &side, &claims);
+                validate_representation(&withdrawn).map_err(|_| {
+                    MutantRefusal::new(MutantScopeFailure::RepresentationRefused, claims.clone())
+                })?;
+                let baseline_authors = validator.baseline_rule_authors().ok();
+                let witness = CompiledEdit::for_ground_tests_with_authors(
+                    compiled_baseline,
+                    &side,
+                    &claims,
+                    baseline_authors.as_deref(),
+                );
                 (withdrawn, witness)
             }
             Err(_) => {
@@ -4630,20 +4749,27 @@ pub fn claim_free_mutant(
             }
         },
     };
-    validate_representation(&side).map_err(|_| {
-        MutantRefusal::new(MutantScopeFailure::RepresentationRefused, claims.clone())
-    })?;
     on_stage(MutantStage::Backend);
     let infrastructure = |claims: &Withdrawal| {
         MutantRefusal::new(MutantScopeFailure::Infrastructure, claims.clone())
     };
-    let loaded = LoadedSide::load(&side, &admission.module, admission.solver)
-        .map_err(|_| infrastructure(&claims))?;
+    let baseline_cache = validator.baseline_confluence_cache(&admission.module);
+    let loaded = LoadedSide::load_against_baseline(
+        &side,
+        &admission.module,
+        admission.solver,
+        baseline_cache.clone(),
+    )
+    .map_err(|_| infrastructure(&claims))?;
     let baseline_data = admission
         .data
         .as_ref()
         .map_err(|_| infrastructure(&claims))?;
-    let data = DataFacts::of(&loaded.selected, &admission.assume_joined);
+    let data = DataFacts::of_against_baseline(
+        &loaded.selected,
+        &admission.assume_joined,
+        baseline_cache.as_deref(),
+    );
     on_stage(MutantStage::Consistency);
     let admitted = match &admission.equations {
         Ok(equations) => kink_native::consistency::admit_mutant_with(
@@ -4880,11 +5006,28 @@ struct MutantSides {
     runtime: Runtime,
     edit: CompiledEdit,
     ground_witness: CompiledEdit,
+    prepared: Option<Arc<PreparedMutant>>,
 }
 
 impl MutantSides {
     fn evidence_key(&self) -> EvidenceKey {
         self.runtime.digest
+    }
+
+    fn from_prepared(
+        campaign: &Campaign<'_>,
+        prepared: Arc<PreparedMutant>,
+        solver: BackendOptions,
+    ) -> Result<Self, Preparation> {
+        let runtime = Runtime::from_prepared(campaign, &prepared, solver)?;
+        let edit = prepared.edit.clone();
+        let ground_witness = prepared.ground_witness.clone();
+        Ok(Self {
+            runtime,
+            edit,
+            ground_witness,
+            prepared: Some(prepared),
+        })
     }
 }
 
@@ -6348,6 +6491,7 @@ struct LoadedSide {
     kore: Arc<KoreReads>,
     backend: Backend,
     selected: std::sync::Arc<k_rust::k_rust_backend::definition::BackendDefinition>,
+    run_watches: Arc<k_rust::whole_text::RunWatchCache>,
     /// The solver options `backend` was built with.
     solver: BackendOptions,
 }
@@ -6358,20 +6502,42 @@ impl LoadedSide {
         module: &str,
         solver: BackendOptions,
     ) -> Result<Self, Preparation> {
-        let parsed = parse_definition(&side.artifacts().definition_kore)
+        Self::load_against_baseline(side, module, solver, None)
+    }
+
+    fn load_against_baseline(
+        side: &ValidatedDefinition,
+        module: &str,
+        solver: BackendOptions,
+        baseline_cache: Option<Arc<k_rust::k_rust_backend::confluence::BaselineConfluenceCache>>,
+    ) -> Result<Self, Preparation> {
+        let parsed = side
+            .parsed_definition()
             .map_err(|_| Preparation::Infrastructure)?;
-        let (backend, selected) = Self::backend(side, parsed.clone(), module, solver)?;
+        let mut backend = side
+            .backend_shared_against_baseline(
+                Arc::clone(&parsed),
+                module,
+                baseline_cache,
+                solver,
+            )
+            .map_err(|_| Preparation::Infrastructure)?;
+        let selected = backend
+            .select_definition(None)
+            .map_err(|_| Preparation::Infrastructure)?;
+        let run_watches = backend.shared_run_watches();
         Ok(Self {
-            kore: Arc::new(KoreReads::of(parsed)),
+            kore: Arc::new(KoreReads::of_shared(parsed)),
             backend,
             selected,
+            run_watches,
             solver,
         })
     }
 
-    /// [`Self::load`] of `baseline`, the compiled baseline of `validator`, whose KORE reads are
-    /// the validator's, made once per process ([`NativeValidator::baseline_kore`]): a function of
-    /// the KORE text alone, which the validator fixes. Only the backend is built here.
+    /// [`Self::load`] of `baseline`, the compiled baseline of `validator`, reusing its parsed
+    /// KORE, internalized `BackendDefinition`, and `RunWatchCache` once loaded without stack
+    /// stops ([`NativeValidator::baseline_kore`], [`NativeValidator::baseline_definition`]).
     fn load_baseline(
         validator: &NativeValidator,
         baseline: &ValidatedDefinition,
@@ -6381,38 +6547,24 @@ impl LoadedSide {
         let kore = validator
             .baseline_kore()
             .map_err(|_| Preparation::Infrastructure)?;
-        let (backend, selected) = Self::backend(baseline, kore.parsed.clone(), module, solver)?;
+        let (selected, run_watches) = validator
+            .baseline_definition(module)
+            .map_err(|_| Preparation::Infrastructure)?;
+        let backend = baseline
+            .backend_prepared(
+                Arc::clone(&kore.parsed),
+                Arc::clone(&selected),
+                Arc::clone(&run_watches),
+                solver,
+            )
+            .map_err(|_| Preparation::Infrastructure)?;
         Ok(Self {
             kore,
             backend,
             selected,
+            run_watches,
             solver,
         })
-    }
-
-    /// The backend of `side` built from `parsed`, its compiled KORE, for `module` under `solver`,
-    /// and the definition it selected for the default module.
-    fn backend(
-        side: &ValidatedDefinition,
-        parsed: k_rust::kore::ast::Definition,
-        module: &str,
-        solver: BackendOptions,
-    ) -> Result<
-        (
-            Backend,
-            std::sync::Arc<k_rust::k_rust_backend::definition::BackendDefinition>,
-        ),
-        Preparation,
-    > {
-        // The side's table: the default table, followed by its hook modules' when it has any.
-        let mut backend = side
-            .backend(parsed, module, solver)
-            .map_err(|_| Preparation::Infrastructure)?;
-        // Selecting the default module loads it if the backend has not yet.
-        let selected = backend
-            .select_definition(None)
-            .map_err(|_| Preparation::Infrastructure)?;
-        Ok((backend, selected))
     }
 }
 
@@ -6464,6 +6616,7 @@ impl Runtime {
     /// The runtime of `side` on its load `loaded` ([`LoadedSide::load`] for the campaign's
     /// module). Its declarations, which only a stop condition reads (its `signature`),
     /// are read from the load when `signature`, and not otherwise.
+    #[cfg(test)]
     fn from_loaded(
         campaign: &Campaign<'_>,
         side: &ValidatedDefinition,
@@ -6472,6 +6625,55 @@ impl Runtime {
     ) -> Result<Self, Preparation> {
         let reads = LoadReads::of(side, &loaded.kore.parsed, &loaded.selected);
         Self::with_reads(campaign, side.kore_sha256(), loaded, signature, reads)
+    }
+
+    /// Rebuilds a fresh `Runtime` (fresh `Backend` and `DefinitionTables`) from an already-checked
+    /// immutable [`PreparedMutant`].
+    fn from_prepared(
+        campaign: &Campaign<'_>,
+        prepared: &PreparedMutant,
+        solver: BackendOptions,
+    ) -> Result<Self, Preparation> {
+        let backend = prepared
+            .side
+            .backend_prepared(
+                Arc::clone(&prepared.kore.parsed),
+                Arc::clone(&prepared.selected),
+                Arc::clone(&prepared.run_watches),
+                solver,
+            )
+            .map_err(|_| Preparation::Infrastructure)?;
+        let adapter = ExecutionAdapter::with_profile(SolverProfile::BUILD);
+        let context = EvaluationContext {
+            test_id: String::new(),
+            bounds: campaign.budget.bounds(),
+            vocabulary: StepObservation::vocabulary_of(campaign.observation)
+                .map_err(|_| Preparation::Infrastructure)?,
+            symbol_sorts: prepared.kore.symbol_sorts.clone(),
+        };
+        Ok(Self {
+            digest: prepared.digest,
+            backend,
+            adapter,
+            tables: DefinitionTables::new(),
+            context,
+            facts: None,
+            coverage: None,
+            modality: ResultModality::default(),
+            one_sided: OneSided::Off,
+            stop: Stop::NONE,
+            determinacy: false,
+            baseline_max_work: None,
+            baseline_max_polls: None,
+            exclusions: prepared.exclusions.clone(),
+            data: Some(prepared.data.clone()),
+            functions: Arc::clone(&prepared.kore.functions),
+            freezers: prepared.freezers.clone(),
+            solver,
+            signature: prepared.signature.clone(),
+            observe: None,
+            values: None,
+        })
     }
 
     /// [`Self::from_loaded`] with `digest`, the side's `kore_sha256`, and `reads`, the reads of
@@ -6488,6 +6690,7 @@ impl Runtime {
             kore,
             backend,
             selected: _,
+            run_watches: _,
             solver,
         } = loaded;
         let signature = signature.then(|| Arc::new(KoreSignature::of(&kore.parsed)));
@@ -9832,6 +10035,7 @@ mod tests {
                     runtime: Runtime::prepare(&campaign, &total_side).unwrap_or_else(|_| panic!()),
                     ground_witness: edit.clone(),
                     edit,
+                    prepared: None,
                 };
                 let mut observations = BaselineObservations {
                     runtime: &mut runtime,

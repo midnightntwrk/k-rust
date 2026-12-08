@@ -227,6 +227,7 @@ pub(super) enum Executed<'r> {
 pub(super) struct ProjectionInput<'r, 'e> {
     pub(super) order: &'r [usize],
     pub(super) search: Option<Vec<usize>>,
+    pub(super) target: &'r EditTarget,
     pub(super) identity: Option<Sha256Digest>,
     pub(super) records: &'r [(usize, OutcomeRecord)],
     pub(super) executed: &'r [(usize, Executed<'e>)],
@@ -284,6 +285,13 @@ pub(super) enum ProjectionNeed {
     Order(usize),
 }
 
+/// Programs and pending projection names for one round of [`Search::project_listed`].
+struct ProjectionRound {
+    programs: Vec<usize>,
+    pending: Vec<String>,
+    is_alone: bool,
+}
+
 /// What [`kill_decision`] decides for one projection judged per program, over its domain `order`
 /// (corpus order) from its judged programs (`judged`: a verdict for each program judged under it),
 /// in the search order C restricted to the domain (`search`, when C is known), with its recorded
@@ -298,7 +306,7 @@ pub(super) fn projection_need(
     order: &[usize],
     judged: &BTreeMap<usize, Verdict>,
     search: Option<&[usize]>,
-    recorded: Option<usize>,
+    preferred: &[usize],
     schedule: ScheduleMode,
 ) -> (Tier1, ProjectionNeed) {
     let killed = |c: &usize| judged.get(c) == Some(&Verdict::Killed);
@@ -307,7 +315,7 @@ pub(super) fn projection_need(
         |c| judged.contains_key(&c),
         |c| killed(&c),
         search,
-        recorded,
+        preferred,
         schedule,
     );
     if decision.decides() {
@@ -318,8 +326,12 @@ pub(super) fn projection_need(
         return (decision, ProjectionNeed::Order(first));
     }
     let open = |c: &usize| order.contains(c) && !judged.contains_key(c);
-    let need = match (schedule, recorded.filter(open), search) {
-        (ScheduleMode::FirstKill, Some(recorded), _) => ProjectionNeed::Alone(recorded),
+    let need = match (
+        schedule,
+        preferred.iter().copied().find(|c| open(c)),
+        search,
+    ) {
+        (ScheduleMode::FirstKill, Some(preferred), _) => ProjectionNeed::Alone(preferred),
         (ScheduleMode::FirstKill, None, Some(search)) => {
             let cut = search.iter().position(killed).unwrap_or(search.len());
             ProjectionNeed::Run(search[..cut].iter().copied().filter(open).collect())
@@ -674,11 +686,18 @@ impl Search<'_, '_> {
         let mut calls = Calls::new();
         let mut live = Vec::<(usize, Value)>::new();
         let mut error = None;
+        // Progressive fixed ramp (1, 2, 4, 8, 16, FULL_SLICE_MIN), independent of `--jobs` so
+        // serial and parallel runs produce identical `projection_search` calls and records.
+        // Each slice runs under `ScheduleMode::Full` so a primary kill never aborts a secondary
+        // projection's parallel batch.
+        let mut slice_cap = 1usize;
+        let mut slice_index = 0usize;
+        let mut proj_done = 0usize;
         loop {
             if mutation_level {
                 break;
             }
-            let programs = self.projection_round(
+            let round = self.projection_round(
                 projected,
                 listed,
                 &domains,
@@ -686,7 +705,7 @@ impl Search<'_, '_> {
                 search.as_deref(),
                 mutation,
             );
-            if programs.is_empty() {
+            if round.programs.is_empty() {
                 break;
             }
             // A memo's row reaches here only when no projection needs a call
@@ -695,7 +714,29 @@ impl Search<'_, '_> {
                 break;
             };
             let ordered = search.is_some();
-            let call = match self.call(generation, &programs) {
+            let total_remaining = round.programs.len();
+            let programs = if round.is_alone {
+                round.programs
+            } else {
+                let take = slice_cap.min(total_remaining);
+                slice_cap = slice_cap.saturating_mul(2).min(FULL_SLICE_MIN);
+                round.programs.into_iter().take(take).collect()
+            };
+            slice_index += 1;
+            let beat = self.progress.projection_slice_started(
+                &round.pending,
+                proj_done,
+                proj_done + total_remaining,
+                programs.len(),
+            );
+            let prev_schedule = std::mem::replace(&mut self.schedule, ScheduleMode::Full);
+            let prev_mutant_ran = std::mem::replace(&mut self.mutant_ran, false);
+            let call_result = progress::with_heartbeat(beat, || {
+                self.call(generation, &programs, input.target)
+            });
+            self.schedule = prev_schedule;
+            self.mutant_ran = prev_mutant_ran;
+            let call = match call_result {
                 (wall_ms, Err(failure)) => {
                     calls.push((programs, json!("error"), wall_ms));
                     error = Some(failure);
@@ -741,7 +782,7 @@ impl Search<'_, '_> {
                 search = call
                     .witness
                     .as_ref()
-                    .map(|w| self.search_order(input.order, w));
+                    .map(|w| self.search_order(input.order, w, input.target));
             }
             let causes = entry_causes(
                 &call,
@@ -773,6 +814,46 @@ impl Search<'_, '_> {
             );
             note_stopped(&mut stopped, &tests);
             note_stopped_past(&mut stopped_past, &tests);
+            let ran = call
+                .mutant
+                .plan
+                .tests
+                .iter()
+                .filter(|test| test.run != TestRun::SkippedAfterKill)
+                .count();
+            proj_done += ran;
+            self.progress.chains(&call.recording);
+            let stuck = judged.iter().map(BTreeMap::len).sum::<usize>() == before
+                && (ordered || search.is_none());
+            let next_round = self.projection_round(
+                projected,
+                listed,
+                &domains,
+                &judged,
+                search.as_deref(),
+                mutation,
+            );
+            let last = stuck || next_round.programs.is_empty();
+            let total = if last {
+                proj_done
+            } else {
+                proj_done + next_round.programs.len()
+            };
+            self.progress.projection_slice_done(
+                &round.pending,
+                slice_index,
+                proj_done,
+                total,
+                ran,
+                last,
+            );
+            if self.manifest.run_projections.is_none()
+                && row["status"] == "killed"
+                && proj_done >= 16
+            {
+                self.progress
+                    .projection_scan_hint(&round.pending, proj_done);
+            }
             // A projection's search entry: no KORE, its kill is not the row's. A test the call
             // skipped after its kill is judged under no projection and listed nowhere.
             for mut entry in executed_entries(
@@ -796,9 +877,7 @@ impl Search<'_, '_> {
                 live.retain(|(again, _)| *again != c);
                 live.push((c, entry));
             }
-            if judged.iter().map(BTreeMap::len).sum::<usize>() == before
-                && (ordered || search.is_none())
-            {
+            if stuck {
                 // Nothing new is judged and no search order learnt (a mutant-scope failure ran
                 // no test).
                 break;
@@ -1154,6 +1233,9 @@ impl Search<'_, '_> {
     ) -> BTreeMap<usize, Vec<(String, &'static str)>> {
         let mut last = BTreeMap::<usize, &Executed<'_>>::new();
         for (c, source) in sources.iter().copied() {
+            if matches!(source, Executed::Live(TestRun::SkippedAfterKill, _)) {
+                continue;
+            }
             last.insert(*c, source);
         }
         let mut named = BTreeMap::<usize, Vec<(String, &'static str)>>::new();
@@ -1443,12 +1525,30 @@ impl Search<'_, '_> {
                 .filter(|c| domain.contains(c))
                 .collect::<Vec<_>>()
         });
-        let recorded = projected
+        let proj_lock = projected
             .recorded
             .get(&mutation.id)
             .and_then(|killers| killers.get(&projection.name))
-            .and_then(|program| self.position(program));
-        projection_need(&order, judged, search.as_deref(), recorded, self.schedule)
+            .map(String::as_str);
+        let row_lock = self.recorded.get(&mutation.id).map(String::as_str);
+        // Smart-seed `--try` ahead of `proj_lock` (never overwriting `proj_lock`) when the hinted
+        // program is a comparable candidate in this projection's domain and this projection has no
+        // distinct projection-specific lock killer; if `--try` agrees under this projection,
+        // `kill_decision` / `projection_need` falls back to `proj_lock` before scanning `C`.
+        let mut preferred = Vec::with_capacity(2);
+        if let Some(t) = self.try_candidate(&mutation.id)
+            && domain.contains(&t)
+            && (proj_lock.is_none() || proj_lock == row_lock)
+        {
+            preferred.push(t);
+        }
+        if let Some(k) = proj_lock.and_then(|program| self.position(program))
+            && domain.contains(&k)
+            && !preferred.contains(&k)
+        {
+            preferred.push(k);
+        }
+        projection_need(&order, judged, search.as_deref(), &preferred, self.schedule)
     }
 
     /// The programs the next call of the projections' search runs, in the search order `search`
@@ -1462,9 +1562,11 @@ impl Search<'_, '_> {
         judged: &[BTreeMap<usize, Verdict>],
         search: Option<&[usize]>,
         mutation: &Mutation,
-    ) -> Vec<usize> {
+    ) -> ProjectionRound {
         let mut alone = BTreeSet::new();
         let mut run = BTreeSet::new();
+        let mut alone_pending = Vec::new();
+        let mut run_pending = Vec::new();
         for (index, (projection, judge)) in listed.iter().enumerate() {
             let searched = match judge {
                 Judge::Flow(_) | Judge::Accepts | Judge::Count(_) => true,
@@ -1494,19 +1596,35 @@ impl Search<'_, '_> {
                 ProjectionNeed::Nothing => {}
                 ProjectionNeed::Alone(c) => {
                     alone.insert(c);
+                    alone_pending.push(projection.name.clone());
                 }
-                ProjectionNeed::Run(programs) => run.extend(programs),
+                ProjectionNeed::Run(programs) => {
+                    if !programs.is_empty() {
+                        run.extend(programs);
+                        run_pending.push(projection.name.clone());
+                    }
+                }
                 ProjectionNeed::Order(c) => {
                     run.insert(c);
+                    run_pending.push(projection.name.clone());
                 }
             }
         }
-        let programs = if alone.is_empty() { run } else { alone };
+        let is_alone = !alone.is_empty();
+        let (programs, pending) = if is_alone {
+            (alone, alone_pending)
+        } else {
+            (run, run_pending)
+        };
         let mut programs = programs.into_iter().collect::<Vec<_>>();
         if let Some(search) = search {
             programs.sort_by_key(|c| search.iter().position(|s| s == c));
         }
-        programs
+        ProjectionRound {
+            programs,
+            pending,
+            is_alone,
+        }
     }
 
     /// Whether the projections' search of a row tier 1 decides from `records` (every valid record
@@ -1552,6 +1670,7 @@ impl Search<'_, '_> {
         let need = waived
             || !self
                 .projection_round(&projected, &listed, &domains, &judged, search, mutation)
+                .programs
                 .is_empty();
         projected.listed = listed;
         self.projected = Some(projected);

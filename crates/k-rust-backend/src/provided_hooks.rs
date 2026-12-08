@@ -182,6 +182,41 @@ pub(crate) fn capture<T>(action: impl FnOnce() -> T) -> (T, ProvidedHooks) {
     (result, open.close())
 }
 
+/// Run `action` with a fresh capture detached from the open record and any enclosing captures,
+/// returning its result and every provided hook it read without writing to the enclosing scope
+/// unless the caller explicitly calls [`replay`]. Restores the enclosing record and captures on
+/// normal return or unwind.
+pub(crate) fn capture_detached<T>(action: impl FnOnce() -> T) -> (T, ProvidedHooks) {
+    struct Restore {
+        record: Option<(usize, ProvidedHooks)>,
+        captures: Vec<ProvidedHooks>,
+    }
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            RECORD.with_borrow_mut(|record| *record = self.record.take());
+            CAPTURES.with_borrow_mut(|captures| *captures = std::mem::take(&mut self.captures));
+        }
+    }
+    impl Restore {
+        fn close(self) -> ProvidedHooks {
+            let captured = CAPTURES.with_borrow_mut(|captures| {
+                captures.first_mut().map(std::mem::take).unwrap_or_default()
+            });
+            drop(self);
+            captured
+        }
+    }
+    let saved_record = RECORD.with_borrow_mut(Option::take);
+    let saved_captures = CAPTURES
+        .with_borrow_mut(|captures| std::mem::replace(captures, vec![ProvidedHooks::new()]));
+    let restore = Restore {
+        record: saved_record,
+        captures: saved_captures,
+    };
+    let result = action();
+    (result, restore.close())
+}
+
 /// The record of one evaluation of an application of `hook` by the composition
 /// (`builtin::evaluate_composed`): when dropped, it records the entry of `host`'s table that serves
 /// `hook`, if any, into the open record, unless the exit that returned the result found it
@@ -504,5 +539,36 @@ mod tests {
         // Unasked, the defined unspecified result is recorded: exempt only under the reading
         // that declares the symbol total.
         assert!(!records(&unspecified(), true) && records(&unspecified(), false));
+    }
+
+    #[test]
+    fn capture_detached_does_not_leak_unless_replayed() {
+        let scope = Scope::open();
+        let ((), outer_captured) = capture(|| {
+            record("OUTER.before");
+            let ((), detached) = capture_detached(|| {
+                record("DETACHED.only");
+            });
+            assert_eq!(detached, ProvidedHooks::from(["DETACHED.only".to_owned()]));
+            assert!(!scope.evaluated().contains("DETACHED.only"));
+            let _ = std::panic::catch_unwind(|| {
+                let _ = capture_detached(|| {
+                    record("DETACHED.panic");
+                    panic!("simulated unwind");
+                });
+            });
+            assert!(!scope.evaluated().contains("DETACHED.panic"));
+            record("OUTER.after");
+            replay(&detached);
+        });
+        assert_eq!(
+            outer_captured,
+            ProvidedHooks::from([
+                "DETACHED.only".to_owned(),
+                "OUTER.after".to_owned(),
+                "OUTER.before".to_owned(),
+            ])
+        );
+        assert_eq!(scope.evaluated(), outer_captured);
     }
 }

@@ -188,6 +188,7 @@ pub(crate) enum OnNewArguments {
 }
 
 /// The sort sets the table's columns are read with.
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Sorts {
     /// Sorts with a normal form: an over-approximation (a sort outside it has no normal form).
     normal_form: FxHashSet<Sort>,

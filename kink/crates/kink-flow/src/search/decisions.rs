@@ -47,7 +47,7 @@ pub(super) fn tier1_decision(
     order: &[usize],
     records: &[(usize, OutcomeRecord)],
     search: Option<&[usize]>,
-    recorded: Option<usize>,
+    preferred: &[usize],
     schedule: ScheduleMode,
 ) -> Tier1 {
     kill_decision(
@@ -59,20 +59,22 @@ pub(super) fn tier1_decision(
                 .any(|(c, record)| *c == program && record.outcome == CachedOutcome::Killed)
         },
         search,
-        recorded,
+        preferred,
         schedule,
     )
 }
 
 /// [`tier1_decision`] over any judged facts: `has(c)` says whether program `c` of `order` has a
-/// verdict, `killed(c)` whether that verdict is a kill. Tier 1 asks it of the valid records; the
-/// search under a projection ([`Search::project_row`]) of the programs judged under it.
+/// verdict, `killed(c)` whether that verdict is a kill. `preferred` is an ordered list of
+/// preferred killers (e.g. `[try_hint?, recorded_killer?]`) checked in order before falling back
+/// to the canonical search order `search`. Tier 1 asks it of the valid records; the search under
+/// a projection ([`Search::project_row`]) of the programs judged under it.
 pub(super) fn kill_decision(
     order: &[usize],
     has: impl Fn(usize) -> bool,
     killed: impl Fn(usize) -> bool,
     search: Option<&[usize]>,
-    recorded: Option<usize>,
+    preferred: &[usize],
     schedule: ScheduleMode,
 ) -> Tier1 {
     if order.is_empty() {
@@ -91,14 +93,19 @@ pub(super) fn kill_decision(
             .filter(|&program| has(program))
             .collect::<Vec<_>>()
     };
-    let recorded = recorded.filter(|k| order.contains(k));
+    let mut active = Vec::with_capacity(preferred.len());
+    for &k in preferred {
+        if order.contains(&k) && !active.contains(&k) {
+            active.push(k);
+        }
+    }
     if schedule == ScheduleMode::Full {
         if !every {
             return Tier1::Call { records: true };
         }
         let killer = if kills.is_empty() {
             None
-        } else if let Some(k) = recorded.filter(|k| kills.contains(k)) {
+        } else if let Some(k) = active.iter().copied().find(|k| kills.contains(k)) {
             Some(k)
         } else if let [only] = kills[..] {
             Some(only)
@@ -112,16 +119,20 @@ pub(super) fn kill_decision(
             read: cached(),
         };
     }
-    if let Some(k) = recorded {
+    let mut non_killing_preferred = Vec::new();
+    for &k in &active {
         if killed(k) {
+            let mut read = non_killing_preferred;
+            read.push(k);
             return Tier1::Decided {
                 killer: Some(k),
-                read: vec![k],
+                read,
             };
         }
         if !has(k) {
             return Tier1::Call { records: true };
         }
+        non_killing_preferred.push(k);
     }
     if kills.is_empty() {
         return if every {
@@ -133,10 +144,12 @@ pub(super) fn kill_decision(
             Tier1::Call { records: true }
         };
     }
-    // The recorded killer's record, not a kill, is part of what decides: the row reads it too.
-    let with_recorded = |mut read: Vec<usize>| {
-        if let Some(k) = recorded.filter(|k| !read.contains(k)) {
-            read.push(k);
+    // Every preferred killer's record, not a kill, is part of what decides: the row reads it too.
+    let with_preferred = |mut read: Vec<usize>| {
+        for &k in &non_killing_preferred {
+            if !read.contains(&k) {
+                read.push(k);
+            }
         }
         read
     };
@@ -149,7 +162,7 @@ pub(super) fn kill_decision(
             if search[..first].iter().all(|&program| has(program)) {
                 Tier1::Decided {
                     killer: Some(search[first]),
-                    read: with_recorded(search[..=first].to_vec()),
+                    read: with_preferred(search[..=first].to_vec()),
                 }
             } else {
                 Tier1::Call { records: true }
@@ -768,6 +781,9 @@ pub(super) struct EditWitness {
     pub(super) global: bool,
     pub(super) matched: BTreeSet<(String, u64)>,
     pub(super) applied: BTreeSet<(String, u64)>,
+    /// Baseline sentences whose paired compiled axiom changed its `requires` condition
+    /// (`Change::Condition` or `Change::Both`), populated even when `global` is true.
+    pub(super) condition_edited: BTreeSet<(String, u64)>,
 }
 
 impl EditWitness {
@@ -776,6 +792,16 @@ impl EditWitness {
             global: edit.global,
             ..Self::default()
         };
+        for id in &edit.condition_changed_ids {
+            let Some(Authorship::Sentences(sentences)) = authors.get(id) else {
+                continue;
+            };
+            witness.condition_edited.extend(
+                sentences
+                    .iter()
+                    .map(|at| (at.module.clone(), u64::from(at.index))),
+            );
+        }
         if edit.global {
             return witness;
         }
@@ -796,20 +822,34 @@ impl EditWitness {
         witness
     }
 
-    /// `{reading, global, matched: [{module, index}], applied: [{module, index}]}`, each list
-    /// sorted; `reading` is [`GROUND_READING`].
+    /// Whether the mutation edits a rule's `requires` condition (even when `global` is true, such
+    /// as an `owise`-touching condition edit or a Tier-2 condition flip), intersected with
+    /// `target.edited_sentences` so an induced `owise` guard change on an unedited sibling during
+    /// a deletion does not trigger polarity interleaving.
+    pub(super) fn interleaves_polarity(&self, target: &EditTarget) -> bool {
+        !self.condition_edited.is_disjoint(&target.edited_sentences)
+    }
+
+    /// `{reading, global, matched: [{module, index}], applied: [{module, index}]}`, with optional
+    /// `condition_edited` when non-empty; each list sorted; `reading` is [`GROUND_READING`].
     pub(super) fn value(&self) -> Value {
         let sentences = |set: &BTreeSet<(String, u64)>| {
             set.iter()
                 .map(|(module, index)| json!({"module": module, "index": index}))
                 .collect::<Vec<_>>()
         };
-        json!({
-            "reading": GROUND_READING,
-            "global": self.global,
-            "matched": sentences(&self.matched),
-            "applied": sentences(&self.applied),
-        })
+        let mut map = Map::new();
+        map.insert("reading".into(), json!(GROUND_READING));
+        map.insert("global".into(), json!(self.global));
+        map.insert("matched".into(), json!(sentences(&self.matched)));
+        map.insert("applied".into(), json!(sentences(&self.applied)));
+        if !self.condition_edited.is_empty() {
+            map.insert(
+                "condition_edited".into(),
+                json!(sentences(&self.condition_edited)),
+            );
+        }
+        Value::Object(map)
     }
 
     /// The inverse of [`Self::value`]; `None` for null or a value of another shape.
@@ -848,10 +888,15 @@ impl EditWitness {
                 .map(|at| Some((at["module"].as_str()?.to_owned(), at["index"].as_u64()?)))
                 .collect::<Option<BTreeSet<_>>>()
         };
+        let condition_edited = match value.get("condition_edited") {
+            Some(_) => sentences("condition_edited")?,
+            None => BTreeSet::new(),
+        };
         Some(Self {
             global: value["global"].as_bool()?,
             matched: sentences("matched")?,
             applied: sentences("applied")?,
+            condition_edited,
         })
     }
 }
@@ -872,6 +917,201 @@ pub(super) fn witnesses(candidate: &Candidate<'_>, witness: &EditWitness) -> boo
         || !candidate.complete
         || !witness.matched.is_disjoint(&candidate.matches)
         || !witness.applied.is_disjoint(&candidate.applies)
+}
+
+/// Universal ranking key for candidate search order C:
+/// `(tier, baseline_polls, corpus_index)`.
+///
+/// Always ranks candidates into tiers using already-loaded baseline metadata, even when
+/// `witness.global` is true (e.g. deleted equations, `owise` edits, attribute edits, grammar
+/// edits), without ever skipping any program:
+/// - Tier 0: grammar reparse changed start term (`starts`).
+/// - Tier 1: site-local `applied` witness, or baseline applied an edited/deleted sentence
+///   (`target.edited_sentences`).
+/// - Tier 2: site-local `matched` witness, or baseline matched an edited/deleted sentence
+///   without applying it (`refuted = matched \ applied`).
+/// - Tier 3: incomplete baseline coverage (`!candidate.complete`).
+/// - Tier 4: baseline applied/matched a sibling equation of an edited function head
+///   (`target.sibling_sentences`), or baseline parse used an edited grammar production
+///   (`target.edited_productions`).
+/// - Tier 5: remaining candidates.
+///
+/// Within each tier, programs are ordered by shortest baseline `polls` (`u64::MAX` when absent),
+/// then by `candidate.index` (manifest corpus order).
+///
+/// When [`EditWitness::interleaves_polarity`] is true (an edited rule's `requires` condition
+/// changed, including `owise`-touching guard edits and Tier-2 condition flips), [`rank_candidates`]
+/// round-robin interleaves the Tier 1 (`applied`) and Tier 2 (`refuted`) buckets over full `O`,
+/// rarer bucket first (`applied` first on a tie), so guard-weakening edits hit `refuted`
+/// immediately instead of exhausting `applied` first while keeping at most 2x overhead for
+/// strengthening edits. For pure RHS edits and deletions, Tier 1 (`applied`) precedes Tier 2
+/// (`refuted`).
+pub(super) fn candidate_rank(
+    candidate: &Candidate<'_>,
+    witness: &EditWitness,
+    target: &EditTarget,
+    starts: &kink_campaign::MutantStarts,
+) -> (u8, u64, usize) {
+    let tier = if starts.contains_key(candidate.id) {
+        0
+    } else if (!witness.global && !witness.applied.is_disjoint(&candidate.applies))
+        || !target.edited_sentences.is_disjoint(&candidate.applies)
+    {
+        1
+    } else if (!witness.global && !witness.matched.is_disjoint(&candidate.matches))
+        || !target.edited_sentences.is_disjoint(&candidate.matches)
+    {
+        2
+    } else if !candidate.complete {
+        3
+    } else if !target.sibling_sentences.is_disjoint(&candidate.applies)
+        || !target.sibling_sentences.is_disjoint(&candidate.matches)
+        || !target
+            .edited_productions
+            .is_disjoint(&candidate.parsed_productions)
+    {
+        4
+    } else {
+        5
+    };
+    (tier, candidate.polls.unwrap_or(u64::MAX), candidate.index)
+}
+
+/// Orders `items` according to [`candidate_rank`], round-robin interleaving Tier 1 (`applied`) and
+/// Tier 2 (`refuted`) rarer-bucket-first when `witness.interleaves_polarity(target)` holds.
+fn rank_items<'c, 'a: 'c, T: Copy>(
+    items: &[T],
+    candidate_of: impl Fn(T) -> &'c Candidate<'a>,
+    witness: &EditWitness,
+    target: &EditTarget,
+    starts: &kink_campaign::MutantStarts,
+) -> Vec<T> {
+    if !witness.interleaves_polarity(target) {
+        let mut ranked = items.to_vec();
+        ranked.sort_by_key(|&item| candidate_rank(candidate_of(item), witness, target, starts));
+        return ranked;
+    }
+    let mut buckets: [Vec<T>; 6] = Default::default();
+    for &item in items {
+        let tier = candidate_rank(candidate_of(item), witness, target, starts).0 as usize;
+        buckets[tier].push(item);
+    }
+    for bucket in &mut buckets {
+        bucket.sort_by_key(|&item| {
+            let c = candidate_of(item);
+            (c.polls.unwrap_or(u64::MAX), c.index)
+        });
+    }
+    let [starts_b, applied_b, refuted_b, incomplete_b, sibling_b, rest_b] = buckets;
+    let mut out = Vec::with_capacity(items.len());
+    out.extend(starts_b);
+    let (first, second) = if refuted_b.len() < applied_b.len() {
+        (&refuted_b, &applied_b)
+    } else {
+        (&applied_b, &refuted_b)
+    };
+    let max_len = first.len().max(second.len());
+    for i in 0..max_len {
+        if let Some(&item) = first.get(i) {
+            out.push(item);
+        }
+        if let Some(&item) = second.get(i) {
+            out.push(item);
+        }
+    }
+    out.extend(incomplete_b);
+    out.extend(sibling_b);
+    out.extend(rest_b);
+    out
+}
+
+/// Rank candidate indices `order` (full `O`) by [`candidate_rank`] with polarity interleaving on
+/// `requires` edits.
+pub(super) fn rank_candidates(
+    order: &[usize],
+    candidates: &[Candidate<'_>],
+    witness: &EditWitness,
+    target: &EditTarget,
+    starts: &kink_campaign::MutantStarts,
+) -> Vec<usize> {
+    rank_candidates_in_context(order, order, candidates, witness, target, starts)
+}
+
+/// Rank candidate indices `order` (a subset of `full_order`, e.g. uncached programs or a slice)
+/// using the exact canonical order computed over `full_order` so polarity-interleaved slices,
+/// `--jobs` workers, and `tier1_decision` always agree on relative order.
+pub(super) fn rank_candidates_in_context(
+    order: &[usize],
+    full_order: &[usize],
+    candidates: &[Candidate<'_>],
+    witness: &EditWitness,
+    target: &EditTarget,
+    starts: &kink_campaign::MutantStarts,
+) -> Vec<usize> {
+    if !witness.interleaves_polarity(target) || order == full_order {
+        return rank_items(
+            order,
+            |c| &candidates[c],
+            witness,
+            target,
+            starts,
+        );
+    }
+    let wanted: BTreeSet<usize> = order.iter().copied().collect();
+    let canonical = rank_items(full_order, |c| &candidates[c], witness, target, starts);
+    let mut out = Vec::with_capacity(order.len());
+    let mut seen = BTreeSet::new();
+    for c in canonical {
+        if wanted.contains(&c) {
+            seen.insert(c);
+            out.push(c);
+        }
+    }
+    // Any candidate outside `full_order` (for example a waived program) follows in rank order.
+    let mut extras: Vec<usize> = order
+        .iter()
+        .copied()
+        .filter(|c| !seen.contains(c))
+        .collect();
+    extras.sort_by_key(|&c| candidate_rank(&candidates[c], witness, target, starts));
+    out.extend(extras);
+    out
+}
+
+/// Rank candidate references `candidates` using the exact canonical order computed over
+/// `full_candidates` (full `O`), returning their program IDs in order.
+pub(super) fn rank_candidate_refs_in_context(
+    candidates: &[&Candidate<'_>],
+    full_candidates: &[Candidate<'_>],
+    witness: &EditWitness,
+    target: &EditTarget,
+    starts: &kink_campaign::MutantStarts,
+) -> Vec<String> {
+    if !witness.interleaves_polarity(target) {
+        return rank_items(candidates, |c| c, witness, target, starts)
+            .into_iter()
+            .map(|c| c.id.to_owned())
+            .collect();
+    }
+    let wanted: BTreeSet<usize> = candidates.iter().map(|c| c.index).collect();
+    let full_refs: Vec<&Candidate<'_>> = full_candidates.iter().collect();
+    let canonical = rank_items(&full_refs, |c| c, witness, target, starts);
+    let mut out = Vec::with_capacity(candidates.len());
+    let mut seen = BTreeSet::new();
+    for c in canonical {
+        if wanted.contains(&c.index) {
+            seen.insert(c.index);
+            out.push(c.id.to_owned());
+        }
+    }
+    let mut extras: Vec<&Candidate<'_>> = candidates
+        .iter()
+        .copied()
+        .filter(|c| !seen.contains(&c.index))
+        .collect();
+    extras.sort_by_key(|c| candidate_rank(c, witness, target, starts));
+    out.extend(extras.into_iter().map(|c| c.id.to_owned()));
+    out
 }
 
 /// The run document's accounting of the command: `outcome_cache`, `mismatches`,

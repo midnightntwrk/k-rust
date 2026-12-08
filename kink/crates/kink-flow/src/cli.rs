@@ -39,7 +39,7 @@ use crate::{
     query::{QueryOptions, pattern_list_refused},
     report::{ReportOptions, render},
     results::cache_directory,
-    search::{RunMode, RunOptions, mutation_list_refused},
+    search::{RunMode, RunOptions, TryKiller, mutation_list_refused},
 };
 use kink_campaign::ScheduleMode;
 use kink_corpus::cli::DEFINITION_STACK_BYTES;
@@ -71,7 +71,7 @@ macro_rules! usage_line {
          coverage FLOW.toml [--tier 1|2] [--depth N] [--parser-productions] [--verify] [--lock FILE [--locked]] \
          [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR] \
          [--output json|text|verdicts] | kink-flow run \
-         FLOW.toml MUTATIONS [--only ID]... [--verify] \
+         FLOW.toml MUTATIONS [--only ID]... [--try SPEC]... [--verify] \
          [--full [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
          [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow run \
          FLOW.toml [MUTATIONS] --baselines-only [--lock FILE [--locked]] [--jobs N|auto \
@@ -741,6 +741,14 @@ const RUN_OPTIONS: &[VerbOption] = &[
         "--only ID",
         "judge only this mutation of the list (repeatable)",
     ),
+    option(
+        "--try SPEC",
+        "try a program first on a mutation without hand-editing kink.lock beforehand (repeatable): \
+         `PROG` (with a single `--only ID`) or `MUT=PROG`; if it kills, that program is the \
+         killer (with `killer_source` `\"try\"`), otherwise the normal search runs (falling back \
+         to any recorded killer in kink.lock); refused with `--locked`, `--verify`, \
+         `--baselines-only`, `--from`, `--program`, and `--programs-from`",
+    ),
     VERIFY,
     option(
         "--baselines-only",
@@ -1195,12 +1203,12 @@ impl Verb {
                  [--progress] [--cache DIR] [--output json|text|verdicts]"
             }
             Self::Run => {
-                "run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full [--program ID]... \
-                 [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs \
-                 N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output \
-                 json|verdicts] | kink-flow run FLOW.toml [MUTATIONS] --baselines-only [--lock FILE \
-                 [--locked]] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] \
-                 [--cache DIR]"
+                "run FLOW.toml MUTATIONS [--only ID]... [--try SPEC]... [--verify] [--full \
+                 [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] \
+                 [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] \
+                 [--progress] [--cache DIR] [--output json|verdicts] | kink-flow run FLOW.toml \
+                 [MUTATIONS] --baselines-only [--lock FILE [--locked]] [--jobs N|auto \
+                 [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR]"
             }
             Self::Report => "report FLOW.toml [--cache DIR] [--output json|verdicts]",
             Self::Query => {
@@ -3058,6 +3066,12 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
                     options.only.push(id.clone());
                 }
             }
+            "--try" => {
+                let spec = args
+                    .next()
+                    .ok_or("--try needs PROG (with one --only ID) or MUT=PROG")?;
+                options.try_killers.push(parse_try_killer(spec)?);
+            }
             "--program" => {
                 let id = args.next().ok_or("--program needs a program id")?;
                 if !options.programs.contains(id) {
@@ -3108,6 +3122,7 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
         let conflict = [
             (mode != RunMode::Search, "--verify or --baselines-only"),
             (!options.only.is_empty(), "--only"),
+            (!options.try_killers.is_empty(), "--try"),
             (options.schedule != ScheduleMode::FirstKill, "--full"),
             (options.selects_programs(), "--program or --programs-from"),
             (output == Some(OutputFormat::Verdicts), "--output verdicts"),
@@ -3147,7 +3162,32 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
             crate::compare::summary::selected_programs(path)?;
         }
     }
+    if let Some(conflict) = crate::search::try_killers_conflict(&options, mode) {
+        return Err(conflict);
+    }
     Ok((options, mode, output.unwrap_or_default(), progress))
+}
+
+fn parse_try_killer(spec: &str) -> Result<TryKiller, String> {
+    if let Some((mutation, program)) = spec.split_once('=') {
+        if mutation.is_empty() || program.is_empty() {
+            return Err(format!(
+                "--try {spec:?}: expected MUT=PROG with nonempty mutation and program ids"
+            ));
+        }
+        Ok(TryKiller {
+            mutation: Some(mutation.to_owned()),
+            program: program.to_owned(),
+        })
+    } else {
+        if spec.is_empty() {
+            return Err("--try: expected a nonempty program id".to_owned());
+        }
+        Ok(TryKiller {
+            mutation: None,
+            program: spec.to_owned(),
+        })
+    }
 }
 
 fn prune_options(

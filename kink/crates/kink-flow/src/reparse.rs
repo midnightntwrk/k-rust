@@ -378,11 +378,24 @@ pub(crate) fn no_evidence(case: &mut Case) {
 /// so no run alone judged it) is undecided too, with [`MUTANT_ACCEPTANCE_NOT_DECIDED`]. Every
 /// other row is O's. `executed` and `calls` are the
 /// runs alone's entries and calls, appended to the row's.
+#[cfg(test)]
 pub(crate) fn fold_alone(
     row: &mut Map<String, Value>,
     cases: &[Case],
     executed: &[Value],
     calls: &[(Value, Value)],
+) {
+    fold_alone_with_preferred(row, cases, executed, calls, &[]);
+}
+
+/// [`fold_alone`], preferring the first killing stated case listed in `preferred` before falling
+/// back to corpus order.
+pub(crate) fn fold_alone_with_preferred(
+    row: &mut Map<String, Value>,
+    cases: &[Case],
+    executed: &[Value],
+    calls: &[(Value, Value)],
+    preferred: &[&str],
 ) {
     let append = |row: &mut Map<String, Value>, key: &str, values: Vec<Value>| {
         if let Some(Value::Array(entries)) = row.get_mut(key) {
@@ -405,11 +418,8 @@ pub(crate) fn fold_alone(
         json!(cases.iter().map(Case::value).collect::<Vec<_>>()),
     );
     let status = row["status"].as_str().unwrap_or_default().to_owned();
-    if !matches!(status.as_str(), "survived" | "unknown" | "timeout") {
-        return;
-    }
     let stated = || cases.iter().filter(|case| case.stated);
-    if let Some(killer) = stated().find(|case| matches!(case.verdict, Verdict::Killed(_))) {
+    let set_stated_kill = |row: &mut Map<String, Value>, killer: &Case| {
         row.insert("status".into(), json!("killed"));
         row.insert("reason".into(), Value::Null);
         row.insert("detail".into(), json!(killer.detail));
@@ -419,6 +429,36 @@ pub(crate) fn fold_alone(
         row.insert("killer_from_cache".into(), json!(false));
         row.insert("rules".into(), Value::Null);
         row.remove("horizon");
+        let action = crate::report::action("killed", None);
+        row.insert("action".into(), json!(action));
+    };
+    if status == "killed" {
+        let current_killer = row.get("killer").and_then(Value::as_str);
+        for id in preferred {
+            if current_killer == Some(*id) {
+                break;
+            }
+            if let Some(killer) = stated()
+                .find(|case| case.program == *id && matches!(case.verdict, Verdict::Killed(_)))
+            {
+                set_stated_kill(row, killer);
+                break;
+            }
+        }
+        return;
+    }
+    if !matches!(status.as_str(), "survived" | "unknown" | "timeout") {
+        return;
+    }
+    let killer = preferred
+        .iter()
+        .find_map(|id| {
+            stated().find(|case| case.program == *id && matches!(case.verdict, Verdict::Killed(_)))
+        })
+        .or_else(|| stated().find(|case| matches!(case.verdict, Verdict::Killed(_))));
+    if let Some(killer) = killer {
+        set_stated_kill(row, killer);
+        return;
     } else if status == "survived"
         && let Some(open) =
             stated().find(|case| matches!(case.verdict, Verdict::Unknown(_) | Verdict::Run))
@@ -1074,6 +1114,35 @@ mod tests {
         let mut by_agree = killed_row("r");
         read_call(&mut by_agree, &json!(["r"]), &with_agree);
         assert_eq!(by_agree["reason"], KILLER_NOT_A_CASE);
+    }
+
+    #[test]
+    fn fold_alone_with_preferred_overrides_non_preferred_o_kill_with_preferred_stated_killer() {
+        let mut s1 = stated("s1", Reassembly::Assembled(int("1")));
+        s1.verdict = Verdict::Killed(Direction::MutantAccepts);
+        s1.detail = "mutant accepted s1".into();
+        let cases = [s1];
+
+        // Non-preferred O killer `o2` is overridden by preferred stated killer `s1` when `o1`
+        // (`--try`) did not kill.
+        let mut overridden = killed_row("o2");
+        overridden.insert("executed".into(), json!([]));
+        overridden.insert("calls".into(), json!([]));
+        overridden.insert("call_wall_ms".into(), json!([]));
+        fold_alone_with_preferred(&mut overridden, &cases, &[], &[], &["o1", "s1"]);
+        assert_eq!(overridden["status"], "killed");
+        assert_eq!(overridden["killer"], "s1");
+        assert_eq!(overridden["direction"], Direction::MutantAccepts.as_str());
+        assert_eq!(overridden["killer_source"], SOURCE_ALONE);
+
+        // Earlier preferred O killer `o1` is NOT overridden by lower-priority `s1`.
+        let mut kept = killed_row("o1");
+        kept.insert("executed".into(), json!([]));
+        kept.insert("calls".into(), json!([]));
+        kept.insert("call_wall_ms".into(), json!([]));
+        fold_alone_with_preferred(&mut kept, &cases, &[], &[], &["o1", "s1"]);
+        assert_eq!(kept["status"], "killed");
+        assert_eq!(kept["killer"], "o1");
     }
 
     fn killed_row(killer: &str) -> Map<String, Value> {

@@ -563,6 +563,56 @@ impl BackendDefinition {
         }
     }
 
+    /// [`Self::data_heads`], seeding `cache`'s baseline `GroundInstance` table so mutants derived
+    /// from this baseline can reuse ground-instance outcomes for clean unjoined pairs.
+    #[must_use]
+    pub fn data_heads_seeding_cache(
+        &self,
+        cache: &crate::confluence::BaselineConfluenceCache,
+    ) -> DataHeads {
+        let (heads, host_stop) = crate::stop::observing_host_stops(|| self.data_heads());
+        if !host_stop
+            && heads.counts.condition_stack_stops == 0
+            && heads.witnesses.is_empty()
+            && !crate::confluence::is_cache_bypassed()
+        {
+            cache.seed_ground_instances(&heads.findings);
+        }
+        heads
+    }
+
+    /// [`Self::data_heads`], reusing `baseline`'s cached `Option<GroundInstance>` for clean
+    /// unjoined pairs whenever global invariants and clean-symbol value-claim admissions match.
+    #[must_use]
+    pub fn data_heads_with_baseline(
+        &self,
+        baseline: &crate::confluence::BaselineConfluenceCache,
+    ) -> DataHeads {
+        let verdict = self.value_claims_in_scope(crate::confluence::CheckScope::All);
+        let counts = verdict.counts();
+        let witnesses = verdict.witnesses().to_vec();
+        let findings = confluence_findings_with_baseline(self, &verdict, Some(baseline));
+        let names = findings
+            .iter()
+            .map(|finding| names::finding_name(self, finding))
+            .collect();
+        let (heads, readings) = if findings.is_empty() {
+            self.data_head_names()
+        } else {
+            (BTreeSet::new(), Vec::new())
+        };
+        DataHeads {
+            heads,
+            findings,
+            names,
+            assumed: Vec::new(),
+            assumed_names: Vec::new(),
+            counts,
+            witnesses,
+            readings,
+        }
+    }
+
     /// `heads` (from [`Self::data_heads`] of this definition), with every finding for which
     /// `assumed` holds of the finding and its name read as resolved (the [module
     /// documentation](self), "Assumed pairs"): a pair as joining, an equation as agreeing with
@@ -838,12 +888,29 @@ fn confluence_findings(
     definition: &BackendDefinition,
     verdict: &crate::confluence::ValueClaims,
 ) -> Vec<Finding> {
+    confluence_findings_with_baseline(definition, verdict, None)
+}
+
+fn confluence_findings_with_baseline(
+    definition: &BackendDefinition,
+    verdict: &crate::confluence::ValueClaims,
+    baseline: Option<&crate::confluence::BaselineConfluenceCache>,
+) -> Vec<Finding> {
     let mut findings: Vec<Finding> = verdict
         .violations()
         .iter()
         .cloned()
         .map(Finding::Precondition)
         .collect();
+    let reuse = baseline.and_then(|cache| {
+        if !verdict.witnesses().is_empty() {
+            return None;
+        }
+        let instances = cache.ground_instances()?;
+        let reuse = cache.prepare_reuse_for_data(definition)?;
+        (!reuse.any_free_constructor_dirty() && reuse.taint_preserves_clean(definition))
+            .then_some((reuse, instances))
+    });
     let mut search = instance::Search::new(definition);
     findings.extend(verdict.unjoined().iter().map(|pair| {
         // A hook pair's second equation is a written meaning of the hook, not an equation of
@@ -852,9 +919,24 @@ fn confluence_findings(
         if pair.hook.is_some() || pair.reason.describes_one_equation() {
             Finding::Equation(pair.clone())
         } else {
+            let instance = if let Some((reuse, cached_instances)) = &reuse
+                && let Some(overlap) = &pair.overlap
+                && let Some(id1) = reuse.clean_rule_id_by_value(&pair.first)
+                && let Some(id2) = reuse.clean_rule_id_by_value(&pair.second)
+                && let Some(entries) = cached_instances.get(&(id1, id2, pair.position.clone()))
+                && let Some(entry) = entries.iter().find(|entry| {
+                    entry.overlap == *overlap
+                        && entry.sides == pair.sides
+                        && entry.conditions == pair.conditions
+                })
+            {
+                entry.instance.clone()
+            } else {
+                search.ground_instance(pair)
+            };
             Finding::Pair {
                 pair: pair.clone(),
-                instance: search.ground_instance(pair),
+                instance,
             }
         }
     }));

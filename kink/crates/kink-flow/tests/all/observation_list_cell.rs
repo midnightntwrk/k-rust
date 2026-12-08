@@ -48,6 +48,7 @@ fn a_point_on_a_list_cell_kills_with_both_sides_values() {
     let options = RunOptions {
         programs: Vec::new(),
         programs_from: None,
+        try_killers: Vec::new(),
         jobs: None,
         memory_reserve_kib: None,
         only: Vec::new(),

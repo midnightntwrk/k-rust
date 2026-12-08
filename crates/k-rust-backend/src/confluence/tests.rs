@@ -1174,13 +1174,13 @@ fn the_memo_answers_a_renamed_condition_with_its_answer_renamed_back() {
     };
     let answer = conjuncts[0].clone();
     let renamed = memo
-        .store(canonical, Some(answer), PollBudgetRecord::default())
+        .store(canonical, Some(answer), PollBudgetRecord::default(), Vec::new())
         .expect("an answer over the key's variables is stored");
     let Predicate::And(original) = two_conjuncts(&definition, "X", "Y") else {
         unreachable!()
     };
     assert_eq!(renamed, Some(original[0].clone()));
-    let Lookup::Hit(hit, _) = memo.lookup(&two_conjuncts(&definition, "U", "V")) else {
+    let Lookup::Hit(hit, _, _) = memo.lookup(&two_conjuncts(&definition, "U", "V")) else {
         panic!("a renamed condition is answered from the memo");
     };
     let Predicate::And(renamed_conjuncts) = two_conjuncts(&definition, "U", "V") else {
@@ -1192,12 +1192,12 @@ fn the_memo_answers_a_renamed_condition_with_its_answer_renamed_back() {
         panic!("a condition that is not a renaming is not answered");
     };
     assert_eq!(
-        memo.store(canonical, None, PollBudgetRecord::default()),
+        memo.store(canonical, None, PollBudgetRecord::default(), Vec::new()),
         Ok(None)
     );
     assert!(matches!(
         memo.lookup(&two_conjuncts(&definition, "W", "W")),
-        Lookup::Hit(None, _)
+        Lookup::Hit(None, _, _)
     ));
 }
 
@@ -1219,7 +1219,8 @@ fn the_memo_stores_no_answer_a_renaming_could_capture_in() {
         memo.store(
             canonical,
             Some(Predicate::Ceil(other.clone())),
-            PollBudgetRecord::default()
+            PollBudgetRecord::default(),
+            Vec::new(),
         ),
         Err(())
     );
@@ -1237,7 +1238,8 @@ fn the_memo_stores_no_answer_a_renaming_could_capture_in() {
         memo.store(
             canonical,
             Some(quantified.clone()),
-            PollBudgetRecord::default()
+            PollBudgetRecord::default(),
+            Vec::new(),
         ),
         Err(())
     );
@@ -1252,13 +1254,14 @@ fn the_memo_stores_no_answer_a_renaming_could_capture_in() {
         memo.store(
             canonical,
             Some(quantified.clone()),
-            PollBudgetRecord::default()
+            PollBudgetRecord::default(),
+            Vec::new(),
         ),
         Ok(Some(quantified.clone()))
     );
     assert!(matches!(
         memo.lookup(&with_binder),
-        Lookup::Hit(Some(answer), _) if answer == quantified
+        Lookup::Hit(Some(answer), _, _) if answer == quantified
     ));
 }
 
@@ -1280,7 +1283,8 @@ fn a_key_whose_answer_was_refused_is_not_simplified_again() {
         memo.store(
             canonical,
             Some(Predicate::Ceil(other)),
-            PollBudgetRecord::default()
+            PollBudgetRecord::default(),
+            Vec::new(),
         ),
         Err(())
     );

@@ -316,6 +316,35 @@ impl DataFacts {
         Self::spelled(definition, assume_joined, SentenceNames::default())
     }
 
+    /// [`Self::of`], seeding `cache`'s baseline `GroundInstance` table so mutants can reuse
+    /// ground-instance outcomes for clean unjoined pairs.
+    #[must_use]
+    pub fn of_seeding_cache(
+        definition: &BackendDefinition,
+        assume_joined: &[String],
+        cache: Option<&k_rust_backend::confluence::BaselineConfluenceCache>,
+    ) -> Self {
+        let heads = match cache {
+            Some(cache) => definition.data_heads_seeding_cache(cache),
+            None => definition.data_heads(),
+        };
+        Self::from_heads(definition, heads, assume_joined, SentenceNames::default())
+    }
+
+    /// [`Self::of`], reusing `baseline`'s cached `GroundInstance` outcomes for clean unjoined pairs.
+    #[must_use]
+    pub fn of_against_baseline(
+        definition: &BackendDefinition,
+        assume_joined: &[String],
+        baseline: Option<&k_rust_backend::confluence::BaselineConfluenceCache>,
+    ) -> Self {
+        let heads = match baseline {
+            Some(cache) => definition.data_heads_with_baseline(cache),
+            None => definition.data_heads(),
+        };
+        Self::from_heads(definition, heads, assume_joined, SentenceNames::default())
+    }
+
     /// [`Self::of`], printing names in the front end's spelling `spelling` (the premises are still
     /// in the K spelling: [`SentenceNames::to_k`]).
     #[must_use]
@@ -324,7 +353,16 @@ impl DataFacts {
         assume_joined: &[String],
         spelling: SentenceNames,
     ) -> Self {
-        let mut heads = definition.data_heads();
+        let heads = definition.data_heads();
+        Self::from_heads(definition, heads, assume_joined, spelling)
+    }
+
+    fn from_heads(
+        definition: &BackendDefinition,
+        mut heads: DataHeads,
+        assume_joined: &[String],
+        spelling: SentenceNames,
+    ) -> Self {
         let mut refused = Vec::new();
         if !assume_joined.is_empty() {
             let premises = assume_joined

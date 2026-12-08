@@ -4665,6 +4665,13 @@ impl HookedSymbols {
 /// assert!(stored.argument_sorts.is_empty());
 /// assert!(definition.symbols()["a"].argument_sorts.is_empty());
 /// ```
+/// How [`BackendDefinition::internalize_axioms`] runs the load-time critical-pair check.
+enum ConfluenceLoadPlan<'a> {
+    Scope(crate::confluence::CheckScope),
+    RecordBaseline(&'a mut Option<Arc<crate::confluence::BaselineConfluenceCache>>),
+    Incremental(&'a crate::confluence::BaselineConfluenceCache),
+}
+
 #[derive(Clone, Debug)]
 pub struct BackendDefinition {
     main_module: Name,
@@ -6360,6 +6367,18 @@ impl BackendDefinition {
         &self.console_reach
     }
 
+    pub(crate) fn symbol_labels(&self) -> &BTreeMap<String, Option<Name>> {
+        &self.symbol_labels
+    }
+
+    pub(crate) fn order_point_heads(&self) -> &BTreeSet<Name> {
+        &self.order_point_heads
+    }
+
+    pub(crate) fn impure_symbols(&self) -> &BTreeSet<Name> {
+        &self.impure_symbols
+    }
+
     /// The names of the symbols whose applications may perform a console effect, as the load
     /// computes them (the crate's private `ConsoleReach`), sorted; `None` when an equation whose
     /// left-hand side has no symbol at its root mentions one, so that every term may.
@@ -6483,8 +6502,71 @@ impl BackendDefinition {
         main_module: &str,
         hooks: k_rust_hooks::HookTable,
     ) -> Result<Self, DefinitionError> {
+        Self::internalize_with_hook_table_and_scope(
+            definition,
+            main_module,
+            hooks,
+            crate::confluence::CheckScope::Gate,
+        )
+    }
+
+    /// [`Self::internalize_with_hook_table`], running the load's critical-pair check in `scope`
+    /// (`CheckScope::All` pre-populates the full critical-pair cache in one pass without
+    /// duplicating `CheckScope::Gate` + `BackendDefinition::clone()`).
+    pub fn internalize_with_hook_table_and_scope(
+        definition: &kore::Definition,
+        main_module: &str,
+        hooks: k_rust_hooks::HookTable,
+        scope: crate::confluence::CheckScope,
+    ) -> Result<Self, DefinitionError> {
         let _span = measure::algorithm_span(Algorithm::BackendDefinitionInternalize);
-        Self::internalize_canonical(definition, main_module, &BTreeSet::new(), hooks)
+        Self::internalize_canonical(
+            definition,
+            main_module,
+            &BTreeSet::new(),
+            hooks,
+            ConfluenceLoadPlan::Scope(scope),
+        )
+    }
+
+    /// [`Self::internalize_with_hook_table_and_scope`] in `CheckScope::All`, also returning a
+    /// reusable [`crate::confluence::BaselineConfluenceCache`] when the load met no stack stops,
+    /// no host stops, no witness proposals, and emitted no load-record path facts.
+    pub fn internalize_with_hook_table_and_cache(
+        definition: &kore::Definition,
+        main_module: &str,
+        hooks: k_rust_hooks::HookTable,
+    ) -> Result<(Self, Option<Arc<crate::confluence::BaselineConfluenceCache>>), DefinitionError>
+    {
+        let _span = measure::algorithm_span(Algorithm::BackendDefinitionInternalize);
+        let mut cache = None;
+        let loaded = Self::internalize_canonical(
+            definition,
+            main_module,
+            &BTreeSet::new(),
+            hooks,
+            ConfluenceLoadPlan::RecordBaseline(&mut cache),
+        )?;
+        Ok((loaded, cache))
+    }
+
+    /// [`Self::internalize_with_hook_table_and_scope`] in `CheckScope::All`, accelerating the
+    /// critical-pair check incrementally against `baseline` (falling back to full `CheckScope::All`
+    /// whenever any global invariant fails, stage 1 changes a family, or a witness is proposed).
+    pub fn internalize_with_hook_table_against_baseline(
+        definition: &kore::Definition,
+        main_module: &str,
+        hooks: k_rust_hooks::HookTable,
+        baseline: &crate::confluence::BaselineConfluenceCache,
+    ) -> Result<Self, DefinitionError> {
+        let _span = measure::algorithm_span(Algorithm::BackendDefinitionInternalize);
+        Self::internalize_canonical(
+            definition,
+            main_module,
+            &BTreeSet::new(),
+            hooks,
+            ConfluenceLoadPlan::Incremental(baseline),
+        )
     }
 
     /// Internalizes `definition` at `main_module`, where each module named in `added` was added
@@ -6506,8 +6588,47 @@ impl BackendDefinition {
         added: &BTreeSet<&str>,
         hooks: k_rust_hooks::HookTable,
     ) -> Result<Self, DefinitionError> {
+        Self::internalize_with_added_and_scope(
+            definition,
+            main_module,
+            added,
+            hooks,
+            crate::confluence::CheckScope::Gate,
+        )
+    }
+
+    pub(crate) fn internalize_with_added_and_scope(
+        definition: &kore::Definition,
+        main_module: &str,
+        added: &BTreeSet<&str>,
+        hooks: k_rust_hooks::HookTable,
+        scope: crate::confluence::CheckScope,
+    ) -> Result<Self, DefinitionError> {
         let _span = measure::algorithm_span(Algorithm::BackendDefinitionInternalize);
-        Self::internalize_canonical(definition, main_module, added, hooks)
+        Self::internalize_canonical(
+            definition,
+            main_module,
+            added,
+            hooks,
+            ConfluenceLoadPlan::Scope(scope),
+        )
+    }
+
+    pub(crate) fn internalize_with_added_against_baseline(
+        definition: &kore::Definition,
+        main_module: &str,
+        added: &BTreeSet<&str>,
+        hooks: k_rust_hooks::HookTable,
+        baseline: &crate::confluence::BaselineConfluenceCache,
+    ) -> Result<Self, DefinitionError> {
+        let _span = measure::algorithm_span(Algorithm::BackendDefinitionInternalize);
+        Self::internalize_canonical(
+            definition,
+            main_module,
+            added,
+            hooks,
+            ConfluenceLoadPlan::Incremental(baseline),
+        )
     }
 
     /// Internalizes a definition and orders semantic rewrites by their stable identifiers.
@@ -6603,14 +6724,16 @@ impl BackendDefinition {
     /// gains it too, an over-report, sound. The memos a load could be served from are keyed by
     /// the address of the definition being built, so no result an enclosing run computed is served
     /// to it unrecorded.
+    /// Internalizes `definition` at `main_module` with `plan`.
     fn internalize_canonical(
         definition: &kore::Definition,
         main_module: &str,
         added: &BTreeSet<&str>,
         hooks: k_rust_hooks::HookTable,
+        plan: ConfluenceLoadPlan<'_>,
     ) -> Result<Self, DefinitionError> {
         let (loaded, evaluated) = crate::provided_hooks::capture(|| {
-            Self::internalize_uncaptured(definition, main_module, added, hooks)
+            Self::internalize_uncaptured(definition, main_module, added, hooks, plan)
         });
         // A text that breaks a condition of validity is no valid KORE definition, whichever module
         // holds the violation, every module read in its own scope (`k_rust_kore::kore::validity`,
@@ -6655,6 +6778,7 @@ impl BackendDefinition {
         main_module: &str,
         added: &BTreeSet<&str>,
         hooks: k_rust_hooks::HookTable,
+        plan: ConfluenceLoadPlan<'_>,
     ) -> Result<Self, DefinitionError> {
         let mut module_map = BTreeMap::new();
         for module in &definition.modules {
@@ -6706,6 +6830,7 @@ impl BackendDefinition {
                 &alias_heights,
                 declared,
                 hooks,
+                plan,
             )
         })
         .and_then(|loaded| loaded)
@@ -6734,6 +6859,7 @@ impl BackendDefinition {
         alias_heights: &BTreeMap<String, usize>,
         declared: usize,
         hooks: k_rust_hooks::HookTable,
+        plan: ConfluenceLoadPlan<'_>,
     ) -> Result<Self, DefinitionError> {
         let aliases = collect_aliases(ordered, alias_heights)?;
 
@@ -6950,6 +7076,7 @@ impl BackendDefinition {
                 deepest,
                 hooks,
                 left_out,
+                plan,
             )
             .map(|mut built| {
                 built.top_cell_initializer = written_top_cell_initializer(&definition.attributes);
@@ -6978,6 +7105,7 @@ impl BackendDefinition {
         deepest: usize,
         hooks: k_rust_hooks::HookTable,
         left_out_errata: Vec<LeftOutErratum>,
+        plan: ConfluenceLoadPlan<'_>,
     ) -> Result<Self, DefinitionError> {
         let left_out = left_out_errata
             .iter()
@@ -8359,11 +8487,92 @@ impl BackendDefinition {
                         result.discharge_rewrite_definedness();
                     }
                 }
-                result.value_claims = crate::confluence::check(
-                    &result,
-                    crate::confluence::CheckScope::Gate,
-                    crate::confluence::ConditionMemo::On,
-                );
+                match plan {
+                    ConfluenceLoadPlan::Scope(scope) => {
+                        let ((claims, all_claims), host_stop) =
+                            crate::stop::observing_host_stops(|| {
+                                crate::confluence::check_with_all(
+                                    &result,
+                                    scope,
+                                    crate::confluence::ConditionMemo::On,
+                                )
+                            });
+                        if let Some(all) = all_claims
+                            && !host_stop
+                            && all.counts().condition_stack_stops == 0
+                            && !crate::confluence::is_cache_bypassed()
+                        {
+                            let _ = result.all_value_claims.set(all);
+                        }
+                        result.value_claims = claims;
+                    }
+                    ConfluenceLoadPlan::RecordBaseline(cache_slot) => {
+                        let ((((claims, cache), check_provided), check_facts), host_stop) =
+                            crate::stop::observing_host_stops(|| {
+                                crate::path_facts::capture_run_record(|| {
+                                    crate::provided_hooks::capture(|| {
+                                        crate::confluence::check_recording_cache(
+                                            &result,
+                                            crate::confluence::ConditionMemo::On,
+                                        )
+                                    })
+                                })
+                            });
+                        let check_had_facts = !check_facts.is_empty();
+                        let check_had_provided = !check_provided.is_empty();
+                        crate::path_facts::merge_run_record(check_facts);
+                        // `provided_hooks::capture` already wrote into the open record / enclosing
+                        // captures, so no `replay` is needed here.
+                        if !host_stop
+                            && claims.counts().condition_stack_stops == 0
+                            && !crate::confluence::is_cache_bypassed()
+                        {
+                            let _ = result.all_value_claims.set(claims.clone());
+                            if !check_had_facts
+                                && !check_had_provided
+                                && let Some(cache) = cache
+                            {
+                                *cache_slot = Some(Arc::new(cache));
+                            }
+                        }
+                        result.value_claims = claims;
+                    }
+                    ConfluenceLoadPlan::Incremental(baseline) => {
+                        let (((inc_result, inc_provided), inc_facts), inc_host_stop) =
+                            crate::stop::observing_host_stops(|| {
+                                crate::path_facts::capture_run_record(|| {
+                                    crate::provided_hooks::capture_detached(|| {
+                                        crate::confluence::check_incremental(
+                                            &result,
+                                            baseline,
+                                            crate::confluence::ConditionMemo::On,
+                                        )
+                                    })
+                                })
+                            });
+                        let ((claims, all_claims), host_stop) = if let Some(pair) = inc_result {
+                            crate::path_facts::merge_run_record(inc_facts);
+                            crate::provided_hooks::replay(&inc_provided);
+                            (pair, inc_host_stop)
+                        } else {
+                            crate::stop::observing_host_stops(|| {
+                                crate::confluence::check_with_all(
+                                    &result,
+                                    crate::confluence::CheckScope::All,
+                                    crate::confluence::ConditionMemo::On,
+                                )
+                            })
+                        };
+                        if let Some(all) = all_claims
+                            && !host_stop
+                            && all.counts().condition_stack_stops == 0
+                            && !crate::confluence::is_cache_bypassed()
+                        {
+                            let _ = result.all_value_claims.set(all);
+                        }
+                        result.value_claims = claims;
+                    }
+                }
                 result.record_pattern_tokens();
                 result.discharge_rewrite_definedness();
                 // A claim's constraints are stated with their definedness once the definition is
@@ -8961,6 +9170,10 @@ impl BackendDefinition {
     /// that root, which no listed constructor head covers.
     pub(crate) fn finite_constructor_heads(&self, sort: &Sort) -> Option<&FiniteConstructorDomain> {
         self.finite_sort_constructors.get(sort)
+    }
+
+    pub(crate) fn finite_sort_constructors(&self) -> &BTreeMap<Sort, FiniteConstructorDomain> {
+        &self.finite_sort_constructors
     }
 
     /// Actual closed instances whose complete source no-junk domain has one head.

@@ -110,6 +110,7 @@ pub(crate) mod ac_self_pairs;
 mod closure;
 pub mod conditions;
 pub(crate) mod hooks;
+pub(crate) mod incremental;
 mod join;
 mod memo;
 pub(crate) mod switches;
@@ -118,6 +119,8 @@ pub(crate) mod symbols;
 mod tests;
 mod unify;
 mod witness;
+
+pub use incremental::BaselineConfluenceCache;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -1956,8 +1959,9 @@ impl<'d> Context<'d> {
             return self.simplify_now(predicate);
         };
         let canonical = match memo.lookup(&predicate) {
-            memo::Lookup::Hit(answer, stops) => {
+            memo::Lookup::Hit(answer, stops, facts) => {
                 self.counts.condition_memo_hits += 1;
+                crate::path_facts::merge_run_record(facts);
                 return (answer, stops);
             }
             memo::Lookup::AsWritten => {
@@ -1967,10 +1971,14 @@ impl<'d> Context<'d> {
             memo::Lookup::Miss(canonical) => canonical,
         };
         self.counts.key_simplifications += 1;
-        let (answer, stops) = self.simplify_now(canonical.key.clone());
+        let ((answer, stops), facts) =
+            crate::path_facts::capture_run_record(|| self.simplify_now(canonical.key.clone()));
         let memo = self.memo.as_mut().expect("the memo is on");
-        match memo.store(canonical, answer, stops) {
-            Ok(answer) => (answer, stops),
+        match memo.store(canonical, answer, stops, facts.clone()) {
+            Ok(answer) => {
+                crate::path_facts::merge_run_record(facts);
+                (answer, stops)
+            }
             Err(()) => {
                 self.counts.condition_memo_refusals += 1;
                 self.simplify_now(predicate)
@@ -2217,17 +2225,255 @@ impl Context<'_> {
     /// Classify `candidate` ([`Self::classify`]), counting it in its group as a root or an inner
     /// pair, and as not joined when it is.
     fn classify_in_group(&mut self, candidate: &Candidate<'_>) -> Classified {
+        self.classify_in_group_detailed(candidate).0
+    }
+
+    fn classify_in_group_detailed(&mut self, candidate: &Candidate<'_>) -> (Classified, bool) {
         let group = self.group(candidate.group);
         if candidate.position.is_empty() {
             group.root_pairs += 1;
         } else {
             group.inner_pairs += 1;
         }
-        let classified = self.classify(candidate);
+        let (classified, no_overlap) = self.classify_detailed(candidate);
         if matches!(classified, Classified::NotJoined(_)) {
             self.group(candidate.group).not_joined += 1;
         }
-        classified
+        (classified, no_overlap)
+    }
+
+    fn classify_group_incremental(
+        &mut self,
+        candidate: &Candidate<'_>,
+        scope: CheckScope,
+        incremental: &mut Option<IncrementalMode<'_>>,
+    ) -> Classified {
+        match incremental {
+            Some(IncrementalMode::Reuse(reuse)) => {
+                if let (Some(id1), Some(id2)) = (
+                    reuse.clean_rule_id(candidate.first),
+                    reuse.clean_rule_id(candidate.second),
+                ) && let Some(cached) = reuse.cache.pair_verdicts.get(&(
+                    id1,
+                    id2,
+                    candidate.position.clone(),
+                    candidate.lifting,
+                )) && !(candidate.gate_classified
+                    && (cached.had_suppressed_facts
+                        || (!cached.was_gate_classified && cached.uninhabited > 0)))
+                {
+                    self.counts.pairs += 1;
+                    self.counts.overlaps += cached.overlaps;
+                    self.counts.uninhabited += cached.uninhabited;
+                    self.counts.refuted += cached.refuted;
+                    self.counts.joined += cached.joined;
+                    self.counts.condition_budget_stops += cached.condition_budget_stops;
+                    let group = self.group(candidate.group);
+                    if candidate.position.is_empty() {
+                        group.root_pairs += 1;
+                    } else {
+                        group.inner_pairs += 1;
+                    }
+                    group.overlaps += cached.overlaps;
+                    group.uninhabited += cached.uninhabited;
+                    group.refuted += cached.refuted;
+                    group.joined += cached.joined;
+                    return match &cached.unjoined {
+                        Some(pair) => {
+                            group.not_joined += 1;
+                            Classified::NotJoined(Box::new(incremental::remap_unjoined_pair(
+                                pair,
+                                candidate.first,
+                                candidate.second,
+                            )))
+                        }
+                        None => Classified::Fine,
+                    };
+                }
+                if reuse
+                    .cache
+                    .no_overlap_pairs
+                    .contains(&incremental::NoOverlapKey::of(
+                        &candidate.first.lhs,
+                        &candidate.second.lhs,
+                        &candidate.position,
+                        candidate.lifting,
+                    ))
+                {
+                    self.counts.pairs += 1;
+                    let group = self.group(candidate.group);
+                    if candidate.position.is_empty() {
+                        group.root_pairs += 1;
+                    } else {
+                        group.inner_pairs += 1;
+                    }
+                    return Classified::Fine;
+                }
+                if scope == CheckScope::All && !candidate.gate_classified {
+                    crate::path_facts::without_run_record(|| self.classify_in_group(candidate))
+                } else {
+                    self.classify_in_group(candidate)
+                }
+            }
+            Some(IncrementalMode::Record(recorder)) => {
+                let before_overlaps = self.counts.overlaps;
+                let before_uninhabited = self.counts.uninhabited;
+                let before_refuted = self.counts.refuted;
+                let before_joined = self.counts.joined;
+                let before_budget = self.counts.condition_budget_stops;
+                let ((classified, no_overlap), had_suppressed_facts) =
+                    if scope == CheckScope::All && !candidate.gate_classified {
+                        let (outcome, suppressed) = crate::path_facts::capture_run_record(|| {
+                            self.classify_in_group_detailed(candidate)
+                        });
+                        (outcome, !suppressed.is_empty())
+                    } else {
+                        (self.classify_in_group_detailed(candidate), false)
+                    };
+                let unjoined = match &classified {
+                    Classified::Fine => None,
+                    Classified::NotJoined(pair) => {
+                        let mut stored = pair.clone();
+                        stored.spell_canonically();
+                        Some(stored)
+                    }
+                };
+                recorder.record_group_pair(
+                    candidate.first,
+                    candidate.second,
+                    &candidate.position,
+                    candidate.lifting,
+                    no_overlap,
+                    incremental::CachedPairVerdict {
+                        overlaps: self.counts.overlaps - before_overlaps,
+                        uninhabited: self.counts.uninhabited - before_uninhabited,
+                        refuted: self.counts.refuted - before_refuted,
+                        joined: self.counts.joined - before_joined,
+                        condition_budget_stops: self.counts.condition_budget_stops - before_budget,
+                        unjoined,
+                        had_suppressed_facts,
+                        was_gate_classified: candidate.gate_classified,
+                    },
+                );
+                classified
+            }
+            None => {
+                if scope == CheckScope::All && !candidate.gate_classified {
+                    crate::path_facts::without_run_record(|| self.classify_in_group(candidate))
+                } else {
+                    self.classify_in_group(candidate)
+                }
+            }
+        }
+    }
+
+    fn classify_hook_incremental(
+        &mut self,
+        candidate: &Candidate<'_>,
+        hook: &Name,
+        meaning_index: usize,
+        scope: CheckScope,
+        incremental: &mut Option<IncrementalMode<'_>>,
+    ) -> Classified {
+        match incremental {
+            Some(IncrementalMode::Reuse(reuse)) => {
+                if let Some(id1) = reuse.clean_rule_id(candidate.first)
+                    && let Some((cached_meaning, cached)) = reuse
+                        .cache
+                        .hook_pair_verdicts
+                        .get(&(id1, hook.clone(), meaning_index))
+                    && incremental::rule_semantically_equal(cached_meaning, candidate.second)
+                    && !incremental::rule_mentions_dirty(candidate.second, &reuse.dirty_symbols)
+                    && !(candidate.gate_classified
+                        && (cached.had_suppressed_facts
+                            || (!cached.was_gate_classified && cached.uninhabited > 0)))
+                {
+                    self.counts.hook.pairs += 1;
+                    self.counts.hook.overlaps += cached.overlaps;
+                    self.counts.hook.uninhabited += cached.uninhabited;
+                    self.counts.hook.refuted += cached.refuted;
+                    self.counts.hook.joined += cached.joined;
+                    self.counts.condition_budget_stops += cached.condition_budget_stops;
+                    return match &cached.unjoined {
+                        Some(pair) => Classified::NotJoined(Box::new(
+                            incremental::remap_unjoined_pair(
+                                pair,
+                                candidate.first,
+                                candidate.second,
+                            ),
+                        )),
+                        None => Classified::Fine,
+                    };
+                }
+                if reuse
+                    .cache
+                    .no_overlap_pairs
+                    .contains(&incremental::NoOverlapKey::of(
+                        &candidate.first.lhs,
+                        &candidate.second.lhs,
+                        &[],
+                        true,
+                    ))
+                {
+                    self.counts.hook.pairs += 1;
+                    return Classified::Fine;
+                }
+                if scope == CheckScope::All && !candidate.gate_classified {
+                    crate::path_facts::without_run_record(|| self.classify(candidate))
+                } else {
+                    self.classify(candidate)
+                }
+            }
+            Some(IncrementalMode::Record(recorder)) => {
+                let before_overlaps = self.counts.hook.overlaps;
+                let before_uninhabited = self.counts.hook.uninhabited;
+                let before_refuted = self.counts.hook.refuted;
+                let before_joined = self.counts.hook.joined;
+                let before_budget = self.counts.condition_budget_stops;
+                let ((classified, no_overlap), had_suppressed_facts) =
+                    if scope == CheckScope::All && !candidate.gate_classified {
+                        let (outcome, suppressed) = crate::path_facts::capture_run_record(|| {
+                            self.classify_detailed(candidate)
+                        });
+                        (outcome, !suppressed.is_empty())
+                    } else {
+                        (self.classify_detailed(candidate), false)
+                    };
+                let unjoined = match &classified {
+                    Classified::Fine => None,
+                    Classified::NotJoined(pair) => {
+                        let mut stored = pair.clone();
+                        stored.spell_canonically();
+                        Some(stored)
+                    }
+                };
+                recorder.record_hook_pair(
+                    candidate.first,
+                    hook,
+                    meaning_index,
+                    candidate.second,
+                    no_overlap,
+                    incremental::CachedPairVerdict {
+                        overlaps: self.counts.hook.overlaps - before_overlaps,
+                        uninhabited: self.counts.hook.uninhabited - before_uninhabited,
+                        refuted: self.counts.hook.refuted - before_refuted,
+                        joined: self.counts.hook.joined - before_joined,
+                        condition_budget_stops: self.counts.condition_budget_stops - before_budget,
+                        unjoined,
+                        had_suppressed_facts,
+                        was_gate_classified: candidate.gate_classified,
+                    },
+                );
+                classified
+            }
+            None => {
+                if scope == CheckScope::All && !candidate.gate_classified {
+                    crate::path_facts::without_run_record(|| self.classify(candidate))
+                } else {
+                    self.classify(candidate)
+                }
+            }
+        }
     }
 
     /// Whether the overlap of `candidate` that `unifier` gives lies outside the priority-restricted
@@ -2265,6 +2511,12 @@ impl Context<'_> {
     /// Classify every overlap of `candidate`, counting the pair in the totals and each overlap in
     /// the totals and in its group; [`Self::classify_in_group`] counts the pair in its group.
     fn classify(&mut self, candidate: &Candidate<'_>) -> Classified {
+        self.classify_detailed(candidate).0
+    }
+
+    /// [`Self::classify`], also reporting `no_overlap == true` when unification proved zero
+    /// unifiers and zero deferred/unresolved shapes solely from the left-hand sides.
+    fn classify_detailed(&mut self, candidate: &Candidate<'_>) -> (Classified, bool) {
         match candidate.counted {
             Counted::Group => self.counts.pairs += 1,
             Counted::Hook => self.counts.hook.pairs += 1,
@@ -2277,7 +2529,10 @@ impl Context<'_> {
             self.renamed_apart(first, candidate.second)
         };
         let not_joined = |reason: UnjoinedReason| {
-            Classified::NotJoined(Box::new(unjoined_report(candidate, reason)))
+            (
+                Classified::NotJoined(Box::new(unjoined_report(candidate, reason))),
+                false,
+            )
         };
         let inner = subterm_at(&first.lhs, &candidate.position);
         // `second` rewrites a term of its own sort: at a position of a greater sort it applies
@@ -2286,7 +2541,7 @@ impl Context<'_> {
         let injected = inner_sort != second_sort;
         if injected {
             if switches::active().drop_injected_inner {
-                return Classified::Fine;
+                return (Classified::Fine, false);
             }
             match self
                 .definition
@@ -2294,7 +2549,7 @@ impl Context<'_> {
                 .check_subsort(&second_sort, &inner_sort)
             {
                 Ok(true) => {}
-                Ok(false) => return Classified::Fine,
+                Ok(false) => return (Classified::Fine, true),
                 // Whether `second` applies under an injection at this position depends on a
                 // sort variable: some instance may overlap, so the pair is not shown fine.
                 Err(_) => {
@@ -2347,12 +2602,15 @@ impl Context<'_> {
                     {
                         self.tally(candidate, Tally::Overlap);
                         self.tally(candidate, Tally::Joined);
-                        return Classified::Fine;
+                        return (Classified::Fine, false);
                     }
                     return not_joined(UnjoinedReason::Unresolved(shape));
                 }
             }
         };
+        if unifiers.is_empty() {
+            return (Classified::Fine, true);
+        }
         // A relaxed solution (the unifier dropped an equation it does not decide) covers every
         // instance of the overlap it stands for: when the conditions hold on none of its
         // instances they hold on none of the overlap's; otherwise the pair is undecided.
@@ -2383,7 +2641,7 @@ impl Context<'_> {
             {
                 self.tally(candidate, Tally::Overlap);
                 self.tally(candidate, Tally::Joined);
-                return Classified::Fine;
+                return (Classified::Fine, false);
             }
             return not_joined(UnjoinedReason::Unresolved(shape));
         }
@@ -2540,15 +2798,15 @@ impl Context<'_> {
                 }
             };
             match uninhabited {
-                None => return Classified::NotJoined(Box::new(unjoined)),
+                None => return (Classified::NotJoined(Box::new(unjoined)), false),
                 Some(sort) => {
                     over_uninhabited.get_or_insert_with(|| unjoined.over_uninhabited(Some(sort)));
                 }
             }
         }
         match over_uninhabited {
-            Some(pair) => Classified::NotJoined(Box::new(pair)),
-            None => Classified::Fine,
+            Some(pair) => (Classified::NotJoined(Box::new(pair)), false),
+            None => (Classified::Fine, false),
         }
     }
 }
@@ -2817,10 +3075,78 @@ pub(crate) fn check(
     scope: CheckScope,
     memo: ConditionMemo,
 ) -> ValueClaims {
+    check_with_all(definition, scope, memo).0
+}
+
+/// [`check`], also returning the full [`CheckScope::All`] verdict whenever one was computed
+/// (always when `scope == CheckScope::All`, and also when `scope == CheckScope::Gate` ran
+/// witness adoption under `CheckScope::All`).
+pub(crate) fn check_with_all(
+    definition: &BackendDefinition,
+    scope: CheckScope,
+    memo: ConditionMemo,
+) -> (ValueClaims, Option<ValueClaims>) {
     // The verdict is cached with the definition, so it must not depend on the request that loads
     // it: the check reads no request cancellation and no outer step deadline, only the budget of
     // polls it installs for each condition, whose stops depend on the definition alone.
     crate::stop::detached(|| check_detached(definition, scope, memo))
+}
+
+/// Runs [`CheckScope::All`] while recording a [`BaselineConfluenceCache`] if pass 1 proposed no
+/// witnesses and met no stack stops or catch-all equations.
+pub(crate) fn check_recording_cache(
+    definition: &BackendDefinition,
+    memo: ConditionMemo,
+) -> (ValueClaims, Option<BaselineConfluenceCache>) {
+    crate::stop::detached(|| check_detached_recording(definition, memo))
+}
+
+/// Attempts an incremental [`CheckScope::All`] check against `baseline`, returning `None` if any
+/// global invariant fails, stage 1 changes any family's confluence flag, or any live dirty pair
+/// proposes a witness (signaling the caller to fall back to [`check_with_all`]).
+pub(crate) fn check_incremental(
+    definition: &BackendDefinition,
+    baseline: &BaselineConfluenceCache,
+    memo: ConditionMemo,
+) -> Option<(ValueClaims, Option<ValueClaims>)> {
+    crate::stop::detached(|| {
+        let _span = measure::algorithm_span(measure::Algorithm::BackendConfluenceCheck);
+        let _apart = ApartScope::enter();
+        let _domain = crate::term::domain::DomainScope::enter(definition);
+        let mut aborted = false;
+        let (checked, proposed) = crate::rule::with_apart_names_restored(|| {
+            check_pass(
+                definition,
+                CheckScope::All,
+                memo,
+                &[],
+                true,
+                IncrementalPlan::Reuse {
+                    cache: baseline,
+                    aborted: &mut aborted,
+                },
+            )
+        });
+        if aborted || proposed.proposed != 0 {
+            return None;
+        }
+        let claims = ValueClaims(Arc::new(Verdict::Checked(Box::new(checked))));
+        Some((claims.clone(), Some(claims)))
+    })
+}
+
+enum IncrementalPlan<'a> {
+    None,
+    Record(&'a mut Option<incremental::CacheRecorder>),
+    Reuse {
+        cache: &'a BaselineConfluenceCache,
+        aborted: &'a mut bool,
+    },
+}
+
+enum IncrementalMode<'a> {
+    Record(&'a mut incremental::CacheRecorder),
+    Reuse(incremental::ReuseContext<'a>),
 }
 
 /// Fast pass-1 check classifying only hook pairs (and reporting `UnmodelledHook` equations) on
@@ -3133,7 +3459,7 @@ fn check_detached(
     definition: &BackendDefinition,
     scope: CheckScope,
     memo: ConditionMemo,
-) -> ValueClaims {
+) -> (ValueClaims, Option<ValueClaims>) {
     let _span = measure::algorithm_span(measure::Algorithm::BackendConfluenceCheck);
     let _apart = ApartScope::enter();
     let _domain = crate::term::domain::DomainScope::enter(definition);
@@ -3141,7 +3467,14 @@ fn check_detached(
     // definition, its scope and its witnesses, whatever pass ran before it.
     let pass = |scope: CheckScope, witnesses: &[Arc<RewriteRule>], propose: bool| {
         crate::rule::with_apart_names_restored(|| {
-            check_pass(definition, scope, memo, witnesses, propose)
+            check_pass(
+                definition,
+                scope,
+                memo,
+                witnesses,
+                propose,
+                IncrementalPlan::None,
+            )
         })
     };
     let verdict = |mut checked: Checked, stack_stops: usize| {
@@ -3152,7 +3485,9 @@ fn check_detached(
     let (first, proposed) = pass(scope, &[], true);
     let mut total_stack_stops = first.counts.condition_stack_stops;
     if proposed.proposed == 0 {
-        return verdict(first, total_stack_stops);
+        let claims = verdict(first, total_stack_stops);
+        let all = (scope == CheckScope::All).then(|| claims.clone());
+        return (claims, all);
     }
     // Witnesses were proposed (`witness.rs`). `W`, the adoption and condition 4 are decided once,
     // by the full check (design B2): the load's scope does not classify every pair, so its own
@@ -3164,7 +3499,9 @@ fn check_detached(
     // Test switches `adopt_unvalidated_witnesses` (each proposing pair joined by its own
     // proposal, no pass 2) and `witnesses_only_at_their_pair` (`witness::only_at_their_pairs`).
     if switches::active().adopt_unvalidated_witnesses && !switches::active().adopt_pass_1 {
-        let full_first = (scope == CheckScope::Gate).then(|| pass(CheckScope::All, &[], true));
+        let full_first = (scope == CheckScope::Gate).then(|| {
+            crate::path_facts::without_run_record(|| pass(CheckScope::All, &[], true))
+        });
         if let Some((checked, _)) = &full_first {
             total_stack_stops = total_stack_stops.saturating_add(checked.counts.condition_stack_stops);
         }
@@ -3177,11 +3514,21 @@ fn check_detached(
         } else {
             WitnessPass::Adopted
         };
-        return verdict(chosen, total_stack_stops);
+        let claims = verdict(chosen, total_stack_stops);
+        let all = (scope == CheckScope::All).then(|| claims.clone());
+        return (claims, all);
     }
+    let mut full_kept: Option<(Checked, usize)> = None;
     let adopted = (!switches::active().adopt_pass_1)
         .then(|| {
-            let full_first = (scope == CheckScope::Gate).then(|| pass(CheckScope::All, &[], true));
+            let full_first = (scope == CheckScope::Gate).then(|| {
+                crate::path_facts::without_run_record(|| pass(CheckScope::All, &[], true))
+            });
+            let full_first_stops = full_first
+                .as_ref()
+                .map_or(first.counts.condition_stack_stops, |(checked, _)| {
+                    checked.counts.condition_stack_stops
+                });
             if let Some((checked, _)) = &full_first {
                 total_stack_stops =
                     total_stack_stops.saturating_add(checked.counts.condition_stack_stops);
@@ -3192,42 +3539,103 @@ fn check_detached(
                     (checked, witnesses)
                 });
             if witnesses.rules.is_empty() {
+                if let Some((mut checked, _)) = full_first {
+                    checked.counts.witness_pass = WitnessPass::Kept;
+                    full_kept = Some((checked, full_first_stops));
+                }
                 return None;
             }
-            let (mut full_second, _) = pass(CheckScope::All, &witnesses.rules, false);
+            let ((mut full_second, _), second_facts) = if scope == CheckScope::Gate {
+                (
+                    crate::path_facts::without_run_record(|| {
+                        pass(CheckScope::All, &witnesses.rules, false)
+                    }),
+                    Vec::new(),
+                )
+            } else {
+                crate::path_facts::capture_run_record(|| {
+                    pass(CheckScope::All, &witnesses.rules, false)
+                })
+            };
+            let full_stops =
+                full_first_stops.saturating_add(full_second.counts.condition_stack_stops);
             total_stack_stops =
                 total_stack_stops.saturating_add(full_second.counts.condition_stack_stops);
             witness::only_at_their_pairs(&mut full_second, decision, &witnesses.proposing);
-            witness::adopted(decision, &full_second, witnesses).then(|| {
-                (
+            if witness::adopted(decision, &full_second, witnesses) {
+                crate::path_facts::merge_run_record(second_facts);
+                Some((
                     witnesses.rules.clone(),
                     witnesses.proposing.clone(),
                     full_second,
-                )
-            })
+                    full_stops,
+                ))
+            } else {
+                if let Some((mut checked, _)) = full_first {
+                    checked.counts.witness_pass = WitnessPass::Kept;
+                    full_kept = Some((checked, full_stops));
+                }
+                None
+            }
         })
         .flatten();
-    let Some((witnesses, proposing, full_second)) = adopted else {
+    let Some((witnesses, proposing, mut full_second, full_stops)) = adopted else {
         let mut kept = first;
         kept.counts.witness_pass = WitnessPass::Kept;
-        return verdict(kept, total_stack_stops);
+        let claims = verdict(kept, total_stack_stops);
+        let all = if scope == CheckScope::All {
+            Some(claims.clone())
+        } else {
+            full_kept.map(|(checked, stops)| verdict(checked, stops))
+        };
+        return (claims, all);
     };
-    let mut second = if scope == CheckScope::All {
-        full_second
-    } else {
-        let mut second = pass(scope, &witnesses, false).0;
-        total_stack_stops = total_stack_stops.saturating_add(second.counts.condition_stack_stops);
-        if !witness::heads_untainted(&second, &witnesses) {
-            let mut kept = first;
-            kept.counts.witness_pass = WitnessPass::Kept;
-            return verdict(kept, total_stack_stops);
-        }
-        witness::only_at_their_pairs(&mut second, &first, &proposing);
-        second
-    };
+    full_second.counts.witness_pass = WitnessPass::Adopted;
+    full_second.witnesses = witnesses.clone();
+    if scope == CheckScope::All {
+        let claims = verdict(full_second, total_stack_stops);
+        return (claims.clone(), Some(claims));
+    }
+    let all_claims = verdict(full_second, full_stops);
+    let mut second = pass(scope, &witnesses, false).0;
+    total_stack_stops = total_stack_stops.saturating_add(second.counts.condition_stack_stops);
+    if !witness::heads_untainted(&second, &witnesses) {
+        let mut kept = first;
+        kept.counts.witness_pass = WitnessPass::Kept;
+        return (verdict(kept, total_stack_stops), Some(all_claims));
+    }
+    witness::only_at_their_pairs(&mut second, &first, &proposing);
     second.counts.witness_pass = WitnessPass::Adopted;
     second.witnesses = witnesses;
-    verdict(second, total_stack_stops)
+    (verdict(second, total_stack_stops), Some(all_claims))
+}
+
+fn check_detached_recording(
+    definition: &BackendDefinition,
+    memo: ConditionMemo,
+) -> (ValueClaims, Option<BaselineConfluenceCache>) {
+    let _span = measure::algorithm_span(measure::Algorithm::BackendConfluenceCheck);
+    let _apart = ApartScope::enter();
+    let _domain = crate::term::domain::DomainScope::enter(definition);
+    let mut recorder = None;
+    let (first, proposed) = crate::rule::with_apart_names_restored(|| {
+        check_pass(
+            definition,
+            CheckScope::All,
+            memo,
+            &[],
+            true,
+            IncrementalPlan::Record(&mut recorder),
+        )
+    });
+    if proposed.proposed == 0 {
+        let cache = recorder.and_then(|rec| rec.finish(definition, &first));
+        let claims = ValueClaims(Arc::new(Verdict::Checked(Box::new(first))));
+        return (claims, cache);
+    }
+    // Witnesses were proposed: fall back to the full witness-adoption path with no cache.
+    let (claims, _) = check_detached(definition, CheckScope::All, memo);
+    (claims, None)
 }
 
 /// One pass of the check in `scope`, on the definition's executable equations and `witnesses`
@@ -3243,6 +3651,7 @@ fn check_pass(
     memo: ConditionMemo,
     witnesses: &[Arc<RewriteRule>],
     propose: bool,
+    incremental: IncrementalPlan<'_>,
 ) -> (Checked, witness::Witnesses) {
     let mut checked = Checked::default();
     let (groups, equations, group_counts) = executable_equations(definition, witnesses);
@@ -3532,6 +3941,36 @@ fn check_pass(
     context.counts.hook = hook_census;
     context.counts.families = context.families.len();
 
+    let mut aborted_flag: Option<&mut bool> = None;
+    let mut mode: Option<IncrementalMode<'_>> = match incremental {
+        IncrementalPlan::None => None,
+        IncrementalPlan::Record(slot) => {
+            *slot = Some(incremental::CacheRecorder::new(
+                &equations,
+                context.sorts.clone(),
+                (*context.memberships).clone(),
+            ));
+            slot.as_mut().map(IncrementalMode::Record)
+        }
+        IncrementalPlan::Reuse { cache, aborted } => {
+            match cache.prepare_reuse(
+                definition,
+                Some(&equations),
+                Some(&context.sorts),
+                Some(&context.memberships),
+            ) {
+                Some(reuse) => {
+                    aborted_flag = Some(aborted);
+                    Some(IncrementalMode::Reuse(reuse))
+                }
+                None => {
+                    *aborted = true;
+                    return (Checked::default(), witness::Witnesses::default());
+                }
+            }
+        }
+    };
+
     // Self pairs: an equation whose left-hand side matches one subject in several ways is a
     // root peak with itself (R2.2). It joins when its right-hand side and `ensures` read only
     // variables every matching gives the same value; otherwise it is not shown to join.
@@ -3637,7 +4076,9 @@ fn check_pass(
                     gate_classified: true,
                     restricted_by: &[],
                 };
-                if let Classified::NotJoined(pair) = context.classify_in_group(&candidate) {
+                if let Classified::NotJoined(pair) =
+                    context.classify_group_incremental(&candidate, scope, &mut mode)
+                {
                     stage_one[family] = false;
                     unjoined.push(*pair);
                 }
@@ -3649,6 +4090,18 @@ fn check_pass(
             context.families.set_confluent(family);
             context.counts.confluent_families += 1;
         }
+    }
+    match &mut mode {
+        Some(IncrementalMode::Record(recorder)) => {
+            recorder.families = context.families.clone();
+        }
+        Some(IncrementalMode::Reuse(reuse)) if context.families != reuse.cache.families => {
+            if let Some(flag) = aborted_flag {
+                *flag = true;
+            }
+            return (Checked::default(), witness::Witnesses::default());
+        }
+        _ => {}
     }
 
     // Stage 2: every other root pair, and every inner pair, of which `Gate` classifies those
@@ -3695,7 +4148,8 @@ fn check_pass(
                     gate_classified: gate_classifies(first, second),
                     restricted_by: &[],
                 };
-                if let Classified::NotJoined(pair) = context.classify_in_group(&candidate) {
+                let result = context.classify_group_incremental(&candidate, scope, &mut mode);
+                if let Classified::NotJoined(pair) = result {
                     unjoined.push(*pair);
                 }
             }
@@ -3738,7 +4192,8 @@ fn check_pass(
                     gate_classified: gate_classifies(&equation.rule, &second) || rewrites_argument,
                     restricted_by: &[],
                 };
-                if let Classified::NotJoined(mut pair) = context.classify_in_group(&candidate) {
+                let result = context.classify_group_incremental(&candidate, scope, &mut mode);
+                if let Classified::NotJoined(mut pair) = result {
                     pair.rewrites_argument = rewrites_argument;
                     unjoined.push(*pair);
                 }
@@ -3771,7 +4226,7 @@ fn check_pass(
             })
             .map(|sibling| Arc::clone(&sibling.rule))
             .collect();
-        for meaning in rules {
+        for (meaning_index, meaning) in rules.iter().enumerate() {
             let candidate = Candidate {
                 first: &equation.rule,
                 second: meaning,
@@ -3782,7 +4237,14 @@ fn check_pass(
                 gate_classified: relevant[closure.id(&equation.rule)],
                 restricted_by: &restricted_by,
             };
-            if let Classified::NotJoined(mut pair) = context.classify(&candidate) {
+            let result = context.classify_hook_incremental(
+                &candidate,
+                hook,
+                meaning_index,
+                scope,
+                &mut mode,
+            );
+            if let Classified::NotJoined(mut pair) = result {
                 context.counts.hook.not_joined += 1;
                 pair.hook = Some(hook.clone());
                 unjoined.push(*pair);
@@ -3792,6 +4254,12 @@ fn check_pass(
 
     // Settling the proposals unifies their left-hand sides; that work is no part of the verdict.
     let proposals = context.proposals.take().unwrap_or_default();
+    if matches!(mode, Some(IncrementalMode::Reuse(_))) && !proposals.is_empty() {
+        if let Some(flag) = aborted_flag {
+            *flag = true;
+        }
+        return (Checked::default(), witness::Witnesses::default());
+    }
     let counts = context.counts;
     let settled = witness::settle(&mut context, proposals);
     let stack_stops = context.counts.condition_stack_stops;

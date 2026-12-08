@@ -79,12 +79,13 @@ pub use runner::{
     AHEAD_PER_WORKER, AloneRun, BaselineRecording, BaselineSession, CallRecording, Campaign,
     CampaignOptions, CampaignRun, ClaimFreeMutant, CrossCause, CrossEnd, CrossRefusal, FirstTests,
     LeafCensus, MutantAdmission, MutantRefusal, MutantRun, MutantStage, MutantStarts,
-    ONE_SIDED_VERSION, ObservedDifference, OneSided, OracleDeclaration, Outcome, Projection,
-    RunNotes, RunOptions, RunRecording, RunStop, STOP_VERSION, SideRun, StateProjection, Stop,
-    Tally, TestCase, TestEvidence, Ticket, TicketJudge, ValuesRefusal, WorkBudget,
-    claim_free_mutant, mutant_compiles, observed_difference, observed_values, pattern_side,
-    run_campaign, run_campaign_multi, run_campaign_multi_ordered, run_campaign_multi_started,
-    run_campaign_multi_with, run_campaign_with, run_mutant_alone, slot_outcome, state_side, tally,
+    ONE_SIDED_VERSION, ObservedDifference, OneSided, OracleDeclaration, Outcome, PreparedMutant,
+    Projection, RunNotes, RunOptions, RunRecording, RunStop, STOP_VERSION, SideRun,
+    StateProjection, Stop, Tally, TestCase, TestEvidence, Ticket, TicketJudge, ValuesRefusal,
+    WorkBudget, claim_free_mutant, mutant_compiles, observed_difference, observed_values,
+    pattern_side, run_campaign, run_campaign_multi, run_campaign_multi_ordered,
+    run_campaign_multi_started, run_campaign_multi_with, run_campaign_with, run_mutant_alone,
+    slot_outcome, state_side, tally,
 };
 
 /// Every cargo feature this crate declares, each with whether this build of the crate enabled

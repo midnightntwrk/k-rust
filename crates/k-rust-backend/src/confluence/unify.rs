@@ -145,7 +145,7 @@ impl std::fmt::Display for UnresolvedShape {
 
 /// The overload families of a definition: the connected components of its `symbol-overload`
 /// relation, and which of them are known confluent (stage 1, `confluence.rs`).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Families {
     family_of: FxHashMap<Name, usize>,
     members: Vec<Vec<Name>>,

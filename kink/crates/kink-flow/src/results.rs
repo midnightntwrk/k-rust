@@ -946,6 +946,12 @@ impl<'a> BaselineRunner<'a> {
         self.session.borrow().mutant_loads_taken()
     }
 
+    /// Shareable immutable mutant preparations held by this runner's session, for forwarding to
+    /// `--jobs` rest workers.
+    pub(crate) fn shared_mutant_loads(&self) -> Vec<std::sync::Arc<kink_campaign::PreparedMutant>> {
+        self.session.borrow().shared_mutant_loads()
+    }
+
     /// Drops every mutant run this runner's session was given; returns the programs they were
     /// of, in the order they were taken.
     pub(crate) fn clear_mutant_runs(&self) -> Vec<String> {

@@ -167,6 +167,7 @@ fn search_jobs(
         &RunOptions {
             programs: Vec::new(),
             programs_from: None,
+            try_killers: Vec::new(),
             jobs,
             memory_reserve_kib: None,
             only: only.iter().map(|id| (*id).to_owned()).collect(),

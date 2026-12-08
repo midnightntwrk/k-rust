@@ -148,6 +148,15 @@ pub struct HookHost {
     resolutions: BTreeMap<ConstructorRequirement, Resolution>,
 }
 
+impl HookHost {
+    /// Whether `self` and `other` share the exact same hook providers and resolved constructor
+    /// requirements (used by incremental confluence caching).
+    #[must_use]
+    pub(crate) fn same_as(&self, other: &Self) -> bool {
+        self.table.same_providers(&other.table) && self.resolutions == other.resolutions
+    }
+}
+
 // A provider holds no state an evaluation reads or writes (`HookProvider`), and a definition's
 // table and resolutions are not changed after it is built, so a panic during an evaluation leaves
 // nothing half-updated for a later reader: the host is as unwind-safe as the definition was

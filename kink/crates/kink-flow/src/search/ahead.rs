@@ -50,6 +50,10 @@ pub(super) struct WorkerParts<'a> {
     /// The waived programs' ids, whose sides the ticket rule leaves to the waived phase
     /// (`BaselineRunner::call_ordered`).
     pub(super) waived: BTreeSet<String>,
+    /// Full counting-program candidates of O (`Search::program_order`), so worker calls compute
+    /// the exact same canonical order over O (including polarity interleaving on `requires` edits)
+    /// before restricting to a job's subset.
+    pub(super) full_candidates: Vec<Candidate<'a>>,
     /// A test's holds of rest jobs made ahead ([`crate::results::AHEAD_HOOKS`]), read on the
     /// calling thread.
     #[cfg(test)]
@@ -77,6 +81,7 @@ pub(super) fn worker_call<'a>(
     candidates: &[&Candidate<'_>],
     tests: Vec<TestCase>,
     stops: &BTreeMap<String, BTreeSet<String>>,
+    target: &EditTarget,
     session: kink_campaign::BaselineSession<'a>,
     limit: Option<usize>,
     cancel: Option<&CancelHandle>,
@@ -100,15 +105,18 @@ pub(super) fn worker_call<'a>(
     let worker = BaselineRunner::with_depth(parts.spec, parts.manifest, parts.depth)
         .ok()?
         .with_session(session);
+    let empty_starts = kink_campaign::MutantStarts::new();
     let mut first = |compiled: &CompiledEdit| {
         let read = EditWitness::of(compiled, parts.authors);
         match parts.schedule {
-            ScheduleMode::FirstKill => candidates
-                .iter()
-                .filter(|candidate| witnesses(candidate, &read))
-                .map(|candidate| candidate.id.to_owned())
-                .collect(),
-            ScheduleMode::Full => BTreeSet::new(),
+            ScheduleMode::FirstKill => rank_candidate_refs_in_context(
+                candidates,
+                &parts.full_candidates,
+                &read,
+                target,
+                &empty_starts,
+            ),
+            ScheduleMode::Full => Vec::new(),
         }
     };
     let run = worker
@@ -148,6 +156,7 @@ pub(super) fn worker_call<'a>(
 /// and stop sets.
 struct Call<'a, 'r> {
     resolved: &'r ResolvedMutation,
+    target: EditTarget,
     order: Vec<usize>,
     candidates: Vec<Candidate<'a>>,
     tests: Vec<TestCase>,
@@ -781,6 +790,7 @@ impl<'a, 'r> Leads<'a, 'r> {
             &candidates,
             job.call.tests.clone(),
             &job.call.stops,
+            &job.call.target,
             job.session,
             Some(drawn.runs()),
             None,
@@ -792,6 +802,7 @@ impl<'a, 'r> Leads<'a, 'r> {
         // So do the runs it keeps, against the leads' budget.
         drawn.settle(session.mutant_runs().len());
         let order = job.call.order.clone();
+        let shared_loads = session.shared_mutant_loads();
         let rests = match &read {
             Some(read)
                 if !read.refused && !(read.killed && parts.schedule == ScheduleMode::FirstKill) =>
@@ -807,7 +818,9 @@ impl<'a, 'r> Leads<'a, 'r> {
                             place,
                             position,
                             call: Arc::clone(&call),
-                            session: template.fork(&[ids[position]]),
+                            session: template
+                                .fork(&[ids[position]])
+                                .with_shared_mutant_loads(shared_loads.clone()),
                         })
                     })
                     .collect()
@@ -853,6 +866,7 @@ fn make_rest<'a, 'r>(
         &[candidate],
         vec![job.call.tests[job.position].clone()],
         &job.call.stops,
+        &job.call.target,
         job.session,
         None,
         Some(cancel),
@@ -885,6 +899,11 @@ impl<'a> Search<'a, '_> {
             schedule: self.schedule,
             options: self.call_options(),
             waived: self.waived_ids(),
+            full_candidates: self
+                .program_order()
+                .into_iter()
+                .map(|c| self.candidates[c].clone())
+                .collect(),
             #[cfg(test)]
             hooks: crate::results::AHEAD_HOOKS.with(|hooks| hooks.borrow().clone()),
             #[cfg(test)]
@@ -933,7 +952,8 @@ impl<'a> Search<'a, '_> {
         }
         let identity = crate::digest::resolved_identity(&self.spec.loaded.baseline, resolved);
         let (records, stored) = self.valid_records(identity, &order, &mut Map::new());
-        let decision = self.tier1(&mutation.id, &order, &records, stored.as_ref());
+        let target = EditTarget::of(&self.targets, &resolved.rules);
+        let decision = self.tier1(&mutation.id, &order, &records, stored.as_ref(), &target);
         let known = match decision {
             Tier1::Call { records: true } => records.iter().map(|(c, _)| *c).collect(),
             Tier1::Call { records: false } => BTreeSet::new(),
@@ -941,8 +961,10 @@ impl<'a> Search<'a, '_> {
         };
         let call = match self.schedule {
             ScheduleMode::FirstKill => self
-                .recorded_candidate(&mutation.id)
-                .filter(|k| !known.contains(k))
+                .preferred_candidates(&mutation.id)
+                .into_iter()
+                .map(|(k, _)| k)
+                .find(|k| !known.contains(k))
                 .map(|k| vec![k]),
             ScheduleMode::Full => None,
         }
@@ -989,6 +1011,7 @@ impl<'a> Search<'a, '_> {
             turn,
             call: Call {
                 resolved,
+                target,
                 candidates: call.iter().map(|&c| self.candidates[c].clone()).collect(),
                 order: call,
                 tests,

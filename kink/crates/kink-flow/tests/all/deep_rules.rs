@@ -102,6 +102,7 @@ fn search_in(dir: &std::path::Path, depth: usize, rounds: usize) -> Vec<Vec<Valu
     let options = RunOptions {
         programs: Vec::new(),
         programs_from: None,
+        try_killers: Vec::new(),
         jobs: None,
         memory_reserve_kib: None,
         only: Vec::new(),

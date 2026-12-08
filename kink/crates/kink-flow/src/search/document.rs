@@ -290,6 +290,9 @@ pub fn baselines_only_conflict(options: &RunOptions) -> Option<&'static str> {
             "--full runs every program on every mutation, and --baselines-only judges none",
         );
     }
+    if !options.try_killers.is_empty() {
+        return Some("--try names a killer hint for a mutation, and --baselines-only judges none");
+    }
     None
 }
 

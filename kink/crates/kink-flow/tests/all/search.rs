@@ -81,6 +81,7 @@ fn search(manifest: &Path, mutations: &Path, only: &[&str]) -> (Value, bool) {
         &RunOptions {
             programs: Vec::new(),
             programs_from: None,
+            try_killers: Vec::new(),
             jobs: None,
             memory_reserve_kib: None,
             only: only.iter().map(|id| (*id).to_owned()).collect(),

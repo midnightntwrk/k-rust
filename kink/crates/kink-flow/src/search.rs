@@ -367,8 +367,8 @@ use crate::{
     mutant_ends::{MutantEndStore, MutantEnds},
     mutation::InvalidReason,
     mutation::{
-        EditedRule, Expected, InvalidMutation, Mutation, MutationList, ResolvedMutation, resolve,
-        rule_texts,
+        EditedKind, EditedRule, Expected, InvalidMutation, Mutation, MutationList,
+        ResolvedMutation, resolve, rule_texts,
     },
     outcomes::{
         CachedOutcome, OutcomeRecord, OutcomeStore, RunPolls, cacheable, key_program,
@@ -466,6 +466,9 @@ pub const SOURCE_OUTCOME_CACHE: &str = "outcome-cache";
 /// The `killer_source` of a kill found by the one-program call over the recorded killer (the
 /// lock's, [`crate::lock`]).
 pub const SOURCE_RECORD: &str = "record";
+/// The `killer_source` of a kill found by the one-program call over a `--try` killer hint
+/// ([`RunOptions::try_killers`]).
+pub const SOURCE_TRY: &str = "try";
 /// The `killer_source` of a kill found by the cold call.
 pub const SOURCE_SEARCH: &str = "search";
 
@@ -539,6 +542,16 @@ pub const fn status_name(status: MutantStatus) -> &'static str {
     }
 }
 
+/// One `--try` killer hint: try `program` first on `mutation` (or on the single `--only`
+/// mutation when `mutation` is `None`), without editing `kink.lock`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TryKiller {
+    /// Mutation id, or `None` for bare `--try PROG` (resolved against a single `--only ID`).
+    pub mutation: Option<String>,
+    /// Program id to try first.
+    pub program: String,
+}
+
 /// Options of the `run` command.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RunOptions {
@@ -586,6 +599,9 @@ pub struct RunOptions {
     /// document whose unexplained and open differences name the programs selected
     /// ([`crate::compare::summary::selected_programs`]).
     pub programs_from: Option<PathBuf>,
+    /// `--try SPEC` (repeatable): try a program first on a mutation (`PROG` with a single
+    /// `--only ID`, or `MUT=PROG`) without editing `kink.lock`.
+    pub try_killers: Vec<TryKiller>,
 }
 
 impl RunOptions {
@@ -613,6 +629,7 @@ impl Default for RunOptions {
             memory_reserve_kib: None,
             programs: Vec::new(),
             programs_from: None,
+            try_killers: Vec::new(),
         }
     }
 }
@@ -681,6 +698,94 @@ struct Candidate<'r> {
     /// `committed`, KINK-R4) on purpose: an edit can make a rolled-back candidate defined, so a
     /// program holding one witnesses the edit.
     applies: BTreeSet<(String, u64)>,
+    /// Hex `production_identity` of every baseline grammar production used when parsing this
+    /// program (`record["parsed_productions"]`), for universal grammar-mutation ranking.
+    parsed_productions: BTreeSet<String>,
+}
+
+/// Baseline sentence-to-function-head and production-identity lookup tables used to rank
+/// search candidates universally, including when a compiled edit is `global`.
+#[derive(Clone, Debug, Default)]
+pub(super) struct BaselineTargets {
+    /// `(module, index)` of each baseline function equation -> function head symbol name.
+    sentence_head: BTreeMap<(String, u64), String>,
+    /// Function head symbol name -> all baseline equation `(module, index)` of that head.
+    head_sentences: BTreeMap<String, BTreeSet<(String, u64)>>,
+    /// `(module, index)` of each baseline syntax production -> hex `production_identity`.
+    production_identity: BTreeMap<(String, u64), String>,
+}
+
+impl BaselineTargets {
+    pub(super) fn new(baseline: &kink_patch::Baseline, support: &ClaimSupport) -> Self {
+        let sentence_head = support.sentence_equation_heads(baseline);
+        let mut head_sentences: BTreeMap<String, BTreeSet<(String, u64)>> = BTreeMap::new();
+        for (at, head) in &sentence_head {
+            head_sentences
+                .entry(head.clone())
+                .or_default()
+                .insert(at.clone());
+        }
+        let mut production_identity = BTreeMap::new();
+        for module in &baseline.definition().modules {
+            for (index, sentence) in module.local_sentences.iter().enumerate() {
+                if let Some(identity) = k_rust::definition::production_identity(sentence) {
+                    production_identity
+                        .insert((module.name.clone(), index as u64), identity.to_hex());
+                }
+            }
+        }
+        Self {
+            sentence_head,
+            head_sentences,
+            production_identity,
+        }
+    }
+}
+
+/// Resolved edit targets of one mutation for universal candidate ranking.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(super) struct EditTarget {
+    /// Baseline `(module, index)` of edited/deleted rule sentences (`EditedKind::Rule`).
+    pub(super) edited_sentences: BTreeSet<(String, u64)>,
+    /// Baseline `(module, index)` of sibling equations sharing a function head with an
+    /// edited/deleted equation (excluding `edited_sentences`).
+    pub(super) sibling_sentences: BTreeSet<(String, u64)>,
+    /// Hex `production_identity` of edited grammar productions (`EditedKind::Grammar`).
+    pub(super) edited_productions: BTreeSet<String>,
+}
+
+impl EditTarget {
+    pub(super) fn of(targets: &BaselineTargets, rules: &[EditedRule]) -> Self {
+        let mut edited_sentences = BTreeSet::new();
+        let mut sibling_sentences = BTreeSet::new();
+        let mut edited_productions = BTreeSet::new();
+        for rule in rules {
+            let at = (rule.at.module.clone(), u64::from(rule.at.index));
+            match rule.kind {
+                EditedKind::Rule => {
+                    if let Some(head) = targets.sentence_head.get(&at)
+                        && let Some(siblings) = targets.head_sentences.get(head)
+                    {
+                        sibling_sentences.extend(siblings.iter().cloned());
+                    }
+                    edited_sentences.insert(at);
+                }
+                EditedKind::Grammar => {
+                    if let Some(identity) = targets.production_identity.get(&at) {
+                        edited_productions.insert(identity.clone());
+                    }
+                }
+            }
+        }
+        for at in &edited_sentences {
+            sibling_sentences.remove(at);
+        }
+        Self {
+            edited_sentences,
+            sibling_sentences,
+            edited_productions,
+        }
+    }
 }
 
 fn candidate<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Candidate<'r>> {
@@ -724,6 +829,13 @@ fn comparable<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Cand
         complete: record["coverage"]["complete"].as_bool().unwrap_or(false),
         matches: sentences("sentences"),
         applies: sentences("applied_sentences"),
+        parsed_productions: record["parsed_productions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect(),
     })
 }
 
@@ -826,6 +938,9 @@ struct Search<'a, 's> {
     ends: Option<MutantEndStore>,
     /// The lock's killer of each mutation, by mutation id (program ids).
     recorded: BTreeMap<String, String>,
+    /// Ad-hoc `--try` killer hints, by mutation id (program ids), kept separate from `recorded`
+    /// so `recorded_killer` and `killer_change` stay faithful to `kink.lock`.
+    try_killers: BTreeMap<String, String>,
     store: Store,
     stats: Stats,
     /// `run --verify`'s disagreements, for the run document's `mismatches`.
@@ -850,6 +965,9 @@ struct Search<'a, 's> {
     /// The baseline's claim support, for each row's `removed_claims` (the runner builds every
     /// mutant with the same function, re-pin R0c-fix-2).
     support: ClaimSupport,
+    /// Precomputed baseline sentence-head and production-identity tables for universal search
+    /// ranking ([`BaselineTargets`]).
+    targets: BaselineTargets,
     /// How next steps spell the front end's commands.
     spelling: &'a dyn CommandSpelling,
     /// The judgement under each listed projection ([`crate::projected`]); `None` for a flow that

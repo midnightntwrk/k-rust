@@ -148,12 +148,17 @@ impl From<ParseError> for RepresentationError {
 /// definition is the KAST that the KORE emitter reads, after every transform stage.
 pub fn validate_representation(side: &ValidatedDefinition) -> Result<(), RepresentationError> {
     let artifacts = side.artifacts();
-    validate_kore_texts(
-        &artifacts.definition_kore,
-        &artifacts.syntax_definition_kore,
-        &artifacts.macros_kore,
-        &[side.definition(), &artifacts.execution_definition],
-    )
+    let definition = side.parsed_definition()?;
+    let mut extra = Vec::new();
+    if !artifacts.syntax_definition_kore.trim().is_empty() {
+        extra.push(parse_definition(&artifacts.syntax_definition_kore)?);
+    }
+    extra.push(parse_macros(&artifacts.macros_kore)?);
+    let mut all = Vec::with_capacity(1 + extra.len());
+    all.push(definition.as_ref());
+    all.extend(extra.iter());
+    validate_artifacts(&all, &[side.definition(), &artifacts.execution_definition])
+        .map_err(Into::into)
 }
 
 /// Parse and check all three compiled KORE artifacts with one shared sort-hook registry.

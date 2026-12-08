@@ -83,6 +83,11 @@ fn a_programs_stop_set_is_what_every_projection_judged_on_it_reads() {
         stops("[[projection]]\nname = \"o\"\ncompare = [\"k\"]\ndomain = [\"p\"]\n\n"),
         [set(&[]), None]
     );
+    // `run = false`: excluded from `run_projections`, so it places no stop-set constraint on `run`.
+    assert_eq!(
+        stops("[[projection]]\nname = \"o\"\ncompare = [\"k\"]\nrun = false\n\n"),
+        [None, None]
+    );
 }
 
 /// An executed entry carries each count of undecided solver answers, k-rust's and kink's,
@@ -120,6 +125,7 @@ fn a_stored_witness_without_reading_is_read_only_where_it_is_the_ground_reading(
         global: false,
         matched: BTreeSet::from([("M".to_owned(), 3)]),
         applied: BTreeSet::from([("M".to_owned(), 4)]),
+        condition_edited: BTreeSet::from([("M".to_owned(), 3)]),
     };
     let global = EditWitness {
         global: true,
@@ -235,8 +241,9 @@ fn a_projection_is_decided_as_tier_one_decides_over_its_judged_programs() {
     // Its domain: 0, 1, 2; C with 2 first.
     let o = [0, 1, 2];
     let c = [2, 0, 1];
-    let first = |verdicts: &BTreeMap<usize, Verdict>, search, recorded| {
-        projection_need(&o, verdicts, search, recorded, ScheduleMode::FirstKill)
+    let first = |verdicts: &BTreeMap<usize, Verdict>, search, recorded: Option<usize>| {
+        let pref: Vec<usize> = recorded.into_iter().collect();
+        projection_need(&o, verdicts, search, &pref, ScheduleMode::FirstKill)
     };
     let killer = |(decision, need): (Tier1, ProjectionNeed)| match decision {
         Tier1::Decided { killer, .. } => (Some(killer), need),
@@ -352,7 +359,7 @@ fn a_projection_is_decided_as_tier_one_decides_over_its_judged_programs() {
             &o,
             &judged(&[(0, Verdict::Killed)]),
             Some(&c),
-            None,
+            &[],
             ScheduleMode::Full
         )
         .1,
@@ -360,7 +367,7 @@ fn a_projection_is_decided_as_tier_one_decides_over_its_judged_programs() {
     );
     // An empty domain decides `error`; a projection with programs it cannot get stays
     // undecided.
-    let (empty, need) = projection_need(&[], &judged(&[]), None, None, ScheduleMode::FirstKill);
+    let (empty, need) = projection_need(&[], &judged(&[]), None, &[], ScheduleMode::FirstKill);
     assert_eq!(need, ProjectionNeed::Nothing);
     assert_eq!(
         decision_status("p", &empty, std::iter::empty(), None, |_| "x").status,
@@ -388,14 +395,36 @@ fn a_projection_is_decided_as_tier_one_decides_over_its_judged_programs() {
     ]);
     for schedule in [ScheduleMode::FirstKill, ScheduleMode::Full] {
         assert_eq!(
-            projection_need(&o, &several, None, None, schedule),
+            projection_need(&o, &several, None, &[], schedule),
             (Tier1::Call { records: false }, ProjectionNeed::Order(1))
         );
         assert_eq!(
-            killer(projection_need(&o, &several, Some(&c), None, schedule)),
+            killer(projection_need(&o, &several, Some(&c), &[], schedule)),
             (Some(Some(2)), ProjectionNeed::Nothing)
         );
     }
+    // Two-level preference (`[try, recorded]`): when `try` (0) agrees, falls back to `recorded`
+    // (1) alone instead of scanning C; when `recorded` (1) kills, decides `1` without scanning.
+    assert_eq!(
+        projection_need(
+            &o,
+            &judged(&[(0, Verdict::Agree)]),
+            Some(&c),
+            &[0, 1],
+            ScheduleMode::FirstKill
+        ),
+        (Tier1::Call { records: true }, ProjectionNeed::Alone(1))
+    );
+    assert_eq!(
+        killer(projection_need(
+            &o,
+            &judged(&[(0, Verdict::Agree), (1, Verdict::Killed)]),
+            Some(&c),
+            &[0, 1],
+            ScheduleMode::FirstKill
+        )),
+        (Some(Some(1)), ProjectionNeed::Nothing)
+    );
 }
 
 #[test]
@@ -429,11 +458,13 @@ fn tier_one_follows_the_record() {
     let o = [0, 1, 2];
     // C with the witness 2 first.
     let c = [2, 0, 1];
-    let first = |records: &[(usize, OutcomeRecord)], search, recorded| {
-        tier1_decision(&o, records, search, recorded, ScheduleMode::FirstKill)
+    let first = |records: &[(usize, OutcomeRecord)], search, recorded: Option<usize>| {
+        let pref: Vec<usize> = recorded.into_iter().collect();
+        tier1_decision(&o, records, search, &pref, ScheduleMode::FirstKill)
     };
-    let full = |records: &[(usize, OutcomeRecord)], search, recorded| {
-        tier1_decision(&o, records, search, recorded, ScheduleMode::Full)
+    let full = |records: &[(usize, OutcomeRecord)], search, recorded: Option<usize>| {
+        let pref: Vec<usize> = recorded.into_iter().collect();
+        tier1_decision(&o, records, search, &pref, ScheduleMode::Full)
     };
     let decided = |killer, read: &[usize]| Tier1::Decided {
         killer,
@@ -443,7 +474,7 @@ fn tier_one_follows_the_record() {
     let fallback = Tier1::Call { records: false };
     // No program in O: nothing can run, under either schedule.
     for schedule in [ScheduleMode::FirstKill, ScheduleMode::Full] {
-        assert_eq!(tier1_decision(&[], &[], None, None, schedule), Tier1::Empty);
+        assert_eq!(tier1_decision(&[], &[], None, &[], schedule), Tier1::Empty);
     }
     // No record, or records for part of O with no kill: the rest of O runs.
     assert_eq!(first(&[], Some(&c), None), call);
@@ -1906,4 +1937,232 @@ fn an_undecided_cell_of_a_selection_is_no_status_of_the_corpus() {
         (&row["status"], &row["reason"]),
         (&json!(NOT_KILLED_ON_SELECTION), &json!(NO_SELECTED_PROGRAM))
     );
+}
+
+#[test]
+fn universal_candidate_rank_orders_all_six_tiers_even_when_global_and_is_hereditary() {
+    let digest = Sha256Digest::parse(&"0".repeat(64)).unwrap();
+    let make = |index: usize,
+                id: &'static str,
+                polls: Option<u64>,
+                complete: bool,
+                matches: &[(&str, u64)],
+                applies: &[(&str, u64)],
+                prods: &[&str]| Candidate {
+        index,
+        id,
+        digest,
+        run_sha256: Some("abc"),
+        polls,
+        complete,
+        matches: matches.iter().map(|&(m, i)| (m.to_owned(), i)).collect(),
+        applies: applies.iter().map(|&(m, i)| (m.to_owned(), i)).collect(),
+        parsed_productions: prods.iter().map(|&s| s.to_owned()).collect(),
+    };
+    let candidates = vec![
+        // Tier 5: unrelated, fast
+        make(0, "p_rest_fast", Some(1), true, &[], &[], &[]),
+        // Tier 4: sibling equation, slower
+        make(1, "p_sib_slow", Some(50), true, &[("M", 2)], &[("M", 2)], &[]),
+        // Tier 4: edited grammar production, faster
+        make(2, "p_prod_fast", Some(5), true, &[], &[], &["deadbeef"]),
+        // Tier 3: incomplete coverage
+        make(3, "p_incomplete", Some(2), false, &[], &[], &[]),
+        // Tier 2: matched edited sentence only (guard failed)
+        make(4, "p_matched_slow", Some(20), true, &[("M", 1)], &[], &[]),
+        make(5, "p_matched_fast", Some(4), true, &[("M", 1)], &[], &[]),
+        // Tier 1: applied edited sentence
+        make(6, "p_applied_slow", Some(30), true, &[("M", 1)], &[("M", 1)], &[]),
+        make(7, "p_applied_fast", Some(3), true, &[("M", 1)], &[("M", 1)], &[]),
+        // Tier 0: grammar reparse changed start term
+        make(8, "p_start_tie", Some(3), true, &[], &[], &[]),
+        // Tier 5: unrelated, missing polls (u64::MAX)
+        make(9, "p_rest_none", None, true, &[], &[], &[]),
+    ];
+    let global_witness = EditWitness {
+        global: true,
+        matched: BTreeSet::new(),
+        applied: BTreeSet::new(),
+        condition_edited: BTreeSet::new(),
+    };
+    let target = EditTarget {
+        edited_sentences: BTreeSet::from([("M".to_owned(), 1)]),
+        sibling_sentences: BTreeSet::from([("M".to_owned(), 2)]),
+        edited_productions: BTreeSet::from(["deadbeef".to_owned()]),
+    };
+    let mut starts = kink_campaign::MutantStarts::new();
+    starts.insert(
+        "p_start_tie".to_owned(),
+        k_rust::kore::parser::parse_pattern("Lblinit{}()").unwrap(),
+    );
+    let all: Vec<usize> = (0..candidates.len()).collect();
+    let ranked = rank_candidates(&all, &candidates, &global_witness, &target, &starts);
+    let ids: Vec<&str> = ranked.iter().map(|&c| candidates[c].id).collect();
+    assert_eq!(
+        ids,
+        vec![
+            "p_start_tie",
+            "p_applied_fast",
+            "p_applied_slow",
+            "p_matched_fast",
+            "p_matched_slow",
+            "p_incomplete",
+            "p_prod_fast",
+            "p_sib_slow",
+            "p_rest_fast",
+            "p_rest_none",
+        ]
+    );
+    // Hereditary property: ranking any subset in full-O context preserves the exact relative order
+    // of `ranked`, and `rank_candidate_refs_in_context` agrees identically.
+    let subset = [0, 2, 4, 6, 8, 9];
+    let sub_ranked =
+        rank_candidates_in_context(&subset, &all, &candidates, &global_witness, &target, &starts);
+    let restricted: Vec<usize> = ranked
+        .iter()
+        .copied()
+        .filter(|c| subset.contains(c))
+        .collect();
+    assert_eq!(sub_ranked, restricted);
+    let refs: Vec<&Candidate<'_>> = subset.iter().map(|&c| &candidates[c]).collect();
+    assert_eq!(
+        rank_candidate_refs_in_context(&refs, &candidates, &global_witness, &target, &starts),
+        sub_ranked
+            .iter()
+            .map(|&c| candidates[c].id.to_owned())
+            .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn requires_edits_interleave_applied_and_refuted_rarer_bucket_first_consistently_across_subsets() {
+    let digest = Sha256Digest::parse(&"0".repeat(64)).unwrap();
+    let make = |index: usize,
+                id: &'static str,
+                polls: u64,
+                matches: &[(&str, u64)],
+                applies: &[(&str, u64)]| Candidate {
+        index,
+        id,
+        digest,
+        run_sha256: Some("abc"),
+        polls: Some(polls),
+        complete: true,
+        matches: matches.iter().map(|&(m, i)| (m.to_owned(), i)).collect(),
+        applies: applies.iter().map(|&(m, i)| (m.to_owned(), i)).collect(),
+        parsed_productions: BTreeSet::new(),
+    };
+    // 4 applied programs, 2 refuted (matched \ applied) programs, 1 rest program.
+    let candidates = vec![
+        make(0, "a1", 10, &[("M", 1)], &[("M", 1)]),
+        make(1, "a2", 20, &[("M", 1)], &[("M", 1)]),
+        make(2, "a3", 30, &[("M", 1)], &[("M", 1)]),
+        make(3, "a4", 40, &[("M", 1)], &[("M", 1)]),
+        make(4, "r1", 15, &[("M", 1)], &[]),
+        make(5, "r2", 25, &[("M", 1)], &[]),
+        make(6, "rest", 1, &[], &[]),
+    ];
+    let target = EditTarget {
+        edited_sentences: BTreeSet::from([("M".to_owned(), 1)]),
+        sibling_sentences: BTreeSet::from([("M".to_owned(), 2)]),
+        edited_productions: BTreeSet::new(),
+    };
+    let all: Vec<usize> = (0..candidates.len()).collect();
+    let empty_starts = kink_campaign::MutantStarts::new();
+
+    // 1. Condition edit (even with `global = true`, e.g. `owise`-touching guard edit or Tier-2
+    //    flip): refuted (2) is rarer than applied (4), so refuted leads round-robin.
+    let cond_witness = EditWitness {
+        global: true,
+        matched: BTreeSet::new(),
+        applied: BTreeSet::new(),
+        condition_edited: BTreeSet::from([("M".to_owned(), 1), ("M".to_owned(), 2)]),
+    };
+    let full = rank_candidates(&all, &candidates, &cond_witness, &target, &empty_starts);
+    let full_ids: Vec<&str> = full.iter().map(|&c| candidates[c].id).collect();
+    assert_eq!(full_ids, vec!["r1", "a1", "r2", "a2", "a3", "a4", "rest"]);
+
+    // 2. Subset where applied has fewer remaining programs (1 applied `a3`, 2 refuted `r1, r2`):
+    //    `rank_candidates_in_context` and `rank_candidate_refs_in_context` MUST keep full-O
+    //    canonical relative order (`r1, r2, a3, rest`), NEVER flipping to `a3` first!
+    let subset = [2, 4, 5, 6];
+    let sub = rank_candidates_in_context(
+        &subset,
+        &all,
+        &candidates,
+        &cond_witness,
+        &target,
+        &empty_starts,
+    );
+    let sub_ids: Vec<&str> = sub.iter().map(|&c| candidates[c].id).collect();
+    assert_eq!(sub_ids, vec!["r1", "r2", "a3", "rest"]);
+    let sub_refs: Vec<&Candidate<'_>> = subset.iter().map(|&c| &candidates[c]).collect();
+    assert_eq!(
+        rank_candidate_refs_in_context(&sub_refs, &candidates, &cond_witness, &target, &empty_starts),
+        vec!["r1", "r2", "a3", "rest"]
+    );
+
+    // 3. When applied (2) is rarer than refuted (3), applied leads round-robin.
+    let mut more_refuted = candidates.clone();
+    more_refuted.push(make(7, "r3", 35, &[("M", 1)], &[]));
+    let order_applied_rarer = [0, 1, 4, 5, 7, 6];
+    let ranked_ar = rank_candidates(
+        &order_applied_rarer,
+        &more_refuted,
+        &cond_witness,
+        &target,
+        &empty_starts,
+    );
+    let ar_ids: Vec<&str> = ranked_ar.iter().map(|&c| more_refuted[c].id).collect();
+    assert_eq!(ar_ids, vec!["a1", "r1", "a2", "r2", "r3", "rest"]);
+
+    // 4. Pure deletion beside an `owise` sibling (`M:2`): only `M:2`'s induced guard changed, NOT
+    //    `target.edited_sentences` (`M:1`). Must NOT interleave — `applied` comes strictly first.
+    let delete_with_owise = EditWitness {
+        global: true,
+        matched: BTreeSet::new(),
+        applied: BTreeSet::new(),
+        condition_edited: BTreeSet::from([("M".to_owned(), 2)]),
+    };
+    let del_ranked = rank_candidates(&all, &candidates, &delete_with_owise, &target, &empty_starts);
+    let del_ids: Vec<&str> = del_ranked.iter().map(|&c| candidates[c].id).collect();
+    assert_eq!(del_ids, vec!["a1", "a2", "a3", "a4", "r1", "r2", "rest"]);
+}
+
+#[test]
+fn try_killer_cli_parsing_and_conflict_rules() {
+    let files = || crate::cli::CommandFiles {
+        mutations: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")),
+        ..crate::cli::CommandFiles::default()
+    };
+    let parse = |args: &[&str]| {
+        let owned = args.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        crate::cli::FlowCommand::parse("run", files(), &owned)
+    };
+    // Bare `--try PROG` works with exactly one `--only ID`.
+    assert!(parse(&["--only", "m1", "--try", "p2"]).is_ok());
+    // Bare `--try PROG` without `--only` or with multiple `--only` is refused.
+    assert!(parse(&["--try", "p2"]).unwrap_err().contains("--only"));
+    assert!(
+        parse(&["--only", "m1", "--only", "m2", "--try", "p2"])
+            .unwrap_err()
+            .contains("--only")
+    );
+    // Explicit `MUT=PROG` is repeatable across distinct mutations.
+    assert!(parse(&["--try", "m1=p1", "--try", "m2=p2"]).is_ok());
+    // Duplicate mutation in `--try` is refused.
+    assert!(
+        parse(&["--try", "m1=p1", "--try", "m1=p2"])
+            .unwrap_err()
+            .contains("more than once")
+    );
+    // Empty halves are refused.
+    assert!(parse(&["--try", "=p1"]).is_err());
+    assert!(parse(&["--try", "m1="]).is_err());
+    // Refused with `--locked`, `--verify`, `--baselines-only`, `--from`, `--program`.
+    assert!(parse(&["--try", "m1=p1", "--lock", "k.lock", "--locked"]).is_err());
+    assert!(parse(&["--try", "m1=p1", "--verify"]).is_err());
+    assert!(parse(&["--try", "m1=p1", "--baselines-only"]).is_err());
+    assert!(parse(&["--try", "m1=p1", "--from", "doc.json", "--lock", "k.lock"]).is_err());
+    assert!(parse(&["--try", "m1=p1", "--full", "--program", "p1"]).is_err());
 }

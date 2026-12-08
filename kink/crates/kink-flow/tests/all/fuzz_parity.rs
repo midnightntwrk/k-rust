@@ -174,6 +174,7 @@ fn kink_run(dir: &Path, only: &str) -> Value {
     let options = RunOptions {
         programs: Vec::new(),
         programs_from: None,
+        try_killers: Vec::new(),
         jobs: None,
         memory_reserve_kib: None,
         only: vec![only.to_owned()],

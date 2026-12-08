@@ -1236,6 +1236,20 @@ impl ClaimSupport {
             .collect()
     }
 
+    /// Maps every baseline equation sentence `(module, index)` to its equation head symbol name.
+    #[must_use]
+    pub fn sentence_equation_heads(&self, baseline: &Baseline) -> BTreeMap<(String, u64), String> {
+        let mut heads = BTreeMap::new();
+        for module in &baseline.definition().modules {
+            for (index, sentence) in module.local_sentences.iter().enumerate() {
+                if let Role::Equation(head) = role(sentence, &self.defined) {
+                    heads.insert((module.name.clone(), index as u64), head);
+                }
+            }
+        }
+        heads
+    }
+
     /// The head of a rule whose deletion can weaken the theory: `Some(None)` for a
     /// `simplification` lemma, `Some(Some(f))` for an equation of a `function` head `f` outside
     /// every `overload` family with no `anywhere` or macro-like attribute, `None` otherwise.

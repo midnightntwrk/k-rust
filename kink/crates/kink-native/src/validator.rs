@@ -129,6 +129,10 @@ pub struct NativeValidator {
     /// The compiled baseline's KORE reads, once made ([`NativeValidator::baseline_kore`]). A
     /// lock for the reason [`Self::baseline_equations`] is one.
     baseline_kore: Mutex<Option<Arc<KoreReads>>>,
+    /// Internalized baseline definitions (loaded in `CheckScope::All`, zero load stack stops)
+    /// and their shared `RunWatchCache`, keyed by module name
+    /// ([`NativeValidator::baseline_definition`]).
+    baseline_definitions: Mutex<Vec<BaselineDefinition>>,
     /// The reads of the compiled baseline's loads that met no stack stop, by the module and the
     /// solver options of the load ([`NativeValidator::baseline_load_reads`]).
     baseline_loads: Mutex<Vec<(String, BackendOptions, Arc<LoadReads>)>>,
@@ -143,6 +147,16 @@ pub struct NativeValidator {
     ahead: Mutex<Vec<Ahead>>,
     next_chunk: AtomicU64,
 }
+
+/// One entry of [`NativeValidator::baseline_definitions`]: module name, internalized definition,
+/// its shared `RunWatchCache`, and optional [`BaselineConfluenceCache`] for incremental mutant
+/// loads.
+type BaselineDefinition = (
+    String,
+    Arc<BackendDefinition>,
+    Arc<k_rust::whole_text::RunWatchCache>,
+    Option<Arc<k_rust::k_rust_backend::confluence::BaselineConfluenceCache>>,
+);
 
 /// One entry of [`NativeValidator::baseline_plain`]'s memo: the load's module and solver
 /// options, and the plain symbols without a one-value fact.
@@ -180,6 +194,7 @@ impl Clone for NativeValidator {
                     .unwrap_or_else(PoisonError::into_inner)
                     .clone(),
             ),
+            baseline_definitions: cloned(&self.baseline_definitions),
             baseline_loads: cloned(&self.baseline_loads),
             baseline_plain: cloned(&self.baseline_plain),
             baseline_data: cloned(&self.baseline_data),
@@ -267,6 +282,7 @@ impl NativeValidator {
             baseline_equations: Mutex::new(None),
             baseline_representation: OnceLock::new(),
             baseline_kore: Mutex::new(None),
+            baseline_definitions: Mutex::new(Vec::new()),
             baseline_loads: Mutex::new(Vec::new()),
             baseline_plain: Mutex::new(Vec::new()),
             baseline_data: Mutex::new(Vec::new()),
@@ -448,11 +464,72 @@ impl NativeValidator {
             return Ok(Arc::clone(kore));
         }
         let compiled = self.compiled().as_ref().map_err(ToString::to_string)?;
-        let parsed = k_rust::kore::parser::parse_definition(&compiled.artifacts.definition_kore)
+        let parsed = compiled
+            .parsed_definition()
             .map_err(|error| error.to_string())?;
-        let kore = Arc::new(KoreReads::of(parsed));
+        let kore = Arc::new(KoreReads::of_shared(parsed));
         *memo = Some(Arc::clone(&kore));
         Ok(kore)
+    }
+
+    /// The internalized baseline definition for `module` and its shared `RunWatchCache`,
+    /// loaded once per validator in `CheckScope::All` (so subsequent `DataFacts::of` calls hit
+    /// `all_value_claims` directly) and reused by every later caller when the load met no stack
+    /// stop.
+    ///
+    /// # Errors
+    ///
+    /// The baseline does not compile, its KORE does not parse, it holds an unread set-aside
+    /// axiom, or the backend refuses to internalize `module`.
+    pub fn baseline_definition(
+        &self,
+        module: &str,
+    ) -> Result<(Arc<BackendDefinition>, Arc<k_rust::whole_text::RunWatchCache>), String> {
+        let mut memo = self
+            .baseline_definitions
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, selected, watches, _)) = memo
+            .iter()
+            .find(|(read_module, _, _, _)| read_module == module)
+        {
+            return Ok((Arc::clone(selected), Arc::clone(watches)));
+        }
+        let compiled = self.compiled().as_ref().map_err(ToString::to_string)?;
+        let kore = self.baseline_kore()?;
+        Backend::refuse_unread_set_aside(&kore.parsed, module)
+            .map_err(|error| error.to_string())?;
+        let hooks = compiled.hook_table();
+        let (selected, confluence_cache) =
+            BackendDefinition::internalize_with_hook_table_and_cache(&kore.parsed, module, hooks)
+                .map_err(|error| error.to_string())?;
+        let selected = Arc::new(selected);
+        let watches = Arc::new(k_rust::whole_text::RunWatchCache::new());
+        if DefinitionExclusions::load_stack_stops(&selected) == 0 {
+            memo.push((
+                module.to_owned(),
+                Arc::clone(&selected),
+                Arc::clone(&watches),
+                confluence_cache,
+            ));
+        }
+        Ok((selected, watches))
+    }
+
+    /// The baseline's incremental confluence cache for `module`, if [`Self::baseline_definition`]
+    /// produced one (zero stack stops, zero witness proposals, zero load-record facts).
+    #[must_use]
+    pub fn baseline_confluence_cache(
+        &self,
+        module: &str,
+    ) -> Option<Arc<k_rust::k_rust_backend::confluence::BaselineConfluenceCache>> {
+        let memo = self
+            .baseline_definitions
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        memo.iter()
+            .find(|(read_module, _, _, _)| read_module == module)
+            .and_then(|(_, _, _, cache)| cache.clone())
     }
 
     /// The reads of a load of the compiled baseline ([`LoadReads::of`]) whose selected
@@ -558,10 +635,11 @@ impl NativeValidator {
         selected: &BackendDefinition,
         assume_joined: &[String],
     ) -> Arc<DataFacts> {
-        let read = || Arc::new(DataFacts::of(selected, assume_joined));
         if DefinitionExclusions::load_stack_stops(selected) != 0 {
-            return read();
+            return Arc::new(DataFacts::of(selected, assume_joined));
         }
+        let cache = self.baseline_confluence_cache(module);
+        let read = || Arc::new(DataFacts::of_seeding_cache(selected, assume_joined, cache.as_deref()));
         let mut memo = self
             .baseline_data
             .lock()
@@ -600,12 +678,15 @@ impl NativeValidator {
         solver: BackendOptions,
     ) -> Result<crate::exclusion::ValidatedLoad, String> {
         let compiled = self.compiled().as_ref().map_err(ToString::to_string)?;
-        let kore = self.baseline_kore()?.parsed.clone();
-        let mut backend = compiled
-            .backend(kore.clone(), module, solver)
-            .map_err(|error| error.to_string())?;
-        let selected = backend
-            .select_definition(None)
+        let kore = self.baseline_kore()?;
+        let (selected, watches) = self.baseline_definition(module)?;
+        let backend = compiled
+            .backend_prepared(
+                Arc::clone(&kore.parsed),
+                Arc::clone(&selected),
+                watches,
+                solver,
+            )
             .map_err(|error| error.to_string())?;
         let exclusions = self
             .baseline_load_reads(module, solver, &selected)?
@@ -614,7 +695,7 @@ impl NativeValidator {
         Ok(crate::exclusion::ValidatedLoad {
             exclusions,
             backend,
-            kore,
+            kore: (*kore.parsed).clone(),
         })
     }
 
@@ -803,6 +884,8 @@ impl NativeValidator {
             options: self.options.clone(),
             hooks: self.hooks.clone(),
             origins: None,
+            parsed_kore: KoreCache::default(),
+            normalized_kore: KoreCache::default(),
         })
     }
 
@@ -840,6 +923,8 @@ impl NativeValidator {
             options: self.options.clone(),
             hooks: self.hooks.clone(),
             origins: Some(mutant.origins().clone()),
+            parsed_kore: KoreCache::default(),
+            normalized_kore: KoreCache::default(),
         })
     }
 
@@ -881,8 +966,8 @@ impl std::error::Error for MutantRejection {}
 /// [`NativeValidator::baseline_kore`] keeps the compiled baseline's.
 #[derive(Debug)]
 pub struct KoreReads {
-    /// The text, parsed.
-    pub parsed: KoreDefinition,
+    /// The text, parsed and shared behind an [`Arc`].
+    pub parsed: Arc<KoreDefinition>,
     /// Every non-parametric symbol declaration's sorts ([`SymbolSorts::from_definition`]).
     pub symbol_sorts: SymbolSorts,
     /// The KORE symbols declared `function` without a hook: the symbols equations define. Shared:
@@ -894,6 +979,12 @@ impl KoreReads {
     /// The reads of `parsed`, a side's compiled KORE.
     #[must_use]
     pub fn of(parsed: KoreDefinition) -> Self {
+        Self::of_shared(Arc::new(parsed))
+    }
+
+    /// The reads of a shared already-parsed KORE definition.
+    #[must_use]
+    pub fn of_shared(parsed: Arc<KoreDefinition>) -> Self {
         let functions = parsed
             .modules
             .iter()
@@ -950,8 +1041,30 @@ impl LoadReads {
     }
 }
 
+/// Lazy per-artifact KORE parse/normalization cache shared across clones and ignored by `Eq`.
+#[derive(Default)]
+struct KoreCache(OnceLock<Result<Arc<KoreDefinition>, k_rust::kore::parser::ParseError>>);
+
+impl Clone for KoreCache {
+    fn clone(&self) -> Self {
+        let cell = OnceLock::new();
+        if let Some(value) = self.0.get() {
+            let _ = cell.set(value.clone());
+        }
+        Self(cell)
+    }
+}
+
+impl fmt::Debug for KoreCache {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("KoreCache")
+            .field(&self.0.get().is_some())
+            .finish()
+    }
+}
+
 /// A compiled baseline or mutant. It is only built after compilation succeeded.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct ValidatedDefinition {
     definition: Definition,
     artifacts: CompiledKoreArtifacts,
@@ -959,7 +1072,21 @@ pub struct ValidatedDefinition {
     /// The hook modules it was compiled for, which every load of it evaluates with.
     hooks: Option<HookModules>,
     origins: Option<BTreeMap<SentenceRef, SentenceOrigin>>,
+    parsed_kore: KoreCache,
+    normalized_kore: KoreCache,
 }
+
+impl PartialEq for ValidatedDefinition {
+    fn eq(&self, other: &Self) -> bool {
+        self.definition == other.definition
+            && self.artifacts == other.artifacts
+            && self.options == other.options
+            && self.hooks == other.hooks
+            && self.origins == other.origins
+    }
+}
+
+impl Eq for ValidatedDefinition {}
 
 impl ValidatedDefinition {
     /// Execution-relevant identity of the four compiled KORE fields.
@@ -999,6 +1126,114 @@ impl ValidatedDefinition {
     /// `None` when its hooks are the default table's.
     pub const fn hook_modules(&self) -> Option<&HookModules> {
         self.hooks.as_ref()
+    }
+
+    /// The hook table this side's loads evaluate with.
+    #[must_use]
+    pub fn hook_table(&self) -> k_rust_hooks::HookTable {
+        match &self.hooks {
+            None => k_rust::k_rust_backend::hook_table::default_table(),
+            Some(hooks) => hooks.table().clone(),
+        }
+    }
+
+    /// Parses `artifacts().definition_kore` once and shares the parsed AST across callers.
+    ///
+    /// # Errors
+    ///
+    /// When `definition_kore` does not parse as KORE.
+    pub fn parsed_definition(
+        &self,
+    ) -> Result<Arc<KoreDefinition>, k_rust::kore::parser::ParseError> {
+        self.parsed_kore
+            .0
+            .get_or_init(|| {
+                k_rust::kore::parser::parse_definition(&self.artifacts.definition_kore)
+                    .map(Arc::new)
+            })
+            .clone()
+    }
+
+    /// Normalizes `definition_kore` for [`crate::equivalent_compilation`] once and shares the
+    /// normalized AST across comparisons.
+    ///
+    /// # Errors
+    ///
+    /// When `definition_kore` does not parse as KORE.
+    pub(crate) fn normalized_definition(
+        &self,
+    ) -> Result<Arc<KoreDefinition>, k_rust::kore::parser::ParseError> {
+        self.normalized_kore
+            .0
+            .get_or_init(|| {
+                self.parsed_definition()
+                    .map(|parsed| Arc::new(crate::equivalence::normalize_definition(&parsed)))
+            })
+            .clone()
+    }
+
+    /// [`Self::backend`], sharing an already-parsed [`Arc`] KORE definition and running the load's
+    /// critical-pair check in `check_scope`.
+    ///
+    /// # Errors
+    ///
+    /// Refusal of an unread set-aside axiom, or backend refusal to load `parsed`.
+    pub fn backend_shared(
+        &self,
+        parsed: Arc<KoreDefinition>,
+        module: impl Into<String>,
+        check_scope: k_rust::k_rust_backend::confluence::CheckScope,
+        options: BackendOptions,
+    ) -> Result<Backend, BackendError> {
+        let module = module.into();
+        Backend::refuse_unread_set_aside(&parsed, &module)?;
+        Backend::from_shared_definition_with_scope(
+            parsed,
+            module,
+            self.hook_table(),
+            check_scope,
+            options,
+        )
+    }
+
+    /// [`Self::backend_shared`] in `CheckScope::All`, accelerating the load's critical-pair check
+    /// incrementally against `baseline_cache` when provided.
+    ///
+    /// # Errors
+    ///
+    /// Refusal of an unread set-aside axiom, or backend refusal to load `parsed`.
+    pub fn backend_shared_against_baseline(
+        &self,
+        parsed: Arc<KoreDefinition>,
+        module: impl Into<String>,
+        baseline_cache: Option<Arc<k_rust::k_rust_backend::confluence::BaselineConfluenceCache>>,
+        options: BackendOptions,
+    ) -> Result<Backend, BackendError> {
+        let module = module.into();
+        Backend::refuse_unread_set_aside(&parsed, &module)?;
+        Backend::from_shared_definition_with_baseline(
+            parsed,
+            module,
+            self.hook_table(),
+            baseline_cache,
+            options,
+        )
+    }
+
+    /// Builds a fresh per-thread [`Backend`] seeded with an already-internalized `selected`
+    /// definition and shared `run_watches` cache, retaining `checks_runs() == true`.
+    ///
+    /// # Errors
+    ///
+    /// Backend solver initialization error.
+    pub fn backend_prepared(
+        &self,
+        parsed: Arc<KoreDefinition>,
+        selected: Arc<BackendDefinition>,
+        run_watches: Arc<k_rust::whole_text::RunWatchCache>,
+        options: BackendOptions,
+    ) -> Result<Backend, BackendError> {
+        Backend::from_prepared_shared(parsed, selected, run_watches, options)
     }
 
     /// The backend of `parsed`, this side's compiled KORE (`artifacts().definition_kore`), for

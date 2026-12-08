@@ -23,7 +23,7 @@ use crate::definition::{BackendDefinition, DefinitionError};
 /// Existing views therefore remain valid and the default module is unaffected by an addition.
 #[derive(Debug)]
 pub struct BackendSession {
-    syntax: kore::Definition,
+    syntax: Arc<kore::Definition>,
     default_module: String,
     definitions: Mutex<BTreeMap<String, Arc<BackendDefinition>>>,
     added_sources: BTreeMap<String, String>,
@@ -33,6 +33,12 @@ pub struct BackendSession {
     /// definition ([`Self::with_definition`]), so that a module added to a definition loaded with
     /// an explicit table is evaluated by the same providers.
     hooks: k_rust_hooks::HookTable,
+    /// Critical-pair check scope used when internalizing modules on first selection (defaults to
+    /// [`crate::confluence::CheckScope::Gate`]; callers that immediately request `CheckScope::All`
+    /// can pass `CheckScope::All` to avoid running both `Gate` and `All`).
+    check_scope: crate::confluence::CheckScope,
+    /// Optional baseline confluence cache for accelerating `CheckScope::All` on mutants.
+    baseline_cache: Option<Arc<crate::confluence::BaselineConfluenceCache>>,
     /// Whether `syntax` is the text the session's definitions were loaded from: false for a
     /// session seeded with a definition ([`Self::with_definition`]), whose text it never held.
     holds_text: bool,
@@ -115,6 +121,22 @@ impl BackendSession {
         default_module: impl Into<String>,
         hooks: k_rust_hooks::HookTable,
     ) -> Self {
+        Self::from_shared_syntax(
+            Arc::new(syntax),
+            default_module,
+            hooks,
+            crate::confluence::CheckScope::Gate,
+        )
+    }
+
+    /// Create a lazy session sharing an already-parsed [`kore::Definition`] behind an [`Arc`]
+    /// with an explicit hook table and critical-pair check scope.
+    pub fn from_shared_syntax(
+        syntax: Arc<kore::Definition>,
+        default_module: impl Into<String>,
+        hooks: k_rust_hooks::HookTable,
+        check_scope: crate::confluence::CheckScope,
+    ) -> Self {
         Self {
             syntax,
             default_module: default_module.into(),
@@ -122,6 +144,52 @@ impl BackendSession {
             added_sources: BTreeMap::new(),
             module_aliases: BTreeMap::new(),
             hooks,
+            check_scope,
+            baseline_cache: None,
+            holds_text: true,
+        }
+    }
+
+    /// [`Self::from_shared_syntax`] in `CheckScope::All`, accelerating critical-pair checking
+    /// incrementally against `baseline_cache` when provided.
+    pub fn from_shared_syntax_with_baseline(
+        syntax: Arc<kore::Definition>,
+        default_module: impl Into<String>,
+        hooks: k_rust_hooks::HookTable,
+        baseline_cache: Option<Arc<crate::confluence::BaselineConfluenceCache>>,
+    ) -> Self {
+        Self {
+            syntax,
+            default_module: default_module.into(),
+            definitions: Mutex::new(BTreeMap::new()),
+            added_sources: BTreeMap::new(),
+            module_aliases: BTreeMap::new(),
+            hooks,
+            check_scope: crate::confluence::CheckScope::All,
+            baseline_cache,
+            holds_text: true,
+        }
+    }
+
+    /// Seed a session with both the shared parsed KORE text `syntax` and an already internalized
+    /// `definition` (retaining `holds_text == true` so run watches and text checks stay active).
+    pub fn with_syntax_and_definition(
+        syntax: Arc<kore::Definition>,
+        definition: Arc<BackendDefinition>,
+    ) -> Self {
+        let default_module = definition.main_module().to_string();
+        let hooks = definition.hook_table().clone();
+        let mut definitions = BTreeMap::new();
+        definitions.insert(default_module.clone(), definition);
+        Self {
+            syntax,
+            default_module,
+            definitions: Mutex::new(definitions),
+            added_sources: BTreeMap::new(),
+            module_aliases: BTreeMap::new(),
+            hooks,
+            check_scope: crate::confluence::CheckScope::Gate,
+            baseline_cache: None,
             holds_text: true,
         }
     }
@@ -135,15 +203,17 @@ impl BackendSession {
         let mut definitions = BTreeMap::new();
         definitions.insert(default_module.clone(), Arc::new(definition));
         Self {
-            syntax: kore::Definition {
+            syntax: Arc::new(kore::Definition {
                 attributes: Default::default(),
                 modules: Vec::new(),
-            },
+            }),
             default_module,
             definitions: Mutex::new(definitions),
             added_sources: BTreeMap::new(),
             module_aliases: BTreeMap::new(),
             hooks,
+            check_scope: crate::confluence::CheckScope::Gate,
+            baseline_cache: None,
             holds_text: false,
         }
     }
@@ -156,7 +226,7 @@ impl BackendSession {
     /// added included (each under its canonical name), or `None` for a session seeded with a
     /// definition ([`Self::with_definition`]), which holds no text.
     pub fn syntax(&self) -> Option<&kore::Definition> {
-        self.holds_text.then_some(&self.syntax)
+        self.holds_text.then_some(self.syntax.as_ref())
     }
 
     /// Whether the session already holds the internalized definition of `module` (its own name
@@ -186,12 +256,22 @@ impl BackendSession {
         if let Some(definition) = definitions.get(canonical) {
             return Ok(Arc::clone(definition));
         }
-        let definition = Arc::new(BackendDefinition::internalize_with_added(
-            &self.syntax,
-            canonical,
-            &self.added_modules(),
-            self.hooks.clone(),
-        )?);
+        let definition = Arc::new(match &self.baseline_cache {
+            Some(cache) => BackendDefinition::internalize_with_added_against_baseline(
+                &self.syntax,
+                canonical,
+                &self.added_modules(),
+                self.hooks.clone(),
+                cache,
+            )?,
+            None => BackendDefinition::internalize_with_added_and_scope(
+                &self.syntax,
+                canonical,
+                &self.added_modules(),
+                self.hooks.clone(),
+                self.check_scope,
+            )?,
+        });
         definitions.insert(canonical.to_owned(), Arc::clone(&definition));
         Ok(definition)
     }
@@ -282,7 +362,7 @@ impl BackendSession {
             }
         }
         module.name = module_id.clone();
-        let mut syntax = self.syntax.clone();
+        let mut syntax = (*self.syntax).clone();
         syntax.modules.push(module);
         // The added module is budgeted for what it supplies, not for the definition it extends
         // (`BackendDefinition::internalize_with_added`).
@@ -291,11 +371,12 @@ impl BackendSession {
         // Where the load fails, the extended text's validity is read beside its error: the whole
         // text, the definition the module extends included, whichever module breaks a condition.
         let definition = Arc::new(
-            BackendDefinition::internalize_with_added(
+            BackendDefinition::internalize_with_added_and_scope(
                 &syntax,
                 &module_id,
                 &added,
                 self.hooks.clone(),
+                self.check_scope,
             )
             .map_err(|error| {
                 let violation = if let DefinitionError::Invalid(violation) = &error {
@@ -313,7 +394,7 @@ impl BackendSession {
             })?,
         );
 
-        self.syntax = syntax;
+        self.syntax = Arc::new(syntax);
         self.definitions
             .get_mut()
             .expect("definition cache lock poisoned")

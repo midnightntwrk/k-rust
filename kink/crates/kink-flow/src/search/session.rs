@@ -155,6 +155,12 @@ pub(crate) fn run_session(
             );
         }
     };
+    let try_killers = match try_killers_map(manifest, list, options, mode) {
+        Ok(hints) => hints,
+        Err(detail) => {
+            return (annotated(try_refused(&detail, options.schedule)), false);
+        }
+    };
     // The selection the document's head names (absent without one).
     let selected = selection.as_ref().map(|ids| {
         json!({
@@ -536,6 +542,20 @@ pub(crate) fn run_session(
             .collect(),
         ids: ids.clone(),
     });
+    let lock_recorded = recorded.as_ref().map_or_else(
+        || lock.as_ref().map(Lock::killers).unwrap_or_default(),
+        |recorded| recorded.killers.clone(),
+    );
+    let proj_recorded = recorded.map_or_else(
+        || {
+            lock.as_ref()
+                .map(Lock::projection_killers)
+                .unwrap_or_default()
+        },
+        |recorded| recorded.projections,
+    );
+    let support = ClaimSupport::new(spec.validator.baseline());
+    let targets = BaselineTargets::new(spec.validator.baseline(), &support);
     let mut search = Search {
         spec: &spec,
         manifest,
@@ -553,10 +573,8 @@ pub(crate) fn run_session(
         mode,
         tier1,
         ends,
-        recorded: recorded.as_ref().map_or_else(
-            || lock.as_ref().map(Lock::killers).unwrap_or_default(),
-            |recorded| recorded.killers.clone(),
-        ),
+        recorded: lock_recorded,
+        try_killers,
         store: Store::new(&cache),
         stats: Stats::default(),
         mismatches: Vec::new(),
@@ -569,7 +587,8 @@ pub(crate) fn run_session(
         within: None,
         within_case: None,
         selection: chosen,
-        support: ClaimSupport::new(spec.validator.baseline()),
+        support,
+        targets,
         spelling: front.spelling,
         finished,
         stops,
@@ -577,20 +596,14 @@ pub(crate) fn run_session(
         projected: (mode == RunMode::Search)
             .then(|| {
                 // Each (mutation, projection)'s recorded killer (decision U2, per projection):
-                // the caller's where it gives them, else the lock's.
+                // the caller's where it gives them, else the lock's. (`--try` smart-seeding is
+                // applied per projection at decision time without overwriting `proj_lock`.)
                 Projected::of(
                     manifest,
                     front.implementations,
                     update.execution,
                     &cache,
-                    recorded.map_or_else(
-                        || {
-                            lock.as_ref()
-                                .map(Lock::projection_killers)
-                                .unwrap_or_default()
-                        },
-                        |recorded| recorded.projections,
-                    ),
+                    proj_recorded,
                 )
             })
             .flatten(),
@@ -625,6 +638,11 @@ pub(crate) fn run_session(
     // mutation's index is the same in the list a caller holds); its rows are resolved by the
     // expansion and never memoised, as no grammar mutation is (its `generation` refuses).
     let expansions = crate::grammar_set::expand_all(manifest, &spec.loaded, list);
+    if !search.try_killers.is_empty()
+        && let Err(detail) = expand_try_killers(&mut search.try_killers, list, &expansions)
+    {
+        return (annotated(try_refused(&detail, options.schedule)), false);
+    }
     let generated = expansions
         .iter()
         .flat_map(|expansion| &expansion.rows)
@@ -1528,6 +1546,8 @@ pub(crate) fn search_derived(
         .into_iter()
         .filter(|candidate| update.rows[candidate.index].covers())
         .collect::<Vec<_>>();
+    let support = ClaimSupport::new(spec.validator.baseline());
+    let targets = BaselineTargets::new(spec.validator.baseline(), &support);
     let mut search = Search {
         spec,
         manifest,
@@ -1546,6 +1566,7 @@ pub(crate) fn search_derived(
         tier1,
         ends,
         recorded,
+        try_killers: BTreeMap::new(),
         store: Store::new(cache),
         stats: Stats::default(),
         mismatches: Vec::new(),
@@ -1553,7 +1574,8 @@ pub(crate) fn search_derived(
         within: None,
         within_case: None,
         selection: None,
-        support: ClaimSupport::new(spec.validator.baseline()),
+        support,
+        targets,
         spelling,
         projected: None,
         jobs: jobs.map(|jobs| std::sync::Arc::new(crate::jobs::Admission::new(jobs))),
@@ -1986,6 +2008,144 @@ fn selection_refused(detail: &str, schedule: ScheduleMode) -> Value {
     }
     document[PROGRAMS_SELECTED] = json!({"outcome": "refused", "detail": detail});
     document
+}
+
+/// Why `--try` cannot be used with `options` and `mode`, or `None`.
+#[must_use]
+pub fn try_killers_conflict(options: &RunOptions, mode: RunMode) -> Option<String> {
+    if options.try_killers.is_empty() {
+        return None;
+    }
+    if mode == RunMode::Verify {
+        return Some(
+            "--verify re-proves the records of a run without ad-hoc killer hints: drop --try"
+                .to_owned(),
+        );
+    }
+    if mode == RunMode::BaselinesOnly {
+        return Some(
+            "--try names a killer hint for a mutation, and --baselines-only judges none".to_owned(),
+        );
+    }
+    if options.locked {
+        return Some(
+            "--locked compares the run with its lock without ad-hoc killer hints: drop --locked \
+             or --try"
+                .to_owned(),
+        );
+    }
+    if options.selects_programs() {
+        return Some(
+            "--try cannot be combined with --program or --programs-from: drop --try or the \
+             selection"
+                .to_owned(),
+        );
+    }
+    let mut seen = BTreeSet::new();
+    for hint in &options.try_killers {
+        let mut_id = match &hint.mutation {
+            Some(id) => id.as_str(),
+            None if options.only.len() == 1 => options.only[0].as_str(),
+            None => {
+                return Some(format!(
+                    "--try {} without `MUT=` requires exactly one `--only ID` (or use `--try \
+                     MUT={}`)",
+                    hint.program, hint.program
+                ));
+            }
+        };
+        if !seen.insert(mut_id.to_owned()) {
+            return Some(format!("--try names mutation `{mut_id}` more than once"));
+        }
+    }
+    None
+}
+
+/// Resolve `--try` hints against `manifest` and `list`, refusing unknown mutations or programs.
+pub(crate) fn try_killers_map(
+    manifest: &FlowManifest,
+    list: &MutationList,
+    options: &RunOptions,
+    mode: RunMode,
+) -> Result<BTreeMap<String, String>, String> {
+    if options.try_killers.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    if let Some(conflict) = try_killers_conflict(options, mode) {
+        return Err(conflict);
+    }
+    let mut hints = BTreeMap::new();
+    for hint in &options.try_killers {
+        let mut_id = hint
+            .mutation
+            .as_deref()
+            .unwrap_or_else(|| options.only[0].as_str());
+        if !list.names(mut_id) {
+            return Err(format!("--try: no mutation of the list has id `{mut_id}`"));
+        }
+        if !manifest
+            .programs
+            .iter()
+            .any(|program| program.id == hint.program)
+        {
+            return Err(format!(
+                "--try: no program of the corpus has id `{}`",
+                hint.program
+            ));
+        }
+        hints.insert(mut_id.to_owned(), hint.program.clone());
+    }
+    Ok(hints)
+}
+
+/// The run document of a run whose `--try` hints are refused before admission.
+fn try_refused(detail: &str, schedule: ScheduleMode) -> Value {
+    let mut document = mutation_list_refused(detail, schedule);
+    if let Some(object) = document.as_object_mut() {
+        object.remove("mutation_list");
+    }
+    document["options"] = json!({"outcome": "refused", "detail": detail});
+    document
+}
+
+/// Expand grammar-set ids in `try_killers` after `grammar_set::expand_all` and refuse any
+/// `<set>/<bogus>` id that does not match an actual expanded row.
+fn expand_try_killers(
+    try_killers: &mut BTreeMap<String, String>,
+    list: &MutationList,
+    expansions: &[crate::grammar_set::Expansion],
+) -> Result<(), String> {
+    let mut resolved = BTreeMap::new();
+    for (id, program) in std::mem::take(try_killers) {
+        if list.mutations.iter().any(|mutation| mutation.id == id) {
+            if resolved.insert(id.clone(), program).is_some() {
+                return Err(format!("--try names mutation `{id}` more than once"));
+            }
+        } else if let Some(expansion) = expansions.iter().find(|exp| exp.id == id) {
+            for row in &expansion.rows {
+                if resolved
+                    .insert(row.mutation.id.clone(), program.clone())
+                    .is_some()
+                {
+                    return Err(format!(
+                        "--try names mutation `{}` more than once",
+                        row.mutation.id
+                    ));
+                }
+            }
+        } else if expansions
+            .iter()
+            .any(|exp| exp.rows.iter().any(|row| row.mutation.id == id))
+        {
+            if resolved.insert(id.clone(), program).is_some() {
+                return Err(format!("--try names mutation `{id}` more than once"));
+            }
+        } else {
+            return Err(format!("--try: no mutation of the list has id `{id}`"));
+        }
+    }
+    *try_killers = resolved;
+    Ok(())
 }
 
 /// A row of a run on a selection of programs, restated as of the selection: a mutation no selected

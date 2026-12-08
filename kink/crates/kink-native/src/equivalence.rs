@@ -44,8 +44,15 @@ pub fn equivalent_compilation(
         return Ok(false);
     }
 
+    if left.definition_kore.trim().is_empty() || right.definition_kore.trim().is_empty() {
+        if left.definition_kore.trim() != right.definition_kore.trim() {
+            return Ok(false);
+        }
+    } else if baseline.normalized_definition()? != mutant.normalized_definition()? {
+        return Ok(false);
+    }
+
     for (left, right) in [
-        (&left.definition_kore, &right.definition_kore),
         (&left.syntax_definition_kore, &right.syntax_definition_kore),
         (&left.macros_kore, &right.macros_kore),
     ] {
@@ -63,7 +70,11 @@ pub fn equivalent_compilation(
 }
 
 fn normalized_kore(source: &str) -> Result<Definition, ParseError> {
-    let mut definition = parse_definition(source)?;
+    Ok(normalize_definition(&parse_definition(source)?))
+}
+
+pub(crate) fn normalize_definition(parsed: &Definition) -> Definition {
+    let mut definition = parsed.clone();
     strip_origin_attributes(&mut definition.attributes);
     for module in &mut definition.modules {
         strip_origin_attributes(&mut module.attributes);
@@ -102,7 +113,7 @@ fn normalized_kore(source: &str) -> Result<Definition, ParseError> {
             }
         });
     }
-    Ok(definition)
+    definition
 }
 
 fn rule_identity(attributes: &Attributes) -> Option<Vec<u8>> {

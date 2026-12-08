@@ -87,6 +87,10 @@ pub struct ProjectionSection {
     /// A `metric` projection's metric (`metric`, `direction`, `max_regression`,
     /// `host_dependent`); `None` for every other kind.
     pub metric: Option<MetricSection>,
+    /// `run`: whether `kink-flow run` judges mutants under this projection by default (`true`
+    /// when absent; `false` marks a `compare`-only projection without changing `compare` or
+    /// baseline `record_cells`).
+    pub run: bool,
 }
 
 /// A projection's `domain`: the programs some `include` pattern holds and no `exclude` pattern
@@ -600,6 +604,9 @@ impl ProjectionSection {
                 value.insert("host_dependent".into(), serde_json::json!(true));
             }
         }
+        if !self.run {
+            value.insert("run".into(), serde_json::json!(false));
+        }
         value.insert("kind".into(), serde_json::json!(self.kind.as_str()));
         value.insert("name".into(), serde_json::json!(self.name));
         serde_json::Value::Object(value)
@@ -619,6 +626,7 @@ pub fn default_projection(observe: Option<&ObserveSection>) -> ProjectionSection
         domain: None,
         relation: Relation::Definition,
         metric: None,
+        run: true,
     }
 }
 
@@ -803,6 +811,7 @@ fn projection(
             "host_dependent",
             "source",
             "count",
+            "run",
         ],
     )?;
     let name = required_string(entry, prefix, "name")?;
@@ -905,6 +914,28 @@ fn projection(
         Some(metric) => metric_relation(entry, prefix, metric)?,
         None => relation(entry, prefix, kind)?,
     };
+    let runnable = metric
+        .as_ref()
+        .is_some_and(|metric| matches!(metric.source, MetricSource::Definition(_)))
+        || (relation == Relation::Definition && kind != ProjectionKind::Metric);
+    let run = match entry.get("run") {
+        None => true,
+        Some(_) if !runnable => {
+            return Err(ManifestError::new(
+                join(prefix, "run"),
+                "`run` controls whether `kink-flow run` judges mutants under this projection; \
+                 this projection is judged by `compare` only",
+            ));
+        }
+        Some(Value::Boolean(value)) => *value,
+        Some(_) => {
+            return Err(ManifestError::new(
+                join(prefix, "run"),
+                "expected a boolean: false excludes this projection from `run` while keeping it \
+                 in `compare`",
+            ));
+        }
+    };
     Ok(ProjectionSection {
         name,
         kind,
@@ -914,6 +945,7 @@ fn projection(
         domain,
         relation,
         metric,
+        run,
     })
 }
 

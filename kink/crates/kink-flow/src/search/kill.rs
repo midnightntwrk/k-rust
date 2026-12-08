@@ -50,7 +50,8 @@ impl Search<'_, '_> {
             return true;
         }
         let (records, stored) = self.valid_records(facts.identity, &order, &mut Map::new());
-        let decision = self.tier1(&mutation.id, &order, &records, stored.as_ref());
+        let target = EditTarget::of(&self.targets, &facts.rules);
+        let decision = self.tier1(&mutation.id, &order, &records, stored.as_ref(), &target);
         // A decision of no kill leaves the waived phase to run live where the stores do not
         // decide every waived program ([`Search::waived_kill`]).
         decision.decides() && !self.needs_waived(&decision, facts.identity)
@@ -146,7 +147,8 @@ impl Search<'_, '_> {
             ));
         }
         let (records, stored) = self.valid_records(identity, &order, &mut row);
-        let decision = self.tier1(&mutation.id, &order, &records, stored.as_ref());
+        let target = EditTarget::of(&self.targets, &facts.rules);
+        let decision = self.tier1(&mutation.id, &order, &records, stored.as_ref(), &target);
         // A memo's facts carry no generation (re-pin L1-4): they are used only when tier 1
         // decides with no call. Otherwise the search stops here, on the records it decides from,
         // before anything is counted or written (re-pin L1-4 fix 1, review D6), and the caller
@@ -184,6 +186,7 @@ impl Search<'_, '_> {
                 &records,
                 stored.as_ref(),
                 identity,
+                &target,
             ));
         }
         // A memo's facts carry no generation: where tier 1 decides the row but the search under
@@ -196,7 +199,7 @@ impl Search<'_, '_> {
                 &order,
                 stored
                     .as_ref()
-                    .map(|w| self.search_order(&order, w))
+                    .map(|w| self.search_order(&order, w, &target))
                     .as_deref(),
                 identity,
                 &records,
@@ -217,13 +220,16 @@ impl Search<'_, '_> {
                 &order,
                 cached,
                 stored.as_ref(),
+                &target,
             ));
         }
 
         // The search order C from the outcome file's compiled edit, until a live call gives its
         // own; every call of one mutation compiles the same mutant. The cached entries are listed
         // in it, the order a live call would run them in.
-        let mut search_order = stored.as_ref().map(|w| self.search_order(&order, w));
+        let mut search_order = stored
+            .as_ref()
+            .map(|w| self.search_order(&order, w, &target));
         let in_search_order = |records: &mut Vec<(usize, OutcomeRecord)>| {
             if let Some(search) = &search_order {
                 records.sort_by_key(|(c, _)| search.iter().position(|p| p == c));
@@ -309,6 +315,7 @@ impl Search<'_, '_> {
                     &ProjectionInput {
                         order: &order,
                         search: search_order.clone(),
+                        target: &target,
                         identity,
                         records: &records,
                         executed: &judged,
@@ -362,11 +369,21 @@ impl Search<'_, '_> {
         // The killer the row names, once a call or the records give it (its status decides
         // whether it is one).
         let mut killer = None;
-        // Tier 2: the recorded killer, when it is a program of O with no valid record, alone.
-        if let Some(k) = self.recorded_candidate(&mutation.id).filter(|k| !known(*k)) {
-            // The recorded killer alone: no slice, but a heartbeat while it runs.
+        // Tier 2: each preferred killer (`--try` hint first, then lock's recorded killer) that
+        // is a program of O with no valid record, alone in order, stopping at the first kill
+        // (live or already cached in `cached_kills`) or mutant-scope failure.
+        for (k, preferred_source) in self.preferred_candidates(&mutation.id) {
+            if cached_kills.contains(&k) {
+                killer = Some(k);
+                source = SOURCE_OUTCOME_CACHE;
+                break;
+            }
+            if known(k) {
+                continue;
+            }
+            // The preferred killer alone: no slice, but a heartbeat while it runs.
             let beat = self.progress.slice_started(0, 1, 1);
-            let alone = progress::with_heartbeat(beat, || self.call(generation, &[k]));
+            let alone = progress::with_heartbeat(beat, || self.call(generation, &[k], &target));
             match alone {
                 (wall_ms, Err(error)) => {
                     calls.push((vec![k], json!("error"), wall_ms));
@@ -374,10 +391,14 @@ impl Search<'_, '_> {
                 }
                 (wall_ms, Ok(live)) => {
                     let status = live.mutant.report.status;
+                    let mutant_failed = live.mutant.plan.mutant_failure.is_some();
                     calls.push((vec![k], json!(status_name(status)), wall_ms));
                     self.set_witnesses(&mut row, &order, &live, &mut witness);
                     if search_order.is_none() {
-                        search_order = live.witness.as_ref().map(|w| self.search_order(&order, w));
+                        search_order = live
+                            .witness
+                            .as_ref()
+                            .map(|w| self.search_order(&order, w, &target));
                     }
                     executed.extend(executed_entries(
                         &live,
@@ -387,7 +408,7 @@ impl Search<'_, '_> {
                         first_killer(&live),
                     ));
                     if status == MutantStatus::Killed {
-                        source = SOURCE_RECORD;
+                        source = preferred_source;
                         killer = Some(k);
                     }
                     let causes = entry_causes(
@@ -400,10 +421,17 @@ impl Search<'_, '_> {
                     opens.extend(open.clone());
                     differences.extend(live.differences);
                     runs.push((vec![k], live.mutant, causes, open));
+                    if status == MutantStatus::Killed || mutant_failed {
+                        break;
+                    }
                 }
             }
         }
-        if source != SOURCE_RECORD {
+        if killer.is_none()
+            && runs
+                .last()
+                .is_none_or(|(_, run, ..)| run.plan.mutant_failure.is_none())
+        {
             // The canonical call: every program of O with no valid record (the recorded killer
             // included), cut before the first cached kill in C when C is known (a saving only:
             // the killer is the earlier in C of the call's first kill and that cached kill).
@@ -435,6 +463,7 @@ impl Search<'_, '_> {
                     mutation,
                     &mut row,
                     &order,
+                    &target,
                     &mut witness,
                     &mut sliced,
                 ) {
@@ -450,8 +479,10 @@ impl Search<'_, '_> {
                         ));
                         self.set_witnesses(&mut row, &order, &live, &mut witness);
                         if search_order.is_none() {
-                            search_order =
-                                live.witness.as_ref().map(|w| self.search_order(&order, w));
+                            search_order = live
+                                .witness
+                                .as_ref()
+                                .map(|w| self.search_order(&order, w, &target));
                         }
                         let call_kill = first_killer(&live).and_then(|id| self.position(id));
                         killer = self.first_in(
@@ -644,6 +675,7 @@ impl Search<'_, '_> {
             &ProjectionInput {
                 order: &order,
                 search: search_order,
+                target: &target,
                 identity,
                 records: &[],
                 executed: &judged,
@@ -673,6 +705,7 @@ impl Search<'_, '_> {
         order: &[usize],
         cached: Vec<(usize, OutcomeRecord)>,
         stored: Option<&EditWitness>,
+        target: &EditTarget,
     ) -> (Value, bool) {
         let live_order = order
             .iter()
@@ -730,7 +763,7 @@ impl Search<'_, '_> {
                     .progress
                     .slice_started(done, live_order.len(), slice.len());
                 let (wall_ms, result) =
-                    progress::with_heartbeat(beat, || self.call(generation, &slice));
+                    progress::with_heartbeat(beat, || self.call(generation, &slice, target));
                 self.mutant_ran = false;
                 wall_total += wall_ms;
                 let live = match result {
@@ -792,6 +825,7 @@ impl Search<'_, '_> {
                     live_order.len(),
                     slice.len(),
                     index + 1 == count,
+                    false,
                 );
                 folded += 1;
                 merged = Some(match merged {
@@ -957,7 +991,9 @@ impl Search<'_, '_> {
             .full_killer(
                 killed_by.as_deref(),
                 &mutation.id,
-                witness.map(|w| self.search_order(order, w)).as_deref(),
+                witness
+                    .map(|w| self.search_order(order, w, target))
+                    .as_deref(),
                 order,
             )
             .or_else(|| {
@@ -1053,7 +1089,7 @@ impl Search<'_, '_> {
         if let Some(live) = &live {
             judged.extend(self.live_executed(&live.mutant));
         }
-        let search = witness.map(|w| self.search_order(order, w));
+        let search = witness.map(|w| self.search_order(order, w, target));
         let error = self.project_row(
             &mut value,
             mutation,
@@ -1061,6 +1097,7 @@ impl Search<'_, '_> {
             &ProjectionInput {
                 order,
                 search,
+                target,
                 identity: facts.identity,
                 records: &[],
                 executed: &judged,
@@ -1115,6 +1152,7 @@ impl Search<'_, '_> {
         records: &[(usize, OutcomeRecord)],
         stored: Option<&EditWitness>,
         identity: Option<Sha256Digest>,
+        target: &EditTarget,
     ) -> (Value, bool) {
         // The records re-proved: O's, then the waived programs' (`search::waived`), which `run`
         // reads too, though outside O.
@@ -1137,7 +1175,7 @@ impl Search<'_, '_> {
             })
             .collect();
         let verified = self.verify_records(
-            row, mutation, generation, order, records, &audited, stored, identity,
+            row, mutation, generation, order, records, &audited, stored, identity, target,
         );
         self.stop_override.clear();
         verified
@@ -1155,6 +1193,7 @@ impl Search<'_, '_> {
         audited: &[(usize, OutcomeRecord)],
         stored: Option<&EditWitness>,
         identity: Option<Sha256Digest>,
+        target: &EditTarget,
     ) -> (Value, bool) {
         let mut calls = Calls::new();
         let mut executed = Vec::<Value>::new();
@@ -1174,7 +1213,7 @@ impl Search<'_, '_> {
         steps.push(order.to_vec());
         for (step, programs) in steps.into_iter().enumerate() {
             let alone = recorded.is_some() && step == 0;
-            let one = match self.call(generation, &programs) {
+            let one = match self.call(generation, &programs, target) {
                 (wall_ms, Err(error)) => {
                     calls.push((programs, json!("error"), wall_ms));
                     return self.corpus_error(row, error, &calls, executed);
@@ -1260,7 +1299,7 @@ impl Search<'_, '_> {
                 &mutation.id,
                 witness
                     .as_ref()
-                    .map(|w| self.search_order(order, w))
+                    .map(|w| self.search_order(order, w, target))
                     .as_deref(),
                 order,
             ),
@@ -1303,7 +1342,7 @@ impl Search<'_, '_> {
             if live.contains_key(c) {
                 continue;
             }
-            match self.call(generation, &[*c]) {
+            match self.call(generation, &[*c], target) {
                 (wall_ms, Err(error)) => {
                     calls.push((vec![*c], json!("error"), wall_ms));
                     return self.corpus_error(row, error, &calls, executed);
@@ -1656,8 +1695,9 @@ impl Search<'_, '_> {
     /// wherever tier 1 is on a program's outcome does not depend on which programs ran before
     /// it in the call (module documentation, step 2), so each program a slice runs gets the
     /// outcome, evidence and record the unsliced call gives it. The slices run consecutive
-    /// places of C, and a run of places of C is witnesses then the rest, each in O's order, so a
-    /// later slice's own witness order is the order it is given. So the slices run exactly the
+    /// places of C, and [`rank_candidates_in_context`] computes C over full O before restricting
+    /// to each slice, so a later slice's own search order is the order it is given. So the slices
+    /// run exactly the
     /// places of C up to and including the first kill, as the unsliced call does: a slice runs
     /// only when every place before it ran with no kill. The merged call ([`merge_kill_slice`])
     /// lists every test of C in order, those past the kill skipped, with the first slice's
@@ -1674,6 +1714,7 @@ impl Search<'_, '_> {
         mutation: &Mutation,
         row: &mut Map<String, Value>,
         order: &[usize],
+        target: &EditTarget,
         witness: &mut Option<EditWitness>,
         sliced: &mut BTreeSet<String>,
     ) -> (u64, Result<LiveCall, CorpusError>) {
@@ -1706,7 +1747,8 @@ impl Search<'_, '_> {
             let before = self.runner.baseline_counts();
             self.call_limit = (merged.is_none() && size < total).then_some(size);
             self.mutant_ran = merged.is_some();
-            let (wall_ms, result) = progress::with_heartbeat(beat, || self.call(generation, &call));
+            let (wall_ms, result) =
+                progress::with_heartbeat(beat, || self.call(generation, &call, target));
             self.call_limit = None;
             self.mutant_ran = false;
             if merged.is_some() {
@@ -1762,8 +1804,15 @@ impl Search<'_, '_> {
             let killed = first_killer(&slice).is_some();
             done += ran;
             self.progress.chains(&slice.recording);
-            self.progress
-                .slice_done(index + 1, slices, done, total, ran, killed || done >= total);
+            self.progress.slice_done(
+                index + 1,
+                slices,
+                done,
+                total,
+                ran,
+                killed || done >= total,
+                killed && self.has_secondary_projections(),
+            );
             let merged_now = match merged {
                 None => slice,
                 Some(earlier) => merge_kill_slice(earlier, slice),

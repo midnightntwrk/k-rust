@@ -327,6 +327,16 @@ impl ConsoleReach {
         self.symbols.contains(&symbol.name)
     }
 
+    /// Whether an unindexed equation mentions a symbol that may perform a console effect.
+    pub(crate) const fn is_unindexed(&self) -> bool {
+        self.unindexed
+    }
+
+    /// The symbols that may perform a console effect.
+    pub(crate) fn symbols(&self) -> &rustc_hash::FxHashSet<crate::term::Name> {
+        &self.symbols
+    }
+
     /// The names of the symbols held, sorted; `None` when `unindexed` holds.
     pub(crate) fn symbol_names(&self) -> Option<std::collections::BTreeSet<String>> {
         (!self.unindexed).then(|| self.symbols.iter().map(|name| name.to_string()).collect())

@@ -45,6 +45,8 @@ pub(super) struct Progress<'a> {
     slice_start: Option<Instant>,
     /// When the run's first mutation started.
     started: Option<Instant>,
+    /// Whether the one-time hint about long secondary projection scans has been printed.
+    projection_hinted: bool,
 }
 
 /// What a heartbeat prints while a slice runs ([`with_heartbeat`]): opaque outside this module.
@@ -115,6 +117,7 @@ impl<'a> Progress<'a> {
         total: usize,
         live: usize,
         last: bool,
+        more_projections: bool,
     ) {
         let now = Instant::now();
         let start = self.slice_start.take().unwrap_or(now);
@@ -129,6 +132,100 @@ impl<'a> Progress<'a> {
         let Some((line, prefix)) = self.prefix() else {
             return;
         };
+        let rate = self.rolling_rate(now);
+        let unit = if self.flips { "flip" } else { "mutation" };
+        if last && more_projections {
+            line(&format!(
+                "{prefix}: slice {slice} of {slices} ({done} of {total} programs), {live} live \
+                 this slice, {rate:.1} programs/min over the last 10 min (primary killed; \
+                 checking listed projections next)"
+            ));
+            return;
+        }
+        let left = if last { 0 } else { total.saturating_sub(done) };
+        #[allow(clippy::cast_precision_loss)]
+        let eta = estimate(left as f64, rate / 60.0);
+        line(&format!(
+            "{prefix}: slice {slice} of {slices} ({done} of {total} programs), {live} live this \
+             slice, {rate:.1} programs/min over the last 10 min, ETA for this {unit} {eta}"
+        ));
+    }
+
+    /// A slice of the mutation's secondary-projection search starts; what its heartbeat prints.
+    pub(super) fn projection_slice_started(
+        &mut self,
+        projections: &[String],
+        done: usize,
+        total: usize,
+        running: usize,
+    ) -> Beat<'a> {
+        self.slice_start = Some(Instant::now());
+        let names = projections.join(", ");
+        Beat(self.prefix().map(|(line, prefix)| {
+            (
+                line,
+                format!(
+                    "{prefix}: projections [{names}]: {done} of {total} programs done, {running} \
+                     running"
+                ),
+            )
+        }))
+    }
+
+    /// Slice `slice` (from 1) of the mutation's secondary-projection search finished.
+    pub(super) fn projection_slice_done(
+        &mut self,
+        projections: &[String],
+        slice: usize,
+        done: usize,
+        total: usize,
+        live: usize,
+        last: bool,
+    ) {
+        let now = Instant::now();
+        let start = self.slice_start.take().unwrap_or(now);
+        self.finished.push_back((start, now, live));
+        while self
+            .finished
+            .front()
+            .is_some_and(|(_, end, _)| now.duration_since(*end) > WINDOW)
+        {
+            self.finished.pop_front();
+        }
+        let Some((line, prefix)) = self.prefix() else {
+            return;
+        };
+        let rate = self.rolling_rate(now);
+        let left = if last { 0 } else { total.saturating_sub(done) };
+        #[allow(clippy::cast_precision_loss)]
+        let eta = estimate(left as f64, rate / 60.0);
+        let names = projections.join(", ");
+        line(&format!(
+            "{prefix}: projections [{names}] slice {slice} ({done} of {total} programs), {live} \
+             live this slice, {rate:.1} programs/min over the last 10 min, ETA for projections \
+             {eta}"
+        ));
+    }
+
+    /// One-time hint when a secondary projection scans many programs after a primary kill without
+    /// an explicit `[run] projections` list.
+    pub(super) fn projection_scan_hint(&mut self, projections: &[String], scanned: usize) {
+        if self.projection_hinted {
+            return;
+        }
+        let Some(line) = self.line else {
+            return;
+        };
+        self.projection_hinted = true;
+        let names = projections.join(", ");
+        line(&format!(
+            "hint: secondary projection(s) [{names}] scanned {scanned} programs after a primary \
+             kill; set `run = false` on [[projection]] (or list primary projections in `[run] \
+             projections`) to skip them during `run` while keeping them in `compare`"
+        ));
+    }
+
+    fn rolling_rate(&self, now: Instant) -> f64 {
         let since = self
             .finished
             .iter()
@@ -138,19 +235,11 @@ impl<'a> Progress<'a> {
         let span = now.duration_since(since).as_secs_f64() / 60.0;
         let programs = self.finished.iter().map(|(.., live)| live).sum::<usize>();
         #[allow(clippy::cast_precision_loss)]
-        let rate = if span > 0.0 {
+        if span > 0.0 {
             programs as f64 / span
         } else {
             0.0
-        };
-        let left = if last { 0 } else { total.saturating_sub(done) };
-        #[allow(clippy::cast_precision_loss)]
-        let eta = estimate(left as f64, rate / 60.0);
-        let unit = if self.flips { "flip" } else { "mutation" };
-        line(&format!(
-            "{prefix}: slice {slice} of {slices} ({done} of {total} programs), {live} live this \
-             slice, {rate:.1} programs/min over the last 10 min, ETA for this {unit} {eta}"
-        ));
+        }
     }
 
     /// A line per mutant run of a slice's `recording` that made more than one request
@@ -378,7 +467,7 @@ mod tests {
             Some("run: mutation 2 of 4, `m`: 0 of 40 programs done, 32 running")
         );
         assert_eq!(with_heartbeat(beat, || 7), 7);
-        progress.slice_done(1, 2, 32, 40, 32, false);
+        progress.slice_done(1, 2, 32, 40, 32, false, false);
         progress.mutation_done(2, 4);
         let lines = lines.lock().unwrap().clone();
         assert_eq!(lines.len(), 2, "{lines:?}");
@@ -391,5 +480,39 @@ mod tests {
         );
         assert!(lines[1].starts_with("run: 2 of 4 mutations, "), "{lines:?}");
         assert!(lines[1].contains("/h, ETA "), "{lines:?}");
+    }
+
+    #[test]
+    fn projection_progress_and_one_time_hint_format_cleanly() {
+        let lines = std::sync::Mutex::new(Vec::<String>::new());
+        let print = |line: &str| lines.lock().unwrap().push(line.to_owned());
+        let mut progress = Progress::new(Some(&print));
+        progress.start_mutation(0, 2, "m1");
+        let _ = progress.slice_started(0, 10, 1);
+        progress.slice_done(1, 1, 1, 10, 1, true, true);
+        let pending = vec!["sec".to_owned()];
+        let beat = progress.projection_slice_started(&pending, 0, 20, 4);
+        assert_eq!(
+            beat.0.as_ref().map(|(_, text)| text.as_str()),
+            Some("run: mutation 1 of 2, `m1`: projections [sec]: 0 of 20 programs done, 4 running")
+        );
+        progress.projection_slice_done(&pending, 1, 4, 20, 4, false);
+        progress.projection_scan_hint(&pending, 16);
+        progress.projection_scan_hint(&pending, 32);
+        let lines = lines.lock().unwrap().clone();
+        assert_eq!(lines.len(), 3, "{lines:?}");
+        assert!(
+            lines[0].contains("(primary killed; checking listed projections next)")
+                && !lines[0].contains("ETA for this mutation 0s"),
+            "{lines:?}"
+        );
+        assert!(
+            lines[1].contains("projections [sec] slice 1 (4 of 20 programs)"),
+            "{lines:?}"
+        );
+        assert!(
+            lines[2].starts_with("hint: secondary projection(s) [sec] scanned 16 programs"),
+            "{lines:?}"
+        );
     }
 }
