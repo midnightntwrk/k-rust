@@ -8,6 +8,7 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]
+k-rust-regex = { workspace = true }
 krs-diagnostic = { path = "../krs-diagnostic", features = ["proc-macro2"] }
 krs-ir = { path = "../krs-ir", features = ["proc-macro2"] }
 proc-macro2 = { workspace = true, features = ["span-locations"] }

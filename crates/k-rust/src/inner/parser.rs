@@ -5091,9 +5091,10 @@ pub(super) fn expand_regex_body(
             at_least: *at_least,
             at_most: *at_most,
         },
-        body @ (RegexBody::Char(_) | RegexBody::AnyChar | RegexBody::CharClass { .. }) => {
-            body.clone()
-        }
+        body @ (RegexBody::Char(_)
+        | RegexBody::AnyChar
+        | RegexBody::UnicodeProperty { .. }
+        | RegexBody::CharClass { .. }) => body.clone(),
     })
 }
 

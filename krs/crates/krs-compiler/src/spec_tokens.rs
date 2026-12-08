@@ -40,7 +40,7 @@ impl IdLexicon {
                         follow_regex,
                     } => regexes.push(
                         (precede_regex.is_none() && follow_regex.is_none())
-                            .then(|| regex::Regex::new(&format!("^(?:{regex})$")).ok())
+                            .then(|| compile_k_token_regex(regex))
                             .flatten(),
                     ),
                     GrammarProductionItemKind::NonTerminal { .. } => {}
@@ -49,6 +49,20 @@ impl IdLexicon {
         }
         Self { terminals, regexes }
     }
+}
+
+/// Compiles a standalone K token regex using `k-rust-regex`'s pinned Unicode 16.0.0 lowering.
+/// Returns `None` for anchored (`^`/`$`) or unexpanded `{Name}` lexical regexes.
+pub(crate) fn compile_k_token_regex(source: &str) -> Option<regex::Regex> {
+    let parsed = k_rust_regex::parse(source).ok()?;
+    if parsed.start_line || parsed.end_line {
+        return None;
+    }
+    let lowered = parsed.body.to_rust_string().ok()?;
+    regex::Regex::new(&format!(r"\A(?:{lowered})\z")).ok()
+}
+
+impl IdLexicon {
 
     /// Whether some visible token production may lex `value`; a regex KRS
     /// cannot evaluate is assumed to.

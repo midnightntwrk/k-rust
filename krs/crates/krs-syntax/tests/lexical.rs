@@ -114,4 +114,12 @@ fn references_are_named_braces_outside_classes_and_escapes() {
         Vec::<String>::new()
     );
     assert_eq!(regex_references(r"{Alpha}|{Alpha}{}"), ["Alpha", ""]);
+    assert_eq!(
+        regex_references(r"[\p{XID_Start}_]\p{XID_Continue}*"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        regex_references(r"\p{XID_Start}{Rest}\P{White_Space}"),
+        ["Rest"]
+    );
 }

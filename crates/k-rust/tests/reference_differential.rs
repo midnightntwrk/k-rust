@@ -6819,6 +6819,9 @@ fn canonical_regex_body(body: &RegexBody) -> String {
     match body {
         RegexBody::Char(character) => format!("char:{character:?}"),
         RegexBody::AnyChar => "any".into(),
+        RegexBody::UnicodeProperty { negated, property } => {
+            format!("unicode:{negated}:{}", property.name())
+        }
         RegexBody::Named(name) => format!("named:{name}"),
         RegexBody::CharClass { negated, members } => {
             let mut members = members
@@ -6826,6 +6829,9 @@ fn canonical_regex_body(body: &RegexBody) -> String {
                 .map(|member| match member {
                     CharClass::Char(character) => format!("char:{character:?}"),
                     CharClass::Range { start, end } => format!("range:{start:?}:{end:?}"),
+                    CharClass::UnicodeProperty { negated, property } => {
+                        format!("unicode:{negated}:{}", property.name())
+                    }
                 })
                 .collect::<Vec<_>>();
             members.sort();

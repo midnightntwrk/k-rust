@@ -257,6 +257,34 @@ fn authored_id_token_is_distinct_from_builtin_int_and_bool() {
             .unwrap();
     assert_eq!(attribute.regex().unwrap().value(), "[a-zA-Z][a-zA-Z0-9_]*");
     assert_eq!(attribute.lexical_precedence(), Some(2));
+    let unicode_attr = krs_syntax::TokenAttribute::parse_source(
+        r#"regex = r"[\p{XID_Start}_]\p{XID_Continue}*""#,
+    )
+    .unwrap();
+    assert_eq!(
+        unicode_attr.regex().unwrap().value(),
+        r"[\p{XID_Start}_]\p{XID_Continue}*"
+    );
+    assert!(
+        krs_syntax::TokenAttribute::parse_source(r#"regex = r"\p{NotAProperty}""#).is_err()
+    );
+    assert!(krs_syntax::TokenAttribute::parse_source(r#"regex = r"\p""#).is_err());
+    assert!(krs_syntax::TokenAttribute::parse_source(r#"regex = r"\p{XID_Start""#).is_err());
+    // Unicode properties cannot be character-class range endpoints, and `validate_regex`
+    // rejects malformed K regexes (`[^]`, `\d`, etc.) in lockstep with `k-rust-regex`.
+    assert!(
+        krs_syntax::TokenAttribute::parse_source(r#"regex = r"[\p{XID_Start}-z]""#).is_err()
+    );
+    assert!(
+        krs_syntax::TokenAttribute::parse_source(r#"regex = r"[a-\p{XID_Start}]""#).is_err()
+    );
+    assert!(krs_syntax::TokenAttribute::parse_source(r#"regex = r"[^]""#).is_err());
+    assert!(
+        krs_syntax::TokenAttribute::parse_source(r#"regex = r"\p{XID_Start}\d""#).is_err()
+    );
+    assert!(
+        krs_syntax::TokenAttribute::parse_source(r#"regex = r"[\p{XID_Start}\-z]""#).is_ok()
+    );
     let declaration = krs_syntax::TokenDeclaration::parse_source("pub struct Id(String);").unwrap();
     assert_eq!(declaration.name(), "Id");
     assert_eq!(

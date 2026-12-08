@@ -167,10 +167,9 @@ fn check_configuration_names(
     token: &RegexToken<'_>,
     names: &[ConfigurationName<'_>],
 ) -> Result<(), DescriptorLoweringError> {
-    // K's regex dialect is close to Rust's for the regexes that can match a
-    // name; a regex Rust cannot read, such as one with a `{Name}` lexical, is
-    // not evaluated.
-    let Ok(regex) = regex::Regex::new(&format!("^(?:{})$", token.regex)) else {
+    // Lower through `k-rust-regex` so pinned Unicode 16.0.0 properties and K escapes match the
+    // scanner; unexpanded `{Name}` lexical regexes or anchored patterns are not evaluated here.
+    let Some(regex) = crate::spec_tokens::compile_k_token_regex(token.regex) else {
         return Ok(());
     };
     for name in names {

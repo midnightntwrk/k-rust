@@ -28,7 +28,11 @@
 //! A regex that passes [`parse`] and yields no [`check`] issue is rejected by the definition
 //! checks only for those two definition-dependent reasons.
 
+mod unicode;
+
 use std::fmt::{Display, Write};
+
+pub use unicode::{UNICODE_VERSION, UnicodeProperty};
 
 /// A K token regex: a body and two line anchors, which constrain where in the scanned text a token
 /// may be, not what it contains.
@@ -117,6 +121,10 @@ impl Display for Regex {
 pub enum RegexBody {
     Char(char),
     AnyChar,
+    UnicodeProperty {
+        negated: bool,
+        property: UnicodeProperty,
+    },
     Named(String),
     CharClass {
         negated: bool,
@@ -165,8 +173,31 @@ impl RegexBody {
             | Self::Exactly { body, .. }
             | Self::AtLeast { body, .. }
             | Self::Range { body, .. } => body.visit_preorder(visitor),
-            Self::Char(_) | Self::AnyChar | Self::Named(_) | Self::CharClass { .. } => {}
+            Self::Char(_)
+            | Self::AnyChar
+            | Self::UnicodeProperty { .. }
+            | Self::Named(_)
+            | Self::CharClass { .. } => {}
         }
+    }
+
+    /// Whether this body contains any `\p{...}` or `\P{...}` Unicode property escape
+    /// (either standalone or inside a character class).
+    #[must_use]
+    pub fn has_unicode_property(&self) -> bool {
+        let mut found = false;
+        self.visit_preorder(&mut |body| match body {
+            Self::UnicodeProperty { .. } => found = true,
+            Self::CharClass { members, .. }
+                if members
+                    .iter()
+                    .any(|member| matches!(member, CharClass::UnicodeProperty { .. })) =>
+            {
+                found = true;
+            }
+            _ => {}
+        });
+        found
     }
 
     /// The `{Name}` lexical identifiers this body references, without duplicates, in preorder
@@ -227,6 +258,10 @@ impl Display for RegexBody {
 pub enum CharClass {
     Char(char),
     Range { start: char, end: char },
+    UnicodeProperty {
+        negated: bool,
+        property: UnicodeProperty,
+    },
 }
 
 impl CharClass {
@@ -577,11 +612,23 @@ impl Parser {
     }
 
     fn parse_class_member(&mut self) -> Result<CharClass, ParseError> {
+        if self.is_unicode_property_escape() {
+            let (negated, property) = self.parse_unicode_property()?;
+            if self.peek() == Some('-') {
+                return Err(self.error(
+                    "Unexpected token '-'. A Unicode property cannot be the start of a character range; did you mean '\\-'?",
+                ));
+            }
+            return Ok(CharClass::UnicodeProperty { negated, property });
+        }
         let start = self.parse_character(true)?;
         if self.consume('-') {
             if self.peek() == Some(']') {
                 self.cursor -= 1;
                 return Err(self.unescaped('-'));
+            }
+            if self.is_unicode_property_escape() {
+                return Err(self.error("A Unicode property cannot be the end of a character range."));
             }
             let end = self.parse_character(true)?;
             Ok(CharClass::Range { start, end })
@@ -598,6 +645,10 @@ impl Parser {
             let body = self.parse_union()?;
             self.expect(')')?;
             return Ok(body);
+        }
+        if self.is_unicode_property_escape() {
+            let (negated, property) = self.parse_unicode_property()?;
+            return Ok(RegexBody::UnicodeProperty { negated, property });
         }
         if self.consume('{') {
             let start = self.cursor;
@@ -623,6 +674,44 @@ impl Parser {
         self.parse_character(false).map(RegexBody::Char)
     }
 
+    fn is_unicode_property_escape(&self) -> bool {
+        self.peek() == Some('\\') && matches!(self.peek_at(1), Some('p' | 'P'))
+    }
+
+    fn parse_unicode_property(&mut self) -> Result<(bool, UnicodeProperty), ParseError> {
+        let start = self.cursor;
+        let _backslash = self.next();
+        let kind = self.next().expect("is_unicode_property_escape checked p|P");
+        let negated = kind == 'P';
+        if !self.consume('{') {
+            return Err(self.error_at(
+                start,
+                format!(
+                    "Invalid Unicode property escape '\\{kind}': expected '\\{kind}{{Name}}' (Unicode {UNICODE_VERSION})."
+                ),
+            ));
+        }
+        let name_start = self.cursor;
+        while self.peek().is_some_and(|next| next != '}') {
+            self.cursor += 1;
+        }
+        if !self.consume('}') {
+            return Err(self.error("Unexpected end of string. Expected '}'"));
+        }
+        let name = self.characters[name_start..self.cursor - 1]
+            .iter()
+            .collect::<String>();
+        let Some(property) = UnicodeProperty::parse(&name) else {
+            return Err(self.error_at(
+                start,
+                format!(
+                    "Unknown Unicode property '{name}' in '\\{kind}{{{name}}}' (pinned to Unicode {UNICODE_VERSION}); supported properties include XID_Start, XID_Continue, ID_Start, ID_Continue, White_Space, and Unicode general categories (L, Lu, Ll, Nd, ...)."
+                ),
+            ));
+        };
+        Ok((negated, property))
+    }
+
     fn parse_character(&mut self, in_class: bool) -> Result<char, ParseError> {
         if self.consume('\\') {
             let Some(escaped) = self.next() else {
@@ -641,7 +730,7 @@ impl Parser {
                 other if other.is_ascii_alphanumeric() => Err(self.error_at(
                     self.cursor - 2,
                     format!(
-                        "Unknown escape '\\{other}': the only escapes of a letter or digit are '\\n', '\\r' and '\\t'. Write the character itself, or a class such as '[\\n-\\r]' for a range of control characters."
+                        "Unknown escape '\\{other}': the only escapes of a letter or digit are '\\n', '\\r', '\\t', '\\p{{Name}}' and '\\P{{Name}}'. Write the character itself, or a class such as '[\\n-\\r]' for a range of control characters."
                     ),
                 )),
                 other => Ok(other),
@@ -807,6 +896,7 @@ fn print_flex_class(
                 && members.iter().all(|member| match *member {
                     CharClass::Char(character) => character.is_ascii(),
                     CharClass::Range { start, end } => start.is_ascii() && end.is_ascii(),
+                    CharClass::UnicodeProperty { .. } => false,
                 })
             {
                 // Every character it denotes is one byte, so the class is its own encoding.
@@ -814,6 +904,9 @@ fn print_flex_class(
             } else {
                 print_flex_utf8_set(&class_scalar_ranges(*negated, members), output)
             }
+        }
+        (RegexBody::UnicodeProperty { negated, property }, FlexClasses::Utf8) => {
+            print_flex_utf8_set(&property_scalar_ranges(*negated, *property), output)
         }
         (RegexBody::AnyChar, FlexClasses::Utf8) => {
             // `.` is every character but `\n`.
@@ -848,6 +941,9 @@ fn print_flex_class_member(member: &CharClass, output: &mut String) -> std::fmt:
             output.push('-');
             print_flex_character(*end, true, output)
         }
+        CharClass::UnicodeProperty { negated, property } => {
+            print_unicode_property(*negated, *property, output)
+        }
     }
 }
 
@@ -861,6 +957,9 @@ fn print_flex_simple(
         RegexBody::AnyChar => {
             output.push('.');
             Ok(())
+        }
+        RegexBody::UnicodeProperty { negated, property } => {
+            print_unicode_property(*negated, *property, output)
         }
         RegexBody::Named(name) => write!(output, "{{{}}}", mangle_flex_identifier(name)),
         _ => {
@@ -878,14 +977,35 @@ const MAX_SCALAR: u32 = 0x10_FFFF;
 /// of a UTF-8 text.
 const SURROGATES: (u32, u32) = (0xD800, 0xDFFF);
 
+/// The scalar values a Unicode property escape denotes, as sorted, disjoint ranges.
+fn property_scalar_ranges(negated: bool, property: UnicodeProperty) -> Vec<(u32, u32)> {
+    let ranges = property.scalar_ranges();
+    if negated {
+        complement_scalar_ranges(ranges)
+    } else {
+        ranges.to_vec()
+    }
+}
+
 /// The scalar values a class denotes, as sorted, disjoint ranges (a descending range denotes
 /// none). A negated class's ranges may cover surrogate code points, which no text holds.
 fn class_scalar_ranges(negated: bool, members: &[CharClass]) -> Vec<(u32, u32)> {
-    let ranges = members.iter().filter_map(|member| match *member {
-        CharClass::Char(character) => Some((character as u32, character as u32)),
-        CharClass::Range { start, end } => (start <= end).then_some((start as u32, end as u32)),
-    });
-    let set = merge_scalar_ranges(ranges);
+    let mut ranges = Vec::new();
+    for member in members {
+        match *member {
+            CharClass::Char(character) => ranges.push((character as u32, character as u32)),
+            CharClass::Range { start, end } => {
+                if start <= end {
+                    ranges.push((start as u32, end as u32));
+                }
+            }
+            CharClass::UnicodeProperty {
+                negated: prop_negated,
+                property,
+            } => ranges.extend(property_scalar_ranges(prop_negated, property)),
+        }
+    }
+    let set = merge_scalar_ranges(ranges.into_iter());
     if negated {
         complement_scalar_ranges(&set)
     } else {
@@ -1118,29 +1238,40 @@ fn print_rust_regex(body: &RegexBody, output: &mut String) -> Result<(), Unexpan
     match body {
         RegexBody::Char(character) => print_rust_character(*character, false, output),
         RegexBody::AnyChar => output.push('.'),
+        RegexBody::UnicodeProperty { negated, property } => {
+            print_rust_scalar_ranges(&property_scalar_ranges(*negated, *property), output);
+        }
         RegexBody::Named(name) => return Err(UnexpandedLexical { name: name.clone() }),
         RegexBody::CharClass {
             negated: true,
             members,
-        } => print_rust_negated_class(members, output),
+        } => print_rust_scalar_ranges(&class_scalar_ranges(true, members), output),
         RegexBody::CharClass {
             negated: false,
             members,
         } => {
-            output.push('[');
-            for member in members {
-                match member {
-                    CharClass::Char(character) => {
-                        print_rust_character(*character, true, output);
-                    }
-                    CharClass::Range { start, end } => {
-                        print_rust_character(*start, true, output);
-                        output.push('-');
-                        print_rust_character(*end, true, output);
+            if members
+                .iter()
+                .any(|member| matches!(member, CharClass::UnicodeProperty { .. }))
+            {
+                print_rust_scalar_ranges(&class_scalar_ranges(false, members), output);
+            } else {
+                output.push('[');
+                for member in members {
+                    match member {
+                        CharClass::Char(character) => {
+                            print_rust_character(*character, true, output);
+                        }
+                        CharClass::Range { start, end } => {
+                            print_rust_character(*start, true, output);
+                            output.push('-');
+                            print_rust_character(*end, true, output);
+                        }
+                        CharClass::UnicodeProperty { .. } => unreachable!(),
                     }
                 }
+                output.push(']');
             }
-            output.push(']');
         }
         RegexBody::Union { left, right } => {
             output.push_str("(?:");
@@ -1180,7 +1311,7 @@ fn print_rust_regex(body: &RegexBody, output: &mut String) -> Result<(), Unexpan
     Ok(())
 }
 
-/// Print a negated class as the class of the characters outside it.
+/// Print a sorted, disjoint set of scalar-value ranges as a positive Rust character class.
 ///
 /// The `regex` crate's own negation is not exact: it reads `[^\x{D7FF}\x{E000}]`, two characters
 /// on either side of the surrogate gap, as matching both of them (regex 1.13.1, regex-syntax
@@ -1189,13 +1320,14 @@ fn print_rust_regex(body: &RegexBody, output: &mut String) -> Result<(), Unexpan
 /// that is from U+E000 down to U+D7FF; it builds that inverted range with its bounds swapped, as
 /// U+D7FF-U+E000, which holds both. Only its negation and class difference compute such gaps; a
 /// positive class, ranges across the gap included, is read as written and compiled to the
-/// encodings of exactly its scalar values, so the positive class printed here from the
-/// complement, which is a set of scalar values, matches exactly the characters the negated class
-/// denotes.
-fn print_rust_negated_class(members: &[CharClass], output: &mut String) {
+/// encodings of exactly its scalar values, so printing a positive class here from `ranges`
+/// (with surrogates excluded) matches exactly the scalar values it denotes and pins Unicode
+/// property escapes strictly to [`UNICODE_VERSION`] independent of the host regex engine.
+fn print_rust_scalar_ranges(ranges: &[(u32, u32)], output: &mut String) {
     let (low, high) = SURROGATES;
-    let characters = class_scalar_ranges(true, members)
-        .into_iter()
+    let characters = ranges
+        .iter()
+        .copied()
         .flat_map(|(start, end)| {
             [(start, end.min(low - 1)), (start.max(high + 1), end)]
                 .into_iter()
@@ -1349,6 +1481,19 @@ fn print_class(body: &RegexBody, output: &mut String) -> std::fmt::Result {
     }
 }
 
+fn print_unicode_property(
+    negated: bool,
+    property: UnicodeProperty,
+    output: &mut String,
+) -> std::fmt::Result {
+    write!(
+        output,
+        "\\{}{{{}}}",
+        if negated { 'P' } else { 'p' },
+        property.name()
+    )
+}
+
 fn print_class_member(member: &CharClass, output: &mut String) -> std::fmt::Result {
     match member {
         CharClass::Char(character) => print_character(*character, true, output),
@@ -1356,6 +1501,9 @@ fn print_class_member(member: &CharClass, output: &mut String) -> std::fmt::Resu
             print_character(*start, true, output)?;
             output.push('-');
             print_character(*end, true, output)
+        }
+        CharClass::UnicodeProperty { negated, property } => {
+            print_unicode_property(*negated, *property, output)
         }
     }
 }
@@ -1366,6 +1514,9 @@ fn print_simple(body: &RegexBody, output: &mut String) -> std::fmt::Result {
         RegexBody::AnyChar => {
             output.push('.');
             Ok(())
+        }
+        RegexBody::UnicodeProperty { negated, property } => {
+            print_unicode_property(*negated, *property, output)
         }
         RegexBody::Named(name) => write!(output, "{{{name}}}"),
         _ => {

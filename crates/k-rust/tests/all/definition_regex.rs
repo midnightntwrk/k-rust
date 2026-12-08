@@ -387,12 +387,21 @@ fn assert_class_denotes_its_characters(
                 .flat_map(|point| [point.wrapping_sub(1), point, point + 1])
                 .filter_map(char::from_u32)
                 .collect(),
+            regex::CharClass::UnicodeProperty { .. } => Vec::new(),
         }
     }));
     for probe in probes {
         let member = members.iter().any(|member| match *member {
             regex::CharClass::Char(character) => character == probe,
             regex::CharClass::Range { start, end } => (start..=end).contains(&probe),
+            regex::CharClass::UnicodeProperty { negated, property } => {
+                let cp = probe as u32;
+                let in_prop = property
+                    .scalar_ranges()
+                    .iter()
+                    .any(|&(s, e)| (s..=e).contains(&cp));
+                in_prop != negated
+            }
         });
         prop_assert_eq!(
             bytes.is_match(probe.to_string().as_bytes()),
@@ -749,6 +758,89 @@ proptest! {
     fn arbitrary_input_never_panics(source in any::<String>()) {
         let _ = regex::parse(&source);
     }
+}
+
+#[test]
+fn unicode_property_tokens_preserve_longest_match_and_utf8_code_points() {
+    // Verify Flex UTF-8 byte-sequence printer and Rust printer agree on Unicode properties.
+    let ident_re = regex::parse(r"[\p{XID_Start}_]\p{XID_Continue}*").unwrap();
+    let flex_bytes = flex_as_byte_regex(&ident_re.body);
+    let rust_chars = rust_character_regex(&ident_re.body);
+    for (sample, expected) in [
+        ("abc", true),
+        ("_x1", true),
+        ("π", true),
+        ("letπ", true),
+        ("Élan", true),
+        ("変数_1", true),
+        ("1abc", false),
+        (" ", false),
+        ("🚀", false),
+    ] {
+        assert_eq!(
+            flex_bytes.is_match(sample.as_bytes()),
+            expected,
+            "flex byte regex on {sample:?}"
+        );
+        assert_eq!(
+            rust_chars.is_match(sample),
+            expected,
+            "rust char regex on {sample:?}"
+        );
+    }
+
+    // End-to-end program parsing: keyword `let` vs Unicode identifier `letπ` (longest-match)
+    // and exact UTF-8 code points preserved in KAST tokens.
+    let source = r#"
+module UNICODE-ID
+  syntax Ident ::= r"[\\p{XID_Start}_]\\p{XID_Continue}*" [token]
+  syntax Expr ::= Ident
+                | "let" Ident "=" Ident [symbol(letBind)]
+endmodule
+"#;
+    let parsed = k_rust::outer::parse("unicode.k", source).unwrap();
+    let definition = k_rust::outer::lower(&parsed, "UNICODE-ID").unwrap();
+    let parser = k_rust::inner::ProgramParser::new(&definition, "UNICODE-ID").unwrap();
+
+    // `let π = Élan` parses `let` as keyword and exact UTF-8 tokens `π` and `Élan`.
+    let parsed_let = parser
+        .parse(&k_rust::kast::Sort::new("Expr"), "let π = Élan")
+        .unwrap();
+    assert_eq!(
+        parsed_let.typed_term(),
+        &k_rust::kast::Term::apply(
+            "letBind",
+            vec![
+                k_rust::kast::Term::Token {
+                    sort: k_rust::kast::Sort::new("Ident"),
+                    token: "π".to_owned(),
+                },
+                k_rust::kast::Term::Token {
+                    sort: k_rust::kast::Sort::new("Ident"),
+                    token: "Élan".to_owned(),
+                },
+            ],
+        )
+    );
+
+    // `letπ` scans as ONE Ident token `"letπ"` via longest-match, not keyword `"let"` + `"π"`.
+    let parsed_ident = parser
+        .parse(&k_rust::kast::Sort::new("Expr"), "letπ")
+        .unwrap();
+    assert_eq!(
+        parsed_ident.typed_term(),
+        &k_rust::kast::Term::Token {
+            sort: k_rust::kast::Sort::new("Ident"),
+            token: "letπ".to_owned(),
+        }
+    );
+
+    // `let` alone is a keyword, not a bare Expr.
+    assert!(
+        parser
+            .parse(&k_rust::kast::Sort::new("Expr"), "let")
+            .is_err()
+    );
 }
 
 fn attrs(entries: &[(&str, Value)]) -> Attributes {

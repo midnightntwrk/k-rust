@@ -243,20 +243,33 @@ impl KrsSyntax for LayoutDeclaration {
 /// The `{Name}` lexical references of a K regex, in source order, without
 /// duplicates.
 ///
-/// Escaped braces and braces inside a character class are literal, and a
-/// `{n}` or `{n,m}` repetition count is not a reference.
-///
-/// upstream k-rust/standalone-token-regex (fixed): the pinned `k-rust-regex`
-/// crate can replace this hand-written scan.
+/// Escaped braces, braces inside a character class, `\p{...}` / `\P{...}`
+/// Unicode property escapes, and `{n}` / `{n,m}` repetition counts are not
+/// lexical references.
 #[must_use]
 pub fn regex_references(regex: &str) -> Vec<String> {
+    if let Ok(parsed) = k_rust_regex::parse(regex) {
+        return parsed
+            .body
+            .named_references()
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+    }
     let mut references = Vec::<String>::new();
-    let mut characters = regex.chars();
+    let mut characters = regex.chars().peekable();
     let mut character_class = false;
     while let Some(character) = characters.next() {
         match character {
             '\\' => {
-                characters.next();
+                if matches!(characters.next(), Some('p' | 'P')) && characters.peek() == Some(&'{') {
+                    characters.next();
+                    for next in characters.by_ref() {
+                        if next == '}' {
+                            break;
+                        }
+                    }
+                }
             }
             '[' if !character_class => character_class = true,
             ']' if character_class => character_class = false,

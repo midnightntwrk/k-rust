@@ -1,4 +1,4 @@
-use k_rust_regex::{Issue, RegexBody, check, parse};
+use k_rust_regex::{CharClass, Issue, RegexBody, UNICODE_VERSION, UnicodeProperty, check, parse};
 
 fn issues(source: &str) -> Vec<Issue> {
     check(&parse(source).unwrap_or_else(|error| panic!("{source}: {error}")))
@@ -154,6 +154,217 @@ fn an_escape_of_a_letter_or_digit_other_than_n_r_t_is_refused() {
                 .body,
             RegexBody::Char(character),
             "{source}"
+        );
+    }
+}
+
+#[test]
+fn unicode_property_escapes_match_pinned_unicode_16_tables() {
+    assert_eq!(UNICODE_VERSION, "16.0.0");
+    for &property in UnicodeProperty::ALL {
+        let name = property.name();
+        assert_eq!(UnicodeProperty::parse(name), Some(property));
+
+        let pos_src = format!("\\p{{{name}}}");
+        let neg_src = format!("\\P{{{name}}}");
+        let pos = parse(&pos_src).unwrap_or_else(|err| panic!("{pos_src}: {err}"));
+        let neg = parse(&neg_src).unwrap_or_else(|err| panic!("{neg_src}: {err}"));
+        assert_eq!(pos.to_canonical_string(), pos_src);
+        assert_eq!(neg.to_canonical_string(), neg_src);
+        assert_eq!(
+            pos.body,
+            RegexBody::UnicodeProperty {
+                negated: false,
+                property
+            }
+        );
+        assert_eq!(
+            neg.body,
+            RegexBody::UnicodeProperty {
+                negated: true,
+                property
+            }
+        );
+        assert!(pos.body.has_unicode_property());
+        assert!(neg.body.has_unicode_property());
+        assert!(pos.body.named_references().is_empty());
+        assert!(neg.body.named_references().is_empty());
+        assert!(check(&pos).is_empty());
+        assert!(check(&neg).is_empty());
+
+        let extract_ranges = |hir: &regex_syntax::hir::Hir| -> Vec<(u32, u32)> {
+            match hir.kind() {
+                regex_syntax::hir::HirKind::Class(regex_syntax::hir::Class::Unicode(cls)) => cls
+                    .iter()
+                    .map(|range| (range.start() as u32, range.end() as u32))
+                    .collect(),
+                regex_syntax::hir::HirKind::Literal(lit) => {
+                    let s = std::str::from_utf8(&lit.0).expect("valid UTF-8 literal");
+                    let mut chars = s.chars();
+                    let ch = chars.next().expect("non-empty literal");
+                    assert!(chars.next().is_none(), "single-char literal expected");
+                    vec![(ch as u32, ch as u32)]
+                }
+                other => panic!("expected unicode class or single literal for {pos_src}, got {other:?}"),
+            }
+        };
+
+        let normalize_char_ranges = |ranges: &[(u32, u32)]| -> Vec<(char, char)> {
+            let mut out: Vec<(char, char)> = Vec::new();
+            for &(s, e) in ranges {
+                let sc = char::from_u32(s).expect("scalar start");
+                let ec = char::from_u32(e).expect("scalar end");
+                if let Some((_, last_end)) = out.last_mut() {
+                    let next_scalar = match *last_end as u32 {
+                        0xD7FF => Some(0xE000),
+                        v if v < 0x10_FFFF => Some(v + 1),
+                        _ => None,
+                    };
+                    if next_scalar == Some(s) {
+                        *last_end = ec;
+                        continue;
+                    }
+                }
+                out.push((sc, ec));
+            }
+            out
+        };
+
+        // Every raw table range must be sorted, disjoint, in-bounds, and strictly surrogate-free.
+        let mut prev_end: Option<u32> = None;
+        for &(s, e) in property.scalar_ranges() {
+            assert!(s <= e, "{name}: inverted range ({s:#x}, {e:#x})");
+            assert!(e <= 0x10_FFFF, "{name}: out-of-range end {e:#x}");
+            assert!(
+                !(s <= 0xDFFF && e >= 0xD800),
+                "{name}: range ({s:#x}, {e:#x}) overlaps surrogates"
+            );
+            if let Some(prev) = prev_end {
+                assert!(s > prev, "{name}: unsorted/overlapping ({s:#x}, {e:#x}) after {prev:#x}");
+            }
+            prev_end = Some(e);
+        }
+
+        // Compare our pinned scalar ranges against regex-syntax 0.8.11 (Unicode 16.0.0).
+        let hir = regex_syntax::Parser::new()
+            .parse(&pos_src)
+            .unwrap_or_else(|err| panic!("regex-syntax {pos_src}: {err}"));
+        let expected_ranges = extract_ranges(&hir);
+        assert_eq!(
+            normalize_char_ranges(property.scalar_ranges()),
+            normalize_char_ranges(&expected_ranges),
+            "property {name} diverged from pinned Unicode {UNICODE_VERSION}"
+        );
+
+        // Verify the printed Rust regex compiles via regex-syntax and denotes the exact same set
+        // for both `\p{Name}` and `\P{Name}`.
+        let rust_pos = pos.body.to_rust_string().unwrap();
+        let rust_pos_hir = regex_syntax::Parser::new()
+            .parse(&rust_pos)
+            .unwrap_or_else(|err| panic!("rust printer {pos_src}: {err}"));
+        let actual_ranges = extract_ranges(&rust_pos_hir);
+        assert_eq!(
+            normalize_char_ranges(&actual_ranges),
+            normalize_char_ranges(&expected_ranges),
+            "rust printer {pos_src}"
+        );
+
+        let neg_hir = regex_syntax::Parser::new()
+            .parse(&neg_src)
+            .unwrap_or_else(|err| panic!("regex-syntax {neg_src}: {err}"));
+        let expected_neg_ranges = extract_ranges(&neg_hir);
+        let rust_neg = neg.body.to_rust_string().unwrap();
+        let rust_neg_hir = regex_syntax::Parser::new()
+            .parse(&rust_neg)
+            .unwrap_or_else(|err| panic!("rust printer {neg_src}: {err}"));
+        let actual_neg_ranges = extract_ranges(&rust_neg_hir);
+        assert_eq!(
+            normalize_char_ranges(&actual_neg_ranges),
+            normalize_char_ranges(&expected_neg_ranges),
+            "rust printer {neg_src}"
+        );
+
+        // Verify Flex byte-sequence expansion succeeds and produces non-empty patterns for both.
+        assert!(!pos.to_flex_string().is_empty(), "flex printer {pos_src}");
+        assert!(!neg.to_flex_string().is_empty(), "flex printer {neg_src}");
+    }
+
+    // Empty-class Unicode negation `[^\p{L}\P{L}]` lowers cleanly to an empty set on both printers.
+    let empty_unicode = parse(r"[^\p{L}\P{L}]").unwrap();
+    let empty_rust = empty_unicode.body.to_rust_string().unwrap();
+    let empty_hir = regex_syntax::Parser::new().parse(&empty_rust).unwrap();
+    assert!(
+        match empty_hir.kind() {
+            regex_syntax::hir::HirKind::Class(regex_syntax::hir::Class::Unicode(cls)) => {
+                cls.iter().next().is_none()
+            }
+            regex_syntax::hir::HirKind::Class(regex_syntax::hir::Class::Bytes(cls)) => {
+                cls.iter().next().is_none()
+            }
+            _ => false,
+        },
+        "expected empty class for [^\\p{{L}}\\P{{L}}], got {empty_hir:?}"
+    );
+    assert_eq!(empty_unicode.to_flex_string(), r"[^\x00-\xFF]");
+
+    // Class forms and canonical round-trip.
+    let ident = parse(r"[\p{XID_Start}_]\p{XID_Continue}*").unwrap();
+    assert_eq!(
+        ident.to_canonical_string(),
+        r"[\p{XID_Start}_]\p{XID_Continue}*"
+    );
+    assert!(ident.body.has_unicode_property());
+    assert!(ident.body.named_references().is_empty());
+    assert_eq!(
+        parse(&ident.to_canonical_string()).unwrap(),
+        ident
+    );
+    assert_eq!(
+        ident.to_flex_name(),
+        r"[\p{XID_Start}_]\p{XID_Continue}*"
+    );
+
+    // Double negation inside a character class: [^\P{White_Space}] equals \p{White_Space}.
+    let double_neg = parse(r"[^\P{White_Space}]").unwrap();
+    let ws = parse(r"\p{White_Space}").unwrap();
+    let double_neg_hir = regex_syntax::Parser::new()
+        .parse(&double_neg.body.to_rust_string().unwrap())
+        .unwrap();
+    let ws_hir = regex_syntax::Parser::new()
+        .parse(&ws.body.to_rust_string().unwrap())
+        .unwrap();
+    assert_eq!(double_neg_hir, ws_hir);
+    assert_eq!(
+        double_neg.body,
+        RegexBody::CharClass {
+            negated: true,
+            members: vec![CharClass::UnicodeProperty {
+                negated: true,
+                property: UnicodeProperty::WhiteSpace,
+            }],
+        }
+    );
+}
+
+#[test]
+fn unicode_property_escapes_reject_malformed_and_unknown() {
+    for source in [
+        r"\p",
+        r"\P",
+        r"\pX",
+        r"\p{",
+        r"\p{XID_Start",
+        r"\p{}",
+        r"\p{xid_start}",
+        r"\p{UnknownProperty}",
+        r"[\p{UnknownProperty}]",
+        r"[\p{XID_Start}-z]",
+        r"[a-\p{XID_Start}]",
+        r"[\P{White_Space}-z]",
+    ] {
+        assert!(
+            parse(source).is_err(),
+            "expected parse error for malformed/unknown property escape {source:?}"
         );
     }
 }

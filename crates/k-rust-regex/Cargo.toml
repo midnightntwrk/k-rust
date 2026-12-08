@@ -14,6 +14,6 @@ categories = ["compilers", "parser-implementations"]
 [dependencies]
 
 [dev-dependencies]
-# An independent implementation of UTF-8 range splitting, which the Flex printer's is checked
-# against.
-regex-syntax.workspace = true
+# An independent implementation of UTF-8 range splitting and Unicode 16.0.0 property tables,
+# which the Flex printer and curated property tables are checked against.
+regex-syntax = { workspace = true, features = ["unicode-bool", "unicode-gencat"] }

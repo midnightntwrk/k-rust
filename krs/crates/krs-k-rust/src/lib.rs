@@ -289,6 +289,14 @@ pub const ROUTE_CAPABILITIES: &[RouteCapability] = &[
         reason: "K 7.1.337's kompile keys a regex token by its text and refuses the emitted definition (\"Inconsistent token precedence detected\"), though the text is valid K and each token production keeps its own `prec` (kk:t429-token-two-prec-int-syntax); run this on the k-rust or native LLVM route, or give the regex K's own `prec` for it or another spelling",
         evidence: "kompile 7.1.337 refuses kk:t429-token-two-prec-int-syntax, whose ruling (settled, per-production) is that the text is valid, with \"Inconsistent token precedence detected\" (krs/semantics/kore/texts/t429-token-two-prec-int-syntax/kompile.txt); k-rust gives each token production its own `prec` (crates/k-rust/src/inner/parser/scanner.rs, LexemeIdentity), and the grammar-lexing gate runs the token-k-regex fixture through `krs run`",
     },
+    // A k-rust token-regex extension pinned to Unicode 16.0.0: Java K's regex parser treats `\p`
+    // as a literal `p` and reads `{Name}` as a lexical reference.
+    RouteCapability {
+        feature: "UnicodeRegexProperty",
+        unavailable_on: &[Route::JavaLlvmReference, Route::JavaHaskellReference],
+        reason: "K 7.1.337's kompile does not support Unicode property escapes (`\\p{...}` / `\\P{...}`) in token, lexical, or layout regexes; run this on the k-rust, native LLVM, or browser route",
+        evidence: "k-rust-regex supports curated Unicode 16.0.0 property escapes (XID_Start, XID_Continue, ID_Start, ID_Continue, White_Space, and Unicode general categories) across native, WebAssembly, and generated Flex scanners (docs/compatibility.md, Token-regex escapes); Java K 7.1.337 has no Unicode property escape syntax",
+    },
 ];
 
 /// Whether `route` can run `feature`; a feature without a row is available everywhere.

@@ -1179,8 +1179,6 @@ fn validate_token_terminal(literal: &LitStr) -> ParseResult<()> {
     Ok(())
 }
 
-// upstream k-rust/standalone-token-regex (fixed): the pinned `k-rust-regex` crate
-// can replace this hand-written scan.
 pub(crate) fn validate_regex(literal: &LitStr) -> ParseResult<()> {
     let text = literal.value();
     if text.is_empty() {
@@ -1191,20 +1189,60 @@ pub(crate) fn validate_regex(literal: &LitStr) -> ParseResult<()> {
             literal.span(),
         )));
     }
-    let mut escaped = false;
+    let mut chars = text.chars().peekable();
     let mut character_class = false;
+    let mut class_at_start = false;
     let mut class_has_content = false;
+    let mut class_prev_was_property = false;
+    let mut class_prev_was_dash = false;
     let mut parentheses = Vec::new();
-    for character in text.chars() {
-        if escaped {
-            escaped = false;
-            if character_class {
-                class_has_content = true;
-            }
-            continue;
-        }
+    while let Some(character) = chars.next() {
         if character == '\\' {
-            escaped = true;
+            let Some(escaped) = chars.next() else {
+                return Err(invalid_regex("dangling escape", literal.span()));
+            };
+            let is_unicode_property = matches!(escaped, 'p' | 'P');
+            if is_unicode_property {
+                if chars.next() != Some('{') {
+                    return Err(invalid_regex(
+                        "a Unicode property escape must have the form `\\p{Name}` or `\\P{Name}`",
+                        literal.span(),
+                    ));
+                }
+                let mut name = String::new();
+                let mut closed = false;
+                for next in chars.by_ref() {
+                    if next == '}' {
+                        closed = true;
+                        break;
+                    }
+                    name.push(next);
+                }
+                if !closed {
+                    return Err(invalid_regex(
+                        "unclosed Unicode property escape",
+                        literal.span(),
+                    ));
+                }
+                if k_rust_regex::UnicodeProperty::parse(&name).is_none() {
+                    return Err(invalid_regex(
+                        "unknown Unicode property name (pinned to Unicode 16.0.0; e.g. `XID_Start`, `XID_Continue`, `ID_Start`, `ID_Continue`, `White_Space`, or general categories `L`, `Lu`, `Ll`, `Nd`, ...)",
+                        literal.span(),
+                    ));
+                }
+                if character_class && class_prev_was_dash {
+                    return Err(invalid_regex(
+                        "a Unicode property escape cannot be an endpoint of a character-class range",
+                        literal.span(),
+                    ));
+                }
+            }
+            if character_class {
+                class_at_start = false;
+                class_has_content = true;
+                class_prev_was_property = is_unicode_property;
+                class_prev_was_dash = false;
+            }
             continue;
         }
         if character == '"' {
@@ -1220,15 +1258,44 @@ pub(crate) fn validate_regex(literal: &LitStr) -> ParseResult<()> {
                 ']' if !class_has_content => {
                     return Err(invalid_regex("empty character class", literal.span()));
                 }
-                ']' => character_class = false,
-                _ => class_has_content = true,
+                ']' => {
+                    character_class = false;
+                    class_at_start = false;
+                    class_prev_was_property = false;
+                    class_prev_was_dash = false;
+                }
+                '^' if class_at_start => {
+                    class_at_start = false;
+                    class_prev_was_property = false;
+                    class_prev_was_dash = false;
+                }
+                '-' if class_prev_was_property && chars.peek() != Some(&']') => {
+                    return Err(invalid_regex(
+                        "a Unicode property escape cannot be an endpoint of a character-class range",
+                        literal.span(),
+                    ));
+                }
+                '-' if class_has_content && !class_prev_was_dash => {
+                    class_at_start = false;
+                    class_prev_was_property = false;
+                    class_prev_was_dash = true;
+                }
+                _ => {
+                    class_at_start = false;
+                    class_has_content = true;
+                    class_prev_was_property = false;
+                    class_prev_was_dash = false;
+                }
             }
             continue;
         }
         match character {
             '[' => {
                 character_class = true;
+                class_at_start = true;
                 class_has_content = false;
+                class_prev_was_property = false;
+                class_prev_was_dash = false;
             }
             ']' => {
                 return Err(invalid_regex(
@@ -1246,14 +1313,17 @@ pub(crate) fn validate_regex(literal: &LitStr) -> ParseResult<()> {
             _ => {}
         }
     }
-    if escaped {
-        return Err(invalid_regex("dangling escape", literal.span()));
-    }
     if character_class {
         return Err(invalid_regex("unclosed character class", literal.span()));
     }
     if !parentheses.is_empty() {
         return Err(invalid_regex("unclosed parenthesis", literal.span()));
+    }
+    if k_rust_regex::parse(&text).is_err() {
+        return Err(invalid_regex(
+            "invalid K token regex syntax",
+            literal.span(),
+        ));
     }
     Ok(())
 }

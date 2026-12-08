@@ -954,7 +954,9 @@ fn loosenings(node: &RegexBody, under_optional: bool) -> Vec<RegexBody> {
                 count: *at_least,
             });
         }
-        RegexBody::Char(_) | RegexBody::CharClass { .. } => choices.push(RegexBody::AnyChar),
+        RegexBody::Char(_)
+        | RegexBody::UnicodeProperty { .. }
+        | RegexBody::CharClass { .. } => choices.push(RegexBody::AnyChar),
         _ => {}
     }
     choices
@@ -1040,6 +1042,7 @@ fn replaced(body: &RegexBody, target: usize, replacement: &RegexBody) -> RegexBo
             },
             leaf @ (RegexBody::Char(_)
             | RegexBody::AnyChar
+            | RegexBody::UnicodeProperty { .. }
             | RegexBody::Named(_)
             | RegexBody::CharClass { .. }) => leaf.clone(),
         }
@@ -1053,6 +1056,7 @@ fn nullable(body: &RegexBody) -> bool {
     match body {
         RegexBody::Char(_)
         | RegexBody::AnyChar
+        | RegexBody::UnicodeProperty { .. }
         | RegexBody::Named(_)
         | RegexBody::CharClass { .. } => false,
         RegexBody::Union { left, right } => nullable(left) || nullable(right),
